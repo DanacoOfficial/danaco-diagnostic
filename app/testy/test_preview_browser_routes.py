@@ -1,4 +1,4 @@
-"""Trasy `/api/przegladarka/*` przez prawdziwy serwer HTTP usługi: sesja i rola, bilet, ramka z proxy (nagłówki, przepisywanie, odmowy), sonda, zrzut
+"""Trasy `/api/preview-browser/*` przez prawdziwy serwer HTTP usługi: sesja i rola, bilet, ramka z proxy (nagłówki, przepisywanie, odmowy), sonda, zrzut
 (z podmienionym uruchomieniem SSH), brak ujawnienia hasła basic-auth w odpowiedziach i dzienniku."""
 
 import json
@@ -11,14 +11,14 @@ from unittest import mock
 
 from danaco_diagnostic import preview_browser_proxy as p
 from danaco_diagnostic import preview_browser_routes as r
-from danaco_diagnostic import preview_browser_screenshot as zrzuty
+from danaco_diagnostic import preview_browser_screenshot as screenshots
 from danaco_diagnostic import preview_browser_targets as t
 from danaco_diagnostic.ustawienia import Sasiad
 
-from .test_preview_browser_proxy import FalszywaOdpowiedz, FalszywePolaczenie, Witryna, dns
+from .test_preview_browser_proxy import FakeAnswer, FakeConnection, fake_dns
 from .test_serwer import PodstawaSerwera
 
-HASLO = "sekretne-haslo-podgladow-77421"
+PASSWORD = "sekretne-haslo-podgladow-77421"
 CADDY = """
 test.example.pl {
 	log {
@@ -41,226 +41,225 @@ previews.example.pl {
 """
 
 
-def png(szerokosc: int = 400, wysokosc: int = 800) -> bytes:
-    def kawalek(typ: bytes, dane: bytes) -> bytes:
-        return struct.pack(">I", len(dane)) + typ + dane + struct.pack(">I", zlib.crc32(typ + dane))
-    return b"\x89PNG\r\n\x1a\n" + kawalek(b"IHDR", struct.pack(">IIBBBBB", szerokosc, wysokosc, 8, 2, 0, 0, 0)) + kawalek(b"IEND", b"")
+def png(width: int = 400, height: int = 800) -> bytes:
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IEND", b"")
 
 
-class PodstawaPrzegladarki(PodstawaSerwera):
+class PreviewBrowserBase(PodstawaSerwera):
     def setUp(self) -> None:
         super().setUp()
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        katalog = Path(self.tmp.name)
-        (katalog / "Caddyfile").write_text(CADDY, encoding="utf-8")
-        (katalog / "haslo").write_text("danaco-official:" + HASLO + "\n", encoding="utf-8")
-        for modul in ("danaco_diagnostic.preview_browser_routes.dziennik",):
-            zalozenie = mock.patch(modul, mock.Mock(akcja=lambda poziom, **pola: self.wpisy.append((0, " ".join(f"{k}={v}" for k, v in pola.items())))))
-            zalozenie.start()
-            self.addCleanup(zalozenie.stop)
-        self.mapa_dns = {"test.example.pl": ["93.184.216.10"], "www.example.pl": ["93.184.216.11"], "previews.example.pl": ["93.184.216.12"]}
-        self.zadania: list[dict] = []
-        self.odpowiedz = FalszywaOdpowiedz(200, [("Content-Type", "text/html"), ("X-Frame-Options", "DENY"), ("Set-Cookie", "a=b")], b'<html><head></head><body><a href="/x">x</a></body></html>')
-        cele = lambda: t.zbierz_cele(serwer="danaco-server", pliki_caddy=[katalog / "Caddyfile"], korzen_projektow=katalog / "projekty", katalog_podgladow=katalog / "p", drugi_serwer=None)  # noqa: E731
-        stan = r.Stan(cele, {"previews": katalog / "haslo"}, rozwiaz=dns(self.mapa_dns), polacz=lambda host, ip, limit: FalszywePolaczenie(self.zadania, self.odpowiedz, host, ip))
-        zalozenie = mock.patch.object(r, "_stan", stan)
-        zalozenie.start()
-        self.addCleanup(zalozenie.stop)
-        self.stan = stan
-        self.naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        directory = Path(self.tmp.name)
+        (directory / "Caddyfile").write_text(CADDY, encoding="utf-8")
+        (directory / "password").write_text("danaco-official:" + PASSWORD + "\n", encoding="utf-8")
+        journal = mock.patch("danaco_diagnostic.preview_browser_routes.dziennik", mock.Mock(akcja=lambda level, **fields: self.wpisy.append((0, " ".join(f"{k}={v}" for k, v in fields.items())))))
+        journal.start()
+        self.addCleanup(journal.stop)
+        self.dns = {"test.example.pl": ["93.184.216.10"], "www.example.pl": ["93.184.216.11"], "previews.example.pl": ["93.184.216.12"]}
+        self.requests: list[dict] = []
+        self.answer = FakeAnswer(200, [("Content-Type", "text/html"), ("X-Frame-Options", "DENY"), ("Set-Cookie", "a=b")], b'<html><head></head><body><a href="/x">x</a></body></html>')
+        targets = lambda: t.collect_targets(server="danaco-server", caddy_files=[directory / "Caddyfile"], projects_root=directory / "projects", previews_dir=directory / "p", peer=None)  # noqa: E731
+        state = r.State(targets, {"previews": directory / "password"}, resolver=fake_dns(self.dns), connect=lambda host, ip, limit: FakeConnection(self.requests, self.answer, host, ip))
+        patch = mock.patch.object(r, "_state", state)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.state = state
+        self.headers = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
 
-    def bilet(self, adres: str = "https://test.example.pl/") -> dict:
-        status, _, dane = self.json("POST", "/api/przegladarka/bilet", {"adres": adres}, self.naglowki)
-        self.assertEqual((status, dane.get("ok")), (200, True), dane)
-        return dane
+    def ticket(self, url: str = "https://test.example.pl/") -> dict:
+        status, _, data = self.json("POST", "/api/preview-browser/ticket", {"url": url}, self.headers)
+        self.assertEqual((status, data.get("ok")), (200, True), data)
+        return data
 
 
-class TestTrasPrzegladarki(PodstawaPrzegladarki):
-    def test_kazda_trasa_wymaga_sesji(self) -> None:
-        status, _, dane = self.json("GET", "/api/przegladarka/cele", naglowki={"Origin": "null"})
-        self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
-        for sciezka in ("bilet", "sonda", "zrzut"):
-            with self.subTest(sciezka=sciezka):
-                status, _, dane = self.json("POST", "/api/przegladarka/" + sciezka, {"adres": "https://test.example.pl/"}, {"Origin": "null"})
-                self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
-        self.assertEqual(self.zadania, [])
+class TestRoutes(PreviewBrowserBase):
+    def test_every_route_requires_a_session(self) -> None:
+        status, _, data = self.json("GET", "/api/preview-browser/targets", naglowki={"Origin": "null"})
+        self.assertEqual((status, data["kod"]), (401, "sesja-wygasla"))
+        for path in ("ticket", "probe", "screenshot"):
+            with self.subTest(path=path):
+                status, _, data = self.json("POST", "/api/preview-browser/" + path, {"url": "https://test.example.pl/"}, {"Origin": "null"})
+                self.assertEqual((status, data["kod"]), (401, "sesja-wygasla"))
+        self.assertEqual(self.requests, [])
 
-    def test_konto_probne_nie_ma_dostepu(self) -> None:
-        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.uw.wydaj_konto_probne()}
-        status, _, dane = self.json("GET", "/api/przegladarka/cele", naglowki=naglowki)
-        self.assertEqual((status, dane["kod"]), (403, "brak-dostepu"))
-        status, _, dane = self.json("POST", "/api/przegladarka/bilet", {"adres": "https://test.example.pl/"}, naglowki)
-        self.assertEqual((status, dane["kod"]), (403, "brak-dostepu"))
+    def test_trial_account_has_no_access(self) -> None:
+        headers = {"Origin": "null", "Authorization": "Bearer " + self.uw.wydaj_konto_probne()}
+        status, _, data = self.json("GET", "/api/preview-browser/targets", naglowki=headers)
+        self.assertEqual((status, data["kod"]), (403, "brak-dostepu"))
+        status, _, data = self.json("POST", "/api/preview-browser/ticket", {"url": "https://test.example.pl/"}, headers)
+        self.assertEqual((status, data["kod"]), (403, "brak-dostepu"))
 
-    def test_cele_zawieraja_projekty_i_witryny_ale_nie_haslo(self) -> None:
-        status, _, tresc = self.zapytanie("GET", "/api/przegladarka/cele", naglowki=self.naglowki)
+    def test_targets_have_projects_and_sites_but_not_the_password(self) -> None:
+        status, _, content = self.zapytanie("GET", "/api/preview-browser/targets", naglowki=self.headers)
         self.assertEqual(status, 200)
-        dane = json.loads(tresc)
-        self.assertEqual(dane["poswiadczenia"], {"previews": True})
-        self.assertEqual({w["host"] for w in dane["witryny"]}, {"test.example.pl", "www.example.pl", "previews.example.pl"})
-        self.assertEqual(dane["ramka"]["prefiks"], p.PREFIKS_RAMKI)
-        self.assertNotIn(HASLO.encode(), tresc)
+        data = json.loads(content)
+        self.assertEqual(data["credentials"], {"previews": True})
+        self.assertEqual({s["host"] for s in data["sites"]}, {"test.example.pl", "www.example.pl", "previews.example.pl"})
+        self.assertEqual(data["frame"]["prefix"], p.FRAME_PREFIX)
+        self.assertNotIn(PASSWORD.encode(), content)
 
-    def test_bilet_dla_hosta_z_listy_i_odmowy_dla_innych(self) -> None:
-        dane = self.bilet("https://test.example.pl/a/b?x=1")
-        self.assertTrue(dane["adres_ramki"].startswith(p.PREFIKS_RAMKI + dane["bilet"] + "/a/b?x=1"))
-        self.assertEqual((dane["host"], dane["uwierzytelnienie"], dane["poswiadczenia"]), ("test.example.pl", "brak", False))
-        self.assertEqual(self.bilet("https://previews.example.pl/")["poswiadczenia"], True)
-        for adres, kod in (("https://obcy.example.org/", "cel-niedozwolony"), ("https://127.0.0.1/", "adres-niepoprawny"), ("http://169.254.169.254/", "adres-niepoprawny"),
-                           ("file:///etc/passwd", "adres-niepoprawny"), ("", "adres-niepoprawny"), ("https://u:p@test.example.pl/", "adres-niepoprawny"), ("https://test.example.pl:8443/", "adres-niepoprawny")):
-            with self.subTest(adres=adres):
-                status, _, dane = self.json("POST", "/api/przegladarka/bilet", {"adres": adres}, self.naglowki)
-                self.assertEqual(dane["kod"], kod)
+    def test_ticket_for_an_allowed_host_and_refusals_for_others(self) -> None:
+        data = self.ticket("https://test.example.pl/a/b?x=1")
+        self.assertTrue(data["frame_path"].startswith(p.FRAME_PREFIX + data["ticket"] + "/a/b?x=1"))
+        self.assertEqual((data["host"], data["auth"], data["credentials"]), ("test.example.pl", "none", False))
+        self.assertEqual(self.ticket("https://previews.example.pl/")["credentials"], True)
+        for url, code in (("https://obcy.example.org/", "cel-niedozwolony"), ("https://127.0.0.1/", "adres-niepoprawny"), ("http://169.254.169.254/", "adres-niepoprawny"),
+                          ("file:///etc/passwd", "adres-niepoprawny"), ("", "adres-niepoprawny"), ("https://u:p@test.example.pl/", "adres-niepoprawny"), ("https://test.example.pl:8443/", "adres-niepoprawny")):
+            with self.subTest(url=url):
+                status, _, data = self.json("POST", "/api/preview-browser/ticket", {"url": url}, self.headers)
+                self.assertEqual(data["kod"], code)
                 self.assertIn(status, (400, 409))
-        status, _, dane = self.json("POST", "/api/przegladarka/bilet", {"adres": 5}, self.naglowki)
-        self.assertEqual((status, dane["kod"]), (400, "adres-niepoprawny"))
+        status, _, data = self.json("POST", "/api/preview-browser/ticket", {"url": 5}, self.headers)
+        self.assertEqual((status, data["kod"]), (400, "adres-niepoprawny"))
 
-    def test_ramka_zdejmuje_blokade_ramki_i_przepisuje_adresy(self) -> None:
-        dane = self.bilet()
-        status, naglowki, tresc = self.zapytanie("GET", dane["adres_ramki"] + "strona?q=1")
+    def test_frame_removes_frame_blocking_and_rewrites_addresses(self) -> None:
+        data = self.ticket()
+        status, headers, content = self.zapytanie("GET", data["frame_path"] + "strona?q=1")
         self.assertEqual(status, 200)
-        self.assertNotIn("x-frame-options", naglowki)
-        self.assertNotIn("set-cookie", naglowki)
-        self.assertTrue(naglowki["content-security-policy"].startswith("sandbox allow-scripts"))
-        self.assertNotIn("allow-same-origin", naglowki["content-security-policy"])
-        self.assertEqual(naglowki["access-control-allow-origin"], "*")
-        self.assertIn((p.PREFIKS_RAMKI + dane["bilet"] + "/x").encode(), tresc)
-        self.assertEqual(self.zadania[-1]["cel"], "/strona?q=1")
+        self.assertNotIn("x-frame-options", headers)
+        self.assertNotIn("set-cookie", headers)
+        self.assertTrue(headers["content-security-policy"].startswith("sandbox allow-scripts"))
+        self.assertNotIn("allow-same-origin", headers["content-security-policy"])
+        self.assertEqual(headers["access-control-allow-origin"], "*")
+        self.assertIn((p.FRAME_PREFIX + data["ticket"] + "/x").encode(), content)
+        self.assertEqual(self.requests[-1]["target"], "/strona?q=1")
 
-    def test_ramka_nie_wymaga_naglowka_sesji_ale_wymaga_biletu(self) -> None:
-        dane = self.bilet()
-        self.assertEqual(self.zapytanie("GET", dane["adres_ramki"])[0], 200)
-        for zly in (p.PREFIKS_RAMKI + "zly/", p.PREFIKS_RAMKI + dane["bilet"][:-3] + "AAA/", p.PREFIKS_RAMKI):
-            with self.subTest(zly=zly[-20:]):
-                status, naglowki, tresc = self.zapytanie("GET", zly)
-                self.assertIn(status, (410, 404), tresc)
-                self.assertTrue(naglowki.get("content-security-policy", "").startswith("sandbox") or status == 404)
-        self.assertEqual(len(self.zadania), 1)
+    def test_frame_needs_no_session_header_but_needs_a_ticket(self) -> None:
+        data = self.ticket()
+        self.assertEqual(self.zapytanie("GET", data["frame_path"])[0], 200)
+        for bad in (p.FRAME_PREFIX + "zly/", p.FRAME_PREFIX + data["ticket"][:-3] + "AAA/", p.FRAME_PREFIX):
+            with self.subTest(bad=bad[-20:]):
+                status, headers, content = self.zapytanie("GET", bad)
+                self.assertIn(status, (410, 404), content)
+                self.assertTrue(headers.get("content-security-policy", "").startswith("sandbox") or status == 404)
+        self.assertEqual(len(self.requests), 1)
 
-    def test_ramka_odrzuca_inne_metody(self) -> None:
-        dane = self.bilet()
-        status, naglowki, tresc = self.zapytanie("POST", dane["adres_ramki"], {"a": 1})
+    def test_frame_refuses_other_methods(self) -> None:
+        data = self.ticket()
+        status, headers, _ = self.zapytanie("POST", data["frame_path"], {"a": 1})
         self.assertEqual(status, 405)
-        self.assertIn("text/html", naglowki["content-type"])
-        self.assertEqual(self.zadania, [])
+        self.assertIn("text/html", headers["content-type"])
+        self.assertEqual(self.requests, [])
 
-    def test_ramka_nie_pozwala_zmienic_hosta_ani_wyjsc_poza_liste(self) -> None:
-        dane = self.bilet()
-        prefiks = p.PREFIKS_RAMKI + dane["bilet"]
-        for sciezka in ("//obcy.example.org/x", "/../../etc/passwd", "/%2e%2e/x", "/@obcy.example.org/", "/http://127.0.0.1/"):
-            with self.subTest(sciezka=sciezka):
-                self.zapytanie("GET", prefiks + sciezka)
-        self.assertTrue(all(z["host"] == "test.example.pl" for z in self.zadania))
+    def test_frame_does_not_change_the_host(self) -> None:
+        data = self.ticket()
+        prefix = p.FRAME_PREFIX + data["ticket"]
+        for path in ("//obcy.example.org/x", "/../../etc/passwd", "/%2e%2e/x", "/@obcy.example.org/", "/http://127.0.0.1/"):
+            with self.subTest(path=path):
+                self.zapytanie("GET", prefix + path)
+        self.assertTrue(all(request["host"] == "test.example.pl" for request in self.requests))
 
-    def test_przekierowanie_poza_liste_to_strona_bledu(self) -> None:
-        self.odpowiedz = FalszywaOdpowiedz(302, [("Content-Type", "text/html"), ("Location", "http://169.254.169.254/latest/meta-data/")], b"")
-        status, naglowki, tresc = self.zapytanie("GET", self.bilet()["adres_ramki"])
+    def test_redirect_outside_the_list_is_an_error_page(self) -> None:
+        self.answer = FakeAnswer(302, [("Content-Type", "text/html"), ("Location", "http://169.254.169.254/latest/meta-data/")], b"")
+        status, headers, content = self.zapytanie("GET", self.ticket()["frame_path"])
         self.assertEqual(status, 409)
-        self.assertNotIn("location", naglowki)
-        self.assertNotIn(b"169.254.169.254", tresc)
+        self.assertNotIn("location", headers)
+        self.assertNotIn(b"169.254.169.254", content)
 
-    def test_przekierowanie_na_ten_sam_host_wraca_przez_proxy(self) -> None:
-        dane = self.bilet()
-        self.odpowiedz = FalszywaOdpowiedz(301, [("Content-Type", "text/html"), ("Location", "https://test.example.pl/nowy")], b"")
-        status, naglowki, _ = self.zapytanie("GET", dane["adres_ramki"])
-        self.assertEqual((status, naglowki["location"]), (301, p.PREFIKS_RAMKI + dane["bilet"] + "/nowy"))
+    def test_redirect_to_the_same_host_returns_through_the_proxy(self) -> None:
+        data = self.ticket()
+        self.answer = FakeAnswer(301, [("Content-Type", "text/html"), ("Location", "https://test.example.pl/nowy")], b"")
+        status, headers, _ = self.zapytanie("GET", data["frame_path"])
+        self.assertEqual((status, headers["location"]), (301, p.FRAME_PREFIX + data["ticket"] + "/nowy"))
 
-    def test_zasoby_wewnetrzne_proxy(self) -> None:
-        dane = self.bilet()
-        prefiks = p.PREFIKS_RAMKI + dane["bilet"] + "/"
-        status, naglowki, tresc = self.zapytanie("GET", prefiks + "__dpb/sync.js")
+    def test_internal_proxy_resources(self) -> None:
+        data = self.ticket()
+        prefix = p.FRAME_PREFIX + data["ticket"] + "/"
+        status, headers, content = self.zapytanie("GET", prefix + "__dpb/sync.js")
         self.assertEqual(status, 200)
-        self.assertIn("text/javascript", naglowki["content-type"])
-        self.assertIn(prefiks.encode(), tresc)
-        status, naglowki, _ = self.zapytanie("GET", prefiks + "__dpb/ping")
-        self.assertEqual((status, naglowki["access-control-expose-headers"]), (200, "X-Frame-Options, Content-Security-Policy"))
-        self.assertEqual(self.zadania, [], "zasoby proxy nie idą do serwera docelowego")
+        self.assertIn("text/javascript", headers["content-type"])
+        self.assertIn(prefix.encode(), content)
+        status, headers, _ = self.zapytanie("GET", prefix + "__dpb/ping")
+        self.assertEqual((status, headers["access-control-expose-headers"]), (200, "X-Frame-Options, Content-Security-Policy"))
+        self.assertEqual(self.requests, [], "zasoby proxy nie idą do serwera docelowego")
 
-    def test_sonda_podaje_kod_czas_i_zdjete_naglowki(self) -> None:
-        status, _, dane = self.json("POST", "/api/przegladarka/sonda", {"adres": "https://test.example.pl/x"}, self.naglowki)
-        self.assertEqual((status, dane["ok"], dane["kod"], dane["host"]), (200, True, 200, "test.example.pl"))
-        self.assertEqual(dane["usuniete_naglowki"], ["x-frame-options"])
-        self.assertIsInstance(dane["czas_ms"], int)
-        self.assertEqual(dane["typ"], "text/html")
-        status, _, dane = self.json("POST", "/api/przegladarka/sonda", {"adres": "https://obcy.example.org/"}, self.naglowki)
-        self.assertEqual((status, dane["kod"]), (409, "cel-niedozwolony"))
+    def test_probe_reports_status_time_and_removed_headers(self) -> None:
+        status, _, data = self.json("POST", "/api/preview-browser/probe", {"url": "https://test.example.pl/x"}, self.headers)
+        self.assertEqual((status, data["ok"], data["status"], data["host"]), (200, True, 200, "test.example.pl"))
+        self.assertEqual(data["removed_headers"], ["x-frame-options"])
+        self.assertIsInstance(data["elapsed_ms"], int)
+        self.assertEqual(data["type"], "text/html")
+        status, _, data = self.json("POST", "/api/preview-browser/probe", {"url": "https://obcy.example.org/"}, self.headers)
+        self.assertEqual((status, data["kod"]), (409, "cel-niedozwolony"))
 
-    def test_poswiadczenia_dla_podgladow_sa_dokladane_ale_nie_wyciekaja(self) -> None:
-        self.odpowiedz = FalszywaOdpowiedz(200, [("Content-Type", "text/html")], b"<html><head></head><body>podglad</body></html>")
-        dane = self.bilet("https://previews.example.pl/danaco-grupa/")
-        status, naglowki, tresc = self.zapytanie("GET", dane["adres_ramki"])
+    def test_credentials_for_previews_are_added_but_do_not_leak(self) -> None:
+        self.answer = FakeAnswer(200, [("Content-Type", "text/html")], b"<html><head></head><body>podglad</body></html>")
+        data = self.ticket("https://previews.example.pl/danaco-grupa/")
+        status, headers, content = self.zapytanie("GET", data["frame_path"])
         self.assertEqual(status, 200)
-        self.assertTrue(self.zadania[-1]["naglowki"]["Authorization"].startswith("Basic "))
-        status, _, sonda = self.zapytanie("POST", "/api/przegladarka/sonda", {"adres": "https://previews.example.pl/"}, self.naglowki)
-        cale = tresc + sonda + json.dumps(dane).encode() + repr(naglowki).encode()
-        self.assertNotIn(HASLO.encode(), cale)
-        self.assertNotIn(b"Basic ", cale)
-        self.assertFalse(any(HASLO in tekst or "Basic " in tekst or dane["bilet"] in tekst for _, tekst in self.wpisy), self.wpisy)
+        self.assertTrue(self.requests[-1]["headers"]["Authorization"].startswith("Basic "))
+        status, _, probe = self.zapytanie("POST", "/api/preview-browser/probe", {"url": "https://previews.example.pl/"}, self.headers)
+        everything = content + probe + json.dumps(data).encode() + repr(headers).encode()
+        self.assertNotIn(PASSWORD.encode(), everything)
+        self.assertNotIn(b"Basic ", everything)
+        self.assertFalse(any(PASSWORD in text or "Basic " in text or data["ticket"] in text for _, text in self.wpisy), self.wpisy)
 
-    def test_wpisy_dziennika_maja_host_i_wynik_bez_biletu_i_sciezki(self) -> None:
-        dane = self.bilet("https://test.example.pl/tajna/sciezka?token=abc")
-        wpis = " ".join(t for _, t in self.wpisy)
-        self.assertIn("przegladarka-bilet", wpis)
-        self.assertIn("host=test.example.pl", wpis)
-        for zakazane in (dane["bilet"], "tajna", "token=abc"):
-            self.assertNotIn(zakazane, wpis)
+    def test_journal_entries_have_host_and_result_but_no_ticket_or_path(self) -> None:
+        data = self.ticket("https://test.example.pl/tajna/sciezka?token=abc")
+        entry = " ".join(text for _, text in self.wpisy)
+        self.assertIn("preview-browser-ticket", entry)
+        self.assertIn("host=test.example.pl", entry)
+        for forbidden in (data["ticket"], "tajna", "token=abc"):
+            self.assertNotIn(forbidden, entry)
 
-    def test_zrzut_buduje_adres_przez_proxy_i_zwraca_obraz(self) -> None:
-        sasiad = Sasiad("danaco-nexus", ("http://10.77.0.2:9180",), "danaco-nexus", "danaco-diagnostic-remote")
-        zrzut = zrzuty.Zrzut(png(400, 800), 400, 800, 1234)
-        with mock.patch.object(zrzuty, "sasiad_z_przegladarka", return_value=sasiad), mock.patch.object(zrzuty, "adres_bazowy_diagnostic", return_value="http://10.77.0.1:9180"), \
-                mock.patch.object(zrzuty, "zrob_zrzut", return_value=zrzut) as zrob:
-            status, _, dane = self.json("POST", "/api/przegladarka/zrzut", {"adres": "https://test.example.pl/x", "szerokosc": 400}, self.naglowki)
-        self.assertEqual((status, dane["ok"], dane["szerokosc"], dane["wysokosc"]), (200, True, 400, 800))
-        self.assertTrue(dane["obraz"].startswith("data:image/png;base64,"))
-        self.assertEqual(dane["sonda"]["kod"], 200)
-        adres = zrob.call_args.args[1]
-        self.assertTrue(adres.startswith("http://10.77.0.1:9180" + p.PREFIKS_RAMKI) and adres.endswith("/x"))
-        self.assertNotIn("test.example.pl", adres)
-        bilet = adres[len("http://10.77.0.1:9180" + p.PREFIKS_RAMKI):].split("/")[0]
-        self.assertEqual(self.stan.proxy.host_z_biletu(bilet), "test.example.pl")
+    def test_screenshot_builds_a_proxy_address_and_returns_the_image(self) -> None:
+        peer = Sasiad("danaco-nexus", ("http://10.77.0.2:9180",), "danaco-nexus", "danaco-diagnostic-remote")
+        shot = screenshots.Screenshot(png(400, 800), 400, 800, 1234)
+        with mock.patch.object(screenshots, "peer_with_browser", return_value=peer), mock.patch.object(screenshots, "diagnostic_base_url", return_value="http://10.77.0.1:9180"), \
+                mock.patch.object(screenshots, "take_screenshot", return_value=shot) as take:
+            status, _, data = self.json("POST", "/api/preview-browser/screenshot", {"url": "https://test.example.pl/x", "width": 400}, self.headers)
+        self.assertEqual((status, data["ok"], data["width"], data["height"]), (200, True, 400, 800))
+        self.assertTrue(data["image"].startswith("data:image/png;base64,"))
+        self.assertEqual(data["probe"]["status"], 200)
+        address = take.call_args.args[1]
+        self.assertTrue(address.startswith("http://10.77.0.1:9180" + p.FRAME_PREFIX) and address.endswith("/x"))
+        self.assertNotIn("test.example.pl", address)
+        ticket = address[len("http://10.77.0.1:9180" + p.FRAME_PREFIX):].split("/")[0]
+        self.assertEqual(self.state.proxy.host_from_ticket(ticket), "test.example.pl")
 
-    def test_zrzut_odrzuca_zla_szerokosc_i_brak_sasiada(self) -> None:
-        for szerokosc in (500, 0, "400", None, True, 99999):
-            with self.subTest(szerokosc=szerokosc):
-                status, _, dane = self.json("POST", "/api/przegladarka/zrzut", {"adres": "https://test.example.pl/", "szerokosc": szerokosc}, self.naglowki)
-                self.assertEqual((status, dane["kod"]), (400, "dane-niepoprawne"))
-        status, _, dane = self.json("POST", "/api/przegladarka/zrzut", {"adres": "https://test.example.pl/", "szerokosc": 1366}, self.naglowki)
-        self.assertEqual((status, dane["kod"]), (503, "brak-agenta"))
+    def test_screenshot_refuses_bad_width_and_missing_peer(self) -> None:
+        for width in (500, 0, "400", None, True, 99999):
+            with self.subTest(width=width):
+                status, _, data = self.json("POST", "/api/preview-browser/screenshot", {"url": "https://test.example.pl/", "width": width}, self.headers)
+                self.assertEqual((status, data["kod"]), (400, "dane-niepoprawne"))
+        status, _, data = self.json("POST", "/api/preview-browser/screenshot", {"url": "https://test.example.pl/", "width": 1366}, self.headers)
+        self.assertEqual((status, data["kod"]), (503, "brak-agenta"))
 
-    def test_zrzut_przenosi_bledy_przegladarki_na_nexusie(self) -> None:
-        sasiad = Sasiad("danaco-nexus", (), "danaco-nexus", "danaco-diagnostic-remote")
-        with mock.patch.object(zrzuty, "sasiad_z_przegladarka", return_value=sasiad), mock.patch.object(zrzuty, "adres_bazowy_diagnostic", return_value="http://10.77.0.1:9180"), \
-                mock.patch.object(zrzuty, "zrob_zrzut", side_effect=zrzuty.BladZrzutu("limit-czasu", "Zrzut strony przekroczył limit czasu.")):
-            status, _, dane = self.json("POST", "/api/przegladarka/zrzut", {"adres": "https://test.example.pl/", "szerokosc": 1366}, self.naglowki)
-        self.assertEqual((status, dane["kod"]), (504, "limit-czasu"))
+    def test_screenshot_passes_browser_errors_from_nexus(self) -> None:
+        peer = Sasiad("danaco-nexus", (), "danaco-nexus", "danaco-diagnostic-remote")
+        with mock.patch.object(screenshots, "peer_with_browser", return_value=peer), mock.patch.object(screenshots, "diagnostic_base_url", return_value="http://10.77.0.1:9180"), \
+                mock.patch.object(screenshots, "take_screenshot", side_effect=screenshots.ScreenshotError("limit-czasu", "Zrzut strony przekroczył limit czasu.")):
+            status, _, data = self.json("POST", "/api/preview-browser/screenshot", {"url": "https://test.example.pl/", "width": 1366}, self.headers)
+        self.assertEqual((status, data["kod"]), (504, "limit-czasu"))
 
 
-class TestPoswiadczen(unittest.TestCase):
-    def test_odczyt_pliku_login_haslo(self) -> None:
+class TestCredentials(unittest.TestCase):
+    def test_reading_the_login_password_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            plik = Path(tmp) / "haslo"
-            stan = r.Stan(lambda: t.Cele([], [], [], 0.0), {"previews": plik})
-            self.assertIsNone(stan.poswiadczenia("previews"), "brak pliku")
-            self.assertIsNone(stan.poswiadczenia("inne"))
-            plik.write_text("login:ha:slo\n", encoding="utf-8")
-            stan2 = r.Stan(lambda: t.Cele([], [], [], 0.0), {"previews": plik})
-            self.assertEqual(stan2.poswiadczenia("previews"), ("login", "ha:slo"))
-            for zla in ("", "bez-dwukropka", ":haslo", "login:", "a:b\nc:d"):
-                plik.write_text(zla, encoding="utf-8")
-                self.assertIsNone(r.Stan(lambda: t.Cele([], [], [], 0.0), {"previews": plik}).poswiadczenia("previews"), zla)
+            file = Path(tmp) / "password"
+            empty = lambda: t.Targets([], [], [], 0.0)  # noqa: E731
+            state = r.State(empty, {"previews": file})
+            self.assertIsNone(state.credentials("previews"), "brak pliku")
+            self.assertIsNone(state.credentials("inne"))
+            file.write_text("login:ha:slo\n", encoding="utf-8")
+            self.assertEqual(r.State(empty, {"previews": file}).credentials("previews"), ("login", "ha:slo"))
+            for bad in ("", "bez-dwukropka", ":haslo", "login:", "a:b\nc:d"):
+                file.write_text(bad, encoding="utf-8")
+                self.assertIsNone(r.State(empty, {"previews": file}).credentials("previews"), bad)
 
-    def test_wartosc_jest_pamietana_krotko(self) -> None:
+    def test_value_is_remembered_briefly(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            plik = Path(tmp) / "haslo"
-            plik.write_text("a:b", encoding="utf-8")
-            stan = r.Stan(lambda: t.Cele([], [], [], 0.0), {"previews": plik})
-            self.assertEqual(stan.poswiadczenia("previews"), ("a", "b"))
-            plik.write_text("c:d", encoding="utf-8")
-            self.assertEqual(stan.poswiadczenia("previews"), ("a", "b"))
-            with mock.patch.object(r.time, "monotonic", return_value=r.time.monotonic() + r.WAZNOSC_POSWIADCZEN_S + 1):
-                self.assertEqual(stan.poswiadczenia("previews"), ("c", "d"))
+            file = Path(tmp) / "password"
+            file.write_text("a:b", encoding="utf-8")
+            state = r.State(lambda: t.Targets([], [], [], 0.0), {"previews": file})
+            self.assertEqual(state.credentials("previews"), ("a", "b"))
+            file.write_text("c:d", encoding="utf-8")
+            self.assertEqual(state.credentials("previews"), ("a", "b"))
+            with mock.patch.object(r.time, "monotonic", return_value=r.time.monotonic() + r.CREDENTIALS_TTL_S + 1):
+                self.assertEqual(state.credentials("previews"), ("c", "d"))
 
 
 if __name__ == "__main__":

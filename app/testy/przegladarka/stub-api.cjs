@@ -14,6 +14,7 @@ const maszynyStub = require("./stub-maszyny.cjs");
 const configStub = require("./stub-config.cjs");
 const narzedziaStub = require("./stub-narzedzia.cjs");
 const printerMock = require("./printer_mock.cjs");
+const previewBrowserMock = require("./preview_browser_mock.cjs");
 
 const nasluch = process.argv[2];
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
@@ -1078,6 +1079,7 @@ http.createServer((zadanie, wynik) => {
     if (maszynyStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, stan: () => stan })) return;
     if (narzedziaStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (printerMock.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
+    if (previewBrowserMock.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (configStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (adresBezZapytania === "/api/strony/szczegoly") {
       licznik.szczegoly += 1;

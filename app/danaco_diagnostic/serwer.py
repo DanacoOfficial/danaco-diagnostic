@@ -1811,7 +1811,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/dostepy"): self._dostepy_odczyt,
             **danaco_too.trasy(self),  # Danaco Too: stan, akcje, rozmowa z asystentem (komponent danaco-too)
             **printer_routes.trasy(self),  # Drukarka: stan, historia i zalążki części kopii, druku i konfiguracji
-            **preview_browser_routes.trasy(self),  # Przeglądarka: cele podglądu, bilet, sonda i zrzut (ramka: trasa z końcówką w ścieżce)
+            **preview_browser_routes.routes(self),  # Przeglądarka: cele podglądu, bilet, sonda i zrzut (ramka: trasa z końcówką w ścieżce)
             ("POST", "/api/danaco-config/podglad"): self._config_podglad,
             ("POST", "/api/danaco-config/podglad-zasobu"): self._config_podglad_zasobu,
             ("POST", "/api/terminal/otworz"): self._terminal_otworz,
@@ -1849,7 +1849,7 @@ class Obsluga(BaseHTTPRequestHandler):
             self._blad("zrodlo-niedozwolone", "To polecenie można wysłać tylko z drugiego serwera.", cors=False)
             return
         trasy = self._trasy()
-        obsluga = trasy.get((self.command, sciezka)) or printer_routes.trasa_prefiksowa(self, self.command, sciezka) or preview_browser_routes.trasa_prefiksowa(self, self.command, sciezka)
+        obsluga = trasy.get((self.command, sciezka)) or printer_routes.trasa_prefiksowa(self, self.command, sciezka) or preview_browser_routes.prefix_route(self, self.command, sciezka)
         if obsluga is None:
             if any(s == sciezka for _, s in trasy):
                 self._blad("zla-metoda", "Ta ścieżka nie obsługuje tej metody.")

@@ -3,47 +3,50 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   PREVIEW_DEVICES, PREVIEW_HISTORY_MAX, previewDate, previewDevice, previewDuration, previewFrameBlocked, previewFrameMessage, previewFrameSrc, previewHistoryAdd, previewHistoryLoad,
-  previewNormalizeAddress, previewParamsFromSelection, previewPingAddress, previewScale, previewSelectionFromAddress, previewSelectionFromParams, previewShotWidth, previewSize,
+  previewNormalizeAddress, previewParamsFromSelection, previewPingPath, previewScale, previewSelectionFromAddress, previewSelectionFromParams, previewShotWidth, previewSize,
   previewStatusInfo, previewTicketFresh, previewTree, previewUrlWithPath,
 } from "../../szablon/komponenty/preview-browser/preview-browser-model.js";
 import { previewApiClient, previewError } from "../../szablon/komponenty/preview-browser/preview-browser-api.js";
 
 const TARGETS = {
-  projekty: [
+  projects: [
     {
-      projekt: "danaco-group", produkcja: "r1", przedsionek: "r2", produkcja_adres: "https://www.danaco-group.pl/", przedsionek_adres: "https://test.danaco-group.pl/", produkcja_uwierzytelnienie: "brak", przedsionek_uwierzytelnienie: "brak",
-      podglad_statyczny_adres: "https://previews.danaco-group.pl/danaco-group/", liczba_wydan: 4,
-      wydania: [
-        { id: "r1", wersja: "aaaa1111", commit: "a".repeat(40), stan: "na-produkcji", data: "2026-10-01T10:00:00Z", adres: "https://www.danaco-group.pl/", zrodlo_adresu: "produkcja" },
-        { id: "r2", wersja: "bbbb2222", commit: "b".repeat(40), stan: "w-przedsionku", data: "2026-10-05T10:00:00Z", adres: "https://test.danaco-group.pl/", zrodlo_adresu: "przedsionek" },
-        { id: "r3", wersja: "cccc3333", commit: "c".repeat(40), stan: "kandydat", data: "2026-10-06T09:00:00Z", adres: null },
-        { id: "r0", wersja: "0000aaaa", commit: null, stan: "nieudany", data: "2026-09-30T09:00:00Z", adres: null },
+      project: "danaco-group", production: "r1", staging: "r2", production_url: "https://www.danaco-group.pl/", staging_url: "https://test.danaco-group.pl/", production_auth: "none", staging_auth: "none",
+      static_preview_url: "https://previews.danaco-group.pl/danaco-group/", releases_count: 4,
+      releases: [
+        { id: "r1", version: "aaaa1111", commit: "a".repeat(40), state: "production", date: "2026-10-01T10:00:00Z", url: "https://www.danaco-group.pl/", url_source: "production" },
+        { id: "r2", version: "bbbb2222", commit: "b".repeat(40), state: "staging", date: "2026-10-05T10:00:00Z", url: "https://test.danaco-group.pl/", url_source: "staging" },
+        { id: "r3", version: "cccc3333", commit: "c".repeat(40), state: "candidate", date: "2026-10-06T09:00:00Z", url: null },
+        { id: "r0", version: "0000aaaa", commit: null, state: "failed", date: "2026-09-30T09:00:00Z", url: null },
       ],
     },
-    { projekt: "danaco-nexus-1.0-nexus", produkcja: null, przedsionek: null, produkcja_adres: "https://app.danaco-nexus.pl/", przedsionek_adres: "https://test-app.danaco-nexus.pl/", produkcja_uwierzytelnienie: "brak", przedsionek_uwierzytelnienie: "czesciowe", wydania: [], bez_rejestru: true },
+    { project: "danaco-nexus-1.0-nexus", production: null, staging: null, production_url: "https://app.danaco-nexus.pl/", staging_url: "https://test-app.danaco-nexus.pl/", production_auth: "none", staging_auth: "partial", releases: [], no_registry: true },
   ],
-  inne_witryny: [{ host: "hp.danaco-group.pl", adres: "https://hp.danaco-group.pl/", uwierzytelnienie: "basic", serwer: "danaco-server" }, { host: "danaco-group.pl", adres: "https://danaco-group.pl/", uwierzytelnienie: "brak", serwer: "danaco-server" }],
+  other_sites: [{ host: "hp.danaco-group.pl", url: "https://hp.danaco-group.pl/", auth: "basic", server: "danaco-server" }, { host: "danaco-group.pl", url: "https://danaco-group.pl/", auth: "none", server: "danaco-server" }],
 };
 
 test("normalizacja adresu: https, bez danych logowania, portów i adresów IP", () => {
   assert.deepEqual(previewNormalizeAddress("test.danaco-group.pl/a?x=1#h"), { ok: true, url: "https://test.danaco-group.pl/a?x=1" });
   assert.equal(previewNormalizeAddress("http://www.danaco-group.pl").url, "https://www.danaco-group.pl/");
   assert.equal(previewNormalizeAddress("  https://Test.Danaco-Group.pl  ").url, "https://test.danaco-group.pl/");
-  for (const zly of ["", "   ", "ftp://x.example.pl/", "javascript:alert(1)", "https://u:p@x.example.pl/", "https://x.example.pl:8443/", "https://127.0.0.1/", "https://localhost/", "https://x y.pl/", "https://" + "a".repeat(2100) + ".pl", "file:///etc/passwd", "https://[::1]/", null, 5]) {
-    assert.equal(previewNormalizeAddress(zly).ok, false, String(zly).slice(0, 30));
-    assert.ok(previewNormalizeAddress(zly).error);
+  for (const bad of ["", "   ", "ftp://x.example.pl/", "javascript:alert(1)", "https://u:p@x.example.pl/", "https://x.example.pl:8443/", "https://127.0.0.1/", "https://localhost/", "https://x y.pl/", "https://" + "a".repeat(2100) + ".pl", "file:///etc/passwd", "https://[::1]/", null, 5]) {
+    assert.equal(previewNormalizeAddress(bad).ok, false, String(bad).slice(0, 30));
+    assert.ok(previewNormalizeAddress(bad).error);
   }
 });
 
-test("drzewo: produkcja, przedsionek i kandydaci z powodem braku adresu, pozostałe witryny osobno", () => {
+test("drzewo: produkcja, staging i kandydaci z powodem braku adresu, pozostałe witryny osobno", () => {
   const tree = previewTree(TARGETS, "");
   assert.equal(tree.groups.length, 2);
   const group = tree.groups[0];
   assert.equal(group.production.url, "https://www.danaco-group.pl/");
   assert.equal(group.staging.host, "test.danaco-group.pl");
-  assert.deepEqual(group.candidates.map((c) => [c.id, c.state, c.available]), [["r2", "w-przedsionku", true], ["r3", "kandydat", false], ["r0", "nieudany", false]]);
-  assert.match(group.candidates[1].reason, /nie jest teraz w przedsionku/);
+  assert.equal(group.stagingListed, false, "kandydat na stagingu ma ten sam adres, więc staging nie jest osobną pozycją");
+  assert.equal(previewTree({ projects: [{ project: "p", production: null, staging: null, staging_url: "https://t.example.pl/", releases: [] }] }, "").groups[0].stagingListed, true);
+  assert.deepEqual(group.candidates.map((c) => [c.id, c.state, c.available]), [["r2", "staging", true], ["r3", "candidate", false], ["r0", "failed", false]]);
+  assert.match(group.candidates[1].reason, /nie jest teraz na stagingu/);
   assert.match(group.candidates[2].reason, /nie przeszło testu/);
+  assert.equal(group.candidates[0].stateLabel, "Na stagingu");
   assert.equal(group.candidates[0].version, "bbbb2222");
   assert.equal(tree.groups[1].withoutRegistry, true);
   assert.equal(tree.groups[1].staging.note, "Część strony wymaga hasła.");
@@ -56,7 +59,7 @@ test("drzewo: filtr po nazwie projektu, wersji i hoście; puste dane nie psują 
   assert.deepEqual(previewTree(TARGETS, "test-app").groups.map((g) => g.id), ["danaco-nexus-1.0-nexus"]);
   assert.deepEqual(previewTree(TARGETS, "hp.").others.map((o) => o.host), ["hp.danaco-group.pl"]);
   assert.equal(previewTree(TARGETS, "nic-takiego").total, 0);
-  for (const dane of [null, undefined, {}, { projekty: "x", inne_witryny: 5 }]) assert.equal(previewTree(dane, "").total, 0);
+  for (const data of [null, undefined, {}, { projects: "x", other_sites: 5 }]) assert.equal(previewTree(data, "").total, 0);
 });
 
 test("wybór z adresu strony: url, projekt, kandydat", () => {
@@ -71,7 +74,7 @@ test("wybór z adresu strony: url, projekt, kandydat", () => {
   assert.equal(previewSelectionFromParams(tree, { projekt: "danaco-group", kandydat: "bbbb2222" }).right.url, "https://test.danaco-group.pl/");
   const noAddress = previewSelectionFromParams(tree, { projekt: "danaco-group", kandydat: "r3" });
   assert.equal(noAddress.right, null);
-  assert.match(noAddress.error, /nie jest teraz w przedsionku/);
+  assert.match(noAddress.error, /nie jest teraz na stagingu/);
   assert.match(previewSelectionFromParams(tree, { projekt: "danaco-group", kandydat: "zly" }).error, /Nie ma takiego kandydata/);
   assert.match(previewSelectionFromParams(tree, { projekt: "nie-ma" }).error, /Nie ma takiego projektu/);
   assert.deepEqual(previewSelectionFromParams(tree, {}), { left: null, right: null });
@@ -98,7 +101,7 @@ test("historia paska: bez powtórzeń z rzędu, limit, odczyt odporny na śmieci
   assert.equal(list.length, PREVIEW_HISTORY_MAX);
   assert.equal(list[list.length - 1], "https://h49.example.pl/");
   assert.deepEqual(previewHistoryLoad(JSON.stringify(["https://a.example.pl/", 5, "javascript:x", "https://127.0.0.1/"])), ["https://a.example.pl/"]);
-  for (const zle of ["", "nie json", "{}", "null"]) assert.deepEqual(previewHistoryLoad(zle), []);
+  for (const bad of ["", "nie json", "{}", "null"]) assert.deepEqual(previewHistoryLoad(bad), []);
 });
 
 test("kod odpowiedzi, czas i rozmiar", () => {
@@ -132,19 +135,19 @@ test("szerokości urządzeń, zrzut 400/1366 i skala", () => {
   assert.ok(previewScale(10, 1366) >= 0.1);
 });
 
-test("bilet i adres ramki: ważność, ping, składanie adresu", () => {
+test("bilet i ścieżka ramki: ważność, ping, składanie adresu", () => {
   const now = 1_000_000;
   assert.equal(previewTicketFresh({ expiresAt: now + 61_000 }, now), true);
   assert.equal(previewTicketFresh({ expiresAt: now + 59_000 }, now), false);
   assert.equal(previewTicketFresh(null, now), false);
   assert.equal(previewTicketFresh({ expiresAt: "x" }, now), false);
-  const frame = "/api/przegladarka/ramka/abc.def/strona?q=1";
+  const frame = "/api/preview-browser/frame/abc.def/strona?q=1";
   assert.equal(previewFrameSrc("https://d.example.pl", frame, 3), "https://d.example.pl" + frame + "&_dpb=3");
-  assert.equal(previewFrameSrc("", "/api/przegladarka/ramka/abc.def/", 0), "/api/przegladarka/ramka/abc.def/");
+  assert.equal(previewFrameSrc("", "/api/preview-browser/frame/abc.def/", 0), "/api/preview-browser/frame/abc.def/");
   assert.equal(previewFrameSrc("https://d.example.pl", "https://obcy.example.org/", 1), null);
   assert.equal(previewFrameSrc("https://d.example.pl", "/api/stan", 1), null);
-  assert.equal(previewPingAddress(frame), "/api/przegladarka/ramka/abc.def/__dpb/ping");
-  assert.equal(previewPingAddress("/api/stan"), null);
+  assert.equal(previewPingPath(frame), "/api/preview-browser/frame/abc.def/__dpb/ping");
+  assert.equal(previewPingPath("/api/stan"), null);
 });
 
 test("ramka zablokowana nagłówkiem dołożonym przed Diagnostic", () => {
@@ -158,13 +161,13 @@ test("ramka zablokowana nagłówkiem dołożonym przed Diagnostic", () => {
 });
 
 test("komunikaty z ramki: tylko znane typy, wartości w granicach", () => {
-  assert.deepEqual(previewFrameMessage({ danacoPrzegladarka: 1, typ: "przewin", ulamek: 0.5 }), { type: "scroll", fraction: 0.5 });
-  assert.equal(previewFrameMessage({ danacoPrzegladarka: 1, typ: "przewin", ulamek: 7 }).fraction, 1);
-  assert.equal(previewFrameMessage({ danacoPrzegladarka: 1, typ: "przewin", ulamek: "x" }), null);
-  assert.deepEqual(previewFrameMessage({ danacoPrzegladarka: 1, typ: "gotowy", adres: "/a/b?x=1", tytul: "T" }), { type: "ready", path: "/a/b?x=1", title: "T" });
-  assert.equal(previewFrameMessage({ danacoPrzegladarka: 1, typ: "gotowy", adres: "//obcy.example.org/", tytul: 5 }).path, "//obcy.example.org/");
-  assert.equal(previewFrameMessage({ danacoPrzegladarka: 1, typ: "gotowy", adres: "javascript:1" }).path, null);
-  for (const zle of [null, 5, "x", {}, { typ: "przewin", ulamek: 1 }, { danacoPrzegladarka: 2, typ: "przewin", ulamek: 1 }, { danacoPrzegladarka: 1, typ: "inny" }]) assert.equal(previewFrameMessage(zle), null);
+  assert.deepEqual(previewFrameMessage({ danacoPreviewBrowser: 1, type: "scroll", fraction: 0.5 }), { type: "scroll", fraction: 0.5 });
+  assert.equal(previewFrameMessage({ danacoPreviewBrowser: 1, type: "scroll", fraction: 7 }).fraction, 1);
+  assert.equal(previewFrameMessage({ danacoPreviewBrowser: 1, type: "scroll", fraction: "x" }), null);
+  assert.deepEqual(previewFrameMessage({ danacoPreviewBrowser: 1, type: "ready", path: "/a/b?x=1", title: "T" }), { type: "ready", path: "/a/b?x=1", title: "T" });
+  assert.equal(previewFrameMessage({ danacoPreviewBrowser: 1, type: "ready", path: "//obcy.example.org/", title: 5 }).path, "//obcy.example.org/");
+  assert.equal(previewFrameMessage({ danacoPreviewBrowser: 1, type: "ready", path: "javascript:1" }).path, null);
+  for (const bad of [null, 5, "x", {}, { type: "scroll", fraction: 1 }, { danacoPreviewBrowser: 2, type: "scroll", fraction: 1 }, { danacoPreviewBrowser: 1, type: "inny" }]) assert.equal(previewFrameMessage(bad), null);
 });
 
 test("adres po nawigacji w ramce zostaje na tym samym hoście", () => {
@@ -181,20 +184,20 @@ function fakeTransport(responses) {
 test("klient API: ścieżki, treści żądań i mapowanie błędów", async () => {
   const ok = (data) => ({ network: true, timeout: false, status: 200, data: Object.assign({ ok: true }, data) });
   const t = fakeTransport({
-    "/api/przegladarka/cele": ok({ projekty: [] }), "/api/przegladarka/bilet": ok({ bilet: "b", adres_ramki: "/api/przegladarka/ramka/b/" }), "/api/przegladarka/sonda": ok({ kod: 200 }),
-    "/api/przegladarka/zrzut": { network: true, timeout: false, status: 409, data: { ok: false, kod: "cel-niedozwolony", komunikat: "x" } },
+    "/api/preview-browser/targets": ok({ projects: [] }), "/api/preview-browser/ticket": ok({ ticket: "b", frame_path: "/api/preview-browser/frame/b/" }), "/api/preview-browser/probe": ok({ status: 200 }),
+    "/api/preview-browser/screenshot": { network: true, timeout: false, status: 409, data: { ok: false, kod: "cel-niedozwolony", komunikat: "x" } },
   });
   const client = previewApiClient(t);
-  assert.deepEqual(await client.targets(), { ok: true, data: { ok: true, projekty: [] } });
-  assert.equal((await client.ticket("https://a.example.pl/")).data.bilet, "b");
-  assert.equal((await client.probe("https://a.example.pl/")).data.kod, 200);
+  assert.deepEqual(await client.targets(), { ok: true, data: { ok: true, projects: [] } });
+  assert.equal((await client.ticket("https://a.example.pl/")).data.ticket, "b");
+  assert.equal((await client.probe("https://a.example.pl/")).data.status, 200);
   const shot = await client.screenshot("https://a.example.pl/", 400);
   assert.equal(shot.ok, false);
   assert.equal(shot.error.code, "cel-niedozwolony");
-  assert.match(shot.error.text, /lista adresów Danaco|liście adresów Danaco/);
+  assert.match(shot.error.text, /liście adresów Danaco/);
   assert.deepEqual(t.calls.map((c) => [c.method, c.path, c.body]), [
-    ["GET", "/api/przegladarka/cele", undefined], ["POST", "/api/przegladarka/bilet", { adres: "https://a.example.pl/" }], ["POST", "/api/przegladarka/sonda", { adres: "https://a.example.pl/" }],
-    ["POST", "/api/przegladarka/zrzut", { adres: "https://a.example.pl/", szerokosc: 400 }],
+    ["GET", "/api/preview-browser/targets", undefined], ["POST", "/api/preview-browser/ticket", { url: "https://a.example.pl/" }], ["POST", "/api/preview-browser/probe", { url: "https://a.example.pl/" }],
+    ["POST", "/api/preview-browser/screenshot", { url: "https://a.example.pl/", width: 400 }],
   ]);
 });
 

@@ -1,11 +1,11 @@
-"""Przeglądarka: rozpoznanie realnych adresów produkcji i przedsionka (staging) projektów oraz ich kandydatów.
+"""Przeglądarka: rozpoznanie realnych adresów produkcji i stagingu projektów oraz ich kandydatów.
 
 Źródła (tylko odczyt):
 - Caddy (`caddy_odczyt`): witryny serwera z Caddyfile i importów; witryny drugiego serwera z drzewa konfiguracji w `danaco-server-config`
   (Caddy na obu serwerach czyta konfigurację z repozytorium). Projekt i środowisko witryny wynikają ze ścieżki dziennika dostępu
   (`logs/<projekt>/[<podprojekt>/]<production|staging>/caddy/…`) albo z `root` (`…/danaco-projects/<projekt>/environments/<środowisko>/…`);
-  `previews.*` to przedsionek statycznych podglądów wydań.
-- Projekty (`/<serwer>/danaco-projects/<projekt>/environments`): bieżące wydanie produkcji i przedsionka (dowiązanie `current`), wydania w
+  `previews.*` to witryna statycznych podglądów wydań.
+- Projekty (`/<serwer>/danaco-projects/<projekt>/environments`): bieżące wydanie produkcji i stagingu (dowiązanie `current`), wydania w
   `environments/staging/releases`, rejestry `environments/rollback/releases.tsv` (komponenty: `rollback/<komponent>/releases.tsv`)
   oraz rejestr wydań Diagnostic (`releases/rollback/wydania.json`).
 
@@ -27,434 +27,435 @@ from urllib.parse import urlsplit
 
 from . import caddy_odczyt
 
-SERWER_GLOWNY = "danaco-server"
-CADDYFILE_DOMYSLNY = Path("/etc/caddy/Caddyfile")
-WITRYNY_NEXUSA_WZORZEC = "/danaco-server/danaco-services/danaco-runtime/danaco-server-config/services/caddy/nexus/sites/*.caddy"
-KATALOG_PODGLADOW = Path("/danaco-server/danaco-users/danaco-official/danaco-official/previews")
-HOST_PODGLADOW = "previews.danaco-group.pl"
-# Zmienna skrótu hasła w Caddy → nazwa poświadczenia, które zna backend (wartość czyta wyłącznie `preview_browser_proxy`).
-POSWIADCZENIA_ZMIENNE = {"DANACO_CADDY_PREVIEWS_HASH": "previews"}
-WZOR_LOGU = re.compile(r"/logs/(?P<projekt>[a-z0-9][a-z0-9.-]*)/(?:(?P<podprojekt>[a-z0-9][a-z0-9.-]*)/)?(?P<srodowisko>production|staging)/caddy/")
-WZOR_ROOT = re.compile(r"/danaco-projects/(?P<projekt>[a-z0-9][a-z0-9.-]*)/environments/(?P<srodowisko>production|staging)(?:/|$)")
-WZOR_ZMIENNEJ = re.compile(r"\{\$([A-Z0-9_]+)")
-WZOR_HOSTA = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$")
-WZOR_ID_PROJEKTU = re.compile(r"^[a-z0-9][a-z0-9.-]{0,79}$")
-WZOR_ID_WYDANIA = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
-LIMIT_KANDYDATOW = 12
-PAMIEC_PODRECZNA_S = 30.0
+MAIN_SERVER = "danaco-server"
+DEFAULT_CADDYFILE = Path("/etc/caddy/Caddyfile")
+PEER_SITES_GLOB = "/danaco-server/danaco-services/danaco-runtime/danaco-server-config/services/caddy/nexus/sites/*.caddy"
+PREVIEWS_DIR = Path("/danaco-server/danaco-users/danaco-official/danaco-official/previews")
+PREVIEWS_HOST = "previews.danaco-group.pl"
+# Zmienna skrótu hasła w Caddy → nazwa poświadczenia, które zna backend (wartość czyta wyłącznie `preview_browser_routes`).
+CREDENTIAL_VARIABLES = {"DANACO_CADDY_PREVIEWS_HASH": "previews"}
+LOG_PATTERN = re.compile(r"/logs/(?P<project>[a-z0-9][a-z0-9.-]*)/(?:(?P<subproject>[a-z0-9][a-z0-9.-]*)/)?(?P<environment>production|staging)/caddy/")
+ROOT_PATTERN = re.compile(r"/danaco-projects/(?P<project>[a-z0-9][a-z0-9.-]*)/environments/(?P<environment>production|staging)(?:/|$)")
+VARIABLE_PATTERN = re.compile(r"\{\$([A-Z0-9_]+)")
+HOST_PATTERN = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$")
+PROJECT_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9.-]{0,79}$")
+RELEASE_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+RELEASES_LIMIT = 12
+CACHE_SECONDS = 30.0
+SERVICE_PREFIXES = ("cloud.", "office.", "admin.", "login.", "mcp.", "mail.", "api.", "autoconfig.", "autodiscover.", "mta-sts.", "pobierz.", "hub.")
 
 
 @dataclass
-class Witryna:
+class Site:
     host: str
-    serwer: str
-    projekt: str | None
-    srodowisko: str  # production | staging | previews | inne
-    uwierzytelnienie: str  # brak | basic | czesciowe
-    poswiadczenie: str | None  # nazwa poświadczenia znanego backendowi (np. "previews") albo None
-    cel: str  # proxy | pliki | przekierowanie | odpowiedz | inne
-    plik: str
-    aliasy: list[str] = field(default_factory=list)
+    server: str
+    project: str | None
+    environment: str  # production | staging | previews | other
+    auth: str  # none | basic | partial
+    credential: str | None  # nazwa poświadczenia znanego backendowi (np. "previews") albo None
+    target: str  # proxy | files | redirect | respond | other
+    file: str
+    aliases: list[str] = field(default_factory=list)
 
     @property
-    def adres(self) -> str:
+    def url(self) -> str:
         return f"https://{self.host}/"
 
-    def jako_dane(self) -> dict[str, Any]:
-        return {
-            "host": self.host, "adres": self.adres, "serwer": self.serwer, "projekt": self.projekt, "srodowisko": self.srodowisko,
-            "uwierzytelnienie": self.uwierzytelnienie, "poswiadczenie_znane": self.poswiadczenie is not None, "cel": self.cel, "plik": self.plik,
-        }
+    def as_data(self) -> dict[str, Any]:
+        return {"host": self.host, "url": self.url, "server": self.server, "project": self.project, "environment": self.environment, "auth": self.auth,
+                "credential_known": self.credential is not None, "target": self.target, "file": self.file}
 
 
-def host_z_adresu_witryny(adres: str) -> str | None:
+def site_host(address: str) -> str | None:
     """Nazwa hosta z adresu witryny Caddy, gdy to zwykła domena na domyślnym porcie HTTPS; adresy http://, porty, IP, wildcardy i lokalne → None."""
-    tekst = adres.strip()
-    if not tekst or tekst.startswith(("http://", ":", "{", "(", "@", "/")) or "*" in tekst:
+    text = address.strip()
+    if not text or text.startswith(("http://", ":", "{", "(", "@", "/")) or "*" in text:
         return None
-    tekst = tekst.removeprefix("https://").partition("/")[0]
-    host, _, port = tekst.partition(":")
+    text = text.removeprefix("https://").partition("/")[0]
+    host, _, port = text.partition(":")
     host = host.lower()
     if port and port != "443":
         return None
-    if not WZOR_HOSTA.match(host) or host.endswith(".local") or host == "localhost":
+    if not HOST_PATTERN.match(host) or host.endswith(".local") or host == "localhost":
         return None
     return host
 
 
-def _nazwy_dyrektyw(dyrektywy: list[caddy_odczyt.Dyrektywa]) -> list[str]:
-    return [d.nazwa for d in dyrektywy]
-
-
-def _sciezki_dziennika(dyrektywy: list[caddy_odczyt.Dyrektywa]) -> list[str]:
-    wynik: list[str] = []
-    for d in dyrektywy:
+def _log_paths(directives: list[caddy_odczyt.Dyrektywa]) -> list[str]:
+    result: list[str] = []
+    for d in directives:
         if d.nazwa == "log" and d.podrzedne:
-            for w in d.podrzedne:
-                if w.nazwa == "output" and len(w.argumenty) >= 2 and w.argumenty[0] == "file":
-                    wynik.append(w.argumenty[1])
+            for inner in d.podrzedne:
+                if inner.nazwa == "output" and len(inner.argumenty) >= 2 and inner.argumenty[0] == "file":
+                    result.append(inner.argumenty[1])
         elif d.nazwa in ("handle", "handle_path", "route") and d.podrzedne:
-            wynik.extend(_sciezki_dziennika(d.podrzedne))
-    return wynik
+            result.extend(_log_paths(d.podrzedne))
+    return result
 
 
-def _sciezki_root(dyrektywy: list[caddy_odczyt.Dyrektywa]) -> list[str]:
-    wynik: list[str] = []
-    for d in dyrektywy:
+def _root_paths(directives: list[caddy_odczyt.Dyrektywa]) -> list[str]:
+    result: list[str] = []
+    for d in directives:
         if d.nazwa == "root" and d.argumenty:
-            wynik.append(d.argumenty[-1])
+            result.append(d.argumenty[-1])
         elif d.podrzedne:
-            wynik.extend(_sciezki_root(d.podrzedne))
-    return wynik
+            result.extend(_root_paths(d.podrzedne))
+    return result
 
 
-def _uwierzytelnienie(dyrektywy: list[caddy_odczyt.Dyrektywa]) -> tuple[str, str | None]:
-    """(brak | basic | czesciowe, nazwa znanego poświadczenia): `basic_auth` bez dopasowania na poziomie witryny to pełne, z `@dopasowaniem` albo
-    w `handle` — częściowe; zmienna skrótu z `POSWIADCZENIA_ZMIENNE` wskazuje poświadczenie, które zna backend."""
-    najlepsze, poswiadczenie = "brak", None
-    for d in dyrektywy:
+def _auth(directives: list[caddy_odczyt.Dyrektywa]) -> tuple[str, str | None]:
+    """(none | basic | partial, nazwa znanego poświadczenia): `basic_auth` bez dopasowania na poziomie witryny to pełne, z `@dopasowaniem` albo
+    w `handle` — częściowe; zmienna skrótu z `CREDENTIAL_VARIABLES` wskazuje poświadczenie, które zna backend."""
+    best, credential = "none", None
+    for d in directives:
         if d.nazwa in ("basic_auth", "basicauth"):
-            pelne = not (d.argumenty and d.argumenty[0].startswith("@"))
-            zmienne = [m for wiersz in (d.podrzedne or []) for token in [wiersz.nazwa, *wiersz.argumenty] for m in WZOR_ZMIENNEJ.findall(token)]
-            znane = next((POSWIADCZENIA_ZMIENNE[z] for z in zmienne if z in POSWIADCZENIA_ZMIENNE), None)
-            if pelne:
-                return "basic", znane
-            najlepsze, poswiadczenie = "czesciowe", znane or poswiadczenie
+            full = not (d.argumenty and d.argumenty[0].startswith("@"))
+            variables = [m for line in (d.podrzedne or []) for token in [line.nazwa, *line.argumenty] for m in VARIABLE_PATTERN.findall(token)]
+            known = next((CREDENTIAL_VARIABLES[v] for v in variables if v in CREDENTIAL_VARIABLES), None)
+            if full:
+                return "basic", known
+            best, credential = "partial", known or credential
         elif d.nazwa in ("handle", "handle_path", "route") and d.podrzedne:
-            wewnetrzne, znane = _uwierzytelnienie(d.podrzedne)
-            if wewnetrzne != "brak" and najlepsze == "brak":
-                najlepsze, poswiadczenie = "czesciowe", znane
-    return najlepsze, poswiadczenie
+            inner, known = _auth(d.podrzedne)
+            if inner != "none" and best == "none":
+                best, credential = "partial", known
+    return best, credential
 
 
-def _cel(nazwy: list[str]) -> str:
-    for nazwa, opis in (("reverse_proxy", "proxy"), ("file_server", "pliki"), ("redir", "przekierowanie"), ("respond", "odpowiedz")):
-        if nazwa in nazwy:
-            return opis
-    return "inne"
+def _target(names: list[str]) -> str:
+    for name, label in (("reverse_proxy", "proxy"), ("file_server", "files"), ("redir", "redirect"), ("respond", "respond")):
+        if name in names:
+            return label
+    return "other"
 
 
-def _projekt_i_srodowisko(host: str, dyrektywy: list[caddy_odczyt.Dyrektywa]) -> tuple[str | None, str]:
-    for sciezka in _sciezki_dziennika(dyrektywy):
-        m = WZOR_LOGU.search(sciezka)
+def _project_and_environment(host: str, directives: list[caddy_odczyt.Dyrektywa]) -> tuple[str | None, str]:
+    for path in _log_paths(directives):
+        m = LOG_PATTERN.search(path)
         if m:
-            projekt = m.group("projekt") if m.group("podprojekt") is None else f"{m.group('projekt')}-{m.group('podprojekt')}"
-            return projekt, m.group("srodowisko")
-    for sciezka in _sciezki_root(dyrektywy):
-        m = WZOR_ROOT.search(sciezka)
+            project = m.group("project") if m.group("subproject") is None else f"{m.group('project')}-{m.group('subproject')}"
+            return project, m.group("environment")
+    for path in _root_paths(directives):
+        m = ROOT_PATTERN.search(path)
         if m:
-            return m.group("projekt"), m.group("srodowisko")
+            return m.group("project"), m.group("environment")
     if host.startswith("previews."):
         return None, "previews"
     if host.startswith(("test.", "test-", "www.test.", "staging.")):
         return None, "staging"
-    return None, "inne"
+    return None, "other"
 
 
-def witryny_z_konfiguracji(konfiguracja: caddy_odczyt.Konfiguracja, serwer: str) -> list[Witryna]:
+def sites_from_config(config: caddy_odczyt.Konfiguracja, server: str) -> list[Site]:
     """Witryny (po jednej na host) z odczytanej konfiguracji Caddy; ta sama domena w kilku blokach daje jeden wpis z najbogatszymi danymi."""
-    wynik: dict[str, Witryna] = {}
-    for blok in konfiguracja.witryny:
-        hosty = [h for h in (host_z_adresu_witryny(a) for a in blok.adresy) if h]
-        if not hosty:
+    result: dict[str, Site] = {}
+    for block in config.witryny:
+        hosts = [h for h in (site_host(a) for a in block.adresy) if h]
+        if not hosts:
             continue
-        dyrektywy = caddy_odczyt.dyrektywy_pierwszego_poziomu(blok.dyrektywy, konfiguracja.fragmenty)
-        uwierzytelnienie, poswiadczenie = _uwierzytelnienie(dyrektywy)
-        cel = _cel(_nazwy_dyrektyw(dyrektywy))
-        for host in hosty:
-            projekt, srodowisko = _projekt_i_srodowisko(host, dyrektywy)
-            wpis = Witryna(host, serwer, projekt, srodowisko, uwierzytelnienie, poswiadczenie, cel, Path(blok.plik).name, [h for h in hosty if h != host])
-            stary = wynik.get(host)
-            if stary is None or (stary.cel in ("przekierowanie", "odpowiedz", "inne") and cel in ("proxy", "pliki")):
-                wynik[host] = wpis
-    return sorted(wynik.values(), key=lambda w: (w.projekt or "~", {"production": 0, "staging": 1, "previews": 2}.get(w.srodowisko, 3), w.host))
+        directives = caddy_odczyt.dyrektywy_pierwszego_poziomu(block.dyrektywy, config.fragmenty)
+        auth, credential = _auth(directives)
+        target = _target([d.nazwa for d in directives])
+        for host in hosts:
+            project, environment = _project_and_environment(host, directives)
+            entry = Site(host, server, project, environment, auth, credential, target, Path(block.plik).name, [h for h in hosts if h != host])
+            old = result.get(host)
+            if old is None or (old.target in ("redirect", "respond", "other") and target in ("proxy", "files")):
+                result[host] = entry
+    return sorted(result.values(), key=lambda s: (s.project or "~", {"production": 0, "staging": 1, "previews": 2}.get(s.environment, 3), s.host))
 
 
-def wczytaj_witryny(serwer: str, pliki: list[Path]) -> tuple[list[Witryna], list[str]]:
-    konfiguracja = caddy_odczyt.wczytaj(pliki)
-    return witryny_z_konfiguracji(konfiguracja, serwer), list(konfiguracja.bledy)
+def load_sites(server: str, files: list[Path]) -> tuple[list[Site], list[str]]:
+    config = caddy_odczyt.wczytaj(files)
+    return sites_from_config(config, server), list(config.bledy)
 
 
-def witryny_drugiego_serwera(serwer: str = "danaco-nexus", wzorzec: str = WITRYNY_NEXUSA_WZORZEC) -> tuple[list[Witryna], list[str]]:
+def peer_sites(server: str = "danaco-nexus", pattern: str = PEER_SITES_GLOB) -> tuple[list[Site], list[str]]:
     """Witryny drugiego serwera z drzewa konfiguracji w repozytorium (odczyt z tego serwera); pusta lista, gdy drzewa nie ma."""
-    pliki = [Path(p) for p in sorted(glob.glob(wzorzec))]
-    if not pliki:
-        return [], [f"brak plików konfiguracji Caddy serwera {serwer} ({wzorzec})"]
-    return wczytaj_witryny(serwer, pliki)
+    files = [Path(p) for p in sorted(glob.glob(pattern))]
+    if not files:
+        return [], [f"brak plików konfiguracji Caddy serwera {server} ({pattern})"]
+    return load_sites(server, files)
 
 
 # --- projekty i kandydaci -------------------------------------------------------------------------------------------
 
-def _czytaj_json(sciezka: Path) -> Any:
+def _read_json(path: Path) -> Any:
     try:
-        return json.loads(sciezka.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
 
-def _nazwa_wydania_z_dowiazania(sciezka: Path) -> str | None:
+def _release_from_link(path: Path) -> str | None:
     try:
-        cel = os.readlink(sciezka)
+        target = os.readlink(path)
     except OSError:
         return None
-    nazwa = Path(cel).name
-    return nazwa if WZOR_ID_WYDANIA.match(nazwa) else None
+    name = Path(target).name
+    return name if RELEASE_ID_PATTERN.match(name) else None
 
 
-def _wiersze_tsv(sciezka: Path) -> list[dict[str, str]]:
+def _tsv_rows(path: Path) -> list[dict[str, str]]:
     try:
-        tekst = sciezka.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return []
-    wynik = []
-    for wiersz in tekst.splitlines():
-        if not wiersz or wiersz.startswith("#"):
+    rows = []
+    for line in text.splitlines():
+        if not line or line.startswith("#"):
             continue
-        pola = wiersz.split("\t")
-        if len(pola) >= 5:
-            wynik.append({"czas": pola[0], "etap": pola[1], "wydanie": pola[2], "commit": pola[3], "wynik": pola[4], "poprzednie": pola[5] if len(pola) > 5 else "-"})
-    return wynik
+        fields = line.split("\t")
+        if len(fields) >= 5:
+            rows.append({"time": fields[0], "stage": fields[1], "release": fields[2], "commit": fields[3], "result": fields[4]})
+    return rows
 
 
-def _data_katalogu(sciezka: Path) -> str | None:
+def _directory_date(path: Path) -> str | None:
     try:
-        return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(sciezka.stat().st_mtime))
+        return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(path.stat().st_mtime))
     except OSError:
         return None
 
 
-def _wydania_z_rejestru(wiersze: list[dict[str, str]]) -> dict[str, dict[str, Any]]:
-    wydania: dict[str, dict[str, Any]] = {}
-    for w in wiersze:
-        wpis = wydania.setdefault(w["wydanie"], {"id": w["wydanie"], "commit": w["commit"], "przedsionek_czas": None, "przedsionek_wynik": None, "produkcja_czas": None, "produkcja_wynik": None})
-        if w["etap"] == "staging":
-            wpis["przedsionek_czas"], wpis["przedsionek_wynik"] = w["czas"], w["wynik"]
-        elif w["etap"] == "production":
-            wpis["produkcja_czas"], wpis["produkcja_wynik"] = w["czas"], w["wynik"]
-    return wydania
+def _new_release(release_id: str, commit: str = "-") -> dict[str, Any]:
+    return {"id": release_id, "commit": commit, "staging_time": None, "staging_result": None, "production_time": None, "production_result": None}
 
 
-def _wydania_z_wydania_json(wpisy: Any) -> dict[str, dict[str, Any]]:
-    wydania: dict[str, dict[str, Any]] = {}
-    for w in wpisy if isinstance(wpisy, list) else []:
-        if not isinstance(w, dict) or not isinstance(w.get("wersja"), str) or not WZOR_ID_WYDANIA.match(w["wersja"]):
+def _releases_from_registry(rows: list[dict[str, str]]) -> dict[str, dict[str, Any]]:
+    releases: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        entry = releases.setdefault(row["release"], _new_release(row["release"], row["commit"]))
+        if row["stage"] == "staging":
+            entry["staging_time"], entry["staging_result"] = row["time"], row["result"]
+        elif row["stage"] == "production":
+            entry["production_time"], entry["production_result"] = row["time"], row["result"]
+    return releases
+
+
+def _releases_from_json(entries: Any) -> dict[str, dict[str, Any]]:
+    releases: dict[str, dict[str, Any]] = {}
+    for item in entries if isinstance(entries, list) else []:
+        if not isinstance(item, dict) or not isinstance(item.get("wersja"), str) or not RELEASE_ID_PATTERN.match(item["wersja"]):
             continue
-        wpis = wydania.setdefault(w["wersja"], {"id": w["wersja"], "commit": w.get("commit") or "-", "przedsionek_czas": None, "przedsionek_wynik": None, "produkcja_czas": None, "produkcja_wynik": None})
-        if w.get("czas"):
-            wpis["przedsionek_czas"], wpis["przedsionek_wynik"] = w["czas"], "ok" if w.get("gotowa") or w.get("test") == "ok" else ("blad" if w.get("test") == "nieudany" else w.get("test"))
-        if w.get("produkcja_od"):
-            wpis["produkcja_czas"], wpis["produkcja_wynik"] = w["produkcja_od"], "ok"
-            wpis["produkcja_do"] = w.get("produkcja_do")
-            wpis.setdefault("przedsionek_wynik", w.get("test"))
-    return wydania
+        entry = releases.setdefault(item["wersja"], _new_release(item["wersja"], item.get("commit") or "-"))
+        if item.get("czas"):
+            entry["staging_time"] = item["czas"]
+            entry["staging_result"] = "ok" if item.get("gotowa") or item.get("test") == "ok" else ("blad" if item.get("test") == "nieudany" else item.get("test"))
+        if item.get("produkcja_od"):
+            entry["production_time"], entry["production_result"] = item["produkcja_od"], "ok"
+            if entry["staging_result"] is None:
+                entry["staging_result"] = item.get("test")
+    return releases
 
 
-def _stan_wydania(wpis: dict[str, Any], produkcja: str | None, przedsionek: str | None) -> str:
-    if wpis["id"] == produkcja:
-        return "na-produkcji"
-    if wpis["id"] == przedsionek:
-        return "w-przedsionku"
-    if wpis.get("przedsionek_wynik") in ("blad", "nieudany"):
-        return "nieudany"
-    if wpis.get("produkcja_czas") and wpis.get("produkcja_wynik") == "ok":
-        return "wydany"
-    return "kandydat"
+def _release_state(entry: dict[str, Any], production: str | None, staging: str | None) -> str:
+    if entry["id"] == production:
+        return "production"
+    if entry["id"] == staging:
+        return "staging"
+    if entry.get("staging_result") in ("blad", "nieudany"):
+        return "failed"
+    if entry.get("production_time") and entry.get("production_result") == "ok":
+        return "released"
+    return "candidate"
 
 
-def komponent_projektu(korzen_projektu: Path, projekt: str, komponent: str | None) -> dict[str, Any] | None:
-    """Wydania jednego projektu (albo komponentu projektu z osobnym rejestrem): bieżące na produkcji i w przedsionku oraz lista kandydatów."""
-    srodowiska = korzen_projektu / "environments"
-    if not srodowiska.is_dir():
+def project_component(project_root: Path, project: str, component: str | None) -> dict[str, Any] | None:
+    """Wydania jednego projektu (albo komponentu projektu z osobnym rejestrem): bieżące na produkcji i na stagingu oraz lista kandydatów."""
+    environments = project_root / "environments"
+    if not environments.is_dir():
         return None
-    rejestr = srodowiska / "rollback" / ((komponent + "/") if komponent else "") / "releases.tsv"
-    wydania = _wydania_z_rejestru(_wiersze_tsv(rejestr))
-    plik_json = srodowiska / "production" / "releases" / "rollback" / "wydania.json"
-    if not wydania and plik_json.is_file():
-        wydania = _wydania_z_wydania_json(_czytaj_json(plik_json))
-    baza = lambda env: srodowiska / env / (komponent if komponent else "")  # noqa: E731
-    produkcja = _nazwa_wydania_z_dowiazania(baza("production") / "current")
-    przedsionek = _nazwa_wydania_z_dowiazania(baza("staging") / "current")
-    if produkcja is None and plik_json.is_file():
-        wpisy = _czytaj_json(plik_json)
-        biezace = [w for w in wpisy if isinstance(w, dict) and w.get("produkcja_od") and not w.get("produkcja_do") and isinstance(w.get("wersja"), str)] if isinstance(wpisy, list) else []
-        produkcja = biezace[-1]["wersja"] if biezace else None
-    for katalog in sorted(baza("staging").joinpath("releases").glob("*")) if baza("staging").joinpath("releases").is_dir() else []:
-        if katalog.is_dir() and WZOR_ID_WYDANIA.match(katalog.name):
-            wpis = wydania.setdefault(katalog.name, {"id": katalog.name, "commit": "-", "przedsionek_czas": None, "przedsionek_wynik": None, "produkcja_czas": None, "produkcja_wynik": None})
-            wpis["przedsionek_czas"] = wpis["przedsionek_czas"] or _data_katalogu(katalog)
-    for nazwa in (produkcja, przedsionek):
-        if nazwa and nazwa not in wydania:
-            wydania[nazwa] = {"id": nazwa, "commit": "-", "przedsionek_czas": None, "przedsionek_wynik": None, "produkcja_czas": None, "produkcja_wynik": None}
-    if not wydania:
+    registry = environments / "rollback" / ((component + "/") if component else "") / "releases.tsv"
+    releases = _releases_from_registry(_tsv_rows(registry))
+    json_file = environments / "production" / "releases" / "rollback" / "wydania.json"
+    if not releases and json_file.is_file():
+        releases = _releases_from_json(_read_json(json_file))
+
+    def base(env: str) -> Path:
+        return environments / env / (component if component else "")
+
+    production = _release_from_link(base("production") / "current")
+    staging = _release_from_link(base("staging") / "current")
+    if production is None and json_file.is_file():
+        entries = _read_json(json_file)
+        current = [e for e in entries if isinstance(e, dict) and e.get("produkcja_od") and not e.get("produkcja_do") and isinstance(e.get("wersja"), str)] if isinstance(entries, list) else []
+        production = current[-1]["wersja"] if current else None
+    staging_releases = base("staging") / "releases"
+    for directory in sorted(staging_releases.glob("*")) if staging_releases.is_dir() else []:
+        if directory.is_dir() and RELEASE_ID_PATTERN.match(directory.name):
+            entry = releases.setdefault(directory.name, _new_release(directory.name))
+            entry["staging_time"] = entry["staging_time"] or _directory_date(directory)
+    for name in (production, staging):
+        if name and name not in releases:
+            releases[name] = _new_release(name)
+    if not releases:
         return None
-    lista = []
-    for wpis in wydania.values():
-        stan = _stan_wydania(wpis, produkcja, przedsionek)
-        commit = wpis["commit"] if wpis["commit"] not in ("-", "") else ""
-        lista.append({
-            "id": wpis["id"], "wersja": (commit[:8] if commit else wpis["id"]), "commit": commit or None, "stan": stan,
-            "data": wpis["przedsionek_czas"] or wpis["produkcja_czas"], "produkcja_od": wpis["produkcja_czas"],
+    result = []
+    for entry in releases.values():
+        commit = entry["commit"] if entry["commit"] not in ("-", "") else ""
+        result.append({
+            "id": entry["id"], "version": (commit[:8] if commit else entry["id"]), "commit": commit or None, "state": _release_state(entry, production, staging),
+            "date": entry["staging_time"] or entry["production_time"], "production_since": entry["production_time"],
         })
-    lista.sort(key=lambda w: (w["id"] == produkcja, w["id"] == przedsionek, w["data"] or ""), reverse=True)
-    return {"projekt": f"{projekt}-{komponent}" if komponent else projekt, "komponent": komponent, "produkcja": produkcja, "przedsionek": przedsionek, "wydania": lista[:LIMIT_KANDYDATOW],
-            "liczba_wydan": len(lista)}
+    result.sort(key=lambda r: (r["id"] == production, r["id"] == staging, r["date"] or ""), reverse=True)
+    return {"project": f"{project}-{component}" if component else project, "component": component, "production": production, "staging": staging, "releases": result[:RELEASES_LIMIT],
+            "releases_count": len(result)}
 
 
-def projekty(korzen: Path) -> list[dict[str, Any]]:
-    """Projekty z `<korzen>/<projekt>/environments` wraz z komponentami i ich wydaniami; brak katalogu daje pustą listę."""
-    wynik: list[dict[str, Any]] = []
+def list_projects(root: Path) -> list[dict[str, Any]]:
+    """Projekty z `<root>/<projekt>/environments` wraz z komponentami i ich wydaniami; brak katalogu daje pustą listę."""
+    result: list[dict[str, Any]] = []
     try:
-        katalogi = sorted(p for p in korzen.iterdir() if p.is_dir() and WZOR_ID_PROJEKTU.match(p.name))
+        directories = sorted(p for p in root.iterdir() if p.is_dir() and PROJECT_ID_PATTERN.match(p.name))
     except OSError:
         return []
-    for katalog in katalogi:
-        rollback = katalog / "environments" / "rollback"
-        komponenty = sorted(p.name for p in rollback.iterdir() if p.is_dir() and (p / "releases.tsv").is_file()) if rollback.is_dir() else []
-        wpisy = [komponent_projektu(katalog, katalog.name, k) for k in komponenty] if komponenty else [komponent_projektu(katalog, katalog.name, None)]
-        wynik.extend(w for w in wpisy if w)
-    return wynik
+    for directory in directories:
+        rollback = directory / "environments" / "rollback"
+        components = sorted(p.name for p in rollback.iterdir() if p.is_dir() and (p / "releases.tsv").is_file()) if rollback.is_dir() else []
+        entries = [project_component(directory, directory.name, c) for c in components] if components else [project_component(directory, directory.name, None)]
+        result.extend(e for e in entries if e)
+    return result
 
 
-def _adres_podgladu_statycznego(projekt: str, katalog: Path, host: str = HOST_PODGLADOW) -> str | None:
-    if not WZOR_ID_PROJEKTU.match(projekt):
+def _static_preview_url(project: str, directory: Path, host: str = PREVIEWS_HOST) -> str | None:
+    if not PROJECT_ID_PATTERN.match(project):
         return None
-    return f"https://{host}/{projekt}/" if (katalog / projekt / "index.html").is_file() else None
+    return f"https://{host}/{project}/" if (directory / project / "index.html").is_file() else None
 
 
-PREFIKSY_USLUG = ("cloud.", "office.", "admin.", "login.", "mcp.", "mail.", "api.", "autoconfig.", "autodiscover.", "mta-sts.", "pobierz.", "hub.")
-
-
-def _ocena_hosta(w: Witryna) -> tuple[int, int, int, str]:
+def _site_score(site: Site) -> tuple[int, int, int, str]:
     """Kolejność wyboru głównego adresu projektu: strona (proxy, pliki) przed przekierowaniem, hosty ogólne (www, domena główna) przed usługowymi."""
-    return (0 if w.cel in ("proxy", "pliki") else 1, 1 if w.host.startswith(PREFIKSY_USLUG) else 0, 0 if w.host.startswith("www.") or w.host.count(".") == 1 else 1, w.host)
+    return (0 if site.target in ("proxy", "files") else 1, 1 if site.host.startswith(SERVICE_PREFIXES) else 0, 0 if site.host.startswith("www.") or site.host.count(".") == 1 else 1, site.host)
 
 
-def _hosty_projektu(witryny: list[Witryna], projekt: str, srodowisko: str, komponent: str | None = None) -> list[Witryna]:
+def _project_sites(sites: list[Site], project: str, environment: str, component: str | None = None) -> list[Site]:
     """Witryny środowiska projektu; komponent bez własnych witryn (np. `danaco-e-kancelaria-website`) dziedziczy witryny projektu nadrzędnego."""
-    kandydaci = [projekt]
-    if komponent and projekt.endswith("-" + komponent):
-        kandydaci.append(projekt[: -len(komponent) - 1])
-    for nazwa in kandydaci:
-        znalezione = sorted((w for w in witryny if w.projekt == nazwa and w.srodowisko == srodowisko), key=_ocena_hosta)
-        if znalezione:
-            return znalezione
+    names = [project]
+    if component and project.endswith("-" + component):
+        names.append(project[: -len(component) - 1])
+    for name in names:
+        found = sorted((s for s in sites if s.project == name and s.environment == environment), key=_site_score)
+        if found:
+            return found
     return []
 
 
-def dodaj_adresy(dane_projektow: list[dict[str, Any]], witryny: list[Witryna], katalog_podgladow: Path = KATALOG_PODGLADOW) -> list[dict[str, Any]]:
-    """Dołącza do projektów adresy produkcji i przedsionka (witryny Caddy) oraz adres każdego wydania, które można teraz obejrzeć.
+def add_addresses(projects_data: list[dict[str, Any]], sites: list[Site], previews_dir: Path = PREVIEWS_DIR) -> list[dict[str, Any]]:
+    """Dołącza do projektów adresy produkcji i stagingu (witryny Caddy) oraz adres każdego wydania, które można teraz obejrzeć.
 
-    Adres wydania: na produkcji — produkcja; w przedsionku — witryna przedsionka albo statyczny podgląd wydania (`previews`); pozostałe wydania
-    (kandydaci nieobecni teraz w przedsionku, dawne wydania) nie mają adresu. Projekty widoczne tylko w Caddy (drugi serwer) dostają wpis bez wydań."""
-    wynik = []
-    znane = {p["projekt"] for p in dane_projektow}
-    pelne = list(dane_projektow)
-    for projekt in sorted({w.projekt for w in witryny if w.projekt and w.srodowisko in ("production", "staging")}):
-        if projekt not in znane and not any(projekt.startswith(z + "-") or z.startswith(projekt + "-") for z in znane):
-            pelne.append({"projekt": projekt, "komponent": None, "produkcja": None, "przedsionek": None, "wydania": [], "liczba_wydan": 0, "bez_rejestru": True})
-    for projekt in pelne:
-        nazwa = projekt["projekt"]
-        produkcja = _hosty_projektu(witryny, nazwa, "production", projekt.get("komponent"))
-        przedsionek = _hosty_projektu(witryny, nazwa, "staging", projekt.get("komponent"))
-        statyczny = _adres_podgladu_statycznego(nazwa, katalog_podgladow, next((w.host for w in witryny if w.srodowisko == "previews"), HOST_PODGLADOW))
-        wydania = []
-        for wydanie in projekt["wydania"]:
-            adres, zrodlo = None, None
-            if wydanie["id"] == projekt["produkcja"]:
-                if produkcja:
-                    adres, zrodlo = produkcja[0].adres, "produkcja"
-                elif przedsionek:
-                    adres, zrodlo = przedsionek[0].adres, "przedsionek"
-                elif statyczny:
-                    adres, zrodlo = statyczny, "podglad-statyczny"
-            elif wydanie["id"] == projekt["przedsionek"]:
-                if przedsionek:
-                    adres, zrodlo = przedsionek[0].adres, "przedsionek"
-                elif statyczny:
-                    adres, zrodlo = statyczny, "podglad-statyczny"
-            wydania.append({**wydanie, "adres": adres, "zrodlo_adresu": zrodlo})
-        wynik.append({
-            **projekt, "wydania": wydania,
-            "produkcja_adres": produkcja[0].adres if produkcja else None, "produkcja_hosty": [w.host for w in produkcja],
-            "produkcja_uwierzytelnienie": produkcja[0].uwierzytelnienie if produkcja else None,
-            "przedsionek_adres": przedsionek[0].adres if przedsionek else None, "przedsionek_hosty": [w.host for w in przedsionek],
-            "przedsionek_uwierzytelnienie": przedsionek[0].uwierzytelnienie if przedsionek else None, "podglad_statyczny_adres": statyczny,
+    Adres wydania: na produkcji — produkcja; na stagingu — witryna stagingu albo statyczny podgląd wydania (`previews`); pozostałe wydania
+    (kandydaci nieobecni teraz na stagingu, dawne wydania) nie mają adresu. Projekty widoczne tylko w Caddy (drugi serwer) dostają wpis bez wydań."""
+    result = []
+    known = {p["project"] for p in projects_data}
+    full = list(projects_data)
+    for project in sorted({s.project for s in sites if s.project and s.environment in ("production", "staging")}):
+        if project not in known and not any(project.startswith(k + "-") or k.startswith(project + "-") for k in known):
+            full.append({"project": project, "component": None, "production": None, "staging": None, "releases": [], "releases_count": 0, "no_registry": True})
+    previews_host = next((s.host for s in sites if s.environment == "previews"), PREVIEWS_HOST)
+    for project in full:
+        name = project["project"]
+        production = _project_sites(sites, name, "production", project.get("component"))
+        staging = _project_sites(sites, name, "staging", project.get("component"))
+        static = _static_preview_url(name, previews_dir, previews_host)
+        releases = []
+        for release in project["releases"]:
+            url, source = None, None
+            if release["id"] == project["production"]:
+                if production:
+                    url, source = production[0].url, "production"
+                elif staging:
+                    url, source = staging[0].url, "staging"
+                elif static:
+                    url, source = static, "static-preview"
+            elif release["id"] == project["staging"]:
+                if staging:
+                    url, source = staging[0].url, "staging"
+                elif static:
+                    url, source = static, "static-preview"
+            releases.append({**release, "url": url, "url_source": source})
+        result.append({
+            **project, "releases": releases,
+            "production_url": production[0].url if production else None, "production_hosts": [s.host for s in production], "production_auth": production[0].auth if production else None,
+            "staging_url": staging[0].url if staging else None, "staging_hosts": [s.host for s in staging], "staging_auth": staging[0].auth if staging else None,
+            "static_preview_url": static,
         })
-    return wynik
+    return result
 
 
 # --- lista dozwolonych hostów i zestawienie --------------------------------------------------------------------------
 
 @dataclass
-class Cele:
-    witryny: list[Witryna]
-    projekty: list[dict[str, Any]]
-    bledy: list[str]
-    pobrano: float
+class Targets:
+    sites: list[Site]
+    projects: list[dict[str, Any]]
+    errors: list[str]
+    fetched_at: float
 
-    def hosty(self) -> dict[str, Witryna]:
-        return {w.host: w for w in self.witryny}
+    def hosts(self) -> dict[str, Site]:
+        return {s.host: s for s in self.sites}
 
-    def jako_dane(self) -> dict[str, Any]:
-        przypisane = {w.host for p in self.projekty for w in self.witryny if w.projekt == p["projekt"] and w.srodowisko in ("production", "staging")}
+    def as_data(self) -> dict[str, Any]:
+        assigned = {s.host for p in self.projects for s in self.sites if s.project == p["project"] and s.environment in ("production", "staging")}
         return {
-            "projekty": self.projekty, "witryny": [w.jako_dane() for w in self.witryny], "inne_witryny": [w.jako_dane() for w in self.witryny if w.host not in przypisane],
-            "bledy": self.bledy, "pobrano": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.pobrano)),
+            "projects": self.projects, "sites": [s.as_data() for s in self.sites], "other_sites": [s.as_data() for s in self.sites if s.host not in assigned],
+            "errors": self.errors, "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.fetched_at)),
         }
 
 
-_pamiec: dict[str, Any] = {"cele": None, "czas": 0.0}
-_blokada = threading.Lock()
+_cache: dict[str, Any] = {"targets": None, "time": 0.0, "key": None}
+_lock = threading.Lock()
 
 
-def zbierz_cele(serwer: str = SERWER_GLOWNY, pliki_caddy: list[Path] | None = None, korzen_projektow: Path | None = None, katalog_podgladow: Path = KATALOG_PODGLADOW,
-                wzorzec_drugiego_serwera: str = WITRYNY_NEXUSA_WZORZEC, drugi_serwer: str | None = "danaco-nexus", teraz: float | None = None) -> Cele:
-    """Witryny obu serwerów i projekty tego serwera z kandydatami; adresy produkcji i przedsionka z konfiguracji Caddy."""
-    bledy: list[str] = []
-    witryny, b = wczytaj_witryny(serwer, pliki_caddy or [CADDYFILE_DOMYSLNY])
-    bledy += b
-    if drugi_serwer:
-        zdalne, b = witryny_drugiego_serwera(drugi_serwer, wzorzec_drugiego_serwera)
-        bledy += b
-        znane = {w.host for w in witryny}
-        witryny += [w for w in zdalne if w.host not in znane]
-    korzen = korzen_projektow or Path("/") / serwer / "danaco-projects"
-    dane = dodaj_adresy(projekty(korzen), witryny, katalog_podgladow)
-    return Cele(witryny, dane, bledy, teraz if teraz is not None else time.time())
+def collect_targets(server: str = MAIN_SERVER, caddy_files: list[Path] | None = None, projects_root: Path | None = None, previews_dir: Path = PREVIEWS_DIR,
+                    peer_pattern: str = PEER_SITES_GLOB, peer: str | None = "danaco-nexus", now: float | None = None) -> Targets:
+    """Witryny obu serwerów i projekty tego serwera z kandydatami; adresy produkcji i stagingu z konfiguracji Caddy."""
+    errors: list[str] = []
+    sites, found = load_sites(server, caddy_files or [DEFAULT_CADDYFILE])
+    errors += found
+    if peer:
+        remote, found = peer_sites(peer, peer_pattern)
+        errors += found
+        known = {s.host for s in sites}
+        sites += [s for s in remote if s.host not in known]
+    root = projects_root or Path("/") / server / "danaco-projects"
+    data = add_addresses(list_projects(root), sites, previews_dir)
+    return Targets(sites, data, errors, now if now is not None else time.time())
 
 
-def cele_z_pamieci(**argumenty: Any) -> Cele:
-    """`zbierz_cele` z krótką pamięcią podręczną (odczyt dziesiątek plików przy każdym żądaniu byłby zbędny); testy podają `teraz`."""
-    teraz = argumenty.get("teraz") if argumenty.get("teraz") is not None else time.time()
-    with _blokada:
-        if _pamiec["cele"] is not None and teraz - _pamiec["czas"] < PAMIEC_PODRECZNA_S and _pamiec.get("klucz") == repr(sorted((k, str(v)) for k, v in argumenty.items() if k != "teraz")):
-            return _pamiec["cele"]
-    cele = zbierz_cele(**argumenty)
-    with _blokada:
-        _pamiec.update(cele=cele, czas=teraz, klucz=repr(sorted((k, str(v)) for k, v in argumenty.items() if k != "teraz")))
-    return cele
+def cached_targets(**arguments: Any) -> Targets:
+    """`collect_targets` z krótką pamięcią podręczną (odczyt dziesiątek plików przy każdym żądaniu byłby zbędny); testy podają `now`."""
+    now = arguments.get("now") if arguments.get("now") is not None else time.time()
+    key = repr(sorted((k, str(v)) for k, v in arguments.items() if k != "now"))
+    with _lock:
+        if _cache["targets"] is not None and now - _cache["time"] < CACHE_SECONDS and _cache["key"] == key:
+            return _cache["targets"]
+    targets = collect_targets(**arguments)
+    with _lock:
+        _cache.update(targets=targets, time=now, key=key)
+    return targets
 
 
-def host_dozwolony(cele: Cele, host: str) -> Witryna | None:
-    return cele.hosty().get(host.lower())
+def allowed_host(targets: Targets, host: str) -> Site | None:
+    return targets.hosts().get(host.lower())
 
 
-def adres_na_host(adres: str) -> tuple[str, str, str] | None:
+def split_address(address: str) -> tuple[str, str, str] | None:
     """(schemat, host, ścieżka z zapytaniem) z adresu https://host/…; inne schematy, dane logowania w adresie, porty i niepoprawne hosty → None."""
     try:
-        czesci = urlsplit(adres.strip())
+        parts = urlsplit(address.strip())
     except ValueError:
         return None
-    if czesci.scheme not in ("https", "http") or czesci.username or czesci.password or not czesci.hostname:
+    if parts.scheme not in ("https", "http") or parts.username or parts.password or not parts.hostname:
         return None
     try:
-        port = czesci.port
+        port = parts.port
     except ValueError:
         return None
     if port not in (None, 80, 443):
         return None
-    host = czesci.hostname.lower()
-    if not WZOR_HOSTA.match(host):
+    host = parts.hostname.lower()
+    if not HOST_PATTERN.match(host):
         return None
-    sciezka = czesci.path or "/"
-    return czesci.scheme, host, sciezka + (("?" + czesci.query) if czesci.query else "")
+    path = parts.path or "/"
+    return parts.scheme, host, path + (("?" + parts.query) if parts.query else "")

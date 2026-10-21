@@ -1,4 +1,4 @@
-/* ---------- Przeglądarka: klient API `/api/przegladarka/…` z wymiennym transportem ----------
+/* ---------- Przeglądarka: klient API `/api/preview-browser/…` z wymiennym transportem ----------
    Transport to obiekt `{ request(path, { method, body, timeoutMs }) }`; zwraca obietnicę `{ network, timeout, status, data }`. Strona podaje transport HTTP usługi,
    a testy w Node mock w pamięci. Poświadczeń basic-auth strona nigdy nie widzi: dokłada je proxy po stronie serwera. */
 const PREVIEW_TIMEOUT_MS = 20000;
@@ -39,9 +39,9 @@ export function previewApiClient(transport) {
   const get = (path) => transport.request(path, { method: "GET", timeoutMs: PREVIEW_TIMEOUT_MS }).then(previewResult);
   const post = (path, body, timeoutMs) => transport.request(path, { method: "POST", body, timeoutMs: timeoutMs || PREVIEW_TIMEOUT_MS }).then(previewResult);
   return {
-    targets: () => get("/api/przegladarka/cele"),
-    ticket: (address) => post("/api/przegladarka/bilet", { adres: address }),
-    probe: (address) => post("/api/przegladarka/sonda", { adres: address }),
-    screenshot: (address, width) => post("/api/przegladarka/zrzut", { adres: address, szerokosc: width }, PREVIEW_SHOT_TIMEOUT_MS),
+    targets: () => get("/api/preview-browser/targets"),
+    ticket: (url) => post("/api/preview-browser/ticket", { url }),
+    probe: (url) => post("/api/preview-browser/probe", { url }),
+    screenshot: (url, width) => post("/api/preview-browser/screenshot", { url, width }, PREVIEW_SHOT_TIMEOUT_MS),
   };
 }

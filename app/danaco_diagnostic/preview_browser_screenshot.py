@@ -2,7 +2,7 @@
 
 Na danaco-server nic się nie instaluje, więc Chrome for Testing uruchamia się na sąsiednim serwerze przez SSH (jak zapasowa mowa, `mowa_zdalna`):
 polecenie zdalne jest stałe, a zmienia się w nim tylko szerokość z dwóch dozwolonych wartości (400 i 1366 px) i adres. Adres wskazuje
-proxy Diagnostic z krótkotrwałym biletem (`/api/przegladarka/ramka/<bilet>/…`), więc: (1) hasła basic-auth dokłada po stronie serwera proxy
+proxy Diagnostic z krótkotrwałym biletem (`/api/preview-browser/frame/<bilet>/…`), więc: (1) hasła basic-auth dokłada po stronie serwera proxy
 i nigdy nie trafiają na nexus, (2) przekierowania i cele przechodzą tę samą kontrolę listy dozwolonych adresów i SSRF co ramka.
 Zrzuty są serializowane blokadą `flock` na nexusie (jeden profil Chrome, bez narastania katalogów).
 """
@@ -24,97 +24,97 @@ from .kontekst import SRODOWISKO_POLECEN
 from .sasiedzi import ssh_do
 from .ustawienia import Sasiad, Ustawienia
 
-SZEROKOSCI = {400: 800, 1366: 900}
-CHROME_ZDALNY = "/danaco-nexus/danaco-programs/bin/chrome"
-KATALOG_ROBOCZY_ZDALNY = "/dev/shm"
-LIMIT_ZRZUTU_S = 60.0
-LIMIT_CHROME_S = 35
-CZEKANIE_NA_BLOKADE_S = 20
-MAKS_ZRZUT_B = 8 * 1024 * 1024
-PODPIS_PNG = b"\x89PNG\r\n\x1a\n"
-WZOR_ADRESU_ZRZUTU = re.compile(r"^https?://[A-Za-z0-9.\[\]:-]{1,100}/api/przegladarka/ramka/[A-Za-z0-9_-]{20,400}\.[A-Za-z0-9_-]{43}/[^\x00-\x20\x7f'\"`\\]{0,1900}$")
-_wspolbieznosc = threading.BoundedSemaphore(2)
+WIDTHS = {400: 800, 1366: 900}
+REMOTE_CHROME = "/danaco-nexus/danaco-programs/bin/chrome"
+REMOTE_WORK_DIR = "/dev/shm"
+TOTAL_TIMEOUT_S = 60.0
+CHROME_TIMEOUT_S = 35
+LOCK_WAIT_S = 20
+MAX_IMAGE_B = 8 * 1024 * 1024
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+SCREENSHOT_URL = re.compile(r"^https?://[A-Za-z0-9.\[\]:-]{1,100}/api/preview-browser/frame/[A-Za-z0-9_-]{20,400}\.[A-Za-z0-9_-]{43}/[^\x00-\x20\x7f'\"`\\]{0,1900}$")
+_concurrency = threading.BoundedSemaphore(2)
 
 
-class BladZrzutu(Exception):
-    """Zrzut się nie udał: `kod` jak w kontrakcie API, `komunikat` po polsku bez adresów z biletem."""
+class ScreenshotError(Exception):
+    """Zrzut się nie udał: `code` jak w kontrakcie API, `message` po polsku bez adresów z biletem."""
 
-    def __init__(self, kod: str, komunikat: str) -> None:
-        super().__init__(komunikat)
-        self.kod = kod
-        self.komunikat = komunikat
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
 
 
 @dataclass(frozen=True)
-class Zrzut:
+class Screenshot:
     png: bytes
-    szerokosc: int
-    wysokosc: int
-    czas_ms: int
+    width: int
+    height: int
+    elapsed_ms: int
 
-    def jako_dane(self) -> dict[str, Any]:
-        return {"obraz": "data:image/png;base64," + base64.b64encode(self.png).decode("ascii"), "szerokosc": self.szerokosc, "wysokosc": self.wysokosc, "czas_ms": self.czas_ms}
+    def as_data(self) -> dict[str, Any]:
+        return {"image": "data:image/png;base64," + base64.b64encode(self.png).decode("ascii"), "width": self.width, "height": self.height, "elapsed_ms": self.elapsed_ms}
 
 
-def adres_bazowy_diagnostic(ustawienia: Ustawienia) -> str | None:
+def diagnostic_base_url(settings: Ustawienia) -> str | None:
     """Adres, pod którym sąsiad dotrze do tej usługi: adres tunelu (WireGuard) z `nasluch`, a gdy go nie ma — adres publiczny."""
-    for adres in ustawienia.nasluch:
-        if adres not in ("127.0.0.1", "::1", "0.0.0.0", "localhost"):  # noqa: S104 — porównanie, nie wiązanie
-            return f"http://{adres}:{ustawienia.port}"
-    return ustawienia.adres_publiczny.rstrip("/") if ustawienia.adres_publiczny else None
+    for address in settings.nasluch:
+        if address not in ("127.0.0.1", "::1", "0.0.0.0", "localhost"):  # noqa: S104 — porównanie, nie wiązanie
+            return f"http://{address}:{settings.port}"
+    return settings.adres_publiczny.rstrip("/") if settings.adres_publiczny else None
 
 
-def sasiad_z_przegladarka(ustawienia: Ustawienia, nazwa: str = "danaco-nexus") -> Sasiad | None:
-    sasiad = ustawienia.sasiad(nazwa)
-    return sasiad if sasiad is not None and sasiad.ssh and not sasiad.wylaczony else None
+def peer_with_browser(settings: Ustawienia, name: str = "danaco-nexus") -> Sasiad | None:
+    peer = settings.sasiad(name)
+    return peer if peer is not None and peer.ssh and not peer.wylaczony else None
 
 
-def polecenie_zdalne(adres: str, szerokosc: int) -> str:
+def remote_command(url: str, width: int) -> str:
     """Stałe polecenie zdalne (powłoka nexusa): blokada, wyzerowanie pliku wyniku, Chrome z limitem czasu, wypisanie PNG na standardowe wyjście."""
-    if szerokosc not in SZEROKOSCI:
-        raise BladZrzutu("dane-niepoprawne", "Szerokość zrzutu to 400 albo 1366 px.")
-    if not WZOR_ADRESU_ZRZUTU.match(adres):
-        raise BladZrzutu("adres-niepoprawny", "Adres zrzutu musi wskazywać proxy podglądu Diagnostic.")
-    plik = f"{KATALOG_ROBOCZY_ZDALNY}/danaco-diagnostic-przegladarka-{szerokosc}.png"
+    if width not in WIDTHS:
+        raise ScreenshotError("dane-niepoprawne", "Szerokość zrzutu to 400 albo 1366 px.")
+    if not SCREENSHOT_URL.match(url):
+        raise ScreenshotError("adres-niepoprawny", "Adres zrzutu musi wskazywać proxy podglądu Diagnostic.")
+    file = f"{REMOTE_WORK_DIR}/danaco-diagnostic-preview-browser-{width}.png"
     chrome = shlex.join([
-        "env", "-u", "DISPLAY", "timeout", "-k", "3", str(LIMIT_CHROME_S), CHROME_ZDALNY, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
-        "--disk-cache-size=1", "--lang=pl-PL", f"--user-data-dir={KATALOG_ROBOCZY_ZDALNY}/danaco-diagnostic-przegladarka-profil",
-        f"--window-size={szerokosc},{SZEROKOSCI[szerokosc]}", "--virtual-time-budget=6000", f"--screenshot={plik}", adres,
+        "env", "-u", "DISPLAY", "timeout", "-k", "3", str(CHROME_TIMEOUT_S), REMOTE_CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
+        "--disk-cache-size=1", "--lang=pl-PL", f"--user-data-dir={REMOTE_WORK_DIR}/danaco-diagnostic-preview-browser-profile",
+        f"--window-size={width},{WIDTHS[width]}", "--virtual-time-budget=6000", f"--screenshot={file}", url,
     ])
-    skrypt = f": > {shlex.quote(plik)}; {chrome} >/dev/null 2>&1; cat {shlex.quote(plik)}"
-    return shlex.join(["flock", "-w", str(CZEKANIE_NA_BLOKADE_S), f"{KATALOG_ROBOCZY_ZDALNY}/danaco-diagnostic-przegladarka.lock", "sh", "-c", skrypt])
+    script = f": > {shlex.quote(file)}; {chrome} >/dev/null 2>&1; cat {shlex.quote(file)}"
+    return shlex.join(["flock", "-w", str(LOCK_WAIT_S), f"{REMOTE_WORK_DIR}/danaco-diagnostic-preview-browser.lock", "sh", "-c", script])
 
 
-def wymiary_png(png: bytes) -> tuple[int, int]:
-    if len(png) < 24 or not png.startswith(PODPIS_PNG) or png[12:16] != b"IHDR":
-        raise BladZrzutu("blad-wykonania", "Przeglądarka na nexusie nie zwróciła obrazu PNG.")
-    szerokosc, wysokosc = struct.unpack(">II", png[16:24])
-    return szerokosc, wysokosc
+def png_size(png: bytes) -> tuple[int, int]:
+    if len(png) < 24 or not png.startswith(PNG_SIGNATURE) or png[12:16] != b"IHDR":
+        raise ScreenshotError("blad-wykonania", "Przeglądarka na nexusie nie zwróciła obrazu PNG.")
+    width, height = struct.unpack(">II", png[16:24])
+    return width, height
 
 
-def zrob_zrzut(sasiad: Sasiad, adres: str, szerokosc: int, uruchom: Callable[..., Any] = subprocess.run) -> Zrzut:
-    """Zrzut strony pod `adres` (proxy z biletem) w oknie 400×800 albo 1366×900 na sąsiedzie z przeglądarką; ograniczony do dwóch równoległych zleceń."""
-    polecenie = polecenie_zdalne(adres, szerokosc)
-    if not _wspolbieznosc.acquire(blocking=False):
-        raise BladZrzutu("terminal-limit", "Trwają już dwa zrzuty. Spróbuj za chwilę.")
-    poczatek = time.monotonic()
+def take_screenshot(peer: Sasiad, url: str, width: int, run: Callable[..., Any] = subprocess.run) -> Screenshot:
+    """Zrzut strony pod `url` (proxy z biletem) w oknie 400×800 albo 1366×900 na sąsiedzie z przeglądarką; ograniczony do dwóch równoległych zleceń."""
+    command = remote_command(url, width)
+    if not _concurrency.acquire(blocking=False):
+        raise ScreenshotError("terminal-limit", "Trwają już dwa zrzuty. Spróbuj za chwilę.")
+    started = time.monotonic()
     try:
         try:
-            wynik = uruchom(ssh_do(sasiad, polecenie), capture_output=True, timeout=LIMIT_ZRZUTU_S, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL, check=False)
+            result = run(ssh_do(peer, command), capture_output=True, timeout=TOTAL_TIMEOUT_S, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL, check=False)
         except subprocess.TimeoutExpired:
-            raise BladZrzutu("limit-czasu", "Zrzut strony przekroczył limit czasu.") from None
+            raise ScreenshotError("limit-czasu", "Zrzut strony przekroczył limit czasu.") from None
         except OSError:
-            raise BladZrzutu("serwer-niedostepny", f"Nie udało się połączyć z serwerem {sasiad.serwer} (SSH).") from None
+            raise ScreenshotError("serwer-niedostepny", f"Nie udało się połączyć z serwerem {peer.serwer} (SSH).") from None
     finally:
-        _wspolbieznosc.release()
-    if wynik.returncode == 255:
-        raise BladZrzutu("serwer-niedostepny", f"Brak połączenia SSH z serwerem {sasiad.serwer}.")
-    if wynik.returncode == 127:
-        raise BladZrzutu("narzedzie-niedostepne", f"Na serwerze {sasiad.serwer} nie ma polecenia potrzebnego do zrzutu (flock albo chrome).")
-    png = bytes(wynik.stdout[:MAKS_ZRZUT_B + 1])
-    if len(png) > MAKS_ZRZUT_B:
-        raise BladZrzutu("za-duzy", "Zrzut jest większy niż dozwolone 8 MiB.")
+        _concurrency.release()
+    if result.returncode == 255:
+        raise ScreenshotError("serwer-niedostepny", f"Brak połączenia SSH z serwerem {peer.serwer}.")
+    if result.returncode == 127:
+        raise ScreenshotError("narzedzie-niedostepne", f"Na serwerze {peer.serwer} nie ma polecenia potrzebnego do zrzutu (flock albo chrome).")
+    png = bytes(result.stdout[:MAX_IMAGE_B + 1])
+    if len(png) > MAX_IMAGE_B:
+        raise ScreenshotError("za-duzy", "Zrzut jest większy niż dozwolone 8 MiB.")
     if not png:
-        raise BladZrzutu("blad-wykonania", "Przeglądarka na nexusie nie wykonała zrzutu (brak pliku wynikowego).")
-    szer, wys = wymiary_png(png)
-    return Zrzut(png, szer, wys, int((time.monotonic() - poczatek) * 1000))
+        raise ScreenshotError("blad-wykonania", "Przeglądarka na nexusie nie wykonała zrzutu (brak pliku wynikowego).")
+    image_width, image_height = png_size(png)
+    return Screenshot(png, image_width, image_height, int((time.monotonic() - started) * 1000))

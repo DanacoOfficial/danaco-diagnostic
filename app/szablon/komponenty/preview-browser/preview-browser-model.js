@@ -1,5 +1,5 @@
 /* ---------- Przeglądarka: dane widoków bez DOM (testy w `testy/modele_js/preview-browser-model.test.mjs`) ----------
-   Drzewo „projekt → produkcja + przedsionek + kandydaci” z odpowiedzi `GET /api/przegladarka/cele`, wybór z adresu strony (`?url=`, `?projekt=`, `?kandydat=`),
+   Drzewo „projekt → produkcja + staging + kandydaci” z odpowiedzi `GET /api/preview-browser/targets`, wybór z adresu strony (`?url=`, `?projekt=`, `?kandydat=`),
    normalizacja adresu z paska, historia paska, szerokości urządzeń, ocena kodu odpowiedzi i walidacja komunikatów ramki. */
 
 export const PREVIEW_DEVICES = [
@@ -13,8 +13,8 @@ export const PREVIEW_HISTORY_MAX = 20;
 export const PREVIEW_TICKET_MARGIN_S = 60;
 export const PREVIEW_MAX_ADDRESS = 2048;
 
-const PREVIEW_STATE_LABELS = { "na-produkcji": "Na produkcji", "w-przedsionku": "W przedsionku", kandydat: "Kandydat", wydany: "Wydany wcześniej", nieudany: "Nieudany" };
-const PREVIEW_STATE_TONES = { "na-produkcji": "ok", "w-przedsionku": "info", kandydat: "uwaga", wydany: "neutralna", nieudany: "krytyczne" };
+const PREVIEW_STATE_LABELS = { production: "Na produkcji", staging: "Na stagingu", candidate: "Kandydat", released: "Wydany wcześniej", failed: "Nieudany" };
+const PREVIEW_STATE_TONES = { production: "ok", staging: "info", candidate: "uwaga", released: "neutralna", failed: "krytyczne" };
 
 export function previewDevice(id) {
   return PREVIEW_DEVICES.find((d) => d.id === id) || PREVIEW_DEVICES[3];
@@ -48,39 +48,46 @@ export function previewHostOf(address) {
 }
 
 function previewItem(fields) {
-  return Object.assign({ available: true, reason: null, tone: "neutralna", stateLabel: null, date: null, version: null, auth: "brak" }, fields);
+  return Object.assign({ available: true, reason: null, tone: "neutralna", stateLabel: null, date: null, version: null, auth: "none" }, fields);
 }
 
-function previewAuthReason(auth) {
-  return auth === "basic" ? "Strona wymaga hasła." : (auth === "czesciowe" ? "Część strony wymaga hasła." : null);
+function previewAuthNote(auth) {
+  return auth === "basic" ? "Strona wymaga hasła." : (auth === "partial" ? "Część strony wymaga hasła." : null);
 }
 
-/* Drzewo listy po lewej: projekt → produkcja, przedsionek, kandydaci (wydania z rejestru z adresem albo powodem braku), a pod spodem pozostałe witryny Caddy. */
+function previewReason(state) {
+  if (state === "released") return "Dawne wydanie nie ma już adresu podglądu.";
+  if (state === "failed") return "Wydanie nie przeszło testu na stagingu.";
+  return "Kandydat nie jest teraz na stagingu, więc nie ma adresu podglądu.";
+}
+
+/* Drzewo listy po lewej: projekt → produkcja, staging, kandydaci (wydania z rejestru z adresem albo powodem braku), a pod spodem pozostałe witryny Caddy. */
 export function previewTree(targets, query) {
   const data = targets && typeof targets === "object" ? targets : {};
   const q = String(query || "").trim().toLowerCase();
   const matches = (...parts) => !q || parts.some((p) => String(p || "").toLowerCase().includes(q));
   const groups = [];
-  for (const p of Array.isArray(data.projekty) ? data.projekty : []) {
-    const production = p.produkcja_adres ? previewItem({
-      key: p.projekt + "|produkcja", kind: "production", url: p.produkcja_adres, label: "Produkcja", host: previewHostOf(p.produkcja_adres), version: p.produkcja, state: "na-produkcji",
-      stateLabel: PREVIEW_STATE_LABELS["na-produkcji"], tone: "ok", auth: p.produkcja_uwierzytelnienie || "brak", note: previewAuthReason(p.produkcja_uwierzytelnienie),
+  for (const p of Array.isArray(data.projects) ? data.projects : []) {
+    const production = p.production_url ? previewItem({
+      key: p.project + "|production", kind: "production", url: p.production_url, label: "Produkcja", host: previewHostOf(p.production_url), version: p.production, state: "production",
+      stateLabel: PREVIEW_STATE_LABELS.production, tone: "ok", auth: p.production_auth || "none", note: previewAuthNote(p.production_auth),
     }) : null;
-    const staging = p.przedsionek_adres ? previewItem({
-      key: p.projekt + "|przedsionek", kind: "staging", url: p.przedsionek_adres, label: "Przedsionek", host: previewHostOf(p.przedsionek_adres), version: p.przedsionek, state: "w-przedsionku",
-      stateLabel: PREVIEW_STATE_LABELS["w-przedsionku"], tone: "info", auth: p.przedsionek_uwierzytelnienie || "brak", note: previewAuthReason(p.przedsionek_uwierzytelnienie),
+    const staging = p.staging_url ? previewItem({
+      key: p.project + "|staging", kind: "staging", url: p.staging_url, label: "Staging", host: previewHostOf(p.staging_url), version: p.staging, state: "staging",
+      stateLabel: PREVIEW_STATE_LABELS.staging, tone: "info", auth: p.staging_auth || "none", note: previewAuthNote(p.staging_auth),
     }) : null;
-    const candidates = (Array.isArray(p.wydania) ? p.wydania : []).filter((w) => w.stan !== "na-produkcji" || !production).map((w) => previewItem({
-      key: p.projekt + "|" + w.id, kind: "candidate", id: w.id, url: w.adres || null, label: "Wydanie " + (w.wersja || w.id), host: w.adres ? previewHostOf(w.adres) : null, version: w.wersja || w.id,
-      commit: w.commit || null, state: w.stan, stateLabel: PREVIEW_STATE_LABELS[w.stan] || w.stan, tone: PREVIEW_STATE_TONES[w.stan] || "neutralna", date: w.data || null, source: w.zrodlo_adresu || null,
-      available: !!w.adres, reason: w.adres ? null : (w.stan === "wydany" ? "Dawne wydanie nie ma już adresu podglądu." : (w.stan === "nieudany" ? "Wydanie nie przeszło testu przedsionka." : "Kandydat nie jest teraz w przedsionku, więc nie ma adresu podglądu.")),
+    const candidates = (Array.isArray(p.releases) ? p.releases : []).filter((w) => w.state !== "production" || !production).map((w) => previewItem({
+      key: p.project + "|" + w.id, kind: "candidate", id: w.id, url: w.url || null, label: "Wydanie " + (w.version || w.id), host: w.url ? previewHostOf(w.url) : null, version: w.version || w.id,
+      commit: w.commit || null, state: w.state, stateLabel: PREVIEW_STATE_LABELS[w.state] || w.state, tone: PREVIEW_STATE_TONES[w.state] || "neutralna", date: w.date || null, source: w.url_source || null,
+      available: !!w.url, reason: w.url ? null : previewReason(w.state),
     }));
-    const keep = !q || matches(p.projekt, ...candidates.map((c) => c.version), production && production.host, staging && staging.host);
-    if (!keep) continue;
-    groups.push({ id: p.projekt, label: p.projekt, production, staging, candidates, withoutRegistry: !!p.bez_rejestru, staticPreview: p.podglad_statyczny_adres || null, releasesCount: p.liczba_wydan || 0 });
+    if (q && !matches(p.project, ...candidates.map((c) => c.version), production && production.host, staging && staging.host)) continue;
+    // Staging jako osobna pozycja tylko wtedy, gdy żaden kandydat z rejestru nie wskazuje tego samego adresu (bez dubli).
+    const stagingListed = !!staging && !candidates.some((c) => c.url === staging.url);
+    groups.push({ id: p.project, label: p.project, production, staging, stagingListed, candidates, withoutRegistry: !!p.no_registry, staticPreview: p.static_preview_url || null, releasesCount: p.releases_count || 0 });
   }
-  const others = (Array.isArray(data.inne_witryny) ? data.inne_witryny : []).filter((w) => matches(w.host)).map((w) => previewItem({
-    key: "inne|" + w.host, kind: "site", url: w.adres, label: w.host, host: w.host, auth: w.uwierzytelnienie, note: previewAuthReason(w.uwierzytelnienie), serwer: w.serwer,
+  const others = (Array.isArray(data.other_sites) ? data.other_sites : []).filter((w) => matches(w.host)).map((w) => previewItem({
+    key: "other|" + w.host, kind: "site", url: w.url, label: w.host, host: w.host, auth: w.auth, note: previewAuthNote(w.auth), server: w.server,
   }));
   return { groups, others, total: groups.length + others.length };
 }
@@ -92,7 +99,11 @@ function previewFlatItems(tree) {
   return items;
 }
 
-/* Wybór z adresu strony: ?url= (dowolny adres z listy), ?projekt= (produkcja, a bez niej przedsionek) i ?kandydat= (porównanie z produkcją). */
+export function previewPane(item) {
+  return { url: item.url, label: item.kind === "candidate" ? item.label : item.label + (item.host ? " · " + item.host : ""), key: item.key };
+}
+
+/* Wybór z adresu strony: ?url= (dowolny adres z listy), ?projekt= (produkcja, a bez niej staging) i ?kandydat= (porównanie z produkcją). */
 export function previewSelectionFromParams(tree, params) {
   const p = params || {};
   if (p.url) {
@@ -108,11 +119,7 @@ export function previewSelectionFromParams(tree, params) {
   if (candidate && !candidate.available) return { left: primary ? previewPane(primary) : null, right: null, project: group.id, error: candidate.reason };
   if (candidate && primary) return { left: previewPane(primary), right: previewPane(candidate), project: group.id };
   if (candidate) return { left: previewPane(candidate), right: null, project: group.id };
-  return { left: primary ? previewPane(primary) : null, right: null, project: group.id, error: primary ? null : "Projekt " + group.id + " nie ma adresu produkcji ani przedsionka." };
-}
-
-export function previewPane(item) {
-  return { url: item.url, label: item.kind === "candidate" ? item.label : item.label + (item.host ? " · " + item.host : ""), key: item.key };
+  return { left: primary ? previewPane(primary) : null, right: null, project: group.id, error: primary ? null : "Projekt " + group.id + " nie ma adresu produkcji ani stagingu." };
 }
 
 export function previewParamsFromSelection(selection, tree) {
@@ -182,14 +189,14 @@ export function previewTicketFresh(ticket, nowMs) {
   return !!ticket && typeof ticket.expiresAt === "number" && ticket.expiresAt - nowMs > PREVIEW_TICKET_MARGIN_S * 1000;
 }
 
-export function previewFrameSrc(base, frameAddress, nonce) {
-  if (typeof frameAddress !== "string" || !frameAddress.startsWith("/api/przegladarka/ramka/")) return null;
-  const separator = frameAddress.includes("?") ? "&" : "?";
-  return String(base || "") + frameAddress + (nonce ? separator + "_dpb=" + encodeURIComponent(String(nonce)) : "");
+export function previewFrameSrc(base, framePath, nonce) {
+  if (typeof framePath !== "string" || !framePath.startsWith("/api/preview-browser/frame/")) return null;
+  const separator = framePath.includes("?") ? "&" : "?";
+  return String(base || "") + framePath + (nonce ? separator + "_dpb=" + encodeURIComponent(String(nonce)) : "");
 }
 
-export function previewPingAddress(frameAddress) {
-  const match = /^(\/api\/przegladarka\/ramka\/[A-Za-z0-9_.-]+\/)/.exec(String(frameAddress || ""));
+export function previewPingPath(framePath) {
+  const match = /^(\/api\/preview-browser\/frame\/[A-Za-z0-9_.-]+\/)/.exec(String(framePath || ""));
   return match ? match[1] + "__dpb/ping" : null;
 }
 
@@ -205,11 +212,11 @@ export function previewFrameBlocked(getHeader) {
 
 /* Komunikaty od skryptu synchronizacji w ramce (`__dpb/sync.js`): tylko znane typy i poprawne wartości. */
 export function previewFrameMessage(data) {
-  if (!data || typeof data !== "object" || data.danacoPrzegladarka !== 1) return null;
-  if (data.typ === "przewin") return Number.isFinite(data.ulamek) ? { type: "scroll", fraction: Math.min(1, Math.max(0, data.ulamek)) } : null;
-  if (data.typ === "gotowy") {
-    const path = typeof data.adres === "string" && data.adres.startsWith("/") && data.adres.length <= PREVIEW_MAX_ADDRESS && !/[\u0000- \u007f]/.test(data.adres) ? data.adres : null;
-    return { type: "ready", path, title: typeof data.tytul === "string" ? data.tytul.slice(0, 200) : "" };
+  if (!data || typeof data !== "object" || data.danacoPreviewBrowser !== 1) return null;
+  if (data.type === "scroll") return Number.isFinite(data.fraction) ? { type: "scroll", fraction: Math.min(1, Math.max(0, data.fraction)) } : null;
+  if (data.type === "ready") {
+    const path = typeof data.path === "string" && data.path.startsWith("/") && data.path.length <= PREVIEW_MAX_ADDRESS && !/[\u0000- \u007f]/.test(data.path) ? data.path : null;
+    return { type: "ready", path, title: typeof data.title === "string" ? data.title.slice(0, 200) : "" };
   }
   return null;
 }
@@ -228,12 +235,6 @@ export function previewUrlWithPath(url, path) {
 export function previewScale(availableWidth, deviceWidth) {
   if (!deviceWidth || !availableWidth || availableWidth >= deviceWidth) return 1;
   return Math.max(0.1, Math.floor((availableWidth / deviceWidth) * 1000) / 1000);
-}
-
-export function previewTargetKind(pane, probe) {
-  if (!pane) return "none";
-  if (probe && probe.poswiadczenia_uzyte) return "auth";
-  return "plain";
 }
 
 export function previewStateLabel(state) {
