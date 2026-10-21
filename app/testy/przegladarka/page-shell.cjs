@@ -51,12 +51,14 @@ async function scenariuszWstecz(przegladarka) {
   await naStronie(strona, `#/serwer/${SERWER}`);
   wynik("wstecz: strona serwera ma „Wstecz” i okruszki Pulpit / Serwery / serwer", (await strona.locator('a[data-akcja="back"]').count()) === 1
     && (await okruszki(strona)).join("|").toLowerCase() === "pulpit|serwery|" + SERWER);
-  await strona.locator(".kafelek-lista-obszarow a", { hasText: "Usługi" }).click();
+  while ((await strona.locator('[data-tile-group] [data-akcja="tile-more"][aria-expanded="false"]').count()) > 0) await strona.locator('[data-tile-group] [data-akcja="tile-more"][aria-expanded="false"]').first().click();
+  await strona.locator("[data-tile-group] a.tile-group-link", { hasText: "Usługi" }).click();
   await naStronie(strona, `#/serwer/${SERWER}/uslugi`);
   wynik("wstecz: okruszki obszaru z rejestru (Pulpit / Serwery / serwer / Usługi)", (await okruszki(strona)).join("|").toLowerCase() === `pulpit|serwery|${SERWER}|usługi`, (await okruszki(strona)).join("|"));
   await strona.locator('a[data-akcja="back"]').click();
-  await strona.waitForFunction((a) => location.hash === a, `#/serwer/${SERWER}`);
-  wynik("wstecz: przycisk wraca do poprzedniej strony ze stosu aplikacji", (await hash(strona)) === `#/serwer/${SERWER}`);
+  // Rozwinięte grupy kafelków (`?more=`) zostają w adresie strony serwera, więc powrót porównuje adres bez parametrów.
+  await strona.waitForFunction((a) => location.hash.split("?")[0] === a, `#/serwer/${SERWER}`);
+  wynik("wstecz: przycisk wraca do poprzedniej strony ze stosu aplikacji", (await hash(strona)).split("?")[0] === `#/serwer/${SERWER}`);
   await strona.keyboard.press("Alt+ArrowLeft");
   await strona.waitForFunction(() => location.hash === "#/");
   wynik("wstecz: Alt+← też wraca po stosie aplikacji", (await hash(strona)) === "#/");

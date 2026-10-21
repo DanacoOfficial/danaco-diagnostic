@@ -177,7 +177,7 @@ DEFINITIONS.push(
     menu: { description: "Podłącz kolejny serwer.", order: 4, special: "add-server" }, key: () => "dodaj-serwer", example: {} },
   { id: "components", pattern: "/wzorce", title: "Klocki widoków", parent: "dashboard", topic: "program", view: "examples", defaultTab: "zasob", tabField: "karta",
     tabs: [{ id: "zasob", label: "Stany zasobu", segment: "zasob" }, { id: "potwierdzenie", label: "Potwierdzenie", segment: "potwierdzenie" }, { id: "formularz", label: "Formularz", segment: "formularz" },
-      { id: "sekcja", label: "Sekcja", segment: "sekcja" }, { id: "fakty", label: "Fakty", segment: "fakty" }, { id: "karty", label: "Karty", segment: "karty" },
+      { id: "sekcja", label: "Sekcja", segment: "sekcja" }, { id: "fakty", label: "Fakty", segment: "fakty" }, { id: "kafelki", label: "Kafelki grup", segment: "kafelki" }, { id: "karty", label: "Karty", segment: "karty" },
       { id: "tabela", label: "Tabela", segment: "tabela" }, { id: "lista", label: "Lista z filtrem", segment: "lista" }, { id: "panel", label: "Panel szczegółów", segment: "panel" }],
     key: (p, tab) => "examples|" + (tab || "zasob"), example: {} },
   { id: "not-found", pattern: null, title: "Nie ma takiej strony", parent: "dashboard", topic: null, view: "brak", example: null },

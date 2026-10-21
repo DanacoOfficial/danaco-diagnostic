@@ -17,6 +17,18 @@ export const LABELS = {
   undoable: "Czy da się cofnąć",
   wasWillBe: "Było → będzie",
   working: "Wykonuję…",
+  tiles: "Kafelki",
+  list: "Lista",
+  view: "Widok",
+  sortBy: "Sortuj",
+  search: "Szukaj",
+  clear: "Wyczyść",
+  repairSelected: "Napraw zaznaczone",
+  clearSelection: "Odznacz",
+  select: "Zaznacz",
+  sortState: "Stan",
+  sortName: "Nazwa",
+  sortChanged: "Ostatnia zmiana",
   up: "W górę",
   breadcrumbs: "Ścieżka",
   recentPages: "Ostatnio odwiedzone",
@@ -36,6 +48,11 @@ export const MESSAGES = {
   noReason: "brak odpowiedzi",
   changeCount: (n) => (n === 0 ? "Brak zmian" : n + " " + pluralPl(n, "zmiana", "zmiany", "zmian")),
   selectedCount: (n) => "Zaznaczone: " + n,
+  showMore: (n) => "Pokaż jeszcze " + n + " w normie",
+  hideMore: "Ukryj elementy w normie",
+  noMatches: "Nic nie pasuje do filtrów.",
+  allNormal: "Wszystko w normie.",
+  stateCount: (label, n) => label + ": " + n,
   countOf: (shown, all) => shown + " z " + all,
   required: "To pole jest wymagane.",
   invalidEmail: "Podaj poprawny adres e-mail.",
@@ -50,6 +67,9 @@ export const MESSAGES = {
   empty: (what) => "Brak " + what,
   dataAge: (age) => "dane sprzed " + age,
 };
+
+/* Stany oceny obszaru i elementu listy: te same nazwy w kafelkach, filtrach i plakietkach. */
+export const STATE_LABELS = { krytyczne: "Wymaga reakcji", uwaga: "Wymaga uwagi", info: "Informacja", ok: "W normie", neutralna: "Bez oceny" };
 
 /* Nazwy stanów odczytu przy tytule strony: jeden zestaw w całym programie (bieżący, ręczny, nieaktualny, brak połączenia). */
 export const FRESHNESS_STATES = {

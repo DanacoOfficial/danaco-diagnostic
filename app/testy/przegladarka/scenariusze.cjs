@@ -185,7 +185,9 @@ async function scenariuszPrzejsc(przegladarka) {
   wynik("przejścia: fokus trafia na tytuł nowej strony", await strona.evaluate(() => document.activeElement && document.activeElement.id === "tytul-widoku"));
   const okruszki = await strona.locator(".naglowek-strony-okruszki li").allInnerTexts();
   wynik("przejścia: okruszki prowadzą od pulpitu przez temat Serwery", okruszki.length === 3 && /pulpit/i.test(okruszki[0]) && /serwery/i.test(okruszki[1]) && /danaco-nexus/i.test(okruszki[2]), okruszki.join(" / "));
-  await strona.locator(".kafelek-lista-obszarow a", { hasText: "Usługi" }).click();
+  // Kafelki obszarów (klocek tile-group): „w normie” są schowane za „Pokaż jeszcze N”, więc przed wyborem kafelka rozwija się wszystkie grupy.
+  while ((await strona.locator('[data-tile-group] [data-akcja="tile-more"][aria-expanded="false"]').count()) > 0) await strona.locator('[data-tile-group] [data-akcja="tile-more"][aria-expanded="false"]').first().click();
+  await strona.locator("[data-tile-group] a.tile-group-link", { hasText: "Usługi" }).click();
   await czekajNaTytul(strona, /^Usługi$/);
   await wybierzOpcjeFiltra(strona, "Działające");
   await strona.locator('[data-wiecej="tabela-uslugi"]').click();
@@ -213,7 +215,7 @@ async function scenariuszPrzejsc(przegladarka) {
   wynik("wstecz: trzy kroki wstecz wracają na pulpit", (await strona.evaluate(() => location.hash)) === "#/");
   await strona.goForward();
   await czekajNaTytul(strona, /^danaco-nexus$/);
-  wynik("naprzód: przycisk naprzód przeglądarki działa", (await strona.evaluate(() => location.hash)) === "#/serwer/danaco-nexus");
+  wynik("naprzód: przycisk naprzód przeglądarki działa", (await strona.evaluate(() => location.hash.split("?")[0])) === "#/serwer/danaco-nexus");
   wynik("przejścia: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
   const wejscie = await otworz(przegladarka);
@@ -1211,9 +1213,9 @@ async function scenariuszZadan(przegladarka) {
   const pulpit = await widok();
   wynik("zadania, pulpit: kafelek każdego serwera pokazuje liczbę zadań z błędem", (pulpit.match(/Zadania z błędem: 2/g) || []).length === 2, pulpit.slice(0, 300));
   wynik("zadania, pulpit: karta w skrócie sumuje zadania z błędem obu serwerów", /Zadania z błędem 4/.test(await strona.locator(".naglowek-strony-skrot").innerText().then((t) => t.replace(/\s+/g, " "))));
-  const kafelki = await strona.locator(".kafelek-lista-obszarow").count();
+  const kafelki = await strona.locator("[data-tile-group]").count();
   await przejdz(strona, "#/serwer/danaco-nexus");
-  wynik("zadania, strona serwera: kafelek obszaru „Zadania” z liczbą zadań i błędów", /Zadania\s+13 zadań, 2 z błędem, 1 spóźnione/.test((await strona.locator(".kafelek-lista-obszarow").innerText()).replace(/\s+/g, " ")), String(kafelki));
+  wynik("zadania, strona serwera: kafelek obszaru „Zadania” z liczbą zadań i błędów", /Zadania\s+13 zadań, 2 z błędem, 1 spóźnione/.test((await strona.locator("[data-tile-group]").innerText()).replace(/\s+/g, " ")), String(kafelki));
 
   await przejdz(strona, "#/serwer/danaco-nexus/zadania");
   await strona.locator("#tabela-zadania-danaco").waitFor({ timeout: 8000 });

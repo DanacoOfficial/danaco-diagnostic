@@ -7,6 +7,7 @@ import { resourceView } from "../resource-state/resource-state.js";
 import { confirmAction, undoableAction } from "../confirm/confirm.js";
 import { section } from "../section/section.js";
 import { factList } from "../fact-list/fact-list.js";
+import { tileGroup } from "../tile-group/tile-group.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { ensureForm } from "../../wspolne/form-model.js";
 import { formView } from "../form/form.js";
@@ -193,7 +194,31 @@ function exampleCardFacts() {
   return [section({ key: "fakty-uzycie", title: "Lista faktów", subtitle: "Etykieta, wartość, podpowiedź, stan (kolor, słowo i kształt), kopiowanie i link do szczegółu." }, factList({ key: "przyklad", label: "Fakty o usłudze", items: EXAMPLE_FACTS }))];
 }
 
-const EXAMPLE_CARDS = { zasob: exampleCardResource, potwierdzenie: exampleCardConfirm, formularz: exampleCardForm, sekcja: exampleCardSection, fakty: exampleCardFacts };
+/* ----- Karta „Kafelki grup” (tile-group) ----- */
+const EXAMPLE_TILE_GROUPS = [{ id: "stan", label: "Stan" }, { id: "uslugi", label: "Usługi" }, { id: "bezpieczenstwo", label: "Bezpieczeństwo" }];
+const EXAMPLE_TILE_REPAIR = { label: "Uruchom ponownie" };
+const EXAMPLE_TILES = [
+  { id: "procesor", title: "Procesor", state: "ok", fact: "Zajęte 12%", group: "stan" }, { id: "pamiec", title: "Pamięć", state: "uwaga", fact: "Dostępne 8%", group: "stan" },
+  { id: "dyski", title: "Dyski", state: "ok", fact: "Najpełniejszy 61%", group: "stan" }, { id: "siec", title: "Sieć", state: "neutralna", fact: "Brak oceny", group: "stan" },
+  { id: "uslugi", title: "Usługi", state: "krytyczne", fact: "2 usługi z błędem", group: "uslugi", repair: EXAMPLE_TILE_REPAIR, changedAt: 3000 },
+  { id: "zadania", title: "Zadania", state: "uwaga", fact: "1 zadanie spóźnione", group: "uslugi", repair: EXAMPLE_TILE_REPAIR, changedAt: 2000 },
+  { id: "kontenery", title: "Kontenery", state: "ok", fact: "Wszystkie działają", group: "uslugi", changedAt: 1000 }, { id: "procesy", title: "Procesy", state: "info", fact: "3 nowe procesy", group: "uslugi" },
+  { id: "automatyzacje", title: "Automatyzacje", state: "ok", fact: "Ostatnio dziś 11:57", group: "uslugi" },
+  { id: "zapora", title: "Zapora", state: "ok", fact: "Aktywna, 24 reguły", group: "bezpieczenstwo" }, { id: "konta", title: "Konta", state: "ok", fact: "14 kont, 0 bez hasła", group: "bezpieczenstwo" },
+  { id: "dostep", title: "Dostęp", state: "ok", fact: "Zgodny ze wzorcem", group: "bezpieczenstwo" },
+].map((tile) => Object.assign({ href: "#/wzorce/kafelki" }, tile));
+const exampleTileLog = [];
+
+function exampleCardTiles() {
+  return [section({ key: "kafelki-uzycie", title: "Co sprawdzić na serwerze", subtitle: "Grupy z licznikiem stanów, problemy na wierzchu, „w normie” za przyciskiem; stan w adresie (?q, ?f, ?sort, ?view, ?more)." },
+    tileGroup({
+      key: "przyklad", label: "Kafelki przykładowe", groups: EXAMPLE_TILE_GROUPS, tiles: EXAMPLE_TILES,
+      repair: { verb: "Napraw", title: (n) => "Naprawić zaznaczone (" + n + ")?", onRepair: (chosen) => examplesPause(300).then(() => { exampleTileLog.unshift("Naprawiono: " + chosen.map((tile) => tile.title).join(", ")); }) },
+    }),
+    h("p", { klasa: "view-examples-note", klucz: "kafelki|wynik", "data-demo": "tile-log" }, exampleTileLog[0] || "Naprawy nie uruchomiono."))];
+}
+
+const EXAMPLE_CARDS = { zasob: exampleCardResource, potwierdzenie: exampleCardConfirm, formularz: exampleCardForm, sekcja: exampleCardSection, fakty: exampleCardFacts, kafelki: exampleCardTiles };
 
 export function viewExamplesView(t) {
   const card = t.karta && EXAMPLE_CARDS[t.karta] ? t.karta : "zasob";

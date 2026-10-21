@@ -13,7 +13,7 @@ const [, , katalog, port, gniazdo] = process.argv;
 const KOD_BRAK_PRZEGLADARKI = 3;
 const P = pomoce(katalog, port);
 const { wynik, ustaw, pauza, tekst, otworz, zrzut, dostepnosc, bezNadmiaru } = P;
-const KARTY = ["zasob", "potwierdzenie", "formularz", "sekcja", "fakty", "karty", "tabela", "lista", "panel"];
+const KARTY = ["zasob", "potwierdzenie", "formularz", "sekcja", "fakty", "kafelki", "karty", "tabela", "lista", "panel"];
 const adresKarty = (karta) => (karta === "zasob" ? "#/wzorce" : "#/wzorce/" + karta);
 
 async function otworzKarte(przegladarka, karta, opcje) {
@@ -272,6 +272,66 @@ async function scenariuszFaktow(przegladarka) {
   await telefon.kontekst.close();
 }
 
+/* ---------- B10: kafelki pogrupowane ---------- */
+const grupa = (strona, id) => strona.locator(`[data-group="${id}"]`);
+const kafelkiGrupy = (strona, id) => grupa(strona, id).locator("[data-tile]").evaluateAll((el) => el.map((x) => x.getAttribute("data-tile")));
+const hashKafelkow = (strona) => strona.evaluate(() => location.hash);
+
+async function scenariuszKafelkow(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "kafelki");
+  const grupy = await strona.locator("[data-group]").evaluateAll((el) => el.map((x) => x.getAttribute("data-group")));
+  wynik("kafelki: trzy grupy z kafelkami (pusta grupa nie jest pokazana)", grupy.join() === "stan,uslugi,bezpieczenstwo", grupy.join());
+  wynik("kafelki: w grupie „Stan” domyślnie tylko problem, reszta za „Pokaż jeszcze 3 w normie”", (await kafelkiGrupy(strona, "stan")).join() === "pamiec" && /Pokaż jeszcze 3 w normie/i.test(await tekst(grupa(strona, "stan").locator('[data-akcja="tile-more"]'))));
+  wynik("kafelki: kolejność w grupie to reakcja → uwaga → informacja", (await kafelkiGrupy(strona, "uslugi")).join() === "uslugi,zadania,procesy", (await kafelkiGrupy(strona, "uslugi")).join());
+  wynik("kafelki: grupa bez problemów mówi „Wszystko w normie.” i ma przycisk z liczbą", /Wszystko w normie\./.test(await tekst(grupa(strona, "bezpieczenstwo"))) && /Pokaż jeszcze 3 w normie/i.test(await tekst(grupa(strona, "bezpieczenstwo").locator('[data-akcja="tile-more"]'))));
+  const podsumowanie = await tekst(grupa(strona, "uslugi").locator(".tile-group-summary"));
+  wynik("kafelki: nagłówek grupy ma licznik stanów od najważniejszego", /Wymaga reakcji: 1.*Wymaga uwagi: 1.*Informacja: 1.*W normie: 2/.test(podsumowanie), podsumowanie);
+  await grupa(strona, "stan").locator('[data-akcja="tile-more"]').click();
+  wynik("kafelki: „Pokaż jeszcze” rozwija grupę, zapisuje ?more= w adresie i zmienia przycisk", (await kafelkiGrupy(strona, "stan")).length === 4 && /more=stan/.test(await hashKafelkow(strona)) && (await grupa(strona, "stan").locator('[data-akcja="tile-more"]').getAttribute("aria-expanded")) === "true");
+  await strona.reload();
+  await strona.locator('[data-example-card="kafelki"]').waitFor({ timeout: 15000 });
+  wynik("kafelki: po odświeżeniu strony grupa nadal jest rozwinięta (stan w adresie)", (await kafelkiGrupy(strona, "stan")).length === 4);
+  await strona.locator('[data-filter="krytyczne"]').click();
+  wynik("kafelki: chip „Wymaga reakcji” zostawia jeden kafelek, ?f= w adresie, licznik „1 z 12”", (await strona.locator("[data-tile]").count()) === 1 && /f=stan\.krytyczne/.test(await hashKafelkow(strona)) && (await tekst(strona.locator(".tile-group-count"))) === "1 z 12" && (await strona.locator('[data-filter="krytyczne"]').getAttribute("aria-pressed")) === "true");
+  await strona.locator('[data-akcja="tile-clear"]').click();
+  await strona.locator('[data-akcja="tile-search"]').fill("zapor");
+  wynik("kafelki: szukanie po nazwie pokazuje pasujące kafelki z wszystkich grup i zapisuje ?q=", (await strona.locator("[data-tile]").count()) === 1 && (await strona.locator('[data-tile="zapora"]').count()) === 1 && /q=zapor/.test(await hashKafelkow(strona)));
+  await strona.locator('[data-akcja="tile-clear"]').click();
+  wynik("kafelki: „Wyczyść” zeruje szukanie i filtry (pole tekstowe też)", (await strona.locator('[data-akcja="tile-search"]').inputValue()) === "" && !/q=|f=/.test(await hashKafelkow(strona)));
+  await strona.locator('[data-akcja="tile-sort"]').selectOption("name");
+  wynik("kafelki: sortowanie po nazwie pokazuje wszystkie kafelki alfabetycznie w grupie", (await kafelkiGrupy(strona, "uslugi")).join() === "automatyzacje,kontenery,procesy,uslugi,zadania" && /sort=name/.test(await hashKafelkow(strona)));
+  await strona.locator('[data-akcja="tile-sort"]').selectOption("changed");
+  wynik("kafelki: sortowanie po ostatniej zmianie daje najnowsze pierwsze", (await kafelkiGrupy(strona, "uslugi"))[0] === "uslugi");
+  await strona.locator('[data-akcja="tile-sort"]').selectOption("state");
+  await strona.locator('[data-view="list"]').click();
+  wynik("kafelki: przełącznik „Lista” zmienia układ i zapisuje ?view=list", (await strona.locator("[data-tile-group]").getAttribute("data-view")) === "list" && /view=list/.test(await hashKafelkow(strona)));
+  await dostepnosc(strona, "kafelki: widok listy (1366 px)");
+  await strona.locator('[data-view="tiles"]').click();
+  const zaznacz = (id) => strona.locator(`[data-tile="${id}"] [data-akcja="tile-select"]`);
+  wynik("kafelki: pole wyboru mają tylko kafelki z naprawą", (await zaznacz("uslugi").count()) === 1 && (await zaznacz("zadania").count()) === 1 && (await zaznacz("procesor").count()) === 0 && (await strona.locator('[data-tile="pamiec"] [data-akcja="tile-select"]').count()) === 0);
+  await zaznacz("uslugi").check();
+  await zaznacz("zadania").check();
+  wynik("kafelki: pasek „Zaznaczone: 2” z „Napraw zaznaczone”", /Zaznaczone: 2/.test(await tekst(strona.locator(".tile-group-selection"))) && (await strona.locator('[data-akcja="tile-repair"]').count()) === 1);
+  await dostepnosc(strona, "kafelki: z paskiem zaznaczenia (1366 px)");
+  await strona.locator('[data-akcja="tile-repair"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  wynik("kafelki: „Napraw zaznaczone” otwiera jedno okno potwierdzenia z listą elementów", /Naprawić zaznaczone \(2\)\?/.test(await tekst(okno(strona))) && /Usługi, Zadania/.test(await tekst(okno(strona))));
+  await okno(strona).locator('[data-akcja="confirm"]').click();
+  await strona.locator('[data-demo="tile-log"]', { hasText: "Naprawiono: Usługi, Zadania" }).waitFor({ timeout: 4000 });
+  wynik("kafelki: po naprawie zaznaczenie znika razem z paskiem", (await strona.locator(".tile-group-selection").count()) === 0);
+  await grupa(strona, "uslugi").locator('[data-akcja="group-select"]').check();
+  wynik("kafelki: „Zaznacz grupę” zaznacza wszystkie kafelki z naprawą w grupie", /Zaznaczone: 2/.test(await tekst(strona.locator(".tile-group-selection"))));
+  wynik("kafelki: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  const telefon = await otworzKarte(przegladarka, "kafelki", { szerokosc: 400, wysokosc: 800 });
+  wynik("kafelki (400 px): brak przewijania w poziomie", await bezNadmiaru(telefon.strona));
+  await dostepnosc(telefon.strona, "kafelki (400 px)");
+  await telefon.strona.locator('[data-view="list"]').click();
+  wynik("kafelki (400 px, lista): brak przewijania w poziomie", await bezNadmiaru(telefon.strona));
+  await telefon.kontekst.close();
+}
+
 /* ---------- Zrzuty „po” (DANACO_ZRZUTY): każda karta w 1366 i 400 px ---------- */
 async function scenariuszZrzutow(przegladarka) {
   if (!process.env.DANACO_ZRZUTY) return;
@@ -306,7 +366,7 @@ async function scenariuszZrzutow(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszZrzutow };
+    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszZrzutow };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
