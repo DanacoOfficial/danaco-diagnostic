@@ -22,8 +22,6 @@ import {
   adresKontenera,
   adresObszaru,
   adresProcesu,
-  adresPulpitu,
-  adresSerwera,
   adresUslugi,
   idAlarmu,
   sciezkaPoprawna,
@@ -103,7 +101,6 @@ import {
 } from "../sesje-claude/sesje-claude.js";
 import { widokBrak } from "../kosz/kosz.js";
 import { alarmyDzialaniaSekcja, koniecWyciszeniaTekst, wyciszenieAlarmu } from "../alarmy-dzialania/alarmy-dzialania.js";
-import { obszarPoId } from "../../wspolne/rejestr-obszarow.js";
 import { kontekstSerwera, uwagiOStanieSerwera } from "../../wspolne/serwery.js";
 import { panelAkcji } from "../panel-akcji/panel-akcji.js";
 
@@ -136,13 +133,10 @@ export function zniknal(t, tekstListy) {
 
 export function szkieletSzczegolow(t, o) {
   const ctx = o.ctx;
-  const okr = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: t.serwer, adres: adresSerwera(t.serwer) }];
-  if (t.widok === "grupa") okr.push({ tekst: "Pamięć", adres: adresObszaru(t.serwer, "pamiec") });
-  else okr.push({ tekst: obszarPoId(t.obszar).tytul, adres: adresObszaru(t.serwer, t.obszar) });
-  okr.push({ tekst: o.okruszek || o.h1 });
+  // Okruszki z rejestru tras (ostatni: `okruszek` albo tytuł), „Wstecz” i ⟳ daje szkielet strony.
   return {
-    tytul: o.h1 + " · " + t.serwer, okruszki: okr, kicker: o.kicker + " · " + t.serwer, h1: o.h1, h1Dlugi: o.h1Dlugi, lead: o.lead, plakietka: o.plakietka || null,
-    wroc: { tekst: "Wróć", adres: adresRodzica(t), wstecz: true }, skrot: o.skrot,
+    tytul: o.h1 + " · " + t.serwer, okruszek: o.okruszek || null, kicker: o.kicker + " · " + t.serwer, h1: o.h1, h1Dlugi: o.h1Dlugi, lead: o.lead, plakietka: o.plakietka || null,
+    skrot: o.skrot,
     tresc: [
       h("div", { klasa: "blok", klucz: "uwagi" }, uwagiOStanieSerwera(ctx), o.uwaga || null),
       h("div", { klasa: "siatka-szczegolow", klucz: "siatka" },

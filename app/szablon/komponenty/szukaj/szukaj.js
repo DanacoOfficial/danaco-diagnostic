@@ -5,7 +5,10 @@ import { ROUTE_LIST, TOPICS, gotoShortcuts, routeAddress, topicHome } from "../.
 import { miejscaRejestru } from "../../wspolne/config-model.js";
 import { raportConfig } from "../../wspolne/config-dane.js";
 import { kolejnoscSerwerow } from "../../wspolne/serwery.js";
-import { nawiguj } from "../../wspolne/historia-przegladarki.js";
+import { nawiguj, wGore, wstecz } from "../../wspolne/historia-przegladarki.js";
+import { neighbourTabAddress } from "../page-tabs/page-tabs.js";
+import { recentEntries } from "../../wspolne/route-history.js";
+import { LABELS } from "../../wspolne/labels.js";
 import { cyklTeraz } from "../../wspolne/komunikacja.js";
 import { pobierzOdczytZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
@@ -113,7 +116,8 @@ function rysujWyniki() {
       : h("a", { href: w.adres, onclick: () => okno().close() }, h("strong", null, w.tytul), h("span", { klasa: "szukaj-opis" }, w.opis)))));
   const pole = id("szukaj-pole");
   pole.setAttribute("aria-activedescendant", SZUKAJ.wyniki.length ? "szukaj-wynik-" + SZUKAJ.wybrany : "");
-  id("szukaj-stan").textContent = !pole.value.trim() ? "Wpisz nazwę strony, serwera, obszaru, miejsca albo polecenia (np. „napraw”, „synchronizuj”)." : (SZUKAJ.wyniki.length ? SZUKAJ.wyniki.length + " wyników." : "Brak wyników.");
+  id("szukaj-stan").textContent = !pole.value.trim() ? (SZUKAJ.wyniki.length ? LABELS.recentPages + ". Wpisz nazwę strony, serwera, obszaru, miejsca albo polecenia."
+    : "Wpisz nazwę strony, serwera, obszaru, miejsca albo polecenia (np. „napraw”, „synchronizuj”).") : (SZUKAJ.wyniki.length ? SZUKAJ.wyniki.length + " wyników." : "Brak wyników.");
 }
 
 function przejdzDoWybranego() {
@@ -142,7 +146,8 @@ export function otworzSzukanie() {
   if (o.open) return;
   const pole = id("szukaj-pole");
   pole.value = "";
-  SZUKAJ.wyniki = [];
+  // Bez wpisanego tekstu paleta pokazuje ostatnio odwiedzone strony (własny stos tras programu).
+  SZUKAJ.wyniki = recentEntries(app.historiaTras, 8).map((e) => wpis(e.title, LABELS.recentPages, e.address));
   SZUKAJ.wybrany = 0;
   rysujWyniki();
   o.showModal();
@@ -174,7 +179,8 @@ for (const shortcut of gotoShortcuts()) {
   }, shortcut];
 }
 const SKROTY_OGOLNE = [["Ctrl+K albo /", "Szukaj i polecenia (paleta)"], ["?", "To okno: skróty klawiszowe"], ["Esc", "Zamknij okno albo panel"],
-  ["↑ ↓, Enter", "Wybór w palecie i w tabelach"], ["Spacja, Shift+klik", "Zaznaczanie w tabelach (zakres z Shift)"]];
+  ["↑ ↓, Enter", "Wybór w palecie i w tabelach"], ["Spacja, Shift+klik", "Zaznaczanie w tabelach (zakres z Shift)"],
+  ["Alt+←", "Wstecz: poprzednia strona programu, a bez niej strona nadrzędna"], ["u", "W górę: strona nadrzędna z rejestru tras"], ["r", "Odśwież bieżącą stronę"], ["[ i ]", "Poprzednia i następna karta strony"]];
 let czasG = 0;
 
 function serwerSkrotu() {
@@ -203,11 +209,30 @@ function wPoluTekstowym(e) {
 function przyKlawiszu(e) {
   if (e.defaultPrevented) return;
   if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); otworzSzukanie(); return; }
+  // Alt+← to „Wstecz” po stosie tras programu (a bez niego do rodzica z rejestru); nie działa w polach tekstowych i w oknach.
+  if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key === "ArrowLeft") {
+    if (wPoluTekstowym(e) || document.querySelector("dialog[open]")) return;
+    e.preventDefault();
+    wstecz();
+    return;
+  }
   if (e.ctrlKey || e.metaKey || e.altKey || wPoluTekstowym(e) || document.querySelector("dialog[open]")) { czasG = 0; return; }
   if (e.key === "/") { e.preventDefault(); otworzSzukanie(); return; }
   if (e.key === "?") { e.preventDefault(); otworzSkroty(); return; }
   if (czasG && Date.now() - czasG < 1500 && SKROTY_G[e.key]) { czasG = 0; e.preventDefault(); nawiguj(SKROTY_G[e.key][1](serwerSkrotu())); return; }
   czasG = e.key === "g" ? Date.now() : 0;
+  if (e.key === "u") { e.preventDefault(); wGore(); return; }
+  if (e.key === "r") { e.preventDefault(); odswiezStroneSkrotem(); return; }
+  if (e.key === "[" || e.key === "]") {
+    const adres = neighbourTabAddress(id("widok"), e.key === "[" ? -1 : 1);
+    if (adres) { e.preventDefault(); nawiguj(adres); }
+  }
+}
+
+/* Skrót `r`: przycisk ⟳ szkieletu bieżącej strony (jej własny odczyt), a bez niego odświeżenie stanu serwerów. */
+function odswiezStroneSkrotem() {
+  const przycisk = id("widok").querySelector('[data-akcja="refresh"]');
+  if (przycisk) przycisk.click(); else cyklTeraz();
 }
 
 /* Lupa w nagłówku i skrót „/” (poza polami tekstowymi). */

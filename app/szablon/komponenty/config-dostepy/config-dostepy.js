@@ -1,7 +1,6 @@
 import { app } from "../../wspolne/stale.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { tablica } from "../../wspolne/formatowanie.js";
-import { adresPomocy, adresPulpitu } from "../../wspolne/trasy.js";
 import { pobierzZasob, podgladZasobu, uniewaznijZasoby, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
 import { pokazWartosc } from "../../wspolne/config-model.js";
@@ -388,9 +387,9 @@ function dostepyTresc(d) {
 
 export function widokDostepow() {
   const naglowek = {
-    tytul: "Dostępy", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Pomoc", adres: adresPomocy() }, { tekst: "Dostępy" }], kicker: "Narzędzia · Program", h1: "Dostępy",
+    tytul: "Dostępy", kicker: "Agenci i Config", h1: "Dostępy",
     lead: "Kto i czym łączy się z serwerami i z komputerem właściciela. Zmień pola, sprawdź skutki i zastosuj jednym przyciskiem.",
-    akcjePasma: [h("button", { type: "button", klasa: "przycisk-ikona naglowek-przycisk-ikona", klucz: "dostepy|odswiez", etykieta: "Odśwież dostępy", opis: "Pobiera model od nowa. Niczego nie zmienia.", onclick: dostepyOdswiez }, ikona("odswiez"))],
+    refresh: dostepyOdswiez, freshness: { at: wpisZasobu(SCIEZKA_DOSTEPOW).pobrano || null, source: "manual", connected: dostepyPolaczone() },
   };
   if (!dostepyPolaczone()) return Object.assign(naglowek, { tresc: [komunikat("info", "Dostępy są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const wpis = wpisZasobu(SCIEZKA_DOSTEPOW);

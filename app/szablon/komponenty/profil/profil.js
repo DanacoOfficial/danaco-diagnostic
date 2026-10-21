@@ -2,7 +2,6 @@ import { CZAS, app } from "../../wspolne/stale.js";
 import { dataGodzina, tablica } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
-import { adresPulpitu } from "../../wspolne/trasy.js";
 import { blok } from "../blok/blok.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { blokTelefon, pobierzTelefon } from "../telefon/telefon.js";
@@ -110,7 +109,7 @@ export function widokProfil() {
   pobierzTelefon(false);
   const d = pr.dane;
   const f = pr.formularz;
-  const naglowek = { tytul: "Profil", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Profil" }], kicker: "Właściciel", h1: "Profil", lead: null };
+  const naglowek = { tytul: "Profil", kicker: "Właściciel", h1: "Profil", lead: null };
   if (!d) {
     return Object.assign(naglowek, { tresc: [pr.blad ? komunikat("krytyczne", pr.blad) : h("p", { klasa: "ladowanie", rola: "status", klucz: "profil|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję profil…")] });
   }

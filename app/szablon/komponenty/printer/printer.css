@@ -1,9 +1,5 @@
 @layer aplikacja {
-  .printer-karty ul { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 24px 0 32px; padding: 0; list-style: none; border-bottom: 1px solid var(--linia-mocna); }
-  .printer-karta { display: inline-flex; align-items: center; min-height: 48px; padding: 0 16px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--tekst-2); font-size: 0.9375rem; font-weight: 600; text-decoration: none; }
-  .printer-karta:hover, .printer-karta[aria-current="page"] { color: var(--tekst-silny); background: var(--powierzchnia-chlodna); border-bottom-color: var(--linia-mocna); }
-  .printer-karta[aria-current="page"] { border-bottom-color: var(--zloto-linia); }
-  .printer-karta:focus-visible, .printer-strona:focus-visible, .printer-polecenia:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .printer-strona:focus-visible, .printer-polecenia:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
   .printer-tresc { display: grid; gap: 48px; }
   .printer-tresc .blok, .printer-konfiguracja .blok { margin-top: 0; }
   .printer-odczyt { margin: -8px 0 -12px; }
@@ -120,9 +116,6 @@
   }
   @media (max-width: 559px) {
     .printer-fakty { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-    .printer-karty ul { gap: 8px; border-bottom: 0; margin-block: 16px; }
-    .printer-karta { min-height: 44px; margin-bottom: 0; padding: 0 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); }
-      .printer-karta[aria-current="page"] { background: var(--przycisk-tlo); border-color: var(--przycisk-tlo); color: var(--przycisk-tekst); }
     .printer-alarm-czas { margin-left: 0; text-align: left; }
     .printer-formularz-przyciski .przycisk, .printer-akcje-przyciski { flex: 1 1 9rem; }
     .printer-akcje-przyciski .przycisk { flex: 1 1 9rem; }

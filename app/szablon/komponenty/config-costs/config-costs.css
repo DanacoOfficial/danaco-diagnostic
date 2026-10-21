@@ -1,8 +1,4 @@
 @layer aplikacja {
-  .config-costs-karty ul { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 16px 0 0; padding: 0; list-style: none; border-bottom: 1px solid var(--linia-mocna); }
-  .config-costs-karta { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--tekst-2); font-weight: 600; text-decoration: none; }
-  .config-costs-karta:hover { color: var(--tekst-silny); border-bottom-color: var(--linia-mocna); }
-  .config-costs-karta[aria-current="page"] { color: var(--tekst-silny); border-bottom-color: var(--zloto-linia); }
   .config-costs-tresc { display: grid; gap: 20px; padding-block: 20px 48px; }
   .config-costs-konta { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 16px; }
   .config-costs-konto { border: 1px solid var(--linia); border-radius: var(--promien-karty); background: var(--powierzchnia); padding: 16px 20px; display: grid; gap: 10px; align-content: start; }

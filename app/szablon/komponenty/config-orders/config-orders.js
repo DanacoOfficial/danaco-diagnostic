@@ -1,7 +1,7 @@
 import { app } from "../../wspolne/stale.js";
-import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
-import { adresPulpitu } from "../../wspolne/trasy.js";
+import { adresZlecen, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
@@ -120,7 +120,10 @@ export function pobierzZlecenia(t) {
 function poSukcesieZlec(odp) {
   const polecenia = odp && odp.szczegoly && odp.szczegoly.polecenia;
   stanZlec.polecenia = Array.isArray(polecenia) ? polecenia : null;
-  if (odp && odp.szczegoly && odp.szczegoly.kolejka) Object.assign(stanZlec, { formularz: Object.assign({}, PUSTY_FORMULARZ_ZLEC), karta: "zlecenia" });
+  if (odp && odp.szczegoly && odp.szczegoly.kolejka) {
+    Object.assign(stanZlec, { formularz: Object.assign({}, PUSTY_FORMULARZ_ZLEC), karta: "zlecenia" });
+    zmienParametryAdresu({ karta: null });
+  }
   pobierzStanZlec(true);
 }
 
@@ -220,14 +223,23 @@ function statystykiZlec(d) {
   return h("div", { klasa: "config-orders-statystyki", klucz: "zlec|statystyki", etykieta: "Statystyki zleceń" }, pozycje.map(([nazwa, wartosc]) => h("div", { klasa: "config-orders-stat", klucz: "stat|" + nazwa }, h("span", null, nazwa), h("b", null, String(wartosc)))));
 }
 
+/* Karty centrum zleceń rysuje szkielet strony; bieżąca karta jest w adresie (`?karta=agenci`), więc „wstecz” przeglądarki i link działają. Karta „nowe” (formularz) nie ma zakładki:
+   wchodzi się do niej akcją główną „Nowe zlecenie”. */
 function kartyZlec(d) {
   const liczniki = { zlecenia: tablica(d.zlecenia).length, agenci: tablica(d.agenci).length, decyzje: tablica(d.sprawy).filter((s) => s.otwarta).length };
-  return h("nav", { klasa: "config-orders-rzad", "aria-label": "Karty centrum zleceń", klucz: "zlec|karty" },
-    KARTY_ZLEC.map(([id, etykieta]) => h("button", { type: "button", klasa: ["przycisk", "przycisk-maly", stanZlec.karta === id ? null : "przycisk-obrys"], klucz: "karta|" + id, "aria-current": stanZlec.karta === id ? "page" : null,
-      onclick: () => { stanZlec.karta = id; odswiezWidok(); } }, etykieta + (liczniki[id] !== undefined ? " (" + liczniki[id] + ")" : ""))),
-    h("span", { klasa: "config-orders-wyl", klucz: "karta|stop" },
-      przyciskAkcji({ klucz: "config-orders|stop-wszystko", tekst: "Zatrzymaj wszystko", dostepna: d.silnik && d.statystyki.agenci_pracujacy > 0, maly: true, wariant: "przycisk-niebezpieczny",
-        powodBlokady: d.silnik ? "Żaden agent nie pracuje." : "Na tym serwerze nie ma silnika agentów w tle.", opis: "Wyłącznik awaryjny: zatrzymuje wszystkich pracujących agentów (do 20 s). Częściowa praca zostaje w ich katalogach.", dziala: () => otworzOknoAkcji(kontekstStopWszystkoZlec()) })));
+  return {
+    label: "Karty centrum zleceń", active: stanZlec.karta,
+    items: KARTY_ZLEC.filter(([id]) => id !== "nowe").map(([id, etykieta]) => ({ id, label: etykieta, address: adresZlecen(id), count: liczniki[id] })),
+  };
+}
+
+/* Akcje szkieletu: główna „Nowe zlecenie”, a wyłącznik awaryjny („Zatrzymaj wszystko”) tylko w menu „Więcej”, czerwony i przez okno potwierdzenia. */
+function akcjeZlec(d) {
+  return {
+    main: stanZlec.karta === "nowe" ? null : { id: "new-order", label: "Nowe zlecenie", href: adresZlecen("nowe"), opis: "Otwiera formularz nowego zlecenia dla zespołu agentów." },
+    more: [{ id: "stop-all", label: "Zatrzymaj wszystko", danger: true, disabled: !(d.silnik && d.statystyki.agenci_pracujacy > 0), reason: d.silnik ? "Żaden agent nie pracuje." : "Na tym serwerze nie ma silnika agentów w tle.",
+      hint: "Wyłącznik awaryjny: zatrzymuje wszystkich pracujących agentów.", opis: "Zatrzymuje wszystkich pracujących agentów (do 20 s). Częściowa praca zostaje w ich katalogach.", onclick: () => otworzOknoAkcji(kontekstStopWszystkoZlec()) }],
+  };
 }
 
 /* ---------- widok: zlecenia ---------- */
@@ -389,11 +401,14 @@ function trescNowegoZlec(d) {
 }
 
 /* ---------- widok ---------- */
-export function widokZlecen() {
+export function widokZlecen(t) {
+  // Bieżąca karta pochodzi z adresu (`?karta=`); nieznana wartość daje kartę „Zlecenia”.
+  const zadana = t && t.parametry ? t.parametry.karta : null;
+  stanZlec.karta = KARTY_ZLEC.some(([id]) => id === zadana) ? zadana : "zlecenia";
   const naglowek = {
-    tytul: "Centrum zleceń", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Zlecenia" }], kicker: "Narzędzia · Agenci", h1: "Centrum zleceń",
-    lead: "Agenci w tle i zespoły: stan, koszt na żywo, wiadomości, zatrzymanie i sprawy czekające na Danaco Official.",
-    akcjePasma: [h("button", { type: "button", klasa: "przycisk-ikona naglowek-przycisk-ikona", klucz: "zlecenia|odswiez", etykieta: "Odśwież zlecenia", opis: "Pobiera stan agentów i zleceń od nowa. Niczego nie zmienia.", onclick: () => pobierzStanZlec(true) }, ikona("odswiez"))],
+    tytul: "Centrum zleceń", kicker: "Agenci i Config", h1: "Centrum zleceń",
+    lead: "Agenci w tle i zespoły: stan, koszt bieżący, wiadomości, zatrzymanie i sprawy czekające na Danaco Official.",
+    refresh: () => pobierzStanZlec(true), freshness: { at: stanZlec.pobrano || null, source: "auto", connected: polaczonyZlec() }, tabs: false,
   };
   if (!polaczonyZlec()) return Object.assign(naglowek, { tresc: [komunikat("info", "Centrum zleceń jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   if (!stanZlec.dane) return Object.assign(naglowek, { tresc: [stanZlec.blad ? bladPobierania(stanZlec.blad, () => pobierzStanZlec(true), "zlecenia|blad") : ladowanie("Wczytuję zlecenia i agentów…", "zlecenia|ladowanie")] });
@@ -401,11 +416,12 @@ export function widokZlecen() {
   if (!d.dostepne) return Object.assign(naglowek, { tresc: [komunikat("info", d.powod || "Na tym serwerze nie ma stanu agentów w tle.", null)] });
   const s = d.statystyki;
   return Object.assign(naglowek, {
+    tabs: kartyZlec(d), actions: akcjeZlec(d),
     skrot: kartaSkrotu([["Serwer", d.serwer], ["Agenci", s.agenci_pracujacy + " pracuje z " + tablica(d.agenci).length], ["Koszt dziś", usdZlec(s.koszt_dzis_usd)], ["Silnik", d.silnik ? "dostępny" : "brak na tym serwerze"], ["Odczyt", d.zmierzono ? czasZWiekiem(d.zmierzono) : null]], "Skrót"),
     tresc: [
       stanZlec.blad ? komunikat("uwaga", stanZlec.blad + " Pokazuję dane sprzed chwili.", null) : null,
       !d.silnik ? komunikat("info", "Na tym serwerze nie ma silnika agentów w tle: widok jest tylko do odczytu.", null) : null,
-      statystykiZlec(d), kartyZlec(d),
+      statystykiZlec(d),
       h("div", { klasa: "config-orders-tresc", klucz: "zlec|tresc|" + stanZlec.karta }, stanZlec.karta === "agenci" ? trescAgentow(d) : (stanZlec.karta === "decyzje" ? trescDecyzji(d) : (stanZlec.karta === "nowe" ? trescNowegoZlec(d) : trescZlecen(d)))),
     ],
   });

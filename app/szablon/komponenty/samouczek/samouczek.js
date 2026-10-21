@@ -1,7 +1,7 @@
 import { app } from "../../wspolne/stale.js";
 import { liczba, pobierz, tablica } from "../../wspolne/formatowanie.js";
 import { h } from "../../wspolne/drzewo-dom.js";
-import { adresPulpitu, adresSerwera, zmienParametryAdresu } from "../../wspolne/trasy.js";
+import { adresSerwera, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { stanSerweraPoNazwie } from "../../wspolne/dla-obszarow.js";
@@ -163,8 +163,7 @@ function wyborKonsoli(t) {
 }
 
 export function widokTerminal(t) {
-  const okr = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: t.serwer, adres: adresSerwera(t.serwer) }, { tekst: "Terminal" }];
-  const baza = { tytul: "Terminal · " + t.serwer, okruszki: okr, kicker: t.serwer, h1: "Terminal", lead: null };
+  const baza = { tytul: "Terminal · " + t.serwer, kicker: t.serwer, h1: "Terminal", lead: null };
   if (!terminalDostepny()) return Object.assign(baza, { tresc: [komunikat("info", "Terminal jest dostępny po zalogowaniu, gdy strona ma połączenie z usługą diagnostyki.")] });
   const wpis = pobierz(app.stan, "serwery", t.serwer);
   if (t.serwer !== app.stan.serwer_akcji && wylaczony(wpis)) {

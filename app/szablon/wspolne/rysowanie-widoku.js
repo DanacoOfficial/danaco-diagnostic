@@ -53,7 +53,7 @@ function tabsFromRegistry(route, state) {
 function pageShell(w, state) {
   const route = routeOfState(state);
   return {
-    crumbs: breadcrumbs(state, w.h1 || null, state.serwer),
+    crumbs: breadcrumbs(state, w.okruszek || w.h1 || null, state.serwer),
     back: w.back === false || !route.parent ? false : Object.assign({ address: parentAddress(state) }, w.back || {}),
     freshness: w.freshness === false ? false : Object.assign(sharedStateFreshness(), w.freshness || {}),
     refresh: w.refresh,

@@ -1,6 +1,6 @@
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { ilosc, tablica } from "../../wspolne/formatowanie.js";
-import { adresDanacoConfig, adresMiejscaConfig } from "../../wspolne/trasy.js";
+import { adresMiejscaConfig } from "../../wspolne/trasy.js";
 import {
   TYPY_WPISOW, bladWpisu, bledyFormularza, grupujPola, liczbaZmian, miejscaRejestru, pokazWartosc, poczatkoweWartosci, pozycjaEtykieta, przelaczWartosc, wartosciSpozaListy, wysilkiModelu, zmianyFormularza,
 } from "../../wspolne/config-model.js";
@@ -315,7 +315,7 @@ function liczbaPozycjiCodeCli(katalog) {
 }
 
 export function widokEdycjiConfig(t) {
-  const baza = naglowekConfig("Zmiana konfiguracji", null, [{ tekst: "Konfiguracja", adres: adresDanacoConfig("konfiguracja") }, { tekst: t.id }]);
+  const baza = naglowekConfig("Zmiana konfiguracji", null);
   baza.kicker = "Miejsce Code CLI";
   if (!polaczonyZUsluga()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   const m = miejsceConfig(t.id);

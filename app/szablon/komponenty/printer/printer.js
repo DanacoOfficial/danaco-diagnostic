@@ -2,7 +2,8 @@ import { app } from "../../wspolne/stale.js";
 import { bajty, dataGodzina, ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { IKONY_POZIOMU } from "../../wspolne/oceny.js";
-import { PRINTER_TABS, adresPulpitu, printerAddress } from "../../wspolne/trasy.js";
+import { PRINTER_TABS, printerAddress, zParametrami } from "../../wspolne/trasy.js";
+import { nawiguj } from "../../wspolne/historia-przegladarki.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
@@ -548,10 +549,14 @@ function printerPage(path) {
   return printerState.pages.get(path);
 }
 
+/* Wybór strony ustawień trafia do adresu (`?strona=`); zmiana adresu rysuje widok, a ten stosuje stronę (`printerApplyPage`). */
 function printerSelectPage(path) {
+  nawiguj(zParametrami(printerAddress("konfiguracja"), { strona: path }));
+}
+
+function printerApplyPage(path) {
   Object.assign(printerState.config, { path, values: {}, attempted: false, formNumber: printerState.config.formNumber + 1 });
   printerFetch(printerPage(path), () => printerClient.configPage(path), true);
-  printerRefresh();
 }
 
 function printerResetForm() {
@@ -801,10 +806,8 @@ function printerPasswordView() {
 }
 
 /* ---------- Widok karty ---------- */
-function printerTabs(current) {
-  return h("nav", { klasa: "printer-karty", "aria-label": "Karty drukarki", klucz: "printer|karty" }, h("ul", null, PRINTER_TABS.map((tab) => h("li", { klucz: "printer|karta|" + tab },
-    h("a", { klasa: "printer-karta", href: printerAddress(tab), "aria-current": tab === current ? "page" : null }, PRINTER_TAB_LABELS[tab])))));
-}
+/* Karty drukarki rysuje szkielet strony z rejestru tras (karta w adresie); wybrana strona ustawień jest w adresie jako `?strona=`. */
+const PRINTER_TAB_RESOURCES = { stan: "status", kopie: "backups", drukowanie: "presets", konfiguracja: "groups", haslo: "password" };
 
 function printerReload(tab) {
   if (tab === "stan") printerLoadStatus(true);
@@ -818,16 +821,18 @@ const PRINTER_TAB_VIEWS = { stan: printerStatusView, kopie: printerBackupsView, 
 
 export function printerView(t) {
   const tab = PRINTER_TABS.includes(t && t.karta) ? t.karta : "stan";
+  // Strona ustawień z adresu (`?strona=`): link i „wstecz” przeglądarki wracają do tej samej strony formularza.
+  const wantedPage = tab === "konfiguracja" && t && t.parametry ? t.parametry.strona : null;
+  if (wantedPage && wantedPage !== printerState.config.path) printerApplyPage(wantedPage);
   const base = {
-    tytul: "Drukarka · " + PRINTER_TAB_LABELS[tab], okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Drukarka", adres: printerAddress() }, { tekst: PRINTER_TAB_LABELS[tab] }],
-    kicker: "Urządzenia · Biuro", h1: "Drukarka", lead: "Stan, kopie konfiguracji, drukowanie i ustawienia drukarki biurowej.",
+    tytul: "Drukarka · " + PRINTER_TAB_LABELS[tab], kicker: "Urządzenia · Biuro", h1: "Drukarka", lead: "Stan, kopie konfiguracji, drukowanie i ustawienia drukarki biurowej.",
+    refresh: () => printerReload(tab), freshness: { at: printerState[PRINTER_TAB_RESOURCES[tab]].fetchedAt || null, source: "manual", connected: printerConnected() },
   };
   if (!printerConnected()) return Object.assign(base, { tresc: [komunikat("info", "Drukarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
   const content = PRINTER_TAB_VIEWS[tab]();
   return Object.assign(base, {
     statystyki: content.statystyki || null,
-    akcjePasma: tablica(content.akcjePasmaDodatkowe).concat([h("button", { type: "button", klasa: "przycisk-ikona naglowek-przycisk-ikona", klucz: "printer|odswiez", etykieta: "Odśwież dane drukarki",
-      opis: "Pobiera dane tej karty od nowa. Niczego nie zmienia w drukarce.", onclick: () => printerReload(tab) }, ikona("odswiez"))]),
-    tresc: [printerTabs(tab), h("div", { klasa: "printer-tresc", klucz: "printer|tresc|" + tab }, content.tresc)],
+    akcjePasma: tablica(content.akcjePasmaDodatkowe),
+    tresc: [h("div", { klasa: "printer-tresc", klucz: "printer|tresc|" + tab }, content.tresc)],
   });
 }

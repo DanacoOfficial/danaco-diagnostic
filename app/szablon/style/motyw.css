@@ -57,6 +57,9 @@
     --ruch-standard: cubic-bezier(0.2, 0.7, 0.2, 1); --ruch-wyjscie: cubic-bezier(0.1, 0.6, 0.3, 1); --ruch-sprezyna: cubic-bezier(0.34, 1.4, 0.5, 1);
     --czas-krotki: 140ms; --czas-zwykly: 240ms; --czas-dlugi: 360ms;
     --szerokosc-strony: 1560px; --margines: clamp(16px, 4vw, 72px); --szerokosc-panelu: 264px;
+    /* Progi responsywne (jedna skala): telefon 400, mały 600, tablet 820, komputer 1200, szeroki 1560. Zmienne CSS nie działają w @media, więc arkusze zapisują wartość liczbowo
+       (<600 px = „max-width: 599px”, <820 px = „max-width: 819px”), a skrypty czytają te same liczby z `PROGI_RESPONSYWNE` (wspolne/stale.js); stare arkusze przechodzą na skalę przy przebudowie widoku. */
+    --prog-telefon: 400px; --prog-maly: 600px; --prog-tablet: 820px; --prog-komputer: 1200px; --prog-szeroki: 1560px;
     --wysokosc-gory: 72px;
     --odstep-1: 4px; --odstep-2: 8px; --odstep-3: 12px; --odstep-4: 16px; --odstep-5: 24px; --odstep-6: 32px; --odstep-7: 48px; --odstep-8: 64px;
     --promien-pola: 6px; --promien-faktow: 10px; --promien-karty: 16px; --promien-pigulki: 999px;

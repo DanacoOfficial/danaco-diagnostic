@@ -1,7 +1,7 @@
 import { app } from "../../wspolne/stale.js";
-import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
-import { KARTY_KOSZTOW, adresKontModelu, adresKosztow, adresPulpitu } from "../../wspolne/trasy.js";
+import { KARTY_KOSZTOW, adresKontModelu } from "../../wspolne/trasy.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
@@ -14,7 +14,6 @@ import { plakietka } from "../plakietka/plakietka.js";
 
 /* ---------- Koszty i limity: konta modelu, zużycie sesji i agentów, limity z formularzem ze schematu części A. Panel pokazuje i alarmuje; limity egzekwuje silnik. ---------- */
 const SERWER_ZAPISU_LIMITOW = "danaco-server";
-const ETYKIETY_KART = { konta: "Konta", zuzycie: "Zużycie", limity: "Limity" };
 const GRUPY_ZUZYCIA = [["session", "Sesje"], ["day", "Dni"], ["agent", "Agenci w tle"], ["model", "Modele"], ["account", "Konta systemowe"], ["project", "Projekty"]];
 const ZAKRESY_ZUZYCIA = [["1", "Dziś"], ["7", "7 dni"], ["30", "30 dni"]];
 const ETYKIETY_POZIOMOW_LIMITU = { ok: "W normie", uwaga: "Od 80 %", krytyczne: "Limit przekroczony" };
@@ -206,23 +205,19 @@ function trescLimitow() {
 }
 
 /* ---------- widok ---------- */
-function nawigacjaKart(biezaca) {
-  return h("nav", { klasa: "config-costs-karty", "aria-label": "Karty kosztów", klucz: "karty" }, h("ul", null, KARTY_KOSZTOW.map((k) => h("li", { klucz: "karta|" + k },
-    h("a", { klasa: "config-costs-karta", href: adresKosztow(k), "aria-current": k === biezaca ? "page" : null }, ETYKIETY_KART[k])))));
-}
-
 export function widokKoszty(t) {
   const karta = KARTY_KOSZTOW.includes(t.karta) ? t.karta : "konta";
+  // Karty Konta, Zużycie i Limity rysuje szkielet strony z rejestru tras (karta w adresie); ⟳ szkieletu odczytuje dane tej karty od nowa.
   const naglowek = {
-    tytul: "Koszty i limity", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Koszty" }], kicker: "Narzędzia · Program", h1: "Koszty i limity",
+    tytul: "Koszty i limity", kicker: "Program", h1: "Koszty i limity",
     lead: "Zużycie kont modelu i sesji, limity pracy agentów i alarmy 80 % / 100 %.",
-    akcjePasma: [h("button", { type: "button", klasa: "przycisk-ikona naglowek-przycisk-ikona", klucz: "koszty|odswiez", etykieta: "Odśwież koszty", opis: "Pobiera dane kosztów od nowa. Niczego nie zmienia.", onclick: () => odswiezDane({ karta }) }, ikona("odswiez"))],
+    refresh: () => odswiezDane({ karta }), freshness: { at: wpisZasobu("/api/costs/accounts").pobrano || null, source: "manual", connected: polaczonyKoszty() },
   };
   if (!polaczonyKoszty()) return Object.assign(naglowek, { tresc: [komunikat("info", "Koszty są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const konta = wpisZasobu("/api/costs/accounts").dane;
   const wolne = konta && konta.dostepne ? konta.dostepne_konta : null;
   return Object.assign(naglowek, {
     skrot: kartaSkrotu([["Wolne konta modelu", wolne === null ? null : wolne + " z " + tablica(konta.konta).length], ["Odczyt kont", konta && konta.zaktualizowano ? czasZWiekiem(konta.zaktualizowano) : null]], "Konta"),
-    tresc: [nawigacjaKart(karta), h("div", { klasa: "config-costs-tresc", klucz: "tresc|" + karta }, karta === "konta" ? trescKont() : (karta === "zuzycie" ? trescZuzycia() : trescLimitow()))],
+    tresc: [h("div", { klasa: "config-costs-tresc", klucz: "tresc|" + karta }, karta === "konta" ? trescKont() : (karta === "zuzycie" ? trescZuzycia() : trescLimitow()))],
   });
 }

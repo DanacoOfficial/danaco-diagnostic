@@ -93,7 +93,7 @@ function pasekKont(raport, id, kontoMiejsca) {
 }
 
 export function widokMiejscaConfig(t) {
-  const baza = naglowekConfig(t.id, null, [{ tekst: "Raport", adres: adresDanacoConfig("raport") }, { tekst: t.id }]);
+  const baza = naglowekConfig(t.id, null);
   baza.kicker = "Miejsce Code CLI";
   if (!polaczonyZUsluga()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   const r = raportConfig();

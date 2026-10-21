@@ -7,8 +7,6 @@ import {
   adresEdycji,
   adresObszaru,
   adresPlikow,
-  adresPulpitu,
-  adresSerwera,
   parametrPoprawny,
   sciezkaPoprawna,
 } from "../../wspolne/trasy.js";
@@ -261,8 +259,8 @@ function wierszPliku(t, w, tylkoOdczyt, numer) {
 export function widokPliki(t) {
   const pl = app.pliki;
   const klucz = t.serwer + "|" + t.sciezka;
-  const okr = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: t.serwer, adres: adresSerwera(t.serwer) }, { tekst: "Pliki" }];
-  const baza = { tytul: "Pliki · " + t.serwer, okruszki: okr, kicker: t.serwer, h1: "Pliki", lead: null };
+  // Okruszki i ⟳ (odczyt listy katalogu od nowa) daje szkielet strony; własny przycisk odświeżania paska narzędzi zastąpił szkielet.
+  const baza = { tytul: "Pliki · " + t.serwer, kicker: t.serwer, h1: "Pliki", lead: null, refresh: () => pobierzListe(t.serwer, t.sciezka) };
   if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Pliki są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   if (pl.klucz !== klucz) {
     if (pl.klucz && pl.klucz.split("|")[0] !== t.serwer) pl.komunikat = null;
@@ -286,8 +284,7 @@ export function widokPliki(t) {
       tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "nowy-katalog", onclick: () => { pl.nowy = { rodzaj: "katalog", nazwa: "" }; odswiezWidok(); } }, ikona("plus"), "Nowy katalog"),
       tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "nowy-plik", onclick: () => { pl.nowy = { rodzaj: "plik", nazwa: "" }; odswiezWidok(); } }, ikona("plus"), "Nowy plik"),
       tylkoOdczyt ? null : h("label", { klasa: "przycisk okno-przycisk przycisk-maly", klucz: "wyslij", tabindex: "0", onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.querySelector("input").click(); } } },
-        "Wyślij pliki", h("input", { type: "file", multiple: true, hidden: true, klucz: "wyslij-pole|" + klucz, onchange: (e) => { const f = Array.from(e.target.files || []); e.target.value = ""; wyslijPliki(t.serwer, t.sciezka, f, false); } })),
-      h("button", { type: "button", klasa: "przycisk-ikona", klucz: "odswiez", etykieta: "Odśwież", onclick: () => pobierzListe(t.serwer, t.sciezka) }, ikona("odswiez"))));
+        "Wyślij pliki", h("input", { type: "file", multiple: true, hidden: true, klucz: "wyslij-pole|" + klucz, onchange: (e) => { const f = Array.from(e.target.files || []); e.target.value = ""; wyslijPliki(t.serwer, t.sciezka, f, false); } }))));
   const sz = pl.szukanie;
   const szukaj = () => szukajPlikow(t.serwer, t.sciezka);
   const szukanie = h("div", { klasa: "przycisk-rzad eksplorator-idz-do", klucz: "szukanie" },

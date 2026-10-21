@@ -1,7 +1,7 @@
 import { CZAS, app } from "../../wspolne/stale.js";
 import { bajty, dataGodzina, ilosc, tablica, tekstLub } from "../../wspolne/formatowanie.js";
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
-import { adresPulpitu, segment } from "../../wspolne/trasy.js";
+import { segment } from "../../wspolne/trasy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { pasujeDoTekstu } from "../filtry/filtry.js";
 import { blok } from "../blok/blok.js";
@@ -86,6 +86,7 @@ async function pobierzPoczte(wymus) {
   const w = await zapytaniePoczty("przeglad", {}, CZAS.limitStan * 10);
   pc.trwa = false;
   pc.pobrano = true;
+  pc.czasOdczytu = Date.now();
   if (w.ok) { pc.dane = w.dane.domeny; pc.blad = null; } else pc.blad = w.blad;
   odswiezWidokPoczty();
   if (pc.ponow) pobierzPoczte(true);
@@ -450,16 +451,17 @@ function blokCloudflare() {
 
 export function widokPoczta() {
   const pc = app.poczta;
-  const baza = { tytul: "Poczta", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Poczta" }], kicker: "Serwer pocztowy", h1: "Poczta", lead: null };
+  const baza = { tytul: "Poczta", kicker: "Serwer pocztowy", h1: "Poczta", lead: null, refresh: () => { pobierzPoczte(true); pobierzCloudflare(true); },
+    freshness: { at: pc.czasOdczytu || null, source: "manual", connected: moznaZmieniacSerwery() } };
   if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
   if (!pc.pobrano) pobierzPoczte(false);
   if (!pc.cf.pobrano) pobierzCloudflare(false);
   const konta = kontaPoczty();
-  const akcjePasma = [
-    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "poczta|dodaj-konto", disabled: !domenyPoczty().length || pc.zajete ? true : null, opis: "Otwiera formularz nowego konta pocztowego.", onclick: () => otworzFormularzKonta(null) }, ikona("plus"), "Dodaj konto"),
-    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "poczta|dodaj-domene-przycisk", disabled: pc.zajete ? true : null, opis: "Otwiera formularz nowej domeny pocztowej.", onclick: () => otworzFormularzDomeny() }, ikona("plus"), "Dodaj domenę"),
-    h("button", { type: "button", klasa: "przycisk-ikona naglowek-przycisk-ikona", klucz: "poczta|odswiez", etykieta: "Odśwież pocztę", opis: "Wczytuje domeny i konta z serwera pocztowego od nowa.", onclick: () => { pobierzPoczte(true); pobierzCloudflare(true); } }, ikona("odswiez")),
-  ];
+  // Akcje w stałym miejscu szkieletu: główna „Dodaj konto”, w menu „Więcej” „Dodaj domenę”.
+  const actions = {
+    main: { id: "add-account", label: "Dodaj konto", ikona: "plus", disabled: !domenyPoczty().length || !!pc.zajete, opis: "Otwiera formularz nowego konta pocztowego.", onclick: () => otworzFormularzKonta(null) },
+    more: [{ id: "add-domain", label: "Dodaj domenę", disabled: !!pc.zajete, opis: "Otwiera formularz nowej domeny pocztowej.", onclick: () => otworzFormularzDomeny() }],
+  };
   const statystykiPoczty = pc.dane ? [
     { etykieta: "Domeny", wartosc: String(domenyPoczty().length), opis: "Domeny obsługiwane przez serwer pocztowy." },
     { etykieta: "Konta", wartosc: String(konta.length), opis: "Wszystkie konta pocztowe, także administracyjne." },
@@ -480,7 +482,7 @@ export function widokPoczta() {
       oninput: (e) => { pc.szukaj = e.target.value; odswiezWidok(); } }))) : null;
   const formularz = pc.formularz && pc.formularz.rodzaj === "konto" ? formularzKontaPoczty() : (pc.formularz && pc.formularz.rodzaj === "domena" ? formularzDomenyPoczty() : null);
   return Object.assign(baza, {
-    statystyki: statystykiPoczty, akcjePasma,
+    statystyki: statystykiPoczty, actions,
     tresc: [blokHasla(), formularz ? null : komunikatBlokuPoczty("poczta|komunikat"), formularz, szukanie, pc.blad && pc.dane ? komunikat("uwaga", pc.blad) : null, zawartosc, blokCloudflare()],
   });
 }
@@ -578,7 +580,7 @@ function blokUsunieciaKonta(k, f) {
 export function widokKontaPoczty(t) {
   const pc = app.poczta;
   const k = kontoPoczty(t.id);
-  const baza = { tytul: k ? k.adres : "Konto pocztowe", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Poczta", adres: adresPoczty() }, { tekst: k ? k.adres : "Konto" }], kicker: "Konto pocztowe", h1: k ? k.adres : "Konto pocztowe", lead: null };
+  const baza = { tytul: k ? k.adres : "Konto pocztowe", kicker: "Konto pocztowe", h1: k ? k.adres : "Konto pocztowe", lead: null };
   if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
   if (!pc.pobrano) pobierzPoczte(false);
   if (!k) {
@@ -647,7 +649,7 @@ function blokUsunieciaDomeny(d) {
 export function widokDomenyPoczty(t) {
   const pc = app.poczta;
   const d = domenaPoczty(t.id);
-  const baza = { tytul: d ? d.nazwa : "Domena pocztowa", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Poczta", adres: adresPoczty() }, { tekst: d ? d.nazwa : "Domena" }], kicker: "Domena pocztowa", h1: d ? d.nazwa : "Domena pocztowa", lead: null };
+  const baza = { tytul: d ? d.nazwa : "Domena pocztowa", kicker: "Domena pocztowa", h1: d ? d.nazwa : "Domena pocztowa", lead: null };
   if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
   if (!pc.pobrano) pobierzPoczte(false);
   if (!d) {
@@ -795,8 +797,7 @@ export function widokSkrzynki(t) {
   const sk = pc.skrzynka;
   const k = kontoPoczty(t.konto);
   const adres = k ? k.adres : "Skrzynka";
-  const okr = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Poczta", adres: adresPoczty() }].concat(k ? [{ tekst: k.adres, adres: adresKontaPoczty(k.id) }] : []).concat([{ tekst: "Skrzynka" }]);
-  const baza = { tytul: "Skrzynka · " + adres, okruszki: okr, kicker: "Podgląd skrzynki", h1: adres, lead: "Tylko do odczytu: wiadomości nie są oznaczane jako przeczytane." };
+  const baza = { tytul: "Skrzynka · " + adres, kicker: "Podgląd skrzynki", h1: adres, lead: "Tylko do odczytu: wiadomości nie są oznaczane jako przeczytane." };
   if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
   if (!pc.pobrano) pobierzPoczte(false);
   if (sk.konto !== t.konto && sk.trwaFolderow !== t.konto) {

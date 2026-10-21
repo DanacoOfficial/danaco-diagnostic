@@ -2,7 +2,7 @@ import { CZAS, app } from "../../wspolne/stale.js";
 import { bajty } from "../../wspolne/formatowanie.js";
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import { ukryjDymek } from "../dymek/dymek.js";
-import { adresObszaru, adresPlikow, adresPulpitu, adresSerwera } from "../../wspolne/trasy.js";
+import { adresObszaru, adresPlikow } from "../../wspolne/trasy.js";
 import { poZmianieAdresu } from "../../wspolne/historia-przegladarki.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
@@ -357,8 +357,7 @@ export function widokEdycji(t) {
   const klucz = t.serwer + "|" + t.sciezka;
   const katalog = rodzicSciezki(t.sciezka);
   const nazwa = t.sciezka.slice(katalog === "/" ? 1 : katalog.length + 1);
-  const okr = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: t.serwer, adres: adresSerwera(t.serwer) }, { tekst: "Pliki", adres: adresPlikow(t.serwer, katalog) }, { tekst: nazwa }];
-  const baza = { tytul: nazwa + " · " + t.serwer, okruszki: okr, kicker: t.serwer + " · " + katalog, h1: nazwa, lead: null };
+  const baza = { tytul: nazwa + " · " + t.serwer, kicker: t.serwer + " · " + katalog, h1: nazwa, lead: null };
   if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Pliki są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   if (ed.klucz !== klucz && ed.trwa !== klucz) wczytajEdycje(t);
   if (ed.klucz !== klucz || (!ed.dane && !ed.blad)) {

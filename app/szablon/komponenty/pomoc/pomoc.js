@@ -1,6 +1,6 @@
 import { h } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
-import { ROZDZIALY_POMOCY, adresPomocy, adresPulpitu } from "../../wspolne/trasy.js";
+import { ROZDZIALY_POMOCY, adresPomocy } from "../../wspolne/trasy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { blok } from "../blok/blok.js";
 import { ryzykoPlakietka } from "../../wspolne/dla-obszarow.js";
@@ -63,7 +63,8 @@ function trescPomocy(rozdzial) {
       h("li", null, "Tab przechodzi między linkami, przyciskami i tabelami; Shift+Tab wraca."),
       h("li", null, "Strzałki, Home i End poruszają się po tabelach, wykresach, wstędze ostatniej godziny i liczbach na górze strony; PageUp i PageDown przewijają tabelę o 10 wierszy."),
       h("li", null, "Enter na nazwie w tabeli otwiera szczegóły."),
-      h("li", null, "Alt+strzałka w lewo (wstecz przeglądarki) wraca do poprzedniej strony z tym samym przewinięciem i filtrami."),
+      h("li", null, "Przycisk „Wstecz” na górze każdej strony (skrót Alt+strzałka w lewo) wraca do poprzedniej strony programu z tym samym przewinięciem i filtrami; po wejściu z linku, e-maila albo powiadomienia prowadzi do strony nadrzędnej. Klawisz u przechodzi do strony nadrzędnej."),
+      h("li", null, "Klawisz r odświeża bieżącą stronę (jak przycisk ⟳ w jej prawym górnym rogu), a [ i ] przełączają karty strony. Klawisz g, a po nim cyfra 1–7 albo litera, przechodzi do tematu albo strony (pełna lista: znak zapytania)."),
       h("li", null, "W górnym pasku strzałka w dół na temacie otwiera panel ze wszystkimi stronami, a Enter przechodzi do głównej strony tematu. Przycisk z trzema kreskami też otwiera panel, a Tab przechodzi po jego pozycjach."),
       h("li", null, "Znak zapytania (?) otwiera tę pomoc, a Esc zamyka okno, panel stron albo podpowiedź."),
       h("li", null, "Ctrl+Shift+Spacja włącza i kończy rozmowę głosową z asystentem (zwinięty asystent otwiera okno głosowe), a Ctrl+Alt+Spacja w trakcie rozmowy wycisza mikrofon i włącza go z powrotem. Esc w czasie czytania odpowiedzi przerywa czytanie, a rozmowa trwa dalej. Skróty działają też w polu pytania, ale nie w terminalu, bo te klawisze trafiają tam do powłoki; w edytorze plików Esc nie przerywa czytania."),
@@ -76,7 +77,7 @@ function trescPomocy(rozdzial) {
 export function widokPomoc(t) {
   const rozdzial = ROZDZIALY_POMOCY.find((r) => r.id === t.rozdzial);
   return {
-    tytul: "Pomoc", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }].concat(rozdzial ? [{ tekst: "Pomoc", adres: adresPomocy() }, { tekst: rozdzial.tytul }] : [{ tekst: "Pomoc" }]),
+    tytul: "Pomoc", freshness: false, refresh: false,
     kicker: "Pomoc", h1: rozdzial ? rozdzial.tytul : "Jak czytać tę stronę", lead: "Objaśnienie kolorów, poziomów ryzyka, napraw, pojęć i obsługi z klawiatury.",
     uklad: "pomoc",
     panel: h("nav", { klasa: "obszary pomoc-obszary", "aria-label": "Rozdziały pomocy", klucz: "rozdzialy" },

@@ -20,7 +20,7 @@ import { h, ikona, s } from "../../wspolne/drzewo-dom.js";
 import { dymek, pokazDymek, ukryjDymek } from "../dymek/dymek.js";
 import { tabela } from "../tabela/tabela.js";
 import { OPISY } from "../../wspolne/opisy.js";
-import { adresObszaru, adresPulpitu, rozbierzAdres, segment } from "../../wspolne/trasy.js";
+import { adresObszaru, rozbierzAdres, segment } from "../../wspolne/trasy.js";
 import { zapiszMiejscePozniej } from "../../wspolne/historia-przegladarki.js";
 import { brakDanych, plakietka } from "../plakietka/plakietka.js";
 import { miernik } from "../miernik/miernik.js";
@@ -166,10 +166,12 @@ function etykietaPunktu(p, krok) {
 }
 
 /* Sterowanie: widoki, okres, grupa, witryna i szukanie */
-function pasekPodwidokow(t) {
-  return h("nav", { klasa: "obszary-przelacznik-serwera", "aria-label": "Widoki odwiedzin", klucz: "odw|podwidoki" }, PODWIDOKI_ODWIEDZIN.map(([id, tekst]) => h("a", {
-    klasa: "obszary-pigulka", href: adresOdwiedzin(id, t.filtr), "aria-current": t.podwidok === id ? "page" : null, klucz: "odw|podwidok|" + id, opis: OPISY.odwiedziny.podwidoki[id],
-  }, tekst)));
+/* Widoki Przegląd, Wizyty i Google to karty szkieletu strony; adres każdej karty zachowuje bieżące filtry (okres, grupa, witryna). */
+function kartyOdwiedzin(t) {
+  return {
+    label: "Widoki odwiedzin", active: t.podwidok,
+    items: PODWIDOKI_ODWIEDZIN.map(([id, tekst]) => ({ id, label: tekst, address: adresOdwiedzin(id, t.filtr), opis: OPISY.odwiedziny.podwidoki[id] })),
+  };
 }
 
 function grupaPrzyciskowOdwiedzin(o) {
@@ -261,7 +263,6 @@ function sterowanieOdwiedzin(t) {
   const nazwaOkresu = (OKRESY_ODWIEDZIN.find((o) => o[0] === f.okres) || [null, ""])[1];
   const podsumowanie = [nazwaOkresu, t.podwidok === "google" ? null : (f.witryna || (GRUPY_ODWIEDZIN.find((g) => g[0] === f.grupa) || [null, ""])[1])].filter(Boolean).join(", ");
   return h("div", { klasa: "odwiedziny-sterowanie", klucz: "odw|sterowanie" },
-    pasekPodwidokow(t),
     waski
       ? h("details", { klasa: "odwiedziny-filtry-zwijane", klucz: "odw|filtry-zwijane", open: otwarteOdwiedziny("filtry") ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny("filtry", e.target.open) },
         h("summary", { opis: OPISY.odwiedziny.filtry }, "Filtry" + (podsumowanie ? ": " + podsumowanie : "")), reszta)
@@ -802,8 +803,7 @@ function trescWizyt(d, t) {
 
 /* Karta wizyty */
 export function widokWizytyOdwiedzin(t) {
-  const naglowek = { tytul: "Wizyta", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Odwiedziny", adres: adresOdwiedzin("przeglad") }, { tekst: "Wizyty", adres: adresOdwiedzin("wizyty") }, { tekst: "Wizyta" }], kicker: "Odwiedziny", h1: "Wizyta" };
-  naglowek.wroc = { adres: adresOdwiedzin("wizyty"), tekst: "Wszystkie wizyty", wstecz: true };
+  const naglowek = { tytul: "Wizyta", kicker: "Odwiedziny", h1: "Wizyta", tabs: false };
   const z = zasobOdwiedzin("wizyta", { id: t.id });
   if (z.dane && z.dane.wizyta) {
     const w = z.dane.wizyta;
@@ -924,9 +924,7 @@ export function widokOdwiedziny(t) {
   const f = t.filtr;
   const nazwy = { przeglad: "Odwiedziny", wizyty: "Wizyty", google: "Google" };
   const naglowek = {
-    tytul: nazwy[t.podwidok], kicker: "Statystyki", h1: nazwy[t.podwidok],
-    okruszki: t.podwidok === "przeglad" ? [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Odwiedziny" }]
-      : [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Odwiedziny", adres: adresOdwiedzin("przeglad", f) }, { tekst: nazwy[t.podwidok] }],
+    tytul: nazwy[t.podwidok], kicker: "Statystyki", h1: "Odwiedziny", tabs: kartyOdwiedzin(t),
     akcjePasma: [sterowanieOdwiedzin(t)],
   };
   if (f.okres === "wlasny" && (!f.od || !f.do)) {

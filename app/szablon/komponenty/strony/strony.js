@@ -18,7 +18,7 @@ import {
 } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { drugaLinia, linkWiersza, tabela } from "../tabela/tabela.js";
-import { adresCelu, adresPulpitu, adresStron } from "../../wspolne/trasy.js";
+import { adresCelu, adresStron } from "../../wspolne/trasy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { tabelaStopniowa, ustawListe } from "../lista-stopniowa/lista-stopniowa.js";
 import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
@@ -231,7 +231,6 @@ export function widokStrony() {
   const lista = celeStron();
   const w = werdyktStron(lista);
   const sum = w.sum;
-  const okruszki = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Strony i usługi" }];
   const sekcje = sekcjeStron();
   const ostatni = sekcje.map((x) => ms(x.sekcja.zmierzono)).filter((t) => t !== null).sort((a, b) => b - a)[0];
   let lead;
@@ -241,7 +240,7 @@ export function widokStrony() {
   else lead = "Działają, ale wymagają uwagi: " + sum.uwaga.map((e) => e.cel.nazwa).join(", ") + ".";
   const ostrzezenia = ostrzezeniaStron();
   return {
-    tytul: "Strony i usługi", okruszki, kicker: "Danaco Group · Infrastruktura", h1: "Strony i usługi", lead, znakWodny: true,
+    tytul: "Strony i usługi", kicker: "Danaco Group · Infrastruktura", h1: "Strony i usługi", lead, znakWodny: true,
     skrot: lista.length ? kartaSkrotu([
       ["Sprawdzono", ostatni === undefined ? null : godzina(new Date(ostatni).toISOString(), true)],
       ["Pozycji", String(sum.razem)],
@@ -285,10 +284,9 @@ function opisOczekiwania(c) {
 
 export function widokCelStrony(t) {
   const e = celeStron().find((x) => x.id === t.id);
-  const okruszki = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Strony i usługi", adres: adresStron() }, { tekst: e ? e.cel.nazwa : "Nie ma takiej pozycji" }];
   if (!e) {
     return {
-      tytul: "Nie ma takiej pozycji", okruszki, kicker: "Błąd adresu", h1: "Nie ma takiej pozycji", lead: "Ta strona ani usługa nie jest już sprawdzana. Mogła zniknąć z konfiguracji serwera.",
+      tytul: "Nie ma takiej pozycji", okruszek: "Nie ma takiej pozycji", kicker: "Błąd adresu", h1: "Nie ma takiej pozycji", lead: "Ta strona ani usługa nie jest już sprawdzana. Mogła zniknąć z konfiguracji serwera.",
       akcjePasma: [linkStrzalka("Strony i usługi", adresStron())], tresc: [],
     };
   }
@@ -331,7 +329,7 @@ export function widokCelStrony(t) {
   });
   const przerwy = e.wyniki.flatMap((x) => tablica((szczegolyWyniku(e.id, x) || {}).przerwy).map((p) => ({ p, x }))).sort((a, b) => String(b.p.od).localeCompare(String(a.p.od)));
   return {
-    tytul: c.nazwa, okruszki, kicker: rodzajCelu(c) + " · " + tekstLub(c.serwer, "—"), h1: c.nazwa, h1Dlugi: c.nazwa.length > 28, plakietka: plakietka(poziom, tekst), lead,
+    tytul: c.nazwa, kicker: rodzajCelu(c) + " · " + tekstLub(c.serwer, "—"), h1: c.nazwa, h1Dlugi: c.nazwa.length > 28, plakietka: plakietka(poziom, tekst), lead,
     akcjePasma: [c.typ === "https" && c.rodzaj !== "domena" ? h("a", { klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", href: "https://" + c.host + (c.sciezka || "/"), target: "_blank", rel: "noopener noreferrer", klucz: "otworz-strone" }, "Otwórz stronę") : null, witrynyLinkiPrzyciskTeraz(e), ...witrynyLinkiPrzejsciaCelu(c), linkStrzalka("Strony i usługi", adresStron())].filter(Boolean),
     skrot: kartaSkrotu([
       ["Oczekiwany stan", opisOczekiwania(c)], ["Serwer", c.serwer], ["Adres", c.typ === "poczta" ? c.host + ":" + c.port : c.host],

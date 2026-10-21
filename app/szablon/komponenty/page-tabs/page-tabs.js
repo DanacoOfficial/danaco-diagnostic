@@ -8,7 +8,7 @@ export function pageTabs(options) {
   if (!items.length) return null;
   return h("nav", { klasa: "page-tabs", "aria-label": options.label || "Karty", klucz: options.key || "karty" },
     h("ul", { klasa: "page-tabs-list" }, items.map((item) => h("li", { klucz: "karta|" + item.id },
-      h("a", { klasa: "page-tabs-tab", href: item.address, "data-karta": item.id, "aria-current": item.id === options.active ? "page" : null },
+      h("a", { klasa: "page-tabs-tab", href: item.address, "data-karta": item.id, "aria-current": item.id === options.active ? "page" : null, opis: item.opis || null },
         item.label, item.count === null || item.count === undefined ? null : h("span", { klasa: "page-tabs-count" }, String(item.count)))))));
 }
 

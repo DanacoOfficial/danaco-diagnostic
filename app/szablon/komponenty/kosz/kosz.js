@@ -481,7 +481,7 @@ function blokPrzegladaniaKosza(serwer) {
 
 export function widokBrak(t, zdanie) {
   return {
-    tytul: "Nie ma takiej strony", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Nie ma takiej strony" }], kicker: "Błąd adresu", h1: "Nie ma takiej strony",
+    tytul: "Nie ma takiej strony", kicker: "Błąd adresu", h1: "Nie ma takiej strony",
     lead: zdanie || "Adres nie prowadzi do żadnej strony tego pulpitu. Mógł się zmienić albo zawierać literówkę.",
     akcjePasma: [linkStrzalka("Pulpit", adresPulpitu()), linkStrzalka("Pomoc", adresPomocy())],
     tresc: [],

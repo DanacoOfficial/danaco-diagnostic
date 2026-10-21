@@ -1,7 +1,7 @@
 import { bajty, bajtyCzesci, godzina, liczba, liczbaLub, pierwszaWielka, pobierz, tekstLub, wiekOd } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
-import { adresObszaru, adresPulpitu } from "../../wspolne/trasy.js";
+import { adresObszaru } from "../../wspolne/trasy.js";
 import { progi, stopien } from "../../wspolne/oceny.js";
 import { plakietka, plakietkaOceny } from "../plakietka/plakietka.js";
 import { wstega } from "../wstega/wstega.js";
@@ -30,10 +30,10 @@ export function widokSerwer(t) {
   const ctx = kontekstSerwera(t.serwer);
   const w = werdykt(ctx.wpis, ctx.st);
   const st = ctx.st;
-  const okr = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: t.serwer }];
+  const akcje = akcjeSerwera(t.serwer);
   const baza = {
-    tytul: t.serwer, okruszki: okr, kicker: "Serwer", h1: t.serwer, plakietka: plakietka(w.poziom, w.tekst), lead: zdanieWerdyktu(w, ctx),
-    akcjePasma: akcjeSerwera(t.serwer),
+    tytul: t.serwer, kicker: "Serwer", h1: t.serwer, plakietka: plakietka(w.poziom, w.tekst), lead: zdanieWerdyktu(w, ctx),
+    actions: akcje.actions,
     skrot: kartaSkrotu([
       ["System", st && typeof st.system === "string" ? st.system : null],
       ["Jądro", st && typeof st.jadro === "string" ? st.jadro : null],
@@ -41,7 +41,7 @@ export function widokSerwer(t) {
       [ctx.niedostepny ? "Ostatni pomiar" : "Pomiar z", st && st.zebrano ? godzina(st.zebrano, true) : null],
     ]),
   };
-  if (!st) return Object.assign(baza, { tresc: [h("div", { klasa: "blok", klucz: "uwagi" }, uwagiOStanieSerwera(ctx))] });
+  if (!st) return Object.assign(baza, { tresc: [akcje.notice, h("div", { klasa: "blok", klucz: "uwagi" }, uwagiOStanieSerwera(ctx))] });
   const oceny = ocenyObszarow(ctx);
   const pr = progi();
   const pam = st.pamiec && typeof st.pamiec === "object" ? st.pamiec : {};
@@ -64,6 +64,7 @@ export function widokSerwer(t) {
       { etykieta: "Najpełniejszy dysk", wartosc: dysk ? liczba(dysk.uzycie_proc, 0) : null, jednostka: dysk ? "%" : null, kontekst: dysk ? tekstLub(dysk.punkt, "") : null, adres: adresObszaru(t.serwer, "dyski"), plakietka: pozDysk === "ok" ? null : plakietkaOceny(pozDysk), opis: OPISY.karta.dysk },
     ],
     tresc: [
+      akcje.notice,
       h("div", { klasa: "blok", klucz: "uwagi" }, uwagiOStanieSerwera(ctx)),
       blok({ klucz: "godzina", kicker: "Ostatnia godzina", tytul: "Procesor minuta po minucie", klasaTytulu: "k-tytul-karty", link: { tekst: "Cała ostatnia godzina", adres: adresObszaru(t.serwer, "trend") } },
         punkty.length ? h("div", null, wstega(punkty, t.serwer, "wstega|" + t.serwer), h("span", { klasa: "wstega-podpis" }, h("span", null, godzina(punkty[0].t) || "—"), h("span", null, "słupek to minuta, wysokość to zajęcie procesora"), h("span", null, "teraz")))

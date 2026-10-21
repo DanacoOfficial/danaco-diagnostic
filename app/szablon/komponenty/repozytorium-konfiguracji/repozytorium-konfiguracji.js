@@ -1,7 +1,7 @@
-import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
-import { adresKonfiguracji, adresPulpitu, adresSerwera } from "../../wspolne/trasy.js";
-import { nazwaPliku, opisRodzajuZmiany, podsumujStan } from "../../wspolne/konfiguracja-model.js";
+import { adresKonfiguracji } from "../../wspolne/trasy.js";
+import { opisRodzajuZmiany, podsumujStan } from "../../wspolne/konfiguracja-model.js";
 import { odczytKonfiguracji, polaczonyZRepozytorium, ponowOdczyt, uniewaznijKonfiguracje } from "../../wspolne/konfiguracja-dane.js";
 import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
 import { blok } from "../blok/blok.js";
@@ -15,20 +15,12 @@ import { widokWdrozen } from "../konfiguracja-wdrozenie/konfiguracja-wdrozenie.j
 
 const WIEK_STANU_MS = 30000;
 
-function okruszkiKonfiguracji(t) {
-  const lista = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: t.serwer, adres: adresSerwera(t.serwer) }];
-  if (!t.sciezka) return lista.concat({ tekst: "Repozytorium konfiguracji" });
-  return lista.concat({ tekst: "Repozytorium konfiguracji", adres: adresKonfiguracji(t.serwer) }, { tekst: nazwaPliku(t.sciezka) });
-}
-
-function naglowek(t) {
+/* Okruszki i ⟳ daje szkielet strony (⟳ wczytuje od nowa stan repozytorium, listę plików i historię; niczego nie zmienia na serwerze). */
+function naglowek(t, wpis) {
   return {
-    tytul: "Repozytorium konfiguracji", okruszki: okruszkiKonfiguracji(t), kicker: "Serwer " + t.serwer + " · /" + t.serwer + "/danaco-config", h1: "Repozytorium konfiguracji",
+    tytul: "Repozytorium konfiguracji", kicker: "Serwer " + t.serwer + " · /" + t.serwer + "/danaco-config", h1: "Repozytorium konfiguracji",
     lead: "Pliki konfiguracji i dokumentacji serwera z historią gita. Zmiany widać na czerwono i zielono, a zapis zatwierdza się w historii z opisem.",
-    akcjePasma: [h("button", {
-      type: "button", klasa: "przycisk-ikona naglowek-przycisk-ikona", klucz: "konfiguracja|odswiez", etykieta: "Odśwież repozytorium", opis: "Wczytuje od nowa stan repozytorium, listę plików i historię. Niczego nie zmienia na serwerze.",
-      onclick: () => uniewaznijKonfiguracje(t.serwer),
-    }, ikona("odswiez"))],
+    refresh: () => uniewaznijKonfiguracje(t.serwer), freshness: { at: wpis && wpis.pobrano ? wpis.pobrano : null, source: "manual", connected: polaczonyZRepozytorium() },
   };
 }
 
@@ -80,9 +72,9 @@ function panelStartowy(t, stan) {
 }
 
 export function widokKonfiguracji(t) {
-  const baza = naglowek(t);
-  if (!polaczonyZRepozytorium()) return Object.assign(baza, { tresc: [komunikat("info", "Repozytorium konfiguracji jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!polaczonyZRepozytorium()) return Object.assign(naglowek(t, null), { tresc: [komunikat("info", "Repozytorium konfiguracji jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const w = odczytKonfiguracji(t.serwer, "stan", {}, { maxWiekMs: WIEK_STANU_MS });
+  const baza = naglowek(t, w);
   if (!w.dane) return Object.assign(baza, { tresc: [w.blad ? bladPobierania(w.blad, () => ponowOdczyt(t.serwer, "stan", {}), "konfiguracja|blad") : ladowanie("Wczytuję stan repozytorium…", "konfiguracja|ladowanie")] });
   const stan = w.dane;
   return Object.assign(baza, {

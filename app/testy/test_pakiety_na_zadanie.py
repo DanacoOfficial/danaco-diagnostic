@@ -28,13 +28,13 @@ class PakietyNaZadanie(unittest.TestCase):
         self.assertIn('lazyPackage: "printer", loader: "printerView"', self.strona)
         self.assertIn("widokZPakietuNaZadanie(t, r.loader, r.intro, r.lazyPackage)", self.strona)
         self.assertIn("function printerAddress(", self.strona)
-        self.assertNotIn(".printer-karta", self.strona)
-        self.assertIn(".printer-karta", self.arkusze["printer"])
+        self.assertNotIn(".printer-tresc", self.strona)
+        self.assertIn(".printer-tresc", self.arkusze["printer"])
 
     def test_arkusze_komponentow_pakietow_sa_poza_strona_glowna(self) -> None:
         """Style komponentów, których moduły są tylko w pakiecie, idą z pakietem (`arkusz` w `GET /api/pakiet`), a strona wstawia je przy jego ładowaniu;
         style komponentów programu głównego i katalogów współdzielonych zostają w stronie."""
-        for nazwa, selektor in (("printer", ".printer-karta"), ("config", ".config-edycja"), ("narzedzia", ".config-releases")):
+        for nazwa, selektor in (("printer", ".printer-tresc"), ("config", ".config-edycja"), ("narzedzia", ".config-releases")):
             with self.subTest(pakiet=nazwa):
                 self.assertIn(selektor, self.arkusze[nazwa])
                 self.assertNotIn(selektor, self.strona)

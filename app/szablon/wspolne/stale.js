@@ -27,6 +27,9 @@ export const ROZMIAR_STRONY_B = 4096;
 
 export const TYTUL_APLIKACJI = "Stan serwerów Danaco";
 
+/* Progi responsywne w pikselach: te same liczby co tokeny `--prog-*` w style/motyw.css (telefon 400, mały 600, tablet 820, komputer 1200, szeroki 1560). */
+export const PROGI_RESPONSYWNE = { telefon: 400, maly: 600, tablet: 820, komputer: 1200, szeroki: 1560 };
+
 export const app = {
   stan: null,
   stanZPliku: null,

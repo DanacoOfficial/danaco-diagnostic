@@ -3,7 +3,7 @@ import { bajty, bajtyCzesci, ilosc, liczba, liczbaLub, pobierz, procent, tablica
 import { h, s } from "../../wspolne/drzewo-dom.js";
 import { drugaLinia, linkWiersza } from "../tabela/tabela.js";
 import { OPISY } from "../../wspolne/opisy.js";
-import { PODWIDOKI_PAMIECI, adresGrupy, adresObszaru } from "../../wspolne/trasy.js";
+import { adresGrupy } from "../../wspolne/trasy.js";
 import { gorszy, progi, stopien } from "../../wspolne/oceny.js";
 import { plakietka, plakietkaOceny } from "../plakietka/plakietka.js";
 import { miernik } from "../miernik/miernik.js";
@@ -95,9 +95,7 @@ export function trescPamiec(ctx, podwidok) {
     { etykieta: "Przenoszenie do swapu", wartosc: liczba(ruch, 0), jednostka: "stron/s", kontekst: ruch > 0 ? "ok. " + bajty(ruch * ROZMIAR_STRONY_B) + "/s" : null, opis: OPISY.zasoby.wymiana },
     { etykieta: "Programy zamknięte z braku pamięci", wartosc: liczba(m.oom_od_rozruchu, 0), kontekst: "od uruchomienia serwera", opis: OPISY.zasoby.oom },
   ];
-  const przelacznik = h("nav", { klasa: "obszary-przelacznik-serwera", "aria-label": "Widok pamięci", klucz: "podwidoki" }, PODWIDOKI_PAMIECI.map((p) => h("a", {
-    klasa: "obszary-pigulka", href: adresObszaru(ctx.nazwa, "pamiec", p), "aria-current": p === podwidok ? "page" : null, klucz: "podwidok|" + p,
-  }, PODWIDOKI_PAMIECI_NAZWY[p])));
+  // Widoki Grupy, Największe procesy i Swap to karty szkieletu strony (rejestr tras, karta w adresie).
   let lista;
   if (podwidok === "procesy" || podwidok === "swap") {
     const swapowe = podwidok === "swap";
@@ -144,5 +142,5 @@ export function trescPamiec(ctx, podwidok) {
         wiersze, pusty: "Brak danych o grupach pamięci.",
       })));
   }
-  return { statystyki: statyst, tresc: [pasekPamieci(m), h("div", { klasa: "blok", klucz: "przelacznik" }, przelacznik), lista] };
+  return { statystyki: statyst, tresc: [pasekPamieci(m), lista] };
 }

@@ -1,7 +1,6 @@
 import { app } from "./stale.js";
 import { zapamietajAdresStrony, zapiszTraseWStosie } from "./historia-przegladarki.js";
 import { filtrZAdresu } from "../komponenty/odwiedziny/odwiedziny-adresy.js";
-import { KARTY_PLIKU } from "./konfiguracja-model.js";
 import { matchSegments, routeAddress, routeOfState, routes, tabIds, routeStateFromMatch } from "./route-registry.js";
 
 /* ---------- Trasy: adresy w części # (tablica tras: wspolne/route-registry.js) ---------- */
@@ -39,7 +38,8 @@ export function adresDanacoConfig(karta) { return routeAddress("config", {}, kar
 
 export function adresWydan() { return routeAddress("releases"); }
 
-export function adresZlecen() { return routeAddress("orders"); }
+/* Karta Centrum zleceń jest w adresie po „?”: #/zlecenia?karta=agenci (karta „zlecenia” to adres bez parametru). */
+export function adresZlecen(karta) { return zParametrami(routeAddress("orders"), { karta: karta && karta !== "zlecenia" ? karta : null }); }
 
 export function adresKosztow(karta) { return routeAddress("costs", {}, karta); }
 
@@ -74,7 +74,7 @@ export function idAlarmu(a) {
 
 /* Parametry adresu widoku (część po „?”): tylko znane nazwy i tylko poprawne wartości. Inne widoki i paczki linkują przez nie do
    konkretnego elementu (np. ?plik= w eksploratorze, ?katalog= w terminalu); widok czyta je z `t.parametry`. */
-const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji", konsola: "konsola" };
+const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji", konsola: "konsola", q: "tekst", panel: "panel", strona: "strona" };
 
 /* ?wstaw= w terminalu: wyłącznie polecenie przejęcia sesji z identyfikatorem albo stałe polecenie odnowienia logowania gh (bez innych znaków
    powłoki). Terminal wstawia je do wiersza poleceń bez Enter, więc odnośnik nie może sam niczego uruchomić. */
@@ -95,7 +95,12 @@ export function parametrPoprawny(rodzaj, w) {
   if (rodzaj === "sciezka") return sciezkaPoprawna(w);
   if (rodzaj === "nazwa") return w.length <= MAKS_DLUGOSC_NAZWY_PLIKU && !w.includes("/") && w !== "." && w !== "..";
   if (rodzaj === "jednostka") return /^[A-Za-z0-9:_.@\\-]{1,256}$/.test(w);
-  if (rodzaj === "karta") return KARTY_PLIKU.includes(w);
+  // Karta w adresie: identyfikator karty (Zlecenia, repozytorium konfiguracji, podkarty); widok sam sprawdza, czy zna taką kartę.
+  if (rodzaj === "karta") return /^[a-z0-9-]{1,40}$/.test(w);
+  // Stan widoku po „?”: filtr tekstowy listy, otwarty panel szczegółów i wybrana strona ustawień.
+  if (rodzaj === "tekst") return w.length <= 100;
+  if (rodzaj === "panel") return w.length <= 256;
+  if (rodzaj === "strona") return /^[A-Za-z0-9_.\/-]{1,200}$/.test(w);
   if (rodzaj === "rewizja") return /^[0-9a-f]{7,40}$/.test(w);
   if (rodzaj === "polecenie-sesji") return WZOR_POLECENIA_SESJI.test(w);
   // Konsola terminala: identyfikator z modelu dostępów (bash, pwsh, node…); usługa sprawdza, czy jest włączona.

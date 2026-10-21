@@ -1,7 +1,6 @@
 import { app } from "../../wspolne/stale.js";
-import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { h } from "../../wspolne/drzewo-dom.js";
 import { liczba, tablica } from "../../wspolne/formatowanie.js";
-import { adresKosztow, adresPulpitu } from "../../wspolne/trasy.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
@@ -422,12 +421,11 @@ function tresc(d) {
 
 export function widokKontModelu() {
   const naglowek = {
-    tytul: "Konta modelu", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Koszty", adres: adresKosztow() }, { tekst: "Konta modelu" }], kicker: "Narzędzia · Program", h1: "Konta modelu",
+    tytul: "Konta modelu", kicker: "Agenci i Config", h1: "Konta modelu",
     lead: "Stan, organizacje i tokeny kont modelu oraz reguły ich przełączania.",
-    akcjePasma: [
-      h("button", { type: "button", klasa: "przycisk-ikona naglowek-przycisk-ikona", klucz: "konta|odswiez", etykieta: "Odśwież konta", opis: "Pobiera dane kont od nowa. Niczego nie zmienia.", onclick: odswiez }, ikona("odswiez")),
-      h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", klucz: "konta|pomiar", opis: "Mierzy wszystkie konta teraz (okno potwierdzenia).", onclick: () => otworzOknoAkcji(kontekstPomiaru()) }, "Zmierz teraz"),
-    ],
+    // Akcja główna w stałym miejscu szkieletu (okno potwierdzenia), odświeżanie i świeżość szkieletu strony.
+    actions: { main: { id: "measure", label: "Zmierz teraz", variant: "przycisk-obrys", opis: "Mierzy wszystkie konta teraz (okno potwierdzenia).", onclick: () => otworzOknoAkcji(kontekstPomiaru()) } },
+    refresh: odswiez, freshness: { at: wpisZasobu(SCIEZKA).pobrano || null, source: "manual", connected: kontaModeluPolaczony() },
   };
   if (!kontaModeluPolaczony()) return Object.assign(naglowek, { tresc: [komunikat("info", "Konta modelu są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const wpis = wpisZasobu(SCIEZKA);

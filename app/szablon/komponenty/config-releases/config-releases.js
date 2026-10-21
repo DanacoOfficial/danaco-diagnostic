@@ -1,7 +1,6 @@
 import { app } from "../../wspolne/stale.js";
-import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
-import { adresPulpitu } from "../../wspolne/trasy.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
@@ -269,9 +268,10 @@ function blokHistoriiWydan(dane) {
 
 export function widokWydania() {
   const naglowek = {
-    tytul: "Wydania", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Wydania" }], kicker: "Narzędzia · Program", h1: "Wydania",
+    tytul: "Wydania", kicker: "Program", h1: "Wydania",
     lead: "Przedsionek i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem.",
-    akcjePasma: [h("button", { type: "button", klasa: "przycisk-ikona naglowek-przycisk-ikona", klucz: "wydania|odswiez", etykieta: "Odśwież wydania", opis: "Pobiera stan wydań od nowa. Niczego nie zmienia.", onclick: () => pobierzStanWydan(true) }, ikona("odswiez"))],
+    // Odświeżanie i świeżość szkieletu strony: odczyt na żądanie przyciskiem ⟳ (stan wydań), bez własnego przycisku w pasmie.
+    refresh: () => pobierzStanWydan(true), freshness: { at: stanWydan.pobrano || null, source: "manual", connected: polaczonyWydania() },
   };
   if (!polaczonyWydania()) return Object.assign(naglowek, { tresc: [komunikat("info", "Wydania są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   if (!stanWydan.dane) return Object.assign(naglowek, { tresc: [stanWydan.blad ? bladPobierania(stanWydan.blad, () => pobierzStanWydan(true), "wydania|blad") : ladowanie("Wczytuję stan wydań…", "wydania|ladowanie")] });

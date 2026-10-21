@@ -88,7 +88,7 @@ function postepDodawania(d) {
 export function widokDodajSerwer() {
   const sw = app.serwery;
   if (!sw.pobrano) pobierzDodawanie();
-  const naglowek = { tytul: "Dodaj serwer", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Dodaj serwer" }], kicker: "Serwery", h1: "Dodaj serwer", lead: null };
+  const naglowek = { tytul: "Dodaj serwer", kicker: "Program", h1: "Dodaj serwer", lead: null };
   if (!moznaZmieniacSerwery()) {
     return Object.assign(naglowek, { tresc: [komunikat("info", "Serwery można dodawać, gdy strona ma połączenie z usługą diagnostyki.")] });
   }
@@ -163,30 +163,30 @@ async function przelaczWylaczenie(nazwa, wylacz) {
   odswiezWidok();
 }
 
+/* Akcje strony serwera dla szkieletu strony: główna „Pliki”; w menu „Więcej ▾” Terminal, wyłączenie kontroli i — czerwone — usunięcie serwera. Usunięcie nie ma jeszcze akcji
+   okna potwierdzenia po stronie usługi (osobne zapytanie /api/serwery/usun), więc potwierdza je wiersz `notice` nad treścią strony; błędy też. */
 export function akcjeSerwera(nazwa) {
   const sw = app.serwery;
-  if (!moznaZmieniacSerwery()) return null;
-  const pliki = h("a", { klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresPlikow(nazwa, "/"), klucz: "pliki-serwera|" + nazwa }, ikona("katalog"), "Pliki");
-  const otwartyTerminal = terminalSerwera(nazwa);
-  const terminal = h("a", {
-    klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresTerminala(nazwa), klucz: "terminal-serwera|" + nazwa,
-    opis: "Otwiera terminal na serwerze " + nazwa + " (konto z ekranu Dostępy) i samouczek podstawowych poleceń.",
-  }, ikona("terminal"), otwartyTerminal && !otwartyTerminal.zakonczony ? "Terminal (otwarty)" : "Terminal");
-  if (nazwa === app.stan.zrodlo || nazwa === app.stan.serwer_akcji) return [pliki, terminal];
+  if (!moznaZmieniacSerwery()) return { actions: {}, notice: null };
+  const filesAction = { id: "files", label: "Pliki", ikona: "katalog", href: adresPlikow(nazwa, "/"), opis: "Otwiera eksplorator plików serwera " + nazwa + "." };
+  const openTerminal = terminalSerwera(nazwa);
+  const terminalItem = { id: "terminal", label: openTerminal && !openTerminal.zakonczony ? "Terminal (otwarty)" : "Terminal", href: adresTerminala(nazwa),
+    opis: "Otwiera terminal na serwerze " + nazwa + " (konto z ekranu Dostępy) i samouczek podstawowych poleceń." };
+  if (nazwa === app.stan.zrodlo || nazwa === app.stan.serwer_akcji) return { actions: { main: filesAction, more: [terminalItem] }, notice: null };
   const jestWylaczony = wylaczony(pobierz(app.stan, "serwery", nazwa));
-  const przelacznik = h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "wylacz-serwer|" + nazwa, disabled: sw.zajete ? true : null,
-    opis: jestWylaczony ? "Diagnostyka znów będzie sprawdzać ten serwer." : "Serwer zostaje na liście, ale diagnostyka go nie sprawdza i nie zgłasza alarmów.",
-    onclick: () => przelaczWylaczenie(nazwa, !jestWylaczony) }, jestWylaczony ? "Włącz kontrolę" : "Oznacz jako wyłączony");
+  const toggleItem = { id: "toggle-monitoring", label: jestWylaczony ? "Włącz kontrolę" : "Oznacz jako wyłączony", disabled: !!sw.zajete,
+    opis: jestWylaczony ? "Diagnostyka znów będzie sprawdzać ten serwer." : "Serwer zostaje na liście, ale diagnostyka go nie sprawdza i nie zgłasza alarmów.", onclick: () => przelaczWylaczenie(nazwa, !jestWylaczony) };
+  const removeItem = { id: "remove-server", label: "Usuń serwer", danger: true, opis: "Usuwa serwer z listy; potwierdzenie pokaże skutki.", onclick: () => { sw.usuwany = nazwa; sw.bladUsuwania = null; odswiezWidok(); } };
+  const actions = { main: jestWylaczony ? null : filesAction, more: [jestWylaczony ? null : terminalItem, toggleItem, removeItem] };
   if (sw.usuwany !== nazwa) {
-    return [jestWylaczony ? null : [pliki, terminal], przelacznik, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "usun-serwer|" + nazwa,
-      onclick: () => { sw.usuwany = nazwa; sw.bladUsuwania = null; odswiezWidok(); } }, "Usuń serwer"),
-      sw.bladUsuwania ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "wylacz-serwer-blad" }, ikona("krytyczne"), h("span", null, sw.bladUsuwania.tekst)) : null];
+    return { actions, notice: sw.bladUsuwania ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "wylacz-serwer-blad" }, ikona("krytyczne"), h("span", null, sw.bladUsuwania.tekst)) : null };
   }
-  return [jestWylaczony ? null : [pliki, terminal], h("span", { klasa: "przycisk-rzad", klucz: "usun-serwer-potwierdz|" + nazwa },
+  const confirmRow = h("span", { klasa: "przycisk-rzad", klucz: "usun-serwer-potwierdz|" + nazwa },
     h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: sw.zajete ? true : null, onclick: () => usunSerwer(nazwa, jestWylaczony),
       opis: jestWylaczony ? "Zdejmuje wyłączony serwer z listy." : "Usuwa program diagnostyki z serwera " + nazwa + " i zdejmuje serwer z listy." }, sw.zajete ? "Usuwam…" : (jestWylaczony ? "Usuń " + nazwa + " z listy" : "Usuń " + nazwa)),
     sw.bladUsuwania && sw.bladUsuwania.moznaZListy ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: sw.zajete ? true : null,
       onclick: () => usunSerwer(nazwa, true) }, "Usuń tylko z listy") : null,
-    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { sw.usuwany = null; sw.bladUsuwania = null; odswiezWidok(); } }, "Anuluj")),
-    sw.bladUsuwania ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "usun-serwer-blad" }, ikona("krytyczne"), h("span", null, sw.bladUsuwania.tekst)) : null];
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { sw.usuwany = null; sw.bladUsuwania = null; odswiezWidok(); } }, "Anuluj"));
+  return { actions, notice: h("div", { klasa: "serwery-dodawanie-usuwanie", klucz: "usun-serwer-notice" }, confirmRow,
+    sw.bladUsuwania ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "usun-serwer-blad" }, ikona("krytyczne"), h("span", null, sw.bladUsuwania.tekst)) : null) };
 }
