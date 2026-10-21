@@ -15,8 +15,17 @@ class PakietyNaZadanie(unittest.TestCase):
         cls.strona = skladanie_interfejsu.zloz_szablon(INDEX)
         cls.pakiety = {n: skladanie_interfejsu.zloz_pakiet(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
 
-    def test_sa_dokladnie_cztery_pakiety_w_jednym_rejestrze(self) -> None:
-        self.assertEqual(sorted(self.pakiety), ["config", "hooki", "narzedzia", "obszary"])
+    def test_sa_dokladnie_piec_pakietow_w_jednym_rejestrze(self) -> None:
+        self.assertEqual(sorted(self.pakiety), ["config", "hooki", "narzedzia", "obszary", "printer"])
+
+    def test_karta_drukarki_jest_w_pakiecie_a_trasa_i_temat_w_stronie(self) -> None:
+        for fragment in ("function printerView(", "function printerApiClient(", "function printerMarkerLevel(", '"printer.backup.restore"'):
+            with self.subTest(fragment=fragment):
+                self.assertNotIn(fragment, self.strona)
+                self.assertIn(fragment, self.pakiety["printer"])
+        self.assertIn('widokZPakietuNaZadanie(t, "printerView"', self.strona)
+        self.assertIn("function printerAddress(", self.strona)
+        self.assertIn(".printer-karta", self.strona)
 
     def test_widoki_danaco_too_i_centrum_napraw_sa_w_pakiecie_a_ocena_kafla_w_stronie(self) -> None:
         for fragment in ("function trescDanacoToo(", "function trescCentrumNapraw(", "function trescPolaczenia(", "function trescUwierzytelnienia(", "function trescAutomatyzacje("):

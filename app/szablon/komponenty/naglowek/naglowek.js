@@ -16,6 +16,7 @@ import {
   adresProfilu,
   adresPulpitu,
   adresSerwera,
+  printerAddress,
   adresStron,
   adresWydan,
 } from "../../wspolne/trasy.js";
@@ -65,6 +66,7 @@ function tematTrasy(t) {
   if (w === "pulpit") return "pulpit";
   if (w === "brak") return null;
   if (w.startsWith("poczta")) return "poczta";
+  if (w === "printer") return "pulpit";
   if (w === "strony" || w === "cel-strony" || w.startsWith("odwiedziny")) return "witryny";
   if (w === "pomoc" || w === "profil" || w === "konfiguracja" || w === "wydania" || w === "koszty" || w === "konta-modelu" || w === "dostepy" || w === "zlecenia" || w.startsWith("danaco-config")) return "narzedzia";
   if (w === "pliki" || w === "edycja") return "pliki";
@@ -99,6 +101,7 @@ export function modelNawigacji() {
       poz("Wydania", "Wydanie, cofnięcie i push.", adresWydan(), t.widok === "wydania"),
       poz("Koszty", "Konta modelu i limity.", adresKosztow(), t.widok === "koszty" || t.widok === "konta-modelu"),
       poz("Zlecenia", "Agenci w tle i zespoły.", adresZlecen(), t.widok === "zlecenia"),
+      poz("Drukarka", "Stan, kopie i drukowanie.", printerAddress(), t.widok === "printer"),
     ],
   };
   model.serwery = {

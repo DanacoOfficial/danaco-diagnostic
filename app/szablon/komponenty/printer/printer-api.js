@@ -1,0 +1,78 @@
+/* ---------- Drukarka: klient API `/api/printer/…` z wymiennym transportem ----------
+   Transport to obiekt `{ request(path, { method, body, timeoutMs }), upload(path, file, onProgress) }`; obie funkcje zwracają
+   obietnicę `{ network, timeout, status, data }`. Strona podaje transport HTTP usługi, a testy w Node mock w pamięci. */
+export const PRINTER_SERVER = "danaco-server";
+export const PRINTER_UPLOAD_DIR = "/danaco-server/danaco-projects/danaco-diagnostic/environments/production/data/printer/uploads";
+
+const PRINTER_TIMEOUT_MS = 20000;
+const PRINTER_SLOW_TIMEOUT_MS = 60000;
+
+const PRINTER_ERRORS = {
+  printer_unavailable: "Komputer biurowy albo drukarka nie odpowiada. Sprawdź, czy komputer jest włączony i połączony z tunelem.",
+  printer_auth: "Drukarka odrzuciła logowanie administratora. Sprawdź hasło administratora w sekretach serwera.",
+  not_implemented: "Ta funkcja nie jest jeszcze dostępna w usłudze diagnostyki.",
+};
+
+export function printerError(response) {
+  if (!response || !response.network) {
+    return { code: "network", text: response && response.timeout ? "Usługa diagnostyki nie odpowiedziała na czas." : "Nie udało się połączyć z usługą diagnostyki." };
+  }
+  const data = response.data && typeof response.data === "object" && !Array.isArray(response.data) ? response.data : {};
+  const code = typeof data.error === "string" ? data.error : (typeof data.kod === "string" ? data.kod : null);
+  if (code && PRINTER_ERRORS[code]) return { code, text: PRINTER_ERRORS[code] };
+  if (typeof data.komunikat === "string" && data.komunikat) return { code: code || "service", text: data.komunikat };
+  if (typeof data.message === "string" && data.message) return { code: code || "service", text: data.message };
+  if (response.status === 503) return { code: "printer_unavailable", text: PRINTER_ERRORS.printer_unavailable };
+  if (response.status === 501) return { code: "not_implemented", text: PRINTER_ERRORS.not_implemented };
+  if (response.status === 404) return { code: "not_found", text: "Usługa diagnostyki nie ma jeszcze modułu drukarki." };
+  return { code: code || "unexpected", text: "Usługa diagnostyki zwróciła odpowiedź, której strona nie rozumie (HTTP " + response.status + ")." };
+}
+
+function printerOk(response) {
+  if (!response || !response.network || response.status < 200 || response.status >= 300) return false;
+  // `ok: false` bez kodu błędu to zwykły wynik (np. Validate-Job odrzucił zlecenie), a nie błąd usługi.
+  const d = response.data;
+  return !(d && typeof d === "object" && d.ok === false && (typeof d.kod === "string" || typeof d.error === "string"));
+}
+
+function printerResult(response) {
+  return printerOk(response) ? { ok: true, data: response.data } : { ok: false, error: printerError(response) };
+}
+
+export function printerApiClient(transport) {
+  const get = (path, timeoutMs) => transport.request(path, { method: "GET", timeoutMs: timeoutMs || PRINTER_TIMEOUT_MS }).then(printerResult);
+  const post = (path, body, timeoutMs) => transport.request(path, { method: "POST", body, timeoutMs: timeoutMs || PRINTER_TIMEOUT_MS }).then(printerResult);
+  const query = (params) => "?" + new URLSearchParams(params).toString();
+  return {
+    status: () => get("/api/printer/status"),
+    statusHistory: (hours) => get("/api/printer/status/history" + query({ hours: String(hours) })),
+    backups: () => get("/api/printer/backups"),
+    restoreChecklist: () => get("/api/printer/restore-checklist"),
+    presets: () => get("/api/printer/presets"),
+    validatePrint: (fileId, preset, copies) => post("/api/printer/print/validate", { file_id: fileId, preset, copies }, PRINTER_SLOW_TIMEOUT_MS),
+    job: (jobId) => get("/api/printer/jobs/" + encodeURIComponent(String(jobId))),
+    configGroups: () => get("/api/printer/config/groups"),
+    configPage: (path) => get("/api/printer/config/page" + query({ path }), PRINTER_SLOW_TIMEOUT_MS),
+    configHistory: () => get("/api/printer/config/history"),
+    passwordStatus: () => get("/api/printer/password/status"),
+    upload: (file, directory, onProgress) => transport.upload("/api/pliki/wyslij" + query({ serwer: PRINTER_SERVER, katalog: directory, nazwa: file.name, nadpisz: "0" }), file, onProgress)
+      .then(printerResult),
+  };
+}
+
+/* Akcje modułu idą przez okno potwierdzenia (`akcje/przygotuj` → `akcje/wykonaj`); tu tylko nazwy i parametry z kontraktu. */
+export const PRINTER_ACTIONS = {
+  backupCreate: () => ({ akcja: "printer.backup.create", cel: {} }),
+  backupRestore: (id) => ({ akcja: "printer.backup.restore", cel: { id } }),
+  backupDelete: (id) => ({ akcja: "printer.backup.delete", cel: { id } }),
+  print: (fileId, preset, copies) => ({ akcja: "printer.print", cel: { file_id: fileId, preset, copies } }),
+  configApply: (path, changes) => ({ akcja: "printer.config.apply", cel: { path, changes } }),
+  configRevert: (entryId) => ({ akcja: "printer.config.revert", cel: { entry_id: entryId } }),
+  passwordChange: () => ({ akcja: "printer.password.change", cel: {} }),
+};
+
+/* Wynik akcji z okna: usługa oddaje go wprost albo w `szczegoly`. */
+export function printerActionDetails(data) {
+  if (!data || typeof data !== "object") return {};
+  return data.szczegoly && typeof data.szczegoly === "object" && !Array.isArray(data.szczegoly) ? Object.assign({}, data, data.szczegoly) : data;
+}
