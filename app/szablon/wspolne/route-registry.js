@@ -11,6 +11,7 @@ export const TOPICS = [
   { id: "witryny", label: "Witryny i ruch", short: "Witryny", description: "Strony firmy, odwiedziny i Caddy.", shortcut: "3" },
   { id: "poczta", label: "Poczta", description: "Domeny, konta i skrzynki.", shortcut: "4" },
   { id: "devices", label: "Urządzenia", description: "Drukarka biurowa: stan, kopie, drukowanie i ustawienia.", shortcut: "5" },
+  { id: "office", label: "Biuro", description: "Skaner biurowy i zeskanowane dokumenty.", shortcut: "8" },
   { id: "agents", label: "Agenci i Config", short: "Agenci", description: "Zlecenia, koszty, konta modelu, Danaco Config i dostępy.", shortcut: "6" },
   { id: "program", label: "Program", description: "Wydania, pomoc, profil i dodawanie serwerów.", shortcut: "7" },
 ];
@@ -153,6 +154,8 @@ DEFINITIONS.push(
     tabs: [{ id: "stan", label: "Stan", segment: "stan" }, { id: "kopie", label: "Kopie konfiguracji", segment: "kopie" }, { id: "drukowanie", label: "Drukowanie", segment: "drukowanie" },
       { id: "konfiguracja", label: "Konfiguracja", segment: "konfiguracja" }, { id: "haslo", label: "Hasło administratora", segment: "haslo" }],
     menu: { description: "Stan, kopie i drukowanie.", order: 1 }, key: (p, tab) => "printer|" + (tab || "stan"), example: {} },
+  { id: "scanner", pattern: "/skaner", title: "Skaner", parent: "printer", topic: "office", view: "scanner", lazyPackage: "scanner", loader: "scannerView",
+    menu: { description: "Skanuj i przeglądaj zeskanowane dokumenty.", order: 1 }, key: () => "skaner", example: {} },
   { id: "orders", pattern: "/zlecenia", title: "Zlecenia", parent: "dashboard", topic: "agents", view: "zlecenia", lazyPackage: "narzedzia", loader: "widokZlecen", shortcut: "z",
     tabField: "karta", defaultTab: "zlecenia", shellTabs: true, queryTabs: true,
     tabs: [{ id: "zlecenia", label: "Zlecenia", segment: "zlecenia" }, { id: "agenci", label: "Agenci", segment: "agenci" }, { id: "decyzje", label: "Decyzje", segment: "decyzje" }],
@@ -176,7 +179,7 @@ DEFINITIONS.push(
   { id: "config-repository", pattern: "/serwer/:server/konfiguracja/:file?", title: "Repozytorium konfiguracji", parent: "config", topic: "agents", view: "konfiguracja", fields: { server: "serwer", file: "sciezka" },
     check: { file: repositoryPath }, defaults: { file: null }, shortcut: "x", menu: { description: "Pliki, historia i zmiany w danaco-config.", order: 6, scope: "server" },
     key: (p) => "konfiguracja|" + p.server + (p.file ? "|" + p.file : ""), example: { server: "$server" } },
-  { id: "activity-log", pattern: "/historia-czynnosci", title: "Historia czynności", parent: "dashboard", topic: "maintenance", view: "activity-log", lazyPackage: "activity-log", loader: "widokHistoriiCzynnosci", shortcut: "8",
+  { id: "activity-log", pattern: "/historia-czynnosci", title: "Historia czynności", parent: "dashboard", topic: "maintenance", view: "activity-log", lazyPackage: "activity-log", loader: "widokHistoriiCzynnosci",
     menu: { description: "Co zrobiono na serwerach i przez kogo.", order: 5 }, key: () => "activity-log", example: {} },
   { id: "releases", pattern: "/wydania", title: "Wydania", parent: "dashboard", topic: "program", view: "wydania", lazyPackage: "narzedzia", loader: "widokWydania", shortcut: "w",
     menu: { description: "Wydanie, cofnięcie i push.", order: 1 }, key: () => "wydania", example: {} },
@@ -231,6 +234,7 @@ const INTRODUCTIONS = {
   platforms: { h1: "Platformy", lead: "Stan platform firmy.", noConnection: PLATFORMS_OFFLINE },
   platform: { h1: "Platforma", lead: "Stan, usługi, bazy i wydania platformy.", noConnection: PLATFORMS_OFFLINE },
   "company-services": { h1: "Usługi firmy", lead: "MCP, API, poczta, worker.", noConnection: PLATFORMS_OFFLINE },
+  scanner: { h1: "Skaner", lead: "Skanowanie na drukarce biurowej oraz zeskanowane dokumenty.", noConnection: "Skaner jest dostępny, gdy strona ma połączenie z usługą diagnostyki." },
   visits: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   visit: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
 };

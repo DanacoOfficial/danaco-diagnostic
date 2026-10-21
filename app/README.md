@@ -28,15 +28,18 @@ Backend skanowania na drukarce HP (moduł `printer_scan`, bez interfejsu; widok 
 z sekcją `printer` w ustawieniach usługi; bez niej wszystkie trasy i akcje odpowiadają 503 „moduł drukarki nie jest włączony”.
 eSCL idzie tym samym adresem i portem co EWS (`printer.host`, `printer.ews_port`) z nagłówkiem `Host` z `printer.host_header`.
 
-Trasy (wymagają sesji; błędy w formacie `ok`, `kod`, `error`, `komunikat`; kody: 503 `printer_unavailable`, 409 `printer_scan_busy`,
-404 `printer_scan_not_found`, 502 `printer_scan`, 400 `printer_form`):
+Interfejs strony „Skaner” (`#/skaner`, pakiet na żądanie `scanner`, `szablon/komponenty/scanner/`) używa tych tras i akcji; opis w `szablon/komponenty/scanner/README.md`.
+
+Trasy (wymagają sesji; błędy w formacie `ok`, `kod`, `error`, `komunikat`; kody: 503 `printer_unavailable`, 409 `printer_scan_busy` i `printer_scan_trash`,
+404 `printer_scan_not_found`, 422 `printer_scan_preview`, 502 `printer_scan`, 400 `printer_form`):
 
 | Trasa | Znaczenie |
 |---|---|
 | `GET /api/printer/scan/capabilities` | możliwości skanera: wersja eSCL, model, źródła (`platen`, `adf`), dwustronność, tryby koloru, formaty, rozdzielczości, największy obszar, możliwości każdego wejścia |
-| `GET /api/printer/scan/status` | stan skanera i zadań z `ScannerStatus` oraz `running` i `tasks` (zadania skanowania w tle; także przy 503) |
-| `GET /api/printer/scan/tasks[?id=]` | stan zadania skanowania w tle (bez id: trwające i ostatnie zadania); nie łączy się z drukarką |
-| `GET /api/printer/scans` | lista zapisanych skanów od najnowszego i zajętość magazynu (`usage`) |
+| `GET /api/printer/scan/status` | stan skanera i zadań z `ScannerStatus` oraz `running`, `progress` i `tasks` (zadania skanowania w tle; także przy 503) |
+| `GET /api/printer/scan/tasks[?id=]` | stan zadania skanowania w tle (bez id: `running`, `tasks` i `progress` — faza `preparing`/`accepting`/`downloading`/`finishing`, czas od początku i od początku fazy, `accept_timeout_s`, `job_timeout_s`, liczba dokumentów i bajtów); nie łączy się z drukarką |
+| `GET /api/printer/scans` | lista zapisanych skanów od najnowszego (z `pages` — liczbą stron, i `expires_at` — końcem retencji), zajętość magazynu (`usage`: liczba, bajty, limit, retencja, katalog, najstarszy skan, wolne miejsce na dysku) i `trash` (`available`, `reason`: czy skany mogą iść do kosza serwera) |
+| `GET /api/printer/scans/<nazwa>/preview[?page=N]` | obraz strony do podglądu w panelu: JPEG zwraca plik, z PDF wyciąga obraz strony (DCT, Flate+DCT, Flate szary/RGB 1 i 8 bitów) bez zewnętrznych programów; 422 `printer_scan_preview`, gdy kodowania nie da się pokazać, 404 przy stronie spoza pliku |
 | `GET /api/printer/scans/<nazwa>` | pobranie pliku skanu: `Content-Type` z formatu (`application/pdf`, `image/jpeg`, `image/tiff`), `Content-Disposition: attachment`; nazwa musi mieć postać `scan-RRRRMMDD-GGMMSS-NNN.pdf` (albo `.jpg`, `.tiff`) i być w indeksie |
 
 Akcje w oknie potwierdzenia (`akcje/przygotuj` → `akcje/wykonaj`, wpis w dzienniku akcji; koniec zadania w tle zapisuje `_audit_task`):
@@ -44,7 +47,7 @@ Akcje w oknie potwierdzenia (`akcje/przygotuj` → `akcje/wykonaj`, wpis w dzien
 | Akcja | Cel | Działanie |
 |---|---|---|
 | `printer.scan.start` | `color_mode` (`RGB24`, `Grayscale8`, `BlackAndWhite1`), `resolution_dpi` (75–1200, sprawdzane z możliwościami skanera), `document_format` (`application/pdf`, `image/jpeg`, `image/tiff` lub `pdf`, `jpeg`, `tiff`), `source` (`platen`, `adf`), `duplex` (tylko z `adf`); wszystkie opcjonalne (domyślnie kolor, 300 dpi, PDF, szyba) | zadanie w tle (grupa `scan`, jedno naraz, nie równocześnie z kopią ani przywracaniem konfiguracji): `POST /eSCL/ScanJobs`, pobranie kolejnych dokumentów (do 500) do `data/printer/scans/`, wynik w stanie zadania (`result.documents`); po przekroczeniu limitu czasu, rozmiaru albo braku miejsca zadanie jest anulowane (`DELETE`), a już zapisane dokumenty zostają |
-| `printer.scan.delete` | `name` (nazwa pliku skanu) | usunięcie pliku i wpisu; usunięcie jest nieodwracalne (bez kosza serwera, jak kopie konfiguracji) |
+| `printer.scan.delete` | `names` (1–200 nazw plików skanów; dla zgodności także `name`) | jedno okno i jeden wpis w dzienniku dla wielu skanów: pliki idą do kosza serwera nakładką `rm` (`rm_kosz`), dopiero potem znikają wpisy z indeksu; wynik `deleted` i `failed`. Bez nakładki, bez prawa zapisu konta usługi do kosza albo gdy katalog skanów leży poza zakresem kosza przygotowanie kończy się odmową `cel-niedozwolony` i nic nie jest kasowane (retencja czasowa i limit miejsca nadal usuwają trwale) |
 
 Ustawienia sekcji `printer`: `scan_retention_days` (1–3650, domyślnie 90), `scan_quota_bytes` (1 MiB–1 TiB, domyślnie 2 GiB), `scan_job_timeout_s`
 (60–3600, domyślnie 600; budżet czasu całego zadania od wysłania `POST` do ostatniego dokumentu) i `scan_job_accept_timeout_s` (15–600, domyślnie 120;
