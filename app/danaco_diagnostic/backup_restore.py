@@ -2,7 +2,7 @@
 
 Strona „Przywracanie” (`#/przywracanie`) pokazuje wszystkie kopie tego serwera, jakie istnieją naprawdę:
 
-* obraz całej maszyny z agenta Veeam (punkty przywracania z `veeamconfig backup list` i `point list`; przeglądać można punkt zamontowany
+* obraz całej maszyny z agenta Veeam (wersje kopii z `veeamconfig backup list` i `point list`; przeglądać można punkt zamontowany
   tylko do odczytu przez `punkty_kopii`, wcześniej trzeba go otworzyć istniejącym przyciskiem „Przeglądaj”);
 * kopie plikowe tworzone przez zadania systemd (zrzuty baz `pg_dump`, `config.php` Nextcloud, zrzuty baz i Qdrant na danaco-nexus):
   katalogi z plikami nadpisywanymi co tydzień albo codziennie; pliki powstałe w jednym przebiegu (przerwy do 30 min) tworzą jeden punkt.

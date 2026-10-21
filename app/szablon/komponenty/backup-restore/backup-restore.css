@@ -20,6 +20,7 @@
   .backup-restore-pole > span { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); }
   .backup-restore-pole input[type="search"], .backup-restore-pole input[type="text"], .backup-restore-pole select { min-height: 40px; padding: 0 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); font: inherit; width: 100%; }
   .backup-restore-pole input:focus-visible, .backup-restore-pole select:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+  .backup-restore-pole > span.backup-restore-podpowiedz { font: 400 0.8125rem/1.4 var(--kroj-tresci); letter-spacing: 0; text-transform: none; color: var(--tekst-2); }
   .backup-restore-pole-wybor { display: flex; flex-direction: row; align-items: center; gap: 8px; min-width: 0; }
   .backup-restore-pole-wybor > span { font: inherit; letter-spacing: 0; text-transform: none; }
   .backup-restore-pole-wybor input { width: 18px; height: 18px; accent-color: var(--przycisk-tlo); }

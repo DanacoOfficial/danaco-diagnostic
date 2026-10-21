@@ -32,7 +32,7 @@ def _stamp(path: Path, timestamp: float) -> None:
 
 
 def build_sources(base: Path, now: float) -> tuple[tuple[Source, ...], dict[str, str]]:
-    """Trzy źródła w `base`: zrzuty bazy (5 dni), Nextcloud z config.php (3 dni) i archiwum katalogów dziennych; zwraca też odpowiedniki „na żywo”."""
+    """Trzy źródła w `base`: zrzuty bazy (5 dni), Nextcloud z config.php (3 dni) i archiwum katalogów dziennych; zwraca też bieżące odpowiedniki (obecne pliki)."""
     live = base / "live"
     live.mkdir(parents=True, exist_ok=True)
     (live / "config.php").write_text(LIVE_CONFIG_TEXT, encoding="utf-8")
