@@ -206,7 +206,7 @@ const INTRODUCTIONS = {
   config: { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
   "config-place": { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
   "config-place-edit": { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
-  projects: { h1: "Projekty", lead: "Wersja produkcji, kandydaci z przedsionka, adresy, usługi i sesje projektów obu serwerów.", noConnection: "Projekty są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+  projects: { h1: "Projekty", lead: "Wersja produkcji, kandydaci ze stagingu, adresy, usługi i sesje projektów obu serwerów.", noConnection: "Projekty są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   project: { h1: "Projekt", lead: "Wersja produkcji, wydania, kandydaci, usługi i sesje projektu.", noConnection: "Projekt jest dostępny, gdy strona ma połączenie z usługą diagnostyki." },
   repositories: { h1: "Repozytoria", lead: "Repozytoria DanacoGroup z GitHuba i ich lokalne klony na serwerach.", noConnection: "Repozytoria są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   repository: { h1: "Repozytorium", lead: "Stan repozytorium na GitHubie i w lokalnych klonach.", noConnection: "Repozytorium jest dostępne, gdy strona ma połączenie z usługą diagnostyki." },

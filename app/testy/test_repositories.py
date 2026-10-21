@@ -9,7 +9,7 @@ from danaco_diagnostic import projects_routes, repositories
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.repositories_github import BladGitHub, KlientGitHub
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
-from testy import mock_github, projects_pomoce
+from testy import mock_github, projects_helpers
 from testy.mock_github import MockGitHub
 from testy.podstawa import ustawienia_probne
 
@@ -24,7 +24,7 @@ class KlonyLokalne(unittest.TestCase):
         self._tmp = TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.katalog = Path(self._tmp.name)
-        self.korzen = projects_pomoce.drzewo_projektow(self.katalog)
+        self.korzen = projects_helpers.drzewo_projektow(self.katalog)
         self.k = Kontekst(ustawienia_probne(self.katalog))
         self.app = self.korzen / "danaco-app" / "repository"
 
@@ -40,31 +40,31 @@ class KlonyLokalne(unittest.TestCase):
         self.assertEqual(klon["upstream"], "origin/main")
 
     def test_niezatwierdzone_zmiany_sa_liczone(self) -> None:
-        projects_pomoce.zapisz(self.app / "a.txt", "zmiana\n")
-        projects_pomoce.zapisz(self.app / "nowy.txt", "nowy\n")
-        projects_pomoce.zapisz(self.app / "dir" / "inny.txt", "inny\n")
+        projects_helpers.zapisz(self.app / "a.txt", "zmiana\n")
+        projects_helpers.zapisz(self.app / "nowy.txt", "nowy\n")
+        projects_helpers.zapisz(self.app / "dir" / "inny.txt", "inny\n")
         klon = self.odczyt()["danaco-app"]
         self.assertEqual((klon["state"], klon["changed"], klon["untracked"], klon["dirty_count"]), ("dirty", 1, 2, 3))
         self.assertEqual({p["path"] for p in klon["samples"]}, {"a.txt", "nowy.txt", "dir/"})
 
     def test_commit_przed_originem(self) -> None:
-        projects_pomoce.zapisz(self.app / "b.txt", "b\n")
-        projects_pomoce.git(self.app, "add", "-A")
-        projects_pomoce.git(self.app, "commit", "-q", "-m", "lokalny")
+        projects_helpers.zapisz(self.app / "b.txt", "b\n")
+        projects_helpers.git(self.app, "add", "-A")
+        projects_helpers.git(self.app, "commit", "-q", "-m", "lokalny")
         klon = self.odczyt()["danaco-app"]
         self.assertEqual((klon["state"], klon["ahead"], klon["behind"]), ("ahead", 1, 0))
         self.assertEqual(klon["head"]["subject"], "lokalny")
 
     def test_rozjazd_przed_i_za_originem(self) -> None:
-        projects_pomoce.zapisz(self.app / "b.txt", "b\n")
-        projects_pomoce.git(self.app, "add", "-A")
-        projects_pomoce.git(self.app, "commit", "-q", "-m", "lokalny")
-        projects_pomoce.git(self.app, "checkout", "-q", "-b", "inna", "HEAD~1")
-        projects_pomoce.zapisz(self.app / "c.txt", "c\n")
-        projects_pomoce.git(self.app, "add", "-A")
-        projects_pomoce.git(self.app, "commit", "-q", "-m", "zdalny")
-        projects_pomoce.git(self.app, "update-ref", "refs/remotes/origin/main", "HEAD")
-        projects_pomoce.git(self.app, "checkout", "-q", "main")
+        projects_helpers.zapisz(self.app / "b.txt", "b\n")
+        projects_helpers.git(self.app, "add", "-A")
+        projects_helpers.git(self.app, "commit", "-q", "-m", "lokalny")
+        projects_helpers.git(self.app, "checkout", "-q", "-b", "inna", "HEAD~1")
+        projects_helpers.zapisz(self.app / "c.txt", "c\n")
+        projects_helpers.git(self.app, "add", "-A")
+        projects_helpers.git(self.app, "commit", "-q", "-m", "zdalny")
+        projects_helpers.git(self.app, "update-ref", "refs/remotes/origin/main", "HEAD")
+        projects_helpers.git(self.app, "checkout", "-q", "main")
         klon = self.odczyt()["danaco-app"]
         self.assertEqual((klon["state"], klon["ahead"], klon["behind"]), ("diverged", 1, 1))
         galezie = {g["branch"]: g for g in klon["branches_unpushed"]}
@@ -73,29 +73,29 @@ class KlonyLokalne(unittest.TestCase):
         self.assertEqual(klon["branches_unpushed"][0]["branch"], "main")
 
     def test_za_originem(self) -> None:
-        projects_pomoce.zapisz(self.app / "b.txt", "b\n")
-        projects_pomoce.git(self.app, "add", "-A")
-        projects_pomoce.git(self.app, "commit", "-q", "-m", "zdalny")
-        projects_pomoce.git(self.app, "update-ref", "refs/remotes/origin/main", "HEAD")
-        projects_pomoce.git(self.app, "reset", "-q", "--hard", "HEAD~1")
+        projects_helpers.zapisz(self.app / "b.txt", "b\n")
+        projects_helpers.git(self.app, "add", "-A")
+        projects_helpers.git(self.app, "commit", "-q", "-m", "zdalny")
+        projects_helpers.git(self.app, "update-ref", "refs/remotes/origin/main", "HEAD")
+        projects_helpers.git(self.app, "reset", "-q", "--hard", "HEAD~1")
         klon = self.odczyt()["danaco-app"]
         self.assertEqual((klon["state"], klon["ahead"], klon["behind"]), ("behind", 0, 1))
 
     def test_klon_bez_origin_nie_ma_rozjazdu(self) -> None:
-        projects_pomoce.zrob_klon(self.korzen / "danaco-data" / "repository", github=None)
+        projects_helpers.zrob_klon(self.korzen / "danaco-data" / "repository", github=None)
         klon = self.odczyt()["danaco-data"]
         self.assertEqual((klon["github"], klon["origin"], klon["upstream"], klon["ahead"], klon["state"]), (None, None, None, None, "clean"))
 
     def test_operacja_w_toku_i_schowek(self) -> None:
-        projects_pomoce.zapisz(self.app / "a.txt", "do schowka\n")
-        projects_pomoce.git(self.app, "stash", "-q")
+        projects_helpers.zapisz(self.app / "a.txt", "do schowka\n")
+        projects_helpers.git(self.app, "stash", "-q")
         (self.app / ".git" / "MERGE_HEAD").write_text("0" * 40 + "\n", encoding="utf-8")
         klon = self.odczyt()["danaco-app"]
         self.assertEqual((klon["operation"], klon["stash"]), ("merge", 1))
         self.assertEqual(klon["state"], "operation")
 
     def test_konfiguracja_uruchamiajaca_programy_blokuje_status(self) -> None:
-        projects_pomoce.git(self.app, "config", "filter.x.clean", "cat")
+        projects_helpers.git(self.app, "config", "filter.x.clean", "cat")
         klon = self.odczyt()["danaco-app"]
         self.assertEqual(klon["state"], "blocked")
         self.assertIn("filter.x.clean", klon["blocked"])
@@ -219,8 +219,8 @@ class Polaczenie(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self.korzen = projects_pomoce.drzewo_projektow(Path(self._tmp.name))
-        klon_lokalny = projects_pomoce.zrob_klon(self.korzen / "danaco-data" / "repository", github=None)
+        self.korzen = projects_helpers.drzewo_projektow(Path(self._tmp.name))
+        klon_lokalny = projects_helpers.zrob_klon(self.korzen / "danaco-data" / "repository", github=None)
         k = Kontekst(ustawienia_probne(Path(self._tmp.name)))
         self.klony = repositories.read_clones(k, None, korzen_projektow=self.korzen, pamiec=False)["clones"]
         self.assertTrue(klon_lokalny.is_dir())

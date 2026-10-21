@@ -13,7 +13,7 @@ from danaco_diagnostic import danaco_code_cli_sessions, odczyty_zarzadzania, pro
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.repositories_github import KlientGitHub
 
-from . import mock_github, projects_pomoce
+from . import mock_github, projects_helpers
 from .podstawa import ustawienia_probne
 
 SESJE = {"sesje": [
@@ -30,30 +30,30 @@ DRUGI_SERWER_JEDNOSTKI = {"danaco-app.service": "[Service]\nExecStart=/usr/bin/n
 
 def _drzewo_drugiego_serwera(korzen: Path) -> Path:
     projekty = korzen / "danaco-projects"
-    projects_pomoce.zapisz(projekty / "danaco-app" / "README.md", "# /danaco-nexus/danaco-projects/danaco-app — aplikacja na drugim serwerze\n\n## Cel\nTa sama nazwa co na pierwszym serwerze.\n")
-    projects_pomoce.wydanie(projekty / "danaco-app" / "environments" / "production" / "releases", "2026-10-12-0a0a0a0a", "0a0a0a0a" + "0" * 32, "2026-10-12T10:00:00Z")
+    projects_helpers.zapisz(projekty / "danaco-app" / "README.md", "# /danaco-nexus/danaco-projects/danaco-app — aplikacja na drugim serwerze\n\n## Cel\nTa sama nazwa co na pierwszym serwerze.\n")
+    projects_helpers.wydanie(projekty / "danaco-app" / "environments" / "production" / "releases", "2026-10-12-0a0a0a0a", "0a0a0a0a" + "0" * 32, "2026-10-12T10:00:00Z")
     os.symlink("releases/2026-10-12-0a0a0a0a", projekty / "danaco-app" / "environments" / "production" / "current")
-    projects_pomoce.zrob_klon(projekty / "danaco-app" / "repository")
-    projects_pomoce.zapisz(projekty / "danaco-app" / "repository" / "b.txt", "lokalny\n")
-    projects_pomoce.git(projekty / "danaco-app" / "repository", "add", "-A")
-    projects_pomoce.git(projekty / "danaco-app" / "repository", "commit", "-q", "-m", "commit tylko na drugim serwerze")
-    projects_pomoce.zapisz(projekty / "danaco-embed" / "README.md", "# danaco-embed — usługa osadzeń\n")
-    projects_pomoce.zapisz(projekty / "danaco-embed" / "environments" / "production" / "data" / "x.txt", "d\n")
+    projects_helpers.zrob_klon(projekty / "danaco-app" / "repository")
+    projects_helpers.zapisz(projekty / "danaco-app" / "repository" / "b.txt", "lokalny\n")
+    projects_helpers.git(projekty / "danaco-app" / "repository", "add", "-A")
+    projects_helpers.git(projekty / "danaco-app" / "repository", "commit", "-q", "-m", "commit tylko na drugim serwerze")
+    projects_helpers.zapisz(projekty / "danaco-embed" / "README.md", "# danaco-embed — usługa osadzeń\n")
+    projects_helpers.zapisz(projekty / "danaco-embed" / "environments" / "production" / "data" / "x.txt", "d\n")
     return projekty
 
 
 def zbuduj(katalog: Path) -> dict:
     """Odpowiedzi API dla scenariuszy: `lista_projektow`, `szczegoly_projektow` (klucz `serwer:id`), `lista_repozytoriow`, `szczegoly_repozytoriow` (klucz id)."""
-    serwer = projects_pomoce.drzewo_projektow(katalog / "serwer")
+    serwer = projects_helpers.drzewo_projektow(katalog / "serwer")
     nexus = _drzewo_drugiego_serwera(katalog / "nexus")
     app = serwer / "danaco-app" / "repository"
-    projects_pomoce.zapisz(app / "a.txt", "zmieniony\n")
-    projects_pomoce.zapisz(app / "nowy.txt", "nowy\n")
-    projects_pomoce.zrob_klon(serwer / "danaco-data" / "repository", github=None)
+    projects_helpers.zapisz(app / "a.txt", "zmieniony\n")
+    projects_helpers.zapisz(app / "nowy.txt", "nowy\n")
+    projects_helpers.zrob_klon(serwer / "danaco-data" / "repository", github=None)
     caddy = katalog / "Caddyfile"
-    caddy.write_text(projects_pomoce.CADDYFILE, encoding="utf-8")
+    caddy.write_text(projects_helpers.CADDYFILE, encoding="utf-8")
     korzenie = {"danaco-server": serwer, "danaco-nexus": nexus}
-    jednostki = {"danaco-server": projects_pomoce.JEDNOSTKI, "danaco-nexus": DRUGI_SERWER_JEDNOSTKI}
+    jednostki = {"danaco-server": projects_helpers.JEDNOSTKI, "danaco-nexus": DRUGI_SERWER_JEDNOSTKI}
     oryginal_znajdz = repositories.znajdz_klony
     aktualny = threading.local()
 
@@ -61,7 +61,7 @@ def zbuduj(katalog: Path) -> dict:
         # Odczyty obu serwerów idą równolegle w osobnych wątkach; wątek pamięta, którego serwera jednostki ma podawać podmieniony odczyt plików jednostek.
         aktualny.serwer = serwer_odczytu
         k = Kontekst(ustawienia_probne(katalog, serwer=serwer_odczytu, strony={"pliki_caddy": [str(caddy)]}),
-                     wykonawca=projects_pomoce.systemctl_falszywy({"danaco-app.service", "danaco-multi-website.service"}))
+                     wykonawca=projects_helpers.systemctl_falszywy({"danaco-app.service", "danaco-multi-website.service"}))
         return odczyty_zarzadzania.odczytaj(k, nazwa, parametry)
 
     usluga = SimpleNamespace(

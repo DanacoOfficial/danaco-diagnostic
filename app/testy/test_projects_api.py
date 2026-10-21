@@ -5,7 +5,7 @@ from unittest import mock
 from danaco_diagnostic import danaco_code_cli_sessions, projects, projects_routes, projects_runtime, repositories
 from danaco_diagnostic.odczyty_zarzadzania import OdczytySerwerow
 
-from . import mock_github, projects_pomoce
+from . import mock_github, projects_helpers
 from .mock_github import MockGitHub
 from .test_projects import SESJE
 from .test_serwer import PodstawaSerwera
@@ -16,9 +16,9 @@ TRASY = ("/api/projects", "/api/projects/detail?server=danaco-nexus&id=danaco-ap
 class PodstawaApiProjektow(PodstawaSerwera):
     def setUp(self) -> None:
         super().setUp()
-        self.korzen = projects_pomoce.drzewo_projektow(self.katalog)
+        self.korzen = projects_helpers.drzewo_projektow(self.katalog)
         caddy = self.katalog / "Caddyfile"
-        caddy.write_text(projects_pomoce.CADDYFILE, encoding="utf-8")
+        caddy.write_text(projects_helpers.CADDYFILE, encoding="utf-8")
         oryginal = projects_runtime.witryny_caddy
         self.usluga.odczyty = OdczytySerwerow(lambda: self.u)
         projects_runtime._pamiec_sesji.clear()
@@ -29,7 +29,7 @@ class PodstawaApiProjektow(PodstawaSerwera):
         self.addCleanup(projects_runtime._pamiec_sesji.clear)
         self.addCleanup(repositories._pamiec.clear)
         for patch in (mock.patch.object(projects, "katalog_projektow", return_value=self.korzen),
-                      mock.patch.object(projects_runtime, "wczytaj_jednostki", return_value=projects_pomoce.JEDNOSTKI),
+                      mock.patch.object(projects_runtime, "wczytaj_jednostki", return_value=projects_helpers.JEDNOSTKI),
                       mock.patch.object(projects_runtime, "witryny_caddy", side_effect=lambda _p: oryginal([caddy])),
                       mock.patch.object(projects_runtime, "nasluchuje", return_value=False),
                       mock.patch.object(projects_runtime, "stany_jednostek", return_value={}),

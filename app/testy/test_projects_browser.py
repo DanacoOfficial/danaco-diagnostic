@@ -1,5 +1,5 @@
 """Strony „Projekty” i „Repozytoria” w prawdziwej przeglądarce: pakiet na żądanie, lista i szczegóły projektów, repozytoria z klonami, filtry w adresie, podgląd w wbudowanej
-przeglądarce, błędy, telefon i axe-core. Odpowiedzi API `/api/projects…` i `/api/repositories…` wylicza prawdziwy kod backendu (`projects_dane_przegladarki`), a mock
+przeglądarce, błędy, telefon i axe-core. Odpowiedzi API `/api/projects…` i `/api/repositories…` wylicza prawdziwy kod backendu (`projects_browser_data`), a mock
 `przegladarka/projects_mock.cjs` w serwerze próbnym tylko je oddaje."""
 
 import json
@@ -13,7 +13,7 @@ from pathlib import Path
 
 from danaco_diagnostic.strona import wygeneruj
 
-from . import projects_dane_przegladarki
+from . import projects_browser_data
 from .stan_probny import stan_zbiorczy, szczegoly_stron
 from .test_strona_przegladarka import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI, SZABLON, ZMIENNA_WLACZAJACA, _uruchom_scenariusze
 
@@ -26,7 +26,7 @@ def przygotuj_katalog_scenariuszy(katalog: Path, port: int) -> None:
     (katalog / "stan.json").write_text(json.dumps(stan, ensure_ascii=False), encoding="utf-8")
     (katalog / "szczegoly-stron.json").write_text(json.dumps(szczegoly_stron(teraz), ensure_ascii=False), encoding="utf-8")
     (katalog / "zywa.html").write_text(wygeneruj(stan, SZABLON), encoding="utf-8")
-    dane = projects_dane_przegladarki.zbuduj(katalog / "dane-projektow")
+    dane = projects_browser_data.zbuduj(katalog / "dane-projektow")
     (katalog / "projects-api.json").write_text(json.dumps(dane, ensure_ascii=False), encoding="utf-8")
 
 

@@ -15,7 +15,7 @@ import {
 
 /* ---------- Projekty: lista `#/projekty` i szczegóły `#/projekty/:id` (karty w `?karta=`, serwer w `?serwer=`) ----------
    Dane z `GET /api/projects` (projekty obu serwerów) i `GET /api/projects/detail`; strona tylko czyta. Sekcja „Podgląd” prowadzi do wbudowanej przeglądarki
-   (`#/przegladarka?url=…`) dla produkcji i każdego kandydata z przedsionka. */
+   (`#/przegladarka?url=…`) dla produkcji i każdego kandydata ze stagingu. */
 const projectsState = { list: projectsResource(), details: new Map() };
 
 function projectsLoadList(force) {
@@ -88,7 +88,7 @@ function projectsServerNotes(data) {
 export function projectsView(t) {
   const resource = projectsState.list;
   const base = {
-    tytul: "Projekty", kicker: "Agenci · Projekty", h1: "Projekty", lead: "Wersja produkcji, kandydaci z przedsionka, adresy, usługi i sesje projektów obu serwerów.",
+    tytul: "Projekty", kicker: "Agenci · Projekty", h1: "Projekty", lead: "Wersja produkcji, kandydaci ze stagingu, adresy, usługi i sesje projektów obu serwerów.",
     refresh: () => projectsLoadList(true), freshness: { at: resource.fetchedAt || null, source: "manual", connected: projectsConnected() },
   };
   if (!projectsConnected()) return Object.assign(base, { tresc: [komunikat("info", "Projekty są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
@@ -108,7 +108,7 @@ export function projectsView(t) {
   return Object.assign(base, {
     statystyki: [
       { etykieta: "Projekty", wartosc: stats.projects, kontekst: "na " + ilosc(data.serverNames.length, "serwerze", "serwerach", "serwerach") },
-      { etykieta: "Z kandydatem", wartosc: stats.withCandidate, kontekst: "czeka w przedsionku" },
+      { etykieta: "Z kandydatem", wartosc: stats.withCandidate, kontekst: "czeka na stagingu" },
       { etykieta: "Usługi nie działają", wartosc: stats.stoppedServices, kontekst: "produkcyjne" },
       { etykieta: "Aktywne sesje", wartosc: stats.activeSessions, kontekst: "agentów w projektach" },
     ],
@@ -128,7 +128,7 @@ export function projectsView(t) {
 /* ---------- Szczegóły ---------- */
 function projectsPreviewBlock(project) {
   const items = projectsPreviewItems(project);
-  return blok({ klucz: "projects-podglad", tytul: "Podgląd", podtytul: "Otwiera adres w wbudowanej przeglądarce panelu: produkcja i każdy kandydat z przedsionka." },
+  return blok({ klucz: "projects-podglad", tytul: "Podgląd", podtytul: "Otwiera adres w wbudowanej przeglądarce panelu: produkcja i każdy kandydat ze stagingu." },
     h("ul", { klasa: "projects-podglad", klucz: "projects|podglad" }, items.map((item) => h("li", { klasa: ["projects-podglad-wiersz", !item.href && "projects-podglad-brak"], klucz: "projects|podglad|" + item.id },
       h("span", { klasa: "projects-podglad-opis" }, h("strong", null, item.label), h("span", { klasa: "k-maly" }, item.detail),
         item.url ? h("span", { klasa: "mono projects-adres" }, item.url) : null,
@@ -139,9 +139,9 @@ function projectsPreviewBlock(project) {
 
 function projectsCandidatesBlock(project) {
   const candidates = tablica(project.candidates);
-  return blok({ klucz: "projects-kandydaci", tytul: "Kandydaci", podtytul: "Wersje z przedsionka (staging): adres, wersja i stan względem produkcji." },
+  return blok({ klucz: "projects-kandydaci", tytul: "Kandydaci", podtytul: "Wersje ze stagingu: adres, wersja i stan względem produkcji." },
     tabela({
-      id: "projects-tabela-kandydatow", rejestr: "projektyKandydaci", etykieta: "Kandydaci z przedsionka", zaznaczanie: false,
+      id: "projects-tabela-kandydatow", rejestr: "projektyKandydaci", etykieta: "Kandydaci ze stagingu", zaznaczanie: false,
       kolumny: [{ id: "wersja", naglowek: "Wersja", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "relacja", naglowek: "Względem produkcji", priorytet: 2 }, { id: "adres", naglowek: "Adres", priorytet: 2 },
         { id: "test", naglowek: "Test", priorytet: 3 }, { id: "zrodlo", naglowek: "Źródło", priorytet: 4 }],
       wiersze: candidates.map((c, index) => {
@@ -159,7 +159,7 @@ function projectsCandidatesBlock(project) {
           },
         };
       }),
-      pusty: "Przedsionek nie ma kandydata: nie ma wydania w etapie staging.",
+      pusty: "Staging nie ma kandydata: nie ma wydania w etapie staging.",
     }));
 }
 

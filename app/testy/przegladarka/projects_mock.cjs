@@ -1,5 +1,5 @@
 // Mock API stron „Projekty” i „Repozytoria” w serwerze próbnym (stub-api.cjs): trasy GET `/api/projects`, `/api/projects/detail`, `/api/repositories`, `/api/repositories/detail`.
-// Odpowiedzi czyta z pliku `projects-api.json` obok stanu (zapisuje go test z wyniku prawdziwego kodu backendu: `projects_dane_przegladarki.py`); bez pliku nic nie obsługuje.
+// Odpowiedzi czyta z pliku `projects-api.json` obok stanu (zapisuje go test z wyniku prawdziwego kodu backendu: `projects_browser_data.py`); bez pliku nic nie obsługuje.
 // Warianty w scenariusz.projekty: "ok", "pusto" (brak projektów i repozytoriów), "github-blad" (GitHub niedostępny), "serwer-blad" (drugi serwer nie odpowiada),
 // "blad" (500 na każdej trasie), "wygasla" (401).
 const fs = require("fs");

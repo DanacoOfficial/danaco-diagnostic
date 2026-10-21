@@ -26,14 +26,14 @@ export const PROJECT_TABS = [
 ];
 
 export const PROJECT_CANDIDATE_STATUS = {
-  ready: { label: "Gotowy", level: "info", hint: "Wersja z przedsionka czeka na wejście na produkcję." },
-  failed: { label: "Nieudany", level: "krytyczne", hint: "Test albo wdrożenie w przedsionku nie przeszło; wersja nie weszła na produkcję." },
-  "same-as-production": { label: "Jak produkcja", level: "ok", hint: "Przedsionek ma tę samą wersję co produkcja." },
+  ready: { label: "Gotowy", level: "info", hint: "Wersja ze stagingu czeka na wejście na produkcję." },
+  failed: { label: "Nieudany", level: "krytyczne", hint: "Test albo wdrożenie na stagingu nie przeszło; wersja nie weszła na produkcję." },
+  "same-as-production": { label: "Jak produkcja", level: "ok", hint: "Staging ma tę samą wersję co produkcja." },
   unknown: { label: "Nieznany", level: "neutralna", hint: "Nie da się ustalić stanu tego kandydata." },
 };
 
 export const PROJECT_LAYOUT_LABELS = {
-  standard: "Etapy z wydaniami", elements: "Programy w etapach", diagnostic: "Rejestr i przedsionek", "data-only": "Tylko dane", empty: "Bez etapów",
+  standard: "Etapy z wydaniami", elements: "Programy w etapach", diagnostic: "Rejestr i staging", "data-only": "Tylko dane", empty: "Bez etapów",
 };
 
 export const PROJECT_RELEASE_RESULTS = {
@@ -192,8 +192,8 @@ export function projectsPreviewItems(project) {
     const href = projectsBrowserAddress(candidate.address);
     const status = PROJECT_CANDIDATE_STATUS[candidate.status] || PROJECT_CANDIDATE_STATUS.unknown;
     let reason = null;
-    if (!href) reason = "Kandydat nie ma adresu przedsionka.";
-    else if (candidate.listening === false) reason = "Przedsionek nie nasłuchuje na tym porcie (próbna usługa działa tylko w czasie testu).";
+    if (!href) reason = "Kandydat nie ma adresu stagingu.";
+    else if (candidate.listening === false) reason = "Staging nie nasłuchuje na tym porcie (próbna usługa działa tylko w czasie testu).";
     items.push({
       id: "kandydat|" + (candidate.program || "") + "|" + candidate.version + "|" + candidate.source, label: "Kandydat " + projectsCandidateLabel(candidate), detail: status.label,
       url: candidate.address || null, href, reason, level: status.level, ephemeral: candidate.ephemeral === true, listening: candidate.listening,
@@ -219,7 +219,7 @@ export function projectsRegistryRows(project) {
 }
 
 export function projectsStageLabel(stage) {
-  return stage === "production" ? "Produkcja" : stage === "staging" ? "Przedsionek" : stage || "—";
+  return stage === "production" ? "Produkcja" : stage === "staging" ? "Staging" : stage || "—";
 }
 
 export function projectsShortCommit(commit) {

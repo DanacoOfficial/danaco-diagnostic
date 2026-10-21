@@ -1,10 +1,10 @@
-"""Projekty serwera: katalog `/<serwer>/danaco-projects/<projekt>` czytany jako całość — wersja produkcji, rejestr wydań, kandydaci z przedsionka,
+"""Projekty serwera: katalog `/<serwer>/danaco-projects/<projekt>` czytany jako całość — wersja produkcji, rejestr wydań, kandydaci ze stagingu,
 adres produkcji, repozytorium GitHub, usługi systemd, ostatnie wydanie oraz agenci i sesje pracujące nad projektem.
 
 Układ katalogów (standard Danaco, regulamin 12.2.1, rozpoznany na dysku obu serwerów; moduł toleruje odstępstwa):
   `README.md`, `repository/` albo `repositories/<repo>/` (klon git), `environments/<etap>/` z `current` → `releases/<data>-<skrót>` i plikiem `RELEASE`,
   `environments/rollback/releases.tsv` (rejestr), programy w etapie (`<etap>/<program>/current`, rejestr `rollback/<program>/releases.tsv`),
-  program diagnostyczny (`environments/production/releases/rollback/wydania.json`, przedsionek `staging/ostatni-test`),
+  program diagnostyczny (`environments/production/releases/rollback/wydania.json`, staging `staging/ostatni-test`),
   konta (`danaco-agent/`, `danaco-official/` — katalogi stanu Code CLI) i `build/`.
 Odczyty (`projekty-lista`, `projekt-szczegoly`) idą przez `odczyty_zarzadzania`: na tym serwerze w procesie usługi, na drugim przez SSH, więc ten sam kod
 opisuje `/danaco-server/danaco-projects` i `/danaco-nexus/danaco-projects`. Moduł niczego nie zmienia.
@@ -39,8 +39,8 @@ WZORY_WERSJI = (
 )
 WZOR_REPO_GITHUB = re.compile(r"github\.com[:/]([A-Za-z0-9][A-Za-z0-9-]*)/([A-Za-z0-9._-]+?)(?:\.git)?/?\s*$")
 WZOR_REPO_W_TEKSCIE = re.compile(r"\b(DanacoGroup)/([A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9])")
-WZOR_PORTU_PRZEDSIONKA = re.compile(r"\bpor(?:t|cie)\s+(\d{4,5})", re.I)
-ETAPY_PRZEDSIONKA = ("staging",)
+STAGING_PORT_PATTERN = re.compile(r"\bpor(?:t|cie)\s+(\d{4,5})", re.I)
+STAGING_STAGES = ("staging",)
 KATALOGI_PROJEKTU_POMOCNICZE = {"build", "environments", "repository", "repositories", "releases", "materials", "docs", "bazy-danych"}
 
 
@@ -179,7 +179,7 @@ def _wpisy_json(sciezka: Path) -> list[dict[str, Any]]:
 
 
 def rejestr_diagnostyczny(korzen: Path) -> list[dict[str, Any]]:
-    """Rejestr wydań programu diagnostycznego (`releases/rollback/wydania.json`): okresy na produkcji, cofnięcia i nieudane testy przedsionka."""
+    """Rejestr wydań programu diagnostycznego (`releases/rollback/wydania.json`): okresy na produkcji, cofnięcia i nieudane testy stagingu."""
     wynik = []
     for wpis in _wpisy_json(korzen / "environments" / "production" / "releases" / "rollback" / "wydania.json"):
         na_produkcji = bool(wpis.get("produkcja_od"))
@@ -347,7 +347,7 @@ def konta_projektu(korzen: Path) -> list[dict[str, Any]]:
 
 
 def ostatni_test(korzen: Path) -> dict[str, Any] | None:
-    """Wynik ostatniego testu przedsionka programu diagnostycznego (`environments/staging/ostatni-test`): wersja, liczba udanych i nieudanych kroków."""
+    """Wynik ostatniego testu stagingu programu diagnostycznego (`environments/staging/ostatni-test`): wersja, liczba udanych i nieudanych kroków."""
     katalog = korzen / "environments" / "staging" / "ostatni-test"
     dziennik = _tekst(katalog / "dziennik.txt", 256 * 1024)
     if dziennik is None:
@@ -359,14 +359,14 @@ def ostatni_test(korzen: Path) -> dict[str, Any] | None:
             "time": iso(_mtime(katalog / "dziennik.txt"))}
 
 
-def _port_przedsionka(korzen: Path) -> int | None:
+def _staging_port(korzen: Path) -> int | None:
     tekst = _tekst(korzen / "environments" / "staging" / "README.md", 8192) or ""
-    trafienie = WZOR_PORTU_PRZEDSIONKA.search(tekst)
+    trafienie = STAGING_PORT_PATTERN.search(tekst)
     return int(trafienie.group(1)) if trafienie else None
 
 
 def _kolejnosc(a: str | None, b: str | None) -> str:
-    """Relacja wydania przedsionka do produkcji po nazwie (nazwy zaczynają się datą): `same`, `newer`, `older`, `different`."""
+    """Relacja wydania stagingu do produkcji po nazwie (nazwy zaczynają się datą): `same`, `newer`, `older`, `different`."""
     if not a or not b:
         return "unknown"
     if a == b:
@@ -376,13 +376,13 @@ def _kolejnosc(a: str | None, b: str | None) -> str:
 
 def kandydaci(korzen: Path, produkcja: list[dict[str, Any]], rejestr: list[dict[str, Any]], adresy: list[dict[str, Any]], uslugi_etapu: list[dict[str, Any]],
               nasluch: Any = None) -> list[dict[str, Any]]:
-    """Kandydaci na produkcję z przedsionka: wydania wskazane przez `current` etapu staging, wynik ostatniego testu i nieudane próby z rejestru.
+    """Kandydaci na produkcję ze stagingu: wydania wskazane przez `current` etapu staging, wynik ostatniego testu i nieudane próby z rejestru.
 
     Pola: `program`, `version`, `release`, `commit`, `status` (`ready`, `same-as-production`, `failed`, `tested`, `unknown`), `relation` do produkcji,
-    `address` (przedsionek: domena albo lokalny port) i `listening` (czy lokalny port odpowiada)."""
+    `address` (staging: domena albo lokalny port) i `listening` (czy lokalny port odpowiada)."""
     nasluch = nasluch or projects_runtime.nasluchuje
     wynik: list[dict[str, Any]] = []
-    adresy_przedsionka = [a for a in adresy if a["stage"] == "staging"]
+    staging_addresses = [a for a in adresy if a["stage"] == "staging"]
     produkcja_po_programie = {w["program"]: w for w in produkcja}
     for wpis in programy_etapu(korzen / "environments" / "staging"):
         prod = produkcja_po_programie.get(wpis["program"])
@@ -400,18 +400,18 @@ def kandydaci(korzen: Path, produkcja: list[dict[str, Any]], rejestr: list[dict[
     else:
         czas_produkcji = ""
     for wpis in rejestr:
-        if wpis["stage"] in ETAPY_PRZEDSIONKA and wpis["result"] in ("blad", "failed") and (wpis["time"] or "") > czas_produkcji and len(wynik) < 20:
+        if wpis["stage"] in STAGING_STAGES and wpis["result"] in ("blad", "failed") and (wpis["time"] or "") > czas_produkcji and len(wynik) < 20:
             wynik.append({"program": wpis["program"], "release": wpis["release"], "version": wpis["version"], "commit": wpis["commit"], "built": wpis["time"], "status": "failed",
                           "relation": "newer", "source": "registry", "test": None})
-    port_testu = _port_przedsionka(korzen)
-    adresy_lokalne = [a for a in adresy_przedsionka if a["scope"] == "local" and a["source"] != "readme"]
-    uslugi_przedsionka = [u for u in uslugi_etapu if u["stage"] == "staging"]
+    port_testu = _staging_port(korzen)
+    adresy_lokalne = [a for a in staging_addresses if a["scope"] == "local" and a["source"] != "readme"]
+    staging_services = [u for u in uslugi_etapu if u["stage"] == "staging"]
     for wpis in wynik:
-        pasujace = adresy_przedsionka
+        pasujace = staging_addresses
         if wpis["program"]:
-            # Program wydawany osobno ma własną usługę przedsionka: adres tylko z usługi, w której nazwie jest nazwa programu.
+            # Program wydawany osobno ma własną usługę stagingu: adres tylko z usługi, w której nazwie jest nazwa programu.
             programy = sorted({w["program"] for w in wynik if w["program"]}, key=len, reverse=True)
-            porty = [p for u in uslugi_przedsionka if next((n for n in programy if n in u["unit"]), None) == wpis["program"] for p in u["ports"]]
+            porty = [p for u in staging_services if next((n for n in programy if n in u["unit"]), None) == wpis["program"] for p in u["ports"]]
             pasujace = [{"url": f"http://127.0.0.1:{port}"} for port in porty[:1]]
         wpis["address"] = pasujace[0]["url"] if pasujace else (f"http://127.0.0.1:{port_testu}" if port_testu and wpis["source"] == "last-test" else None)
         port = None
@@ -467,7 +467,7 @@ def ostatnie_wydanie(rejestr: list[dict[str, Any]], wydania: list[dict[str, Any]
 
 
 def rodzaj_ukladu(korzen: Path) -> str:
-    """`diagnostic` (rejestr JSON i przedsionek z testem), `standard` (etapy z `current`), `elements` (programy w etapach), `data-only` (tylko dane), `empty`."""
+    """`diagnostic` (rejestr JSON i staging z testem), `standard` (etapy z `current`), `elements` (programy w etapach), `data-only` (tylko dane), `empty`."""
     if (korzen / "environments" / "production" / "releases" / "rollback" / "wydania.json").is_file():
         return "diagnostic"
     produkcja = programy_etapu(korzen / "environments" / "production")
@@ -501,12 +501,12 @@ def opisz_projekt(k: Kontekst, korzen: Path, kontekst_wspolny: dict[str, Any], s
     jednostki = kontekst_wspolny["jednostki"].get(nazwa, [])
     uslugi = projects_runtime.uslugi_projektu(k, jednostki, kontekst_wspolny["teksty_jednostek"])
     porty_produkcji = sorted({p for u in uslugi if u["stage"] == "production" for p in u["ports"]})
-    porty_przedsionka = sorted({p for u in uslugi if u["stage"] == "staging" for p in u["ports"]})
+    staging_ports = sorted({p for u in uslugi if u["stage"] == "staging" for p in u["ports"]})
     tekst_adresow = (tekst_readme or "")[:12000] + "\n" + (_tekst(korzen / "environments" / "production" / "README.md", 8192) or "")
-    adresy = projects_runtime.adresy_projektu(nazwa, porty_produkcji, porty_przedsionka, kontekst_wspolny["witryny"], tekst_adresow, serwer)
-    port_testu = _port_przedsionka(korzen)
+    adresy = projects_runtime.adresy_projektu(nazwa, porty_produkcji, staging_ports, kontekst_wspolny["witryny"], tekst_adresow, serwer)
+    port_testu = _staging_port(korzen)
     if port_testu and not any(a["url"] == f"http://127.0.0.1:{port_testu}" for a in adresy):
-        # Próbna usługa przedsionka (np. port z opisu przedsionka) działa tylko w czasie testu, ale jej adres należy do adresów projektu.
+        # Próbna usługa stagingu (np. port z opisu stagingu) działa tylko w czasie testu, ale jej adres należy do adresów projektu.
         adresy.append({"url": f"http://127.0.0.1:{port_testu}", "stage": "staging", "source": "readme", "scope": "local", "server": serwer})
     wydania = katalogi_wydan(korzen, "production")
     kandydaci_projektu = kandydaci(korzen, produkcja["programs"], rejestr, adresy, uslugi)

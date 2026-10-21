@@ -138,7 +138,7 @@ test("rejestr wydań w szczegółach i etykiety", () => {
   assert.equal(wiersze.length, 2);
   assert.equal(m.projectsReleaseResult("failed").level, "krytyczne");
   assert.equal(m.projectsReleaseResult("dziwny").label, "dziwny");
-  assert.equal(m.projectsStageLabel("staging"), "Przedsionek");
+  assert.equal(m.projectsStageLabel("staging"), "Staging");
   assert.equal(m.projectsShortCommit("0123456789abcdef"), "01234567");
   assert.equal(m.projectsDetailTab("sesje"), "sesje");
   assert.equal(m.projectsDetailTab("x"), "przeglad");

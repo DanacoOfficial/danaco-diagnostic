@@ -4,7 +4,7 @@ i fałszywy `systemctl`.
 Projekty drzewa:
   `danaco-app`   — układ standardowy: `environments/{production,staging}/current` → `releases/<data>-<skrót>`, rejestr `environments/rollback/releases.tsv`,
                    klon `repository/` z `origin` DanacoGroup/danaco-app (zmiany, commit przed originem), README z adresem domeny, usługi `danaco-app*.service`;
-  `danaco-diag`  — program diagnostyczny: rejestr `wydania.json`, przedsionek `staging/ostatni-test` (wersja, OK/BŁĄD), port przedsionka w README;
+  `danaco-diag`  — program diagnostyczny: rejestr `wydania.json`, staging `staging/ostatni-test` (wersja, OK/BŁĄD), port stagingu w README;
   `danaco-multi` — programy w etapie (`website`, `services`) z własnymi rejestrami `rollback/<program>/releases.tsv`;
   `danaco-data`  — tylko dane (`environments/production/data`), bez wydań i bez klonu.
 """

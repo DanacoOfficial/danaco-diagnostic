@@ -8,7 +8,7 @@ from unittest import mock
 from danaco_diagnostic import projects, projects_runtime
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
-from testy import projects_pomoce
+from testy import projects_helpers
 from testy.podstawa import ustawienia_probne
 
 SESJE = {"sesje": [
@@ -26,12 +26,12 @@ class ProjektyProbne(unittest.TestCase):
         self._tmp = TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         katalog = Path(self._tmp.name)
-        self.korzen = projects_pomoce.drzewo_projektow(katalog)
+        self.korzen = projects_helpers.drzewo_projektow(katalog)
         caddy = katalog / "Caddyfile"
-        caddy.write_text(projects_pomoce.CADDYFILE, encoding="utf-8")
+        caddy.write_text(projects_helpers.CADDYFILE, encoding="utf-8")
         ustawienia = ustawienia_probne(katalog, strony={"pliki_caddy": [str(caddy)]})
-        self.k = Kontekst(ustawienia, wykonawca=projects_pomoce.systemctl_falszywy({"danaco-app.service", "danaco-multi-website.service"}))
-        for patch in (mock.patch.object(projects_runtime, "wczytaj_jednostki", return_value=projects_pomoce.JEDNOSTKI),
+        self.k = Kontekst(ustawienia, wykonawca=projects_helpers.systemctl_falszywy({"danaco-app.service", "danaco-multi-website.service"}))
+        for patch in (mock.patch.object(projects_runtime, "wczytaj_jednostki", return_value=projects_helpers.JEDNOSTKI),
                       mock.patch.object(projects_runtime, "nasluchuje", return_value=False),
                       mock.patch.object(projects.pwd, "getpwnam", side_effect=lambda n: object() if n in ("danaco-agent", "danaco-official") else (_ for _ in ()).throw(KeyError(n)))):
             patch.start()
@@ -70,7 +70,7 @@ class ProjektyProbne(unittest.TestCase):
         self.assertEqual(p["registry_count"], 5)
         self.assertTrue(p["registry_source"].endswith("releases.tsv"))
 
-    def test_kandydaci_przedsionka_z_adresem_i_nieudana_proba(self) -> None:
+    def test_kandydaci_stagingu_z_adresem_i_nieudana_proba(self) -> None:
         kandydaci = {(c["version"], c["source"]): c for c in self.lista()["danaco-app"]["candidates"]}
         biezacy = kandydaci[("3333cccc", "current")]
         self.assertEqual(biezacy["status"], "ready")
@@ -114,7 +114,7 @@ class ProjektyProbne(unittest.TestCase):
         self.assertEqual(self.lista()["danaco-diag"]["sessions"]["count"], 1)
         self.assertEqual(self.lista()["danaco-data"]["sessions"]["count"], 0)
 
-    def test_program_diagnostyczny_wersja_z_rejestru_json_i_przedsionek(self) -> None:
+    def test_program_diagnostyczny_wersja_z_rejestru_json_i_staging(self) -> None:
         p = self.lista()["danaco-diag"]
         self.assertEqual(p["layout"]["kind"], "diagnostic")
         self.assertEqual(p["production"]["version"], "33333333")

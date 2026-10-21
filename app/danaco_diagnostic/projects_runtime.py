@@ -25,7 +25,7 @@ LIMIT_NASLUCHU_S = 0.3
 OKNO_AKTYWNOSCI_S = 15 * 60
 CZAS_PAMIECI_SESJI_S = 60.0
 MAKS_SESJI_PROJEKTU = 40
-PREFIKSY_PRZEDSIONKA = ("test.", "staging.", "stage.", "przedsionek.", "preview.", "podglad.", "www-test.", "www.test.")
+STAGING_PREFIXES = ("test.", "staging.", "stage.", "przedsionek.", "preview.", "podglad.", "www-test.", "www.test.")
 WZOR_PORTU = re.compile(r"(?:\bPORT\b|\bport\b|--port|-p)[=\s:]+(\d{2,5})\b|(?:127\.0\.0\.1|localhost|0\.0\.0\.0):(\d{2,5})\b")
 WZOR_ADRESU_WWW = re.compile(r"https?://([A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,})")
 WZOR_SCIEZKI_PROJEKTU = re.compile(r"/danaco-projects/([A-Za-z0-9][A-Za-z0-9._-]*)")
@@ -180,10 +180,10 @@ def witryny_caddy(pliki: tuple[Path, ...] | list[Path]) -> list[dict[str, Any]]:
 
 
 def etap_domeny(domena: str) -> str:
-    return "staging" if domena.startswith(PREFIKSY_PRZEDSIONKA) else "production"
+    return "staging" if domena.startswith(STAGING_PREFIXES) else "production"
 
 
-def adresy_projektu(projekt: str, porty_produkcji: list[int], porty_przedsionka: list[int], witryny: list[dict[str, Any]], tekst_readme: str,
+def adresy_projektu(projekt: str, porty_produkcji: list[int], staging_ports: list[int], witryny: list[dict[str, Any]], tekst_readme: str,
                     serwer: str) -> list[dict[str, Any]]:
     """Adresy projektu w kolejności pewności: katalog w Caddy (`root` w projekcie), port proxy zgodny z usługą projektu, domena z README potwierdzona w Caddy.
 
@@ -206,17 +206,17 @@ def adresy_projektu(projekt: str, porty_produkcji: list[int], porty_przedsionka:
         zrodlo = None
         if any(r == znaczniki[1] or r.startswith(znaczniki[0]) for r in witryna["roots"]):
             zrodlo = "caddy-root"
-        elif set(witryna["ports"]) & (set(porty_produkcji) | set(porty_przedsionka)):
+        elif set(witryna["ports"]) & (set(porty_produkcji) | set(staging_ports)):
             zrodlo = "caddy-proxy"
         if zrodlo:
             for domena in witryna["domains"]:
-                etap = "staging" if etap_domeny(domena) == "staging" or (set(witryna["ports"]) & set(porty_przedsionka) and not set(witryna["ports"]) & set(porty_produkcji)) else "production"
+                etap = "staging" if etap_domeny(domena) == "staging" or (set(witryna["ports"]) & set(staging_ports) and not set(witryna["ports"]) & set(porty_produkcji)) else "production"
                 dodaj("https://" + domena, etap, zrodlo, "public")
     znane = {d for w in witryny for d in w["domains"]}
     for domena in dict.fromkeys(WZOR_ADRESU_WWW.findall(tekst_readme)):
         if domena.lower() in znane:
             dodaj("https://" + domena.lower(), etap_domeny(domena.lower()), "readme", "public")
-    for port in porty_przedsionka:
+    for port in staging_ports:
         dodaj(f"http://127.0.0.1:{port}", "staging", "service", "local")
     for port in porty_produkcji:
         if not any(a["stage"] == "production" for a in wynik):
