@@ -21,8 +21,10 @@ const otworzSzukanie = async (strona) => {
   await strona.locator("#szukaj-pole").fill("koszty");
   await strona.locator("#okno-szukaj[open] .szukaj-wynik").first().waitFor({ timeout: 8000 });
 };
+// „Zaznacz wszystkie” z paska zaznaczania, nie pole w nagłówku tabeli: na telefonie (karty zamiast tabeli) nagłówek jest tylko dla czytników ekranu (przycięty do 1 px),
+// więc dotknąć można wyłącznie przycisku paska; ten sam przycisk działa na komputerze.
 const otworzOknoZaznaczania = async (strona) => {
-  await strona.locator('#widok input.zaznaczanie-hurtowe-pole[aria-label^="Zaznacz wszystkie"]').first().click();
+  await strona.locator("#widok button.zaznaczanie-hurtowe-link", { hasText: "Zaznacz wszystkie" }).first().click();
   await strona.locator(".zaznaczanie-hurtowe-pasek-aktywny button", { hasText: "Uruchom ponownie" }).first().click();
   await strona.locator("#okno-zaznaczania[open]").waitFor({ timeout: 8000 });
 };
