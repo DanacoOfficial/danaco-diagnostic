@@ -160,7 +160,7 @@ export function trescAgenci(ctx) {
     ],
     tresc: [
       wstep,
-      blok({ klucz: "agenci-lista", kicker: "Podagenci", tytul: "Agenci w tle", podtytul: ilosc(agenci.length, "podagent", "podagentów", "podagentów") + " z ostatnich 14 dni, najnowsi najpierw; koszt łącznie $" + tekstLub(liczba(p.koszt_usd || 0, 2), "0") + "." },
+      blok({ klucz: "agenci-lista", kicker: "Podagenci", tytul: "Agenci w tle", link: { tekst: "Wszystkie sesje", adres: "#/sesje?karta=podagenci" }, podtytul: ilosc(agenci.length, "podagent", "podagentów", "podagentów") + " z ostatnich 14 dni, najnowsi najpierw; koszt łącznie $" + tekstLub(liczba(p.koszt_usd || 0, 2), "0") + "." },
         tabela({
           id: "tabela-agenci", rejestr: "agenci", etykieta: "Podagenci w tle",
           kolumny: [

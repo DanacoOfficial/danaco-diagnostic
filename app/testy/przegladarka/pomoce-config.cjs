@@ -49,7 +49,9 @@ function pomoce(katalog, port) {
   const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 
   async function zrzut(strona, nazwa) {
-    if (ZRZUTY) await strona.screenshot({ path: path.join(ZRZUTY, nazwa + ".png"), fullPage: true });
+    if (!ZRZUTY) return;
+    fs.mkdirSync(ZRZUTY, { recursive: true });
+    await strona.screenshot({ path: path.join(ZRZUTY, nazwa + ".png"), fullPage: true });
   }
 
   async function dostepnosc(strona, nazwa) {

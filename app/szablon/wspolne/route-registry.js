@@ -206,6 +206,9 @@ DEFINITIONS.push(
     shortcut: "v", menu: { description: "GitHub, klony, PR, CI i rozjazd z originem.", order: 8 }, key: () => "repozytoria", example: {} },
   { id: "repository", pattern: "/repozytoria/:id", title: (p) => p.id, parent: "repositories", topic: "agents", view: "repozytorium", lazyPackage: "projects", loader: "repositoryView", leaf: "h1",
     key: (p) => "repozytorium|" + p.id, example: { id: "danaco-diagnostic" } },
+  { id: "sessions", pattern: "/sesje", title: "Sesje", parent: "dashboard", topic: "agents", view: "sessions", lazyPackage: "sessions", loader: "sessionsView", tabField: "karta", defaultTab: "drzewo",
+    queryTabs: true, tabs: [{ id: "drzewo", label: "Drzewo" }, { id: "sesje", label: "Sesje" }, { id: "podagenci", label: "Podagenci" }], menu: { description: "Sesje i podagenci obu serwerów.", order: 1.5 }, example: {} },
+  { id: "session", pattern: "/sesje/:id", title: (p) => p.id, parent: "sessions", topic: "agents", view: "session", lazyPackage: "sessions", loader: "sessionView", leaf: "h1", key: (p) => "session|" + p.id, example: { id: "proces:1:1" } },
   { id: "not-found", pattern: null, title: "Nie ma takiej strony", parent: "dashboard", topic: null, view: "brak", example: null },
 );
 
@@ -245,6 +248,8 @@ const INTRODUCTIONS = {
   platform: { h1: "Platforma", lead: "Stan, usługi, bazy i wydania platformy.", noConnection: PLATFORMS_OFFLINE },
   "company-services": { h1: "Usługi firmy", lead: "MCP, API, poczta, worker.", noConnection: PLATFORMS_OFFLINE },
   scanner: { h1: "Skaner", lead: "Skanowanie na drukarce biurowej oraz zeskanowane dokumenty.", noConnection: "Skaner jest dostępny, gdy strona ma połączenie z usługą diagnostyki." },
+  sessions: { h1: "Sesje", lead: "Sesje i podagenci obu serwerów.", noConnection: "Sesje są dostępne po połączeniu z usługą diagnostyki." },
+  session: { h1: "Sesja", lead: "Sesja albo podagent.", noConnection: "Sesja jest dostępna po połączeniu z usługą diagnostyki." },
   visits: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   visit: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
 };

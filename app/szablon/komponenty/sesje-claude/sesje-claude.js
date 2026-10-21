@@ -26,7 +26,7 @@ import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { wykonajNaprawe, zaznaczanie } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 
 /* ---------- Sesje Claude: procesy ze stanu i sesje zapisane z odczytu „sesje-claude” wszystkich serwerów, przebieg, opis, przejęcie (przedrostek klas „sesje-claude-”) ---------- */
-const ODCZYT_SESJI_CLAUDE = "sesje-claude";
+export const ODCZYT_SESJI_CLAUDE = "sesje-claude";
 
 const ODSWIEZANIE_SESJI_CLAUDE_MS = 60000;
 
@@ -103,7 +103,7 @@ export function procesSesji(x) {
 
 export function adresSesjiZapisanej(n, klucz) { return adresObszaru(n, "sesje") + "/" + segment(klucz); }
 
-function kluczListySesjiClaude(serwer) { return serwer + "|" + ODCZYT_SESJI_CLAUDE; }
+export function kluczListySesjiClaude(serwer) { return serwer + "|" + ODCZYT_SESJI_CLAUDE; }
 
 /* Lista sesji zapisanych jest pobierana na żądanie z każdego serwera (obszar Sesje Claude) albo z jednego (szczegóły sesji). */
 export function pobierzSesjeClaude(t) {
@@ -117,7 +117,7 @@ export function pobierzSesjeClaude(t) {
   }
 }
 
-function listaSesjiZapisanych(serwer) {
+export function listaSesjiZapisanych(serwer) {
   const w = app.zarzadzanie[kluczListySesjiClaude(serwer)];
   return w && w.dane ? tablica(w.dane.sesje).filter((s) => s && typeof s === "object" && typeof s.klucz === "string") : null;
 }
@@ -159,7 +159,7 @@ export function wierszSesjiClaude(serwer, zapis, proces) {
 }
 
 /* Wiersze wszystkich serwerów: sesja zapisana i jej działający proces (po identyfikatorze sesji) to jeden wiersz. */
-function wierszeSesjiClaude() {
+export function wierszeSesjiClaude() {
   const wynik = [];
   for (const serwer of kolejnoscSerwerow()) {
     const st = kontekstSerwera(serwer).st;
@@ -177,7 +177,7 @@ function wierszeSesjiClaude() {
   return wynik.sort((a, b) => kolejnosc[a.stan] - kolejnosc[b.stan] || String(b.ostatnia || "").localeCompare(String(a.ostatnia || "")));
 }
 
-function plakietkaWierszaSesji(r) {
+export function plakietkaWierszaSesji(r) {
   if (r.proces && r.proces.stan_sesji && r.stan !== "osierocona") return plakietkaStanuSesji(r.proces.stan_sesji, r.proces.bezczynna_od_s);
   const s = STANY_SESJI_NA_LISCIE[r.stan];
   return plakietka(s.poziom, s.tekst, s.opis || OPISY.stanySesjiClaude[r.stan] || null);
@@ -198,7 +198,7 @@ function katalogPlikowSesji(z) {
   return tekstSesjiClaude(z.katalog_sesji) || (tablica(z.transkrypty).length ? sciezkaRodzica(String(z.transkrypty[0])) : null);
 }
 
-function kontekstUsunSesje(r) {
+export function kontekstUsunSesje(r) {
   const z = r.zapis;
   return {
     serwer: r.serwer, akcja: AKCJA_USUN_SESJE, cel: { sesja: z.klucz }, kicker: "Sesje Claude", tytul: "Usunąć sesję do kosza?", przycisk: "Usuń do kosza",
@@ -209,7 +209,7 @@ function kontekstUsunSesje(r) {
   };
 }
 
-function kontekstZakonczSesje(r) {
+export function kontekstZakonczSesje(r) {
   const p = r.proces;
   const wUzyciu = p.w_uzyciu === true;
   return {
@@ -274,10 +274,8 @@ function elementSesji(r) {
   };
 }
 
-function zaznaczanieSesji(elementy) {
-  return zaznaczanie("sesje-claude|zh", {
-    etykieta: "sesje Claude", elementy,
-    akcje: [
+export function akcjeHurtoweSesji() {
+  return [
       {
         id: "usun", tekst: "Usuń do kosza", niszczaca: true, rownolegle: 3, tytul: "Usunąć zaznaczone sesje do kosza?", przycisk: "Usuń do kosza", pytanie: "Usunięcie sesji zapisanych",
         opis: "Przenosi katalogi i transkrypty zaznaczonych zapisanych sesji do kosza serwera. Dotyczy tylko sesji, których proces nie działa.", ryzyko: "niskie",
@@ -298,8 +296,11 @@ function zaznaczanieSesji(elementy) {
         },
         wykonaj: (el) => wykonajNaprawe(el.dane.r.serwer, AKCJA_ZAKONCZ_SESJE, { pid: el.dane.r.proces.pid, start: el.dane.r.proces.start }),
       },
-    ],
-  });
+  ];
+}
+
+function zaznaczanieSesji(elementy) {
+  return zaznaczanie("sesje-claude|zh", { etykieta: "sesje Claude", elementy, akcje: akcjeHurtoweSesji() });
 }
 
 function wierszTabeliSesji(r) {
@@ -432,7 +433,7 @@ export function trescSesje(ctx) {
       { etykieta: "Podagenci", wartosc: String(procesy.filter((x) => x.rodzaj === "podagent").length), opis: OPISY.stany.rodzajSesji.podagent },
     ],
     tresc: [notatkaNapraw(ctx),
-      blok({ klucz: "sesje", tytul: "Sesje Claude", klasaTytulu: "k-tytul-karty", podtytul: "Działające procesy Claude i sesje zapisane na dysku wszystkich kont. Tytuł sesji prowadzi do jej opisu, przebiegu rozmowy i poleceń przejęcia." },
+      blok({ klucz: "sesje", tytul: "Sesje Claude", klasaTytulu: "k-tytul-karty", link: { tekst: "Wszystkie sesje", adres: "#/sesje" }, podtytul: "Działające procesy Claude i sesje zapisane na dysku wszystkich kont. Tytuł sesji prowadzi do jej opisu, przebiegu rozmowy i poleceń przejęcia." },
         stanPobieraniaSesji().komunikat,
         filtry({
           klucz, listy, etykieta: "Stan sesji", szukaj: "Szukaj po tytule, celu albo ścieżce", wymiary: wymiaryListySesji(wszystkie),
@@ -477,7 +478,7 @@ function cytujWPowloce(tekst) {
   return /^[A-Za-z0-9._\/@%+=:,-]+$/.test(tekst) ? tekst : "'" + tekst.replace(/'/g, "'\\''") + "'";
 }
 
-function poleceniaPrzejecia(z) {
+export function poleceniaPrzejecia(z) {
   const lista = [];
   const id = typeof z.identyfikator === "string" ? z.identyfikator : null;
   const nazwaKatalogu = z.katalog_sesji ? String(z.katalog_sesji).split("/").pop() : null;
