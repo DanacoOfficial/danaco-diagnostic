@@ -82,10 +82,10 @@ class TestRclone(unittest.TestCase):
     def test_zdalne_bez_hasel_i_tokenow(self) -> None:
         plik = self.katalog / "rclone.conf"
         plik.write_text("[ovh-s3]\ntype = s3\nprovider = Other\nendpoint = https://s3.sbg.io.cloud.ovh.net\nregion = sbg\naccess_key_id = AKIATAJNY\nsecret_access_key = TAJNYSEKRET\n\n"
-                        "[drive]\ntype = drive\ntoken = {\"access_token\":\"TAJNYTOKEN\"}\n\n[sejf]\ntype = crypt\npassword = TAJNEHASLO\n", encoding="utf-8")
+                        "[drive]\ntype = drive\ntoken = {\"access_token\":\"TAJNYTOKEN\"}\n\n[encrypted-backup]\ntype = crypt\npassword = TAJNEHASLO\n", encoding="utf-8")
         wynik = rclone_remotes((plik, self.katalog / "brak.conf"))
         self.assertTrue(wynik["znaleziono_plik"])
-        self.assertEqual([(z["nazwa"], z["type"]) for z in wynik["zdalne"]], [("ovh-s3", "s3"), ("drive", "drive"), ("sejf", "crypt")])
+        self.assertEqual([(z["nazwa"], z["type"]) for z in wynik["zdalne"]], [("ovh-s3", "s3"), ("drive", "drive"), ("encrypted-backup", "crypt")])
         tekst = json.dumps(wynik)
         for tajne in ("AKIATAJNY", "TAJNYSEKRET", "TAJNYTOKEN", "TAJNEHASLO"):
             self.assertNotIn(tajne, tekst)

@@ -1,4 +1,4 @@
-"""Odczyt Cloudflare na atrapie API: dobór tokenu (zarządca tokenów nigdy nie jest używany), strefy, rekordy DNS i stan proxy, certyfikaty, workery, analityka, koszty."""
+"""Odczyt Cloudflare na mocku API: dobór tokenu (zarządca tokenów nigdy nie jest używany), strefy, rekordy DNS i stan proxy, certyfikaty, workery, analityka, koszty."""
 
 import json
 import tempfile

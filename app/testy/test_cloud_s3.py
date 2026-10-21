@@ -1,4 +1,4 @@
-"""Klient S3: podpis SigV4 sprawdzony na przykładach z dokumentacji AWS, zasobniki, lista z paginacją, rozmiar i liczba obiektów, HEAD, wysyłanie i usuwanie na atrapie."""
+"""Klient S3: podpis SigV4 sprawdzony na przykładach z dokumentacji AWS, zasobniki, lista z paginacją, rozmiar i liczba obiektów, HEAD, wysyłanie i usuwanie na mocku."""
 
 import json
 import tempfile

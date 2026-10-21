@@ -1,4 +1,4 @@
-"""Atrapa API dostawców chmury (OVH, Cloudflare, S3 Hugging Face) do testów strony „Chmura” bez sieci.
+"""Mock API dostawców chmury (OVH, Cloudflare, S3 Hugging Face) do testów strony „Chmura” bez sieci.
 
 `MockCloud` jest transportem (`Transport`): przyjmuje `HttpRequest`, zapisuje wywołania i oddaje `HttpResponse` z danych w pamięci. Sprawdza też to, co
 ma znaczenie dla bezpieczeństwa: podpis OVH liczy od nowa z kluczy próbnych, Cloudflare odpowiada 403 tokenom bez uprawnień (zarządca tokenów nie dostaje

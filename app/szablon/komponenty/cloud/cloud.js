@@ -56,7 +56,7 @@ import {
 
 /* ---------- Chmura: strona „Chmura” (#/chmura) i strony dostawców (#/chmura/<dostawca>) ----------
    Pakiet na żądanie „cloud”: moduły są sklejane w jeden skrypt, więc każda nazwa najwyższego poziomu ma przedrostek „cloud”.
-   Odczyty idą do usługi (`/api/cloud/…`), która trzyma je w pamięci z czasem odczytu i pilnuje limitu zapytań do API dostawców; klucze czyta tylko usługa.
+   Odczyty idą do usługi (`/api/cloud/…`), która trzyma je w pamięci z czasem odczytu i sprawdza limit zapytań do API dostawców; klucze czyta tylko usługa.
    Zmiany w chmurze (wysłanie pliku, usunięcie obiektów) wyłącznie oknem potwierdzenia; DNS jest tylko do odczytu. */
 const CLOUD_AUTO_MS = 60000;
 const CLOUD_PROVIDER_IDS = CLOUD_PROVIDERS.map((p) => p.id);

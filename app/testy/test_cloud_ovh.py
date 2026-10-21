@@ -1,4 +1,4 @@
-"""Odczyt OVH na atrapie API: podpis żądań, serwery, domeny, udziały NAS-HA, rachunki i koszty, brak uprawnień klucza, brak kluczy."""
+"""Odczyt OVH na mocku API: podpis żądań, serwery, domeny, udziały NAS-HA, rachunki i koszty, brak uprawnień klucza, brak kluczy."""
 
 import json
 import tempfile

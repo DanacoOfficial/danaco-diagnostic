@@ -2,7 +2,7 @@
 
 Klucze czyta wyłącznie usługa, przy każdym wywołaniu, z plików `export NAZWA=wartość` (0640/0600). Wartości nie trafiają do odpowiedzi API,
 dziennika ani komunikatów błędów; do komunikatów wolno wpisać tylko nazwę pliku i nazwę zmiennej.
-Transport jest wymienny (testy podstawiają atrapę bez sieci): `Transport = Callable[[HttpRequest], HttpResponse]`.
+Transport jest wymienny (testy podstawiają mock bez sieci): `Transport = Callable[[HttpRequest], HttpResponse]`.
 """
 
 from __future__ import annotations

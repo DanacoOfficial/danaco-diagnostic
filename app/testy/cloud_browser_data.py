@@ -1,4 +1,4 @@
-"""Dane próbne dla testu przeglądarkowego strony „Chmura”: odpowiedzi API wyliczone prawdziwym kodem usługi (`CloudService`) na atrapie dostawców `MockCloud`.
+"""Dane próbne dla testu przeglądarkowego strony „Chmura”: odpowiedzi API wyliczone prawdziwym kodem usługi (`CloudService`) na mocku dostawców `MockCloud`.
 
 `build_fixtures(katalog)` zapisuje `cloud-fixtures.json` (koperty odczytów, szczegóły stref, zawartość zasobników do listowania z paginacją) w katalogu scenariuszy;
 mock `przegladarka/cloud_mock.cjs` podaje je jako `/api/cloud/…`, a zmiany z okna potwierdzenia (wysłanie, usunięcie) wykonuje na kopii zawartości zasobników w pamięci.
@@ -27,7 +27,7 @@ region = sbg
 access_key_id = KLUCZ-NIE-DO-POKAZANIA
 secret_access_key = SEKRET-NIE-DO-POKAZANIA
 
-[sejf]
+[encrypted-backup]
 type = crypt
 remote = ovh-s3:kopie
 password = HASLO-NIE-DO-POKAZANIA

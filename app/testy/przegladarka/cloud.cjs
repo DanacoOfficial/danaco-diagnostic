@@ -325,7 +325,7 @@ async function scenariuszMagazynow(przegladarka) {
   o = await otworzStrone(przegladarka, "#/chmura/magazyny?karta=rclone");
   await o.strona.locator("#cloud-tabela-rclone").waitFor({ timeout: 15000 });
   const rclone = await tekst(widok(o.strona));
-  wynik("rclone: zdalne z typem i adresem, bez kluczy i haseł", /ovh-s3/.test(rclone) && /s3\.sbg\.io\.cloud\.ovh\.net/.test(rclone) && /sejf/.test(rclone) && !/NIE-DO-POKAZANIA/.test(rclone), rclone.slice(0, 300));
+  wynik("rclone: zdalne z typem i adresem, bez kluczy i haseł", /ovh-s3/.test(rclone) && /s3\.sbg\.io\.cloud\.ovh\.net/.test(rclone) && /encrypted-backup/.test(rclone) && !/NIE-DO-POKAZANIA/.test(rclone), rclone.slice(0, 300));
   wynik("rclone: szybkość ostatnich transferów z dziennika (średnio, najwyżej, wiersze)", /Z dziennika rclone/.test(rclone) && /Średnio 18,3\sMiB\/s/.test(rclone) && /najwyżej 23,7\sMiB\/s/.test(rclone) && (await o.strona.locator("#cloud-tabela-transferow tbody tr").count()) === 4, rclone);
   await dostepnosc(o.strona, "magazyny rclone 1366 px");
   await zrzut(o.strona, "magazyny-rclone");

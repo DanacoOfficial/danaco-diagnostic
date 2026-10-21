@@ -158,7 +158,7 @@ def service_for(settings_owner: Any, state_source: Callable[[], dict[str, Any] |
 
 
 def register_service(settings_owner: Any, service: CloudService) -> None:
-    """Podmiana usługi (testy podają usługę z atrapą transportu)."""
+    """Podmiana usługi (testy podają usługę z mockiem transportu)."""
     with _SERVICES_LOCK:
         _SERVICES[id(settings_owner)] = service
 
