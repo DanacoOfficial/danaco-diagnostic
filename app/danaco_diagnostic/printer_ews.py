@@ -527,9 +527,11 @@ class EwsClient:
                     button_value: str = "Zastosuj", action: str | None = None, extra: dict[str, str] | None = None,
                     verify: bool = True) -> EwsResult:
         """Zapis formularza: aktualne wartości strony, zmienione tylko `changes` (None = usuń klucz), przycisk w ciele, potem ponowny
-        odczyt i porównanie zmienionych pól. `extra` (np. pola haseł) idzie w ciele, ale nie jest porównywany ani zapisywany."""
+        odczyt i porównanie zmienionych pól. `extra` (hasła, klucze) zastępuje pola formularza o tej samej nazwie i idzie w ciele,
+        ale nie jest porównywany ani zapisywany w dzienniku."""
         form = self.read_form(path, action)
-        dropped = set(remove) | {name for name, value in changes.items() if value is None}
+        extra = extra or {}
+        dropped = set(remove) | set(extra) | {name for name, value in changes.items() if value is None}
         pairs: list[tuple[str, str]] = []
         written: set[str] = set()
         for name, value in form.pairs():
@@ -541,7 +543,7 @@ class EwsClient:
             else:
                 pairs.append((name, value))
         pairs += [(name, value) for name, value in changes.items() if value is not None and name not in written]
-        pairs += list((extra or {}).items())
+        pairs += list(extra.items())
         if button and all(name != button for name, _ in pairs):
             pairs.append((button, button_value))
         result = self.post_form(form.action or path, pairs, form.enctype)
