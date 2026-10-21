@@ -176,7 +176,7 @@ function kartyOdwiedzin(t) {
 }
 
 function grupaPrzyciskowOdwiedzin(o) {
-  return h("div", { klasa: "filtry-grupa-przyciskow", rola: "group", "aria-label": o.etykieta, klucz: "odw|grupa|" + o.id }, o.opcje.map(([wartosc, tekst]) => h("button", {
+  return h("div", { klasa: "odwiedziny-segment", rola: "group", "aria-label": o.etykieta, klucz: "odw|grupa|" + o.id }, o.opcje.map(([wartosc, tekst]) => h("button", {
     type: "button", klucz: "odw|" + o.id + "|" + wartosc, "aria-pressed": o.biezaca === wartosc ? "true" : "false", opis: o.opisy[wartosc], onclick: () => o.zmien(wartosc),
   }, tekst)));
 }
@@ -704,10 +704,10 @@ function wierszeWizyt(wizyty) {
 
 function kolumnyWizyt() {
   return [
-    { id: "time", label: "Czas", priority: 1, main: true, sortable: true, value: (r) => r.w.poczatek, render: (r) => (Number.isFinite(r.w.poczatek) ? dataGodzina(new Date(r.w.poczatek * 1000).toISOString()) : "—") },
-    { id: "site", label: "Witryna", priority: 3, sortable: true, value: (r) => r.w.witryna },
+    { id: "time", label: "Czas", priority: 1, main: true, sortable: true, value: (r) => r.w.poczatek, render: (r) => h("span", { klasa: "odwiedziny-nowrap" }, Number.isFinite(r.w.poczatek) ? dataGodzina(new Date(r.w.poczatek * 1000).toISOString()) : "—") },
+    { id: "site", label: "Witryna", priority: 3, sortable: true, value: (r) => r.w.witryna, render: (r) => h("span", { klasa: "odwiedziny-nowrap" }, r.w.witryna || "—") },
     { id: "who", label: "Kto", priority: 1, sortable: true, value: (r) => r.w.ip, render: (r) => komorkaKtoOdwiedzin(r.w) },
-    { id: "source", label: "Skąd", priority: 4, sortable: true, value: (r) => opisZrodlaWizyty(r.w) },
+    { id: "source", label: "Skąd", priority: 4, sortable: true, value: (r) => opisZrodlaWizyty(r.w), render: (r) => h("span", { klasa: "odwiedziny-nowrap" }, opisZrodlaWizyty(r.w) || "—") },
     { id: "views", label: "Odsłony", priority: 1, numeric: true, sortable: true, value: (r) => r.w.odslon,
       render: (r) => h("span", { klasa: "odwiedziny-kto" }, liczba(r.w.odslon, 0), r.w.bledow ? h("span", { klasa: "odwiedziny-sub" }, ilosc(r.w.bledow, "błąd", "błędy", "błędów")) : null) },
     { id: "duration", label: "Czas trwania", priority: 4, numeric: true, sortable: true, value: (r) => r.w.czas_s, render: (r) => (r.w.czas_s === null || r.w.czas_s === undefined ? brakDanych() : czasTrwaniaOdwiedzin(r.w.czas_s)) },

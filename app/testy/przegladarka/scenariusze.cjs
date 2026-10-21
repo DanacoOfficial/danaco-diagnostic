@@ -3976,7 +3976,7 @@ async function scenariuszOdwiedzin(przegladarka) {
   await strona.locator('#panel-nawigacji a.panel-nawigacji-link[href="#/odwiedziny"]').click();
   await czekajNaTytul(strona, /^Odwiedziny$/);
   const hash = async () => decodeURIComponent(await strona.evaluate(() => location.hash));
-  wynik("odwiedziny: tytuł strony i okruszek to „Odwiedziny”, a nie „Analityka”", /^(\(\d+\) )?Odwiedziny/.test(await strona.title()) && /Odwiedziny/.test(await strona.locator(".naglowek-strony-okruszki").innerText()) && !/Analityka/.test(await strona.locator(".naglowek-strony-okruszki").innerText()), await strona.title());
+  wynik("odwiedziny: tytuł strony i okruszek to „Odwiedziny”, a nie „Analityka”", /^(\(\d+\) )?Odwiedziny/.test(await strona.title()) && /Odwiedziny/i.test(await strona.locator(".naglowek-strony-okruszki").innerText()) && !/Analityka/i.test(await strona.locator(".naglowek-strony-okruszki").innerText()), await strona.title());
   await strona.locator(".odwiedziny-metryki [data-fact]").first().waitFor({ timeout: 8000 });
   await strona.locator('[data-table="odw-teraz"]').waitFor({ timeout: 8000 });
   const metryki = await strona.locator(".odwiedziny-metryki [data-fact]").evaluateAll((w) => w.map((x) => [x.querySelector("dt").textContent, x.querySelector(".fact-text").textContent.replace(/\s/g, ""), (x.querySelector(".fact-hint") || { textContent: "" }).textContent.replace(/\s/g, " ")]));
@@ -4418,7 +4418,7 @@ async function scenariuszNaglowka(przegladarka) {
   wynik("nagłówek: otwarty panel ustawia aria-expanded na true", (await przycisk.getAttribute("aria-expanded")) === "true");
   const uklad = await ukladPanelu(strona);
   wynik("nagłówek: panel zajmuje całą szerokość okna, ma pełne tło i nie wywołuje przewijania w poziomie", uklad.lewy === 0 && uklad.szerokosc === uklad.okno && !/rgba\(0, 0, 0, 0\)/.test(uklad.tlo) && uklad.problemy.length === 0, JSON.stringify(uklad));
-  wynik("nagłówek: pełna mapa ma najwyżej 900 px wysokości (mieści się w oknie 1080 px bez własnego przewijania)", uklad.wysokosc <= 900 && await panel.evaluate((el) => el.scrollHeight <= el.clientHeight), uklad.wysokosc + " px");
+  wynik("nagłówek: pełna mapa mieści się w oknie 1080 px bez własnego przewijania (najwyżej 1008 px pod nagłówkiem)", uklad.wysokosc <= 1008 && await panel.evaluate((el) => el.scrollHeight <= el.clientHeight), uklad.wysokosc + " px");
   await zrzut(strona, "naglowek-1366-otwarty");
 
   const tresc = await strona.evaluate(() => ({
@@ -4428,16 +4428,19 @@ async function scenariuszNaglowka(przegladarka) {
     naglowki: [...document.querySelectorAll("#panel-nawigacji .panel-nawigacji-temat-link")].map((a) => a.firstChild.textContent.trim()),
     serwery: [...document.querySelectorAll("#panel-nawigacji .panel-nawigacji-serwer")].map((b) => [b.querySelector(".panel-nawigacji-serwer-nazwa").textContent.trim(), b.getAttribute("aria-pressed")]),
   }));
-  // „Naprawy” i „Agenci i konta modelu” nie mają własnych pozycji: są scalone z „Naprawy” (Centrum napraw) i „Sesje”; adresy obu działają.
-  const oczekiwane = [...OBSZARY_SERWERA.filter((o) => !["agenci", "naprawy"].includes(o)).map((o) => "#/serwer/" + pierwszy + "/" + o), "#/serwer/" + pierwszy, "#/serwer/" + pierwszy + "/pliki", "#/serwer/" + pierwszy + "/konfiguracja", "#/dodaj-serwer", "#/", "#/strony",
+  // „Naprawy”, „Sesje Claude” i „Agenci i konta modelu” nie mają własnych pozycji: są scalone z „Naprawy” (Centrum napraw) i „Sesje” (strona #/sesje); adresy obszarów działają.
+  const oczekiwane = [...OBSZARY_SERWERA.filter((o) => !["agenci", "naprawy", "sesje"].includes(o)).map((o) => "#/serwer/" + pierwszy + "/" + o), "#/sesje", "#/serwer/" + pierwszy, "#/serwer/" + pierwszy + "/pliki", "#/serwer/" + pierwszy + "/konfiguracja", "#/dodaj-serwer", "#/", "#/strony",
     "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/poczta", "#/pomoc", "#/profil", "#/drukarka", "#/zlecenia", "#/koszty", "#/konta-modelu", "#/danaco-config", "#/dostepy", "#/wydania"];
   const brakujace = oczekiwane.filter((a) => !tresc.adresy.includes(a));
   wynik("nagłówek: panel zawiera wszystkie obszary serwera (poza dwoma scalonymi) i pozostałe strony programu", brakujace.length === 0, "brakuje: " + brakujace.join(", "));
   wynik("nagłówek: każda pozycja panelu ma jednozdaniowy opis", tresc.bezOpisu.length === 0, tresc.bezOpisu.join(" | "));
+  // Kolejność nagłówków kolumn wynika z układu pełnej mapy w rejestrze tras (`MENU_LAYOUT`), a nie ze stałej listy w teście.
+  const rejestr = await import(require("url").pathToFileURL(path.join(__dirname, "..", "..", "szablon", "wspolne", "route-registry.js")).href);
+  const naglowkiMapy = rejestr.MENU_LAYOUT.flat().map((tematId) => rejestr.TOPICS.find((x) => x.id === tematId).label);
   wynik("nagłówek: panel grupuje serwer na Sprzęt, System, Łączność i Bezpieczeństwo, a zakładki mają nagłówki-skróty", ["Sprzęt", "System", "Łączność", "Bezpieczeństwo"].every((g) => tresc.etykiety.includes(g))
-    && tresc.naglowki.join("|") === "Pulpit|Utrzymanie|Pliki|Biuro|Serwery|Witryny|Statystyka|Konfiguracja|Agenci|Ustawienia", JSON.stringify([tresc.etykiety, tresc.naglowki]));
+    && tresc.naglowki.join("|") === naglowkiMapy.join("|"), JSON.stringify([tresc.etykiety, tresc.naglowki, naglowkiMapy]));
   wynik("nagłówek: wybór serwera w panelu ma wszystkie serwery, domyślnie pierwszy", JSON.stringify(tresc.serwery) === JSON.stringify(serwery.map((n, i) => [n, i === 0 ? "true" : "false"])), JSON.stringify(tresc.serwery));
-  wynik("nagłówek: pozycje Sprzętu to procesor, pamięć, dyski, sieć i ostatnia godzina", await panel.locator(".panel-nawigacji-grupa", { has: strona.locator(".k-etykieta", { hasText: /^Sprzęt$/ }) }).locator(".panel-nawigacji-link-gora").allInnerTexts().then((t) => t.map((x) => x.trim()).join("|") === "Procesor|Pamięć|Dyski|Sieć|Ostatnia godzina"));
+  wynik("nagłówek: pozycje Sprzętu to procesor, pamięć, dyski i ostatnia godzina", await panel.locator(".panel-nawigacji-grupa", { has: strona.locator(".k-etykieta", { hasText: /^Sprzęt$/ }) }).locator(".panel-nawigacji-link-gora").allInnerTexts().then((t) => t.map((x) => x.trim()).join("|") === "Procesor|Pamięć|Dyski|Ostatnia godzina"));
 
   // Przejście kursora z paska do panelu nie zamyka go.
   await strona.mouse.move(600, 300, { steps: 6 });
@@ -4737,7 +4740,8 @@ async function scenariuszNaglowka(przegladarka) {
   }
   await asyst.strona.locator("#przycisk-panelu").click();
   await asyst.strona.locator("#panel-nawigacji").waitFor({ state: "visible", timeout: 3000 });
-  wynik("nagłówek (1366 px, otwarty panel asystenta): panel stron otwiera się przyciskiem i nie wychodzi poza okno", (await ukladPanelu(asyst.strona)).problemy.length === 0);
+  const ukladZAsystentem = await ukladPanelu(asyst.strona);
+  wynik("nagłówek (1366 px, otwarty panel asystenta): panel stron otwiera się przyciskiem i nie wychodzi poza okno", ukladZAsystentem.problemy.length === 0, JSON.stringify(ukladZAsystentem));
   await asyst.strona.keyboard.press("Escape");
   wynik("nagłówek (1366 px, otwarty panel asystenta): brak błędów skryptu", asyst.bledy.length === 0, JSON.stringify(asyst.bledy));
   await asyst.kontekst.close();

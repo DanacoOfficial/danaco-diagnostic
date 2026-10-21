@@ -23,4 +23,15 @@
   .odwiedziny-wiecej, .odwiedziny-strony { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
   .odwiedziny-wiecej-stan, .odwiedziny-strony-stan { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; }
   .odwiedziny-mono { overflow-wrap: anywhere; }
+  .odwiedziny-nowrap { white-space: nowrap; }
+  .odwiedziny-segment { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); overflow: hidden; background: var(--powierzchnia); }
+  .odwiedziny-segment button {
+    min-height: 40px; padding: 0 16px; border: 0; border-right: 1px solid var(--linia-mocna); background: transparent; color: var(--tekst-silny);
+    font: 600 0.875rem/1.2 var(--kroj-tresci); cursor: pointer;
+  }
+  .odwiedziny-segment button:last-child { border-right: 0; }
+  .odwiedziny-segment button:hover { background: var(--powierzchnia-3); }
+  .odwiedziny-segment button[aria-pressed="true"] { background: var(--przycisk-tlo); color: var(--przycisk-tekst); }
+  .odwiedziny-segment button:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+  @media (pointer: coarse) { .odwiedziny-segment button { min-height: 44px; } }
 }

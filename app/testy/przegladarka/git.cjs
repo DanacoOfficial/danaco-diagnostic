@@ -51,7 +51,7 @@ async function otworz(przegladarka, trasa, opcje = {}) {
   strona.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !IGNOROWANE_BLEDY.test(m.text())) bledy.push(m.text()); });
   strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
   await strona.goto(plik("zywa.html", trasa));
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   return { kontekst, strona, bledy };
 }
 async function zrzut(strona, nazwa) {

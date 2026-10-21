@@ -194,13 +194,11 @@ function sitesColumns() {
       render: (row) => h("span", { klasa: "platforms-name" }, h("span", { klasa: "platforms-name-main" }, row.name), h("span", { klasa: "platforms-sub" }, row.kind + " · " + row.server)) },
     { id: "state", label: "Stan", priority: 1, sortable: true, value: (row) => row.rank,
       render: (row) => h("span", { klasa: "platforms-state" }, plakietka(row.level, row.text), row.e.nieaktualny ? h("span", { klasa: "platforms-sub", opis: "Wynik pochodzi sprzed kilku minut: serwer, który sprawdza, nie odpowiada." }, "nieaktualne") : null) },
-    { id: "response", label: "Odpowiedź", priority: 2, sortable: true, numeric: true, value: (row) => row.responseMs, render: (row) => sitesDash(czasOdpowiedziTekst(row.e.glowny)) },
+    { id: "response", label: "Odpowiedź", priority: 3, sortable: true, numeric: true, value: (row) => row.responseMs, render: (row) => sitesDash(czasOdpowiedziTekst(row.e.glowny)) },
     { id: "certificate", label: "Certyfikat", priority: 2, sortable: true, numeric: true, value: (row) => row.certificateDays,
       render: (row) => (row.certificateDays !== null && row.certificateDays < 14 ? plakietka(row.certificateDays < 0 ? "krytyczne" : "uwaga", certyfikatTekst(row.e.glowny)) : sitesDash(certyfikatTekst(row.e.glowny))) },
     { id: "h24", label: "24 godz.", priority: 3, sortable: true, numeric: true, value: (row) => row.h24, render: (row) => sitesDash(sitesPercent(row.h24)) },
-    { id: "d7", label: "7 dni", priority: 3, sortable: true, numeric: true, value: (row) => row.d7, render: (row) => sitesDash(sitesPercent(row.d7)) },
-    { id: "d30", label: "30 dni", priority: 4, sortable: true, numeric: true, value: (row) => row.d30, render: (row) => sitesDash(sitesPercent(row.d30)) },
-    { id: "source", label: "Sprawdza", priority: 4, sortable: true, value: (row) => row.source, render: (row) => sitesDash(row.source) },
+    { id: "d7", label: "7 dni", priority: 4, sortable: true, numeric: true, value: (row) => row.d7, render: (row) => sitesDash(sitesPercent(row.d7)) },
   ];
 }
 
