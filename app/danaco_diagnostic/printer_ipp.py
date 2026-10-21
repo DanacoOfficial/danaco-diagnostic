@@ -124,6 +124,11 @@ def status_name(code: int) -> str:
 def _encode_value(tag: int, value: Any) -> bytes:
     if tag in OUT_OF_BAND_TAGS:
         return b""
+    if isinstance(value, bytes):
+        return value
+    if tag in (TAG_TEXT_WITH_LANGUAGE, TAG_NAME_WITH_LANGUAGE):
+        language, text = (part.encode("utf-8") for part in value)
+        return struct.pack(">H", len(language)) + language + struct.pack(">H", len(text)) + text
     if tag in (TAG_INTEGER, TAG_ENUM):
         return struct.pack(">i", int(value))
     if tag == TAG_BOOLEAN:
@@ -165,7 +170,7 @@ def _infer(name: str, value: Any) -> tuple[int, Any]:
     raise ValueError(f"Nie da się zakodować wartości atrybutu IPP {name} typu {type(value).__name__}.")
 
 
-def _encode_attribute(name: str, value: Any, member: bool = False) -> bytes:
+def encode_attribute(name: str, value: Any, member: bool = False) -> bytes:
     """Atrybut (albo członek kolekcji, gdy `member`) z jedną lub wieloma wartościami; kolekcje zagnieżdżone według RFC 8010 3.1.6."""
     values = value if isinstance(value, list) else [value]
     if not values:
@@ -179,7 +184,7 @@ def _encode_attribute(name: str, value: Any, member: bool = False) -> bytes:
         if tag == TAG_BEGIN_COLLECTION:
             out += bytes([TAG_BEGIN_COLLECTION]) + struct.pack(">H", len(attribute_name)) + attribute_name + struct.pack(">H", 0)
             for member_name, member_value in raw.items():
-                out += _encode_attribute(member_name, member_value, member=True)
+                out += encode_attribute(member_name, member_value, member=True)
             out += bytes([TAG_END_COLLECTION]) + struct.pack(">HH", 0, 0)
             continue
         encoded = _encode_value(tag, raw)
@@ -192,14 +197,14 @@ def encode_request(operation: int, request_id: int, operation_attributes: list[t
     """Żądanie IPP: nagłówek, grupa operacji (zaczyna się od charset i języka), opcjonalna grupa zlecenia, koniec, dane dokumentu."""
     out = bytearray(struct.pack(">bbHI", IPP_VERSION[0], IPP_VERSION[1], operation, request_id))
     out.append(TAG_OPERATION)
-    out += _encode_attribute("attributes-charset", IppValue(TAG_CHARSET, "utf-8"))
-    out += _encode_attribute("attributes-natural-language", IppValue(TAG_LANGUAGE, "en"))
+    out += encode_attribute("attributes-charset", IppValue(TAG_CHARSET, "utf-8"))
+    out += encode_attribute("attributes-natural-language", IppValue(TAG_LANGUAGE, "en"))
     for name, value in operation_attributes:
-        out += _encode_attribute(name, value)
+        out += encode_attribute(name, value)
     if job_attributes:
         out.append(TAG_JOB)
         for name, value in job_attributes:
-            out += _encode_attribute(name, value)
+            out += encode_attribute(name, value)
     out.append(TAG_END)
     return bytes(out) + document
 
@@ -276,6 +281,11 @@ def _decode_collection(reader: _Reader) -> dict[str, list[Any]]:
 
 def decode_response(data: bytes) -> IppResponse:
     """Odpowiedź IPP jako grupy atrybutów; każda wartość jest listą (1setOf), kolekcje to słowniki list."""
+    return decode_message(data)[0]
+
+
+def decode_message(data: bytes) -> tuple[IppResponse, bytes]:
+    """Komunikat IPP i dane po znaczniku końca (dokument żądania Print-Job); w żądaniu `status_code` to numer operacji."""
     reader = _Reader(data)
     major, minor = reader.byte(), reader.byte()
     status_code = reader.short()
@@ -287,7 +297,7 @@ def decode_response(data: bytes) -> IppResponse:
         tag = reader.peek()
         if tag == TAG_END:
             reader.take(1)
-            return response
+            return response, data[reader.position:]
         if tag <= 0x0F:
             reader.take(1)
             attributes = {}
