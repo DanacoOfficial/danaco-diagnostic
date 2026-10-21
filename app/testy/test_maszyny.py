@@ -10,7 +10,7 @@ from unittest import mock
 from danaco_diagnostic import maszyny
 from danaco_diagnostic.maszyny import BladMaszyn
 
-from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .podstawa import LIMIT_AWARYJNY_S, PrzypadekZKatalogiem, ustawienia_probne
 
 SESJA = {"konto": "admin", "zadanie": "admin-cli", "rola": "admin", "tryb": "praca", "gniazdo": 1, "gotowa": True, "trwa_s": 600, "bezczynna_s": 120, "operacji_w_toku": 0}
 
@@ -318,20 +318,20 @@ class TestStartowWTle(unittest.TestCase):
 
         def praca() -> None:
             zaczeto.set()
-            zwolnij.wait(5)
+            zwolnij.wait(LIMIT_AWARYJNY_S)
 
         watek = starty.rozpocznij("linux", praca)
-        self.assertTrue(zaczeto.wait(5))
+        self.assertTrue(zaczeto.wait(LIMIT_AWARYJNY_S))
         self.assertTrue(starty.trwa("linux"))
         self.assertFalse(starty.trwa("windows"))
         with self.assertRaises(BladMaszyn) as kontekst:
             starty.rozpocznij("linux", lambda: None)
         self.assertIn("już trwa", str(kontekst.exception))
-        starty.rozpocznij("windows", lambda: None).join(5)
+        starty.rozpocznij("windows", lambda: None).join(LIMIT_AWARYJNY_S)
         zwolnij.set()
-        watek.join(5)
+        watek.join(LIMIT_AWARYJNY_S)
         self.assertFalse(starty.trwa("linux"))
-        starty.rozpocznij("linux", lambda: None).join(5)
+        starty.rozpocznij("linux", lambda: None).join(LIMIT_AWARYJNY_S)
 
 
 @unittest.skipUnless(__import__("os").path.exists("/run/danaco-srodowiska/api.sock"), "brak brokera stref na tym serwerze")

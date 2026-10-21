@@ -48,6 +48,12 @@
     .naglowek-nawigacja-link::after { left: 2px; right: 2px; }
     .naglowek-prawa { gap: 4px; }
   }
+  /* Od 1450 px obok dziesięciu zakładek mieści się tekst stanu połączenia, ale z najdłuższym napisem („Dane nieaktualne”) zapas był tu zerowy: na obciążonym serwerze testów
+     (renderowanie i kroje bywają wtedy inne) pasek przewijał się o 3 px. Do 1499 px odstęp między logo, paskiem i przyciskami jest
+     mniejszy, co daje ponad 20 px zapasu. */
+  @container gora (min-width: 1450px) and (max-width: 1499px) {
+    .naglowek-wnetrze { gap: 8px; }
+  }
   @container gora (max-width: 1023px) {
     .naglowek-nawigacja { display: none; }
   }

@@ -13,7 +13,7 @@ from danaco_diagnostic.printer_ews import PrinterUnavailable
 from danaco_diagnostic.printer_status import PrinterMonitor
 
 from .mock_printer import SAMPLE_PRINTER_ATTRIBUTES, encode_ipp_response, printer_settings_for, start_ipp
-from .podstawa import PrzypadekZKatalogiem
+from .podstawa import LIMIT_AWARYJNY_S, PrzypadekZKatalogiem
 
 START = 1_792_540_800.0
 
@@ -189,7 +189,7 @@ class TestMonitora(PodstawaMonitora):
         watek = threading.Thread(target=monitor.loop)
         watek.start()
         zatrzymanie.set()
-        watek.join(5)
+        watek.join(LIMIT_AWARYJNY_S)
         self.assertFalse(watek.is_alive())
         self.assertTrue(any("printer-status" in w for w in self.wpisy))
 

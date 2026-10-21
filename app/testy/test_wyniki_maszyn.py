@@ -11,7 +11,7 @@ from danaco_diagnostic import maszyny, wyniki_maszyn
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 from danaco_diagnostic.wyniki_maszyn import WynikiMaszyn
 
-from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .podstawa import LIMIT_AWARYJNY_S, PrzypadekZKatalogiem, ustawienia_probne
 
 SESJA_STRONY = {"konto": "root", "zadanie": maszyny.IDENTYFIKATOR_ZADANIA, "rola": "admin", "tryb": "praca", "gniazdo": 2, "gotowa": True, "trwa_s": 300, "bezczynna_s": 20, "operacji_w_toku": 0}
 SESJA_CUDZA = {**SESJA_STRONY, "konto": "admin", "zadanie": "admin-cli", "gniazdo": 1}
@@ -192,18 +192,18 @@ class TestPrzygotowaniaWynikow(PodstawaWynikow):
 
         def czekaj() -> None:
             zaczete.set()
-            zwolnij.wait(5)
+            zwolnij.wait(LIMIT_AWARYJNY_S)
 
         self.na_pobieraniu = czekaj
         watek = threading.Thread(target=lambda: self.wyniki.przygotuj("linux", 2, ["a"], "10.0.0.1"))
         watek.start()
-        self.assertTrue(zaczete.wait(5))
+        self.assertTrue(zaczete.wait(LIMIT_AWARYJNY_S))
         self.na_pobieraniu = None
         with self.assertRaises(BladAkcji) as kontekst:
             self.wyniki.przygotuj("linux", 2, ["b"], "10.0.0.1")
         self.assertIn("już trwa", kontekst.exception.komunikat)
         zwolnij.set()
-        watek.join(5)
+        watek.join(LIMIT_AWARYJNY_S)
         self.assertEqual(len(self.pliki()), 1)
 
 

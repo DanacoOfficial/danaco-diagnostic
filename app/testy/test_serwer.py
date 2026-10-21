@@ -21,7 +21,7 @@ from danaco_diagnostic.ustawienia import Poczta as UstawieniaPoczty
 from danaco_diagnostic.serwer import SerwerHTTP, adresy_sasiadow, dozwolone_zrodla
 from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
-from .podstawa import HASLO_PROBNE, ustawienia_probne
+from .podstawa import HASLO_PROBNE, LIMIT_AWARYJNY_S, ustawienia_probne
 from .test_akcje import FalszywiSasiedzi
 from .test_powiadomienia_push import ADRES_FCM, UrzadzenieProbne
 from .test_uwierzytelnianie import PodstawaUwierzytelniania
@@ -116,7 +116,7 @@ class PodstawaSerwera(PodstawaUwierzytelniania):
         return sesja["sesja"]
 
     def zapytanie(self, metoda: str, sciezka: str, tresc: Any = None, naglowki: dict[str, str] | None = None, surowe: bytes | None = None) -> tuple[int, dict[str, str], bytes]:
-        polaczenie = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        polaczenie = http.client.HTTPConnection("127.0.0.1", self.port, timeout=LIMIT_AWARYJNY_S)
         try:
             wysylane = dict(naglowki or {})
             cialo = surowe
@@ -305,7 +305,7 @@ class TestPost(PodstawaSerwera):
 
     def test_dlugosc_tresci_z_cyfra_spoza_ascii(self) -> None:
         for dlugosc in (b"\xb2", b"\xb9\xb2"):
-            with self.subTest(dlugosc=dlugosc), socket.create_connection(("127.0.0.1", self.port), timeout=10) as gniazdo:
+            with self.subTest(dlugosc=dlugosc), socket.create_connection(("127.0.0.1", self.port), timeout=LIMIT_AWARYJNY_S) as gniazdo:
                 gniazdo.sendall(b"POST /api/akcje/przygotuj HTTP/1.0\r\nContent-Type: application/json\r\nContent-Length: " + dlugosc + b"\r\n\r\n{}")
                 odpowiedz = b""
                 while kawalek := gniazdo.recv(65536):
@@ -857,7 +857,7 @@ class TestCaddyPrzezGniazdo(PodstawaSerwera):
             def connect(polaczenie) -> None:  # noqa: N805 — metoda klasy lokalnej, „self” zajęte przez test
                 polaczenie.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                 polaczenie.sock.connect(str(self.gniazdo))
-        polaczenie = Polaczenie("localhost", timeout=10)
+        polaczenie = Polaczenie("localhost", timeout=LIMIT_AWARYJNY_S)
         try:
             polaczenie.request(metoda, sciezka, headers=naglowki)
             odpowiedz = polaczenie.getresponse()

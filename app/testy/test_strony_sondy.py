@@ -3,7 +3,7 @@ import http.server
 import socket
 import ssl
 import threading
-import time
+import types
 import unittest
 from collections.abc import Callable
 from unittest import mock
@@ -18,7 +18,7 @@ from danaco_diagnostic.strony_cele import Cel
 from danaco_diagnostic.strony_sondy import Wynik
 from danaco_diagnostic.ustawienia import Strony
 
-from .podstawa import PrzypadekZKatalogiem
+from .podstawa import LIMIT_AWARYJNY_S, PrzypadekZKatalogiem
 
 HOST = "strona.test"
 
@@ -58,6 +58,10 @@ class PrzypadekZSerwerami(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
         self.ust = Strony(wlaczone=True, limit_czasu_s=2.0, odstep_poczty_s=0.0)
+        # Gniazdo „milczące” trzyma połączenie bez odpowiedzi do końca testu (a nie przez stałe 1,5 s), więc opóźnienia planisty
+        # przy obciążonym serwerze nie dają odpowiedzi ani zerwania połączenia przed limitem czasu sondy.
+        self.cisza = threading.Event()
+        self.addCleanup(self.cisza.set)
 
     def kontekst_serwera(self, nazwa: str, dni: float) -> tuple[ssl.SSLContext, bytes]:
         pem, klucz = certyfikat(nazwa, dni)
@@ -194,7 +198,7 @@ class TestStronyHttps(PrzypadekZSerwerami):
             wolne.bind(("127.0.0.1", 0))
             port_zamkniety = wolne.getsockname()[1]
         self.assertEqual(strony_sondy.sprawdz(self.cel(port_zamkniety), FalszywyResolwer(), self.ust, "x.test").blad, "odmowa")
-        port_milczacy = self.nasluch(lambda p: threading.Event().wait(1.5))
+        port_milczacy = self.nasluch(lambda p: self.cisza.wait(LIMIT_AWARYJNY_S))
         ust = Strony(wlaczone=True, limit_czasu_s=0.3)
         self.assertEqual(strony_sondy.sprawdz(self.cel(port_milczacy), FalszywyResolwer(), ust, "x.test").blad, "limit-czasu")
         self.assertEqual(strony_sondy.sprawdz(self.cel(1), FalszywyResolwer([]), self.ust, "x.test").blad, "dns-brak")
@@ -329,7 +333,7 @@ class TestPoczty(PrzypadekZSerwerami):
             wolne.bind(("127.0.0.1", 0))
             zamkniety = wolne.getsockname()[1]
         self.assertEqual(strony_sondy.sprawdz(self.cel(zamkniety, "imaps"), FalszywyResolwer(), self.ust, "x.test").blad, "odmowa")
-        milczacy = self.nasluch(lambda p: threading.Event().wait(1.5))
+        milczacy = self.nasluch(lambda p: self.cisza.wait(LIMIT_AWARYJNY_S))
         ust = Strony(wlaczone=True, limit_czasu_s=0.3, odstep_poczty_s=0.0)
         self.assertEqual(strony_sondy.sprawdz(self.cel(milczacy, "smtp"), FalszywyResolwer(), ust, "x.test").blad, "limit-czasu")
 
@@ -343,17 +347,23 @@ class TestPoczty(PrzypadekZSerwerami):
 class TestOgranicznikaPolaczen(unittest.TestCase):
     def test_polaczenia_do_jednego_adresu_sa_rozlozone_w_czasie(self) -> None:
         ogranicznik = strony_sondy.OgranicznikPolaczen()
-        momenty: list[float] = []
+        uspienia: list[float] = []
         blokada = threading.Lock()
+
+        def spij(sekundy: float) -> None:
+            with blokada:
+                uspienia.append(round(sekundy, 3))
+        # Zegar i uśpienie podstawione tylko w module sond: odstępy wynikają z terminów wyliczonych przez ogranicznik, a nie z opóźnień
+        # planisty (moment zapisu po wybudzeniu wątku przy obciążonym serwerze mógłby się przestawić i zmniejszyć zmierzony odstęp).
+        zegar = types.SimpleNamespace(monotonic=lambda: 100.0, sleep=spij)
 
         def polacz() -> None:
             ogranicznik.poczekaj("203.0.113.1", 0.1)
-            with blokada:
-                momenty.append(time.monotonic())
-        watki = [threading.Thread(target=polacz) for _ in range(4)]
-        for w in watki:
-            w.start()
-        for w in watki:
-            w.join()
-        momenty.sort()
-        self.assertTrue(all(b - a >= 0.08 for a, b in zip(momenty, momenty[1:], strict=False)), momenty)
+        with mock.patch.object(strony_sondy, "time", zegar):
+            watki = [threading.Thread(target=polacz) for _ in range(4)]
+            for w in watki:
+                w.start()
+            for w in watki:
+                w.join()
+        # Pierwsze połączenie idzie od razu, kolejne po 0,1 s od poprzedniego.
+        self.assertEqual(sorted(uspienia), [0.1, 0.2, 0.3])

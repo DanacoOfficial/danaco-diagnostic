@@ -17,6 +17,8 @@ CLAUDE = ["/home/admin/.claude/remote/ccd-cli/2.1.286", "--output-format", "stre
 PLAYWRIGHT = ["node", "/opt/node/bin/playwright", "mcp", "--headless", "--isolated"]
 CHROME = ["/opt/pw/chromium-1243/chrome-linux64/chrome", "--headless", "--user-data-dir=/tmp/profil"]
 GODZINA = 3600
+# Różnica między chwilą przygotowania danych a chwilą obliczenia w teście; wielkości testowane to godziny, więc zapas na opóźnienia przy obciążeniu jest bez znaczenia.
+TOLERANCJA_CZASU_S = 30
 MARTWY_WLASCICIEL = {"CLAUDE_PID": "4000000"}
 
 
@@ -93,7 +95,7 @@ class TestPowiazaniaZSesja(PodstawaPorzadku):
         _, wynik = self.policz()
         stara = wynik["sesje"][0] if wynik["sesje"][0]["pid"] == 10 else wynik["sesje"][1]
         self.assertEqual(stara["stan"], "bezczynna")
-        self.assertAlmostEqual(stara["bezczynna_od_s"], 5 * GODZINA, delta=5)
+        self.assertAlmostEqual(stara["bezczynna_od_s"], 5 * GODZINA, delta=TOLERANCJA_CZASU_S)
         nowa = next(s for s in wynik["sesje"] if s["pid"] == 20)
         self.assertEqual(nowa["stan"], "aktywna")
 
@@ -439,7 +441,7 @@ class TestZuzyciaProcesora(PodstawaPorzadku):
             stan = porzadek.stan_porzadku(k)
             stan.migawki.append((time.monotonic() - temu, {(100, str(start)): ticki}))
         procesor = porzadek._cpu_okna(k, [next(p for p in procesy.odczytaj_tabele(k) if p.pid == 100)])
-        self.assertAlmostEqual(procesor["bezczynna_od_s"], 600, delta=5)
+        self.assertAlmostEqual(procesor["bezczynna_od_s"], 600, delta=TOLERANCJA_CZASU_S)
         self.assertFalse(procesor["bezczynna_co_najmniej"])
         self.assertEqual(porzadek._stan_zuzycia(procesor, 3 * GODZINA), "bezczynna")
 
@@ -535,8 +537,8 @@ class TestStanISzczegoly(PodstawaPorzadku):
         self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA, srodowisko=MARTWY_WLASCICIEL)
         _, wynik = self.policz()
         grupa = self.grupa(wynik, "przegladarka:40")
-        self.assertAlmostEqual(grupa["wiek_s"], 16 * GODZINA, delta=5)
-        self.assertAlmostEqual(unix_z_iso(grupa["od"]), time.time() - 16 * GODZINA, delta=2)
+        self.assertAlmostEqual(grupa["wiek_s"], 16 * GODZINA, delta=TOLERANCJA_CZASU_S)
+        self.assertAlmostEqual(unix_z_iso(grupa["od"]), time.time() - 16 * GODZINA, delta=TOLERANCJA_CZASU_S)
 
 
 if __name__ == "__main__":

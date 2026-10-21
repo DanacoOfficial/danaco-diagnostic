@@ -11,7 +11,7 @@ from danaco_diagnostic import wyciszenia_alarmow
 from danaco_diagnostic.kontekst import Kontekst, iso
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .podstawa import LIMIT_AWARYJNY_S, PrzypadekZKatalogiem, ustawienia_probne
 from .test_repair_queue import T0, plan, propozycja
 
 
@@ -454,7 +454,7 @@ class TestWatkaWeryfikacji(PodstawaPozycjiWeryfikacji):
         watki = threading.Thread(target=watek.petla, daemon=True)
         watki.start()
         zatrzymanie.set()
-        watki.join(5)
+        watki.join(LIMIT_AWARYJNY_S)
         self.assertFalse(watki.is_alive())
 
 

@@ -17,7 +17,7 @@ from danaco_diagnostic.pliki_serwerow import PlikiSerwerow, zamknij_wyjscia
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 from danaco_diagnostic.ustawienia import Sasiad
 
-from .podstawa import FalszywyZegar, PrzypadekZKatalogiem, ustawienia_probne
+from .podstawa import LIMIT_AWARYJNY_S, FalszywyZegar, PrzypadekZKatalogiem, ustawienia_probne
 
 
 class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
@@ -532,7 +532,7 @@ class TestPrzerwanegoWysylania(PrzypadekZKatalogiem):
                 wynik.append(blad.kod)
         watek = threading.Thread(target=wyslij, daemon=True)
         watek.start()
-        watek.join(10)
+        watek.join(LIMIT_AWARYJNY_S)
         self.assertFalse(watek.is_alive(), "wątek wysyłania zawisł")
         self.assertEqual(wynik, ["przerwane"])
 

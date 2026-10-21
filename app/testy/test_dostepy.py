@@ -9,7 +9,6 @@ import json
 import os
 import stat
 import subprocess
-import time
 import unittest
 from typing import Any
 from unittest import mock
@@ -18,7 +17,7 @@ from danaco_diagnostic import config_akcje, config_git, config_zakres, config_za
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .podstawa import PrzypadekZKatalogiem, czekaj_az, ustawienia_probne
 from .pomoce_config import git, wykonawca_lokalny, zaufany_katalog_testu
 from .test_serwer import PodstawaSerwera
 
@@ -775,11 +774,13 @@ class TestWdrozenia(PodstawaRepozytorium):
         with mock.patch.object(dostepy_akcje, "sprawdz_program", lambda sciezka: None):
             wynik = dostepy_akcje.wykonaj(self.k, self.u, dostepy_akcje.ZASTOSUJ, {})
             self.assertTrue(wynik["szczegoly"]["w_tle"])
-            for _ in range(200):
+            stan = None
+
+            def zakonczone() -> bool:
+                nonlocal stan
                 stan = dostepy_akcje.stan_zadania()
-                if stan and stan["stan"] != "trwa":
-                    break
-                time.sleep(0.05)
+                return bool(stan) and stan["stan"] != "trwa"
+            czekaj_az(zakonczone, krok_s=0.05)
         self.assertEqual((stan["id"], stan["stan"]), (wynik["szczegoly"]["zadanie"], "ok"), stan)
         self.assertEqual(dostepy_akcje.odczyt(self.u)["zadanie"]["serwery"][1]["serwer"], "danaco-server")
 
