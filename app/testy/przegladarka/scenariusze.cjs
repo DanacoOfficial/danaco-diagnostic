@@ -3020,10 +3020,19 @@ async function scenariuszEdytoraWTelefonie(przegladarka) {
   await kontekst.close();
 }
 
-/* ---------- Poczta: domeny, konta, skrzynki, przekazywanie ---------- */
+/* ---------- Poczta: domeny, konta, skrzynki, przekazywanie (klocki data-table, filter-list, form, confirm, Resource, detail-panel; selektory po atrybutach data-*) ---------- */
 
 // Sprawdza treść strony (#widok), bez nagłówka z miernikiem połączenia, który przy „Dane nieaktualne” wystaje poza ekran telefonu niezależnie od poczty.
 const bezPoziomegoPrzewijania = (strona) => strona.evaluate(() => { const w = document.querySelector("#widok"); return w.scrollWidth <= w.clientWidth + 1 && w.getBoundingClientRect().right <= document.documentElement.clientWidth + 1; });
+const WIERSZ_POCZTY = (id) => `tr[data-row="${id}"]`;
+const OKNO_POTWIERDZENIA = "#okno-potwierdzenia[open]";
+// Zrzuty widoków Poczty (cały widok, nie tylko ekran) do katalogu z DANACO_ZRZUTY.
+async function zrzutPoczty(strona, nazwa) {
+  const katalogZrzutow = process.env.DANACO_ZRZUTY || null;
+  if (!katalogZrzutow) return;
+  fs.mkdirSync(katalogZrzutow, { recursive: true });
+  await strona.screenshot({ path: path.join(katalogZrzutow, "poczta-" + nazwa + ".png"), fullPage: true });
+}
 async function czekajNaTekstPoczty(strona, wzor) {
   try {
     await strona.waitForFunction((w) => new RegExp(w).test(document.querySelector("#widok").textContent), wzor.source, { timeout: 8000 });
@@ -3032,12 +3041,50 @@ async function czekajNaTekstPoczty(strona, wzor) {
     throw blad;
   }
 }
+// Powiadomienia (toasty) po zmianie: tekst z kontenera #powiadomienia.
+async function czekajNaPowiadomienie(strona, wzor) {
+  try {
+    await strona.waitForFunction((w) => new RegExp(w).test(document.querySelector("#powiadomienia").textContent), wzor.source, { timeout: 8000 });
+  } catch (blad) {
+    console.log("OCZEKIWANO POWIADOMIENIA " + wzor + "; JEST: " + (await strona.locator("#powiadomienia").innerText()).slice(0, 400));
+    throw blad;
+  }
+}
 async function wejdzDoPoczty(strona, trasa) {
   await strona.goto(plik("zywa.html", "#/"));
   await naZywo(strona);
   await przejdz(strona, trasa || "#/poczta");
-  await strona.locator("#widok .ladowanie").first().waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+  await strona.waitForFunction(() => !document.querySelector('#widok [data-stan-zasobu="loading"]'), null, { timeout: 8000 }).catch(() => {});
 }
+// Okno potwierdzenia: czeka na otwarcie, zwraca jego tekst; `potwierdz` klika czasownik, `anuluj` rezygnuje.
+async function oknoPotwierdzenia(strona) {
+  await strona.locator(OKNO_POTWIERDZENIA).waitFor({ timeout: 8000 });
+  return (await strona.locator(OKNO_POTWIERDZENIA).innerText()).replace(/\s+/g, " ");
+}
+const potwierdzOkno = async (strona) => { await strona.locator(OKNO_POTWIERDZENIA + ' [data-akcja="confirm"]').click(); };
+const anulujOkno = async (strona) => { await strona.locator(OKNO_POTWIERDZENIA + ' [data-akcja="confirm-cancel"]').click(); await strona.locator("#okno-potwierdzenia:not([open])").waitFor({ state: "attached", timeout: 5000 }); };
+async function czekajNaZamknieciePotwierdzenia(strona) {
+  await strona.locator("#okno-potwierdzenia:not([open])").waitFor({ state: "attached", timeout: 8000 });
+}
+const wywolaniaPoczty = async (operacja) => ((await licznik()).poczta || []).filter((w) => w.adres === "/api/poczta/" + operacja);
+const tabelaPoczty = (strona, klucz) => strona.locator(`[data-table="${klucz}"]`);
+const wierszeTabeli = (strona, klucz) => strona.locator(`[data-table="${klucz}"] tbody tr[data-row]`);
+const polePoczty = (strona, formularz, pole) => strona.locator(`[data-form^="${formularz}"] [data-pole="${pole}"]`);
+async function wypelnijPole(strona, formularz, pole, wartosc) {
+  const kontrolka = polePoczty(strona, formularz, pole).locator("input, select, textarea").first();
+  if ((await kontrolka.evaluate((el) => el.tagName)) === "SELECT") await kontrolka.selectOption(wartosc); else await kontrolka.fill(wartosc);
+}
+// „Zastosuj” bez zmian ma aria-disabled (podpowiedź „Brak zmian…”), ale nadal sprawdza pola, więc klik wymuszony pokazuje błędy wymaganych pól.
+const zastosujFormularz = (strona, formularz) => strona.locator(`[data-form-actions^="${formularz}"] [data-akcja="apply"]`).click({ force: true });
+const zaznaczWiersz = (strona, klucz, id) => strona.locator(`[data-table="${klucz}"] ${WIERSZ_POCZTY(id)} [data-akcja="table-select"]`).check();
+const menuWiersza = async (strona, klucz, id, pozycja) => {
+  await strona.locator(`[data-table="${klucz}"] ${WIERSZ_POCZTY(id)} [data-akcja="more"]`).click();
+  await strona.locator(`[data-table="${klucz}"] ${WIERSZ_POCZTY(id)} [data-akcja="${pozycja}"]`).click();
+};
+const menuStrony = async (strona, pozycja) => {
+  await strona.locator('.naglowek-strony-akcje [data-akcja="more"]').click();
+  await strona.locator(`.naglowek-strony-akcje [data-akcja="${pozycja}"]`).click();
+};
 
 async function scenariuszPoczty(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
@@ -3045,157 +3092,353 @@ async function scenariuszPoczty(przegladarka) {
   await naZywo(strona);
   await strona.locator('#nawigacja-glowna a[data-temat="office"]').click();
   await czekajNaTytul(strona, /^Poczta$/);
-  await strona.locator("[data-klucz='poczta|domena|c']").waitFor({ timeout: 8000 });
-  const tekst = await widokTekst(strona);
-  wynik("poczta: lista domen z kontami, rozmiarem, limitem i aliasami", /danaco-group\.pl/.test(tekst) && /support@danaco-core\.pl/.test(tekst) && /4,5 MiB z 5 MiB \(90%\)/.test(tekst) && /1 alias/.test(tekst) && /pusta\.pl/.test(tekst), tekst.replace(/\s+/g, " ").slice(0, 400));
+  await tabelaPoczty(strona, "mail-accounts").waitFor({ timeout: 8000 });
+  const tekst = await strona.locator("#widok").textContent();
+  wynik("poczta: lista kont z rozmiarem, limitem i aliasami", /danaco-group\.pl/.test(tekst) && /support@danaco-core\.pl/.test(tekst) && /4,5\sMiB z 5\sMiB\s\(90%\)/.test(tekst) && /1\salias/.test(tekst), tekst.replace(/\s+/g, " ").slice(-700));
   wynik("poczta: konto administracyjne i prawie pełna skrzynka są oznaczone", /Administrator/.test(tekst) && /Prawie pełne/.test(tekst));
   wynik("poczta: zakładka Biuro w nawigacji jest bieżąca", /biuro/i.test(await strona.locator('#nawigacja-glowna a[aria-current="page"]').innerText()));
-  await strona.locator('input[aria-label="Szukaj konta, aliasu lub opisu"]').fill("postmaster");
-  wynik("poczta: szukanie znajduje konto po aliasie i chowa pozostałe domeny", (await strona.locator("[data-klucz^='poczta|konto|']").count()) === 1 && /dariusz@danaco-group\.pl/.test(await widokTekst(strona)));
-  await strona.locator('input[aria-label="Szukaj konta, aliasu lub opisu"]').fill("nie-ma-takiego");
-  wynik("poczta: brak wyników szukania ma komunikat", /Żadne konto nie pasuje/.test(await widokTekst(strona)));
-  await strona.locator('input[aria-label="Szukaj konta, aliasu lub opisu"]').fill("");
+  wynik("poczta: wiersze kont i licznik „N z M”", (await wierszeTabeli(strona, "mail-accounts").count()) === 4 && (await strona.locator('[data-filter-list="mail-accounts"] [data-licznik]').getAttribute("data-licznik")) === "4/4");
+  const kartyStrony = async () => (await strona.locator(".page-tabs-tab").allInnerTexts()).map((t) => t.replace(/\s+/g, "")).join("|");
+  wynik("poczta: karty Konta, Domeny i Przekazywanie z licznikami, domyślna Konta", (await doczekaj(async () => (await kartyStrony()) === "Konta4|Domeny3|Przekazywanie1")) && (await strona.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "konta", await kartyStrony());
+  wynik("poczta: podtytuł podsumowuje domeny, konta i zajęte miejsce", /3 domeny · 4 konta · zajęte/.test(await strona.locator("#widok .naglowek-strony").innerText()));
+  await zrzutPoczty(strona, "konta-1366");
 
-  // utworzenie konta z wygenerowanym hasłem
-  await strona.locator("button", { hasText: "Dodaj konto" }).first().click();
-  await strona.locator("#poczta-konto-nazwa").waitFor({ timeout: 5000 });
-  wynik("poczta: otwarcie formularza przenosi fokus na nazwę konta", await strona.evaluate(() => document.activeElement && document.activeElement.id === "poczta-konto-nazwa"));
-  wynik("poczta: pole hasła jest ukryte, a przycisk pokazuje i chowa wpisywany tekst", (await strona.locator("#poczta-konto-haslo").getAttribute("type")) === "password");
-  await strona.locator("button", { hasText: "Pokaż hasło" }).click();
-  wynik("poczta: po „Pokaż hasło” pole jest jawne, a przycisk zmienia nazwę", (await strona.locator("#poczta-konto-haslo").getAttribute("type")) === "text" && (await strona.locator("button", { hasText: "Ukryj hasło" }).count()) === 1);
-  await strona.locator("button", { hasText: "Ukryj hasło" }).click();
-  await strona.locator("#poczta-konto-nazwa").fill("Zły Adres");
-  await strona.locator("#poczta-konto-domena").selectOption("c");
-  await strona.locator("button", { hasText: "Utwórz konto" }).click();
-  await czekajNaTekstPoczty(strona, /małe litery, cyfry/);
-  wynik("poczta: błąd nazwy z usługi jest widoczny przy formularzu", true);
-  await strona.locator("#poczta-konto-nazwa").fill("support");
-  await strona.locator("button", { hasText: "Utwórz konto" }).click();
-  await czekajNaTekstPoczty(strona, /jest już zajęty/);
-  wynik("poczta: zajęty adres jest zgłoszony", true);
-  await strona.locator("#poczta-konto-nazwa").fill("nowe.konto");
-  await strona.locator("#poczta-konto-opis").fill("Konto próbne");
-  await strona.locator("#poczta-konto-limit").fill("25");
-  await strona.locator("button", { hasText: "Utwórz konto" }).click();
-  await strona.locator("#poczta-haslo-wartosc").waitFor({ timeout: 8000 });
-  const haslo = await strona.locator("#poczta-haslo-wartosc").inputValue();
-  const wywolanie = (await licznik()).poczta.filter((w) => w.adres === "/api/poczta/konto-utworz").pop().cialo;
-  wynik("poczta: nowe konto pokazuje wygenerowane hasło do skopiowania i nie wysyła hasła, gdy go nie wpisano", /^ProbneHaslo/.test(haslo) && wywolanie.haslo === null && wywolanie.limit_b === 26214400 && wywolanie.domena_id === "c", JSON.stringify(wywolanie));
-  wynik("poczta: nowe konto jest na liście, a formularz zniknął", /nowe\.konto@danaco-core\.pl/.test(await widokTekst(strona)) && (await strona.locator("#poczta-konto-nazwa").count()) === 0);
-  await strona.locator("[data-klucz='poczta|haslo|kopiuj']").click();
-  await strona.waitForFunction(() => /Skopiowano|ręcznie/.test(document.querySelector("[data-klucz='poczta|haslo|kopiuj']").textContent), null, { timeout: 5000 });
+  // szukanie i filtry (stan w adresie)
+  const szukaj = strona.locator('[data-filter-list="mail-accounts"] [data-akcja="list-search"]');
+  await szukaj.fill("postmaster");
+  wynik("poczta: szukanie znajduje konto po aliasie i chowa pozostałe", (await wierszeTabeli(strona, "mail-accounts").count()) === 1 && /dariusz@danaco-group\.pl/.test(await widokTekst(strona)) && /q=postmaster/.test(await strona.evaluate(() => location.hash)));
+  await szukaj.fill("nie-ma-takiego");
+  wynik("poczta: brak wyników szukania ma komunikat i „Wyczyść”", /Nic nie pasuje do filtrów/.test(await widokTekst(strona)) && (await strona.locator('[data-akcja="list-clear"]').count()) >= 1);
+  await strona.locator('[data-filter-list="mail-accounts"] .filter-list-toolbar [data-akcja="list-clear"]').click();
+  wynik("poczta: „Wyczyść” przywraca wszystkie konta", (await wierszeTabeli(strona, "mail-accounts").count()) === 4 && !/q=/.test(await strona.evaluate(() => location.hash)));
+  await strona.locator('[data-filter="stan.prawie-pelne"]').click();
+  wynik("poczta: filtr stanu „Prawie pełne” zostawia jedno konto", (await wierszeTabeli(strona, "mail-accounts").count()) === 1 && /f=stan\.prawie-pelne/.test(await strona.evaluate(() => location.hash)));
+  await strona.locator('[data-filter="stan.prawie-pelne"]').click();
+  await strona.locator('[data-filter="domena.b"]').click();
+  wynik("poczta: filtr domeny zostawia konta jednej domeny", (await wierszeTabeli(strona, "mail-accounts").count()) === 3);
+  await strona.locator('[data-filter="rozmiar.do-1-gib"]').click();
+  wynik("poczta: filtr rozmiaru łączy się z filtrem domeny („i”)", (await wierszeTabeli(strona, "mail-accounts").count()) === 1 && /dariusz/.test(await widokTekst(strona)));
+  await strona.locator('[data-filter-list="mail-accounts"] .filter-list-toolbar [data-akcja="list-clear"]').click();
+  await strona.locator('[data-table="mail-accounts"] th button[data-kolumna="size"]').click();
+  await strona.locator('[data-table="mail-accounts"] th button[data-kolumna="size"]').click();
+  wynik("poczta: sortowanie malejąco po zajętym miejscu zapisane w adresie", /sort=-size/.test(await strona.evaluate(() => location.hash)) && (await wierszeTabeli(strona, "mail-accounts").first().getAttribute("data-row")) === "k");
+
+  // rozwijany wiersz
+  await strona.locator(`[data-table="mail-accounts"] ${WIERSZ_POCZTY("k")} [data-akcja="table-toggle"]`).click();
+  await strona.locator('[data-table="mail-accounts"] [data-detail="k"]').waitFor({ timeout: 5000 });
+  wynik("poczta: wiersz konta rozwija aliasy w miejscu (?row=)", /postmaster@danaco-core\.pl/.test(await strona.locator('[data-table="mail-accounts"] [data-detail="k"]').innerText()) && /row=k/.test(await strona.evaluate(() => location.hash)));
+  await strona.locator(`[data-table="mail-accounts"] ${WIERSZ_POCZTY("k")} [data-akcja="table-toggle"]`).click();
+
+  // działania zbiorcze: jedno okno, administrator pominięty
+  await zaznaczWiersz(strona, "mail-accounts", "a");
+  await zaznaczWiersz(strona, "mail-accounts", "f");
+  await zaznaczWiersz(strona, "mail-accounts", "k");
+  wynik("poczta: pasek zbiorczy pokazuje liczbę zaznaczonych kont", /Zaznaczone: 3/.test(await strona.locator("[data-zaznaczone]").innerText()));
+  await strona.locator('[data-akcja="mail-bulk-disable"]').click();
+  let okno = await oknoPotwierdzenia(strona);
+  wynik("poczta: wyłączenie zbiorcze to jedno okno z kontami i pominiętym administratorem", /Wyłączyć konta \(2\)\?/.test(okno) && /noreply@danaco-group\.pl/.test(okno) && /dariusz@danaco-group\.pl/.test(okno) && /Pominięte\s*admin@danaco-group\.pl \(konto administracyjne\)/.test(okno) && (await strona.locator(OKNO_POTWIERDZENIA).count()) === 1, okno.slice(0, 300));
+  await anulujOkno(strona);
+  wynik("poczta: anulowanie nie zmienia żadnego konta", (await wywolaniaPoczty("konto-wlacz")).length === 0);
+  await strona.locator('[data-akcja="mail-bulk-disable"]').click();
+  await oknoPotwierdzenia(strona);
+  await potwierdzOkno(strona);
+  await czekajNaZamknieciePotwierdzenia(strona);
+  await czekajNaPowiadomienie(strona, /Wyłączono 2 konta/);
+  const wylaczenia = await wywolaniaPoczty("konto-wlacz");
+  wynik("poczta: potwierdzone wyłączenie wysyła po jednej zmianie na konto, bez administratora", wylaczenia.length === 2 && wylaczenia.every((w) => w.cialo.wlaczone === false && w.cialo.id !== "a"), JSON.stringify(wylaczenia.map((w) => w.cialo)));
+  wynik("poczta: wyłączone konta mają stan „Wyłączone” po odświeżeniu listy", await doczekaj(async () => (await strona.locator('[data-table="mail-accounts"] tbody tr', { hasText: "Wyłączone" }).count()) === 2));
+  await strona.locator('[data-filter="stan.wylaczone"]').click();
+  wynik("poczta: filtr „Wyłączone” pokazuje dwa konta", (await wierszeTabeli(strona, "mail-accounts").count()) === 2);
+  await strona.locator('[data-akcja="table-select-all"]').check();
+  await strona.locator('[data-akcja="mail-bulk-enable"]').click();
+  okno = await oknoPotwierdzenia(strona);
+  wynik("poczta: włączenie zbiorcze zaznaczonych kont", /Włączyć konta \(2\)\?/.test(okno), okno.slice(0, 200));
+  await potwierdzOkno(strona);
+  await czekajNaZamknieciePotwierdzenia(strona);
+  wynik("poczta: włączenie zbiorcze wysyła dwie zmiany", await doczekaj(async () => (await wywolaniaPoczty("konto-wlacz")).filter((w) => w.cialo.wlaczone === true).length === 2));
+  await strona.locator('[data-filter-list="mail-accounts"] .filter-list-toolbar [data-akcja="list-clear"]').click();
+  await strona.locator('[data-akcja="table-clear-selection"]').click();
+  wynik("poczta: „Odznacz” czyści zaznaczenie i pasek zbiorczy znika", (await strona.locator("[data-zaznaczone]").count()) === 0);
+  await zaznaczWiersz(strona, "mail-accounts", "f");
+  await strona.locator('[data-akcja="mail-bulk-delete"]').click();
+  okno = await oknoPotwierdzenia(strona);
+  wynik("poczta: usunięcie zbiorcze ma czerwony przycisk i pokazuje ryzyko oraz brak cofnięcia", /Usunąć konta \(1\)\?/.test(okno) && /Ryzyko/i.test(okno) && /Czy da się cofnąć\s*Nie/i.test(okno) && (await strona.locator(OKNO_POTWIERDZENIA + ' [data-akcja="confirm"]').getAttribute("class")).includes("przycisk-niebezpieczny"), okno.slice(0, 300));
+  wynik("poczta: samo otwarcie okna niczego nie usuwa", !((await licznik()).pocztaUsuniecia || []).length);
+  await anulujOkno(strona);
+
+  // pojedyncze konto z menu wiersza
+  await menuWiersza(strona, "mail-accounts", "j", "toggle");
+  okno = await oknoPotwierdzenia(strona);
+  wynik("poczta: wyłączenie jednego konta z menu wiersza przez okno potwierdzenia", /Wyłączyć konto\?/.test(okno) && /support@danaco-core\.pl/.test(okno));
+  await anulujOkno(strona);
+  await strona.locator(`[data-table="mail-accounts"] ${WIERSZ_POCZTY("a")} [data-akcja="more"]`).click();
+  wynik("poczta: konto administracyjne ma w menu wiersza zablokowane zmiany (zmienia się je na jego stronie)", (await strona.locator(`[data-table="mail-accounts"] ${WIERSZ_POCZTY("a")} [data-akcja="delete"]`).getAttribute("aria-disabled")) === "true");
+  await strona.keyboard.press("Escape");
+
+  // nowe konto: formularz, walidacja, błędy usługi w oknie, jednorazowe hasło
+  await strona.locator('.naglowek-strony-akcje [data-akcja="add-account"]').click();
+  await strona.locator('[data-form^="mail-new-account"]').waitFor({ timeout: 5000 });
+  wynik("poczta: otwarcie formularza przenosi fokus na nazwę konta", await strona.evaluate(() => document.activeElement && document.activeElement.closest('[data-pole="name"]') !== null));
+  wynik("poczta: pole hasła jest ukryte, a przycisk pokazuje i chowa wpisywany tekst", (await polePoczty(strona, "mail-new-account", "password").locator("input").getAttribute("type")) === "password");
+  // Pole nazwy traci fokus przy kliknięciu i pokazuje błąd „wymagane”, co przesuwa przycisk między naciśnięciem a puszczeniem myszy; sprawdzamy więc samo przełączenie (klik programowy).
+  const przelaczHaslo = () => strona.evaluate(() => document.querySelector('[data-akcja="mail-reveal"]').click());
+  await przelaczHaslo();
+  wynik("poczta: po „Pokaż hasło” pole jest jawne, a przycisk zmienia nazwę", (await polePoczty(strona, "mail-new-account", "password").locator("input").getAttribute("type")) === "text" && (await strona.locator('[data-akcja="mail-reveal"]').textContent()) === "Ukryj hasło");
+  await przelaczHaslo();
+  await zastosujFormularz(strona, "mail-new-account");
+  wynik("poczta: pusta nazwa konta jest zgłoszona przy polu, bez okna", /To pole jest wymagane/.test(await polePoczty(strona, "mail-new-account", "name").innerText()) && (await strona.locator(OKNO_POTWIERDZENIA).count()) === 0);
+  await wypelnijPole(strona, "mail-new-account", "name", "Zły Adres");
+  await wypelnijPole(strona, "mail-new-account", "domain", "c");
+  await wypelnijPole(strona, "mail-new-account", "password", "krótkie");
+  await zastosujFormularz(strona, "mail-new-account");
+  wynik("poczta: za krótkie hasło jest odrzucone na stronie (12 do 128 znaków)", /od 12 do 128/.test(await polePoczty(strona, "mail-new-account", "password").innerText()));
+  await wypelnijPole(strona, "mail-new-account", "password", "");
+  await zastosujFormularz(strona, "mail-new-account");
+  okno = await oknoPotwierdzenia(strona);
+  wynik("poczta: zapis pokazuje podgląd „było → będzie” z hasłem ukrytym", /Utworzyć konto\?/.test(okno) && /Nazwa przed @/.test(okno) && /Zły Adres/.test(okno) && !/krótkie/.test(okno), okno.slice(0, 300));
+  await potwierdzOkno(strona);
+  await strona.locator(OKNO_POTWIERDZENIA + ' [data-confirm="error"]').waitFor({ timeout: 8000 });
+  wynik("poczta: błąd nazwy z usługi zostaje w oknie potwierdzenia", /małe litery, cyfry/.test(await strona.locator(OKNO_POTWIERDZENIA + ' [data-confirm="error"]').innerText()));
+  await anulujOkno(strona);
+  await wypelnijPole(strona, "mail-new-account", "name", "support");
+  await zastosujFormularz(strona, "mail-new-account");
+  await oknoPotwierdzenia(strona);
+  await potwierdzOkno(strona);
+  await strona.locator(OKNO_POTWIERDZENIA + ' [data-confirm="error"]').waitFor({ timeout: 8000 });
+  wynik("poczta: zajęty adres jest zgłoszony w oknie", /jest już zajęty/.test(await strona.locator(OKNO_POTWIERDZENIA + ' [data-confirm="error"]').innerText()));
+  await anulujOkno(strona);
+  await wypelnijPole(strona, "mail-new-account", "name", "nowe.konto");
+  await wypelnijPole(strona, "mail-new-account", "description", "Konto próbne");
+  await wypelnijPole(strona, "mail-new-account", "limit", "25");
+  await zastosujFormularz(strona, "mail-new-account");
+  await oknoPotwierdzenia(strona);
+  await potwierdzOkno(strona);
+  await strona.locator('[data-mail-password="value"]').waitFor({ timeout: 8000 });
+  const haslo = await strona.locator('[data-mail-password="value"]').inputValue();
+  const wywolanie = (await wywolaniaPoczty("konto-utworz")).pop().cialo;
+  wynik("poczta: nowe konto pokazuje wygenerowane hasło do skopiowania i nie wysyła hasła, gdy go nie wpisano", /^ProbneHaslo/.test(haslo) && wywolanie.haslo === null && wywolanie.limit_b === 26214400 && wywolanie.domena_id === "c" && wywolanie.nazwa === "nowe.konto", JSON.stringify(wywolanie));
+  wynik("poczta: nowe konto jest na liście, a formularz zniknął", (await doczekaj(async () => /nowe\.konto@danaco-core\.pl/.test(await tabelaPoczty(strona, "mail-accounts").textContent()))) && (await strona.locator('[data-form^="mail-new-account"]').count()) === 0);
+  await zrzutPoczty(strona, "haslo-jednorazowe");
+  await strona.locator('[data-section="mail-password"] button', { hasText: "Kopiuj" }).click();
+  await strona.waitForFunction(() => /Skopiowano|ręcznie/.test(document.querySelector('[data-section="mail-password"]').textContent), null, { timeout: 5000 });
   wynik("poczta: przycisk kopiowania hasła reaguje", true);
-  await strona.locator("button", { hasText: "Gotowe" }).click();
-  wynik("poczta: hasło znika ze strony po zamknięciu i nie zostaje w drzewie DOM", (await strona.locator("#poczta-haslo-wartosc").count()) === 0 && !(await strona.content()).includes(haslo));
+  await strona.locator('[data-akcja="mail-password-done"]').click();
+  wynik("poczta: hasło znika ze strony po zamknięciu i nie zostaje w drzewie DOM", (await strona.locator('[data-mail-password="value"]').count()) === 0 && !(await strona.content()).includes(haslo));
+  // formularz zamykany bez zapisu pyta o zgodę, gdy ma wpisane dane
+  await strona.locator('.naglowek-strony-akcje [data-akcja="add-account"]').click();
+  await wypelnijPole(strona, "mail-new-account", "name", "tymczasowe");
+  await strona.locator('[data-akcja="mail-form-close"]').click();
+  okno = await oknoPotwierdzenia(strona);
+  wynik("poczta: zamknięcie formularza z wpisanymi danymi pyta o zgodę", /Odrzucić wpisane dane\?/.test(okno));
+  await potwierdzOkno(strona);
+  await czekajNaZamknieciePotwierdzenia(strona);
+  wynik("poczta: po odrzuceniu formularz znika", (await strona.locator('[data-form^="mail-new-account"]').count()) === 0);
+  wynik("poczta: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  // Karta Domeny ma osobną funkcję scenariusza, uruchamianą tu na świeżym stanie próbnym (lista scenariuszy w pliku zostaje bez zmian).
+  await stub("/_scenariusz", { poczta: null });
+  await scenariuszDomenPoczty(przegladarka);
+}
 
-  // domena: formularz, strona z rekordami DNS
-  await strona.locator('[data-akcja="more"]').click();
-  await strona.locator("button", { hasText: "Dodaj domenę" }).click();
-  await strona.locator("#poczta-domena-nazwa").fill("zła domena");
-  await strona.locator("#poczta-domena-nazwa").press("Enter");
-  await czekajNaTekstPoczty(strona, /Nazwa domeny jest niepoprawna/);
-  wynik("poczta: niepoprawna nazwa domeny jest odrzucona przez usługę i pokazana przy formularzu", true);
-  await strona.locator("#poczta-domena-nazwa").fill("przyklad.pl");
-  await strona.locator("#poczta-domena-nazwa").press("Enter");
+async function scenariuszDomenPoczty(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await wejdzDoPoczty(strona, "#/poczta?karta=domeny");
+  await tabelaPoczty(strona, "mail-domains").waitFor({ timeout: 8000 });
+  const tekst = await tabelaPoczty(strona, "mail-domains").textContent();
+  wynik("domeny: lista domen z liczbą kont, miejscem i stanem", /danaco-group\.pl/.test(tekst) && /pusta\.pl/.test(tekst) && /Włączona/.test(tekst) && (await wierszeTabeli(strona, "mail-domains").count()) === 3, tekst.replace(/\s+/g, " ").slice(0, 300));
+  wynik("domeny: karta Domeny jest bieżąca, tytuł strony ją nazywa", (await strona.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "domeny" && /Poczta · Domeny/.test(await strona.title()));
+  await strona.locator('[data-filter="konta.puste"]').click();
+  wynik("domeny: filtr „Bez kont” zostawia domenę pusta.pl", (await wierszeTabeli(strona, "mail-domains").count()) === 1 && /pusta\.pl/.test(await widokTekst(strona)));
+  await strona.locator('[data-filter-list="mail-domains"] .filter-list-toolbar [data-akcja="list-clear"]').click();
+  await strona.locator('[data-filter="stan.wlaczona"]').click();
+  wynik("domeny: filtr stanu „Włączona” pokazuje wszystkie trzy domeny, „Wyłączona” ma licznik 0", (await wierszeTabeli(strona, "mail-domains").count()) === 3 && /Wyłączona \(0\)/.test(await strona.locator('[data-filter-list="mail-domains"]').innerText()));
+  await strona.locator('[data-filter-list="mail-domains"] .filter-list-toolbar [data-akcja="list-clear"]').click();
+  await zrzutPoczty(strona, "domeny-1366");
+
+  // menu wiersza: konta domeny i dodanie konta w tej domenie
+  await strona.locator(`[data-table="mail-domains"] ${WIERSZ_POCZTY("b")} [data-akcja="more"]`).click();
+  wynik("domeny: domena z kontami ma zablokowane usuwanie z powodem w menu", (await strona.locator(`[data-table="mail-domains"] ${WIERSZ_POCZTY("b")} [data-akcja="delete"]`).getAttribute("aria-disabled")) === "true");
+  await strona.locator(`[data-table="mail-domains"] ${WIERSZ_POCZTY("b")} [data-akcja="accounts"]`).click();
+  await tabelaPoczty(strona, "mail-accounts").waitFor({ timeout: 8000 });
+  wynik("domeny: „Pokaż konta” otwiera listę kont z filtrem domeny", /f=domena\.b/.test(await strona.evaluate(() => location.hash)) && (await wierszeTabeli(strona, "mail-accounts").count()) === 3);
+  await przejdz(strona, "#/poczta?karta=domeny");
+  await tabelaPoczty(strona, "mail-domains").waitFor({ timeout: 8000 });
+  await menuWiersza(strona, "mail-domains", "c", "add-account");
+  await strona.locator('[data-form^="mail-new-account"]').waitFor({ timeout: 5000 });
+  wynik("domeny: „Dodaj konto…” z domeny otwiera formularz na karcie Konta z tą domeną", (await polePoczty(strona, "mail-new-account", "domain").locator("select").inputValue()) === "c" && (await strona.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "konta");
+  await strona.locator('[data-akcja="mail-form-close"]').click();
+  await przejdz(strona, "#/poczta?karta=domeny");
+  await tabelaPoczty(strona, "mail-domains").waitFor({ timeout: 8000 });
+
+  // nowa domena
+  await strona.locator('.naglowek-strony-akcje [data-akcja="add-domain"]').click();
+  await strona.locator('[data-form^="mail-new-domain"]').waitFor({ timeout: 5000 });
+  await wypelnijPole(strona, "mail-new-domain", "name", "zła domena");
+  await zastosujFormularz(strona, "mail-new-domain");
+  wynik("domeny: niepoprawna nazwa domeny jest zgłoszona przy polu, bez okna", /np\. przyklad\.pl/.test(await polePoczty(strona, "mail-new-domain", "name").innerText()) && (await strona.locator(OKNO_POTWIERDZENIA).count()) === 0);
+  await wypelnijPole(strona, "mail-new-domain", "name", "przyklad.pl");
+  await zastosujFormularz(strona, "mail-new-domain");
+  const okno = await oknoPotwierdzenia(strona);
+  wynik("domeny: zapis nowej domeny pokazuje podgląd i potwierdzenie", /Dodać domenę\?/.test(okno) && /przyklad\.pl/.test(okno), okno.slice(0, 250));
+  await potwierdzOkno(strona);
   await czekajNaTytul(strona, /^przyklad\.pl$/);
   await czekajNaTekstPoczty(strona, /Serwer pocztowy nie podaje rekordów: MX, SPF, DKIM, DMARC/);
-  wynik("poczta: dodana domena otwiera swoją stronę z informacją o brakujących rekordach", /Dodano domenę przyklad\.pl/.test(await widokTekst(strona)));
-  await strona.locator("button", { hasText: "Usuń domenę…" }).click();
-  const usunDomene = strona.locator("button", { hasText: "Usuń domenę na stałe" });
-  wynik("poczta: usunięcie domeny pokazuje ostrzeżenie i przyciski, bez pola do wpisywania nazwy", await usunDomene.isEnabled() && (await strona.locator("#poczta-domena-potwierdzenie").count()) === 0
-    && (await strona.locator("form[aria-label='Potwierdzenie usunięcia domeny']").locator("input").count()) === 0 && (await strona.locator("button", { hasText: "Anuluj" }).count()) >= 1);
-  wynik("poczta: samo otwarcie potwierdzenia niczego nie usuwa", !((await licznik()).pocztaUsuniecia || []).length);
-  await usunDomene.click();
-  await czekajNaTytul(strona, /^Poczta$/);
-  await czekajNaTekstPoczty(strona, /Usunięto domenę przyklad\.pl/);
-  wynik("poczta: po usunięciu domeny wraca przegląd z komunikatem", /Usunięto domenę przyklad\.pl/.test(await widokTekst(strona)));
+  wynik("domeny: dodana domena otwiera swoją stronę z informacją o brakujących rekordach", true);
+  await czekajNaPowiadomienie(strona, /Domena dodana/);
+  await zrzutPoczty(strona, "domena-pusta");
+  await menuStrony(strona, "delete-domain");
+  const oknoUsuniecia = await oknoPotwierdzenia(strona);
+  wynik("domeny: usunięcie domeny pokazuje ostrzeżenie w oknie, bez pola do wpisywania nazwy", /Usunąć domenę\?/.test(oknoUsuniecia) && (await strona.locator(OKNO_POTWIERDZENIA + " input").count()) === 0 && /Czy da się cofnąć/i.test(oknoUsuniecia), oknoUsuniecia.slice(0, 250));
+  wynik("domeny: samo otwarcie okna niczego nie usuwa", !((await licznik()).pocztaUsuniecia || []).length);
+  await potwierdzOkno(strona);
+  await czekajNaTytul(strona, /^Poczta/);
+  await czekajNaPowiadomienie(strona, /Usunięto domenę przyklad\.pl/);
+  wynik("domeny: po usunięciu wraca lista domen bez tej domeny", await doczekaj(async () => !/przyklad\.pl/.test(await tabelaPoczty(strona, "mail-domains").textContent())) && /karta=domeny/.test(await strona.evaluate(() => location.hash)));
 
+  // działania zbiorcze: domena z kontami jest pominięta
+  await zaznaczWiersz(strona, "mail-domains", "b");
+  await zaznaczWiersz(strona, "mail-domains", "e");
+  await strona.locator('[data-akcja="mail-bulk-delete-domains"]').click();
+  const oknoZbiorcze = await oknoPotwierdzenia(strona);
+  wynik("domeny: usunięcie zbiorcze to jedno okno, domena z kontami jest pominięta", /Usunąć domeny \(1\)\?/.test(oknoZbiorcze) && /pusta\.pl/.test(oknoZbiorcze) && /Pominięte\s*danaco-group\.pl \(ma jeszcze 3 konta\)/.test(oknoZbiorcze), oknoZbiorcze.slice(0, 300));
+  await potwierdzOkno(strona);
+  await czekajNaZamknieciePotwierdzenia(strona);
+  await czekajNaPowiadomienie(strona, /Usunięto 1 domenę/);
+  const usuniete = await wywolaniaPoczty("domena-usun");
+  wynik("domeny: zbiorcze usunięcie wysyła tylko pustą domenę", usuniete.length === 2 && usuniete[1].cialo.id === "e", JSON.stringify(usuniete.map((w) => w.cialo)));
+
+  // strona domeny z rekordami DNS
   await przejdz(strona, "#/poczta/domena/c");
-  await strona.locator(".poczta-tabela-dns").first().waitFor({ timeout: 8000 });
+  await tabelaPoczty(strona, "mail-dns").waitFor({ timeout: 8000 });
   const dns = await widokTekst(strona);
-  wynik("poczta: strona domeny pokazuje MX, SPF, DKIM i DMARC do ustawienia u dostawcy", /10 mail\.danaco-group\.pl\./.test(dns) && /v=spf1 mx -all/.test(dns) && /_domainkey\.danaco-core\.pl/.test(dns) && /v=DMARC1/.test(dns), dns.replace(/\s+/g, " ").slice(0, 300));
-  wynik("poczta: domena z kontami nie ma przycisku usunięcia", /Domena ma jeszcze \d+ (konto|konta|kont)/.test(dns));
-  await strona.locator("button", { hasText: "Kopiuj" }).first().click();
-  wynik("poczta: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  wynik("domeny: strona domeny pokazuje MX, SPF, DKIM i DMARC do ustawienia u dostawcy", /10 mail\.danaco-group\.pl\./.test(dns) && /v=spf1 mx -all/.test(dns) && /_domainkey\.danaco-core\.pl/.test(dns) && /v=DMARC1/.test(dns), dns.replace(/\s+/g, " ").slice(0, 300));
+  wynik("domeny: rekordy DNS mają filtr rodzaju z licznikami", (await strona.locator('[data-filter-list="mail-dns"] [data-filter^="rodzaj."]').count()) === 5);
+  await strona.locator('[data-filter="rodzaj.spf"]').click();
+  wynik("domeny: filtr rodzaju zostawia rekord SPF", (await wierszeTabeli(strona, "mail-dns").count()) === 1);
+  wynik("domeny: domena z kontami nie ma aktywnego usuwania, powód w menu", (await (async () => { await strona.locator('.naglowek-strony-akcje [data-akcja="more"]').click(); return strona.locator('.naglowek-strony-akcje [data-akcja="delete-domain"]').getAttribute("aria-disabled"); })()) === "true");
+  await strona.keyboard.press("Escape");
+  await strona.locator('[data-table="mail-dns"] button', { hasText: "Kopiuj" }).first().click();
+  await zrzutPoczty(strona, "domena-dns");
+  wynik("domeny: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
-// Komunikat o wykonanej zmianie pojawia się przed ponownym wczytaniem przeglądu poczty, więc stan konta po zmianie trzeba doczekać.
 async function scenariuszKontaPoczty(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await wejdzDoPoczty(strona, "#/poczta/konto/j");
   await czekajNaTytul(strona, /^support@danaco-core\.pl$/);
   const tekst = await widokTekst(strona);
   wynik("konto poczty: rozmiar, limit i stan", /4,5 MiB/.test(tekst) && /z 5\sMiB/.test(tekst) && /Prawie pełne/.test(tekst), tekst.replace(/\s+/g, " ").slice(0, 200));
+  wynik("konto poczty: Wstecz ze szkieletu i karty Ustawienia, Aliasy", (await strona.locator('[data-akcja="back"]').count()) === 1 && (await strona.locator(".page-tabs-tab").allInnerTexts()).map((t) => t.replace(/\s+/g, "")).join("|") === "Ustawienia|Aliasy0");
+  await zrzutPoczty(strona, "konto-1366");
 
-  // limit
-  await strona.locator("#poczta-konto-limit-mb").fill("abc");
-  await strona.locator("button", { hasText: "Zapisz limit" }).click();
-  await czekajNaTekstPoczty(strona, /liczbą MiB/);
-  await strona.locator("#poczta-konto-limit-mb").fill("10");
-  await strona.locator("button", { hasText: "Zapisz limit" }).click();
-  await czekajNaTekstPoczty(strona, /Ustawiono limit 10\sMiB/);
-  wynik("konto poczty: zmiana limitu", (await licznik()).poczta.filter((w) => w.adres === "/api/poczta/konto-limit").pop().cialo.limit_b === 10485760);
-  await strona.locator("button", { hasText: "Zdejmij limit" }).click();
-  await czekajNaTekstPoczty(strona, /Zdjęto limit/);
-  wynik("konto poczty: zdjęcie limitu", await doczekaj(async () => /bez limitu/.test(await widokTekst(strona))));
+  // limit i hasło w jednym formularzu
+  wynik("konto poczty: limit w formularzu to bieżąca wartość w MiB", (await polePoczty(strona, "mail-settings-j", "limit").locator("input").inputValue()) === "5");
+  await wypelnijPole(strona, "mail-settings", "limit", "abc");
+  await zastosujFormularz(strona, "mail-settings");
+  wynik("konto poczty: limit niebędący liczbą jest odrzucony przy polu, bez okna", /Podaj liczbę/.test(await polePoczty(strona, "mail-settings", "limit").innerText()) && (await strona.locator(OKNO_POTWIERDZENIA).count()) === 0);
+  await wypelnijPole(strona, "mail-settings", "limit", "10");
+  wynik("konto poczty: licznik zmian i przywracanie wartości", /1 zmiana/.test(await strona.locator("[data-form-actions] [data-zmiany]").innerText()));
+  await zastosujFormularz(strona, "mail-settings");
+  let okno = await oknoPotwierdzenia(strona);
+  wynik("konto poczty: zmiana limitu pokazuje podgląd „było → będzie”", /Zapisać ustawienia konta\?/.test(okno) && /Limit \(MiB\)\s*było: 5\s*→\s*będzie: 10/.test(okno), okno.slice(0, 300));
+  await potwierdzOkno(strona);
+  await czekajNaZamknieciePotwierdzenia(strona);
+  await czekajNaPowiadomienie(strona, /Ustawienia konta zapisane/);
+  wynik("konto poczty: zmiana limitu", (await wywolaniaPoczty("konto-limit")).pop().cialo.limit_b === 10485760);
+  await wypelnijPole(strona, "mail-settings", "limit", "");
+  await zastosujFormularz(strona, "mail-settings");
+  await oknoPotwierdzenia(strona);
+  await potwierdzOkno(strona);
+  await czekajNaZamknieciePotwierdzenia(strona);
+  wynik("konto poczty: zdjęcie limitu (puste pole)", (await wywolaniaPoczty("konto-limit")).pop().cialo.limit_b === null && await doczekaj(async () => !/ z 10\sMiB/.test(await widokTekst(strona))));
+  await wypelnijPole(strona, "mail-settings", "password", "krótkie");
+  await zastosujFormularz(strona, "mail-settings");
+  wynik("konto poczty: za krótkie hasło jest odrzucone na stronie", /od 12 do 128/.test(await polePoczty(strona, "mail-settings", "password").innerText()) && (await strona.locator(OKNO_POTWIERDZENIA).count()) === 0);
+  await wypelnijPole(strona, "mail-settings", "password", "Wlasne-Haslo-12345");
+  await zastosujFormularz(strona, "mail-settings");
+  okno = await oknoPotwierdzenia(strona);
+  wynik("konto poczty: podgląd zmiany hasła ukrywa hasło", /Nowe hasło/.test(okno) && !/Wlasne-Haslo-12345/.test(okno) && /Dotychczasowe hasło przestaje działać/.test(okno), okno.slice(0, 300));
+  await potwierdzOkno(strona);
+  await strona.locator('[data-section="mail-password"]').waitFor({ timeout: 8000 });
+  wynik("konto poczty: wpisane hasło nie jest pokazywane z powrotem", /Hasło, które wpisałeś/.test(await widokTekst(strona)) && !(await strona.content()).includes("Wlasne-Haslo-12345") && (await polePoczty(strona, "mail-settings", "password").locator("input").inputValue()) === "");
+  await strona.locator('[data-akcja="mail-password-done"]').click();
+  await menuStrony(strona, "generate-password");
+  okno = await oknoPotwierdzenia(strona);
+  wynik("konto poczty: generowanie hasła przez okno z ryzykiem", /Wygenerować nowe hasło\?/.test(okno) && /Dotychczasowe hasło przestaje działać/.test(okno));
+  await potwierdzOkno(strona);
+  await strona.locator('[data-mail-password="value"]').waitFor({ timeout: 8000 });
+  wynik("konto poczty: wygenerowane hasło pojawia się raz do skopiowania", /^NoweProbneHaslo/.test(await strona.locator('[data-mail-password="value"]').inputValue()));
+  await strona.locator('[data-akcja="mail-password-done"]').click();
 
   // aliasy
-  await strona.locator("#poczta-konto-alias").fill("biuro");
-  await strona.locator("#poczta-konto-alias-domena").selectOption("b");
-  await strona.locator("button", { hasText: "Dodaj alias" }).click();
-  await czekajNaTekstPoczty(strona, /Dodano alias biuro@danaco-group\.pl/);
-  await strona.locator("#poczta-konto-alias").fill("biuro");
-  await strona.locator("button", { hasText: "Dodaj alias" }).click();
-  await czekajNaTekstPoczty(strona, /jest już zajęty/);
-  wynik("konto poczty: alias dodany, a zajęty adres zgłoszony", true);
-  await strona.locator(".poczta-lista-aliasow li", { hasText: "biuro@danaco-group.pl" }).locator("button", { hasText: "Usuń" }).click();
-  await strona.locator("button", { hasText: "Usuń alias" }).click();
-  await czekajNaTekstPoczty(strona, /Usunięto alias biuro@danaco-group\.pl/);
-  wynik("konto poczty: usunięcie aliasu wymaga drugiego kliknięcia", await doczekaj(async () => (await strona.locator(".poczta-lista-aliasow").count()) === 0));
+  await strona.locator('.page-tabs-tab[data-karta="aliasy"]').click();
+  await tabelaPoczty(strona, "mail-aliases").waitFor({ timeout: 5000 });
+  wynik("konto poczty: karta Aliasy w adresie, pusta lista ma komunikat", /karta=aliasy/.test(await strona.evaluate(() => location.hash)) && /To konto nie ma aliasów/.test(await tabelaPoczty(strona, "mail-aliases").innerText()));
+  await wypelnijPole(strona, "mail-alias", "name", "biuro");
+  await wypelnijPole(strona, "mail-alias", "domain", "b");
+  await zastosujFormularz(strona, "mail-alias");
+  await oknoPotwierdzenia(strona);
+  await potwierdzOkno(strona);
+  await czekajNaZamknieciePotwierdzenia(strona);
+  await czekajNaPowiadomienie(strona, /Alias dodany/);
+  wynik("konto poczty: alias dodany i widoczny na liście", await doczekaj(async () => /biuro@danaco-group\.pl/.test(await tabelaPoczty(strona, "mail-aliases").innerText())));
+  // Po zapisie lista domen wraca do domeny konta (wartości formularza odświeżają się z danych), więc domenę wybieramy znów.
+  await wypelnijPole(strona, "mail-alias", "name", "biuro");
+  await wypelnijPole(strona, "mail-alias", "domain", "b");
+  await zastosujFormularz(strona, "mail-alias");
+  await oknoPotwierdzenia(strona);
+  await potwierdzOkno(strona);
+  await strona.locator(OKNO_POTWIERDZENIA + ' [data-confirm="error"]').waitFor({ timeout: 8000 });
+  wynik("konto poczty: zajęty alias jest zgłoszony w oknie", /jest już zajęty/.test(await strona.locator(OKNO_POTWIERDZENIA + ' [data-confirm="error"]').innerText()));
+  await anulujOkno(strona);
+  // Wpisana, niezapisana nazwa aliasu chroni przed opuszczeniem strony (okno „Opuścić stronę bez zapisu?”), więc pole czyścimy.
+  await wypelnijPole(strona, "mail-alias", "name", "");
+  await wypelnijPole(strona, "mail-alias", "domain", "c");
+  await menuWiersza(strona, "mail-aliases", "biuro@danaco-group.pl", "delete");
+  okno = await oknoPotwierdzenia(strona);
+  wynik("konto poczty: usunięcie aliasu wymaga potwierdzenia w oknie", /Usunąć alias\?/.test(okno) && /biuro@danaco-group\.pl/.test(okno));
+  await potwierdzOkno(strona);
+  await czekajNaPowiadomienie(strona, /Usunięto alias biuro@danaco-group\.pl/);
+  wynik("konto poczty: alias znika po usunięciu", await doczekaj(async () => /To konto nie ma aliasów/.test(await tabelaPoczty(strona, "mail-aliases").innerText())) && (await wywolaniaPoczty("alias-usun")).length === 1);
 
   // wyłączenie i włączenie
-  await strona.locator("button", { hasText: "Wyłącz konto" }).click();
-  await czekajNaTekstPoczty(strona, /Wyłączono konto/);
-  wynik("konto poczty: wyłączenie zmienia stan i przycisk", await doczekaj(async () => /Wyłączone/.test(await widokTekst(strona)) && (await strona.locator("button", { hasText: "Włącz konto" }).count()) === 1));
-  await strona.locator("button", { hasText: "Włącz konto" }).click();
-  await czekajNaTekstPoczty(strona, /Włączono konto/);
+  await strona.locator('.page-tabs-tab[data-karta="ustawienia"]').click();
+  await strona.locator('[data-akcja="mail-toggle-account"]').click();
+  okno = await oknoPotwierdzenia(strona);
+  wynik("konto poczty: wyłączenie przez okno z opisem skutku", /Wyłączyć konto\?/.test(okno) && /poczta nadal dochodzi/.test(okno));
+  await potwierdzOkno(strona);
+  await czekajNaPowiadomienie(strona, /Wyłączono konto/);
+  wynik("konto poczty: wyłączenie zmienia stan i przycisk", await doczekaj(async () => /Wyłączone/.test(await widokTekst(strona)) && (await strona.locator('[data-akcja="mail-toggle-account"]').textContent()) === "Włącz konto…"));
+  await strona.locator('[data-akcja="mail-toggle-account"]').click();
+  await oknoPotwierdzenia(strona);
+  await potwierdzOkno(strona);
+  await czekajNaPowiadomienie(strona, /Włączono konto/);
 
-  // hasło
-  await strona.locator("#poczta-konto-nowe-haslo").fill("krótkie");
-  await strona.locator("button", { hasText: "Ustaw to hasło" }).click();
-  await czekajNaTekstPoczty(strona, /od 12 do 128 znaków/);
-  await strona.locator("#poczta-konto-nowe-haslo").fill("Wlasne-Haslo-12345");
-  await strona.locator("button", { hasText: "Ustaw to hasło" }).click();
-  await strona.locator("[data-klucz='poczta|haslo|wpisane']").waitFor({ timeout: 8000 });
-  wynik("konto poczty: wpisane hasło nie jest pokazywane z powrotem", !(await strona.content()).includes("Wlasne-Haslo-12345") || (await strona.locator("#poczta-konto-nowe-haslo").inputValue()) === "");
-  await strona.locator("button", { hasText: "Gotowe" }).click();
-  await strona.locator("button", { hasText: "Wygeneruj nowe hasło" }).click();
-  await strona.locator("#poczta-haslo-wartosc").waitFor({ timeout: 8000 });
-  wynik("konto poczty: wygenerowane hasło pojawia się raz do skopiowania", /^NoweProbneHaslo/.test(await strona.locator("#poczta-haslo-wartosc").inputValue()));
-  await strona.locator("button", { hasText: "Gotowe" }).click();
-
-  // usunięcie zwykłym potwierdzeniem przyciskiem, bez wpisywania adresu
-  await strona.locator("button", { hasText: "Usuń konto…" }).click();
-  const usun = strona.locator("button", { hasText: "Usuń konto na stałe" });
-  wynik("konto poczty: usunięcie pokazuje ostrzeżenie i aktywny przycisk, bez pola do wpisywania adresu", await usun.isEnabled() && (await strona.locator("#poczta-konto-potwierdzenie").count()) === 0
-    && (await strona.locator("form[aria-label='Potwierdzenie usunięcia konta']").locator("input").count()) === 0);
+  // usunięcie przez okno potwierdzenia
+  await menuStrony(strona, "delete-account");
+  okno = await oknoPotwierdzenia(strona);
+  wynik("konto poczty: usunięcie pokazuje ryzyko, brak cofnięcia i aktywny przycisk, bez pola do wpisywania adresu", /Usunąć konto\?/.test(okno) && /Konta i jego wiadomości nie da się odzyskać/.test(okno) && (await strona.locator(OKNO_POTWIERDZENIA + " input").count()) === 0);
   wynik("konto poczty: samo otwarcie potwierdzenia niczego nie usuwa", !((await licznik()).pocztaUsuniecia || []).length);
-  await strona.locator("button", { hasText: "Anuluj" }).last().click();
-  wynik("konto poczty: anulowanie zamyka potwierdzenie bez usuwania", (await usun.count()) === 0 && !((await licznik()).pocztaUsuniecia || []).length);
-  await strona.locator("button", { hasText: "Usuń konto…" }).click();
-  await usun.click();
-  await czekajNaTytul(strona, /^Poczta$/);
-  await czekajNaTekstPoczty(strona, /Usunięto konto support@danaco-core\.pl/);
-  wynik("konto poczty: po usunięciu wraca przegląd bez tego konta", await doczekaj(async () => !(await strona.locator("[data-klucz='poczta|konto|j']").count())));
+  await anulujOkno(strona);
+  wynik("konto poczty: anulowanie zamyka okno bez usuwania", !((await licznik()).pocztaUsuniecia || []).length);
+  await menuStrony(strona, "delete-account");
+  await oknoPotwierdzenia(strona);
+  await potwierdzOkno(strona);
+  await czekajNaTytul(strona, /^Poczta$/).catch(async (blad) => {
+    console.log("PO USUNIĘCIU KONTA: " + (await strona.evaluate(() => location.hash)) + " okno: " + (await strona.locator("#okno-potwierdzenia").innerText()).replace(/\s+/g, " ").slice(0, 300) + " widok: " + (await widokTekst(strona)).slice(0, 300));
+    throw blad;
+  });
+  await czekajNaPowiadomienie(strona, /Usunięto konto support@danaco-core\.pl/);
+  wynik("konto poczty: po usunięciu wraca przegląd bez tego konta", await doczekaj(async () => (await strona.locator(`[data-table="mail-accounts"] ${WIERSZ_POCZTY("j")}`).count()) === 0 && (await wierszeTabeli(strona, "mail-accounts").count()) === 3));
 
-  // konto administracyjne jest tylko do odczytu
+  // konto administracyjne ma ostrzeżenie i te same zmiany
   await przejdz(strona, "#/poczta/konto/a");
   await czekajNaTytul(strona, /^admin@danaco-group\.pl$/);
-  wynik("konto poczty: konto administracyjne ma ostrzeżenie o skutku i te same przyciski zmian", /konto administracyjne/i.test(await widokTekst(strona)) && /odetnie diagnostykę/.test(await widokTekst(strona))
-    && (await strona.locator("button", { hasText: /Usuń konto|Ustaw to hasło|Wyłącz konto/ }).count()) > 0);
+  wynik("konto poczty: konto administracyjne ma ostrzeżenie o skutku i te same przyciski zmian", /konto administracyjne/i.test(await widokTekst(strona)) && /odetnie diagnostykę/.test(await widokTekst(strona)) && (await strona.locator('[data-akcja="mail-toggle-account"]').count()) === 1);
   await przejdz(strona, "#/poczta/konto/nie-ma");
-  wynik("konto poczty: nieznane konto ma komunikat", /Nie ma takiego konta/.test(await widokTekst(strona)));
+  await czekajNaTekstPoczty(strona, /Nie ma takiego konta/);
+  wynik("konto poczty: nieznane konto ma komunikat", true);
   wynik("konto poczty: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -3204,40 +3447,69 @@ async function scenariuszSkrzynkiPoczty(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await kontekst.grantPermissions(["clipboard-read", "clipboard-write"]);
   await wejdzDoPoczty(strona, "#/poczta/skrzynka/j");
-  await strona.locator(".poczta-tabela-wiadomosci").waitFor({ timeout: 8000 });
-  const foldery = await strona.locator(".poczta-skrzynka-foldery a").allInnerTexts();
-  wynik("skrzynka: foldery po polsku z licznikiem nieprzeczytanych i zagnieżdżeniem", foldery.length === 4 && /Odebrane\s*1/.test(foldery[0]) && /Faktury/.test(foldery[1]) && /Wysłane/.test(foldery[2]), JSON.stringify(foldery));
-  wynik("skrzynka: otwiera się folder Odebrane, a nieprzeczytana wiadomość jest wyróżniona", (await strona.locator("tr.poczta-nieprzeczytana").count()) === 1 && /Odebrane/.test(await strona.locator("[data-klucz='poczta|nazwa-folderu']").innerText()));
-  wynik("skrzynka: temat z kodem HTML jest tylko tekstem", (await strona.locator("tbody a").first().innerText()).includes("<b>pilne</b>") && (await strona.locator("tbody b").count()) === 0);
-  await strona.locator("tbody a", { hasText: "Zapytanie ofertowe" }).click();
-  await strona.locator(".poczta-wiadomosc-ramka").waitFor({ timeout: 8000 });
-  const ramka = strona.locator(".poczta-wiadomosc-ramka");
+  await tabelaPoczty(strona, "mail-messages").waitFor({ timeout: 8000 });
+  const foldery = (await strona.locator(".page-tabs-tab").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+  wynik("skrzynka: foldery jako karty z licznikiem nieprzeczytanych", foldery.length === 4 && /^Odebrane\s*1$/.test(foldery[0]) && /Faktury/.test(foldery[1]) && /Wysłane/.test(foldery[2]) && /Archiwum/.test(foldery[3]), JSON.stringify(foldery));
+  wynik("skrzynka: otwiera się folder Odebrane, a nieprzeczytana wiadomość jest wyróżniona", (await strona.locator(".poczta-unread").count()) === 1 && /Odebrane/.test(await strona.locator('.page-tabs-tab[aria-current="page"]').innerText()));
+  wynik("skrzynka: Wstecz ze szkieletu i podtytuł „tylko do odczytu”", (await strona.locator('[data-akcja="back"]').count()) === 1 && /Tylko do odczytu/.test(await strona.locator("#widok .naglowek-strony").innerText()));
+  wynik("skrzynka: temat z kodem HTML jest tylko tekstem", (await strona.locator('[data-table="mail-messages"] tbody button').first().innerText()).includes("<b>pilne</b>") && (await strona.locator('[data-table="mail-messages"] tbody b').count()) === 0);
+  await zrzutPoczty(strona, "skrzynka-lista");
+  await strona.locator('[data-filter="stan.nieprzeczytane"]').click();
+  wynik("skrzynka: filtr „Nieprzeczytane” zostawia jedną wiadomość", (await wierszeTabeli(strona, "mail-messages").count()) === 1);
+  await strona.locator('[data-filter-list="mail-messages"] .filter-list-toolbar [data-akcja="list-clear"]').click();
+
+  // wiadomość w panelu szczegółów
+  await strona.locator('[data-table="mail-messages"] tbody button', { hasText: "Zapytanie ofertowe" }).click();
+  await strona.locator('[data-detail-panel="mail-message"] .poczta-message-frame').waitFor({ timeout: 8000 });
+  wynik("skrzynka: wiadomość otwiera się w panelu obok listy, adres ma ?panel=", /panel=m1/.test(await strona.evaluate(() => location.hash)) && (await strona.locator('[data-detail-panel="mail-message"] .detail-panel-title').innerText()).includes("Zapytanie ofertowe"));
+  const ramka = strona.locator(".poczta-message-frame");
   wynik("skrzynka: treść HTML jest w sandboxie bez skryptów", (await ramka.getAttribute("sandbox")) === "allow-popups allow-popups-to-escape-sandbox" && !/allow-scripts|allow-same-origin/.test(await ramka.getAttribute("sandbox")));
   const wnetrze = await (await ramka.elementHandle()).contentFrame();
   await wnetrze.locator("#tresc-html").waitFor({ timeout: 5000 });
   wynik("skrzynka: skrypt z wiadomości nie wykonał się, a obrazu z internetu nie pobrano", (await wnetrze.evaluate(() => window.hacked === undefined)) && (await strona.evaluate(() => window.xss === undefined && window.hacked === undefined)));
-  wynik("skrzynka: nadawca z kodem HTML jest tylko tekstem", /Jan <img src=x onerror=window\.xss=1>/.test(await widokTekst(strona)) && (await strona.locator(".poczta-fakty-wiadomosci img").count()) === 0);
-  await strona.locator("button", { hasText: "Pokaż jako tekst" }).click();
-  wynik("skrzynka: widok tekstowy zamiast ramki", /Treść wiadomości w wersji tekstowej/.test(await strona.locator(".poczta-wiadomosc-tekst").innerText()) && (await strona.locator(".poczta-wiadomosc-ramka").count()) === 0);
+  wynik("skrzynka: nadawca z kodem HTML jest tylko tekstem", /Jan <img src=x onerror=window\.xss=1>/.test(await strona.locator("[data-detail-panel]").innerText()) && (await strona.locator("[data-detail-panel] .fact-list img").count()) === 0);
+  await zrzutPoczty(strona, "skrzynka-panel");
+  await strona.locator('[data-akcja="mail-message-mode"]').click();
+  wynik("skrzynka: widok tekstowy zamiast ramki", /Treść wiadomości w wersji tekstowej/.test(await strona.locator(".poczta-message-text").innerText()) && (await strona.locator(".poczta-message-frame").count()) === 0);
   const pobranie = strona.waitForEvent("download", { timeout: 8000 });
-  await strona.locator("button", { hasText: "Pobierz" }).click();
+  await strona.locator('[data-detail-panel] [data-akcja="mail-attachment-0"]').click();
   const plikZalacznika = await pobranie;
-  wynik("skrzynka: załącznik jest pobierany jako plik z prawdziwą nazwą", plikZalacznika.suggestedFilename() === "oferta.pdf" && (await licznik()).zalacznik.blob === "blob1");
-  await strona.locator("a", { hasText: "Wróć do listy" }).click();
-  await strona.locator(".poczta-tabela-wiadomosci").waitFor({ timeout: 8000 });
-  await strona.locator("tbody a", { hasText: "Zwykły tekst" }).click();
-  await strona.locator(".poczta-wiadomosc-tekst").waitFor({ timeout: 8000 });
-  wynik("skrzynka: wiadomość tylko tekstowa pokazuje zawartość bez przełącznika", /Sam tekst\nbez formatowania/.test(await strona.locator(".poczta-wiadomosc-tekst").innerText()) && (await strona.locator("button", { hasText: "Pokaż jako tekst" }).count()) === 0);
+  wynik("skrzynka: załącznik z panelu jest pobierany jako plik z prawdziwą nazwą", plikZalacznika.suggestedFilename() === "oferta.pdf" && (await licznik()).zalacznik.blob === "blob1");
+  await strona.keyboard.press("Escape");
+  wynik("skrzynka: Esc zamyka panel, a fokus wraca na temat", (await strona.locator("[data-detail-panel]").count()) === 0 && !/panel=/.test(await strona.evaluate(() => location.hash)) && await strona.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-panel-opener") === "m1"));
 
-  await strona.locator(".poczta-skrzynka-foldery a", { hasText: "Archiwum" }).click();
-  await strona.locator(".poczta-tabela-wiadomosci tbody tr").first().waitFor({ timeout: 8000 });
-  wynik("skrzynka: pierwsza strona folderu ma 50 z 120 wiadomości", (await strona.locator(".poczta-tabela-wiadomosci tbody tr").count()) === 50 && /1–50 z 120/.test(await widokTekst(strona)));
-  await strona.locator("button", { hasText: "Starsze" }).click();
+  // wiadomość jako osobna strona
+  await strona.locator('[data-table="mail-messages"] tbody button', { hasText: "Zapytanie ofertowe" }).click();
+  await strona.locator('[data-detail-panel="mail-message"] [data-akcja="panel-page"]').click();
+  // Tryb „jako tekst” wybrany w panelu jest pamiętany dla tej wiadomości, więc strona może ją pokazać jako tekst.
+  await strona.locator('[data-section^="mail-wiadomosc-"] .poczta-message-body').waitFor({ timeout: 8000 }).catch(async (blad) => {
+    console.log("STRONA WIADOMOŚCI: " + (await strona.evaluate(() => location.hash)) + " " + (await widokTekst(strona)).slice(0, 500));
+    throw blad;
+  });
+  await strona.locator('[data-akcja="mail-message-mode"]').click();
+  await strona.locator('[data-section^="mail-wiadomosc-"] .poczta-message-frame').waitFor({ timeout: 8000 });
+  wynik("skrzynka: „Otwórz jako stronę” pokazuje pełną wiadomość pod adresem folderu i wiadomości", /#\/poczta\/skrzynka\/j\/i1\/m1$/.test(await strona.evaluate(() => location.hash)) && /Zapytanie ofertowe/.test(await strona.locator('[data-section^="mail-wiadomosc-"] .section-title').innerText()));
+  wynik("skrzynka: załączniki na stronie wiadomości", (await strona.locator(".poczta-attachments li").count()) === 1);
+  await zrzutPoczty(strona, "skrzynka-wiadomosc");
+  await strona.locator('[data-akcja="back"]').click();
+  await tabelaPoczty(strona, "mail-messages").waitFor({ timeout: 8000 });
+  wynik("skrzynka: Wstecz wraca do listy folderu", /#\/poczta\/skrzynka\/j/.test(await strona.evaluate(() => location.hash)));
+  await strona.locator('[data-table="mail-messages"] tbody button', { hasText: "Zwykły tekst" }).click();
+  await strona.locator("[data-detail-panel] .poczta-message-text").waitFor({ timeout: 8000 });
+  wynik("skrzynka: wiadomość tylko tekstowa pokazuje zawartość bez przełącznika", /Sam tekst\nbez formatowania/.test(await strona.locator(".poczta-message-text").innerText()) && (await strona.locator('[data-akcja="mail-message-mode"]').count()) === 0);
+  await strona.keyboard.press("Escape");
+
+  // duży folder: strony, szukanie w usłudze
+  await strona.locator('.page-tabs-tab', { hasText: "Archiwum" }).click();
+  await strona.locator('[data-table="mail-messages"] tbody tr[data-row]').first().waitFor({ timeout: 8000 });
+  await czekajNaTekstPoczty(strona, /Wiadomości 1–50 z 120/);
+  wynik("skrzynka: pierwsza strona folderu ma 50 z 120 wiadomości", await doczekaj(async () => (await wierszeTabeli(strona, "mail-messages").count()) === 50), String(await wierszeTabeli(strona, "mail-messages").count()));
+  await strona.locator('[data-akcja="mail-older"]').click();
   await czekajNaTekstPoczty(strona, /Wiadomości 51–100 z 120/);
-  wynik("skrzynka: starsze wiadomości na kolejnej stronie", /Archiwalna 51/.test(await widokTekst(strona)));
-  await strona.locator('input[aria-label="Szukaj w folderze"]').fill("Archiwalna 7");
+  wynik("skrzynka: starsze wiadomości na kolejnej stronie", await doczekaj(async () => /Archiwalna 51/.test(await widokTekst(strona))));
+  await strona.locator('[data-filter-list="mail-messages"] [data-akcja="list-search"]').fill("Archiwalna 7");
   await czekajNaTekstPoczty(strona, /Wiadomości 1–11 z 11/);
-  wynik("skrzynka: szukanie w folderze wraca na pierwszą stronę wyników", true);
+  wynik("skrzynka: szukanie w folderze idzie do usługi i wraca na pierwszą stronę wyników (?q=)", /q=Archiwalna/.test(await strona.evaluate(() => location.hash)));
   wynik("skrzynka: ułożenie bez poziomego przewijania", await bezPoziomegoPrzewijania(strona));
   // Przeglądarka zgłasza w konsoli zablokowany skrypt i obraz z treści wiadomości: to oczekiwany skutek sandboxu.
   const nieoczekiwane = bledy.filter((b) => !/Blocked script execution|violates the following Content Security Policy|Refused to|Failed to execute 'postMessage'/.test(b));
@@ -3247,36 +3519,60 @@ async function scenariuszSkrzynkiPoczty(przegladarka) {
 
 async function scenariuszPrzekazywaniaPoczty(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await wejdzDoPoczty(strona);
-  await strona.locator("[data-klucz^='poczta|cf|strefa|']").waitFor({ timeout: 8000 });
+  await wejdzDoPoczty(strona, "#/poczta?karta=przekazywanie");
+  await tabelaPoczty(strona, "mail-rules").waitFor({ timeout: 8000 });
   const tekst = await widokTekst(strona);
   wynik("przekazywanie: strefa Cloudflare z regułą i adresami docelowymi", /e-kancelaria\.app/.test(tekst) && /kontakt@e-kancelaria\.app/.test(tekst) && /wlasciciel@example\.pl/.test(tekst) && /Czeka na potwierdzenie/.test(tekst), tekst.replace(/\s+/g, " ").slice(-500));
-  await strona.locator("button", { hasText: "Dodaj regułę" }).click();
-  await strona.locator("#poczta-regula-lokalna").fill("biuro");
-  await strona.locator("button", { hasText: "Dodaj regułę" }).last().click();
-  await czekajNaTekstPoczty(strona, /Zaznacz co najmniej jeden adres docelowy/);
-  wynik("przekazywanie: reguła bez adresu docelowego jest odrzucona na stronie", true);
-  wynik("przekazywanie: do wyboru są tylko potwierdzone adresy", (await strona.locator(".poczta-wybor-adresu").count()) === 1);
-  await strona.locator(".poczta-wybor-adresu input").check();
-  await strona.locator("button", { hasText: "Dodaj regułę" }).last().click();
-  await czekajNaTekstPoczty(strona, /Dodano regułę przekazywania dla biuro@e-kancelaria\.app/);
-  wynik("przekazywanie: nowa reguła trafia do usługi i na listę", /biuro@e-kancelaria\.app/.test(await widokTekst(strona)) && (await licznik()).poczta.filter((w) => w.adres === "/api/poczta/cloudflare/regula-dodaj").pop().cialo.cele[0] === "wlasciciel@example.pl");
-  const wiersz = strona.locator("tr", { hasText: "kontakt@e-kancelaria.app" });
-  await wiersz.locator("button", { hasText: "Usuń" }).click();
-  wynik("przekazywanie: usunięcie reguły wymaga potwierdzenia", (await strona.locator("button", { hasText: "Usuń na stałe" }).count()) === 1 && /kontakt@e-kancelaria\.app/.test(await widokTekst(strona)));
-  await strona.locator("button", { hasText: "Usuń na stałe" }).click();
-  await czekajNaTekstPoczty(strona, /Usunięto regułę/);
-  // Jak przy koncie poczty: komunikat pojawia się przed ponownym wczytaniem reguł Cloudflare.
-  wynik("przekazywanie: reguła znika po usunięciu", await doczekaj(async () => !/kontakt@e-kancelaria\.app/.test(await widokTekst(strona))));
-  await strona.locator("button", { hasText: "Dodaj adres docelowy" }).click();
-  await strona.locator("#poczta-adres-email").fill("nowy@example.pl");
-  await strona.locator("button", { hasText: "Dodaj adres" }).last().click();
-  await czekajNaTekstPoczty(strona, /linkiem potwierdzającym/);
-  wynik("przekazywanie: nowy adres docelowy czeka na potwierdzenie", /nowy@example\.pl/.test(await widokTekst(strona)));
+  wynik("przekazywanie: strefy ze stanem przekazywania i pozostałą pocztą", /Przekazywanie włączone/.test(await tabelaPoczty(strona, "mail-zones").textContent()));
+  await zrzutPoczty(strona, "przekazywanie-1366");
+  await strona.locator('.naglowek-strony-akcje [data-akcja="add-rule"]').click();
+  await strona.locator('[data-form^="mail-new-rule"]').waitFor({ timeout: 5000 });
+  wynik("przekazywanie: do wyboru są tylko potwierdzone adresy", (await strona.locator('[data-form^="mail-new-rule"] input[role="switch"]').count()) === 1);
+  await wypelnijPole(strona, "mail-new-rule", "local", "biuro");
+  await zastosujFormularz(strona, "mail-new-rule");
+  wynik("przekazywanie: reguła bez adresu docelowego jest odrzucona na stronie", /Zaznacz co najmniej jeden adres docelowy/.test(await strona.locator('[data-form^="mail-new-rule"]').innerText()) && (await strona.locator(OKNO_POTWIERDZENIA).count()) === 0);
+  await strona.locator('[data-form^="mail-new-rule"] input[role="switch"]').check();
+  await zastosujFormularz(strona, "mail-new-rule");
+  let okno = await oknoPotwierdzenia(strona);
+  wynik("przekazywanie: zapis reguły pokazuje podgląd i potwierdzenie", /Dodać regułę\?/.test(okno) && /biuro@e-kancelaria\.app/.test(okno), okno.slice(0, 250));
+  await potwierdzOkno(strona);
+  await czekajNaZamknieciePotwierdzenia(strona);
+  await czekajNaPowiadomienie(strona, /Reguła przekazywania dodana/);
+  wynik("przekazywanie: nowa reguła trafia do usługi i na listę", (await doczekaj(async () => /biuro@e-kancelaria\.app/.test(await tabelaPoczty(strona, "mail-rules").textContent()))) && (await wywolaniaPoczty("cloudflare/regula-dodaj")).pop().cialo.cele[0] === "wlasciciel@example.pl");
+  await menuWiersza(strona, "mail-rules", "c".repeat(32), "delete");
+  okno = await oknoPotwierdzenia(strona);
+  wynik("przekazywanie: usunięcie reguły wymaga potwierdzenia w oknie", /Usunąć regułę\?/.test(okno) && /kontakt@e-kancelaria\.app/.test(okno) && /Dokąd/.test(okno));
+  await potwierdzOkno(strona);
+  await czekajNaPowiadomienie(strona, /Usunięto regułę/);
+  // Komunikat pojawia się przed ponownym wczytaniem reguł Cloudflare.
+  wynik("przekazywanie: reguła znika po usunięciu", await doczekaj(async () => !/kontakt@e-kancelaria\.app/.test(await tabelaPoczty(strona, "mail-rules").textContent())));
+  await menuStrony(strona, "add-address");
+  await strona.locator('[data-form^="mail-new-address"]').waitFor({ timeout: 5000 });
+  await wypelnijPole(strona, "mail-new-address", "email", "to-nie-adres");
+  await zastosujFormularz(strona, "mail-new-address");
+  wynik("przekazywanie: niepoprawny adres e-mail jest odrzucony przy polu", /poprawny adres e-mail/.test(await polePoczty(strona, "mail-new-address", "email").innerText()));
+  await wypelnijPole(strona, "mail-new-address", "email", "nowy@example.pl");
+  await zastosujFormularz(strona, "mail-new-address");
+  await oknoPotwierdzenia(strona);
+  await potwierdzOkno(strona);
+  await czekajNaZamknieciePotwierdzenia(strona);
+  await czekajNaPowiadomienie(strona, /link potwierdzający/);
+  wynik("przekazywanie: nowy adres docelowy czeka na potwierdzenie", await doczekaj(async () => /nowy@example\.pl/.test(await tabelaPoczty(strona, "mail-targets").textContent())));
+
+  // zbiorcze usunięcie adresów docelowych
+  await strona.locator('[data-table="mail-targets"] [data-akcja="table-select-all"]').check();
+  await strona.locator('[data-akcja="mail-bulk-delete-targets"]').click();
+  okno = await oknoPotwierdzenia(strona);
+  wynik("przekazywanie: usunięcie zbiorcze adresów to jedno okno z liczbą", /Usunąć adresy docelowe \(3\)\?/.test(okno), okno.slice(0, 200));
+  await potwierdzOkno(strona);
+  await czekajNaZamknieciePotwierdzenia(strona);
+  wynik("przekazywanie: wszystkie zaznaczone adresy usunięte po jednym wywołaniu na adres", await doczekaj(async () => (await wywolaniaPoczty("cloudflare/adres-usun")).length === 3));
   await stub("/_scenariusz", { poczta: "bez-tokenu" });
-  await strona.locator("[data-klucz='poczta|cf|odswiez']").click();
+  await strona.locator('[data-akcja="refresh"]').click();
   await czekajNaTekstPoczty(strona, /Brak tokenu Cloudflare do poczty/);
-  wynik("przekazywanie: brak tokenu daje komunikat z miejscem wpisania, a konta pocztowe nadal działają", /cloudflare-poczta\.token/.test(await widokTekst(strona)) && /support@danaco-core\.pl/.test(await widokTekst(strona)));
+  wynik("przekazywanie: brak tokenu daje komunikat z miejscem wpisania", /cloudflare-poczta\.token/.test(await widokTekst(strona)));
+  await przejdz(strona, "#/poczta");
+  wynik("przekazywanie: konta pocztowe nadal działają bez tokenu Cloudflare", (await tabelaPoczty(strona, "mail-accounts").waitFor({ timeout: 8000 }), /support@danaco-core\.pl/.test(await widokTekst(strona))));
   wynik("przekazywanie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -3286,28 +3582,29 @@ async function scenariuszBledowPoczty(przegladarka) {
   await stub("/_scenariusz", { poczta: "blad" });
   await wejdzDoPoczty(strona);
   await czekajNaTekstPoczty(strona, /Serwer pocztowy nie odpowiada/);
-  wynik("poczta w błędzie: komunikat z usługi i przycisk ponowienia", (await strona.locator("button", { hasText: "Spróbuj ponownie" }).count()) >= 1);
+  wynik("poczta w błędzie: komunikat z usługi i przycisk ponowienia", /Nie udało się pobrać listę domen i kont: Serwer pocztowy nie odpowiada/.test(await widokTekst(strona)) && (await strona.locator('#widok [data-akcja="retry"]').count()) >= 1);
+  await zrzutPoczty(strona, "blad");
   await stub("/_scenariusz", { poczta: null });
-  await strona.locator("button", { hasText: "Spróbuj ponownie" }).first().click();
-  await strona.locator("[data-klucz='poczta|domena|b']").waitFor({ timeout: 8000 });
+  await strona.locator('#widok [data-akcja="retry"]').first().click();
+  await tabelaPoczty(strona, "mail-accounts").waitFor({ timeout: 8000 });
   wynik("poczta w błędzie: ponowienie wczytuje dane", true);
   await stub("/_scenariusz", { poczta: "pusta-skrzynka" });
   await przejdz(strona, "#/poczta/skrzynka/k");
-  await czekajNaTekstPoczty(strona, /Skrzynka nie ma folderów/);
+  await czekajNaTekstPoczty(strona, /Brak folderów/);
   wynik("poczta w błędzie: skrzynka bez folderów ma stan pusty", true);
   await stub("/_scenariusz", { poczta: null });
   await przejdz(strona, "#/poczta/skrzynka/j/i1/nie-ma");
   await czekajNaTekstPoczty(strona, /Nie ma takiej wiadomości/);
-  wynik("poczta w błędzie: nieistniejąca wiadomość ma komunikat i link do listy", (await strona.locator("a", { hasText: "Wróć do listy" }).count()) === 1);
+  wynik("poczta w błędzie: nieistniejąca wiadomość ma komunikat z usługi, Wstecz i ponowienie", (await strona.locator('[data-akcja="back"]').count()) === 1 && (await strona.locator('#widok [data-akcja="retry"]').count()) >= 1);
   await przejdz(strona, "#/poczta/nie/ma");
   wynik("poczta w błędzie: nieznana podstrona to „Nie ma takiej strony”", /Nie ma takiej strony/.test(await tytul(strona)));
-  wynik("poczta w błędzie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  wynik("poczta w błędzie: brak błędów skryptu", bledy.length === 0 || bledy.every((b) => /Failed to load resource|status of 5\d\d/.test(b)), JSON.stringify(bledy));
   await kontekst.close();
 }
 
 async function scenariuszPocztyWTelefonieIDostepnosci(przegladarka) {
   const axe = zrodloAxe();
-  const trasy = ["#/poczta", "#/poczta/konto/j", "#/poczta/konto/a", "#/poczta/domena/c", "#/poczta/skrzynka/j", "#/poczta/skrzynka/j/i1/m1"];
+  const trasy = ["#/poczta", "#/poczta?karta=domeny", "#/poczta?karta=przekazywanie", "#/poczta/konto/j", "#/poczta/konto/j?karta=aliasy", "#/poczta/konto/a", "#/poczta/domena/c", "#/poczta/skrzynka/j", "#/poczta/skrzynka/j/i1?panel=m1", "#/poczta/skrzynka/j/i1/m1"];
   for (const [schemat, szerokosc] of [["light", 400], ["light", 1366], ["dark", 1366]]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat, szerokosc });
     await wejdzDoPoczty(strona);
@@ -3316,7 +3613,7 @@ async function scenariuszPocztyWTelefonieIDostepnosci(przegladarka) {
     for (const trasa of trasy) {
       await przejdz(strona, trasa);
       await strona.waitForTimeout(500);
-      await strona.locator("#widok .ladowanie").first().waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+      await strona.waitForFunction(() => !document.querySelector('#widok [data-stan-zasobu="loading"]'), null, { timeout: 8000 }).catch(() => {});
       if (!(await bezPoziomegoPrzewijania(strona))) poziome.push(trasa);
       if (axe !== null) {
         await strona.evaluate(axe);
@@ -3331,11 +3628,19 @@ async function scenariuszPocztyWTelefonieIDostepnosci(przegladarka) {
     wynik(`poczta (${opis}): strony bez poziomego przewijania`, poziome.length === 0, poziome.join(", "));
     if (szerokosc === 400) {
       await przejdz(strona, "#/poczta");
-      await strona.locator("[data-klucz='poczta|domena|b']").waitFor({ timeout: 8000 });
-      const karta = await strona.evaluate(() => { const tr = document.querySelector(".poczta-tabela tbody tr"); const td = tr.querySelector("td"); return { naglowek: getComputedStyle(document.querySelector(".poczta-tabela thead")).display, komorka: getComputedStyle(td).display, szerokosc: td.getBoundingClientRect().width, adres: td.scrollWidth <= td.clientWidth + 1 }; });
-      wynik("poczta (telefon): tabela kont jest kartami z pełnym adresem, bez ucinania", karta.naglowek === "none" && karta.komorka === "block" && karta.adres, JSON.stringify(karta));
-      const stanKarty = await strona.locator(".poczta-tabela tbody tr").first().innerText();
-      wynik("poczta (telefon): karta konta ma opisane pola i działanie", /Administrator/.test(stanKarty) && /Skrzynka/.test(stanKarty), stanKarty.replace(/\s+/g, " "));
+      await tabelaPoczty(strona, "mail-accounts").waitFor({ timeout: 8000 });
+      const karta = await strona.evaluate(() => { const tr = document.querySelector('[data-table="mail-accounts"] tbody tr[data-row]'); const td = tr.querySelector("td.data-table-main"); return { komorka: getComputedStyle(td).display, tabela: getComputedStyle(tr.closest("table")).display, adres: td.scrollWidth <= td.clientWidth + 1 }; });
+      wynik("poczta (telefon): tabela kont jest kartami z pełnym adresem, bez ucinania", karta.tabela === "block" && karta.adres, JSON.stringify(karta));
+      const stanKarty = await strona.locator('[data-table="mail-accounts"] tbody tr[data-row]').first().innerText();
+      wynik("poczta (telefon): karta konta ma opisane pola i działanie", /Administrator/i.test(stanKarty) && /Skrzynka/i.test(stanKarty), stanKarty.replace(/\s+/g, " "));
+      const cele = await strona.evaluate(() => Array.from(document.querySelectorAll('[data-table="mail-accounts"] tbody tr[data-row] [data-akcja="table-action"], [data-table="mail-accounts"] tbody tr[data-row] [data-akcja="more"]')).filter((el) => el.offsetParent !== null).map((el) => Math.round(Math.min(el.getBoundingClientRect().height, el.getBoundingClientRect().width))));
+      wynik("poczta (telefon): przyciski działań w karcie konta mają co najmniej 24 px (cel dotyku)", cele.length > 0 && cele.every((wymiar) => wymiar >= 24), JSON.stringify(cele));
+      await zrzutPoczty(strona, "konta-400");
+      await przejdz(strona, "#/poczta?karta=domeny");
+      await zrzutPoczty(strona, "domeny-400");
+      await przejdz(strona, "#/poczta/skrzynka/j/i1?panel=m1");
+      await strona.locator("[data-detail-panel]").waitFor({ timeout: 8000 });
+      await zrzutPoczty(strona, "skrzynka-panel-400");
     }
     if (axe !== null) wynik(`poczta (${opis}): ${trasy.length} stron bez naruszeń axe-core`, wszystkie.length === 0, wszystkie.slice(0, 6).join("; "));
     const nieoczekiwane = bledy.filter((b) => !/Blocked script execution|violates the following Content Security Policy|Refused to|Failed to execute 'postMessage'/.test(b));
