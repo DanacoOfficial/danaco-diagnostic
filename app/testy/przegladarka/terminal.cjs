@@ -12,6 +12,9 @@ const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR
 const KOD_BRAK_PRZEGLADARKI = 3;
 const ZRZUTY = process.env.DANACO_ZRZUTY || katalog;
 const SERWER = "danaco-nexus";
+const STAN = '[data-terminal="state"]';
+const OKNO = "#okno-potwierdzenia";
+const AKCJE = ".naglowek-strony-akcje";
 const ADRES_TERMINALA = `#/serwer/${SERWER}/terminal`;
 let nieudane = 0;
 
@@ -76,13 +79,13 @@ const czekajNaEkran = async (strona, wzorzec, limit) => {
 const ETYKIETY_STANOW = { dziala: /Połączono/, wznawianie: /Wznawiam/, zamkniety: /Zamknięty/, blad: /Nie otwarto/, laczenie: /Łączę/ };
 const czekajNaStan = async (strona, stan, limit) => {
   try {
-    await strona.waitForFunction(([x, w]) => { const el = document.querySelector(".terminal-stan .plakietka"); return !!el && new RegExp(w).test(el.textContent); }, [stan, ETYKIETY_STANOW[stan].source], { timeout: limit || 10000 });
+    await strona.waitForFunction(([x, w]) => { const el = document.querySelector('[data-terminal="state"] .plakietka'); return !!el && new RegExp(w).test(el.textContent); }, [stan, ETYKIETY_STANOW[stan].source], { timeout: limit || 10000 });
   } catch (blad) {
-    throw new Error(`terminal nie przeszedł w stan „${stan}”; plakietka: ${JSON.stringify(await strona.locator(".terminal-stan").innerText().catch(() => null))}`);
+    throw new Error(`terminal nie przeszedł w stan „${stan}”; plakietka: ${JSON.stringify(await strona.locator(STAN).innerText().catch(() => null))}`);
   }
 };
 const identyfikatory = async () => (await licznik()).terminal.wyjscie.map((w) => w.id);
-const tekstPlakietki = (strona) => strona.locator(".terminal-stan .plakietka").innerText();
+const tekstPlakietki = (strona) => strona.locator(STAN + " .plakietka").innerText();
 // Chromium nie zachowuje pewnie sessionStorage stron file:// przy przeładowaniu, więc pamięć karty przechodzi przez window.name (jak w scenariusze.cjs).
 const PREFIKS_PAMIECI_KARTY = "danaco-test-pamiec-karty:";
 const stronyZOdtwarzaniemPamieci = new WeakSet();
@@ -106,6 +109,20 @@ const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.s
 async function kliknijTerminal(strona) {
   await strona.locator('[data-akcja="more"]').click();
   await strona.locator(`a[href="${ADRES_TERMINALA}"]`).click();
+}
+
+/* Akcje terminala stoją w szkielecie strony: główna („Kopiuj” albo „Nowy terminal”) i „Więcej ▾” (wklejanie, zamknięcie). */
+async function zMenuStrony(strona, akcja) {
+  await strona.locator(AKCJE + ' [data-akcja="more"]').click();
+  await strona.locator(AKCJE + ' .action-menu-item[data-akcja="' + akcja + '"]').click();
+}
+const kopiuj = (strona) => strona.locator(AKCJE + ' [data-akcja="terminal-copy"]').click();
+const wklej = (strona) => zMenuStrony(strona, "terminal-paste");
+// Zamknięcie terminala wymaga okna potwierdzenia (klocek confirm).
+async function zamknijTerminal(strona) {
+  await zMenuStrony(strona, "terminal-close");
+  await strona.locator(OKNO + "[open]").waitFor({ timeout: 5000 });
+  await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
 }
 
 async function wejdzDoTerminala(przegladarka, opcje = {}) {
@@ -190,6 +207,12 @@ async function scenariuszPracy(przegladarka) {
   await czekajNaEkran(strona, /^wiersz 1$/m);
   wynik("przewijanie: Shift+PageUp przewija historię terminala do pierwszego wiersza wyniku", true);
 
+  wynik("szkielet: akcja główna „Kopiuj” jest aktywna po połączeniu", await strona.locator(AKCJE + ' [data-akcja="terminal-copy"]').isEnabled());
+  await strona.locator(AKCJE + ' [data-akcja="more"]').click();
+  const pozycje = await strona.locator(AKCJE + " .action-menu-item").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
+  wynik("szkielet: „Więcej ▾” ma Wklej i Zamknij terminal", pozycje.includes("terminal-paste") && pozycje.includes("terminal-close"), pozycje.join(","));
+  await strona.keyboard.press("Escape");
+
   wynik("konsola: bez naruszeń polityki treści", naruszeniaCsp.length === 0, naruszeniaCsp.join(" | "));
   wynik("konsola: bez błędów strony", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
@@ -244,7 +267,7 @@ async function scenariuszSamouczka(przegladarka) {
   wynik("samouczek: polecenia zmieniające stan mają znacznik", (await strona.locator(".samouczek-znacznik").count()) > 5);
   wynik("samouczek: etykiety bez długich opisów", (await strona.locator(".samouczek-etykieta").allInnerTexts()).every((e) => e.length < 90));
 
-  await strona.locator("button", { hasText: "Zamknij terminal" }).click();
+  await zamknijTerminal(strona);
   await czekajNaStan(strona, "zamkniety");
   wynik("samouczek: po zamknięciu terminala przyciski są nieaktywne", await strona.evaluate(() => Array.from(document.querySelectorAll(".samouczek-polecenie")).every((b) => b.disabled)));
   wynik("konsola: bez naruszeń polityki treści i błędów", naruszeniaCsp.length === 0 && bledy.length === 0, naruszeniaCsp.concat(bledy).join(" | "));
@@ -259,16 +282,16 @@ async function scenariuszSchowka(przegladarka) {
   await strona.keyboard.type("echo schowek-probny");
   await strona.keyboard.press("Enter");
   await czekajNaEkran(strona, /\nschowek-probny\s*\n\$/);
-  await strona.locator("button", { hasText: /^Kopiuj$/ }).click();
+  await kopiuj(strona);
   await strona.locator(".powiadomienie-blad").first().waitFor({ timeout: 4000 });
   wynik("kopiowanie: bez zaznaczenia strona mówi, co zrobić", /Zaznacz tekst/.test(await strona.locator(".powiadomienie-blad").first().innerText()));
   const ramka = await strona.locator("#terminal-gospodarz").boundingBox();
   await strona.mouse.click(ramka.x + 80, ramka.y + 12, { clickCount: 3 });
-  await strona.locator("button", { hasText: /^Kopiuj$/ }).click();
+  await kopiuj(strona);
   await strona.waitForFunction(() => /Skopiowano/.test(document.querySelector("#powiadomienia").textContent));
   wynik("kopiowanie: zaznaczony tekst trafia do schowka", /Zażółć gęślą jaźń/.test(await strona.evaluate(() => navigator.clipboard.readText())));
   await strona.evaluate(() => navigator.clipboard.writeText("echo wklejone-z-schowka"));
-  await strona.locator("button", { hasText: /^Wklej$/ }).click();
+  await wklej(strona);
   await czekajNaEkran(strona, /\$ echo wklejone-z-schowka/);
   let l = await licznik();
   wynik("wklejanie: przycisk wkleja tekst ze schowka bez Entera", /echo wklejone-z-schowka/.test(wpisanoWSzczegolach(l)) && !/echo wklejone-z-schowka[\r\n]/.test(wpisanoWSzczegolach(l)));
@@ -293,7 +316,7 @@ async function scenariuszCtrlCPrzyZapchaniu(przegladarka) {
   await ustaw({ terminal_wejscie: "zapchane" });
   const { kontekst, strona } = await wejdzDoTerminala(przegladarka);
   await strona.evaluate(() => navigator.clipboard.writeText("w".repeat(20000)));
-  await strona.locator("button", { hasText: /^Wklej$/ }).click();
+  await wklej(strona);
   await pauza(1500);
   wynik("zapchane wejście: wklejenie czeka w kolejce, usługa niczego nie przyjęła", wpisanoWSzczegolach(await licznik()) === "");
   await strona.keyboard.press("Control+C");
@@ -354,21 +377,21 @@ async function scenariuszRozmiaru(przegladarka) {
 async function scenariuszBledowIZamkniecia(przegladarka) {
   await ustaw({ terminal_otwarcie: "limit" });
   let otwarta = await otworz(przegladarka, { trasa: ADRES_TERMINALA });
-  await otwarta.strona.locator(".terminal-stan").waitFor({ timeout: 10000 });
+  await otwarta.strona.locator(STAN).waitFor({ timeout: 10000 });
   await czekajNaStan(otwarta.strona, "blad");
-  wynik("limit terminali: plakietka i komunikat usługi", /Nie otwarto/.test(await tekstPlakietki(otwarta.strona)) && /działają już 3 terminale/.test(await otwarta.strona.locator(".terminal-komunikat").innerText()));
+  wynik("limit terminali: plakietka i komunikat usługi", /Nie otwarto/.test(await tekstPlakietki(otwarta.strona)) && /działają już 3 terminale/.test(await otwarta.strona.locator('[data-stan-zasobu="error"]').innerText()));
   await ustaw({ terminal_otwarcie: null });
-  await otwarta.strona.locator("button", { hasText: "Otwórz nowy terminal" }).click();
+  await otwarta.strona.locator('[data-stan-zasobu="error"] [data-akcja="retry"]').click();
   await czekajNaStan(otwarta.strona, "dziala");
   wynik("limit terminali: „Otwórz nowy terminal” otwiera terminal, gdy miejsce się zwolniło", /Połączono/.test(await tekstPlakietki(otwarta.strona)));
   await otwarta.kontekst.close();
 
   await ustaw({ terminal_pakiet: "brak" });
   otwarta = await otworz(przegladarka, { trasa: ADRES_TERMINALA });
-  await otwarta.strona.locator("text=Terminal się nie wczytał.").waitFor({ timeout: 10000 });
-  wynik("brak pakietu: komunikat i przycisk ponowienia", await otwarta.strona.locator("button", { hasText: "Spróbuj jeszcze raz" }).isVisible());
+  await otwarta.strona.locator("text=Terminal się nie wczytał").first().waitFor({ timeout: 10000 });
+  wynik("brak pakietu: komunikat i przycisk ponowienia", await otwarta.strona.locator('[data-stan-zasobu="error"] [data-akcja="retry"]').isVisible());
   await ustaw({ terminal_pakiet: null });
-  await otwarta.strona.locator("button", { hasText: "Spróbuj jeszcze raz" }).click();
+  await otwarta.strona.locator('[data-stan-zasobu="error"] [data-akcja="retry"]').click();
   await czekajNaStan(otwarta.strona, "dziala");
   wynik("brak pakietu: po ponowieniu terminal działa", true);
   await otwarta.kontekst.close();
@@ -386,11 +409,11 @@ async function scenariuszBledowIZamkniecia(przegladarka) {
   await strona.keyboard.type("x");
   await pauza(300);
   wynik("koniec powłoki: terminal nie wysyła już znaków", (await licznik()).terminal.wejscie.length === wejscieZamknietego);
-  await strona.locator("button", { hasText: "Otwórz nowy terminal" }).click();
+  await strona.locator('[data-akcja="next-step"]').click();
   await czekajNaStan(strona, "dziala");
   const l = await licznik();
   wynik("koniec powłoki: nowy terminal to nowe żądanie otwarcia, z pustym ekranem", l.terminal.otworz.length === 2 && !/exit/.test(await ekran(strona)));
-  await strona.locator("button", { hasText: "Zamknij terminal" }).click();
+  await zamknijTerminal(strona);
   await czekajNaStan(strona, "zamkniety");
   await czekajNaEkran(strona, /Terminal został zamknięty/);
   wynik("zamknięcie przyciskiem: usługa dostaje żądanie, ekran pokazuje komunikat", (await licznik()).terminal.zamknij.length === 1 && /Terminal został zamknięty/.test(await ekran(strona)));
