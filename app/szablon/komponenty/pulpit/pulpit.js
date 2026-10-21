@@ -198,14 +198,14 @@ function pulpitCoWymagaUwagi() {
   const panel = detailPanel({ key: "pulpit-uwaga", items: wiersze, getId: (w) => w.id, render: pulpitDanePanelu });
   const brakProblemow = pustyKomunikat((nazwy.length === 2 ? "Na obu serwerach" : "Na wszystkich serwerach") + " wszystko w porządku. Ostatni pomiar: " + (godzina(app.stan.wygenerowano) || "—") + ".");
   const alarmyLink = nazwy.length === 1 ? { actions: linkStrzalka("Wszystkie alarmy", adresObszaru(nazwy[0], "alarmy"), "alarmy|" + nazwy[0]) } : {};
-  return section(Object.assign({ key: "uwaga-pulpit", title: "Co wymaga uwagi", subtitle: "Alarmy obu serwerów: krytyczne, ostrzeżenia i informacje. Zaznacz kilka, żeby zatwierdzić naprawy albo wyciszyć." }, alarmyLink),
+  return section(Object.assign({ key: "uwaga-pulpit", title: "Co wymaga uwagi", subtitle: "Alarmy wszystkich serwerów: krytyczne, ostrzeżenia i informacje. Zaznacz kilka, żeby zatwierdzić naprawy albo wyciszyć." }, alarmyLink),
     bezPowaznych ? brakProblemow : null, lista ? detailLayout(lista, panel) : null);
 }
 
 /* ---------- Ostatnie naprawy: pięć najnowszych wpisów i przejście do Historii czynności ---------- */
 function pulpitOstatnieNaprawy() {
   if (app.tryb !== "na-zywo") return null;
-  return section({ key: "ostatnie-naprawy", title: "Ostatnie naprawy", subtitle: "Pięć ostatnich napraw obu serwerów.", actions: linkStrzalka("Historia czynności", routeAddress("activity-log"), "historia-czynnosci") },
+  return section({ key: "ostatnie-naprawy", title: "Ostatnie naprawy", subtitle: "Pięć ostatnich napraw na serwerach.", actions: linkStrzalka("Historia czynności", routeAddress("activity-log"), "historia-czynnosci") },
     stanHistoriiNapraw() || tabelaNapraw({ id: "tabela-ostatnie-naprawy", start: 0, zSerwerem: true, pusty: "W dzienniku nie ma jeszcze żadnych napraw." }));
 }
 

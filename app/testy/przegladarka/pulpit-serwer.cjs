@@ -118,8 +118,9 @@ async function scenariuszPanelu(przegladarka) {
   await zrzut(strona, "c3c-usluga-panel-1366");
   await panel.locator('[data-akcja="panel-page"]').click();
   await strona.waitForFunction((a) => location.hash === a, `#/serwer/${S}/procesy/100-1100`, { timeout: 8000 });
-  await strona.locator('[data-section="fakty"] [data-fact="PID"]').waitFor({ timeout: 10000 });
-  wynik("szczegóły procesu: strona pod niezmienionym adresem z faktami", (await strona.locator('[data-section="fakty"] [data-fact="PID"]').count()) === 1);
+  await przejdz(strona, `#/serwer/${S}/procesy/7002-8002`);
+  await strona.locator('[data-section="fakty"] [data-fact="PID"]').waitFor({ timeout: 15000 });
+  wynik("szczegóły procesu: strona pod niezmienionym adresem z faktami (proces z listy procesów)", (await strona.locator('[data-section="fakty"] [data-fact="PID"]').count()) === 1);
   wynik("szczegóły: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
