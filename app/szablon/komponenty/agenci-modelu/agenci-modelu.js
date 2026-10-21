@@ -4,13 +4,9 @@ import { drugaLinia, tabela } from "../tabela/tabela.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { blok } from "../blok/blok.js";
-import { wstepZarzadzania } from "../../wspolne/zarzadzanie.js";
-import { ODCZYTY_OBSZAROW } from "../../wspolne/rejestry-zarzadzania.js";
+import { ODCZYT_AGENTOW, daneAgentow } from "./agenci-modelu-ladowanie.js";
 
 /* ---------- Agenci i konta modelu (P5.c, nadzór): podagenci w tle, konta modelu, sesje miejsc i zakresy systemd (przedrostek klas „agenci-modelu-”) ---------- */
-const ODCZYT_AGENTOW = "agenci-modelu";
-ODCZYTY_OBSZAROW.agenci = ODCZYT_AGENTOW;
-
 const MAKS_HISTORII_NA_EKRANIE = 60;
 
 const STANY_AGENTA = {
@@ -53,19 +49,6 @@ OPISY.kolumny.historiaAgentow = {
   konto: "Konto modelu przebiegu.",
   wynik: "Kod wyjścia procesu (0 — bez błędu) i czy był to wznowiony przebieg.",
 };
-
-function daneAgentow(ctx) {
-  const { w, wstep } = wstepZarzadzania(ctx, ODCZYT_AGENTOW, { bezPolaczenia: "Agenci i konta modelu są dostępni, gdy strona ma połączenie z usługą diagnostyki.", ladowanie: "Pobieram agentów i konta modelu…" });
-  return { w, wstep, d: w.dane };
-}
-
-export function ocenaObszaruAgenci(ctx) {
-  const { d } = daneAgentow(ctx);
-  if (!d) return { poziom: "neutralna", fakt: "Podagenci, konta modelu i sesje miejsc" };
-  const p = d.podsumowanie || {};
-  if (p.bez_procesu) return { poziom: "uwaga", fakt: ilosc(p.bez_procesu, "podagent bez procesu", "podagentów bez procesu", "podagentów bez procesu") };
-  return { poziom: "ok", fakt: ilosc(p.pracuje || 0, "podagent pracuje", "podagenci pracują", "podagentów pracuje") };
-}
 
 function tokeny(n) {
   return Number.isFinite(n) ? (n >= 1e6 ? liczba(n / 1e6, 1) + " mln" : n >= 1e3 ? liczba(n / 1e3, 1) + " tys." : String(n)) : "—";

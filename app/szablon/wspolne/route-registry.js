@@ -60,7 +60,7 @@ const AREAS = [
 const AREA_SHORTCUTS = { "centrum-napraw": "n", polaczenia: "c", automatyzacje: "a", uwierzytelnienia: "u", sesje: "s", naprawy: "r" };
 
 /* Obszary ładowane z pakietu na żądanie „obszary” (ocena kafla zostaje w programie głównym). */
-const LAZY_AREAS = ["danaco-too", "centrum-napraw", "polaczenia", "uwierzytelnienia", "automatyzacje"];
+const LAZY_AREAS = ["danaco-too", "centrum-napraw", "polaczenia", "uwierzytelnienia", "automatyzacje", "zapora", "konta", "agenci"];
 
 /* Szczegóły elementu obszaru: widok w adresie #/serwer/<serwer>/<obszar>/<id>. */
 const DETAIL_VIEWS = { procesy: "proces", uslugi: "usluga", zadania: "zadanie", kontenery: "kontener", maszyny: "maszyna", sesje: "sesja", alarmy: "alarm" };

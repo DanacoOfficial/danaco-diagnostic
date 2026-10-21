@@ -118,6 +118,13 @@ const tytul = (strona) => strona.locator("#tytul-widoku").innerText();
 const czekajNaTytul = (strona, wzor) => strona.waitForFunction((w) => new RegExp(w).test((document.querySelector("#tytul-widoku") || {}).textContent || ""), wzor.source, { timeout: 8000 });
 // Wykres i przerwy celu strony przychodzą osobnym żądaniem po narysowaniu widoku; do tego czasu stoi w nich „Pobieram szczegóły…”.
 const czekajNaSzczegolyStrony = (strona) => strona.waitForFunction(() => { const w = document.querySelector("#widok"); return w && !/Pobieram szczegóły/.test(w.textContent); }, null, { timeout: 8000 });
+/* Kafelek obszaru na stronie serwera (klocek tile-group): kafelki „w normie” są za przyciskiem „Pokaż jeszcze N”, więc najpierw rozwija wszystkie grupy. */
+async function kafelekObszaru(strona, id) {
+  const zwiniete = strona.locator('[data-tile-group] [data-akcja="tile-more"][aria-expanded="false"]');
+  while ((await zwiniete.count()) > 0) await zwiniete.first().click();
+  return strona.locator(`[data-tile="${id}"]`);
+}
+
 async function przejdz(strona, trasa, czekajNaKosz) {
   await strona.evaluate((t) => { location.hash = t; }, trasa);
   await strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
@@ -1413,7 +1420,7 @@ async function scenariuszDostepu(przegladarka) {
   await okno.getByRole("button", { name: "Anuluj" }).click();
 
   await przejdz(strona, "#/serwer/danaco-nexus");
-  const kafelek = (await strona.locator('.kafelek:has(h3:text-is("Dostęp"))').innerText()).replace(/\s+/g, " ");
+  const kafelek = (await (await kafelekObszaru(strona, "dostep")).innerText()).replace(/\s+/g, " ");
   wynik("dostęp: kafelek serwera pokazuje, co jest do naprawy", /Klucze logowania/.test(kafelek) && /Wymaga reakcji/.test(kafelek), kafelek);
 
   await stub("/_scenariusz", { dostep: "zgodny" });
@@ -2599,7 +2606,7 @@ async function scenariuszKont(przegladarka) {
   const bezOpisu = await bezOpisuWWidoku(strona);
   wynik("konta: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
   await przejdz(strona, "#/serwer/danaco-nexus");
-  const kafelek = (await strona.locator('.kafelek:has(h3:text-is("Konta"))').innerText()).replace(/\s+/g, " ");
+  const kafelek = (await (await kafelekObszaru(strona, "konta")).innerText()).replace(/\s+/g, " ");
   wynik("konta: kafelek serwera pokazuje liczbę kont", /Konta/.test(kafelek) && /5 kont/.test(kafelek), kafelek);
 
   await stub("/_scenariusz", { zarzadzanie: "blad" });
@@ -2678,7 +2685,7 @@ async function scenariuszZapory(przegladarka) {
   const bezOpisu = await bezOpisuWWidoku(strona);
   wynik("zapora: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
   await przejdz(strona, "#/serwer/danaco-nexus");
-  wynik("zapora: kafelek serwera pokazuje liczbę reguł", /Zapora włączona, 6 reguł/.test((await strona.locator('.kafelek:has(h3:text-is("Zapora"))').innerText()).replace(/\s+/g, " ")));
+  wynik("zapora: kafelek serwera pokazuje liczbę reguł", /Zapora włączona, 6 reguł/.test((await (await kafelekObszaru(strona, "zapora")).innerText()).replace(/\s+/g, " ")));
 
   await stub("/_scenariusz", { zapora: "wylaczona" });
   await strona.reload();
@@ -2869,7 +2876,7 @@ async function scenariuszWitryn(przegladarka) {
   wynik("witryny: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
 
   await przejdz(strona, "#/serwer/danaco-nexus");
-  const kafelek = (await strona.locator('.kafelek:has(h3:text-is("Witryny"))').innerText()).replace(/\s+/g, " ");
+  const kafelek = (await (await kafelekObszaru(strona, "witryny")).innerText()).replace(/\s+/g, " ");
   wynik("witryny: kafelek serwera ostrzega o wygasłym certyfikacie", /Wymaga reakcji/.test(kafelek) && /certyfikat wygasł/.test(kafelek), kafelek);
   await przejdz(strona, "#/serwer/danaco-nexus/alarmy");
   const alarmy = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");

@@ -1,4 +1,4 @@
-import { dataGodzina, ilosc, tablica, tekstLub } from "../../wspolne/formatowanie.js";
+import { dataGodzina, tablica, tekstLub } from "../../wspolne/formatowanie.js";
 import { h, id } from "../../wspolne/drzewo-dom.js";
 import { drugaLinia, tabela } from "../tabela/tabela.js";
 import { OPISY } from "../../wspolne/opisy.js";
@@ -13,16 +13,14 @@ import {
   kontekstZarzadzania,
   poleTekstowe,
   poleWyboru,
-  wpisZarzadzania,
   wstepZarzadzania,
 } from "../../wspolne/zarzadzanie.js";
-import { ODCZYTY_OBSZAROW } from "../../wspolne/rejestry-zarzadzania.js";
+import { daneKont } from "./konta-ladowanie.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 
-/* ---------- Konta użytkowników serwera ---------- */
-ODCZYTY_OBSZAROW.konta = "konta";
+/* ---------- Konta użytkowników serwera (widok w pakiecie „obszary”; odczyt i ocena kafla w `konta-ladowanie.js`) ---------- */
 
 const WZOR_NAZWY_KONTA = /^[a-z_][a-z0-9_-]{0,30}$/;
 
@@ -70,18 +68,6 @@ Object.assign(OPISY.zarzadzanie.pola, {
   kontoGrupy: "Konto, którego członkostwo w grupie ma się zmienić. Przy koncie krytycznym (właściciela, usługi, systemowym) okno potwierdzenia opisze skutek.",
   grupaKonta: "Grupa, do której konto ma zostać dodane albo z której ma zostać usunięte.",
 });
-
-function daneKont(ctx) {
-  const w = wpisZarzadzania(ctx.nazwa + "|konta");
-  return { w, d: w.dane, konta: w.dane ? tablica(w.dane.konta).filter((k) => k && typeof k.nazwa === "string") : [] };
-}
-
-export function ocenaObszaruKonta(ctx) {
-  const { d, konta } = daneKont(ctx);
-  if (!d) return { poziom: "neutralna", fakt: "Konta, grupy i klucze SSH" };
-  const zablokowane = konta.filter((k) => k.zablokowane).length;
-  return { poziom: "ok", fakt: ilosc(konta.length, "konto", "konta", "kont") + (zablokowane ? ", w tym " + zablokowane + " zablokowane" : "") };
-}
 
 function przyciskKonta(ctx, k, akcja, tekst, opisRef) {
   return przyciskAkcji({

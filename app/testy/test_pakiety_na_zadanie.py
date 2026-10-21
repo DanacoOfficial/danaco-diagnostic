@@ -86,6 +86,19 @@ class PakietyNaZadanie(unittest.TestCase):
                 self.assertIn(fragment, self.strona)
         self.assertFalse(hasattr(skladanie_interfejsu, "PAKIET_HOOKOW"))
 
+    def test_widoki_zapory_kont_i_agentow_sa_w_pakiecie_a_ocena_kafla_w_stronie(self) -> None:
+        """B0b etapu B: zapora, konta oraz agenci i konta modelu (widoki z odczytem z usługi) idą z pakietem „obszary”; w stronie zostaje odczyt, ocena kafla i ładowanie."""
+        for fragment in ("function trescZapora(", "function trescKonta(", "function trescAgenci("):
+            with self.subTest(fragment=fragment):
+                self.assertNotIn(fragment, self.strona)
+                self.assertIn(fragment, self.pakiety["obszary"])
+        for fragment in ("function ocenaObszaruZapora(", "function daneZapory(", "function ocenaObszaruKonta(", "function daneKont(", "function ocenaObszaruAgenci(", "function daneAgentow(",
+                         "function trescZaporaLadowanie(", "function trescKontaLadowanie(", "function trescAgenciLadowanie("):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, self.strona)
+        for odczyt in ('ODCZYTY_OBSZAROW.zapora = "zapora"', 'ODCZYTY_OBSZAROW.konta = "konta"', "ODCZYTY_OBSZAROW.agenci = ODCZYT_AGENTOW"):
+            self.assertIn(odczyt, self.strona)
+
     def test_kod_danaco_config_jest_w_pakiecie_a_nie_w_stronie_glownej(self) -> None:
         for fragment in ("function widokMiejscaConfig", "function widokEdycjiConfig", "function widokZakladkiConfig", "function trescUruchomien"):
             with self.subTest(fragment=fragment):
