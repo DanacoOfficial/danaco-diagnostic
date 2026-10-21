@@ -1,5 +1,6 @@
 """Strona „Git”: akcje zatwierdzania commitów (commit, scalenie fast-forward, push do lokalnego repozytorium gołego), cofnięcie i odrzucenie — na tymczasowych repozytoriach."""
 
+import json
 import subprocess
 import unittest
 from pathlib import Path
@@ -153,7 +154,7 @@ class TestCommitu(PodstawaAkcji):
         pusty.parent.mkdir()
         git(self.katalog, "init", "-q", "-b", "main", str(pusty))
         zapisz(pusty, "a.txt", "a\n")
-        u = ustawienia_probne(self.katalog, repozytoria_git=self.surowe(repositories=[str(pusty)]))
+        u = ustawienia_probne(self.katalog, git_repositories=self.surowe(repositories=[str(pusty)]))
         cel = git_actions.waliduj_cel(COMMIT, {"repo": "jawne-pusty-x", "pliki": ["a.txt"], "wiadomosc": "Początek"})
         git_actions.przygotuj(K(), u, COMMIT, cel)
         wynik = git_actions.wykonaj(K(), u, COMMIT, cel)
@@ -300,7 +301,7 @@ class TestPushu(PodstawaAkcji):
 
     def test_push_do_main_na_serwerze_bez_panelu_jest_odmowa(self) -> None:
         zatwierdz(self.klon, "Lokalny", **{"lokalny.txt": "l\n"})
-        u = ustawienia_probne(self.katalog, repozytoria_git=self.surowe(), serwer_akcji="danaco-server", sasiedzi=[])
+        u = ustawienia_probne(self.katalog, git_repositories=self.surowe(), serwer_akcji="danaco-server", sasiedzi=[])
         cel = git_actions.waliduj_cel(PUSH, self.cel(galaz="main"))
         with self.assertRaises(BladAkcji) as blad:
             git_actions.przygotuj(K(), u, PUSH, cel)
@@ -445,7 +446,7 @@ class TestCofniecia(PodstawaAkcji):
         drugi = self.katalog / "drugi" / "x"
         drugi.parent.mkdir()
         git(self.katalog, "clone", "-q", str(self.zdalne), str(drugi))
-        u = ustawienia_probne(self.katalog, repozytoria_git=self.surowe(repositories=[str(self.klon), str(drugi)]))
+        u = ustawienia_probne(self.katalog, git_repositories=self.surowe(repositories=[str(self.klon), str(drugi)]))
         cel = git_actions.waliduj_cel(RESET, {"repo": "jawne-drugi-x", "czynnosc": czynnosc})
         with self.assertRaises(BladAkcji):
             git_actions.przygotuj(K(), u, RESET, cel)
@@ -463,7 +464,13 @@ class TestOdrzucenia(PodstawaAkcji):
         self.assertEqual(s.journal.rejection_for(REPO, "feature/a", tip)["rewizja"], tip, "w rejestrze jest pełny skrót")
         self.assertEqual(git(self.klon, "rev-parse", "feature/a"), tip, "odrzucenie nie zmienia gałęzi")
         self.assertEqual(services(self.u()).journal.recent(REPO)[0]["akcja"], "reject")
+        plik = self.klon / ".git" / "danaco-review.json"
+        zapis = json.loads(plik.read_text(encoding="utf-8"))["odrzucone_galezie"]
+        self.assertEqual([(w["galaz"], w["rewizja"], w["komentarz"]) for w in zapis], [("feature/a", tip, "Brakuje testów.")])
+        self.assertEqual(git(self.klon, "status", "--porcelain"), "", "plik dla agenta leży poza drzewem roboczym")
+        self.assertEqual(oct(plik.stat().st_mode & 0o044), "0o44", "plik jest czytelny dla agenta")
         self.wykonaj(UNREJECT, galaz="feature/a")
+        self.assertEqual(json.loads(plik.read_text(encoding="utf-8")), {"odrzucone_galezie": []})
         self.assertEqual(s.journal.rejections(), {})
         self.assertEqual(git_queue.queue_view(git_reads.Repo(s.runner, s.settings, s.clones()[0]), s.journal)["pozycje"][0]["stan"], "gotowa")
 

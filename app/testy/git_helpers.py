@@ -71,7 +71,7 @@ class PrzypadekGit(PrzypadekZKatalogiem):
         return git_settings.from_dict(self.surowe(**pola))
 
     def ustawienia(self, **pola: Any) -> Ustawienia:
-        return ustawienia_probne(self.katalog, repozytoria_git=self.surowe(**pola))
+        return ustawienia_probne(self.katalog, git_repositories=self.surowe(**pola))
 
     def runner(self, **pola: Any) -> Runner:
         return Runner(self.ustawienia_git(**pola), "danaco-nexus")

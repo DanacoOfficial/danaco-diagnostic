@@ -29,5 +29,5 @@ class Services:
 
 
 def services(ustawienia: Ustawienia) -> Services:
-    settings: GitSettings = ustawienia.repozytoria_git
+    settings: GitSettings = ustawienia.git_repositories
     return Services(settings, ustawienia.serwer, Runner(settings, ustawienia.serwer), Journal(Path(ustawienia.katalog_danych) / "git"))

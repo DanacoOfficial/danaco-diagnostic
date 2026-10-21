@@ -111,7 +111,7 @@ def ustawienia_serwerow(korzen: Path) -> dict[str, Any]:
         baza = korzen / serwer
         git_cfg = {"projects_root": str(baza / "projekty"), "work_roots": [str(baza / "konta" / "danaco-agent" / "tmp")], "owner": konto_biezace(),
                    "ssh_key_dir": str(korzen / "klucze")}
-        wynik[serwer] = ustawienia_probne(korzen / "ustawienia" / serwer, serwer=serwer, serwer_akcji=SERWER_PANELU, repozytoria_git=git_cfg)
+        wynik[serwer] = ustawienia_probne(korzen / "ustawienia" / serwer, serwer=serwer, serwer_akcji=SERWER_PANELU, git_repositories=git_cfg)
     return wynik
 
 

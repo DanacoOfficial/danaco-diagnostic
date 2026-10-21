@@ -32,9 +32,9 @@ class TestUstawien(unittest.TestCase):
 
     def test_sekcja_w_ustawieniach_uslugi(self) -> None:
         with self.assertRaises(Exception):
-            ustawienia_probne(Path("/tmp/x-git"), repozytoria_git={"zle": 1})
-        u = ustawienia_probne(Path("/tmp/x-git"), repozytoria_git={"owner": "danaco-agent", "detect": False})
-        self.assertFalse(u.repozytoria_git.detect)
+            ustawienia_probne(Path("/tmp/x-git"), git_repositories={"zle": 1})
+        u = ustawienia_probne(Path("/tmp/x-git"), git_repositories={"owner": "danaco-agent", "detect": False})
+        self.assertFalse(u.git_repositories.detect)
 
 
 class TestWykrywania(PrzypadekZKatalogiem):

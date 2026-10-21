@@ -1,4 +1,4 @@
-"""Ustawienia strony „Git” (sekcja `repozytoria_git` w `settings.json`; brak sekcji = wartości domyślne z tego modułu).
+"""Ustawienia strony „Git” (sekcja `git_repositories` w `settings.json`; brak sekcji = wartości domyślne z tego modułu).
 
 Strona pokazuje lokalne klony git tego serwera: repozytoria projektów (`<serwer>/danaco-projects/*/repository`), klony robocze agentów
 (`<serwer>/danaco-cache/accounts/*/tmp/*-repo/r`) oraz ścieżki podane jawnie. Operacje git idą jako konto właściciela klonów (`sudo -u`), a klucz
@@ -27,7 +27,7 @@ DEFAULT_MAX_REPOSITORIES = 200
 
 
 class GitSettingsError(ValueError):
-    """Niepoprawna sekcja `repozytoria_git`."""
+    """Niepoprawna sekcja `git_repositories`."""
 
 
 @dataclass(frozen=True)
@@ -58,13 +58,13 @@ class GitSettings:
 
 def _path(value: Any, name: str) -> Path:
     if not isinstance(value, str) or not value.startswith("/") or "\x00" in value or len(value) > 1024:
-        raise GitSettingsError(f"Ustawienia: pole „repozytoria_git.{name}” musi być ścieżką bezwzględną")
+        raise GitSettingsError(f"Ustawienia: pole „git_repositories.{name}” musi być ścieżką bezwzględną")
     return Path(value)
 
 
 def _paths(value: Any, name: str) -> tuple[Path, ...]:
     if not isinstance(value, list) or len(value) > 500:
-        raise GitSettingsError(f"Ustawienia: pole „repozytoria_git.{name}” musi być listą ścieżek")
+        raise GitSettingsError(f"Ustawienia: pole „git_repositories.{name}” musi być listą ścieżek")
     return tuple(_path(item, name) for item in value)
 
 
@@ -72,34 +72,34 @@ def from_dict(data: Any) -> GitSettings:
     if data is None:
         return GitSettings()
     if not isinstance(data, dict):
-        raise GitSettingsError("Ustawienia: pole „repozytoria_git” musi być obiektem")
+        raise GitSettingsError("Ustawienia: pole „git_repositories” musi być obiektem")
     unknown = set(data) - FIELDS
     if unknown:
-        raise GitSettingsError(f"Ustawienia: pole „repozytoria_git” zawiera nieznane pola: {', '.join(sorted(unknown))}")
+        raise GitSettingsError(f"Ustawienia: pole „git_repositories” zawiera nieznane pola: {', '.join(sorted(unknown))}")
     owner = data.get("owner", DEFAULT_OWNER)
     if not isinstance(owner, str) or not NAME.match(owner):
-        raise GitSettingsError("Ustawienia: pole „repozytoria_git.owner” musi być nazwą konta systemowego")
+        raise GitSettingsError("Ustawienia: pole „git_repositories.owner” musi być nazwą konta systemowego")
     detect = data.get("detect", True)
     if not isinstance(detect, bool):
-        raise GitSettingsError("Ustawienia: pole „repozytoria_git.detect” musi być wartością logiczną")
+        raise GitSettingsError("Ustawienia: pole „git_repositories.detect” musi być wartością logiczną")
     protected = data.get("protected_branches", ["main", "master"])
     if not isinstance(protected, list) or not protected or any(not isinstance(b, str) or not BRANCH.match(b) for b in protected):
-        raise GitSettingsError("Ustawienia: pole „repozytoria_git.protected_branches” musi być niepustą listą nazw gałęzi")
+        raise GitSettingsError("Ustawienia: pole „git_repositories.protected_branches” musi być niepustą listą nazw gałęzi")
     main = data.get("main_branch", "main")
     if not isinstance(main, str) or not BRANCH.match(main):
-        raise GitSettingsError("Ustawienia: pole „repozytoria_git.main_branch” musi być nazwą gałęzi")
+        raise GitSettingsError("Ustawienia: pole „git_repositories.main_branch” musi być nazwą gałęzi")
     name = data.get("author_name", DEFAULT_AUTHOR_NAME)
     email = data.get("author_email", DEFAULT_AUTHOR_EMAIL)
     if not isinstance(name, str) or not name or len(name) > 100 or any(c in name for c in "<>\n\r\x00"):
-        raise GitSettingsError("Ustawienia: pole „repozytoria_git.author_name” musi być krótką nazwą bez znaków <, > i nowego wiersza")
+        raise GitSettingsError("Ustawienia: pole „git_repositories.author_name” musi być krótką nazwą bez znaków <, > i nowego wiersza")
     if not isinstance(email, str) or not EMAIL.match(email):
-        raise GitSettingsError("Ustawienia: pole „repozytoria_git.author_email” musi być adresem e-mail")
+        raise GitSettingsError("Ustawienia: pole „git_repositories.author_email” musi być adresem e-mail")
     limit = data.get("max_repositories", DEFAULT_MAX_REPOSITORIES)
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 2000:
-        raise GitSettingsError("Ustawienia: pole „repozytoria_git.max_repositories” musi być liczbą od 1 do 2000")
+        raise GitSettingsError("Ustawienia: pole „git_repositories.max_repositories” musi być liczbą od 1 do 2000")
     prefix = data.get("ssh_key_prefix")
     if prefix is not None and (not isinstance(prefix, str) or not re.fullmatch(r"[A-Za-z0-9._-]{0,100}", prefix)):
-        raise GitSettingsError("Ustawienia: pole „repozytoria_git.ssh_key_prefix” musi być przedrostkiem nazwy pliku klucza")
+        raise GitSettingsError("Ustawienia: pole „git_repositories.ssh_key_prefix” musi być przedrostkiem nazwy pliku klucza")
     return GitSettings(
         repositories=_paths(data.get("repositories", []), "repositories"), detect=detect,
         projects_root=_path(data["projects_root"], "projects_root") if data.get("projects_root") is not None else None,

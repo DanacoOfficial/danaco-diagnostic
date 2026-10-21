@@ -127,6 +127,18 @@ class Runner:
             raise GitError("git-blad", f"Polecenie git {args[0]} nie powiodło się: {detail}")
         return result
 
+    def write_file(self, path: str | Path, data: bytes) -> None:
+        """Zapis pliku jako właściciel klonu (`tee`; plik powstaje z jego prawami i jest czytelny dla agenta); `GitError`, gdy się nie uda."""
+        argv = ["tee", str(path)]
+        if self._euid() != self._owner_uid():
+            argv = ["sudo", "-n", "-u", self.settings.owner, *argv]
+        try:
+            done = self._run(argv, input=data, capture_output=True, timeout=DEFAULT_TIMEOUT_S, check=False, env={"PATH": PROGRAM_PATH, "LC_ALL": "C.UTF-8"})
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise GitError("zapis-nieudany", f"Nie udało się zapisać pliku w klonie ({error}).") from error
+        if done.returncode != 0:
+            raise GitError("zapis-nieudany", "Nie udało się zapisać pliku w klonie: " + (done.stderr or b"").decode("utf-8", errors="replace").strip()[:MAX_ERROR])
+
     @staticmethod
     def _with_env(argv: list[str], assignment: str, env: dict[str, str]) -> list[str]:
         if argv[0] == "sudo":

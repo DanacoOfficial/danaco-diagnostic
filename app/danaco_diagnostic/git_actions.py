@@ -12,8 +12,10 @@ zapisuje przygotowanie i wykonanie. Polecenia git idą jako właściciel klonu (
 
 from __future__ import annotations
 
+import json
 import re
 import threading
+from pathlib import Path
 from typing import Any
 
 from .git_reads import Repo, files_between, path_param, read_status
@@ -131,7 +133,7 @@ def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
 
 def wymaga_hasla(ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> bool:
     """Push do gałęzi chronionej (`main`) wymaga ponownego hasła Danaco Official także w zalogowanej sesji."""
-    return akcja == PUSH and cel.get("galaz") in ustawienia.repozytoria_git.protected_branches
+    return akcja == PUSH and cel.get("galaz") in ustawienia.git_repositories.protected_branches
 
 
 # --- wspólne --------------------------------------------------------------------------------------------------------------------
@@ -445,8 +447,9 @@ def _rejection_tip(repo: Repo, cel: dict[str, Any]) -> str:
 def _describe_reject(repo: Repo, cel: dict[str, Any], target: list[tuple[str, str]]) -> OpisAkcji:
     tip = _rejection_tip(repo, cel)
     return OpisAkcji(
-        f"Odrzucić gałąź {cel['galaz']}?", ["Gałąź dostanie oznaczenie „odrzucona” z komentarzem dla agenta. Commity i gałąź zostają w klonie bez zmian; nowy commit agenta zdejmie odrzucenie."],
-        "niskie", "to tylko oznaczenie w panelu.", "tak", "Przycisk „Cofnij odrzucenie” zdejmuje oznaczenie.", [*target, ("Gałąź", cel["galaz"]), ("Koniec gałęzi", _short(tip)), ("Komentarz dla agenta", cel["komentarz"][:600])])
+        f"Odrzucić gałąź {cel['galaz']}?", ["Gałąź dostanie oznaczenie „odrzucona” z komentarzem dla agenta. Commity i gałąź zostają w klonie bez zmian; nowy commit agenta zdejmie odrzucenie.",
+                                    f"Komentarz trafi też do pliku .git/{REVIEW_FILE} klonu (poza drzewem roboczym, nie wchodzi do commitów), skąd agent może go przeczytać."],
+        "niskie", "to tylko oznaczenie w panelu i plik w katalogu .git klonu.", "tak", "Przycisk „Cofnij odrzucenie” zdejmuje oznaczenie.", [*target, ("Gałąź", cel["galaz"]), ("Koniec gałęzi", _short(tip)), ("Komentarz dla agenta", cel["komentarz"][:600])])
 
 
 def _describe_unreject(s: Services, repo: Repo, cel: dict[str, Any], target: list[tuple[str, str]]) -> OpisAkcji:
@@ -455,6 +458,23 @@ def _describe_unreject(s: Services, repo: Repo, cel: dict[str, Any], target: lis
         raise _refuse("Ta gałąź nie jest oznaczona jako odrzucona.", "cel-zmienil-sie")
     return OpisAkcji(f"Cofnąć odrzucenie gałęzi {cel['galaz']}?", ["Oznaczenie „odrzucona” i komentarz dla agenta zostaną usunięte."], "niskie", "to tylko oznaczenie w panelu.", "tak",
                      "Gałąź można odrzucić ponownie z nowym komentarzem.", [*target, ("Gałąź", cel["galaz"]), ("Komentarz", str(record.get("komentarz", ""))[:600])])
+
+
+REVIEW_FILE = "danaco-review.json"
+
+
+def _publish_review(s: Services, repo: Repo) -> str:
+    """Odrzucenia klonu z komentarzami w `<katalog .git>/danaco-review.json` (poza drzewem roboczym, nie trafia do commitów), zapisane jako właściciel klonu,
+    żeby agent pracujący w klonie mógł je przeczytać. Błąd zapisu nie cofa odrzucenia: wynik mówi, czy plik powstał."""
+    records = [r for r in s.journal.rejections().values() if isinstance(r, dict) and r.get("repo") == repo.clone.id]
+    data = json.dumps({"odrzucone_galezie": sorted(({k: r.get(k) for k in ("galaz", "rewizja", "komentarz", "czas", "kto")} for r in records), key=lambda r: str(r["galaz"]))},
+                      ensure_ascii=False, indent=1) + "\n"
+    try:
+        path = Path(repo.text(["rev-parse", "--absolute-git-dir"])) / REVIEW_FILE
+        s.runner.write_file(path, data.encode("utf-8"))
+    except GitError as error:
+        return "nie zapisano: " + error.message
+    return f".git/{REVIEW_FILE}"
 
 
 # --- wykonanie ------------------------------------------------------------------------------------------------------------------
@@ -482,10 +502,11 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
             tip = _rejection_tip(repo, cel)
             record = s.journal.reject(repo.clone.id, cel["galaz"], tip, cel["komentarz"], _who(k))
             _journal(s, k, repo, "reject", cel["galaz"], None, tip, komunikat=cel["komentarz"][:300])
-            return {"komunikat": f"Gałąź {cel['galaz']} oznaczona jako odrzucona.", "szczegoly": {"galaz": cel["galaz"], "komentarz": record["komentarz"][:200]}}
+            return {"komunikat": f"Gałąź {cel['galaz']} oznaczona jako odrzucona.",
+                    "szczegoly": {"galaz": cel["galaz"], "komentarz": record["komentarz"][:200], "plik_dla_agenta": _publish_review(s, repo)}}
         s.journal.clear_rejection(repo.clone.id, cel["galaz"])
         _journal(s, k, repo, "unreject", cel["galaz"], None, None)
-        return {"komunikat": f"Odrzucenie gałęzi {cel['galaz']} cofnięte.", "szczegoly": {"galaz": cel["galaz"]}}
+        return {"komunikat": f"Odrzucenie gałęzi {cel['galaz']} cofnięte.", "szczegoly": {"galaz": cel["galaz"], "plik_dla_agenta": _publish_review(s, repo)}}
     except GitError as error:
         raise _error(error) from error
     finally:
