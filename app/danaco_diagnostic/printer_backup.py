@@ -23,13 +23,8 @@ from . import printer_settings
 from .pliki import zapisz_atomowo
 from .printer_ews import EwsClient, PrinterAuthError, PrinterError, PrinterFormError, PrinterUnavailable, login_check
 from .printer_ipp import IppClient
+from .printer_settings import printer_data_path
 from .printer_sftp import SftpClient, SftpError, validate_name
-
-try:
-    from .printer_settings import printer_data_path
-except ImportError:  # zastępstwo do scalenia z printer/backend-core, potem do usunięcia
-    def printer_data_path(settings: Any, *parts: str) -> Path:
-        return Path(settings.data_dir, "printer", *parts)
 
 EWS_BACKUP_PAGE = "/hp/device/BackupAndRestore/Index"
 REGISTRY_FILE = "backups.json"
@@ -52,11 +47,11 @@ _lock = threading.Lock()
 
 
 class BackupError(PrinterError):
-    pass
+    code = "printer_backup"
 
 
 class BackupIntegrityError(BackupError):
-    pass
+    code = "printer_backup_integrity"
 
 
 class BackupNotFound(PrinterFormError):

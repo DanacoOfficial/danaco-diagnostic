@@ -27,7 +27,7 @@ Runner = Callable[..., subprocess.CompletedProcess]
 
 
 class SftpError(PrinterError):
-    pass
+    code = "printer_sftp"
 
 
 class SftpUnavailable(SftpError, PrinterUnavailable):

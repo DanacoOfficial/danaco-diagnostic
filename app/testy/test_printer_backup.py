@@ -1,15 +1,12 @@
 """Kopie konfiguracji drukarki (`printer_backup`, `printer_sftp`) na mockach klienta EWS, IPP i warstwy SFTP."""
 
 import fcntl
-import importlib.util
 import io
 import json
 import os
 import subprocess
-import sys
 import tempfile
 import threading
-import types
 import unittest
 import zipfile
 from dataclasses import dataclass
@@ -17,33 +14,8 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-
-def _install_interface_stubs() -> None:
-    """Zastępcze moduły części A, gdy gałąź `printer/backend-core` nie jest jeszcze scalona (po scaleniu nieużywane)."""
-    if importlib.util.find_spec("danaco_diagnostic.printer_ews") is None:
-        ews = types.ModuleType("danaco_diagnostic.printer_ews")
-        ews.PrinterError = type("PrinterError", (Exception,), {})
-        ews.PrinterUnavailable = type("PrinterUnavailable", (ews.PrinterError,), {})
-        ews.PrinterAuthError = type("PrinterAuthError", (ews.PrinterError,), {})
-        ews.PrinterFormError = type("PrinterFormError", (ews.PrinterError,), {})
-        ews.EwsClient = object
-        ews.login_check = lambda settings: True
-        sys.modules[ews.__name__] = ews
-    if importlib.util.find_spec("danaco_diagnostic.printer_ipp") is None:
-        ipp = types.ModuleType("danaco_diagnostic.printer_ipp")
-        ipp.IppClient = object
-        sys.modules[ipp.__name__] = ipp
-    if importlib.util.find_spec("danaco_diagnostic.printer_settings") is None:
-        settings = types.ModuleType("danaco_diagnostic.printer_settings")
-        settings.load = lambda: None
-        settings.read_secret = lambda path: Path(path).read_text(encoding="utf-8").rstrip("\n")
-        sys.modules[settings.__name__] = settings
-
-
-_install_interface_stubs()
-
-from danaco_diagnostic import printer_backup, printer_settings, printer_sftp  # noqa: E402
-from danaco_diagnostic.printer_ews import PrinterAuthError, PrinterFormError, PrinterUnavailable  # noqa: E402
+from danaco_diagnostic import printer_backup, printer_settings, printer_sftp
+from danaco_diagnostic.printer_ews import PrinterAuthError, PrinterFormError, PrinterUnavailable
 
 ENCRYPTION_KEY = "klucz-szyfrowania-proba"
 ACCOUNT_PASSWORD = "haslo-konta-proba"

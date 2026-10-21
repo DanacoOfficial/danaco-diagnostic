@@ -26,6 +26,7 @@ from .podglady_uprawnien import PodgladyUprawnien
 from .poczta_serwerow import PocztaSerwerow
 from .pliki import zapisz_atomowo
 from .poczta import Poczta
+from .printer_status import PrinterMonitor
 from .powiadomienia_alarmow import PowiadomieniaAlarmow
 from .powiadomienia_push import KluczeVapid, PowiadomieniaPush
 from .profil import Profil
@@ -104,6 +105,7 @@ class Usluga:
                                            ustawienia.katalog_aplikacji / "danaco-diagnostic-zainstaluj", konto_ssh=lambda: self.ustawienia.konto_dodawania_serwerow)
         self._zatrzymaj = threading.Event()
         self.monitor_stron = MonitorStron(lambda: self.ustawienia, self._sekcje_stron_sasiadow, self._zatrzymaj)
+        self.printer = PrinterMonitor(lambda: self.ustawienia.printer, self._zatrzymaj)
         self._blokada = threading.Lock()
         self._blokada_probki = threading.Lock()
         self._lokalny: dict[str, Any] | None = None
@@ -337,6 +339,8 @@ class Usluga:
         self._uruchom_watek(self._petla_punktow_kopii, "punkty-kopii")
         self._uruchom_watek(self._petla_nadzoru_zlecen, "zlecenia-nadzor")
         self._uruchom_watek(self.monitor_stron.petla, "strony-sprawdzanie")
+        if self.printer.enabled():
+            self._uruchom_watek(self.printer.loop, "printer-status")
         self.odwiedziny.uruchom()
         self.config.uruchom()
         self._czekaj_na_pierwsza_probke()

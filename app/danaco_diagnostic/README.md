@@ -131,6 +131,12 @@ w `README.md` katalogu diagnostyki.
 | `printer_sftp.py` | drukarka HP: przenoszenie pliku kopii przez `sftp -b` (klucz ze ścieżki, przypięty klucz hosta, bez powłoki, walidacja nazw): lista, pobranie, wysłanie, usunięcie | danaco-official | tak |
 | `resources/printer/` | skrypt odtworzenia ustawień komputera biurowego dla drukarki po reinstalacji Windows i jego opis (`README.md`) | danaco-official | tak |
 | `kontrole_zewnetrzne.py` | wyniki monitorów aplikacji z `data/kontrole/*.json` (sekcja `kontrole` stanu; alarmy w obszarze `kontrola`) | danaco-official | tak |
+| `printer_settings.py` | moduł „Drukarka”: sekcja `printer` ustawień (adres komputera biurowego, porty EWS i IPP, nagłówek Host drukarki, ścieżki sekretów, progi alarmów, strony zablokowane do edycji), odczyt sekretu z pliku, katalog `data/printer/` | danaco-official | tak |
+| `printer_ews.py` | klient EWS drukarki HP: logowanie administratora (CSRF, ciasteczko, jedna sesja naraz), odczyt i zapis formularzy, zmiana hasła, wylogowanie, klasy błędów `Printer*` | danaco-official | tak |
+| `printer_ipp.py` | klient IPP drukarki (RFC 8010/8011): Get-Printer-Attributes, Validate-Job, Print-Job, Get-Job-Attributes z nagłówkiem Host drukarki | danaco-official | tak |
+| `printer_status.py` | monitor drukarki (wątek, IPP co 60 s): stan, materiały, podajniki, alarmy D5 w `data/kontrole/printer.json`, historia `data/printer/status-history.jsonl` | danaco-official | tak |
+| `printer_routes.py` | trasy `/api/printer/*` (jeden wpis w `serwer.py`): stan, historia, lista kopii i kroki odtworzenia komputera, zalążki 501 części druku i konfiguracji | danaco-official | tak |
+| `printer_print.py`, `printer_config.py` | zalążki części 4 (druk) i 6 (konfiguracja i hasło) z sygnaturami kontraktu; odpowiadają `not_implemented` | danaco-official | tak |
 | `dostep.py` | dostęp do serwera: klucze SSH, ustawienia sshd, tunel danaco-vrack i sesje Claude względem zapamiętanego wzorca (`wzorzec-dostepu.json`), przywracanie różnic | danaco-official | tak |
 | `dostep_tunel.py` | tunel danaco-vrack (WireGuard w systemd-networkd): stan połączeń z drugim serwerem i komputerem właściciela, ponowne uruchomienie | danaco-official | tak |
 | `klucze_ssh.py` | pliki `authorized_keys` i drop-iny sshd: rozbiór wierszy, odciski (bez treści kluczy), różnica ze wzorcem, atomowy zapis | danaco-official | tak |

@@ -1,0 +1,156 @@
+"""Trasy API modułu „Drukarka” (rejestrowane jednym wpisem `**printer_routes.trasy(self)` w serwer.py; wszystkie wymagają sesji).
+
+Błędy w formacie `serwer.py` (`ok`, `kod`, `komunikat`) z polem `error` z kontraktu: 503 `printer_unavailable` (komputer albo
+drukarka nie odpowiada, moduł wyłączony), 502 `printer_auth`, 400 `printer_form`, 501 `not_implemented` (części 3, 4 i 6).
+Zmiany (kopia, druk, zapis konfiguracji, hasło) idą przez okno potwierdzenia `akcje/przygotuj` → `akcje/wykonaj`, nie tymi trasami.
+
+  GET  /api/printer/status                  stan z ostatniego odczytu monitora (odczyt na żądanie, gdy nieświeży)
+  GET  /api/printer/status/history?hours=24 próbki {ts, online, state, min_marker_level}
+  GET  /api/printer/backups, /api/printer/restore-checklist, /api/printer/presets, /api/printer/jobs?id=N
+  POST /api/printer/print/validate          {"file_id", "preset", "copies"}
+  GET  /api/printer/config/groups, /api/printer/config/page?path=…, /api/printer/config/history, /api/printer/password/status
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from functools import partial
+from http import HTTPStatus
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+
+from . import printer_backup, printer_config, printer_print, printer_settings
+from .kontekst import unix_z_iso
+from .printer_ews import PrinterAuthError, PrinterError, PrinterFormError, PrinterNotImplemented, PrinterUnavailable
+from .uwierzytelnianie import BladAkcji
+
+HISTORY_DEFAULT_HOURS = 24
+HISTORY_MAX_HOURS = 168
+CONFIG_HISTORY_MAX = 1000
+MAX_QUERY_VALUE = 300
+
+
+def _send(handler: Any, status: HTTPStatus, payload: dict[str, Any]) -> None:
+    handler._wyslij(status, json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+
+
+def _error_status(error: Exception) -> tuple[HTTPStatus, str, str]:
+    if isinstance(error, printer_settings.PrinterSettingsError):
+        return HTTPStatus.SERVICE_UNAVAILABLE, "printer_unavailable", str(error)
+    if isinstance(error, PrinterNotImplemented):
+        return HTTPStatus.NOT_IMPLEMENTED, "not_implemented", error.message
+    if isinstance(error, PrinterUnavailable):
+        return HTTPStatus.SERVICE_UNAVAILABLE, "printer_unavailable", error.message
+    if isinstance(error, PrinterAuthError):
+        return HTTPStatus.BAD_GATEWAY, "printer_auth", error.message
+    if isinstance(error, PrinterFormError):
+        return HTTPStatus.BAD_REQUEST, "printer_form", error.message
+    assert isinstance(error, PrinterError)
+    return HTTPStatus.BAD_GATEWAY, error.code, error.message
+
+
+def send_error(handler: Any, error: Exception, **extra: Any) -> None:
+    status, code, message = _error_status(error)
+    _send(handler, status, {"ok": False, "kod": code, "error": code, "komunikat": message, **extra})
+
+
+def _query(handler: Any) -> dict[str, str]:
+    return {key: values[0] for key, values in parse_qs(urlsplit(handler.path).query).items() if values and len(values[0]) <= MAX_QUERY_VALUE}
+
+
+def _int_param(query: dict[str, str], name: str, default: int | None, minimum: int, maximum: int) -> int:
+    raw = query.get(name)
+    if raw is None and default is not None:
+        return default
+    if raw is None or not raw.isascii() or not raw.isdigit() or not minimum <= int(raw) <= maximum:
+        raise BladAkcji("dane-niepoprawne", f"Parametr {name} musi być liczbą od {minimum} do {maximum}.")
+    return int(raw)
+
+
+def _monitor(handler: Any) -> Any:
+    monitor = getattr(handler.usluga, "printer", None)
+    if monitor is None or not monitor.enabled():
+        raise printer_settings.PrinterSettingsError("Moduł drukarki nie jest włączony na tym serwerze (brak sekcji printer w ustawieniach).")
+    return monitor
+
+
+def _status(handler: Any) -> None:
+    monitor = _monitor(handler)
+    settings = monitor.settings()
+    status = monitor.current()
+    checked = unix_z_iso(status.get("checked_at")) if status else None
+    if status is None or checked is None or monitor.now() - checked > 2 * settings.poll_interval_s:
+        status = monitor.poll_once() or status
+    if status and status.get("online"):
+        _send(handler, HTTPStatus.OK, {"ok": True, **status})
+        return
+    reason = (status or {}).get("error") or "Komputer biurowy albo drukarka nie odpowiada."
+    send_error(handler, PrinterUnavailable(reason), status=status)
+
+
+def _status_history(handler: Any) -> None:
+    hours = _int_param(_query(handler), "hours", HISTORY_DEFAULT_HOURS, 1, HISTORY_MAX_HOURS)
+    _send(handler, HTTPStatus.OK, {"ok": True, "hours": hours, "samples": _monitor(handler).history(hours)})
+
+
+def _result(handler: Any, key: str, value: Any) -> None:
+    _send(handler, HTTPStatus.OK, {"ok": True, key: value})
+
+
+def _print_validate(handler: Any, request: dict[str, Any]) -> None:
+    file_id, preset, copies = request.get("file_id"), request.get("preset"), request.get("copies", 1)
+    if not isinstance(file_id, str) or not isinstance(preset, str) or isinstance(copies, bool) or not isinstance(copies, int) or not 1 <= copies <= 999:
+        raise BladAkcji("dane-niepoprawne", "Podaj file_id, preset i copies (1–999).")
+    _result(handler, "validation", printer_print.validate_print(file_id, preset, copies))
+
+
+READS: dict[str, Callable[[Any], None]] = {
+    "/api/printer/status": _status,
+    "/api/printer/status/history": _status_history,
+    "/api/printer/backups": lambda h: _result(h, "backups", printer_backup.list_backups()),
+    "/api/printer/restore-checklist": lambda h: _result(h, "steps", printer_backup.restore_checklist()),
+    "/api/printer/presets": lambda h: _result(h, "presets", printer_print.list_presets()),
+    "/api/printer/jobs": lambda h: _result(h, "job", printer_print.job_status(_int_param(_query(h), "id", None, 1, 2**31 - 1))),
+    "/api/printer/config/groups": lambda h: _result(h, "groups", printer_config.list_groups()),
+    "/api/printer/config/page": lambda h: _result(h, "page", printer_config.read_page(_path_param(h))),
+    "/api/printer/config/history": lambda h: _result(h, "entries", printer_config.history(
+        _int_param(_query(h), "limit", 100, 1, CONFIG_HISTORY_MAX))),
+    "/api/printer/password/status": lambda h: _result(h, "password", printer_config.password_status()),
+}
+WRITES: dict[str, Callable[[Any, dict[str, Any]], None]] = {
+    "/api/printer/print/validate": _print_validate,
+}
+
+
+def _path_param(handler: Any) -> str:
+    path = _query(handler).get("path", "")
+    if not path.startswith("/") or any(c in path for c in "\r\n\x00"):
+        raise BladAkcji("dane-niepoprawne", "Parametr path musi być ścieżką strony EWS zaczynającą się od /.")
+    return path
+
+
+def _handle_read(handler: Any, route: str) -> None:
+    handler._wymagaj_sesji(aktywnosc=False)
+    try:
+        READS[route](handler)
+    except (PrinterError, printer_settings.PrinterSettingsError) as error:
+        send_error(handler, error)
+
+
+def _handle_write(handler: Any, route: str) -> None:
+    request = handler._zadanie_akcji("printer")
+    handler._wymagaj_sesji(aktywnosc=True)
+    try:
+        _monitor(handler)
+        WRITES[route](handler, request)
+    except (PrinterError, printer_settings.PrinterSettingsError) as error:
+        send_error(handler, error)
+
+
+def trasy(handler: Any) -> dict[tuple[str, str], Callable[[], None]]:
+    """Trasy modułu do rejestru tras usługi (jeden wpis w serwer.py)."""
+    return {
+        **{("GET", route): partial(_handle_read, handler, route) for route in READS},
+        **{("POST", route): partial(_handle_write, handler, route) for route in WRITES},
+    }
