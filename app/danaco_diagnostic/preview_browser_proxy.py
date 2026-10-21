@@ -1,6 +1,6 @@
 """Przeglądarka: wewnętrzne proxy podglądu (osadzenie strony produkcji albo stagingu w ramce Diagnostic).
 
-To nie jest otwarte proxy. Zasady, które pilnuje ten moduł (każda ma test w `testy/test_preview_browser_proxy.py`):
+To nie jest otwarte proxy. Zasady, które egzekwuje ten moduł (każda ma test w `testy/test_preview_browser_proxy.py`):
 
 - Cel wyznacza bilet podpisany HMAC kluczem procesu (wystawiany tylko administratorowi, ważny 30 minut, związany z jednym hostem). Host musi
   być na liście dozwolonych (domeny z konfiguracji Caddy obu serwerów), sprawdzanej przy wystawieniu biletu i przy każdym żądaniu.
@@ -469,7 +469,7 @@ class Proxy:
 
 
 def browser_headers(response: Response) -> list[tuple[str, str]]:
-    """Nagłówki wysyłane przeglądarce: przekazane z serwera docelowego (po obróbce) oraz stałe nagłówki proxy (piaskownica, brak odsyłacza i pamięci podręcznej)."""
+    """Nagłówki wysyłane przeglądarce: przekazane z serwera docelowego (po obróbce) oraz stałe nagłówki proxy (sandbox, brak odsyłacza i pamięci podręcznej)."""
     result = [("-".join(c.capitalize() for c in n.split("-")), v) for n, v in response.headers if n not in ("content-type", "content-length")]
     result += [
         ("Content-Security-Policy", SANDBOX_CSP), ("Referrer-Policy", "no-referrer"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),

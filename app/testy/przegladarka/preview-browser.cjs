@@ -125,7 +125,7 @@ async function scenarioFrame(browser) {
   });
   const frame = await show(strona, PROD);
   wynik("ramka: strona produkcji w ramce mimo X-Frame-Options i frame-ancestors serwera docelowego", (await frame.locator("#heading").textContent()) === "Produkcja danaco-test");
-  wynik("ramka: skrypt strony działa w piaskownicy", (await frame.locator("#heading").getAttribute("data-js")) === "tak");
+  wynik("ramka: skrypt strony działa w sandboxie", (await frame.locator("#heading").getAttribute("data-js")) === "tak");
   wynik("ramka: arkusz i obraz z adresów od korzenia idą przez proxy", (await frame.evaluate(() => getComputedStyle(document.querySelector("h1")).color)) === "rgb(0, 51, 102)"
     && (await frame.evaluate(() => document.getElementById("logo").naturalWidth)) === 1);
   const element = strona.locator('iframe[data-preview-pane="left"]');
@@ -135,7 +135,7 @@ async function scenarioFrame(browser) {
   wynik("ramka: kod odpowiedzi, czas serwera, rozmiar i czas ładowania", /HTTP 200/.test(line) && /Serwer: \d+ ms/.test(line) && /KB|B/.test(line) && /Załadowano w/.test(line), line);
   wynik("ramka: informacja o zdjętych nagłówkach blokujących ramkę", /Proxy zdjęło: x-frame-options, content-security-policy: frame-ancestors/.test(line), line);
   const main = answers.find((a) => /\/frame\/[^/]+\/$/.test(new URL(a.url).pathname));
-  wynik("ramka: odpowiedź proxy bez X-Frame-Options, ciasteczek i frame-ancestors, z piaskownicą w CSP", !!main && !main.headers["x-frame-options"] && !main.headers["set-cookie"]
+  wynik("ramka: odpowiedź proxy bez X-Frame-Options, ciasteczek i frame-ancestors, z sandbox w CSP", !!main && !main.headers["x-frame-options"] && !main.headers["set-cookie"]
     && /sandbox allow-scripts/.test(main.headers["content-security-policy"]) && !/allow-same-origin/.test(main.headers["content-security-policy"]) && !/frame-ancestors/.test(main.headers["content-security-policy"]), JSON.stringify(main && main.headers));
   wynik("ramka: pasek adresu pokazuje adres strony, nie adres proxy", (await addressField(strona).inputValue()) === "https://prod.example.pl/");
   const newTab = strona.locator('a[data-klucz="preview|new-tab|left"]');
