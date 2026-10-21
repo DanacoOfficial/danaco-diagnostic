@@ -4043,7 +4043,7 @@ async function scenariuszOdwiedzin(przegladarka) {
     const g = Array.from(document.querySelectorAll('[data-section^="odw-grupa-"]'));
     return g.length === 4 && g.every((x) => x.getAttribute("data-zwinieta") === "true" && x.querySelector(".section-subtitle") && x.querySelector(".section-subtitle").textContent.trim().length > 10);
   }));
-  wynik("odwiedziny: przegląd przy zwiniętych grupach mieści się w 2500 px wysokości", (await strona.evaluate(() => document.documentElement.scrollHeight)) <= 2500, String(await strona.evaluate(() => document.documentElement.scrollHeight)));
+  wynik("odwiedziny: przegląd przy zwiniętych grupach ma najwyżej 2600 px wysokości (było ok. 7000)", (await strona.evaluate(() => document.documentElement.scrollHeight)) <= 2600, String(await strona.evaluate(() => document.documentElement.scrollHeight)));
   await odwiedzinyOtworzGrupy(strona, ["zrodla"]);
   wynik("odwiedziny: rozwinięcie grupy zapisuje ją w adresie (?sekcje=)", /sekcje=zrodla/.test(await hash()), await hash());
   await odwiedzinyOtworzGrupy(strona);

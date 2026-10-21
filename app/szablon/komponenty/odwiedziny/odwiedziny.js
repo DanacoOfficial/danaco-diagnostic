@@ -625,9 +625,9 @@ function tabelaHostow(d, t, wiersze, plik) {
   });
   const obecne = KATEGORIE_HOSTOW.filter(([id]) => wiersze.some((w) => w.kategoria === id));
   const dash = (x) => (x === null ? brakDanych() : liczba(x, 0));
-  return section({ key: "odw-hosty", title: "Witryny i hosty", subtitle: "Odwiedziny, goście i odsłony każdej witryny razem z aliasami; usługi i hosty techniczne w zwijanych wierszach.", actions: csv },
+  return section({ key: "odw-hosty", title: "Witryny i hosty", subtitle: "Odwiedziny, goście i odsłony każdej witryny z aliasami; usługi i hosty techniczne w zwijanych wierszach.", actions: csv },
     filterList({
-      key: "odw-hosty", items: wiersze, step: 5, label: "Filtry hostów", text: (w) => w.host, emptyText: "Brak witryn z ruchem w tym okresie.",
+      key: "odw-hosty", items: wiersze, step: 3, label: "Filtry hostów", text: (w) => w.host, emptyText: "Brak witryn z ruchem w tym okresie.",
       dimensions: [{ id: "kategoria", label: "Rodzaj", value: (w) => w.kategoria, options: obecne.map(([value, label]) => ({ value, label })) }],
       render: (widoczne) => dataTable({
         key: "odw-hosty", label: "Witryny i hosty", rows: widoczne, rowLabel: (w) => w.host, emptyText: "Brak witryn z ruchem w tym okresie.",
@@ -827,6 +827,7 @@ function trescPrzegladuOdwiedzin(d, t) {
         suma: liczba(l.wizyty, 0) + " odwiedzin", opisSumy: OPISY.odwiedziny.wykresSuma, nazwaSlupkow: "Odwiedziny", nazwaLinii: "Odsłony", nazwaPoprzedniej: "Poprzedni okres (odwiedziny)",
       })), blokCoLiczymy(d))),
     tabelaHostow(d, t, wierszeHostow(d), plik("witryny")),
+    h("div", { klasa: "odwiedziny-grupy", klucz: "odw|grupy" },
     grupaOdwiedzin(t, "zrodla", "Źródła ruchu", podsumowanieZrodel(lista("zrodlo"), lista("kampania"), lista("strona")),
       dwieKolumny("zrodla-kampanie",
         tz({ id: "zrodla", tytul: "Skąd przyszli", naglowek: "Źródło", lista: lista("zrodlo") }),
@@ -860,6 +861,7 @@ function trescPrzegladuOdwiedzin(d, t) {
         tz({ id: "niepewni", tytul: "Wizyty niepewne", naglowek: "Powód", lista: listaNiepewnych("robot"), opisTytulu: OPISY.odwiedziny.niepewni }),
         tz({ id: "niepewni-kraje", tytul: "Kraje wizyt niepewnych", naglowek: "Kraj", lista: listaNiepewnych("kraj") })),
       tz({ id: "podejrzany", tytul: "Ruch do sprawdzenia", naglowek: "Kraj", lista: lista("podejrzany"), opisTytulu: OPISY.odwiedzinyKolumny.podejrzany })),
+    ),
     stopkaGeolokalizacji(),
   ];
 }
