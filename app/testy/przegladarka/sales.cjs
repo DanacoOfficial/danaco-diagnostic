@@ -54,8 +54,22 @@ async function scenariuszPrzegladu(przegladarka) {
   const platformy = await wierszeTabeli(strona, "sprzedaz-platformy").allInnerTexts();
   wynik("przegląd: tabela platform z nazwami i przychodem", platformy.length === dane.overview["30"].wg_platform.length && platformy.some((w) => /Danaco Nexus/.test(w)) && platformy.some((w) => /e-kancelaria\.app/.test(w)), platformy.join(" | ").slice(0, 300));
   const odnosnik = await tabela(strona, "sprzedaz-platformy").locator('a[data-akcja="table-action"][href*="platforma=nexus"]').first().getAttribute("href");
-  wynik("przegląd: „Transakcje” w wierszu platformy prowadzi do listy z filtrem w adresie", /#\/sprzedaz\/transakcje\?.*platforma=nexus/.test(odnosnik || ""), odnosnik);
-  wynik("przegląd: tabela produktów", (await wierszeTabeli(strona, "sprzedaz-produkty").count()) === dane.overview["30"].wg_produktu.length);
+  wynik("przegląd: nazwa platformy jest odnośnikiem do listy transakcji z filtrem w adresie", /#\/sprzedaz\/transakcje\?.*platforma=nexus/.test(odnosnik || ""), odnosnik);
+  const produktyZPrzychodem = dane.overview["30"].wg_produktu.filter((p) => p.przychod).length;
+  const produktyBez = dane.overview["30"].wg_produktu.length - produktyZPrzychodem;
+  wynik("przegląd: tabela produktów bez pozycji bez przychodu, a „Pokaż jeszcze N” odsłania resztę", (await wierszeTabeli(strona, "sprzedaz-produkty").count()) === produktyZPrzychodem
+    && (produktyBez === 0 || (await strona.locator('[data-akcja="sales-bez-przychodu"]').innerText()).trim().toLowerCase() === "pokaż jeszcze " + produktyBez), String(produktyBez));
+  if (produktyBez) {
+    await strona.locator('[data-akcja="sales-bez-przychodu"]').click();
+    await strona.waitForFunction((n) => document.querySelectorAll('[data-table="sprzedaz-produkty"] tbody tr[data-row]').length === n, dane.overview["30"].wg_produktu.length, { timeout: 5000 });
+    await strona.locator('[data-akcja="sales-bez-przychodu"]').click();
+    wynik("przegląd: „Ukryj bez przychodu” wraca do skróconej tabeli", true);
+  }
+  wynik("przegląd: metryki w trzech kolumnach (bez samotnego kafelka w ostatnim rzędzie przy 1366 px)", await strona.evaluate(() => {
+    const l = Array.from(document.querySelectorAll(".sales-metryki [data-fact]")).map((e) => Math.round(e.getBoundingClientRect().left));
+    return new Set(l).size === 3;
+  }));
+  wynik("przegląd: nadtytuł „Statystyka” i odmiana „zwrotów”", /^Statystyka$/i.test((await strona.locator(".k-kicker").first().innerText()).trim()) && /\d+ zwrot(y|ów)?\b/.test(await tekst(kafelek(strona, "Zwroty"))), await tekst(kafelek(strona, "Zwroty")));
   const swiezosc = await strona.locator("[data-stan-odczytu]").getAttribute("data-stan-odczytu");
   wynik("przegląd: świeżość odczytu „bieżący” z przyciskiem odświeżania", swiezosc === "current" && (await strona.locator('[data-akcja="refresh"]').count()) === 1, swiezosc);
   wynik("przegląd: bez banera trybu testowego przy kluczu produkcyjnym", (await strona.locator(".sales-tryb").count()) === 0);
@@ -94,7 +108,7 @@ async function scenariuszTransakcji(przegladarka) {
   const w30 = WSZYSTKIE.filter((t) => t.ts >= okno30[0] && t.ts <= okno30[1]);
   wynik("transakcje: domyślnie 30 dni, 25 na stronie, najnowsze pierwsze", (await wiersze().count()) === Math.min(25, w30.length) && (await tekst(strona.locator(".sales-strony-stan"))).includes("z " + w30.length), String(w30.length));
   const kolumny = await strona.locator('[data-table="sprzedaz-transakcje"] thead th').allTextContents();
-  wynik("transakcje: kolumny czas, produkt, platforma, klient, status i kwota oraz działania", kolumny.join("|") === "Czas|Produkt|Platforma|Klient|Status|Kwota|Działania", kolumny.join("|"));
+  wynik("transakcje: kolumny czas, produkt, platforma, klient, status i kwota (bez kolumny przycisków)", kolumny.join("|") === "Czas|Produkt|Platforma|Klient|Status|Kwota", kolumny.join("|"));
   const caly = await tekst(tabela(strona, "sprzedaz-transakcje"));
   wynik("transakcje: klient zamaskowany, bez adresów e-mail", /\w{1,2}\*\*\*@\w\*\*\*\./.test(caly) && !/@example|@firma\.example|kowalski|nowak/i.test(caly), caly.slice(0, 200));
   await strona.locator('[data-klucz="sprzedaz|wybor|status"]').selectOption("nieudana");
