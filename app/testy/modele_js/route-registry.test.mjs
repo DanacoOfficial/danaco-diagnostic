@@ -159,16 +159,17 @@ test("menu: strony z menu mają temat zakładki, a scalone strony mają jedną p
     assert.equal(p.route.topic, t.id);
     wMenu.add(p.route.id);
   }
-  // Każdy obszar ma pozycję w menu albo jest scalony z inną (menuInto): Naprawy ← Centrum napraw, Sesje ← Agenci i konta modelu.
+  // Każdy obszar ma pozycję w menu albo jest scalony z inną (menuInto): Naprawy ← Centrum napraw, Sesje (strona #/sesje) ← obszary Sesje Claude i Agenci i konta modelu.
   const scalone = r.ROUTE_LIST.filter((t) => t.menuInto);
-  assert.deepEqual(scalone.map((t) => t.id + ">" + t.menuInto), ["area:agenci>area:sesje", "area:naprawy>area:centrum-napraw"]);
+  assert.deepEqual(scalone.map((t) => t.id + ">" + t.menuInto), ["area:sesje>sessions", "area:agenci>sessions", "area:naprawy>area:centrum-napraw"]);
   for (const o of r.AREA_IDS) {
     const trasa = r.routes["area:" + o];
     assert.ok(wMenu.has(trasa.id) || (trasa.menuInto && wMenu.has(trasa.menuInto)), "obszar poza menu: " + o);
     if (trasa.menuInto) assert.ok(r.routes[trasa.menuInto].menu.covers.includes(trasa.id), "pozycja nie podświetla scalonej strony: " + o);
   }
   assert.equal(r.menuRoutes("maintenance").find((p) => p.route.id === "area:centrum-napraw").label, "Naprawy");
-  assert.equal(r.menuRoutes("agents").find((p) => p.route.id === "area:sesje").label, "Sesje");
+  assert.equal(r.menuRoutes("agents").find((p) => p.route.id === "sessions").label, "Sesje");
+  assert.ok(!r.menuRoutes("agents").some((p) => p.route.id === "area:sesje"));
   assert.ok(!r.menuRoutes("maintenance").some((p) => p.route.id === "area:naprawy"));
   assert.ok(!r.menuRoutes("agents").some((p) => p.route.id === "area:agenci"));
   for (const id of ["dashboard", "sites", "mail", "printer", "orders", "costs", "model-accounts", "config", "access", "config-repository", "releases", "help", "profile", "add-server", "files", "terminal", "visits"]) {
@@ -176,9 +177,10 @@ test("menu: strony z menu mają temat zakładki, a scalone strony mają jedną p
   }
   // Przypisanie istniejących stron do zakładek i grup według specyfikacji (rozdz. 2a).
   const gdzie = (id) => r.routes[id].topic + "/" + (r.routes[id].group || "");
-  for (const o of ["procesor", "pamiec", "dyski", "siec", "trend"]) assert.equal(gdzie("area:" + o), "serwery/hardware", o);
+  for (const o of ["procesor", "pamiec", "dyski", "trend"]) assert.equal(gdzie("area:" + o), "serwery/hardware", o);
   for (const o of ["uslugi", "procesy", "zadania", "kontenery", "maszyny", "automatyzacje", "aktualizacje", "danaco-too"]) assert.equal(gdzie("area:" + o), "serwery/system", o);
   assert.equal(gdzie("area:polaczenia"), "serwery/connectivity");
+  assert.equal(gdzie("area:siec"), "serwery/connectivity"); // przeniesiona ze Sprzętu, żeby kolumny menu różniły się najwyżej o 2 pozycje
   assert.equal(gdzie("terminal"), "serwery/connectivity");
   for (const o of ["dostep", "konta", "zapora", "uwierzytelnienia"]) assert.equal(gdzie("area:" + o), "serwery/security", o);
   for (const o of ["alarmy", "centrum-napraw", "naprawy", "dzienniki", "kopie"]) assert.equal(gdzie("area:" + o), "maintenance/", o);
@@ -194,13 +196,14 @@ test("menu: strony z menu mają temat zakładki, a scalone strony mają jedną p
   for (const id of ["profile", "releases", "add-server", "help"]) assert.equal(gdzie(id), "settings/", id);
   // Kolejność w grupach Serwerów.
   const kolejnosc = (g) => r.menuRoutes("serwery", g).map((p) => p.label).join("|");
-  assert.equal(kolejnosc("hardware"), "Procesor|Pamięć|Dyski|Sieć|Ostatnia godzina");
+  assert.equal(kolejnosc("hardware"), "Procesor|Pamięć|Dyski|Ostatnia godzina");
   assert.equal(kolejnosc("system"), "Usługi|Procesy|Zadania|Kontenery|Maszyny wirtualne|Automatyzacje|Aktualizacje|Danaco Too");
-  assert.equal(kolejnosc("connectivity"), "Połączenia|Tunel SSH|Terminal|Przeglądarka|Terminale");
+  assert.equal(kolejnosc("connectivity"), "Połączenia|Sieć|Tunel SSH|Terminal|Przeglądarka|Terminale");
   assert.equal(kolejnosc("security"), "Dostęp|Konta|Zapora|Uwierzytelnienia|Historia logowań");
   assert.equal(r.menuRoutes("maintenance").map((p) => p.label).join("|"), "Alarmy|Naprawy|Historia czynności|Dzienniki|Kopie zapasowe|Przywracanie");
-  assert.equal(r.menuRoutes("statistics").map((p) => p.label).join("|"), "Analityka|Wizyty|Google|Sprzedaż|Odwiedziny i sprzedaż");
-  assert.equal(r.menuRoutes("agents").map((p) => p.label).join("|"), "Zlecenia|Sesje|Sesje i podagenci|Projekty|Repozytoria|Git|Koszty|Konta modelu");
+  assert.equal(r.menuRoutes("statistics").map((p) => p.label).join("|"), "Odwiedziny|Wizyty|Google|Sprzedaż|Analityka");
+  // Jedna pozycja „Sesje”: strona #/sesje; obszar serwera (#/serwer/<serwer>/sesje) nie ma własnej pozycji, a ta pozycja go podświetla.
+  assert.equal(r.menuRoutes("agents").map((p) => p.label).join("|"), "Zlecenia|Sesje|Projekty|Repozytoria|Git|Koszty|Konta modelu");
 });
 
 test("opisy pozycji menu mają najwyżej 50 znaków i kończą się kropką; metafor i zakazanych określeń nie ma", () => {
@@ -229,8 +232,8 @@ test("układ pełnej mapy menu: każda zakładka w jednej kolumnie, 5 kolumn, r�
   assert.deepEqual(r.SERVER_GROUP_COLUMNS.flat().sort(), r.SERVER_GROUPS.map((g) => g.id).sort());
   const wysokosci = menuColumnHeights(r, false);
   assert.equal(wysokosci.length, 5);
-  // Najwyżej 3 (było 2): grupy Serwerów (5, 8, 5, 5 pozycji) dają dwie kolumny 10 i 13 po dobudowaniu Tunelu SSH, Terminali i Przeglądarki; reszta zakładek jest w 12 pozycjach.
-  assert.ok(Math.max(...wysokosci) - Math.min(...wysokosci) <= 3, "wysokości kolumn (działające strony): " + wysokosci.join(","));
+  // Najwyżej 2 pozycje: grupy Serwerów (Sprzęt 4, System 8, Łączność 6, Bezpieczeństwo 5) stoją w kolumnach 12 i 11; pozostałe zakładki dają 13, 13 i 12.
+  assert.ok(Math.max(...wysokosci) - Math.min(...wysokosci) <= 2, "wysokości kolumn (działające strony): " + wysokosci.join(","));
   // Po dobudowaniu stron z listy układ trzeba przeliczyć; tu tylko granica, żeby nie rozjechał się niezauważenie.
   const docelowe = menuColumnHeights(r, true);
   assert.ok(Math.max(...docelowe) - Math.min(...docelowe) <= 5, "wysokości kolumn (z planowanymi stronami): " + docelowe.join(","));
