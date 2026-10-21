@@ -125,6 +125,14 @@ export function shortCommit(commit) {
   return typeof commit === "string" && commit ? commit.slice(0, 8) : null;
 }
 
+/* Skrót identyfikatora wydania do tabeli: data i 7 znaków skrótu („2026-10-15-9a61898”); samą wartość bez daty skraca do 7 znaków. Pełna wartość zostaje w podpowiedzi i szczegółach. */
+export function releaseShort(release) {
+  if (typeof release !== "string" || !release) return null;
+  const dated = /^(\d{4}-?\d{2}-?\d{2})-([0-9a-f]{7,40})$/i.exec(release);
+  if (dated) return dated[1] + "-" + dated[2].slice(0, 7);
+  return /^[0-9a-f]{8,40}$/i.test(release) ? release.slice(0, 7) : release;
+}
+
 /* Usługi firmy od najgorszego stanu (potem po nazwie); tekst do szukania na liście (filter-list). */
 export function sortServices(lista) {
   return (lista || []).slice().sort((a, b) => platformState(a.stan).waga - platformState(b.stan).waga || String(a.nazwa).localeCompare(String(b.nazwa), "pl"));

@@ -3,6 +3,12 @@
   .platforms-name-main { font-weight: 600; color: var(--tekst-silny); overflow-wrap: break-word; }
   .platforms-sub { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--tekst-2); overflow-wrap: break-word; }
   .platforms-state { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .platforms-nowrap { white-space: nowrap; overflow-wrap: normal; }
+  .platforms-alarms { display: inline-flex; align-items: center; gap: 4px; }
+  .platforms-open { margin: 0; padding: 4px 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--tekst-silny); text-align: left; cursor: pointer; overflow-wrap: break-word; }
+  .platforms-open:hover { text-decoration: underline; }
+  .platforms-open:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  @media (pointer: coarse) { .platforms-open { min-height: 44px; } }
   .platforms-metrics { margin: var(--odstep-4, 24px) 0; }
   .platforms-metrics .fact-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); column-gap: 24px; }
   .platforms-metrics .fact-row { grid-template-columns: minmax(0, 1fr); gap: 2px; border-top: 1px solid var(--linia); }
