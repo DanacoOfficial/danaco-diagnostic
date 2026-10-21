@@ -21,7 +21,7 @@ from danaco_diagnostic.usluga import Usluga
 from danaco_diagnostic.ustawienia import Sasiad
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import model_dostepow_probny
+from .podstawa import LIMIT_AWARYJNY_S, model_dostepow_probny
 from .test_serwer import PodstawaSerwera
 
 # Dostęp do katalogu sprawdza się kontem, które uruchamia test (próba z tożsamością innego konta wymaga roota).
@@ -43,7 +43,7 @@ class OdbiorStrumienia:
     """Połączenie z `/api/terminal/wyjscie` czytane wiersz po wierszu, tak jak robi to strona."""
 
     def __init__(self, test: "PodstawaApiTerminala", identyfikator: str, od: int = 0, naglowki: dict[str, str] | None = None) -> None:
-        self.polaczenie = http.client.HTTPConnection("127.0.0.1", test.port, timeout=15)
+        self.polaczenie = http.client.HTTPConnection("127.0.0.1", test.port, timeout=LIMIT_AWARYJNY_S)
         self.polaczenie.request("POST", "/api/terminal/wyjscie", body=json.dumps({"id": identyfikator, "od": od}),
                                 headers={"Content-Type": "application/json", **(naglowki or test.naglowki)})
         self.odpowiedz = self.polaczenie.getresponse()
@@ -53,7 +53,7 @@ class OdbiorStrumienia:
         self.dane = bytearray()
         test.addCleanup(self.polaczenie.close)
 
-    def czytaj_do(self, warunek: Any, limit_s: float = 10.0) -> bool:
+    def czytaj_do(self, warunek: Any, limit_s: float = LIMIT_AWARYJNY_S) -> bool:
         koniec = time.monotonic() + limit_s
         while time.monotonic() < koniec:
             if warunek(self):
@@ -68,7 +68,7 @@ class OdbiorStrumienia:
                     self.dane += base64.b64decode(zdarzenie["b"])
         return False
 
-    def czytaj_wynik(self, tekst: bytes, limit_s: float = 10.0) -> bool:
+    def czytaj_wynik(self, tekst: bytes, limit_s: float = LIMIT_AWARYJNY_S) -> bool:
         wzorzec = re.compile(rb"(?<!echo )" + re.escape(tekst) + rb"\r\n")
         return self.czytaj_do(lambda o: wzorzec.search(o.dane) is not None, limit_s)
 
@@ -350,6 +350,6 @@ class TestWylogowania(PodstawaApiTerminala):
         self.usluga.terminale.nadzoruj()
         p = self.usluga.terminale._przebiegi[identyfikator]
         with p.warunek:
-            self.assertTrue(p.warunek.wait_for(lambda: p.koniec is not None, 10))
+            self.assertTrue(p.warunek.wait_for(lambda: p.koniec is not None, LIMIT_AWARYJNY_S))
         self.assertEqual(p.koniec["powod"], "wylogowanie")
 

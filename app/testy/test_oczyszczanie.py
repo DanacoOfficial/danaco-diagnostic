@@ -316,10 +316,12 @@ class TestCzasuMaskowania(unittest.TestCase):
     def test_wiele_cudzyslowow_w_wierszu_nie_wydluza_maskowania_kwadratowo(self) -> None:
         for tekst in ("htpasswd " + '"' * 3900, "x " + "'" * 3900, "x " + "\\" * 3900, "x " + "\"'\\" * 1300):
             with self.subTest(poczatek=tekst[:12]):
-                poczatek = time.perf_counter()
+                # Czas procesora, a nie ścienny: kwadratowy czas maskowania rośnie w czasie procesora, a opóźnienia planisty przy
+                # obciążonym serwerze go nie zmieniają (zwykle ok. 0,015 s).
+                poczatek = time.process_time()
                 oczysc_tekst(tekst)
                 maskuj_tekst(tekst)
-                self.assertLess(time.perf_counter() - poczatek, 0.4)
+                self.assertLess(time.process_time() - poczatek, 0.4)
 
     def test_sekret_po_dlugim_ciagu_cudzyslowow_nadal_jest_zasloniety(self) -> None:
         self.assertNotIn("TAJNE", oczysc_tekst('"' * 5 + "password=TAJNE"))

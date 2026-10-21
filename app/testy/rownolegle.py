@@ -2,6 +2,8 @@
 w kilku procesach naraz (scenariusze dzielone przez wspólną kolejkę `przegladarka/kolejka.cjs`, każdy proces z własnym
 portem, katalogiem tymczasowym i serwerem próbnym).
 
+Klasa testów z atrybutem `SEKWENCYJNA = True` (kontraktem testu jest czas ścienny) działa dopiero po części równoległej, kolejno.
+
 Użycie (z katalogu `app`): /usr/bin/python3 -m testy.rownolegle jednostkowe|przegladarkowe|wszystkie [--procesy N]
 Kod wyjścia: 0 wszystko przeszło, 1 któraś grupa nie przeszła albo przekroczyła limit czasu.
 """
@@ -26,6 +28,8 @@ KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
 KATALOG_TESTOW = Path(__file__).resolve().parent
 PYTHON = sys.executable or "/usr/bin/python3"
 LIMIT_GRUPY_S = 900
+# Klasa testów z tym atrybutem ustawionym na True (`SEKWENCYJNA = True`) działa po części równoległej, sama jedna naraz.
+ATRYBUT_SEKWENCYJNY = "SEKWENCYJNA"
 # Pliki testów przeglądarkowych: dawna końcówka „_przegladarka” i angielska „_browser” (nowe pliki mają nazwy po angielsku).
 SUFIKSY_PRZEGLADARKOWE = ("_przegladarka", "_browser")
 MIN_PROCESOW_PRZEGLADARKI = 4
@@ -49,6 +53,8 @@ class Grupa:
     cel: str
     srodowisko: dict[str, str] = field(default_factory=dict)
     waga: int = 0
+    # Grupa, której kontraktem jest czas (np. pierwsza strona w limicie): działa kolejno, po części równoległej, na spokojniejszym serwerze.
+    sekwencyjna: bool = False
 
 
 @dataclass
@@ -92,7 +98,7 @@ def grupy_jednostkowe() -> list[Grupa]:
             continue
         if cel not in grupy:
             plik = KATALOG_APLIKACJI / (modul.replace(".", "/") + ".py")
-            grupy[cel] = Grupa(cel, cel, waga=plik.stat().st_size if plik.is_file() else 0)
+            grupy[cel] = Grupa(cel, cel, waga=plik.stat().st_size if plik.is_file() else 0, sekwencyjna=bool(getattr(type(test), ATRYBUT_SEKWENCYJNY, False)))
     # Najpierw klasy z największych modułów: długie grupy nie zostają na koniec, gdy reszta procesów już stoi.
     return sorted(grupy.values(), key=lambda g: -g.waga)
 
@@ -135,8 +141,11 @@ def uruchom_grupe(grupa: Grupa) -> Wynik:
 
 def uruchom(grupy: list[Grupa], procesy: int, etap: str) -> bool:
     poczatek = time.monotonic()
+    rownolegle = [g for g in grupy if not g.sekwencyjna]
+    kolejno = [g for g in grupy if g.sekwencyjna]
     with ThreadPoolExecutor(max_workers=max(1, procesy)) as wykonawca:
-        wyniki = list(wykonawca.map(uruchom_grupe, grupy))
+        wyniki = list(wykonawca.map(uruchom_grupe, rownolegle))
+    wyniki += [uruchom_grupe(grupa) for grupa in kolejno]
     czas = time.monotonic() - poczatek
     nieudane = [w for w in wyniki if w.kod != 0]
     for wynik in nieudane:
@@ -145,7 +154,8 @@ def uruchom(grupy: list[Grupa], procesy: int, etap: str) -> bool:
     razem = sum(w.testy for w in wyniki)
     pominiete = sum(w.liczba("skipped") for w in wyniki)
     najdluzsze = ", ".join(f"{w.grupa.nazwa} {w.czas_s:.0f} s" for w in sorted(wyniki, key=lambda w: -w.czas_s)[:3])
-    print(f"{etap}: {razem} testów w {len(grupy)} grupach ({procesy} naraz), {czas:.0f} s; pominięte: {pominiete}; "
+    kolejno_opis = f" + {len(kolejno)} kolejno" if kolejno else ""
+    print(f"{etap}: {razem} testów w {len(grupy)} grupach ({procesy} naraz{kolejno_opis}), {czas:.0f} s; pominięte: {pominiete}; "
           f"najdłuższe: {najdluzsze}; " + (f"NIEUDANE grupy: {len(nieudane)} ({', '.join(w.grupa.nazwa for w in nieudane)})" if nieudane else "OK"), flush=True)
     return not nieudane
 

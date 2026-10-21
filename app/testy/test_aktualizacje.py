@@ -16,7 +16,7 @@ from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.kontekst import BladZrodla, iso
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import FalszywyProc, PrzypadekZKatalogiem
+from .podstawa import FalszywyProc, PrzypadekZKatalogiem, czekaj_az
 from .test_akcje import PodstawaAkcji
 from .test_alarmy import stan_zdrowy
 
@@ -541,13 +541,15 @@ class TestWykonaniaZadania(PodstawaZadania):
 
 class TestSekcjiStanu(PodstawaZadania):
     def poczekaj_na_pomiar(self, k, **argumenty) -> dict[str, Any]:
-        wynik = aktualizacje.zbierz(k)
-        for _ in range(100):
-            if wynik.get("zmierzono"):
-                return wynik
-            time.sleep(0.02)
+        wynik: dict[str, Any] = {}
+
+        def zmierzono() -> bool:
+            nonlocal wynik
             wynik = aktualizacje.zbierz(k)
-        self.fail("pomiar aktualizacji nie skończył się")
+            return bool(wynik.get("zmierzono"))
+        if not czekaj_az(zmierzono):
+            self.fail("pomiar aktualizacji nie skończył się")
+        return wynik
 
     def test_sekcja_laczy_pomiar_restart_blokade_i_zadanie(self) -> None:
         (self.katalog / "var" / "run").mkdir(parents=True)
@@ -592,10 +594,7 @@ class TestSekcjiStanu(PodstawaZadania):
         os.utime(baza, (1_800_000_000, 1_800_000_000))
         k = self.kontekst(proc=proc, korzen=self.katalog, wykonawca=zliczajacy, poprzednia=poprzednia)
         aktualizacje.zbierz(k)
-        for _ in range(100):
-            if len(wywolania) == 6:
-                break
-            time.sleep(0.02)
+        czekaj_az(lambda: len(wywolania) == 6)
         self.assertEqual(len(wywolania), 6)
 
 

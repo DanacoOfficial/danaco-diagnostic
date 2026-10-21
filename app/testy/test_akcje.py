@@ -3,7 +3,6 @@ import signal
 import subprocess
 import sys
 import syslog
-import time
 import unittest
 from pathlib import Path
 from typing import Any, ClassVar
@@ -16,7 +15,7 @@ from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.maszyny import BladMaszyn
 from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
-from .podstawa import HASLO_PROBNE, ustawienia_probne
+from .podstawa import HASLO_PROBNE, LIMIT_AWARYJNY_S, czekaj_az, ustawienia_probne
 from .test_uwierzytelnianie import PodstawaUwierzytelniania
 
 OBCY_PID = 4_000_000
@@ -146,7 +145,7 @@ class TestProcesow(PodstawaAkcji):
         self.assertTrue(wynik["ok"])
         self.assertRegex(wynik["komunikat"], r"^Proces .* \(PID \d+\) został zakończony po prośbie o zakończenie \(po [\d,]+ s\)\.$")
         self.assertEqual(wynik["szczegoly"]["sygnal"], "SIGTERM")
-        self.assertEqual(dziecko.wait(5), -signal.SIGTERM)
+        self.assertEqual(dziecko.wait(LIMIT_AWARYJNY_S), -signal.SIGTERM)
 
     def test_proces_ignorujacy_term_dostaje_kill(self) -> None:
         dziecko, cel = self.uruchom("import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print('gotowy', flush=True); time.sleep(300)")
@@ -155,7 +154,7 @@ class TestProcesow(PodstawaAkcji):
             wynik = self.wykonaj(przygotowanie["token"])
         self.assertRegex(wynik["komunikat"], r"zakończony siłą \(po [\d,]+ s\)\.$")
         self.assertEqual(wynik["szczegoly"]["sygnal"], "SIGKILL")
-        self.assertEqual(dziecko.wait(5), -signal.SIGKILL)
+        self.assertEqual(dziecko.wait(LIMIT_AWARYJNY_S), -signal.SIGKILL)
 
     def test_numer_dostal_inny_program_albo_proces_znikl(self) -> None:
         dziecko, cel = self.uruchom("import time; print('gotowy', flush=True); time.sleep(300)")
@@ -203,16 +202,12 @@ class TestProcesow(PodstawaAkcji):
             self.assertIn("po chwili", " ".join(przygotowanie["ostrzezenia"]))
             wynik = self.wykonaj(przygotowanie["token"])
         self.assertIn("za chwilę", wynik["komunikat"])
-        self.assertEqual(dziecko.wait(10), -signal.SIGTERM)
+        self.assertEqual(dziecko.wait(LIMIT_AWARYJNY_S), -signal.SIGTERM)
 
     def test_zombie_nie_da_sie_zakonczyc_a_rodzic_tak(self) -> None:
         zombie = subprocess.Popen([sys.executable, "-c", "pass"])
         self.dzieci.append(zombie)
-        for _ in range(100):
-            stat = stat_procesu(zombie.pid)
-            if stat[stat.rindex(")") + 2] == "Z":
-                break
-            time.sleep(0.02)
+        czekaj_az(lambda: (stat := stat_procesu(zombie.pid))[stat.rindex(")") + 2] == "Z")
         cel = {"pid": zombie.pid, "start": start_procesu(zombie.pid)}
         with self.assertRaises(BladAkcji) as kontekst:
             self.przygotuj("zakoncz-proces", cel)

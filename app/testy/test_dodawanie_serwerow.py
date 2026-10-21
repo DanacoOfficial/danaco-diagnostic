@@ -10,7 +10,7 @@ from danaco_diagnostic.sasiedzi import Sasiedzi
 from danaco_diagnostic.ustawienia import Ustawienia, wczytaj
 from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
-from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .podstawa import PrzypadekZKatalogiem, czekaj_az, ustawienia_probne
 
 SASIAD_SERVER = {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server", "ssh_konto": "admin"}
 
@@ -49,13 +49,15 @@ class TestDodawaniaSerwerow(PrzypadekZKatalogiem):
         return DodawanieSerwerow(lambda: self.ustawienia, zmien, self.plik, Path("/instalator"), konto_ssh="admin", wykonaj=polecenia, czekaj=lambda _: None)
 
     def czekaj_na_koniec(self, d: DodawanieSerwerow) -> dict[str, Any]:
-        koniec = time.monotonic() + 5
-        while time.monotonic() < koniec:
+        stan: dict[str, Any] | None = None
+
+        def zakonczone() -> bool:
+            nonlocal stan
             stan = d.stan()
-            if stan and stan["wynik"] != "trwa":
-                return stan
-            time.sleep(0.01)
-        self.fail("dodawanie nie skończyło się")
+            return bool(stan) and stan["wynik"] != "trwa"
+        if not czekaj_az(zakonczone, krok_s=0.01):
+            self.fail("dodawanie nie skończyło się")
+        return stan
 
     def test_pelne_dodanie_dopisuje_sasiada_do_pliku_i_uslugi(self) -> None:
         polecenia = FalszywePolecenia({"cat /run/danaco-diagnostic/stan.json": (0, json.dumps({"serwer": "danaco-backup"}))})

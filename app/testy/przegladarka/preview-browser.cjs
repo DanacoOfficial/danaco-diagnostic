@@ -296,7 +296,8 @@ async function scenarioRefusals(browser) {
   wynik("odmowa: sonda zgłasza zablokowane przekierowanie", true);
   await type("https://redir.example.pl/");
   const second = await frameOf(strona, "left");
-  await second.waitForFunction(() => /O nas — prod\.example\.pl/.test(document.body.textContent), null, { timeout: 15000 });
+  // Przy obciążonym serwerze dokument ramki bywa chwilę bez `body` (trwa nawigacja): brak treści to „jeszcze nie”, nie wyjątek.
+  await second.waitForFunction(() => /O nas — prod\.example\.pl/.test((document.body && document.body.textContent) || ""), null, { timeout: 15000 });
   wynik("przekierowanie na inny dozwolony host przechodzi przez proxy z jego biletem", true);
   await type("https://prod.example.pl/brak");
   await strona.waitForFunction(() => /HTTP 404/.test((document.querySelector('p[data-klucz="preview|status|left"]') || {}).textContent || ""), null, { timeout: 15000 });

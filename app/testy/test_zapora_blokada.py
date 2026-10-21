@@ -11,7 +11,7 @@ from danaco_diagnostic.akcje import Akcje
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
-from .podstawa import ustawienia_probne
+from .podstawa import LIMIT_AWARYJNY_S, ustawienia_probne
 from .pomoce_zarzadzania import PodstawaZarzadzania
 
 ADRES = "203.0.113.7"
@@ -394,7 +394,10 @@ class TestNazwSerwerow(PodstawaBlokad):
 
     def test_zbyt_wolne_rozwiazanie_tez_ostrzega(self) -> None:
         self.ustaw(sasiedzi=[{"serwer": "danaco-server", "adresy": ["https://serwer2.example.pl:9180"]}])
-        with mock.patch.object(oa, "_rozwiaz", side_effect=lambda _: threading.Event().wait(0.5) and ["198.51.100.1"]), mock.patch.object(oa, "LIMIT_ROZWIAZANIA_S", 0.05):
+        # Resolver nie odpowiada, dopóki test się nie skończy (a nie przez stałe 0,5 s), więc opóźnienia planisty nie dają odpowiedzi przed limitem.
+        zwolnij = threading.Event()
+        self.addCleanup(zwolnij.set)
+        with mock.patch.object(oa, "_rozwiaz", side_effect=lambda _: zwolnij.wait(LIMIT_AWARYJNY_S) and ["198.51.100.1"]), mock.patch.object(oa, "LIMIT_ROZWIAZANIA_S", 0.05):
             self.assertIn("Nie udało się ustalić", self.odmowa("203.0.113.9"))
 
     def test_alias_ssh_bez_odpowiedzi_ostrzega(self) -> None:

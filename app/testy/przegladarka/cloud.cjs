@@ -466,7 +466,7 @@ async function scenariuszHuggingFace(przegladarka) {
   let lista = (await strona.locator("#cloud-tabela-obiektow tbody tr").allInnerTexts()).join(" | ").replace(/\s+/g, " ");
   wynik("obiekty: katalog modele/ i plik readme.txt w korzeniu zasobnika", /modele\//.test(lista) && /readme\.txt/.test(lista), lista);
   await strona.locator('#cloud-tabela-obiektow a:has-text("modele/")').click();
-  await strona.waitForFunction(() => /bielik\.gguf/.test(document.querySelector("#cloud-tabela-obiektow").textContent), null, { timeout: 10000 });
+  await strona.waitForFunction(() => /bielik\.gguf/.test((document.querySelector("#cloud-tabela-obiektow") || {}).textContent || ""), null, { timeout: 10000 });
   wynik("obiekty: wejście do katalogu zapisuje zasobnik i prefiks w adresie", /panel=danaco-modele%2Fmodele%2F|panel=danaco-modele\/modele\//.test(await strona.evaluate(() => location.hash)));
   wynik("obiekty: okruszki zasobnik / katalog (separator z CSS)", /^danaco-modele\s+modele$/.test(await tekst(strona.locator(".cloud-okruszki"))) && (await strona.locator(".cloud-okruszki [aria-current=page]").innerText()) === "modele");
   const [pobranie] = await Promise.all([strona.waitForEvent("download", { timeout: 15000 }), strona.getByRole("button", { name: "Pobierz obiekt modele/bielik.gguf" }).click()]);
