@@ -24,8 +24,23 @@ test("odczyty: ścieżki i parametry z kontraktu, dane bez zmian", async () => {
   await client.job(17);
   assert.deepEqual(t.calls.map((c) => [c.method, c.path]), [
     ["GET", "/api/printer/status"], ["GET", "/api/printer/status/history?hours=24"],
-    ["GET", "/api/printer/config/page?path=%2Fhp%2Fdevice%2FDefaultPrintOptions%2FIndex"], ["GET", "/api/printer/jobs/17"],
+    ["GET", "/api/printer/config/page?path=%2Fhp%2Fdevice%2FDefaultPrintOptions%2FIndex"], ["GET", "/api/printer/jobs?id=17"],
   ]);
+});
+
+test("obiekty pod kluczem usługi: job, page, password i validation rozpakowane dla widoku", async () => {
+  const t = fakeTransport({
+    "/api/printer/jobs": ok({ ok: true, job: { job_id: 17, state: "processing" } }),
+    "/api/printer/config/page": ok({ ok: true, page: { path: "/hp/x", fields: [], locked: false } }),
+    "/api/printer/password/status": ok({ ok: true, password: { set: true, changed_at: null } }),
+    "/api/printer/print/validate": ok({ ok: true, validation: { ok: false, errors: ["Brak A3."], warnings: ["Uwaga."] } }),
+  });
+  const client = printerApiClient(t);
+  assert.deepEqual((await client.job(17)).data, { job_id: 17, state: "processing" });
+  assert.deepEqual((await client.configPage("/hp/x")).data, { path: "/hp/x", fields: [], locked: false });
+  assert.deepEqual((await client.passwordStatus()).data, { set: true, changed_at: null });
+  const v = await client.validatePrint("/k/a.pdf", "a3-simplex", 1);
+  assert.deepEqual([v.ok, v.data.ok, v.data.warnings], [true, false, ["Brak A3.", "Uwaga."]]);
 });
 
 test("sprawdzenie wydruku: POST z file_id, preset i copies", async () => {

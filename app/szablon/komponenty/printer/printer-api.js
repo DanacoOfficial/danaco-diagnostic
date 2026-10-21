@@ -39,6 +39,23 @@ function printerResult(response) {
   return printerOk(response) ? { ok: true, data: response.data } : { ok: false, error: printerError(response) };
 }
 
+/* Usługa oddaje pojedyncze obiekty pod kluczem (`{ok, job}`, `{ok, page}`, `{ok, password}`); widok dostaje sam obiekt. */
+function printerUnwrap(key) {
+  return (result) => {
+    const d = result.ok && result.data && typeof result.data === "object" && !Array.isArray(result.data) ? result.data[key] : undefined;
+    return d && typeof d === "object" && !Array.isArray(d) ? { ok: true, data: d } : result;
+  };
+}
+
+/* Wynik Validate-Job (`{ok, validation}`): błędy usługi idą na początek listy uwag widoku. */
+function printerValidation(result) {
+  const v = printerUnwrap("validation")(result);
+  if (v === result || !v.data) return result;
+  const errors = Array.isArray(v.data.errors) ? v.data.errors : [];
+  const warnings = Array.isArray(v.data.warnings) ? v.data.warnings : [];
+  return { ok: true, data: Object.assign({}, v.data, { warnings: errors.concat(warnings) }) };
+}
+
 export function printerApiClient(transport) {
   const get = (path, timeoutMs) => transport.request(path, { method: "GET", timeoutMs: timeoutMs || PRINTER_TIMEOUT_MS }).then(printerResult);
   const post = (path, body, timeoutMs) => transport.request(path, { method: "POST", body, timeoutMs: timeoutMs || PRINTER_TIMEOUT_MS }).then(printerResult);
@@ -49,12 +66,12 @@ export function printerApiClient(transport) {
     backups: () => get("/api/printer/backups"),
     restoreChecklist: () => get("/api/printer/restore-checklist"),
     presets: () => get("/api/printer/presets"),
-    validatePrint: (fileId, preset, copies) => post("/api/printer/print/validate", { file_id: fileId, preset, copies }, PRINTER_SLOW_TIMEOUT_MS),
-    job: (jobId) => get("/api/printer/jobs/" + encodeURIComponent(String(jobId))),
+    validatePrint: (fileId, preset, copies) => post("/api/printer/print/validate", { file_id: fileId, preset, copies }, PRINTER_SLOW_TIMEOUT_MS).then(printerValidation),
+    job: (jobId) => get("/api/printer/jobs" + query({ id: String(jobId) })).then(printerUnwrap("job")),
     configGroups: () => get("/api/printer/config/groups"),
-    configPage: (path) => get("/api/printer/config/page" + query({ path }), PRINTER_SLOW_TIMEOUT_MS),
+    configPage: (path) => get("/api/printer/config/page" + query({ path }), PRINTER_SLOW_TIMEOUT_MS).then(printerUnwrap("page")),
     configHistory: () => get("/api/printer/config/history"),
-    passwordStatus: () => get("/api/printer/password/status"),
+    passwordStatus: () => get("/api/printer/password/status").then(printerUnwrap("password")),
     upload: (file, directory, onProgress) => transport.upload("/api/pliki/wyslij" + query({ serwer: PRINTER_SERVER, katalog: directory, nazwa: file.name, nadpisz: "0" }), file, onProgress)
       .then(printerResult),
   };

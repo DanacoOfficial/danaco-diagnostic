@@ -19,7 +19,7 @@ class PakietyNaZadanie(unittest.TestCase):
         self.assertEqual(sorted(self.pakiety), ["config", "hooki", "narzedzia", "obszary", "printer"])
 
     def test_karta_drukarki_jest_w_pakiecie_a_trasa_i_temat_w_stronie(self) -> None:
-        for fragment in ("function printerView(", "function printerApiClient(", "function printerMarkerLevel(", '"printer.backup.restore"'):
+        for fragment in ("function printerView(", "function printerApiClient(", "function printerMarkerLevel(", "backupRestore: (id) =>"):
             with self.subTest(fragment=fragment):
                 self.assertNotIn(fragment, self.strona)
                 self.assertIn(fragment, self.pakiety["printer"])

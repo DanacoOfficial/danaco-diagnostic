@@ -119,17 +119,17 @@ function read(address, params, variant) {
   if (address === "/api/printer/status/history") return variant === "pusto" ? [] : historySamples();
   if (address === "/api/printer/backups") return variant === "pusto" ? [] : state.backups;
   if (address === "/api/printer/restore-checklist") return CHECKLIST;
-  if (address === "/api/printer/presets") return PRESETS;
+  if (address === "/api/printer/presets") return { ok: true, presets: PRESETS, upload_dir: UPLOAD_DIR };
   if (address === "/api/printer/config/groups") return GROUPS;
-  if (address === "/api/printer/config/page") return page(params.get("path"));
+  if (address === "/api/printer/config/page") return page(params.get("path")) && { ok: true, page: page(params.get("path")) };
   if (address === "/api/printer/config/history") return variant === "pusto" ? [] : state.history;
-  if (address === "/api/printer/password/status") return state.password;
-  const job = /^\/api\/printer\/jobs\/(\d+)$/.exec(address);
+  if (address === "/api/printer/password/status") return { ok: true, password: state.password };
+  const job = address === "/api/printer/jobs" ? /^(\d+)$/.exec(params.get("id") || "") : null;
   if (job && state.jobs.has(Number(job[1]))) {
     const entry = state.jobs.get(Number(job[1]));
     entry.checks += 1;
     const jobState = entry.checks >= 2 ? "completed" : "processing";
-    return { job_id: entry.id, state: jobState, state_reasons: ["none"], impressions_completed: jobState === "completed" ? 2 * entry.copies : 0 };
+    return { ok: true, job: { job_id: entry.id, state: jobState, state_reasons: ["none"], impressions_completed: jobState === "completed" ? 2 * entry.copies : 0 } };
   }
   return undefined;
 }
@@ -212,8 +212,8 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
   if (error) { odpowiedz(zadanie, wynik, error[0], error[1]); return true; }
   if (zadanie.method === "POST" && adres === "/api/printer/print/validate") {
     const preset = cialo && cialo.preset;
-    if (preset === "a3") odpowiedz(zadanie, wynik, 200, { ok: false, warnings: ["W żadnym podajniku nie ma papieru A3."] });
-    else odpowiedz(zadanie, wynik, 200, { ok: true, warnings: preset === "a4-staple-corner" ? ["Zszywanie w rogu nie łączy się z dziurkowaniem."] : [] });
+    if (preset === "a3") odpowiedz(zadanie, wynik, 200, { ok: true, validation: { ok: false, errors: ["W żadnym podajniku nie ma papieru A3."], warnings: [] } });
+    else odpowiedz(zadanie, wynik, 200, { ok: true, validation: { ok: true, errors: [], warnings: preset === "a4-staple-corner" ? ["Zszywanie w rogu nie łączy się z dziurkowaniem."] : [] } });
     return true;
   }
   const data = zadanie.method === "GET" ? read(adres, params, variant) : undefined;

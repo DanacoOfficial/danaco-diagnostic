@@ -127,7 +127,7 @@ export function printerJobState(state) {
   return { name: name || "unknown", text: known ? known[0] : "Nieznany", tone: known ? known[1] : "neutralna", final: PRINTER_JOB_FINAL.has(name) };
 }
 
-/* Stan zlecenia z `GET /api/printer/jobs/<id>`: nazwy pól jak w kontrakcie albo jak w atrybutach IPP. */
+/* Stan zlecenia z `GET /api/printer/jobs?id=<id>`: nazwy pól jak w kontrakcie albo jak w atrybutach IPP. */
 export function printerJobInfo(data) {
   const d = data && typeof data === "object" ? data : {};
   const state = d.state !== undefined ? d.state : (d.job_state !== undefined ? d.job_state : d["job-state"]);
