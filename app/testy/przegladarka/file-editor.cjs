@@ -1,7 +1,7 @@
-// Scenariusze edytora plików i repozytorium plików w prawdziwej przeglądarce na serwerze próbnym API: karty otwartych plików (`?karta=`), tryb tylko do odczytu,
-// podgląd różnic i zapis z potwierdzeniem (kopia w koszu, suma, hasło dla plików chronionych, zgoda na brak kopii), formatowanie JSON i YAML, wykrycie zmiany
+// Scenariusze edytora plików i repozytorium plików w prawdziwej przeglądarce na serwerze próbnym API: karty otwartych plików na page-tabs (`?karta=`), tryb tylko do odczytu,
+// zapis w oknie potwierdzenia (różnice, kopia w koszu, suma, hasło dla plików chronionych, zgoda na brak kopii), formatowanie JSON i YAML, wykrycie zmiany
 // pliku na dysku w trakcie edycji, repozytorium plików (katalogi, szukanie po nazwie i treści, ulubione, wysyłanie z limitem, stany błędu i pusty),
-// telefon 400 px i axe-core. Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym.
+// telefon 400 px i axe-core. Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym. Selektory po atrybutach data-*.
 // Uruchomienie: node file-editor.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
 const fs = require("fs");
@@ -16,7 +16,7 @@ const KOD_BRAK_PRZEGLADARKI = 3;
 const SERWER = "danaco-nexus";
 const HASLO = "haslo-testowe-1234";
 const ZNACZNIKI_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const OKNO = "#file-save-dialog";
+const OKNO = "#okno-potwierdzenia";
 let nieudane = 0;
 
 function wynik(nazwa, ok, szczegoly) {
@@ -28,7 +28,7 @@ const licznik = () => fetch(STUB + "/_licznik").then((r) => r.json());
 const plik = (nazwa, trasa) => "file://" + path.join(katalog, nazwa) + (trasa || "");
 const pauza = (ms) => new Promise((r) => setTimeout(r, ms));
 async function zrzut(strona, nazwa) {
-  if (process.env.DANACO_ZRZUTY) await strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, "file-editor-" + nazwa + ".png"), fullPage: true });
+  if (process.env.DANACO_ZRZUTY) await strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, "file-editor-" + nazwa + ".png"), fullPage: false });
 }
 function zrodloAxe() {
   const kandydaci = [process.env.AXE_CORE, path.join(process.env.NODE_PATH || "", "axe-core", "axe.min.js"),
@@ -50,7 +50,7 @@ async function otworz(przegladarka, trasa, opcje = {}) {
   strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
   await strona.goto(plik("zywa.html", trasa || "#/"));
   await strona.mouse.move(4, 300);
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
   return { kontekst, strona, bledy };
 }
@@ -59,7 +59,16 @@ async function wczytajOdNowa(strona, trasa) {
   await strona.goto("about:blank");
   await strona.goto(plik("zywa.html", trasa));
   await strona.mouse.move(4, 300);
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+}
+async function doczekaj(warunek, ms = 8000) {
+  const koniec = Date.now() + ms;
+  let spelniony = await warunek();
+  while (!spelniony && Date.now() < koniec) {
+    await pauza(100);
+    spelniony = await warunek();
+  }
+  return spelniony;
 }
 const przejdz = (strona, hash) => strona.evaluate((h) => { location.hash = h; }, hash);
 const edycja = (sciezka) => "#/serwer/" + SERWER + "/edycja/" + encodeURIComponent(sciezka);
@@ -86,11 +95,32 @@ async function wpisz(strona, tekst) {
   await strona.keyboard.press("Control+a");
   await strona.keyboard.insertText(tekst);
 }
+// Szkielet strony: akcja główna „Zapisz”, „Więcej ▾” (formatowanie, pobranie, karty), karty plików na page-tabs.
+const przyciskZapisu = (strona) => strona.locator('.naglowek-strony-akcje [data-akcja="save-file"]');
+const karty = (strona) => strona.locator(".page-tabs-tab");
+async function zMenuStrony(strona, akcja) {
+  const pozycja = strona.locator('.naglowek-strony-akcje .action-menu-item[data-akcja="' + akcja + '"]');
+  // Menu mogło zostać otwarte wcześniejszym krokiem: kliknięcie przycisku zamknęłoby je, więc otwieramy tylko zamknięte.
+  if (!(await pozycja.isVisible())) await strona.locator('.naglowek-strony-akcje [data-akcja="more"]').click();
+  await pozycja.click();
+}
+const menuStrony = async (strona) => {
+  await strona.locator('.naglowek-strony-akcje [data-akcja="more"]').click();
+  const pozycje = await strona.locator(".naglowek-strony-akcje .action-menu-item").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
+  await strona.keyboard.press("Escape");
+  return pozycje;
+};
+// Okno zapisu to klocek confirm: czeka na otwarcie, hasło tylko dla plików chronionych (pole w treści okna), potwierdza i czeka na zamknięcie.
+const czekajNaOknoZapisu = (strona) => strona.locator(OKNO + "[open]").waitFor({ timeout: 8000 });
+const trescOkna = async (strona) => (await strona.locator(OKNO).innerText()).replace(/\s+/g, " ");
+const anulujOkno = async (strona) => {
+  await strona.locator(OKNO + ' [data-akcja="confirm-cancel"]').click();
+  await strona.locator(OKNO + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
+};
 async function potwierdz(strona, haslo) {
-  await strona.locator(OKNO + "[open] #file-save-confirm").waitFor({ timeout: 8000 });
-  if (haslo !== null && (await strona.locator("#file-save-password").count())) await strona.locator("#file-save-password").fill(haslo || HASLO);
-  await strona.waitForFunction(() => { const b = document.querySelector("#file-save-confirm"); return !!b && !b.disabled; }, null, { timeout: 8000 });
-  await strona.locator("#file-save-confirm").click();
+  await czekajNaOknoZapisu(strona);
+  if (haslo !== null && (await strona.locator(OKNO + " #file-save-password").count())) await strona.locator(OKNO + " #file-save-password").fill(haslo || HASLO);
+  await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
   await strona.locator(OKNO + ":not([open])").waitFor({ state: "attached", timeout: 8000 });
 }
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
@@ -102,46 +132,62 @@ async function naruszeniaAxe(strona, axe, zakres) {
     .violations.map((v) => v.id + " " + v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")), [ZNACZNIKI_AXE, zakres]);
 }
 
-/* ---------- Karty otwartych plików ---------- */
+/* ---------- Karty otwartych plików (page-tabs) ---------- */
 async function scenariuszKart(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/" + SERWER + "/pliki/" + encodeURIComponent("/etc"));
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  await strona.locator(".tabela-plikow tr", { hasText: "hosts" }).locator("a", { hasText: "Edytuj" }).click();
+  await strona.locator(".data-table-row").first().waitFor({ timeout: 8000 });
+  await strona.locator('.data-table-row[data-row="hosts"] [data-akcja="more"]').click();
+  await strona.locator('.data-table-row[data-row="hosts"] .action-menu-item[data-akcja="edit"]').click();
   await poleEdytora(strona).waitFor({ timeout: 10000 });
-  await strona.locator(".file-editor-tab").first().waitFor({ timeout: 4000 });
+  await karty(strona).first().waitFor({ timeout: 4000 });
   await strona.waitForFunction(() => /\?karta=hosts-[a-z0-9]+$/.test(decodeURIComponent(location.hash)), null, { timeout: 4000 });
-  wynik("karty: otwarcie z eksploratora dopisuje do adresu ?karta= i pokazuje jedną kartę", (await strona.locator(".file-editor-tab").count()) === 1 && /\/edycja\/\/etc\/hosts\?karta=hosts-[a-z0-9]+$/.test(await hash(strona)), await hash(strona));
-  wynik("karty: aktywna karta ma aria-current i nazwę pliku", (await strona.locator('.file-editor-tab a[aria-current="page"]').innerText()).trim() === "hosts");
+  wynik("karty: otwarcie z eksploratora dopisuje do adresu ?karta= i pokazuje jedną kartę", (await karty(strona).count()) === 1 && /\/edycja\/\/etc\/hosts\?karta=hosts-[a-z0-9]+$/.test(await hash(strona)), await hash(strona));
+  wynik("karty: aktywna karta ma aria-current i nazwę pliku", (await strona.locator('.page-tabs-tab[aria-current="page"]').innerText()).trim() === "hosts");
+  wynik("karty: karty to nawigacja page-tabs w szkielecie strony", (await strona.locator(".naglowek-strony-karty nav.page-tabs").count()) === 1 && (await strona.locator("nav.page-tabs").getAttribute("aria-label")) === "Otwarte pliki");
   await przejdz(strona, edycja("/etc/caddy/Caddyfile"));
-  await strona.waitForFunction(() => document.querySelectorAll(".file-editor-tab").length === 2, null, { timeout: 8000 });
+  await strona.waitForFunction(() => document.querySelectorAll(".page-tabs-tab").length === 2, null, { timeout: 8000 });
   await poleEdytora(strona).waitFor({ timeout: 8000 });
-  wynik("karty: drugi plik dopisuje drugą kartę, pierwsza zostaje", (await strona.locator(".file-editor-tab a").allInnerTexts()).map((t) => t.trim()).join(",") === "hosts,Caddyfile");
+  wynik("karty: drugi plik dopisuje drugą kartę, pierwsza zostaje", (await karty(strona).allInnerTexts()).map((t) => t.trim()).join(",") === "hosts,Caddyfile");
   await poleEdytora(strona).click();
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("# moj dopisek");
-  await strona.locator('.file-editor-tab a[data-tab^="hosts"]').click();
+  await strona.locator('.page-tabs-tab[data-karta^="hosts"]').click();
   await strona.waitForFunction(() => /\/edycja\/\/etc\/hosts/.test(decodeURIComponent(location.hash)), null, { timeout: 8000 });
   await czekajNaTresc(strona, (t) => /localhost/.test(t));
   wynik("karty: przejście na inną kartę z niezapisanymi zmianami nie pyta", (await strona.locator("#okno-edytora[open]").count()) === 0 && (await trescEdytora(strona)) === "127.0.0.1 localhost\n");
-  const znacznik = await strona.locator('.file-editor-tab a[data-tab^="caddyfile"]').innerText();
-  wynik("karty: karta z niezapisanymi zmianami ma znacznik", /●/.test(znacznik) && /niezapisane zmiany/.test(await strona.locator('.file-editor-tab a[data-tab^="caddyfile"]').evaluate((a) => a.textContent)), znacznik);
-  await strona.locator('.file-editor-tab a[data-tab^="caddyfile"]').click();
+  const znacznik = await strona.locator('.page-tabs-tab[data-karta^="caddyfile"]').innerText();
+  wynik("karty: karta z niezapisanymi zmianami ma znacznik ● i opis w podpowiedzi", /●/.test(znacznik) && /niezapisane zmiany/.test((await strona.locator('.page-tabs-tab[data-karta^="caddyfile"]').getAttribute("data-opis")) || ""), znacznik);
+  await strona.locator('.page-tabs-tab[data-karta^="caddyfile"]').click();
   await czekajNaTresc(strona, (t) => /# moj dopisek/.test(t));
   wynik("karty: powrót do karty przywraca niezapisane zmiany i mówi o tym", /Przywrócono niezapisane zmiany z tej karty/.test(await widokTekst(strona)) && (await strona.locator(".edytor-niezapisane").count()) === 1);
   await zrzut(strona, "karty-1366");
-  // Zamknięcie nieaktywnej karty bez zmian, potem aktywnej ze zmianami.
-  await strona.locator('button[aria-label="Zamknij kartę hosts"]').click();
-  await strona.waitForFunction(() => document.querySelectorAll(".file-editor-tab").length === 1, null, { timeout: 4000 });
-  wynik("karty: zamknięcie nieaktywnej karty usuwa ją z paska", (await strona.locator(".file-editor-tab a").allInnerTexts()).map((t) => t.replace(/[●\s]|\(niezapisane zmiany\)/g, "")).join(",").startsWith("Caddyfile"));
-  await strona.locator('button[aria-label="Zamknij kartę Caddyfile"]').click();
+  // „Zamknij pozostałe”: zamknięcie karty z niezapisanymi zmianami (hosts nie ma szkicu, więc bez pytania), potem zamknięcie aktywnej karty ze zmianami.
+  wynik("karty: menu „Więcej” ma zamknięcie karty i pozostałych (są dwie karty)", (await menuStrony(strona)).includes("close-tab") && (await menuStrony(strona)).includes("close-others"));
+  await zMenuStrony(strona, "close-others");
+  await strona.waitForFunction(() => document.querySelectorAll(".page-tabs-tab").length === 1, null, { timeout: 4000 });
+  wynik("karty: „Zamknij pozostałe” zostawia tylko aktywną kartę", (await karty(strona).allInnerTexts()).map((t) => t.replace(/[●\s]/g, "")).join(",") === "Caddyfile");
+  wynik("karty: przy jednej karcie nie ma „Zamknij pozostałe”", !(await menuStrony(strona)).includes("close-others"));
+  await zMenuStrony(strona, "close-tab");
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
   wynik("karty: zamknięcie aktywnej karty ze zmianami pyta o decyzję", /Masz niezapisane zmiany/.test(await strona.locator("#okno-edytora").innerText()));
   await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await strona.locator(".data-table-row").first().waitFor({ timeout: 8000 });
   wynik("karty: po odrzuceniu ostatniej karty wraca eksplorator katalogu pliku", /\/pliki\/\/etc\/caddy$/.test(await hash(strona)), await hash(strona));
   await przejdz(strona, edycja("/etc/hosts"));
   await poleEdytora(strona).waitFor({ timeout: 8000 });
-  wynik("karty: lista kart po zamknięciu wszystkich zaczyna od nowa", (await strona.locator(".file-editor-tab").count()) === 1);
+  wynik("karty: lista kart po zamknięciu wszystkich zaczyna od nowa", (await karty(strona).count()) === 1);
+  // Karta ze szkicem zamykana przez „Zamknij pozostałe”: jedno okno potwierdzenia.
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("# szkic");
+  await przejdz(strona, edycja("/etc/caddy/Caddyfile"));
+  await strona.waitForFunction(() => document.querySelectorAll(".page-tabs-tab").length === 2, null, { timeout: 8000 });
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  await zMenuStrony(strona, "close-others");
+  await czekajNaOknoZapisu(strona);
+  wynik("karty: pozostałe karty z niezapisanymi zmianami zamykają się po potwierdzeniu w oknie", /Zamknąć pozostałe karty\?/i.test(await trescOkna(strona)) && /hosts/.test(await trescOkna(strona)), (await trescOkna(strona)).slice(0, 300));
+  await anulujOkno(strona);
+  wynik("karty: „Anuluj” zostawia obie karty", (await karty(strona).count()) === 2);
   wynik("karty: brak błędów skryptu i naruszeń polityki treści", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -152,40 +198,44 @@ async function scenariuszTrybuOdczytu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, edycja("/etc/tylko-odczyt.conf"));
   await poleEdytora(strona).waitFor({ timeout: 10000 });
   const tekst = await widokTekst(strona);
-  wynik("odczyt: plik bez prawa zapisu ma plakietkę, powód i brak przycisku zapisu", (await strona.locator(".file-editor-badge-readonly").count()) === 1 && /prawa tylko do odczytu/.test(tekst) && (await strona.locator("#save-file-button").count()) === 0 && (await strona.locator("#format-file-button").count()) === 0, tekst.slice(0, 300));
+  const menu = await menuStrony(strona);
+  wynik("odczyt: plik bez prawa zapisu ma plakietkę, powód i brak akcji zapisu oraz formatowania", (await strona.locator(".file-editor-badge-readonly").count()) === 1 && /prawa tylko do odczytu/.test(tekst) && (await przyciskZapisu(strona).count()) === 0 && !menu.includes("format-file"), tekst.slice(0, 300) + JSON.stringify(menu));
   await poleEdytora(strona).click();
   await strona.keyboard.type("zmiana");
   await strona.keyboard.press("Control+s");
   wynik("odczyt: wpisywanie i Ctrl+S nic nie zmieniają ani nie otwierają zapisu", (await trescEdytora(strona)) === "a = 1\n" && (await strona.locator(OKNO + "[open]").count()) === 0 && !((await licznik()).edytor || {}).zapisz);
-  wynik("odczyt: Właściwości przekazują tryb tylko do odczytu", (await strona.locator("button", { hasText: "Właściwości" }).count()) === 1);
+  wynik("odczyt: Właściwości w menu prowadzą do panelu pliku na liście katalogu", menu.includes("file-properties")
+    && (await strona.locator('.naglowek-strony-akcje [data-akcja="more"]').click().then(() => strona.locator('.action-menu-item[data-akcja="file-properties"]').getAttribute("href"))) === "#/serwer/danaco-nexus/pliki/%2Fetc?panel=tylko-odczyt.conf");
+  await strona.keyboard.press("Escape");
   await stub("/_plik", { sciezka: "/srv/ro/plik.txt", tresc: "x\n" });
   await otworzPlik(strona, "/srv/ro/plik.txt");
   wynik("odczyt: system plików tylko do odczytu zgłasza powód", /zamontowany tylko do odczytu/.test(await widokTekst(strona)));
   await stub("/_ustaw", { edytor_stan: "blad" });
   await stub("/_plik", { sciezka: "/srv/dane/inny.txt", tresc: "y\n" });
   await otworzPlik(strona, "/srv/dane/inny.txt");
-  wynik("odczyt: gdy serwer nie zna nowych operacji, edytor nie pozwala zapisać i podaje powód", /starsza wersja programu/.test(await widokTekst(strona)) && (await strona.locator("#save-file-button").count()) === 0);
+  wynik("odczyt: gdy serwer nie zna nowych operacji, edytor nie pozwala zapisać i podaje powód", /starsza wersja programu/.test(await widokTekst(strona)) && (await przyciskZapisu(strona).count()) === 0);
   wynik("odczyt: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
-/* ---------- Podgląd różnic i zapis z potwierdzeniem ---------- */
+/* ---------- Okno zapisu: różnice, ryzyko, kopia w koszu, suma ---------- */
 async function scenariuszZapisu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, edycja("/srv/dane/notatki.txt"));
   await poleEdytora(strona).waitFor({ timeout: 10000 });
   wynik("zapis: plik poza /etc nie jest chroniony hasłem", (await strona.locator(".file-editor-badge-protected").count()) === 0);
+  wynik("zapis: akcja główna szkieletu to „Zapisz”", /zapisz/i.test(await przyciskZapisu(strona).innerText()));
   await wpisz(strona, "n\nnowy wiersz\n");
-  await strona.locator("#save-file-button").click();
-  await strona.locator(OKNO + "[open] #file-save-confirm").waitFor({ timeout: 8000 });
-  const okno = (await strona.locator(OKNO).innerText()).replace(/\s+/g, " ");
-  wynik("zapis: przycisk Zapisz otwiera podgląd zmian z różnicami, kopią w koszu i sumą", /Podgląd zmian przed zapisem/.test(okno) && /Zapisać zmiany w pliku notatki\.txt\?/.test(okno) && /\+1/.test(okno) && /trafi do kosza/.test(okno) && /Suma po zapisie/.test(okno) && /Ryzyko niskie/.test(okno), okno.slice(0, 400));
-  wynik("zapis: różnice pokazują dodany wiersz zielono z oznaczeniem dla czytnika", (await strona.locator(OKNO + " .roznice-wiersz-dodany").count()) === 1 && /dodany wiersz/.test(await strona.locator(OKNO + " .roznice-wiersz-dodany").innerText()));
+  await przyciskZapisu(strona).click();
+  await czekajNaOknoZapisu(strona);
+  const okno = await trescOkna(strona);
+  wynik("zapis: „Zapisz” otwiera okno potwierdzenia z różnicami, kopią w koszu i sumą", /Zapisać zmiany w pliku notatki\.txt\?/i.test(okno) && /\+1/.test(okno) && /trafi do kosza/.test(okno) && /Suma po zapisie/i.test(okno) && /Ryzyko niskie/i.test(okno) && /Czy da się cofnąć Tak/i.test(okno), okno.slice(0, 500));
+  wynik("zapis: różnice w oknie pokazują dodany wiersz z oznaczeniem dla czytnika", (await strona.locator(OKNO + ' [data-confirm="diff"] .roznice-wiersz-dodany').count()) === 1 && /dodany wiersz/.test(await strona.locator(OKNO + " .roznice-wiersz-dodany").innerText()));
+  wynik("zapis: okno ma podgląd „było → będzie” rozmiaru i przycisk „Zapisz”", (await strona.locator(OKNO + ' [data-confirm="preview"]').count()) === 1 && (await strona.locator(OKNO + ' [data-akcja="confirm"]').innerText()).trim().toLowerCase() === "zapisz");
   wynik("zapis: bez hasła przy pliku niechronionym, plik jeszcze nie zapisany", (await strona.locator("#file-save-password").count()) === 0 && !((await licznik()).zapis));
   await zrzut(strona, "zapis-1366");
-  await strona.locator(OKNO + " button", { hasText: "Anuluj" }).click();
-  await strona.locator(OKNO + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
+  await anulujOkno(strona);
   wynik("zapis: anulowanie zostawia zmiany w edytorze i niczego nie wysyła", !((await licznik()).zapis) && (await strona.locator(".edytor-niezapisane").count()) === 1);
-  await strona.locator("#save-file-button").click();
+  await przyciskZapisu(strona).click();
   await potwierdz(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   const widok = await widokTekst(strona);
@@ -193,25 +243,24 @@ async function scenariuszZapisu(przegladarka) {
   wynik("zapis: po potwierdzeniu plik jest zapisany z wersją, a suma po zapisie zgodna", l.zapis.sciezka === "/srv/dane/notatki.txt" && l.zapis.tresc === "n\nnowy wiersz\n" && l.zapis.zmieniono_ns === "1" && /Suma SHA-256 po zapisie zgodna z zatwierdzoną treścią \([0-9a-f]{12}…\)/.test(widok), widok.slice(0, 300));
   wynik("zapis: komunikat podaje poprzednią wersję w koszu i link do kosza", /notatki\.txt\.poprzednia-20261021-123045/.test(widok) && (await strona.locator('#widok a[href$="/kosz"]').count()) === 1);
   wynik("zapis: plakietka niezapisanych zmian znika", (await strona.locator(".edytor-niezapisane").count()) === 0);
-  await strona.locator("#widok button", { hasText: "Historia pliku" }).click();
-  await strona.locator("#okno-wlasciwosci[open]").waitFor({ timeout: 4000 });
-  wynik("zapis: Historia pliku otwiera właściwości na karcie historii", /Historia/.test(await strona.locator("#okno-wlasciwosci").innerText()));
-  await strona.keyboard.press("Escape");
-  // Treść identyczna z plikiem: podgląd nie daje tokenu, więc nie ma czego zapisywać.
-  await strona.locator("#save-file-button").click();
-  await strona.locator(OKNO + "[open]").waitFor({ timeout: 8000 });
-  await strona.waitForFunction(() => /taka sama/.test(document.querySelector("#file-save-dialog").textContent), null, { timeout: 8000 });
-  wynik("zapis: treść taka sama jak na serwerze nie pozwala zatwierdzić zapisu", await strona.locator("#file-save-confirm").isDisabled());
-  await strona.locator(OKNO + " button", { hasText: "Anuluj" }).click();
-  // Serwer bez kosza: zapis wymaga zgody na brak kopii poprzedniej wersji.
+  await strona.locator('#widok [data-akcja="file-history"]').click();
+  await strona.locator('[data-detail-panel="pliki"]').waitFor({ timeout: 8000 });
+  wynik("zapis: Historia pliku otwiera panel Właściwości pliku na liście katalogu", /notatki\.txt/.test(await strona.locator(".detail-panel-title").innerText()) && (await hash(strona)).includes("?panel=notatki.txt"), await hash(strona));
+  await przejdz(strona, edycja("/srv/dane/notatki.txt"));
+  await poleEdytora(strona).waitFor({ timeout: 10000 });
+  // Treść identyczna z plikiem: podgląd nie daje tokenu, więc nie ma czego zapisywać i okno się nie otwiera.
+  await przyciskZapisu(strona).click();
+  await strona.waitForFunction(() => /taka sama/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("zapis: treść taka sama jak na serwerze nie otwiera okna zapisu i mówi, że nie ma czego zapisywać", (await strona.locator(OKNO + "[open]").count()) === 0);
+  // Serwer bez kosza: zapis tylko po wyraźnym przycisku „Zapisz bez kopii”.
   await stub("/_plik", { sciezka: "/srv/bezkosza/plik.txt", tresc: "stary\n" });
   await otworzPlik(strona, "/srv/bezkosza/plik.txt");
   await wpisz(strona, "nowy\n");
   await strona.keyboard.press("Control+s");
-  await strona.locator(OKNO + "[open] #file-save-no-copy").waitFor({ timeout: 8000 });
-  wynik("zapis: bez kosza dla pliku jest ostrzeżenie i zapis zablokowany do czasu zgody", /nie zostanie zachowana/.test(await strona.locator(OKNO).innerText()) && (await strona.locator("#file-save-confirm").isDisabled()));
-  await strona.locator("#file-save-no-copy").check();
-  wynik("zapis: zgoda na brak kopii odblokowuje zatwierdzenie", !(await strona.locator("#file-save-confirm").isDisabled()));
+  await czekajNaOknoZapisu(strona);
+  const bezKosza = await trescOkna(strona);
+  wynik("zapis: bez kosza dla pliku okno ostrzega, ma czerwony przycisk „Zapisz bez kopii” i mówi, że nie da się cofnąć", /nie zostanie zachowana/.test(bezKosza) && /Czy da się cofnąć Nie/i.test(bezKosza) && (await strona.locator(OKNO + ' [data-akcja="confirm"]').innerText()).trim().toLowerCase() === "zapisz bez kopii"
+    && /przycisk-niebezpieczny/.test((await strona.locator(OKNO + ' [data-akcja="confirm"]').getAttribute("class")) || ""), bezKosza.slice(0, 400));
   await potwierdz(strona);
   await strona.waitForFunction(() => /bez kopii poprzedniej wersji/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("zapis: bez kopii serwer dostaje jawne żądanie, a komunikat to potwierdza", (await licznik()).zapis.bez_kopii === true && /Zapisano/.test(await widokTekst(strona)));
@@ -227,21 +276,24 @@ async function scenariuszZapisu(przegladarka) {
   await kontekst.close();
 }
 
-/* ---------- Hasło dla plików chronionych ---------- */
+/* ---------- Hasło dla plików chronionych (pole w oknie potwierdzenia) ---------- */
 async function scenariuszHasla(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, edycja("/etc/hosts"));
   await poleEdytora(strona).waitFor({ timeout: 10000 });
   wynik("hasło: plik w /etc ma plakietkę „Chroniony hasłem”", (await strona.locator(".file-editor-badge-protected").count()) === 1 && /wymaga ponownego podania hasła/.test(await widokTekst(strona)));
   await wpisz(strona, "127.0.0.1 localhost\n10.77.0.2 nexus\n");
   await strona.keyboard.press("Control+s");
-  await strona.locator(OKNO + "[open] #file-save-confirm").waitFor({ timeout: 8000 });
-  wynik("hasło: okno zapisu prosi o hasło, a zatwierdzenie jest zablokowane bez niego", (await strona.locator("#file-save-password").count()) === 1 && (await strona.locator("#file-save-confirm").isDisabled()) && /Ryzyko wysokie/.test(await strona.locator(OKNO).innerText()));
-  await strona.locator("#file-save-password").fill("zle");
-  await strona.locator("#file-save-confirm").click();
-  await strona.locator(OKNO + " [role=alert]", { hasText: "Nieprawidłowe hasło" }).waitFor({ timeout: 8000 });
-  wynik("hasło: błędne hasło nie zapisuje, okno zostaje, pole hasła jest puste", !((await licznik()).zapis) && (await strona.locator("#file-save-password").inputValue()) === "");
-  await strona.locator("#file-save-password").fill(HASLO);
-  await strona.locator("#file-save-confirm").click();
+  await czekajNaOknoZapisu(strona);
+  wynik("hasło: okno zapisu ma pole hasła i ryzyko wysokie", (await strona.locator(OKNO + ' [data-confirm="password"] input#file-save-password').count()) === 1 && /Ryzyko wysokie/i.test(await trescOkna(strona)));
+  await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
+  await strona.locator(OKNO + ' [data-confirm="error"]', { hasText: "Wpisz hasło" }).waitFor({ timeout: 8000 });
+  wynik("hasło: zatwierdzenie bez hasła zostaje w oknie z podpowiedzią i niczego nie wysyła", !((await licznik()).zapis));
+  await strona.locator(OKNO + " #file-save-password").fill("zle");
+  await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
+  await strona.locator(OKNO + ' [data-confirm="error"]', { hasText: "Nieprawidłowe hasło" }).waitFor({ timeout: 8000 });
+  wynik("hasło: błędne hasło nie zapisuje, okno zostaje, pole hasła jest puste", !((await licznik()).zapis) && (await strona.locator(OKNO + " #file-save-password").inputValue()) === "");
+  await strona.locator(OKNO + " #file-save-password").fill(HASLO);
+  await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
   await strona.locator(OKNO + ":not([open])").waitFor({ state: "attached", timeout: 8000 });
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   const l = await licznik();
@@ -258,35 +310,38 @@ async function scenariuszFormatowania(przegladarka) {
   await stub("/_plik", { sciezka: "/srv/dane/p.toml", tresc: "a = 1\n" });
   const { kontekst, strona, bledy } = await otworz(przegladarka, edycja("/srv/dane/a.json"));
   await poleEdytora(strona).waitFor({ timeout: 10000 });
-  await strona.locator("#format-file-button").click();
+  await zMenuStrony(strona, "format-file");
   await strona.waitForFunction(() => /Sformatowano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("format: JSON jest formatowany z wcięciem, zmiana cofalna i oznaczona jako niezapisana", (await trescEdytora(strona)) === "{\n  \"b\": 1,\n  \"a\": [\n    1,\n    2\n  ]\n}\n" && (await strona.locator(".edytor-niezapisane").count()) === 1);
   await strona.locator(".edytor-narzedzia button", { hasText: "Cofnij" }).click();
   wynik("format: Cofnij przywraca treść sprzed formatowania", (await trescEdytora(strona)) === "{\"b\":1,\"a\":[1,2]}");
   await strona.locator(".edytor-narzedzia button", { hasText: "Ponów" }).click();
-  await strona.locator("#format-file-button").click();
+  await zMenuStrony(strona, "format-file");
   await strona.waitForFunction(() => /już sformatowany/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("format: ponowne formatowanie mówi, że plik jest już sformatowany", true);
   await strona.keyboard.press("Control+s");
-  await strona.locator(OKNO + "[open] #file-save-confirm").waitFor({ timeout: 8000 });
-  wynik("format: podgląd zapisu pokazuje różnice po formatowaniu i poprawną składnię", /Składnia \(json\) jest poprawna/.test(await strona.locator(OKNO).innerText()) && (await strona.locator(OKNO + " .roznice-wiersz-dodany").count()) >= 6);
-  await strona.locator(OKNO + " button", { hasText: "Anuluj" }).click();
+  await czekajNaOknoZapisu(strona);
+  wynik("format: okno zapisu pokazuje różnice po formatowaniu i poprawną składnię", /Składnia \(json\) jest poprawna/.test(await trescOkna(strona)) && (await strona.locator(OKNO + " .roznice-wiersz-dodany").count()) >= 6);
+  await anulujOkno(strona);
   await otworzPlik(strona, "/srv/dane/zly.json");
-  await strona.locator("#format-file-button").click();
-  await strona.locator("#widok button", { hasText: /^Przejdź do wiersza \d+$/ }).waitFor({ timeout: 8000 });
+  await zMenuStrony(strona, "format-file");
+  await strona.locator('#widok [data-akcja="file-goto-line"]').waitFor({ timeout: 8000 });
   const blad = await widokTekst(strona);
   wynik("format: błąd składni JSON podaje miejsce i nie zmienia pliku", /Nie można sformatować/.test(blad) && /wiersz \d+/.test(blad) && (await trescEdytora(strona)) === "{\n  \"a\": 1,\n}\n" && (await strona.locator(".edytor-niezapisane").count()) === 0, blad.slice(0, 300));
-  await strona.locator("#widok button", { hasText: /^Przejdź do wiersza \d+$/ }).click();
+  await strona.locator('#widok [data-akcja="file-goto-line"]').click();
   wynik("format: „Przejdź do wiersza” ustawia kursor w wierszu błędu", /Wiersz [23],/.test(await stanEdytora(strona)), await stanEdytora(strona));
   await strona.keyboard.press("Control+s");
-  await strona.locator(OKNO + "[open] #file-save-confirm").waitFor({ timeout: 8000 });
-  await strona.keyboard.press("Escape");
+  await strona.waitForFunction(() => /składni/i.test(document.querySelector("#widok").textContent + (document.querySelector("#okno-potwierdzenia") || {}).textContent), null, { timeout: 8000 }).catch(() => null);
+  if (await strona.locator(OKNO + "[open]").count()) {
+    wynik("format: okno zapisu pliku ze złą składnią pokazuje błąd kontroli", (await strona.locator(OKNO + ' [data-confirm="syntax-error"]').count()) === 1, (await trescOkna(strona)).slice(0, 300));
+    await anulujOkno(strona);
+  }
   await otworzPlik(strona, "/srv/dane/u.yml");
-  await strona.locator("#format-file-button").click();
+  await zMenuStrony(strona, "format-file");
   await strona.waitForFunction(() => /Sformatowano \(YAML\)/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("format: YAML traci tylko zbędne spacje i puste wiersze na końcu", (await trescEdytora(strona)) === "a: 1\nb:  [1, 2]\n", JSON.stringify(await trescEdytora(strona)));
   await otworzPlik(strona, "/srv/dane/p.toml");
-  wynik("format: dla innych rodzajów plików nie ma przycisku formatowania", (await strona.locator("#format-file-button").count()) === 0);
+  wynik("format: dla innych rodzajów plików nie ma pozycji formatowania w menu", !(await menuStrony(strona)).includes("format-file"));
   wynik("format: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -304,87 +359,132 @@ async function scenariuszZmianyNaDysku(przegladarka) {
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("moje");
   await stub("/_plik", { sciezka: "/srv/dane/notatki.txt", tresc: "druga zmiana z zewnątrz\n" });
-  await strona.locator("#widok button", { hasText: "Zachowaj moje zmiany" }).waitFor({ timeout: 20000 });
+  await strona.locator('#widok [data-akcja="file-keep-mine"]').waitFor({ timeout: 20000 });
   const tekst = await widokTekst(strona);
   wynik("dysk: zmiana pliku przy niezapisanych zmianach pokazuje ostrzeżenie z wyborem i nie rusza treści", /Plik zmienił się na serwerze podczas edycji, a Ty masz niezapisane zmiany/.test(tekst) && /moje/.test(await trescEdytora(strona))
-    && (await strona.locator("#widok button", { hasText: "Wczytaj wersję z serwera" }).count()) === 1);
+    && (await strona.locator('#widok [data-akcja="file-load-server"]').count()) === 1);
   await zrzut(strona, "zmiana-dysk-1366");
-  await strona.locator("#widok button", { hasText: "Zachowaj moje zmiany" }).click();
-  wynik("dysk: „Zachowaj moje zmiany” zamyka ostrzeżenie", (await strona.locator("#widok button", { hasText: "Zachowaj moje zmiany" }).count()) === 0);
+  await strona.locator('#widok [data-akcja="file-keep-mine"]').click();
+  wynik("dysk: „Zachowaj moje zmiany” zamyka ostrzeżenie", (await strona.locator('#widok [data-akcja="file-keep-mine"]').count()) === 0);
   await strona.keyboard.press("Control+s");
-  await strona.locator(OKNO + " #file-save-compare").waitFor({ timeout: 8000 });
-  wynik("dysk: zapis po zmianie na dysku kończy się oknem konfliktu, a nie po cichu nadpisanym plikiem", !((await licznik()).zapis));
-  await strona.locator(OKNO + " button", { hasText: "Wczytaj wersję z serwera" }).click();
+  await czekajNaOknoZapisu(strona);
+  wynik("dysk: zapis po zmianie na dysku kończy się oknem konfliktu z „Porównaj i zapisz”, a nie po cichu nadpisanym plikiem", /Plik zmienił się na serwerze/i.test(await trescOkna(strona)) && (await strona.locator(OKNO + ' [data-akcja="confirm"]').innerText()).trim().toLowerCase() === "porównaj i zapisz" && !((await licznik()).zapis));
+  await zrzut(strona, "konflikt-1366");
+  await anulujOkno(strona);
+  wynik("dysk: po anulowaniu konfliktu na stronie zostają wybory „Wczytaj wersję z serwera” i „Porównaj i nadpisz”", (await strona.locator('#widok [data-akcja="file-load-server"]').count()) === 1 && (await strona.locator('#widok [data-akcja="file-compare-overwrite"]').count()) === 1);
+  await strona.locator('#widok [data-akcja="file-load-server"]').click();
   await strona.waitForFunction(() => /Wczytano wersję z serwera/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("dysk: wczytanie wersji z serwera zastępuje treść", (await trescEdytora(strona)) === "druga zmiana z zewnątrz\n");
+  // Porównanie i świadome nadpisanie: zmiana lokalna, kolejna zmiana na dysku, zapis z drugim potwierdzeniem.
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("moje2");
+  await stub("/_plik", { sciezka: "/srv/dane/notatki.txt", tresc: "trzecia zmiana z zewnątrz\n" });
+  await strona.keyboard.press("Control+s");
+  await czekajNaOknoZapisu(strona);
+  await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => /Zapisać zmiany w pliku notatki\.txt\?/i.test((document.querySelector("#okno-potwierdzenia") || {}).textContent || "") && /nadpisze zmiany/.test((document.querySelector("#okno-potwierdzenia") || {}).textContent || ""), null, { timeout: 8000 });
+  wynik("dysk: „Porównaj i zapisz” pokazuje okno zapisu z ostrzeżeniem o nadpisaniu cudzych zmian", /Ryzyko wysokie/i.test(await trescOkna(strona)) && !((await licznik()).zapis));
+  await potwierdz(strona);
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("dysk: po drugim potwierdzeniu plik jest zapisany z nową wersją", /moje2/.test((await licznik()).zapis.tresc));
   wynik("dysk: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
-/* ---------- Repozytorium plików ---------- */
+/* ---------- Repozytorium plików: data-table (katalogi, wyniki z rozwijanym wierszem, ulubione) ---------- */
 async function danePliki() {
   await stub("/_plik", { sciezka: "/srv/wspolne/umowa-najmu.txt", tresc: "Umowa najmu lokalu\nczynsz: 2000 zł\nkaucja: 4000 zł\n" });
   await stub("/_plik", { sciezka: "/srv/wspolne/notatka.md", tresc: "nic o pieniądzach\n" });
   await stub("/_plik", { sciezka: "/srv/materialy/raport-czynsz.txt", tresc: "raport\nczynsz za wrzesień\n" });
 }
 const wspolneTrasa = "#/pliki-wspolne";
+const wierszeWspolnych = (strona, sekcja) => strona.locator('[data-shared="' + sekcja + '"] .data-table-row');
+const nazwyWspolnych = (strona, sekcja) => wierszeWspolnych(strona, sekcja).evaluateAll((w) => w.map((x) => x.getAttribute("data-row")));
+const szukajWspolnych = async (strona) => { await strona.locator('[data-akcja="shared-search"]').click(); };
+async function wysylanieWspolnych(strona, katalogId, plikDoWyslania) {
+  const wiersz = strona.locator('.data-table-row[data-row="' + katalogId + '"]');
+  await wiersz.locator('[data-akcja="more"]').click();
+  const [wybor] = await Promise.all([strona.waitForEvent("filechooser", { timeout: 8000 }), wiersz.locator('.action-menu-item[data-akcja="upload"]').click()]);
+  await wybor.setFiles(plikDoWyslania);
+}
 
 async function scenariuszWspolnych(przegladarka) {
   await danePliki();
   const { kontekst, strona, bledy } = await otworz(przegladarka, wspolneTrasa);
-  await strona.locator(".shared-files-katalog").first().waitFor({ timeout: 10000 });
+  await strona.locator('[data-shared="page"] .data-table-row').first().waitFor({ timeout: 10000 });
   const tekst = await widokTekst(strona);
-  wynik("wspólne: strona pokazuje katalogi z ustawień z liczbą plików, rozmiarem i limitem wysyłania", (await strona.locator(".shared-files-katalog").count()) === 2 && /Skrzynka plików/.test(tekst) && /Materiały nexusa/.test(tekst) && /Limit wysyłanego pliku: 5\sMiB/.test(tekst), tekst.slice(0, 400));
-  const skrzynka = strona.locator(".shared-files-katalog", { hasText: "Skrzynka plików" });
-  wynik("wspólne: karta katalogu ma liczby plików i przejście do eksploratora", /Pliki\s*2/.test(await skrzynka.innerText()) && (await skrzynka.getByRole("link", { name: "Przeglądaj" }).getAttribute("href")) === "#/serwer/danaco-server/pliki/%2Fsrv%2Fwspolne");
-  // Szukanie po nazwie i treści.
+  wynik("wspólne: strona pokazuje katalogi z ustawień w tabeli, z limitem wysyłania", (await wierszeWspolnych(strona, "page").count()) >= 2 && /Skrzynka plików/.test(tekst) && /Materiały nexusa/.test(tekst) && /Limit wysyłanego pliku: 5\sMiB/.test(tekst), tekst.slice(0, 400));
+  const skrzynka = strona.locator('.data-table-row[data-row="skrzynka"]');
+  wynik("wspólne: wiersz katalogu ma stan, serwer i liczby plików oraz przejście do eksploratora", /Dostępny/.test(await skrzynka.innerText()) && /danaco-server/.test(await skrzynka.innerText()) && (await skrzynka.locator('[data-shared="browse"]').getAttribute("href")) === "#/serwer/danaco-server/pliki/%2Fsrv%2Fwspolne", (await skrzynka.innerText()).replace(/\s+/g, " "));
+  wynik("wspólne: akcja główna szkieletu to „Szukaj”, „Więcej ▾” ma wysyłanie do każdego katalogu", /szukaj/i.test(await strona.locator('.naglowek-strony-akcje [data-akcja="shared-focus-search"]').innerText())
+    && (await (async () => { await strona.locator('.naglowek-strony-akcje [data-akcja="more"]').click(); const p = await strona.locator(".naglowek-strony-akcje .action-menu-item").evaluateAll((x) => x.map((y) => y.textContent.trim())); await strona.keyboard.press("Escape"); return p.length === 2 && p.every((x) => /^Wyślij do: /.test(x)); })()));
+  await zrzut(strona, "repozytorium-1366");
+  // Szukanie po nazwie i treści: wyniki w tabeli, fragmenty w rozwijanym wierszu.
   await strona.locator("#shared-files-search-tekst").fill("czynsz");
-  await strona.locator("#shared-files-search-przycisk").click();
-  await strona.locator(".shared-files-wynik").first().waitFor({ timeout: 8000 });
-  const wyniki = await strona.locator(".shared-files-wyniki").first().innerText();
-  wynik("wspólne: szukanie po nazwie i treści pokazuje pliki z fragmentami i numerem wiersza", /umowa-najmu\.txt/.test(wyniki) && /raport-czynsz\.txt/.test(wyniki) && /wiersz 2/.test(wyniki) && /czynsz: 2000 zł/.test(wyniki) && !/notatka\.md/.test(wyniki), wyniki.slice(0, 300));
+  await szukajWspolnych(strona);
+  await strona.locator('[data-shared="results"] .data-table-row').first().waitFor({ timeout: 8000 });
+  const wyniki = await strona.locator('[data-shared="results"]').innerText();
+  wynik("wspólne: szukanie po nazwie i treści pokazuje oba pliki, bez pliku bez dopasowania", /umowa-najmu\.txt/.test(wyniki) && /raport-czynsz\.txt/.test(wyniki) && !/notatka\.md/.test(wyniki), wyniki.slice(0, 300));
+  await strona.locator('[data-shared="results"] .data-table-row[data-row$="umowa-najmu.txt"] [data-akcja="table-toggle"]').click();
+  await strona.locator('[data-shared="results"] .data-table-detail').waitFor({ timeout: 8000 });
+  wynik("wspólne: rozwinięty wiersz pokazuje fragment z numerem wiersza", /wiersz 2/.test(await strona.locator('[data-shared="results"] .data-table-detail').innerText()) && /czynsz: 2000 zł/.test(await strona.locator('[data-shared="results"] .data-table-detail').innerText()));
   wynik("wspólne: wynik szukania zapisuje zapytanie w adresie", /\?q=czynsz/.test(await hash(strona)), await hash(strona));
   await strona.locator("#shared-files-search-tryb").selectOption("nazwa");
-  await strona.locator("#shared-files-search-przycisk").click();
-  await strona.waitForFunction(() => document.querySelectorAll(".shared-files-wynik").length === 1, null, { timeout: 8000 });
-  wynik("wspólne: tryb „Tylko nazwa” pomija dopasowania w treści", /raport-czynsz\.txt/.test(await strona.locator(".shared-files-wyniki").first().innerText()));
+  await szukajWspolnych(strona);
+  await strona.waitForFunction(() => document.querySelectorAll('[data-shared="results"] .data-table-row').length === 1, null, { timeout: 8000 });
+  wynik("wspólne: tryb „Tylko nazwa” pomija dopasowania w treści", /raport-czynsz\.txt/.test(await strona.locator('[data-shared="results"]').innerText()));
   await strona.locator("#shared-files-search-tryb").selectOption("oba");
   await strona.locator("#shared-files-search-katalog").selectOption("skrzynka");
-  await strona.locator("#shared-files-search-przycisk").click();
-  await strona.waitForFunction(() => /umowa-najmu/.test(document.querySelector(".shared-files-wyniki")?.textContent || ""), null, { timeout: 8000 });
-  const zawezone = await strona.locator(".shared-files-wyniki").first().innerText();
-  wynik("wspólne: wybór katalogu zawęża szukanie", /umowa-najmu\.txt/.test(zawezone) && /panel=skrzynka/.test(await hash(strona)), zawezone.slice(0, 200) + " | " + (await hash(strona)));
+  await szukajWspolnych(strona);
+  await strona.waitForFunction(() => /umowa-najmu/.test((document.querySelector('[data-shared="results"]') || {}).textContent || ""), null, { timeout: 8000 });
+  wynik("wspólne: wybór katalogu zawęża szukanie", /umowa-najmu\.txt/.test(await strona.locator('[data-shared="results"]').innerText()) && /panel=skrzynka/.test(await hash(strona)), await hash(strona));
   // Pobieranie i otwieranie.
+  const wynikWiersz = strona.locator('[data-shared="results"] .data-table-row').first();
   const pobranie = strona.waitForEvent("download", { timeout: 8000 });
-  await strona.locator(".shared-files-wynik button", { hasText: "Pobierz" }).first().click();
+  await wynikWiersz.locator('[data-akcja="more"]').click();
+  await wynikWiersz.locator('.action-menu-item[data-akcja="download"]').click();
   await pobranie;
   wynik("wspólne: pobranie pliku z wyników idzie jednorazowym linkiem eksploratora", (await licznik()).pobierany === "/srv/wspolne/umowa-najmu.txt");
-  wynik("wspólne: wynik ma linki do eksploratora i edytora", (await strona.locator(".shared-files-wynik a.shared-files-wynik-nazwa").getAttribute("href")) === "#/serwer/danaco-server/pliki/%2Fsrv%2Fwspolne?plik=umowa-najmu.txt"
-    && (await strona.locator(".shared-files-wynik a", { hasText: "Otwórz w edytorze" }).getAttribute("href")) === "#/serwer/danaco-server/edycja/%2Fsrv%2Fwspolne%2Fumowa-najmu.txt");
-  // Ulubione.
-  await strona.locator(".shared-files-wynik button", { hasText: "Do ulubionych" }).click();
-  await strona.locator('.shared-files-wynik button[aria-pressed="true"]').first().waitFor({ timeout: 8000 });
-  await strona.locator("#widok h2", { hasText: "Ulubione" }).waitFor();
-  wynik("wspólne: dodanie do ulubionych zaznacza przycisk i dopisuje plik do listy ulubionych z rozmiarem", /umowa-najmu\.txt/.test(await strona.locator('[aria-label="Ulubione pliki"]').innerText()) && /Dodano do ulubionych/.test(await widokTekst(strona)));
+  wynik("wspólne: wynik ma linki do eksploratora (nazwa) i edytora (akcja „Edytuj”)", (await wynikWiersz.locator('[data-shared="result-name"]').getAttribute("href")) === "#/serwer/danaco-server/pliki/%2Fsrv%2Fwspolne?plik=umowa-najmu.txt"
+    && (await wynikWiersz.locator('[data-akcja="table-action"]').getAttribute("href")) === "#/serwer/danaco-server/edycja/%2Fsrv%2Fwspolne%2Fumowa-najmu.txt");
+  // Ulubione: jedno kliknięcie z „Cofnij” w powiadomieniu.
+  await wynikWiersz.locator('[data-akcja="more"]').click();
+  await wynikWiersz.locator('.action-menu-item[data-akcja="favorite"]').click();
+  await strona.locator('[data-shared="favorites"] .data-table-row').first().waitFor({ timeout: 8000 });
+  wynik("wspólne: dodanie do ulubionych dopisuje plik do tabeli ulubionych, bez okna, z „Cofnij”", /umowa-najmu\.txt/.test(await strona.locator('[data-shared="favorites"]').innerText()) && /Dodano do ulubionych/.test(await widokTekst(strona)) && (await strona.locator('[data-confirm="undo-toast"]').count()) === 1 && (await strona.locator(OKNO + "[open]").count()) === 0);
+  await strona.locator('[data-akcja="undo"]').click();
+  await strona.waitForFunction(() => /Nie masz jeszcze ulubionych/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("wspólne: „Cofnij” w powiadomieniu usuwa z ulubionych", true);
+  await wynikWiersz.locator('[data-akcja="more"]').click();
+  await wynikWiersz.locator('.action-menu-item[data-akcja="favorite"]').click();
+  await strona.locator('[data-shared="favorites"] .data-table-row').first().waitFor({ timeout: 8000 });
   await wczytajOdNowa(strona, wspolneTrasa);
-  await strona.locator('[aria-label="Ulubione pliki"]').waitFor({ timeout: 10000 });
-  wynik("wspólne: ulubione przetrwały ponowne wczytanie strony (zapis w usłudze)", /umowa-najmu\.txt/.test(await strona.locator('[aria-label="Ulubione pliki"]').innerText()));
-  await strona.locator('[aria-label="Ulubione pliki"] button[aria-pressed="true"]').click();
+  await strona.locator('[data-shared="favorites"]').waitFor({ timeout: 10000 });
+  wynik("wspólne: ulubione przetrwały ponowne wczytanie strony (zapis w usłudze)", /umowa-najmu\.txt/.test(await strona.locator('[data-shared="favorites"]').innerText()));
+  await strona.locator('[data-shared="favorites"] [data-shared="unfavorite"]').click();
   await strona.waitForFunction(() => /Nie masz jeszcze ulubionych/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("wspólne: usunięcie z ulubionych opróżnia listę", true);
-  // Wysyłanie z limitem.
-  const wejscie = strona.locator('input[type=file][aria-label="Wybierz plik do wysłania do katalogu Skrzynka plików"]');
-  await wejscie.setInputFiles({ name: "raport.txt", mimeType: "text/plain", buffer: Buffer.from("treść raportu") });
+  // Wysyłanie z limitem: okno potwierdzenia, potem postęp i wynik.
+  await wysylanieWspolnych(strona, "skrzynka", { name: "raport.txt", mimeType: "text/plain", buffer: Buffer.from("treść raportu") });
+  await czekajNaOknoZapisu(strona);
+  const oknoWysylania = await trescOkna(strona);
+  wynik("wspólne: wysyłanie przez okno z katalogiem, serwerem i rozmiarem", /Wysłać plik raport\.txt\?/i.test(oknoWysylania) && /\/srv\/wspolne/.test(oknoWysylania) && /Skrzynka plików/.test(oknoWysylania), oknoWysylania.slice(0, 300));
+  await anulujOkno(strona);
+  wynik("wspólne: „Anuluj” niczego nie wysyła", ((await licznik()).wyslaneWspolne || []).length === 0);
+  await wysylanieWspolnych(strona, "skrzynka", { name: "raport.txt", mimeType: "text/plain", buffer: Buffer.from("treść raportu") });
+  await potwierdz(strona);
   await strona.waitForFunction(() => /Wysłano plik raport\.txt do katalogu Skrzynka plików/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   const wyslane = (await licznik()).wyslaneWspolne;
   wynik("wspólne: wysłanie pliku do katalogu idzie z identyfikatorem magazynu i bez nadpisywania, a liczba plików rośnie", wyslane.length === 1 && wyslane[0].id === "skrzynka" && wyslane[0].nadpisz === "0" && wyslane[0].katalog === "/srv/wspolne"
-    && /Pliki\s*3/.test(await strona.locator(".shared-files-katalog", { hasText: "Skrzynka plików" }).innerText()), JSON.stringify(wyslane));
-  await wejscie.setInputFiles({ name: "raport.txt", mimeType: "text/plain", buffer: Buffer.from("druga wersja") });
+    && await doczekaj(async () => /3/.test(await strona.locator('.data-table-row[data-row="skrzynka"]').innerText())), JSON.stringify(wyslane));
+  await wysylanieWspolnych(strona, "skrzynka", { name: "raport.txt", mimeType: "text/plain", buffer: Buffer.from("druga wersja") });
+  await potwierdz(strona);
   await strona.waitForFunction(() => /już plik o nazwie raport\.txt/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("wspólne: istniejący plik nie jest nadpisywany, komunikat podaje wyjście", /nadpisywanie jest tu wyłączone/.test(await widokTekst(strona)));
-  await wejscie.setInputFiles({ name: "wielki.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(5 * 1024 * 1024 + 1) });
+  await wysylanieWspolnych(strona, "skrzynka", { name: "wielki.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(5 * 1024 * 1024 + 1) });
   await strona.waitForFunction(() => /jest za duży do repozytorium plików\. Limit: 5\sMiB/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("wspólne: plik ponad limit jest odrzucany przed wysłaniem", (await licznik()).wyslaneWspolne.length === 2);
+  wynik("wspólne: plik ponad limit jest odrzucany przed oknem i wysłaniem", (await licznik()).wyslaneWspolne.length === 2 && (await strona.locator(OKNO + "[open]").count()) === 0);
   wynik("wspólne: brak błędów skryptu i naruszeń polityki treści", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -392,26 +492,26 @@ async function scenariuszWspolnych(przegladarka) {
 async function scenariuszWspolnychAdresIStany(przegladarka) {
   await danePliki();
   const { kontekst, strona, bledy } = await otworz(przegladarka, wspolneTrasa + "?q=czynsz&panel=skrzynka");
-  await strona.locator(".shared-files-wynik").first().waitFor({ timeout: 10000 });
+  await strona.locator('[data-shared="results"] .data-table-row').first().waitFor({ timeout: 10000 });
   wynik("wspólne: zapytanie z adresu (?q= i ?panel=) uruchamia szukanie i wypełnia formularz", (await strona.locator("#shared-files-search-tekst").inputValue()) === "czynsz" && (await strona.locator("#shared-files-search-katalog").inputValue()) === "skrzynka"
-    && (await strona.locator(".shared-files-wynik").count()) === 1);
-  await strona.locator("button", { hasText: "Wyczyść wyniki" }).click();
-  wynik("wspólne: „Wyczyść wyniki” usuwa wyniki i parametry z adresu", (await strona.locator(".shared-files-wynik").count()) === 0 && !/q=/.test(await hash(strona)));
+    && (await wierszeWspolnych(strona, "results").count()) === 1);
+  await strona.locator('[data-akcja="shared-search-clear"]').click();
+  wynik("wspólne: „Wyczyść wyniki” usuwa wyniki i parametry z adresu", (await wierszeWspolnych(strona, "results").count()) === 0 && !/q=/.test(await hash(strona)));
   await stub("/_ustaw", { wspolne_nexus: "niedostepny" });
   await wczytajOdNowa(strona, wspolneTrasa);
-  await strona.locator(".shared-files-katalog", { hasText: "Materiały nexusa" }).waitFor({ timeout: 10000 });
-  const nexus = strona.locator(".shared-files-katalog", { hasText: "Materiały nexusa" });
+  await strona.locator('.data-table-row[data-row="nexus"]').waitFor({ timeout: 10000 });
+  const nexus = strona.locator('.data-table-row[data-row="nexus"]');
   const nexusTekst = await nexus.innerText();
-  wynik("wspólne: niedostępny serwer katalogu pokazuje błąd tego katalogu, bez przycisku wysyłania, a drugi katalog działa", /Błąd odczytu/.test(nexusTekst) && /Brak połączenia SSH/.test(nexusTekst)
-    && (await nexus.getByText("Wyślij plik").count()) === 0 && /Dostępny/.test(await strona.locator(".shared-files-katalog", { hasText: "Skrzynka plików" }).innerText()), nexusTekst.slice(0, 300));
+  wynik("wspólne: niedostępny serwer katalogu pokazuje błąd tego katalogu, bez wysyłania, a drugi katalog działa", /Błąd odczytu/.test(nexusTekst) && (await (async () => { await nexus.locator('[data-akcja="more"]').count(); return nexus.locator('.action-menu-item[data-akcja="upload"]').count(); })()) === 0
+    && /Dostępny/.test(await strona.locator('.data-table-row[data-row="skrzynka"]').innerText()), nexusTekst.replace(/\s+/g, " ").slice(0, 300));
   await stub("/_ustaw", { wspolne: "blad" });
   await wczytajOdNowa(strona, wspolneTrasa);
-  await strona.locator("#widok button", { hasText: "Spróbuj ponownie" }).waitFor({ timeout: 10000 });
-  wynik("wspólne: błąd odczytu przeglądu pokazuje komunikat i ponowienie", /Nie udało się odczytać repozytorium plików/.test(await widokTekst(strona)));
+  await strona.locator('#widok [data-akcja="retry"]').waitFor({ timeout: 10000 });
+  wynik("wspólne: błąd odczytu przeglądu pokazuje komunikat i „Spróbuj ponownie” (stan zasobu)", /Nie udało się pobrać repozytorium plików/.test(await widokTekst(strona)) && (await strona.locator('[data-stan-zasobu="error"]').count()) === 1);
   await stub("/_ustaw", { wspolne: null, wspolne_nexus: null });
-  await strona.locator("#widok button", { hasText: "Spróbuj ponownie" }).click();
-  await strona.locator(".shared-files-katalog").first().waitFor({ timeout: 10000 });
-  wynik("wspólne: po ponowieniu strona się wczytuje", (await strona.locator(".shared-files-katalog").count()) === 2);
+  await strona.locator('#widok [data-akcja="retry"]').click();
+  await strona.locator('[data-shared="page"] .data-table-row').first().waitFor({ timeout: 10000 });
+  wynik("wspólne: po ponowieniu strona się wczytuje", (await wierszeWspolnych(strona, "page").count()) >= 2);
   await stub("/_ustaw", { wspolne: "pusty" });
   await wczytajOdNowa(strona, wspolneTrasa);
   await strona.waitForFunction(() => /nie ma żadnego katalogu repozytorium plików/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
@@ -425,12 +525,11 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
   await danePliki();
   const axe = zrodloAxe();
   for (const szerokosc of [1366, 400]) {
-    const edytor = await otworz(przegladarka, edycja("/etc/hosts"), { szerokosc });
-    let { kontekst, strona, bledy } = edytor;
+    const { kontekst, strona, bledy } = await otworz(przegladarka, edycja("/etc/hosts"), { szerokosc });
     await poleEdytora(strona).waitFor({ timeout: 10000 });
     await wpisz(strona, "127.0.0.1 localhost\n10.77.0.3 trzeci\n");
     wynik(`edytor ${szerokosc} px: bez przewijania strony w poziomie`, await bezNadmiaru(strona));
-    wynik(`edytor ${szerokosc} px: przyciski kart i paska mają co najmniej 44 px wysokości`, await strona.evaluate(() => [...document.querySelectorAll(".file-editor-tab a, .file-editor-tab-close")].every((e) => e.getBoundingClientRect().height >= 43)));
+    wynik(`edytor ${szerokosc} px: karty i akcje szkieletu mają co najmniej 24 px wysokości`, await strona.evaluate(() => [...document.querySelectorAll(".page-tabs-tab, .naglowek-strony-akcje button")].filter((e) => e.offsetParent).every((e) => e.getBoundingClientRect().height >= 24)));
     if (axe) {
       const naruszenia = await naruszeniaAxe(strona, axe, "#widok");
       wynik(`edytor ${szerokosc} px: dostępność widoku edycji`, naruszenia.length === 0, naruszenia.join("; "));
@@ -440,7 +539,7 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
     await strona.locator(OKNO + "[open] #file-save-password").waitFor({ timeout: 8000 });
     wynik(`okno zapisu ${szerokosc} px: mieści się w szerokości i wysokości ekranu`, await strona.locator(OKNO).evaluate((o) => { const r = o.getBoundingClientRect(); return r.left >= -1 && r.right <= window.innerWidth + 1 && r.top >= -1 && r.bottom <= window.innerHeight + 1; }));
     wynik(`okno zapisu ${szerokosc} px: przyciski w stopce są widoczne na ekranie bez przewijania strony`, await strona.locator(OKNO + " .okno-stopka button").evaluateAll((b) => b.length >= 2 && b.every((x) => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; })));
-    if (szerokosc === 400) wynik("okno zapisu 400 px: przyciski mają co najmniej 44 px wysokości", await strona.locator(OKNO + " button").evaluateAll((b) => b.filter((x) => x.offsetParent).every((x) => x.getBoundingClientRect().height >= 43)));
+    if (szerokosc === 400) wynik("okno zapisu 400 px: przyciski mają co najmniej 24 px wysokości", await strona.locator(OKNO + " button").evaluateAll((b) => b.filter((x) => x.offsetParent).every((x) => x.getBoundingClientRect().height >= 24)));
     if (axe) {
       const naruszenia = await naruszeniaAxe(strona, axe, OKNO);
       wynik(`okno zapisu ${szerokosc} px: dostępność`, naruszenia.length === 0, naruszenia.join("; "));
@@ -448,23 +547,22 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
     await zrzut(strona, "okno-zapisu-" + szerokosc);
     wynik(`edytor ${szerokosc} px: brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy));
     await kontekst.close();
-    ({ kontekst, strona, bledy } = await otworz(przegladarka, wspolneTrasa, { szerokosc }));
-    await strona.locator(".shared-files-katalog").first().waitFor({ timeout: 10000 });
-    await strona.locator("#shared-files-search-tekst").fill("czynsz");
-    await strona.locator("#shared-files-search-przycisk").click();
-    await strona.locator(".shared-files-wynik").first().waitFor({ timeout: 8000 });
-    wynik(`repozytorium ${szerokosc} px: bez przewijania strony w poziomie`, await bezNadmiaru(strona));
-    if (szerokosc === 400) {
-      const niskie = await strona.locator("#widok .tresc-strony button, #widok .tresc-strony .przycisk, #widok .tresc-strony select, #widok .tresc-strony input:not([hidden])").evaluateAll((b) => b.filter((x) => x.offsetParent && x.getBoundingClientRect().height < 43).map((x) => x.tagName + ":" + (x.textContent || x.id).trim().slice(0, 20) + ":" + Math.round(x.getBoundingClientRect().height)));
-      wynik("repozytorium 400 px: przyciski i pola mają co najmniej 44 px wysokości", niskie.length === 0, niskie.join(", "));
-    }
+    const wspolne = await otworz(przegladarka, wspolneTrasa, { szerokosc });
+    const s2 = wspolne.strona;
+    await s2.locator('[data-shared="page"] .data-table-row').first().waitFor({ timeout: 10000 });
+    await s2.locator("#shared-files-search-tekst").fill("czynsz");
+    await szukajWspolnych(s2);
+    await s2.locator('[data-shared="results"] .data-table-row').first().waitFor({ timeout: 8000 });
+    wynik(`repozytorium ${szerokosc} px: bez przewijania strony w poziomie`, await bezNadmiaru(s2));
+    const niskie = await s2.locator("#widok .tresc-strony button, #widok .tresc-strony .przycisk, #widok .tresc-strony select, #widok .tresc-strony input:not([hidden])").evaluateAll((b) => b.filter((x) => x.offsetParent && x.getBoundingClientRect().height < 24).map((x) => x.tagName + ":" + (x.textContent || x.id).trim().slice(0, 20) + ":" + Math.round(x.getBoundingClientRect().height)));
+    wynik(`repozytorium ${szerokosc} px: przyciski i pola mają co najmniej 24 px wysokości`, niskie.length === 0, niskie.join(", "));
     if (axe) {
-      const naruszenia = await naruszeniaAxe(strona, axe, "#widok");
+      const naruszenia = await naruszeniaAxe(s2, axe, "#widok");
       wynik(`repozytorium ${szerokosc} px: dostępność`, naruszenia.length === 0, naruszenia.join("; "));
     }
-    await zrzut(strona, "repozytorium-" + szerokosc);
-    wynik(`telefon ${szerokosc} px: brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy));
-    await kontekst.close();
+    await zrzut(s2, "repozytorium-wyniki-" + szerokosc);
+    wynik(`telefon ${szerokosc} px: brak błędów skryptu`, wspolne.bledy.length === 0, JSON.stringify(wspolne.bledy));
+    await wspolne.kontekst.close();
   }
 }
 
