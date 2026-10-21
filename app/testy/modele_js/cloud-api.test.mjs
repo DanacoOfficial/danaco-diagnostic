@@ -71,3 +71,24 @@ test("akcje z potwierdzeniem: nazwy i cele zgodne z kontraktem usługi", () => {
   assert.equal(CLOUD_ACTIONS.upload("/x", "bb", "k", 1).cel.nadpisz, true);
   assert.deepEqual(CLOUD_ACTIONS.remove("danaco-modele", ["a", "b"]), { akcja: "cloud.object.delete", cel: { dostawca: "huggingface", zasobnik: "danaco-modele", klucze: ["a", "b"] } });
 });
+
+test("akcje DNS: nazwy i cele zgodne z kontraktem usługi (strefa, rekord, pola, sprawdzenie w DNS)", () => {
+  const zone = "a".repeat(32);
+  const record = "1".repeat(32);
+  const fields = { nazwa: "www", wartosc: "203.0.113.5", ttl: 300, proxy: false, priorytet: null, komentarz: null };
+  assert.deepEqual(CLOUD_ACTIONS.dnsCreate(zone, "A", fields, true), { akcja: "cloud.dns.create", cel: Object.assign({ strefa_id: zone, typ: "A", sprawdz_dns: true }, fields) });
+  assert.deepEqual(CLOUD_ACTIONS.dnsUpdate(zone, record, fields, false), { akcja: "cloud.dns.update", cel: Object.assign({ strefa_id: zone, rekord_id: record, sprawdz_dns: false }, fields) });
+  assert.deepEqual(CLOUD_ACTIONS.dnsDelete(zone, record, true), { akcja: "cloud.dns.delete", cel: { strefa_id: zone, rekord_id: record, sprawdz_dns: true } });
+  assert.deepEqual(CLOUD_ACTIONS.dnsProxy(zone, record, 1, true), { akcja: "cloud.dns.proxy-toggle", cel: { strefa_id: zone, rekord_id: record, proxy: true, sprawdz_dns: true } });
+  assert.equal(CLOUD_ACTIONS.dnsCreate(zone, "A", fields).cel.sprawdz_dns, false);
+});
+
+test("cofnięcie DNS przekazuje akcję odwrotną z usługi bez zmian, a historia pyta o strefę", async () => {
+  const inverse = { akcja: "cloud.dns.delete", cel: { strefa_id: "a".repeat(32), rekord_id: "1".repeat(32), cofniecie_wpisu: "0123456789abcdef", sprawdz_dns: true } };
+  assert.deepEqual(CLOUD_ACTIONS.dnsUndo(inverse), inverse);
+  const transport = fakeTransport({ "/api/cloud/dns/historia": ok({ wpisy: [] }) });
+  const result = await cloudApiClient(transport).dnsHistory("a".repeat(32));
+  assert.equal(result.ok, true);
+  assert.equal(transport.calls[0].path, "/api/cloud/dns/historia?strefa=" + "a".repeat(32));
+  assert.equal(transport.calls[0].method, "GET");
+});

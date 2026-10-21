@@ -1,5 +1,6 @@
-"""Strona „Chmura” w prawdziwej przeglądarce: pakiet na żądanie, przegląd, alarmy, koszty, limity, OVH, Cloudflare (DNS tylko do odczytu), Hugging Face (przeglądanie, pobranie,
-wysyłanie i usunięcie z hasłem), magazyny sieciowe z alarmem 91 %, rclone, błędy dostawców, telefon i axe-core. Odpowiedzi API `/api/cloud/…` daje mock
+"""Strona „Chmura” w prawdziwej przeglądarce: pakiet na żądanie, przegląd, alarmy, koszty, limity, OVH, Cloudflare (rekordy DNS, edycja za zgodą: formularz, okno z porównaniem i hasłem,
+rekordy krytyczne, historia z cofnięciem, token bez prawa edycji), Hugging Face (przeglądanie, pobranie, wysyłanie i usunięcie z hasłem), magazyny sieciowe z alarmem 91 %, rclone,
+błędy dostawców, telefon i axe-core. Zmiany DNS wykonuje wyłącznie mock w pamięci. Odpowiedzi API `/api/cloud/…` daje mock
 `przegladarka/cloud_mock.cjs` z danych wyliczonych prawdziwym kodem usługi (`cloud_browser_data.py`); test jest pomijany bez Node.js, Playwright i Chromium."""
 
 import json

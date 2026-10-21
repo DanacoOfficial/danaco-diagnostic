@@ -173,3 +173,71 @@ test("filtr listy, proxy strefy, certyfikaty i stan strefy", () => {
   assert.deepEqual(["ok", "wkrotce", "wygasl", "brak-daty"].map((o) => m.cloudCertView({ ocena: o, dni_do: 19, wygasa: "2026-11-10" }).tone), ["ok", "uwaga", "krytyczne", "neutralna"]);
   assert.deepEqual(["active", "pending", "moved"].map(m.cloudStatusTone), ["ok", "uwaga", "neutralna"]);
 });
+
+test("DNS: prawo edycji z odczytu tokenu — przyciski, powód i opis tokenu do utworzenia", () => {
+  const yes = m.cloudDnsCapabilityView({ stan: "tak", wygasa: "2026-11-01", dni_do_wygasniecia: 11 });
+  assert.deepEqual([yes.state, yes.canEdit, yes.reason, yes.days], ["tak", true, null, 11]);
+  const unknown = m.cloudDnsCapabilityView({ stan: "nieznane", powod: "Token nie może odczytać własnych uprawnień." });
+  assert.deepEqual([unknown.state, unknown.canEdit, unknown.help], ["nieznane", true, "Token nie może odczytać własnych uprawnień."]);
+  const no = m.cloudDnsCapabilityView({ stan: "nie", powod: "Cloudflare odmówił zapisu DNS." });
+  assert.deepEqual([no.state, no.canEdit, no.text, no.reason, no.detail], ["nie", false, "Token bez prawa edycji DNS", "Token bez prawa edycji DNS.", "Cloudflare odmówił zapisu DNS."]);
+  assert.match(no.help, /Zone → DNS → Edit/);
+  const off = m.cloudDnsCapabilityView({ stan: "wylaczone", powod: "Edycja DNS jest wyłączona w ustawieniach usługi (cloud.dns_edit)." });
+  assert.deepEqual([off.canEdit, off.reason], [false, "Edycja DNS jest wyłączona w ustawieniach usługi (cloud.dns_edit)."]);
+  for (const missing of [null, undefined, "tak", 3]) assert.equal(m.cloudDnsCapabilityView(missing).canEdit, false);
+});
+
+test("DNS: wartości formularza nowego rekordu i rekordu do zmiany, rekordy z proxy", () => {
+  assert.deepEqual(m.cloudDnsFormValues(null), { typ: "A", nazwa: "", wartosc: "", ttl: 1, proxy: false, priorytet: "", komentarz: "", sprawdz: true });
+  const values = m.cloudDnsFormValues({ typ: "MX", nazwa: "e-kancelaria.app", wartosc: "route1.mx.cloudflare.net", ttl: "auto", proxy: null, priorytet: 10, komentarz: null });
+  assert.deepEqual([values.typ, values.ttl, values.proxy, values.priorytet, values.komentarz], ["MX", 1, false, "10", ""]);
+  assert.equal(m.cloudDnsFormValues({ typ: "A", nazwa: "a", wartosc: "1.2.3.4", ttl: 300, proxy: true }).proxy, true);
+  assert.deepEqual(["A", "AAAA", "CNAME", "TXT", "MX", "NS"].map(m.cloudDnsProxiable), [true, true, true, false, false, false]);
+  assert.deepEqual([m.cloudDnsProxyLabel({ proxy: true }), m.cloudDnsProxyLabel({ proxy: false })], ["Wyłącz proxy", "Włącz proxy"]);
+  assert.deepEqual(m.CLOUD_DNS_TYPES, ["A", "AAAA", "CNAME", "TXT", "MX", "NS"]);
+});
+
+test("DNS: walidacja pól formularza (nazwa, adres, host, priorytet MX, komentarz)", () => {
+  const base = { typ: "A", nazwa: "www", wartosc: "203.0.113.5", ttl: 1, proxy: false, priorytet: "", komentarz: "" };
+  assert.deepEqual(m.cloudDnsErrors(base), {});
+  assert.match(m.cloudDnsErrors(Object.assign({}, base, { nazwa: "  ", wartosc: "" })).nazwa, /Podaj nazwę rekordu/);
+  assert.match(m.cloudDnsErrors(Object.assign({}, base, { wartosc: "" })).wartosc, /Podaj wartość/);
+  assert.match(m.cloudDnsErrors(Object.assign({}, base, { nazwa: "zła nazwa" })).nazwa, /niedozwolone znaki/);
+  assert.deepEqual(Object.keys(m.cloudDnsErrors(Object.assign({}, base, { nazwa: "@" }))), []);
+  assert.match(m.cloudDnsErrors(Object.assign({}, base, { wartosc: "abc" })).wartosc, /adresu IPv4/);
+  assert.match(m.cloudDnsErrors(Object.assign({}, base, { typ: "AAAA", wartosc: "nie ipv6!" })).wartosc, /adresu IPv6/);
+  assert.deepEqual(m.cloudDnsErrors(Object.assign({}, base, { typ: "AAAA", wartosc: "2001:db8::1" })), {});
+  assert.match(m.cloudDnsErrors(Object.assign({}, base, { typ: "CNAME", wartosc: "https://x.pl/a" })).wartosc, /nazwę hosta/);
+  assert.match(m.cloudDnsErrors(Object.assign({}, base, { typ: "MX", wartosc: "mx.pl", priorytet: "" })).priorytet, /priorytetu/);
+  assert.match(m.cloudDnsErrors(Object.assign({}, base, { typ: "MX", wartosc: "mx.pl", priorytet: "70000" })).priorytet, /0–65535/);
+  assert.deepEqual(m.cloudDnsErrors(Object.assign({}, base, { typ: "MX", wartosc: "mx.pl", priorytet: "10" })), {});
+  assert.match(m.cloudDnsErrors(Object.assign({}, base, { wartosc: "1.2.3.4\u0007" })).wartosc, /znaków sterujących/);
+  assert.match(m.cloudDnsErrors(Object.assign({}, base, { komentarz: "x".repeat(101) })).komentarz, /najwyżej 100/);
+  assert.deepEqual(m.cloudDnsErrors(Object.assign({}, base, { typ: "TXT", wartosc: "v=spf1 -all" })), {});
+});
+
+test("DNS: pola zmiany dla usługi — TTL, proxy tylko dla A/AAAA/CNAME, priorytet tylko dla MX", () => {
+  assert.deepEqual(m.cloudDnsFields({ typ: "A", nazwa: " www ", wartosc: " 203.0.113.5 ", ttl: 300, proxy: false, priorytet: "", komentarz: "  " }),
+    { nazwa: "www", wartosc: "203.0.113.5", ttl: 300, proxy: false, priorytet: null, komentarz: null });
+  assert.equal(m.cloudDnsFields({ typ: "A", nazwa: "a", wartosc: "1.2.3.4", ttl: 300, proxy: true, priorytet: "", komentarz: "" }).ttl, 1);
+  const mx = m.cloudDnsFields({ typ: "MX", nazwa: "@", wartosc: "mx.pl", ttl: 1, proxy: true, priorytet: " 20 ", komentarz: "poczta" });
+  assert.deepEqual([mx.proxy, mx.priorytet, mx.komentarz], [null, 20, "poczta"]);
+  assert.equal(m.cloudDnsFields({ typ: "TXT", nazwa: "@", wartosc: "x", ttl: 0, proxy: false, priorytet: "", komentarz: "" }).ttl, 1);
+});
+
+test("DNS: wiersz historii — opis zmiany, wynik sprawdzenia, cofnięcie i oznaczenie cofniętych", () => {
+  const undo = { akcja: "cloud.dns.update", cel: { strefa_id: "a".repeat(32) } };
+  const changed = m.cloudDnsHistoryRow({ id: "h1", czas: "2026-10-21T18:00:00Z", akcja: "cloud.dns.update", przed: { typ: "A", nazwa: "test.x.pl", wartosc: "1.1.1.1", ttl: 300, proxy: false }, po: { typ: "A", nazwa: "test.x.pl", wartosc: "2.2.2.2", ttl: 1, proxy: false },
+    weryfikacja: { api: true, dns: { sprawdzono: true, zgodne: true } }, cofnij: undo, cofnieto_w: null });
+  assert.deepEqual([changed.action, changed.record, changed.change, changed.check, changed.checkTone], ["Zmiana", "A test.x.pl", "wartość: 1.1.1.1 → 2.2.2.2; TTL: 300 s → automatyczny", "API: zgodne · DNS: zgodne", "ok"]);
+  assert.deepEqual([changed.undo, changed.reverted, changed.isUndo], [undo, false, false]);
+  const created = m.cloudDnsHistoryRow({ id: "h2", akcja: "cloud.dns.create", przed: null, po: { typ: "TXT", nazwa: "x.pl", wartosc: "v=spf1 -all" }, weryfikacja: { api: true, dns: { sprawdzono: false } } });
+  assert.deepEqual([created.change, created.check, created.undo], ["nowy rekord: v=spf1 -all", "API: zgodne · DNS: pominięte", null]);
+  const deleted = m.cloudDnsHistoryRow({ id: "h3", akcja: "cloud.dns.delete", przed: { typ: "A", nazwa: "x.pl", wartosc: "1.1.1.1" }, po: null, cofnieto_w: "h9", cofniecie_wpisu: "h1" });
+  assert.deepEqual([deleted.change, deleted.reverted, deleted.isUndo], ["usunięty rekord: 1.1.1.1", true, true]);
+  const proxy = m.cloudDnsHistoryRow({ id: "h4", akcja: "cloud.dns.proxy-toggle", przed: { typ: "A", nazwa: "x.pl", wartosc: "1.1.1.1", proxy: false }, po: { typ: "A", nazwa: "x.pl", wartosc: "1.1.1.1", proxy: true } });
+  assert.deepEqual([proxy.action, proxy.change], ["Proxy", "proxy: wyłączone → włączone"]);
+  const bad = m.cloudDnsHistoryRow({ id: "h5", akcja: "cloud.dns.update", przed: { nazwa: "a" }, po: { nazwa: "a" }, weryfikacja: { api: false, dns: { sprawdzono: true, zgodne: false } } });
+  assert.deepEqual([bad.change, bad.check, bad.checkTone], ["bez zmian", "API: niezgodne · DNS: jeszcze niezgodne", "krytyczne"]);
+  assert.equal(m.cloudDnsHistoryRow({ id: "h6", akcja: "cloud.dns.update", przed: { nazwa: "a", wartosc: "1" }, po: { nazwa: "a", wartosc: "1" }, weryfikacja: { api: true, dns: { sprawdzono: true, zgodne: false } } }).checkTone, "uwaga");
+});

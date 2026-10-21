@@ -1,6 +1,7 @@
 // Scenariusze strony „Chmura” w prawdziwej przeglądarce na serwerze próbnym API z mockiem `cloud_mock.cjs` (odpowiedzi wyliczone prawdziwym kodem usługi):
-// przegląd z kafelkami dostawców, alarmy, koszty, limity zapytań, OVH (serwery, domeny, udziały z zajętością, rachunki), Cloudflare (strefy z podglądem DNS tylko do odczytu,
-// workery, ruch i zablokowane żądania), Hugging Face (zasobniki, przeglądanie z paginacją, pobranie, wysyłanie i usunięcie z hasłem), magazyny sieciowe z alarmem 91 %,
+// przegląd z kafelkami dostawców, alarmy, koszty, limity zapytań, OVH (serwery, domeny, udziały z zajętością, rachunki), Cloudflare (strefy z rekordami DNS, workery, ruch i zablokowane
+// żądania), edycja DNS za zgodą (formularz z walidacją, okno z porównaniem przed/po i hasłem, rekordy krytyczne, historia z cofnięciem, token bez prawa edycji z wyłączonymi przyciskami;
+// wszystko na mocku, bez prawdziwego DNS), Hugging Face (zasobniki, przeglądanie z paginacją, pobranie, wysyłanie i usunięcie z hasłem), magazyny sieciowe z alarmem 91 %,
 // rclone i kopie, błędy dostawców (brak kluczy, nieaktualny odczyt, pusto), telefon 400 px i axe-core.
 // Uruchomienie: node cloud.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
@@ -51,10 +52,9 @@ async function scenariuszPrzegladu(przegladarka) {
   const mag = await tekst(strona.locator(".cloud-kafel", { hasText: "Magazyny sieciowe" }));
   wynik("przegląd: kafel magazynów z najpełniejszym udziałem 91 %", /Najpełniejszy 91\s%/.test(mag) && /Zdalne rclone 2/.test(mag), mag);
   const liczby = await tekst(strona.locator(".statystyki"));
-  wynik("przegląd: liczby alarmów, odnowień i najpełniejszego magazynu", /10\s+Alarmy/i.test(liczby) && /2\s+Odnowienia/i.test(liczby) && /91\s%\s+Najpełniejszy magazyn/i.test(liczby), liczby);
+  wynik("przegląd: liczby alarmów, odnowień i najpełniejszego magazynu", /11\s+Alarmy/i.test(liczby) && /2\s+Odnowienia/i.test(liczby) && /91\s%\s+Najpełniejszy magazyn/i.test(liczby), liczby);
   const tekstWidoku = await tekst(widok(strona));
-  wynik("przegląd: decyzja o zmianach DNS widoczna (tylko odczyt)", /Zmiany DNS/.test(tekstWidoku) && /tylko do odczytu/.test(tekstWidoku));
-  wynik("przegląd: świeżość odczytu przy tytule z odświeżaniem", (await strona.locator('[data-klucz="swiezosc"]').count()) === 1 && /odczyt/i.test(await tekst(strona.locator('[data-klucz="swiezosc"]'))));
+  wynik("przegląd: zmiany DNS tylko za zgodą (okno z hasłem), bez opisu „tylko do odczytu”", /Zmiany DNS/.test(tekstWidoku) && /Tylko za zgodą/.test(tekstWidoku) && !/tylko do odczytu/.test(tekstWidoku));  wynik("przegląd: świeżość odczytu przy tytule z odświeżaniem", (await strona.locator('[data-klucz="swiezosc"]').count()) === 1 && /odczyt/i.test(await tekst(strona.locator('[data-klucz="swiezosc"]'))));
   await strona.locator("#przycisk-panelu").click();
   const pozycja = strona.locator('#panel-nawigacji a[href="#/chmura"]').first();
   await pozycja.waitFor({ timeout: 5000 });
@@ -165,15 +165,19 @@ async function scenariuszCloudflare(przegladarka) {
   wynik("cloudflare: karty Strefy, Workery, Ruch", karty.join("|") === "Strefy|Workery|Ruch", karty.join("|"));
   const strefy = await o.strona.locator("#cloud-tabela-stref tbody tr").allInnerTexts();
   const e = strefy.find((s) => /e-kancelaria\.app/.test(s)) || "";
-  wynik("cloudflare: strefa z planem, liczbą rekordów i stanem proxy", /Aktywna/.test(e) && /Free Website/.test(e) && /5/.test(e) && /2 z 3/.test(e) && /1400/.test(e.replace(/\s/g, "")), e.replace(/\s+/g, " "));
+  wynik("cloudflare: strefa z planem, liczbą rekordów i stanem proxy", /Aktywna/.test(e) && /Free Website/.test(e) && /6/.test(e) && /2 z 4/.test(e) && /1400/.test(e.replace(/\s/g, "")), e.replace(/\s+/g, " "));
   wynik("cloudflare: strefa oczekująca ma stan „pending”", strefy.some((s) => /danaco-group\.pl/.test(s) && /pending/.test(s)), strefy.join(" | ").replace(/\s+/g, " "));
   await o.strona.locator('#cloud-tabela-stref a:has-text("e-kancelaria.app")').click();
   await o.strona.locator("#cloud-tabela-dns").waitFor({ timeout: 15000 });
   wynik("cloudflare: adres niesie wybraną strefę (?panel=)", /panel=e-kancelaria\.app/.test(await o.strona.evaluate(() => location.hash)));
   const szczegoly = await tekst(o.strona.locator('section[data-klucz="blok|cloud-strefa"]'));
-  wynik("cloudflare: szczegóły strefy — rekordy DNS tylko do odczytu", /Rekordy DNS są tylko do odczytu/.test(szczegoly) && /Rekordy DNS \(5\)/.test(szczegoly), szczegoly.slice(0, 300));
-  const przyciski = (await o.strona.locator('section[data-klucz="blok|cloud-strefa"] button').allInnerTexts()).join(" | ");
-  wynik("cloudflare: żadnych przycisków zapisu DNS w szczegółach strefy (tylko zaznaczanie i kopiowanie listy)", !/Dodaj|Zapisz|Usuń|Edytuj|Zmień|Utwórz/i.test(przyciski) && (await o.strona.locator('section[data-klucz="blok|cloud-strefa"] form').count()) === 0, przyciski);
+  wynik("cloudflare: szczegóły strefy — rekordy DNS (5) bez opisu „tylko do odczytu”", !/tylko do odczytu/.test(szczegoly) && /Rekordy DNS \(\d+\)/.test(szczegoly), szczegoly.slice(0, 300));
+  const wiersze = o.strona.locator("#cloud-tabela-dns tbody tr");
+  wynik("cloudflare: każdy rekord ma przycisk „Edytuj”, a proxy tylko rekordy A, AAAA i CNAME", (await o.strona.locator('#cloud-tabela-dns button:text-is("Edytuj")').count()) === (await wiersze.count())
+    && (await o.strona.locator('#cloud-tabela-dns button:text-is("Wyłącz proxy"), #cloud-tabela-dns button:text-is("Włącz proxy")').count()) === 4);
+  wynik("cloudflare: przycisk „Dodaj rekord…” w nagłówku, przy otwartej strefie, bez formularza na starcie", (await o.strona.getByRole("button", { name: "Dodaj rekord…" }).count()) === 1 && (await o.strona.locator("form.cloud-formularz-dns").count()) === 0);
+  wynik("cloudflare: przy dostępnej edycji brak banera o tokenie", !/Token bez prawa edycji DNS/.test(await tekst(widok(o.strona))));
+  wynik("cloudflare: historia zmian DNS pusta przed pierwszą zmianą", /Nie było jeszcze zmian DNS z tej strony/.test(await tekst(widok(o.strona))));
   const dns = (await o.strona.locator("#cloud-tabela-dns tbody tr").allInnerTexts()).join(" | ").replace(/\s+/g, " ");
   wynik("cloudflare: rekordy A, CNAME, MX i TXT z proxy i TTL", /203\.0\.113\.5/.test(dns) && /Włączone/.test(dns) && /Wyłączone/.test(dns) && /route1\.mx\.cloudflare\.net \(priorytet 10\)/.test(dns), dns);
   const certy = await tekst(o.strona.locator("#cloud-tabela-certyfikatow"));
@@ -182,8 +186,9 @@ async function scenariuszCloudflare(przegladarka) {
   await dostepnosc(o.strona, "cloudflare strefa 1366 px");
   await zrzut(o.strona, "cloudflare-strefa");
   wynik("cloudflare: brak błędów skryptu", o.bledy.length === 0, JSON.stringify(o.bledy));
-  const metody = (await cloudLog()).requests.filter((r) => !/^GET /.test(r));
-  wynik("cloudflare: strona nie wysyła żadnych zapytań zmieniających", metody.length === 0, metody.join(", "));
+  const dziennik = await cloudLog();
+  const metody = dziennik.requests.filter((r) => !/^GET /.test(r));
+  wynik("cloudflare: samo przeglądanie nie wysyła zapytań zmieniających ani nie przygotowuje zmian DNS", metody.length === 0 && dziennik.prepared.length === 0 && dziennik.executed.length === 0, metody.join(", "));
   await o.kontekst.close();
   o = await otworzStrone(przegladarka, "#/chmura/cloudflare?karta=workery");
   await o.strona.locator("#cloud-tabela-workerow").waitFor({ timeout: 15000 });
@@ -200,6 +205,245 @@ async function scenariuszCloudflare(przegladarka) {
   wynik("cloudflare ruch: 45 zablokowanych żądań z podziałem na działania", /45 żądań/.test(ruch) && /block/.test(ruch) && /managed_challenge/.test(ruch) && /firewallRules/.test(ruch), ruch.slice(-600));
   await dostepnosc(o.strona, "cloudflare ruch 1366 px");
   await zrzut(o.strona, "cloudflare-ruch");
+  await o.kontekst.close();
+}
+
+/* ---------- Cloudflare: edycja DNS za zgodą (mock, bez prawdziwego DNS) ---------- */
+const STREFA = "#/chmura/cloudflare?panel=e-kancelaria.app";
+
+async function otworzStrefe(przegladarka, opcje) {
+  const o = await otworzStrone(przegladarka, STREFA, opcje);
+  await o.strona.locator("#cloud-tabela-dns").waitFor({ timeout: 15000 });
+  await o.strona.waitForFunction(() => !document.querySelector("#widok .ladowanie") && (document.querySelector("#cloud-tabela-historii-dns") || /Nie było jeszcze zmian DNS/.test(document.querySelector("#widok").textContent)), null, { timeout: 15000 });
+  return o;
+}
+
+const oknoTekst = async (strona) => tekst(strona.locator("#okno-akcji"));
+const dnsWiersze = async (strona) => (await strona.locator("#cloud-tabela-dns tbody tr").allInnerTexts()).join(" | ").replace(/\s+/g, " ");
+const historiaWiersze = async (strona) => (await strona.locator("#cloud-tabela-historii-dns tbody tr").allInnerTexts()).map((w) => w.replace(/\s+/g, " "));
+const oknoOtwarte = (strona) => strona.evaluate(() => document.querySelector("#okno-akcji").open);
+
+async function zatwierdzHaslem(strona, haslo) {
+  await strona.locator("#okno-haslo").fill(haslo);
+  await strona.locator("#okno-wykonaj").click();
+  await strona.locator("#okno-zamknij-koncowe").waitFor({ timeout: 15000 });
+}
+
+async function zamknijWynik(strona) {
+  await strona.locator("#okno-zamknij-koncowe").click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-akcji").open);
+}
+
+async function anulujOkno(strona) {
+  await strona.locator("#okno-akcji").getByRole("button", { name: "Anuluj" }).click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-akcji").open);
+}
+
+async function scenariuszDnsFormularza(przegladarka) {
+  await ustaw({ chmura: "ok" });
+  const { kontekst, strona, bledy } = await otworzStrefe(przegladarka);
+  await strona.getByRole("button", { name: "Dodaj rekord…" }).click();
+  await strona.locator("form.cloud-formularz-dns").waitFor({ timeout: 5000 });
+  wynik("dns formularz: nowy rekord z typem A, TTL automatycznym i sprawdzeniem w publicznym DNS", (await strona.locator("#cloud-dns-typ").inputValue()) === "A" && (await strona.locator("#cloud-dns-ttl").inputValue()) === "1" && (await strona.locator("#cloud-dns-sprawdz").isChecked()));
+  await strona.getByRole("button", { name: "Dalej…" }).click();
+  wynik("dns formularz: puste pola — komunikaty przy polach, okno się nie otwiera", (await strona.locator("#cloud-dns-nazwa-blad").count()) === 1 && (await strona.locator("#cloud-dns-wartosc-blad").count()) === 1 && !(await oknoOtwarte(strona)) && (await cloudLog()).prepared.length === 0);
+  wynik("dns formularz: fokus na pierwszym błędnym polu, pole oznaczone aria-invalid", (await strona.evaluate(() => document.activeElement && document.activeElement.id)) === "cloud-dns-nazwa" && (await strona.locator("#cloud-dns-nazwa").getAttribute("aria-invalid")) === "true");
+  await strona.locator("#cloud-dns-nazwa").fill("nowy");
+  await strona.locator("#cloud-dns-wartosc").fill("abc");
+  await strona.getByRole("button", { name: "Dalej…" }).click();
+  wynik("dns formularz: zły adres IPv4 — komunikat przy polu wartości", /Rekord A wymaga adresu IPv4/.test(await tekst(strona.locator("#cloud-dns-wartosc-blad"))) && (await cloudLog()).prepared.length === 0);
+  await strona.locator("#cloud-dns-typ").selectOption("MX");
+  wynik("dns formularz: typ MX dodaje pole priorytetu, a wartość to nazwa hosta", (await strona.locator("#cloud-dns-priorytet").count()) === 1 && (await strona.locator('label[for="cloud-dns-wartosc"]').textContent()) === "Nazwa hosta", await strona.locator("form.cloud-formularz-dns").innerText());
+  await strona.locator("#cloud-dns-typ").selectOption("TXT");
+  wynik("dns formularz: typ TXT bez przełącznika proxy", (await strona.locator("#cloud-dns-proxy").count()) === 0);
+  await strona.locator("#cloud-dns-typ").selectOption("A");
+  await strona.locator("#cloud-dns-proxy").check();
+  wynik("dns formularz: proxy włączone blokuje wybór TTL (automatyczny)", await strona.locator("#cloud-dns-ttl").isDisabled());
+  await strona.locator("#cloud-dns-proxy").uncheck();
+  await dostepnosc(strona, "chmura dns formularz 1366 px");
+  await zrzut(strona, "cloudflare-dns-formularz");
+  await strona.getByRole("button", { name: "Anuluj" }).click();
+  wynik("dns formularz: „Anuluj” zamyka formularz bez zapytań do usługi", (await strona.locator("form.cloud-formularz-dns").count()) === 0 && (await cloudLog()).prepared.length === 0);
+  wynik("dns formularz: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszDnsZmian(przegladarka) {
+  await ustaw({ chmura: "ok" });
+  const { kontekst, strona, bledy } = await otworzStrefe(przegladarka);
+  // dodanie rekordu: okno z porównaniem, hasło, wynik, historia
+  await strona.getByRole("button", { name: "Dodaj rekord…" }).click();
+  await strona.locator("#cloud-dns-nazwa").fill("nowy");
+  await strona.locator("#cloud-dns-wartosc").fill("203.0.113.20");
+  await otworzOkno(strona, strona.getByRole("button", { name: "Dalej…" }));
+  const dodanie = await oknoTekst(strona);
+  wynik("dns dodanie: okno z tytułem, porównaniem „nowy: …” i sprawdzeniem w DNS", /Dodać rekord A nowy\.e-kancelaria\.app\?/.test(dodanie) && /nowy: nowy\.e-kancelaria\.app/.test(dodanie) && /nowy: 203\.0\.113\.20/.test(dodanie) && /nowy: automatyczny/.test(dodanie) && /tak \(1\.1\.1\.1\)/.test(dodanie), dodanie.slice(0, 700));
+  wynik("dns dodanie: pole hasła zawsze w oknie, ryzyko średnie, cofnięcie z historii", (await strona.locator("#okno-haslo").count()) === 1 && /średnie/i.test(dodanie) && /historii zmian DNS/.test(dodanie));
+  let przygotowane = (await cloudLog()).prepared;
+  const cel = przygotowane[0] && przygotowane[0].cel;
+  wynik("dns dodanie: akcja cloud.dns.create z typem, nazwą, wartością, TTL i sprawdzeniem DNS", przygotowane.length === 1 && przygotowane[0].akcja === "cloud.dns.create" && cel.typ === "A" && cel.nazwa === "nowy" && cel.wartosc === "203.0.113.20" && cel.ttl === 1 && cel.sprawdz_dns === true && cel.strefa_id === "a".repeat(32), JSON.stringify(przygotowane));
+  await zatwierdzHaslem(strona, "zle-haslo");
+  wynik("dns dodanie: złe hasło — odmowa, rekordu nie dodano", /Hasło jest nieprawidłowe/.test(await oknoTekst(strona)) && (await cloudLog()).executed.length === 0);
+  await zamknijWynik(strona);
+  await strona.getByRole("button", { name: "Dalej…" }).click();
+  await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
+  await zatwierdzHaslem(strona, HASLO);
+  wynik("dns dodanie: dobre hasło — komunikat o dodaniu i potwierdzeniu odczytem z API", /Rekord A nowy\.e-kancelaria\.app został dodany; odczyt z API Cloudflare potwierdza stan po zmianie/.test(await oknoTekst(strona)));
+  wynik("dns dodanie: wynik niesie sprawdzenie w publicznym DNS (resolwer zwraca nową wartość)", /Resolwer zwraca nową wartość/.test(await oknoTekst(strona)));
+  await zamknijWynik(strona);
+  await strona.waitForFunction(() => /nowy\.e-kancelaria\.app/.test(document.querySelector("#cloud-tabela-dns").textContent) && document.querySelector("#cloud-tabela-historii-dns"), null, { timeout: 15000 });
+  wynik("dns dodanie: formularz zamknięty, rekord na liście (7) i wykonanie raz z hasłem w żądaniu", (await strona.locator("form.cloud-formularz-dns").count()) === 0 && /Rekordy DNS \(7\)/.test(await tekst(widok(strona))) && (await cloudLog()).executed.length === 1 && (await cloudLog()).executed[0].haslo_podane === true);
+  let historia = await historiaWiersze(strona);
+  wynik("dns historia: wpis „Dodanie” z opisem zmiany, sprawdzeniem API i DNS oraz przyciskiem „Cofnij”", historia.length === 1 && /Dodanie A nowy\.e-kancelaria\.app/.test(historia[0]) && /nowy rekord: 203\.0\.113\.20/.test(historia[0]) && /API: zgodne · DNS: zgodne/.test(historia[0]) && (await strona.getByRole("button", { name: "Cofnij zmianę Dodanie A nowy.e-kancelaria.app" }).count()) === 1, historia.join(" | "));
+  await zrzut(strona, "cloudflare-dns-historia");
+  // cofnięcie dodania = usunięcie tym samym oknem i hasłem
+  await otworzOkno(strona, strona.getByRole("button", { name: "Cofnij zmianę Dodanie A nowy.e-kancelaria.app" }));
+  const cofniecie = await oknoTekst(strona);
+  wynik("dns cofnięcie: to samo okno z akcją odwrotną (usunięcie), porównaniem „usuwany: …” i hasłem", /Cofnąć zmianę DNS\?/.test(cofniecie) && /Usunąć rekord A nowy\.e-kancelaria\.app\?/.test(cofniecie) && /usuwany: 203\.0\.113\.20/.test(cofniecie) && (await strona.locator("#okno-haslo").count()) === 1 && /wysokie/i.test(cofniecie), cofniecie.slice(0, 600));
+  przygotowane = (await cloudLog()).prepared;
+  const odwrotna = przygotowane[przygotowane.length - 1];
+  wynik("dns cofnięcie: akcja cloud.dns.delete z identyfikatorem wpisu historii", odwrotna.akcja === "cloud.dns.delete" && /^[0-9a-f]{16}$/.test(odwrotna.cel.cofniecie_wpisu) && /^[0-9a-f]{32}$/.test(odwrotna.cel.rekord_id), JSON.stringify(odwrotna));
+  await zatwierdzHaslem(strona, HASLO);
+  wynik("dns cofnięcie: rekord usunięty", /został usunięty/.test(await oknoTekst(strona)));
+  await zamknijWynik(strona);
+  await strona.waitForFunction(() => !/nowy\.e-kancelaria\.app/.test(document.querySelector("#cloud-tabela-dns").textContent) && document.querySelectorAll("#cloud-tabela-historii-dns tbody tr").length === 2, null, { timeout: 15000 });
+  historia = await historiaWiersze(strona);
+  wynik("dns historia: cofnięcie jako osobny wpis, a cofnięta zmiana oznaczona „Cofnięto” bez przycisku", /Usunięcie \(cofnięcie\) A nowy\.e-kancelaria\.app/.test(historia[0]) && /Cofnięto/.test(historia[1]) && !/Cofnij/.test(historia[1].replace("Cofnięto", "")), historia.join(" | "));
+  // zmiana wartości istniejącego rekordu
+  await strona.getByRole("button", { name: "Edytuj rekord A test.e-kancelaria.app" }).click();
+  await strona.locator("form.cloud-formularz-dns").waitFor({ timeout: 5000 });
+  wynik("dns zmiana: formularz z bieżącymi wartościami, typ zablokowany", (await strona.locator("#cloud-dns-wartosc").inputValue()) === "203.0.113.9" && (await strona.locator("#cloud-dns-typ").isDisabled()) && (await strona.locator("#cloud-dns-komentarz").inputValue()) === "stary test" && /Zmiana rekordu A test\.e-kancelaria\.app/.test(await tekst(strona.locator(".cloud-formularz-tytul"))));
+  await strona.locator("#cloud-dns-wartosc").fill("203.0.113.10");
+  await otworzOkno(strona, strona.getByRole("button", { name: "Dalej…" }));
+  const zmiana = await oknoTekst(strona);
+  wynik("dns zmiana: porównanie przed → po (wartość), pozostałe pola „bez zmian”, ryzyko średnie", /Zmienić rekord A test\.e-kancelaria\.app\?/.test(zmiana) && /203\.0\.113\.9 → 203\.0\.113\.10/.test(zmiana) && /bez zmian: 300 s/.test(zmiana) && /bez zmian: wyłączone/.test(zmiana) && /średnie/i.test(zmiana) && !/Rekord krytyczny/.test(zmiana), zmiana.slice(0, 800));
+  await zatwierdzHaslem(strona, HASLO);
+  await zamknijWynik(strona);
+  await strona.waitForFunction(() => /203\.0\.113\.10/.test(document.querySelector("#cloud-tabela-dns").textContent) && document.querySelectorAll("#cloud-tabela-historii-dns tbody tr").length === 3, null, { timeout: 15000 });
+  historia = await historiaWiersze(strona);
+  wynik("dns historia: zmiana z opisem „wartość: stara → nowa”", /Zmiana A test\.e-kancelaria\.app/.test(historia[0]) && /wartość: 203\.0\.113\.9 → 203\.0\.113\.10/.test(historia[0]), historia[0]);
+  await otworzOkno(strona, strona.getByRole("button", { name: "Cofnij zmianę Zmiana A test.e-kancelaria.app" }));
+  wynik("dns cofnięcie zmiany: okno przywraca poprzednią wartość", /203\.0\.113\.10 → 203\.0\.113\.9/.test(await oknoTekst(strona)));
+  await zatwierdzHaslem(strona, HASLO);
+  await zamknijWynik(strona);
+  const wrocil = await strona.waitForFunction(() => /203\.0\.113\.9(?!\d)/.test(document.querySelector("#cloud-tabela-dns").textContent) && document.querySelectorAll("#cloud-tabela-historii-dns tbody tr").length === 4, null, { timeout: 15000 }).then(() => true, () => false);
+  wynik("dns cofnięcie zmiany: rekord wrócił do 203.0.113.9, w historii cztery wpisy", wrocil, (await dnsWiersze(strona)) + " || " + (await historiaWiersze(strona)).join(" | "));
+  wynik("dns zmiany: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  // po przeładowaniu strony historia i rekordy pochodzą z usługi (stan zmian trzyma mock), a axe-core sprawdza stronę z wpisami historii
+  await strona.reload();
+  await strona.locator("#cloud-tabela-historii-dns").waitFor({ timeout: 15000 });
+  wynik("dns historia: po przeładowaniu cztery wpisy z usługi, najnowszy to cofnięcie zmiany", (await historiaWiersze(strona)).length === 4 && /Zmiana \(cofnięcie\)/.test((await historiaWiersze(strona))[0]));
+  await dostepnosc(strona, "chmura dns strefa z historią 1366 px");
+  await kontekst.close();
+}
+
+async function scenariuszDnsRekordowKrytycznych(przegladarka) {
+  await ustaw({ chmura: "ok" });
+  const { kontekst, strona, bledy } = await otworzStrefe(przegladarka);
+  // MX: ryzyko wysokie i ostrzeżenie o poczcie; anulowanie nic nie zmienia
+  await strona.getByRole("button", { name: "Edytuj rekord MX e-kancelaria.app" }).click();
+  wynik("dns krytyczne: formularz MX ma priorytet 10", (await strona.locator("#cloud-dns-priorytet").inputValue()) === "10");
+  await strona.locator("#cloud-dns-wartosc").fill("route2.mx.cloudflare.net");
+  await otworzOkno(strona, strona.getByRole("button", { name: "Dalej…" }));
+  const mx = await oknoTekst(strona);
+  wynik("dns krytyczne: rekord MX — ryzyko wysokie, ostrzeżenie o zatrzymaniu poczty i wiersz „Rekord krytyczny”", /wysokie/i.test(mx) && /rekord MX: wskazuje serwer przyjmujący pocztę/.test(mx) && /Rekord krytyczny/.test(mx) && /route1\.mx\.cloudflare\.net → route2\.mx\.cloudflare\.net/.test(mx), mx.slice(0, 900));
+  await dostepnosc(strona, "chmura dns okno rekord krytyczny 1366 px");
+  await zrzut(strona, "cloudflare-dns-krytyczny");
+  await anulujOkno(strona);
+  wynik("dns krytyczne: anulowanie okna — nic nie wykonano", (await cloudLog()).executed.length === 0);
+  await strona.getByRole("button", { name: "Anuluj" }).click();
+  // SPF
+  await strona.getByRole("button", { name: "Edytuj rekord TXT e-kancelaria.app" }).click();
+  await strona.locator("#cloud-dns-wartosc").fill("v=spf1 -all");
+  await otworzOkno(strona, strona.getByRole("button", { name: "Dalej…" }));
+  const spf = await oknoTekst(strona);
+  wynik("dns krytyczne: rekord SPF — wysokie ryzyko i ostrzeżenie o poczcie w spamie", /wysokie/i.test(spf) && /rekord SPF/.test(spf) && /trafi do spamu/.test(spf), spf.slice(0, 700));
+  await anulujOkno(strona);
+  await strona.getByRole("button", { name: "Anuluj" }).click();
+  // proxy hosta poczty: ostrzeżenie o SMTP/IMAP
+  await otworzOkno(strona, strona.getByRole("button", { name: "Włącz proxy dla mail.e-kancelaria.app" }));
+  const proxyPoczty = await oknoTekst(strona);
+  wynik("dns krytyczne: proxy hosta poczty — wysokie ryzyko, ostrzeżenie o SMTP i IMAP, porównanie proxy", /Przełączyć proxy rekordu A mail\.e-kancelaria\.app\?/.test(proxyPoczty) && /wysokie/i.test(proxyPoczty) && /przerwie SMTP i IMAP/.test(proxyPoczty) && /wyłączone → włączone/.test(proxyPoczty) && /automatyczny/.test(proxyPoczty), proxyPoczty.slice(0, 900));
+  let przygotowane = (await cloudLog()).prepared;
+  wynik("dns krytyczne: akcja cloud.dns.proxy-toggle z docelowym stanem proxy", przygotowane[przygotowane.length - 1].akcja === "cloud.dns.proxy-toggle" && przygotowane[przygotowane.length - 1].cel.proxy === true, JSON.stringify(przygotowane[przygotowane.length - 1]));
+  await anulujOkno(strona);
+  // wierzchołek strefy
+  await strona.getByRole("button", { name: "Edytuj rekord A e-kancelaria.app" }).click();
+  await strona.locator("#cloud-dns-wartosc").fill("203.0.113.55");
+  await otworzOkno(strona, strona.getByRole("button", { name: "Dalej…" }));
+  wynik("dns krytyczne: adres wierzchołka strefy — ryzyko wysokie", /wierzchołek strefy/.test(await oknoTekst(strona)) && /wysokie/i.test(await oknoTekst(strona)));
+  await anulujOkno(strona);
+  await strona.getByRole("button", { name: "Anuluj" }).click();
+  wynik("dns krytyczne: żadna z przygotowanych zmian nie została wykonana", (await cloudLog()).executed.length === 0);
+  // zwykły rekord: usunięcie przez zaznaczenie, z hasłem, wysokie ryzyko, cofnięcie odtwarza rekord
+  await otworzMenuWiecej(strona);
+  wynik("dns usuwanie: bez zaznaczenia „Usuń rekord…” jest wyłączone z powodem", (await strona.getByRole("menuitem", { name: /Usuń rekord/ }).getAttribute("aria-disabled")) === "true");
+  await strona.keyboard.press("Escape");
+  await strona.getByLabel("Zaznacz rekord A test.e-kancelaria.app").check();
+  await otworzMenuWiecej(strona);
+  wynik("dns usuwanie: niszcząca pozycja w menu „Więcej” w kolorze niebezpiecznym", (await strona.locator(".action-menu-item-danger").count()) === 1 && /Usuń rekord/.test(await tekst(strona.locator(".action-menu-item-danger"))));
+  await otworzOkno(strona, strona.getByRole("menuitem", { name: /Usuń rekord/ }));
+  const usuniecie = await oknoTekst(strona);
+  wynik("dns usuwanie: okno „usuwany: …”, ryzyko wysokie, ostrzeżenie o odtworzeniu z historii, hasło", /Usunąć rekord A test\.e-kancelaria\.app\?/.test(usuniecie) && /usuwany: 203\.0\.113\.9/.test(usuniecie) && /wysokie/i.test(usuniecie) && /można go odtworzyć/.test(usuniecie) && (await strona.locator("#okno-haslo").count()) === 1, usuniecie.slice(0, 700));
+  await zatwierdzHaslem(strona, HASLO);
+  await zamknijWynik(strona);
+  await strona.waitForFunction(() => !/test\.e-kancelaria\.app/.test(document.querySelector("#cloud-tabela-dns").textContent) && document.querySelectorAll("#cloud-tabela-historii-dns tbody tr").length === 1, null, { timeout: 15000 });
+  wynik("dns usuwanie: rekord zniknął z listy (5), wpis „Usunięcie” w historii", /Rekordy DNS \(5\)/.test(await tekst(widok(strona))) && /Usunięcie A test\.e-kancelaria\.app/.test((await historiaWiersze(strona))[0]));
+  await otworzOkno(strona, strona.getByRole("button", { name: "Cofnij zmianę Usunięcie A test.e-kancelaria.app" }));
+  wynik("dns cofnięcie usunięcia: akcja odwrotna dodaje rekord z poprzednim stanem", /Dodać rekord A test\.e-kancelaria\.app\?/.test(await oknoTekst(strona)) && /nowy: 203\.0\.113\.9/.test(await oknoTekst(strona)) && /nowy: 300 s/.test(await oknoTekst(strona)));
+  await zatwierdzHaslem(strona, HASLO);
+  await zamknijWynik(strona);
+  await strona.waitForFunction(() => /test\.e-kancelaria\.app/.test(document.querySelector("#cloud-tabela-dns").textContent), null, { timeout: 15000 });
+  wynik("dns cofnięcie usunięcia: rekord odtworzony na liście (6)", /Rekordy DNS \(6\)/.test(await tekst(widok(strona))));
+  // proxy zwykłego rekordu: włączone bez TTL, wynik bez sprawdzenia DNS (proxy)
+  await otworzOkno(strona, strona.getByRole("button", { name: "Włącz proxy dla test.e-kancelaria.app" }));
+  await zatwierdzHaslem(strona, HASLO);
+  wynik("dns proxy: rekord z proxy — komunikat, że publiczny DNS zwraca adresy Cloudflare", /przełączony \(proxy\)/.test(await oknoTekst(strona)) && /zwraca adresy Cloudflare/.test(await oknoTekst(strona)));
+  await zamknijWynik(strona);
+  await strona.waitForFunction(() => /Wyłącz proxy dla test\.e-kancelaria\.app/.test(Array.from(document.querySelectorAll("#cloud-tabela-dns button")).map((b) => b.getAttribute("aria-label")).join("|")), null, { timeout: 15000 });
+  wynik("dns proxy: przycisk zmienił się na „Wyłącz proxy”", true);
+  wynik("dns krytyczne: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszDnsBezPrawa(przegladarka) {
+  await ustaw({ chmura: "bez-dns" });
+  let o = await otworzStrefe(przegladarka);
+  const baner = await tekst(widok(o.strona));
+  wynik("dns bez prawa: baner „Token bez prawa edycji DNS” z opisem tokenu, który ma utworzyć Danaco Official", /Token bez prawa edycji DNS/.test(baner) && /Zone → DNS → Edit/.test(baner) && /Cloudflare odmówił zapisu DNS/.test(baner), baner.slice(0, 500));
+  const edytuj = o.strona.locator('#cloud-tabela-dns button:text-is("Edytuj")');
+  const liczba = await edytuj.count();
+  let wylaczone = 0;
+  let zPowodem = 0;
+  for (let i = 0; i < liczba; i++) {
+    if (await edytuj.nth(i).isDisabled()) wylaczone += 1;
+    if (/Token bez prawa edycji DNS/.test((await edytuj.nth(i).getAttribute("data-opis")) || "")) zPowodem += 1;
+  }
+  wynik("dns bez prawa: wszystkie przyciski „Edytuj” wyłączone, każdy z powodem w opisie", liczba === 6 && wylaczone === 6 && zPowodem === 6, liczba + "/" + wylaczone + "/" + zPowodem);
+  const proxy = o.strona.locator('#cloud-tabela-dns button:text-is("Włącz proxy"), #cloud-tabela-dns button:text-is("Wyłącz proxy")');
+  let proxyWylaczone = 0;
+  for (let i = 0; i < (await proxy.count()); i++) if (await proxy.nth(i).isDisabled()) proxyWylaczone += 1;
+  wynik("dns bez prawa: przyciski proxy wyłączone", (await proxy.count()) === 4 && proxyWylaczone === 4);
+  const dodajRekord = o.strona.getByRole("button", { name: "Dodaj rekord…" });
+  wynik("dns bez prawa: „Dodaj rekord…” wyłączone (aria-disabled) z powodem w opisie", (await dodajRekord.getAttribute("aria-disabled")) === "true" && /Token bez prawa edycji DNS/.test((await dodajRekord.getAttribute("data-opis")) || ""));
+  await dodajRekord.click({ force: true });
+  wynik("dns bez prawa: kliknięcie „Dodaj rekord…” nie otwiera formularza", (await o.strona.locator("form.cloud-formularz-dns").count()) === 0);
+  await o.strona.getByLabel("Zaznacz rekord A test.e-kancelaria.app").check();
+  await otworzMenuWiecej(o.strona);
+  wynik("dns bez prawa: „Usuń rekord…” wyłączone mimo zaznaczenia", (await o.strona.getByRole("menuitem", { name: /Usuń rekord/ }).getAttribute("aria-disabled")) === "true");
+  await o.strona.keyboard.press("Escape");
+  await o.strona.getByRole("button", { name: "Edytuj rekord A test.e-kancelaria.app" }).click({ force: true, timeout: 2000 }).catch(() => null);
+  wynik("dns bez prawa: kliknięcie wyłączonego przycisku nie otwiera formularza ani okna", (await o.strona.locator("form.cloud-formularz-dns").count()) === 0 && !(await oknoOtwarte(o.strona)) && (await cloudLog()).prepared.length === 0);
+  const statystyki = await tekst(o.strona.locator(".statystyki"));
+  wynik("dns bez prawa: kafelek „Edycja DNS” z plakietką „Wyłączona”", /Token bez prawa edycji DNS/.test(statystyki) && /Wyłączona/.test(statystyki), statystyki);
+  await dostepnosc(o.strona, "chmura dns bez prawa edycji 1366 px");
+  await zrzut(o.strona, "cloudflare-dns-bez-prawa");
+  wynik("dns bez prawa: brak błędów skryptu", o.bledy.length === 0, JSON.stringify(o.bledy));
+  await o.kontekst.close();
+  // lista stref: ten sam baner, strefy nadal do przeglądania
+  o = await otworzStrone(przegladarka, "#/chmura/cloudflare");
+  await o.strona.locator("#cloud-tabela-stref").waitFor({ timeout: 15000 });
+  wynik("dns bez prawa: baner także na liście stref, a strefy można przeglądać", /Token bez prawa edycji DNS/.test(await tekst(widok(o.strona))) && (await o.strona.locator("#cloud-tabela-stref tbody tr").count()) === 2);
   await o.kontekst.close();
 }
 
@@ -388,7 +632,7 @@ async function scenariuszBledow(przegladarka) {
 /* ---------- Telefon ---------- */
 async function scenariuszTelefonu(przegladarka) {
   await ustaw({ chmura: "ok" });
-  for (const trasa of ["#/chmura", "#/chmura?karta=alarmy", "#/chmura/ovh", "#/chmura/ovh?karta=magazyny", "#/chmura/cloudflare", "#/chmura/huggingface?karta=obiekty&panel=danaco-modele%2F", "#/chmura/magazyny"]) {
+  for (const trasa of ["#/chmura", "#/chmura?karta=alarmy", "#/chmura/ovh", "#/chmura/ovh?karta=magazyny", "#/chmura/cloudflare", STREFA, "#/chmura/huggingface?karta=obiekty&panel=danaco-modele%2F", "#/chmura/magazyny"]) {
     const { kontekst, strona, bledy } = await otworzStrone(przegladarka, trasa, { szerokosc: 400, wysokosc: 800 });
     await strona.waitForFunction(() => document.querySelectorAll("#widok .tabela, #widok .cloud-kafel, #widok .cloud-alarm").length > 0, null, { timeout: 15000 });
     await pauza(300);
@@ -397,12 +641,26 @@ async function scenariuszTelefonu(przegladarka) {
       .map((el) => el.getBoundingClientRect()).filter((r) => r.height < 24 || r.width < 24).length);
     wynik("telefon 400 px " + trasa + ": cele dotykowe co najmniej 24 px", male === 0, String(male));
     wynik("telefon 400 px " + trasa + ": brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
-    if (["#/chmura", "#/chmura/ovh?karta=magazyny", "#/chmura/magazyny"].includes(trasa)) {
+    if (["#/chmura", "#/chmura/ovh?karta=magazyny", "#/chmura/magazyny", STREFA].includes(trasa)) {
       await dostepnosc(strona, "chmura 400 px " + trasa);
       await zrzut(strona, "chmura-telefon-" + (trasa.replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "") || "przeglad"));
     }
     await kontekst.close();
   }
+  // formularz i okno zmiany DNS na telefonie
+  const o = await otworzStrefe(przegladarka, { szerokosc: 400, wysokosc: 800 });
+  await o.strona.getByRole("button", { name: "Dodaj rekord…" }).click();
+  await o.strona.locator("#cloud-dns-nazwa").fill("telefon");
+  await o.strona.locator("#cloud-dns-wartosc").fill("203.0.113.30");
+  wynik("telefon 400 px formularz DNS: bez poziomego przewijania", await bezNadmiaru(o.strona));
+  await dostepnosc(o.strona, "chmura dns formularz 400 px");
+  await otworzOkno(o.strona, o.strona.getByRole("button", { name: "Dalej…" }));
+  const okno = await o.strona.evaluate(() => { const d = document.querySelector("#okno-akcji"); const r = d.getBoundingClientRect(); return { szerokosc: Math.round(r.width), przewijanie: d.scrollWidth > d.clientWidth + 1, w_oknie: r.left >= -1 && r.right <= window.innerWidth + 1 }; });
+  wynik("telefon 400 px okno zmiany DNS: mieści się w ekranie bez poziomego przewijania", okno.w_oknie && !okno.przewijanie, JSON.stringify(okno));
+  await dostepnosc(o.strona, "chmura dns okno 400 px");
+  await zrzut(o.strona, "chmura-telefon-dns-okno");
+  wynik("telefon 400 px DNS: brak błędów skryptu", o.bledy.length === 0, JSON.stringify(o.bledy));
+  await o.kontekst.close();
 }
 
 (async () => {
@@ -420,7 +678,7 @@ async function scenariuszTelefonu(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszPrzegladu, scenariuszAlarmowKosztowLimitow, scenariuszOvh, scenariuszCloudflare, scenariuszHuggingFace, scenariuszModyfikacjiObiektow, scenariuszMagazynow, scenariuszBledow, scenariuszTelefonu };
+    const wszystkie = { scenariuszPrzegladu, scenariuszAlarmowKosztowLimitow, scenariuszOvh, scenariuszCloudflare, scenariuszDnsFormularza, scenariuszDnsZmian, scenariuszDnsRekordowKrytycznych, scenariuszDnsBezPrawa, scenariuszHuggingFace, scenariuszModyfikacjiObiektow, scenariuszMagazynow, scenariuszBledow, scenariuszTelefonu };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
