@@ -1,4 +1,4 @@
-"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, poczta, zadania-szczegoly, zarzadzanie-odczyt, sprawdz, aktualizuj, odwiedziny, asystent."""
+"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, poczta, zadania-szczegoly, zarzadzanie-odczyt, sprawdz, aktualizuj, odwiedziny, sprzedaz, asystent."""
 
 import argparse
 import functools
@@ -192,6 +192,24 @@ def polecenie_odwiedziny(ustawienia: Ustawienia, argumenty: argparse.Namespace) 
     return kod
 
 
+def polecenie_sprzedaz(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    """Zestawienie sprzedaży ze Stripe na prośbę drugiego serwera (droga SSH); klucz Stripe czyta tylko ten proces, wynik JSON (bez kluczy) na stdout."""
+    from .sales import Sprzedaz  # Stripe i kursy NBP potrzebne tylko temu poleceniu
+    try:
+        parametry = json.loads(_parametry_z_wejscia())
+        if not isinstance(parametry, dict):
+            raise ValueError("parametry muszą być obiektem JSON")
+        wynik = Sprzedaz(lambda: ustawienia).lokalnie(argumenty.zestawienie, parametry)
+        kod = 0
+    except BladAkcji as blad:
+        wynik, kod = {"ok": False, "kod": blad.kod, "komunikat": blad.komunikat}, 1
+    except ValueError:
+        wynik, kod = {"ok": False, "kod": "zle-zadanie", "komunikat": "Parametry zestawienia są niepoprawne."}, 1
+    json.dump(wynik, sys.stdout, ensure_ascii=False)
+    sys.stdout.write("\n")
+    return kod
+
+
 def polecenie_code_cli_sessions_dry_run(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
     """Tryb próbny usuwania sesji Code CLI (jako root): wykaz tego, co akcja `usun-sesje-claude` pozwoliłaby przenieść do kosza; nic nie zmienia."""
     from . import danaco_code_cli_sessions
@@ -296,6 +314,9 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     odwiedziny = polecenia.add_parser("odwiedziny", help="zestawienie z bazy odwiedzin tego serwera (JSON z parametrami; wynik JSON na stdout)")
     odwiedziny.add_argument("zestawienie", choices=("witryny", "przeglad", "wizyty", "wizyta", "teraz"))
     odwiedziny.add_argument("parametry", choices=("-",), help="myślnik: parametry zestawienia (obiekt JSON) są pierwszym wierszem standardowego wejścia")
+    sprzedaz = polecenia.add_parser("sprzedaz", help="zestawienie sprzedaży ze Stripe na serwerze z kluczem (JSON z parametrami; wynik JSON na stdout)")
+    sprzedaz.add_argument("zestawienie", choices=("przeglad", "transakcje", "subskrypcje", "stan"))
+    sprzedaz.add_argument("parametry", choices=("-",), help="myślnik: parametry zestawienia (obiekt JSON) są pierwszym wierszem standardowego wejścia")
     komputer = polecenia.add_parser("danaco-official-access", help="ProxyCommand połączenia z komputerem właściciela: sprawdza pc-access.tsv, potem uruchamia trasę z modelu dostępów")
     komputer.add_argument("host")
     komputer.add_argument("port")
@@ -317,6 +338,7 @@ POLECENIA = {
     "zarzadzanie-odczyt": polecenie_zarzadzanie_odczyt,
     "aktualizuj": polecenie_aktualizuj,
     "odwiedziny": polecenie_odwiedziny,
+    "sprzedaz": polecenie_sprzedaz,
     "koszty": polecenie_koszty,
     "danaco-official-access": polecenie_danaco_official_access,
 }

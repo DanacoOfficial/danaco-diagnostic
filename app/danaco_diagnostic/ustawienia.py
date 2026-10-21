@@ -12,6 +12,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from . import printer_settings
+from .sales_model import PLATFORMY_DOMYSLNE, Platforma
+from .sales_stripe import WERSJA_API_DOMYSLNA
 
 
 NAZWA_SERWERA = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
@@ -63,7 +65,7 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_caddy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_caddy", "grupa_caddy", "strony", "odwiedziny", "zarzadzanie_poczta", "asystent",
-    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow", "printer",
+    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow", "printer", "sprzedaz",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
     # Wycofane 11.10.2026 (listy ochrony usług, kontenerów i zadań): nic już nie jest chronione przed zakończeniem, zatrzymaniem ani wyłączeniem,
@@ -383,6 +385,45 @@ class Odwiedziny:
     pomijaj_adresy_logowania: bool = True
 
 
+SPRZEDAZ_POLA = {"wlaczone", "serwer", "stripe", "dni_historii", "waznosc_s", "ekancelaria", "platformy"}
+SPRZEDAZ_STRIPE_POLA = {"plik_klucza", "wersja_api", "dopusc_klucz_pelny"}
+SPRZEDAZ_EKANCELARIA_POLA = {"adres", "plik_sekretu"}
+SPRZEDAZ_PLATFORMA_POLA = {"id", "nazwa", "hosty", "znaczniki", "slowa"}
+WZOR_PLATFORMY = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
+ADRES_EKANCELARII_DOMYSLNY = "https://api.e-kancelaria.app"
+PLIK_SEKRETU_EKANCELARII_DOMYSLNY = Path("/etc/danaco/secrets/e-kancelaria-app/worker-secret")
+
+
+@dataclass(frozen=True)
+class SprzedazStripe:
+    """Klucz Stripe tylko do odczytu (plik 0600 na serwerze zapytań) i wersja API zapytań. Klucz pełny (sk_…) jest przyjmowany tylko po jawnej zgodzie."""
+
+    plik_klucza: Path = KATALOG_SEKRETOW / "stripe-odczyt"
+    wersja_api: str = WERSJA_API_DOMYSLNA
+    dopusc_klucz_pelny: bool = False
+
+
+@dataclass(frozen=True)
+class SprzedazEkancelaria:
+    """Zbiorcze statystyki Workera e-kancelaria.app (`GET /internal/statystyki`, bez danych osobowych); wyłączone, dopóki ustawienia tego nie włączą."""
+
+    adres: str = ADRES_EKANCELARII_DOMYSLNY
+    plik_sekretu: Path = PLIK_SEKRETU_EKANCELARII_DOMYSLNY
+
+
+@dataclass(frozen=True)
+class Sprzedaz:
+    """Strona „Sprzedaż”: zapytania do Stripe wykonuje instancja na serwerze `serwer` (tam leży klucz), pozostałe instancje pytają ją przez SSH."""
+
+    wlaczone: bool = True
+    serwer: str = "danaco-nexus"
+    stripe: SprzedazStripe = field(default_factory=SprzedazStripe)
+    dni_historii: int = 70
+    waznosc_s: int = 150
+    ekancelaria: SprzedazEkancelaria | None = None
+    platformy: tuple[Platforma, ...] = PLATFORMY_DOMYSLNE
+
+
 @dataclass(frozen=True)
 class Ustawienia:
     serwer: str
@@ -425,6 +466,12 @@ class Ustawienia:
     konto_dodawania_serwerow: str | None = None
     # Moduł „Drukarka” (sekcja `printer`); brak sekcji = moduł wyłączony na tym serwerze.
     printer: printer_settings.PrinterSettings | None = None
+    sprzedaz: Sprzedaz = field(default_factory=Sprzedaz)
+
+    @property
+    def katalog_sprzedazy(self) -> Path:
+        """Pamięć podręczna sprzedaży (zestaw z Stripe i kursy NBP, bez danych osobowych) leży poza `app/`, które instalator podmienia przy wydaniu."""
+        return self.wyjscie / "data" / "sprzedaz"
 
     @property
     def katalog_danych_config(self) -> Path:
@@ -984,6 +1031,63 @@ def _odwiedziny(dane: Any) -> Odwiedziny:
     )
 
 
+def _slownik_pol(dane: Any, pole: str, znane: set[str]) -> dict[str, Any]:
+    if not isinstance(dane, dict) or set(dane) - znane:
+        nieznane = ", ".join(sorted(set(dane) - znane)) if isinstance(dane, dict) else ""
+        raise _blad(pole, "musi być obiektem ze znanymi polami" + (f" (nieznane: {nieznane})" if nieznane else ""))
+    return dane
+
+
+def _platforma_sprzedazy(wpis: Any, numer: int) -> Platforma:
+    pole = f"sprzedaz.platformy[{numer}]"
+    dane = _slownik_pol(wpis, pole, SPRZEDAZ_PLATFORMA_POLA)
+    identyfikator = dane.get("id")
+    if not isinstance(identyfikator, str) or not WZOR_PLATFORMY.match(identyfikator) or identyfikator == "inne":
+        raise _blad(pole + ".id", "musi być identyfikatorem małymi literami, cyframi i myślnikami (innym niż „inne”)")
+    nazwa = _tekst(dane, "nazwa", identyfikator)
+    hosty = _lista_tekstow(dane, "hosty", (), pole + ".hosty")
+    slowa = tuple(s.lower() for s in _lista_tekstow(dane, "slowa", (), pole + ".slowa"))
+    znaczniki = dane.get("znaczniki", {})
+    if not isinstance(znaczniki, dict) or not all(isinstance(k, str) and k.strip() and isinstance(v, str) and v.strip() for k, v in znaczniki.items()):
+        raise _blad(pole + ".znaczniki", "musi być obiektem, w którym kluczowi metadanych Stripe odpowiada wartość albo „*”")
+    return Platforma(identyfikator, nazwa, hosty, tuple((k.strip(), v.strip()) for k, v in znaczniki.items()), slowa)
+
+
+def _sprzedaz(dane: Any) -> Sprzedaz:
+    if dane is None:
+        return Sprzedaz()
+    dane = _slownik_pol(dane, "sprzedaz", SPRZEDAZ_POLA)
+    domyslne = Sprzedaz()
+    if not isinstance(dane.get("wlaczone", True), bool):
+        raise _blad("sprzedaz.wlaczone", "musi być wartością true albo false")
+    serwer = _tekst(dane, "serwer", domyslne.serwer)
+    if not NAZWA_SERWERA.match(serwer):
+        raise _blad("sprzedaz.serwer", "musi być nazwą małymi literami, cyframi i myślnikami")
+    stripe_dane = _slownik_pol(dane.get("stripe", {}), "sprzedaz.stripe", SPRZEDAZ_STRIPE_POLA)
+    if not isinstance(stripe_dane.get("dopusc_klucz_pelny", False), bool):
+        raise _blad("sprzedaz.stripe.dopusc_klucz_pelny", "musi być wartością true albo false")
+    stripe = SprzedazStripe(
+        plik_klucza=_sciezka(stripe_dane, "plik_klucza", domyslne.stripe.plik_klucza), wersja_api=_tekst(stripe_dane, "wersja_api", domyslne.stripe.wersja_api),
+        dopusc_klucz_pelny=stripe_dane.get("dopusc_klucz_pelny", False),
+    )
+    ekancelaria = None
+    if dane.get("ekancelaria") is not None:
+        e = _slownik_pol(dane["ekancelaria"], "sprzedaz.ekancelaria", SPRZEDAZ_EKANCELARIA_POLA)
+        ekancelaria = SprzedazEkancelaria(adres=_adres_url("sprzedaz.ekancelaria.adres", e.get("adres", ADRES_EKANCELARII_DOMYSLNY)),
+                                          plik_sekretu=_sciezka(e, "plik_sekretu", PLIK_SEKRETU_EKANCELARII_DOMYSLNY))
+    platformy = domyslne.platformy
+    if "platformy" in dane:
+        if not isinstance(dane["platformy"], list) or not dane["platformy"]:
+            raise _blad("sprzedaz.platformy", "musi być niepustą listą platform")
+        platformy = tuple(_platforma_sprzedazy(w, i) for i, w in enumerate(dane["platformy"]))
+        if len({p.id for p in platformy}) != len(platformy):
+            raise _blad("sprzedaz.platformy", "ma powtórzony identyfikator platformy")
+    return Sprzedaz(
+        wlaczone=dane.get("wlaczone", True), serwer=serwer, stripe=stripe, dni_historii=int(_liczba(dane, "dni_historii", domyslne.dni_historii, 65, 370)),
+        waznosc_s=int(_liczba(dane, "waznosc_s", domyslne.waznosc_s, 30, 3600)), ekancelaria=ekancelaria, platformy=platformy,
+    )
+
+
 def _mowa(dane: Any) -> Mowa:
     if dane is None:
         return Mowa()
@@ -1168,6 +1272,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         konfiguracja_git=_konfiguracja_git(dane.get("konfiguracja_git")),
         konto_dodawania_serwerow=konto_dodawania,
         printer=_printer(dane.get("printer"), wyjscie / "data"),
+        sprzedaz=_sprzedaz(dane.get("sprzedaz")),
     )
 
 

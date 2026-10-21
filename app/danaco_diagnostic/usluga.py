@@ -31,6 +31,7 @@ from .printer_status import PrinterMonitor
 from .powiadomienia_alarmow import PowiadomieniaAlarmow
 from .powiadomienia_push import KluczeVapid, PowiadomieniaPush
 from .profil import Profil
+from .sales import Sprzedaz
 from .sasiedzi import Sasiedzi
 from .serwer import SerwerHTTP, SerwerHTTPGniazdo
 from .strona import Strona
@@ -90,6 +91,7 @@ class Usluga:
         self.strona = Strona(ustawienia)
         self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
         self.odwiedziny = Odwiedziny(lambda: self.ustawienia)
+        self.sprzedaz = Sprzedaz(lambda: self.ustawienia, odwiedziny=lambda nazwa, parametry: self.odwiedziny.wykonaj(nazwa, parametry))
         self.asystent = Asystent(lambda: self.ustawienia, self.stan_zbiorczy_json)
         self.podglady_uprawnien = PodgladyUprawnien()
         self.terminale = Terminale(lambda: self.ustawienia, self.uwierzytelnianie, sprawdz_katalog=self._katalog_terminala)
