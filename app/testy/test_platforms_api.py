@@ -1,10 +1,11 @@
 import dataclasses
 import json
+from unittest import mock
 
 from danaco_diagnostic import serwer as modul_serwera
 from danaco_diagnostic.platforms_settings import from_dict
 
-from . import platforms_pomoc as p
+from . import platforms_helpers as p
 from .test_serwer import PodstawaSerwera
 
 TRASY = ("/api/platforms/list", "/api/platforms/detail?id=lex", "/api/platforms/services")
@@ -13,6 +14,10 @@ TRASY = ("/api/platforms/list", "/api/platforms/detail?id=lex", "/api/platforms/
 class TestTrasPlatform(PodstawaSerwera):
     def setUp(self) -> None:
         super().setUp()
+        # Stan próbny ma stałe czasy; zegar modelu stoi w chwili jego powstania, żeby sprawdzenia stron nie były nieaktualne.
+        zegar = mock.patch("danaco_diagnostic.platforms_model.time.time", return_value=p.NOW)
+        zegar.start()
+        self.addCleanup(zegar.stop)
         self.usluga.zbiorczy = json.dumps(p.stan_bazowy()).encode()
         self.naglowki = {"Origin": "null"}
 

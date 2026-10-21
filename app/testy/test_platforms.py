@@ -10,7 +10,7 @@ from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.platforms_settings import PlatformsSettings, PlatformsSettingsError, from_dict
 from danaco_diagnostic.ustawienia import BladUstawien, z_slownika
 
-from . import platforms_pomoc as p
+from . import platforms_helpers as p
 from .podstawa import ustawienia_probne
 
 

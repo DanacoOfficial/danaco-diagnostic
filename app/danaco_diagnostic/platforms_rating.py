@@ -1,7 +1,7 @@
 """Reguły oceny składników platformy: pojedyncza usługa systemd, kontener, cel sprawdzania stron i certyfikat.
 
 Poziomy: `ok`, `unknown` (brak danych), `warning`, `critical`; ocena platformy to najgorszy poziom jej składników (`worst`). Składniki środowisk testowych
-(nazwy z `staging`, `przedsionek`, `test`, grupa stron „testowe”) nigdy nie dają poziomu wyższego niż `warning`, a zatrzymane celowo (usługa dodatkowa,
+(nazwy z `staging`, `test`, grupa stron „testowe”) nigdy nie dają poziomu wyższego niż `warning`, a zatrzymane celowo (usługa dodatkowa,
 kontener bez polityki restartu) są obojętne (`neutral`) i nie liczą się do oceny.
 """
 
@@ -9,7 +9,7 @@ from typing import Any
 
 LEVELS = {"ok": 0, "unknown": 1, "warning": 2, "critical": 3}
 NEUTRAL = "neutral"
-TEST_WORDS = ("staging", "przedsionek", "preview", "proba", "dbg", "-ci", "test")
+TEST_WORDS = ("staging", "preview", "proba", "dbg", "-ci", "test")
 IMPORTANT_WEIGHTS = ("projekt", "system")
 RESTART_POLICIES = ("always", "unless-stopped")
 

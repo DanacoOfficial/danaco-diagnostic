@@ -1,0 +1,42 @@
+"""Pakiet na żądanie „platforms” (widoki Platformy i Usługi firmy): kod i style są w pakiecie, a w stronie głównej tylko trasy; dopisek do programu głównego jest mały."""
+
+import unittest
+from pathlib import Path
+
+from danaco_diagnostic import skladanie_interfejsu
+
+INDEX = Path(__file__).resolve().parents[1] / "szablon" / "index.html"
+MAKS_DOPISEK_PROGRAMU_B = 1500
+
+
+class TestPakietuPlatform(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.strona = skladanie_interfejsu.zloz_szablon(INDEX)
+        cls.pakiet = skladanie_interfejsu.zloz_pakiet(INDEX, "platforms")
+        cls.arkusz = skladanie_interfejsu.arkusz_pakietu(INDEX, "platforms")
+
+    def test_widoki_sa_w_pakiecie_a_nie_w_stronie(self) -> None:
+        for fragment in ("function platformsView(", "function platformView(", "function companyServicesView(", "function platformDetailsView(", "function filterPlatforms("):
+            with self.subTest(fragment=fragment):
+                self.assertNotIn(fragment, self.strona)
+                self.assertIn(fragment, self.pakiet)
+
+    def test_trasy_wskazuja_pakiet_i_funkcje_widoku(self) -> None:
+        for fragment in ('lazyPackage: "platforms", loader: "platformsView"', 'loader: "platformView"', 'loader: "companyServicesView"'):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, self.strona)
+
+    def test_style_komponentu_ida_z_pakietem(self) -> None:
+        self.assertNotIn(".platforms-filters", self.strona)
+        self.assertIn(".platforms-filters", self.arkusz)
+
+    def test_dopisek_do_programu_glownego_jest_maly(self) -> None:
+        """W programie głównym zostają tylko trasy, opisy wprowadzające, przełącznik widoków i parametry adresu platform (wiersze z nazwami platform); reszta idzie z pakietem."""
+        wiersze = [w for w in self.strona.splitlines() if any(s in w for s in ('"platforms"', '"platform"', "company-services", 'stan: "karta", serwer: "karta"'))]
+        rozmiar = sum(len(w.encode()) + 1 for w in wiersze)
+        self.assertLessEqual(rozmiar, MAKS_DOPISEK_PROGRAMU_B, f"dopisek platform w programie głównym ma {rozmiar} B")
+
+
+if __name__ == "__main__":
+    unittest.main()

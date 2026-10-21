@@ -182,7 +182,7 @@ def model(stan: dict[str, Any] | None = None, **pola: Any) -> platforms_model.Mo
 
 
 def odpowiedzi(katalog: Path) -> list[Path]:
-    """Zapisuje odpowiedzi API liczone prawdziwym kodem na stanie próbnym (stub przeglądarki i zrzuty): `list.json`, `services.json`, `detail-<id>.json`."""
+    """Zapisuje odpowiedzi API liczone prawdziwym kodem na stanie próbnym (stub przeglądarki i zrzuty): `platforms-list.json`, `platforms-services.json`, `platformy-detail-<id>.json`."""
     katalog.mkdir(parents=True, exist_ok=True)
     stan = stan_bazowy()
     znajdz_usluge(stan, SERVER, "danaco-lex-query.service").update(stan="awaria", pod_stan="failed")
@@ -191,7 +191,7 @@ def odpowiedzi(katalog: Path) -> list[Path]:
     stan["serwery"][SERVER]["alarmy"].append(alarm("krytyczny", "usluga", "danaco-lex-query.service", "Usługa danaco-lex-query.service zatrzymała się z błędem."))
     m = model(stan)
     zapisane = []
-    zawartosc = {"list.json": m.listing(), "services.json": m.services(), **{f"detail-{p.id}.json": m.detail(p.id) for p in m.catalog.platforms}}
+    zawartosc = {"platforms-list.json": m.listing(), "platforms-services.json": m.services(), **{f"platformy-detail-{p.id}.json": m.detail(p.id) for p in m.catalog.platforms}}
     for nazwa, dane in zawartosc.items():
         sciezka = katalog / nazwa
         sciezka.write_text(json.dumps(dane, ensure_ascii=False, indent=1), encoding="utf-8")
