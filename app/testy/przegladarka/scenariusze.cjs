@@ -3,6 +3,7 @@
 // Z <fd-gniazda> (gniazdo nasłuchujące na <port>, otwarte przez test) serwer próbny przejmuje to gniazdo zamiast wiązać port.
 // Kod wyjścia: 0 wszystko w porządku, 1 nieudane sprawdzenia, 3 brak przeglądarki (test Pythona jest wtedy pomijany).
 const { spawn } = require("child_process");
+const { dtKlikAkcje, dtOtworzPanel } = require("./data-table-pomoc.cjs");
 const { opcjaFiltra } = require("./pomoce-filtrow.cjs");
 const fs = require("fs");
 const path = require("path");
@@ -813,7 +814,7 @@ async function scenariuszProfiluIResetu(przegladarka) {
   await strona.locator('[data-table="profil-sesje"]').waitFor({ timeout: 8000 });
   widok = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("profil: karta Urządzenia ma klucze logowania i zalogowane urządzenia z tabel", /Komputer z Windows/.test(widok) && /To urządzenie/.test(widok) && (await strona.locator('[data-table="profil-klucze"]').count()) === 1, widok.slice(0, 300));
-  await strona.locator('[data-table="profil-sesje"] tr[data-row="s2"] [data-akcja="table-action"]').click();
+  await dtKlikAkcje(strona.locator('[data-table="profil-sesje"] tr[data-row="s2"] [data-akcja="table-action"]'));
   await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
   wynik("profil: wylogowanie innego urządzenia pyta w oknie potwierdzenia", /Wylogować urządzenie\?/.test(await lokatorOknaPotwierdzenia(strona).innerText()) && (await licznik()).wylogowanaSesja === undefined);
   await potwierdz(strona);
@@ -915,7 +916,7 @@ async function scenariuszTelefonu(przegladarka) {
   await strona.reload();
   await strona.waitForFunction(() => /To urządzenie/.test(document.querySelector('[data-table="telefon-urzadzenia"]')?.textContent || ""), null, { timeout: 10000 });
   wynik("telefon: po odświeżeniu strona rozpoznaje to urządzenie", true);
-  await strona.locator('[data-table="telefon-urzadzenia"] [data-akcja="table-action"]').first().click();
+  await dtKlikAkcje(strona.locator('[data-table="telefon-urzadzenia"] [data-akcja="table-action"]').first());
   await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
   wynik("telefon: wyłączenie pyta w oknie potwierdzenia", /Wyłączyć powiadomienia na urządzeniu\?/.test(await lokatorOknaPotwierdzenia(strona).innerText()) && !(await licznik()).usunietePowiadomienia);
   await potwierdz(strona);
@@ -1994,7 +1995,7 @@ async function scenariuszKopiiPunktow(przegladarka) {
   await okno.getByRole("button", { name: "Anuluj" }).click();
   wynik("kopie: anulowanie zamyka okno bez przywracania", !(await okno.evaluate((o) => o.open)) && (await licznik()).przywracania.length === 4);
 
-  await wiersz("notatki.txt").locator("[data-panel-opener]").click();
+  await dtOtworzPanel(wiersz("notatki.txt").locator("[data-panel-opener]").first());
   const wl = strona.locator('[data-detail-panel="pliki"]');
   await wl.locator('[data-akcja="panel-restore"]').waitFor({ timeout: 8000 });
   const operacje = (await wl.innerText()).replace(/\s+/g, " ");
@@ -3747,7 +3748,7 @@ async function scenariuszStron(przegladarka) {
   wynik("strony: wiersz rozwija szczegóły (oczekiwany stan, adres, certyfikat, przerwy) i jest w adresie jako ?row=", /Oczekiwany stan/.test(rozwiniety) && /Certyfikat/.test(rozwiniety) && /Przerw/.test(rozwiniety) && /row=https:danaco-lex\.pl/.test(await hash()), rozwiniety.slice(0, 300));
   await wierszLex.locator('[data-akcja="table-toggle"]').click();
   wynik("strony: ponowne kliknięcie zwija wiersz", (await tabela.locator("tr[data-detail]").count()) === 0);
-  await tabela.locator('tr[data-row="https:e-kancelaria.app"] [data-akcja="table-action"]').click();
+  await dtKlikAkcje(tabela.locator('tr[data-row="https:e-kancelaria.app"] [data-akcja="table-action"]'));
   const panel = strona.locator('[data-detail-panel="strony"]');
   await panel.waitFor({ timeout: 4000 });
   const tekstPanelu = (await panel.innerText()).replace(/\s+/g, " ");
@@ -3755,7 +3756,7 @@ async function scenariuszStron(przegladarka) {
   wynik("strony: w panelu jest „Sprawdź teraz” i „Otwórz jako stronę”", (await panel.locator('[data-akcja="check-now"]').count()) === 1 && (await panel.locator('[data-akcja="panel-page"]').count()) === 1);
   await strona.keyboard.press("Escape");
   wynik("strony: Esc zamyka panel", (await strona.locator("[data-detail-panel]").count()) === 0 && !/panel=/.test(await hash()));
-  await tabela.locator('tr[data-row="https:e-kancelaria.app"] [data-akcja="table-action"]').click();
+  await dtKlikAkcje(tabela.locator('tr[data-row="https:e-kancelaria.app"] [data-akcja="table-action"]'));
   await panel.waitFor({ timeout: 4000 });
   await panel.locator('[data-akcja="panel-page"]').click();
   await czekajNaTytul(strona, /^e-kancelaria\.app$/);
@@ -4022,7 +4023,7 @@ async function scenariuszOdwiedzinWizyt(przegladarka) {
   const kroki = (await tabela.locator("tr[data-detail]").innerText()).replace(/\s+/g, " ");
   wynik("wizyty: wiersz rozwija strony wizyty i jest w adresie jako ?row=", /\/cennik/.test(kroki) && /\/nie-ma/.test(kroki) && /row=/.test(await hash()), kroki);
   await pierwszy.locator('[data-akcja="table-toggle"]').click();
-  await pierwszy.locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(pierwszy.locator('[data-akcja="table-action"]'));
   const panel = strona.locator('[data-detail-panel="odw-wizyty"]');
   await panel.waitFor({ timeout: 4000 });
   await strona.waitForFunction(() => /Co oglądał/.test((document.querySelector("[data-detail-panel]") || { textContent: "" }).textContent), null, { timeout: 6000 });

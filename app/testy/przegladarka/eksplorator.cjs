@@ -2,6 +2,7 @@
 // czynności w oknach potwierdzeń i działania zbiorcze — w prawdziwej przeglądarce na serwerze próbnym API. Selektory po atrybutach data-*.
 // Uruchomienie: node eksplorator.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
@@ -154,14 +155,15 @@ async function scenariuszListy(przegladarka) {
 
   // Działania wiersza: „Właściwości” jako akcja główna i menu „⋯” z czynnościami (bez nich w koszu).
   const glowna = wiersz(strona, "hosts").locator('[data-akcja="table-action"]');
-  wynik("pliki: akcja główna wiersza to „Właściwości”", /Właściwości/i.test(await glowna.innerText()) && (await glowna.getAttribute("aria-label")) === "Właściwości: hosts");
+  wynik("pliki: akcja główna wiersza to „Właściwości” (pierwsza pozycja menu „⋯” poniżej 1600 px)", /Właściwości/i.test(await glowna.innerText()) && (await glowna.getAttribute("aria-label")) === "Właściwości: hosts"
+    && (await wiersz(strona, "hosts").locator(".action-menu-item").first().getAttribute("data-akcja")) === "table-action");
   await wiersz(strona, "hosts").locator('[data-akcja="more"]').click();
   const menu = await wiersz(strona, "hosts").locator(".action-menu-item").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
-  wynik("pliki: menu wiersza pliku (edycja, pobranie, uprawnienia, nazwa, kopiowanie, przenoszenie, ZIP, kosz)", JSON.stringify(menu) === JSON.stringify(["edit", "download", "permissions", "rename", "copy", "move", "zip", "trash"]), JSON.stringify(menu));
+  wynik("pliki: menu wiersza pliku (edycja, pobranie, uprawnienia, nazwa, kopiowanie, przenoszenie, ZIP, kosz)", JSON.stringify(menu) === JSON.stringify(["table-action", "edit", "download", "permissions", "rename", "copy", "move", "zip", "trash"]), JSON.stringify(menu));
   await strona.keyboard.press("Escape");
   await wiersz(strona, "caddy").locator('[data-akcja="more"]').click();
   const menuKatalogu = await wiersz(strona, "caddy").locator(".action-menu-item").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
-  wynik("pliki: menu wiersza katalogu bez pobrania i edycji", JSON.stringify(menuKatalogu) === JSON.stringify(["permissions", "rename", "copy", "move", "zip", "trash"]), JSON.stringify(menuKatalogu));
+  wynik("pliki: menu wiersza katalogu bez pobrania i edycji", JSON.stringify(menuKatalogu) === JSON.stringify(["table-action", "permissions", "rename", "copy", "move", "zip", "trash"]), JSON.stringify(menuKatalogu));
   await strona.keyboard.press("Escape");
 
   // „W górę” z menu strony i okruszki ścieżki.
@@ -182,10 +184,9 @@ async function scenariuszTelefonu(przegladarka) {
   wynik("pliki 400 px: bez poziomego przewijania", await bezNadmiaru(strona));
   const w = wiersz(strona, "hosts");
   const pudlo = async (el) => el.evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, ekran: window.innerWidth }; });
-  const glowna = await pudlo(w.locator('[data-akcja="table-action"]'));
   const wiecej = await pudlo(w.locator('[data-akcja="more"]'));
   const pole = await pudlo(w.locator('input[data-akcja="table-select"]'));
-  wynik("pliki 400 px: akcje wiersza (Właściwości i „⋯”) widoczne w granicach ekranu, min. 24 px", glowna.x >= 0 && glowna.x + glowna.w <= glowna.ekran && glowna.w >= 24 && glowna.h >= 24 && wiecej.x + wiecej.w <= wiecej.ekran && wiecej.w >= 24 && wiecej.h >= 24, JSON.stringify({ glowna, wiecej }));
+  wynik("pliki 400 px: menu działań wiersza („⋯”, z akcją „Właściwości” na pierwszym miejscu) widoczne w granicach ekranu, min. 24 px", wiecej.x >= 0 && wiecej.x + wiecej.w <= wiecej.ekran && wiecej.w >= 24 && wiecej.h >= 24, JSON.stringify({ wiecej }));
   wynik("pliki 400 px: pole zaznaczenia ma co najmniej 24 px", pole.w >= 24 && pole.h >= 24, JSON.stringify(pole));
   const etykiety = await w.evaluate((wiersz) => [...wiersz.querySelectorAll("td[data-etykieta]")].map((td) => getComputedStyle(td, "::before").content));
   wynik("pliki 400 px: wiersz jako karta z etykietami daty i rozmiaru", etykiety.includes('"Zmieniono"') && etykiety.includes('"Rozmiar"'), JSON.stringify(etykiety));
@@ -197,7 +198,7 @@ async function scenariuszTelefonu(przegladarka) {
   wynik("pliki 400 px: menu wiersza mieści się na ekranie", lista.x >= 0 && lista.x + lista.w <= lista.ekran + 1 && lista.w > 100, JSON.stringify(lista));
   await zrzut(strona, "menu-400");
   await strona.keyboard.press("Escape");
-  await w.locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(w.locator('[data-akcja="table-action"]'));
   await panel(strona).waitFor({ timeout: 8000 });
   const kontener = await pudlo(panel(strona));
   wynik("pliki 400 px: panel Właściwości zajmuje ekran jako okno", (await panel(strona).getAttribute("role")) === "dialog" && kontener.w >= kontener.ekran - 1, JSON.stringify(kontener));
@@ -321,7 +322,7 @@ async function scenariuszWlasciwosci(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, DANE);
   await czekajNaTabele(strona);
   wynik("pliki: katalog z dowiązaniem i plikiem (katalogi na początku)", JSON.stringify(await nazwyWierszy(strona)) === JSON.stringify(["projekt", "skrot", "notatki.txt"]), JSON.stringify(await nazwyWierszy(strona)));
-  await wiersz(strona, "notatki.txt").locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wiersz(strona, "notatki.txt").locator('[data-akcja="table-action"]'));
   await panel(strona).waitFor({ timeout: 8000 });
   wynik("właściwości: panel obok listy, element w adresie (?panel=)", (await hash(strona)).endsWith("?panel=notatki.txt") && /notatki\.txt/.test(await panel(strona).locator(".detail-panel-title").innerText()), await hash(strona));
   await fakt(strona, "wlasciciel").waitFor({ timeout: 8000 });
@@ -346,7 +347,7 @@ async function scenariuszWlasciwosci(przegladarka) {
   wynik("właściwości: Esc zamyka panel, adres bez ?panel=, fokus wraca na przycisk", !(await hash(strona)).includes("panel=") && await strona.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-panel-opener") === "notatki.txt"), await hash(strona));
 
   // Katalog: rozmiar liczony na żądanie.
-  await wiersz(strona, "projekt").locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wiersz(strona, "projekt").locator('[data-akcja="table-action"]'));
   await panel(strona).locator('[data-akcja="files-props-size"]').click();
   await strona.waitForFunction(() => /na dysku/.test((document.querySelector('[data-detail-panel="pliki"]') || {}).textContent || ""), null, { timeout: 8000 });
   wynik("właściwości: rozmiar katalogu liczony po kliknięciu, z „Policz ponownie”", (await licznik()).rozmiarKatalogu === 1 && (await panel(strona).locator('[data-akcja="files-props-size"]').count()) === 1 && /Zawartość/.test(await fakt(strona, "zawartosc").innerText()) && /bezpośrednio/.test(await fakt(strona, "zawartosc").innerText()));
@@ -361,7 +362,7 @@ async function scenariuszWlasciwosci(przegladarka) {
   await strona.keyboard.press("Escape");
 
   // Dowiązanie i wpis krytyczny.
-  await wiersz(strona, "skrot").locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wiersz(strona, "skrot").locator('[data-akcja="table-action"]'));
   await strona.waitForFunction(() => !!document.querySelector('[data-detail-panel="pliki"] [data-fact="cel"]'), null, { timeout: 8000 });
   wynik("właściwości: dowiązanie pokazuje cel", /\/etc/.test(await fakt(strona, "cel").innerText()) && /Dowiązanie/.test(await fakt(strona, "typ").innerText()));
   await przejdz(strona, ETC + "?panel=caddy");

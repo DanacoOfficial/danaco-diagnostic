@@ -97,12 +97,12 @@ async function scenariuszPrzejscWitryn(przegladarka) {
   wynik("witryny: etykieta przycisku mówi, dokąd prowadzi", (await otworzStrone.getAttribute("aria-label")) === "Otwórz stronę: danaco-nexus.pl, www.danaco-nexus.pl", String(await otworzStrone.getAttribute("aria-label")));
   await otworzMenu(wierszNexusa);
   const menu = await wierszNexusa.locator(".action-menu-item").evaluateAll((l) => l.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("data-akcja")]));
-  wynik("witryny: w menu wiersza są monitoring i odwiedziny domeny", JSON.stringify(menu) === JSON.stringify([["Monitoring", "#/strony/https%3Adanaco-nexus.pl", "monitoring"], ["Odwiedziny domeny", "#/odwiedziny?witryna=danaco-nexus.pl", "odwiedziny"]]), JSON.stringify(menu));
+  wynik("witryny: w menu wiersza są monitoring i odwiedziny domeny", JSON.stringify(menu) === JSON.stringify([["Otwórz stronę", "https://danaco-nexus.pl/", "table-action"], ["Monitoring", "#/strony/https%3Adanaco-nexus.pl", "monitoring"], ["Odwiedziny domeny", "#/odwiedziny?witryna=danaco-nexus.pl", "odwiedziny"]]), JSON.stringify(menu));
   await strona.keyboard.press("Escape");
   const wierszAplikacji = wierszWitryny(strona, "app.example.pl");
   await otworzMenu(wierszAplikacji);
   const aplikacja = await wierszAplikacji.locator(".action-menu-item").evaluateAll((l) => l.map((a) => a.getAttribute("data-akcja")));
-  wynik("witryny: bez celu w monitoringu nie ma przejścia „Monitoring”", JSON.stringify(aplikacja) === JSON.stringify(["odwiedziny"]) && (await wierszAplikacji.locator('[data-akcja="table-action"]').getAttribute("href")) === "https://app.example.pl/", JSON.stringify(aplikacja));
+  wynik("witryny: bez celu w monitoringu nie ma przejścia „Monitoring”", JSON.stringify(aplikacja) === JSON.stringify(["table-action", "odwiedziny"]) && (await wierszAplikacji.locator('[data-akcja="table-action"]').getAttribute("href")) === "https://app.example.pl/", JSON.stringify(aplikacja));
   await strona.keyboard.press("Escape");
   const wierszIp = wierszWitryny(strona, "127.0.0.1:8079");
   wynik("witryny: adres bez nazwy domeny (IP i port) nie ma przejść", (await wierszIp.locator('[data-akcja="table-action"]').count()) === 0 && (await wierszIp.locator(".action-menu").count()) === 0);
@@ -251,7 +251,7 @@ async function scenariuszTelefonu(przegladarka) {
   await czekajNaWitryny(strona);
   await strona.locator("button", { hasText: "Sprawdź ustawienia" }).click();
   await strona.locator(".platforms-check-ok").waitFor({ timeout: 8000 });
-  const wysokosci = await strona.locator("#widok .platforms-buttons button, #widok .data-table-action").evaluateAll((l) => l.filter((a) => a.offsetParent).map((a) => Math.round(a.getBoundingClientRect().height)));
+  const wysokosci = await strona.locator("#widok .platforms-buttons button, #widok .data-table-action, #widok .data-table-row .action-menu-toggle").evaluateAll((l) => l.filter((a) => a.offsetParent).map((a) => Math.round(a.getBoundingClientRect().height)));
   wynik("telefon: przyciski sprawdzenia i działań w wierszach mają co najmniej 44 px wysokości", wysokosci.length > 0 && wysokosci.every((x) => x >= 44), JSON.stringify(wysokosci));
   wynik("telefon: Witryny bez przewijania w poziomie", await bezNadmiaru(strona));
   await zrzut(strona, "witryny-400");

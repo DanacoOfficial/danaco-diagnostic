@@ -6,6 +6,7 @@
 // w panelu, usunięcie zbiorcze jednym oknem), Bezpieczeństwo (hasło, strony chronione, protokoły), błędy kontraktu, telefon 400 px i axe-core.
 // Uruchomienie: node printer.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
@@ -416,7 +417,7 @@ async function scenariuszKopii(przegladarka) {
   await strona.keyboard.press("Escape");
   await strona.waitForFunction(() => !document.querySelector("[data-detail-panel]"));
   wynik("kopie: Esc zamyka panel i czyści ?panel=", !/panel=/.test(await strona.evaluate(() => location.hash)));
-  await wiersze(strona, "kopie").first().locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wiersze(strona, "kopie").first().locator('[data-akcja="table-action"]'));
   await strona.locator('[data-detail-panel="kopie"] [data-fact="sha"]').waitFor({ timeout: 5000 });
   wynik("kopie: „Szczegóły” otwiera panel kopii z faktami i działaniami", /SHA-256/.test(await tekst(strona.locator('[data-detail-panel="kopie"]'))) && (await liczba(strona, '[data-detail-panel] [data-akcja="panel-restore"]')) === 1);
   await strona.keyboard.press("Escape");
