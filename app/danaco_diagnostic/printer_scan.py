@@ -7,9 +7,14 @@ niedostępny z serwera, a obcy host nie może przekierować żądań). Zadanie w
 
 Magazyn: katalog `data/printer/scans/` (0700), pliki `scan-RRRRMMDD-GGMMSS-NNN.<pdf|jpg|tiff>` (0600, czas UTC, NNN to numer dokumentu
 w zadaniu) i indeks `data/printer/scans.json` (zapis atomowy, 0600). Retencja: wpisy starsze niż `scan_retention_days` i najstarsze wpisy
-ponad `scan_quota_bytes` są usuwane trwale (jak kopie w `printer_backup`: konto usługi nie ma dostępu do kosza serwera), więc usunięcie skanu
-jest nieodwracalne. Jedno zadanie ma wspólne limity: czas `scan_job_timeout_s` od `POST` do ostatniego dokumentu, łączny rozmiar do
-`scan_quota_bytes` i wolne miejsce na dysku powyżej `DISK_MARGIN_BYTES`; po przekroczeniu zadanie jest anulowane (`DELETE`).
+ponad `scan_quota_bytes` są usuwane trwale (retencja działa w usłudze, która nie ma dostępu do kosza serwera). Usunięcie skanu na polecenie
+użytkownika (`trash_scans`, akcja `printer.scan.delete`) idzie wyłącznie do kosza serwera przez nakładkę `rm` (`Ustawienia.rm_kosz`) i tylko wtedy,
+gdy kosz jest dostępny dla konta usługi (`trash_state`); bez kosza skan zostaje, a nie jest kasowany od razu. Jedno zadanie ma wspólne limity:
+czas `scan_job_timeout_s` od `POST` do ostatniego dokumentu, łączny rozmiar do `scan_quota_bytes` i wolne miejsce na dysku powyżej
+`DISK_MARGIN_BYTES`; po przekroczeniu zadanie jest anulowane (`DELETE`). Postęp bieżącego zadania (`progress`) widzi strona „Skaner”.
+
+Strony: liczba stron dokumentu (`pages`) powstaje przy zapisie (PDF: obiekty `/Type /Page`, JPEG: 1, TIFF: katalogi IFD). Podgląd PDF (`preview`)
+wyciąga obraz strony z pliku (DCT, Flate + DCT, Flate 1 i 8 bitów, szary i RGB) bez zewnętrznych programów; inne kodowania dają `ScanPreviewUnavailable`.
 """
 
 from __future__ import annotations
@@ -23,9 +28,12 @@ import os
 import re
 import shutil
 import stat
+import struct
+import subprocess
 import threading
 import time
 import xml.etree.ElementTree as ElementTree
+import zlib
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -77,7 +85,19 @@ INTENTS = ("Document", "TextAndGraphic", "Photo", "Preview", "BusinessCard")
 DEFAULT_OPTIONS: dict[str, Any] = {"color_mode": "RGB24", "resolution_dpi": 300, "document_format": "application/pdf", "source": "platen", "duplex": False}
 MIN_DPI, MAX_DPI = 75, 1200
 SCAN_NAME = re.compile(r"^scan-(\d{8})-(\d{6})-(\d{2,3})\.(pdf|jpg|tiff)\Z")
-PUBLIC_FIELDS = ("name", "created_at", "size", "sha256", "format", "color_mode", "resolution_dpi", "source", "duplex", "documents", "job", "number", "actor")
+PUBLIC_FIELDS = ("name", "created_at", "size", "sha256", "format", "color_mode", "resolution_dpi", "source", "duplex", "documents", "job", "number", "actor", "pages")
+PAGE_OBJECT = re.compile(rb"/Type\s*/Page(?![A-Za-z])")
+PAGES_COUNT = re.compile(rb"/Type\s*/Pages\b[^>]*?/Count\s+(\d+)|/Count\s+(\d+)[^>]*?/Type\s*/Pages\b", re.S)
+PDF_IMAGE_OBJECT = re.compile(rb"(\d+)\s+(\d+)\s+obj\s*(<<(?:(?!endobj).)*?>>)\s*stream(?:\r\n|\n)", re.S)
+PDF_COUNT_BLOCK_BYTES = 4 * 1024 * 1024
+PDF_COUNT_OVERLAP = 64
+PDF_WHOLE_FILE_BYTES = 16 * 1024 * 1024
+PREVIEW_MAX_SOURCE_BYTES = 64 * 1024 * 1024
+PREVIEW_MAX_IMAGE_BYTES = 24 * 1024 * 1024
+TRASH_TIMEOUT_S = 30
+MAX_DELETE_NAMES = 200
+TIFF_MAX_PAGES = 1000
+PHASE_LABELS = {"preparing": "Przygotowanie", "accepting": "Czekam na przyjęcie zadania", "downloading": "Pobieranie stron", "finishing": "Zapis skanów"}
 STATE_LABELS = {"Idle": "Gotowy", "Processing": "Skanuje", "Testing": "Test", "Stopped": "Zatrzymany", "Down": "Niedostępny"}
 ADF_LABELS = {"ScannerAdfLoaded": "Dokumenty w podajniku", "ScannerAdfEmpty": "Podajnik pusty", "ScannerAdfProcessing": "Podajnik pracuje",
               "ScannerAdfJam": "Zacięcie papieru w podajniku", "ScannerAdfDoorOpen": "Pokrywa podajnika otwarta",
@@ -87,6 +107,8 @@ JOB_STATE_LABELS = {"Pending": "Oczekuje", "Processing": "W toku", "Completed": 
 
 _lock = threading.Lock()
 _scan_lock = threading.Lock()
+_progress_lock = threading.Lock()
+_progress: dict[str, Any] | None = None
 
 
 class ScanError(PrinterError):
@@ -119,6 +141,18 @@ class ScanFormError(PrinterFormError):
     """Niepoprawne albo nieobsługiwane przez skaner ustawienia skanowania."""
 
 
+class ScanPreviewUnavailable(ScanError):
+    """Podgląd tego pliku nie jest możliwy (kodowanie obrazu, rozmiar, brak obrazu strony); plik można pobrać."""
+
+    code = "printer_scan_preview"
+
+
+class ScanTrashUnavailable(ScanError):
+    """Kosz serwera jest niedostępny dla konta usługi albo plik skanu leży poza zakresem kosza: skany nie są kasowane od razu."""
+
+    code = "printer_scan_trash"
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -137,6 +171,28 @@ def _iso(moment: datetime) -> str:
 
 def _settings() -> PrinterSettings:
     return printer_settings.load()
+
+
+def _progress_update(phase: str | None = None, **fields: Any) -> None:
+    """Zmiana postępu bieżącego skanowania (faza, liczba dokumentów i bajtów); bez trwającego skanowania nic nie robi."""
+    with _progress_lock:
+        if _progress is None:
+            return
+        if phase is not None and phase != _progress["phase"]:
+            _progress.update(phase=phase, phase_started=_monotonic())
+        _progress.update(fields)
+
+
+def progress() -> dict[str, Any] | None:
+    """Postęp trwającego skanowania w tym procesie albo None: `phase` (preparing, accepting, downloading, finishing) z etykietą, czas od początku zadania
+    i od początku fazy, limity (`accept_timeout_s` dla `POST`, `job_timeout_s` dla całego zadania), liczba zapisanych dokumentów i pobrane bajty."""
+    with _progress_lock:
+        if _progress is None:
+            return None
+        now = _monotonic()
+        return {"phase": _progress["phase"], "label": PHASE_LABELS[_progress["phase"]], "elapsed_s": round(now - _progress["started"], 1),
+                "phase_elapsed_s": round(now - _progress["phase_started"], 1), "accept_timeout_s": _progress["accept_timeout_s"],
+                "job_timeout_s": _progress["job_timeout_s"], "documents": _progress["documents"], "bytes": _progress["bytes"]}
 
 
 # --- HTTP (eSCL) -------------------------------------------------------------------------------------------------------------------
@@ -536,9 +592,22 @@ def _discard(path: Path) -> None:
         raise ScanError(f"Nie można usunąć pliku skanu {path.name} ({error.strerror or type(error).__name__}); plik i wpis na liście zostają.") from None
 
 
+def _disk_free(settings: PrinterSettings) -> int | None:
+    """Wolne miejsce na dysku danych (katalog skanów albo najbliższy istniejący katalog nadrzędny); None, gdy odczyt się nie uda."""
+    directory = settings.scans_dir
+    while not directory.exists() and directory != directory.parent:
+        directory = directory.parent
+    try:
+        return _free_bytes(directory)
+    except OSError:
+        return None
+
+
 def usage(settings: PrinterSettings, entries: list[dict[str, Any]]) -> dict[str, Any]:
+    created = sorted(str(e["created_at"]) for e in entries if e.get("created_at"))
     return {"count": len(entries), "bytes": sum(int(e.get("size", 0)) for e in entries), "quota_bytes": settings.scan_quota_bytes,
-            "retention_days": settings.scan_retention_days, "dir": str(settings.scans_dir)}
+            "retention_days": settings.scan_retention_days, "dir": str(settings.scans_dir), "oldest_at": created[0] if created else None,
+            "disk_free_bytes": _disk_free(settings)}
 
 
 def _retention(settings: PrinterSettings, entries: list[dict[str, Any]], directory: Path, protected: set[str]) -> tuple[list[dict[str, Any]], list[str], list[str]]:
@@ -591,13 +660,25 @@ def cleanup() -> dict[str, Any]:
     return {"removed": removed, "warnings": warnings, "usage": usage(settings, survivors)}
 
 
-def list_scans() -> dict[str, Any]:
-    """Skany z indeksu od najnowszego (wpisy bez pliku na dysku są pomijane) i zajętość magazynu."""
+def list_scans(trash: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Skany z indeksu od najnowszego (wpisy bez pliku na dysku są pomijane) i zajętość magazynu. Każdy skan ma `expires_at` (koniec retencji)
+    i `pages` (dla wpisów sprzed liczenia stron — policzone teraz, bez zapisu do indeksu). `trash` (z `trash_state`) trafia do wyniku bez zmian."""
     settings = _settings()
     directory = settings.scans_dir
     entries = [e for e in _read_index(settings) if (directory / e["name"]).is_file()]
     entries.sort(key=lambda e: e["name"], reverse=True)
-    return {"scans": [_public(e) for e in entries], "usage": usage(settings, entries)}
+    retention = timedelta(days=settings.scan_retention_days)
+    scans = []
+    for entry in entries:
+        item = _public(entry)
+        if "pages" not in entry:
+            item["pages"] = count_pages(directory / entry["name"], entry.get("format"))
+        item["expires_at"] = _iso(_job_time(entry["name"]) + retention)
+        scans.append(item)
+    result: dict[str, Any] = {"scans": scans, "usage": usage(settings, entries)}
+    if trash is not None:
+        result["trash"] = trash
+    return result
 
 
 def get_scan(name: Any) -> dict[str, Any]:
@@ -624,18 +705,233 @@ def open_scan(name: Any) -> tuple[BinaryIO, dict[str, Any]]:
     return handle, entry
 
 
-def delete_scan(name: Any, actor: str) -> dict[str, Any]:
-    """Usunięcie skanu z dysku i z indeksu; usunięcie jest nieodwracalne (bez kosza). `actor` jest tylko śladem w wyniku."""
-    name = check_name(name)
+# --- strony i podgląd --------------------------------------------------------------------------------------------------------------
+
+
+def _count_pdf_pages(path: Path) -> int | None:
+    """Liczba obiektów `/Type /Page` (czytanie blokami z zakładką); gdy plik ma strony tylko w strumieniach obiektów, bierze `/Count` korzenia stron."""
+    pages = 0
+    tail = b""
+    size = path.stat().st_size
+    with path.open("rb") as file:
+        while True:
+            block = file.read(PDF_COUNT_BLOCK_BYTES)
+            data = tail + block
+            limit = len(data) if not block else len(data) - PDF_COUNT_OVERLAP
+            pages += sum(1 for m in PAGE_OBJECT.finditer(data) if m.start() < limit)
+            if not block:
+                break
+            tail = data[limit:]
+    if pages == 0 and size <= PDF_WHOLE_FILE_BYTES:
+        counts = [int(m.group(1) or m.group(2)) for m in PAGES_COUNT.finditer(path.read_bytes())]
+        pages = max(counts, default=0)
+    return pages or None
+
+
+def _count_tiff_pages(path: Path) -> int | None:
+    """Liczba katalogów IFD pliku TIFF (jedna strona = jeden IFD)."""
+    with path.open("rb") as file:
+        header = file.read(8)
+        if len(header) < 8 or header[:2] not in (b"II", b"MM"):
+            return None
+        order = "<" if header[:2] == b"II" else ">"
+        if struct.unpack(order + "H", header[2:4])[0] != 42:
+            return None
+        offset, pages = struct.unpack(order + "I", header[4:8])[0], 0
+        while offset and pages < TIFF_MAX_PAGES:
+            file.seek(offset)
+            raw = file.read(2)
+            if len(raw) < 2:
+                return pages or None
+            entries = struct.unpack(order + "H", raw)[0]
+            file.seek(offset + 2 + entries * 12)
+            raw = file.read(4)
+            pages += 1
+            offset = struct.unpack(order + "I", raw)[0] if len(raw) == 4 else 0
+    return pages or None
+
+
+def count_pages(path: Path, document_format: str | None) -> int | None:
+    """Liczba stron zapisanego dokumentu: PDF (obiekty stron), JPEG (1), TIFF (katalogi IFD); None, gdy nie da się ustalić."""
+    try:
+        if document_format == "application/pdf":
+            return _count_pdf_pages(path)
+        if document_format == "image/tiff":
+            return _count_tiff_pages(path)
+        return 1 if document_format == "image/jpeg" else None
+    except (OSError, ValueError, struct.error):
+        return None
+
+
+def _pdf_value(dictionary: bytes, key: bytes) -> bytes | None:
+    match = re.search(rb"/" + key + rb"\s*(\[[^\]]*\]|<<(?:(?!>>).)*>>|/?[^\s/<>\[\]]+)", dictionary, re.S)
+    return match.group(1) if match else None
+
+
+def _pdf_filters(dictionary: bytes) -> list[str]:
+    value = _pdf_value(dictionary, b"Filter") or b""
+    return [name.decode("ascii", "replace") for name in re.findall(rb"/([A-Za-z0-9]+)", value)]
+
+
+def _pdf_images(data: bytes) -> list[dict[str, Any]]:
+    """Obrazy (XObject Image) pliku PDF w kolejności w pliku: słownik i surowa treść strumienia. Scanery zapisują po jednym obrazie na stronę."""
+    images: list[dict[str, Any]] = []
+    position = 0
+    while match := PDF_IMAGE_OBJECT.search(data, position):
+        dictionary, start = match.group(3), match.end()
+        length = None if re.search(rb"/Length\s+\d+\s+\d+\s+R", dictionary) else _pdf_value(dictionary, b"Length")
+        end = start + int(length) if length and length.isdigit() else -1
+        searched = end < 0 or data[end:end + 20].lstrip(b"\r\n ")[:9] != b"endstream"
+        if searched:
+            end = data.find(b"endstream", start)
+        if end < 0:
+            break
+        position = end
+        if re.search(rb"/Subtype\s*/Image\b", dictionary) and not re.search(rb"/ImageMask\s+true", dictionary):
+            images.append({"dict": dictionary, "stream": data[start:end].rstrip(b"\r\n") if searched else data[start:end]})
+    return images
+
+
+def _png_chunk(kind: bytes, payload: bytes) -> bytes:
+    return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF)
+
+
+def _png_from_flate(image: dict[str, Any], raw: bytes) -> bytes:
+    """PNG z obrazu PDF zapisanego Flate (DeviceGray albo DeviceRGB, 1 albo 8 bitów na składową) bez rozpakowywania do pikseli."""
+    dictionary = image["dict"]
+    numbers = [re.search(rb"/" + key + rb"\s+(\d+)", dictionary) for key in (b"Width", b"Height", b"BitsPerComponent")]
+    if not all(numbers):
+        raise ScanPreviewUnavailable("Podgląd nie jest możliwy: PDF nie opisuje wymiarów obrazu. Pobierz plik.")
+    width, height, bits = (int(found.group(1)) for found in numbers if found)
+    space = _pdf_value(dictionary, b"ColorSpace") or b""
+    channels = {b"/DeviceGray": 1, b"/DeviceRGB": 3}.get(space)
+    if channels is None or bits not in (1, 8) or (channels == 3 and bits != 8) or not 0 < width * height <= 1 << 28:
+        raise ScanPreviewUnavailable("Podgląd nie jest możliwy: PDF używa przestrzeni barw albo głębi, których strona nie rysuje. Pobierz plik.")
+    parms = _pdf_value(dictionary, b"DecodeParms") or b""
+    predictor = re.search(rb"/Predictor\s+(\d+)", parms)
+    row = (width * channels * bits + 7) // 8
+    if predictor and int(predictor.group(1)) >= 10:
+        columns = re.search(rb"/Columns\s+(\d+)", parms)
+        if len(raw) != height * (row + 1) or (columns and int(columns.group(1)) != width):
+            raise ScanPreviewUnavailable("Podgląd nie jest możliwy: nietypowy układ wierszy obrazu w PDF. Pobierz plik.")
+        pixels = raw
+    elif predictor and int(predictor.group(1)) != 1:
+        raise ScanPreviewUnavailable("Podgląd nie jest możliwy: PDF używa predyktora obrazu, którego strona nie obsługuje. Pobierz plik.")
+    else:
+        if len(raw) < height * row:
+            raise ScanPreviewUnavailable("Podgląd nie jest możliwy: obraz w PDF jest obcięty. Pobierz plik.")
+        pixels = b"".join(b"\x00" + raw[i * row:(i + 1) * row] for i in range(height))
+    header = struct.pack(">IIBBBBB", width, height, bits, 0 if channels == 1 else 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", header) + _png_chunk(b"IDAT", zlib.compress(pixels, 6)) + _png_chunk(b"IEND", b"")
+
+
+def _inflate(raw: bytes) -> bytes:
+    decoder = zlib.decompressobj()
+    try:
+        data = decoder.decompress(raw, PREVIEW_MAX_IMAGE_BYTES * 4 + 1)
+    except zlib.error:
+        raise ScanPreviewUnavailable("Podgląd nie jest możliwy: obraz w PDF jest uszkodzony. Pobierz plik.") from None
+    if len(data) > PREVIEW_MAX_IMAGE_BYTES * 4:
+        raise ScanPreviewUnavailable("Obraz strony jest zbyt duży do podglądu. Pobierz plik.")
+    return data
+
+
+def _preview_from_pdf(data: bytes, page: int) -> tuple[bytes, str]:
+    images = _pdf_images(data)
+    if not images:
+        raise ScanPreviewUnavailable("Podgląd nie jest możliwy: w pliku PDF nie ma obrazów stron do pokazania. Pobierz plik.")
+    if not 1 <= page <= len(images):
+        raise ScanNotFound(f"Plik ma {len(images)} stron z obrazem; nie ma strony {page}.")
+    image = images[page - 1]
+    filters = _pdf_filters(image["dict"])
+    stream = image["stream"]
+    if filters in (["DCTDecode"], ["FlateDecode", "DCTDecode"]):
+        stream = stream if len(filters) == 1 else _inflate(stream)
+        if not stream.startswith(b"\xff\xd8\xff"):
+            raise ScanPreviewUnavailable("Podgląd nie jest możliwy: obraz w PDF nie jest poprawnym JPEG. Pobierz plik.")
+        return stream, "image/jpeg"
+    if filters == ["FlateDecode"]:
+        return _png_from_flate(image, _inflate(stream)), "image/png"
+    names = ", ".join(filters) or "brak kodowania"
+    raise ScanPreviewUnavailable(f"Podgląd nie jest możliwy: PDF koduje obraz strony w sposób ({names}), którego strona nie rysuje. Pobierz plik.")
+
+
+def preview(name: Any, page: Any = 1) -> tuple[bytes, str]:
+    """Obraz strony skanu do podglądu w panelu: JPEG zwraca plik, PDF — obraz wyciągnięty ze strony (JPEG albo PNG). Pozostałe formaty i kodowania
+    kończą się `ScanPreviewUnavailable` (plik można pobrać). Numer strony od 1."""
+    if isinstance(page, bool) or not isinstance(page, int) or page < 1:
+        raise ScanFormError("Numer strony podglądu musi być liczbą całkowitą od 1.")
+    handle, entry = open_scan(name)
+    with handle:
+        if entry["size"] > PREVIEW_MAX_SOURCE_BYTES:
+            raise ScanPreviewUnavailable(f"Plik jest zbyt duży do podglądu ({entry['size'] // (1024 * 1024)} MiB). Pobierz plik.")
+        data = handle.read(entry["size"] + 1)
+    if entry.get("format") == "image/jpeg":
+        if page != 1:
+            raise ScanNotFound("Plik JPEG ma jedną stronę.")
+        return data, "image/jpeg"
+    if entry.get("format") == "application/pdf":
+        content, content_type = _preview_from_pdf(data, page)
+        if len(content) > PREVIEW_MAX_IMAGE_BYTES:
+            raise ScanPreviewUnavailable("Obraz strony jest zbyt duży do podglądu. Pobierz plik.")
+        return content, content_type
+    raise ScanPreviewUnavailable("Podgląd jest dostępny dla plików PDF i JPEG. Pobierz plik.")
+
+
+def trash_state(rm_program: Path | None, trash_dir: Path | None, directory: Path) -> dict[str, Any]:
+    """Czy skan może pójść do kosza serwera: jest nakładka `rm` (`rm_kosz`), kosz jest zapisywalny dla konta usługi, a katalog skanów leży w zakresie
+    kosza (poza nim nakładka kasuje od razu). `reason` (po polsku) mówi, czego brakuje."""
+    from . import eksplorator
+    reason = None
+    if rm_program is None or not Path(rm_program).is_file() or not os.access(rm_program, os.X_OK):
+        reason = "Serwer nie ma nakładki rm kosza (ustawienie rm_kosz), więc skanów nie można przenieść do kosza."
+    elif trash_dir is None or not os.access(trash_dir, os.W_OK | os.X_OK):
+        reason = "Konto usługi nie ma prawa zapisu do kosza serwera, więc skanów nie można przenieść do kosza."
+    elif not eksplorator.ZasadyKosza.z_nakladki(Path(rm_program)).do_kosza(str(directory / "scan-sprawdzenie.pdf")):
+        reason = "Katalog skanów leży poza zakresem kosza serwera: usunięcie byłoby trwałe, więc skany zostają."
+    return {"available": reason is None, "reason": reason}
+
+
+def _run_trash(rm_program: Path, path: Path) -> str | None:
+    """Przenosi plik do kosza nakładką `rm -f -- <plik>`; zwraca komunikat błędu albo None, gdy pliku już nie ma w katalogu skanów."""
+    try:
+        result = subprocess.run([str(rm_program), "-f", "--", str(path)], capture_output=True, timeout=TRASH_TIMEOUT_S, check=False, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return f"Nakładka kosza nie odpowiedziała ({type(error).__name__})."
+    if result.returncode != 0 or path.exists():
+        lines = result.stderr.decode("utf-8", "replace").strip().splitlines()
+        return (lines[-1][:200] if lines else f"Nakładka kosza zakończyła się kodem {result.returncode}; plik zostaje.")
+    return None
+
+
+def trash_scans(names: Any, actor: str, rm_program: Path | None, trash_dir: Path | None) -> dict[str, Any]:
+    """Usunięcie skanów do kosza serwera jednym przebiegiem (pod blokadą indeksu): plik idzie do kosza, dopiero potem znika wpis. Skan, którego kosz nie
+    przyjął, zostaje z wpisem. Zwraca `deleted` (nazwy) i `failed` ({name, message}); `ScanTrashUnavailable`, gdy kosz jest niedostępny (nic nie jest ruszane)."""
+    if not isinstance(names, list) or not 0 < len(names) <= MAX_DELETE_NAMES:
+        raise ScanFormError(f"Do usunięcia podaj od 1 do {MAX_DELETE_NAMES} skanów.")
+    unique = list(dict.fromkeys(check_name(name) for name in names))
     settings = _settings()
     directory = _scans_dir(settings)
+    state = trash_state(rm_program, trash_dir, directory)
+    if not state["available"] or rm_program is None:
+        raise ScanTrashUnavailable(state["reason"] or "Kosz serwera jest niedostępny.")
+    deleted: list[str] = []
+    failed: list[dict[str, str]] = []
     with _index_lock(settings):
         entries = _read_index(settings)
-        if not any(e["name"] == name for e in entries):
-            raise ScanNotFound(f"Nie ma skanu {name} na liście skanów.")
-        _discard(directory / name)
-        _write_index(settings, [e for e in entries if e["name"] != name])
-    return {"name": name, "actor": actor}
+        known = {e["name"] for e in entries}
+        for name in unique:
+            if name not in known:
+                failed.append({"name": name, "message": f"Nie ma skanu {name} na liście skanów."})
+            elif not (directory / name).exists():
+                deleted.append(name)
+            elif (message := _run_trash(Path(rm_program), directory / name)) is not None:
+                failed.append({"name": name, "message": message})
+            else:
+                deleted.append(name)
+        if deleted:
+            _write_index(settings, [e for e in entries if e["name"] not in deleted])
+    return {"deleted": deleted, "failed": failed, "actor": actor}
 
 
 # --- zadanie skanowania ------------------------------------------------------------------------------------------------------------
@@ -747,6 +1043,7 @@ def _next_document(settings: PrinterSettings, job_path: str, directory: Path, jo
                 while chunk := _read_chunk(response):
                     size += len(chunk)
                     limits.used += len(chunk)
+                    _progress_update(bytes=limits.used)
                     if size > MAX_DOCUMENT_BYTES:
                         raise ScanLimitExceeded(f"Zeskanowany dokument przekracza limit {MAX_DOCUMENT_BYTES // (1024 * 1024)} MiB; skanowanie przerwane.")
                     if limits.used > limits.quota_bytes:
@@ -770,7 +1067,7 @@ def _next_document(settings: PrinterSettings, job_path: str, directory: Path, jo
         finally:
             with contextlib.suppress(FileNotFoundError):
                 partial.unlink()
-    return {"name": name, "size": size, "sha256": digest.hexdigest(), "format": document_format}
+    return {"name": name, "size": size, "sha256": digest.hexdigest(), "format": document_format, "pages": count_pages(directory / name, document_format)}
 
 
 def _read_chunk(response: http.client.HTTPResponse) -> bytes:
@@ -804,9 +1101,14 @@ def _register(settings: PrinterSettings, directory: Path, documents: list[dict[s
 def scan(options: Any = None, actor: str = "") -> dict[str, Any]:
     """Skanowanie: sprawdzenie ustawień z możliwościami skanera, `POST /eSCL/ScanJobs`, pobranie kolejnych dokumentów, zapis do katalogu skanów,
     wpis w indeksie i retencja. Zwraca wpisy dokumentów, stan zadania ze skanera i ostrzeżenia."""
+    global _progress
     settings = _settings()
     if not _scan_lock.acquire(blocking=False):
         raise ScanBusy("Trwa inne skanowanie z tego panelu. Poczekaj na jego koniec.")
+    with _progress_lock:
+        now = _monotonic()
+        _progress = {"phase": "preparing", "started": now, "phase_started": now, "accept_timeout_s": settings.scan_job_accept_timeout_s,
+                     "job_timeout_s": settings.scan_job_timeout_s, "documents": 0, "bytes": 0}
     try:
         # Ta sama blokada co kopie konfiguracji (`printer_backup`): skanowanie nie idzie w trakcie kopii ani przywracania (restart drukarki),
         # a kopia nie rusza w trakcie skanowania.
@@ -817,6 +1119,8 @@ def scan(options: Any = None, actor: str = "") -> dict[str, Any]:
             raise ScanBusy("Trwa kopia albo przywracanie konfiguracji drukarki (drukarka może się restartować). "
                            "Skanowanie jest możliwe po jego zakończeniu.") from None
     finally:
+        with _progress_lock:
+            _progress = None
         _scan_lock.release()
 
 
@@ -866,7 +1170,9 @@ def _run_scan(settings: PrinterSettings, options: Any, actor: str) -> dict[str, 
     _check_disk(directory)
     started = _monotonic()
     limits = _Limits(started + settings.scan_job_timeout_s, settings.scan_job_timeout_s, settings.scan_quota_bytes)
+    _progress_update("accepting")
     job_path = _create_job(settings, build_scan_settings(resolved), started)
+    _progress_update("downloading")
     documents: list[dict[str, Any]] = []
     failure: PrinterError | None = None
     try:
@@ -883,6 +1189,7 @@ def _run_scan(settings: PrinterSettings, options: Any, actor: str) -> dict[str, 
             if document is None:
                 break
             documents.append({**document, "created_at": _iso(_now())})
+            _progress_update(documents=len(documents), bytes=limits.used)
         if not documents:
             raise ScanError("Skaner nie zwrócił żadnej strony (" + _job_description(_job_info(settings, job_path)) +
                             "). Sprawdź, czy dokument leży na szybie albo w podajniku.")
@@ -892,6 +1199,7 @@ def _run_scan(settings: PrinterSettings, options: Any, actor: str) -> dict[str, 
     except OSError as error:
         failure = ScanError(f"Nie można zapisać skanu na dysku ({error.strerror or type(error).__name__}).")
         _cancel(settings, job_path)
+    _progress_update("finishing")
     info = _job_info(settings, job_path)
     saved: list[dict[str, Any]] = []
     removed: list[str] = []

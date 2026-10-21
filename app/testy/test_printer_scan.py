@@ -6,10 +6,12 @@ import hashlib
 import json
 import os
 import stat
+import struct
 import tempfile
 import threading
 import unittest
 import xml.etree.ElementTree as ElementTree
+import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -33,9 +35,73 @@ FIRST_NAME = "scan-20261021-080000-001.pdf"
 SECOND_NAME = "scan-20261021-080000-002.pdf"
 PWG = "{http://www.pwg.org/schemas/2010/12/sm}"
 SCAN = "{http://schemas.hp.com/imaging/escl/2011/05/03}"
+PDF_Z_DRUKARKI = Path(__file__).resolve().parent / "dane" / "escl-skan-hp-pusta-strona.pdf"
 
 
-class PodstawaSkanowania(unittest.TestCase):
+def pdf_z_obrazami(obrazy: list[dict[str, Any]]) -> bytes:
+    """Poprawny PDF 1.4 z jedną stroną na obraz (jak scanery): `stream` (surowa treść), `filter` (zapis PDF, np. `/DCTDecode`), opcjonalnie `width`, `height`,
+    `space`, `bits`, `parms`."""
+    objects: list[bytes] = []
+
+    def add(body: bytes) -> int:
+        objects.append(body)
+        return len(objects)
+
+    catalog = add(b"")
+    pages = add(b"")
+    kids = []
+    for obraz in obrazy:
+        stream = obraz["stream"]
+        slownik = (f"<</Type /XObject /Subtype /Image /Width {obraz.get('width', 8)} /Height {obraz.get('height', 4)} /ColorSpace {obraz.get('space', '/DeviceGray')} "
+                   f"/BitsPerComponent {obraz.get('bits', 8)} /Length {len(stream)} /Filter {obraz['filter']} {obraz.get('parms', '')}>>").encode()
+        image = add(slownik + b"\nstream\n" + stream + b"\nendstream")
+        content = add(b"<</Length 11>>\nstream\nq /x Do Q\n\nendstream")
+        page = add(f"<</Type /Page /Parent {pages} 0 R /Resources <</XObject <</x {image} 0 R>>>> /MediaBox [0 0 595 842] /Contents {content} 0 R>>".encode())
+        kids.append(page)
+    objects[catalog - 1] = f"<</Type /Catalog /Pages {pages} 0 R>>".encode()
+    objects[pages - 1] = f"<</Type /Pages /Count {len(kids)} /Kids [{' '.join(f'{k} 0 R' for k in kids)}]>>".encode()
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode() + b"".join(f"{o:010d} 00000 n \n".encode() for o in offsets)
+    out += f"trailer\n<</Size {len(objects) + 1} /Root {catalog} 0 R>>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return bytes(out)
+
+
+def pdf_strony(liczba: int) -> bytes:
+    return pdf_z_obrazami([{"stream": jpeg_page(i), "filter": "/DCTDecode"} for i in range(1, liczba + 1)])
+
+
+def pdf_pusty() -> bytes:
+    return b"%PDF-1.4\n%%EOF\n"
+
+
+def tiff_strony(liczba: int) -> bytes:
+    """Nagłówek TIFF i `liczba` pustych katalogów IFD jeden za drugim (dwa bajty liczby wpisów i cztery bajty adresu następnego)."""
+    def ifd(i: int) -> bytes:
+        return b"\x00\x00" + ((8 + 6 * (i + 1)) if i + 1 < liczba else 0).to_bytes(4, "little")
+
+    return b"II*\x00\x08\x00\x00\x00" + b"".join(ifd(i) for i in range(liczba))
+
+
+class KoszProbny:
+    katalog: Path
+
+    def zainstaluj_kosz(self) -> tuple[Path, Path]:
+        """Kosz próbny: katalog i nakładka `rm` o kontrakcie nakładki serwera (`-f -- plik`; tablica WYJATKI pusta), która przenosi plik do kosza."""
+        kosz = self.katalog / "kosz"
+        kosz.mkdir()
+        program = self.katalog / "rm-kosz"
+        program.write_text(f'#!/bin/bash\nWYJATKI=()\nwhile [ "$#" -gt 0 ] && [ "$1" != "--" ]; do shift; done\nshift\nfor f in "$@"; do mv -- "$f" "{kosz}/"; done\n',
+                           encoding="utf-8")
+        program.chmod(0o755)
+        return program, kosz
+
+
+class PodstawaSkanowania(KoszProbny, unittest.TestCase):
     def setUp(self) -> None:
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -74,6 +140,15 @@ class PodstawaSkanowania(unittest.TestCase):
 
     def index_names(self) -> list[str]:
         return [e["name"] for e in printer_scan._read_index(self.settings)]
+
+    def put(self, name: str, content: bytes, document_format: str = "application/pdf") -> str:
+        """Skan z danej treści: plik w katalogu skanów i wpis w indeksie (obok już zapisanych)."""
+        directory = printer_scan._scans_dir(self.settings)
+        (directory / name).write_bytes(content)
+        entry = {"name": name, "created_at": "2026-10-21T08:00:00Z", "size": len(content), "sha256": hashlib.sha256(content).hexdigest(), "format": document_format,
+                 "color_mode": "Grayscale8", "resolution_dpi": 200, "source": "platen", "duplex": False, "documents": 1, "job": name[5:20], "number": 1}
+        printer_scan._write_index(self.settings, [*printer_scan._read_index(self.settings), entry])
+        return name
 
 
 class TestMozliwosciIStanu(PodstawaSkanowania):
@@ -473,8 +548,11 @@ class TestMagazynuSkanow(PodstawaSkanowania):
         printer_scan.scan({}, "x")
         lista = printer_scan.list_scans()
         self.assertEqual([s["name"] for s in lista["scans"]], [SECOND_NAME, FIRST_NAME])
+        wolne = lista["usage"].pop("disk_free_bytes")
+        self.assertGreater(wolne, 0)
         self.assertEqual(lista["usage"], {"count": 2, "bytes": len(pdf_page(1)) + len(pdf_page(2)), "quota_bytes": 2 * 1024 ** 3, "retention_days": 90,
-                                          "dir": str(self.scans_dir())})
+                                          "dir": str(self.scans_dir()), "oldest_at": "2026-10-21T08:00:00Z"})
+        self.assertEqual([s["expires_at"] for s in lista["scans"]], ["2027-01-19T08:00:00Z"] * 2, "koniec retencji: czas zadania + scan_retention_days")
         (self.scans_dir() / FIRST_NAME).unlink()
         self.assertEqual([s["name"] for s in printer_scan.list_scans()["scans"]], [SECOND_NAME])
         self.assertEqual(printer_scan.get_scan(SECOND_NAME)["number"], 2)
@@ -493,30 +571,86 @@ class TestMagazynuSkanow(PodstawaSkanowania):
         with self.assertRaises(printer_scan.ScanNotFound):
             printer_scan.open_scan(SECOND_NAME)
 
-    def test_usuniecie_jest_trwale_bez_kosza(self) -> None:
+    def test_usuniecie_idzie_do_kosza_hurtem(self) -> None:
         printer_scan.scan({}, "x")
-        wynik = printer_scan.delete_scan(FIRST_NAME, "kto")
-        self.assertEqual(wynik, {"name": FIRST_NAME, "actor": "kto"})
-        self.assertEqual((os.listdir(self.scans_dir()), self.index_names()), ([SECOND_NAME], [SECOND_NAME]))
-        self.assertFalse(hasattr(printer_scan, "TRASH_PROGRAM"), "konto usługi nie ma dostępu do kosza serwera, więc moduł go nie używa")
-        for nazwa in (FIRST_NAME, "scan-20250101-000000-001.pdf", "../x"):
-            with self.subTest(nazwa=nazwa), self.assertRaises(printer_scan.ScanNotFound):
-                printer_scan.delete_scan(nazwa, "kto")
+        program, kosz = self.zainstaluj_kosz()
+        wynik = printer_scan.trash_scans([FIRST_NAME, SECOND_NAME, FIRST_NAME], "kto", program, kosz)
+        self.assertEqual(wynik, {"deleted": [FIRST_NAME, SECOND_NAME], "failed": [], "actor": "kto"}, "powtórzona nazwa liczy się raz")
+        self.assertEqual((os.listdir(self.scans_dir()), self.index_names(), sorted(os.listdir(kosz))), ([], [], [FIRST_NAME, SECOND_NAME]))
+        self.assertEqual((kosz / FIRST_NAME).read_bytes(), pdf_page(1), "plik leży w koszu, a nie został skasowany")
 
-    def test_odmowa_usuniecia_pliku_zostawia_plik_i_wpis(self) -> None:
+    def test_kosz_niedostepny_niczego_nie_kasuje(self) -> None:
         printer_scan.scan({}, "x")
-        odmowa = PermissionError(13, "Brak dostępu")
-        with mock.patch.object(Path, "unlink", side_effect=odmowa), self.assertRaises(printer_scan.ScanError) as blad:
-            printer_scan.delete_scan(FIRST_NAME, "kto")
-        self.assertIn("Nie można usunąć pliku skanu", blad.exception.message)
-        self.assertIn("Brak dostępu", blad.exception.message)
-        self.assertEqual((sorted(os.listdir(self.scans_dir())), self.index_names()), ([FIRST_NAME, SECOND_NAME], [SECOND_NAME, FIRST_NAME]))
+        program, kosz = self.zainstaluj_kosz()
+        bez_zapisu = self.katalog / "kosz-tylko-odczyt"
+        bez_zapisu.mkdir(mode=0o500)
+        poza_zakresem = self.katalog / "rm-poza-zakresem"
+        poza_zakresem.write_text(f'#!/bin/bash\nWYJATKI=({self.scans_dir()}/*)\n', encoding="utf-8")
+        poza_zakresem.chmod(0o755)
+        przypadki = {"brak nakładki": (None, kosz, "nakładki rm"), "nakładka nie istnieje": (self.katalog / "nie-ma", kosz, "nakładki rm"),
+                     "brak kosza": (program, None, "prawa zapisu do kosza"), "kosz bez zapisu": (program, bez_zapisu, "prawa zapisu do kosza"),
+                     "katalog poza zakresem": (poza_zakresem, kosz, "poza zakresem kosza")}
+        for opis, (nakladka, katalog_kosza, fragment) in przypadki.items():
+            with self.subTest(opis), self.assertRaises(printer_scan.ScanTrashUnavailable) as blad:
+                printer_scan.trash_scans([FIRST_NAME], "kto", nakladka, katalog_kosza)
+            self.assertIn(fragment, blad.exception.message)
+            self.assertFalse(printer_scan.trash_state(nakladka, katalog_kosza, self.scans_dir())["available"])
+        self.assertEqual((sorted(os.listdir(self.scans_dir())), self.index_names()), ([FIRST_NAME, SECOND_NAME], [SECOND_NAME, FIRST_NAME]), "bez kosza nic nie jest kasowane")
+        self.assertEqual(printer_scan.trash_state(program, kosz, self.scans_dir()), {"available": True, "reason": None})
+
+    def test_kosz_nie_przyjal_czesci_skanow(self) -> None:
+        printer_scan.scan({}, "x")
+        program, kosz = self.zainstaluj_kosz()
+        program.write_text(f'#!/bin/bash\nWYJATKI=()\ncase "$3" in *{SECOND_NAME}) echo "kosz pelny" >&2; exit 1;; esac\nmv -- "$3" "{kosz}/"\n', encoding="utf-8")
+        wynik = printer_scan.trash_scans([FIRST_NAME, SECOND_NAME, "scan-20250101-000000-001.pdf"], "kto", program, kosz)
+        self.assertEqual(wynik["deleted"], [FIRST_NAME])
+        self.assertEqual(wynik["failed"], [{"name": SECOND_NAME, "message": "kosz pelny"},
+                                           {"name": "scan-20250101-000000-001.pdf", "message": "Nie ma skanu scan-20250101-000000-001.pdf na liście skanów."}])
+        self.assertEqual((os.listdir(self.scans_dir()), self.index_names()), ([SECOND_NAME], [SECOND_NAME]), "skan odrzucony przez kosz zostaje z wpisem")
+
+    def test_zle_zadanie_usuniecia(self) -> None:
+        program, kosz = self.zainstaluj_kosz()
+        for nazwy in ([], "x", None, ["a"] * (printer_scan.MAX_DELETE_NAMES + 1)):
+            with self.subTest(nazwy=nazwy), self.assertRaises(printer_scan.ScanFormError):
+                printer_scan.trash_scans(nazwy, "kto", program, kosz)
+        for nazwa in ("../x", 5, "scan-20261021-080000-001.exe"):
+            with self.subTest(nazwa=nazwa), self.assertRaises(printer_scan.ScanNotFound):
+                printer_scan.trash_scans([nazwa], "kto", program, kosz)
 
     def test_brak_pliku_przy_usuwaniu_nie_blokuje_wpisu(self) -> None:
         printer_scan.scan({}, "x")
+        program, kosz = self.zainstaluj_kosz()
         (self.scans_dir() / FIRST_NAME).unlink()
-        printer_scan.delete_scan(FIRST_NAME, "kto")
-        self.assertEqual(self.index_names(), [SECOND_NAME])
+        wynik = printer_scan.trash_scans([FIRST_NAME], "kto", program, kosz)
+        self.assertEqual((wynik["deleted"], wynik["failed"], self.index_names()), ([FIRST_NAME], [], [SECOND_NAME]))
+
+    def test_strony_dokumentow_i_leniwe_liczenie_w_starym_indeksie(self) -> None:
+        self.state.documents = [pdf_strony(3), jpeg_page(2)]
+        wynik = printer_scan.scan({"source": "adf"}, "x")
+        self.assertEqual([(d["name"], d["pages"]) for d in wynik["documents"]], [(FIRST_NAME, 3), ("scan-20261021-080000-002.jpg", 1)])
+        self.assertEqual([e["pages"] for e in printer_scan._read_index(self.settings)], [1, 3])
+        self.assertEqual([s["pages"] for s in printer_scan.list_scans()["scans"]], [1, 3])
+        wpisy = printer_scan._read_index(self.settings)
+        for wpis in wpisy:
+            del wpis["pages"]
+        printer_scan._write_index(self.settings, wpisy)
+        self.assertEqual([s["pages"] for s in printer_scan.list_scans()["scans"]], [1, 3], "wpis sprzed liczenia stron: liczba z pliku, bez zapisu do indeksu")
+        self.assertTrue(all("pages" not in e for e in printer_scan._read_index(self.settings)))
+
+    def test_liczenie_stron_pdf_tiff_i_jpeg(self) -> None:
+        katalog = printer_scan._scans_dir(self.settings)
+        przypadki = [("a.pdf", "application/pdf", pdf_strony(1), 1), ("b.pdf", "application/pdf", pdf_strony(7), 7), ("c.pdf", "application/pdf", pdf_pusty(), None),
+                     ("d.pdf", "application/pdf", PDF_Z_DRUKARKI.read_bytes(), 1), ("e.jpg", "image/jpeg", jpeg_page(1), 1), ("f.tiff", "image/tiff", tiff_strony(4), 4),
+                     ("g.tiff", "image/tiff", b"II*\x00\x08\x00\x00\x00", None), ("h.gif", None, b"GIF89a", None)]
+        for nazwa, format_, tresc, oczekiwane in przypadki:
+            plik = katalog / nazwa
+            plik.write_bytes(tresc)
+            with self.subTest(nazwa=nazwa):
+                self.assertEqual(printer_scan.count_pages(plik, format_), oczekiwane)
+        duzy = katalog / "duzy.pdf"
+        duzy.write_bytes(b"%PDF-1.4\n" + b"x" * (printer_scan.PDF_COUNT_BLOCK_BYTES - 40) + b"<</Type /Page>>" + b"y" * 5000 + b"<</Type /Page>>")
+        self.assertEqual(printer_scan.count_pages(duzy, "application/pdf"), 2, "obiekt stron na granicy bloków liczy się raz")
+        self.assertIsNone(printer_scan.count_pages(katalog / "nie-ma.pdf", "application/pdf"))
 
     def test_retencja_czasowa_przy_nowym_skanie(self) -> None:
         self.seed(("scan-20260601-100000-001.pdf", 100), ("scan-20260901-100000-001.pdf", 100), ("scan-20260725-100000-001.pdf", 100))
@@ -601,6 +735,169 @@ class TestMagazynuSkanow(PodstawaSkanowania):
         self.assertEqual(stat.S_IMODE(directory.stat().st_mode) & 0o777, 0o700)
 
 
+def png_info(png: bytes) -> dict[str, Any]:
+    """Rozbiór PNG bez bibliotek obrazów: wymiary, głębia, typ koloru i rozpakowane dane wierszy (z bajtem filtra)."""
+    assert png[:8] == b"\x89PNG\r\n\x1a\n", png[:8]
+    chunks, offset = {}, 8
+    while offset < len(png):
+        length, kind = struct.unpack(">I4s", png[offset:offset + 8])
+        payload = png[offset + 8:offset + 8 + length]
+        assert struct.unpack(">I", png[offset + 8 + length:offset + 12 + length])[0] == zlib.crc32(kind + payload) & 0xFFFFFFFF, kind
+        chunks[kind] = payload
+        offset += 12 + length
+    width, height, depth, color = struct.unpack(">IIBB", chunks[b"IHDR"][:10])
+    return {"width": width, "height": height, "depth": depth, "color": color, "rows": zlib.decompress(chunks[b"IDAT"])}
+
+
+class TestPodgladu(PodstawaSkanowania):
+    def test_jpeg_to_sam_plik_a_pdf_obraz_wskazanej_strony(self) -> None:
+        self.put("scan-20261021-080000-001.jpg", jpeg_page(1), "image/jpeg")
+        self.assertEqual(printer_scan.preview("scan-20261021-080000-001.jpg"), (jpeg_page(1), "image/jpeg"))
+        self.put(FIRST_NAME, pdf_strony(3))
+        for strona in (1, 2, 3):
+            self.assertEqual(printer_scan.preview(FIRST_NAME, strona), (jpeg_page(strona), "image/jpeg"), strona)
+        with self.assertRaises(printer_scan.ScanNotFound) as blad:
+            printer_scan.preview(FIRST_NAME, 4)
+        self.assertIn("ma 3 stron", blad.exception.message)
+        with self.assertRaises(printer_scan.ScanNotFound):
+            printer_scan.preview("scan-20261021-080000-001.jpg", 2)
+
+    def test_pdf_z_prawdziwej_drukarki_flate_plus_dct(self) -> None:
+        """Plik z próby na HP E87660: pusta strona A4, 200 dpi, `/Filter [/FlateDecode /DCTDecode]` w skali szarości."""
+        self.put(SECOND_NAME, PDF_Z_DRUKARKI.read_bytes())
+        obraz, typ = printer_scan.preview(SECOND_NAME)
+        self.assertEqual((typ, obraz[:4]), ("image/jpeg", b"\xff\xd8\xff\xe0"))
+        self.assertEqual(printer_scan.count_pages(self.scans_dir() / SECOND_NAME, "application/pdf"), 1)
+        try:
+            from PIL import Image
+        except ImportError:
+            return
+        import io
+        self.assertEqual(Image.open(io.BytesIO(obraz)).size, (1653, 2344))
+
+    def test_flate_i_dct_oraz_obraz_w_sztucznym_pdf(self) -> None:
+        self.put(FIRST_NAME, pdf_z_obrazami([{"stream": zlib.compress(jpeg_page(7)), "filter": "[/FlateDecode /DCTDecode]"}]))
+        self.assertEqual(printer_scan.preview(FIRST_NAME), (jpeg_page(7), "image/jpeg"))
+
+    def test_flate_bez_predyktora_to_png_w_skali_szarosci_i_czerni_bieli(self) -> None:
+        szary = bytes(range(12))  # 4 × 3 piksele, 8 bitów
+        self.put(FIRST_NAME, pdf_z_obrazami([{"stream": zlib.compress(szary), "filter": "/FlateDecode", "width": 4, "height": 3}]))
+        png, typ = printer_scan.preview(FIRST_NAME)
+        info = png_info(png)
+        self.assertEqual((typ, info["width"], info["height"], info["depth"], info["color"]), ("image/png", 4, 3, 8, 0))
+        self.assertEqual(info["rows"], b"".join(b"\x00" + szary[i * 4:(i + 1) * 4] for i in range(3)))
+        bity = b"\xa0\x50"  # 10 × 2 piksele po 1 bicie: wiersz = 2 bajty
+        self.put(SECOND_NAME, pdf_z_obrazami([{"stream": zlib.compress(bity * 2), "filter": "/FlateDecode", "width": 10, "height": 2, "bits": 1}]))
+        info = png_info(printer_scan.preview(SECOND_NAME)[0])
+        self.assertEqual((info["depth"], info["color"], info["rows"]), (1, 0, b"\x00" + bity + b"\x00" + bity))
+
+    def test_flate_rgb_z_predyktorem_png_jest_przepisany_bez_zmian(self) -> None:
+        wiersze = b"".join(b"\x01" + bytes((i * 7 + j) % 256 for j in range(12)) for i in range(2))  # 4 × 2 piksele RGB, filtr „Sub” w każdym wierszu
+        parms = "/DecodeParms <</Predictor 15 /Colors 3 /Columns 4 /BitsPerComponent 8>>"
+        self.put(FIRST_NAME, pdf_z_obrazami([{"stream": zlib.compress(wiersze), "filter": "/FlateDecode", "width": 4, "height": 2, "space": "/DeviceRGB", "parms": parms}]))
+        info = png_info(printer_scan.preview(FIRST_NAME)[0])
+        self.assertEqual((info["width"], info["height"], info["color"], info["rows"]), (4, 2, 2, wiersze))
+
+    def test_nieobslugiwane_kodowania_daja_komunikat_z_pobraniem(self) -> None:
+        szary = zlib.compress(bytes(12))
+        przypadki = {
+            "CCITT": {"stream": b"x", "filter": "/CCITTFaxDecode"},
+            "JPX": {"stream": b"x", "filter": "/JPXDecode"},
+            "ICC": {"stream": szary, "filter": "/FlateDecode", "width": 4, "height": 3, "space": "[/ICCBased 9 0 R]"},
+            "CMYK": {"stream": szary, "filter": "/FlateDecode", "width": 4, "height": 3, "space": "/DeviceCMYK"},
+            "16 bitów": {"stream": szary, "filter": "/FlateDecode", "width": 4, "height": 3, "bits": 16},
+            "predyktor TIFF": {"stream": szary, "filter": "/FlateDecode", "width": 4, "height": 3, "parms": "/DecodeParms <</Predictor 2 /Columns 4>>"},
+            "obcięty": {"stream": zlib.compress(bytes(5)), "filter": "/FlateDecode", "width": 4, "height": 3},
+            "zły Flate": {"stream": b"to nie flate", "filter": "/FlateDecode", "width": 4, "height": 3},
+            "zły JPEG": {"stream": b"GIF89a", "filter": "/DCTDecode"},
+        }
+        for opis, obraz in przypadki.items():
+            self.put(FIRST_NAME, pdf_z_obrazami([obraz]))
+            with self.subTest(opis), self.assertRaises(printer_scan.ScanPreviewUnavailable) as blad:
+                printer_scan.preview(FIRST_NAME)
+            self.assertIn("Pobierz plik", blad.exception.message)
+            printer_scan._write_index(self.settings, [])
+
+    def test_pdf_bez_obrazow_tiff_i_zle_numery_stron(self) -> None:
+        self.put(FIRST_NAME, pdf_pusty())
+        self.put(SECOND_NAME, tiff_strony(1), "image/tiff")
+        for nazwa in (FIRST_NAME, SECOND_NAME):
+            with self.subTest(nazwa), self.assertRaises(printer_scan.ScanPreviewUnavailable):
+                printer_scan.preview(nazwa)
+        for strona in (0, -1, True, "1", 1.5, None):
+            with self.subTest(strona=strona), self.assertRaises(printer_scan.ScanFormError):
+                printer_scan.preview(FIRST_NAME, strona)
+        with self.assertRaises(printer_scan.ScanNotFound):
+            printer_scan.preview("scan-20250101-000000-001.pdf")
+
+    def test_limity_rozmiaru_podgladu(self) -> None:
+        self.put(FIRST_NAME, pdf_strony(1))
+        with mock.patch.object(printer_scan, "PREVIEW_MAX_SOURCE_BYTES", 100), self.assertRaises(printer_scan.ScanPreviewUnavailable) as blad:
+            printer_scan.preview(FIRST_NAME)
+        self.assertIn("zbyt duży", blad.exception.message)
+        self.put(SECOND_NAME, pdf_z_obrazami([{"stream": zlib.compress(bytes(100_000)), "filter": "/FlateDecode", "width": 100, "height": 1000}]))
+        with mock.patch.object(printer_scan, "PREVIEW_MAX_IMAGE_BYTES", 1000), self.assertRaises(printer_scan.ScanPreviewUnavailable) as blad:
+            printer_scan.preview(SECOND_NAME)
+        self.assertIn("zbyt duży", blad.exception.message, "skompresowany strumień nie może rozrosnąć się ponad limit")
+
+
+class TestPostepuSkanowania(PodstawaSkanowania):
+    def test_postep_przechodzi_przez_fazy_i_znika_po_zadaniu(self) -> None:
+        self.assertIsNone(printer_scan.progress())
+        widziane: list[tuple[str, int, int]] = []
+        prawdziwa = printer_scan._next_document
+
+        def podgladaj(*argumenty: Any, **nazwane: Any) -> Any:
+            stan = printer_scan.progress()
+            assert stan is not None
+            widziane.append((stan["phase"], stan["documents"], stan["accept_timeout_s"]))
+            return prawdziwa(*argumenty, **nazwane)
+
+        with mock.patch.object(printer_scan, "_next_document", podgladaj):
+            printer_scan.scan({}, "x")
+        self.assertEqual(widziane, [("downloading", 0, 120), ("downloading", 1, 120), ("downloading", 2, 120)])
+        self.assertIsNone(printer_scan.progress(), "po zakończeniu zadania nie ma postępu")
+
+    def test_postep_w_trakcie_oczekiwania_na_przyjecie_zadania(self) -> None:
+        widziane: list[dict[str, Any]] = []
+        prawdziwa = printer_scan._create_job
+
+        def podgladaj(*argumenty: Any, **nazwane: Any) -> Any:
+            widziane.append(printer_scan.progress() or {})
+            return prawdziwa(*argumenty, **nazwane)
+
+        with mock.patch.object(printer_scan, "_create_job", podgladaj):
+            printer_scan.scan({}, "x")
+        self.assertEqual((widziane[0]["phase"], widziane[0]["label"], widziane[0]["accept_timeout_s"], widziane[0]["job_timeout_s"]),
+                         ("accepting", "Czekam na przyjęcie zadania", 120, 600))
+        self.assertEqual((widziane[0]["documents"], widziane[0]["bytes"]), (0, 0))
+
+    def test_postep_znika_tez_po_bledzie(self) -> None:
+        self.state.create_status = 409
+        with self.assertRaises(printer_scan.ScanBusy):
+            printer_scan.scan({}, "x")
+        self.assertIsNone(printer_scan.progress())
+
+    def test_opoznione_przyjecie_post_jest_widoczne_w_postepie_i_konczy_sie_zapisem(self) -> None:
+        """Skaner HP odpowiada 201 na POST dopiero po zeskanowaniu strony z szyby: postęp pokazuje czekanie, a skan się zapisuje."""
+        self.state.post_delay_s = 0.4
+        self.use(scan_job_accept_timeout_s=30)
+        fazy: list[str] = []
+        wynik: dict[str, Any] = {}
+        watek = threading.Thread(target=lambda: wynik.update(printer_scan.scan({}, "x")), daemon=True)
+        watek.start()
+        for _ in range(300):
+            stan = printer_scan.progress()
+            if stan and (not fazy or fazy[-1] != stan["phase"]):
+                fazy.append(stan["phase"])
+            if not watek.is_alive():
+                break
+            threading.Event().wait(0.01)
+        watek.join(10)
+        self.assertIn("accepting", fazy)
+        self.assertEqual(wynik["count"], 2)
+
+
 class TestUstawienSekcji(unittest.TestCase):
     def test_wartosci_domyslne_i_walidacja(self) -> None:
         s = printer_settings.from_dict({}, data_dir=Path("/srv/data"))
@@ -620,7 +917,7 @@ class TestUstawienSekcji(unittest.TestCase):
                 printer_settings.from_dict(dane)
 
 
-class PodstawaTrasSkanowania(PodstawaTrasDrukarki):
+class PodstawaTrasSkanowania(KoszProbny, PodstawaTrasDrukarki):
     def setUp(self) -> None:
         super().setUp()
         self.escl = start_escl()
@@ -648,7 +945,8 @@ class PodstawaTrasSkanowania(PodstawaTrasDrukarki):
 
 
 class TestTrasSkanowania(PodstawaTrasSkanowania):
-    TRASY = ("/api/printer/scan/capabilities", "/api/printer/scan/status", "/api/printer/scan/tasks", "/api/printer/scans", f"/api/printer/scans/{FIRST_NAME}")
+    TRASY = ("/api/printer/scan/capabilities", "/api/printer/scan/status", "/api/printer/scan/tasks", "/api/printer/scans", f"/api/printer/scans/{FIRST_NAME}",
+             f"/api/printer/scans/{FIRST_NAME}/preview")
 
     def test_kazda_trasa_wymaga_sesji(self) -> None:
         for sciezka in self.TRASY:
@@ -722,9 +1020,52 @@ class TestTrasSkanowania(PodstawaTrasSkanowania):
         status, _, dane = self.json("POST", f"/api/printer/scans/{FIRST_NAME}", {}, self.naglowki)
         self.assertEqual((status, dane["kod"]), (404, "nie-ma"))
 
+    def test_lista_ma_strony_koniec_retencji_i_stan_kosza(self) -> None:
+        self.state.documents = [pdf_strony(2), jpeg_page(2)]
+        printer_scan.scan({"source": "adf"}, "x")
+        status, _, dane = self.json("GET", "/api/printer/scans", naglowki=self.naglowki)
+        self.assertEqual((status, [(s["name"], s["pages"]) for s in dane["scans"]]), (200, [("scan-20261021-080000-002.jpg", 1), (FIRST_NAME, 2)]))
+        self.assertEqual({s["expires_at"] for s in dane["scans"]}, {"2027-01-19T08:00:00Z"})
+        self.assertFalse(dane["trash"]["available"], "usługa próbna nie ma nakładki rm kosza")
+        self.assertIn("rm_kosz", dane["trash"]["reason"])
+        self.assertLessEqual({"count", "bytes", "quota_bytes", "retention_days", "oldest_at", "disk_free_bytes"}, set(dane["usage"]))
+        program, kosz = self.zainstaluj_kosz()
+        object.__setattr__(self.u, "rm_kosz", program)
+        object.__setattr__(self.u, "kosz", kosz)
+        status, _, dane = self.json("GET", "/api/printer/scans", naglowki=self.naglowki)
+        self.assertEqual(dane["trash"], {"available": True, "reason": None})
+
+    def test_podglad_strony_pdf_i_jpeg(self) -> None:
+        self.state.documents = [pdf_strony(2), jpeg_page(2)]
+        printer_scan.scan({"source": "adf"}, "x")
+        status, naglowki, tresc = self.zapytanie("GET", f"/api/printer/scans/{FIRST_NAME}/preview?page=2", naglowki=self.naglowki)
+        self.assertEqual((status, tresc, naglowki["content-type"], naglowki["content-disposition"]), (200, jpeg_page(2), "image/jpeg", "inline"))
+        self.assertEqual((naglowki["x-content-type-options"], naglowki["cache-control"]), ("nosniff", "no-store"))
+        status, naglowki, tresc = self.zapytanie("GET", f"/api/printer/scans/{FIRST_NAME}/preview", naglowki=self.naglowki)
+        self.assertEqual((status, tresc), (200, jpeg_page(1)), "domyślnie pierwsza strona")
+        status, naglowki, tresc = self.zapytanie("GET", "/api/printer/scans/scan-20261021-080000-002.jpg/preview", naglowki=self.naglowki)
+        self.assertEqual((status, tresc, naglowki["content-type"]), (200, jpeg_page(2), "image/jpeg"))
+
+    def test_bledy_podgladu(self) -> None:
+        self.state.documents = [pdf_strony(1), pdf_page(2)]
+        printer_scan.scan({"source": "adf"}, "x")
+        status, _, dane = self.json("GET", f"/api/printer/scans/{FIRST_NAME}/preview?page=2", naglowki=self.naglowki)
+        self.assertEqual((status, dane["error"]), (404, "printer_scan_not_found"))
+        status, _, dane = self.json("GET", f"/api/printer/scans/{SECOND_NAME}/preview", naglowki=self.naglowki)
+        self.assertEqual((status, dane["error"], dane["ok"]), (422, "printer_scan_preview", False))
+        self.assertIn("Pobierz plik", dane["komunikat"])
+        for strona in ("0", "x", "-1", "100001"):
+            status, _, dane = self.json("GET", f"/api/printer/scans/{FIRST_NAME}/preview?page={strona}", naglowki=self.naglowki)
+            self.assertEqual((status, dane["kod"]), (400, "dane-niepoprawne"), strona)
+        status, _, dane = self.json("GET", "/api/printer/scans/scan-20250101-000000-001.pdf/preview", naglowki=self.naglowki)
+        self.assertEqual((status, dane["error"]), (404, "printer_scan_not_found"))
+        for nazwa in ("x.pdf/preview", "scan-20261021-080000-001.exe/preview", "../preview", "scan-20261021-080000-001.pdf/preview/x"):
+            status, _, dane = self.json("GET", f"/api/printer/scans/{nazwa}", naglowki=self.naglowki)
+            self.assertIn(status, (404, 405), nazwa)
+
     def test_stan_zadania_w_tle(self) -> None:
         status, _, dane = self.json("GET", "/api/printer/scan/tasks", naglowki=self.naglowki)
-        self.assertEqual((status, dane["running"], dane["tasks"]), (200, None, []))
+        self.assertEqual((status, dane["running"], dane["tasks"], dane["progress"]), (200, None, [], None))
         with mock.patch.object(printer_tasks, "_spawn", lambda target, name: target()):
             zadanie = printer_tasks.start(self.ustawienia_drukarki, printer_actions.SCAN_START, printer_actions.SCAN_GROUP, "x", {}, lambda: {"count": 1})
         status, _, dane = self.json("GET", f"/api/printer/scan/tasks?id={zadanie['id']}", naglowki=self.naglowki)
@@ -747,8 +1088,10 @@ class TestAkcjiSkanowania(PodstawaTrasSkanowania):
         self.assertEqual(printer_actions.waliduj_cel(printer_actions.SCAN_START, {"document_format": "tiff", "source": "adf", "duplex": True, "resolution_dpi": 200,
                                                                               "color_mode": "BlackAndWhite1"}),
                          {"color_mode": "BlackAndWhite1", "resolution_dpi": 200, "document_format": "image/tiff", "source": "adf", "duplex": True})
-        self.assertEqual(printer_actions.waliduj_cel(printer_actions.SCAN_DELETE, {"name": FIRST_NAME}), {"name": FIRST_NAME})
-        zle = [(printer_actions.SCAN_START, {"area": {"width": 1, "height": 1}}), (printer_actions.SCAN_START, {"intent": "Photo"}),
+        self.assertEqual(printer_actions.waliduj_cel(printer_actions.SCAN_DELETE, {"name": FIRST_NAME}), {"names": [FIRST_NAME]})
+        self.assertEqual(printer_actions.waliduj_cel(printer_actions.SCAN_DELETE, {"names": [FIRST_NAME, SECOND_NAME, FIRST_NAME]}), {"names": [FIRST_NAME, SECOND_NAME]})
+        zle = [(printer_actions.SCAN_DELETE, {"names": []}), (printer_actions.SCAN_DELETE, {"names": "x"}), (printer_actions.SCAN_DELETE, {"names": [FIRST_NAME], "name": FIRST_NAME}),
+               (printer_actions.SCAN_DELETE, {"names": ["a"] * 201}), (printer_actions.SCAN_DELETE, {"names": [FIRST_NAME, "../x.pdf"]}),(printer_actions.SCAN_START, {"area": {"width": 1, "height": 1}}), (printer_actions.SCAN_START, {"intent": "Photo"}),
                (printer_actions.SCAN_START, {"resolution_dpi": 5}), (printer_actions.SCAN_START, {"duplex": True}), (printer_actions.SCAN_START, {"source": "x"}),
                (printer_actions.SCAN_START, {"color_mode": "kolor"}), (printer_actions.SCAN_START, {"document_format": "png"}),
                (printer_actions.SCAN_DELETE, {}), (printer_actions.SCAN_DELETE, {"name": "../x.pdf"}), (printer_actions.SCAN_DELETE, {"name": FIRST_NAME, "x": 1}),
@@ -841,23 +1184,57 @@ class TestAkcjiSkanowania(PodstawaTrasSkanowania):
             printer_scan.scan({}, "x")
         self.assertEqual(trzymana, [True])
 
-    def test_usuniecie_skanu_przez_akcje(self) -> None:
+    def ustawienia_z_koszem(self) -> Any:
+        program, kosz = self.zainstaluj_kosz()
+        ustawienia = Ustawienia()
+        ustawienia.rm_kosz, ustawienia.kosz = program, kosz  # type: ignore[attr-defined]
+        return ustawienia
+
+    def test_usuniecie_skanow_do_kosza_przez_akcje(self) -> None:
         printer_scan.scan({}, "x")
-        cel = printer_actions.waliduj_cel(printer_actions.SCAN_DELETE, {"name": FIRST_NAME})
-        opis = printer_actions.przygotuj(Kontekst(), Ustawienia(), printer_actions.SCAN_DELETE, cel)
-        self.assertEqual((opis.ryzyko, opis.odwracalne), ("srednie", "nie"))
-        self.assertIn("Plik zostanie usunięty trwale; nie da się tego cofnąć", opis.ostrzezenia[0])
-        self.assertNotIn("przywrócić z kosza", " ".join(opis.ostrzezenia) + opis.cofniecie)
-        self.assertEqual(dict(opis.szczegoly)["Skan"], FIRST_NAME)
-        wynik = printer_actions.wykonaj(Kontekst(), Ustawienia(), printer_actions.SCAN_DELETE, cel)
-        self.assertEqual((wynik["szczegoly"]["name"], wynik["szczegoly"]["actor"]), (FIRST_NAME, "danaco-official@10.77.0.2"))
-        self.assertEqual([s["name"] for s in printer_scan.list_scans()["scans"]], [SECOND_NAME])
+        ustawienia = self.ustawienia_z_koszem()
+        cel = printer_actions.waliduj_cel(printer_actions.SCAN_DELETE, {"names": [FIRST_NAME, SECOND_NAME]})
+        opis = printer_actions.przygotuj(Kontekst(), ustawienia, printer_actions.SCAN_DELETE, cel)
+        self.assertEqual((opis.opis, opis.ryzyko, opis.odwracalne), ("Przenieść 2 skanów do kosza?", "niskie", "tak"))
+        self.assertIn("kosza serwera", opis.ostrzezenia[0])
+        self.assertNotIn("trwale", " ".join(opis.ostrzezenia))
+        szczegoly = dict(opis.szczegoly)
+        self.assertEqual((szczegoly["Liczba skanów"], szczegoly["Skany"]), ("2", f"{FIRST_NAME}, {SECOND_NAME}"))
+        self.assertEqual(printer_actions.przygotuj(Kontekst(), ustawienia, printer_actions.SCAN_DELETE, {"names": [FIRST_NAME]}).opis, f"Przenieść skan {FIRST_NAME} do kosza?")
+        wynik = printer_actions.wykonaj(Kontekst(), ustawienia, printer_actions.SCAN_DELETE, {"names": [FIRST_NAME]})
+        self.assertEqual((wynik["szczegoly"]["deleted"], wynik["szczegoly"]["failed"], wynik["szczegoly"]["actor"]), ([FIRST_NAME], [], "danaco-official@10.77.0.2"))
+        self.assertIn("Przeniesiono do kosza serwera: 1.", wynik["komunikat"])
+        self.assertEqual(([s["name"] for s in printer_scan.list_scans()["scans"]], os.listdir(ustawienia.kosz)), ([SECOND_NAME], [FIRST_NAME]))
         with self.assertRaises(BladAkcji) as blad:
-            printer_actions.przygotuj(Kontekst(), Ustawienia(), printer_actions.SCAN_DELETE, cel)
+            printer_actions.przygotuj(Kontekst(), ustawienia, printer_actions.SCAN_DELETE, cel)
         self.assertEqual(blad.exception.kod, "cel-zmienil-sie")
         with self.assertRaises(BladAkcji) as blad:
-            printer_actions.wykonaj(Kontekst(), Ustawienia(), printer_actions.SCAN_DELETE, cel)
-        self.assertEqual(blad.exception.kod, "printer_scan_not_found")
+            printer_actions.wykonaj(Kontekst(), ustawienia, printer_actions.SCAN_DELETE, {"names": [FIRST_NAME]})
+        self.assertEqual(blad.exception.kod, "printer_scan", "żaden skan nie został przeniesiony")
+        self.assertIn("Nie ma skanu", blad.exception.komunikat)
+
+    def test_bez_dostepu_do_kosza_akcja_odmawia_i_niczego_nie_kasuje(self) -> None:
+        printer_scan.scan({}, "x")
+        cel = {"names": [FIRST_NAME]}
+        for funkcja in (printer_actions.przygotuj, printer_actions.wykonaj):
+            with self.subTest(funkcja=funkcja.__name__), self.assertRaises(BladAkcji) as blad:
+                funkcja(Kontekst(), Ustawienia(), printer_actions.SCAN_DELETE, cel)
+            self.assertIn(blad.exception.kod, ("cel-niedozwolony", "printer_scan_trash"))
+            self.assertIn("rm_kosz", blad.exception.komunikat)
+        self.assertEqual(sorted(os.listdir(self.ustawienia_drukarki.scans_dir)), [FIRST_NAME, SECOND_NAME])
+        self.assertEqual(self.index_nazwy(), [SECOND_NAME, FIRST_NAME])
+
+    def index_nazwy(self) -> list[str]:
+        return [e["name"] for e in printer_scan._read_index(self.ustawienia_drukarki)]
+
+    def test_czesciowe_usuniecie_do_kosza_zglasza_nieudane(self) -> None:
+        printer_scan.scan({}, "x")
+        ustawienia = self.ustawienia_z_koszem()
+        ustawienia.rm_kosz.write_text(f'#!/bin/bash\nWYJATKI=()\ncase "$3" in *{SECOND_NAME}) echo "kosz pelny" >&2; exit 1;; esac\nmv -- "$3" "{ustawienia.kosz}/"\n',
+                                      encoding="utf-8")
+        wynik = printer_actions.wykonaj(Kontekst(), ustawienia, printer_actions.SCAN_DELETE, {"names": [FIRST_NAME, SECOND_NAME]})
+        self.assertEqual((wynik["szczegoly"]["deleted"], [f["name"] for f in wynik["szczegoly"]["failed"]]), ([FIRST_NAME], [SECOND_NAME]))
+        self.assertIn("Nie przeniesiono: 1.", wynik["komunikat"])
 
     def test_akcje_przez_okno_potwierdzenia(self) -> None:
         zadanie = {"serwer": self.u.serwer, "akcja": printer_actions.SCAN_START, "cel": {"resolution_dpi": 150}}
@@ -870,10 +1247,18 @@ class TestAkcjiSkanowania(PodstawaTrasSkanowania):
         self.assertEqual(stan["state"], "succeeded")
         status, _, dane = self.json("GET", "/api/printer/scans", naglowki=self.naglowki)
         self.assertEqual((status, len(dane["scans"])), (200, 2))
-        status, _, opis = self.json("POST", "/api/akcje/przygotuj", {**zadanie, "akcja": printer_actions.SCAN_DELETE, "cel": {"name": FIRST_NAME}}, self.naglowki)
-        self.assertEqual((status, opis["ryzyko"]), (200, "srednie"), opis)
+        usuwanie = {**zadanie, "akcja": printer_actions.SCAN_DELETE, "cel": {"names": [FIRST_NAME]}}
+        status, _, odmowa = self.json("POST", "/api/akcje/przygotuj", usuwanie, self.naglowki)
+        self.assertEqual((status, odmowa["kod"]), (409, "cel-niedozwolony"), "bez dostępu do kosza okno potwierdzenia się nie otwiera")
+        self.assertIn("rm_kosz", odmowa["komunikat"])
+        program, kosz = self.zainstaluj_kosz()
+        object.__setattr__(self.u, "rm_kosz", program)
+        object.__setattr__(self.u, "kosz", kosz)
+        status, _, opis = self.json("POST", "/api/akcje/przygotuj", usuwanie, self.naglowki)
+        self.assertEqual((status, opis["ryzyko"], opis["odwracalne"]), (200, "niskie", "tak"), opis)
         status, _, wynik = self.json("POST", "/api/akcje/wykonaj", {"token": opis["token"]}, self.naglowki)
-        self.assertEqual((status, wynik["ok"]), (200, True), wynik)
+        self.assertEqual((status, wynik["ok"], wynik["szczegoly"]["deleted"]), (200, True, [FIRST_NAME]), wynik)
+        self.assertEqual(os.listdir(kosz), [FIRST_NAME])
         status, _, dane = self.json("GET", "/api/printer/scans", naglowki=self.naglowki)
         self.assertEqual([s["name"] for s in dane["scans"]], [SECOND_NAME])
         status, _, odmowa = self.json("POST", "/api/akcje/przygotuj", {**zadanie, "cel": {"area": {"width": 1, "height": 1}}}, self.naglowki)

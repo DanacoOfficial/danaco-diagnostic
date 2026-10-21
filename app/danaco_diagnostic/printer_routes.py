@@ -16,8 +16,9 @@ Zmiany idą przez okno potwierdzenia `akcje/przygotuj` → `akcje/wykonaj` (`pri
   GET  /api/printer/scan/capabilities       możliwości skanera eSCL (źródła, tryby koloru, formaty, rozdzielczości, obszar)
   GET  /api/printer/scan/status             stan skanera i zadań (eSCL) oraz zadanie skanowania w tle (`running`, `tasks`)
   GET  /api/printer/scan/tasks[?id=]        stan zadania skanowania w tle (bez id: trwające i ostatnie zadania; bez łączności z drukarką)
-  GET  /api/printer/scans                   lista zapisanych skanów {scans, usage}
+  GET  /api/printer/scans                   lista zapisanych skanów {scans (z pages i expires_at), usage, trash} (trash: czy skany mogą iść do kosza serwera)
   GET  /api/printer/scans/<name>            pobranie pliku skanu (Content-Type z formatu, Content-Disposition: attachment); trasa z końcówką w ścieżce
+  GET  /api/printer/scans/<name>/preview?page=N  obraz strony do podglądu w panelu (JPEG albo PNG; 422 `printer_scan_preview`, gdy kodowania nie da się pokazać)
 """
 
 from __future__ import annotations
@@ -40,6 +41,8 @@ CONFIG_HISTORY_MAX = 1000
 TASKS_SHOWN = 10
 SCAN_TASKS_SHOWN = 5
 SCAN_FILE_PREFIX = "/api/printer/scans/"
+SCAN_PREVIEW_SUFFIX = "/preview"
+MAX_PREVIEW_PAGE = 100000
 MAX_QUERY_VALUE = 300
 
 
@@ -58,8 +61,10 @@ def _error_status(error: Exception) -> tuple[HTTPStatus, str, str]:
         return HTTPStatus.BAD_GATEWAY, "printer_auth", error.message
     if isinstance(error, PrinterFormError):
         return HTTPStatus.BAD_REQUEST, "printer_form", error.message
-    if isinstance(error, printer_scan.ScanBusy):
+    if isinstance(error, (printer_scan.ScanBusy, printer_scan.ScanTrashUnavailable)):
         return HTTPStatus.CONFLICT, error.code, error.message
+    if isinstance(error, printer_scan.ScanPreviewUnavailable):
+        return HTTPStatus.UNPROCESSABLE_ENTITY, error.code, error.message
     if isinstance(error, printer_scan.ScanNotFound):
         return HTTPStatus.NOT_FOUND, error.code, error.message
     assert isinstance(error, PrinterError)
@@ -137,7 +142,7 @@ def _backup_status(handler: Any) -> None:
 
 
 def _scan_tasks_view(settings: printer_settings.PrinterSettings) -> dict[str, Any]:
-    return {"running": printer_tasks.running(settings, printer_actions.SCAN_GROUP),
+    return {"running": printer_tasks.running(settings, printer_actions.SCAN_GROUP), "progress": printer_scan.progress(),
             "tasks": printer_tasks.recent(settings, printer_actions.SCAN_GROUP, SCAN_TASKS_SHOWN)}
 
 
@@ -173,10 +178,34 @@ def _scan_file(handler: Any, name: str) -> None:
                                  [("Content-Disposition", f'attachment; filename="{name}"')])
 
 
+def _scans(handler: Any) -> None:
+    settings = printer_settings.load()
+    ustawienia = handler.usluga.ustawienia
+    trash = printer_scan.trash_state(ustawienia.rm_kosz, ustawienia.kosz, settings.scans_dir)
+    _send(handler, HTTPStatus.OK, {"ok": True, **printer_scan.list_scans(trash)})
+
+
+def _scan_preview(handler: Any, name: str) -> None:
+    handler._wymagaj_sesji(aktywnosc=False)
+    try:
+        printer_settings.load()
+        page = _int_param(_query(handler), "page", 1, 1, MAX_PREVIEW_PAGE)
+        content, content_type = printer_scan.preview(name, page)
+    except (PrinterError, printer_settings.PrinterSettingsError) as error:
+        send_error(handler, error)
+        return
+    handler._wyslij(HTTPStatus.OK, content, content_type, [("Content-Disposition", "inline")])
+
+
 def trasa_prefiksowa(handler: Any, method: str, path: str) -> Callable[[], None] | None:
-    """Trasa z końcówką w ścieżce (`GET /api/printer/scans/<name>`), której nie da się wpisać do rejestru tras; nazwa musi mieć postać pliku skanu."""
-    if method == "GET" and path.startswith(SCAN_FILE_PREFIX) and printer_scan.SCAN_NAME.match(path[len(SCAN_FILE_PREFIX):]):
-        return partial(_scan_file, handler, path[len(SCAN_FILE_PREFIX):])
+    """Trasy z końcówką w ścieżce (`GET /api/printer/scans/<name>` i `…/<name>/preview`), których nie da się wpisać do rejestru tras; nazwa musi mieć postać pliku skanu."""
+    if method != "GET" or not path.startswith(SCAN_FILE_PREFIX):
+        return None
+    rest = path[len(SCAN_FILE_PREFIX):]
+    if printer_scan.SCAN_NAME.match(rest):
+        return partial(_scan_file, handler, rest)
+    if rest.endswith(SCAN_PREVIEW_SUFFIX) and printer_scan.SCAN_NAME.match(rest[:-len(SCAN_PREVIEW_SUFFIX)]):
+        return partial(_scan_preview, handler, rest[:-len(SCAN_PREVIEW_SUFFIX)])
     return None
 
 
@@ -222,7 +251,7 @@ READS: dict[str, Callable[[Any], None]] = {
     "/api/printer/scan/capabilities": lambda h: _result(h, "capabilities", printer_scan.capabilities()),
     "/api/printer/scan/status": _scan_status,
     "/api/printer/scan/tasks": _scan_tasks,
-    "/api/printer/scans": lambda h: _send(h, HTTPStatus.OK, {"ok": True, **printer_scan.list_scans()}),
+    "/api/printer/scans": _scans,
 }
 WRITES: dict[str, Callable[[Any, dict[str, Any]], None]] = {
     "/api/printer/print/validate": _print_validate,
