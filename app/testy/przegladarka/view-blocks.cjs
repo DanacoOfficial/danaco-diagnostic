@@ -70,6 +70,67 @@ async function scenariuszZasobu(przegladarka) {
   await telefon.kontekst.close();
 }
 
+/* ---------- B2: potwierdzenie ---------- */
+const okno = (strona) => strona.locator("#okno-potwierdzenia");
+const fokusAkcja = (strona) => strona.evaluate(() => (document.activeElement && document.activeElement.getAttribute("data-akcja")) || null);
+const wpisy = (strona) => strona.locator('[data-demo="confirm-log"] li').allInnerTexts();
+
+async function scenariuszPotwierdzenia(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "potwierdzenie");
+  await strona.locator('[data-akcja="demo-delete"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  const tresc = await tekst(okno(strona));
+  wynik("potwierdzenie: okno ma tytuł, cel, ryzyko, „Czy da się cofnąć” i czasownik + „Anuluj”", /Usunąć serwer\?/.test(tresc) && /danaco-test/.test(tresc) && /wysokie/i.test(tresc) && /Czy da się cofnąć/i.test(tresc) && /Częściowo\./.test(tresc)
+    && /^usuń$/i.test(await okno(strona).locator('[data-akcja="confirm"]').innerText()) && /^anuluj$/i.test(await okno(strona).locator('[data-akcja="confirm-cancel"]').innerText()), tresc);
+  wynik("potwierdzenie: akcja o wysokim ryzyku ma czerwony przycisk i fokus na „Anuluj”", (await okno(strona).locator('[data-akcja="confirm"].przycisk-niebezpieczny').count()) === 1 && (await fokusAkcja(strona)) === "confirm-cancel");
+  await dostepnosc(strona, "potwierdzenie: okno otwarte (1366 px)");
+  await strona.keyboard.press("Escape");
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 3000 });
+  wynik("potwierdzenie: Esc anuluje, a fokus wraca na przycisk, który otworzył okno", (await fokusAkcja(strona)) === "demo-delete" && /Usunięcie: anulowane/.test((await wpisy(strona))[0] || ""), JSON.stringify(await wpisy(strona)));
+  await strona.locator('[data-akcja="demo-delete"]').click();
+  await okno(strona).locator('[data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 3000 });
+  await strona.waitForFunction(() => /Usunięcie: potwierdzone/.test((document.querySelector('[data-demo="confirm-log"] li') || {}).textContent || ""), null, { timeout: 3000 }).catch(() => null);
+  wynik("potwierdzenie: potwierdzenie zamyka okno i zwraca wynik", /Usunięcie: potwierdzone/.test((await wpisy(strona))[0] || ""), JSON.stringify(await wpisy(strona)));
+  await strona.locator('[data-akcja="demo-apply"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  const zmiany = await tekst(okno(strona).locator('[data-confirm="preview"]'));
+  wynik("potwierdzenie: podgląd „było → będzie” pokazuje tylko zmienione pola", /Temat.*Skan z drukarki HP.*Nowy temat/.test(zmiany) && /Możliwość edytowania.*włączone.*wyłączone/.test(zmiany) && (await okno(strona).locator(".confirm-change").count()) === 2, zmiany);
+  await zrzut(strona, "klocek-potwierdzenie-okno--1366");
+  wynik("potwierdzenie: akcja o niskim ryzyku ma zwykły przycisk i fokus na nim", (await okno(strona).locator('[data-akcja="confirm"].przycisk-niebezpieczny').count()) === 0 && (await fokusAkcja(strona)) === "confirm");
+  await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 3000 });
+  await strona.waitForFunction(() => /Zmiany: anulowane/.test((document.querySelector('[data-demo="confirm-log"] li') || {}).textContent || ""), null, { timeout: 3000 }).catch(() => null);
+  wynik("potwierdzenie: „Anuluj” kończy bez zmian", /Zmiany: anulowane/.test((await wpisy(strona))[0] || ""), JSON.stringify(await wpisy(strona)));
+  await strona.locator('[data-akcja="demo-deploy"]').click();
+  await okno(strona).locator('[data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => document.querySelector("#okno-potwierdzenia").getAttribute("data-confirm-state") === "busy", null, { timeout: 3000 });
+  wynik("potwierdzenie: w trakcie wykonania okno jest zajęte i nie da się go zamknąć Esc", await strona.evaluate(() => document.querySelector("#okno-potwierdzenia").getAttribute("aria-busy") === "true"));
+  await strona.keyboard.press("Escape");
+  await strona.waitForFunction(() => document.querySelector("#okno-potwierdzenia").getAttribute("data-confirm-state") === "error", null, { timeout: 4000 });
+  wynik("potwierdzenie: błąd wykonania zostaje w oknie z powodem, okno nie znika", /Nie udało się: serwer nie odpowiada\./.test(await tekst(okno(strona))) && (await okno(strona).evaluate((d) => d.open)));
+  await okno(strona).locator('[data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 4000 });
+  wynik("potwierdzenie: ponowna próba po błędzie kończy się powodzeniem", /Wdrożenie: wykonane/.test((await wpisy(strona))[0] || ""));
+  await strona.locator('[data-akcja="demo-mute"]').click();
+  await strona.locator('[data-confirm="undo-toast"]').waitFor({ timeout: 3000 });
+  wynik("potwierdzenie: akcja odwracalna wykonuje się bez okna i ma „Cofnij” w toaście", /Alarm wyciszony na godzinę/.test(await tekst(strona.locator('[data-confirm="undo-toast"]'))) && !(await okno(strona).evaluate((d) => d.open)) && /bez okna/.test((await wpisy(strona))[0] || ""));
+  await strona.locator('[data-confirm="undo-toast"] [data-akcja="undo"]').click();
+  await strona.locator("#powiadomienia", { hasText: "Wyciszenie cofnięte" }).waitFor({ timeout: 3000 });
+  wynik("potwierdzenie: „Cofnij” usuwa toast i potwierdza cofnięcie", (await strona.locator('[data-confirm="undo-toast"]').count()) === 0);
+  wynik("potwierdzenie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  const telefon = await otworzKarte(przegladarka, "potwierdzenie", { szerokosc: 400, wysokosc: 800 });
+  await telefon.strona.locator('[data-akcja="demo-apply"]').click();
+  await okno(telefon.strona).waitFor({ state: "visible", timeout: 5000 });
+  const ramka = await okno(telefon.strona).boundingBox();
+  wynik("potwierdzenie (400 px): okno mieści się w ekranie", ramka.x >= 0 && ramka.x + ramka.width <= 401, JSON.stringify(ramka));
+  if (process.env.DANACO_ZRZUTY) await telefon.strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, "klocek-potwierdzenie-okno--400.png") });
+  await dostepnosc(telefon.strona, "potwierdzenie: okno (400 px)");
+  await telefon.kontekst.close();
+}
+
 /* ---------- Zrzuty „po” (DANACO_ZRZUTY): każda karta w 1366 i 400 px ---------- */
 async function scenariuszZrzutow(przegladarka) {
   if (!process.env.DANACO_ZRZUTY) return;
@@ -104,7 +165,7 @@ async function scenariuszZrzutow(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszZasobu, scenariuszZrzutow };
+    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszZrzutow };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));

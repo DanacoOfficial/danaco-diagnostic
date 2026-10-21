@@ -1,8 +1,10 @@
 import { h } from "../../wspolne/drzewo-dom.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { createResource, bindResource, loadResource, goOffline, goOnline } from "../../wspolne/resource-model.js";
+import { changeRows } from "../../wspolne/confirm-model.js";
 import { blok } from "../blok/blok.js";
 import { resourceView } from "../resource-state/resource-state.js";
+import { confirmAction, undoableAction } from "../confirm/confirm.js";
 
 /* ---------- Widok przykładowy klocków widoków (etap B): jedna karta na klocek, w pakiecie na żądanie „examples” ----------
    Strona nie jest w menu: otwiera się z adresu #/wzorce (karty #/wzorce/<karta>) i służy do przeglądu klocków oraz do testów przeglądarkowych (selektory po `data-*`).
@@ -67,7 +69,60 @@ function exampleCardResource() {
   ];
 }
 
-const EXAMPLE_CARDS = { zasob: exampleCardResource };
+/* ----- Karta „Potwierdzenie” (confirm) ----- */
+const exampleLog = [];
+let exampleDeployFailures = 1;
+
+function exampleLogLine(line) {
+  exampleLog.unshift(line);
+  exampleLog.length = Math.min(exampleLog.length, 5);
+  odswiezWidok();
+}
+
+function exampleDelete() {
+  confirmAction({
+    verb: "Usuń", title: "Usunąć serwer?", target: "danaco-test", danger: true,
+    risk: { level: "wysokie", reason: "Serwer przestanie być pokazywany na Pulpicie i w alarmach." },
+    reversible: { value: "partly", note: "Wpis można dodać ponownie, ale historia odczytów serwera przepada." },
+  }).then((ok) => exampleLogLine("Usunięcie: " + (ok ? "potwierdzone" : "anulowane")));
+}
+
+function exampleApply() {
+  const fields = [{ id: "subject", label: "Temat" }, { id: "editable", label: "Możliwość edytowania" }];
+  confirmAction({
+    verb: "Zastosuj", title: "Zastosować zmiany?", target: "Skanowanie do e-mail",
+    risk: { level: "niskie", reason: "Zmiana dotyczy tylko ustawień tej strony." }, reversible: { value: "yes", note: "„Przywróć wartości” cofa zmianę." },
+    preview: changeRows(fields, { subject: "Skan z drukarki HP", editable: true }, { subject: "Nowy temat", editable: false }),
+  }).then((ok) => exampleLogLine("Zmiany: " + (ok ? "zastosowane" : "anulowane")));
+}
+
+function exampleDeploy() {
+  confirmAction({
+    verb: "Wdróż", title: "Wdrożyć konfigurację?", target: "danaco-nexus", risk: { level: "srednie", reason: "Usługi wczytają nowe ustawienia." }, reversible: { value: "yes" },
+    onConfirm: () => examplesPause(400).then(() => { if (exampleDeployFailures > 0) { exampleDeployFailures -= 1; throw new Error("serwer nie odpowiada"); } }),
+  }).then((ok) => { exampleDeployFailures = 1; exampleLogLine("Wdrożenie: " + (ok ? "wykonane" : "anulowane")); });
+}
+
+function exampleMute() {
+  undoableAction({ message: "Alarm wyciszony na godzinę", run: () => examplesPause(100).then(() => "alarm-1"), undo: () => examplesPause(100), undoneMessage: "Wyciszenie cofnięte" })
+    .then(() => exampleLogLine("Wyciszenie: wykonane bez okna"));
+}
+
+function exampleCardConfirm() {
+  return [
+    blok({ klucz: "potw-uzycie", tytul: "Okno potwierdzenia", klasaTytulu: "k-tytul-karty", podtytul: "Czasownik na przycisku i „Anuluj”, ryzyko, „Czy da się cofnąć” i podgląd „było → będzie”. Akcja z wysokim ryzykiem ma czerwony przycisk i fokus na „Anuluj”." },
+      h("div", { klasa: "view-examples-bar", klucz: "potw|pasek" },
+        examplesButton("Usuń serwer…", exampleDelete, "potw|usun", { "data-akcja": "demo-delete" }),
+        examplesButton("Zastosuj zmiany…", exampleApply, "potw|zastosuj", { "data-akcja": "demo-apply" }),
+        examplesButton("Wdróż (z błędem)…", exampleDeploy, "potw|wdroz", { "data-akcja": "demo-deploy" }))),
+    blok({ klucz: "potw-cofnij", tytul: "Akcja odwracalna", klasaTytulu: "k-tytul-karty", podtytul: "Bez okna: akcja wykonuje się od razu, a toast ma „Cofnij”." },
+      h("div", { klasa: "view-examples-bar", klucz: "potw|pasek2" }, examplesButton("Wycisz alarm", exampleMute, "potw|wycisz", { "data-akcja": "demo-mute" }))),
+    blok({ klucz: "potw-wynik", tytul: "Wyniki", klasaTytulu: "k-tytul-karty" },
+      h("ul", { klasa: "view-examples-list", klucz: "potw|log", "data-demo": "confirm-log" }, exampleLog.length ? exampleLog.map((line, i) => h("li", { klucz: "potw|log|" + i }, line)) : h("li", { klucz: "potw|log|pusty" }, "Nic jeszcze nie wykonano."))),
+  ];
+}
+
+const EXAMPLE_CARDS = { zasob: exampleCardResource, potwierdzenie: exampleCardConfirm };
 
 export function viewExamplesView(t) {
   const card = t.karta && EXAMPLE_CARDS[t.karta] ? t.karta : "zasob";

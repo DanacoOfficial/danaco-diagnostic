@@ -1,0 +1,157 @@
+import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
+import { LABELS } from "../../wspolne/labels.js";
+import { describeChange, normalizeConfirm, undoToastSpec } from "../../wspolne/confirm-model.js";
+import { ryzykoPlakietka } from "../../wspolne/dla-obszarow.js";
+import { errorReason } from "../../wspolne/resource-model.js";
+import { ukryjDymek } from "../dymek/dymek.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
+
+/* ---------- Jedno okno potwierdzenia dla każdej zmiany stanu ----------
+   `confirmAction({ verb, title, target, risk: { level, reason }, reversible: { value: "yes" | "partly" | "no", note }, preview: [{ label, before, after }], facts, danger, onConfirm })`
+   zwraca obietnicę: true po potwierdzeniu (i po udanym `onConfirm`, jeśli podano), false po „Anuluj”, Esc albo zamknięciu. Okno pokazuje czasownik na przycisku i „Anuluj”, ryzyko,
+   „Czy da się cofnąć” i podgląd „było → będzie”. Akcja o wysokim ryzyku (albo `danger`) ma czerwony przycisk i fokus startuje na „Anuluj”; po zamknięciu fokus wraca na wywołujący element.
+   Błąd `onConfirm` zostaje w oknie z komunikatem, a ten sam przycisk próbuje jeszcze raz. Akcje odwracalne jednym kliknięciem nie mają okna: `undoableAction` wykonuje je od razu i daje „Cofnij” w toaście. */
+const CONFIRM = { spec: null, resolve: null, opener: null, busy: false, error: null, result: false, ignoreClose: 0 };
+
+function confirmDialog() {
+  return id("okno-potwierdzenia");
+}
+
+function confirmChanges(rows) {
+  if (!rows.length) return null;
+  return h("div", { klasa: "confirm-changes", klucz: "confirm|zmiany", "data-confirm": "preview" },
+    h("p", { klasa: "k-etykieta" }, LABELS.wasWillBe),
+    h("dl", { klasa: "confirm-change-list" }, rows.map((row) => h("div", { klasa: "confirm-change", klucz: "confirm|zmiana|" + (row.id || row.label), etykieta: describeChange(row) },
+      h("dt", null, row.label),
+      h("dd", null, h("span", { klasa: "confirm-before" }, h("span", { klasa: "tylko-czytnik" }, "było: "), row.before), h("span", { klasa: "confirm-arrow", "aria-hidden": "true" }, "→"),
+        h("span", { klasa: "confirm-after" }, h("span", { klasa: "tylko-czytnik" }, "będzie: "), row.after))))));
+}
+
+function confirmAssessment(spec) {
+  return h("dl", { klasa: "confirm-assessment", klucz: "confirm|ocena" },
+    h("div", { klucz: "confirm|ryzyko", "data-confirm": "risk" }, h("dt", null, LABELS.risk), h("dd", null, ryzykoPlakietka(spec.risk.level), spec.risk.reason ? h("p", null, spec.risk.reason) : null)),
+    h("div", { klucz: "confirm|cofniecie", "data-confirm": "undoable" }, h("dt", null, LABELS.undoable), h("dd", null, h("p", null, h("strong", null, spec.reversible.label + ". "), spec.reversible.note))));
+}
+
+function confirmFinish(result) {
+  CONFIRM.result = result;
+  const dialog = confirmDialog();
+  if (dialog.open) dialog.close();
+  else confirmClosed();
+}
+
+function confirmCancel() {
+  if (!CONFIRM.busy) confirmFinish(false);
+}
+
+async function confirmRun() {
+  const spec = CONFIRM.spec;
+  if (CONFIRM.busy || !spec) return;
+  if (!spec.onConfirm) { confirmFinish(true); return; }
+  CONFIRM.busy = true;
+  CONFIRM.error = null;
+  confirmRender();
+  try {
+    await spec.onConfirm();
+    CONFIRM.busy = false;
+    confirmFinish(true);
+  } catch (error) {
+    CONFIRM.busy = false;
+    CONFIRM.error = errorReason(error);
+    confirmRender();
+    const retry = confirmDialog().querySelector('[data-akcja="confirm"]');
+    if (retry) retry.focus();
+  }
+}
+
+function confirmRender() {
+  const spec = CONFIRM.spec;
+  const dialog = confirmDialog();
+  if (!spec) { dialog.replaceChildren(); return; }
+  dialog.setAttribute("aria-busy", CONFIRM.busy ? "true" : "false");
+  dialog.setAttribute("data-confirm-state", CONFIRM.busy ? "busy" : (CONFIRM.error ? "error" : "open"));
+  const blocked = CONFIRM.busy ? "true" : null;
+  dialog.replaceChildren(h("div", { klasa: "okno-wnetrze" },
+    h("div", { klasa: "okno-naglowek" },
+      h("div", null, h("p", { klasa: "k-kicker" }, LABELS.confirmation), h("h2", { id: "okno-potwierdzenia-tytul" }, spec.title)),
+      h("button", { type: "button", klasa: "przycisk-ikona", etykieta: LABELS.close, "data-akcja": "confirm-close", onclick: confirmCancel }, ikona("zamknij"))),
+    h("div", { klasa: "okno-tresc" },
+      spec.target ? h("p", { klasa: "confirm-target", "data-confirm": "target" }, spec.target) : null,
+      spec.facts.length ? h("dl", { klasa: "okno-fakty", klucz: "confirm|fakty" }, spec.facts.map((fact) => [h("dt", null, fact[0]), h("dd", { klasa: fact[2] === "mono" ? "mono okno-mono" : null }, String(fact[1]))])) : null,
+      confirmAssessment(spec), confirmChanges(spec.preview),
+      CONFIRM.error ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "confirm|blad", "data-confirm": "error" }, ikona("krytyczne"), h("span", null, "Nie udało się: " + CONFIRM.error + ".")) : null),
+    h("div", { klasa: "okno-stopka" },
+      CONFIRM.busy ? h("span", { klasa: "okno-odliczanie", rola: "status" }, LABELS.working) : null,
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", "data-akcja": "confirm-cancel", "aria-disabled": blocked, onclick: confirmCancel }, spec.cancelLabel),
+      h("button", { type: "button", klasa: ["przycisk okno-przycisk", spec.danger ? "przycisk-niebezpieczny" : null], "data-akcja": "confirm", "aria-disabled": blocked, onclick: confirmRun }, spec.verb))));
+}
+
+function confirmClosed() {
+  const resolve = CONFIRM.resolve;
+  const result = CONFIRM.result;
+  const opener = CONFIRM.opener;
+  Object.assign(CONFIRM, { spec: null, resolve: null, opener: null, busy: false, error: null, result: false });
+  confirmDialog().replaceChildren();
+  confirmDialog().removeAttribute("data-confirm-state");
+  if (opener && opener.isConnected && opener !== document.body) opener.focus();
+  if (resolve) resolve(result);
+}
+
+export function confirmAction(spec) {
+  const dialog = confirmDialog();
+  const normalized = normalizeConfirm(spec);
+  if (dialog.open) {
+    // Poprzednie okno kończy się anulowaniem od razu; jego zdarzenie „close” przyjdzie po otwarciu nowego, więc jest pomijane.
+    const previous = CONFIRM.resolve;
+    CONFIRM.resolve = null;
+    CONFIRM.ignoreClose += 1;
+    dialog.close();
+    if (previous) previous(false);
+  }
+  ukryjDymek();
+  CONFIRM.spec = normalized;
+  CONFIRM.opener = document.activeElement;
+  CONFIRM.busy = false;
+  CONFIRM.error = null;
+  CONFIRM.result = false;
+  const promise = new Promise((resolve) => { CONFIRM.resolve = resolve; });
+  confirmRender();
+  dialog.showModal();
+  const first = dialog.querySelector(normalized.danger ? '[data-akcja="confirm-cancel"]' : '[data-akcja="confirm"]');
+  if (first) first.focus();
+  return promise;
+}
+
+/* Tylko do odczytu w testach: czy okno jest otwarte. */
+export function confirmIsOpen() {
+  return confirmDialog().open;
+}
+
+/* ---------- Akcja odwracalna jednym kliknięciem: bez okna, z „Cofnij” w toaście ---------- */
+function confirmToast(spec, value) {
+  const container = id("powiadomienia");
+  const toast = h("div", { klasa: "confirm-toast", "data-confirm": "undo-toast" },
+    ikona("ok"), h("span", { klasa: "confirm-toast-text" }, spec.message),
+    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly confirm-toast-undo", "data-akcja": "undo", onclick: async () => {
+      toast.remove();
+      try { await spec.undo(value); powiadom(spec.doneMessage, "ok"); } catch (error) { powiadom("Nie udało się cofnąć: " + errorReason(error) + ".", "blad"); }
+    } }, LABELS.undo));
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), spec.ms);
+}
+
+export async function undoableAction(spec) {
+  const normalized = undoToastSpec(spec);
+  const value = await normalized.run();
+  confirmToast(normalized, value);
+  return value;
+}
+
+confirmDialog().addEventListener("cancel", (event) => {
+  if (CONFIRM.busy) event.preventDefault();
+});
+
+confirmDialog().addEventListener("close", () => {
+  if (CONFIRM.ignoreClose > 0) { CONFIRM.ignoreClose -= 1; return; }
+  if (CONFIRM.spec) confirmClosed();
+});
