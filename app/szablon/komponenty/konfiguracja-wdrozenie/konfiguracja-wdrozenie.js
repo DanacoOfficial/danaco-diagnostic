@@ -3,24 +3,35 @@ import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
 import { wynikPolecenia } from "../../wspolne/konfiguracja-model.js";
 import { zmienKonfiguracje } from "../../wspolne/konfiguracja-dane.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
-import { blok } from "../blok/blok.js";
+import { app } from "../../wspolne/stale.js";
+import { zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
+import { section } from "../section/section.js";
+import { dataTable } from "../data-table/data-table.js";
+import { confirmAction } from "../confirm/confirm.js";
+import { factList } from "../fact-list/fact-list.js";
+import { CONFIG_REPO_LABELS } from "../repozytorium-konfiguracji/config-repo-resource.js";
+import { deployCatalogs, deployPlanKey, outputExcerpt, planBadge, planSentence } from "./config-deploy-model.js";
 
-const stany = new Map();
+/* ---------- Wdrożenie i testy katalogów repozytorium konfiguracji ----------
+   Katalogi w `data-table` (zaznaczanie, wiersz rozwijany `?row=` z wynikiem narzędzia, kolumna „Działania”). „Sprawdź plan” porównuje zatwierdzone pliki z wdrożonymi i niczego nie zmienia;
+   „Wdróż…” sprawdza plan od nowa i pokazuje go w oknie potwierdzenia przed wdrożeniem; testy też idą przez okno. Stan i wyniki pamięta moduł, więc odświeżenie widoku ich nie gubi. */
+const deployStates = new Map();
 
-function stanKatalogu(serwer, nazwa) {
-  const k = serwer + "|" + nazwa;
-  if (!stany.has(k)) stany.set(k, { trwa: null, wynik: null, blad: null, pytanie: false, wybrane: new Set() });
-  return stany.get(k);
+function deployState(server, name) {
+  const key = server + "|" + name;
+  if (!deployStates.has(key)) deployStates.set(key, { busy: null, plan: null, result: null, error: null, picked: new Set(), pickerOpen: false });
+  return deployStates.get(key);
 }
 
 export function wynikWdrozenia(w, klucz) {
   const o = wynikPolecenia(w);
   return h("div", { klasa: "konfiguracja-wdrozenie-wynik", klucz },
     h("div", { klasa: "konfiguracja-wdrozenie-wiersz" }, plakietka(o.poziom, o.tekst, null),
-      h("span", { klasa: "k-maly" }, (w.tryb === "wdroz" ? "Wdrożenie" : "Sprawdzenie zgodności") + (Number.isFinite(w.czas_s) ? " · " + liczba(w.czas_s, 1) + " s" : ""))),
+      h("span", { klasa: "k-maly" }, (w.tryb === "wdroz" ? "Wdrożenie" : "Plan wdrożenia") + (Number.isFinite(w.czas_s) ? " · " + liczba(w.czas_s, 1) + " s" : ""))),
     tablica(w.niezatwierdzone).length ? komunikat("uwaga", "Wdrożenie obejmuje niezatwierdzone zmiany plików: " + w.niezatwierdzone.join(", ") + ".", null) : null,
     w.wyjscie ? h("pre", { klasa: "konfiguracja-wdrozenie-wyjscie", tabindex: "0", "aria-label": "Wyjście narzędzia wdrożenia" }, w.wyjscie) : null,
     w.obcieto ? h("p", { klasa: "k-maly" }, "Wyjście obcięto do ostatnich 16 KiB.") : null);
@@ -38,60 +49,154 @@ export function wynikTestow(t, klucz) {
       h("pre", { klasa: "konfiguracja-wdrozenie-wyjscie", tabindex: "0", "aria-label": "Wyjście testu" }, u.wyjscie || "(bez wyjścia)"), !t.ok && u.kod !== 0)));
 }
 
-async function uruchomNarzedzie(serwer, katalog, rodzaj, s) {
-  s.trwa = rodzaj;
-  s.blad = null;
-  s.wynik = null;
+/* Rozwija wiersz katalogu w adresie (`?row=`), żeby wynik czynności było widać od razu. */
+function openDeployRow(name) {
+  if (app.trasa && app.trasa.parametry && app.trasa.parametry.row === name) return;
+  zmienParametryAdresu({ row: name });
+}
+
+async function runPlan(server, catalog, stan) {
+  const s = deployState(server, catalog.nazwa);
+  if (s.busy) return null;
+  Object.assign(s, { busy: "sprawdz", error: null });
+  openDeployRow(catalog.nazwa);
   odswiezWidok();
-  const wdroz = rodzaj === "wdroz" || rodzaj === "sprawdz";
-  const cialo = wdroz ? { katalog: katalog.nazwa, tryb: rodzaj } : Object.assign({ katalog: katalog.nazwa }, s.wybrane.size ? { nazwy: [...s.wybrane] } : {});
-  const r = await zmienKonfiguracje(serwer, wdroz ? "wdroz" : "testy", cialo, true);
-  s.trwa = null;
-  s.pytanie = false;
-  if (r.ok) s.wynik = { rodzaj, dane: r.dane };
-  else s.blad = r.blad;
+  const r = await zmienKonfiguracje(server, "wdroz", { katalog: catalog.nazwa, tryb: "sprawdz" }, true);
+  s.busy = null;
+  if (r.ok) {
+    s.plan = { key: deployPlanKey(stan), at: Date.now(), dane: r.dane };
+    s.result = { kind: "sprawdz", dane: r.dane };
+  } else {
+    s.error = r.blad;
+  }
   odswiezWidok();
+  return r.ok ? s.plan : null;
 }
 
-function wyborTestow(serwer, katalog, s) {
-  const nazwy = tablica(katalog.testy);
-  if (nazwy.length < 2) return null;
-  return h("fieldset", { klasa: "konfiguracja-wdrozenie-zestaw", klucz: "wdrozenie|testy|" + katalog.nazwa }, h("legend", null, "Które testy uruchomić"),
-    h("p", { klasa: "k-maly" }, s.wybrane.size ? "Wybrane: " + [...s.wybrane].join(", ") + "." : "Bez zaznaczenia uruchomię wszystkie testy katalogu."),
-    h("div", { klasa: "konfiguracja-wdrozenie-opcje" }, nazwy.map((n) => h("label", { klasa: "konfiguracja-wdrozenie-opcja", klucz: "wdrozenie|test|" + katalog.nazwa + "|" + n },
-      h("input", { type: "checkbox", checked: s.wybrane.has(n) ? true : null, onchange: (e) => { if (e.target.checked) s.wybrane.add(n); else s.wybrane.delete(n); odswiezWidok(); } }), h("span", null, n)))));
+async function deployCatalog(server, catalog, stan) {
+  const s = deployState(server, catalog.nazwa);
+  const plan = await runPlan(server, catalog, stan);
+  if (!plan) return false;
+  const dane = plan.dane;
+  const facts = [["Serwer", server], ["Katalog", catalog.nazwa, "mono"], ["Plan", planSentence(plan)]];
+  if (tablica(dane.niezatwierdzone).length) facts.push(["Niezatwierdzone pliki", dane.niezatwierdzone.join(", "), "mono"]);
+  facts.push(["Wyjście planu", outputExcerpt(dane.wyjscie), "mono"]);
+  const confirmed = await confirmAction({
+    verb: CONFIG_REPO_LABELS.deploy, title: "Wdrożyć katalog " + catalog.nazwa + "?", target: catalog.nazwa, danger: true, facts,
+    risk: { level: "wysokie", reason: "Wdrożenie zmienia działający system na serwerze " + server + "." },
+    reversible: { value: "partly", note: "Wdrożenie odwrócisz tylko przez cofnięcie zmiany w historii i ponowne wdrożenie." },
+    onConfirm: async () => {
+      Object.assign(s, { busy: "wdroz", error: null });
+      odswiezWidok();
+      const r = await zmienKonfiguracje(server, "wdroz", { katalog: catalog.nazwa, tryb: "wdroz" }, true);
+      s.busy = null;
+      if (!r.ok) { s.error = r.blad; odswiezWidok(); throw new Error(r.blad); }
+      s.result = { kind: "wdroz", dane: r.dane };
+      s.plan = null;
+      odswiezWidok();
+    },
+  });
+  if (!confirmed) return false;
+  const ok = !!s.result && s.result.dane.ok !== false;
+  powiadom(ok ? "Wdrożono katalog " + catalog.nazwa + "." : "Wdrożenie katalogu " + catalog.nazwa + " zakończyło się błędem.", ok ? "ok" : "blad");
+  return true;
 }
 
-function potwierdzenieWdrozenia(serwer, katalog, s) {
-  return h("div", { klasa: "konfiguracja-wdrozenie-pytanie", klucz: "wdrozenie|pytanie|" + katalog.nazwa, rola: "group", "aria-label": "Potwierdzenie wdrożenia" },
-    h("p", null, h("strong", null, "Wdrożenie zmienia działający system na serwerze " + serwer + "."), " Narzędzie katalogu " + katalog.nazwa + " przeniesie zatwierdzone pliki tam, gdzie system ich używa."),
-    h("div", { klasa: "konfiguracja-wdrozenie-przyciski" },
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: s.trwa ? true : null, opis: "Uruchamia wdrożenie katalogu narzędziem z repozytorium.", onclick: () => uruchomNarzedzie(serwer, katalog, "wdroz", s) }, "Wdróż teraz"),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", opis: "Zamyka pytanie bez wdrażania.", onclick: () => { s.pytanie = false; odswiezWidok(); } }, "Anuluj")));
+async function testCatalogs(server, catalogs, picked) {
+  const names = catalogs.map((c) => c.nazwa);
+  const several = catalogs.length > 1;
+  const facts = [["Serwer", server]];
+  if (!several && picked && picked.size) facts.push(["Wybrane testy", [...picked].join(", "), "mono"]);
+  const confirmed = await confirmAction({
+    verb: CONFIG_REPO_LABELS.runTests, title: several ? "Uruchomić testy (" + catalogs.length + " katalogi)?" : "Uruchomić testy katalogu " + names[0] + "?", target: names.join(", "), facts,
+    risk: { level: "niskie", reason: "Testy działają na serwerze " + server + " i mogą potrwać kilka minut." },
+    reversible: { value: "yes", note: "Testy niczego nie zmieniają w repozytorium ani w systemie." },
+    onConfirm: async () => {
+      for (const catalog of catalogs) {
+        const s = deployState(server, catalog.nazwa);
+        Object.assign(s, { busy: "testy", error: null });
+        openDeployRow(catalog.nazwa);
+        odswiezWidok();
+        const wanted = !several && picked && picked.size ? [...picked] : null;
+        const r = await zmienKonfiguracje(server, "testy", Object.assign({ katalog: catalog.nazwa }, wanted ? { nazwy: wanted } : {}), true);
+        s.busy = null;
+        if (r.ok) s.result = { kind: "testy", dane: r.dane }; else s.error = r.blad;
+        odswiezWidok();
+        if (!r.ok) throw new Error(r.blad);
+      }
+    },
+  });
+  if (!confirmed) return false;
+  const failed = catalogs.filter((c) => { const s = deployState(server, c.nazwa); return s.result && s.result.kind === "testy" && s.result.dane.ok === false; });
+  powiadom(failed.length ? "Testy nie przeszły: " + failed.map((c) => c.nazwa).join(", ") + "." : "Testy zaliczone.", failed.length ? "blad" : "ok");
+  return true;
 }
 
-function blokKatalogu(serwer, katalog) {
-  const s = stanKatalogu(serwer, katalog.nazwa);
-  const maWdrozenie = !!katalog.wdrozenie;
-  const maTesty = tablica(katalog.testy).length > 0;
-  const zajety = s.trwa !== null;
-  const przycisk = (tekst, rodzaj, opis, obrys) => h("button", { type: "button", klasa: ["przycisk okno-przycisk przycisk-maly", obrys && "przycisk-obrys"], disabled: zajety ? true : null, klucz: "wdrozenie|" + rodzaj + "|" + katalog.nazwa, opis, onclick: () => uruchomNarzedzie(serwer, katalog, rodzaj, s) }, s.trwa === rodzaj ? "Trwa…" : tekst);
-  return h("section", { klasa: "konfiguracja-wdrozenie-katalog", klucz: "wdrozenie|katalog|" + katalog.nazwa, "aria-label": "Katalog " + katalog.nazwa },
-    h("h3", { klasa: "konfiguracja-wdrozenie-nazwa" }, katalog.nazwa),
-    h("p", { klasa: "k-maly" }, [maWdrozenie ? "Ma narzędzie wdrożenia" : "Bez narzędzia wdrożenia", maTesty ? ilosc(katalog.testy.length, "test", "testy", "testów") : "bez testów"].join(" · ")),
-    maTesty ? wyborTestow(serwer, katalog, s) : null,
-    h("div", { klasa: "konfiguracja-wdrozenie-przyciski", klucz: "wdrozenie|przyciski|" + katalog.nazwa },
-      maWdrozenie ? przycisk("Sprawdź zgodność", "sprawdz", "Porównuje pliki katalogu z tym, co jest wdrożone w systemie. Niczego nie zmienia.", true) : null,
-      maTesty ? przycisk("Uruchom testy", "testy", "Uruchamia testy katalogu na serwerze. Nie zmienia repozytorium ani systemu.", true) : null,
-      maWdrozenie ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", disabled: zajety ? true : null, klucz: "wdrozenie|wdroz|" + katalog.nazwa, "aria-expanded": s.pytanie ? "true" : "false", opis: "Pyta o potwierdzenie i wdraża katalog narzędziem z repozytorium.", onclick: () => { s.pytanie = !s.pytanie; odswiezWidok(); } }, "Wdróż…") : null),
-    s.pytanie ? potwierdzenieWdrozenia(serwer, katalog, s) : null,
-    s.trwa ? h("p", { klasa: "ladowanie", rola: "status", klucz: "wdrozenie|trwa|" + katalog.nazwa }, h("span", { klasa: "ladowanie-kolko" }), "Narzędzie pracuje na serwerze. To może potrwać kilka minut.") : null,
-    s.blad ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "wdrozenie|blad|" + katalog.nazwa }, s.blad) : null,
-    s.wynik ? (s.wynik.rodzaj === "testy" ? wynikTestow(s.wynik.dane, "wdrozenie|wynik-testow|" + katalog.nazwa) : wynikWdrozenia(s.wynik.dane, "wdrozenie|wynik|" + katalog.nazwa)) : null);
+function testPicker(catalog, s) {
+  const names = tablica(catalog.testy);
+  if (names.length < 2) return null;
+  return h("details", { klasa: "konfiguracja-wdrozenie-zestaw", klucz: "wdrozenie|testy|" + catalog.nazwa, open: s.pickerOpen ? "" : null, ontoggle: (e) => { s.pickerOpen = e.target.open; } },
+    h("summary", null, "Wybór testów (" + (s.picked.size ? "wybrane " + s.picked.size : "wszystkie " + names.length) + ")"),
+    h("p", { klasa: "k-maly" }, s.picked.size ? "Wybrane: " + [...s.picked].join(", ") + "." : "Bez zaznaczenia uruchomię wszystkie testy katalogu."),
+    h("div", { klasa: "konfiguracja-wdrozenie-opcje" }, names.map((n) => h("label", { klasa: "konfiguracja-wdrozenie-opcja", klucz: "wdrozenie|test|" + catalog.nazwa + "|" + n },
+      h("input", { type: "checkbox", checked: s.picked.has(n) ? true : null, onchange: (e) => { if (e.target.checked) s.picked.add(n); else s.picked.delete(n); odswiezWidok(); } }), h("span", null, n)))));
 }
 
-export function widokWdrozen(serwer, stan) {
-  const katalogi = tablica(stan.katalogi);
-  return blok({ klucz: "konfiguracja-wdrozenie", tytul: "Wdrożenie i testy", klasaTytulu: "k-tytul-karty", podtytul: "Każdy katalog repozytorium ma własne narzędzie wdrożenia i testy. Zapis pliku może uruchomić je od razu; tu uruchamiasz je osobno." },
-    katalogi.length ? h("div", { klasa: "konfiguracja-wdrozenie-lista" }, katalogi.map((k) => blokKatalogu(serwer, k))) : komunikat("info", "Repozytorium nie ma katalogów z narzędziami wdrożenia i testów.", null));
+function deployDetail(server, catalog, stan) {
+  const s = deployState(server, catalog.nazwa);
+  const key = deployPlanKey(stan);
+  const stale = s.plan && s.plan.key !== key;
+  const outcome = s.result ? (s.result.kind === "testy" ? wynikTestow(s.result.dane, "wdrozenie|wynik-testow|" + catalog.nazwa) : wynikWdrozenia(Object.assign({}, s.result.dane, { tryb: s.result.dane.tryb || s.result.kind }), "wdrozenie|wynik|" + catalog.nazwa)) : null;
+  return h("div", { klasa: "konfiguracja-wdrozenie-szczegoly", klucz: "wdrozenie|szczegoly|" + catalog.nazwa },
+    stale ? komunikat("uwaga", "Repozytorium zmieniło się po sprawdzeniu planu. Sprawdź plan jeszcze raz przed wdrożeniem.", null) : null,
+    testPicker(catalog, s),
+    s.busy ? h("p", { klasa: "ladowanie", rola: "status", klucz: "wdrozenie|trwa|" + catalog.nazwa }, h("span", { klasa: "ladowanie-kolko" }), "Narzędzie pracuje na serwerze. To może potrwać kilka minut.") : null,
+    s.error ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "wdrozenie|blad|" + catalog.nazwa }, s.error) : null,
+    outcome || (s.busy || s.error ? null : h("p", { klasa: "k-maly", klucz: "wdrozenie|brak-wyniku|" + catalog.nazwa }, "Nic jeszcze nie uruchomiono dla tego katalogu.")));
+}
+
+function deployRows(stan, only) {
+  return deployCatalogs(stan, only).map((catalog) => ({ id: catalog.nazwa, catalog }));
+}
+
+/* options: { catalog (nazwa: zawęża do jednego katalogu, karta pliku), file ({ sciezka, miejsca }: fakty o pliku nad tabelą) }. */
+export function widokWdrozen(serwer, stan, options) {
+  const opts = options || {};
+  const rows = deployRows(stan, opts.catalog || null);
+  const key = deployPlanKey(stan);
+  const single = !!opts.catalog;
+  const table = dataTable({
+    key: single ? "config-repo-deploy-file" : "config-repo-deploy", label: "Katalogi wdrożenia", rows, select: !single && rows.length > 1, rowLabel: (row) => row.id, emptyText: "Repozytorium nie ma katalogów z narzędziami wdrożenia i testów.",
+    rowState: (row) => (deployState(serwer, row.id).busy ? "busy" : null),
+    columns: [
+      { id: "name", label: "Katalog", priority: 1, sortable: true, main: true, value: (row) => row.id, render: (row) => h("span", { klasa: "mono" }, row.id) },
+      { id: "plan", label: "Plan", priority: 1, value: (row) => planBadge(deployState(serwer, row.id).plan, key, deployState(serwer, row.id).busy).text,
+        render: (row) => { const b = planBadge(deployState(serwer, row.id).plan, key, deployState(serwer, row.id).busy); return plakietka(b.level, b.text, null); } },
+      { id: "tool", label: "Narzędzie", priority: 2, value: (row) => (row.catalog.wdrozenie ? "Jest" : "Brak") },
+      { id: "tests", label: "Testy", priority: 2, sortable: true, numeric: true, value: (row) => tablica(row.catalog.testy).length },
+    ],
+    actions: (row) => {
+      const catalog = row.catalog;
+      const busy = deployState(serwer, row.id).busy !== null;
+      const hasTests = tablica(catalog.testy).length > 0;
+      const more = [];
+      if (hasTests && catalog.wdrozenie) more.push({ id: "deploy-tests", label: CONFIG_REPO_LABELS.runTests + "…", disabled: busy, reason: "Narzędzie już pracuje.", onclick: () => testCatalogs(serwer, [catalog], deployState(serwer, row.id).picked) });
+      if (catalog.wdrozenie) more.push({ id: "deploy-run", label: CONFIG_REPO_LABELS.deploy + "…", danger: true, disabled: busy, reason: "Narzędzie już pracuje.", onclick: () => deployCatalog(serwer, catalog, stan) });
+      if (catalog.wdrozenie) return { main: { label: CONFIG_REPO_LABELS.checkPlan, attrs: { "data-akcja": "deploy-plan", "data-katalog": row.id, "aria-disabled": busy ? "true" : null }, onclick: () => { if (!busy) runPlan(serwer, catalog, stan); } }, more };
+      if (hasTests) return { main: { label: CONFIG_REPO_LABELS.runTests + "…", attrs: { "data-akcja": "deploy-tests", "data-katalog": row.id, "aria-disabled": busy ? "true" : null }, onclick: () => { if (!busy) testCatalogs(serwer, [catalog], deployState(serwer, row.id).picked); } } };
+      return {};
+    },
+    bulk: (chosen) => [
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "deploy-plan-selected", onclick: async () => { for (const row of chosen) if (row.catalog.wdrozenie) await runPlan(serwer, row.catalog, stan); } }, CONFIG_REPO_LABELS.checkPlan),
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "deploy-tests-selected",
+        onclick: () => { const withTests = chosen.filter((row) => tablica(row.catalog.testy).length).map((row) => row.catalog); if (withTests.length) testCatalogs(serwer, withTests, null); } }, CONFIG_REPO_LABELS.runTests + "…"),
+    ],
+    expand: { what: "wynik narzędzia", height: 80, load: () => Promise.resolve(true), render: (row) => deployDetail(serwer, row.catalog, stan) },
+  });
+  const about = opts.file ? factList({ key: "plik-wdrozenie", label: "Wdrożenie pliku", items: [
+    { id: "catalog", label: "Katalog", value: opts.catalog || null, mono: true },
+    { id: "places", label: "Na serwerze", value: tablica(opts.file.miejsca).length ? opts.file.miejsca.map((m) => m.plik_na_serwerze + " (" + (m.tryb === "dowiazanie" ? "dowiązanie: zmiana działa od razu" : "kopia przy wdrożeniu") + ")").join("; ") : null, mono: true },
+    { id: "pending", label: "Niezatwierdzone", value: opts.file.niezatwierdzony ? "Plik ma niezatwierdzone zmiany: wdrożenie je uwzględni." : "Brak" },
+  ] }) : null;
+  return section({ key: single ? "config-repo-deploy-file" : "config-repo-deploy", title: "Wdrożenie i testy", subtitle: "Plan porównuje zatwierdzone pliki z wdrożonymi i niczego nie zmienia. Wdrożenie i testy pytają o potwierdzenie." }, about, table);
 }

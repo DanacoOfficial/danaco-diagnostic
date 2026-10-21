@@ -86,15 +86,14 @@ const otworzOknoCofnieciaWersji = async (strona) => {
   await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
 };
 const sprawdzKrytyczny = async (strona) => {
-  await strona.locator("#konfiguracja-edytor").waitFor({ timeout: 15000 });
-  await strona.locator("#konfiguracja-edytor").fill((await strona.locator("#konfiguracja-edytor").inputValue()) + "# komentarz\n");
-  await strona.locator('button[data-opis^="Sprawdza składnię"]').click();
-  await strona.locator(".konfiguracja-edycja-ostrzezenie").waitFor({ timeout: 10000 });
+  await strona.locator("textarea[name=tresc]").waitFor({ timeout: 15000 });
+  await strona.locator("textarea[name=tresc]").fill((await strona.locator("textarea[name=tresc]").inputValue()) + "# komentarz\n");
+  await strona.locator('[data-form-actions] [data-akcja="apply"]').click();
+  await strona.locator("#okno-potwierdzenia[open]").waitFor({ timeout: 10000 });
 };
 const sprawdzWdrozenie = async (strona) => {
-  const katalog = strona.locator(".konfiguracja-wdrozenie-katalog").first();
-  await katalog.locator("button", { hasText: "Sprawdź zgodność" }).click();
-  await katalog.locator(".konfiguracja-wdrozenie-wynik").waitFor({ timeout: 15000 });
+  await strona.locator('[data-table="config-repo-deploy"] [data-akcja="deploy-plan"]').first().click();
+  await strona.locator(".data-table-detail .konfiguracja-wdrozenie-wynik").waitFor({ timeout: 15000 });
 };
 
 // Akcje wskazywane w widoki.json polem `akcja` (wspólne dla widoków wyliczanych ze źródeł).
@@ -134,7 +133,7 @@ const STANY = [
   stan("config-okno-cofniecia-wersji", "#/danaco-config/wersje", { przygotuj: otworzOknoCofnieciaWersji }),
   stan("konfiguracja-niedostepna", KONFIGURACJA, { scenariusz: { konfiguracja: "niedostepna" } }),
   stan("konfiguracja-ryzyko-zapisu", KONFIGURACJA + "/" + PLIK_KRYTYCZNY + "?karta=edycja", { przygotuj: sprawdzKrytyczny }),
-  stan("konfiguracja-wynik-wdrozenia", KONFIGURACJA, { przygotuj: sprawdzWdrozenie }),
+  stan("konfiguracja-wynik-wdrozenia", KONFIGURACJA + "?karta=wdrozenie", { przygotuj: sprawdzWdrozenie }),
   stan("asystent-pasek", SERWER + "/uslugi", { scenariusz: SCENARIUSZ_ASYSTENTA, przygotuj: (strona) => strona.locator("#asystent-pasek").waitFor({ timeout: 8000 }) }),
   stan("asystent-panel", SERWER + "/uslugi", {
     scenariusz: SCENARIUSZ_ASYSTENTA,
