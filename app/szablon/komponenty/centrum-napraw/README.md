@@ -9,7 +9,7 @@ z podsumowaniem). Każda naprawa idzie zwykłą drogą akcji (przygotuj → toke
 
 ## Kto korzysta
 - Moduły importujące: `wspolne/rejestr-obszarow.js` importuje `centrum-napraw-ladowanie.js` (obszar `centrum-napraw`, trasa `#/serwer/<serwer>/centrum-napraw`); widok `centrum-napraw.js` jest w pakiecie na żądanie `obszary` (budżet bajtów strony głównej).
-- Publiczny interfejs (eksporty): `propozycjeNapraw(nazwa, st)`, `PROG_DYSKU_PROC`, `ocenaObszaruCentrumNapraw(ctx)`, `trescCentrumNaprawLadowanie(ctx)` (ładowanie) i `trescCentrumNapraw(ctx)` (pakiet `obszary`).
+- Publiczny interfejs (eksporty): `propozycjeNapraw(nazwa, st)`, (dyski „bez automatu” liczy `dyskiZajete(st)` z `wspolne/oceny.js`: od progu ostrzeżenia `progi.dysk_proc`, jak alarm), `ocenaObszaruCentrumNapraw(ctx)`, `trescCentrumNaprawLadowanie(ctx)` (ładowanie) i `trescCentrumNapraw(ctx)` (pakiet `obszary`).
 - Punkty styku: klasy z przedrostkiem `centrum-napraw-`; kolory tylko ze zmiennych motywu.
 
 ## Wykaz

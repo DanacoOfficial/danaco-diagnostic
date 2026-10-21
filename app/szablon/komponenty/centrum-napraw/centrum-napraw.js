@@ -1,4 +1,4 @@
-import { procent, tablica, tekstLub } from "../../wspolne/formatowanie.js";
+import { procent, tekstLub } from "../../wspolne/formatowanie.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { adresObszaru } from "../../wspolne/trasy.js";
 import { blok } from "../blok/blok.js";
@@ -10,14 +10,15 @@ import { przyciskAkcji } from "../przycisk/przycisk.js";
 import { notatkaNapraw, ryzykoPlakietka } from "../../wspolne/dla-obszarow.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { wykonajNaprawe, zaznaczanie } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
-import { PROG_DYSKU_PROC, propozycjeNapraw } from "./centrum-napraw-ladowanie.js";
+import { dyskiZajete } from "../../wspolne/oceny.js";
+import { propozycjeNapraw } from "./centrum-napraw-ladowanie.js";
 
 /* ---------- Centrum napraw (pakiet na żądanie „obszary”; propozycje i ocena kafla są w centrum-napraw-ladowanie.js): problemy wykryte w stanie serwera z gotową naprawą z zamkniętej listy (przycisk „Napraw” albo hurtem „Napraw zaznaczone”).
    Każda naprawa idzie zwykłą drogą (przygotuj → token → wykonaj): uprawnienia sesji, dziennik akcji, okno skutków; wynik i historia — obszar Naprawy. ---------- */
 /* Problemy bez automatycznej naprawy: przejście do obszaru, w którym decyduje właściciel (np. co usunąć z pełnego dysku). */
 function bezAutomatu(nazwa, st) {
   const wynik = [];
-  for (const d of tablica(st.dyski).filter((x) => x && Number(x.uzycie_proc) >= PROG_DYSKU_PROC)) {
+  for (const d of dyskiZajete(st)) {
     wynik.push({ problem: "Dysk " + tekstLub(d.punkt, "?") + " jest zapełniony w " + procent(d.uzycie_proc) + ".", rada: "Wybierz, co usunąć: największe katalogi w obszarze Dyski, kosz, stare sesje (Sesje Claude, zaznaczanie hurtowe).", adres: adresObszaru(nazwa, "dyski") });
   }
   return wynik;

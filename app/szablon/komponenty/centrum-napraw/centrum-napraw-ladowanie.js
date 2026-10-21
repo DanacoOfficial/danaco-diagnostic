@@ -9,7 +9,6 @@ import { aktualizacjeSerwera, liczbyAktualizacji } from "../aktualizacje/aktuali
 /* ---------- Centrum napraw w programie głównym: propozycje napraw ze stanu serwera i ocena kafla; widok obszaru (centrum-napraw.js) jest w pakiecie
    na żądanie „obszary” (`GET /api/pakiet?nazwa=obszary`), bo strona główna ma budżet bajtów. ---------- */
 const PROG_PAMIECI_DOSTEPNEJ = 0.1;
-export const PROG_DYSKU_PROC = 90;
 
 function propozycja(o) {
   return { ...o, id: o.akcja + "|" + JSON.stringify(o.cel) };
