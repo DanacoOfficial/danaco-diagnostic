@@ -48,6 +48,8 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "projects": ("komponenty/projects/projects.js", "komponenty/repositories/repositories.js"),
     # Historia czynności (trasa `#/historia-czynnosci`): lista czynności obu serwerów z filtrami, szczegółami i eksportem CSV.
     "activity-log": ("komponenty/activity-log/activity-log.js",),
+    # Strony „Tunel SSH” (`#/serwer/<serwer>/tunel`) i „Terminale” (`#/terminale`): widoki, klient API `/api/connectivity/…` i model danych.
+    "connectivity": ("komponenty/connectivity/connectivity.js",),
 }
 WZORZEC_IMPORTU_NAZWANEGO = re.compile(r'^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";', re.MULTILINE)
 WZORZEC_NAZWY_EKSPORTU = re.compile(r"^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)", re.MULTILINE)

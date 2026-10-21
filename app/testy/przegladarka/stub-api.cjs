@@ -15,6 +15,7 @@ const configStub = require("./stub-config.cjs");
 const narzedziaStub = require("./stub-narzedzia.cjs");
 const printerMock = require("./printer_mock.cjs");
 const projectsMock = require("./projects_mock.cjs");
+const connectivityStub = require("./stub-connectivity.cjs");
 
 const nasluch = process.argv[2];
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
@@ -1089,6 +1090,7 @@ http.createServer((zadanie, wynik) => {
     if (narzedziaStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (printerMock.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (projectsMock.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
+    if (connectivityStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (configStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (adresBezZapytania === "/api/strony/szczegoly") {
       licznik.szczegoly += 1;
@@ -1192,6 +1194,7 @@ http.createServer((zadanie, wynik) => {
         narzedziaStub.zeruj();
         printerMock.zeruj();
         projectsMock.zeruj();
+        connectivityStub.zeruj();
         licznik = { przygotuj: 0, wykonaj: 0, stan: 0, szczegoly: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_ustaw":

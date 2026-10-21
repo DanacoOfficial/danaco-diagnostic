@@ -22,6 +22,7 @@ export const SERVER_GROUPS = [
   { id: "utrzymanie", label: "Utrzymanie" },
   { id: "pliki", label: "Pliki" },
   { id: "bezpieczenstwo", label: "Bezpieczeństwo" },
+  { id: "connectivity", label: "Łączność" },
 ];
 
 /* Obszary serwera w kolejności wiążącej (adres #/serwer/<serwer>/<id>); `order` to kolejność w grupie menu. */
@@ -124,6 +125,10 @@ DEFINITIONS.push(
     example: { server: "$server", path: "/etc/hosts" } },
   { id: "terminal", pattern: "/serwer/:server/terminal", title: "Terminal", parent: "server", topic: "serwery", group: "utrzymanie", view: "terminal", fields: { server: "serwer" }, shortcut: "t",
     menu: { description: "Powłoka konta właściciela z samouczkiem poleceń.", order: 6, scope: "server", special: "terminal" }, key: (p) => "terminal|" + p.server, example: { server: "$server" } },
+  { id: "ssh-tunnel", pattern: "/serwer/:server/tunel", title: "Tunel SSH", parent: "server", topic: "serwery", group: "connectivity", view: "ssh-tunnel", lazyPackage: "connectivity", loader: "tunnelView",
+    fields: { server: "serwer" }, menu: { description: "WireGuard, tunele i klucze SSH.", order: 7, scope: "server" }, key: (p) => "tunnel|" + p.server, example: { server: "$server" } },
+  { id: "terminals", pattern: "/terminale", title: "Terminale", parent: "dashboard", topic: "serwery", group: "connectivity", view: "terminals", lazyPackage: "connectivity", loader: "terminalsView", shortcut: "9",
+    menu: { description: "Terminale Diagnostic, tmux i screen.", order: 8 }, key: () => "terminals", example: {} },
   { id: "sites", pattern: "/strony", title: "Strony", parent: "dashboard", topic: "witryny", view: "strony", shortcut: "y", menu: { description: "Czy strony firmy działają.", order: 1 }, key: () => "strony", example: {} },
   { id: "site", pattern: "/strony/:id", title: (p) => p.id, parent: "sites", topic: "witryny", view: "cel-strony", leaf: "h1", key: (p) => "cel-strony|" + p.id, example: { id: "danaco-group-pl" } },
   { id: "visits", pattern: "/odwiedziny", title: "Odwiedziny", parent: "dashboard", topic: "witryny", view: "odwiedziny", shortcut: "i", defaultTab: "przeglad", tabField: "podwidok",
@@ -215,6 +220,8 @@ const INTRODUCTIONS = {
   "activity-log": { h1: "Historia czynności", lead: "Co zrobiono na obu serwerach i przez kogo: naprawy, pliki, kosz, Danaco Config, drukarka, polecenia między serwerami, logowania i wydania.",
     noConnection: "Historia czynności jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
   printer: { h1: "Drukarka", lead: "Stan, kopie konfiguracji, drukowanie i ustawienia drukarki biurowej.", noConnection: "Drukarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
+  "ssh-tunnel": { h1: "Tunel SSH", lead: "Tunel WireGuard, tunele i klucze SSH." },
+  terminals: { h1: "Terminale", lead: "Terminale Diagnostic, tmux i screen." },
   visits: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   visit: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
 };
