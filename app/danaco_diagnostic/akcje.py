@@ -377,7 +377,7 @@ class Akcje:
             # że pozycja jest gotowa i dotyczy dokładnie tej akcji i tego celu. Samo polecenie podpisane niczego z kolejki nie zatwierdza.
             kolejka_id = self._kolejka_zadania(dane.get("kolejka"), akcja)
             zatwierdzil, tryb_zatwierdzenia = dane.get("zatwierdzil"), dane.get("tryb_zatwierdzenia", "single")
-            if kolejka_id is not None and (not isinstance(zatwierdzil, str) or len(zatwierdzil) > 200 or tryb_zatwierdzenia not in repair_queue.TRYBY_ZATWIERDZENIA):
+            if tryb == "wykonaj" and kolejka_id is not None and (not isinstance(zatwierdzil, str) or len(zatwierdzil) > 200 or tryb_zatwierdzenia not in repair_queue.TRYBY_ZATWIERDZENIA):
                 raise _zle_zadanie("Dane zatwierdzenia naprawy z kolejki są niepoprawne.")
             if kolejka_id is not None:
                 self._sprawdz_pozycje_do_zatwierdzenia(kolejka_id, self.ustawienia.serwer, akcja, cel)

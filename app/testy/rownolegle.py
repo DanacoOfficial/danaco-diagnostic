@@ -39,6 +39,7 @@ PROCESY_PRZEGLADARKI = {
     "test_procesy_dyski_przegladarka": 3,
     "test_danaco_config_przegladarka": 2,
     "test_repozytorium_konfiguracji_przegladarka": 2,
+    "test_repair_queue_browser": 2,
 }
 
 

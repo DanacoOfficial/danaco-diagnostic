@@ -302,6 +302,17 @@ class TestPoleceniaPodpisanegoZPozycja(PodstawaKolejkiAkcji):
         self.assertEqual(self.kod_bledu(akcje.wykonaj_podpisane, tresc, podpis, "10.77.0.2"), "zle-zadanie")
         self.assertEqual(kn.pozycja(akcje.ustawienia, p["id"])["state"], "ready")
 
+    def test_przygotowanie_polecenia_podpisanego_z_pozycja_nie_wymaga_danych_zatwierdzenia_i_niczego_nie_zmienia(self) -> None:
+        """Serwer akcji wysyła przy przygotowaniu tylko `kolejka` (zatwierdza dopiero wykonanie); odbiorca zwraca opis z pozycji i nie rusza jej stanu."""
+        akcje, _ = self.odbiorca()
+        (p,) = kn.uzgodnij(akcje.ustawienia, [propozycja(server="danaco-server")], {"service_start"}, self.teraz()).nowe
+        tresc, podpis = self.uw.podpisz({"akcja": zu.URUCHOM, "cel": CEL, "tryb": "przygotuj", "kolejka": p["id"]})
+        wynik = akcje.wykonaj_podpisane(tresc, podpis, "10.77.0.2")
+        self.assertTrue(wynik["ok"])
+        self.assertEqual(wynik["pozycja"]["id"], p["id"])
+        self.assertEqual(kn.pozycja(akcje.ustawienia, p["id"])["state"], "ready")
+        self.assertFalse([c for c in self.polecenia if c[:2] == ["systemctl", "start"]])
+
     def test_serwer_akcji_przekazuje_pozycje_poleceniem_z_danymi_zatwierdzenia(self) -> None:
         self.sasiedzi.odpowiedzi = [
             {"ok": True, "opis": "Uruchomić usługę?", "skutek": "", "ostrzezenia": [], "ryzyko": "niskie", "ryzyko_opis": "x", "odwracalne": "tak", "cofniecie": "", "szczegoly": [],

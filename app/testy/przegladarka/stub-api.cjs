@@ -27,6 +27,7 @@ const DOSTEP_PROBNY = JSON.parse(fs.readFileSync(path.join(__dirname, "dostep-pr
 const AKCJE_DOSTEPU = ["zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz"];
 const akcjeTokenow = {};
 const celeTokenow = {};
+const kolejkiTokenow = {};
 // Porządek procesów: odpowiedź trasy /api/procesy/porzadek zapisana przez test obok stanu (porzadek.json), z kształtem z kodu usługi.
 const PLIK_PORZADKU = path.join(path.dirname(process.argv[3]), "porzadek.json");
 const porzadekProbny = fs.existsSync(PLIK_PORZADKU) ? JSON.parse(fs.readFileSync(PLIK_PORZADKU, "utf8")) : null;
@@ -660,6 +661,11 @@ function przygotowanie(cialo) {
   const token = "token-" + (++numerTokenu);
   akcjeTokenow[token] = cialo && cialo.akcja;
   celeTokenow[token] = cialo && cialo.cel;
+  kolejkiTokenow[token] = cialo && cialo.queue_id;
+  if (cialo && cialo.queue_id) {
+    const opisKolejki = przygotowanieKolejki(cialo, token);
+    if (opisKolejki) return opisKolejki;
+  }
   if (cialo && cialo.akcja === "zakoncz-pozostalosci") return przygotowaniePozostalosci(cialo, token);
   if (cialo && cialo.akcja === "usun-katalog") {
     return {
@@ -689,6 +695,24 @@ function przygotowanie(cialo) {
     szczegoly: zatrzymanie
       ? [{ etykieta: "Stan", wartosc: "działa" }, { etykieta: "Zatrzymają się razem z nią", wartosc: "danaco-worker-probny.service" }, { etykieta: "Witryny kierujące do niej ruch", wartosc: "panel.example.pl" }]
       : [{ etykieta: "Stan", wartosc: "dziala" }],
+    wygasa_s: scenariusz.wygasa_s,
+  };
+}
+
+// Opis okna zatwierdzenia naprawy z kolejki w kształcie usługi (akcje._opis_z_pozycji): szczegóły planu pozycji znalezionej w sekcji `repair_queue` stanu próbnego.
+const NAZWY_RYZYKA_KOLEJKI = { niskie: "Niskie", srednie: "Średnie", wysokie: "Wysokie" };
+function przygotowanieKolejki(cialo, token) {
+  const pozycje = Object.values((stan && stan.serwery) || {}).flatMap((s) => (s.repair_queue ? [...s.repair_queue.ready, ...s.repair_queue.running, ...s.repair_queue.recent] : []));
+  const p = pozycje.find((x) => x.id === cialo.queue_id);
+  if (!p) return null;
+  const plan = p.plan;
+  const kontrole = plan.verify.map((k) => `${k.name}: ${k.expected} (po ${k.settle_s} s, do ${k.deadline_s} s)`).join("; ") || "brak";
+  const cofniecie = plan.undo ? plan.undo.description : plan.undo_reason;
+  return {
+    ok: true, token, opis: `Zatwierdzić naprawę „${p.name}”?`, skutek: plan.command, ostrzezenia: [plan.command], ryzyko: plan.risk,
+    ryzyko_opis: `${NAZWY_RYZYKA_KOLEJKI[plan.risk]} ryzyko — ${plan.risk_reason}`, odwracalne: plan.undo ? "tak" : "nie", cofniecie,
+    szczegoly: [{ etykieta: "Problem", wartosc: p.problem }, { etykieta: "Naprawa", wartosc: p.name }, { etykieta: "Polecenie", wartosc: plan.command }, { etykieta: "Kontrola skutku", wartosc: kontrole },
+      { etykieta: "Cofnięcie", wartosc: cofniecie }],
     wygasa_s: scenariusz.wygasa_s,
   };
 }
@@ -745,11 +769,18 @@ function historiaNapraw(zapytanie) {
   const p = new URLSearchParams(zapytanie || "");
   const rodzaj = (w) => (w.wynik === "ok" || w.wynik === "czesciowo" ? w.wynik : "nieudane");
   const zrodlowe = scenariusz.dziennik === "pusty" ? [] : wpisyDziennika().map((w, i) => (scenariusz.dziennik === "drugi-serwer" || (scenariusz.dziennik === "oba" && i === 0) ? Object.assign({}, w, { serwer: "danaco-server" }) : w));
-  const wszystkie = zrodlowe.filter((w) => w.zdarzenie === "wykonanie" || (w.zdarzenie === "haslo" && w.wynik !== "ok"));
+  const idKolejki = "rep-20261021060000-aaaaaaaa";
+  const zKolejki = scenariusz.dziennikKolejka ? [{
+    czas: new Date(POCZATEK_DZIENNIKA - 2 * 60000).toISOString().replace(/\.\d+Z$/, "Z"), akcja: "restart-uslugi", serwer: "danaco-nexus", cel: { jednostka: "danaco-zapis-kontrola.service" },
+    zrodlo: "przeglądarka", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Usługa działa ponownie.", kolejka: idKolejki,
+    przebieg: { kolejka: idKolejki, podsumowanie: { poziom: "ok", tekst: "Potwierdzona", opis: null } },
+  }] : [];
+  const wszystkie = [...zKolejki, ...zrodlowe].filter((w) => w.zdarzenie === "wykonanie" || (w.zdarzenie === "haslo" && w.wynik !== "ok"));
   const naprawy = wszystkie.filter((w) => !p.get("serwer") || !w.serwer || w.serwer === p.get("serwer"));
   const akcje = {};
   for (const w of naprawy) akcje[w.akcja] = (akcje[w.akcja] || 0) + 1;
-  const wybrane = naprawy.filter((w) => (!p.get("akcja") || w.akcja === p.get("akcja")) && (!p.get("wynik") || rodzaj(w) === p.get("wynik")));
+  const wybrane = naprawy.filter((w) => (!p.get("akcja") || w.akcja === p.get("akcja")) && (!p.get("wynik") || rodzaj(w) === p.get("wynik"))
+    && (!p.get("kolejka") || (p.get("kolejka") === "1") === Boolean(w.kolejka)));
   const limit = Number(p.get("limit") || 300);
   return { ok: true, wpisy: wybrane.slice(0, limit), wiecej: wybrane.length > limit, akcje, serwery: [...new Set(wszystkie.map((w) => w.serwer))].sort(), niepelna: false };
 }
@@ -1229,6 +1260,7 @@ http.createServer((zadanie, wynik) => {
         return odpowiedz(zadanie, wynik, 409, { ok: false, kod: scenariusz.przygotuj, komunikat: `Komunikat usługi dla kodu ${scenariusz.przygotuj}.` });
       case "/api/akcje/wykonaj":
         licznik.ostatnieWykonanie = { haslo: !!(cialo && cialo.haslo), autoryzacja: zadanie.headers.authorization || null };
+        licznik.wykonania = (licznik.wykonania || []).concat([{ akcja: akcjeTokenow[cialo.token] || null, cel: celeTokenow[cialo.token] || null, kolejka: kolejkiTokenow[cialo.token] || null, tryb: cialo.tryb || null }]);
         return wykonanie(zadanie, wynik, cialo);
       case "/api/sesja/zaloguj":
         licznik.zaloguj += 1;
