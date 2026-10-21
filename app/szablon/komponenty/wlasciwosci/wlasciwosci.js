@@ -9,7 +9,6 @@ import {
   nowyStanUprawnien,
   przyciskUpr,
   pytanieOZamknieciuUpr,
-  stopkaUpr,
   upr,
   ustawUprawnienia,
   widokEdycjiUpr,
@@ -21,8 +20,6 @@ import {
    Właściwości pliku (fakty, rozmiar, suma SHA-256, historia) pokazuje panel szczegółów eksploratora (`wlasciwosci-panel.js`, pakiet „files”); tu zostaje okno,
    w którym działa edytor uprawnień (`uprawnienia.js`), schowek i pomocnicze elementy okien plików. */
 const oknoWlasciwosci = id("okno-wlasciwosci");
-
-const CZAS_KOMUNIKATU_KOPII_MS = 2500;
 
 export let wl = null;
 

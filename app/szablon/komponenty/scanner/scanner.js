@@ -1,4 +1,3 @@
-import { app } from "../../wspolne/stale.js";
 import { bajty, dataGodzina, ilosc, liczba } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { IKONY_POZIOMU } from "../../wspolne/oceny.js";

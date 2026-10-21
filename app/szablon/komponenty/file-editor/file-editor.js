@@ -30,7 +30,6 @@ import {
 
 /* ---------- Edytor plików w pakiecie na żądanie: szkielet strony (akcja główna „Zapisz”, „Więcej ▾”, karty otwartych plików na `page-tabs`), zapis w oknie `confirm`
    z różnicami, ryzykiem i sumą, wykrycie zmiany pliku na dysku, formatowanie JSON i YAML. Edytor kodu (CodeMirror) i szkic niezapisanych zmian zostają w programie głównym. ---------- */
-const PAKIET_EDYTORA = "file-editor";
 const EP = { klucz: null, pobieranieStanu: null, timer: null, timerKlucz: null, sprawdzanie: false, przywracanie: false, zapis: null, haslo: "", fokusHasla: false };
 const FILE_EDITOR_CONFIRM_ID = "okno-potwierdzenia";
 const FILE_EDITOR_SAVE_LABELS = { save: "Zapisz", create: "Utwórz plik", saveWithoutCopy: "Zapisz bez kopii", compareAndSave: "Porównaj i zapisz" };
