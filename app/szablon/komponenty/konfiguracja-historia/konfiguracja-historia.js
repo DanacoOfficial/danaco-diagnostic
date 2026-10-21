@@ -143,7 +143,7 @@ function historyView(server, path, scope) {
           if (isFile) more.push({ id: "hist-content", label: CONFIG_REPO_LABELS.fileVersion, href: adresKonfiguracji(server, scopePath, { karta: "tresc", rewizja: wpis.rewizja }) });
           more.push({ id: "hist-revert", label: CONFIG_REPO_LABELS.revert + "…", onclick: () => revertChange(server, wpis, scopePath, false, resultKey) });
           more.push({ id: "hist-revert-deploy", label: CONFIG_REPO_LABELS.revertAndDeploy + "…", danger: true, onclick: () => revertChange(server, wpis, scopePath, true, resultKey) });
-          return isFile ? { main: { label: CONFIG_REPO_LABELS.showDiff, href: adresKonfiguracji(server, scopePath, { karta: "roznice", rewizja: wpis.rewizja }), attrs: { "data-akcja": "hist-diff" } }, more } : { more };
+          return isFile ? { main: { label: CONFIG_REPO_LABELS.showDiff, icon: "strzalka", href: adresKonfiguracji(server, scopePath, { karta: "roznice", rewizja: wpis.rewizja }), attrs: { "data-akcja": "hist-diff" } }, more } : { more };
         },
         expand: {
           what: isFile ? "różnice zatwierdzenia" : "pliki zatwierdzenia", height: 160,

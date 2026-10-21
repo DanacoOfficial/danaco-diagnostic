@@ -182,8 +182,8 @@ export function widokWdrozen(serwer, stan, options) {
       const more = [];
       if (hasTests && catalog.wdrozenie) more.push({ id: "deploy-tests", label: CONFIG_REPO_LABELS.runTests + "…", disabled: busy, reason: "Narzędzie już pracuje.", onclick: () => testCatalogs(serwer, [catalog], deployState(serwer, row.id).picked) });
       if (catalog.wdrozenie) more.push({ id: "deploy-run", label: CONFIG_REPO_LABELS.deploy + "…", danger: true, disabled: busy, reason: "Narzędzie już pracuje.", onclick: () => deployCatalog(serwer, catalog, stan) });
-      if (catalog.wdrozenie) return { main: { label: CONFIG_REPO_LABELS.checkPlan, attrs: { "data-akcja": "deploy-plan", "data-katalog": row.id, "aria-disabled": busy ? "true" : null }, onclick: () => { if (!busy) runPlan(serwer, catalog, stan); } }, more };
-      if (hasTests) return { main: { label: CONFIG_REPO_LABELS.runTests + "…", attrs: { "data-akcja": "deploy-tests", "data-katalog": row.id, "aria-disabled": busy ? "true" : null }, onclick: () => { if (!busy) testCatalogs(serwer, [catalog], deployState(serwer, row.id).picked); } } };
+      if (catalog.wdrozenie) return { main: { label: CONFIG_REPO_LABELS.checkPlan, icon: "odswiez", attrs: { "data-akcja": "deploy-plan", "data-katalog": row.id, "aria-disabled": busy ? "true" : null }, onclick: () => { if (!busy) runPlan(serwer, catalog, stan); } }, more };
+      if (hasTests) return { main: { label: CONFIG_REPO_LABELS.runTests + "…", icon: "strzalka", attrs: { "data-akcja": "deploy-tests", "data-katalog": row.id, "aria-disabled": busy ? "true" : null }, onclick: () => { if (!busy) testCatalogs(serwer, [catalog], deployState(serwer, row.id).picked); } } };
       return {};
     },
     bulk: (chosen) => [

@@ -119,7 +119,7 @@ function changedSection(server, stan) {
           { id: "kind", label: "Rodzaj", priority: 1, sortable: true, value: (row) => opisRodzajuZmiany(row.z.rodzaj).tekst, render: (row) => plakietka(opisRodzajuZmiany(row.z.rodzaj).poziom, opisRodzajuZmiany(row.z.rodzaj).tekst, row.z.w_indeksie ? "Zmiana jest już w indeksie gita." : null) },
           { id: "index", label: "Indeks", priority: 3, value: (row) => (row.z.w_indeksie ? "W indeksie" : "—") },
         ],
-        actions: (row) => (row.z.rodzaj === "usuniety" ? {} : { main: { label: CONFIG_REPO_LABELS.showDiff, href: adresKonfiguracji(server, row.z.sciezka, { karta: "roznice" }), attrs: { "data-akcja": "change-diff" } }, more: [{ id: "change-edit", label: CONFIG_REPO_LABELS.edit, href: adresKonfiguracji(server, row.z.sciezka, { karta: "edycja" }) }] }),
+        actions: (row) => (row.z.rodzaj === "usuniety" ? {} : { main: { label: CONFIG_REPO_LABELS.showDiff, icon: "strzalka", href: adresKonfiguracji(server, row.z.sciezka, { karta: "roznice" }), attrs: { "data-akcja": "change-diff" } }, more: [{ id: "change-edit", label: CONFIG_REPO_LABELS.edit, href: adresKonfiguracji(server, row.z.sciezka, { karta: "edycja" }) }] }),
         expand: { what: "różnice pliku", height: 160, load: (row) => loadWorkingDiff(server, row.z.sciezka), render: (row, diff) => workingDiffDetail(row.z.sciezka, diff) },
       }),
     }),
