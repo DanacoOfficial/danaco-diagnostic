@@ -54,8 +54,18 @@ async function tylkoDoOdczytu(strona) {
   if (await awaryjny(strona)) return (await strona.locator("#edytor-pliku").getAttribute("readonly")) !== null;
   return (await strona.locator(".cm-content").getAttribute("contenteditable")) === "false";
 }
+// Zapis pliku jest czynnością z potwierdzeniem: skrót Ctrl+S i przycisk „Zapisz” otwierają podgląd zmian, a plik trafia na serwer dopiero po „Zapisz plik”
+// albo „Utwórz plik” (plik poza /etc bez hasła). Wersja bez okna potwierdzenia zapisuje od razu, więc brak okna nie jest błędem.
+// Zapis nadpisujący istniejący plik w /tmp (serwer nie ma tam kosza) wymaga zaznaczenia „Zapisz bez kopii poprzedniej wersji”.
+// Zapis pliku to okno confirm (#okno-potwierdzenia): zgoda na brak kopii w koszu to osobny, czerwony przycisk „Zapisz bez kopii” (ten sam data-akcja="confirm").
+async function potwierdzZapis(strona) {
+  const okno = strona.locator("#okno-potwierdzenia[open]");
+  if (!(await okno.waitFor({ timeout: 10000 }).then(() => true, () => false))) return;
+  await strona.locator('#okno-potwierdzenia [data-akcja="confirm"]').click();
+}
 async function zapiszKlawiszem(strona) {
   await strona.keyboard.press("Control+s");
+  await potwierdzZapis(strona);
 }
 
 /* Eksplorator na wspólnych klockach (c4): lista to data-table (wiersz po nazwie wpisu, działania w menu „⋯”), akcje strony w szkielecie („Więcej ▾”),
@@ -100,7 +110,7 @@ async function eksplorator(strona, serwer) {
   wynik(serwer + ": treść po ponownym odczycie się zgadza", (await trescEdytora(strona)) === "pierwsza linia\nzażółć gęślą jaźń\n");
   await wpisz(strona, "druga wersja\n");
   await strona.locator('.naglowek-strony-akcje [data-akcja="save-file"]').click();
-  await potwierdzOkno(strona);
+  await potwierdzZapis(strona);
   await czekajNaTekst(strona, /Zapisano/);
   await zMenuStrony(strona, "to-directory");
   await czekajNaListe(strona);
@@ -219,7 +229,6 @@ async function kosz(strona, serwer) {
     await czekajNaEdytor(strona);
     await wpisz(strona, "zawartość próbna kosza\n");
     await zapiszKlawiszem(strona);
-    await potwierdzOkno(strona);
     await czekajNaTekst(strona, /Zapisano/);
     await wKatalogu(strona, serwer, rodzic);
     await doKosza(strona, nazwa);
