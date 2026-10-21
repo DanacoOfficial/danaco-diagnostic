@@ -185,6 +185,7 @@ od razu (`serve_forever(poll_interval=0.02)`), zamiast czekać domyślne 0,5 s p
 | `test_zapora.py` | testy: zapora | danaco-official | tak |
 | `test_zarzadzanie_poczta.py` | testy: zarzadzanie poczta | danaco-official | tak |
 | `test_zarzadzanie_uslugami.py` | testy: zarzadzanie uslugami | danaco-official | tak |
+| `test_printer_config.py` | testy: edytor konfiguracji drukarki i zmiana hasła administratora (mock klienta EWS) | danaco-official | tak |
 
 ## Sprzątanie
 Testy piszą wyłącznie do katalogów tymczasowych (`tempfile`), usuwanych po zakończeniu testu; procesy próbne są

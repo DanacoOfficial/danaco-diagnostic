@@ -135,8 +135,9 @@ w `README.md` katalogu diagnostyki.
 | `printer_ews.py` | klient EWS drukarki HP: logowanie administratora (CSRF, ciasteczko, jedna sesja naraz), odczyt i zapis formularzy, zmiana hasła, wylogowanie, klasy błędów `Printer*` | danaco-official | tak |
 | `printer_ipp.py` | klient IPP drukarki (RFC 8010/8011): Get-Printer-Attributes, Validate-Job, Print-Job, Get-Job-Attributes z nagłówkiem Host drukarki | danaco-official | tak |
 | `printer_status.py` | monitor drukarki (wątek, IPP co 60 s): stan, materiały, podajniki, alarmy D5 w `data/kontrole/printer.json`, historia `data/printer/status-history.jsonl` | danaco-official | tak |
-| `printer_routes.py` | trasy `/api/printer/*` (jeden wpis w `serwer.py`): stan, historia, lista kopii i kroki odtworzenia komputera, zalążki 501 części druku i konfiguracji | danaco-official | tak |
-| `printer_print.py`, `printer_config.py` | zalążki części 4 (druk) i 6 (konfiguracja i hasło) z sygnaturami kontraktu; odpowiadają `not_implemented` | danaco-official | tak |
+| `printer_routes.py` | trasy `/api/printer/*` (jeden wpis w `serwer.py`): stan, historia, lista kopii i kroki odtworzenia komputera, zalążki 501 części druku | danaco-official | tak |
+| `printer_print.py` | zalążek części 4 (druk) z sygnaturami kontraktu; odpowiada `not_implemented` | danaco-official | tak |
+| `printer_config.py` | edytor konfiguracji drukarki HP (grupy stron EWS, odczyt i zapis formularzy z weryfikacją, historia `data/printer/config-history.jsonl` i cofanie, strony zablokowane) oraz zmiana hasła administratora EWS z weryfikacją logowania i zapisem atomowym pliku hasła | danaco-official | tak |
 | `dostep.py` | dostęp do serwera: klucze SSH, ustawienia sshd, tunel danaco-vrack i sesje Claude względem zapamiętanego wzorca (`wzorzec-dostepu.json`), przywracanie różnic | danaco-official | tak |
 | `dostep_tunel.py` | tunel danaco-vrack (WireGuard w systemd-networkd): stan połączeń z drugim serwerem i komputerem właściciela, ponowne uruchomienie | danaco-official | tak |
 | `klucze_ssh.py` | pliki `authorized_keys` i drop-iny sshd: rozbiór wierszy, odciski (bez treści kluczy), różnica ze wzorcem, atomowy zapis | danaco-official | tak |
