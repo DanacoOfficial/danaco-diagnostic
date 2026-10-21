@@ -179,7 +179,7 @@ Tabela poniżej to rejestr tras w kolejności menu; litera po „g” to skrót 
 | Zakładka (`g`+cyfra) | Grupy i strony w menu (adres) |
 |---|---|
 | Pulpit (`g 1`) | Pulpit `#/` (`g p`) |
-| Serwery (`g 2`) | wybór serwera (kafelki). **Sprzęt:** Procesor, Pamięć, Dyski (`g d`), Sieć, Ostatnia godzina · **System:** Usługi (`g u`), Procesy (`g r`), Zadania, Kontenery, Maszyny wirtualne, Automatyzacje, Aktualizacje, Danaco Too · **Łączność:** Połączenia, Tunel SSH, Terminal (`g t`), Terminale `#/terminale` · **Bezpieczeństwo:** Dostęp, Konta, Zapora, Uwierzytelnienia, Historia logowań — adresy `#/serwer/<serwer>/<obszar>` |
+| Serwery (`g 2`) | wybór serwera (kafelki). **Sprzęt:** Procesor, Pamięć, Dyski (`g d`), Sieć, Ostatnia godzina · **System:** Usługi (`g u`), Procesy (`g r`), Zadania, Kontenery, Maszyny wirtualne, Automatyzacje, Aktualizacje, Danaco Too · **Łączność:** Połączenia, Tunel SSH, Terminal (`g t`), Przeglądarka `#/przegladarka` (`g v`), Terminale `#/terminale` · **Bezpieczeństwo:** Dostęp, Konta, Zapora, Uwierzytelnienia, Historia logowań — adresy `#/serwer/<serwer>/<obszar>` |
 | Utrzymanie (`g 3`) | Alarmy (`g a`), Naprawy (`g n`; jedna pozycja: Centrum napraw z linkiem do historii — adres `…/naprawy` zostaje), Historia czynności `#/historia-czynnosci` (`g c`), Dzienniki, Kopie zapasowe, Przywracanie `#/przywracanie` |
 | Pliki (`g 4`) | Eksplorator (`g l`), Kosz, Repozytorium plików `#/pliki-wspolne`; edytor `…/edycja/<ścieżka>` otwiera się z Eksploratora |
 | Witryny (`g 5`) | Strony `#/strony`, Platformy `#/platformy`, Usługi firmy `#/uslugi-firmy`, Witryny Caddy (`…/witryny` wybranego serwera) |
@@ -189,8 +189,8 @@ Tabela poniżej to rejestr tras w kolejności menu; litera po „g” to skrót 
 | Konfiguracja (`g 9`) | Danaco Config `#/danaco-config`, Dostępy, Repozytorium konfiguracji (wybranego serwera) |
 | Ustawienia (`g 0`) | Profil (`g f`), Asystent (okno ustawień asystenta), Wydania (`g w`), Dodaj serwer, Pomoc (`g h`) |
 
-Pozostałe strony otwiera paleta `Ctrl+K` albo lista w oknie `?` (z rejestru tras). Strony do zbudowania (nie ma ich jeszcze, więc nie ma pozycji w menu): Przeglądarka (`g v`, Serwery/Łączność), Chmura (Pliki), Sprzedaż (Statystyka).
-Układ pełnej mapy to `MENU_LAYOUT` w rejestrze (kolumny różnią się najwyżej o 2 pozycje; po dobudowaniu stron przeliczono 21.10.2026, po kolejnych stronach przeliczyć).
+Pozostałe strony otwiera paleta `Ctrl+K` albo lista w oknie `?` (z rejestru tras). Strony do zbudowania (nie ma ich jeszcze, więc nie ma pozycji w menu): Chmura (Pliki), Sprzedaż (Statystyka).
+Układ pełnej mapy to `MENU_LAYOUT` w rejestrze (kolumny różnią się najwyżej o 3 pozycje — grupy Serwerów dają kolumny 10 i 13; przeliczono 21.10.2026, po kolejnych stronach przeliczyć).
 
 Parametry widoku po `?` (rozbiór w `parametryAdresu`, budowa w `zParametrami`; nieznane nazwy i niepoprawne wartości są pomijane, a adres z
 parametrem wraca przyciskiem „wstecz”; nowy stan widoku trafia do adresu wyłącznie po „?”, istniejące adresy ścieżkowe są niezmienne;

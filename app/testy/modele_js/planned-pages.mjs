@@ -2,7 +2,6 @@
 // Gdy strona powstaje, dostaje trasę z `menu` o tym samym temacie, grupie i kolejności, a wpis stąd znika (lista w specyfikacji nawigacji, rozdz. 2a).
 export const PLANNED_PAGES = [
   // Zbudowane i scalone (mają trasy w rejestrze): Tunel SSH, Historia logowań, Historia czynności, Edytor, Repozytorium plików, Platformy, Usługi, Skaner, Projekty, Repozytoria, Git.
-  { label: "Przeglądarka", topic: "serwery", group: "connectivity", order: 4, shortcut: "v", description: "Podgląd produkcji i stagingu." },
   { label: "Chmura", topic: "files", group: null, order: 5, description: "Pliki w chmurze: przeglądanie i synchronizacja." },
   { label: "Sprzedaż", topic: "statistics", group: null, order: 4, description: "Zamówienia i przychody." },
 ];

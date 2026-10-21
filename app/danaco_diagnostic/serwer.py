@@ -23,7 +23,7 @@ from . import WERSJA_KONTRAKTU, wersja_programu
 from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
-from . import connectivity_routes
+from . import connectivity_routes, preview_browser_routes
 from . import activity_log, archiwum_zip, asystent, backup_restore, config_accounts, costs, danaco_too, dostepy_akcje, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, platforms_routes, printer_routes, projects_routes, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
@@ -1915,6 +1915,7 @@ class Obsluga(BaseHTTPRequestHandler):
             **projects_routes.trasy(self),  # Projekty i Repozytoria: odczyty projektów obu serwerów, repozytoriów GitHub i lokalnych klonów
             **connectivity_routes.trasy(self),  # Tunel SSH i Terminale: odczyty łączności (tylko odczyt)
             **platforms_routes.trasy(self),  # Platformy: lista, szczegóły platformy i usługi firmy (tylko odczyt)
+            **preview_browser_routes.routes(self),  # Przeglądarka: cele podglądu, bilet, sonda i zrzut (ramka: trasa z końcówką w ścieżce)
             ("POST", "/api/danaco-config/podglad"): self._config_podglad,
             ("POST", "/api/danaco-config/podglad-zasobu"): self._config_podglad_zasobu,
             ("POST", "/api/terminal/otworz"): self._terminal_otworz,
@@ -1952,7 +1953,7 @@ class Obsluga(BaseHTTPRequestHandler):
             self._blad("zrodlo-niedozwolone", "To polecenie można wysłać tylko z drugiego serwera.", cors=False)
             return
         trasy = self._trasy()
-        obsluga = trasy.get((self.command, sciezka)) or printer_routes.trasa_prefiksowa(self, self.command, sciezka)
+        obsluga = trasy.get((self.command, sciezka)) or printer_routes.trasa_prefiksowa(self, self.command, sciezka) or preview_browser_routes.prefix_route(self, self.command, sciezka)
         if obsluga is None:
             if any(s == sciezka for _, s in trasy):
                 self._blad("zla-metoda", "Ta ścieżka nie obsługuje tej metody.")
