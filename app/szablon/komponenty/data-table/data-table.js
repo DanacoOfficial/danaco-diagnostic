@@ -11,7 +11,7 @@ import { actionMenu } from "../action-menu/action-menu.js";
 
 /* ---------- Tabela danych: kolumny z priorytetem, karty na wąskim ekranie, sortowanie, zaznaczanie, wiersz rozwijany, kolumna „Działania” ----------
    `dataTable(options)`; opcje: key, label (nazwa dla czytnika), columns ([{ id, label, priority 1–4, sortable, value, render, main, numeric }]), rows ([{ id, … }]), defaultSort („kolumna” albo „-kolumna”),
-   rowLabel (wiersz → nazwa dla czytnika), select (kolumna pól wyboru), bulk (zaznaczone wiersze → przyciski paska zbiorczego), actions (wiersz → { main: { label, icon, onclick | href }, more: [pozycje menu] }),
+   rowLabel (wiersz → nazwa dla czytnika), select (kolumna pól wyboru), bulk (zaznaczone wiersze → przyciski paska zbiorczego), actions (wiersz → { main: { label, icon, onclick | href, attrs }, more: [pozycje menu] }),
    rowState (wiersz → „busy” | „error” | null), expand ({ what, height, load (wiersz → obietnica danych), render (wiersz, dane → węzły) }), emptyText.
    Stan w adresie: `?sort=` (z „-” malejąco) i `?row=` (rozwinięty wiersz). Wiersz rozwija Enter na przycisku albo →, zwija ←; ↑ ↓ j k Home End przechodzą między wierszami, `x` zaznacza.
    Szczegół ładuje się przy pierwszym rozwinięciu (stany: wczytywanie, błąd z „Spróbuj ponownie”, dane). Kolumny p3 i p4 znikają na węższych ekranach (zapytania kontenera), poniżej 560 px wiersz jest kartą. */
@@ -90,7 +90,7 @@ function tableRow(options, row, expanded, selected, rowLabel) {
     const main = actions.main;
     cells.push(h("td", { klasa: "data-table-cell-actions", "data-etykieta": "Działania", klucz: "dzialania" },
       h("div", { klasa: "data-table-actions" },
-        main ? h(main.href ? "a" : "button", Object.assign({ klasa: "przycisk przycisk-obrys przycisk-maly data-table-action", "data-akcja": "table-action", etykieta: main.label + ": " + rowLabel, opis: main.opis || null, klucz: "glowna" },
+        main ? h(main.href ? "a" : "button", Object.assign({ klasa: "przycisk przycisk-obrys przycisk-maly data-table-action", "data-akcja": "table-action", etykieta: main.label + ": " + rowLabel, opis: main.opis || null, klucz: "glowna" }, main.attrs || {},
           main.href ? { href: main.href } : { type: "button", onclick: () => main.onclick(row) }), main.icon ? ikona(main.icon) : null, h("span", { klasa: "data-table-action-label" }, main.label)) : null,
         actions.more && actions.more.length ? actionMenu({ label: LABELS.more + ": " + rowLabel, items: actions.more, key: "wiersz-" + options.key + "-" + row.id, compact: true }) : null)));
   }

@@ -11,6 +11,7 @@ import { factList } from "../fact-list/fact-list.js";
 import { tileGroup } from "../tile-group/tile-group.js";
 import { dataTable } from "../data-table/data-table.js";
 import { filterList } from "../filter-list/filter-list.js";
+import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { ensureForm } from "../../wspolne/form-model.js";
@@ -309,7 +310,31 @@ function exampleCardList() {
     h("p", { klasa: "view-examples-note", klucz: "lista|wynik", "data-demo": "list-log" }, exampleListLog[0] || "Żadnej akcji nie wykonano."))];
 }
 
-const EXAMPLE_CARDS = { zasob: exampleCardResource, potwierdzenie: exampleCardConfirm, formularz: exampleCardForm, sekcja: exampleCardSection, fakty: exampleCardFacts, kafelki: exampleCardTiles, karty: exampleCardTabs, tabela: exampleCardTable, lista: exampleCardList };
+/* ----- Karta „Panel szczegółów” (detail-panel + data-table + confirm) ----- */
+function examplePanelAction(verb, row, danger) {
+  confirmAction({ verb, title: verb + ": " + row.name + "?", target: row.name, danger, risk: { level: danger ? "wysokie" : "niskie", reason: "Usługa " + row.name + "." }, reversible: { value: danger ? "yes" : "yes" } })
+    .then((ok) => { if (ok) powiadom(verb + ": " + row.name, "ok"); });
+}
+
+function exampleCardPanel() {
+  const main = dataTable({
+    key: "panel-przyklad", label: "Usługi", rows: EXAMPLE_SERVICE_ROWS, rowLabel: (row) => row.name,
+    columns: [{ id: "name", label: "Usługa", priority: 1, main: true, value: (row) => row.name }, { id: "state", label: "Stan", priority: 1, value: (row) => row.stateText, render: (row) => plakietka(row.state, row.stateText) }],
+    actions: (row) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
+  });
+  const panel = detailPanel({
+    key: "przyklad", items: EXAMPLE_SERVICE_ROWS, getId: (row) => row.id,
+    render: (row) => ({
+      title: row.name, kicker: "Usługa", pageHref: "#/serwer/danaco-nexus/uslugi/" + encodeURIComponent(row.name),
+      actions: [{ id: "panel-restart", label: "Uruchom ponownie…", onclick: () => examplePanelAction("Uruchom ponownie", row, false) }, { id: "panel-stop", label: "Zatrzymaj…", danger: true, onclick: () => examplePanelAction("Zatrzymaj", row, true) }],
+      facts: [{ id: "state", label: "Stan", value: row.since, state: { level: row.state, text: row.stateText } }, { id: "memory", label: "Pamięć", value: row.memory === null ? null : row.memory + " MiB" }, { id: "user", label: "Użytkownik", value: row.user, mono: true, copy: true }],
+      related: [{ label: "Dziennik usługi", href: "#/serwer/danaco-nexus/dzienniki?jednostka=" + encodeURIComponent(row.name) }, { label: "Procesy usługi", href: "#/serwer/danaco-nexus/procesy" }],
+    }),
+  });
+  return [section({ key: "panel-uzycie", title: "Usługi", subtitle: "„Szczegóły” otwiera panel obok listy (?panel=); Esc zamyka go, a fokus wraca na przycisk. Od 1200 px panel ma 480 px, poniżej 820 px zajmuje cały ekran." }, detailLayout(main, panel))];
+}
+
+const EXAMPLE_CARDS = { zasob: exampleCardResource, potwierdzenie: exampleCardConfirm, formularz: exampleCardForm, sekcja: exampleCardSection, fakty: exampleCardFacts, kafelki: exampleCardTiles, karty: exampleCardTabs, tabela: exampleCardTable, lista: exampleCardList, panel: exampleCardPanel };
 
 export function viewExamplesView(t) {
   const card = t.karta && EXAMPLE_CARDS[t.karta] ? t.karta : "zasob";

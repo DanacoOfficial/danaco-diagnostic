@@ -500,6 +500,71 @@ async function scenariuszListy(przegladarka) {
   await telefon.kontekst.close();
 }
 
+/* ---------- B9: panel szczegółów ---------- */
+const panelEl = (strona) => strona.locator("[data-detail-panel]");
+const otwieracz = (strona, id) => strona.locator(`[data-panel-opener="${id}"]`);
+const fokusPanelu = (strona) => strona.evaluate(() => { const el = document.activeElement; return el ? (el.className || el.tagName) + "|" + (el.getAttribute("data-panel-opener") || "") : ""; });
+
+async function scenariuszPanelu(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "panel");
+  wynik("panel: bez ?panel= nie ma panelu", (await panelEl(strona).count()) === 0);
+  await otwieracz(strona, "danaco-caddy").click();
+  await panelEl(strona).waitFor({ timeout: 3000 });
+  const szerokosc = (await panelEl(strona).boundingBox()).width;
+  wynik("panel: „Szczegóły” otwiera panel o szerokości 480 px obok listy i zapisuje ?panel= w adresie", Math.abs(szerokosc - 480) <= 1 && /panel=danaco-caddy/.test(await strona.evaluate(() => location.hash)) && (await panelEl(strona).getAttribute("data-panel-id")) === "danaco-caddy", String(szerokosc));
+  wynik("panel: panel stoi obok listy, a nie nad nią (lista zachowuje swoją kolumnę)", await strona.evaluate(() => { const p = document.querySelector("[data-detail-panel]").getBoundingClientRect(); const t = document.querySelector('[data-table="panel-przyklad"]').getBoundingClientRect(); return t.right <= p.left + 1; }));
+  wynik("panel: fokus trafia na nagłówek panelu", /detail-panel-title/.test(await fokusPanelu(strona)), await fokusPanelu(strona));
+  const sekcje = await strona.locator("[data-detail-panel] .detail-panel-section-title").allInnerTexts();
+  wynik("panel: sekcje „Co możesz zrobić”, „Fakty”, „Powiązane” i „Otwórz jako stronę”", sekcje.join("|").toLowerCase() === "co możesz zrobić|fakty|powiązane" && /otwórz jako stronę/i.test(await tekst(strona.locator('[data-akcja="panel-page"]'))) && /uslugi\/danaco-caddy\.service$/.test(await strona.locator('[data-akcja="panel-page"]').getAttribute("href")), sekcje.join("|"));
+  await strona.keyboard.press("Escape");
+  await panelEl(strona).waitFor({ state: "detached", timeout: 3000 });
+  wynik("panel: Esc zamyka panel, usuwa ?panel= i oddaje fokus przyciskowi „Szczegóły”", !/panel=/.test(await strona.evaluate(() => location.hash)) && (await otwieracz(strona, "danaco-caddy").evaluate((el) => document.activeElement === el)));
+  await otwieracz(strona, "nexus-api").click();
+  await panelEl(strona).waitFor({ timeout: 3000 });
+  await strona.locator('[data-akcja="panel-restart"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  await strona.keyboard.press("Escape");
+  await czekajZamkniete(strona);
+  wynik("panel: Esc w oknie potwierdzenia zamyka tylko okno, panel zostaje", (await panelEl(strona).count()) === 1 && (await panelEl(strona).getAttribute("data-panel-id")) === "nexus-api");
+  await strona.locator('[data-akcja="panel-stop"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  wynik("panel: niszcząca akcja panelu przechodzi przez okno z ryzykiem", /Zatrzymaj: nexus-api\.service\?/.test(await tekst(okno(strona))) && (await okno(strona).locator('[data-akcja="confirm"].przycisk-niebezpieczny').count()) === 1);
+  await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
+  await czekajZamkniete(strona);
+  await dostepnosc(strona, "panel (1366 px)");
+  await strona.locator('[data-akcja="panel-close"]').click();
+  await panelEl(strona).waitFor({ state: "detached", timeout: 3000 });
+  wynik("panel: przycisk „Zamknij” też zamyka panel", true);
+  await strona.goto(P.plik("zywa.html", "#/wzorce/panel?panel=danaco-mail"));
+  await panelEl(strona).waitFor({ timeout: 15000 });
+  wynik("panel: wejście z adresu z ?panel= otwiera panel wskazanej pozycji", (await panelEl(strona).getAttribute("data-panel-id")) === "danaco-mail");
+  await strona.goto(P.plik("zywa.html", "#/wzorce/panel?panel=nie-ma-takiej"));
+  await panelEl(strona).waitFor({ timeout: 15000 });
+  wynik("panel: pozycja, której już nie ma, daje „Tej pozycji już nie ma.” i „Zamknij”", (await panelEl(strona).getAttribute("data-stan-panelu")) === "gone" && /Tej pozycji już nie ma\./.test(await tekst(panelEl(strona))) && (await strona.locator('[data-akcja="panel-close-gone"]').count()) === 1);
+  await dostepnosc(strona, "panel: pozycji nie ma (1366 px)");
+  wynik("panel: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  const sredni = await otworzKarte(przegladarka, "panel", { szerokosc: 1000, wysokosc: 800 });
+  await otwieracz(sredni.strona, "danaco-lex").click();
+  await panelEl(sredni.strona).waitFor({ timeout: 3000 });
+  const nakladka = await panelEl(sredni.strona).evaluate((el) => ({ pozycja: getComputedStyle(el).position, szerokosc: Math.round(el.getBoundingClientRect().width) }));
+  wynik("panel (1000 px): nakładka po prawej o szerokości 480 px", nakladka.pozycja === "fixed" && nakladka.szerokosc === 480, JSON.stringify(nakladka));
+  await sredni.kontekst.close();
+  const telefon = await otworzKarte(przegladarka, "panel", { szerokosc: 400, wysokosc: 800 });
+  await otwieracz(telefon.strona, "danaco-lex").click();
+  await panelEl(telefon.strona).waitFor({ timeout: 3000 });
+  const ekran = await panelEl(telefon.strona).evaluate((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: Math.round(r.width), h: Math.round(r.height), rola: el.getAttribute("role"), modal: el.getAttribute("aria-modal") }; });
+  wynik("panel (400 px): pełny ekran z rolą dialog", ekran.x === 0 && ekran.y === 0 && ekran.w === 400 && ekran.h === 800 && ekran.rola === "dialog" && ekran.modal === "true", JSON.stringify(ekran));
+  for (let i = 0; i < 12; i += 1) await telefon.strona.keyboard.press("Tab");
+  wynik("panel (400 px): Tab nie wychodzi poza panel (pułapka fokusu)", await telefon.strona.evaluate(() => document.querySelector("[data-detail-panel]").contains(document.activeElement)));
+  await dostepnosc(telefon.strona, "panel (400 px)");
+  await telefon.strona.keyboard.press("Escape");
+  await panelEl(telefon.strona).waitFor({ state: "detached", timeout: 3000 });
+  wynik("panel (400 px): Esc zamyka panel i fokus wraca na przycisk", await otwieracz(telefon.strona, "danaco-lex").evaluate((el) => document.activeElement === el));
+  await telefon.kontekst.close();
+}
+
 /* ---------- Zrzuty „po” (DANACO_ZRZUTY): każda karta w 1366 i 400 px ---------- */
 async function scenariuszZrzutow(przegladarka) {
   if (!process.env.DANACO_ZRZUTY) return;
@@ -534,7 +599,7 @@ async function scenariuszZrzutow(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszKart, scenariuszTabeli, scenariuszListy, scenariuszZrzutow };
+    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszKart, scenariuszTabeli, scenariuszListy, scenariuszPanelu, scenariuszZrzutow };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
