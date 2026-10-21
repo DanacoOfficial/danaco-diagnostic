@@ -3060,6 +3060,7 @@ async function scenariuszOpisuUslugISesji(przegladarka) {
   await wymiar("Filtr według ważności", /^Każda ważność/).click();
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/uslugi/ssh.service"));
   await naZywo(strona);
+  await strona.locator('[data-section="fakty"]').waitFor({ timeout: 15000 });
   const strony = (await strona.locator("main").innerText()).replace(/\s+/g, " ");
   wynik("usługi: strona usługi tłumaczy, do czego służy i jak ważna jest", /Do czego służy/.test(strony) && /System — nie ruszać/.test(strony));
 
@@ -3868,7 +3869,7 @@ async function scenariuszStron(przegladarka) {
   await przejdz(strona, "#/strony/" + encodeURIComponent("https:nie-ma.test"));
   wynik("strony: nieznana pozycja ma czytelny komunikat", /Nie ma takiej pozycji/.test(await tytul(strona)));
   await przejdz(strona, "#/");
-  await strona.locator(".alarmy a", { hasText: "Strona lub usługa" }).first().click();
+  await strona.locator('[data-section="uwaga-pulpit"] a', { hasText: "Strona lub usługa" }).first().click();
   await czekajNaTytul(strona, /^e-kancelaria\.app$/);
   wynik("strony: link z alarmu prowadzi do szczegółów strony", true);
   wynik("strony: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));

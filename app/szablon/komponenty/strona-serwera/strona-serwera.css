@@ -4,6 +4,7 @@
   .strona-serwera-metryki .fact-list .fact-row { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; border-bottom: 0; border-top: 1px solid var(--linia-tusz); padding: 12px 0 16px; }
   .strona-serwera-metryki .fact-list .fact-value { gap: 4px 10px; font-size: 1.375rem; }
   .strona-serwera-metryki .fact-list .fact-hint { font-size: 0.8125rem; order: 3; }
+  .strona-serwera-metryki .fact-list .fact-value .link-strzalka { margin-left: auto; }
   /* Obszary: kafelki równej wysokości, opis ucięty do trzech wierszy (pełny jest na stronie obszaru). */
   .strona-serwera-obszary .tile-group-tiles[data-view="tiles"] { grid-auto-rows: 1fr; }
   .strona-serwera-obszary .tile-group-tiles[data-view="tiles"] .tile-group-tile { min-height: 7.5rem; }
