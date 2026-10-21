@@ -378,6 +378,9 @@ async function scenariuszPowiadomienPoAktualizacji(przegladarka) {
   await strona.locator("#propozycja-powiadomien").waitFor({ state: "visible", timeout: 10000 });
   wynik("propozycja: zainstalowana aplikacja pyta o powiadomienia", /Włączyć powiadomienia o alarmach na tym urządzeniu\?/.test(await strona.locator("#propozycja-powiadomien").innerText()) && await strona.getByRole("button", { name: "Włącz" }).isVisible() && await strona.getByRole("button", { name: "Nie teraz" }).isVisible());
   await strona.getByRole("button", { name: "Włącz" }).click();
+  // „Włącz” otwiera okno potwierdzenia (ryzyko, „Czy da się cofnąć”); subskrypcja idzie do usługi dopiero po potwierdzeniu.
+  await strona.locator("#okno-potwierdzenia").waitFor({ state: "visible", timeout: 5000 });
+  await strona.locator('#okno-potwierdzenia [data-akcja="confirm"]').click();
   await strona.waitForFunction(() => /Powiadomienia włączone na tym urządzeniu/.test(document.querySelector("#powiadomienia").textContent), null, { timeout: 8000 });
   const zapis = (await licznik()).subskrypcja;
   wynik("propozycja: „Włącz” wysyła subskrypcję do usługi i zamyka propozycję", !!zapis && zapis.subskrypcja.endpoint.startsWith("https://fcm.googleapis.com/") && !(await propozycjaWidoczna(strona)));

@@ -66,4 +66,9 @@
   .ustawienia-asystenta-diagnoza-tresc { display: grid; gap: 2px; font-size: 0.875rem; overflow-wrap: anywhere; }
   .ustawienia-asystenta-diagnoza-rada { color: var(--tekst-2); }
   .ustawienia-asystenta-diagnoza-tytul { margin: var(--odstep-2) 0 0; font: 600 0.75rem/1.4 var(--kroj-etykiety); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tekst-2); }
+  /* Klocki widoków w oknie: sekcje bez górnego odstępu strony, formularze na całą szerokość okna, pasek akcji przyklejony do dołu przewijanej treści. */
+  .ustawienia-asystenta-panel .section { margin-top: 0; }
+  .ustawienia-asystenta-panel .form { max-width: none; }
+  .ustawienia-asystenta-panel .form-actions { max-width: none; }
+  .ustawienia-asystenta-panel .data-table-table { min-width: 0; }
 }

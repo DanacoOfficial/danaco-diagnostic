@@ -61,7 +61,7 @@ const otworzUstawieniaAsystenta = async (strona) => {
     await strona.locator("#panel-nawigacji a", { hasText: /^Asystent/ }).click();
   }
   await strona.locator("#ustawienia-asystenta").waitFor({ state: "visible", timeout: 8000 });
-  await strona.waitForFunction(() => !document.querySelector("#ustawienia-asystenta .ladowanie-kolko"), null, { timeout: 8000 });
+  await strona.waitForFunction(() => !document.querySelector("#ustawienia-asystenta .resource-state-loading"), null, { timeout: 8000 });
 };
 
 const MIEJSCE_CONFIG = "#/danaco-config/miejsce/diagnostic%2Fasystent/edycja";

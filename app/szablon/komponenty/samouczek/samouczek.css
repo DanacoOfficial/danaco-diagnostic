@@ -1,9 +1,9 @@
 @layer aplikacja {
   .samouczek { display: grid; gap: 12px; min-width: 0; align-content: start; }
+  .samouczek .section { margin-top: 0; gap: 8px; }
   .samouczek-lista { display: grid; gap: 8px; min-width: 0; }
-  .samouczek-grupa { border: 1px solid var(--linia); background: var(--powierzchnia); }
-  .samouczek-grupa > summary { cursor: pointer; display: flex; align-items: center; min-height: 44px; padding: 0 14px; font: 600 0.9375rem/1.3 var(--kroj-tresci); color: var(--tekst-silny); }
-  .samouczek-pozycje { display: grid; gap: 4px; padding: 4px 8px 10px; }
+  .samouczek-lista > .section { padding: 0 12px 6px; border: 1px solid var(--linia); background: var(--powierzchnia); }
+  .samouczek-pozycje { display: grid; gap: 4px; padding: 0 0 6px; }
   .samouczek-polecenie {
     display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 8px 10px; text-align: left; border: 1px solid transparent; border-radius: var(--promien-pola);
     background: var(--powierzchnia-chlodna); color: var(--tekst-silny);
@@ -13,9 +13,8 @@
   .samouczek-etykieta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 600 0.8125rem/1.3 var(--kroj-tresci); color: var(--tekst-2); overflow-wrap: anywhere; }
   .samouczek-znacznik { padding: 0 6px; border: 1px solid var(--uwaga-linia); border-radius: var(--promien-pigulki); background: var(--uwaga-tlo); color: var(--uwaga); font-size: 0.6875rem; line-height: 1.5; }
   .samouczek-polecenie code { font: 400 0.8125rem/1.35 var(--kroj-mono); color: var(--tekst-silny); overflow-wrap: anywhere; }
-  .samouczek-skroty { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; padding: 6px 14px 14px; align-items: baseline; }
-  .samouczek-skroty dd { color: var(--tekst); }
-  .samouczek-skroty kbd { padding: 1px 6px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia-chlodna); font: 500 0.8125rem/1.4 var(--kroj-mono); white-space: nowrap; }
+  .samouczek .fact-row { grid-template-columns: minmax(0, 1fr); }
+  .samouczek kbd { padding: 1px 6px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia-chlodna); font: 500 0.8125rem/1.4 var(--kroj-mono); white-space: nowrap; }
   @media (min-width: 1100px) {
     .samouczek-lista { max-height: calc(clamp(320px, 62vh, 780px) + 96px); overflow-y: auto; padding-right: 4px; }
   }
