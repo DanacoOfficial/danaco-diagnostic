@@ -18,7 +18,6 @@ import { widokProfil } from "../komponenty/profil/profil.js";
 import { widokDodajSerwer } from "../komponenty/serwery-dodawanie/serwery-dodawanie.js";
 import { widokPliki } from "../komponenty/eksplorator/eksplorator.js";
 import { widokEdycji } from "../komponenty/edytor/edytor.js";
-import { widokTerminal } from "../komponenty/samouczek/samouczek.js";
 
 /* ---------- Router widoków: adres w części # na widok strony ---------- */
 function widokLadowania() {
@@ -56,7 +55,7 @@ export function zbudujWidok(t) {
     // Widoki z pakietów na żądanie (Wydania, Zlecenia, Koszty, Konta modelu, Dostępy, Danaco Config, Drukarka, Odwiedziny, Poczta, Repozytorium konfiguracji) wskazuje rejestr tras:
     // `lazyPackage` (pakiet), `loader` (funkcja widoku w pakiecie) i `intro` (nagłówek do czasu załadowania pakietu).
     case "wydania": case "zlecenia": case "koszty": case "konta-modelu": case "dostepy": case "danaco-config": case "danaco-config-miejsce": case "danaco-config-edycja":
-    case "printer": case "odwiedziny": case "odwiedziny-wizyta": case "poczta": case "poczta-konto": case "poczta-domena": case "poczta-skrzynka": case "konfiguracja": case "examples": {
+    case "printer": case "odwiedziny": case "odwiedziny-wizyta": case "poczta": case "poczta-konto": case "poczta-domena": case "poczta-skrzynka": case "konfiguracja": case "examples": case "terminal": {
       const r = routeOfState(t);
       return widokZPakietuNaZadanie(t, r.loader, r.intro, r.lazyPackage);
     }
@@ -67,7 +66,6 @@ export function zbudujWidok(t) {
     case "dodaj-serwer": return widokDodajSerwer();
     case "pliki": return widokPliki(t);
     case "edycja": return widokEdycji(t);
-    case "terminal": return widokTerminal(t);
     default: return widokBrak(t, t.serwer && !kolejnoscSerwerow().includes(t.serwer) ? "Serwera " + t.serwer + " nie ma w danych." : null);
   }
 }

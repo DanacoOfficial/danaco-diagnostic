@@ -26,6 +26,11 @@ const otworzOknoZaznaczania = async (strona) => {
   await strona.locator(".zaznaczanie-hurtowe-pasek-aktywny button", { hasText: "Uruchom ponownie" }).first().click();
   await strona.locator("#okno-zaznaczania[open]").waitFor({ timeout: 8000 });
 };
+// Okno potwierdzenia (klocek confirm) w widoku przykładowym klocków: „Zastosuj zmiany…” z podglądem „było → będzie”.
+const otworzOknoPotwierdzenia = async (strona) => {
+  await strona.locator('[data-akcja="demo-apply"]').click();
+  await strona.locator("#okno-potwierdzenia[open]").waitFor({ timeout: 8000 });
+};
 const rozwinMenuOpisow = async (strona) => {
   await strona.locator("#widok .przycisk[data-opis]").first().hover();
   await strona.locator("#dymek").waitFor({ state: "visible", timeout: 5000 });
@@ -103,6 +108,7 @@ const STANY = [
   stan("okno-szukaj", SERWER + "/uslugi", { przygotuj: otworzSzukanie }),
   stan("okno-skrotow", SERWER + "/uslugi", { przygotuj: async (strona) => { await strona.keyboard.press("Shift+?"); await strona.locator("#okno-skrotow[open]").waitFor({ timeout: 5000 }); } }),
   stan("okno-zaznaczania", SERWER + "/uslugi", { przygotuj: otworzOknoZaznaczania }),
+  stan("okno-potwierdzenia", "#/wzorce/potwierdzenie", { przygotuj: otworzOknoPotwierdzenia }),
   stan("okno-edytora-niezapisane", SERWER + "/edycja/%2Fetc%2Fhosts", { przygotuj: zamknijEdytorZeZmianami }),
   stan("okno-ustawien-asystenta", SERWER + "/uslugi", { scenariusz: SCENARIUSZ_ASYSTENTA, przygotuj: otworzUstawieniaAsystenta }),
   stan("dymek-opisu", SERWER + "/uslugi/danaco-nexus-api.service", { przygotuj: rozwinMenuOpisow }),

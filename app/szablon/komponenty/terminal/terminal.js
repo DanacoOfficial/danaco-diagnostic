@@ -4,7 +4,6 @@ import { adresSerwera, sciezkaPoprawna, zParametrami, zmienParametryAdresu } fro
 import { komunikat } from "../komunikat/komunikat.js";
 import { oglos, powiadom } from "../powiadomienie/powiadomienie.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
-import { terminalCytuj } from "../samouczek/samouczek.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi } from "../okno-naprawy/okno-naprawy.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
@@ -423,6 +422,12 @@ function terminalZwolnij(ts) {
   if (ts.instancja) ts.instancja.zniszcz();
   TERMINALE.mapa.delete(ts.serwer);
   terminalZapamietaj();
+}
+
+/* Cytowanie tekstu do wiersza poleceń powłoki (używa go terminal i samouczek, który jest w pakiecie na żądanie). */
+export function terminalCytuj(tekst) {
+  if (typeof tekst !== "string" || !tekst || /[\u0000-\u001f\u007f]/.test(tekst)) return null;
+  return /^[A-Za-z0-9_.@:/+=,%-]+$/.test(tekst) ? tekst : "'" + tekst.replace(/'/g, "'\\''") + "'";
 }
 
 export function terminalNowy(serwer) {

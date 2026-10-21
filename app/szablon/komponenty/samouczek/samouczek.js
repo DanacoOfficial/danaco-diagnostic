@@ -14,6 +14,7 @@ import {
   TERMINAL_KLAWISZE,
   TERMINAL_SKROTY,
   przygotujTerminal,
+  terminalCytuj,
   terminalDostepny,
   terminalDziala,
   terminalInnyKatalog,
@@ -28,12 +29,7 @@ import {
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { pobierzZasob, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 
-/* ---------- Samouczek: polecenia ogólne i właściwe dla serwera ---------- */
-export function terminalCytuj(tekst) {
-  if (typeof tekst !== "string" || !tekst || /[\u0000-\u001f\u007f]/.test(tekst)) return null;
-  return /^[A-Za-z0-9_.@:/+=,%-]+$/.test(tekst) ? tekst : "'" + tekst.replace(/'/g, "'\\''") + "'";
-}
-
+/* ---------- Samouczek: polecenia ogólne i właściwe dla serwera (widok w pakiecie „terminal”) ---------- */
 function terminalPolecenieSerwera(st) {
   const pozycje = [];
   if (!st) return pozycje;

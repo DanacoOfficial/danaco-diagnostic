@@ -14,6 +14,13 @@ const KOD_BRAK_PRZEGLADARKI = 3;
 const P = pomoce(katalog, port);
 const { wynik, ustaw, pauza, tekst, otworz, zrzut, dostepnosc, bezNadmiaru } = P;
 const KARTY = ["zasob", "potwierdzenie", "formularz", "sekcja", "fakty", "kafelki", "karty", "tabela", "lista", "panel"];
+// Zrzut okna przeglądarki (bez przewijania): stan klocka z otwartym oknem, panelem albo rozwiniętym wierszem; tylko z DANACO_ZRZUTY.
+const zrzutOkna = async (strona, nazwa) => {
+  if (!process.env.DANACO_ZRZUTY) return;
+  await strona.mouse.move(1, 1);
+  await pauza(300);
+  await strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, nazwa + ".png") });
+};
 const adresKarty = (karta) => (karta === "zasob" ? "#/wzorce" : "#/wzorce/" + karta);
 
 async function otworzKarte(przegladarka, karta, opcje) {
@@ -168,6 +175,7 @@ async function scenariuszFormularza(przegladarka) {
   await okno(strona).waitFor({ state: "visible", timeout: 5000 });
   const wiersze = await okno(strona).locator(".confirm-change dt").allInnerTexts();
   wynik("formularz: Ctrl+Enter otwiera okno „Zastosuj” z podglądem trzech zmian", wiersze.join("|") === "Temat|Użytkownik może zmienić temat|Port", wiersze.join("|"));
+  await zrzutOkna(strona, "klocek-formularz-zastosuj--1366");
   await dostepnosc(strona, "formularz: okno zastosowania (1366 px)");
   await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
   await czekajZamkniete(strona);
@@ -306,6 +314,7 @@ async function scenariuszKafelkow(przegladarka) {
   await strona.locator('[data-akcja="tile-sort"]').selectOption("state");
   await strona.locator('[data-view="list"]').click();
   wynik("kafelki: przełącznik „Lista” zmienia układ i zapisuje ?view=list", (await strona.locator("[data-tile-group]").getAttribute("data-view")) === "list" && /view=list/.test(await hashKafelkow(strona)));
+  await zrzutOkna(strona, "klocek-kafelki-lista--1366");
   await dostepnosc(strona, "kafelki: widok listy (1366 px)");
   await strona.locator('[data-view="tiles"]').click();
   const zaznacz = (id) => strona.locator(`[data-tile="${id}"] [data-akcja="tile-select"]`);
@@ -313,6 +322,7 @@ async function scenariuszKafelkow(przegladarka) {
   await zaznacz("uslugi").check();
   await zaznacz("zadania").check();
   wynik("kafelki: pasek „Zaznaczone: 2” z „Napraw zaznaczone”", /Zaznaczone: 2/.test(await tekst(strona.locator(".tile-group-selection"))) && (await strona.locator('[data-akcja="tile-repair"]').count()) === 1);
+  await zrzutOkna(strona, "klocek-kafelki-zaznaczenie--1366");
   await dostepnosc(strona, "kafelki: z paskiem zaznaczenia (1366 px)");
   await strona.locator('[data-akcja="tile-repair"]').click();
   await okno(strona).waitFor({ state: "visible", timeout: 5000 });
@@ -432,6 +442,7 @@ async function scenariuszTabeli(przegladarka) {
   await strona.reload();
   await strona.locator('[data-detail="nexus-api"]').waitFor({ timeout: 15000 });
   wynik("tabela: po odświeżeniu strony wiersz z ?row= jest rozwinięty", (await strona.locator("[data-detail]").count()) === 1);
+  await zrzutOkna(strona, "klocek-tabela-rozwinieta--1366");
   await dostepnosc(strona, "tabela (1366 px)");
   wynik("tabela: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -448,6 +459,7 @@ async function scenariuszTabeli(przegladarka) {
   await telefon.strona.locator('tr[data-row="danaco-lex"] [data-akcja="table-toggle"]').click();
   await telefon.strona.locator('[data-detail="danaco-lex"] [data-stan-zasobu="ready"]').waitFor({ timeout: 4000 });
   wynik("tabela (400 px): szczegół rozwija się pod kartą i też mieści się w ekranie", await bezNadmiaru(telefon.strona));
+  await zrzutOkna(telefon.strona, "klocek-tabela-rozwinieta--400");
   await dostepnosc(telefon.strona, "tabela (400 px)");
   await telefon.kontekst.close();
 }
@@ -532,6 +544,7 @@ async function scenariuszPanelu(przegladarka) {
   wynik("panel: niszcząca akcja panelu przechodzi przez okno z ryzykiem", /Zatrzymaj: nexus-api\.service\?/.test(await tekst(okno(strona))) && (await okno(strona).locator('[data-akcja="confirm"].przycisk-niebezpieczny').count()) === 1);
   await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
   await czekajZamkniete(strona);
+  await zrzutOkna(strona, "klocek-panel-otwarty--1366");
   await dostepnosc(strona, "panel (1366 px)");
   await strona.locator('[data-akcja="panel-close"]').click();
   await panelEl(strona).waitFor({ state: "detached", timeout: 3000 });
@@ -558,6 +571,7 @@ async function scenariuszPanelu(przegladarka) {
   wynik("panel (400 px): pełny ekran z rolą dialog", ekran.x === 0 && ekran.y === 0 && ekran.w === 400 && ekran.h === 800 && ekran.rola === "dialog" && ekran.modal === "true", JSON.stringify(ekran));
   for (let i = 0; i < 12; i += 1) await telefon.strona.keyboard.press("Tab");
   wynik("panel (400 px): Tab nie wychodzi poza panel (pułapka fokusu)", await telefon.strona.evaluate(() => document.querySelector("[data-detail-panel]").contains(document.activeElement)));
+  await zrzutOkna(telefon.strona, "klocek-panel-otwarty--400");
   await dostepnosc(telefon.strona, "panel (400 px)");
   await telefon.strona.keyboard.press("Escape");
   await panelEl(telefon.strona).waitFor({ state: "detached", timeout: 3000 });

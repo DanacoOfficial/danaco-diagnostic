@@ -16,8 +16,17 @@ class PakietyNaZadanie(unittest.TestCase):
         cls.pakiety = {n: skladanie_interfejsu.zloz_pakiet(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
         cls.arkusze = {n: skladanie_interfejsu.arkusz_pakietu(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
 
-    def test_sa_dokladnie_osiem_pakietow_w_jednym_rejestrze(self) -> None:
-        self.assertEqual(sorted(self.pakiety), ["config", "examples", "hooki", "konfiguracja", "narzedzia", "obszary", "poczta", "printer"])
+    def test_sa_dokladnie_dziewiec_pakietow_w_jednym_rejestrze(self) -> None:
+        self.assertEqual(sorted(self.pakiety), ["config", "examples", "hooki", "konfiguracja", "narzedzia", "obszary", "poczta", "printer", "terminal"])
+
+    def test_samouczek_terminala_jest_w_pakiecie_a_sesje_terminala_w_stronie(self) -> None:
+        """B0b etapu B: widok terminala z samouczkiem poleceń idzie z pakietem „terminal”; w stronie zostają sesje terminala (xterm) i cytowanie poleceń."""
+        self.assertIn("function widokTerminal(", self.pakiety["terminal"])
+        self.assertNotIn("function widokTerminal(", self.strona)
+        for fragment in ("function terminalCytuj(", "function terminalNowy(", "function zamontujTerminal("):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, self.strona)
+                self.assertNotIn(fragment, self.pakiety["terminal"])
 
     def test_widok_przykladowy_klockow_jest_w_pakiecie_a_klocki_w_stronie(self) -> None:
         """Klocki widoków (etap B) są w programie głównym, a widok przykładowy tylko w pakiecie „examples” razem ze swoim arkuszem."""
