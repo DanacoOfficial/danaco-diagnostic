@@ -3,7 +3,7 @@
 import time
 from typing import Any
 
-from . import WERSJA_KONTRAKTU, aktualizacje, alarmy, config_raport, kontenery, kontrole_zewnetrzne, kopie, kosz, maszyny, porzadek, procesy, sesje, siec, system, uslugi, wersja_programu, zadania, zdrowie_dyskow
+from . import WERSJA_KONTRAKTU, aktualizacje, alarmy, config_raport, kontenery, kontrole_zewnetrzne, kopie, kosz, maszyny, platforms_collect, porzadek, procesy, sesje, siec, system, uslugi, wersja_programu, zadania, zdrowie_dyskow
 from .kontekst import Kontekst, bezpiecznie, czas_lokalny, iso, niedostepne
 from .sasiedzi import StanSasiada
 from .trend import KROK_S, Trend
@@ -60,6 +60,8 @@ def zbierz_serwer(k: Kontekst, trend: Trend | None = None) -> dict[str, Any]:
         "aktualizacje": _po(k, bezpiecznie("aktualizacje", "Nie udało się odczytać stanu aktualizacji systemu.", lambda: aktualizacje.zbierz(k))),
         "zdrowie_dyskow": _po(k, zdrowie_dyskow.zbierz(k)),
         "danaco_config": _po(k, bezpiecznie("danaco_config", "Nie udało się ustalić stanu konfiguracji Code CLI.", lambda: config_raport.sekcja_stanu(k))),
+        # Rejestr wydań projektów i rozmiary katalogów baz (moduł „Platformy”): strona składa z nich widok platform ze stanu obu serwerów.
+        "platformy": _po(k, platforms_collect.collect(k)),
     }
     sekcja_kosza = stan["kosz"]
     if isinstance(sekcja_kosza, dict) and sekcja_kosza.get("dostepne") is not False:

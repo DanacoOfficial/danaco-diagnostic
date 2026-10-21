@@ -66,8 +66,7 @@ const LAZY_AREAS = ["danaco-too", "centrum-napraw", "polaczenia", "uwierzytelnie
 /* Szczegóły elementu obszaru: widok w adresie #/serwer/<serwer>/<obszar>/<id>. */
 const DETAIL_VIEWS = { procesy: "proces", uslugi: "usluga", zadania: "zadanie", kontenery: "kontener", maszyny: "maszyna", sesje: "sesja", alarmy: "alarm" };
 
-const PLACE_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const ADDRESS_CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+const PLACE_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/;const ADDRESS_CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const MAX_REGISTRY_PATH_LENGTH = 4096;
 
 function absolutePath(value) {
@@ -139,6 +138,12 @@ DEFINITIONS.push(
     key: (p, tab) => "odwiedziny|" + (tab || "przeglad"), example: {} },
   { id: "visit", pattern: "/odwiedziny/wizyty/:id", title: "Wizyta", parent: "visits", parentTab: "wizyty", topic: "witryny", view: "odwiedziny-wizyta", leaf: "h1", key: (p) => "odwiedziny-wizyta|" + p.id,
     example: { id: "danaco-server:1" } },
+  { id: "platforms", pattern: "/platformy", title: "Platformy", parent: "dashboard", topic: "witryny", view: "platforms", lazyPackage: "platforms", loader: "platformsView", shortcut: "0",
+    menu: { description: "Stan platform firmy.", order: 5 }, key: () => "platforms", example: {} },
+  { id: "platform", pattern: "/platformy/:id", title: (p) => p.id, parent: "platforms", topic: "witryny", view: "platform", lazyPackage: "platforms", loader: "platformView", leaf: "h1",
+    check: { id: (v) => /^[a-z0-9-]+$/.test(v) }, key: (p) => "platform|" + p.id, example: { id: "e-kancelaria" } },
+  { id: "company-services", pattern: "/uslugi-firmy", title: "Usługi firmy", parent: "dashboard", topic: "witryny", view: "company-services", lazyPackage: "platforms", loader: "companyServicesView",
+    menu: { description: "MCP, API, poczta i worker.", order: 6 }, key: () => "company-services", example: {} },
   { id: "mail", pattern: "/poczta", title: "Poczta", parent: "dashboard", topic: "poczta", view: "poczta", shortcut: "o", menu: { description: "Domeny, konta i skrzynki.", order: 1 }, key: () => "poczta", example: {} },
   { id: "mail-account", pattern: "/poczta/konto/:id", title: (p) => p.id, parent: "mail", topic: "poczta", view: "poczta-konto", leaf: "h1", key: (p) => "poczta-konto|" + p.id, example: { id: "$mail-account" } },
   { id: "mail-domain", pattern: "/poczta/domena/:id", title: (p) => p.id, parent: "mail", topic: "poczta", view: "poczta-domena", leaf: "h1", key: (p) => "poczta-domena|" + p.id, example: { id: "$mail-domain" } },
@@ -204,6 +209,7 @@ for (const definition of DEFINITIONS) {
 }
 
 /* Wprowadzenie widoku ładowanego z pakietu na żądanie: nagłówek strony do czasu, aż pakiet się załaduje (potem nagłówek rysuje sam widok). */
+const PLATFORMS_OFFLINE = "Dostępne po połączeniu z usługą diagnostyki.";
 const INTRODUCTIONS = {
   releases: { h1: "Wydania", lead: "Przedsionek i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem." },
   orders: { h1: "Centrum zleceń", lead: "Agenci w tle i zespoły: stan, koszt, wiadomości i sprawy do rozstrzygnięcia." },
@@ -222,6 +228,9 @@ const INTRODUCTIONS = {
   printer: { h1: "Drukarka", lead: "Stan, kopie konfiguracji, drukowanie i ustawienia drukarki biurowej.", noConnection: "Drukarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
   "ssh-tunnel": { h1: "Tunel SSH", lead: "Tunel WireGuard, tunele i klucze SSH." },
   terminals: { h1: "Terminale", lead: "Terminale Diagnostic, tmux i screen." },
+  platforms: { h1: "Platformy", lead: "Stan platform firmy.", noConnection: PLATFORMS_OFFLINE },
+  platform: { h1: "Platforma", lead: "Stan, usługi, bazy i wydania platformy.", noConnection: PLATFORMS_OFFLINE },
+  "company-services": { h1: "Usługi firmy", lead: "MCP, API, poczta, worker.", noConnection: PLATFORMS_OFFLINE },
   visits: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   visit: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
 };

@@ -24,7 +24,7 @@ from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
 from . import connectivity_routes
-from . import activity_log, archiwum_zip, asystent, config_accounts, costs, danaco_too, dostepy_akcje, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, printer_routes, projects_routes, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
+from . import activity_log, archiwum_zip, asystent, config_accounts, costs, danaco_too, dostepy_akcje, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, platforms_routes, printer_routes, projects_routes, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
@@ -267,7 +267,7 @@ TRASY_DOWODOW = frozenset({
     ("POST", "/api/sesja/aktywnosc"), ("POST", "/api/sesja/wyloguj"), ("POST", "/api/akcje/przygotuj"), ("POST", "/api/releases/check"),
     ("POST", "/api/danaco-config/podglad"), ("POST", "/api/danaco-config/podglad-zasobu"), ("POST", "/api/danaco-config/hooki/validate"), ("POST", "/api/polaczenia/testuj"),
 })
-PRZEDROSTKI_DOWODOW = ("/api/danaco-config/", "/api/orders/", "/api/costs/", "/api/releases/", "/api/odwiedziny/", "/api/projects", "/api/repositories")
+PRZEDROSTKI_DOWODOW = ("/api/danaco-config/", "/api/orders/", "/api/costs/", "/api/releases/", "/api/odwiedziny/", "/api/projects", "/api/repositories", "/api/platforms/")
 
 
 def trasa_dla_dowodow(metoda: str, sciezka: str) -> bool:
@@ -1823,6 +1823,7 @@ class Obsluga(BaseHTTPRequestHandler):
             **printer_routes.trasy(self),  # Drukarka: stan, historia i zalążki części kopii, druku i konfiguracji
             **projects_routes.trasy(self),  # Projekty i Repozytoria: odczyty projektów obu serwerów, repozytoriów GitHub i lokalnych klonów
             **connectivity_routes.trasy(self),  # Tunel SSH i Terminale: odczyty łączności (tylko odczyt)
+            **platforms_routes.trasy(self),  # Platformy: lista, szczegóły platformy i usługi firmy (tylko odczyt)
             ("POST", "/api/danaco-config/podglad"): self._config_podglad,
             ("POST", "/api/danaco-config/podglad-zasobu"): self._config_podglad_zasobu,
             ("POST", "/api/terminal/otworz"): self._terminal_otworz,
