@@ -110,6 +110,16 @@ STATUSY_BLEDOW = {
     "printer_scan_trash": HTTPStatus.CONFLICT,
     "printer_scan_preview": HTTPStatus.UNPROCESSABLE_ENTITY,
     "not_implemented": HTTPStatus.NOT_IMPLEMENTED,
+    # Strona „Sprzedaż” (Stripe tylko do odczytu).
+    "stripe-no-key": HTTPStatus.SERVICE_UNAVAILABLE,
+    "stripe-full-key": HTTPStatus.CONFLICT,
+    "stripe-bad-key": HTTPStatus.CONFLICT,
+    "stripe-denied": HTTPStatus.BAD_GATEWAY,
+    "stripe-unreachable": HTTPStatus.BAD_GATEWAY,
+    "stripe-error": HTTPStatus.BAD_GATEWAY,
+    "stripe-rate-limit": HTTPStatus.TOO_MANY_REQUESTS,
+    "sales-disabled": HTTPStatus.SERVICE_UNAVAILABLE,
+    "visits-unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
     "zle-haslo": HTTPStatus.FORBIDDEN,
     "haslo-nieustawione": HTTPStatus.CONFLICT,
     "haslo-zablokowane": HTTPStatus.LOCKED,
@@ -1692,6 +1702,14 @@ class Obsluga(BaseHTTPRequestHandler):
         parametry = {k: (v[0] if k not in ("strona", "na_stronie") or not _liczba_ascii(v[0]) else int(v[0])) for k, v in parse_qs(urlsplit(self.path).query).items()}
         self._json({"ok": True, **{k: w for k, w in self.usluga.odwiedziny.wykonaj(nazwa, parametry).items() if k != "ok"}})
 
+    # --- sprzedaż --------------------------------------------------------------------------------
+
+    def _sales(self, nazwa: str) -> None:
+        """Zestawienia sprzedaży ze Stripe (parametry w adresie); wymaga sesji, także od narzędzi lokalnych. Sam odczyt, więc nie przedłuża sesji."""
+        self._wymagaj_sesji(aktywnosc=False)
+        parametry = {k: (v[0] if k not in ("strona", "na_stronie") or not _liczba_ascii(v[0]) else int(v[0])) for k, v in parse_qs(urlsplit(self.path).query).items()}
+        self._json({"ok": True, **{k: w for k, w in self.usluga.sales.wykonaj(nazwa, parametry).items() if k != "ok"}})
+
     def _dostep_sprawdz(self) -> None:
         zadanie = self._zadanie_akcji("dostep")
         self._wymagaj_sesji(aktywnosc=True)
@@ -1884,6 +1902,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/odwiedziny/wizyta"): lambda: self._odwiedziny("wizyta"),
             ("GET", "/api/odwiedziny/teraz"): lambda: self._odwiedziny("teraz"),
             ("GET", "/api/odwiedziny/google"): lambda: self._odwiedziny("google"),
+            **{("GET", "/api/sales/" + nazwa): partial(self._sales, nazwa) for nazwa in ("overview", "transactions", "subscriptions", "sources", "conversion")},
             ("GET", "/api/asystent/stan"): self._asystent_stan,
             ("GET", "/api/asystent/diagnoza"): self._asystent_diagnoza,
             ("GET", "/api/asystent/rozmowa"): self._asystent_rozmowa,

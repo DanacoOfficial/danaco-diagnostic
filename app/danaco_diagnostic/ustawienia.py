@@ -12,6 +12,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from . import git_settings, platforms_settings, printer_settings
+from .sales_model import PLATFORMY_DOMYSLNE, Platforma
+from .sales_stripe import WERSJA_API_DOMYSLNA
 
 
 NAZWA_SERWERA = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
@@ -63,7 +65,7 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_caddy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_caddy", "grupa_caddy", "strony", "odwiedziny", "zarzadzanie_poczta", "asystent",
-    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow", "printer", "platforms", "git_repositories", "edytor_plikow", "pliki_wspolne", "repair_queue",
+    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow", "printer", "platforms", "git_repositories", "edytor_plikow", "pliki_wspolne", "repair_queue", "sales",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
     # Wycofane 11.10.2026 (listy ochrony usług, kontenerów i zadań): nic już nie jest chronione przed zakończeniem, zatrzymaniem ani wyłączeniem,
@@ -482,6 +484,50 @@ class Odwiedziny:
     pomijaj_adresy_logowania: bool = True
 
 
+SALES_FIELDS = {"enabled", "server", "stripe", "history_days", "ttl_s", "ekancelaria", "platforms"}
+SALES_STRIPE_FIELDS = {"key_file", "api_version", "allow_full_key"}
+SALES_EKANCELARIA_FIELDS = {"url", "secret_file", "server", "enabled"}
+SALES_PLATFORM_FIELDS = {"id", "name", "hosts", "markers", "words"}
+SALES_PLATFORM_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
+EKANCELARIA_URL_DEFAULT = "https://api.e-kancelaria.app"
+EKANCELARIA_SECRET_DEFAULT = Path("/etc/danaco/secrets/e-kancelaria-app/worker-secret")
+STRIPE_KEY_DEFAULT = Path("/etc/danaco/secrets/danaco-nexus-1.0/nexus-home/production/secrets/stripe-key")
+
+
+@dataclass(frozen=True)
+class SalesStripeSettings:
+    """Klucz Stripe z pliku (0600 na serwerze zapytań; domyślnie istniejący klucz Nexus Home) i wersja API. Decyzja Danaco Official: klucz pełny jest dozwolony,
+    a odczyt gwarantuje zapora w `sales_stripe` (tylko GET i lista ścieżek)."""
+
+    key_file: Path = STRIPE_KEY_DEFAULT
+    api_version: str = WERSJA_API_DOMYSLNA
+    allow_full_key: bool = True
+
+
+@dataclass(frozen=True)
+class SalesEkancelariaSettings:
+    """Zbiorcze statystyki Workera e-kancelaria.app (`GET /internal/statystyki`, bez danych osobowych) pod wspólnym sekretem Workera; zgoda Danaco Official z 21.10.2026
+    wyłącznie na tę jedną ścieżkę i metodę GET. Sekret leży tylko na serwerze `server` (domyślnie danaco-server), inne instancje pytają go przez SSH."""
+
+    url: str = EKANCELARIA_URL_DEFAULT
+    secret_file: Path = EKANCELARIA_SECRET_DEFAULT
+    server: str = "danaco-server"
+    enabled: bool = True
+
+
+@dataclass(frozen=True)
+class SalesSettings:
+    """Strona „Sprzedaż”: zapytania do Stripe wykonuje instancja na serwerze `server` (tam leży klucz), pozostałe instancje pytają ją przez SSH."""
+
+    enabled: bool = True
+    server: str = "danaco-nexus"
+    stripe: SalesStripeSettings = field(default_factory=SalesStripeSettings)
+    history_days: int = 70
+    ttl_s: int = 150
+    ekancelaria: SalesEkancelariaSettings | None = field(default_factory=SalesEkancelariaSettings)
+    platforms: tuple[Platforma, ...] = PLATFORMY_DOMYSLNE
+
+
 @dataclass(frozen=True)
 class Ustawienia:
     serwer: str
@@ -532,6 +578,12 @@ class Ustawienia:
     pliki_wspolne: PlikiWspolne = field(default_factory=PlikiWspolne)
     # Kolejka przygotowanych napraw (sekcja `repair_queue`); domyślnie wyłączona, a po włączeniu niczego sama nie wykonuje.
     repair_queue: KolejkaNaprawUstawienia = field(default_factory=KolejkaNaprawUstawienia)
+    sales: SalesSettings = field(default_factory=SalesSettings)
+
+    @property
+    def sales_dir(self) -> Path:
+        """Pamięć podręczna sprzedaży (zestaw z Stripe i kursy NBP, bez danych osobowych) leży poza `app/`, które instalator podmienia przy wydaniu."""
+        return self.wyjscie / "data" / "sales"
 
     @property
     def katalog_danych_config(self) -> Path:
@@ -1155,6 +1207,71 @@ def _odwiedziny(dane: Any) -> Odwiedziny:
     )
 
 
+def _slownik_pol(dane: Any, pole: str, znane: set[str]) -> dict[str, Any]:
+    if not isinstance(dane, dict) or set(dane) - znane:
+        nieznane = ", ".join(sorted(set(dane) - znane)) if isinstance(dane, dict) else ""
+        raise _blad(pole, "musi być obiektem ze znanymi polami" + (f" (nieznane: {nieznane})" if nieznane else ""))
+    return dane
+
+
+def _sales_platform(wpis: Any, numer: int) -> Platforma:
+    pole = f"sales.platforms[{numer}]"
+    dane = _slownik_pol(wpis, pole, SALES_PLATFORM_FIELDS)
+    identyfikator = dane.get("id")
+    if not isinstance(identyfikator, str) or not SALES_PLATFORM_ID.match(identyfikator) or identyfikator == "inne":
+        raise _blad(pole + ".id", "musi być identyfikatorem małymi literami, cyframi i myślnikami (innym niż „inne”)")
+    nazwa = _tekst(dane, "name", identyfikator)
+    hosty = _lista_tekstow(dane, "hosts", (), pole + ".hosts")
+    slowa = tuple(s.lower() for s in _lista_tekstow(dane, "words", (), pole + ".words"))
+    znaczniki = dane.get("markers", {})
+    if not isinstance(znaczniki, dict) or not all(isinstance(k, str) and k.strip() and isinstance(v, str) and v.strip() for k, v in znaczniki.items()):
+        raise _blad(pole + ".markers", "musi być obiektem, w którym kluczowi metadanych Stripe odpowiada wartość albo „*”")
+    return Platforma(identyfikator, nazwa, hosty, tuple((k.strip(), v.strip()) for k, v in znaczniki.items()), slowa)
+
+
+def _sales(dane: Any) -> SalesSettings:
+    if dane is None:
+        return SalesSettings()
+    dane = _slownik_pol(dane, "sales", SALES_FIELDS)
+    domyslne = SalesSettings()
+    if not isinstance(dane.get("enabled", True), bool):
+        raise _blad("sales.enabled", "musi być wartością true albo false")
+    serwer = _tekst(dane, "server", domyslne.server)
+    if not NAZWA_SERWERA.match(serwer):
+        raise _blad("sales.server", "musi być nazwą małymi literami, cyframi i myślnikami")
+    stripe_dane = _slownik_pol(dane.get("stripe", {}), "sales.stripe", SALES_STRIPE_FIELDS)
+    if not isinstance(stripe_dane.get("allow_full_key", True), bool):
+        raise _blad("sales.stripe.allow_full_key", "musi być wartością true albo false")
+    stripe = SalesStripeSettings(
+        key_file=_sciezka(stripe_dane, "key_file", domyslne.stripe.key_file), api_version=_tekst(stripe_dane, "api_version", domyslne.stripe.api_version),
+        allow_full_key=stripe_dane.get("allow_full_key", True),
+    )
+    ekancelaria: SalesEkancelariaSettings | None = SalesEkancelariaSettings()
+    if "ekancelaria" in dane:
+        if dane["ekancelaria"] is None:
+            ekancelaria = None
+        else:
+            e = _slownik_pol(dane["ekancelaria"], "sales.ekancelaria", SALES_EKANCELARIA_FIELDS)
+            if not isinstance(e.get("enabled", True), bool):
+                raise _blad("sales.ekancelaria.enabled", "musi być wartością true albo false")
+            e_serwer = _tekst(e, "server", "danaco-server")
+            if not NAZWA_SERWERA.match(e_serwer):
+                raise _blad("sales.ekancelaria.server", "musi być nazwą małymi literami, cyframi i myślnikami")
+            adres = _adres_url("sales.ekancelaria.url", e.get("url", EKANCELARIA_URL_DEFAULT))
+            ekancelaria = SalesEkancelariaSettings(url=adres, secret_file=_sciezka(e, "secret_file", EKANCELARIA_SECRET_DEFAULT), server=e_serwer, enabled=e.get("enabled", True))
+    platformy = domyslne.platforms
+    if "platforms" in dane:
+        if not isinstance(dane["platforms"], list) or not dane["platforms"]:
+            raise _blad("sales.platforms", "musi być niepustą listą platform")
+        platformy = tuple(_sales_platform(w, i) for i, w in enumerate(dane["platforms"]))
+        if len({p.id for p in platformy}) != len(platformy):
+            raise _blad("sales.platforms", "ma powtórzony identyfikator platformy")
+    return SalesSettings(
+        enabled=dane.get("enabled", True), server=serwer, stripe=stripe, history_days=int(_liczba(dane, "history_days", domyslne.history_days, 65, 370)),
+        ttl_s=int(_liczba(dane, "ttl_s", domyslne.ttl_s, 30, 3600)), ekancelaria=ekancelaria, platforms=platformy,
+    )
+
+
 def _mowa(dane: Any) -> Mowa:
     if dane is None:
         return Mowa()
@@ -1434,6 +1551,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         edytor_plikow=_edytor_plikow(dane.get("edytor_plikow")),
         pliki_wspolne=_pliki_wspolne(dane.get("pliki_wspolne")),
         repair_queue=_repair_queue(dane.get("repair_queue")),
+        sales=_sales(dane.get("sales")),
     )
 
 

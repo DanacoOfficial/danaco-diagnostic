@@ -3,7 +3,6 @@
 export const PLANNED_PAGES = [
   // Zbudowane i scalone (mają trasy w rejestrze): Tunel SSH, Historia logowań, Historia czynności, Edytor, Repozytorium plików, Platformy, Usługi, Skaner, Projekty, Repozytoria, Git.
   { label: "Chmura", topic: "files", group: null, order: 5, description: "Pliki w chmurze: przeglądanie i synchronizacja." },
-  { label: "Sprzedaż", topic: "statistics", group: null, order: 4, description: "Zamówienia i przychody." },
 ];
 
 // Wysokość kolumn pełnej mapy menu w pozycjach (kolumny według `MENU_LAYOUT`, Serwery jako dwie podkolumny grup); `includePlanned` dolicza strony z `PLANNED_PAGES`.

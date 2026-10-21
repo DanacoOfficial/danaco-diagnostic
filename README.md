@@ -183,13 +183,13 @@ Tabela poniżej to rejestr tras w kolejności menu; litera po „g” to skrót 
 | Utrzymanie (`g 3`) | Alarmy (`g a`), Naprawy (`g n`; jedna pozycja: Centrum napraw z linkiem do historii — adres `…/naprawy` zostaje), Historia czynności `#/historia-czynnosci` (`g c`), Dzienniki, Kopie zapasowe, Przywracanie `#/przywracanie` |
 | Pliki (`g 4`) | Eksplorator (`g l`), Kosz, Repozytorium plików `#/pliki-wspolne`; edytor `…/edycja/<ścieżka>` otwiera się z Eksploratora |
 | Witryny (`g 5`) | Strony `#/strony`, Platformy `#/platformy`, Usługi firmy `#/uslugi-firmy`, Witryny Caddy (`…/witryny` wybranego serwera) |
-| Statystyka (`g 6`) | Analityka `#/odwiedziny`, Wizyty, Google |
+| Statystyka (`g 6`) | Analityka `#/odwiedziny`, Wizyty, Google, Sprzedaż `#/sprzedaz`, Odwiedziny i sprzedaż `#/analityka` |
 | Biuro (`g 7`) | Poczta `#/poczta` (`g o`), Drukarka `#/drukarka` (`g b`), Skaner `#/skaner` |
 | Agenci (`g 8`) | Zlecenia `#/zlecenia` (`g z`), Sesje (Sesje Claude; adres `…/sesje`, strona „Agenci i konta modelu” `…/agenci` zostaje), Sesje i podagenci `#/sesje`, Projekty `#/projekty` (`g j`), Repozytoria `#/repozytoria`, Git `#/git` (`g i`), Koszty, Konta modelu |
 | Konfiguracja (`g 9`) | Danaco Config `#/danaco-config`, Dostępy, Repozytorium konfiguracji (wybranego serwera) |
 | Ustawienia (`g 0`) | Profil (`g f`), Asystent (okno ustawień asystenta), Wydania (`g w`), Dodaj serwer, Pomoc (`g h`) |
 
-Pozostałe strony otwiera paleta `Ctrl+K` albo lista w oknie `?` (z rejestru tras). Strony do zbudowania (nie ma ich jeszcze, więc nie ma pozycji w menu): Chmura (Pliki), Sprzedaż (Statystyka).
+Pozostałe strony otwiera paleta `Ctrl+K` albo lista w oknie `?` (z rejestru tras). Strony do zbudowania (nie ma ich jeszcze, więc nie ma pozycji w menu): Chmura (Pliki).
 Układ pełnej mapy to `MENU_LAYOUT` w rejestrze (kolumny różnią się najwyżej o 3 pozycje — grupy Serwerów dają kolumny 10 i 13; przeliczono 21.10.2026, po kolejnych stronach przeliczyć).
 
 Parametry widoku po `?` (rozbiór w `parametryAdresu`, budowa w `zParametrami`; nieznane nazwy i niepoprawne wartości są pomijane, a adres z

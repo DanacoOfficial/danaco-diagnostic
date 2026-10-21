@@ -205,6 +205,11 @@ w `README.md` katalogu diagnostyki.
 | `sieci_centrow_danych.py` | numery ASN hostingów, chmur, VPN, proxy i skanerów internetu | danaco-official | tak |
 | `odwiedziny_baza.py` | baza SQLite odwiedzin: schemat, dzienne agregaty trzech klas (ludzie, roboty, niepewni) z próbami robotów, usuwanie wizyt z pełnym IP po 90 dniach | danaco-official | tak |
 | `odwiedziny_zapytania.py` | zestawienia: przegląd (z poprzednim okresem, niepewnymi, próbami robotów, hierarchią hostów i przypisami o zmianie źródła danych), „teraz na stronach”, lista i szczegóły wizyt, witryny; scalanie wyników serwerów; nazwy po polsku | danaco-official | tak |
+| `sales.py` | strona „Sprzedaż”: zapytania do Stripe na serwerze z kluczem (`sales.server`) i przez SSH na drugim (`danaco-diagnostic sales …`), pamięć podręczna z czasem odczytu, wykaz źródeł z decyzjami, konwersja odwiedziny → płatności | danaco-official | tak |
+| `sales_stripe.py` | klient Stripe tylko do odczytu: klucz z pliku 0600 (rozpoznanie trybu test/live i rodzaju klucza, klucz pełny odrzucany bez zgody), wyłącznie GET, strony wyników, ponowienia, oczyszczanie komunikatów z kształtu klucza | danaco-official | tak |
+| `sales_model.py` | normalizacja obiektów Stripe, rozpoznanie platformy i produktu, maskowanie klienta, okna czasu (Europe/Warsaw), zestawienia, MRR, lista transakcji z filtrami | danaco-official | tak |
+| `sales_nbp.py` | kursy średnie NBP (tabela A, ostatni dzień z notowaniem przed datą płatności) z pamięcią i pokryciem zakresów | danaco-official | tak |
+| `sales_cache.py` | pamięć podręczna sprzedaży w `data/sales/pamiec.json` (0600, zapis atomowy): zbiór bez danych osobowych, kursy, czas odczytu | danaco-official | tak |
 | `dzienniki_caddy.py` | witryny z konfiguracji Caddy, odnajdywanie i parsowanie dzienników dostępu, czytanie przyrostowe jednym strumieniem (pozycja, rotacja, `.gz`, rozmiar `.gz` z rozpakowanego strumienia) | danaco-official | tak |
 | `agenci.py` | rozpoznanie User-Agent: urządzenie, system, przeglądarka, rodzaje robotów oraz rodzaje ruchu „centrum danych”, „automat z chmury z przeglądarką”, „prawdopodobny automat”, „zalogowany użytkownik aplikacji”, „niepewny” i „ruch wewnętrzny” | danaco-official | tak |
 | `zrodla_ruchu.py` | źródło wizyty (wyszukiwarka, serwis, kampania, strona) i język przeglądarki | danaco-official | tak |

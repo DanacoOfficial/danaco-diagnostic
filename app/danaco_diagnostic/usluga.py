@@ -34,6 +34,7 @@ from .powiadomienia_alarmow import PowiadomieniaAlarmow
 from .powiadomienia_push import KluczeVapid, PowiadomieniaPush
 from .repair_notifications import PowiadomieniaNapraw
 from .profil import Profil
+from .sales import Sales
 from .sasiedzi import Sasiedzi
 from .serwer import SerwerHTTP, SerwerHTTPGniazdo
 from .strona import Strona
@@ -97,6 +98,7 @@ class Usluga:
         self.edytor_plikow = UslugaEdytora(lambda: self.ustawienia, self.pliki, self.uwierzytelnianie)
         self.pliki_wspolne = UslugaPlikowWspolnych(lambda: self.ustawienia, self.pliki)
         self.odwiedziny = Odwiedziny(lambda: self.ustawienia)
+        self.sales = Sales(lambda: self.ustawienia, odwiedziny=lambda nazwa, parametry: self.odwiedziny.wykonaj(nazwa, parametry))
         self.asystent = Asystent(lambda: self.ustawienia, self.stan_zbiorczy_json)
         self.podglady_uprawnien = PodgladyUprawnien()
         self.terminale = Terminale(lambda: self.ustawienia, self.uwierzytelnianie, sprawdz_katalog=self._katalog_terminala)

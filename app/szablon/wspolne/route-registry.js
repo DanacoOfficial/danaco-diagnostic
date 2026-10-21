@@ -24,7 +24,7 @@ export const SERVER_GROUPS = [
 ];
 
 /* Pełna mapa: 5 kolumn (Serwery na dwie), zakładki jedna pod drugą; kolumny różnią się najwyżej o 2 pozycje (test). */
-export const MENU_LAYOUT = [["pulpit", "agents", "configuration"], ["serwery"], ["maintenance", "files", "office"], ["witryny", "statistics", "settings"]];
+export const MENU_LAYOUT = [["pulpit", "files", "statistics", "configuration"], ["serwery"], ["maintenance", "witryny", "office"], ["agents", "settings"]];
 export const SERVER_GROUP_COLUMNS = [["hardware", "security"], ["system", "connectivity"]];
 
 /* Obszary serwera (#/serwer/<serwer>/<id>). Menu: topic, group, order, menuLabel; menuInto — scalona z pozycją innej strony, covers — strony podświetlane przez pozycję. */
@@ -197,6 +197,12 @@ DEFINITIONS.push(
     menu: { description: "Klony, zmiany i zatwierdzanie commitów.", order: 5 }, key: () => "git", example: {} },
   { id: "git-repo", pattern: "/git/:repo", title: (p) => p.repo, parent: "git", topic: "agents", view: "git-repo", lazyPackage: "git", loader: "gitRepoView", defaultTab: "kolejka", tabField: "karta",
     shellTabs: false, queryTabs: true, check: { repo: (v) => /^[A-Za-z0-9][A-Za-z0-9._-]{0,140}$/.test(v) }, leaf: "h1", key: (p) => "git-repo|" + p.repo, example: { repo: "danaco-server.projekt-danaco-diagnostic" } },
+  { id: "sales", pattern: "/sprzedaz", title: "Sprzedaż", parent: "dashboard", topic: "statistics", view: "sprzedaz", lazyPackage: "sales", loader: "salesView", defaultTab: "przeglad", tabField: "karta",
+    tabs: [{ id: "przeglad", label: "Przegląd", segment: "przeglad" }, { id: "transakcje", label: "Transakcje", segment: "transakcje" }, { id: "subskrypcje", label: "Subskrypcje", segment: "subskrypcje" },
+      { id: "zrodla", label: "Źródła", segment: "zrodla" }],
+    menu: { description: "Przychód, transakcje, subskrypcje.", order: 4 }, key: (p, tab) => "sprzedaz|" + (tab || "przeglad"), example: {} },
+  { id: "analytics", pattern: "/analityka", title: "Analityka", parent: "dashboard", topic: "statistics", view: "analityka", lazyPackage: "sales", loader: "analyticsView",
+    menu: { description: "Odwiedziny, wizyty, Google i sprzedaż.", order: 5, label: "Odwiedziny i sprzedaż" }, key: () => "analityka", example: {} },
   { id: "releases", pattern: "/wydania", title: "Wydania", parent: "dashboard", topic: "settings", view: "wydania", lazyPackage: "narzedzia", loader: "widokWydania", shortcut: "w",
     menu: { description: "Wydanie, cofnięcie i push.", order: 3 }, key: () => "wydania", example: {} },
   { id: "help", pattern: "/pomoc", title: "Pomoc", parent: "dashboard", topic: "settings", view: "pomoc", shortcut: "h", defaultTab: null, tabField: "rozdzial", shellTabs: false,
@@ -267,6 +273,8 @@ const INTRODUCTIONS = {
   "preview-browser": { h1: "Przeglądarka", lead: "Podgląd produkcji i stagingu projektów bez wychodzenia z Diagnostic.", noConnection: "Przeglądarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
   session: { h1: "Sesja", lead: "Sesja albo podagent.", noConnection: "Sesja jest dostępna po połączeniu z usługą diagnostyki." },
   visits: { h1: "Analityka", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+  sales: { h1: "Sprzedaż", lead: "Przychód i subskrypcje platform firmy." },
+  analytics: { h1: "Analityka", lead: "Odwiedziny i sprzedaż razem." },
   visit: { h1: "Analityka", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
 };
 /* Poczta (pakiet „poczta”) i Repozytorium konfiguracji (pakiet „konfiguracja”): widoki dostępne tylko z połączeniem, więc poza stroną główną. */
