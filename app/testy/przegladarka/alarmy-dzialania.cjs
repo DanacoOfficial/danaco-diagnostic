@@ -256,7 +256,8 @@ async function scenariuszDzialanZbiorczych(przegladarka) {
   wynik("potwierdzenie wykonuje wyciszenie obu alarmów istniejącą akcją", l.wykonaj === 2 && l.ostatniePrzygotowanie.akcja === "wycisz-alarm", JSON.stringify(l.ostatniePrzygotowanie));
   await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 8000 });
   await strona.locator('[data-akcja="table-select-all"]').first().check();
-  await pasek.locator('[data-akcja="alarm-bulk-repairs"]').click();
+  wynik("„Przygotuj naprawy” jest wyłączone bez przygotowanych napraw i podaje powód", (await pasek.locator('[data-akcja="alarm-bulk-repairs"]').getAttribute("aria-disabled")) === "true" && /nie ma przygotowanej naprawy/.test((await pasek.locator('[data-akcja="alarm-bulk-repairs"]').getAttribute("data-opis")) || ""));
+  await pasek.locator('[data-akcja="alarm-bulk-repairs"]').click({ force: true });
   await pauza(300);
   wynik("„Przygotuj naprawy” bez przygotowanych napraw nie otwiera okna", !(await potwierdzenie.evaluate((el) => el.open)));
   await strona.locator('[data-wybor="rodzaj"] [data-wartosc="serwer"]').click();
