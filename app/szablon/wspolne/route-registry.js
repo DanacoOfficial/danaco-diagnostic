@@ -13,6 +13,8 @@ export const TOPICS = [
   { id: "devices", label: "Urządzenia", description: "Drukarka biurowa: stan, kopie, drukowanie i ustawienia.", shortcut: "5" },
   { id: "agents", label: "Agenci i Config", short: "Agenci", description: "Zlecenia, koszty, konta modelu, Danaco Config i dostępy.", shortcut: "6" },
   { id: "program", label: "Program", description: "Wydania, pomoc, profil i dodawanie serwerów.", shortcut: "7" },
+  // Temat nowych stron fali 1 (docelowy układ tematów ustala etap A′); do scalenia z `ui/navigation-ia` wystarczy dopasować ten wpis.
+  { id: "statistics", label: "Statystyki", description: "Sprzedaż i analityka.", shortcut: "8" },
 ];
 
 /* Grupy tematu „Serwery”: „Pliki” i „Bezpieczeństwo” są jego grupami, nie osobnymi tematami. */
@@ -166,6 +168,12 @@ DEFINITIONS.push(
   { id: "config-repository", pattern: "/serwer/:server/konfiguracja/:file?", title: "Repozytorium konfiguracji", parent: "config", topic: "agents", view: "konfiguracja", fields: { server: "serwer", file: "sciezka" },
     check: { file: repositoryPath }, defaults: { file: null }, shortcut: "x", menu: { description: "Pliki, historia i zmiany w danaco-config.", order: 6, scope: "server" },
     key: (p) => "konfiguracja|" + p.server + (p.file ? "|" + p.file : ""), example: { server: "$server" } },
+  { id: "sales", pattern: "/sprzedaz", title: "Sprzedaż", parent: "dashboard", topic: "statistics", view: "sprzedaz", lazyPackage: "sales", loader: "salesView", shortcut: "q", defaultTab: "przeglad", tabField: "karta",
+    tabs: [{ id: "przeglad", label: "Przegląd", segment: "przeglad" }, { id: "transakcje", label: "Transakcje", segment: "transakcje" }, { id: "subskrypcje", label: "Subskrypcje", segment: "subskrypcje" },
+      { id: "zrodla", label: "Źródła", segment: "zrodla" }],
+    menu: { description: "Przychód, transakcje, subskrypcje.", order: 1 }, key: (p, tab) => "sprzedaz|" + (tab || "przeglad"), example: {} },
+  { id: "analytics", pattern: "/analityka", title: "Analityka", parent: "dashboard", topic: "statistics", view: "analityka", lazyPackage: "sales", loader: "analyticsView", shortcut: "v",
+    menu: { description: "Odwiedziny, wizyty, Google i sprzedaż.", order: 2 }, key: () => "analityka", example: {} },
   { id: "releases", pattern: "/wydania", title: "Wydania", parent: "dashboard", topic: "program", view: "wydania", lazyPackage: "narzedzia", loader: "widokWydania", shortcut: "w",
     menu: { description: "Wydanie, cofnięcie i push.", order: 1 }, key: () => "wydania", example: {} },
   { id: "help", pattern: "/pomoc", title: "Pomoc", parent: "dashboard", topic: "program", view: "pomoc", shortcut: "h", defaultTab: null, tabField: "rozdzial", shellTabs: false,
@@ -201,6 +209,8 @@ const INTRODUCTIONS = {
   printer: { h1: "Drukarka", lead: "Stan, kopie konfiguracji, drukowanie i ustawienia drukarki biurowej.", noConnection: "Drukarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
   visits: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   visit: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+  sales: { h1: "Sprzedaż", lead: "Przychód, transakcje i subskrypcje wszystkich platform firmy ze Stripe.", noConnection: "Sprzedaż jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
+  analytics: { h1: "Analityka", lead: "Odwiedziny, wizyty i wyniki w Google razem ze sprzedażą.", noConnection: "Analityka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
 };
 /* Odwiedziny: widoki w pakiecie „narzedzia” (pakiet i funkcja widoku). */
 const VIEW_PACKAGES = { visits: ["narzedzia", "widokOdwiedziny"], visit: ["narzedzia", "widokWizytyOdwiedzin"] };

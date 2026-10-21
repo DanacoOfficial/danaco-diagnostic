@@ -532,7 +532,8 @@ def transakcje(zbior: dict[str, Any], teraz: float, parametry: dict[str, Any], n
         "filtr": {k: f[k] for k in ("okres", "status", "rodzaj", "platforma", "produkt", "q", "sortuj")}, "razem": razem, "strona": f["strona"], "na_stronie": f["na_stronie"],
         "suma_pln": sum(o["kwota_pln"] or 0 for o in udane), "udane": len(udane), "bez_kursu": len([o for o in udane if o["kwota_pln"] is None]),
         "transakcje": strona,
-        "produkty": sorted({o["produkt"] for o in zbior["oplaty"]}), "platformy": sorted({o["platforma"] for o in zbior["oplaty"]}),
+        "produkty": sorted({o["produkt"] for o in zbior["oplaty"]}),
+        "platformy": sorted(({"id": p, "nazwa": nazwy_platform.get(p, p)} for p in {o["platforma"] for o in zbior["oplaty"]}), key=lambda x: x["nazwa"].lower()),
     }
 
 
