@@ -97,8 +97,8 @@ function memProcessesList(ctx, m, swap) {
   const rows = processes.map((p) => prcRow(p));
   const resource = areaResource(ctx, rows, null);
   const columns = swap
-    ? [prcColumn(ctx, "proces", 1), prcColumn(ctx, "swap", 1), prcColumn(ctx, "pamiec", 2), prcColumn(ctx, "grupa", 2), prcColumn(ctx, "cpu", 3), prcColumn(ctx, "rola", 3), prcColumn(ctx, "uzytkownik", 4)]
-    : [prcColumn(ctx, "proces", 1), prcColumn(ctx, "pamiec", 1), prcColumn(ctx, "grupa", 2), prcColumn(ctx, "rola", 2), prcColumn(ctx, "cpu", 3), prcColumn(ctx, "od", 4), prcColumn(ctx, "uzytkownik", 4)];
+    ? [prcColumn(ctx, "proces", 1), prcColumn(ctx, "swap", 1), prcColumn(ctx, "pamiec", 2), prcColumn(ctx, "cpu", 3), prcColumn(ctx, "grupa", 4), prcColumn(ctx, "rola", 4), prcColumn(ctx, "uzytkownik", 4)]
+    : [prcColumn(ctx, "proces", 1), prcColumn(ctx, "pamiec", 1), prcColumn(ctx, "uzytkownik", 2), prcColumn(ctx, "cpu", 3), prcColumn(ctx, "grupa", 4), prcColumn(ctx, "rola", 4), prcColumn(ctx, "od", 4)];
   const metric = swap ? "swap_b" : "pamiec_b";
   const dimensions = [{ id: "uzytkownik", label: "Użytkownik", value: (r) => areaToken(r.p.uzytkownik || "brak"), options: areaOptions(rows, (r) => r.p.uzytkownik || "brak", (v) => (v === "brak" ? "Bez konta" : v)) }];
   const list = () => areaList({

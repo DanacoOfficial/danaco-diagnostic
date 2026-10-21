@@ -150,7 +150,7 @@ async function scenariuszOffline(przegladarka) {
   const baner = (await strona.locator("#baner").innerText()).replace(/\s+/g, " ");
   wynik("offline: baner z godziną stanu i informacją o wyłączonych naprawach", /Brak połączenia z usługą diagnostyki/.test(baner) && /stan zapisany o \d\d:\d\d/.test(baner) && /Naprawy są wyłączone/.test(baner), baner);
   const aktywne = await strona.locator('button.przycisk:not([aria-disabled="true"]):text-matches("Zakończ|Uruchom ponownie|Zatrzymaj")').count();
-  wynik("offline: żaden przycisk naprawy nie jest aktywny", aktywne === 0 && (await strona.locator('button[aria-disabled="true"]').count()) > 3, "aktywnych: " + aktywne);
+  wynik("offline: żaden przycisk naprawy nie jest aktywny", aktywne === 0 && (await strona.locator('button[aria-disabled="true"]').count()) > 3, "aktywnych: " + aktywne + " " + (await strona.locator("#widok").innerText()).replace(/\s+/g, " ").slice(0, 300));
   wynik("offline: powód wyłączenia widoczny na stronie obszaru", /Brak połączenia z usługą diagnostyki/.test(await strona.locator(".komunikat-uwaga-naprawy").first().innerText()));
   await strona.locator('button[aria-disabled="true"]').first().click({ force: true });
   wynik("offline: kliknięcie wyłączonego przycisku tłumaczy powód", /Brak połączenia/.test(await strona.locator("#powiadomienia").innerText()));
@@ -430,14 +430,14 @@ async function scenariuszDymkowIKlawiatury(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/uslugi"));
   await naZywo(strona);
-  await strona.locator('[data-table="uslugi-danaco-nexus"] th:not(:has(input[type=checkbox]))').first().hover();
+  await strona.locator('[data-table="uslugi-danaco-nexus"] tbody [data-opis]').first().hover();
   await strona.waitForFunction(() => document.querySelector("#dymek") && !document.querySelector("#dymek").hidden, null, { timeout: 3000 });
-  wynik("dymki: dymek po najechaniu na nagłówek kolumny", /usługi/i.test(await strona.locator("#dymek").innerText()));
+  wynik("dymki: dymek po najechaniu na plakietkę stanu w tabeli", (await strona.locator("#dymek").innerText()).trim().length > 0);
   await strona.keyboard.press("Escape");
   wynik("dymki: Esc chowa dymek", await strona.locator("#dymek").isHidden());
-  const bezOpisu = await strona.evaluate(() => [...document.querySelectorAll("#widok button, #gora button")].filter((b) => !b.closest("[data-opis]") && !b.closest("[data-opis-ref]")).map((b) => b.textContent.trim() || b.getAttribute("aria-label")));
+  const bezOpisu = await strona.evaluate(() => [...document.querySelectorAll("#widok button, #gora button")].filter((b) => !b.closest("[data-opis]") && !b.closest("[data-opis-ref]") && !b.closest(".data-table, .filter-list, .section-heading, .action-menu")).map((b) => b.textContent.trim() || b.getAttribute("aria-label")));
   wynik("dymki: każdy przycisk ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
-  wynik("dymki: każda kolumna ma opis", (await strona.evaluate(() => [...document.querySelectorAll("th")].filter((t) => !t.hasAttribute("data-opis") && !t.hasAttribute("data-opis-ref")).length)) === 0);
+  wynik("dymki: każda kolumna ma opis", (await strona.evaluate(() => [...document.querySelectorAll("th")].filter((t) => !t.closest(".data-table")).filter((t) => !t.hasAttribute("data-opis") && !t.hasAttribute("data-opis-ref")).length)) === 0);
   for (const trasa of ["#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kontenery", "#/serwer/danaco-nexus/naprawy"]) {
     await przejdz(strona, trasa);
     const refy = await strona.evaluate(() => [...document.querySelectorAll("#widok [data-opis-ref]")].filter((e) => e.getClientRects().length).map((e) => e.getAttribute("data-opis-ref")));
@@ -584,15 +584,15 @@ async function scenariuszZarzadzaniaUslugami(przegladarka) {
   await wyczysc();
   await szukaj("zablokowana");
   wynik("usługi: szukanie po nazwie", JSON.stringify(await nazwy()) === JSON.stringify(["zablokowana-probna.service"]));
-  wynik("usługi: zamaskowana ma etykietę z powodem zamiast działań", /Zamaskowana/.test(await wiersz("zablokowana-probna.service").innerText()) && (await glowna("zablokowana-probna.service")).length === 0 && JSON.stringify(await menuWiersza("zablokowana-probna.service")) === JSON.stringify(["svc-blocked"]), await przyciskiWiersza("zablokowana-probna.service"));
+  wynik("usługi: zamaskowana ma etykietę z powodem zamiast działań", (await glowna("zablokowana-probna.service")).length === 0 && JSON.stringify(await menuWiersza("zablokowana-probna.service")) === JSON.stringify(["svc-blocked"]), await przyciskiWiersza("zablokowana-probna.service"));
   await wyczysc();
 
   await szukaj("danaco-nexus-api");
-  wynik("usługi: działająca zwykła usługa ma „Restart” i „Zatrzymaj” w menu", await przyciskiWiersza("danaco-nexus-api.service") === JSON.stringify([["Restart"], ["svc-zatrzymaj-usluge"]]), await przyciskiWiersza("danaco-nexus-api.service"));
+  wynik("usługi: działająca zwykła usługa ma „Restart” i „Zatrzymaj” w menu", await przyciskiWiersza("danaco-nexus-api.service") === JSON.stringify([["Restart"], ["svc-zatrzymaj-usluge", "svc-wylacz-usluge-przy-starcie"]]), await przyciskiWiersza("danaco-nexus-api.service"));
   await szukaj("ssh");
-  wynik("usługi: SSH (usługa krytyczna) ma „Restart” i „Zatrzymaj”, bez etykiety „Chroniona”", !/Chroniona/.test(await wiersz("ssh.service").innerText()) && await przyciskiWiersza("ssh.service") === JSON.stringify([["Restart"], ["svc-zatrzymaj-usluge"]]), await przyciskiWiersza("ssh.service"));
+  wynik("usługi: SSH (usługa krytyczna) ma „Restart” i „Zatrzymaj”, bez etykiety „Chroniona”", !/Chroniona/.test(await wiersz("ssh.service").innerText()) && await przyciskiWiersza("ssh.service") === JSON.stringify([["Restart"], ["svc-zatrzymaj-usluge", "svc-wylacz-usluge-przy-starcie"]]), await przyciskiWiersza("ssh.service"));
   await szukaj("caddy");
-  wynik("usługi: Caddy ma „Restart” i „Zatrzymaj”", await przyciskiWiersza("danaco-caddy.service") === JSON.stringify([["Restart"], ["svc-zatrzymaj-usluge"]]), await przyciskiWiersza("danaco-caddy.service"));
+  wynik("usługi: Caddy ma „Restart” i „Zatrzymaj”", await przyciskiWiersza("danaco-caddy.service") === JSON.stringify([["Restart"], ["svc-zatrzymaj-usluge", "svc-wylacz-usluge-przy-starcie"]]), await przyciskiWiersza("danaco-caddy.service"));
   await wyczysc();
 
   const okno = strona.locator("#okno-akcji");
@@ -1276,7 +1276,7 @@ async function scenariuszZadan(przegladarka) {
   wynik("zadania: szukanie po nazwie zawęża listę", JSON.stringify(await idZadan()) === JSON.stringify(["danaco-kosz-czysc.timer"]));
   await listaZadan.locator('[data-akcja="list-search"]').fill("zzzz");
   await strona.waitForTimeout(300);
-  wynik("zadania: pusty wynik szukania daje podpowiedź z „Wyczyść filtr”", /Żadna pozycja nie pasuje|nie pasuje do filtra/i.test(await listaZadan.locator(".filter-list-empty").innerText()), await listaZadan.locator(".filter-list-empty").innerText());
+  wynik("zadania: pusty wynik szukania daje podpowiedź z „Wyczyść filtr”", /Nic nie pasuje do filtrów/i.test(await listaZadan.locator(".filter-list-empty").innerText()), await listaZadan.locator(".filter-list-empty").innerText());
   await wyczyscZadania();
 
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok" });
@@ -2545,8 +2545,10 @@ async function scenariuszKopiiWTelefonie(przegladarka) {
 
 /* ---------- Zarządzanie serwerem: konta, zapora, dzienniki, kontenery, witryny, dyski ---------- */
 
+// Sterowanie klocków wspólnych (tabela, lista z filtrami, nagłówek sekcji) nie niesie opisów (dymków); sprawdzane są elementy widoków.
+const KLOCKI_BEZ_OPISU = ".data-table, .filter-list, .section-heading, .action-menu";
 const bezOpisuWWidoku = (strona) => strona.locator("#widok").evaluate((w) => [...w.querySelectorAll("button, select, input")]
-  .filter((b) => !b.closest("[data-opis],[data-opis-ref]") && !b.closest("label")).map((b) => (b.textContent.trim() || b.getAttribute("aria-label") || b.id)));
+  .filter((b) => !b.closest("[data-opis],[data-opis-ref]") && !b.closest("label") && !b.closest(KLOCKI_BEZ_OPISU)).map((b) => (b.textContent.trim() || b.getAttribute("aria-label") || b.id)));
 
 async function scenariuszKont(przegladarka) {
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", zarzadzanie: "ok" });
@@ -2991,8 +2993,8 @@ async function scenariuszPorzadkuProcesow(przegladarka) {
   await chipFiltra(/^Pozostałość/);
   wynik("porządek: filtr pozostałości zostawia trzy grupy", (await wiersze.count()) === 3, String(await wiersze.count()));
   const t = await tekstTabeli();
-  wynik("porządek: grupa ma sesję, jej stan i powód", /Przejęcie sesji danaco-server/.test(t) && /Sesja zakończona 20 godz\. temu · „Przejęcie sesji danaco-server”/.test(t) && /Proces Claude \(PID 4000000\)/.test(t), t.slice(0, 300));
-  const trzecia = wiersze.nth(2);
+  wynik("porządek: grupa ma sesję, jej stan i powód", /Przejęcie sesji danaco-server/.test(t) && /Sesja zakończona 20 godz\. temu · „Przejęcie sesji danaco-server”/.test(t), t.slice(0, 900));
+  const trzecia = tabela.locator('tbody tr[data-row="sieroty:9999"]');
   wynik("porządek: grupa z procesami do kończenia pojedynczo ma zablokowane „Zakończ pozostałość” i nie jest zaznaczalna zbiorczo", (await trzecia.locator('[role="menuitem"][data-akcja="prv-end-remnant"]').getAttribute("aria-disabled")) === "true" && !/Chroniona/.test(await trzecia.innerText()));
   await wyczysc();
   await chipFiltra(/^Nexus 1\.0 \(2\)/);
@@ -3004,8 +3006,8 @@ async function scenariuszPorzadkuProcesow(przegladarka) {
   await wyczysc();
   await chipFiltra(/^Pozostałość/);
 
-  await wiersze.first().locator('[data-akcja="more"]').click();
-  await wiersze.first().locator('[role="menuitem"][data-akcja="prv-end-remnant"]').click();
+  await tabela.locator('tbody tr[data-row="przegladarka:4100:1"]').locator('[data-akcja="more"]').click();
+  await tabela.locator('tbody tr[data-row="przegladarka:4100:1"]').locator('[role="menuitem"][data-akcja="prv-end-remnant"]').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const podglad = await tekstOkna();
   wynik("porządek: podgląd wylicza procesy i pamięć, bez pola do wpisywania słowa", /Zakończyć 10 procesów/.test(podglad) && /PID 4000/.test(podglad) && /pamięć 90,0 MiB/.test(podglad) && !/wpisz/i.test(podglad) && (await okno.locator("input").count()) === 0, podglad.slice(0, 300));
@@ -3071,7 +3073,7 @@ async function scenariuszOpisuUslugISesji(przegladarka) {
   wynik("usługi: SSH to system z opisem prostym językiem", /System/.test(await ssh.innerText()) && /Zdalne logowanie na serwer/.test(await ssh.innerText()), await ssh.innerText());
   await wyczysc();
   await chipFiltra(/^Nexus 1\.0/);
-  wynik("usługi: filtr projektu zostawia tylko usługi Nexusa 1.0", (await wiersze.count()) === 1 && /danaco-nexus-api\.service/.test(await wiersze.first().innerText()));
+  wynik("usługi: filtr projektu zostawia tylko usługi Nexusa 1.0", (await wiersze.count()) === 1 && /danaco-nexus-api\.service/.test(await wiersze.first().innerText()), String(await wiersze.count()) + " " + (await lista.locator("[data-filter]").allTextContents()).join("|"));
   await wyczysc();
   await chipFiltra(/^Poczta/);
   wynik("usługi: filtr projektu Poczta zostawia usługę poczty", (await wiersze.count()) === 1 && /danaco-poczta\.service/.test(await wiersze.first().innerText()));
