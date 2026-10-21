@@ -94,7 +94,92 @@ async function scenariuszBraku(przegladarka) {
   await telefon.kontekst.close();
 }
 
-const SCENARIUSZE = { scenariuszPomocy, scenariuszBraku };
+/* ---------- Profil ---------- */
+const okno = (strona) => strona.locator("#okno-potwierdzenia");
+const zamknijOkno = (strona) => strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 10000 });
+const potwierdz = async (strona) => { await okno(strona).waitFor({ state: "visible", timeout: 8000 }); await okno(strona).locator('[data-akcja="confirm"]').click(); await zamknijOkno(strona); };
+const zastosuj = (strona, formularz) => strona.locator(`[data-form-actions="${formularz}"] [data-akcja="apply"]`);
+const pole = (strona, formularz, id) => strona.locator(`#form-${formularz}-${id}`);
+
+async function scenariuszProfilu(przegladarka) {
+  await ustaw({ dodawanieUrzadzen: true });
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/profil");
+  await strona.locator('[data-widok="profile"]').waitFor({ timeout: 10000 });
+  await strona.locator('[data-form="profile-appearance"]').waitFor({ timeout: 10000 });
+  wynik("profil: szkielet strony ma Wstecz, świeżość ze ⟳ i trzy karty", (await strona.locator('a[data-akcja="back"]').count()) === 1 && (await strona.locator('.freshness [data-akcja="refresh"]').count()) === 1 && (await strona.locator("#widok .page-tabs-tab").count()) === 3);
+  wynik("profil: konto składa się z sekcji Wygląd, Hasło i Adres e-mail", (await strona.locator("#widok [data-section]").evaluateAll((el) => el.map((x) => x.getAttribute("data-section")))).join() === "profil-wyglad,profil-haslo,profil-email");
+  wynik("profil: pasek akcji formularza ma licznik „Brak zmian” i wyłączone „Zastosuj”", /Brak zmian/.test(await tekst(strona.locator('[data-form-actions="profile-password"]'))) && (await zastosuj(strona, "profile-password").getAttribute("aria-disabled")) === "true");
+  await pole(strona, "profile-appearance", "size").selectOption("125");
+  wynik("profil: zmiana wielkości tekstu to jedna zmiana w liczniku, a tekst zmienia się dopiero po zatwierdzeniu", /1 zmiana/.test(await tekst(strona.locator('[data-form-actions="profile-appearance"]'))) && (await strona.evaluate(() => document.documentElement.style.fontSize)) === "");
+  await zastosuj(strona, "profile-appearance").click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  wynik("profil: okno wielkości tekstu pokazuje „było → będzie” i ryzyko niskie", /Standardowy \(100%\).*Duży \(125%\)/.test(await tekst(okno(strona))) && /niskie/i.test(await tekst(okno(strona))));
+  await zrzut(strona, "profil-okno--1366");
+  await okno(strona).locator('[data-akcja="confirm"]').click();
+  await zamknijOkno(strona);
+  wynik("profil: po zatwierdzeniu strona ma 125 % i zapamiętuje wybór", (await strona.evaluate(() => document.documentElement.style.fontSize)) === "125%" && (await strona.evaluate(() => localStorage.getItem("danaco-diagnostic-wielkosc-tekstu"))) === "125");
+  await pole(strona, "profile-appearance", "size").selectOption("100");
+  await zastosuj(strona, "profile-appearance").click();
+  await potwierdz(strona);
+  // E-mail: krok 1 wysyła kod na nowy adres, krok 2 zapisuje adres z kodem; oba przez okno potwierdzenia.
+  await pole(strona, "profile-email", "email").fill("zly-adres");
+  await strona.keyboard.press("Tab");
+  wynik("profil: błędny adres e-mail to błąd pod polem", /poprawny adres/.test(await tekst(strona.locator('[data-pole="email"]'))));
+  await pole(strona, "profile-email", "email").fill("nowy@example.pl");
+  await zastosuj(strona, "profile-email").click();
+  await potwierdz(strona);
+  await pole(strona, "profile-email-code", "kod").waitFor({ timeout: 8000 });
+  wynik("profil: po wysłaniu kodu pojawia się pole kodu, a w usłudze jest nowy adres", (await P.licznik()).emailKod.email === "nowy@example.pl" && /nowy@example\.pl/.test(await tekst(strona.locator('[data-section="profil-email"]'))));
+  await pole(strona, "profile-email-code", "kod").fill("000000");
+  await zastosuj(strona, "profile-email-code").click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  await okno(strona).locator('[data-akcja="confirm"]').click();
+  await okno(strona).locator('[data-confirm="error"]').waitFor({ timeout: 5000 });
+  wynik("profil: zły kod zostaje w oknie jako błąd z powodem i „Zatwierdź” próbuje jeszcze raz", /Kod jest nieprawidłowy/.test(await tekst(okno(strona).locator('[data-confirm="error"]'))));
+  await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
+  await zamknijOkno(strona);
+  await pole(strona, "profile-email-code", "kod").fill("123456");
+  await zastosuj(strona, "profile-email-code").click();
+  await potwierdz(strona);
+  await strona.locator('[data-form="profile-email"]').waitFor({ timeout: 8000 });
+  wynik("profil: z dobrym kodem adres jest zapisany, a formularz wraca do kroku pierwszego", (await P.licznik()).emailZmiana.kod === "123456");
+  await zrzut(strona, "profil-konto--1366");
+  await dostepnosc(strona, "profil: konto (1366 px)");
+  await strona.locator('#widok .page-tabs-tab[data-karta="urzadzenia"]').click();
+  await strona.locator('[data-table="profil-klucze"]').waitFor({ timeout: 8000 });
+  wynik("profil: karta w adresie (?karta=urzadzenia), klucze i sesje w tabelach z działaniem „Usuń” i „Wyloguj”", /karta=urzadzenia/.test(await hash(strona)) && (await strona.locator('[data-table="profil-klucze"] [data-akcja="table-action"]').count()) === 1
+    && (await strona.locator('[data-table="profil-sesje"] [data-akcja="table-action"]').count()) === 1);
+  wynik("profil: bieżąca sesja ma plakietkę i nie ma przycisku „Wyloguj”", /Bieżąca/.test(await tekst(strona.locator('[data-table="profil-sesje"] tr[data-row="s1"]'))) && (await strona.locator('[data-table="profil-sesje"] tr[data-row="s1"] [data-akcja="table-action"]').count()) === 0);
+  wynik("profil: przycisk „Dodaj to urządzenie” jest w sekcji, gdy przeglądarka i usługa to dopuszczają", (await strona.locator('[data-akcja="key-add"]').count()) === 1 || !(await strona.evaluate(() => typeof window.PublicKeyCredential === "function")));
+  await strona.locator('[data-table="profil-klucze"] input[data-akcja="table-select"]').check();
+  await strona.locator('[data-akcja="keys-remove-selected"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  wynik("profil: usunięcie zaznaczonych kluczy to jedno okno z czerwonym przyciskiem i listą „było → będzie”", /Usunąć urządzenie z profilu\?/.test(await tekst(okno(strona))) && (await okno(strona).locator(".confirm-change").count()) === 1 && (await okno(strona).locator('[data-akcja="confirm"].przycisk-niebezpieczny').count()) === 1);
+  await zrzut(strona, "profil-okno-usuniecia--1366");
+  await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
+  await zamknijOkno(strona);
+  await zrzut(strona, "profil-urzadzenia--1366");
+  await dostepnosc(strona, "profil: urządzenia (1366 px)");
+  await strona.locator('#widok .page-tabs-tab[data-karta="powiadomienia"]').click();
+  await strona.locator('[data-section="profil-telefon"]').waitFor({ timeout: 8000 });
+  await zrzut(strona, "profil-powiadomienia--1366");
+  await dostepnosc(strona, "profil: powiadomienia (1366 px)");
+  wynik("profil: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  const telefon = await otworz(przegladarka, "#/profil", { szerokosc: 400, wysokosc: 800 });
+  await telefon.strona.locator('[data-form="profile-password"]').waitFor({ timeout: 10000 });
+  wynik("profil (400 px): brak przewijania w poziomie, pasek akcji formularza mieści się w ekranie", await bezNadmiaru(telefon.strona));
+  await zrzut(telefon.strona, "profil-konto--400");
+  await dostepnosc(telefon.strona, "profil: konto (400 px)");
+  await telefon.strona.locator('#widok .page-tabs-tab[data-karta="urzadzenia"]').click();
+  await telefon.strona.locator('[data-table="profil-sesje"]').waitFor({ timeout: 8000 });
+  wynik("profil (400 px): tabele urządzeń to karty bez przewijania w poziomie", await bezNadmiaru(telefon.strona));
+  await zrzut(telefon.strona, "profil-urzadzenia--400");
+  await dostepnosc(telefon.strona, "profil: urządzenia (400 px)");
+  await telefon.kontekst.close();
+}
+
+const SCENARIUSZE = { scenariuszPomocy, scenariuszBraku, scenariuszProfilu };
 
 (async () => {
   let przegladarka;

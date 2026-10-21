@@ -1353,6 +1353,14 @@ http.createServer((zadanie, wynik) => {
         licznik.zmianaHasla = cialo;
         if (cialo && cialo.obecne === "dobre") return odpowiedz(zadanie, wynik, 200, { ok: true, wylogowane: 1 });
         return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "zle-haslo", komunikat: "Nieprawidłowe hasło." });
+      case "/api/profil/email/kod":
+        licznik.emailKod = cialo;
+        if (!cialo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cialo.email || "")) return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "email-niepoprawny", komunikat: "Podaj poprawny adres e-mail." });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, email: cialo.email });
+      case "/api/profil/email":
+        licznik.emailZmiana = cialo;
+        if (cialo && cialo.kod === "123456") return odpowiedz(zadanie, wynik, 200, { ok: true });
+        return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "kod-zly", komunikat: "Kod jest nieprawidłowy." });
       case "/api/profil/sesja/wyloguj":
         licznik.wylogowanaSesja = cialo && cialo.id;
         return odpowiedz(zadanie, wynik, 200, { ok: true });

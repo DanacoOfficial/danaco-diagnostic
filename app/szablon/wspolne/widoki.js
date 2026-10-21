@@ -14,8 +14,6 @@ import { widokSerwer } from "../komponenty/strona-serwera/strona-serwera.js";
 import { widokObszar } from "../komponenty/strona-obszaru/strona-obszaru.js";
 import { widokAlarm, widokGrupa, widokKontener, widokMaszyna, widokProces, widokSesja, widokUsluga } from "../komponenty/szczegoly/szczegoly.js";
 import { widokPomoc } from "../komponenty/pomoc/pomoc.js";
-import { widokProfil } from "../komponenty/profil/profil.js";
-import { widokDodajSerwer } from "../komponenty/serwery-dodawanie/serwery-dodawanie.js";
 import { widokPliki } from "../komponenty/eksplorator/eksplorator.js";
 import { widokEdycji } from "../komponenty/edytor/edytor.js";
 
@@ -58,15 +56,13 @@ export function zbudujWidok(t) {
     case "printer": case "scanner": case "odwiedziny": case "odwiedziny-wizyta": case "projekty": case "projekt": case "repozytoria": case "repozytorium": case "activity-log":
     case "ssh-tunnel": case "terminals": case "logowania": case "git": case "git-repo": case "sessions": case "session": case "shared-files":
     case "poczta": case "poczta-konto": case "poczta-domena": case "poczta-skrzynka": case "konfiguracja": case "examples": case "terminal":
-    case "platforms": case "platform": case "company-services": case "przywracanie": case "przegladarka": case "sprzedaz": case "analityka": case "chmura": case "chmura-dostawca": {
+    case "dodaj-serwer": case "profil": case "platforms": case "platform": case "company-services": case "przywracanie": case "przegladarka": case "sprzedaz": case "analityka": case "chmura": case "chmura-dostawca": {
       const r = routeOfState(t);
       return widokZPakietuNaZadanie(t, r.loader, r.intro, r.lazyPackage);
     }
     case "pomoc": return widokPomoc(t);
-    case "profil": return widokProfil();
     case "strony": return widokStrony();
     case "cel-strony": return widokCelStrony(t);
-    case "dodaj-serwer": return widokDodajSerwer();
     case "pliki": return widokPliki(t);
     case "edycja": return widokEdycji(t);
     default: return notFoundView(t, t.serwer && !kolejnoscSerwerow().includes(t.serwer) ? "Serwera " + t.serwer + " nie ma w danych." : null);

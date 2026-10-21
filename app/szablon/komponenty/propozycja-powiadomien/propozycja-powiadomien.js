@@ -2,6 +2,7 @@ import { app } from "../../wspolne/stale.js";
 import { tablica } from "../../wspolne/formatowanie.js";
 import { id } from "../../wspolne/drzewo-dom.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
+import { confirmAction } from "../confirm/confirm.js";
 import { pobierzTelefon, powiadomieniaWPrzegladarce, uruchomionoJakoAplikacje, wlaczPowiadomienia } from "../telefon/telefon.js";
 
 /* ---------- Propozycja powiadomień po instalacji aplikacji ---------- */
@@ -42,11 +43,18 @@ export async function zaproponujPowiadomienia() {
   id("propozycja-powiadomien").hidden = false;
 }
 
-async function przyjmijPropozycjePowiadomien() {
-  id("propozycja-powiadomien").hidden = true;
-  await wlaczPowiadomienia();
-  const wynik = app.profil.komunikaty.powiadomienia;
-  if (wynik) powiadom(wynik.tekst, wynik.ok ? "ok" : "blad");
+/* „Włącz” otwiera okno potwierdzenia (ryzyko, skutek, „Czy da się cofnąć”); zgodę na powiadomienia przeglądarka pyta dopiero po potwierdzeniu, a błąd zostaje w oknie z powodem. */
+function przyjmijPropozycjePowiadomien() {
+  confirmAction({
+    verb: "Włącz", title: "Włączyć powiadomienia na tym urządzeniu?", target: "Powiadomienia o alarmach",
+    risk: { level: "niskie", reason: "Przeglądarka poprosi o zgodę; powiadomienia dotyczą alarmów." }, reversible: { value: "yes", note: "Wyłączysz je w Profilu, na karcie Powiadomienia." },
+    preview: [{ label: "Powiadomienia na tym urządzeniu", before: "wyłączone", after: "włączone" }],
+    onConfirm: async () => { const wynik = await wlaczPowiadomienia(); if (!wynik.ok) throw new Error(wynik.tekst); },
+  }).then((ok) => {
+    if (!ok) return;
+    id("propozycja-powiadomien").hidden = true;
+    powiadom("Powiadomienia włączone na tym urządzeniu.", "ok");
+  });
 }
 
 function odrzucPropozycjePowiadomien() {
