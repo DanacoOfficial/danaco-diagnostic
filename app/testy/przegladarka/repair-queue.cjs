@@ -401,7 +401,8 @@ async function scenariuszKartyAlarmuIPulpitu(przegladarka) {
   const karta = strona.locator("#widok tr[data-row]", { hasText: "danaco-zapis-kontrola.service" });
   await karta.waitFor({ timeout: 8000 });
   const przyciski = await karta.locator("button, a").evaluateAll((p) => p.map((x) => x.textContent.trim()));
-  wynik("wiersz alarmu: „Zatwierdź naprawę” zamiast „Szczegóły” jako działanie główne", przyciski.includes("Zatwierdź naprawę") && !przyciski.includes("Szczegóły") && (await karta.locator(`[data-naprawa="${POZYCJA_USLUGI}"]`).count()) === 1, przyciski.join("|"));
+  const glowne = await karta.locator('[data-akcja="table-action"]').evaluateAll((p) => p.map((x) => x.textContent.trim()));
+  wynik("wiersz alarmu: „Zatwierdź naprawę” zamiast „Szczegóły” jako działanie główne (Szczegóły są w menu „⋯”)", glowne.length === 1 && glowne[0] === "Zatwierdź naprawę" && przyciski.includes("Szczegóły") && (await karta.locator(`[data-naprawa="${POZYCJA_USLUGI}"]`).count()) === 1, przyciski.join("|"));
   const okno = strona.locator("#okno-akcji");
   await karta.locator(`[data-naprawa="${POZYCJA_USLUGI}"]`).click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });

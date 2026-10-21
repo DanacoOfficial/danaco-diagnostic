@@ -2824,7 +2824,7 @@ async function scenariuszDziennikow(przegladarka) {
   wynik("dzienniki: wyniki spełniają filtr", (await strona.locator('[data-table="dzienniki"] tr[data-row] td.data-table-main').count()) > 0 && (await strona.locator('[data-table="dzienniki"] tr[data-row] .plakietka:not(.plakietka-krytyczne)').count()) === 0);
 
   await strona.locator('[data-filter="poziom.blad"]').click();
-  await pauza(200);
+  await strona.waitForTimeout(200);
   wynik("dzienniki: filtr listy „Błąd” zawęża wpisy bez nowego żądania do usługi i zapisuje się w adresie", (await wiersze()) > 0 && (await strona.locator('[data-table="dzienniki"] tr[data-row] .plakietka:not(.plakietka-krytyczne)').count()) === 0 && (await strona.evaluate(() => location.hash)).includes("f=poziom.blad"));
   await strona.locator('#widok [data-akcja="list-clear"]').first().click();
   await strona.locator('[data-table="dzienniki"] tr[data-row] [data-akcja="table-action"]').first().click();
