@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import printer_settings
+from . import cloud_settings, printer_settings
 
 
 NAZWA_SERWERA = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
@@ -63,7 +63,7 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_caddy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_caddy", "grupa_caddy", "strony", "odwiedziny", "zarzadzanie_poczta", "asystent",
-    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow", "printer",
+    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow", "printer", "cloud",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
     # Wycofane 11.10.2026 (listy ochrony usług, kontenerów i zadań): nic już nie jest chronione przed zakończeniem, zatrzymaniem ani wyłączeniem,
@@ -425,6 +425,8 @@ class Ustawienia:
     konto_dodawania_serwerow: str | None = None
     # Moduł „Drukarka” (sekcja `printer`); brak sekcji = moduł wyłączony na tym serwerze.
     printer: printer_settings.PrinterSettings | None = None
+    # Strona „Chmura” (sekcja `cloud`): wszystkie pola mają wartości domyślne, więc sekcja jest opcjonalna.
+    cloud: cloud_settings.CloudSettings = field(default_factory=cloud_settings.CloudSettings)
 
     @property
     def katalog_danych_config(self) -> Path:
@@ -660,6 +662,13 @@ def _printer(dane: Any, katalog_danych: Path) -> printer_settings.PrinterSetting
     try:
         return printer_settings.from_dict(dane, data_dir=katalog_danych)
     except printer_settings.PrinterSettingsError as blad:
+        raise BladUstawien(f"Ustawienia: {blad}.") from blad
+
+
+def _cloud(dane: Any) -> cloud_settings.CloudSettings:
+    try:
+        return cloud_settings.from_dict(dane)
+    except cloud_settings.CloudSettingsError as blad:
         raise BladUstawien(f"Ustawienia: {blad}.") from blad
 
 
@@ -1168,6 +1177,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         konfiguracja_git=_konfiguracja_git(dane.get("konfiguracja_git")),
         konto_dodawania_serwerow=konto_dodawania,
         printer=_printer(dane.get("printer"), wyjscie / "data"),
+        cloud=_cloud(dane.get("cloud")),
     )
 
 
