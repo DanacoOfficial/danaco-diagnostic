@@ -1,7 +1,7 @@
 // Testy logiki strony „Historia czynności” bez DOM: filtry w adresie, zapytanie do usługi, nazwy, wyniki, odnośniki cofnięcia i wiersze CSV.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as m from "../../szablon/komponenty/historia-czynnosci/historia-czynnosci-model.js";
+import * as m from "../../szablon/komponenty/activity-log/activity-log-model.js";
 
 const NAZWY = { "restart-uslugi": "Ponowne uruchomienie usługi", "pliki-zapisz": "Zapis pliku", "pliki-usun": "Usunięcie do kosza", "kosz-przywroc": "Przywrócenie z kosza" };
 
@@ -67,6 +67,9 @@ test("nazwy czynności, osób i rodzajów: czytelne, bez identyfikatorów techni
   assert.equal(m.czynnosciEtykietaAkcji(wpis({}), NAZWY), "Ponowne uruchomienie usługi");
   assert.equal(m.czynnosciEtykietaAkcji(wpis({ action: "logowanie" }), NAZWY), "Logowanie");
   assert.equal(m.czynnosciEtykietaAkcji(wpis({ action: "polecenie-podpisane" }), NAZWY), "Polecenie od serwera");
+  assert.equal(m.czynnosciEtykietaAkcji(wpis({ action: "naprawa-zatwierdzona", details: { akcja_naprawy: "restart-uslugi" } }), NAZWY), "Naprawa zatwierdzona: Ponowne uruchomienie usługi");
+  assert.equal(m.czynnosciEtykietaAkcji(wpis({ action: "weryfikacja", details: {} }), NAZWY), "Weryfikacja naprawy");
+  assert.equal(m.czynnosciEtykietaAkcji(wpis({ action: "cofniecie", details: { akcja_naprawy: "nie-znam" } }), NAZWY), "Cofnięcie naprawy");
   assert.equal(m.czynnosciEtykietaAkcji(wpis({ action: "pliki-usun", details: { cel: { trwale: true } } }), NAZWY), "Usunięcie na stałe");
   assert.equal(m.czynnosciEtykietaAkcji(wpis({ action: "pliki-usun" }), NAZWY), "Usunięcie do kosza");
   assert.equal(m.czynnosciEtykietaAkcji(wpis({ action: "nie-znam-takiej" }), NAZWY), "Inne działanie");
@@ -143,6 +146,6 @@ test("czas lokalny w CSV: strefa polska z czasem letnim i zimowym, uszkodzony cz
 });
 
 test("nazwa pliku CSV: serwer albo wszystkie serwery i dzień", () => {
-  assert.equal(m.czynnosciNazwaPlikuCsv({ serwer: "danaco-nexus" }, "2026-10-21"), "historia-czynnosci-danaco-nexus-2026-10-21.csv");
-  assert.equal(m.czynnosciNazwaPlikuCsv({ serwer: "" }, "2026-10-21"), "historia-czynnosci-wszystkie-serwery-2026-10-21.csv");
+  assert.equal(m.czynnosciNazwaPlikuCsv({ serwer: "danaco-nexus" }, "2026-10-21"), "activity-log-danaco-nexus-2026-10-21.csv");
+  assert.equal(m.czynnosciNazwaPlikuCsv({ serwer: "" }, "2026-10-21"), "activity-log-wszystkie-serwery-2026-10-21.csv");
 });

@@ -14,6 +14,7 @@ Testy pakietu (`test_usluga.py`, `test_strona*.py`, `test_printer_scan.py`) uruc
 | `README.md` | ten opis | danaco-official | tak |
 | `szablon-probny.html` | uproszczony szablon strony z miejscem na osadzony stan (`stan-poczatkowy`) | danaco-official | tak |
 | `escl-scanner-capabilities.xml` | odpowiedź `GET /eSCL/ScannerCapabilities` drukarki HP Color LaserJet Flow E87660 z 21.10.2026 (wersja eSCL 2.9, szyba, podajnik jedno- i dwustronny); numer seryjny i UUID zamienione na wartości próbne | danaco-official | tak |
+| `activity-log/` | dane testów historii czynności: dzienniki akcji dwóch serwerów (`danaco-nexus/`, `danaco-server/`: `akcje-RRRR-MM.jsonl` ze wszystkimi rodzajami wpisów, także uszkodzonymi wierszami) i dane drukarki (`danaco-nexus-data/printer/`: `config-history.jsonl`, `print-audit.jsonl`) | danaco-official | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; pliki są stałym materiałem testów.

@@ -1,5 +1,5 @@
 /* ---------- Historia czynności: model widoku (czysta logika bez DOM i bez importów; testy w node) ----------
-   Filtry w adresie, zapytanie do `GET /api/historia-czynnosci`, nazwy rodzajów, osób i wyników, odnośniki cofnięcia (przez istniejące mechanizmy:
+   Filtry w adresie, zapytanie do `GET /api/activity-log`, nazwy rodzajów, osób i wyników, odnośniki cofnięcia (przez istniejące mechanizmy:
    kosz, repozytorium konfiguracji, historia zmian Danaco Config, wydania, drukarka, kopie, obszary serwera) i wiersze CSV.
    Budowniczych adresów podaje widok (`adresy`), a nazwy czynności z dziennika akcji — słownik `nazwyAkcji` strony (historia napraw). */
 
@@ -20,6 +20,7 @@ export const CZYNNOSCI_AKCJE_ZDARZEN = {
   logowanie: "Logowanie", wylogowanie: "Wylogowanie", "kod-email": "Kod logowania z e-maila", "urzadzenie-logowania": "Urządzenie do logowania", "zmiana-hasla": "Zmiana hasła",
   "zmiana-email": "Zmiana adresu e-mail", "reset-hasla": "Zmiana zapomnianego hasła", "blokada-hasla": "Blokada logowania hasłem", "polecenie-podpisane": "Polecenie od serwera",
   "powiadomienia-push": "Powiadomienia na telefonie", "odrzucone-zadanie": "Odrzucone żądanie",
+  "naprawa-przygotowana": "Naprawa przygotowana", "naprawa-zatwierdzona": "Naprawa zatwierdzona", weryfikacja: "Weryfikacja naprawy", cofniecie: "Cofnięcie naprawy", "naprawa-wycofana": "Naprawa wycofana",
 };
 
 export const CZYNNOSCI_FILTR_PUSTY = { serwer: "", rodzaj: "", wynik: "", osoba: "", od: "", do: "", q: "", sortuj: "time", kierunek: "desc", strona: "1", na_stronie: "50", panel: "" };
@@ -120,7 +121,11 @@ export function czynnosciEtykietaAkcji(wpis, nazwyAkcji) {
   const cel = czynnosciSlownik(czynnosciSlownik(wpis.details).cel);
   if (akcja === "pliki-usun" && cel.trwale === true) return "Usunięcie na stałe";
   const nazwy = czynnosciSlownik(nazwyAkcji);
-  if (typeof akcja === "string" && Object.prototype.hasOwnProperty.call(CZYNNOSCI_AKCJE_ZDARZEN, akcja)) return CZYNNOSCI_AKCJE_ZDARZEN[akcja];
+  if (typeof akcja === "string" && Object.prototype.hasOwnProperty.call(CZYNNOSCI_AKCJE_ZDARZEN, akcja)) {
+    // Etap kolejki napraw: nazwa etapu z nazwą naprawy, której dotyczy.
+    const naprawa = czynnosciSlownik(wpis.details).akcja_naprawy;
+    return CZYNNOSCI_AKCJE_ZDARZEN[akcja] + (typeof naprawa === "string" && Object.prototype.hasOwnProperty.call(nazwy, naprawa) ? ": " + nazwy[naprawa] : "");
+  }
   if (typeof akcja === "string" && Object.prototype.hasOwnProperty.call(nazwy, akcja)) return nazwy[akcja];
   return CZYNNOSCI_NAZWA_INNEJ;
 }
@@ -213,5 +218,5 @@ export function czynnosciWierszeCsv(wpisy, nazwyAkcji, adresy) {
 
 export function czynnosciNazwaPlikuCsv(filtr, dzien) {
   const f = czynnosciSlownik(filtr);
-  return "historia-czynnosci-" + (f.serwer ? f.serwer : "wszystkie-serwery") + "-" + dzien + ".csv";
+  return "activity-log-" + (f.serwer ? f.serwer : "wszystkie-serwery") + "-" + dzien + ".csv";
 }

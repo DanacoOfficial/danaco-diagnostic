@@ -45,7 +45,7 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     # Karta „Drukarka” (trasa `#/drukarka…`): widoki, klient API `/api/printer/…` i model danych drukarki.
     "printer": ("komponenty/printer/printer.js",),
     # Historia czynności (trasa `#/historia-czynnosci`): lista czynności obu serwerów z filtrami, szczegółami i eksportem CSV.
-    "activity-log": ("komponenty/historia-czynnosci/historia-czynnosci.js",),
+    "activity-log": ("komponenty/activity-log/activity-log.js",),
 }
 WZORZEC_IMPORTU_NAZWANEGO = re.compile(r'^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";', re.MULTILINE)
 WZORZEC_NAZWY_EKSPORTU = re.compile(r"^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)", re.MULTILINE)

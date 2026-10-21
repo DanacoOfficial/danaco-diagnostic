@@ -1,10 +1,9 @@
-"""Historia czynności (`activity_log`) na danych próbnych z `testy/dane/historia-czynnosci/`: klasyfikacja wpisów dziennika akcji, filtry, sortowanie,
+"""Historia czynności (`activity_log`) na danych próbnych z `testy/dane/activity-log/`: klasyfikacja wpisów dziennika akcji, filtry, sortowanie,
 stronicowanie, łączenie dwóch serwerów, dopisywanie danych drukarki i gita oraz warstwa HTTP."""
 
 import dataclasses
 import json
 import re
-import shutil
 import types
 import unittest
 from pathlib import Path
@@ -13,42 +12,9 @@ from typing import Any
 from danaco_diagnostic import activity_log as al
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .podstawa import PrzypadekZKatalogiem
+from .activity_log_helpers import DANE, FalszyweOdczyty, zloz_serwery
 from .test_serwer import PodstawaSerwera
-
-DANE = Path(__file__).resolve().parent / "dane" / "historia-czynnosci"
-
-
-def zloz_serwery(katalog: Path) -> tuple[Any, Any]:
-    """Ustawienia dwóch serwerów próbnych (danaco-nexus czyta lokalnie, danaco-server przez fałszywe SSH) z dziennikami skopiowanymi z danych próbnych."""
-    wynik = []
-    for nazwa, inny in (("danaco-nexus", "danaco-server"), ("danaco-server", "danaco-nexus")):
-        wyjscie = katalog / nazwa
-        logi = wyjscie / "wyjscie" / "logs"
-        logi.mkdir(parents=True)
-        for plik in (DANE / nazwa).glob("akcje-*.jsonl"):
-            shutil.copy(plik, logi / plik.name)
-        u = ustawienia_probne(wyjscie, serwer=nazwa, sasiedzi=[{"serwer": inny, "adresy": [], "ssh": inny, "ssh_konto": "admin"}])
-        wynik.append(u)
-    dane_drukarki = katalog / "danaco-nexus" / "wyjscie" / "data" / "printer"
-    shutil.copytree(DANE / "danaco-nexus-dane" / "printer", dane_drukarki)
-    nexus = dataclasses.replace(wynik[0], printer=types.SimpleNamespace(data_dir=katalog / "danaco-nexus" / "wyjscie" / "data"))
-    return nexus, wynik[1]
-
-
-class FalszyweOdczyty:
-    """`OdczytySerwerow` bez SSH: odczyt drugiego serwera wykonuje ten sam kod na jego ustawieniach (jak polecenie `zarzadzanie-odczyt`)."""
-
-    def __init__(self, zdalne: dict[str, Any]) -> None:
-        self.zdalne = zdalne
-        self.wywolania: list[tuple[str, str, dict[str, Any]]] = []
-        self.awaria: dict[str, BladAkcji] = {}
-
-    def odczytaj(self, serwer: str, nazwa: str, parametry: dict[str, Any]) -> dict[str, Any]:
-        self.wywolania.append((serwer, nazwa, parametry))
-        if serwer in self.awaria:
-            raise self.awaria[serwer]
-        return json.loads(json.dumps(al.odczytaj_lokalnie(self.zdalne[serwer], parametry)))
 
 
 def wpisy_z_pliku(nazwa: str, serwer: str = "danaco-nexus") -> list[dict[str, Any]]:
@@ -160,6 +126,19 @@ class TestNormalizacji(unittest.TestCase):
         for zly in (None, [], "tekst", {"czas": 5}, {"czas": "2026-10-21T10:00:00Z"}, {"czas": "2026-10-21T10:00:00Z", "zdarzenie": "przygotuj", "akcja": "a-b"}):
             with self.subTest(zly=zly):
                 self.assertIsNone(al.znormalizuj(zly, "danaco-nexus"))
+
+    def test_etapy_kolejki_napraw_sa_czynnosciami_naprawy_z_pozycja_kolejki(self) -> None:
+        for zdarzenie in al.ZDARZENIA_KOLEJKI:
+            with self.subTest(zdarzenie=zdarzenie):
+                wpis = al.znormalizuj({"czas": "2026-10-21T10:00:00Z", "zdarzenie": zdarzenie, "akcja": "restart-uslugi", "serwer": "danaco-server", "cel": {"jednostka": "a.service"},
+                                       "zrodlo": "10.77.0.10", "wynik": "ok", "kolejka": "k-17"}, "danaco-nexus")
+                self.assertEqual((wpis["source"], wpis["action"], wpis["server"], wpis["target"], wpis["result"]), ("repair", zdarzenie, "danaco-server", "a.service", "ok"))
+                self.assertEqual((wpis["details"]["akcja_naprawy"], wpis["details"]["kolejka"]), ("restart-uslugi", "k-17"))
+                self.assertIn(zdarzenie, al.AKCJE_ZDARZEN)
+
+    def test_blad_wykonania_z_kodem_to_blad_a_nie_odmowa(self) -> None:
+        wpis = al.znormalizuj({"czas": "2026-10-21T10:00:00Z", "zdarzenie": "wykonanie", "akcja": "restart-uslugi", "wynik": "blad:blad-wykonania", "zrodlo": "10.77.0.10"}, "danaco-nexus")
+        self.assertEqual((wpis["result"], wpis["details"]["wynik"]), ("failed", "blad:blad-wykonania"))
 
     def test_rodzaj_wyniku(self) -> None:
         przypadki = {"ok": "ok", "haslo-ok": "ok", "kod-wyslany": "ok", "czesciowo": "partial", "odmowa:zle-haslo": "denied", "blad:wpis-zniknal": "failed",
@@ -284,8 +263,14 @@ class TestFiltrowIStronicowania(PodstawaOdczytu):
         self.assertEqual([w["server"] for w in po_serwerze], sorted(w["server"] for w in po_serwerze))
         pierwsze_nexus = [w["time"] for w in po_serwerze if w["server"] == "danaco-nexus"]
         self.assertEqual(pierwsze_nexus, sorted(pierwsze_nexus, reverse=True))
-        po_wyniku = self.zbierz(sortuj="result", kierunek="desc", na_stronie="200")["wpisy"]
-        self.assertEqual([w["result"] for w in po_wyniku], sorted((w["result"] for w in po_wyniku), reverse=True))
+        po_wyniku = self.zbierz(sortuj="result", kierunek="asc", na_stronie="200")["wpisy"]
+        self.assertEqual([w["result"] for w in po_wyniku], sorted((w["result"] for w in po_wyniku), key=al.WYNIKI.index))
+        self.assertEqual([w["result"] for w in self.zbierz(sortuj="result", kierunek="desc", na_stronie="200")["wpisy"]][0], "denied")
+        po_rodzaju = [w["source"] for w in self.zbierz(sortuj="source", kierunek="asc", na_stronie="200")["wpisy"]]
+        self.assertEqual(po_rodzaju, sorted(po_rodzaju, key=al.ZRODLA.index))
+        po_osobie = [w["actor"] for w in self.zbierz(sortuj="actor", kierunek="asc", na_stronie="200")["wpisy"]]
+        self.assertEqual([po_osobie[0], po_osobie[-1]], ["agent", "owner"])
+        self.assertLess(po_osobie.index("anonymous"), po_osobie.index("server:danaco-server"))
 
     def test_stronicowanie_laczy_serwery_bez_dubli_i_luk(self) -> None:
         wszystkie = self.zbierz(na_stronie="200")["wpisy"]
@@ -325,7 +310,7 @@ class TestDwochSerwerow(PodstawaOdczytu):
     def test_drugi_serwer_dostaje_te_same_filtry_i_jedna_duza_strone(self) -> None:
         self.zbierz(serwer="danaco-server", rodzaj="repair", strona="3", na_stronie="20", sortuj="action", kierunek="asc", q="restart", od="2026-10-01")
         (serwer, nazwa, parametry), = self.odczyty.wywolania
-        self.assertEqual((serwer, nazwa), ("danaco-server", "historia-czynnosci"))
+        self.assertEqual((serwer, nazwa), ("danaco-server", "activity-log"))
         self.assertEqual({k: parametry[k] for k in ("serwer", "rodzaj", "sortuj", "kierunek", "q", "od", "strona", "na_stronie")},
                          {"serwer": "danaco-server", "rodzaj": "repair", "sortuj": "action", "kierunek": "asc", "q": "restart", "od": "2026-10-01", "strona": 1, "na_stronie": 60})
         self.assertNotIn("eksport", parametry)
@@ -364,8 +349,8 @@ class TestDwochSerwerow(PodstawaOdczytu):
 
     def test_odczyt_zarzadzania_jest_zarejestrowany(self) -> None:
         from danaco_diagnostic import odczyty_zarzadzania
-        self.assertIs(odczyty_zarzadzania.ODCZYTY["historia-czynnosci"], al.odczytaj)
-        wynik = odczyty_zarzadzania.odczytaj(self.kontekst(self.nexus), "historia-czynnosci", {"na_stronie": 3})
+        self.assertIs(odczyty_zarzadzania.ODCZYTY["activity-log"], al.odczytaj)
+        wynik = odczyty_zarzadzania.odczytaj(self.kontekst(self.nexus), "activity-log", {"na_stronie": 3})
         self.assertEqual((wynik["serwer"], len(wynik["wpisy"]), wynik["razem"]), ("danaco-nexus", 3, 28))
 
 
@@ -440,7 +425,7 @@ class TestKompletnosciZrodel(unittest.TestCase):
 
     def test_model_strony_zna_rodzaje_wyniki_i_nazwy_zdarzen_z_uslugi(self) -> None:
         """Strona nazywa to, co zwraca usługa: rodzaje (`source`), wyniki (`result`) i czynności powstające ze zdarzeń."""
-        tekst = (Path(__file__).resolve().parents[1] / "szablon" / "komponenty" / "historia-czynnosci" / "historia-czynnosci-model.js").read_text(encoding="utf-8")
+        tekst = (Path(__file__).resolve().parents[1] / "szablon" / "komponenty" / "activity-log" / "activity-log-model.js").read_text(encoding="utf-8")
 
         def blok(nazwa: str, koniec: str) -> str:
             poczatek = tekst.index(f"export const {nazwa} = ")
@@ -466,17 +451,17 @@ class TestWarstwyHttp(PodstawaSerwera):
         return {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
 
     def test_wymaga_sesji(self) -> None:
-        status, _, dane = self.json("GET", "/api/historia-czynnosci", naglowki={"Origin": "null"})
+        status, _, dane = self.json("GET", "/api/activity-log", naglowki={"Origin": "null"})
         self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
 
     def test_historia_obu_serwerow(self) -> None:
-        status, _, dane = self.json("GET", "/api/historia-czynnosci?na_stronie=5&sortuj=time&kierunek=desc", naglowki=self.naglowki())
+        status, _, dane = self.json("GET", "/api/activity-log?na_stronie=5&sortuj=time&kierunek=desc", naglowki=self.naglowki())
         self.assertEqual(status, 200)
         self.assertEqual((dane["ok"], len(dane["wpisy"]), dane["razem"] > 5, dane["serwery"]), (True, 5, True, ["danaco-nexus", "danaco-server"]))
         self.assertEqual(dane["wpisy"][0]["time"], "2026-10-21T09:55:00Z")
 
     def test_filtry_w_adresie(self) -> None:
-        status, _, dane = self.json("GET", "/api/historia-czynnosci?serwer=danaco-server&rodzaj=file&wynik=ok", naglowki=self.naglowki())
+        status, _, dane = self.json("GET", "/api/activity-log?serwer=danaco-server&rodzaj=file&wynik=ok", naglowki=self.naglowki())
         self.assertEqual(status, 200)
         self.assertEqual([(w["server"], w["source"], w["action"]) for w in dane["wpisy"]], [("danaco-server", "file", "pliki-zapisz")])
 
@@ -484,17 +469,17 @@ class TestWarstwyHttp(PodstawaSerwera):
         naglowki = self.naglowki()
         for zapytanie in ("serwer=..%2Fetc", "rodzaj=zly", "wynik=zly", "od=wczoraj", "strona=0", "na_stronie=999", "sortuj=kolor", "q_akcje=A%20B"):
             with self.subTest(zapytanie=zapytanie):
-                status, _, dane = self.json("GET", "/api/historia-czynnosci?" + zapytanie, naglowki=naglowki)
+                status, _, dane = self.json("GET", "/api/activity-log?" + zapytanie, naglowki=naglowki)
                 self.assertEqual((status, dane["kod"]), (400, "dane-niepoprawne"))
 
     def test_eksport_daje_wiele_wpisow(self) -> None:
-        status, _, dane = self.json("GET", "/api/historia-czynnosci?eksport=1", naglowki=self.naglowki())
+        status, _, dane = self.json("GET", "/api/activity-log?eksport=1", naglowki=self.naglowki())
         self.assertEqual((status, len(dane["wpisy"]), dane["razem"]), (200, 32, 32))
 
     def test_trasa_jest_dostepna_dla_konta_dowodow(self) -> None:
         from danaco_diagnostic import serwer
-        self.assertTrue(serwer.trasa_dla_dowodow("GET", "/api/historia-czynnosci"))
-        self.assertFalse(serwer.trasa_dla_dowodow("POST", "/api/historia-czynnosci"))
+        self.assertTrue(serwer.trasa_dla_dowodow("GET", "/api/activity-log"))
+        self.assertFalse(serwer.trasa_dla_dowodow("POST", "/api/activity-log"))
 
 
 if __name__ == "__main__":

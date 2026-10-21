@@ -22,12 +22,12 @@ import {
   CZYNNOSCI_NA_STRONIE, CZYNNOSCI_RODZAJE, CZYNNOSCI_WYNIKI, czynnosciCzasLokalny, czynnosciEtykietaAkcji, czynnosciEtykietaOsoby, czynnosciEtykietaRodzaju, czynnosciEtykietaWyniku,
   czynnosciFiltrAktywny, czynnosciFiltrZAdresu, czynnosciNazwaPlikuCsv, czynnosciOdnosnikCofniecia, czynnosciPodsumowanie, czynnosciPrzejscia, czynnosciWierszeCsv,
   czynnosciZapytanieAdresu, czynnosciZapytanieApi,
-} from "./historia-czynnosci-model.js";
+} from "./activity-log-model.js";
 
 /* ---------- Historia czynności (#/historia-czynnosci): jeden dziennik czynności obu serwerów ----------
-   Dane składa usługa (`GET /api/historia-czynnosci`: dziennik akcji, drukarka, historia zmian Danaco Config; drugi serwer przez SSH); strona tylko filtruje,
+   Dane składa usługa (`GET /api/activity-log`: dziennik akcji, drukarka, historia zmian Danaco Config; drugi serwer przez SSH); strona tylko filtruje,
    sortuje, stronicuje i rozwija wiersz ze szczegółami. Filtry i strona są w adresie po „?”, więc widok da się zakładkować i odesłać. Cofnięcie to odnośnik do
-   istniejącego mechanizmu (kosz, historia zmian, wydania, drukarka…), a nie osobna akcja tej strony. Przedrostek klas „historia-czynnosci-”. */
+   istniejącego mechanizmu (kosz, historia zmian, wydania, drukarka…), a nie osobna akcja tej strony. Przedrostek klas „activity-log-”. */
 const CZYNNOSCI_ODSWIEZANIE_MS = 30000;
 const CZYNNOSCI_LIMIT_ODCZYTU_MS = 60000;
 const CZYNNOSCI_STAN = { filtr: null, adresZapytania: null, klucz: null, dane: null, blad: null, kodBledu: null, trwa: false, pobrano: 0, numer: 0, eksport: false };
@@ -60,7 +60,9 @@ OPISY.kolumny.historiaCzynnosci = {
   cofniecie: "Odnośnik do istniejącego mechanizmu, który cofa tę czynność (np. kosz, historia zmian, wydania).",
 };
 
-const CZYNNOSCI_KOLUMNY_SORTOWANIA = { czas: "time", akcja: "action", rodzaj: "source", osoba: "actor", wynik: "result" };
+/* Sortowanie według czasu, wyniku, rodzaju i osoby: usługa porządkuje je jak listy filtrów (nie alfabetem identyfikatorów), więc kolejność zgadza się z nazwami na stronie.
+   Nazwy czynności zna tylko strona, dlatego ta kolumna nie ma sortowania. */
+const CZYNNOSCI_KOLUMNY_SORTOWANIA = { czas: "time", rodzaj: "source", osoba: "actor", wynik: "result" };
 
 function czynnosciPolaczony() {
   return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
@@ -119,7 +121,7 @@ function czynnosciPobierz(wymus) {
   stan.trwa = true;
   const numer = stan.numer + 1;
   stan.numer = numer;
-  zadanieJson(app.adres, "/api/historia-czynnosci" + zapytanie, { limit: CZYNNOSCI_LIMIT_ODCZYTU_MS }).then((r) => {
+  zadanieJson(app.adres, "/api/activity-log" + zapytanie, { limit: CZYNNOSCI_LIMIT_ODCZYTU_MS }).then((r) => {
     if (numer !== stan.numer) return;
     stan.trwa = false;
     stan.pobrano = Date.now();
@@ -143,7 +145,7 @@ async function czynnosciEksportuj() {
   if (stan.eksport || !czynnosciPolaczony()) return;
   stan.eksport = true;
   odswiezWidok();
-  const r = await zadanieJson(app.adres, "/api/historia-czynnosci" + czynnosciZapytanieApi(stan.filtr, NAZWY_AKCJI, true), { limit: CZYNNOSCI_LIMIT_ODCZYTU_MS });
+  const r = await zadanieJson(app.adres, "/api/activity-log" + czynnosciZapytanieApi(stan.filtr, NAZWY_AKCJI, true), { limit: CZYNNOSCI_LIMIT_ODCZYTU_MS });
   stan.eksport = false;
   if (r.status === 200 && r.dane && r.dane.ok === true && Array.isArray(r.dane.wpisy)) {
     const dzien = fDzien.format(Date.now());
@@ -164,7 +166,7 @@ function czynnosciListaSerwerow(liczniki, wybrany) {
 }
 
 function czynnosciPoleDaty(klucz, etykieta, wartosc, opis, pole) {
-  const idPola = "historia-czynnosci-" + klucz;
+  const idPola = "activity-log-" + klucz;
   return h("div", { klasa: "pole", klucz: "czynnosci|pole|" + klucz },
     h("label", { for: idPola }, etykieta),
     h("input", { id: idPola, type: "date", klucz: "czynnosci|wejscie|" + klucz, wartosc, opis, onchange: (e) => czynnosciZmien({ [pole]: e.target.value }) }));
@@ -179,7 +181,7 @@ function czynnosciFiltry(d) {
   const osoby = [...new Set([...Object.keys(liczniki.actor || {}), ...(f.osoba ? [f.osoba] : [])])].sort();
   const opcjeOsob = [["", "Wszystkie osoby"]].concat(osoby.map((o) => [o, czynnosciEtykietaOsoby(o) + (Number.isFinite(liczniki.actor[o]) ? " (" + liczniki.actor[o] + ")" : "")]));
   return h("form", {
-    klasa: "historia-czynnosci-filtry", klucz: "czynnosci|filtry", rola: "search", "aria-label": "Filtry historii czynności", novalidate: true,
+    klasa: "activity-log-filtry", klucz: "czynnosci|filtry", rola: "search", "aria-label": "Filtry historii czynności", novalidate: true,
     onsubmit: (e) => { e.preventDefault(); const pole = e.currentTarget.querySelector("input[type=search]"); if (pole) czynnosciZmien({ q: pole.value.trim() }); },
   },
   poleWyboru({ klucz: "czynnosci-serwer", etykieta: "Serwer", wartosc: f.serwer, opis: OPISY.historiaCzynnosci.serwer, opcje: opcjeSerwerow, zmiana: (v) => czynnosciZmien({ serwer: v }) }),
@@ -188,13 +190,13 @@ function czynnosciFiltry(d) {
   poleWyboru({ klucz: "czynnosci-osoba", etykieta: "Osoba", wartosc: f.osoba, opis: OPISY.historiaCzynnosci.osoba, opcje: opcjeOsob, zmiana: (v) => czynnosciZmien({ osoba: v }) }),
   czynnosciPoleDaty("od", "Od dnia", f.od, OPISY.historiaCzynnosci.od, "od"),
   czynnosciPoleDaty("do", "Do dnia", f.do, OPISY.historiaCzynnosci.do, "do"),
-  h("div", { klasa: "pole historia-czynnosci-szukaj", klucz: "czynnosci|pole|q" },
-    h("label", { for: "historia-czynnosci-q" }, "Szukaj"),
+  h("div", { klasa: "pole activity-log-szukaj", klucz: "czynnosci|pole|q" },
+    h("label", { for: "activity-log-q" }, "Szukaj"),
     h("input", {
-      id: "historia-czynnosci-q", type: "search", klucz: "czynnosci|wejscie|q|" + f.q, wartosc: f.q, maxlength: "100", autocomplete: "off", opis: OPISY.historiaCzynnosci.q,
+      id: "activity-log-q", type: "search", klucz: "czynnosci|wejscie|q|" + f.q, wartosc: f.q, maxlength: "100", autocomplete: "off", opis: OPISY.historiaCzynnosci.q,
       onchange: (e) => czynnosciZmien({ q: e.target.value.trim() }),
     })),
-  h("div", { klasa: "historia-czynnosci-przyciski", klucz: "czynnosci|przyciski" },
+  h("div", { klasa: "activity-log-przyciski", klucz: "czynnosci|przyciski" },
     h("button", { type: "submit", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "czynnosci|zastosuj", opis: "Szuka wpisanego tekstu w historii." }, "Zastosuj"),
     czynnosciFiltrAktywny(f) ? h("button", { type: "button", klasa: "link-strzalka", klucz: "czynnosci|wyczysc", opis: OPISY.historiaCzynnosci.wyczysc, onclick: czynnosciWyczysc }, "Wyczyść filtry") : null));
 }
@@ -216,8 +218,8 @@ function czynnosciSzczegoly(w) {
   const zatwierdzenie = sz.zatwierdzenie && typeof sz.zatwierdzenie === "object" ? sz.zatwierdzenie : null;
   const cel = sz.cel && typeof sz.cel === "object" ? JSON.stringify(sz.cel, null, 2) : null;
   const wynik = czynnosciEtykietaWyniku(w);
-  return h("div", { klasa: "historia-czynnosci-szczegoly", klucz: "szczegoly|" + w.id },
-    h("dl", { klasa: "historia-czynnosci-fakty" },
+  return h("div", { klasa: "activity-log-szczegoly", klucz: "szczegoly|" + w.id },
+    h("dl", { klasa: "activity-log-fakty" },
       czynnosciPoleSzczegolow("Czas", czynnosciCzasPelny(w.time)),
       czynnosciPoleSzczegolow("Serwer", w.server),
       czynnosciPoleSzczegolow("Osoba", czynnosciEtykietaOsoby(w.actor)),
@@ -225,27 +227,28 @@ function czynnosciSzczegoly(w) {
       czynnosciPoleSzczegolow("Wynik", wynik.tekst),
       czynnosciPoleSzczegolow("Komunikat", sz.komunikat),
       czynnosciPoleSzczegolow("Adres źródła", sz.adres, true),
+      czynnosciPoleSzczegolow("Pozycja kolejki", sz.kolejka, true),
       czynnosciPoleSzczegolow("Zlecenie od serwera", typeof sz.zlecenie === "string" ? sz.zlecenie.replace(/^zlecenie:/, "") : null),
       czynnosciPoleSzczegolow("Odczytano z serwera", sz.odczytano_z),
       czynnosciPoleSzczegolow("Strona drukarki", sz.strona_drukarki, true),
       wydruk ? czynnosciPoleSzczegolow("Wydruk", [wydruk.file_name, wydruk.preset, wydruk.copies ? wydruk.copies + " kop." : null, wydruk.job_id ? "zlecenie " + wydruk.job_id : null, wydruk.state].filter(Boolean).join(", ")) : null,
       zatwierdzenie ? czynnosciPoleSzczegolow("Zatwierdzenie", String(zatwierdzenie.commit).slice(0, 7) + (zatwierdzenie.mozna_cofnac ? " (można cofnąć)" : ""), true) : null),
-    cel ? h("pre", { klasa: "historia-czynnosci-cel-json mono", tabindex: "0", "aria-label": "Cel czynności" }, cel) : null);
+    cel ? h("pre", { klasa: "activity-log-cel-json mono", tabindex: "0", "aria-label": "Cel czynności" }, cel) : null);
 }
 
 function czynnosciLinki(lista, klucz) {
   const wazne = lista.filter(Boolean);
   if (!wazne.length) return null;
-  return h("span", { klasa: "historia-czynnosci-linki", klucz }, wazne.map((p) => h("a", { klasa: "historia-czynnosci-link", href: p.adres, klucz: klucz + "|" + p.tekst, opis: p.opis || null }, p.tekst)));
+  return h("span", { klasa: "activity-log-linki", klucz }, wazne.map((p) => h("a", { klasa: "activity-log-link", href: p.adres, klucz: klucz + "|" + p.tekst, opis: p.opis || null }, p.tekst)));
 }
 
 function czynnosciCzynnosc(w) {
   const etykieta = czynnosciEtykietaAkcji(w, NAZWY_AKCJI);
   const otwarte = CZYNNOSCI_STAN.filtr.panel === w.id;
   const przejscia = czynnosciPrzejscia(w, czynnosciAdresy());
-  return h("div", { klasa: "historia-czynnosci-czynnosc", klucz: "czynnosc|" + w.id },
+  return h("div", { klasa: "activity-log-czynnosc", klucz: "czynnosc|" + w.id },
     h("details", {
-      klasa: "historia-czynnosci-wiersz", open: otwarte ? true : null, klucz: "wiersz|" + w.id,
+      klasa: "activity-log-wiersz", open: otwarte ? true : null, klucz: "wiersz|" + w.id,
       // Zdarzenie wywołane przez samo rysowanie (stan zgodny z adresem) niczego nie zmienia; otwarcie wiersza zamyka poprzedni.
       ontoggle: (e) => {
         const otwarty = e.currentTarget.open;
@@ -253,10 +256,10 @@ function czynnosciCzynnosc(w) {
         czynnosciZmien({ panel: otwarty ? w.id : "" });
       },
     },
-    h("summary", { klasa: "historia-czynnosci-przelacznik", opis: OPISY.historiaCzynnosci.szczegoly, "aria-label": "Szczegóły: " + etykieta + (w.target ? ", " + w.target : "") },
-      h("span", { klasa: "historia-czynnosci-nazwa" }, etykieta),
-      w.target ? h("span", { klasa: "historia-czynnosci-cel mono tabela-mono" }, w.target) : null,
-      ikona("szewron", "historia-czynnosci-szewron")),
+    h("summary", { klasa: "activity-log-przelacznik", opis: OPISY.historiaCzynnosci.szczegoly, "aria-label": "Szczegóły: " + etykieta + (w.target ? ", " + w.target : "") },
+      h("span", { klasa: "activity-log-nazwa" }, etykieta),
+      w.target ? h("span", { klasa: "activity-log-cel mono tabela-mono" }, w.target) : null,
+      ikona("szewron", "activity-log-szewron")),
     otwarte ? czynnosciSzczegoly(w) : null),
     czynnosciLinki(przejscia, "przejscia|" + w.id));
 }
@@ -277,10 +280,10 @@ function czynnosciNaglowekSortowania(kolumna, tekst) {
   const aktywna = f.sortuj === pole;
   const nowy = aktywna ? (f.kierunek === "asc" ? "desc" : "asc") : (pole === "time" ? "desc" : "asc");
   return h("button", {
-    type: "button", klasa: "historia-czynnosci-sortuj", klucz: "sortuj|" + kolumna,
+    type: "button", klasa: "activity-log-sortuj", klucz: "sortuj|" + kolumna,
     "aria-label": "Sortuj według: " + tekst.toLowerCase() + (aktywna ? ", teraz " + (f.kierunek === "asc" ? "rosnąco" : "malejąco") : ""),
     onclick: () => czynnosciZmien({ sortuj: pole, kierunek: nowy }),
-  }, tekst, aktywna ? h("span", { klasa: "historia-czynnosci-kierunek", "aria-hidden": "true" }, f.kierunek === "asc" ? "↑" : "↓") : null);
+  }, tekst, aktywna ? h("span", { klasa: "activity-log-kierunek", "aria-hidden": "true" }, f.kierunek === "asc" ? "↑" : "↓") : null);
 }
 
 function czynnosciTabela(wpisy) {
@@ -297,10 +300,10 @@ function czynnosciTabela(wpisy) {
     },
   }));
   return tabela({
-    id: "tabela-historia-czynnosci", rejestr: "historiaCzynnosci", etykieta: "Historia czynności", zaznaczanie: false,
+    id: "tabela-activity-log", rejestr: "historiaCzynnosci", etykieta: "Historia czynności", zaznaczanie: false,
     kolumny: [
       { id: "czas", naglowek: czynnosciNaglowekSortowania("czas", "Czas"), etykieta: "Czas", glowna: true },
-      { id: "akcja", naglowek: czynnosciNaglowekSortowania("akcja", "Czynność"), etykieta: "Czynność", szeroka: true },
+      { id: "akcja", naglowek: "Czynność", etykieta: "Czynność", szeroka: true },
       { id: "wynik", naglowek: czynnosciNaglowekSortowania("wynik", "Wynik"), etykieta: "Wynik" },
       { id: "rodzaj", naglowek: czynnosciNaglowekSortowania("rodzaj", "Rodzaj"), etykieta: "Rodzaj", priorytet: 3 },
       { id: "osoba", naglowek: czynnosciNaglowekSortowania("osoba", "Osoba"), etykieta: "Osoba", priorytet: 2 },
@@ -313,12 +316,12 @@ function czynnosciTabela(wpisy) {
 function czynnosciStrony(d) {
   const f = CZYNNOSCI_STAN.filtr;
   const strona = d.strona;
-  return h("nav", { klasa: "historia-czynnosci-strony", klucz: "czynnosci|strony", "aria-label": "Strony historii czynności" },
+  return h("nav", { klasa: "activity-log-strony", klucz: "czynnosci|strony", "aria-label": "Strony historii czynności" },
     h("button", {
       type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "strony|poprzednia", disabled: strona <= 1 ? true : null, opis: OPISY.historiaCzynnosci.nastepna,
       onclick: () => czynnosciZmien({ strona: String(strona - 1), panel: "" }),
     }, "Nowsze"),
-    h("span", { klasa: "historia-czynnosci-numer", "aria-live": "polite" }, "Strona " + strona + " z " + d.stron + " · " + ilosc(d.razem, "czynność", "czynności", "czynności")),
+    h("span", { klasa: "activity-log-numer", "aria-live": "polite" }, "Strona " + strona + " z " + d.stron + " · " + ilosc(d.razem, "czynność", "czynności", "czynności")),
     h("button", {
       type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "strony|nastepna", disabled: strona >= d.stron ? true : null, opis: OPISY.historiaCzynnosci.poprzednia,
       onclick: () => czynnosciZmien({ strona: String(strona + 1), panel: "" }),
@@ -347,7 +350,7 @@ function czynnosciTresc() {
     czynnosciFiltry(d),
     ...czynnosciUwagi(d),
     stan.blad ? komunikat("uwaga", stan.blad + " Pokazuję dane sprzed chwili.", null) : null,
-    blok({ klucz: "historia-czynnosci", kicker: "Dziennik", tytul: "Czynności", podtytul: "Naprawy, pliki z edytora, kosz, Danaco Config, drukarka, polecenia podpisane między serwerami, logowania i wydania — od najnowszej." },
+    blok({ klucz: "activity-log", kicker: "Dziennik", tytul: "Czynności", podtytul: "Naprawy, pliki z edytora, kosz, Danaco Config, drukarka, polecenia podpisane między serwerami, logowania i wydania — od najnowszej." },
       !wpisy.length && czynnosciFiltrAktywny(f)
         ? h("p", { klasa: "komunikat-pusty", klucz: "czynnosci|pusty" }, ikona("info"), "Brak czynności pasujących do filtrów. ",
           h("button", { type: "button", klasa: "link-strzalka", opis: OPISY.historiaCzynnosci.wyczysc, onclick: czynnosciWyczysc }, "Wyczyść filtry"))
@@ -377,6 +380,6 @@ export function widokHistoriiCzynnosci(t) {
       { etykieta: "Błędy i odmowy", wartosc: String(podsumowanie.problemy), kontekst: "w tym zakresie" },
       { etykieta: "Ostatnia czynność", wartosc: podsumowanie.ostatnia ? tekstLub(dataGodzina(podsumowanie.ostatnia), "—") : "—", slowna: true, kontekst: podsumowanie.ostatnia ? czynnosciCzasLokalny(podsumowanie.ostatnia) : null },
     ] : null,
-    tresc: [h("div", { klasa: "historia-czynnosci-tresc", klucz: "historia-czynnosci|tresc" }, czynnosciTresc())],
+    tresc: [h("div", { klasa: "activity-log-tresc", klucz: "activity-log|tresc" }, czynnosciTresc())],
   });
 }

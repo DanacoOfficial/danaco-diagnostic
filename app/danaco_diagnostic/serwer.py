@@ -262,7 +262,7 @@ NAGLOWKI_PROXY = ("X-Forwarded-For", "X-Forwarded-Host", "X-Real-IP", "Forwarded
 # napraw, zapisów, terminala, plików, asystenta i zarządzania. Lista dozwolonych tras — nowa trasa jest dla tej roli zamknięta, dopóki jej tu nie dopisać.
 TRASY_DOWODOW = frozenset({
     ("GET", "/"), ("GET", "/api/zdrowie"), ("GET", "/api/stan"), ("GET", "/api/akcje/dziennik"), ("GET", "/api/strony/szczegoly"),
-    ("GET", "/api/pakiet"), ("GET", "/api/profil"), ("GET", "/api/profil/powiadomienia"), ("GET", "/api/asystent/stan"), ("GET", "/api/historia-czynnosci"),
+    ("GET", "/api/pakiet"), ("GET", "/api/profil"), ("GET", "/api/profil/powiadomienia"), ("GET", "/api/asystent/stan"), ("GET", "/api/activity-log"),
     ("POST", "/api/sesja/aktywnosc"), ("POST", "/api/sesja/wyloguj"), ("POST", "/api/akcje/przygotuj"), ("POST", "/api/releases/check"),
     ("POST", "/api/danaco-config/podglad"), ("POST", "/api/danaco-config/podglad-zasobu"), ("POST", "/api/danaco-config/hooki/validate"), ("POST", "/api/polaczenia/testuj"),
 })
@@ -552,7 +552,7 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, **historia_napraw.historia(akcje, akcja=akcja, serwer=serwer, wynik=wynik, limit=int(limit or historia_napraw.DOMYSLNY_LIMIT),
                                                             niepelna=len(akcje) >= historia_napraw.MAKS_PRZEGLADANYCH_WPISOW)})
 
-    def _historia_czynnosci(self) -> None:
+    def _activity_log(self) -> None:
         """Historia czynności obu serwerów (naprawy, pliki, kosz, Danaco Config, drukarka, polecenia podpisane, logowania, wydania) w jednym formacie, z filtrami
         (`serwer`, `rodzaj`, `wynik`, `osoba`, `od`, `do`, `q`), sortowaniem (`sortuj`, `kierunek`) i stronicowaniem (`strona`, `na_stronie`); `eksport=1` daje do 5000 wpisów.
         Sam odczyt, więc nie przedłuża sesji."""
@@ -1697,7 +1697,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/stan"): lambda: self._stan(lokalny=False),
             ("GET", "/api/stan/lokalny"): lambda: self._stan(lokalny=True),
             ("GET", "/api/akcje/dziennik"): self._dziennik_akcji,
-            ("GET", "/api/historia-czynnosci"): self._historia_czynnosci,
+            ("GET", "/api/activity-log"): self._activity_log,
             ("GET", "/api/strony/szczegoly"): self._strony_szczegoly,
             ("GET", "/api/strony/szczegoly/lokalne"): self._strony_szczegoly_lokalne,
             ("GET", "/"): self._strona,

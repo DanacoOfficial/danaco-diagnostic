@@ -1,0 +1,49 @@
+@layer aplikacja {
+  .activity-log-tresc { display: grid; gap: var(--odstep-5); padding-block: var(--odstep-5) 48px; min-width: 0; }
+  .activity-log-filtry {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--odstep-3) var(--odstep-4); align-items: end;
+  }
+  .activity-log-szukaj { grid-column: span 2; }
+  .activity-log-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-2) var(--odstep-5); min-height: 44px; }
+  .activity-log-wiersz { width: 100%; min-width: 0; }
+  .activity-log-przelacznik {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-1) var(--odstep-3); min-height: 32px; list-style: none; cursor: pointer; color: var(--tekst-silny);
+  }
+  .activity-log-przelacznik::-webkit-details-marker { display: none; }
+  .activity-log-nazwa { font-weight: 600; overflow-wrap: anywhere; }
+  .activity-log-przelacznik:hover .activity-log-nazwa { text-decoration: underline; text-underline-offset: 3px; }
+  .activity-log-cel { max-width: 100%; color: var(--tekst-2); font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .activity-log-szewron { width: 14px; height: 14px; flex: none; transition: transform var(--czas-krotki); }
+  .activity-log-wiersz[open] .activity-log-szewron { transform: rotate(180deg); }
+  .activity-log-czynnosc { display: grid; gap: var(--odstep-1); min-width: 0; }
+  .activity-log-szczegoly {
+    display: grid; gap: var(--odstep-3); margin-top: var(--odstep-2); padding: var(--odstep-3); border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia);
+  }
+  .activity-log-fakty { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--odstep-2) var(--odstep-4); margin: 0; }
+  .activity-log-fakty div { display: grid; gap: 2px; min-width: 0; }
+  .activity-log-fakty dt { color: var(--tekst-2); font-size: 0.75rem; }
+  .activity-log-fakty dd { margin: 0; color: var(--tekst-silny); overflow-wrap: anywhere; }
+  .activity-log-cel-json { max-height: 14rem; margin: 0; padding: var(--odstep-2); overflow: auto; font-size: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--powierzchnia-2); border-radius: var(--promien-faktow); }
+  .activity-log-linki { display: flex; flex-wrap: wrap; gap: 0 var(--odstep-4); }
+  .activity-log-link {
+    display: inline-flex; align-items: center; min-height: 32px; color: var(--tekst-silny); font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+  }
+  .activity-log-link:hover { color: var(--zloto); }
+  .activity-log-sortuj {
+    display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .activity-log-sortuj:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .activity-log-strony { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--odstep-3) var(--odstep-4); margin-top: var(--odstep-4); }
+  .activity-log-numer { color: var(--tekst-2); font-variant-numeric: tabular-nums; }
+  @media (max-width: 599px) {
+    .activity-log-filtry { grid-template-columns: 1fr; }
+    .activity-log-szukaj { grid-column: auto; }
+    .activity-log-link, .activity-log-przelacznik, .activity-log-sortuj { min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .activity-log-szewron { transition: none; }
+  }
+  @media (forced-colors: active) {
+    .activity-log-szczegoly { border: 1px solid CanvasText; }
+  }
+}

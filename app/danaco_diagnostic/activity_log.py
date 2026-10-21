@@ -16,7 +16,7 @@ Format wpisu: `time` (UTC, `RRRR-MM-DDTGG:MM:SSZ`), `server` (serwer, którego d
 akcji), `target` (czytelny cel), `result` (`ok`, `partial`, `failed`, `denied`), `details` (komunikat, adres, zdarzenie, cel) i `undo_ref` (`{type, server, ref}`
 albo `None`; strona zamienia go na odnośnik do istniejącego mechanizmu cofania). Dodatkowo `id` (stały skrót wiersza, z serwerem odczytu).
 
-Odczyt obu serwerów: ten serwer czyta swój dziennik, drugi przez SSH (odczyt `historia-czynnosci` polecenia `zarzadzanie-odczyt`); każdy serwer filtruje,
+Odczyt obu serwerów: ten serwer czyta swój dziennik, drugi przez SSH (odczyt `activity-log` polecenia `zarzadzanie-odczyt`); każdy serwer filtruje,
 sortuje i zwraca tyle wpisów, ile potrzeba do żądanej strony, a ten składa z nich stronę. Serwer, który nie odpowiedział, trafia do `serwery_bez_danych`.
 """
 
@@ -35,7 +35,7 @@ from .kontekst import STREFA_WYSWIETLANIA, Kontekst, liczba_z_nazwa
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
-NAZWA_ODCZYTU = "historia-czynnosci"
+NAZWA_ODCZYTU = "activity-log"
 ZRODLA = ("repair", "file", "trash", "config", "printer", "release", "signed-command", "login", "mail", "server", "terminal", "assistant", "agent", "other")
 WYNIKI = ("ok", "partial", "failed", "denied")
 SORTOWANIA = ("time", "server", "actor", "source", "action", "result")
@@ -77,7 +77,9 @@ AKCJA_POLECENIA_PODPISANEGO = "polecenie-podpisane"
 AKCJA_POWIADOMIEN = "powiadomienia-push"
 AKCJA_ODRZUCONEGO_ZADANIA = "odrzucone-zadanie"
 # Identyfikatory czynności, których nie ma w `akcja=` dziennika (powstają ze zdarzenia); strona nadaje im nazwy w `AKCJE_ZDARZEN` modelu widoku.
-AKCJE_ZDARZEN = tuple(ZDARZENIA_LOGOWANIA.values()) + (AKCJA_POLECENIA_PODPISANEGO, AKCJA_POWIADOMIEN, AKCJA_ODRZUCONEGO_ZADANIA)
+# Zdarzenia kolejki napraw (przygotowanie, zatwierdzenie, weryfikacja skutku, cofnięcie i wycofanie naprawy; pole `kolejka` to identyfikator pozycji kolejki).
+ZDARZENIA_KOLEJKI = ("naprawa-przygotowana", "naprawa-zatwierdzona", "weryfikacja", "cofniecie", "naprawa-wycofana")
+AKCJE_ZDARZEN = tuple(ZDARZENIA_LOGOWANIA.values()) + (AKCJA_POLECENIA_PODPISANEGO, AKCJA_POWIADOMIEN, AKCJA_ODRZUCONEGO_ZADANIA) + ZDARZENIA_KOLEJKI
 WYNIKI_POMYSLNE = frozenset({"ok", "haslo-ok", "kod-wyslany", "link", "usuniete", "dodano", "odnowiono", "proba", "usunieto", "uwaga"})
 
 PRZEDROSTKI_ZRODEL = (
@@ -294,6 +296,10 @@ def znormalizuj(wpis: Any, serwer_odczytu: str, surowy: str = "") -> dict[str, A
     zrodlo_adresu = _tekst(wpis.get("zrodlo"), 120)
     cel = wpis.get("cel")
     zrodlo = _zrodlo_czynnosci(akcja, zdarzenie, cel, zlecenie)
+    akcja_naprawy = None
+    if zdarzenie in ZDARZENIA_KOLEJKI:
+        # Kolejka napraw: etap (przygotowana, zatwierdzona, weryfikacja, cofnięcie, wycofana) jest czynnością, a naprawa, której dotyczy, trafia do szczegółów.
+        akcja_naprawy, akcja, zrodlo = akcja, zdarzenie, "repair"
     if akcja is None:
         if zdarzenie in ZDARZENIA_LOGOWANIA:
             akcja = ZDARZENIA_LOGOWANIA[zdarzenie]
@@ -313,7 +319,7 @@ def znormalizuj(wpis: Any, serwer_odczytu: str, surowy: str = "") -> dict[str, A
         # Żądanie odrzucone przed uwierzytelnieniem (obce źródło, zły format): nie wiadomo, kto je wysłał.
         cel_tekst, aktor = zdarzenie, "anonymous" if aktor in ("owner", "system") else aktor
     szczegoly: dict[str, Any] = {"zdarzenie": zdarzenie, "wynik": wynik_surowy or None, "komunikat": komunikat, "adres": zrodlo_adresu, "zlecenie": zlecenie,
-                                 "cel": _cel_do_szczegolow(cel), "odczytano_z": serwer_odczytu}
+                                 "cel": _cel_do_szczegolow(cel), "odczytano_z": serwer_odczytu, "akcja_naprawy": akcja_naprawy, "kolejka": _tekst(wpis.get("kolejka"), 120)}
     return {
         "id": _identyfikator(serwer_odczytu, surowy or json.dumps(wpis, sort_keys=True, ensure_ascii=False)),
         "time": str(czas), "server": serwer, "actor": aktor, "source": zrodlo, "action": akcja,
@@ -559,7 +565,7 @@ def granice_unix(od: str | None, do: str | None) -> tuple[float | None, float | 
 def _tekst_do_szukania(wpis: dict[str, Any]) -> str:
     szczegoly = wpis["details"]
     czesci = [wpis["action"].replace("-", " "), wpis["action"], wpis["target"], wpis["server"], wpis["actor"], wpis["source"], szczegoly.get("komunikat"), szczegoly.get("adres"),
-              szczegoly.get("zlecenie"), szczegoly.get("wynik")]
+              szczegoly.get("zlecenie"), szczegoly.get("wynik"), szczegoly.get("akcja_naprawy"), szczegoly.get("kolejka")]
     return " ".join(str(c) for c in czesci if c).lower()
 
 
@@ -576,8 +582,20 @@ def _pasuje(wpis: dict[str, Any], p: dict[str, Any]) -> dict[str, bool]:
 WYMIARY_LICZNIKOW = (("serwer", "server"), ("rodzaj", "source"), ("wynik", "result"), ("osoba", "actor"))
 
 
-def klucz_sortowania(pole: str, wpis: dict[str, Any]) -> tuple[str, str, str]:
-    return (str(wpis[pole]), wpis["time"], wpis["id"])
+# Kolejność osób w sortowaniu: jak ich nazwy na stronie (Agent lokalny, Asystent AI, Diagnostic, Nieuwierzytelniony, Serwer …, Właściciel).
+KOLEJNOSC_OSOB = {"agent": 0, "assistant": 1, "system": 2, "anonymous": 3, "owner": 5}
+
+
+def wartosc_sortowania(pole: str, wpis: dict[str, Any]) -> tuple[int, str]:
+    """Wartość pola do sortowania: rodzaje i wyniki w kolejności list strony (nie alfabetu angielskich identyfikatorów), osoby jak ich nazwy, reszta tekstowo."""
+    wartosc = str(wpis[pole])
+    if pole == "source":
+        return (ZRODLA.index(wartosc) if wartosc in ZRODLA else len(ZRODLA), "")
+    if pole == "result":
+        return (WYNIKI.index(wartosc) if wartosc in WYNIKI else len(WYNIKI), "")
+    if pole == "actor":
+        return (4 if wartosc.startswith("server:") else KOLEJNOSC_OSOB.get(wartosc, 6), wartosc)
+    return (0, wartosc)
 
 
 def posortuj(wpisy: list[dict[str, Any]], pole: str, kierunek: str) -> list[dict[str, Any]]:
@@ -585,7 +603,7 @@ def posortuj(wpisy: list[dict[str, Any]], pole: str, kierunek: str) -> list[dict
     if pole == "time":
         return sorted(wpisy, key=lambda w: (w["time"], w["id"]), reverse=kierunek == "desc")
     najpierw = sorted(wpisy, key=lambda w: (w["time"], w["id"]), reverse=True)
-    return sorted(najpierw, key=lambda w: str(w[pole]), reverse=kierunek == "desc")
+    return sorted(najpierw, key=lambda w: wartosc_sortowania(pole, w), reverse=kierunek == "desc")
 
 
 def wybierz(wpisy: list[dict[str, Any]], p: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, dict[str, int]]]:
@@ -621,7 +639,7 @@ def odczytaj_lokalnie(ustawienia: Ustawienia, parametry: dict[str, Any], zmiany_
 
 
 def odczytaj(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
-    """Odczyt `historia-czynnosci` (ten sam kod lokalnie i przez `danaco-diagnostic zarzadzanie-odczyt` na drugim serwerze)."""
+    """Odczyt `activity-log` (ten sam kod lokalnie i przez `danaco-diagnostic zarzadzanie-odczyt` na drugim serwerze)."""
     return odczytaj_lokalnie(k.ustawienia, parametry or {})
 
 
@@ -652,7 +670,7 @@ def zbierz(ustawienia: Ustawienia, odczyty: Any, surowe: dict[str, Any], teraz: 
     bledy: list[dict[str, str]] = []
     sasiedzi = [s.serwer for s in ustawienia.sasiedzi if s.ssh and not s.wylaczony]
     if sasiedzi:
-        with ThreadPoolExecutor(max_workers=len(sasiedzi), thread_name_prefix="historia-czynnosci") as pula:
+        with ThreadPoolExecutor(max_workers=len(sasiedzi), thread_name_prefix="activity-log") as pula:
             zadania = {serwer: pula.submit(odczyty.odczytaj, serwer, NAZWA_ODCZYTU, _parametry_zdalne(p)) for serwer in sasiedzi}
             for serwer, zadanie in zadania.items():
                 try:
