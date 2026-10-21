@@ -31,6 +31,7 @@
   .panel-nawigacji-serwery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 24px; }
   .panel-nawigacji-podkolumna { gap: 16px; }
   .panel-nawigacji-grupa { display: grid; align-content: start; min-width: 0; }
+  .panel-nawigacji-grupa > .k-etykieta { margin-bottom: 4px; }
   .panel-nawigacji-lista { display: grid; }
   /* Pozycja ma stałą wysokość 64 px: nazwa w jednym wierszu (20 px), opis zawinięty do dwóch wierszy (2 × 16 px), bez wielokropka. */
   .panel-nawigacji-link {
