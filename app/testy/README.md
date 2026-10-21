@@ -24,7 +24,7 @@ od razu (`serve_forever(poll_interval=0.02)`), zamiast czekać domyślne 0,5 s p
 |---|---|---|---|
 | `README.md` | ten opis | danaco-official | tak |
 | `__init__.py` | oznacza katalog jako pakiet testów | danaco-official | tak |
-| `podstawa.py` | wspólne pomoce: ustawienia próbne, fałszywy `/proc`, fałszywy zegar, moduł hasła z katalogu testu | danaco-official | tak |
+| `podstawa.py` | wspólne pomoce: ustawienia próbne, fałszywy `/proc`, fałszywy zegar, moduł hasła z katalogu testu, limit awaryjny oczekiwania `LIMIT_AWARYJNY_S` i `czekaj_az` (patrz „Testy a obciążenie serwera”) | danaco-official | tak |
 | `mock_stalwart.py` | mock API Stalwarta (JMAP w pamięci) dla testów poczty bez prawdziwego serwera | danaco-official | tak |
 | `mock_printer.py` | mocki drukarki HP na localhost: serwer EWS (logowanie z CSRF i ciasteczkiem, formularze, zmiana hasła) i serwer IPP (atrybuty z odczytu prawdziwej drukarki), oba z wymaganym nagłówkiem Host | danaco-official | tak |
 | `mock_escl.py` | mock skanera eSCL drukarki HP na localhost: `ScannerCapabilities` z `dane/escl-scanner-capabilities.xml`, `ScannerStatus`, `POST /eSCL/ScanJobs` z `Location` (adres drukarki z sieci biurowej), `NextDocument` (kolejne strony, 404 po ostatniej, 503 „jeszcze nie gotowy”), `DELETE` zadania, opóźnienie odpowiedzi na `POST` (jak w prawdziwej drukarce), wymagany nagłówek Host jak w mockach EWS i IPP | danaco-official | tak |
@@ -33,7 +33,7 @@ od razu (`serve_forever(poll_interval=0.02)`), zamiast czekać domyślne 0,5 s p
 | `test_preview_browser_*.py` | strona „Przeglądarka”: cele z Caddy i rejestrów wydań (`_targets`), proxy podglądu (`_proxy`: bilety, SSRF, przekierowania, nagłówki, basic-auth bez ujawnienia, przepisywanie, limity), trasy API przez prawdziwy serwer (`_routes`), zrzut na nexusie z podmienionym SSH (`_screenshot`) i scenariusze Chromium (`_browser`, serwer próbny `przegladarka/preview_browser_test_server.py`) | danaco-official | tak |
 | `stan_probny.py` | stan zbiorczy w kształcie kontraktu (z przypadkami brzegowymi) dla testów strony, bez zbierania z systemu | danaco-official | tak |
 | `pomoce_zarzadzania.py` | rozpakowanie poleceń poza sandboxem i podstawa testów obszarów zarządzania z mockiem systemu | danaco-official | tak |
-| `rownolegle.py` | równoległe uruchamianie testów (klasy jednostkowe w osobnych procesach, pliki przeglądarkowe w kilku procesach ze wspólną kolejką scenariuszy); używa go `danaco-diagnostic-wydanie` | danaco-official | tak |
+| `rownolegle.py` | równoległe uruchamianie testów (klasy jednostkowe w osobnych procesach, pliki przeglądarkowe w kilku procesach ze wspólną kolejką scenariuszy; klasy z atrybutem `SEKWENCYJNA = True` po części równoległej, kolejno); używa go `danaco-diagnostic-wydanie` | danaco-official | tak |
 | `pomoce_config.py` | pomoce testów zakładki Danaco Config: próbne repozytorium `danaco-config` w git, próbny magazyn Code CLI, mock `danaco-code-cli` (zloz, wroc, przypnij, sprawdz), wykonawca poleceń bez `systemd-run`, rekord uruchomienia według konfiguracji złożonej | danaco-official | tak |
 | `test_config_*.py` | zakładka Danaco Config: rozpoznanie uruchomień, zdarzenia konektora i przegląd `/proc`, dziennik uruchomień, rejestr, zgodność piętnastu elementów, przeszukanie kodu, katalog opcji i zmiany pól, zapis z gitem (podgląd, zapis, cofnięcie próby, publikacja, cofnięcie zmiany, historia, drugi serwer), wersje Code CLI, raport i alarmy, trasy API, ustawienia | danaco-official | tak |
 | `test_*.py` | testy modułów pakietu `danaco_diagnostic` (jeden plik na moduł albo obszar) | danaco-official | tak |
@@ -202,6 +202,35 @@ od razu (`serve_forever(poll_interval=0.02)`), zamiast czekać domyślne 0,5 s p
 | `test_zarzadzanie_uslugami.py` | testy: zarzadzanie uslugami | danaco-official | tak |
 | `test_printer_config.py` | testy: edytor konfiguracji drukarki i zmiana hasła administratora (mock klienta EWS) | danaco-official | tak |
 | `test_printer_actions.py` | testy: akcje `printer.*` w oknie potwierdzenia (walidacja celu, opis, wykonanie, zadania w tle kopii z audytem, druk tylko z katalogu plików drukarki, import kopii bez zmiany źródła) i trasy integracji | danaco-official | tak |
+
+## Testy a obciążenie serwera
+`danaco-diagnostic-wydanie` uruchamia testy jednostkowe na nexusie w kilkunastu grupach naraz, często obok cudzych zadań, więc test
+nie może zależeć od tego, że proces, wątek albo gniazdo zdąży w stałym czasie ściennym. Rozwiązanie jest jedno i proste:
+**oczekiwanie na zdarzenie z limitem awaryjnym zamiast progu**, a dla testów, których kontraktem jest sam czas, **atrybut klasy
+`SEKWENCYJNA`**.
+
+- **Zdarzenie, nie próg.** Test czeka na to, na co naprawdę czeka kod (proces zniknął, wątek skończył, plik powstał, polecenie
+  uruchomiło się w terminalu) i kończy się zaraz po zdarzeniu. Limit tylko przerywa zawieszenie, więc jest duży:
+  `podstawa.LIMIT_AWARYJNY_S` (60 s, poniżej `TimeoutStopSec` usługi = 90 s). Do odpytywania służy `podstawa.czekaj_az(warunek)`
+  (wraca od razu po spełnieniu warunku; fałsz dopiero po limicie). Nie stosuj stałych pauz (`time.sleep(0.5)` po wpisaniu polecenia)
+  ani pętli `for _ in range(100): … sleep(0.02)`.
+- **Co sprawdza test, zostaje.** Kod wyjścia po SIGTERM i SIGINT (`test_usluga.TestZatrzymaniaSygnalem`), przerwanie polecenia przez
+  Ctrl+C (`test_terminal`), siła po prośbie o zakończenie (`test_zakonczenie_grup`) działają tak samo; zmienia się tylko czas
+  oczekiwania na wynik. Zawieszenie nadal kończy test błędem po limicie awaryjnym.
+- **Progi czasu, które są kontraktem kodu** (np. „zmiana rozmiaru terminala nie czeka za zablokowanym wejściem”) porównują się z
+  limitem kodu, a nie z liczbą wziętą z powietrza: błąd trwałby co najmniej `terminal.LIMIT_ZAPISU_S`, więc operacja bez czekania ma
+  zmieścić się w jego ułamku (`PROG_BEZ_CZEKANIA_S`), a wywołanie, które czeka do limitu, dostaje zapas (`ZAPAS_OBCIAZENIA_S`).
+- **Złożoność liczy czas procesora** (`time.process_time()`), nie ścienny (`test_oczyszczanie.TestCzasuMaskowania`); równoległość
+  wywołań sprawdza spotkanie wątków (`threading.Barrier`, `Event`), nie czas (`test_orders`, `test_cloudflare_poczta`).
+- **Milczący serwer próbny** trzyma połączenie albo odpowiedź do końca testu (`Event` ustawiany w `addCleanup`), a nie przez stałe
+  1,5 s; klient i tak kończy po własnym limicie (`test_strony_sondy`, `test_zapora_blokada`, `test_cloudflare_poczta`,
+  `test_printer_scan`: opóźnienie odpowiedzi POST 10 s przy limicie klienta 1 s).
+- **`SEKWENCYJNA = True`** na klasie testów (jak w `test_first_page_time.py`: pierwsza strona usługi w limicie 30 s i zimne składanie
+  strony w 10 s) powoduje, że `testy.rownolegle` uruchamia ją dopiero po części równoległej, po jednej grupie naraz. Wiersz
+  podsumowania pokazuje wtedy `(16 naraz + N kolejno)`. Atrybut ustawiaj tylko tam, gdzie czas jest tym, co sprawdza test; reszta ma
+  być odporna przez zdarzenia.
+- Nowy test z oczekiwaniem: użyj `czekaj_az` albo `Event.wait(LIMIT_AWARYJNY_S)`; przed zatwierdzeniem uruchom grupę pod
+  obciążeniem (drugi przebieg `testy.rownolegle jednostkowe` naraz albo `stress-ng --cpu 8` z `nice -n 19`).
 
 ## Sprzątanie
 Testy piszą wyłącznie do katalogów tymczasowych (`tempfile`), usuwanych po zakończeniu testu; procesy próbne są

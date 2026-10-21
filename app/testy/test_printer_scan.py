@@ -26,11 +26,15 @@ from .mock_escl import JOB_ID, EsclState, jpeg_page, pdf_page, start_escl
 from danaco_diagnostic.printer_status import PrinterMonitor
 
 from .mock_printer import PRINTER_HOST, printer_settings_for
+from .podstawa import LIMIT_AWARYJNY_S, czekaj_az
 from .test_printer_actions import Kontekst, Ustawienia, inline_spawn
 from .test_printer_routes import PodstawaTrasDrukarki
 from .test_printer_status import START, KlientProbny, sample_attributes
 
 NOW = datetime(2026, 10, 21, 8, 0, 0, tzinfo=timezone.utc)
+# Opóźnienie odpowiedzi POST, po którym klient (limit przyjęcia zadania 1 s) uznaje, że skaner nie odpowiada; duży zapas, żeby opóźnienia
+# planisty przy obciążonym serwerze nie sprawiły, że odpowiedź przyjdzie przed limitem klienta (wątki serwera mocka są w tle i nie wstrzymują testu).
+POST_BEZ_ODPOWIEDZI_S = 10.0
 FIRST_NAME = "scan-20261021-080000-001.pdf"
 SECOND_NAME = "scan-20261021-080000-002.pdf"
 PWG = "{http://www.pwg.org/schemas/2010/12/sm}"
@@ -358,7 +362,7 @@ class TestSkanowania(PodstawaSkanowania):
 
     def test_brak_odpowiedzi_na_post_ale_zadanie_widoczne_w_statusie_konczy_sie_sukcesem(self) -> None:
         self.use(scan_job_accept_timeout_s=1)
-        self.state.post_delay_s = 2.5
+        self.state.post_delay_s = POST_BEZ_ODPOWIEDZI_S
         wynik = printer_scan.scan({}, "x")
         self.assertEqual((wynik["count"], wynik["job_state"], self.state.canceled), (2, "Completed", False))
         sciezki = [(m, p) for m, p, _, _ in self.state.requests]
@@ -368,7 +372,7 @@ class TestSkanowania(PodstawaSkanowania):
 
     def test_brak_odpowiedzi_na_post_i_brak_zadania_w_statusie_to_blad(self) -> None:
         self.use(scan_job_accept_timeout_s=1)
-        self.state.post_delay_s, self.state.post_creates_job = 2.5, False
+        self.state.post_delay_s, self.state.post_creates_job = POST_BEZ_ODPOWIEDZI_S, False
         with self.assertRaises(printer_scan.PrinterUnavailable) as blad:
             printer_scan.scan({}, "x")
         self.assertIn("nie odpowiada", blad.exception.message)
@@ -377,7 +381,7 @@ class TestSkanowania(PodstawaSkanowania):
 
     def test_stare_zadanie_w_statusie_nie_jest_przejmowane(self) -> None:
         self.use(scan_job_accept_timeout_s=1)
-        self.state.post_delay_s, self.state.job_age_s = 2.5, 300
+        self.state.post_delay_s, self.state.job_age_s = POST_BEZ_ODPOWIEDZI_S, 300
         with self.assertRaises(printer_scan.PrinterUnavailable) as blad:
             printer_scan.scan({}, "x")
         self.assertIn("nie pokazuje też nowego zadania", blad.exception.message)
@@ -385,7 +389,7 @@ class TestSkanowania(PodstawaSkanowania):
 
     def test_zadanie_w_nieodpowiednim_stanie_w_statusie_nie_jest_przejmowane(self) -> None:
         self.use(scan_job_accept_timeout_s=1)
-        self.state.post_delay_s, self.state.job_state = 2.5, "Aborted"
+        self.state.post_delay_s, self.state.job_state = POST_BEZ_ODPOWIEDZI_S, "Aborted"
         with self.assertRaises(printer_scan.PrinterUnavailable):
             printer_scan.scan({}, "x")
 
@@ -885,20 +889,20 @@ class TestPostepuSkanowania(PodstawaSkanowania):
 
     def test_opoznione_przyjecie_post_jest_widoczne_w_postepie_i_konczy_sie_zapisem(self) -> None:
         """Skaner HP odpowiada 201 na POST dopiero po zeskanowaniu strony z szyby: postęp pokazuje czekanie, a skan się zapisuje."""
-        self.state.post_delay_s = 0.4
+        self.state.post_delay_s = 1.5  # okno, w którym postęp pokazuje czekanie na przyjęcie; odpytywanie co 10 ms
         self.use(scan_job_accept_timeout_s=30)
         fazy: list[str] = []
         wynik: dict[str, Any] = {}
         watek = threading.Thread(target=lambda: wynik.update(printer_scan.scan({}, "x")), daemon=True)
         watek.start()
-        for _ in range(300):
+
+        def obserwuj() -> bool:
             stan = printer_scan.progress()
             if stan and (not fazy or fazy[-1] != stan["phase"]):
                 fazy.append(stan["phase"])
-            if not watek.is_alive():
-                break
-            threading.Event().wait(0.01)
-        watek.join(10)
+            return not watek.is_alive()
+        czekaj_az(obserwuj, krok_s=0.01)
+        watek.join(LIMIT_AWARYJNY_S)
         self.assertIn("accepting", fazy)
         self.assertEqual(wynik["count"], 2)
 
@@ -941,12 +945,15 @@ class PodstawaTrasSkanowania(KoszProbny, PodstawaTrasDrukarki):
         self.addCleanup(dziennik_patch.stop)
 
     def zaczekaj_na_zadanie(self, task_id: str) -> dict[str, Any]:
-        for _ in range(500):
+        stan: dict[str, Any] = {}
+
+        def zakonczone() -> bool:
+            nonlocal stan
             stan = printer_tasks.get(self.ustawienia_drukarki, task_id)
-            if stan["state"] != "running":
-                return stan
-            threading.Event().wait(0.01)
-        self.fail("zadanie skanowania nie skończyło się w czasie")
+            return stan["state"] != "running"
+        if not czekaj_az(zakonczone, krok_s=0.01):
+            self.fail("zadanie skanowania nie skończyło się w czasie")
+        return stan
 
 
 class TestTrasSkanowania(PodstawaTrasSkanowania):

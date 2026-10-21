@@ -9,7 +9,7 @@ from danaco_diagnostic import odczyty_zarzadzania, procesy, procesy_lista
 from danaco_diagnostic.oczyszczanie import oczysc_polecenie
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import FalszywyProc, PrzypadekZKatalogiem
+from .podstawa import LIMIT_AWARYJNY_S, FalszywyProc, PrzypadekZKatalogiem
 from .test_akcje import OBCY_PID, PodstawaAkcji, start_procesu
 
 PF_KTHREAD = 0x00200000
@@ -237,5 +237,5 @@ class TestZakonczeniaProcesuZListy(PodstawaAkcji):
         self.assertEqual((wiersz["start"], wiersz["akcje"]), (start_procesu(self.dziecko.pid), ["zakoncz-proces"]))
         przygotowanie = self.przygotuj("zakoncz-proces", {"pid": wiersz["pid"], "start": wiersz["start"]})
         self.assertTrue(self.wykonaj(przygotowanie["token"])["ok"])
-        self.assertEqual(self.dziecko.wait(5), -signal.SIGTERM)
+        self.assertEqual(self.dziecko.wait(LIMIT_AWARYJNY_S), -signal.SIGTERM)
         self.assertEqual(procesy_lista.odczytaj(self.kontekst(), {"szukaj": "lista-probny-proces"})["procesy"], [])

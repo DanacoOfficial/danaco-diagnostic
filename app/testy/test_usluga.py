@@ -20,6 +20,7 @@ from danaco_diagnostic.usluga import Usluga
 
 from .podstawa import (
     HASLO_PROBNE,
+    LIMIT_AWARYJNY_S,
     PrzypadekZKatalogiem,
     ustawienia_probne,
     zapisz_klucz,
@@ -64,7 +65,7 @@ class PodstawaUslugi(PrzypadekZKatalogiem):
         return usluga
 
     def pobierz(self, port: int, sciezka: str) -> tuple[int, dict[str, str], bytes]:
-        polaczenie = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        polaczenie = http.client.HTTPConnection("127.0.0.1", port, timeout=LIMIT_AWARYJNY_S)
         try:
             polaczenie.request("GET", sciezka)
             odpowiedz = polaczenie.getresponse()
@@ -72,7 +73,7 @@ class PodstawaUslugi(PrzypadekZKatalogiem):
         finally:
             polaczenie.close()
 
-    def czekaj(self, warunek, opis: str, limit_s: float = 15.0):
+    def czekaj(self, warunek, opis: str, limit_s: float = LIMIT_AWARYJNY_S):
         koniec = time.monotonic() + limit_s
         while time.monotonic() < koniec:
             wynik = warunek()
@@ -143,7 +144,7 @@ class TestUslugi(PodstawaUslugi):
             usluga._ostatnia_probka = time.monotonic() - 300
         self.assertGreater(usluga.wiek_bez_postepu(), 290)
         usluga._zglos_postep()
-        self.assertLess(usluga.wiek_bez_postepu(), 5)
+        self.assertLess(usluga.wiek_bez_postepu(), 60)  # wiek liczony od zgłoszenia, a nie od starej próbki sprzed 300 s
 
     def test_zakonczone_polecenia_i_sekcje_zglaszaja_postep(self) -> None:
         from danaco_diagnostic import stan as modul_stanu
@@ -288,7 +289,7 @@ class TestDwochSerwerow(PodstawaUslugi):
         self.assertFalse((self.katalog / "drop_a").exists())
 
     def test_drugi_serwer_nie_zna_hasla_ani_nie_przyjmuje_akcji_od_strony(self) -> None:
-        polaczenie = http.client.HTTPConnection("127.0.0.1", self.port_b, timeout=10)
+        polaczenie = http.client.HTTPConnection("127.0.0.1", self.port_b, timeout=LIMIT_AWARYJNY_S)
         polaczenie.request("POST", "/api/akcje/przygotuj", body=json.dumps({"serwer": "danaco-server", "akcja": "zwolnij-pamiec-podreczna", "cel": {}}), headers={"Content-Type": "application/json"})
         odpowiedz = polaczenie.getresponse()
         dane = json.loads(odpowiedz.read())
@@ -338,10 +339,10 @@ class TestZatrzymaniaSygnalem(PrzypadekZKatalogiem):
         )
 
     def czekaj_na_zdrowie(self, port: int) -> None:
-        koniec = time.monotonic() + 20
+        koniec = time.monotonic() + LIMIT_AWARYJNY_S
         while time.monotonic() < koniec:
             try:
-                polaczenie = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+                polaczenie = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
                 polaczenie.request("GET", "/api/zdrowie")
                 if polaczenie.getresponse().status == 200:
                     return
@@ -356,7 +357,9 @@ class TestZatrzymaniaSygnalem(PrzypadekZKatalogiem):
         self.czekaj_na_zdrowie(port)
         time.sleep(opoznienie_s)
         proces.send_signal(sygnal)
-        self.assertEqual(proces.wait(timeout=10), 0)
+        # Test sprawdza, że proces kończy się sam i z kodem 0 (bez zawieszenia); limit awaryjny (poniżej TimeoutStopSec jednostki)
+        # przerywa tylko zawieszenie, bo przy 16 grupach testów naraz zatrzymanie trwało dłużej niż dawne 10 s.
+        self.assertEqual(proces.wait(timeout=LIMIT_AWARYJNY_S), 0, "usługa nie zakończyła się po sygnale w limicie awaryjnym")
 
     def test_sigterm_po_starcie_w_losowych_chwilach(self) -> None:
         for numer in range(6):

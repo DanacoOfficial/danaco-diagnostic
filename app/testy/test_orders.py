@@ -2,6 +2,7 @@
 
 import json
 import os
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -349,9 +350,12 @@ class AkcjeZlecen(Podstawa):
         self.addCleanup(mock.patch.stopall)
         self.ustawienia = SimpleNamespace(katalog_danych=self.dane)
         self.wywolania: list[list[str]] = []
+        self.spotkanie: threading.Barrier | None = None
 
         def uruchom(argv, czas_s=30.0):
             self.wywolania.append(argv)
+            if self.spotkanie is not None:
+                self.spotkanie.wait()
             time.sleep(0.2)
             return 0, "ok", ""
 
@@ -427,11 +431,14 @@ class AkcjeZlecen(Podstawa):
             _agent(self.cache, nr, konto="danaco-official" if nr % 2 else "danaco-agent")
         opis = orders_actions.przygotuj(None, self.ustawienia, "stop-all-agents", {})
         self.assertEqual(opis.ryzyko, "wysokie")
+        # Równoległość sprawdza spotkanie wywołań (po dwa naraz), a nie czas ścienny: wywołania szeregowe zatrzymałyby się na barierze
+        # i zakończyłyby błędem, niezależnie od obciążenia serwera.
+        self.spotkanie = threading.Barrier(2, timeout=10)
         start = time.monotonic()
         wynik = orders_actions.wykonaj(None, self.ustawienia, "stop-all-agents", {})
         czas = time.monotonic() - start
         self.assertLess(czas, orders.CZAS_STOP_WSZYSTKICH_S)
-        self.assertLess(czas, 1.0, "wywołania mają iść równolegle (8 × 0,2 s)")
+        self.assertFalse(self.spotkanie.broken, "wywołania mają iść równolegle")
         self.assertEqual(len(self.wywolania), 8)
         self.assertIn("8 z 8", wynik["komunikat"])
         self.assertLess(wynik["szczegoly"]["czas_s"], 20)
