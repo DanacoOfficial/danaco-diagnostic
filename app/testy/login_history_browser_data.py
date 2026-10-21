@@ -13,7 +13,7 @@ from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from . import mmdb_probny
-from .login_history_helpers import TERAZ, dziennik_probny, zapisz_pliki_konsoli
+from .login_history_helpers import TERAZ, polecenie_probne, zapisz_pliki_konsoli
 from .podstawa import ustawienia_probne
 
 GEO_MIASTA = {
@@ -37,7 +37,7 @@ def odczytaj(serwer: str, parametry: dict) -> dict:
         (geo / "dbip-asn-lite.mmdb").write_bytes(mmdb_probny.zbuduj(GEO_ASN, typ="DBIP-ASN-Lite"))
         korzen = katalog / "korzen"
         zapisz_pliki_konsoli(korzen)
-        kontekst = Kontekst(ustawienia, wykonawca=lambda argv, czas_s: dziennik_probny(argv, czas_s), teraz=TERAZ, korzen=korzen)
+        kontekst = Kontekst(ustawienia, wykonawca=polecenie_probne, teraz=TERAZ, korzen=korzen)
         return odczyty_zarzadzania.odczytaj(kontekst, "logowania", parametry)
 
 

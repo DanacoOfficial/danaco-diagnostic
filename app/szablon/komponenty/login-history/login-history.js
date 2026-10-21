@@ -23,8 +23,10 @@ import {
   LOGIN_HISTORY_RESULTS,
   LOGIN_HISTORY_SERVICES,
   loginHistoryActiveFilters,
+  loginHistoryAccountHidden,
   loginHistoryAddressType,
   loginHistoryBlockable,
+  loginHistoryBlockedInfo,
   loginHistoryBlockComment,
   loginHistoryBlockReason,
   loginHistoryChange,
@@ -58,6 +60,7 @@ const LOGIN_HISTORY_MAX_RESOURCES = 12;
 const loginHistoryResources = new Map();
 const loginHistoryLastData = new Map();
 const loginHistoryLastFetch = new Map();
+const loginHistoryRevealed = new Set();
 const loginHistoryDraft = { server: null, account: null, address: null };
 let loginHistoryTimer = 0;
 
@@ -162,8 +165,8 @@ function loginHistoryDraftValue(server, name, current) {
 }
 
 /* ---------- Blokada adresu: tylko przygotowanie czynności w oknie potwierdzenia modułu zapory ---------- */
-function loginHistoryBlockButton(server, address, own, comment, key, small) {
-  const reason = loginHistoryBlockReason(address, own, powodBlokadyNapraw(server));
+function loginHistoryBlockButton(server, address, own, blocked, comment, key, small) {
+  const reason = loginHistoryBlockReason(address, own, powodBlokadyNapraw(server), blocked);
   return przyciskAkcji({
     klucz: key, tekst: "Zablokuj adres", maly: small !== false, wSiatce: small !== false, wariant: "przycisk-obrys", dostepna: !reason, powodBlokady: reason,
     etykietaDostepna: "Zablokuj adres " + (address || "") + " w zaporze serwera " + server, opis: reason ? "Niedostępne: " + reason : OPISY.zarzadzanie.przyciski.zablokujAdres,
@@ -174,7 +177,7 @@ function loginHistoryBlockButton(server, address, own, comment, key, small) {
 function loginHistoryBulkBlock(server) {
   return {
     nazwa: "adresy", etykieta: (d) => d.adres,
-    dostepny: (d) => loginHistoryBlockReason(d.adres, d.wlasny, powodBlokadyNapraw(server)) || true,
+    dostepny: (d) => loginHistoryBlockReason(d.adres, d.wlasny, powodBlokadyNapraw(server), d.zablokowany) || true,
     akcje: [{
       id: "zablokuj", tekst: "Zablokuj adresy", niszczaca: true, rownolegle: 1, tytul: "Zablokować zaznaczone adresy w zaporze?", przycisk: "Zablokuj adresy", ryzyko: "srednie",
       opis: "Dodaje stałe blokady zaznaczonych adresów w zaporze UFW. Każda blokada jest sprawdzana pod kątem skutków.",
@@ -189,10 +192,12 @@ function loginHistoryAddressCell(row, key) {
   const type = loginHistoryAddressType(row.adres_typ);
   const place = loginHistoryPlace(row);
   const provider = loginHistoryProvider(row);
+  const blocked = loginHistoryBlockedInfo(row.zablokowany);
   return {
     tresc: h("span", { klasa: "login-history-adres", klucz: key },
       row.adres ? h("span", { klasa: "tabela-nazwa-wiersza mono tabela-mono login-history-ip" }, row.adres) : h("span", { klasa: "brak", etykieta: "brak adresu" }, "—"),
       type ? plakietka("neutralna", type.text, type.description) : null,
+      blocked ? plakietka("info", blocked.text, blocked.description) : null,
       drugaLinia(place), drugaLinia(provider)),
   };
 }
@@ -240,14 +245,14 @@ function loginHistorySourcesBlock(server, data) {
   const sources = tablica(data.podsumowanie && data.podsumowanie.zrodla_nieudanych);
   const rows = sources.map((z) => ({
     klucz: z.adres,
-    dane: { adres: z.adres, wlasny: !!z.wlasny, komentarz: loginHistorySourceComment(z) },
+    dane: { adres: z.adres, wlasny: !!z.wlasny, zablokowany: z.zablokowany || null, komentarz: loginHistorySourceComment(z) },
     komorki: {
       adres: loginHistoryAddressCell(z, "lh|zrodlo|" + z.adres),
       nieudane24: loginHistoryNumber(z.nieudane_24h), nieudane7: loginHistoryNumber(z.nieudane_7d),
       konta: { tresc: h("span", { klasa: "login-history-konta" }, tablica(z.konta).join(", ")) },
       ostatnia: { tresc: loginHistoryTime(z.ostatnia) },
       akcja: { tresc: h("span", { klasa: "formularz-zarzadzania-przyciski", klucz: "lh|zrodlo|akcja|" + z.adres },
-        loginHistoryBlockButton(server, z.adres, !!z.wlasny, loginHistorySourceComment(z), "lh|zrodlo|zablokuj|" + z.adres)) },
+        loginHistoryBlockButton(server, z.adres, !!z.wlasny, z.zablokowany, loginHistorySourceComment(z), "lh|zrodlo|zablokuj|" + z.adres)) },
     },
   }));
   return blok({ klucz: "lh-zrodla", tytul: "Najczęstsze źródła nieudanych prób", podtytul: "Adresy z największą liczbą nieudanych prób w ostatnich 7 dniach. Adresy własne są pominięte." },
@@ -274,7 +279,7 @@ function loginHistoryNewAddressesBlock(server, data) {
         uslugi: tablica(n.uslugi).map(loginHistoryServiceName).join(", "), konta: { tresc: h("span", { klasa: "login-history-konta" }, tablica(n.konta).join(", ")) },
         akcja: { tresc: onlyFailed
           ? h("span", { klasa: "formularz-zarzadzania-przyciski", klucz: "lh|nowy|akcja|" + n.adres },
-            loginHistoryBlockButton(server, n.adres, false, loginHistoryBlockComment("nowy adres, " + n.failed + " nieudanych prób"), "lh|nowy|zablokuj|" + n.adres))
+            loginHistoryBlockButton(server, n.adres, false, n.zablokowany, loginHistoryBlockComment("nowy adres, " + n.failed + " nieudanych prób"), "lh|nowy|zablokuj|" + n.adres))
           : plakietka(n.ok > 0 ? "uwaga" : "neutralna", n.ok > 0 ? "Udane logowanie" : "Bez prób", n.ok > 0 ? "Z tego adresu ktoś zalogował się po raz pierwszy: sprawdź, czy to Ty." : "Adres nie próbował logowania.") },
       },
     };
@@ -378,15 +383,20 @@ function loginHistoryDetailBlock(server, filters, rows) {
   if (!row) {
     return blok({ klucz: "lh-szczegoly", tytul: "Szczegóły zdarzenia", akcja: close }, pustyKomunikat("Wybranego zdarzenia nie ma na tej stronie listy: zmieniły się filtry albo zdarzenie jest już poza oknem.", "info"));
   }
-  const facts = loginHistoryDetailRows(row);
-  const comment = loginHistoryBlockComment(row.konto + " z " + row.adres + (row.powod ? ", " + row.powod : ""));
+  const hidden = loginHistoryAccountHidden(row);
+  const revealed = hidden && loginHistoryRevealed.has(row.id);
+  const facts = loginHistoryDetailRows(row, revealed);
+  const comment = loginHistoryBlockComment((hidden ? "nazwa nieprawidłowa" : row.konto) + " z " + row.adres + (row.powod ? ", " + row.powod : ""));
   return blok({ klucz: "lh-szczegoly", tytul: "Szczegóły zdarzenia", podtytul: loginHistoryServiceName(row.usluga) + " · " + (dataGodzina(row.czas) || "") + " " + (godzina(row.czas, true) || ""), akcja: close },
     h("dl", { klasa: "fakty-wiersze", klucz: "lh|fakty" }, facts.map(([name, value]) => h("div", { klucz: "lh|fakt|" + name }, h("dt", null, name), h("dd", { klasa: name === "Adres" || name === "Klucz" ? "mono" : null }, value)))),
     h("div", { klasa: "formularz-zarzadzania-przyciski login-history-szczegoly-akcje", klucz: "lh|szczegoly|akcje" },
-      loginHistoryBlockable(row) ? loginHistoryBlockButton(server, row.adres, false, comment, "lh|szczegoly|zablokuj|" + row.id, false) : null,
+      loginHistoryBlockable(row) ? loginHistoryBlockButton(server, row.adres, false, null, comment, "lh|szczegoly|zablokuj|" + row.id, false) : null,
+      hidden ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "lh|nazwa-konta", "aria-pressed": revealed ? "true" : "false",
+        opis: "Nazwę konta podał łączący się z zewnątrz, więc strona pokazuje ją dopiero na żądanie (po zamaskowaniu sekretów).",
+        onclick: () => { if (revealed) loginHistoryRevealed.delete(row.id); else loginHistoryRevealed.add(row.id); odswiezWidok(); } }, revealed ? "Ukryj nazwę" : "Pokaż nazwę") : null,
       row.adres ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "lh|ten-adres", opis: "Zostawia na liście tylko zdarzenia z tego adresu.",
         onclick: () => loginHistoryApply(loginHistoryChange(filters, { address: row.adres })) }, "Zdarzenia z tego adresu") : null,
-      row.konto && row.konto !== "—" ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "lh|to-konto", opis: "Zostawia na liście tylko zdarzenia tego konta.",
+      row.konto && row.konto !== "—" && !hidden ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "lh|to-konto", opis: "Zostawia na liście tylko zdarzenia tego konta.",
         onclick: () => loginHistoryApply(loginHistoryChange(filters, { account: row.konto })) }, "Zdarzenia tego konta") : null,
       linkStrzalka("Zapora serwera " + server, adresObszaru(server, "zapora"), "lh|zapora")));
 }

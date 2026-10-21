@@ -128,6 +128,40 @@ test("blokada adresu: brak adresu, adres własny i powód z serwera wyłączają
   assert.equal(m.loginHistoryBlockable(null), false);
 });
 
+test("blokada adresu: adres już zablokowany w Fail2ban albo zaporze wyłącza przycisk z powodem i ma plakietkę „Zablokowany”", () => {
+  assert.equal(m.loginHistoryBlockedWhere(null), null);
+  assert.equal(m.loginHistoryBlockedWhere({ fail2ban: [], zapora: false }), null);
+  assert.equal(m.loginHistoryBlockedWhere({ fail2ban: ["sshd"], zapora: false }), "Fail2ban (sshd)");
+  assert.equal(m.loginHistoryBlockedWhere({ fail2ban: [], zapora: true }), "zapora");
+  assert.equal(m.loginHistoryBlockedWhere({ fail2ban: ["sshd", "caddy"], zapora: true }), "Fail2ban (sshd, caddy) i zapora");
+  assert.equal(m.loginHistoryBlockReason("198.51.100.7", false, null, { fail2ban: ["sshd"], zapora: false }), "Ten adres jest już zablokowany: Fail2ban (sshd).");
+  assert.equal(m.loginHistoryBlockReason("198.51.100.7", false, "Trwa łączenie.", { fail2ban: [], zapora: true }), "Ten adres jest już zablokowany: zapora.");
+  assert.equal(m.loginHistoryBlockReason("198.51.100.7", false, null, null), null);
+  assert.equal(m.loginHistoryBlockReason("198.51.100.7", false, "Trwa łączenie.", null), "Trwa łączenie.");
+  assert.match(m.loginHistoryBlockReason("10.77.0.2", true, null, { fail2ban: ["sshd"], zapora: false }), /adres własny/);
+  assert.equal(m.loginHistoryBlockedInfo(null), null);
+  assert.deepEqual(m.loginHistoryBlockedInfo({ fail2ban: ["sshd"], zapora: true }), { text: "Zablokowany", description: "Ten adres jest już zablokowany: Fail2ban (sshd) i zapora." });
+});
+
+test("nazwa konta zastąpiona opisem: pełna nazwa tylko po odsłonięciu w szczegółach", () => {
+  const wiersz = { usluga: "ssh", serwer: "s", konto: "(nieprawidłowa nazwa, 5 znaków)", konto_pelne: "Admin", wynik: "failed", adres: "198.51.100.7", adres_typ: "zewnetrzny" };
+  assert.equal(m.loginHistoryAccountHidden(wiersz), true);
+  assert.equal(m.loginHistoryAccountHidden({ konto: "root" }), false);
+  assert.equal(m.loginHistoryAccountHidden(null), false);
+  assert.equal(Object.fromEntries(m.loginHistoryDetailRows(wiersz, false))["Konto"], "(nieprawidłowa nazwa, 5 znaków)");
+  assert.equal(Object.fromEntries(m.loginHistoryDetailRows(wiersz))["Konto"], "(nieprawidłowa nazwa, 5 znaków)");
+  assert.equal(Object.fromEntries(m.loginHistoryDetailRows(wiersz, true))["Konto"], "Admin");
+  assert.equal(Object.fromEntries(m.loginHistoryDetailRows({ usluga: "ssh", serwer: "s", konto: "root", wynik: "ok" }, true))["Konto"], "root");
+});
+
+test("komunikaty o blokadach: niedostępny odczyt Fail2ban lub zapory to informacja, sprawdzone bez błędów nic nie dodaje", () => {
+  const dane = { blokady: { sprawdzone: true, fail2ban: { dostepne: false, powod: "Fail2ban nie jest zainstalowany na tym serwerze." }, zapora: { dostepne: true, powod: null } } };
+  assert.deepEqual(m.loginHistoryNotices(dane), [{ level: "info", text: "Nie sprawdzono blokad Fail2ban: Fail2ban nie jest zainstalowany na tym serwerze." }]);
+  assert.deepEqual(m.loginHistoryNotices({ blokady: { sprawdzone: false } }), []);
+  assert.deepEqual(m.loginHistoryNotices({ blokady: { sprawdzone: true, fail2ban: { dostepne: true }, zapora: { dostepne: true } } }), []);
+  assert.match(m.loginHistoryNotices({ blokady: { sprawdzone: true, fail2ban: { dostepne: true }, zapora: { dostepne: false, powod: "ERROR: You need to be root" } } })[0].text, /^Nie sprawdzono blokad zapory: ERROR: You need to be root\.$/);
+});
+
 test("komentarz blokady: bez apostrofu i znaków sterujących, najwyżej 80 znaków, z przedrostkiem", () => {
   assert.equal(m.loginHistoryBlockComment("it's\nzłe"), "Historia logowań: its złe");
   const długi = m.loginHistoryBlockComment("x".repeat(200));

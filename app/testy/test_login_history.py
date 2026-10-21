@@ -12,8 +12,9 @@ from danaco_diagnostic import login_history as lh
 from danaco_diagnostic.kontekst import BladPolecenia
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
+from . import login_history_helpers as pomoc
 from . import mmdb_probny
-from .login_history_helpers import TERAZ, TERAZ_UNIX, dziennik_probny, wpis_utmp
+from .login_history_helpers import TERAZ, TERAZ_UNIX, polecenie_probne, rozpakuj_polecenie, wpis_utmp
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
 
 G, D = 3600, 86400
@@ -25,17 +26,20 @@ class PodstawaHistorii(PrzypadekZKatalogiem):
         lh.wyczysc_pamiec()
         self.addCleanup(lh.wyczysc_pamiec)
         self.wywolania: list[list[str]] = []
+        self.inne_wywolania: list[list[str]] = []
         self.awarie: dict[str, Exception] = {}
         self.korzen = self.katalog / "korzen"
         (self.korzen / "var" / "log").mkdir(parents=True)
 
     def wykonawca(self, argv: list[str], czas_s: float) -> tuple[int, str]:
-        """Zastępnik `journalctl` na wycinkach dziennika (zapisuje wywołania; wybrane identyfikatory mogą kończyć się awarią)."""
-        self.wywolania.append(argv)
-        for identyfikator in (argv[i + 1] for i, a in enumerate(argv) if a == "-t"):
-            if identyfikator in self.awarie:
-                raise self.awarie[identyfikator]
-        return dziennik_probny(argv, czas_s)
+        """Zastępnik poleceń systemu (`journalctl` na wycinkach dziennika, `fail2ban-client`, `ufw`); `wywolania` to odczyty dziennika, `inne_wywolania` pozostałe polecenia.
+        Wybrany identyfikator dziennika albo nazwa polecenia może kończyć się awarią (`awarie`)."""
+        wewnetrzne = rozpakuj_polecenie(argv)
+        (self.wywolania if wewnetrzne[0] == "journalctl" else self.inne_wywolania).append(argv)
+        for nazwa in [wewnetrzne[0], *(argv[i + 1] for i, a in enumerate(argv) if a == "-t")]:
+            if nazwa in self.awarie:
+                raise self.awarie[nazwa]
+        return polecenie_probne(argv, czas_s)
 
     def zapisz_utmp(self, nazwa: str, *rekordy: bytes) -> None:
         (self.korzen / "var" / "log" / nazwa).write_bytes(b"".join(rekordy))
@@ -137,7 +141,7 @@ class TestSsh(PodstawaHistorii):
 
     def test_konto_z_niedrukowalnym_znakiem_i_adres_ipv6(self) -> None:
         z = next(z for z in self.zdarzenia("ssh") if z["adres"] == "2001:db8::5")
-        self.assertEqual((z["konto"], z["powod"]), ("ro?ot", "nieznane konto"))
+        self.assertEqual((z["konto"], z["konto_pelne"], z["powod"]), ("(nieprawidłowa nazwa, 5 znaków)", "ro?ot", "nieznane konto"))
 
     def test_polaczenia_o_tym_samym_porcie_po_dlugiej_przerwie_sa_osobne(self) -> None:
         godz = TERAZ_UNIX
@@ -427,6 +431,141 @@ class TestPamieciIAwarii(PodstawaHistorii):
             wynik = self.odczyt()
         self.assertTrue(next(z for z in wynik["zrodla"] if z["usluga"] == "ssh")["obciete"])
         self.assertTrue(any("skrócony" in o and "SSH" in o for o in wynik["ostrzezenia"]))
+
+
+class TestNazwKontZNieudanychProb(PodstawaHistorii):
+    """Nazwę konta w nieudanej próbie podaje atakujący: maskowanie sekretów i opis zamiast nazwy, która nie wygląda na konto Linuksa."""
+
+    @staticmethod
+    def nieudane(*konta: str, usluga: str = "ssh", wynik: str = "failed") -> list[dict[str, Any]]:
+        zdarzenia = [{"czas": 1.0, "usluga": usluga, "konto": konto, "metoda": "—", "adres": "198.51.100.1", "wynik": wynik, "powod": None, "rodzaj": "logowanie"} for konto in konta]
+        lh.ukryj_nazwy_kont(zdarzenia)
+        return zdarzenia
+
+    def test_poprawne_nazwy_kont_zostaja(self) -> None:
+        for z in self.nieudane("root", "admin", "oracle", "_apt", "deploy-2", "user.name", "samba$", "a" * 32):
+            with self.subTest(konto=z["konto"]):
+                self.assertNotIn("konto_pelne", z)
+                self.assertFalse(z["konto"].startswith("("))
+
+    def test_nazwa_niepodobna_do_konta_jest_opisem_z_dlugoscia(self) -> None:
+        surowe = ("Admin", "A", "1abc", "a" * 33, "ro?ot", "ktoś", "user name", "x" * 64)
+        wyniki = {nazwa: z["konto"] for nazwa, z in zip(surowe, self.nieudane(*surowe), strict=True)}
+        self.assertEqual(wyniki["Admin"], "(nieprawidłowa nazwa, 5 znaków)")
+        self.assertEqual(wyniki["A"], "(nieprawidłowa nazwa, 1 znak)")
+        self.assertEqual(wyniki["1abc"], "(nieprawidłowa nazwa, 4 znaki)")
+        self.assertEqual(wyniki["a" * 33], "(nieprawidłowa nazwa, 33 znaki)")
+        self.assertEqual(wyniki["x" * 64], "(nieprawidłowa nazwa, 64 znaki)")
+        self.assertEqual(wyniki["ktoś"], "(nieprawidłowa nazwa, 4 znaki)")
+        self.assertEqual(wyniki["user name"], "(nieprawidłowa nazwa, 9 znaków)")
+
+    def test_sekret_wpisany_jako_nazwa_jest_zamaskowany_w_obu_polach(self) -> None:
+        z = self.nieudane("password=Tajne12345", "token=abcd1234efgh5678")
+        for wpis in z:
+            with self.subTest(konto=wpis["konto"]):
+                self.assertTrue(wpis["konto"].startswith("(nieprawidłowa nazwa, "))
+                self.assertNotIn("Tajne12345", json.dumps(wpis, ensure_ascii=False))
+                self.assertNotIn("abcd1234efgh5678", json.dumps(wpis, ensure_ascii=False))
+
+    def test_dotyczy_tylko_nieudanych_prob_z_zewnatrz(self) -> None:
+        for z in (*self.nieudane("Admin", wynik="ok"), *self.nieudane("Admin", wynik="info"), *self.nieudane("Admin", usluga="sudo"), *self.nieudane("Admin", usluga="diagnostic")):
+            self.assertEqual(z["konto"], "Admin")
+        self.assertEqual(self.nieudane("Admin", usluga="konsola")[0]["konto"], "(nieprawidłowa nazwa, 5 znaków)")
+        self.assertEqual(self.nieudane("—")[0]["konto"], "—")
+
+    def test_odpowiedz_nie_zawiera_nazwy_poza_polem_szczegolow(self) -> None:
+        wiersze = self.odczyt({"usluga": "ssh", "okres": "30d", "na_stronie": 100})["lista"]["wiersze"]
+        z_opisem = [w for w in wiersze if "konto_pelne" in w]
+        self.assertEqual([(w["konto"], w["konto_pelne"]) for w in z_opisem], [("(nieprawidłowa nazwa, 5 znaków)", "ro?ot")])
+        self.assertTrue(all("konto_pelne" not in w for w in wiersze if w not in z_opisem))
+        adres_v6 = next(z for z in self.odczyt()["podsumowanie"]["zrodla_nieudanych"] if z["adres"] == "2001:db8::5")
+        self.assertEqual(adres_v6["konta"], ["(nieprawidłowa nazwa, 5 znaków)"])
+
+    def test_filtr_konta_dziala_na_wyswietlanej_nazwie_a_nie_na_surowej(self) -> None:
+        self.assertEqual(self.odczyt({"usluga": "ssh", "konto": "nieprawidłowa"})["lista"]["razem"], 1)
+        self.assertEqual(self.odczyt({"usluga": "ssh", "konto": "ro?ot"})["lista"]["razem"], 0)
+
+
+class TestBlokadAdresow(PodstawaHistorii):
+    """Źródła nieudanych prób i nowe adresy niosą oznaczenie blokady z Fail2ban i zapory (odczyt `fail2ban-client` i `ufw status numbered`)."""
+
+    def zrodla(self, **parametry: Any) -> dict[str, dict[str, Any]]:
+        return {z["adres"]: z for z in self.odczyt(parametry or None)["podsumowanie"]["zrodla_nieudanych"]}
+
+    def test_oznaczenie_fail2ban_i_zapory(self) -> None:
+        zrodla = self.zrodla()
+        self.assertEqual(zrodla["198.51.100.7"]["zablokowany"], {"fail2ban": ["sshd"], "zapora": False})
+        self.assertEqual(zrodla["198.51.100.8"]["zablokowany"], {"fail2ban": [], "zapora": True})
+        self.assertEqual(zrodla["192.0.2.50"]["zablokowany"], {"fail2ban": ["sshd"], "zapora": False})
+        for wolny in ("192.0.2.60", "2001:db8::5", "198.51.100.9"):
+            self.assertIsNone(zrodla[wolny]["zablokowany"], wolny)
+
+    def test_nowe_adresy_tez_sa_oznaczone(self) -> None:
+        nowe = {n["adres"]: n for n in self.odczyt()["podsumowanie"]["nowe_adresy"]}
+        self.assertEqual(nowe["198.51.100.8"]["zablokowany"], {"fail2ban": [], "zapora": True})
+        self.assertEqual(nowe["192.0.2.50"]["zablokowany"], {"fail2ban": ["sshd"], "zapora": False})
+        self.assertIsNone(nowe["203.0.113.77"]["zablokowany"])
+
+    def test_opis_stanu_sprawdzenia(self) -> None:
+        self.assertEqual(self.odczyt()["blokady"], {"sprawdzone": True, "fail2ban": {"dostepne": True, "powod": None}, "zapora": {"dostepne": True, "powod": None}})
+
+    def test_regula_dla_sieci_blokuje_adresy_z_sieci_a_reguly_z_portem_i_przepuszczajace_nie(self) -> None:
+        status = ("Status: active\n\n[ 1] 22/tcp                     DENY IN     198.51.100.9\n[ 2] Anywhere                   ALLOW IN    192.0.2.60\n"
+                  "[ 3] Anywhere                   REJECT IN   192.0.2.0/24\n[ 4] Anywhere (v6)              DENY IN     2001:db8::/32\n")
+        with mock.patch.object(pomoc, "UFW_STATUS", status):
+            zrodla = self.zrodla()
+        self.assertTrue(zrodla["192.0.2.60"]["zablokowany"]["zapora"])
+        self.assertTrue(zrodla["2001:db8::5"]["zablokowany"]["zapora"])
+        self.assertIsNone(zrodla["198.51.100.9"]["zablokowany"])
+        self.assertIsNone(zrodla["198.51.100.8"]["zablokowany"])
+
+    def test_wylaczona_zapora_nie_oznacza_adresow(self) -> None:
+        with mock.patch.object(pomoc, "UFW_STATUS", "Status: inactive\n"):
+            zrodla = self.zrodla()
+        self.assertFalse(any(z["zablokowany"] and z["zablokowany"]["zapora"] for z in zrodla.values()))
+
+    def test_brak_fail2ban_nie_psuje_oznaczenia_zapory(self) -> None:
+        self.awarie["fail2ban-client"] = BladPolecenia("Polecenie fail2ban-client nie jest zainstalowane na tym serwerze.")
+        wynik = self.odczyt()
+        self.assertEqual(wynik["blokady"]["fail2ban"], {"dostepne": False, "powod": "Fail2ban nie jest zainstalowany na tym serwerze."})
+        self.assertTrue(wynik["blokady"]["zapora"]["dostepne"])
+        zrodla = {z["adres"]: z for z in wynik["podsumowanie"]["zrodla_nieudanych"]}
+        self.assertIsNone(zrodla["198.51.100.7"]["zablokowany"])
+        self.assertEqual(zrodla["198.51.100.8"]["zablokowany"], {"fail2ban": [], "zapora": True})
+
+    def test_brak_odczytu_zapory_nie_psuje_oznaczenia_fail2ban(self) -> None:
+        self.awarie["ufw"] = BladPolecenia("Polecenie ufw nie jest zainstalowane na tym serwerze.")
+        wynik = self.odczyt()
+        self.assertEqual(wynik["blokady"]["zapora"], {"dostepne": False, "powod": "Polecenie ufw nie jest zainstalowane na tym serwerze."})
+        zrodla = {z["adres"]: z for z in wynik["podsumowanie"]["zrodla_nieudanych"]}
+        self.assertEqual(zrodla["198.51.100.7"]["zablokowany"], {"fail2ban": ["sshd"], "zapora": False})
+        self.assertIsNone(zrodla["198.51.100.8"]["zablokowany"])
+
+    def test_odmowa_ufw_z_kodem_to_niedostepny_odczyt_z_powodem(self) -> None:
+        with mock.patch.object(lh.poza_sandbox, "uruchom", return_value=(1, "ERROR: You need to be root to run this script\n")):
+            wynik = self.odczyt()
+        self.assertFalse(wynik["blokady"]["zapora"]["dostepne"])
+        self.assertIn("You need to be root", wynik["blokady"]["zapora"]["powod"])
+
+    def test_blokady_sa_w_pamieci_krotko_i_nie_sa_sprawdzane_bez_adresow(self) -> None:
+        self.odczyt()
+        ile = len(self.inne_wywolania)
+        self.assertEqual(ile, 3)
+        self.odczyt({"usluga": "sudo"})
+        self.assertEqual(len(self.inne_wywolania), ile)
+        lh.wyczysc_pamiec()
+        self.odczyt()
+        self.assertEqual(len(self.inne_wywolania), 2 * ile)
+        lh.wyczysc_pamiec()
+        with mock.patch.object(self, "wykonawca", side_effect=lambda argv, czas_s: (1, "")):
+            pusty = self.odczyt()
+        self.assertEqual(pusty["blokady"], {"sprawdzone": False})
+
+    def test_odczyt_blokad_niczego_nie_zmienia(self) -> None:
+        self.odczyt()
+        for argv in self.inne_wywolania:
+            wewnetrzne = rozpakuj_polecenie(argv)
+            self.assertIn(wewnetrzne, (["fail2ban-client", "status"], ["fail2ban-client", "status", "sshd"], ["ufw", "status", "numbered"]))
 
 
 class TestPakietuWidoku(PodstawaHistorii):

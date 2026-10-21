@@ -197,10 +197,28 @@ export function loginHistoryPageCount(list) {
   return list && Number.isFinite(list.stron) ? Math.max(1, list.stron) : 1;
 }
 
-/* Powód, dla którego blokada adresu jest niedostępna (albo null): adres własny, brak adresu albo powód z serwera (łączność, naprawy). */
-export function loginHistoryBlockReason(address, own, serverReason) {
+/* Gdzie adres jest już zablokowany: `blocked` to `{ fail2ban: [więzienia], zapora: tak/nie }` z odczytu albo null. */
+export function loginHistoryBlockedWhere(blocked) {
+  if (!blocked) return null;
+  const parts = [];
+  const jails = Array.isArray(blocked.fail2ban) ? blocked.fail2ban : [];
+  if (jails.length) parts.push("Fail2ban (" + jails.join(", ") + ")");
+  if (blocked.zapora) parts.push("zapora");
+  return parts.length ? parts.join(" i ") : null;
+}
+
+/* Plakietka „Zablokowany” przy adresie, który Fail2ban albo zapora już odrzucają. */
+export function loginHistoryBlockedInfo(blocked) {
+  const where = loginHistoryBlockedWhere(blocked);
+  return where ? { text: "Zablokowany", description: "Ten adres jest już zablokowany: " + where + "." } : null;
+}
+
+/* Powód, dla którego blokada adresu jest niedostępna (albo null): brak adresu, adres własny, adres już zablokowany albo powód z serwera (łączność, naprawy). */
+export function loginHistoryBlockReason(address, own, serverReason, blocked) {
   if (!address) return "To zdarzenie nie ma adresu źródłowego.";
   if (own) return LOGIN_HISTORY_OWN_ADDRESS_REASON;
+  const where = loginHistoryBlockedWhere(blocked);
+  if (where) return "Ten adres jest już zablokowany: " + where + ".";
   return serverReason || null;
 }
 
@@ -216,13 +234,13 @@ export function loginHistorySourceComment(source) {
 }
 
 /* Wiersze szczegółów zdarzenia do listy definicji. Wartości puste są pomijane. */
-export function loginHistoryDetailRows(row) {
+export function loginHistoryDetailRows(row, revealed) {
   const type = loginHistoryAddressType(row.adres_typ);
   const result = loginHistoryResultView(row.wynik);
   const rows = [
     ["Usługa", loginHistoryServiceName(row.usluga)],
     ["Serwer", row.serwer],
-    ["Konto", row.konto],
+    ["Konto", revealed && row.konto_pelne ? row.konto_pelne : row.konto],
     ["Metoda", row.metoda && row.metoda !== "—" ? row.metoda : null],
     ["Adres", row.adres],
     ["Rodzaj adresu", type ? type.text : (row.adres ? "zewnętrzny" : null)],
@@ -247,6 +265,10 @@ export function loginHistoryNotices(data) {
     if (source.dostepne === false) notices.push({ level: "uwaga", text: "Nie udało się odczytać źródła „" + source.nazwa + "”: " + String(source.powod || "źródło nie odpowiada").replace(/\.$/, "") + "." });
   }
   for (const warning of Array.isArray(data && data.ostrzezenia) ? data.ostrzezenia : []) notices.push({ level: "info", text: warning });
+  const blocks = data && data.blokady && data.blokady.sprawdzone ? data.blokady : null;
+  for (const [id, name] of [["fail2ban", "Fail2ban"], ["zapora", "zapory"]]) {
+    if (blocks && blocks[id] && blocks[id].dostepne === false) notices.push({ level: "info", text: "Nie sprawdzono blokad " + name + ": " + String(blocks[id].powod || "źródło nie odpowiada").replace(/\.$/, "") + "." });
+  }
   return notices;
 }
 
@@ -254,6 +276,11 @@ export function loginHistoryNewAddressNote(comparison) {
   const days = comparison && Number.isFinite(comparison.dni) ? comparison.dni : 30;
   const oldest = comparison && comparison.najstarszy_wpis ? comparison.najstarszy_wpis : null;
   return "Adresy, które w ostatniej dobie pojawiły się po raz pierwszy w oknie " + days + " dni" + (oldest ? " (najstarszy wpis w dzienniku: " + oldest.slice(0, 10) + ")" : "") + ".";
+}
+
+/* Czy nazwa konta w zdarzeniu jest zastąpiona opisem (nazwa niepodobna do konta Linuksa albo zamaskowana); pełna nazwa jest tylko w szczegółach, po kliknięciu. */
+export function loginHistoryAccountHidden(row) {
+  return !!row && typeof row.konto_pelne === "string" && row.konto_pelne !== "";
 }
 
 /* Zdarzenia na stronie, które da się zablokować: z adresem zewnętrznym. */

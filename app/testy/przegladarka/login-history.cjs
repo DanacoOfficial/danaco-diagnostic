@@ -124,13 +124,22 @@ async function scenariuszZrodelIBlokady(przegladarka) {
   wynik("źródła: kraj, miasto i dostawca z baz Odwiedzin", /Polska, Warszawa/.test(adresy[0]) && /Scanner Net \(AS64500\)/.test(adresy[0]), adresy[0]);
   const liczby = await tekstyKolumny(strona, "tabela-logowania-zrodla", "nieudane24");
   wynik("źródła: liczby prób w 24 h", liczby[0] === "3" && liczby[1] === "3", JSON.stringify(liczby));
-  const przycisk = klucz(strona, "lh|zrodlo|zablokuj|198.51.100.7");
-  wynik("źródła: przycisk „Zablokuj adres” jest dostępny dla adresu zewnętrznego", (await przycisk.getAttribute("aria-disabled")) === null);
+  wynik("źródła: plakietka „Zablokowany” przy adresach z Fail2ban i zapory, bez niej przy wolnych", /Zablokowany/.test(adresy[0]) && /Zablokowany/.test(adresy[1]) && /Zablokowany/.test(adresy[2])
+    && !/Zablokowany/.test(adresy[3]) && !/Zablokowany/.test(adresy[4]) && !/Zablokowany/.test(adresy[5]), JSON.stringify(adresy));
+  const zablokowane = [["198.51.100.7", "Fail2ban (sshd)"], ["198.51.100.8", "zapora"]];
+  for (const [adres, gdzie] of zablokowane) {
+    const wylaczony = klucz(strona, "lh|zrodlo|zablokuj|" + adres);
+    wynik(`źródła: przycisk dla już zablokowanego adresu ${adres} jest wyłączony z powodem`, (await wylaczony.getAttribute("aria-disabled")) === "true" && (await wylaczony.getAttribute("data-opis")).includes("już zablokowany: " + gdzie), await wylaczony.getAttribute("data-opis"));
+  }
+  await klucz(strona, "lh|zrodlo|zablokuj|198.51.100.7").click({ force: true });
+  wynik("źródła: klik w wyłączony przycisk nie otwiera okna zapory", !(await licznik()).ostatniePrzygotowanie && !(await okno(strona).evaluate((o) => o.open)));
+  const przycisk = klucz(strona, "lh|zrodlo|zablokuj|192.0.2.60");
+  wynik("źródła: przycisk „Zablokuj adres” jest dostępny dla wolnego adresu zewnętrznego", (await przycisk.getAttribute("aria-disabled")) === null);
   await przycisk.click();
   await okno(strona).locator("#okno-wykonaj").waitFor({ timeout: 8000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("źródła: przycisk tylko przygotowuje akcję zapory z adresem i opisem", przygotowanie.akcja === "zablokuj-adres-w-zaporze" && przygotowanie.serwer === "danaco-nexus"
-    && przygotowanie.cel.adres === "198.51.100.7" && /^Historia logowań: 3 nieudanych prób w 24 h$/.test(przygotowanie.cel.komentarz), JSON.stringify(przygotowanie));
+    && przygotowanie.cel.adres === "192.0.2.60" && /^Historia logowań: 1 nieudanych prób w 24 h$/.test(przygotowanie.cel.komentarz), JSON.stringify(przygotowanie));
   wynik("źródła: do zatwierdzenia nic nie zostało zablokowane", (await licznik()).bezpieczenstwo === undefined || (await licznik()).bezpieczenstwo.cel === undefined || (await licznik()).bezpieczenstwo.cel === null);
   wynik("źródła: okno potwierdzenia nie wymaga wpisywania", (await okno(strona).locator("input, textarea").count()) === 0);
   await okno(strona).getByRole("button", { name: "Anuluj" }).click();
@@ -140,24 +149,25 @@ async function scenariuszZrodelIBlokady(przegladarka) {
   await okno(strona).locator("#okno-wykonaj").waitFor({ timeout: 8000 });
   await okno(strona).locator("#okno-wykonaj").click();
   await okno(strona).locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
-  wynik("źródła: po zatwierdzeniu blokada dociera do modułu zapory", (await licznik()).bezpieczenstwo.cel.adres === "198.51.100.7", JSON.stringify((await licznik()).bezpieczenstwo));
+  wynik("źródła: po zatwierdzeniu blokada dociera do modułu zapory", (await licznik()).bezpieczenstwo.cel.adres === "192.0.2.60", JSON.stringify((await licznik()).bezpieczenstwo));
   await okno(strona).locator("#okno-zamknij-koncowe").click();
   const zaznaczenia = strona.locator('#tabela-logowania-zrodla tbody input[type="checkbox"]');
-  wynik("źródła: wiersze mają pola zaznaczania hurtowego", (await zaznaczenia.count()) === 6);
-  await zaznaczenia.nth(0).check();
-  await zaznaczenia.nth(1).check();
+  wynik("źródła: wiersze mają pola zaznaczania hurtowego, a zablokowane są wyłączone", (await zaznaczenia.count()) === 6 && (await strona.locator('#tabela-logowania-zrodla tbody input[type="checkbox"]:disabled').count()) === 3);
+  await strona.locator('[data-klucz="zh-p|tabela|tabela-logowania-zrodla|192.0.2.60"]').check();
+  await strona.locator('[data-klucz="zh-p|tabela|tabela-logowania-zrodla|2001:db8::5"]').check();
   const zbiorcza = strona.getByRole("button", { name: "Zablokuj adresy" });
   wynik("źródła: po zaznaczeniu pojawia się akcja zbiorcza", (await zbiorcza.count()) >= 1);
   await zbiorcza.first().click();
   await strona.locator("#okno-zaznaczania").waitFor({ state: "visible", timeout: 8000 });
   const tekstOkna = await strona.locator("#okno-zaznaczania").innerText();
-  wynik("źródła: akcja zbiorcza ma jedno okno potwierdzenia z obydwoma adresami", tekstOkna.includes("198.51.100.7") && tekstOkna.includes("198.51.100.8"), tekstOkna.slice(0, 200).replace(/\s+/g, " "));
+  wynik("źródła: akcja zbiorcza ma jedno okno potwierdzenia z obydwoma adresami", tekstOkna.includes("192.0.2.60") && tekstOkna.includes("2001:db8::5") && !tekstOkna.includes("198.51.100.7"), tekstOkna.slice(0, 200).replace(/\s+/g, " "));
   await strona.locator("#okno-zaznaczania").getByRole("button", { name: "Anuluj" }).first().click();
   const nowe = await tekstyKolumny(strona, "tabela-logowania-nowe", "adres");
   wynik("nowe adresy: z udanym logowaniem najpierw, adresy własne pominięte", nowe.length === 6 && nowe[0].startsWith("203.0.113.55") && nowe[1].startsWith("203.0.113.77") && nowe[2].startsWith("198.51.100.8")
     && !nowe.some((a) => a.includes("10.77.0.2")), JSON.stringify(nowe));
   wynik("nowe adresy: udane logowanie z nowego adresu jest ostrzeżeniem, nie przyciskiem blokady", (await klucz(strona, "lh|nowy|zablokuj|203.0.113.55").count()) === 0
-    && (await klucz(strona, "lh|nowy|zablokuj|198.51.100.8").count()) === 1);
+    && (await klucz(strona, "lh|nowy|zablokuj|198.51.100.8").count()) === 1 && (await klucz(strona, "lh|nowy|zablokuj|192.0.2.60").getAttribute("aria-disabled")) === null);
+  wynik("nowe adresy: adres już zablokowany w zaporze ma plakietkę i wyłączony przycisk", /Zablokowany/.test(nowe[2]) && (await klucz(strona, "lh|nowy|zablokuj|198.51.100.8").getAttribute("aria-disabled")) === "true");
   wynik("nowe adresy: opis okna porównania", (await strona.locator('section[aria-labelledby="blok-lh-nowe"] .blok-opis').innerText()).includes("30 dni"));
   wynik("źródła i nowe adresy: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
@@ -249,6 +259,31 @@ async function scenariuszSzczegolowIAdresuWlasnego(przegladarka) {
   await strona.waitForFunction(() => !(location.hash.split("?")[1] || "").includes("panel="));
   wynik("szczegóły: „Zamknij” usuwa panel z adresu", (await klucz(strona, "lh|fakty").count()) === 0);
   wynik("szczegóły: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
+  await kontekst.close();
+}
+
+/* ---------- Nazwy kont z nieudanych prób ---------- */
+
+async function scenariuszNazwyKonta(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, TRASA + "?usluga=ssh&konto=nieprawid%C5%82owa");
+  await czekajNaListe(strona);
+  await strona.waitForFunction(() => document.querySelectorAll("#tabela-logowania-lista tbody tr:not(.tabela-wiersz-pusty)").length === 1);
+  const konto = (await tekstyKolumny(strona, "tabela-logowania-lista", "konto"))[0];
+  wynik("nazwa konta: nazwa niepodobna do konta jest opisem z liczbą znaków", konto === "(nieprawidłowa nazwa, 5 znaków)", konto);
+  wynik("nazwa konta: surowa nazwa nie występuje na stronie przed odsłonięciem", !(await strona.locator("#widok").textContent()).includes("ro?ot"));
+  await strona.locator("#tabela-logowania-lista tbody tr button[data-klucz^='lh|szczegoly|']").first().click();
+  await klucz(strona, "lh|fakty").waitFor({ timeout: 5000 });
+  wynik("nazwa konta: szczegóły też pokazują opis, a „Zdarzenia tego konta” nie ma", /Konto\s+\(nieprawidłowa nazwa, 5 znaków\)/.test(await klucz(strona, "lh|fakty").innerText()) && (await klucz(strona, "lh|to-konto").count()) === 0);
+  const przycisk = klucz(strona, "lh|nazwa-konta");
+  wynik("nazwa konta: w szczegółach jest przycisk „Pokaż nazwę”", (await przycisk.innerText()).toLowerCase().includes("pokaż nazwę"));
+  await przycisk.click();
+  await strona.waitForFunction(() => document.querySelector('[data-klucz="lh|fakty"]').textContent.includes("ro?ot"));
+  wynik("nazwa konta: po kliknięciu szczegóły pokazują nazwę, lista nadal opis", /Konto\s+ro\?ot/.test(await klucz(strona, "lh|fakty").innerText()) && (await tekstyKolumny(strona, "tabela-logowania-lista", "konto"))[0] === "(nieprawidłowa nazwa, 5 znaków)");
+  wynik("nazwa konta: nazwa nie trafia do adresu strony", !/ro(\?|%3F)ot/i.test(await hash(strona)));
+  await klucz(strona, "lh|nazwa-konta").click();
+  await strona.waitForFunction(() => !document.querySelector('[data-klucz="lh|fakty"]').textContent.includes("ro?ot"));
+  wynik("nazwa konta: „Ukryj nazwę” znów ją chowa", (await klucz(strona, "lh|nazwa-konta").innerText()).toLowerCase().includes("pokaż nazwę"));
+  wynik("nazwa konta: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
 
@@ -359,7 +394,7 @@ async function czekajNaSerwerProbny() {
   try {
     await czekajNaSerwerProbny();
     const wszystkie = {
-      scenariuszPodsumowania, scenariuszZrodelIBlokady, scenariuszListyIFiltrow, scenariuszSzczegolowIAdresuWlasnego, scenariuszDrugiegoSerwera, scenariuszBleduIOdswiezania,
+      scenariuszPodsumowania, scenariuszZrodelIBlokady, scenariuszListyIFiltrow, scenariuszSzczegolowIAdresuWlasnego, scenariuszNazwyKonta, scenariuszDrugiegoSerwera, scenariuszBleduIOdswiezania,
       scenariuszTelefonu, scenariuszDostepnosci,
     };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {

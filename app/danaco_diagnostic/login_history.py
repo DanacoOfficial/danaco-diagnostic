@@ -24,8 +24,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import adresy_wlasciciela
-from .kontekst import BladZrodla, Kontekst, iso, unix_z_iso
+from . import adresy_wlasciciela, fail2ban, ochrona_adresow, poza_sandbox, zapora
+from .kontekst import BladZrodla, Kontekst, iso, liczba_z_nazwa, unix_z_iso
 from .kraje import nazwa_kraju, nazwa_miasta
 from .oczyszczanie import oczysc_tekst
 from .odwiedziny_klasyfikacja import SiecWlasna
@@ -65,6 +65,9 @@ OKNO_POLACZENIA_S = 600
 OKNO_KONTA_NIEDOZWOLONEGO_S = 10
 PAMIEC_PODRECZNA_S = 45.0
 WZOR_ADRESU_FILTRU = re.compile(r"^[0-9A-Fa-f:.\[\]/]{1,50}$")
+# Usługi, w których nazwę konta podaje łączący się z zewnątrz; wzór nazwy konta Linuksa (jak useradd) i jedno rozpoznanie „wygląda na konto”.
+KONTA_Z_ZEWNATRZ = ("ssh", "konsola")
+WZOR_NAZWY_KONTA = re.compile(r"^[a-z_][a-z0-9_.-]{0,31}\$?$")
 WZOR_PREFIKSU_KONTA = re.compile(r"^(?:invalid user |illegal user |authenticating user )")
 
 # SSH: nazwy metod sshd po polsku.
@@ -115,8 +118,10 @@ POWODY_ODMOWY_DIAGNOSTIC = {
 }
 KONTO_WLASCICIELA = "właściciel"
 
+LIMIT_BLOKAD_S = 30.0
 _BLOKADA_PAMIECI = threading.Lock()
 _PAMIEC: dict[str, tuple[float, list[dict[str, Any]], dict[str, Any]]] = {}
+_PAMIEC_BLOKAD: dict[str, tuple[float, dict[str, Any]]] = {}
 _BLOKADA_GEO = threading.Lock()
 _GEO: dict[str, Any] = {}
 
@@ -243,6 +248,23 @@ def _zdarzenie(czas: float, usluga: str, konto: str, metoda: str, adres: str | N
     wpis: dict[str, Any] = {"czas": czas, "usluga": usluga, "konto": konto or "—", "metoda": metoda, "adres": adres, "wynik": wynik, "powod": powod, "rodzaj": "logowanie"}
     wpis.update(dodatkowe)
     return wpis
+
+
+# ---------- Nazwy kont z nieudanych prób ----------
+
+def ukryj_nazwy_kont(zdarzenia: list[dict[str, Any]]) -> None:
+    """Nazwę konta z nieudanej próby SSH albo konsoli podaje atakujący (bywa tam hasło wpisane jako login), więc przechodzi przez maskowanie sekretów
+    (`oczysc_tekst`, jak w asystencie), a nazwa, która nie wygląda na nazwę konta Linuksa albo została zamaskowana, jest zastąpiona opisem
+    „(nieprawidłowa nazwa, N znaków)”. Zamaskowana pełna nazwa zostaje w `konto_pelne`; strona pokazuje ją dopiero po kliknięciu w szczegółach."""
+    for z in zdarzenia:
+        surowa = z["konto"]
+        if z["wynik"] != "failed" or z["usluga"] not in KONTA_Z_ZEWNATRZ or surowa == "—":
+            continue
+        zamaskowana = oczysc_tekst(surowa, MAKS_DLUGOSC_KONTA)
+        if zamaskowana == surowa and WZOR_NAZWY_KONTA.fullmatch(surowa):
+            continue
+        z["konto_pelne"] = zamaskowana
+        z["konto"] = f"(nieprawidłowa nazwa, {liczba_z_nazwa(len(surowa), 'znak', 'znaki', 'znaków')})"
 
 
 # ---------- SSH ----------
@@ -483,6 +505,7 @@ def _zbierz(k: Kontekst, od_zbierania: float, od_polecen: float) -> tuple[list[d
     if len(zdarzenia) > MAKS_ZDARZEN:
         zdarzenia = sorted(zdarzenia, key=lambda z: z["czas"], reverse=True)[:MAKS_ZDARZEN]
         obciete.append("razem")
+    ukryj_nazwy_kont(zdarzenia)
     for z in zdarzenia:
         z["serwer"] = k.ustawienia.serwer
         z["id"] = hashlib.sha1(f"{z['usluga']}|{z['czas']:.3f}|{z['konto']}|{z['metoda']}|{z['adres']}|{z['wynik']}|{z.get('port')}|{z.get('zdarzenie')}|{z.get('program')}".encode()).hexdigest()[:12]
@@ -506,10 +529,68 @@ def _zdarzenia_z_pamieci(k: Kontekst, od_listy: float) -> tuple[list[dict[str, A
     return zdarzenia, stan
 
 
+# ---------- Blokady adresów (tylko odczyt) ----------
+
+def _blokady_fail2ban(k: Kontekst) -> dict[str, Any]:
+    stan = fail2ban.odczytaj(k)
+    if not stan["dostepny"]:
+        return {"dostepne": False, "powod": stan["powod"], "adresy": {}}
+    adresy: dict[str, list[str]] = {}
+    for wiezienie in stan["wiezienia"]:
+        for adres in wiezienie["zablokowane"]:
+            adresy.setdefault(adres, []).append(wiezienie["nazwa"])
+    return {"dostepne": True, "powod": None, "adresy": adresy}
+
+
+def _blokady_zapory(k: Kontekst) -> dict[str, Any]:
+    """Sieci, z których zapora UFW odrzuca cały ruch (reguła DENY/REJECT bez portu dla każdego celu); odczyt `ufw status numbered` jak w obszarze Zapora."""
+    try:
+        kod, tekst = poza_sandbox.uruchom(k, ["ufw", "status", "numbered"], LIMIT_BLOKAD_S)
+    except BladZrodla as blad:
+        return {"dostepne": False, "powod": str(blad), "sieci": []}
+    if kod != 0:
+        return {"dostepne": False, "powod": f"Nie udało się odczytać reguł zapory: {poza_sandbox.ostatni_wiersz(tekst)}", "sieci": []}
+    sieci = []
+    for regula in zapora.rozbierz_status(tekst)["reguly"]:
+        siec = ochrona_adresow.siec(regula["zrodlo"])
+        if siec is not None and regula["dzialanie"] in zapora.BLOKUJACE and regula["port"] is None and regula["cel"] == "Anywhere":
+            sieci.append(siec)
+    return {"dostepne": True, "powod": None, "sieci": sieci}
+
+
+def odczytaj_blokady(k: Kontekst) -> dict[str, Any]:
+    """Stan blokad Fail2ban i zapory (pamięć podręczna 45 s); błąd jednego źródła nie przerywa drugiego."""
+    teraz = k.teraz_unix()
+    with _BLOKADA_PAMIECI:
+        wpis = _PAMIEC_BLOKAD.get(k.ustawienia.serwer)
+        if wpis is not None and 0 <= teraz - wpis[0] < PAMIEC_PODRECZNA_S:
+            return wpis[1]
+    wynik = {"fail2ban": _blokady_fail2ban(k), "zapora": _blokady_zapory(k)}
+    with _BLOKADA_PAMIECI:
+        _PAMIEC_BLOKAD[k.ustawienia.serwer] = (teraz, wynik)
+    return wynik
+
+
+def oznacz_blokady(wpisy: list[dict[str, Any]], blokady: dict[str, Any]) -> None:
+    """Dopisuje do każdego adresu `zablokowany` ({fail2ban: [więzienia], zapora: tak/nie}) albo None, gdy żadne źródło go nie blokuje."""
+    for wpis in wpisy:
+        adres = ipaddress.ip_address(wpis["adres"])
+        wiezienia = blokady["fail2ban"]["adresy"].get(wpis["adres"], [])
+        zapora_blokuje = any(adres.version == s.version and adres in s for s in blokady["zapora"]["sieci"])
+        wpis["zablokowany"] = {"fail2ban": wiezienia, "zapora": zapora_blokuje} if wiezienia or zapora_blokuje else None
+
+
+def opis_blokad(blokady: dict[str, Any] | None) -> dict[str, Any]:
+    if blokady is None:
+        return {"sprawdzone": False}
+    return {"sprawdzone": True, **{nazwa: {"dostepne": blokady[nazwa]["dostepne"], "powod": blokady[nazwa]["powod"]} for nazwa in ("fail2ban", "zapora")}}
+
+
 def wyczysc_pamiec() -> None:
-    """Usuwa pamięć podręczną zdarzeń i czytniki lokalizacji (testy, zmiana baz)."""
+    """Usuwa pamięć podręczną zdarzeń i blokad oraz czytniki lokalizacji (testy, zmiana baz)."""
     with _BLOKADA_PAMIECI:
         _PAMIEC.clear()
+        _PAMIEC_BLOKAD.clear()
     with _BLOKADA_GEO:
         _GEO.clear()
 
@@ -670,7 +751,7 @@ def wiersz_listy(z: dict[str, Any], wlasna: SiecWlasna, wlasciciel: set[str], ge
         "adres": z["adres"], "wynik": z["wynik"], "powod": z["powod"], "rodzaj": z["rodzaj"], "adres_typ": opis["typ"], "adres_wlasny": opis["wlasny"],
         "kraj": opis["kraj"], "kraj_nazwa": opis["kraj_nazwa"], "miasto": opis["miasto"], "firma": opis["firma"], "asn": opis["asn"],
     }
-    for pole in ("cel", "program", "terminal", "port", "klucz", "zdarzenie", "opis", "zrodlo_wpisu"):
+    for pole in ("cel", "program", "terminal", "port", "klucz", "zdarzenie", "opis", "zrodlo_wpisu", "konto_pelne"):
         if z.get(pole) is not None:
             wynik[pole] = z[pole]
     return wynik
@@ -696,10 +777,15 @@ def odczytaj(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
         ostrzezenia.append("Odczyt został skrócony do najnowszych wpisów: " + ", ".join(NAZWY_USLUG.get(u, u) for u in stan["obciete"]) + ".")
     if geo is None and k.ustawienia.odwiedziny.geolokalizacja:
         ostrzezenia.append("Brak baz lokalizacji adresów (używają ich też Odwiedziny), więc kraje nie są pokazane.")
+    podsum = podsumowanie(zdarzenia, teraz, wlasna, wlasciciel, geo)
+    kandydaci = [*podsum["zrodla_nieudanych"], *podsum["nowe_adresy"]]
+    blokady = odczytaj_blokady(k) if kandydaci else None
+    if blokady is not None:
+        oznacz_blokady(kandydaci, blokady)
     return {
         "serwer": k.ustawienia.serwer, "pobrano": iso(teraz), "zakres": {"od": iso(od), "do": iso(do), "okres": w["okres"]},
-        "filtr": {pole: w[pole] for pole in ("usluga", "wynik", "konto", "adres", "sortuj", "kierunek")},
-        "zrodla": [{"usluga": u, "nazwa": NAZWY_USLUG[u], **stan["zrodla"][u]} for u in USLUGI], "podsumowanie": podsumowanie(zdarzenia, teraz, wlasna, wlasciciel, geo),
+        "filtr": {pole: w[pole] for pole in ("usluga", "wynik", "konto", "adres", "sortuj", "kierunek")}, "blokady": opis_blokad(blokady),
+        "zrodla": [{"usluga": u, "nazwa": NAZWY_USLUG[u], **stan["zrodla"][u]} for u in USLUGI], "podsumowanie": podsum,
         "lista": {"wiersze": wiersze, "razem": razem, "strona": strona, "na_stronie": w["na_stronie"], "stron": stron},
         "lokalizacja": {"dostepna": geo is not None, "podpis": "IP geolocation by DB-IP" if geo is not None else None, "adres": "https://db-ip.com" if geo is not None else None},
         "ostrzezenia": ostrzezenia,

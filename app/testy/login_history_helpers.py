@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from danaco_diagnostic import login_history as lh
+from danaco_diagnostic.kontekst import BladPolecenia
+from danaco_diagnostic.poza_sandbox import POLECENIE_POZA_SANDBOX
 
 DANE = Path(__file__).resolve().parent / "dane" / "login-history"
 TERAZ = datetime(2026, 10, 21, 12, 0, 0, tzinfo=timezone.utc)
@@ -29,6 +31,39 @@ def dziennik_probny(argv: list[str], czas_s: float) -> tuple[int, str]:
     wybrane.sort(key=lambda w: int(w["__REALTIME_TIMESTAMP"]), reverse=True)
     wybrane = wybrane[:int(argv[argv.index("-n") + 1])]
     return (0, "\n".join(json.dumps(w, ensure_ascii=False) for w in wybrane) + "\n") if wybrane else (1, "")
+
+
+FAIL2BAN_STATUS = "Status\n|- Number of jail:\t1\n`- Jail list:\tsshd\n"
+FAIL2BAN_SSHD = (
+    "Status for the jail: sshd\n|- Filter\n|  |- Currently failed:\t2\n|  |- Total failed:\t40\n`- Actions\n   |- Currently banned:\t2\n   |- Total banned:\t9\n"
+    "   `- Banned IP list:\t198.51.100.7 192.0.2.50\n"
+)
+UFW_STATUS = (
+    "Status: active\n\n     To                         Action      From\n     --                         ------      ----\n"
+    "[ 1] Anywhere                   DENY IN     198.51.100.8\n[ 2] 22/tcp                     ALLOW IN    10.77.0.0/24\n[ 3] 443/tcp                    ALLOW IN    Anywhere\n"
+)
+
+
+def rozpakuj_polecenie(argv: list[str]) -> list[str]:
+    """Polecenie właściwe, bez opakowania w `sh -c` i `systemd-run` z `poza_sandbox.uruchom`."""
+    if argv[:3] == ["sh", "-c", 'exec "$@" 2>&1'] and tuple(argv[4:4 + len(POLECENIE_POZA_SANDBOX)]) == POLECENIE_POZA_SANDBOX:
+        return argv[4 + len(POLECENIE_POZA_SANDBOX):]
+    return argv
+
+
+def polecenie_probne(argv: list[str], czas_s: float) -> tuple[int, str]:
+    """Zastępuje polecenia systemu używane przez odczyt: `journalctl`, `fail2ban-client` (więzienie sshd blokuje 198.51.100.7 i 192.0.2.50) i `ufw status numbered`
+    (zapora odrzuca 198.51.100.8)."""
+    wewnetrzne = rozpakuj_polecenie(argv)
+    if wewnetrzne[0] == "journalctl":
+        return dziennik_probny(argv, czas_s)
+    if wewnetrzne == ["fail2ban-client", "status"]:
+        return 0, FAIL2BAN_STATUS
+    if wewnetrzne == ["fail2ban-client", "status", "sshd"]:
+        return 0, FAIL2BAN_SSHD
+    if wewnetrzne == ["ufw", "status", "numbered"]:
+        return 0, UFW_STATUS
+    raise BladPolecenia(f"Polecenie {wewnetrzne[0]} nie jest zainstalowane na tym serwerze.")
 
 
 def wpis_utmp(typ: int, linia: str, uzytkownik: str, temu_s: float, host: str = "", adres: bytes = b"\0" * 16) -> bytes:
