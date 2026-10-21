@@ -397,12 +397,14 @@ async function scenariuszOdmowyBezSesji(przegladarka) {
 async function scenariuszKartyAlarmuIPulpitu(przegladarka) {
   await ustawKolejke();
   const { kontekst, strona, bledy } = await otworz(przegladarka, ALARMY);
-  const karta = strona.locator("#widok li.alarm", { hasText: "danaco-zapis-kontrola.service" });
+  // Alarm w tabeli obszaru: przycisk „Zatwierdź naprawę” jest w wierszu (kolumna „Działania”), gdy alarm ma pozycję kolejki.
+  const karta = strona.locator("#widok tr[data-row]", { hasText: "danaco-zapis-kontrola.service" });
   await karta.waitFor({ timeout: 8000 });
-  const przyciski = await karta.locator("button").evaluateAll((p) => p.map((x) => x.textContent.trim()));
-  wynik("karta alarmu: „Zatwierdź naprawę: Uruchom usługę” zamiast zwykłego „Uruchom usługę”", przyciski.includes("Zatwierdź naprawę: Uruchom usługę") && !przyciski.includes("Uruchom usługę"), przyciski.join("|"));
+  const przyciski = await karta.locator("button, a").evaluateAll((p) => p.map((x) => x.textContent.trim()));
+  const glowne = await karta.locator('[data-akcja="table-action"]').evaluateAll((p) => p.map((x) => x.textContent.trim()));
+  wynik("wiersz alarmu: „Zatwierdź naprawę” zamiast „Szczegóły” jako działanie główne (Szczegóły są w menu „⋯”)", glowne.length === 1 && glowne[0] === "Zatwierdź naprawę" && przyciski.includes("Szczegóły") && (await karta.locator(`[data-naprawa="${POZYCJA_USLUGI}"]`).count()) === 1, przyciski.join("|"));
   const okno = strona.locator("#okno-akcji");
-  await karta.locator("button", { hasText: "Zatwierdź naprawę: Uruchom usługę" }).click();
+  await karta.locator(`[data-naprawa="${POZYCJA_USLUGI}"]`).click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("karta alarmu: przycisk otwiera okno zatwierdzenia tej pozycji kolejki", przygotowanie.akcja === "uruchom-usluge" && przygotowanie.queue_id === POZYCJA_USLUGI && przygotowanie.serwer === SERWER, JSON.stringify(przygotowanie));
@@ -418,7 +420,7 @@ async function scenariuszKartyAlarmuIPulpitu(przegladarka) {
     for (const a of stan.serwery[SERWER].alarmy) if (a.id === ID_USLUGI_ALARMU) a.naprawa = { id: p.id, state: "running", name: p.name };
   });
   await karta.locator(".plakietka", { hasText: "Naprawa w toku" }).waitFor({ timeout: 12000 });
-  wynik("karta alarmu: przy naprawie w toku jest plakietka zamiast przycisku", (await karta.locator("button", { hasText: "Zatwierdź naprawę" }).count()) === 0);
+  wynik("wiersz alarmu: przy naprawie w toku jest plakietka zamiast przycisku", (await karta.locator("[data-naprawa]").count()) === 0 && (await karta.getAttribute("data-row-state")) === "busy");
 
   await przejdzPulpit(strona);
   const skrot = await strona.locator("aside.naglowek-strony-skrot").innerText();
@@ -432,20 +434,21 @@ async function scenariuszHistoriiNapraw(przegladarka) {
   await ustawKolejke();
   await stub("/_ustaw", { dziennikKolejka: true });
   const { kontekst, strona, bledy } = await otworz(przegladarka, `#/serwer/${SERWER}/naprawy`);
-  await strona.locator("#tabela-naprawy").waitFor({ timeout: 10000 });
-  const naglowki = await strona.locator("#tabela-naprawy thead th").evaluateAll((l) => l.map((x) => x.textContent.trim()).filter(Boolean));
+  const tabelaH = '[data-table="naprawy"]';
+  await strona.locator(tabelaH).waitFor({ timeout: 10000 });
+  const naglowki = await strona.locator(tabelaH + " thead th").evaluateAll((l) => l.map((x) => x.textContent.trim()).filter(Boolean));
   wynik("historia: jest kolumna „Weryfikacja”", naglowki.includes("Weryfikacja"), naglowki.join("|"));
-  const wierszKolejki = strona.locator("#tabela-naprawy tbody tr", { hasText: "Potwierdzona" });
+  const wierszKolejki = strona.locator(tabelaH + " tr[data-row]", { hasText: "Potwierdzona" });
   wynik("historia: naprawa z kolejki ma wynik weryfikacji „Potwierdzona”", await wierszKolejki.count() === 1);
-  await strona.getByLabel("Pochodzi z kolejki").selectOption("1");
-  await czekajNaLicznik((l) => (l.zapytaniaDziennika || []).some((z) => /kolejka=1/.test(z)));
+  // Filtr „Z kolejki” działa w przeglądarce (chip `kolejka.tak`), bez nowego zapytania do usługi.
+  await strona.locator('[data-filter="kolejka.tak"]').click();
   await pauza(300);
-  wynik("historia: filtr „Pochodzi z kolejki: Tak” pyta usługę o kolejkę i zostawia jeden wiersz", ((await licznik()).zapytaniaDziennika || []).some((z) => /kolejka=1/.test(z)) && await strona.locator("#tabela-naprawy tbody tr:not(.tabela-wiersz-pusty)").count() === 1);
-  await strona.getByLabel("Pochodzi z kolejki").selectOption("0");
-  await czekajNaLicznik((l) => (l.zapytaniaDziennika || []).some((z) => /kolejka=0/.test(z)));
+  wynik("historia: filtr „Z kolejki” zostawia jeden wiersz i zapisuje się w adresie", await strona.locator(tabelaH + " tr[data-row]").count() === 1 && (await strona.evaluate(() => location.hash)).includes("kolejka.tak"));
+  await strona.locator('[data-filter="kolejka.tak"]').click();
+  await strona.locator('[data-filter="kolejka.nie"]').click();
   await pauza(300);
-  wynik("historia: filtr „Pochodzi z kolejki: Nie” nie pokazuje naprawy z kolejki", (await strona.locator("#tabela-naprawy tbody tr", { hasText: "Potwierdzona" }).count()) === 0);
-  await strona.locator("#tabela-naprawy").scrollIntoViewIfNeeded();
+  wynik("historia: filtr „Pozostałe” nie pokazuje naprawy z kolejki", (await strona.locator(tabelaH + " tr[data-row]", { hasText: "Potwierdzona" }).count()) === 0);
+  await strona.locator(tabelaH).scrollIntoViewIfNeeded();
   await zrzut(strona, "historia-1366");
   wynik("historia: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();

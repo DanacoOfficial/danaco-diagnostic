@@ -79,74 +79,94 @@ const tekstWidoku = async (strona) => (await strona.locator("#widok").innerText(
 const trasaKosza = SERWER + "kosz";
 async function otworzKosz(przegladarka, szerokosc) {
   const otwarte = await otworz(przegladarka, trasaKosza, szerokosc);
-  await otwarte.strona.locator(".kosz-tabela").waitFor({ timeout: 8000 });
+  await otwarte.strona.locator('[data-table="kosz"]').waitFor({ timeout: 8000 });
   return otwarte;
 }
-const przyciskStartuOproznienia = (strona) => strona.getByRole("button", { name: "Opróżnij cały kosz" });
-const panelOproznienia = (strona) => strona.locator("form.kosz-oproznij-panel");
-const przyciskOproznienia = (strona) => panelOproznienia(strona).locator("button[type=submit]");
+// Kosz na klockach (etap C3b): „Opróżnij kosz” w nagłówku sekcji, jedno okno `confirm` (`#okno-potwierdzenia`), tabela `data-table="kosz"`.
+const przyciskStartuOproznienia = (strona) => strona.locator('[data-akcja="trash-empty"]');
+const oknoPotwierdzenia = (strona) => strona.locator("#okno-potwierdzenia");
+const przyciskOproznienia = (strona) => oknoPotwierdzenia(strona).locator('[data-akcja="confirm"]');
+const wierszeKosza = (strona) => strona.locator('[data-table="kosz"] tr[data-row]');
+const oknoOtwarte = (strona) => oknoPotwierdzenia(strona).evaluate((el) => el.open);
+async function anulujOproznienie(strona) {
+  await oknoPotwierdzenia(strona).locator('[data-akcja="confirm-cancel"]').click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 5000 });
+}
 
 async function scenariuszOproznieniaKosza(przegladarka) {
   await przygotuj();
   const { kontekst, strona, bledy } = await otworzKosz(przegladarka);
-  const wiersze = strona.locator(".kosz-tabela tbody tr");
-  wynik("kosz: przycisk opróżnienia jest, a panel potwierdzenia jeszcze nie", (await przyciskStartuOproznienia(strona).count()) === 1 && (await panelOproznienia(strona).count()) === 0);
-  await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill("raport");
+  const wiersze = wierszeKosza(strona);
+  wynik("kosz: przycisk opróżnienia jest, a okno potwierdzenia jeszcze nie", (await przyciskStartuOproznienia(strona).count()) === 1 && !(await oknoOtwarte(strona)));
+  await strona.locator('input[data-akcja="list-search"]').fill("raport");
   wynik("kosz: filtr zawęża listę do jednego wpisu", (await wiersze.count()) === 1);
   await przyciskStartuOproznienia(strona).click();
-  const panel = panelOproznienia(strona);
-  await panel.waitFor({ timeout: 8000 });
-  const tekst = (await panel.innerText()).replace(/\s+/g, " ");
-  wynik("kosz: panel mówi o całym koszu, także ukrytym przez filtr, i o braku cofnięcia", /w koszu: 4 wpisy/.test(tekst) && /ukryte przez filtry/.test(tekst) && /nie da się cofnąć/.test(tekst), tekst);
-  wynik("kosz: panel nie ma pola do wpisywania, a przycisk potwierdzenia jest od razu aktywny", (await panel.locator("input, textarea").count()) === 0 && (await przyciskOproznienia(strona).getAttribute("aria-disabled")) === null && !/wpisz/i.test(await panel.innerText()));
-  wynik("kosz: samo otwarcie panelu niczego nie wysyła", (await licznik()).oproznienia === undefined);
+  await przyciskOproznienia(strona).waitFor({ timeout: 8000 });
+  const okno = oknoPotwierdzenia(strona);
+  const tekst = (await okno.innerText()).replace(/\s+/g, " ");
+  wynik("kosz: okno mówi o całym koszu, także ukrytym przez filtr, i o braku cofnięcia", /4 wpisy/.test(tekst) && /ukryte przez filtry/.test(tekst) && /Tego nie da się cofnąć/.test(tekst) && /Ryzyko/.test(tekst), tekst);
+  wynik("kosz: okno nie ma pola do wpisywania, a przycisk potwierdzenia jest od razu aktywny", (await okno.locator("input, textarea").count()) === 0 && (await przyciskOproznienia(strona).getAttribute("aria-disabled")) === null && !/wpisz/i.test(tekst));
+  wynik("kosz: samo otwarcie okna niczego nie wysyła", (await licznik()).oproznienia === undefined);
   await zrzut(strona, "kosz-panel");
-  const naruszenia = await naruszeniaAxe(strona, "kosz: panel opróżnienia");
+  const naruszenia = await naruszeniaAxe(strona, "kosz: okno opróżnienia");
   await przyciskOproznienia(strona).click();
   await czekajNaTekst(strona, /Usunięto z kosza na stałe: 4\./);
   await czekajNaTekst(strona, /Kosz jest pusty\./);
   const wyslane = (await licznik()).oproznienia;
   wynik("kosz: jedno żądanie tylko z serwerem, bez wpisanego słowa, wynik dla całego kosza", wyslane.length === 1 && wyslane[0].serwer === "danaco-nexus" && Object.keys(wyslane[0]).join() === "serwer", JSON.stringify(wyslane));
-  wynik("kosz: po opróżnieniu panelu już nie ma, a lista jest pusta", (await panelOproznienia(strona).count()) === 0 && (await przyciskStartuOproznienia(strona).count()) === 0 && (await wiersze.count()) === 0);
+  wynik("kosz: po opróżnieniu okna już nie ma, a lista jest pusta", !(await oknoOtwarte(strona)) && (await przyciskStartuOproznienia(strona).count()) === 0 && (await wiersze.count()) === 0);
   wynik("kosz: brak błędów skryptu", bledy.length === 0 && naruszenia.naruszenia.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
+/* Odświeżenie listy kosza po zmianie scenariusza serwera próbnego: nowa karta (kosz pobiera listę przy wejściu na obszar). */
+async function przeladujKosz(kontekst, przegladarka) {
+  await kontekst.close();
+  return otworzKosz(przegladarka);
+}
+
 async function scenariuszAnulowaniaIOdmowyOproznienia(przegladarka) {
   await przygotuj();
-  const { kontekst, strona, bledy } = await otworzKosz(przegladarka);
-  const wiersze = strona.locator(".kosz-tabela tbody tr");
+  let { kontekst, strona, bledy } = await otworzKosz(przegladarka);
+  let wiersze = wierszeKosza(strona);
   await przyciskStartuOproznienia(strona).click();
-  await panelOproznienia(strona).getByRole("button", { name: "Anuluj" }).click();
-  wynik("kosz: anulowanie zamyka panel bez żądania i zostawia wpisy", (await panelOproznienia(strona).count()) === 0 && (await licznik()).oproznienia === undefined && (await wiersze.count()) === 4);
+  await przyciskOproznienia(strona).waitFor({ timeout: 8000 });
+  await anulujOproznienie(strona);
+  wynik("kosz: anulowanie zamyka okno bez żądania i zostawia wpisy", !(await oknoOtwarte(strona)) && (await licznik()).oproznienia === undefined && (await wiersze.count()) === 4);
   await przyciskStartuOproznienia(strona).click();
-  wynik("kosz: ponowne otwarcie panelu pokazuje ostrzeżenie, a nie wysyła niczego", (await panelOproznienia(strona).count()) === 1 && (await licznik()).oproznienia === undefined);
-  await panelOproznienia(strona).getByRole("button", { name: "Anuluj" }).click();
+  await przyciskOproznienia(strona).waitFor({ timeout: 8000 });
+  wynik("kosz: ponowne otwarcie okna pokazuje ostrzeżenie, a nie wysyła niczego", /Tego nie da się cofnąć/.test(await oknoPotwierdzenia(strona).innerText()) && (await licznik()).oproznienia === undefined);
+  await anulujOproznienie(strona);
 
   await stub("/_scenariusz", { kosz: "oproznij-odmowa" });
-  await strona.getByRole("button", { name: "Odśwież listę kosza" }).click();
+  ({ kontekst, strona, bledy } = await przeladujKosz(kontekst, przegladarka));
+  wiersze = wierszeKosza(strona);
   await przyciskStartuOproznienia(strona).click();
   await przyciskOproznienia(strona).click();
-  await czekajNaTekst(strona, /Serwer odmówił opróżnienia kosza — nic nie zostało usunięte\./);
-  wynik("kosz: odmowa serwera pokazuje jego komunikat, a kosz zostaje", (await wiersze.count()) === 4 && !/Usunięto z kosza na stałe/.test(await tekstWidoku(strona)));
+  await oknoPotwierdzenia(strona).locator('[data-confirm="error"]').waitFor({ timeout: 8000 });
+  wynik("kosz: odmowa serwera zostaje w oknie z jego komunikatem, a kosz zostaje", /Serwer odmówił opróżnienia kosza — nic nie zostało usunięte/.test(await oknoPotwierdzenia(strona).innerText()) && (await wiersze.count()) === 4 && (await oknoOtwarte(strona)));
+  await anulujOproznienie(strona);
+  wynik("kosz: po odmowie na stronie jest komunikat o błędzie, bez „Usunięto”", /Serwer odmówił opróżnienia kosza/.test(await tekstWidoku(strona)) && !/Usunięto z kosza na stałe/.test(await tekstWidoku(strona)));
 
   await stub("/_scenariusz", { kosz: "oproznij-czesciowo" });
-  await strona.getByRole("button", { name: "Odśwież listę kosza" }).click();
+  ({ kontekst, strona, bledy } = await przeladujKosz(kontekst, przegladarka));
+  wiersze = wierszeKosza(strona);
   await przyciskStartuOproznienia(strona).click();
   await przyciskOproznienia(strona).click();
   await czekajNaTekst(strona, /Usunięto z kosza na stałe: 3\./);
   const czesciowy = await tekstWidoku(strona);
   wynik("kosz: częściowy wynik mówi, ile usunięto i co się nie udało", /Nie udało się usunąć Caddyfile z kosza\./.test(czesciowy) && (await strona.locator(".pole-blad").count()) === 1, czesciowy.slice(0, 400));
-  await strona.waitForFunction(() => document.querySelectorAll(".kosz-tabela tbody tr").length === 1, null, { timeout: 8000 });
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="kosz"] tr[data-row]').length === 1, null, { timeout: 8000 });
   wynik("kosz: nieusunięty wpis zostaje na liście", (await wiersze.count()) === 1);
 
   await stub("/_scenariusz", { kosz: "oproznij-obcieto" });
-  await strona.getByRole("button", { name: "Odśwież listę kosza" }).click();
-  await strona.waitForFunction(() => document.querySelectorAll(".kosz-tabela tbody tr").length === 4, null, { timeout: 8000 });
+  ({ kontekst, strona, bledy } = await przeladujKosz(kontekst, przegladarka));
+  wiersze = wierszeKosza(strona);
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="kosz"] tr[data-row]').length === 4, null, { timeout: 8000 });
   await przyciskStartuOproznienia(strona).click();
   await przyciskOproznienia(strona).click();
   await czekajNaTekst(strona, /W koszu zostały jeszcze wpisy\. Opróżnij kosz jeszcze raz\./);
-  await strona.waitForFunction(() => document.querySelectorAll(".kosz-tabela tbody tr").length === 1, null, { timeout: 8000 });
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="kosz"] tr[data-row]').length === 1, null, { timeout: 8000 });
   wynik("kosz: przy przekroczonym limicie strona prosi o ponowne opróżnienie, a w koszu zostaje reszta", (await wiersze.count()) === 1);
   wynik("kosz: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -156,12 +176,13 @@ async function scenariuszOproznieniaKoszaWTelefonie(przegladarka) {
   await przygotuj();
   const { kontekst, strona, bledy } = await otworzKosz(przegladarka, 400);
   await przyciskStartuOproznienia(strona).click();
-  const pole = await panelOproznienia(strona).boundingBox();
+  await przyciskOproznienia(strona).waitFor({ timeout: 8000 });
+  const pole = await oknoPotwierdzenia(strona).boundingBox();
   const przycisk = await przyciskOproznienia(strona).boundingBox();
-  wynik("kosz w telefonie: panel mieści się w szerokości ekranu bez przewijania w poziomie", pole.x >= 0 && pole.x + pole.width <= 401 && (await bezNadmiaru(strona)));
+  wynik("kosz w telefonie: okno mieści się w szerokości ekranu bez przewijania w poziomie", pole.x >= 0 && pole.x + pole.width <= 401 && (await bezNadmiaru(strona)));
   wynik("kosz w telefonie: przycisk potwierdzenia ma wysokość do dotyku", przycisk.height >= 32, String(przycisk.height));
   await zrzut(strona, "kosz-telefon");
-  await naruszeniaAxe(strona, "kosz w telefonie: panel opróżnienia");
+  await naruszeniaAxe(strona, "kosz w telefonie: okno opróżnienia");
   wynik("kosz w telefonie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -175,16 +196,18 @@ function stanZKopiami() {
   kopie.sesje = dane.sesje.slice(0, 10).map((s, i) => (i === 0 ? Object.assign({}, s, { blad: "Snapshot overflow" }) : s));
   return stan;
 }
-const blokSesji = (strona) => strona.locator("section.blok", { has: strona.locator("#blok-sesje-kopii") });
-const wierszeSesji = (strona) => blokSesji(strona).locator("tbody tr");
-const blokDziennika = (strona) => strona.locator("section.blok", { has: strona.locator("#blok-dziennik-sesji-kopii") });
-const przyciskStarszych = (strona) => strona.getByRole("button", { name: "Pokaż starsze kopie" });
+// Kopie na klockach (etap C3b): sesje w `data-table="kopie"`, dziennik wybranej sesji w panelu `?panel=` (`data-detail-panel="kopie"`).
+const blokSesji = (strona) => strona.locator('[data-section="sesje-kopii"]');
+const wierszeSesji = (strona) => strona.locator('[data-table="kopie"] tr[data-row]');
+const blokDziennika = (strona) => strona.locator('[data-detail-panel="kopie"]');
+const przyciskStarszych = (strona) => strona.locator('[data-akcja="backups-older"]');
+const otworzDziennik = async (strona, wiersz) => { await wiersz.locator('[data-akcja="table-action"]').click(); };
 
 async function scenariuszStarszychKopii(przegladarka) {
   await przygotuj({}, stanZKopiami());
   const { kontekst, strona, bledy } = await otworz(przegladarka, trasaKopii);
   await wierszeSesji(strona).first().waitFor({ timeout: 8000 });
-  wynik("kopie: pierwsze dziesięć sesji ze stanu, z kolumną dziennika", (await wierszeSesji(strona).count()) === 10 && (await blokSesji(strona).locator("th", { hasText: "Dziennik" }).count()) === 1);
+  wynik("kopie: pierwsze dziesięć sesji ze stanu, z działaniem „Szczegóły” z dziennikiem", (await wierszeSesji(strona).count()) === 10 && (await strona.locator('[data-table="kopie"] [data-akcja="table-action"]').count()) === 10);
   wynik("kopie: przy obrazie maszyny (Veeam) nie ma przycisku uruchamiającego kopię, a strona mówi, że uruchamia go harmonogram agenta", (await blokSesji(strona).getByRole("button", { name: /Uruchom kopię|Uruchom teraz|Wykonaj kopię/ }).count()) === 0
     && /Obraz maszyny uruchamia harmonogram agenta Veeam/.test(await tekstWidoku(strona)));
 
@@ -201,11 +224,11 @@ async function scenariuszStarszychKopii(przegladarka) {
   const odczyty = (await licznik()).odczytyUtrzymania.filter((x) => x.odczyt === "kopie-sesje" && !(x.parametry.przesuniecie === 10 && x.parametry.ilosc === 25 && false));
   wynik("kopie: kolejne strony po 25 od końca już pokazanych", odczyty.at(-2).parametry.przesuniecie === 10 && odczyty.at(-1).parametry.przesuniecie === 35 && odczyty.at(-1).parametry.ilosc === 25, JSON.stringify(odczyty.map((x) => x.parametry)));
   wynik("kopie: wszystkie 60 sesji bez powtórzeń i bez przycisku „Pokaż starsze kopie”", (await wierszeSesji(strona).count()) === 60 && (await przyciskStarszych(strona).count()) === 0);
-  const daty = await wierszeSesji(strona).locator("td:first-child").allInnerTexts();
+  const daty = await wierszeSesji(strona).locator("td.data-table-main").allInnerTexts();
   wynik("kopie: sesje są nadal od najnowszej", new Set(daty).size === 60, daty.slice(0, 3).join(" | "));
 
   const nieudana = wierszeSesji(strona).first();
-  await nieudana.getByRole("button", { name: /Pokaż dziennik kopii z/ }).click();
+  await otworzDziennik(strona, nieudana);
   await blokDziennika(strona).locator("pre").waitFor({ timeout: 8000 });
   let dziennik = await blokDziennika(strona).locator("pre").innerText();
   wynik("kopie: dziennik nieudanej kopii zaczyna od błędów i ostrzeżeń", /\[błąd\] Snapshot overflow/.test(dziennik) && /\[ostrzeżenie\] Slow disk response/.test(dziennik) && !/\[informacja\]/.test(dziennik), dziennik.slice(0, 300));
@@ -217,25 +240,26 @@ async function scenariuszStarszychKopii(przegladarka) {
   await czekajNaTekst(strona, /Pokazano ostatnie 300 z 424 wierszy\./);
   dziennik = await blokDziennika(strona).locator("pre").innerText();
   wynik("kopie: po odznaczeniu filtra jest cały dziennik, obcięty do ostatnich wierszy", /\[informacja\]/.test(dziennik) && /\[błąd\] Snapshot overflow/.test(dziennik) && dziennik.split("\n").length === dane.dzienniki[idNieudanej].wszystko.wiersze.length);
-  wynik("kopie: przycisk wiersza mówi „Ukryj dziennik” i ma stan wciśnięcia", (await nieudana.getByRole("button", { name: /Ukryj dziennik kopii z/ }).getAttribute("aria-pressed")) === "true");
+  wynik("kopie: panel jest w adresie (?panel=) i ma przycisk „Zamknij”", (await strona.evaluate(() => location.hash)).includes("panel=") && (await blokDziennika(strona).locator('[data-akcja="panel-close"]').count()) === 1);
   await zrzut(strona, "kopie-dziennik");
   const naruszenia = await naruszeniaAxe(strona, "kopie: dziennik sesji");
-  await blokDziennika(strona).getByRole("button", { name: "Zamknij" }).click();
-  wynik("kopie: zamknięcie ukrywa blok dziennika", (await blokDziennika(strona).count()) === 0);
+  await blokDziennika(strona).locator('[data-akcja="panel-close"]').click();
+  wynik("kopie: zamknięcie ukrywa panel dziennika", (await blokDziennika(strona).count()) === 0);
 
-  await wierszeSesji(strona).nth(1).getByRole("button", { name: /Pokaż dziennik kopii z/ }).click();
+  await otworzDziennik(strona, wierszeSesji(strona).nth(1));
   await blokDziennika(strona).locator("pre").waitFor({ timeout: 8000 });
   dziennik = await blokDziennika(strona).locator("pre").innerText();
   wynik("kopie: udana kopia pokazuje cały dziennik od razu", /\[informacja\] Backup finished/.test(dziennik) && !(await blokDziennika(strona).getByLabel("Tylko błędy i ostrzeżenia").isChecked()));
-  await wierszeSesji(strona).nth(3).getByRole("button", { name: /Pokaż dziennik kopii z/ }).click();
+  await otworzDziennik(strona, wierszeSesji(strona).nth(3));
   await czekajNaTekst(strona, /Skipped locked file/);
   wynik("kopie: kopia z ostrzeżeniem otwiera dziennik z ostrzeżeniami", /\[ostrzeżenie\] Skipped locked file/.test(await blokDziennika(strona).locator("pre").innerText()));
 
   await stub("/_ustaw", { kopie_odczyt: "blad" });
-  await wierszeSesji(strona).nth(2).getByRole("button", { name: /Pokaż dziennik kopii z/ }).click();
-  await czekajNaTekst(strona, /Brak połączenia SSH z serwerem danaco-nexus\./);
+  await otworzDziennik(strona, wierszeSesji(strona).nth(2));
+  await blokDziennika(strona).locator('[data-akcja="retry"]').waitFor({ timeout: 8000 });
+  wynik("kopie: błąd dziennika pokazuje komunikat usługi", /Brak połączenia SSH z serwerem danaco-nexus\./.test(await blokDziennika(strona).innerText()));
   await stub("/_ustaw", { kopie_odczyt: null });
-  await blokDziennika(strona).getByRole("button", { name: "Spróbuj ponownie" }).click();
+  await blokDziennika(strona).locator('[data-akcja="retry"]').click();
   await blokDziennika(strona).locator("pre").waitFor({ timeout: 8000 });
   wynik("kopie: błąd dziennika ma ponowienie, które go wczytuje", /\[informacja\] Backup/.test(await blokDziennika(strona).locator("pre").innerText()));
   wynik("kopie: żadne żądanie nie uruchamia ani nie zmienia kopii (tylko odczyty)", (await licznik()).odczytyUtrzymania.every((x) => ["kopie-sesje", "kopie-sesja-dziennik"].includes(x.odczyt)) && (await licznik()).przygotuj === 0);
@@ -249,7 +273,7 @@ async function scenariuszKopiiWTelefonie(przegladarka) {
   await wierszeSesji(strona).first().waitFor({ timeout: 8000 });
   await przyciskStarszych(strona).click();
   await czekajNaTekst(strona, /Pokazano 35 z 60 kopii\./);
-  await wierszeSesji(strona).first().getByRole("button", { name: /Pokaż dziennik kopii z/ }).click();
+  await otworzDziennik(strona, wierszeSesji(strona).first());
   await blokDziennika(strona).locator("pre").waitFor({ timeout: 8000 });
   wynik("kopie w telefonie: tabela, przycisk i dziennik bez przewijania strony w poziomie", await bezNadmiaru(strona));
   const dziennik = await blokDziennika(strona).locator("pre").boundingBox();

@@ -320,6 +320,7 @@ async function scenariuszMacierzy(przegladarka) {
   wynik("dyski: obszar Dyski ma znacznik krytyczny w panelu", (await strona.locator('.obszary-link[href$="/dyski"] .naglowek-znacznik-liczby-krytyczne').count()) === 1);
   await zrzut(strona, "macierze-zdegradowana-1366", blok);
   await przejdz(strona, ALARMY);
+  await strona.locator("#widok [data-table]").first().waitFor({ timeout: 10000 });
   const alarmy = await tekst(strona.locator("#widok"));
   wynik("alarmy: zdegradowana macierz i dysk krytyczny są alarmami krytycznymi", /Macierz RAID md1 \(raid1\) jest zdegradowana: działa 1 z 2 dysków/.test(alarmy) && /Dysk \/dev\/nvme1 \(SAMSUNG MZQL2960HCJR-00A07\)/.test(alarmy), alarmy.slice(0, 500));
   await przejdz(strona, DYSKI);

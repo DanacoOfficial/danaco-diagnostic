@@ -105,17 +105,23 @@ async function scenariuszBleduTestu(przegladarka) {
 
 async function scenariuszUwierzytelnien(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/uwierzytelnienia");
-  const tabela = strona.locator("#tabela-tokenow-github");
+  // Uwierzytelnienia na klockach (etap C3b): karty GitHub i Konta modelu (`?karta=modelu`), tabele `data-table`, szczegóły w panelu `?panel=`.
+  const tabela = strona.locator('[data-table="uwierzytelnienia-github"]');
   await tabela.waitFor({ timeout: 10000 });
-  wynik("uwierzytelnienia: lista tokenów bez testu („Nie testowano”)", (await tabela.locator("tbody tr").count()) === 3 && /Nie testowano/.test(await tabela.innerText()));
+  wynik("uwierzytelnienia: lista tokenów bez testu („Nie testowano”)", (await tabela.locator("tr[data-row]").count()) === 3 && /Nie testowano/.test(await tabela.innerText()));
   await strona.getByRole("button", { name: /Testuj ważność/ }).click();
-  await strona.waitForFunction(() => /Nieważny/.test(document.querySelector("#tabela-tokenow-github").innerText), null, { timeout: 8000 });
+  await strona.waitForFunction(() => /Nieważny/.test(document.querySelector('[data-table="uwierzytelnienia-github"]').innerText), null, { timeout: 8000 });
   const t = await tabela.innerText();
-  wynik("uwierzytelnienia: test ważności — ważne, nieważny gh z odnowieniem w terminalu", /Ważny/.test(t) && /danaco-bot/.test(t) && (await tabela.locator('a:has-text("Odnów w terminalu")').count()) === 1, t.replace(/\s+/g, " ").slice(0, 400));
-  const odnow = decodeURIComponent(await tabela.locator('a:has-text("Odnów w terminalu")').getAttribute("href"));
+  wynik("uwierzytelnienia: test ważności — ważne i nieważne poświadczenia", /Ważny/.test(t) && /danaco-bot/.test(t), t.replace(/\s+/g, " ").slice(0, 400));
+  await tabela.locator("tr[data-row]", { hasText: "Nieważny" }).locator('[data-akcja="table-action"]').click();
+  const panel = strona.locator('[data-detail-panel="uwierzytelnienia-github"]');
+  await panel.waitFor({ timeout: 5000 });
+  wynik("uwierzytelnienia: panel nieważnego gh ma odnowienie w terminalu", (await panel.locator('a:has-text("Odnów w terminalu")').count()) === 1, (await panel.innerText()).replace(/\s+/g, " ").slice(0, 300));
+  const odnow = decodeURIComponent(await panel.locator('a:has-text("Odnów w terminalu")').getAttribute("href"));
   wynik("uwierzytelnienia: odnowienie gh przez terminal (polecenie bez wykonania)", /terminal\?wstaw=gh[ +]auth[ +]refresh/.test(odnow), odnow);
   wynik("uwierzytelnienia: wartości tokenów nie trafiają na stronę", !/ghp_|gho_|PRIVATE KEY/.test(await strona.locator("#widok").innerText()));
-  const konta = strona.locator("#tabela-kont-modelu-uwierzytelnienia");
+  await strona.evaluate(() => { location.hash = "#/serwer/danaco-nexus/uwierzytelnienia?karta=modelu"; });
+  const konta = strona.locator('[data-table="uwierzytelnienia-model"]');
   await konta.waitFor({ timeout: 8000 });
   const tk = await konta.innerText();
   wynik("uwierzytelnienia: konta modelu ze stanem tokenu (dostępne, limit, błąd tokenu)", /Dostępne/.test(tk) && /Limit/.test(tk) && /Błąd tokenu/.test(tk), tk.replace(/\s+/g, " ").slice(0, 300));
@@ -295,7 +301,7 @@ async function scenariuszKontroliSkladni(przegladarka) {
 async function scenariuszTelefonuIDostepnosci(przegladarka) {
   const axe = zrodloAxe();
   for (const [szerokosc, schemat, trasa, tabela] of [[1366, "light", POLACZENIA, "#tabela-polaczen"], [390, "light", POLACZENIA, "#tabela-polaczen"], [1366, "dark", POLACZENIA, "#tabela-polaczen"],
-    [1366, "light", "#/serwer/danaco-nexus/uwierzytelnienia", "#tabela-tokenow-github"], [390, "dark", "#/serwer/danaco-nexus/uwierzytelnienia", "#tabela-tokenow-github"],
+    [1366, "light", "#/serwer/danaco-nexus/uwierzytelnienia", '[data-table="uwierzytelnienia-github"]'], [390, "dark", "#/serwer/danaco-nexus/uwierzytelnienia", '[data-table="uwierzytelnienia-github"]'],
     [1366, "light", "#/serwer/danaco-nexus/automatyzacje", "#tabela-automatyzacji"], [390, "light", "#/serwer/danaco-nexus/automatyzacje", "#tabela-synchronizacji"]]) {
     const { kontekst, strona } = await otworz(przegladarka, trasa, { szerokosc, schemat });
     await strona.locator(tabela).waitFor({ timeout: 10000 });
