@@ -30,6 +30,7 @@ CZAS_PAMIECI_S = 20.0
 MAKS_KLONOW = 80
 MAKS_GALEZI_PRZED = 12
 MAKS_PROBEK_ZMIAN = 8
+PLIKI_OPISU = ("README.md", "README", "readme.md", "README.txt")
 SEP = "\x1f"
 
 _pamiec: dict[str, tuple[float, dict[str, Any]]] = {}
@@ -155,6 +156,7 @@ def stan_klonu(klon: dict[str, Any], serwer: str, projekt: str | None) -> dict[s
                              "untracked": None, "changed": None, "conflicts": None, "staged": None, "samples": [], "operation": None, "stash": None, "branches_unpushed": [], "branches_unpushed_total": 0,
                              "fetched": None, "blocked": None, "error": None, "state": "unknown"}
     git_dir = projects._git_dir(katalog)
+    wynik["entry_file"] = next((n for n in PLIKI_OPISU if (katalog / n).is_file()), None)
     try:
         if git_dir is not None:
             wynik["operation"] = _operacja_w_toku(git_dir)
