@@ -620,7 +620,7 @@ Kontrakt wersji 1 z uzupełnieniami; trwała wersja tej specyfikacji (katalog se
 `settings.json` jest `root:root 0600`. Prawa pliku zostają bez zmian: usługa zapisuje przy starcie (`danaco_official_access_file.zapisz`, atomowo,
 tylko przy zmianie treści) jawny plik pochodny `/etc/danaco/diagnostic/danaco-official-access.json` (0644, katalog `ReadWritePaths` jednostki) z trzema
 polami — `serwer`, `wyjscie` (z niego katalog danych `<wyjscie>/data`) i `danaco_config.korzen` (klon danaco-config z modelem dostępów
-`diagnostic/dostepy.json` i rejestrem `pc-access.tsv`); bez ścieżek sekretów i sekcji `printer`, `poczta`, `asystent`. Pomocnik wczytuje go przez
+`diagnostic/access.json` i rejestrem `pc-access.tsv`); bez ścieżek sekretów i sekcji `printer`, `poczta`, `asystent`. Pomocnik wczytuje go przez
 `danaco_official_access_file.wczytaj`: bierze tylko te pola (reszta pliku jest pomijana), wymaga zwykłego pliku roota albo konta usługi,
 niezapisywalnego dla grupy i innych, w katalogu o tych cechach (konto bez roota nie podmieni go na własny rejestr). Błąd odczytu kończy się kodem 78
 z powodem na stderr i odmową połączenia. Plik jest podzbiorem `settings.json`, więc wydania pomocnika sprzed zmiany też go czytają. Pole modelu

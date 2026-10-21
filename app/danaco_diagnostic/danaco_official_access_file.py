@@ -6,7 +6,7 @@ plik `/etc/danaco/diagnostic/danaco-official-access.json` (0644) z trzema polami
 
 * `serwer` — nazwa serwera (wiersze `pc-access.tsv` i model dostępów są per serwer),
 * `wyjscie` — katalog programu; z niego wynika katalog danych (`<wyjscie>/data`),
-* `danaco_config.korzen` — klon danaco-config z modelem dostępów (`diagnostic/dostepy.json`) i rejestrem `pc-access.tsv`.
+* `danaco_config.korzen` — klon danaco-config z modelem dostępów (`diagnostic/access.json`) i rejestrem `pc-access.tsv`.
 
 Plik ma kształt podzbioru `settings.json`, więc czyta go też `ustawienia.wczytaj` (wcześniejsze wydania pomocnika działają na nim bez zmian).
 Pomocnik czyta go przez `wczytaj`: z pliku bierze wyłącznie te trzy pola (inne klucze, np. w starej pełnej kopii ustawień, są pomijane

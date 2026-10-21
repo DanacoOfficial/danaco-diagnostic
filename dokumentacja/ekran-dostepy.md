@@ -31,7 +31,7 @@ W terminalu po zamknięciu powłoki są przyciski włączonych konsol. Wybór tr
 
 ## 2. Model danych
 
-Plik `danaco-server-config/diagnostic/dostepy.json` w danaco-config (wspólny dla obu serwerów). Panel czyta go z klonu `/<serwer>/danaco-config` przy każdym użyciu.
+Plik `danaco-server-config/diagnostic/access.json` w danaco-config (wspólny dla obu serwerów). Panel czyta go z klonu `/<serwer>/danaco-config` przy każdym użyciu.
 - Bez pliku ekran pokazuje wartości startowe programu (`diagnostic-config/access.json`); pierwszy zapis tworzy plik w repozytorium.
 - Terminal bez pliku też używa wartości startowych programu (konto `danaco-official`); bez pliku i bez wartości startowych odmawia (`dostepy-niedostepne`). W kodzie nie ma konta zastępczego.
 

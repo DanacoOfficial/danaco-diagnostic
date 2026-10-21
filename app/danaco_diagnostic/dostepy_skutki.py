@@ -378,9 +378,9 @@ def _danaco_official_access(m: d.Model, p: _Pliki, teraz: str, konta: dict[tuple
     """pc-access.tsv: konto asystenta panelu na każdym serwerze (wspólny klucz, pole „komputer” asystenta) i przełącznik kont do wspólnego klucza komputera
     (`konta`: (katalog serwera, konto) → tak|haslo|nie; None = bez zmian). Wiersz zmienia się tylko przy zmianie wartości."""
     kk = m.konta_komputera
-    if not m.pliki.danaco_official_access or kk is None:
+    if not m.pliki.dostep_komputera or kk is None:
         return
-    obecny = p.tekst(m.pliki.danaco_official_access)
+    obecny = p.tekst(m.pliki.dostep_komputera)
     wiersze = _wiersze(obecny) if obecny else ["\t".join(NAGLOWEK_DOSTEPU_KOMPUTERA)]
     if m.asystent.polaczenie_komputera is not None:
         # Asystent panelu łączy się z komputerem wspólnym kluczem jako swoje konto (D13): stały dostęp tego konta wynika z pola „komputer”.
@@ -391,7 +391,7 @@ def _danaco_official_access(m: d.Model, p: _Pliki, teraz: str, konta: dict[tuple
         for (katalog, konto), dostep in sorted(konta.items()):
             _ustaw_dostep(wiersze, katalog, konto, m.konta_komputera.klucz, dostep, teraz)
     if obecny is not None or len(wiersze) > 1:
-        p.ustaw(m.pliki.danaco_official_access, _zloz(wiersze))
+        p.ustaw(m.pliki.dostep_komputera, _zloz(wiersze))
 
 
 def _adres_hosta(m: d.Model, p: _Pliki, alias: str, zapasowy: str) -> tuple[str, str, tuple[str, ...]]:

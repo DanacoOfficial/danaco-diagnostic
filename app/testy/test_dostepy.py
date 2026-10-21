@@ -601,7 +601,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         mozna, powod, _ = dostepy_akcje.dostep_do_komputera(self.u, asystent)
         self.assertFalse(mozna)
         self.assertIn("dostep=nie", powod)
-        self.assertEqual([x["dostep"] for x in dostepy_akcje.odczyt(self.u)["danaco_official_access"]], ["tak", "nie"])
+        self.assertEqual([x["dostep"] for x in dostepy_akcje.odczyt(self.u)["dostep_komputera"]], ["tak", "nie"])
         self.assertEqual(dostepy_akcje.odczyt(self.u)["komputer_dopisz"], [], "bez pliku wspólnego klucza w rejestrze nie ma czego dopisać")
         (self.korzen / "danaco-users-config" / "ssh" / "keys" / "danaco-agent-danaco-official-pc.pub").write_text(
             "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIwspolny danaco-agent@danaco-official-pc\n", encoding="utf-8")

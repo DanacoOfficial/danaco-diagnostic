@@ -12,7 +12,7 @@ import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 
 /* ---------- Dostępy: terminal panelu, asystent panelu, komputer właściciela i konta techniczne automatów ----------
-   Model leży w danaco-config (danaco-server-config/diagnostic/dostepy.json); strona zmienia tylko pola wyboru. Każda zmiana pola sama liczy podgląd
+   Model leży w danaco-config (danaco-server-config/diagnostic/access.json); strona zmienia tylko pola wyboru. Każda zmiana pola sama liczy podgląd
    (rodzaj `dostepy`) po chwili bezczynności, a jeden przycisk „Zastosuj…” (akcja `zastosuj-dostepy`, jedno hasło Danaco Official) zapisuje zmianę
    i wdraża ją po kolei na serwerach. Zastosowanie trwa w tle: odczyt zwraca jego stan (`zadanie`), a ekran odpytuje go, póki trwa, i sam pokazuje
    nowy stan po zakończeniu. Nazwy kont, kluczy i konsol pochodzą wyłącznie z odczytu. */

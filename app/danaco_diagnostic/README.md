@@ -198,7 +198,7 @@ w `README.md` katalogu diagnostyki.
 | `kraje.py` | polskie nazwy krajów (kody alfa-2 i alfa-3), języków i polskich miast | danaco-official | tak |
 | `search_console.py` | Google Search Console kontem usługi (JWT RS256), pobieranie do bazy i zestawienia | danaco-official | tak |
 | `config_accounts.py` | Widok „Konta modelu”: konta modelu Danaco Official, ich tokeny i reguły przełączania. | danaco-official | tak |
-| `dostepy.py` | model dostępów z danaco-config (`danaco-server-config/diagnostic/dostepy.json`): terminal, asystent, konta techniczne, automaty, klucze wynikające z modelu; walidacja schematu, w kodzie żadnych nazw kont | danaco-official | tak |
+| `dostepy.py` | model dostępów z danaco-config (`danaco-server-config/diagnostic/access.json`): terminal, asystent, konta techniczne, automaty, klucze wynikające z modelu; walidacja schematu, w kodzie żadnych nazw kont | danaco-official | tak |
 | `dostepy_skutki.py` | skutki modelu w plikach danaco-config (konta, rejestr i pliki kluczy, authorized_keys, sudoers, AllowUsers, manifest, ssh_config Danaco Official, wpisy w ustawieniach programów); czysta funkcja treści | danaco-official | tak |
 | `dostepy_klucze.py` | klucze SSH modelu na serwerze źródłowym: założenie pary (0600, bez nadpisywania) i klucz publiczny z odciskiem | danaco-official | tak |
 | `dostepy_akcje.py` | ekran „Dostępy”: odczyt, podgląd (rodzaj `dostepy`), akcje `dostepy-klucze`, `zapisz-dostepy` (hasło, klucze po obu stronach, jedno zatwierdzenie) i `wdroz-dostepy` (kroki z modelu) | danaco-official | tak |

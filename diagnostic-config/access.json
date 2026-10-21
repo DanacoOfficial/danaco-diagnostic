@@ -1,6 +1,6 @@
 {
   "wersja": 1,
-  "opis": "Model dostępów panelu diagnostic (ekran Dostępy). Docelowo danaco-config: danaco-server-config/diagnostic/dostepy.json. Decyzje Danaco Official 16.10.2026 (audyt-admin 9.1-9.6 i 10.5; klucze-ssh D1, D5, D7, D10-D14: asystent jako danaco-diagnostic-agent, wspólny klucz komputera).",
+  "opis": "Model dostępów panelu diagnostic (ekran Dostępy). Docelowo danaco-config: danaco-server-config/diagnostic/access.json. Decyzje Danaco Official 16.10.2026 (audyt-admin 9.1-9.6 i 10.5; klucze-ssh D1, D5, D7, D10-D14: asystent jako danaco-diagnostic-agent, wspólny klucz komputera).",
   "serwery": {
     "danaco-server": {
       "katalog": "server",
@@ -30,7 +30,7 @@
     "ssh_config_wlasciciela_wdrozony": "/etc/danaco/diagnostic/ssh_config-danaco-official",
     "dostep_ssh_wlasciciela": "danaco-server-config/accounts/{katalog}/ssh/sshd_config.d/20-danaco-access.conf",
     "polecenia_zdalne": "danaco-server-config/accounts/remote-commands.tsv",
-    "danaco_official_access": "danaco-users-config/ssh/pc-access.tsv",
+    "dostep_komputera": "danaco-users-config/ssh/pc-access.tsv",
     "sieci": "danaco-users-config/ssh/networks.tsv",
     "hosty": "danaco-users-config/ssh/hosts.tsv"
   },

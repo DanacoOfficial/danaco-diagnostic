@@ -1,6 +1,6 @@
 """Model dostępów (ekran „Dostępy”): terminal panelu, asystent panelu i konta techniczne automatów, wszystko z pliku w danaco-config.
 
-Plik `danaco-server-config/diagnostic/dostepy.json` w repozytorium konfiguracji (wspólny dla obu serwerów) jest jedynym źródłem nazw kont,
+Plik `danaco-server-config/diagnostic/access.json` w repozytorium konfiguracji (wspólny dla obu serwerów) jest jedynym źródłem nazw kont,
 kluczy, konsol i plików, do których trafiają skutki zmian. Kod zna tylko schemat: konto terminala, konta techniczne, przedrostki kluczy,
 adresy vRack i ścieżki plików pochodzą z pliku, więc zmiana któregokolwiek z nich to zmiana pliku (ekranem albo w repozytorium), nie kodu.
 
@@ -26,7 +26,7 @@ from typing import Any
 from .ustawienia import NAZWA_SERWERA, WZOR_UZYTKOWNIKA, Ustawienia
 from .uwierzytelnianie import BladAkcji
 
-PLIK_MODELU = "danaco-server-config/diagnostic/dostepy.json"
+PLIK_MODELU = "danaco-server-config/diagnostic/access.json"
 WERSJA_MODELU = 1
 MAKS_MODELU_B = 256 * 1024
 WZOR_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}\Z")
@@ -248,7 +248,7 @@ class Pliki:
     ssh_config_wlasciciela_wdrozony: str
     sudoers_wdrozony: str
     polecenia_zdalne: str = ""
-    danaco_official_access: str = ""
+    dostep_komputera: str = ""
     dostep_ssh_wlasciciela: str = ""
     sieci: str = ""
     hosty: str = ""
@@ -375,7 +375,7 @@ def _serwery(dane: Any) -> dict[str, Serwer]:
 
 def _pliki(dane: Any) -> Pliki:
     pola = {"konta", "klucze", "autoryzacje", "katalog_publicznych", "sudoers", "dostep_ssh", "manifest", "ssh_config_wlasciciela"}
-    opcjonalne = {"polecenia_zdalne", "danaco_official_access", "dostep_ssh_wlasciciela", "sieci", "hosty"}
+    opcjonalne = {"polecenia_zdalne", "dostep_komputera", "dostep_ssh_wlasciciela", "sieci", "hosty"}
     dane = _slownik(dane, "pliki", pola | opcjonalne | {"ssh_config_wlasciciela_wdrozony", "sudoers_wdrozony"}, pola | {"ssh_config_wlasciciela_wdrozony", "sudoers_wdrozony"})
     return Pliki(**{p: _sciezka_repo(dane, p, "pliki") for p in sorted(pola)},
                  **{p: _sciezka_repo(dane, p, "pliki") if dane.get(p) else "" for p in sorted(opcjonalne)},
