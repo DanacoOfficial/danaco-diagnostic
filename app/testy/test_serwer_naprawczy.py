@@ -143,7 +143,7 @@ class TestNaprawNaDanacoServer(PodstawaUslugi):
 
 class TestZatwierdzeniaPozycjiKolejkiPrzezDwieUslugi(PodstawaUslugi):
     """Naprawa z kolejki serwera danaco-nexus zatwierdzona na serwerze naprawczym danaco-server: przygotuj (z `queue_id`) → token → wykonaj; polecenie podpisane
-    trafia do kolejki serwera nexus, który zmienia stan pozycji i sprawdza skutek (wykonanie akcji i weryfikator są atrapami, reszta to prawdziwe usługi na localhost)."""
+    trafia do kolejki serwera nexus, który zmienia stan pozycji i sprawdza skutek (wykonanie akcji i weryfikator są mockami, reszta to prawdziwe usługi na localhost)."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -175,7 +175,7 @@ class TestZatwierdzeniaPozycjiKolejkiPrzezDwieUslugi(PodstawaUslugi):
         return nowa
 
     def zatwierdz(self, p: dict, skutek_potwierdzony: bool, **dodatki: object) -> dict:
-        """Wykonanie jest prawdziwe (zapis do pliku zamiast `drop_caches`); weryfikator akcji jest atrapą z zadanym wynikiem."""
+        """Wykonanie jest prawdziwe (zapis do pliku zamiast `drop_caches`); weryfikator akcji jest mockiem z zadanym wynikiem."""
         kontrola = repair_verification.Kontrola("pamięć podręczna", "zwolniona", "zwolniona" if skutek_potwierdzony else "bez zmian", skutek_potwierdzony)
         weryfikator = lambda k, przebieg: repair_verification.WynikWeryfikacji(skutek_potwierdzony, [kontrola])  # noqa: E731
         with mock.patch.dict(repair_verification.REJESTR_WERYFIKATOROW, {AKCJA: weryfikator}):

@@ -113,7 +113,7 @@ def okno_pozycji(akcja: str, plan: dict[str, Any], domyslne: Okno) -> Okno:
 
 
 def uruchom(k: Any, przebieg: Przebieg, okno: Okno, teraz_unix: float | None = None) -> WynikWeryfikacji:
-    """Jedna ocena skutku naprawy: weryfikator ocenia stan teraz (migawka kontroli), a ta funkcja pilnuje czasu.
+    """Jedna ocena skutku naprawy: weryfikator ocenia stan teraz (migawka kontroli), a ta funkcja odmierza czas.
 
     `passed` powstaje dopiero po upływie `settle_s` od końca akcji, gdy wszystkie kontrole przechodzą (stabilność, a nie chwilowy stan). Kontrola, która
     nie przechodzi przed `deadline_s`, daje `trwa=True` (oczekiwanie), a po terminie — porażkę. Brak weryfikatora albo błąd odczytu to porażka, nie sukces."""
@@ -186,7 +186,7 @@ def zbierz_baze(k: Any, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         return {}
 
 
-# --- weryfikatory akcji kolejki napraw (rozdz. 5.3 audytu): migawki stanu, czas pilnuje `uruchom` ----------------------------------------------------------------
+# --- weryfikatory akcji kolejki napraw (rozdz. 5.3 audytu): migawki stanu, czas odmierza `uruchom` ----------------------------------------------------------------
 
 
 def weryfikator(*akcje: str, okno: Okno | None = None) -> Callable[[Weryfikator], Weryfikator]:

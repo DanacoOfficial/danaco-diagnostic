@@ -57,7 +57,7 @@ KONTROLE_BIZNESOWE = frozenset({"kolejka", "sprawy", "konta", "bieg"})
 ZRODLO_KONTROLI_EKANCELARII = "e-kancelaria"
 WZOR_BLEDU_PRZEJSCIOWEGO = re.compile(r"sieci|network|connection|połączen|timed? ?out|temporar|chwilowo|zajęt|busy|locked|unavailable|try again", re.IGNORECASE)
 KODY_PRZEJSCIOWE = frozenset({69, 75, 124})
-WYNIKI_PRZEJSCIOWE = frozenset({"timeout", "signal", "resources", "watchdog"})
+WYNIKI_PRZEJSCIOWE = frozenset({"timeout", "signal", "resources", "watchdog"})  # "watchdog" to wartość `Result` z systemd
 LINIE_DZIENNIKA_W_PLANIE = 5
 LINIE_DZIENNIKA_KONTENERA = 20
 MAKS_PAKIETOW_W_PLANIE = 12
@@ -265,7 +265,7 @@ def task_retry(k: Any, stan: dict[str, Any], opcje: dict[str, Any]) -> list[Prop
 @przygotowawca("ekancelaria_component_restart")
 def ekancelaria_component_restart(k: Any, stan: dict[str, Any], opcje: dict[str, Any]) -> list[Propozycja]:
     """Uruchomienie albo restart jednostki komponentu, którego kontrola monitora e-kancelaria.app jest w stanie `blad` (mapa `check_to_unit`). Kontrole biznesowe
-    (kolejka, sprawy, konta, bieg) nie mają naprawy. Liczby analiz w toku diagnostyka nie zna, więc dla silnika analiz plan ma ostrzeżenie do sprawdzenia przed zatwierdzeniem."""
+    (kolejka, sprawy, konta, bieg) nie mają naprawy. Liczby analiz w toku diagnostyka nie zna, więc dla usługi analiz plan ma ostrzeżenie do sprawdzenia przed zatwierdzeniem."""
     mapa = {**DOMYSLNA_MAPA_KONTROLI_EKANCELARII, **(opcje.get("check_to_unit") or {})}
     uslugi = {u.get("jednostka"): u for u in _lista(stan.get("uslugi"))}
     wynik: list[Propozycja] = []
@@ -281,9 +281,9 @@ def ekancelaria_component_restart(k: Any, stan: dict[str, Any], opcje: dict[str,
             nie_dziala = u.get("stan") in ("awaria", "zatrzymana")
             if krytyczne.groza_uruchomienia(jednostka) is not None:
                 continue
-            silnik = klucz == "engine"
+            analysis_service = klucz == "engine"
             warunki = [f"kontrola „{klucz}” monitora e-kancelaria.app nadal zgłasza błąd", "wynik monitora jest świeży"]
-            if silnik:
+            if analysis_service:
                 warunki.append("przed zatwierdzeniem sprawdź, czy nie trwają analizy (diagnostyka nie zna ich liczby)")
             wynik.append(Propozycja(
                 preparer="ekancelaria_component_restart", server=k.ustawienia.serwer, action=AKCJA_URUCHOM_USLUGE if nie_dziala else AKCJA_RESTART_USLUGI, target={"jednostka": jednostka},
@@ -292,7 +292,7 @@ def ekancelaria_component_restart(k: Any, stan: dict[str, Any], opcje: dict[str,
                 plan=_plan(
                     _polecenie_startu(jednostka, u.get("stan") == "awaria") if nie_dziala else f"systemctl restart {jednostka}", warunki,
                     [_kontrola("ActiveState", "active", 60, 180), _kontrola(f"Kontrola „{klucz}” monitora", "ok i świeży wynik", 60, 180)], None,
-                    "srednie", "restart komponentu na chwilę przerywa jego pracę" + (" i może przerwać trwające analizy" if silnik else ""),
+                    "srednie", "restart komponentu na chwilę przerywa jego pracę" + (" i może przerwać trwające analizy" if analysis_service else ""),
                     powod_braku_cofniecia="Restart nie zmienia konfiguracji, więc nie ma czego cofać.",
                 ),
             ))

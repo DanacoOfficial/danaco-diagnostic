@@ -223,7 +223,7 @@ class TestKomponentowEkancelarii(PodstawaPrzygotowawcow):
         self.assertEqual(p.action, "uruchom-usluge")
         self.assertIn("reset-failed", p.plan["command"])
 
-    def test_silnik_analiz_ma_ostrzezenie_o_trwajacych_analizach(self) -> None:
+    def test_usluga_analiz_ma_ostrzezenie_o_trwajacych_analizach(self) -> None:
         p = self.jedna("ekancelaria_component_restart", self.stan("engine"))
         self.assertIn("analizy", " ".join(p.plan["preconditions"]))
         self.assertIn("przerwać trwające analizy", p.plan["risk_reason"])
