@@ -438,6 +438,19 @@ class TestKompletnosciZrodel(unittest.TestCase):
                 if akcja.startswith("release-"):
                     self.assertEqual(zrodlo, "release")
 
+    def test_model_strony_zna_rodzaje_wyniki_i_nazwy_zdarzen_z_uslugi(self) -> None:
+        """Strona nazywa to, co zwraca usługa: rodzaje (`source`), wyniki (`result`) i czynności powstające ze zdarzeń."""
+        tekst = (Path(__file__).resolve().parents[1] / "szablon" / "komponenty" / "historia-czynnosci" / "historia-czynnosci-model.js").read_text(encoding="utf-8")
+
+        def blok(nazwa: str, koniec: str) -> str:
+            poczatek = tekst.index(f"export const {nazwa} = ")
+            return tekst[poczatek:tekst.index(koniec, poczatek)]
+        self.assertEqual(re.findall(r'\["([a-z-]+)", "', blok("CZYNNOSCI_RODZAJE", "];")), list(al.ZRODLA))
+        self.assertEqual(re.findall(r'\["([a-z]+)", "', blok("CZYNNOSCI_WYNIKI", "];")), list(al.WYNIKI))
+        self.assertEqual(re.findall(r'"([a-z]+)"', tekst[tekst.index("export const CZYNNOSCI_SORTOWANIA"):tekst.index("\n", tekst.index("export const CZYNNOSCI_SORTOWANIA"))]), list(al.SORTOWANIA))
+        nazwy = set(re.findall(r'"?([a-z-]+)"?: "', blok("CZYNNOSCI_AKCJE_ZDARZEN", "};")))
+        self.assertEqual(sorted(nazwy), sorted(al.AKCJE_ZDARZEN))
+
     def test_zrodla_danych_sa_opisane(self) -> None:
         self.assertEqual([i for i, _ in al.ZRODLA_DANYCH], ["akcje", "drukarka-konfiguracja", "drukarka-wydruki", "danaco-config"])
 

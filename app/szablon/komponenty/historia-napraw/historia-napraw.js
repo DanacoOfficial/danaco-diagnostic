@@ -42,7 +42,7 @@ import { zadanieJson } from "../../wspolne/komunikacja.js";
    Historię daje /api/akcje/dziennik: usługa wybiera wpisy napraw, filtruje je po akcji, serwerze i wyniku, a serie operacji kosza łączy
    w jeden wpis z listą elementów. Strona pokazuje czytelną nazwę każdej akcji (identyfikator techniczny nie trafia na stronę), cel
    z przejściem do elementu (element ścieżki, eksplorator, strona usługi, zadania, kontenera, maszyny albo obszaru) i eksport listy do CSV. */
-const NAZWY_AKCJI = {
+export const NAZWY_AKCJI = {
   "zakoncz-proces": "Zakończenie procesu", "restart-uslugi": "Ponowne uruchomienie usługi", "zwolnij-pamiec-podreczna": "Zwolnienie pamięci podręcznej",
   "zatrzymaj-maszyne": "Zatrzymanie maszyny", "restart-serwera": "Ponowne uruchomienie serwera",
   "sprawdz-aktualizacje": "Sprawdzenie aktualizacji", "aktualizuj-bezpieczenstwa": "Instalacja poprawek bezpieczeństwa", "aktualizuj-wszystkie": "Instalacja wszystkich aktualizacji",

@@ -58,7 +58,7 @@ export function zbudujWidok(t) {
     // Widoki z pakietów na żądanie (Wydania, Zlecenia, Koszty, Konta modelu, Dostępy, Danaco Config, Drukarka, Odwiedziny) wskazuje rejestr tras:
     // `lazyPackage` (pakiet), `loader` (funkcja widoku w pakiecie) i `intro` (nagłówek do czasu załadowania pakietu).
     case "wydania": case "zlecenia": case "koszty": case "konta-modelu": case "dostepy": case "danaco-config": case "danaco-config-miejsce": case "danaco-config-edycja":
-    case "printer": case "odwiedziny": case "odwiedziny-wizyta": {
+    case "printer": case "odwiedziny": case "odwiedziny-wizyta": case "historia-czynnosci": {
       const r = routeOfState(t);
       return widokZPakietuNaZadanie(t, r.loader, r.intro, r.lazyPackage);
     }
