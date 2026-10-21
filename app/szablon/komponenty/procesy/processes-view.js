@@ -246,6 +246,7 @@ function prvSearchTable(ctx, d) {
       key, label: "Procesy serwera " + ctx.nazwa + (tekstLub(d.szukaj, "") ? " pasujące do „" + d.szukaj + "”" : ""), rows, columns, defaultSort: "pamiec", select: true, rowLabel: (r) => r.name,
       bulk: (chosen) => prcBulk(ctx, key, chosen), actions: prcActions(ctx), expand: areaExpand("szczegóły procesu", (r) => prcDetails(ctx, r), 240), emptyText: empty,
     }),
+    d.ucieto === true ? h("p", { klasa: "przyciszone", klucz: "prv|ucieta" }, "Lista jest ucięta do " + liczbaLub(d.pokazano, rows.length) + " procesów zajmujących najwięcej pamięci. Zawęż wyszukiwanie, żeby zobaczyć pozostałe.") : null,
     valid.length > rows.length ? h("p", { klasa: "przyciszone", klucz: "prv|ucieto" }, "Pokazano " + rows.length + " z " + valid.length + " procesów. Zawęż wyszukiwanie, żeby zobaczyć pozostałe.") : null,
   ];
 }
@@ -258,7 +259,7 @@ function prvSearchTab(ctx) {
   let reason = null;
   if (app.tryb !== "na-zywo") reason = "Lista procesów jest dostępna, gdy strona ma połączenie z usługą diagnostyki.";
   else if (entry.trwa) reason = "Lista jest właśnie pobierana.";
-  const resource = areaEntryResource(entry, () => pobierzListeProcesow(server), (d) => tablica(d.procesy).length === 0);
+  const resource = areaEntryResource(entry, () => pobierzListeProcesow(server), (d) => tablica(d.procesy).length === 0 && !d.razem);
   if (!entry.dane && !entry.trwa && !entry.blad) Object.assign(resource, { state: "idle" });
   const summary = (d) => "Pokazano " + d.pokazano + " z " + ilosc(d.pasuje, "pasującego procesu", "pasujących procesów", "pasujących procesów") + " (na serwerze jest ich " + d.razem + "). Pobrano " + (dataGodzina(d.pobrano) || "przed chwilą") + ".";
   return [

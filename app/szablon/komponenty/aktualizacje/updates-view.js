@@ -161,7 +161,7 @@ function updHeldSection(ctx, a) {
   const name = f.nazwa.trim();
   const block = updChangeBlock(ctx, a);
   const reason = block || (!name ? "Wpisz nazwę pakietu." : (!UPD_NAME_PATTERN.test(name) ? "Nazwa pakietu jest niepoprawna: małe litery, cyfry oraz znaki + . -." : (held.includes(name) ? "Ten pakiet jest już wstrzymany." : null)));
-  return section({ key: "wstrzymane-pakiety", title: "Pakiety wstrzymane ręcznie", subtitle: "Wstrzymany pakiet zostaje w obecnej wersji: nie aktualizuje go ani ta strona, ani automatyczne aktualizacje.", collapsible: true, collapsed: held.length === 0 },
+  return section({ key: "wstrzymane-pakiety", title: "Pakiety wstrzymane ręcznie", subtitle: "Wstrzymany pakiet zostaje w obecnej wersji: nie aktualizuje go ani ta strona, ani automatyczne aktualizacje.", collapsible: true, collapsed: held.length === 0 && a.wstrzymane_odczytane !== false },
     a.wstrzymane_odczytane === false ? komunikat("uwaga", "Nie udało się odczytać listy pakietów wstrzymanych ręcznie. Spróbuj „Sprawdź teraz”.") : null,
     held.length
       ? h("ul", { klasa: "aktualizacje-wstrzymane-pakiety-lista", klucz: "wstrzymane-pakiety-lista" }, held.map((n) => h("li", { klasa: "aktualizacje-wstrzymane-pakiety-element", klucz: "wstrzymane|" + n }, h("span", { klasa: "mono tabela-mono" }, n), updHoldButton(ctx, a, n, true))))
@@ -195,7 +195,7 @@ function updHistorySection(ctx) {
   const f = formularzZarzadzania("historia-apt|" + ctx.nazwa, { szukaj: "", zastosowany: null });
   const page = stronaOdczytu(ctx.nazwa + "|historia-apt");
   const hint = "Co i kiedy zainstalowano, zaktualizowano albo usunięto na tym serwerze, według dzienników apt.";
-  const frame = { key: "historia-apt", title: "Historia instalacji", subtitle: hint, collapsible: true, collapsed: true };
+  const frame = { key: "historia-apt", title: "Historia instalacji", subtitle: hint, collapsible: true, collapsed: false };
   if (!odczytyNaZadanieDostepne()) return section(frame, pustyKomunikat("Historia instalacji jest dostępna po połączeniu z usługą diagnostyki.", "info"));
   if (f.zastosowany === null) return section(frame, h("button", { type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", klucz: "historia-apt-pokaz", "data-akcja": "history-show", onclick: () => { f.zastosowany = ""; updLoadHistory(ctx.nazwa, false); } }, "Pokaż historię instalacji"));
   const filter = h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "historia-apt|filtr", "aria-label": "Szukanie w historii instalacji", onsubmit: (e) => { e.preventDefault(); if (page.trwa) return; f.zastosowany = f.szukaj.trim(); updLoadHistory(ctx.nazwa, false); } },

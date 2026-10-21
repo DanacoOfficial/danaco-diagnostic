@@ -198,10 +198,11 @@ export function trescSesjiWidok(ctx) {
         ...(order ? [{ id: "pozostalosci", label: "Pozostałości po sesjach", value: order.grupy, hint: "grupy procesów bez sesji", href: adresObszaru(ctx.nazwa, "procesy"), linkLabel: "Procesy", state: order.grupy ? { level: "uwaga", text: "Do zakończenia" } : null }] : []),
         { id: "podagenci", label: "Podagenci", value: processes.filter((x) => x.rodzaj === "podagent").length, hint: OPISY.stany.rodzajSesji.podagent },
       ], "Stan sesji", [ilosc(main.length, "działająca sesja", "działające sesje", "działających sesji"), recover ? recover + " do odzyskania" : null, bajty(total) ? bajty(total) + " pamięci" : null].filter(Boolean).join(" · ")),
+      note,
       areaSection({
         key: "sesje", title: "Sesje Claude", actions: linkStrzalka("Sesje obu serwerów", "#/sesje", "sesje|wszystkie"),
         subtitle: "Działające procesy Claude i sesje zapisane na dysku tego serwera. Tytuł sesji prowadzi do jej opisu, przebiegu rozmowy i poleceń przejęcia.",
-      }, resource, { what: "listę sesji", emptyWhat: "sesji", height: 240 }, () => [note, list()]),
+      }, resource, { what: "listę sesji", emptyWhat: "sesji", height: 240 }, list),
       section({ key: "katalogi-sesji", title: "Zapisane sesje według kont", subtitle: "Sesje zapisane na dysku tego serwera, policzone według kont (katalogi sesji i transkrypty w katalogach konfiguracji Claude).", collapsible: true, collapsed: true }, sesAccounts(ctx, saved)),
     ],
   };
