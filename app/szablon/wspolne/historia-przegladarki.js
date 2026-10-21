@@ -4,7 +4,7 @@ import { ukryjDymek } from "../komponenty/dymek/dymek.js";
 import { glebokosc, rozbierzAdres } from "./trasy.js";
 import { parentAddress, titleOfState } from "./route-registry.js";
 import { backTarget, recordScroll, recordVisit } from "./route-history.js";
-import { edycjaNiezapisana, zapytajOWyjscieZEdytora } from "../komponenty/edytor/edytor.js";
+import { edycjaNiezapisana, kartaEdytora, zapytajOWyjscieZEdytora } from "../komponenty/edytor/edytor.js";
 import { rysujWidok } from "./rysowanie-widoku.js";
 import { zamknijPanel } from "../komponenty/panel-nawigacji/panel-nawigacji.js";
 
@@ -53,7 +53,7 @@ export function poZmianieAdresu() {
   const st = stanHistorii();
   const poprzednia = app.trasa;
   const nowa = rozbierzAdres(location.hash);
-  if (edycjaNiezapisana() && !(nowa.widok === "edycja" && nowa.serwer === poprzednia.serwer && nowa.sciezka === poprzednia.sciezka)) {
+  if (edycjaNiezapisana() && !kartaEdytora(nowa)) {
     // Przycisk „Wstecz”, panel stron albo zmiana adresu: adres wraca do edytora, a decyzję o zmianach podejmuje użytkownik.
     const cel = location.hash;
     history.replaceState(history.state, "", ostatniAdresStrony || "#");

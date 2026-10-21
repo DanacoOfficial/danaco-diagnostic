@@ -1,0 +1,30 @@
+@layer aplikacja {
+  .pw-katalogi, .pw-wyniki { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .pw-katalogi { grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }
+  .pw-katalog, .pw-wynik { display: grid; gap: 8px; align-content: start; min-width: 0; padding: 16px; border: 1px solid var(--linia); background: var(--powierzchnia); }
+  .pw-katalog-naglowek, .pw-wynik-glowa { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+  .pw-wynik-nazwa { font-weight: 600; overflow-wrap: anywhere; }
+  .pw-brak { color: var(--tekst-2); text-decoration: line-through; }
+  .pw-sciezka { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .pw-sciezka code { font: 400 0.8125rem var(--kroj-mono); }
+  .pw-fakty { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; font-size: 0.875rem; }
+  .pw-fakty dt { color: var(--tekst-2); font-size: 0.75rem; }
+  .pw-fakty dd { margin: 0; font-weight: 600; color: var(--tekst-silny); }
+  .pw-stan { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid transparent; font-size: 0.75rem; font-weight: 700; }
+  .pw-stan-ok { background: var(--ok-tlo); color: var(--ok); border-color: var(--ok-linia); }
+  .pw-stan-brak, .pw-stan-blad { background: var(--uwaga-tlo); color: var(--uwaga); border-color: var(--uwaga-linia); }
+  .pw-stan svg { width: 14px; height: 14px; }
+  .pw-formularz { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 12px 16px; align-items: end; margin-bottom: 12px; }
+  .pw-formularz select { min-height: 52px; padding: 0 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); width: 100%; }
+  .pw-formularz-akcje { grid-column: 1 / -1; margin: 0; }
+  .pw-opis-wynikow { margin: 8px 0; color: var(--tekst-silny); font-weight: 600; }
+  .pw-fragmenty { display: grid; gap: 4px; margin: 0; padding: 8px 12px; list-style: none; background: var(--powierzchnia-chlodna); font-size: 0.8125rem; }
+  .pw-fragmenty code { font: 400 0.8125rem var(--kroj-mono); overflow-wrap: anywhere; white-space: pre-wrap; }
+  .pw-wiersz { color: var(--tekst-2); font-size: 0.75rem; margin-right: 6px; }
+  .pw-ulubiony { background: var(--zloto-tlo, var(--powierzchnia-chlodna)); }
+  .pw-nieaktywny { opacity: 0.6; pointer-events: none; }
+  .pw-katalog progress { width: 100%; }
+  @media (max-width: 599px) {
+    .pw-katalog, .pw-wynik { padding: 12px; }
+  }
+}
