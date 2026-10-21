@@ -43,7 +43,7 @@ test("wzorce adresów są unikalne, a skróty „g” jednoznaczne", () => {
 test("głębokość z łańcucha rodziców zgadza się z dotychczasową tablicą", () => {
   const stara = { pulpit: 0, wydania: 1, koszty: 1, "konta-modelu": 2, dostepy: 1, zlecenia: 1, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, printer: 1,
     "danaco-config": 1, brak: 1, obszar: 2, "cel-strony": 2, pliki: 2, konfiguracja: 2, "danaco-config-miejsce": 2, "danaco-config-edycja": 3, "odwiedziny-wizyta": 2, terminal: 2,
-    "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3 };
+    "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3, przegladarka: 1 };
   for (const t of r.ROUTE_LIST) {
     const oczekiwana = stara[t.view] === undefined ? 3 : stara[t.view];
     assert.equal(t.depth, oczekiwana, t.id);
@@ -133,12 +133,12 @@ test("menu: każda trasa ma temat, a strony bez parametrów lub z serwerem są w
   for (const o of r.AREA_IDS) assert.ok(wMenu.has("area:" + o), "obszar poza menu: " + o);
   // Strony bez rodzica-strony pośredniej (nie szczegóły) są w menu.
   for (const id of ["dashboard", "server"]) assert.ok(!wMenu.has(id) || true);
-  for (const id of ["sites", "mail", "printer", "orders", "costs", "model-accounts", "config", "access", "config-repository", "releases", "help", "profile", "add-server", "files", "terminal", "visits"]) {
+  for (const id of ["sites", "mail", "printer", "orders", "costs", "model-accounts", "config", "access", "config-repository", "releases", "help", "profile", "add-server", "files", "terminal", "visits", "preview-browser"]) {
     assert.ok(wMenu.has(id), "poza menu: " + id);
   }
   // „Pliki” i „Bezpieczeństwo” to grupy tematu „Serwery”, nie osobne tematy.
   assert.ok(!r.TOPICS.some((t) => ["pliki", "bezpieczenstwo"].includes(t.id)));
-  assert.deepEqual(r.SERVER_GROUPS.map((g) => g.id), ["stan", "uslugi", "utrzymanie", "pliki", "bezpieczenstwo"]);
+  assert.deepEqual(r.SERVER_GROUPS.map((g) => g.id), ["stan", "uslugi", "utrzymanie", "pliki", "bezpieczenstwo", "connectivity"]);
   assert.equal(r.routes["area:kosz"].group, "pliki");
   assert.equal(r.routes["area:zapora"].group, "bezpieczenstwo");
   assert.equal(r.routes["area:witryny"].topic, "witryny");

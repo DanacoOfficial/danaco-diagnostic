@@ -50,6 +50,9 @@ export const PRINTER_TABS = tabIds("printer");
 export function printerAddress(tab) { return routeAddress("printer", {}, tab); }
 export function adresDostepow() { return routeAddress("access"); }
 
+/* Przeglądarka: #/przegladarka?url=… albo ?projekt=…&kandydat=…; parametry puste są pomijane. */
+export function adresPrzegladarki(parametry) { return zParametrami(routeAddress("preview-browser"), parametry); }
+
 export function adresMiejscaConfig(identyfikator, edycja) { return routeAddress(edycja ? "config-place-edit" : "config-place", { id: identyfikator }); }
 
 export function adresKonfiguracji(n, sciezka, parametry) { return zParametrami(adresSerwera(n) + "/konfiguracja" + (sciezka ? "/" + segment(sciezka) : ""), parametry); }
@@ -74,7 +77,8 @@ export function idAlarmu(a) {
 
 /* Parametry adresu widoku (część po „?”): tylko znane nazwy i tylko poprawne wartości. Inne widoki i paczki linkują przez nie do
    konkretnego elementu (np. ?plik= w eksploratorze, ?katalog= w terminalu); widok czyta je z `t.parametry`. */
-const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji", konsola: "konsola", q: "tekst", panel: "panel", strona: "strona" };
+const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji", konsola: "konsola", q: "tekst", panel: "panel", strona: "strona",
+  url: "adres-podgladu", projekt: "projekt", kandydat: "wydanie" };
 
 /* ?wstaw= w terminalu: wyłącznie polecenie przejęcia sesji z identyfikatorem albo stałe polecenie odnowienia logowania gh (bez innych znaków
    powłoki). Terminal wstawia je do wiersza poleceń bez Enter, więc odnośnik nie może sam niczego uruchomić. */
@@ -102,6 +106,10 @@ export function parametrPoprawny(rodzaj, w) {
   if (rodzaj === "panel") return w.length <= 256;
   if (rodzaj === "strona") return /^[A-Za-z0-9_.\/-]{1,200}$/.test(w);
   if (rodzaj === "rewizja") return /^[0-9a-f]{7,40}$/.test(w);
+  // Przeglądarka: adres strony do podglądu (host sprawdza usługa), identyfikator projektu i wydania kandydata.
+  if (rodzaj === "adres-podgladu") return w.length <= 2048 && /^https:\/\/[^\s]+$/.test(w);
+  if (rodzaj === "projekt") return /^[a-z0-9][a-z0-9.-]{0,79}$/.test(w);
+  if (rodzaj === "wydanie") return /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(w);
   if (rodzaj === "polecenie-sesji") return WZOR_POLECENIA_SESJI.test(w);
   // Konsola terminala: identyfikator z modelu dostępów (bash, pwsh, node…); usługa sprawdza, czy jest włączona.
   if (rodzaj === "konsola") return /^[a-z0-9][a-z0-9-]{0,62}$/.test(w);

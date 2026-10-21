@@ -96,6 +96,8 @@ def zbuduj_polityke(adresy, skrot_skryptu, skrot_stylu, skrot_edytora=None, skro
         "font-src data:",
         "media-src blob:",
         "connect-src " + " ".join(dict.fromkeys(zrodla)),
+        # Ramka strony „Przeglądarka” ładuje podgląd z proxy usługi (`/api/przegladarka/ramka/…`), czyli z tych samych adresów co połączenia.
+        "frame-src " + " ".join(dict.fromkeys(zrodla)),
         "manifest-src 'self'",
         "worker-src 'self'",
         "base-uri 'none'",
