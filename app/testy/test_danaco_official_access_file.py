@@ -211,7 +211,7 @@ class TestZapisuPrzyStarcieUslugi(PodstawaPliku):
         dawny = self.etc / plik_dostepu.NAZWA_DAWNEGO_PLIKU
         dawny.write_text("{}\n", encoding="utf-8")
         usluga = self.usluga(self.plik)
-        usluga.ustawienia = ustawienia_probne(self.katalog, rm_kosz=self._nakladka_rm())
+        usluga.ustawienia = ustawienia_probne(self.katalog, rm_kosz=str(self._nakladka_rm()))
         usluga._zapisz_plik_dostepu_komputera()
         self.assertFalse(dawny.exists())
         self.assertTrue((self.katalog / "kosz" / plik_dostepu.NAZWA_DAWNEGO_PLIKU).exists(), "dawny plik idzie do kosza, bez kopii .bak")
