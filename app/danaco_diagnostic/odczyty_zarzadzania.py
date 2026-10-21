@@ -11,7 +11,7 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
-from . import agenci_modelu, aktualizacje, config_hooki_zainstalowane, config_mcp, config_raport, config_zasoby, dyski_szczegoly, dziennik_systemowy, historia_alarmow, konta_serwera, kontenery_akcje, kopie, procesy_lista, danaco_code_cli_sessions, strony_na_zadanie, synchronizacja, tokeny_github, witryny_caddy, zapora
+from . import agenci_modelu, aktualizacje, config_hooki_zainstalowane, config_mcp, config_raport, config_zasoby, dyski_szczegoly, dziennik_systemowy, historia_alarmow, konta_serwera, kontenery_akcje, kopie, login_history, procesy_lista, danaco_code_cli_sessions, strony_na_zadanie, synchronizacja, tokeny_github, witryny_caddy, zapora
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
 from .sasiedzi import ssh_do
 from .ustawienia import Ustawienia
@@ -46,6 +46,7 @@ ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] 
     "config-hooki-statystyki": config_hooki_zainstalowane.statystyki,
     "tokeny-github": tokeny_github.odczytaj,
     synchronizacja.ODCZYT: synchronizacja.odczytaj,
+    login_history.ODCZYT: login_history.odczytaj,
 }
 LIMIT_ZDALNY_S = 90.0
 ARGUMENT_PARAMETROW = "-"
