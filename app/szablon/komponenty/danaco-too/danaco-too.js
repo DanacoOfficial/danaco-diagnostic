@@ -104,7 +104,7 @@ function tooUnitsList(d, ctx) {
   const dimensions = [{ id: "stan", label: "Stan", value: (r) => areaToken(r.text), options: areaStateOptions(rows, (r) => r.level, (r) => r.text) }];
   const list = () => areaList({
     key, ctx, items: rows, label: "Usługi Danaco Too", defaultSort: "stan", columns, dimensions, emptyText: "Brak usług Danaco Too.", step: 20, text: (r) => r.name + " " + r.text, rowLabel: (r) => r.name, select: true,
-    actions: (r) => (restartable(r) ? { main: { label: "Restart", icon: "odswiez", opis: "Otwiera okno potwierdzenia ponownego uruchomienia usługi " + r.name + ".", onclick: () => otworzOknoAkcji(tooRestartContext(r.j)) }, more: [] } : { main: null, more: [] }),
+    actions: (r) => (restartable(r) ? { main: { label: "Restart", icon: "odswiez", opis: "Otwiera okno potwierdzenia ponownego uruchomienia usługi " + r.name + ".", onclick: () => otworzOknoAkcji(tooRestartContext(r.j)), attrs: { "aria-disabled": ctx.blokada ? "true" : null } }, more: [] } : { main: null, more: [] }),
     bulk: (chosen) => [areaBulkButton({
       id: "restart-uslugi", label: "Uruchom ponownie", verb: "Uruchom ponownie", what: "usług", ctx, tableKey: key, parallel: 1, title: (n) => "Uruchomić ponownie " + ilosc(n, "usługę", "usługi", "usług") + "?", name: (r) => r.name,
       effects: ["Każda usługa zostanie zatrzymana i uruchomiona od nowa; przez kilka sekund nie odpowiada."], risk: { level: "srednie", reason: "Połączenia z usługą zostaną na chwilę przerwane." }, reversible: { value: "no", note: "Restartu nie da się wycofać; usługi wracają do pracy same." },

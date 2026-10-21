@@ -57,7 +57,7 @@ function cntActions(ctx, row) {
   if (!allowed.length) items.push({ id: "cnt-blocked", label: "Zmiany niedostępne", disabled: true, reason: "Kontener jest w stanie, w którym strona nie oferuje działań." });
   items.push({ id: "cnt-page", label: "Strona kontenera", href: adresKontenera(ctx.nazwa, c.nazwa) });
   return {
-    main: primary ? { label: CNT_SHORT[primary], icon: CNT_ICONS[primary], opis: OPISY.zarzadzanie.przyciski[DZIALANIA_KONTENEROW[primary].opisRef], onclick: () => cntOpen(ctx, c, primary) } : null,
+    main: primary ? { label: CNT_SHORT[primary], icon: CNT_ICONS[primary], opis: OPISY.zarzadzanie.przyciski[DZIALANIA_KONTENEROW[primary].opisRef], onclick: () => cntOpen(ctx, c, primary), attrs: { "aria-disabled": ctx.blokada ? "true" : null } } : null,
     more: items,
   };
 }

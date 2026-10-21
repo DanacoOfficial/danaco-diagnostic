@@ -57,7 +57,7 @@ export function tskActions(ctx) {
     items.push({ id: "tsk-page", label: "Strona zadania", href: adresZadania(ctx.nazwa, t.zadanie) });
     const run = t.uruchom_mozliwe && !t.dziala_teraz;
     return {
-      main: run ? { label: "Uruchom", icon: "start", opis: OPISY.zadania.uruchom, onclick: () => tskOpen(ctx, t, "uruchom-zadanie-teraz") } : null,
+      main: run ? { label: "Uruchom", icon: "start", opis: OPISY.zadania.uruchom, onclick: () => tskOpen(ctx, t, "uruchom-zadanie-teraz"), attrs: { "aria-disabled": ctx.blokada ? "true" : null } } : null,
       more: items.concat(!t.uruchom_mozliwe ? [{ id: "tsk-blocked", label: "Uruchomienie niedostępne", disabled: true, reason: OPIS_ZADANIA_BEZ_URUCHOMIENIA }] : []),
     };
   };

@@ -71,7 +71,7 @@ function svcActions(ctx, row) {
   if (!allowed.length) items.push({ id: "svc-blocked", label: "Zmiany niedostępne", disabled: true, reason: blocks["restart-uslugi"] || blocks["zatrzymaj-usluge"] || "Usługi nie można zmieniać z tej strony." });
   items.push({ id: "svc-journal", label: "Dziennik usługi", href: zParametrami(adresObszaru(ctx.nazwa, "dzienniki"), { jednostka: unit.jednostka }) });
   return {
-    main: primary ? { label: SVC_SHORT[primary], icon: SVC_ACTION_ICONS[primary], opis: DZIALANIA_USLUG[primary].opis(unit), onclick: () => svcOpen(ctx, unit, primary) } : null,
+    main: primary ? { label: SVC_SHORT[primary], icon: SVC_ACTION_ICONS[primary], opis: DZIALANIA_USLUG[primary].opis(unit), onclick: () => svcOpen(ctx, unit, primary), attrs: { "aria-disabled": ctx.blokada ? "true" : null } } : null,
     more: items,
   };
 }
