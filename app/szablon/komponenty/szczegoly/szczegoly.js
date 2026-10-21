@@ -29,7 +29,7 @@ import {
 import { elementSciezki } from "../element-sciezki/element-sciezki.js";
 import { adresRodzica } from "../../wspolne/historia-przegladarki.js";
 import { plakietka } from "../plakietka/plakietka.js";
-import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
+import { kartaSkrotu } from "../page-header/page-header.js";
 import { blok } from "../blok/blok.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";

@@ -5,7 +5,7 @@ import { adresObszaru } from "../../wspolne/trasy.js";
 import { progi, stopien } from "../../wspolne/oceny.js";
 import { plakietka, plakietkaOceny } from "../plakietka/plakietka.js";
 import { wstega } from "../wstega/wstega.js";
-import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
+import { kartaSkrotu } from "../page-header/page-header.js";
 import { blok } from "../blok/blok.js";
 import { pustyKomunikat } from "../komunikat/komunikat.js";
 import { alarmyPosortowane, kartaAlarmu } from "../alarm/alarm.js";

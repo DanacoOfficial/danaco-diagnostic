@@ -5,7 +5,7 @@ import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
-import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
+import { kartaSkrotu } from "../page-header/page-header.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { miernik } from "../miernik/miernik.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";

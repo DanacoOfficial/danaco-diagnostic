@@ -5,7 +5,7 @@ import { pobierzZasob, podgladZasobu, uniewaznijZasoby, wpisZasobu } from "../..
 import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
 import { pokazWartosc } from "../../wspolne/config-model.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
-import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
+import { kartaSkrotu } from "../page-header/page-header.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";

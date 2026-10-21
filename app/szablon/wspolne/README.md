@@ -48,7 +48,7 @@ Moduły komponentów (`../komponenty/*`) przez importy; `uruchomienie.js` jest o
 ## Rejestr tras i szkielet strony
 Każda strona programu to jeden wpis w `route-registry.js` (`routes`): `id`, `pattern`, `title`, `parent`, `topic` (dokładnie jeden temat), `tabs`, `view`, `shortcut`, `lazyPackage`/`loader`, `menu`, a głębokość wynika z łańcucha rodziców.
 Siedem tematów menu: Pulpit, Serwery (grupy Stan, Usługi, Utrzymanie, Pliki, Bezpieczeństwo), Witryny i ruch, Poczta, Urządzenia, Agenci i Config, Program.
-Szkielet strony (`rysowanie-widoku.js` + `komponenty/naglowek-strony`, `freshness`, `action-menu`, `page-tabs`) daje każdemu widokowi bez przepisywania treści:
+Szkielet strony (`rysowanie-widoku.js` + `komponenty/page-header`, `freshness`, `action-menu`, `page-tabs`) daje każdemu widokowi bez przepisywania treści:
 `[← Wstecz]` (poprzednia trasa ze stosu aplikacji, a bez niej rodzic z rejestru), okruszki z rejestru, tytuł dokumentu, świeżość odczytu z przyciskiem ⟳ „Odśwież”, jedno miejsce akcji (główna + „Więcej ▾”, akcje niszczące tylko tam,
 czerwone) i karty w adresie. Stan widoku trafia do adresu wyłącznie po „?” (`?karta=`, `?q=`, `?panel=`, `?strona=`); istniejące adresy (`#/serwer/…`, `#/drukarka/…`, linki z e-maili i powiadomień) są niezmienne.
 Skróty (nie działają w polach tekstowych): `u` w górę, `Alt+←` Wstecz, `r` odśwież, `[` i `]` karty, `g` + cyfra 1–7 (tematy) albo litera (strony), `?` lista z rejestru. Progi responsywne: tokeny `--prog-*` w `style/motyw.css` i `PROGI_RESPONSYWNE` w `stale.js`.

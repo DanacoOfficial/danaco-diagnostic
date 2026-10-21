@@ -5,7 +5,7 @@ import { odswiezDymek, ukryjDymek } from "../komponenty/dymek/dymek.js";
 import { dopasujTabele, normalizujSiatki } from "../komponenty/tabela/tabela.js";
 import { rozbierzAdres } from "./trasy.js";
 import { ustawFokusPoLiscie } from "../komponenty/lista-stopniowa/lista-stopniowa.js";
-import { naglowekStrony, navigationBar } from "../komponenty/naglowek-strony/naglowek-strony.js";
+import { naglowekStrony, navigationBar } from "../komponenty/page-header/page-header.js";
 import { breadcrumbs, paramsOfState, parentAddress, routeAddress, routeOfState, tabOfState, titleOfState } from "./route-registry.js";
 import { sharedStateFreshness } from "../komponenty/freshness/freshness.js";
 import { revealActiveTab } from "../komponenty/page-tabs/page-tabs.js";

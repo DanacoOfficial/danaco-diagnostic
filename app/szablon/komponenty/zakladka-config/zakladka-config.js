@@ -5,7 +5,7 @@ import { adresDanacoConfig } from "../../wspolne/trasy.js";
 import { KARTY_CONFIG, liczbyNaruszen, serweryRaportu } from "../../wspolne/config-model.js";
 import { pobierzRaport, raportConfig } from "../../wspolne/config-dane.js";
 import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
-import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
+import { kartaSkrotu } from "../page-header/page-header.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { trescUruchomien } from "../config-uruchomienia/config-uruchomienia.js";
