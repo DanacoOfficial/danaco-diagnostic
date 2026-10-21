@@ -14,6 +14,7 @@ Obszar „Kontenery”: stan kontenerów, uruchamianie, zatrzymywanie, restart, 
 | `README.md` | ten opis | administrator | tak |
 | `kontenery.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
 | `kontenery.js` | moduł ES komponentu | administrator | tak |
+| `containers-view.js` | widok obszaru „Kontenery” (pakiet „obszary”): lista, szczegóły z woluminami, filtr projektu | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.

@@ -14,6 +14,7 @@ Obszar „Aktualizacje”: dostępne aktualizacje systemu, ich instalacja, wstrz
 | `README.md` | ten opis | administrator | tak |
 | `aktualizacje.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
 | `aktualizacje.js` | moduł ES komponentu | administrator | tak |
+| `updates-view.js` | widok obszaru „Aktualizacje” (pakiet „obszary”): lista pakietów, wstrzymania, historia instalacji | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.

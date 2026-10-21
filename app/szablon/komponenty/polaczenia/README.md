@@ -18,6 +18,7 @@ i naprawa pojedyncza. Naprawa idzie akcją `napraw-polaczenia` (przygotuj → ok
 | `polaczenia-ladowanie.js` | wynik testu w pamięci strony, ocena kafla, ładowanie widoku z pakietu `obszary` (program główny) | administrator | tak |
 | `polaczenia.js` | widok obszaru (pakiet `obszary`) | administrator | tak |
 | `polaczenia.css` | arkusz stylów obszaru (w `index.html`) | administrator | tak |
+| `polaczenia.js` (etap C3a) | widok na wspólnych klockach (data-table, filter-list, confirm, section, fact-list, Resource); ładowany z pakietu „obszary” | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta; wynik testu i dziennik ostatniej naprawy żyją tylko w pamięci otwartej strony.

@@ -44,10 +44,10 @@ class PakietyNaZadanie(unittest.TestCase):
         self.assertIn("function wierszeSesjiClaude(", self.strona)
         self.assertIn(".sessions-fakty", self.arkusze["sessions"])
         self.assertNotIn(".sessions-fakty", self.strona)
-        # Odnośniki z obszarów „Sesje Claude” i „Agenci i konta modelu” do nowej strony zostają w programie głównym.
-        self.assertIn('adres: "#/sesje"', self.strona)
+        # Odnośniki z obszarów „Sesje Claude” (C3a: link „Sesje obu serwerów”) i „Agenci i konta modelu” do nowej strony są w pakiecie „obszary”.
+        self.assertIn('"Sesje obu serwerów", "#/sesje"', self.pakiety["obszary"])
         # Obszar „Agenci i konta modelu” jest od B0 etapu B w pakiecie „obszary” (razem z odnośnikiem do podagentów).
-        self.assertIn('adres: "#/sesje?karta=podagenci"', self.pakiety["obszary"])
+        self.assertIn('"#/sesje?karta=podagenci"', self.pakiety["obszary"])
 
     def test_samouczek_terminala_jest_w_pakiecie_a_sesje_terminala_w_stronie(self) -> None:
         """B0b etapu B: widok terminala z samouczkiem poleceń idzie z pakietem „terminal”; w stronie zostają sesje terminala (xterm) i cytowanie poleceń."""

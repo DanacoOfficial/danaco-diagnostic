@@ -38,7 +38,9 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
                 "komponenty/zapora/zapora.js", "komponenty/konta/konta.js", "komponenty/agenci-modelu/agenci-modelu.js",
                 # Etap C3b: widoki Alarmy, Dostęp, Dzienniki, Kosz, Kopie i Historia napraw na wspólnych klockach (ocena kafla i odczyty zostają w programie głównym).
                 "komponenty/alarmy/alarms-view.js", "komponenty/dostep/access-view.js", "komponenty/dzienniki/logs-view.js", "komponenty/kosz/trash-view.js",
-                "komponenty/kopie/backups-view.js", "komponenty/historia-napraw/repair-history-view.js"),
+                "komponenty/kopie/backups-view.js", "komponenty/historia-napraw/repair-history-view.js",
+                # Etap C3a: listy obszarów na wspólnych klockach (usługi, kontenery, procesy, zadania, maszyny, aktualizacje, dyski, pamięć, procesor, sieć, sesje).
+                "komponenty/uslugi/services-view.js", "komponenty/kontenery/containers-view.js", "komponenty/procesy/processes-view.js", "komponenty/procesor/cpu-view.js", "komponenty/pamiec/memory-view.js", "komponenty/zadania/tasks-view.js", "komponenty/maszyny/vms-view.js", "komponenty/aktualizacje/updates-view.js", "komponenty/dyski/disks-view.js", "komponenty/siec/network-view.js", "komponenty/sesje-claude/sessions-view.js"),
     # Danaco Config: widoki zakładek, miejsca i edycji ze wszystkimi komponentami `config-*` (ładowane po wejściu na trasę `#/danaco-config…`).
     "config": (
         "komponenty/zakladka-config/zakladka-config.js", "komponenty/config-miejsce/config-miejsce.js", "komponenty/config-edycja/config-edycja.js",

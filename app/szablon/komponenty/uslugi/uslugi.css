@@ -1,0 +1,12 @@
+@layer aplikacja {
+  /* Listy obszarów (etap C3a): przełącznik wiersza i nazwa zostają w jednym wierszu, kolumna z nazwą nie zwęża się poniżej czytelnej szerokości, druga linia opisu jest ucinana wielokropkiem. */
+  .area-list td.data-table-main { white-space: nowrap; }
+  .area-list td.data-table-main .data-table-value { display: inline-block; vertical-align: middle; white-space: normal; min-width: 9rem; max-width: calc(100% - 40px); }
+  .area-list .data-table-main .tabela-druga-linia { font-weight: 400; }
+  .area-links { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 12px 0 0; }
+  @container data-table (max-width: 559px) { .area-list td.data-table-main { white-space: normal; } .area-list td.data-table-main .data-table-value { min-width: 0; max-width: none; } }
+  /* Średnie szerokości (560–899 px kontenera): kolumna „Działania” bez napisu na przycisku głównym (nazwa zostaje w etykiecie dla czytnika i w dymku) i kolumny p2 znikają dopiero poniżej 760 px,
+     żeby tabela z zaznaczaniem i kolumną „Działania” mieściła się w kontenerze. */
+  @container data-table (min-width: 560px) and (max-width: 899px) { .area-list .data-table-action-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+  @container data-table (min-width: 560px) and (max-width: 759px) { .area-list .data-table-p2 { display: none; } }
+}

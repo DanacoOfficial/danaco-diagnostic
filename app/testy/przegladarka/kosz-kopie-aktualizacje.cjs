@@ -297,9 +297,10 @@ function stanZWstrzymaniem(zmiana) {
   if (zmiana) zmiana(a);
   return stan;
 }
-const wierszPakietu = (strona, nazwa) => strona.locator("#tabela-aktualizacje tbody tr", { hasText: nazwa });
-const blokWstrzymanych = (strona) => strona.locator("section.blok", { has: strona.locator("#blok-wstrzymane-pakiety") });
-const blokHistorii = (strona) => strona.locator("section.blok", { has: strona.locator("#blok-historia-apt") });
+const wierszPakietu = (strona, nazwa) => strona.locator(`[data-table="aktualizacje-danaco-nexus"] tbody tr[data-row="${nazwa}"]`);
+const blokWstrzymanych = (strona) => strona.locator('[data-section="wstrzymane-pakiety"]');
+const blokHistorii = (strona) => strona.locator('[data-section="historia-apt"]');
+const przyciskWstrzymaniaPakietu = async (strona, nazwa) => { const w = wierszPakietu(strona, nazwa); await w.locator('[data-akcja="more"]').click(); return w.locator('[role="menuitem"][data-akcja="upd-hold"]'); };
 const oknoAkcji = (strona) => strona.locator("#okno-akcji");
 async function potwierdzWOknie(strona) {
   const okno = oknoAkcji(strona);
@@ -314,18 +315,18 @@ async function potwierdzWOknie(strona) {
 async function scenariuszWstrzymaniaPakietow(przegladarka) {
   await przygotuj({}, stanZWstrzymaniem());
   const { kontekst, strona, bledy } = await otworz(przegladarka, trasaAktualizacji);
-  await strona.locator("#tabela-aktualizacje").waitFor({ timeout: 8000 });
-  const tabela = (await strona.locator("#tabela-aktualizacje").innerText()).replace(/\s+/g, " ");
+  await strona.locator('[data-table="aktualizacje-danaco-nexus"]').waitFor({ timeout: 8000 });
+  const tabela = (await strona.locator('[data-table="aktualizacje-danaco-nexus"]').innerText()).replace(/\s+/g, " ");
   wynik("wstrzymanie: pakiet wstrzymany ręcznie ma osobną plakietkę, a nie „Wstrzymana” od Ubuntu", /zfs-dkms.*Wstrzymana ręcznie/.test(tabela) && /openssh-server.*Wstrzymana(?! ręcznie)/.test(tabela), tabela.slice(-300));
-  wynik("wstrzymanie: przycisk „Wstrzymaj” przy zwykłych pakietach, „Zdejmij wstrzymanie” przy ręcznie wstrzymanym, brak przy nowych",
-    (await wierszPakietu(strona, "librsvg2-2").getByRole("button", { name: /^Wstrzymaj pakietu librsvg2-2/ }).count()) === 1
-    && (await wierszPakietu(strona, "zfs-dkms").getByRole("button", { name: /^Zdejmij wstrzymanie pakietu zfs-dkms/ }).count()) === 1
-    && (await wierszPakietu(strona, "linux-headers-7.0.0-38").getByRole("button").count()) === 0);
+  const etykietaMenu = async (nazwa) => (await wierszPakietu(strona, nazwa).locator('[role="menuitem"][data-akcja="upd-hold"]').allTextContents()).map((t) => t.trim());
+  wynik("wstrzymanie: pozycja „Wstrzymaj” w menu zwykłych pakietów, „Zdejmij wstrzymanie” przy ręcznie wstrzymanym, brak przy nowych",
+    JSON.stringify(await etykietaMenu("librsvg2-2")) === JSON.stringify(["Wstrzymaj"]) && JSON.stringify(await etykietaMenu("zfs-dkms")) === JSON.stringify(["Zdejmij wstrzymanie"])
+    && (await wierszPakietu(strona, "linux-headers-7.0.0-38").locator('[data-akcja="more"]').count()) === 0);
   const blok = blokWstrzymanych(strona);
   const listaWstrzymanych = (await blok.locator("li").allTextContents()).map((x) => x.replace(/\s+/g, " "));
   wynik("wstrzymanie: blok pakietów wstrzymanych ręcznie wymienia je wszystkie z przyciskiem zdjęcia", listaWstrzymanych.length === 2 && listaWstrzymanych.every((x) => /Zdejmij wstrzymanie/.test(x)) && /nginx/.test(listaWstrzymanych[0]), listaWstrzymanych.join(" | "));
 
-  await wierszPakietu(strona, "librsvg2-2").getByRole("button", { name: /^Wstrzymaj pakietu/ }).click();
+  await (await przyciskWstrzymaniaPakietu(strona, "librsvg2-2")).click();
   const opisOkna = await potwierdzWOknie(strona);
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("wstrzymanie: okno potwierdzenia, a do usługi trafia akcja i nazwa pakietu", przygotowanie.akcja === "wstrzymaj-pakiet" && przygotowanie.cel.pakiet === "librsvg2-2" && przygotowanie.serwer === "danaco-nexus" && (await licznik()).wykonaj === 1 && /Ryzyko/i.test(opisOkna), JSON.stringify(przygotowanie));
@@ -360,15 +361,15 @@ async function scenariuszBlokadyWstrzymania(przegladarka) {
   const zadanie = { stan: "trwa", rodzaj: "wszystkie", start: new Date(Date.now() - 90000).toISOString().replace(/\.\d+Z$/, "Z"), koniec: null, przyczyna: null, wiersze: ["Pobieranie: libsoup-3.0-0"] };
   await przygotuj({}, stanZWstrzymaniem((a) => { a.zadanie = zadanie; }));
   const { kontekst, strona, bledy } = await otworz(przegladarka, trasaAktualizacji);
-  await strona.locator("#tabela-aktualizacje").waitFor({ timeout: 8000 });
-  const przyciski = [wierszPakietu(strona, "librsvg2-2").getByRole("button", { name: /^Wstrzymaj pakietu/ }), blokWstrzymanych(strona).getByRole("button", { name: /^Zdejmij wstrzymanie pakietu nginx/ })];
+  await strona.locator('[data-table="aktualizacje-danaco-nexus"]').waitFor({ timeout: 8000 });
+  const przyciski = [await przyciskWstrzymaniaPakietu(strona, "librsvg2-2"), blokWstrzymanych(strona).getByRole("button", { name: /^Zdejmij wstrzymanie pakietu nginx/ })];
   for (const przycisk of przyciski) await przycisk.click({ force: true });
   await pauza(300);
   wynik("wstrzymanie: w trakcie instalacji przyciski są zablokowane z powodem i nie otwierają okna", (await przyciski[0].getAttribute("aria-disabled")) === "true" && (await licznik()).przygotuj === 0
     && /Trwa instalacja aktualizacji/.test(await strona.locator("#powiadomienia").innerText()));
   await stub("/_stan", stanZWstrzymaniem((a) => { a.apt = { zajety: true, proces: "apt" }; }));
   await strona.click("#przycisk-odswiez");
-  await strona.waitForFunction(() => document.querySelector("#blok-wstrzymane-pakiety") !== null, null, { timeout: 8000 });
+  await strona.waitForFunction(() => document.querySelector('[data-section="wstrzymane-pakiety"]') !== null, null, { timeout: 8000 });
   await pauza(300);
   await przyciski[1].click({ force: true });
   await pauza(300);
@@ -377,7 +378,7 @@ async function scenariuszBlokadyWstrzymania(przegladarka) {
   await stub("/_stan", stanZWstrzymaniem());
   await strona.click("#przycisk-odswiez");
   await pauza(500);
-  await przyciski[0].click();
+  await (await przyciskWstrzymaniaPakietu(strona, "librsvg2-2")).click();
   await oknoAkcji(strona).locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   wynik("wstrzymanie: odmowa usługi jest pokazana w oknie z jej komunikatem", /Komunikat usługi dla kodu cel-niedozwolony/.test(await oknoAkcji(strona).innerText()));
   await oknoAkcji(strona).locator("#okno-zamknij-koncowe").click();
@@ -388,9 +389,9 @@ async function scenariuszBlokadyWstrzymania(przegladarka) {
 async function scenariuszHistoriiInstalacji(przegladarka) {
   await przygotuj({}, stanZWstrzymaniem());
   const { kontekst, strona, bledy } = await otworz(przegladarka, trasaAktualizacji);
-  await strona.locator("#tabela-aktualizacje").waitFor({ timeout: 8000 });
+  await strona.locator('[data-table="aktualizacje-danaco-nexus"]').waitFor({ timeout: 8000 });
   const blok = blokHistorii(strona);
-  const wiersze = blok.locator("tbody tr");
+  const wiersze = blok.locator("tbody tr[data-row]");
   wynik("historia: na początku tylko przycisk, bez pobierania", (await blok.getByRole("button", { name: "Pokaż historię instalacji" }).count()) === 1 && ((await licznik()).odczytyUtrzymania || []).length === 0);
   await blok.getByRole("button", { name: "Pokaż historię instalacji" }).click();
   await czekajNaTekst(strona, /Pokazano 25 z 70 wpisów\./);
@@ -405,7 +406,7 @@ async function scenariuszHistoriiInstalacji(przegladarka) {
   await czekajNaTekst(strona, /Pokazano 70 z 70 wpisów\./);
   const strony = (await licznik()).odczytyUtrzymania.filter((x) => x.odczyt === "aktualizacje-historia").map((x) => x.parametry.przesuniecie);
   wynik("historia: trzy strony po 25 wpisów, potem brak przycisku „Pokaż starsze wpisy”", JSON.stringify(strony) === "[0,25,50]" && (await wiersze.count()) === 70 && (await blok.getByRole("button", { name: "Pokaż starsze wpisy" }).count()) === 0, JSON.stringify(strony));
-  wynik("historia: wpis z błędem dpkg ma plakietkę błędu", (await blok.locator("tbody tr", { hasText: "Błąd" }).count()) >= 1);
+  wynik("historia: wpis z błędem dpkg ma plakietkę błędu", (await blok.locator("tbody tr[data-row]", { hasText: "Błąd" }).count()) >= 1);
 
   await blok.getByLabel("Szukaj pakietu").fill("MKV");
   await blok.getByRole("button", { name: "Szukaj", exact: true }).click();
@@ -428,33 +429,35 @@ async function scenariuszStanowHistorii(przegladarka) {
   await przygotuj({ historia_apt: "blad" }, stanZWstrzymaniem());
   let otwarte = await otworz(przegladarka, trasaAktualizacji);
   let blok = blokHistorii(otwarte.strona);
-  await otwarte.strona.locator("#tabela-aktualizacje").waitFor({ timeout: 8000 });
+  await otwarte.strona.locator('[data-table="aktualizacje-danaco-nexus"]').waitFor({ timeout: 8000 });
   await blok.getByRole("button", { name: "Pokaż historię instalacji" }).click();
   await czekajNaTekst(otwarte.strona, /Brak połączenia SSH z serwerem danaco-nexus\./);
   wynik("historia: błąd odczytu ma komunikat i ponowienie", (await blok.getByRole("button", { name: "Spróbuj ponownie" }).count()) === 1);
   await stub("/_ustaw", { historia_apt: "pusta" });
   await blok.getByRole("button", { name: "Spróbuj ponownie" }).click();
   await czekajNaTekst(otwarte.strona, /Dziennik apt nie ma jeszcze żadnych wpisów\./);
-  wynik("historia: pusty dziennik pokazuje stan pusty", (await blok.locator("tbody tr").count()) === 0);
+  wynik("historia: pusty dziennik pokazuje stan pusty", (await blok.locator("tbody tr[data-row]").count()) === 0);
   wynik("historia: brak błędów skryptu", otwarte.bledy.length === 0, JSON.stringify(otwarte.bledy));
   await otwarte.kontekst.close();
 
   await przygotuj({}, stanZWstrzymaniem((a) => { a.wstrzymane_recznie = []; }));
   otwarte = await otworz(przegladarka, trasaAktualizacji);
-  await otwarte.strona.locator("#tabela-aktualizacje").waitFor({ timeout: 8000 });
+  await otwarte.strona.locator('[data-table="aktualizacje-danaco-nexus"]').waitFor({ timeout: 8000 });
+  await otwarte.strona.locator('[data-section="wstrzymane-pakiety"] [data-akcja="section-toggle"]').first().click();
+  await pauza(200);
   wynik("wstrzymanie: brak pakietów wstrzymanych ręcznie to stan pusty z formularzem", /Żaden pakiet nie jest wstrzymany ręcznie\./.test(await tekstWidoku(otwarte.strona)) && (await blokWstrzymanych(otwarte.strona).getByLabel("Wstrzymaj kolejny pakiet").count()) === 1);
   await otwarte.kontekst.close();
 
   await przygotuj({}, stanZWstrzymaniem((a) => { a.wstrzymane_odczytane = false; a.wstrzymane_recznie = []; }));
   otwarte = await otworz(przegladarka, trasaAktualizacji);
-  await otwarte.strona.locator("#tabela-aktualizacje").waitFor({ timeout: 8000 });
+  await otwarte.strona.locator('[data-table="aktualizacje-danaco-nexus"]').waitFor({ timeout: 8000 });
   const tekst = await tekstWidoku(otwarte.strona);
   wynik("wstrzymanie: nieodczytana lista ostrzega i nie mówi, że nic nie jest wstrzymane", /Nie udało się odczytać listy pakietów wstrzymanych ręcznie/.test(tekst) && !/Żaden pakiet nie jest wstrzymany ręcznie/.test(tekst));
   await otwarte.kontekst.close();
 
   await przygotuj({}, stanZWstrzymaniem((a) => { delete a.wstrzymane_recznie; delete a.wstrzymane_odczytane; }));
   otwarte = await otworz(przegladarka, trasaAktualizacji);
-  await otwarte.strona.locator("#tabela-aktualizacje").waitFor({ timeout: 8000 });
+  await otwarte.strona.locator('[data-table="aktualizacje-danaco-nexus"]').waitFor({ timeout: 8000 });
   wynik("wstrzymanie: stan starszej wersji bez listy nie pokazuje bloku i nie psuje strony", (await blokWstrzymanych(otwarte.strona).count()) === 0 && otwarte.bledy.length === 0, JSON.stringify(otwarte.bledy));
   await otwarte.kontekst.close();
 }
@@ -462,7 +465,7 @@ async function scenariuszStanowHistorii(przegladarka) {
 async function scenariuszAktualizacjiWTelefonie(przegladarka) {
   await przygotuj({}, stanZWstrzymaniem());
   const { kontekst, strona, bledy } = await otworz(przegladarka, trasaAktualizacji, 400);
-  await strona.locator("#tabela-aktualizacje").waitFor({ timeout: 8000 });
+  await strona.locator('[data-table="aktualizacje-danaco-nexus"]').waitFor({ timeout: 8000 });
   const blok = blokHistorii(strona);
   await blok.getByRole("button", { name: "Pokaż historię instalacji" }).click();
   await czekajNaTekst(strona, /Pokazano 25 z 70 wpisów\./);

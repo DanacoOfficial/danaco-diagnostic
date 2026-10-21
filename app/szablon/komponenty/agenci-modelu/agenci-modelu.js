@@ -1,12 +1,17 @@
 import { dataGodzina, ilosc, liczba, procent, tablica, tekstLub, wiek } from "../../wspolne/formatowanie.js";
 import { h } from "../../wspolne/drzewo-dom.js";
-import { drugaLinia, tabela } from "../tabela/tabela.js";
 import { OPISY } from "../../wspolne/opisy.js";
+import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { plakietka } from "../plakietka/plakietka.js";
-import { blok } from "../blok/blok.js";
-import { ODCZYT_AGENTOW, daneAgentow } from "./agenci-modelu-ladowanie.js";
+import { section } from "../section/section.js";
+import { factList } from "../fact-list/fact-list.js";
+import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
+import { dataTable } from "../data-table/data-table.js";
+import { daneAgentow } from "./agenci-modelu-ladowanie.js";
+import { areaListEntryResource, areaExpand, areaKey, areaList, areaOptions, areaRank, areaSection, areaStateOptions, areaSummary, areaToken } from "../uslugi/area-list.js";
 
-/* ---------- Agenci i konta modelu (P5.c, nadzór): podagenci w tle, konta modelu, sesje miejsc i zakresy systemd (przedrostek klas „agenci-modelu-”) ---------- */
+/* ---------- Agenci i konta modelu (P5.c, nadzór; etap C3a): podagenci w tle (lista z filtrami, problemy najpierw), konta modelu, sesje miejsc i zakresy systemd, historia uruchomień.
+   Widok tylko do odczytu, więc bez zaznaczania i działań. Przedrostek klas „agenci-modelu-”. ---------- */
 const MAKS_HISTORII_NA_EKRANIE = 60;
 
 const STANY_AGENTA = {
@@ -58,120 +63,130 @@ function krotkaSesja(s) {
   return typeof s === "string" ? s.slice(0, 8) : "—";
 }
 
-function wierszeAgentow(agenci) {
-  return agenci.map((a) => {
-    const stan = STANY_AGENTA[a.stan_widoczny] || { poziom: "neutralna", tekst: tekstLub(a.stan_widoczny, "Nieznany") };
-    const z = a.zuzycie || null;
-    return {
-      klucz: String(a.sesja) + "|" + String(a.nr), klasa: a.stan_widoczny === "bez-procesu" ? "tabela-problem" : null,
-      komorki: {
-        agent: { tresc: [h("span", { klasa: "tabela-nazwa-wiersza" }, tekstLub(a.typ, "podagent") + " #" + tekstLub(a.nr, "?")),
-          drugaLinia(tekstLub(a.opis, ""), false, "Zlecenie podagenta w skrócie."),
-          drugaLinia("sesja " + krotkaSesja(a.sesja) + " · " + tekstLub(a.miejsce, "bez miejsca"), true, "Sesja zlecająca i miejsce Code CLI.")] },
-        stan: { tresc: [plakietka(stan.poziom, stan.tekst, stan.opis),
-          a.zatrzymanie_zlecone ? drugaLinia("zatrzymanie zlecone", false, "W katalogu podagenta jest znacznik zatrzymania.") : null,
-          a.blad ? drugaLinia(String(a.blad), false, "Błąd zapisany w stanie podagenta.") : null] },
-        konta: { tresc: [h("span", { klasa: "mono" }, tekstLub(a.konto_systemowe, "—")), drugaLinia(tekstLub(a.konto_modelu, "konto modelu nieznane"), true, "Konto modelu podagenta.")] },
-        model: tekstLub(a.model, "—"),
-        czas: { tresc: [a.start ? dataGodzina(a.start) : "—", drugaLinia(tekstLub(wiek(a.czas_s), ""), false, a.koniec ? "Czas pracy do zakończenia." : "Czas od startu.")] },
-        zuzycie: z ? { tresc: [ilosc(z.tury || 0, "tura", "tury", "tur"), drugaLinia("wyjście " + tokeny(z.wyjscie) + " · cache " + tokeny(z.cache_odczyt) + (z.koszt_usd ? " · $" + liczba(z.koszt_usd, 2) : ""), true, OPISY.kolumny.agenci.zuzycie)] } : "—",
-      },
-    };
+function agtRow(a) {
+  const state = STANY_AGENTA[a.stan_widoczny] || { poziom: "neutralna", tekst: tekstLub(a.stan_widoczny, "Nieznany") };
+  return { id: areaToken(String(a.sesja) + "-" + String(a.nr)), name: tekstLub(a.typ, "podagent") + " #" + tekstLub(a.nr, "?"), a, state, level: state.poziom, rank: areaRank(state.poziom) };
+}
+
+function agtName(row) {
+  const a = row.a;
+  return [h("span", { klasa: "tabela-nazwa-wiersza" }, row.name), a.opis ? h("span", { klasa: "tabela-druga-linia", opis: "Zlecenie podagenta w skrócie." }, a.opis) : null,
+    h("span", { klasa: "tabela-druga-linia mono tabela-mono", opis: "Sesja zlecająca i miejsce Code CLI." }, "sesja " + krotkaSesja(a.sesja) + " · " + tekstLub(a.miejsce, "bez miejsca"))];
+}
+
+function agtDetails(row) {
+  const a = row.a;
+  const z = a.zuzycie || null;
+  return [factList({
+    key: "agent-" + row.id, label: "Szczegóły podagenta " + row.name,
+    items: [
+      { id: "stan", label: "Stan", value: row.state.tekst, state: { level: row.level, text: row.state.tekst }, hint: row.state.opis || null },
+      { id: "zlecenie", label: "Zlecenie", value: a.opis },
+      { id: "sesja", label: "Sesja zlecająca", value: a.sesja, mono: true, copy: true },
+      { id: "miejsce", label: "Miejsce Code CLI", value: a.miejsce },
+      { id: "kontosys", label: "Konto systemowe", value: a.konto_systemowe, mono: true },
+      { id: "kontomod", label: "Konto modelu", value: a.konto_modelu, mono: true },
+      { id: "model", label: "Model", value: a.model },
+      { id: "start", label: "Start", value: a.start ? dataGodzina(a.start) : null, hint: a.czas_s !== undefined ? tekstLub(wiek(a.czas_s), "") : null },
+      { id: "zuzycie", label: "Zużycie", value: z ? ilosc(z.tury || 0, "tura", "tury", "tur") + " · wyjście " + tokeny(z.wyjscie) + " · cache " + tokeny(z.cache_odczyt) + (z.koszt_usd ? " · $" + liczba(z.koszt_usd, 2) : "") : null, hint: OPISY.kolumny.agenci.zuzycie },
+      { id: "blad", label: "Błąd", value: a.blad ? String(a.blad) : null },
+    ],
+  })];
+}
+
+function agtAgents(ctx, agents, resource) {
+  const key = areaKey(ctx, "agenci");
+  const rows = agents.map(agtRow);
+  const columns = [
+    { id: "agent", label: "Agent", priority: 1, sortable: true, main: true, value: (r) => r.name, render: agtName },
+    { id: "stan", label: "Stan", priority: 1, sortable: true, value: (r) => r.rank, render: (r) => [plakietka(r.state.poziom, r.state.tekst, r.state.opis), r.a.zatrzymanie_zlecone ? h("span", { klasa: "tabela-druga-linia", opis: "W katalogu podagenta jest znacznik zatrzymania." }, "zatrzymanie zlecone") : null, r.a.blad ? h("span", { klasa: "tabela-druga-linia", opis: "Błąd zapisany w stanie podagenta." }, String(r.a.blad)) : null] },
+    { id: "konta", label: "Konta", priority: 2, sortable: true, value: (r) => r.a.konto_modelu || "", render: (r) => [h("span", { klasa: "mono" }, tekstLub(r.a.konto_systemowe, "—")), h("span", { klasa: "tabela-druga-linia mono tabela-mono", opis: "Konto modelu podagenta." }, tekstLub(r.a.konto_modelu, "konto modelu nieznane"))] },
+    { id: "czas", label: "Czas", priority: 2, sortable: true, value: (r) => r.a.start, render: (r) => [r.a.start ? dataGodzina(r.a.start) : "—", h("span", { klasa: "tabela-druga-linia", opis: r.a.koniec ? "Czas pracy do zakończenia." : "Czas od startu." }, tekstLub(wiek(r.a.czas_s), ""))] },
+    { id: "model", label: "Model", priority: 3, sortable: true, value: (r) => r.a.model || "", render: (r) => tekstLub(r.a.model, "—") },
+  ];
+  const dimensions = [
+    { id: "stan", label: "Stan", value: (r) => areaToken(r.state.tekst), options: areaStateOptions(rows, (r) => r.level, (r) => r.state.tekst) },
+    { id: "model", label: "Model", value: (r) => areaToken(r.a.model || "brak"), options: areaOptions(rows, (r) => r.a.model || "brak", (v) => (v === "brak" ? "Bez modelu" : v)) },
+  ];
+  const list = () => areaList({
+    key, ctx, items: rows, label: "Podagenci w tle", defaultSort: "stan", columns, dimensions, emptyText: "Na tym serwerze nie ma podagentów z ostatnich dni.", step: 20, select: false,
+    text: (r) => r.name + " " + (r.a.opis || "") + " " + (r.a.miejsce || "") + " " + (r.a.konto_modelu || "") + " " + (r.a.model || ""), rowLabel: (r) => r.name, expand: areaExpand("szczegóły podagenta", agtDetails, 240),
   });
+  return areaSection({ key: "agenci-lista", title: "Agenci w tle", actions: linkStrzalka("Wszystkie sesje", "#/sesje?karta=podagenci", "agenci|sesje"), subtitle: ilosc(agents.length, "podagent", "podagentów", "podagentów") + " z ostatnich 14 dni; najpierw ci bez procesu." }, resource, { what: "listę podagentów", emptyWhat: "podagentów", height: 240 }, list);
 }
 
-function wierszeKontModelu(konta, pracujace) {
-  return konta.map((k) => ({
-    klucz: k.nazwa, klasa: k.w_rejestrze ? null : "tabela-problem",
-    komorki: {
-      konto: { tresc: [h("span", { klasa: "mono tabela-nazwa-wiersza" }, k.nazwa), drugaLinia(k.w_rejestrze ? "w rejestrze od " + dataGodzina(k.zmieniono) : "brak pliku w rejestrze", true)] },
-      stan: plakietka(POZIOMY_KONT[k.state] || "neutralna", tekstLub(k.stan_opis, "—")),
-      okno5h: { tresc: [tekstLub(procent(Number.isFinite(k.util_5h) ? k.util_5h * 100 : NaN, 0), "—"), Number.isFinite(k.reset_5h) ? drugaLinia("odnowienie " + dataGodzina(new Date(k.reset_5h * 1000).toISOString()), true) : null] },
-      okno7d: { tresc: [tekstLub(procent(Number.isFinite(k.util_7d) ? k.util_7d * 100 : NaN, 0), "—"), Number.isFinite(k.reset_7d) ? drugaLinia("odnowienie " + dataGodzina(new Date(k.reset_7d * 1000).toISOString()), true) : null] },
-      pracuja: String(pracujace[k.nazwa] || 0),
-    },
-  }));
+function agtModelAccounts(ctx, km, working) {
+  const rows = tablica(km.konta).map((k) => ({ id: areaToken(k.nazwa), name: k.nazwa, k, level: POZIOMY_KONT[k.state] || "neutralna", rank: areaRank(POZIOMY_KONT[k.state] || "neutralna") }));
+  const when = (t) => (Number.isFinite(t) ? "odnowienie " + dataGodzina(new Date(t * 1000).toISOString()) : null);
+  return section({ key: "agenci-konta-modelu", title: "Zapas kont modelu", subtitle: km.zmierzono ? "Pomiar " + dataGodzina(new Date(km.zmierzono * 1000).toISOString()) + (km.nieaktualny ? " (nieaktualny)" : "") + "." : "Brak pomiaru zapasu.", collapsible: true, collapsed: rows.length === 0 },
+    dataTable({
+      key: areaKey(ctx, "agenci-konta"), label: "Konta modelu serwera", rows, rowLabel: (r) => r.name, defaultSort: "kstan", emptyText: km.rejestr_dostepny === false ? "Rejestr kont modelu jest niedostępny dla usługi." : "Brak kont modelu.",
+      columns: [
+        { id: "kkonto", label: "Konto", priority: 1, main: true, sortable: true, value: (r) => r.name, render: (r) => [h("span", { klasa: "mono tabela-nazwa-wiersza" }, r.name), h("span", { klasa: "tabela-druga-linia mono tabela-mono" }, r.k.w_rejestrze ? "w rejestrze od " + dataGodzina(r.k.zmieniono) : "brak pliku w rejestrze")] },
+        { id: "kstan", label: "Stan", priority: 1, sortable: true, value: (r) => r.rank, render: (r) => plakietka(r.level, tekstLub(r.k.stan_opis, "—")) },
+        { id: "k5h", label: "5 godzin", priority: 2, sortable: true, numeric: true, value: (r) => r.k.util_5h, render: (r) => [tekstLub(procent(Number.isFinite(r.k.util_5h) ? r.k.util_5h * 100 : NaN, 0), "—"), when(r.k.reset_5h) ? h("span", { klasa: "tabela-druga-linia mono tabela-mono" }, when(r.k.reset_5h)) : null] },
+        { id: "k7d", label: "7 dni", priority: 2, sortable: true, numeric: true, value: (r) => r.k.util_7d, render: (r) => [tekstLub(procent(Number.isFinite(r.k.util_7d) ? r.k.util_7d * 100 : NaN, 0), "—"), when(r.k.reset_7d) ? h("span", { klasa: "tabela-druga-linia mono tabela-mono" }, when(r.k.reset_7d)) : null] },
+        { id: "kpracuja", label: "Pracuje", priority: 1, sortable: true, numeric: true, value: (r) => working[r.k.nazwa] || 0, render: (r) => String(working[r.k.nazwa] || 0) },
+      ],
+    }));
 }
 
-function odblokowanie(z) {
-  if (z.zawsze_odblokowane) return plakietka("info", "Zawsze odblokowana");
-  if (z.odblokowana_do) return plakietka("ok", "Do " + dataGodzina(typeof z.odblokowana_do === "number" ? new Date(z.odblokowana_do * 1000).toISOString() : z.odblokowana_do));
-  return plakietka("neutralna", "Zablokowana");
+function agtMarkers(ctx, d) {
+  const lock = (z) => (z.zawsze_odblokowane ? plakietka("info", "Zawsze odblokowana") : (z.odblokowana_do ? plakietka("ok", "Do " + dataGodzina(typeof z.odblokowana_do === "number" ? new Date(z.odblokowana_do * 1000).toISOString() : z.odblokowana_do)) : plakietka("neutralna", "Zablokowana")));
+  const rows = tablica(d.znaczniki).map((z) => ({ id: areaToken(z.zakres), name: tekstLub(z.zakres, "—"), z }));
+  return section({ key: "agenci-znaczniki", title: "Znaczniki sesji i zakresy systemd", collapsible: true, collapsed: rows.length === 0 },
+    dataTable({
+      key: areaKey(ctx, "agenci-znaczniki"), label: "Znaczniki sesji miejsc", rows, rowLabel: (r) => r.name, emptyText: "Brak znaczników sesji w /run/danaco-sessions.",
+      columns: [
+        { id: "zzakres", label: "Zakres", priority: 1, main: true, sortable: true, value: (r) => r.name, render: (r) => [h("span", { klasa: "mono tabela-nazwa-wiersza" }, r.name), r.z.czas ? h("span", { klasa: "tabela-druga-linia mono tabela-mono" }, "od " + dataGodzina(r.z.czas)) : null] },
+        { id: "zkonto", label: "Konto i miejsce", priority: 1, sortable: true, value: (r) => r.z.konto || "", render: (r) => [h("span", { klasa: "mono" }, tekstLub(r.z.konto, "—")), h("span", { klasa: "tabela-druga-linia mono tabela-mono" }, tekstLub(r.z.miejsce, ""))] },
+        { id: "zpochodzenie", label: "Pochodzenie", priority: 2, sortable: true, value: (r) => r.z.pochodzenie || "", render: (r) => (r.z.pochodzenie === "panel" ? "usługa panelu" : r.z.pochodzenie === "root" ? "root" : "konto sesji") },
+        { id: "zodblokowanie", label: "Odblokowanie", priority: 1, value: (r) => (r.z.zawsze_odblokowane ? 2 : (r.z.odblokowana_do ? 1 : 0)), render: (r) => lock(r.z) },
+        { id: "zproces", label: "Proces", priority: 2, sortable: true, value: (r) => (r.z.proces_dziala ? 1 : 0), render: (r) => (r.z.proces_dziala ? plakietka("ok", "Działa") : plakietka("neutralna", "Nie działa")) },
+      ],
+    }),
+    (d.systemd || {}).dostepne === false ? h("p", { klasa: "przyciszone", klucz: "agenci|systemd" }, "Zakresy systemd niedostępne: " + tekstLub(d.systemd.powod, "brak odpowiedzi")) : null);
 }
 
-function wierszeZnacznikow(znaczniki) {
-  return znaczniki.map((z) => ({
-    klucz: String(z.zakres),
-    komorki: {
-      zakres: { tresc: [h("span", { klasa: "mono tabela-nazwa-wiersza" }, tekstLub(z.zakres, "—")), drugaLinia(z.czas ? "od " + dataGodzina(z.czas) : "", true)] },
-      konto: { tresc: [h("span", { klasa: "mono" }, tekstLub(z.konto, "—")), drugaLinia(tekstLub(z.miejsce, ""), true)] },
-      pochodzenie: z.pochodzenie === "panel" ? "usługa panelu" : z.pochodzenie === "root" ? "root" : "konto sesji",
-      odblokowanie: odblokowanie(z),
-      proces: z.proces_dziala ? plakietka("ok", "Działa") : plakietka("neutralna", "Nie działa"),
-    },
-  }));
-}
-
-function wierszeHistorii(historia) {
-  return historia.slice(0, MAKS_HISTORII_NA_EKRANIE).map((w, i) => ({
-    klucz: String(w.czas) + "|" + String(w.sesja) + "|" + String(w.nr) + "|" + i,
-    komorki: {
-      czas: w.czas ? dataGodzina(w.czas) : "—",
-      agent: { tresc: [tekstLub(w.typ, "podagent") + " #" + tekstLub(w.nr, "?"), drugaLinia("sesja " + krotkaSesja(w.sesja) + " · " + tekstLub(w.konto_systemowe, ""), true)] },
-      konto: tekstLub(w.konto_modelu, "—"),
-      wynik: { tresc: [w.kod === 0 ? plakietka("ok", "Kod 0") : Number.isFinite(w.kod) ? plakietka("uwaga", "Kod " + w.kod) : plakietka("neutralna", "W toku"),
-        w.wznowienie ? drugaLinia("wznowienie", false) : null] },
-    },
-  }));
+function agtHistory(ctx, history) {
+  const rows = history.slice(0, MAKS_HISTORII_NA_EKRANIE).map((w, i) => ({ id: "h" + i, name: String(w.czas), w }));
+  return section({ key: "agenci-historia", title: "Uruchomienia i wznowienia", subtitle: "Ostatnie " + rows.length + " wpisów dziennika uruchomień.", collapsible: true, collapsed: true },
+    dataTable({
+      key: areaKey(ctx, "agenci-historia"), label: "Historia uruchomień podagentów", rows, rowLabel: (r) => r.name, emptyText: "Dziennik uruchomień jest pusty.",
+      columns: [
+        { id: "hczas", label: "Czas", priority: 1, main: true, value: (r) => r.w.czas, render: (r) => (r.w.czas ? dataGodzina(r.w.czas) : "—") },
+        { id: "hagent", label: "Agent", priority: 1, value: (r) => r.w.typ, render: (r) => [tekstLub(r.w.typ, "podagent") + " #" + tekstLub(r.w.nr, "?"), h("span", { klasa: "tabela-druga-linia mono tabela-mono" }, "sesja " + krotkaSesja(r.w.sesja) + " · " + tekstLub(r.w.konto_systemowe, ""))] },
+        { id: "hkonto", label: "Konto modelu", priority: 2, value: (r) => r.w.konto_modelu, render: (r) => tekstLub(r.w.konto_modelu, "—") },
+        { id: "hwynik", label: "Wynik", priority: 1, value: (r) => r.w.kod, render: (r) => [r.w.kod === 0 ? plakietka("ok", "Kod 0") : Number.isFinite(r.w.kod) ? plakietka("uwaga", "Kod " + r.w.kod) : plakietka("neutralna", "W toku"), r.w.wznowienie ? h("span", { klasa: "tabela-druga-linia" }, "wznowienie") : null] },
+      ],
+    }));
 }
 
 export function trescAgenci(ctx) {
   const { w, wstep, d } = daneAgentow(ctx);
-  if (!d) return { statystyki: [], tresc: [wstep] };
-  const agenci = tablica(d.agenci);
+  const resource = areaListEntryResource(w, () => { w.pobrano = 0; odswiezWidok(); }, () => false);
+  if (!d) return { statystyki: [], tresc: [areaSection({ key: "agenci-lista", title: "Agenci w tle", subtitle: "Podagenci uruchomieni w tle przez sesje Danaco Official." }, resource, { what: "agentów i konta modelu", emptyWhat: "agentów", height: 240 }, () => null), ["offline", "idle"].includes(resource.state) ? wstep : null] };
+  const agents = tablica(d.agenci);
   const p = d.podsumowanie || {};
   const km = d.konta_modelu || {};
-  const konta = tablica(km.konta);
-  const zakresy = tablica((d.systemd || {}).zakresy);
-  const dostepne = konta.filter((k) => k.state === "ok").length;
+  const accounts = tablica(km.konta);
+  const scopes = tablica((d.systemd || {}).zakresy);
+  const available = accounts.filter((k) => k.state === "ok").length;
   return {
-    statystyki: [
-      { etykieta: "Pracują", wartosc: String(p.pracuje || 0), kontekst: "podagenci z procesem" },
-      { etykieta: "Bez procesu", wartosc: String(p.bez_procesu || 0), plakietka: p.bez_procesu ? plakietka("uwaga", "Sprawdź") : null },
-      { etykieta: "Konta modelu", wartosc: dostepne + " z " + konta.length, kontekst: "dostępne" + (km.nastepne ? " · następne " + km.nastepne : "") },
-      { etykieta: "Zakresy sesji", wartosc: String(zakresy.length), kontekst: "danaco-agent-*" },
-    ],
+    statystyki: [],
     tresc: [
       wstep,
-      blok({ klucz: "agenci-lista", kicker: "Podagenci", tytul: "Agenci w tle", link: { tekst: "Wszystkie sesje", adres: "#/sesje?karta=podagenci" }, podtytul: ilosc(agenci.length, "podagent", "podagentów", "podagentów") + " z ostatnich 14 dni, najnowsi najpierw; koszt łącznie $" + tekstLub(liczba(p.koszt_usd || 0, 2), "0") + "." },
-        tabela({
-          id: "tabela-agenci", rejestr: "agenci", etykieta: "Podagenci w tle",
-          kolumny: [
-            { id: "agent", naglowek: "Agent", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "konta", naglowek: "Konta", priorytet: 2 },
-            { id: "model", naglowek: "Model", priorytet: 3 }, { id: "czas", naglowek: "Czas", priorytet: 2 }, { id: "zuzycie", naglowek: "Zużycie", priorytet: 3 },
-          ],
-          wiersze: wierszeAgentow(agenci), pusty: "Na tym serwerze nie ma podagentów z ostatnich dni.",
-        })),
-      blok({ klucz: "agenci-konta-modelu", kicker: "Konta modelu", tytul: "Zapas kont modelu", podtytul: km.zmierzono ? "Pomiar " + dataGodzina(new Date(km.zmierzono * 1000).toISOString()) + (km.nieaktualny ? " (nieaktualny)" : "") + "." : "Brak pomiaru zapasu." },
-        tabela({
-          id: "tabela-konta-modelu", rejestr: "kontaModelu", etykieta: "Konta modelu serwera",
-          kolumny: [{ id: "konto", naglowek: "Konto", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "okno5h", naglowek: "5 godzin" }, { id: "okno7d", naglowek: "7 dni" }, { id: "pracuja", naglowek: "Pracuje", liczba: true }],
-          wiersze: wierszeKontModelu(konta, p.pracuja_na_kontach_modelu || {}), pusty: km.rejestr_dostepny === false ? "Rejestr kont modelu jest niedostępny dla usługi." : "Brak kont modelu.",
-        })),
-      blok({ klucz: "agenci-znaczniki", kicker: "Sesje miejsc", tytul: "Znaczniki sesji i zakresy systemd" },
-        tabela({
-          id: "tabela-znaczniki-sesji", rejestr: "znacznikiSesji", etykieta: "Znaczniki sesji miejsc",
-          kolumny: [{ id: "zakres", naglowek: "Zakres", glowna: true }, { id: "konto", naglowek: "Konto i miejsce" }, { id: "pochodzenie", naglowek: "Pochodzenie", priorytet: 2 },
-            { id: "odblokowanie", naglowek: "Odblokowanie" }, { id: "proces", naglowek: "Proces", priorytet: 2 }],
-          wiersze: wierszeZnacznikow(tablica(d.znaczniki)), pusty: "Brak znaczników sesji w /run/danaco-sessions.",
-        }),
-        (d.systemd || {}).dostepne === false ? h("p", { klasa: "przyciszone", klucz: "agenci|systemd" }, "Zakresy systemd niedostępne: " + tekstLub(d.systemd.powod, "brak odpowiedzi")) : null),
-      blok({ klucz: "agenci-historia", kicker: "Historia", tytul: "Uruchomienia i wznowienia" },
-        tabela({
-          id: "tabela-historia-agentow", rejestr: "historiaAgentow", etykieta: "Historia uruchomień podagentów",
-          kolumny: [{ id: "czas", naglowek: "Czas", glowna: true }, { id: "agent", naglowek: "Agent" }, { id: "konto", naglowek: "Konto modelu", priorytet: 2 }, { id: "wynik", naglowek: "Wynik" }],
-          wiersze: wierszeHistorii(tablica(d.historia)), pusty: "Dziennik uruchomień jest pusty.",
-        })),
+      areaSummary("agenci", [
+        { id: "pracuja", label: "Pracują", value: p.pracuje || 0, hint: "podagenci z procesem" },
+        { id: "bezprocesu", label: "Bez procesu", value: p.bez_procesu || 0, state: p.bez_procesu ? { level: "krytyczne", text: "Sprawdź" } : { level: "ok", text: "Brak" } },
+        { id: "konta", label: "Konta modelu", value: available + " z " + accounts.length, hint: "dostępne" + (km.nastepne ? " · następne " + km.nastepne : "") },
+        { id: "zakresy", label: "Zakresy sesji", value: scopes.length, hint: "danaco-agent-*" },
+        { id: "koszt", label: "Koszt łącznie", value: "$" + tekstLub(liczba(p.koszt_usd || 0, 2), "0") },
+      ], "Stan agentów", [(p.pracuje || 0) + " pracuje", p.bez_procesu ? p.bez_procesu + " bez procesu" : null, "konta " + available + " z " + accounts.length].filter(Boolean).join(" · ")),
+      agtAgents(ctx, agents, resource),
+      agtModelAccounts(ctx, km, p.pracuja_na_kontach_modelu || {}),
+      agtMarkers(ctx, d),
+      agtHistory(ctx, tablica(d.historia)),
       w.pobrano ? h("p", { klasa: "przyciszone", klucz: "agenci|pobrano" }, "Pobrano " + dataGodzina(d.pobrano)) : null,
     ],
   };

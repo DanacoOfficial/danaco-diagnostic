@@ -13,6 +13,7 @@ Obszar „Procesor”: obciążenie, oczekiwanie i zdania oceny.
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
 | `procesor.js` | moduł ES komponentu | administrator | tak |
+| `cpu-view.js` | widok obszaru „Procesor” (pakiet „obszary”) | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.
