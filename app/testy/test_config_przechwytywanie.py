@@ -14,7 +14,7 @@ from unittest import mock
 from danaco_diagnostic import config_przechwytywanie as cp
 from danaco_diagnostic.config_uruchomienia import RejestrUruchomien
 
-from .podstawa import FalszywyProc, FalszywyZegar, PrzypadekZKatalogiem, ustawienia_probne
+from .podstawa import FalszywyProc, FalszywyZegar, PrzypadekZKatalogiem, czekaj_az, ustawienia_probne
 
 DOBA = 86400.0
 
@@ -404,11 +404,8 @@ class TestPetli(PodstawaPrzechwytywania):
         self.przechwytywanie._fabryka_gniazda = fabryka
         self.przechwytywanie.uruchom()
         self.addCleanup(self.przechwytywanie.zatrzymaj)
-        for _ in range(200):
-            if warunek():
-                return
-            threading.Event().wait(0.02)
-        self.fail("przechwytywanie nie osiągnęło oczekiwanego stanu")
+        if not czekaj_az(warunek):
+            self.fail("przechwytywanie nie osiągnęło oczekiwanego stanu")
 
     def test_tryb_zdarzen_lapie_krotki_proces_i_zapisuje_statystyki(self) -> None:
         self.proc.dodaj_claude(400, self.exe, self.argv)

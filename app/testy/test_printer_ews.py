@@ -10,7 +10,7 @@ from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.printer_ews import EwsClient, PrinterAuthError, PrinterBusy, PrinterFormError, PrinterUnavailable
 
 from .mock_printer import ADMIN_PASSWORD, CSRF, PRINTER_HOST, EwsState, form_page, printer_settings_for, start_ews
-from .podstawa import PrzypadekZKatalogiem
+from .podstawa import LIMIT_AWARYJNY_S, PrzypadekZKatalogiem
 
 
 class PodstawaEws(PrzypadekZKatalogiem):
@@ -79,7 +79,8 @@ class TestLogowania(PodstawaEws):
             poczatek = time.monotonic()
             with self.assertRaises(PrinterUnavailable):
                 printer_ews.fetch_public_page(printer_settings_for(self.katalog, ews_port=milczacy.getsockname()[1], timeout_s=1.0))
-            self.assertLess(time.monotonic() - poczatek, 5)
+            # Limit klienta to 1 s; bez limitu zapytanie wisiałoby bez końca (zapas na opóźnienia przy obciążeniu).
+            self.assertLess(time.monotonic() - poczatek, LIMIT_AWARYJNY_S / 2)
 
     def test_strona_bez_logowania_wymaga_sesji(self) -> None:
         with self.assertRaises(PrinterAuthError):
@@ -97,19 +98,19 @@ class TestJednejSesji(PodstawaEws):
             with EwsClient(self.settings):
                 kolejnosc.append("pierwsza")
                 pierwsza_trwa.set()
-                koniec.wait(5)
+                koniec.wait(LIMIT_AWARYJNY_S)
             kolejnosc.append("pierwsza-koniec")
 
         watek = threading.Thread(target=pierwsza)
         watek.start()
-        self.assertTrue(pierwsza_trwa.wait(5))
+        self.assertTrue(pierwsza_trwa.wait(LIMIT_AWARYJNY_S))
         with self.assertRaises(PrinterBusy) as blad:
             EwsClient(self.settings, lock_timeout_s=0.1).__enter__()
         self.assertEqual(blad.exception.code, "printer_unavailable")
         koniec.set()
-        with EwsClient(self.settings, lock_timeout_s=5):
+        with EwsClient(self.settings, lock_timeout_s=LIMIT_AWARYJNY_S):
             kolejnosc.append("druga")
-        watek.join(5)
+        watek.join(LIMIT_AWARYJNY_S)
         self.assertEqual(kolejnosc, ["pierwsza", "pierwsza-koniec", "druga"])
         self.assertEqual(self.ews.state.login_posts, 2)
 

@@ -5,7 +5,7 @@ from unittest import mock
 
 from danaco_diagnostic import kosz
 
-from .podstawa import PrzypadekZKatalogiem
+from .podstawa import LIMIT_AWARYJNY_S, PrzypadekZKatalogiem
 
 
 def zajetosc(*sciezki: Path) -> int:
@@ -68,7 +68,7 @@ class TestKosza(PrzypadekZKatalogiem):
         pierwszy = kosz.zbierz(k)
         self.assertIsNone(pierwszy["rozmiar_b"])
         stan = k.pamiec("kosz", kosz.StanKosza)
-        stan.watek.join(10)
+        stan.watek.join(LIMIT_AWARYJNY_S)
         drugi = kosz.zbierz(k)
         self.assertEqual((drugi["rozmiar_b"], drugi["wpisy"]), (oczekiwany, 3))
         self.assertEqual(drugi["nastepne_czyszczenie"], "2026-10-04T00:00:00Z")
@@ -130,7 +130,7 @@ class TestKosza(PrzypadekZKatalogiem):
         oczekiwany = self.przygotuj()
         k = self.kontekst(wykonawca=lambda argv, czas_s: (0, "NextElapseUSecRealtime=@1791072000\n"))
         kosz.zbierz(k)
-        k.pamiec("kosz", kosz.StanKosza).watek.join(10)
+        k.pamiec("kosz", kosz.StanKosza).watek.join(LIMIT_AWARYJNY_S)
         self.assertEqual(kosz.zbierz(k)["wpisy"], 3)
         os.unlink(self.katalog / "kosz" / "etc" / "danaco" / "2026-10-02T21-07-24-1544421-55_ekran.xauth")
         # Okres pomiaru (900 s) jeszcze nie minął, więc bez odświeżenia po zmianie stan zostaje stary.
@@ -145,7 +145,7 @@ class TestKosza(PrzypadekZKatalogiem):
         k = self.kontekst(wykonawca=lambda argv, czas_s: (0, "NextElapseUSecRealtime=@1791072000\n"))
         kosz.zbierz(k)
         stan = k.pamiec("kosz", kosz.StanKosza)
-        stan.watek.join(10)
+        stan.watek.join(LIMIT_AWARYJNY_S)
         kosz.oznacz_nieaktualny(k)
         przed = stan.watek
         kosz.zbierz(k)
@@ -154,7 +154,7 @@ class TestKosza(PrzypadekZKatalogiem):
         stan.zmierzono -= kosz.MIN_PRZERWA_PO_ZMIANIE_S + 1
         kosz.zbierz(k)
         self.assertIsNot(stan.watek, przed)
-        stan.watek.join(10)
+        stan.watek.join(LIMIT_AWARYJNY_S)
         self.assertFalse(stan.nieaktualny)
 
 

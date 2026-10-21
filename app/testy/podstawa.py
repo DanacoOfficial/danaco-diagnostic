@@ -17,6 +17,19 @@ from danaco_diagnostic.ustawienia import Ustawienia, z_slownika
 
 HASLO_PROBNE = "probne-haslo-123"
 PRZESTRZEN_HOSTA = "pid:[4026531836]"
+# Limit awaryjny oczekiwania na zdarzenie (proces, wątek, gniazdo): test kończy się zaraz po zdarzeniu, a limit tylko przerywa
+# zawieszenie. Musi być większy niż najgorsze opóźnienie przy 16 grupach testów naraz na obciążonym serwerze.
+LIMIT_AWARYJNY_S = 60.0
+
+
+def czekaj_az(warunek: Any, limit_s: float = LIMIT_AWARYJNY_S, krok_s: float = 0.02) -> bool:
+    """Odpytuje `warunek`, aż zwróci prawdę (wtedy wraca od razu); fałsz dopiero po limicie awaryjnym."""
+    koniec = time.monotonic() + limit_s
+    while not warunek():
+        if time.monotonic() >= koniec:
+            return False
+        time.sleep(krok_s)
+    return True
 
 
 def model_dostepow_probny(**terminal: Any) -> Any:
