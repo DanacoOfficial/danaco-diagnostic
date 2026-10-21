@@ -163,12 +163,17 @@ function cloudMeterRow(percent, text, key, thresholds) {
     plakietka(tone, tone === "krytyczne" ? "Prawie pełny" : (tone === "uwaga" ? "Zapełnia się" : (tone === "ok" ? "W normie" : "Brak danych")), text));
 }
 
-function cloudAlertRow(alert, index) {
+/* Na stronie dostawcy alarm bez odnośnika do niej samej (`plain`); na przeglądzie z odnośnikiem do dostawcy. */
+function cloudAlertRowPlain(alert, index) {
+  return cloudAlertRow(alert, index, true);
+}
+
+function cloudAlertRow(alert, index, plain) {
   const provider = cloudProvider(alert.dostawca);
   return h("li", { klasa: "cloud-alarm cloud-alarm-" + cloudAlertTone(alert.poziom), klucz: "cloud|alarm|" + alert.id + "|" + index },
     plakietka(cloudAlertTone(alert.poziom), cloudAlertLabel(alert.poziom), null),
     h("span", { klasa: "cloud-alarm-tekst" }, alert.tekst),
-    h("a", { klasa: "link-strzalka cloud-alarm-link", href: routeAddress("cloud-provider", { provider: alert.dostawca }) }, provider ? provider.label : alert.dostawca, ikona("strzalka")));
+    plain === true ? null : h("a", { klasa: "link-strzalka cloud-alarm-link", href: routeAddress("cloud-provider", { provider: alert.dostawca }) }, provider ? provider.label : alert.dostawca, ikona("strzalka")));
 }
 
 /* ---------- Przegląd ---------- */
@@ -180,7 +185,7 @@ function cloudTile(provider, t) {
     : (summary.state === "blad" ? plakietka("krytyczne", "Błąd odczytu", summary.error) : (summary.state === "nieaktualne" ? plakietka("uwaga", "Nieaktualne", "Pokazuję ostatni odczyt z pamięci.")
       : (summary.worst === "krytyczny" ? plakietka("krytyczne", "Wymaga reakcji", null) : (summary.worst === "ostrzezenie" ? plakietka("uwaga", "Wymaga uwagi", null) : plakietka("ok", "W normie", null)))));
   return h("article", { klasa: "cloud-kafel", klucz: "cloud|kafel|" + provider.id, "aria-labelledby": "cloud-kafel-" + provider.id },
-    h("div", { klasa: "cloud-kafel-naglowek" }, h("h3", { klasa: "cloud-kafel-tytul", id: "cloud-kafel-" + provider.id }, provider.label), stateBadge),
+    h("div", { klasa: "cloud-kafel-naglowek" }, h("h2", { klasa: "cloud-kafel-tytul", id: "cloud-kafel-" + provider.id }, provider.label), stateBadge),
     h("p", { klasa: "k-maly" }, provider.lead),
     summary.facts.length ? h("dl", { klasa: "cloud-fakty" }, summary.facts.map(([label, value]) => [h("dt", { klucz: "cloud|f|" + provider.id + "|" + label + "|t" }, label), h("dd", { klucz: "cloud|f|" + provider.id + "|" + label + "|d" }, value)])) : null,
     summary.alerts ? h("p", { klasa: "k-maly" }, "Alarmy: " + summary.alerts) : null,
@@ -293,9 +298,9 @@ export function cloudView(t) {
 }
 
 /* ---------- OVH ---------- */
-function cloudRenewalCell(renewal) {
+function cloudRenewalCell(renewal, withDate) {
   const v = cloudRenewalView(renewal);
-  return [plakietka(v.tone, v.text, v.detail), renewal && renewal.wygasa && renewal.ocena !== "ok" ? drugaLinia(renewal.wygasa) : null];
+  return [plakietka(v.tone, v.text, v.detail), withDate && renewal && renewal.wygasa && renewal.ocena !== "ok" ? drugaLinia(renewal.wygasa) : null];
 }
 
 function cloudOvhServers(env, t) {
@@ -314,7 +319,7 @@ function cloudOvhServers(env, t) {
           return { klucz: s.rodzaj + "|" + s.id, dane: s, komorki: {
             nazwa: { tresc: [h("span", { klasa: "tabela-nazwa-wiersza" }, s.nazwa), drugaLinia(s.id !== s.nazwa ? s.id : null, true)] },
             rodzaj: s.rodzaj === "vps" ? "VPS" : "Dedykowany", stan: plakietka(state.tone, state.text, "Stan usługi według OVH: " + s.stan + "."), centrum: s.centrum || "—",
-            odnowienie: { tresc: cloudRenewalCell(s.odnowienie) }, auto: s.odnowienie && s.odnowienie.automatyczne ? "tak" : "nie",
+            odnowienie: { tresc: cloudRenewalCell(s.odnowienie, true) }, auto: s.odnowienie && s.odnowienie.automatyczne ? "tak" : "nie",
             szczegoly: [s.ip, s.system, s.model].filter(Boolean).join(" · ") || "—" } };
         }),
         pusty: query ? "Żaden serwer nie pasuje do wyszukiwania." : "Konto OVH nie ma serwerów dedykowanych ani VPS (albo klucz nie ma do nich uprawnień).",
@@ -333,7 +338,7 @@ function cloudOvhDomains(env, t) {
         id: "cloud-tabela-domen", rejestr: "cloudDomeny", etykieta: "Domeny OVH",
         kolumny: [{ id: "nazwa", naglowek: "Domena", glowna: true }, { id: "wygasa", naglowek: "Wygasa" }, { id: "odnowienie", naglowek: "Odnowienie" }, { id: "auto", naglowek: "Automatyczne", priorytet: 2 }, { id: "stan", naglowek: "Stan usługi", priorytet: 3 }],
         wiersze: items.map((d) => ({ klucz: d.nazwa, dane: d, komorki: {
-          nazwa: d.nazwa, wygasa: d.odnowienie.wygasa || "—", odnowienie: { tresc: cloudRenewalCell(d.odnowienie) }, auto: d.odnowienie.automatyczne ? "tak" : "nie", stan: d.odnowienie.stan_uslugi || "—" } })),
+          nazwa: d.nazwa, wygasa: d.odnowienie.wygasa || "—", odnowienie: { tresc: cloudRenewalCell(d.odnowienie, false) }, auto: d.odnowienie.automatyczne ? "tak" : "nie", stan: d.odnowienie.stan_uslugi || "—" } })),
         pusty: query ? "Żadna domena nie pasuje do wyszukiwania." : "Konto OVH nie ma domen (albo klucz nie ma do nich uprawnień).",
       })),
   ];
@@ -394,7 +399,7 @@ function cloudOvhView(t, tab) {
   return {
     statystyki: [{ etykieta: "Konto", wartosc: account.nichandle || "—", slowna: true, opis: "Identyfikator klienta OVH, na który wystawiono klucz API." }, { etykieta: "Serwery", wartosc: servers }, { etykieta: "Domeny", wartosc: domains },
       { etykieta: "Alarmy", wartosc: env.alarmy.length, plakietka: env.alarmy.length ? plakietka("uwaga", "Do przejrzenia", null) : plakietka("ok", "Brak", null) }],
-    tresc: [cloudStaleNote(cloudState.ovh, "ovh"), env.alarmy.length ? h("ul", { klasa: "cloud-lista", klucz: "cloud|ovh|alarmy" }, env.alarmy.map(cloudAlertRow)) : null, body],
+    tresc: [cloudStaleNote(cloudState.ovh, "ovh"), env.alarmy.length ? h("ul", { klasa: "cloud-lista", klucz: "cloud|ovh|alarmy" }, env.alarmy.map(cloudAlertRowPlain)) : null, body],
   };
 }
 
@@ -540,7 +545,7 @@ function cloudCloudflareView(t, tab) {
     statystyki: [{ etykieta: "Strefy", wartosc: zones.length }, { etykieta: "Workery", wartosc: ((env.dane.workery && env.dane.workery.elementy) || []).length },
       { etykieta: "Zablokowane (24 h)", wartosc: blocked === null ? "—" : cloudCount(blocked), opis: "Żądania zablokowane albo zakwestionowane przez zaporę Cloudflare w ostatniej dobie." },
       { etykieta: "Alarmy", wartosc: env.alarmy.length, plakietka: env.alarmy.length ? plakietka("uwaga", "Do przejrzenia", null) : plakietka("ok", "Brak", null) }],
-    tresc: [cloudStaleNote(cloudState.cloudflare, "cloudflare"), env.alarmy.length ? h("ul", { klasa: "cloud-lista", klucz: "cloud|cf|alarmy" }, env.alarmy.map(cloudAlertRow)) : null, body],
+    tresc: [cloudStaleNote(cloudState.cloudflare, "cloudflare"), env.alarmy.length ? h("ul", { klasa: "cloud-lista", klucz: "cloud|cf|alarmy" }, env.alarmy.map(cloudAlertRowPlain)) : null, body],
   };
 }
 
@@ -722,7 +727,7 @@ function cloudHuggingView(t, tab) {
   const body = { zasobniki: cloudHuggingBuckets, obiekty: cloudHuggingObjects }[tab](env, t);
   return {
     statystyki: [{ etykieta: "Zasobniki", wartosc: (env.dane.zasobniki || []).length }, { etykieta: "Obiekty", wartosc: cloudCount(env.dane.obiektow) || "—" }, { etykieta: "Rozmiar", wartosc: cloudBytes(env.dane.suma_b) || "—", slowna: true }],
-    tresc: [cloudStaleNote(cloudState.huggingface, "huggingface"), env.alarmy.length ? h("ul", { klasa: "cloud-lista", klucz: "cloud|hf|alarmy" }, env.alarmy.map(cloudAlertRow)) : null, body],
+    tresc: [cloudStaleNote(cloudState.huggingface, "huggingface"), env.alarmy.length ? h("ul", { klasa: "cloud-lista", klucz: "cloud|hf|alarmy" }, env.alarmy.map(cloudAlertRowPlain)) : null, body],
   };
 }
 
@@ -792,7 +797,7 @@ function cloudStorageView(t, tab) {
     statystyki: [{ etykieta: "Udziały", wartosc: mounts.length }, { etykieta: "Najpełniejszy", wartosc: used.length ? cloudPercent(Math.max(...used)) : "—", slowna: true,
       plakietka: used.length ? plakietka(cloudUsageTone(Math.max(...used), env.dane.progi.ostrzezenie, env.dane.progi.krytyczny), "Zajętość", null) : null }, { etykieta: "Zdalne rclone", wartosc: env.dane.rclone.zdalne.length },
     { etykieta: "Alarmy", wartosc: env.alarmy.length, plakietka: env.alarmy.length ? plakietka("uwaga", "Do przejrzenia", null) : plakietka("ok", "Brak", null) }],
-    tresc: [cloudStaleNote(cloudState.magazyny, "magazyny"), env.alarmy.length ? h("ul", { klasa: "cloud-lista", klucz: "cloud|mag|alarmy" }, env.alarmy.map(cloudAlertRow)) : null, body],
+    tresc: [cloudStaleNote(cloudState.magazyny, "magazyny"), env.alarmy.length ? h("ul", { klasa: "cloud-lista", klucz: "cloud|mag|alarmy" }, env.alarmy.map(cloudAlertRowPlain)) : null, body],
   };
 }
 

@@ -8,7 +8,7 @@ Moduł tylko czyta (GET); nic w OVH nie jest tworzone, odnawiane ani usuwane.
 from __future__ import annotations
 
 import hashlib
-import json
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -41,12 +41,12 @@ PATHS = {
 
 
 def center_label(code: str | None) -> str | None:
-    """„sbg3” → „Strasburg (SBG3)”; nieznany kod zostaje dużymi literami."""
+    """„sbg3” → „Strasburg (SBG3)”, „Region OpenStack: os-gra3” → „Gravelines (GRA3)”; nieznany kod zostaje dużymi literami."""
     if not code:
         return None
     text = str(code).strip()
-    prefix = "".join(ch for ch in text.lower() if ch.isalpha())[:3]
-    return f"{CENTERS[prefix]} ({text.upper()})" if prefix in CENTERS else text.upper()
+    found = re.search(r"\b(" + "|".join(CENTERS) + r")(\d*)\b", text.lower())
+    return f"{CENTERS[found.group(1)]} ({found.group(0).upper()})" if found else text.upper()
 
 
 def _parse_date(value: Any) -> datetime | None:
@@ -110,7 +110,7 @@ class OvhClient:
         base, app_key, app_secret, consumer = self._credentials()
         url = base + path + (("?" + urlencode(query)) if query else "")
         stamp = str(self._server_time(base))
-        signature = "$1$" + hashlib.sha1("+".join((app_secret, consumer, "GET", url, "", stamp)).encode()).hexdigest()  # noqa: S324 — wymagany przez API OVH
+        signature = "$1$" + hashlib.sha1("+".join((app_secret, consumer, "GET", url, "", stamp)).encode()).hexdigest()
         response = self._transport(HttpRequest("GET", url, {
             "Accept": "application/json", "X-Ovh-Application": app_key, "X-Ovh-Consumer": consumer, "X-Ovh-Timestamp": stamp, "X-Ovh-Signature": signature,
         }, timeout_s=self._timeout_s))
@@ -301,6 +301,3 @@ class OvhClient:
         return {"dostawca": "ovh", "konto": account, "serwery": self.servers(), "domeny": self.domains(), "magazyny": self.storage(), "rachunki": self.bills(),
                 "koszty": {"zrodlo": "rachunki", "dostepne": True}}
 
-
-def dump(data: Any) -> str:
-    return json.dumps(data, ensure_ascii=False)

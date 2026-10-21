@@ -36,7 +36,7 @@
   .cloud-rzad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 0; }
   .cloud-pole-blad { margin-top: 4px; font-size: 0.8125rem; }
   .cloud-wybor-zasobnika { min-width: min(100%, 16rem); }
-  .cloud-pole-wyboru { width: 20px; height: 20px; margin: 0; accent-color: var(--tekst-silny); }
+  .cloud-pole-wyboru { width: 24px; height: 24px; margin: 0; accent-color: var(--tekst-silny); }
   .cloud-okruszki { margin: 0 0 12px; }
   .cloud-okruszki ol { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
   .cloud-okruszki li + li::before { content: "/"; margin-right: 4px; color: var(--tekst-2); }

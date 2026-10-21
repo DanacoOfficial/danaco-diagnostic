@@ -36,6 +36,11 @@ def alert(alert_id: str, level: str, provider: str, text: str, target: str | Non
     return {"id": alert_id, "poziom": level, "dostawca": provider, "tekst": text, "cel": target}
 
 
+def _pl(number: Any) -> str:
+    """Liczba z przecinkiem dziesiętnym do tekstów dla właściciela."""
+    return str(number).replace(".", ",")
+
+
 def _sorted_alerts(alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(alerts, key=lambda a: (LEVEL_ORDER.get(a["poziom"], 9), a["id"]))
 
@@ -68,7 +73,7 @@ def ovh_alerts(data: dict[str, Any], settings: CloudSettings) -> list[dict[str, 
         percent = item.get("uzycie_proc")
         if percent is not None and percent >= settings.disk_warn_percent:
             level = "krytyczny" if percent >= settings.disk_critical_percent else "ostrzezenie"
-            alerts.append(alert(f"ovh:magazyn:{item.get('id')}", level, "ovh", f"Magazyn OVH {item.get('nazwa')} jest zapełniony w {percent}%.", "ovh"))
+            alerts.append(alert(f"ovh:magazyn:{item.get('id')}", level, "ovh", f"Magazyn OVH {item.get('nazwa')} jest zapełniony w {_pl(percent)}%.", "ovh"))
     for section in ("serwery", "domeny", "magazyny", "rachunki"):
         part = data.get(section, {})
         states = part.get("podsekcje", {"": part}).values()
@@ -106,7 +111,7 @@ def storage_alerts(items: list[dict[str, Any]], backups: list[dict[str, Any]]) -
             alerts.append(alert(f"magazyny:{item['serwer']}:{item['punkt']}:blad", "ostrzezenie", "magazyny", f"{item['punkt']} ({item['serwer']}): {item['blad']}", "magazyny"))
         elif item.get("poziom") in ("ostrzezenie", "krytyczny"):
             alerts.append(alert(f"magazyny:{item['serwer']}:{item['punkt']}", item["poziom"], "magazyny",
-                                f"Udział {item['punkt']} na serwerze {item['serwer']} jest zapełniony w {item['uzycie_proc']}%.", "magazyny"))
+                                f"Udział {item['punkt']} na serwerze {item['serwer']} jest zapełniony w {_pl(item['uzycie_proc'])}%.", "magazyny"))
     for backup in backups:
         if backup.get("ostatni_stan") == "failed":
             alerts.append(alert(f"magazyny:kopie:{backup['serwer']}", "ostrzezenie", "magazyny", f"Ostatni przebieg kopii na serwerze {backup['serwer']} zakończył się błędem.", "magazyny"))

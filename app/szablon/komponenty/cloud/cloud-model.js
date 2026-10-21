@@ -266,5 +266,5 @@ export function cloudStatusTone(status) {
 export const CLOUD_NO_TRASH = "W chmurze nie ma kosza ani wersji obiektów: usunięty obiekt znika bezpowrotnie.";
 
 export function cloudDeleteLabel(count) {
-  return count === 1 ? "Usuń z chmury" : "Usuń zaznaczone (" + count + ")";
+  return count <= 1 ? "Usuń z chmury" : "Usuń zaznaczone (" + count + ")";
 }

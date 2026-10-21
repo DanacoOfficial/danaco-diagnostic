@@ -207,7 +207,7 @@ class MockCloud:
         if request.method == "HEAD":
             if key not in store:
                 return HttpResponse(404, {}, b"")
-            return HttpResponse(200, {"content-length": str(len(store[key])), "etag": '"' + hashlib.md5(store[key]).hexdigest() + '"', "content-type": "application/octet-stream",  # noqa: S324
+            return HttpResponse(200, {"content-length": str(len(store[key])), "etag": '"' + hashlib.md5(store[key]).hexdigest() + '"', "content-type": "application/octet-stream",
                                       "last-modified": "Tue, 20 Oct 2026 10:00:00 GMT"}, b"")
         if request.method == "GET":
             if key not in store:
@@ -216,7 +216,7 @@ class MockCloud:
             return HttpResponse(200, {"content-length": str(len(store[key]))}, b"", io.BytesIO(store[key]) if request.stream else None)
         if request.method == "PUT":
             store[key] = request.body_file.read_bytes() if request.body_file is not None else (request.body or b"")
-            return HttpResponse(200, {"etag": '"' + hashlib.md5(store[key]).hexdigest() + '"'}, b"")  # noqa: S324
+            return HttpResponse(200, {"etag": '"' + hashlib.md5(store[key]).hexdigest() + '"'}, b"")
         if request.method == "DELETE":
             store.pop(key, None)
             return HttpResponse(204, {}, b"")

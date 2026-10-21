@@ -11,7 +11,7 @@ import hashlib
 import hmac
 import re
 import time
-import xml.etree.ElementTree as ET  # noqa: S405 — odpowiedzi tylko od skonfigurowanego punktu końcowego; DOCTYPE odrzucamy
+import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -80,7 +80,7 @@ def _xml(body: bytes) -> ET.Element:
     if b"<!DOCTYPE" in body[:2048] or b"<!ENTITY" in body[:4096]:
         raise CloudError("chmura-blad", "Odpowiedź magazynu zawiera niedozwoloną deklarację XML.")
     try:
-        root = ET.fromstring(body)  # noqa: S314 — DOCTYPE i ENTITY odrzucone wyżej
+        root = ET.fromstring(body)
     except ET.ParseError:
         raise CloudError("chmura-blad", "Magazyn zwrócił odpowiedź, której nie da się odczytać.") from None
     for element in root.iter():

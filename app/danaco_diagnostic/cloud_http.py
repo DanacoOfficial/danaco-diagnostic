@@ -72,7 +72,7 @@ def http_transport(request: HttpRequest) -> HttpResponse:
     prepared = urllib.request.Request(request.url, data=data, method=request.method, headers=request.headers)
     try:
         try:
-            response = urllib.request.urlopen(prepared, timeout=request.timeout_s)  # noqa: S310 — adresy budują klienci z listy dostawców
+            response = urllib.request.urlopen(prepared, timeout=request.timeout_s)
             status = response.status
         except urllib.error.HTTPError as error:
             response, status = error, error.code

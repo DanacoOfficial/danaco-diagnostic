@@ -155,6 +155,7 @@ test("formularz wysyłania: ścieżka bezwzględna, klucz bez „/” na począt
   assert.equal(m.CLOUD_MAX_DELETE_BATCH, 10);
   assert.match(m.CLOUD_NO_TRASH, /nie ma kosza/);
   assert.equal(m.cloudDeleteLabel(1), "Usuń z chmury");
+  assert.equal(m.cloudDeleteLabel(0), "Usuń z chmury");
   assert.equal(m.cloudDeleteLabel(3), "Usuń zaznaczone (3)");
 });
 

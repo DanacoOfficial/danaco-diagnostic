@@ -103,6 +103,8 @@ class TestPomocniczych(unittest.TestCase):
     def test_nazwa_centrum_i_ocena_odnowienia(self) -> None:
         self.assertEqual(center_label("gra11"), "Gravelines (GRA11)")
         self.assertEqual(center_label("xyz1"), "XYZ1")
+        self.assertEqual(center_label("Region OpenStack: os-gra3"), "Gravelines (GRA3)")
+        self.assertEqual(center_label("sbg"), "Strasburg (SBG)")
         self.assertIsNone(center_label(None))
         self.assertEqual(renewal_view({}, NOW, 30)["ocena"], "brak-daty")
         self.assertEqual(renewal_view({"expiration": "2026-10-22"}, NOW, 30)["ocena"], "wkrotce")
