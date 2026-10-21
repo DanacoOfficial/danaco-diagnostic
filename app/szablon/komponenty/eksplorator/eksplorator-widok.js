@@ -20,7 +20,7 @@ import { otworzUprawnienia } from "../wlasciwosci/wlasciwosci.js";
 import { filesPropertiesPanel } from "../wlasciwosci/wlasciwosci-panel.js";
 import { pobierzListe, polaczSciezke, rodzicSciezki, zapytaniePlikow } from "./eksplorator.js";
 import {
-  FILES_CONFLICTS, FILES_OPERATIONS, filesDownload, filesMakeDirectory, filesOperationBlock, filesOperationClose, filesOperationConfirm, filesOperationOpen, filesRename, filesTableEpoch,
+  FILES_CONFLICTS, FILES_OPERATIONS, filesDownload, filesMakeDirectory, filesOperationBlock, filesOperationClose, filesOperationConfirm, filesOperationOpen, filesRename, filesResetSelection, filesTableEpoch,
   filesTrash, filesUpload,
 } from "./eksplorator-operacje.js";
 
@@ -291,6 +291,7 @@ function filesPointedFile(t, d, key) {
   const mark = key + "|" + name + "|" + app.nr;
   if (pl.wskazany === mark) return;
   pl.wskazany = mark;
+  filesResetSelection();
   if (d.wpisy.some((w) => w.nazwa === name)) pl.przewinDo = name;
   else pl.komunikat = { ok: false, tekst: "W tym katalogu nie ma " + name + ". Plik mógł zostać przeniesiony albo usunięty." };
 }
@@ -402,6 +403,7 @@ export function filesView(t) {
   if (!moznaZmieniacSerwery()) return Object.assign(base, { tresc: [komunikat("info", "Pliki są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   if (pl.klucz !== key) {
     if (pl.klucz && pl.klucz.split("|")[0] !== t.serwer) pl.komunikat = null;
+    filesResetSelection();
     pl.zmianaNazwy = null; pl.usuwany = null; pl.nowy = null; pl.zastap = null; pl.przejdz = null; pl.zbiorcza = null; pl.szukanie = { wzor: "", trwa: false, wynik: null, blad: null, otwarte: false };
     if (pl.trwa !== key) pobierzListe(t.serwer, t.sciezka);
   }

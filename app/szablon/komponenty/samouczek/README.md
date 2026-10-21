@@ -1,11 +1,12 @@
 # samouczek
 
 ## Cel
-Samouczek terminala: polecenia ogólne i właściwe dla serwera oraz skróty.
+Widok Terminal (`#/serwer/<serwer>/terminal`) i samouczek terminala. Widok stoi na szkielecie strony: akcja główna „Kopiuj” (działający terminal) albo „Nowy terminal” (zamknięty), w „Więcej ▾” wklejanie, wybór konsoli, katalog domowy i zamknięcie terminala w oknie `confirm`. Stan sesji (łączenie, wznawianie, działa, błąd otwarcia, zamknięty) to `Resource`; okno terminala (xterm w pakiecie na żądanie) zostaje w `komponenty/terminal`. Samouczek: polecenia ogólne i właściwe dla serwera oraz skróty.
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/kosz/kosz.js`, `komponenty/terminal/terminal.js`.
 - Publiczny interfejs (eksporty): `terminalCytuj`, `widokTerminal`.
+- Klocki: `resource-state` (`createResource`, `resourceView`), `confirm` (`confirmAction`).
 - Punkty styku: klasy z przedrostkiem `samouczek-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz
@@ -13,7 +14,7 @@ Samouczek terminala: polecenia ogólne i właściwe dla serwera oraz skróty.
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
 | `samouczek.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
-| `samouczek.js` | moduł ES komponentu | administrator | tak |
+| `samouczek.js` | moduł ES komponentu: widok Terminal i samouczek | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.

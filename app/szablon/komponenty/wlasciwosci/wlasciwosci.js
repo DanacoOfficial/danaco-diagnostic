@@ -1,5 +1,5 @@
 import { CZAS } from "../../wspolne/stale.js";
-import { tablica } from "../../wspolne/formatowanie.js";
+import { ilosc, tablica } from "../../wspolne/formatowanie.js";
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { polaczSciezke, zapytaniePlikow } from "../eksplorator/eksplorator.js";
@@ -121,7 +121,7 @@ export function rysujWlasciwosci() {
 }
 
 function naglowekWlasciwosci() {
-  const tytul = wl.jeden ? wl.nazwa : wl.nazwy.length + " wpisów";
+  const tytul = wl.jeden ? wl.nazwa : (wl.nazwy.length > 1 ? ilosc(wl.nazwy.length, "wpis", "wpisy", "wpisów") : "Uprawnienia");
   return h("div", { klasa: "okno-naglowek" },
     h("div", null,
       h("p", { klasa: "k-kicker" }, h("span", { klasa: "uprawnienia-bez-lamania" }, "Uprawnienia ·"), " ", h("span", { klasa: "uprawnienia-bez-lamania" }, wl.serwer)),

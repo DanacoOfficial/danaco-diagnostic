@@ -171,7 +171,7 @@ function terminalZasobSesji(ts, t) {
   switch (ts.stan) {
     case "dziala": resource.data = dane; resource.state = "ready"; break;
     case "wznawianie": resource.data = dane; resource.state = "refreshing"; break;
-    case "blad": resource.data = Object.assign({}, dane, { komunikat: null }); resource.state = "error"; resource.error = { message: ts.komunikat || "terminal się nie otworzył", code: null }; break;
+    case "blad": resource.data = Object.assign({}, dane, { komunikat: null }); resource.state = "error"; resource.error = { message: (ts.komunikat || "terminal się nie otworzył").replace(/\.+$/, ""), code: null }; break;
     case "zamkniety": case "przejety": resource.data = dane; resource.state = "empty"; break;
     default: resource.state = ts.id && ts.stan === "laczenie" ? "refreshing" : "loading"; if (resource.state === "refreshing") resource.data = dane;
   }
@@ -224,7 +224,7 @@ export function widokTerminal(t) {
   // ⟳ szkieletu ponawia połączenie tylko wtedy, gdy terminal się nie otworzył albo nie wczytał; działający terminal nie ma czego odczytywać od nowa.
   Object.assign(baza, { actions: terminalAkcje(t, ts, zakonczony), refresh: zasob.state === "error" ? () => zasob.reload() : false, freshness: false });
   const pasek = h("div", { klasa: "terminal-pasek", klucz: "terminal-pasek", "data-terminal": "bar" },
-    resourceView(zasob, { key: "terminal", what: "stan terminala", emptyWhat: "działającego terminala", height: 80, onRetry: () => zasob.reload(), nextStep: { label: "Otwórz nowy terminal", onclick: () => terminalNowy(t.serwer) }, render: terminalStanSesji }),
+    resourceView(zasob, { key: "terminal", what: "stanu terminala", emptyWhat: "działającego terminala", height: 80, onRetry: () => zasob.reload(), nextStep: { label: "Otwórz nowy terminal", onclick: () => terminalNowy(t.serwer) }, render: terminalStanSesji }),
     zasob.state === "empty" ? terminalStanSesji(zasob.data) : null);
   const klawisze = h("div", { klasa: "terminal-klawisze", klucz: "terminal-klawisze", rola: "group", "aria-label": "Klawisze pomocnicze" }, TERMINAL_KLAWISZE.map(([nazwa, kod, opis]) => h("button", {
     type: "button", klasa: "przycisk terminal-przycisk przycisk-obrys przycisk-maly", klucz: "klawisz|" + nazwa, disabled: terminalDziala(ts) ? null : true, opis, "data-akcja": "terminal-key",
