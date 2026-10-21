@@ -251,8 +251,15 @@ const geometriaMenu = (strona) => strona.evaluate(() => {
   };
 });
 
+/* Kolejność nagłówków zakładek w pełnej mapie: według układu kolumn z rejestru tras (`MENU_LAYOUT`), nie według stałej listy w teście. */
+async function nazwyNaglowkowMapy() {
+  const rejestr = await import(pathToFileURL(path.join(__dirname, "..", "..", "szablon", "wspolne", "route-registry.js")).href);
+  return rejestr.MENU_LAYOUT.flat().map((id) => rejestr.TOPICS.find((t) => t.id === id).label);
+}
+
 async function scenariuszPanelMenu(przegladarka) {
   await ustaw();
+  const naglowkiMapy = await nazwyNaglowkowMapy();
   for (const [szerokosc, wysokosc] of [[1366, 900], [1920, 1080]]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, `#/serwer/${SERWER}/uslugi`, { szerokosc, wysokosc });
     await zlecenia(strona);
@@ -272,8 +279,8 @@ async function scenariuszPanelMenu(przegladarka) {
     const wąska = g.kolumny.filter((k) => !k.szeroka);
     const szeroka = g.kolumny.find((k) => k.szeroka);
     wynik(`menu ${szerokosc} px: pięć równych kolumn (cztery wąskie i Serwery na dwie), nagłówki w kolejności paska`, wąska.length === 3 && g.kolumny.length === 4
-      && wąska.every((k) => Math.abs(k.w - wąska[0].w) <= 1) && Math.abs(szeroka.w - (2 * wąska[0].w + 24)) <= 2 && g.naglowki.join("|") === ["Pulpit", "Utrzymanie", "Pliki", "Biuro", "Serwery", "Witryny", "Statystyka", "Konfiguracja", "Agenci", "Ustawienia"].join("|"),
-      JSON.stringify([g.kolumny, g.naglowki]));
+      && wąska.every((k) => Math.abs(k.w - wąska[0].w) <= 1) && Math.abs(szeroka.w - (2 * wąska[0].w + 24)) <= 2 && g.naglowki.join("|") === naglowkiMapy.join("|"),
+      JSON.stringify([g.kolumny, g.naglowki, naglowkiMapy]));
     wynik(`menu ${szerokosc} px: wszystkie pozycje mają tę samą wysokość 64 px (siatka 8 px)`, g.wysokosciPozycji.length === 1 && g.wysokosciPozycji[0] === 64, JSON.stringify(g.wysokosciPozycji));
     wynik(`menu ${szerokosc} px: opisy zawijane do dwóch wierszy bez ucinania i bez wielokropka, nazwy w jednym wierszu`, g.uciete.length === 0 && g.wielokropek === 0, JSON.stringify([g.uciete, g.wielokropek]));
     wynik(`menu ${szerokosc} px: różnica wysokości kolumn najwyżej 2 pozycje`, Math.max(...g.pozycjeNaKolumne) - Math.min(...g.pozycjeNaKolumne) <= 2, JSON.stringify(g.pozycjeNaKolumne));
@@ -295,7 +302,7 @@ async function scenariuszPanelMenu(przegladarka) {
     const poWyborze = await strona.evaluate(() => ({ hrefy: [...document.querySelectorAll("#panel-nawigacji a[href]")].map((a) => a.getAttribute("href")),
       podpisy: [...document.querySelectorAll("#panel-nawigacji .panel-nawigacji-temat-serwer")].map((s) => s.textContent.trim()) }));
     wynik(`menu ${szerokosc} px: wybór serwera zmienia adresy Alarmów, Kosza i Repozytorium konfiguracji oraz podpisy zakładek`, poWyborze.hrefy.includes(`#/serwer/${nazwy[1]}/alarmy`)
-      && poWyborze.hrefy.includes(`#/serwer/${nazwy[1]}/kosz`) && poWyborze.hrefy.includes(`#/serwer/${nazwy[1]}/konfiguracja`) && poWyborze.podpisy.length === 5 && poWyborze.podpisy.every((p) => p === nazwy[1]), JSON.stringify(poWyborze.podpisy));
+      && poWyborze.hrefy.includes(`#/serwer/${nazwy[1]}/kosz`) && poWyborze.hrefy.includes(`#/serwer/${nazwy[1]}/konfiguracja`) && poWyborze.podpisy.length === 4 && poWyborze.podpisy.every((p) => p === nazwy[1]), JSON.stringify(poWyborze.podpisy));
     wynik(`menu ${szerokosc} px: brak błędów skryptu`, bledy.filter((b) => !/widokKontModelu/.test(b)).length === 0, JSON.stringify(bledy.slice(0, 3)));
     if (szerokosc === 1366) await dostepnosc(strona, "menu otwarte 1366 px");
     await kontekst.close();
@@ -326,7 +333,7 @@ async function scenariuszPanelMenu(przegladarka) {
   await strona.locator(".panel-nawigacji-temat-przycisk", { hasText: "Utrzymanie" }).click();
   await pauza(200);
   const rozwiniete = await strona.locator('#panel-nawigacji [data-temat="maintenance"] .panel-nawigacji-link').allInnerTexts();
-  wynik("menu 400 px: rozwinięcie zakładki pokazuje jej pozycje z opisami", rozwiniete.length === 4 && rozwiniete.every((t) => t.trim().split("\n").length >= 2), JSON.stringify(rozwiniete));
+  wynik("menu 400 px: rozwinięcie zakładki pokazuje jej pozycje z opisami (Utrzymanie: Alarmy, Naprawy, Historia czynności, Dzienniki, Kopie zapasowe, Przywracanie)", rozwiniete.length === 6 && rozwiniete.every((t) => t.trim().split("\n").length >= 2), JSON.stringify(rozwiniete));
   zapiszZrzut("menu-akordeon-utrzymanie--400", await strona.screenshot());
   await dostepnosc(strona, "menu 400 px: akordeon");
   wynik("menu 400 px: brak błędów skryptu", bledy.filter((b) => !/widokKontModelu/.test(b)).length === 0, JSON.stringify(bledy.slice(0, 3)));

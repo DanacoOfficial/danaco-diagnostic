@@ -11,6 +11,7 @@ from pathlib import Path
 
 from danaco_diagnostic.strona import wygeneruj
 
+from .cloud_browser_data import build_fixtures
 from .stan_probny import stan_zbiorczy, szczegoly_stron
 from .test_strona_przegladarka import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI, SZABLON, ZMIENNA_WLACZAJACA, _uruchom_scenariusze
 
@@ -39,6 +40,7 @@ class TestDostepnosciTrasWPrzegladarce(unittest.TestCase):
             (katalog / "stan.json").write_text(json.dumps(stan, ensure_ascii=False), encoding="utf-8")
             (katalog / "szczegoly-stron.json").write_text(json.dumps(szczegoly_stron(datetime.now(timezone.utc)), ensure_ascii=False), encoding="utf-8")
             (katalog / "zywa.html").write_text(wygeneruj(stan, SZABLON), encoding="utf-8")
+            build_fixtures(katalog)  # odpowiedzi API Chmury z prawdziwego kodu usługi: widoki Chmury mają dane, a nie stan błędu
             kod, wyjscie = _uruchom_scenariusze([wezel, str(SCENARIUSZE_DOSTEPNOSCI), str(katalog), str(port)], srodowisko, katalog, gniazdo)
         if kod == KOD_BRAK_PRZEGLADARKI:
             self.skipTest("Brak przeglądarki Chromium dla Playwright (sprawdź PLAYWRIGHT_BROWSERS_PATH).")
