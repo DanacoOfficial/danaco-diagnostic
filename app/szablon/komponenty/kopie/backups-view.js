@@ -59,7 +59,7 @@ function backupsFetchLog(serwer, force) {
   const f = backupsLogState(serwer);
   const key = backupsLogKey(serwer, f);
   const w = wpisZarzadzania(key);
-  if (w.trwa || (w.dane && !force)) return;
+  if (w.trwa || ((w.dane || w.blad) && !force)) return;
   pobierzOdczytZarzadzania(serwer, "kopie-sesja-dziennik", { id: f.id, tylko_problemy: f.tylkoProblemy }, key);
 }
 
