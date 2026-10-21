@@ -1,0 +1,74 @@
+@layer aplikacja {
+  .skaner-tresc { display: grid; gap: 48px; }
+  .skaner-tresc .blok { margin-top: 0; }
+  .skaner-gora { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px 48px; align-items: start; }
+  .skaner-gora > .blok { min-width: 0; }
+  .skaner-rzad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }
+  .skaner-stan { display: inline-flex; align-items: center; gap: 8px; }
+  .skaner-stan .ikona { width: 0.8em; height: 0.8em; }
+  .skaner-stan-ok { color: var(--ok); }
+  .skaner-stan-info { color: var(--info); }
+  .skaner-stan-uwaga { color: var(--uwaga); }
+  .skaner-stan-krytyczne { color: var(--krytyczne); }
+  .skaner-formularz { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 16px 24px; align-items: start; margin: 0; }
+  .skaner-formularz .pole { min-width: 0; }
+  .skaner-pole-wyboru { grid-column: 1 / -1; }
+  .skaner-opcja { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; color: var(--tekst-silny); font-weight: 600; cursor: pointer; }
+  .skaner-opcja input { width: 20px; height: 20px; margin: 0; accent-color: var(--tekst-silny); }
+  .skaner-przyciski { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 12px; padding-top: 8px; }
+  .skaner-kontrolka { display: block; width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); font: inherit; font-size: 0.9375rem; }
+  .skaner-kontrolka:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+  .skaner-kontrolka:disabled { background: var(--powierzchnia-chlodna); color: var(--tekst-3); }
+  .skaner-kontrolka[aria-invalid="true"] { border-color: var(--krytyczne); }
+  .skaner-pole-blad { display: flex; gap: 8px; align-items: flex-start; color: var(--krytyczne); font-size: 0.8125rem; font-weight: 600; }
+  .skaner-fakty { display: grid; grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr); gap: 8px 24px; margin: 0; padding: 16px; border: 1px solid var(--linia); background: var(--powierzchnia-chlodna); }
+  .skaner-fakty dt { color: var(--tekst-2); font-size: 0.8125rem; }
+  .skaner-fakty dd { margin: 0; overflow-wrap: anywhere; color: var(--tekst-silny); font-weight: 600; }
+  .skaner-fakty-wezsze { padding: 12px; margin-top: 12px; }
+  .skaner-sciezka { overflow-wrap: anywhere; font-size: 0.8125rem; }
+  .skaner-kroki { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+  .skaner-krok { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 16px; border: 1px solid var(--linia); border-left: 4px solid var(--linia-mocna); background: var(--powierzchnia); }
+  .skaner-krok-done { border-left-color: var(--ok-wyp); background: var(--ok-tlo); }
+  .skaner-krok-active { border-left-color: var(--info-wyp); background: var(--info-tlo); }
+  .skaner-krok-error { border-left-color: var(--krytyczne-wyp); background: var(--krytyczne-tlo); }
+  .skaner-krok-znacznik .ikona { width: 1.1em; height: 1.1em; }
+  .skaner-krok-tekst { display: grid; gap: 4px; color: var(--tekst-silny); }
+  .skaner-krok-opis { display: block; color: var(--tekst-2); }
+  .skaner-pasek { display: block; width: 100%; max-width: 32rem; height: 12px; margin: 0 0 12px; accent-color: var(--info-wyp); }
+  .skaner-postep-czas { margin: 0 0 12px; font-weight: 600; }
+  .skaner-filtry { margin: 0 0 16px; }
+  .skaner-licznik { margin: 0 0 8px; }
+  .skaner-nazwa { display: grid; gap: 2px; justify-items: start; min-width: 0; }
+  .skaner-nazwa-przycisk { padding: 0; border: 0; background: transparent; color: var(--tekst-silny); font: inherit; font-weight: 700; text-align: left; overflow-wrap: anywhere; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .skaner-nazwa-przycisk:focus-visible, .skaner-sortuj:focus-visible, .skaner-podglad:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .skaner-sortuj { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; cursor: pointer; }
+  .skaner-sortuj-aktywne { color: var(--tekst-silny); }
+  .skaner-strzalka { font-size: 0.7em; }
+  .skaner-rzad-akcji { flex-wrap: nowrap; justify-content: flex-end; }
+  .skaner-lista-uklad { display: grid; gap: 24px; align-items: start; }
+  .skaner-lista-uklad > * { min-width: 0; }
+  .skaner-lista-z-panelem .skaner-panel { order: -1; }
+  .skaner-panel { margin-top: 0; padding: 16px; border: 1px solid var(--linia-mocna); background: var(--powierzchnia); }
+  .skaner-panel-nazwa { overflow-wrap: anywhere; }
+  .skaner-strony { margin: 12px 0; }
+  .skaner-numer-strony { font-weight: 600; color: var(--tekst-silny); }
+  .skaner-podglad { max-height: 70vh; overflow: auto; padding: 8px; border: 1px solid var(--linia); background: var(--powierzchnia-chlodna); }
+  .skaner-podglad-obraz { display: block; max-width: 100%; height: auto; margin: 0 auto; background: #fff; }
+  .skaner-miernik { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; }
+  .skaner-miernik .miernik { flex: 1 1 12rem; }
+  .skaner-miernik-wartosc { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--tekst-silny); }
+  .przycisk.skaner-przycisk-ryzyko { border-color: var(--niebezpieczny); color: var(--niebezpieczny); background: transparent; }
+  .przycisk.skaner-przycisk-ryzyko:hover { background: var(--niebezpieczny); border-color: var(--niebezpieczny); color: var(--na-niebezpiecznym); }
+  @media (min-width: 1100px) {
+    .skaner-lista-z-panelem { grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem); }
+    .skaner-lista-z-panelem .skaner-panel { order: 0; position: sticky; top: 16px; }
+  }
+  @media (max-width: 899px) {
+    .skaner-gora { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 559px) {
+    .skaner-fakty { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .skaner-przyciski .przycisk { flex: 1 1 9rem; }
+    .skaner-rzad-akcji { flex-wrap: wrap; justify-content: flex-start; }
+  }
+}

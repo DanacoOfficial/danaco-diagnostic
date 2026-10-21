@@ -4,6 +4,7 @@ import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { IKONY_POZIOMU } from "../../wspolne/oceny.js";
 import { PRINTER_TABS, printerAddress, zParametrami } from "../../wspolne/trasy.js";
 import { nawiguj } from "../../wspolne/historia-przegladarki.js";
+import { routeAddress } from "../../wspolne/route-registry.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
@@ -210,6 +211,11 @@ function printerAlertsBlock(status) {
     items.length ? h("ul", { klasa: "printer-lista" }, items) : pustyKomunikat("Brak alarmów i ostrzeżeń drukarki.", "ok"));
 }
 
+/* Skanowanie ma osobną stronę „Skaner” (`#/skaner`): możliwości skanera, formularz skanu, zeskanowane dokumenty i magazyn. */
+function printerScannerBlock() {
+  return blok({ klucz: "printer-skaner", tytul: "Skaner", podtytul: "Skanowanie na tej drukarce i zeskanowane dokumenty.", link: { tekst: "Otwórz skaner", adres: routeAddress("scanner") } });
+}
+
 function printerHistoryBlock() {
   const resource = printerState.history;
   const series = printerHistorySeries(resource.data);
@@ -253,7 +259,7 @@ function printerStatusView() {
       status.online === false ? komunikat("krytyczne", "Komputer biurowy albo drukarka nie odpowiada. Wartości poniżej pochodzą z ostatniego udanego odczytu.") : null,
       resource.error ? komunikat("uwaga", "Nie udało się odświeżyć stanu: " + resource.error.text) : null,
       h("p", { klasa: "k-maly printer-odczyt", klucz: "printer|odczyt" }, "Odczyt: " + (czasZWiekiem(status.checked_at) || "nieznany") + "."),
-      printerAlertsBlock(status), printerMarkersBlock(status), printerTraysBlock(status), printerHistoryBlock(),
+      printerAlertsBlock(status), printerMarkersBlock(status), printerTraysBlock(status), printerHistoryBlock(), printerScannerBlock(),
     ],
   };
 }
@@ -827,6 +833,7 @@ export function printerView(t) {
   const base = {
     tytul: "Drukarka · " + PRINTER_TAB_LABELS[tab], kicker: "Urządzenia · Biuro", h1: "Drukarka", lead: "Stan, kopie konfiguracji, drukowanie i ustawienia drukarki biurowej.",
     refresh: () => printerReload(tab), freshness: { at: printerState[PRINTER_TAB_RESOURCES[tab]].fetchedAt || null, source: "manual", connected: printerConnected() },
+    actions: { more: [{ id: "open-scanner", label: "Skaner", href: routeAddress("scanner"), opis: "Otwiera stronę Skaner: skanowanie i zeskanowane dokumenty." }] },
   };
   if (!printerConnected()) return Object.assign(base, { tresc: [komunikat("info", "Drukarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
   const content = PRINTER_TAB_VIEWS[tab]();
