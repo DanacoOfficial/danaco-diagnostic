@@ -100,7 +100,7 @@ nie regułą na cudzej klasie.
 | `detail-panel/` | Panel szczegółów obok listy (etap B9): `?panel=`, Esc, fokus na element, „Otwórz jako stronę”. | administrator | tak |
 | `view-examples/` | Widok przykładowy klocków widoków `#/wzorce` (pakiet na żądanie „examples”): jedna karta na klocek. | administrator | tak |
 | `nowa-wersja/` | Wykrywanie nowej wersji programu i przeładowanie strony. | administrator | tak |
-| `obszary/` | Panel obszarów serwera: lista obszarów z licznikami uwag i przełącznik serwera. | administrator | tak |
+| `obszary/` | Panel obszarów serwera: wybór serwera i spis obszarów w grupach zgodnych z menu (Sprzęt, System, Łączność, Bezpieczeństwo, Utrzymanie) z licznikami uwag; model grup i kafelków bez DOM. | administrator | tak |
 | `odwiedziny/` | Obszar „Odwiedziny”: statystyki witryn i usług firmy oraz wyniki w Google. | administrator | tak |
 | `okno/` | Powłoka okna dialogowego: nagłówek, treść, stopka i komunikaty w oknie. | administrator | tak |
 | `okno-naprawy/` | Okno potwierdzenia naprawy: ocena ryzyka, ostrzeżenia, hasło i wykonanie naprawy. | administrator | tak |
@@ -124,7 +124,7 @@ nie regułą na cudzej klasie.
 | `przegladanie-opisow/` | Przeglądanie opisów strzałkami w statystykach i legendach. | administrator | tak |
 | `przycisk/` | Przyciski akcji i ikon, grupy przycisków i powód blokady przycisku. | administrator | tak |
 | `przywracanie-kopii/` | Okno przywracania plików z punktu kopii: zamontowana kopia, różnice i przywrócenie. | administrator | tak |
-| `pulpit/` | Pulpit: kafelki serwerów i stron, alarmy i ostatnie naprawy. | administrator | tak |
+| `pulpit/` | Pulpit: równe karty serwerów i stron, „Co wymaga uwagi” (grupy, filtry, zaznaczanie z jednym oknem działań, panel alarmu), licznik „Do zatwierdzenia” i ostatnie naprawy; działania zbiorcze w pakiecie „szczegoly”. | administrator | tak |
 | `repozytorium-konfiguracji/` | Widok repozytorium `/<serwer>/danaco-config`: stan, niezatwierdzone zmiany, drzewo i panel pliku. | administrator | tak |
 | `roznice/` | Widok różnic gita: wiersze dodane i usunięte oznaczone znakiem i tekstem dla czytnika, przejście między seriami zmian. | administrator | tak |
 | `rozwijany-blok/` | Blok z nagłówkiem otwieranym i zamykanym przyciskiem, zapamiętujący stan otwarcia. | administrator | tak |
@@ -138,10 +138,10 @@ nie regułą na cudzej klasie.
 | `statystyki/` | Pasmo statystyk na stronie: liczby z podpisami i odnośnikami. | administrator | tak |
 | `stopka/` | Stopka programu: logo, teksty o stanie i odnośniki. | administrator | tak |
 | `strona-obszaru/` | Widok strony obszaru serwera. | administrator | tak |
-| `strona-serwera/` | Widok strony serwera: werdykt, alarmy i kafelki obszarów. | administrator | tak |
+| `strona-serwera/` | Widok strony serwera: werdykt, metryki jako lista faktów, alarmy jako tabela z rozwijaniem i panelem, obszary w grupach menu. | administrator | tak |
 | `strony/` | Obszar „Strony i usługi firmy”: sprawdzanie z zewnątrz przez oba serwery. | administrator | tak |
 | `symbole-ikon/` | Zestaw symboli ikon SVG wstawianych odwołaniem. | administrator | tak |
-| `szczegoly/` | Strony szczegółów: proces, usługa, kontener, maszyna, sesja, alarm i grupa. | administrator | tak |
+| `szczegoly/` | Strony szczegółów (proces, usługa, kontener, maszyna, sesja, alarm, grupa) i panel szczegółów obok list (`?panel=`, „Otwórz jako stronę”); widoki w pakiecie „szczegoly”, pomoce wspólne w programie głównym. | administrator | tak |
 | `tabela/` | Tabela danych z priorytetami kolumn, trybem kart na wąskim ekranie i nawigacją strzałkami. | administrator | tak |
 | `tabela-plikow/` | Tabela plików i wpisów z kolumnami nazwy, daty, uprawnień, liczby i działań. | administrator | tak |
 | `telefon/` | Instalacja aplikacji na telefonie i powiadomienia z przeglądarki. | administrator | tak |

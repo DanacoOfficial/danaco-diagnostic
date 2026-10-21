@@ -37,6 +37,6 @@ export function panelObszarow(nazwa, aktywny, oceny) {
       onclick: () => { app.ui.obszaryRozwiniete = !app.ui.obszaryRozwiniete; rysujWidok({ nowaStrona: false }); },
     }, "Obszary serwera (" + liczba + ")", ikona("szewron")),
     h("div", { klasa: "obszary-lista", id: "lista-obszarow", klucz: "obszary|lista" }, grupy.map((g) => h("section", { klasa: "obszary-grupa", klucz: "obszary|grupa|" + g.id, "data-grupa": g.id, "aria-label": g.label },
-      h("h3", { klasa: "obszary-grupa-tytul k-etykieta" }, g.label),
+      h("p", { klasa: "obszary-grupa-tytul k-etykieta", "aria-hidden": "true" }, g.label),
       h("ul", { klasa: "obszary-grupa-lista" }, g.obszary.map((id) => obszaryLink(nazwa, aktywny, oceny, OBSZARY.find((o) => o.id === id))))))));
 }

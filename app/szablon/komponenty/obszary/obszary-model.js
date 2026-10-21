@@ -22,9 +22,10 @@ export function nazwaObszaruWMenu(idObszaru, tytul) {
   return (trasa && trasa.menu && trasa.menu.label) || tytul;
 }
 
+/* Obszar scalony z pozycją innego obszaru (Naprawy w Centrum napraw): nie ma własnej pozycji. Obszar scalony ze stroną spoza obszarów serwera (Sesje → „Sesje i podagenci”) zostaje pozycją spisu. */
 export function obszarScalony(idObszaru) {
   const trasa = routes["area:" + idObszaru];
-  return !!trasa && !!trasa.menuInto;
+  return !!trasa && typeof trasa.menuInto === "string" && trasa.menuInto.startsWith("area:");
 }
 
 /* Obszary scalone z danym obszarem (jego strony pomocnicze w menu). */

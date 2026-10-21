@@ -4,6 +4,7 @@ import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { adresAlarmu, adresGrupy, adresKontenera, adresMaszyny, adresProcesu, adresSesji, adresUslugi, idAlarmu } from "../../wspolne/trasy.js";
 import { adresRodzica } from "../../wspolne/historia-przegladarki.js";
 import { pakietNaZadanieBlad, pakietNaZadanieGotowy, widokZPakietuNaZadanie, zaladujPakietNaZadanie } from "../../wspolne/pakiet-na-zadanie.js";
+import { blok } from "../blok/blok.js";
 import { section } from "../section/section.js";
 import { factList } from "../fact-list/fact-list.js";
 import { detailLayout } from "../detail-panel/detail-panel.js";
@@ -16,7 +17,7 @@ import { uwagiOStanieSerwera } from "../../wspolne/serwery.js";
    Każdy rodzaj (proces, usługa, kontener, maszyna, sesja, alarm, grupa pamięci) ma jeden opis (`komponenty/szczegoly/szczegoly-widoki.js`, pakiet na żądanie „szczegoly”): fakty, akcje, sekcje
    i powiązania. Z tego samego opisu powstaje strona pod dotychczasowym adresem (`#/serwer/<serwer>/<obszar>/<id>`) i panel szczegółów obok listy (`?panel=`, klocek `detail-panel`)
    z odnośnikiem „Otwórz jako stronę”. Tu zostają pomoce wspólne z innymi widokami (fakty, sekcje, szkielet strony, „zniknął”), adresy i identyfikatory elementów oraz cienkie wejścia do pakietu.
-   Listy (Usługi, Procesy, Kontenery, Maszyny, Zadania, Sesje, Alarmy) wołają `danePanelu(rodzaj, serwer, element)` w `render` klocka `detailPanel`; `idPanelu(rodzaj, element)` daje
+   Listy (Usługi, Procesy, Kontenery, Maszyny, Zadania, Sesje, Alarmy) wołają `danePanelu(rodzaj, serwer, element)` w `render` klocka `detailPanel`; `idElementuPanelu(rodzaj, element)` daje
    identyfikator do `?panel=`. Do czasu załadowania pakietu panel pokazuje komunikat, a pakiet ładuje się przy pierwszym użyciu (wymaga połączenia z usługą diagnostyki). */
 export function faktySzczegolow(wiersze) {
   const w = wiersze.filter((x) => x && x[1] !== null && x[1] !== undefined && x[1] !== "");
@@ -34,8 +35,10 @@ function powiazane(linki) {
     h("nav", { klasa: "szczegoly-powiazane", "aria-label": "Powiązane strony" }, l.map((x) => h("a", { href: x.adres, klucz: "powiazane|" + x.adres }, x.tekst, ikona("strzalka")))));
 }
 
+/* Sekcja z treścią rodzaju (używają jej też listy i obszary: dziennik usługi, montowania kontenera, praca w maszynie, czynności alarmu); zostaje na `blok` (id `blok-<klucz>`),
+   bo testy tych widoków odwołują się do `blok-*`; przejście na `section` razem z przebudową list (zgłoszenie do koordynatora). */
 export function sekcjaSzczegolow(klucz, tytul, ...tresc) {
-  return section({ key: klucz, title: tytul }, ...tresc);
+  return blok({ klucz, tytul, klasaTytulu: "k-tytul-karty" }, ...tresc);
 }
 
 export function zapamietajWidziany(t, obiekt) {
@@ -70,7 +73,7 @@ export function alarmyElementu(nazwa, st, test) {
 }
 
 /* Identyfikator elementu w adresie strony szczegółów i w `?panel=` (ten sam co w adresie trasy `detail:*`); element maszyny to `{ strefa (obiekt strefy), maszyna }`. */
-export function idPanelu(rodzaj, element) {
+export function idElementuPanelu(rodzaj, element) {
   switch (rodzaj) {
     case "proces": case "sesja": return element.pid + "-" + element.start;
     case "usluga": return element.jednostka;

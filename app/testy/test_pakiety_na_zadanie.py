@@ -17,7 +17,7 @@ class PakietyNaZadanie(unittest.TestCase):
         cls.arkusze = {n: skladanie_interfejsu.arkusz_pakietu(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
 
     def test_rejestr_pakietow_ma_oczekiwane_pakiety(self) -> None:
-        self.assertEqual(sorted(self.pakiety), ["activity-log", "backup-restore", "cloud", "config", "connectivity", "examples", "file-editor", "git", "hooki", "konfiguracja", "login-history", "narzedzia", "obszary", "platforms", "poczta", "preview-browser", "printer", "projects", "repairs", "sales", "scanner", "sessions", "shared-files", "terminal"])
+        self.assertEqual(sorted(self.pakiety), ["activity-log", "backup-restore", "cloud", "config", "connectivity", "examples", "file-editor", "git", "hooki", "konfiguracja", "login-history", "narzedzia", "obszary", "platforms", "poczta", "preview-browser", "printer", "projects", "repairs", "sales", "scanner", "sessions", "shared-files", "szczegoly", "terminal"])
 
     def test_pakiety_bazowe_sa_w_jednym_rejestrze(self) -> None:
         """Pięć pakietów bazowych jest zawsze; nowe strony dopisują własne pakiety do tego samego rejestru (każdy ma osobny test swojej strony)."""
@@ -57,6 +57,15 @@ class PakietyNaZadanie(unittest.TestCase):
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, self.strona)
                 self.assertNotIn(fragment, self.pakiety["terminal"])
+
+    def test_strony_szczegolow_i_dzialania_pulpitu_sa_w_pakiecie_a_pomoce_w_stronie_glownej(self) -> None:
+        """Opisy rodzajów stron szczegółów, dane panelu i działania zbiorcze Pulpitu są w pakiecie „szczegoly”; pomoce wspólne, wejścia widoków i panel-zastępnik zostają w programie głównym."""
+        for fragment in ("function szczegolProces(", "function szczegolyDanePanelu(", "function szczegolyAlarm(", "function pulpitAkcjaWycisz(", "function pulpitAkcjaZatwierdz("):
+            self.assertIn(fragment, self.pakiety["szczegoly"], fragment)
+            self.assertNotIn(fragment, self.strona, fragment)
+        for fragment in ("function szkieletSzczegolow(", "function faktySzczegolow(", "function danePanelu(", "function widokProces(", "function widokPulpit("):
+            self.assertIn(fragment, self.strona, fragment)
+            self.assertNotIn(fragment, self.pakiety["szczegoly"], fragment)
 
     def test_widok_przykladowy_klockow_jest_w_pakiecie_a_klocki_w_stronie(self) -> None:
         """Klocki widoków (etap B) są w programie głównym, a widok przykładowy tylko w pakiecie „examples” razem ze swoim arkuszem."""
