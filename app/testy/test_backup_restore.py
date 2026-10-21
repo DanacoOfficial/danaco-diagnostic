@@ -158,6 +158,16 @@ class TestPrzegladanie(PodstawaKopii):
         self.assertEqual((wynik["binary"], wynik["content"], wynik["format"]), (False, "<?php\n$a = 1;\n$b = 3;\n$c = 4;\n", "plik PHP"))
         self.assertEqual(wynik["sha256"], hashlib.sha256(b"<?php\n$a = 1;\n$b = 3;\n$c = 4;\n").hexdigest())
 
+    def test_podglad_ukrywa_wartosci_hasel_i_sekretow(self) -> None:
+        self.zapisz("sekrety-Tue.php", b"<?php\n$CONFIG = [\n  'dbname' => 'baza',\n  'dbpassword' => 'tajne-haslo-123',\n  'passwordsalt' => 'sol',\n  \"secret\" => \"x\",\n  'DB_TOKEN=abc',\n];\nAPI_KEY=klucz-456\n", DAY)
+        wynik = br.op_preview(self.env(), {"point": self.id_punktu("Tue"), "path": "/sekrety-Tue.php"})
+        self.assertNotIn("tajne-haslo-123", wynik["content"])
+        self.assertNotIn("klucz-456", wynik["content"])
+        self.assertIn("'dbname' => 'baza',", wynik["content"])
+        self.assertIn("'dbpassword' => " + br.MASK + ",", wynik["content"])
+        self.assertIn("API_KEY=" + br.MASK, wynik["content"])
+        self.assertEqual(wynik["masked"], 5)
+
     def test_podglad_pliku_binarnego_nie_zwraca_tresci(self) -> None:
         wynik = br.op_preview(self.env(), {"point": self.id_punktu("Tue"), "path": "/dane-Tue.dump"})
         self.assertEqual((wynik["binary"], wynik["content"]), (True, None))
@@ -184,6 +194,18 @@ class TestPorownanie(PodstawaKopii):
         self.assertIn("-$b = 3;", wynik["diff"])
         self.assertIn("+$b = 9;", wynik["diff"])
         self.assertNotEqual(wynik["sha256_copy"], wynik["sha256_target"])
+
+    def test_roznica_nie_pokazuje_wartosci_sekretow_ale_pokazuje_zmiane(self) -> None:
+        self.zapisz("sekret-Tue.php", b"<?php\n'dbpassword' => 'stare-haslo',\n'a' => 1,\n", DAY)
+        (self.zywy / "config.php").write_text("<?php\n'dbpassword' => 'nowe-haslo',\n'a' => 2,\n", encoding="utf-8")
+        wynik = br.op_compare(self.env(), {"point": self.id_punktu("Tue"), "path": "/sekret-Tue.php", "target": str(self.zywy / "config.php")})
+        self.assertTrue(wynik["differs"])
+        self.assertNotIn("stare-haslo", wynik["diff"])
+        self.assertNotIn("nowe-haslo", wynik["diff"])
+        self.assertIn("-'dbpassword' => " + br.MASK + ",", wynik["diff"])
+        self.assertIn("+'dbpassword' => " + br.MASK + ",", wynik["diff"])
+        self.assertIn("-'a' => 1,", wynik["diff"])
+        self.assertEqual((wynik["added"], wynik["removed"], wynik["masked"]), (2, 2, 2))
 
     def test_taki_sam_plik_nie_rozni_sie(self) -> None:
         (self.zywy / "config.php").write_bytes(b"<?php\n$a = 1;\n$b = 3;\n$c = 4;\n")

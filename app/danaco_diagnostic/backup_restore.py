@@ -72,6 +72,8 @@ SESSION_SIZE = re.compile(r"(Processed|Transferred):\s*([0-9]+(?:[.,][0-9]+)?)\s
 MODES = ("obok", "na-miejsce")
 RESTORE_SUFFIX = ".przywrocone-"
 RESTORE_DIR_NAME = "przywrocone-kopie"
+SECRET_LINE = re.compile(r"""^(\s*['"]?[\w.-]*(?:pass(?:word)?|secret|salt|token|api[_-]?key|private[_-]?key|credential)[\w.-]*['"]?\s*(?:=>|=|:)\s*)(.*?)(,?)\s*$""", re.IGNORECASE)
+MASK = "\u2022\u2022\u2022\u2022\u2022\u2022 (ukryte)"
 TYPE_LABELS = {"full": "pełna", "increment": "przyrostowa", "incremental": "przyrostowa", "reverseincrement": "przyrostowa"}
 
 
@@ -524,6 +526,22 @@ def _file_in_point(point: Point, params: dict[str, Any]) -> tuple[list[str], str
     return parts, path, st
 
 
+def mask_secrets(lines: list[str], prefixes: str = "") -> tuple[list[str], int]:
+    """Ukrywa wartości w wierszach wyglądających na hasła, sól, sekrety i tokeny (`'dbpassword' => '…'`, `KLUCZ_TOKEN=…`): kopia pliku z sekretami
+    nie pokazuje ich na stronie. `prefixes` to znaki zaczynające wiersz różnicy (`+`, `-`, spacja), które zostają przed ukrytą wartością."""
+    masked = 0
+    result = []
+    for line in lines:
+        prefix, body = (line[0], line[1:]) if prefixes and line[:1] and line[0] in prefixes else ("", line)
+        match = SECRET_LINE.match(body)
+        if match and match.group(2):
+            result.append(prefix + match.group(1) + MASK + match.group(3))
+            masked += 1
+        else:
+            result.append(line)
+    return result, masked
+
+
 def op_preview(env: Env, params: dict[str, Any]) -> dict[str, Any]:
     with open_point(env, params.get("point")) as point:
         parts, path, st = _file_in_point(point, params)
@@ -545,7 +563,8 @@ def op_preview(env: Env, params: dict[str, Any]) -> dict[str, Any]:
                 if not truncated or error.start < len(data) - 4:
                     raise
                 text = data[:error.start].decode("utf-8")
-            result.update(binary=False, content=text)
+            shown, masked = mask_secrets(text.split("\n"))
+            result.update(binary=False, content="\n".join(shown), masked=masked)
         except UnicodeDecodeError:
             result.update(binary=True, content=None)
         return result
@@ -612,7 +631,10 @@ def op_compare(env: Env, params: dict[str, Any]) -> dict[str, Any]:
                 raise
             return {**result, "binary": True, "differs": result["sha256_copy"] != result["sha256_target"]}
         lines = list(difflib.unified_diff(old, new, fromfile=f"kopia z {point.created}", tofile="obecny", lineterm="", n=3))
-        return {**result, "differs": bool(lines), "diff": "\n".join(lines[:MAX_DIFF_LINES]), "truncated": len(lines) > MAX_DIFF_LINES,
+        body = lines[:MAX_DIFF_LINES]
+        shown = body[:2] + mask_secrets(body[2:], "+- ")[0]
+        masked = mask_secrets(body[2:], "+- ")[1]
+        return {**result, "differs": bool(lines), "diff": "\n".join(shown), "truncated": len(lines) > MAX_DIFF_LINES, "masked": masked,
                 "added": sum(1 for w in lines if w.startswith("+") and not w.startswith("+++")), "removed": sum(1 for w in lines if w.startswith("-") and not w.startswith("---"))}
 
 
