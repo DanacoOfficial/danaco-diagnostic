@@ -1,7 +1,6 @@
 import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
 import { bajty, ilosc, liczbaLub, pobierz, tablica } from "../../wspolne/formatowanie.js";
 import { gorszy, progi, stopien } from "../../wspolne/oceny.js";
-import { komunikat } from "../komunikat/komunikat.js";
 import { ETYKIETY_OCENY_OBSZARU } from "../../wspolne/dla-obszarow.js";
 
 /* ---------- Pamięć ---------- */

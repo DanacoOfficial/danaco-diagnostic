@@ -2,7 +2,6 @@ import { ilosc, liczba, liczbaLub, pobierz, procent } from "../../wspolne/format
 import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { gorszy, progi, stopien } from "../../wspolne/oceny.js";
-import { komunikat } from "../komunikat/komunikat.js";
 import { ETYKIETY_OCENY_OBSZARU } from "../../wspolne/dla-obszarow.js";
 
 /* ---------- Procesor ---------- */

@@ -1,9 +1,8 @@
 import { CZAS, app } from "../../wspolne/stale.js";
 import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
-import { ilosc, liczbaLub, pobierz, tablica, tekstLub, wiek } from "../../wspolne/formatowanie.js";
+import { ilosc, liczbaLub, pobierz, tablica, tekstLub } from "../../wspolne/formatowanie.js";
 import { h, id } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
-import { komunikat } from "../komunikat/komunikat.js";
 import { niemozliwoscWKomorce, przyciskAkcji } from "../przycisk/przycisk.js";
 import { ETYKIETY_RYZYKA, KATEGORIE_PROCESOW } from "../../wspolne/dla-obszarow.js";
 import { formularzZarzadzania, pobierzOdczytZarzadzania, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
