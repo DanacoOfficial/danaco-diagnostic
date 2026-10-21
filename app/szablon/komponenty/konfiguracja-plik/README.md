@@ -1,13 +1,13 @@
 # konfiguracja-plik
 
 ## Cel
-Widok jednego pliku repozytorium konfiguracji w czterech kartach: treść (bieżąca albo z wybranej rewizji, z oceną ryzyka i miejscem pliku na serwerze), różnice (niezatwierdzone zmiany albo zmiana wprowadzona zatwierdzeniem, na zielono i czerwono), historia pliku oraz edycja z zatwierdzeniem. Karta i rewizja są w adresie (`?karta=`, `?rewizja=`), więc widok da się zakładkować i odesłać.
+Jeden plik repozytorium konfiguracji w pięciu kartach w adresie (`?karta=`, `?rewizja=`): **Treść** (bieżąca albo z wybranej rewizji; fakty, ryzyka, miejsce pliku na serwerze), **Różnice** (niezatwierdzone zmiany albo zmiana zatwierdzenia na zielono i czerwono; „Cały plik”), **Historia**, **Wdrożenie** (plan, testy i wdrożenie katalogu pliku) i **Edycja**. Karty rysuje szkielet strony (`fileTabs` daje opis `page-tabs`), a ten komponent treść jednej karty w sekcjach ze stanami `Resource`. Akcje pliku w szkielecie (`fileActions`): „Edytuj” i „Usuń plik…”.
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/repozytorium-konfiguracji`.
-- Publiczny interfejs (eksporty): `panelPliku(t)`.
-- Dane: `POST /api/konfiguracja/plik`, `roznica` i `zmiana` przez `wspolne/konfiguracja-dane.js`.
-- Punkty styku: klasy z przedrostkiem `konfiguracja-plik-` należą wyłącznie do tego komponentu; karty historii i edycji rysują `konfiguracja-historia` i `konfiguracja-edycja`, różnice — `roznice`.
+- Publiczny interfejs (eksporty): `panelPliku(t, ctx)`, `fileTabs(t)`, `fileActions(t)`, `fileCard(t)`, `isNewFile(t)`, `FILE_CARDS`.
+- Dane: `POST /api/konfiguracja/plik`, `roznica`, `zmiana` i `pliki` przez `wspolne/konfiguracja-dane.js`.
+- Punkty styku: klasy z przedrostkiem `konfiguracja-plik-` należą wyłącznie do tego komponentu; karty Historia, Wdrożenie i Edycja rysują `konfiguracja-historia`, `konfiguracja-wdrozenie` i `konfiguracja-edycja`, różnice — `roznice`.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |

@@ -1,13 +1,16 @@
 @layer aplikacja {
-  .konfiguracja-drzewo { display: grid; gap: 10px; align-content: start; min-width: 0; padding: 14px; border: 1px solid var(--linia); background: var(--powierzchnia); }
-  .konfiguracja-drzewo-naglowek { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .konfiguracja-drzewo { display: block; min-width: 0; padding: 14px; border: 1px solid var(--linia); background: var(--powierzchnia); }
+  .konfiguracja-drzewo .section-body { display: grid; gap: 10px; }
   .konfiguracja-drzewo-szukaj { position: relative; }
   .konfiguracja-drzewo-szukaj svg { position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--tekst-2); pointer-events: none; }
   .konfiguracja-drzewo-pole { width: 100%; min-height: 40px; padding: 0 12px 0 36px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); }
   .konfiguracja-drzewo-pole:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
-  .konfiguracja-drzewo-nowy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .konfiguracja-drzewo-pole-nowe { flex: 1 1 10rem; padding-left: 12px; }
-  .konfiguracja-drzewo-nowy-blad { flex: 1 1 100%; margin: 0; }
+  .konfiguracja-drzewo-przelacznik {
+    justify-self: start; min-height: 32px; padding: 0 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pigulki); background: var(--powierzchnia); color: var(--tekst-silny);
+    font: 600 0.8125rem/1 var(--kroj-tresci); cursor: pointer;
+  }
+  .konfiguracja-drzewo-przelacznik[aria-pressed="true"] { background: var(--info-tlo); border-color: var(--info); color: var(--info); }
+  .konfiguracja-drzewo-przelacznik:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
   .konfiguracja-drzewo-tresc { max-height: 70vh; overflow: auto; }
   .konfiguracja-drzewo-lista { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
   .konfiguracja-drzewo-lista .konfiguracja-drzewo-lista { margin-left: 14px; padding-left: 8px; border-left: 1px solid var(--linia); }

@@ -1,114 +1,199 @@
 import { h } from "../../wspolne/drzewo-dom.js";
 import { bajty, liczba, tablica } from "../../wspolne/formatowanie.js";
 import { adresKonfiguracji } from "../../wspolne/trasy.js";
-import { KARTY_PLIKU, OPISY_KART_PLIKU, nazwaPliku, opisRyzyka } from "../../wspolne/konfiguracja-model.js";
+import { nazwaPliku, opisRyzyka } from "../../wspolne/konfiguracja-model.js";
 import { odczytKonfiguracji, ponowOdczyt } from "../../wspolne/konfiguracja-dane.js";
-import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
-import { blok } from "../blok/blok.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
+import { section } from "../section/section.js";
+import { factList } from "../fact-list/fact-list.js";
 import { widokRoznic } from "../roznice/roznice.js";
-import { faktySzczegolow } from "../szczegoly/szczegoly.js";
+import { CONFIG_REPO_LABELS, entryResource } from "../repozytorium-konfiguracji/config-repo-resource.js";
 import { historiaPliku } from "../konfiguracja-historia/konfiguracja-historia.js";
-import { edytorPliku } from "../konfiguracja-edycja/konfiguracja-edycja.js";
+import { edytorPliku, usunPlikAkcja } from "../konfiguracja-edycja/konfiguracja-edycja.js";
+import { widokWdrozen } from "../konfiguracja-wdrozenie/konfiguracja-wdrozenie.js";
+import { deployCatalogs } from "../konfiguracja-wdrozenie/config-deploy-model.js";
 
-const KONTEKST_ROZNIC = 3;
+/* ---------- Plik repozytorium konfiguracji: pięć kart w adresie (`?karta=`) ----------
+   Treść (bieżąca albo z wybranej rewizji `?rewizja=`), Różnice, Historia, Wdrożenie i Edycja. Karty rysuje szkielet strony (`page-tabs`: `fileTabs`), a ta strona daje treść jednej karty,
+   w sekcjach ze stanami `Resource` (ładowanie, odświeżanie, błąd z „Spróbuj ponownie”, brak danych). Zapis jest w przyklejonym pasku `form-actions` karty Edycja. */
+export const FILE_CARDS = ["tresc", "roznice", "historia", "wdrozenie", "edycja"];
 
-const ustawienia = { pelneRoznice: false };
+const FILE_CARD_LABELS = { tresc: "Treść", roznice: "Różnice", historia: "Historia", wdrozenie: "Wdrożenie", edycja: "Edycja" };
 
-function wpisPliku(serwer, sciezka, rewizja) {
-  return odczytKonfiguracji(serwer, "plik", Object.assign({ sciezka }, rewizja ? { rewizja } : {}), { maxWiekMs: 30000 });
+const FILE_CARD_HINTS = {
+  tresc: "Cały plik w wybranej wersji.", roznice: "Dodane wiersze na zielono, usunięte na czerwono.", historia: "Kto, kiedy i dlaczego zmieniał ten plik.",
+  wdrozenie: "Plan, testy i wdrożenie katalogu tego pliku.", edycja: "Zmiana pliku z zatwierdzeniem w historii.",
+};
+
+const FILE_DIFF_CONTEXT = 3;
+
+const fileSettings = { fullDiff: false };
+
+/* Odpowiedzi usługi, które nie są awarią, tylko opisem pliku, którego strona nie pokazuje. */
+const FILE_NOTES = {
+  "sciezka-chroniona": "Tego pliku nie pokazuję: sekrety, katalog .git i pliki ignorowane przez git są poza zakresem tej strony.",
+  "plik-binarny": "To plik binarny, więc nie ma widoku tekstowego.", "za-duzy": "Plik jest za duży, żeby pokazać go na stronie.",
+  dowiazanie: "To dowiązanie symboliczne. Strona nie odczytuje ani nie zmienia dowiązań.", "nie-ma": "Takiego pliku nie ma w tej wersji repozytorium.",
+};
+
+export function fileCard(t) {
+  const card = (t.parametry || {}).karta;
+  return FILE_CARDS.includes(card) ? card : "tresc";
 }
 
-function nawigacjaKartPliku(serwer, sciezka, karta, rewizja) {
-  const karty = KARTY_PLIKU.filter((k) => !(k === "edycja" && rewizja));
-  return h("nav", { klasa: "konfiguracja-plik-karty", "aria-label": "Widoki pliku", klucz: "plik|karty" },
-    h("ul", null, karty.map((k) => h("li", { klucz: "plik|karta|" + k },
-      h("a", { klasa: "konfiguracja-plik-karta", href: adresKonfiguracji(serwer, sciezka, { karta: k, rewizja: k === "edycja" ? null : rewizja }), "aria-current": k === karta ? "page" : null, opis: OPISY_KART_PLIKU[k].opis }, OPISY_KART_PLIKU[k].tekst)))));
+function fileRevision(t) {
+  return (t.parametry || {}).rewizja || null;
 }
 
-function bladPliku(w, ponow, klucz) {
-  const bledy = {
-    "sciezka-chroniona": "Tego pliku nie pokazuję: sekrety, katalog .git i pliki ignorowane przez git są poza zakresem tej strony.",
-    "plik-binarny": "To plik binarny, więc nie ma widoku tekstowego.", "za-duzy": "Plik jest za duży, żeby pokazać go na stronie.",
-    dowiazanie: "To dowiązanie symboliczne. Strona nie odczytuje ani nie zmienia dowiązań.", "nie-ma": "Takiego pliku nie ma w tej wersji repozytorium.",
-  };
-  if (w.kod && bledy[w.kod]) return komunikat("info", bledy[w.kod], null);
-  return bladPobierania(w.blad, ponow, klucz);
+function fileEntry(server, path, revision) {
+  return odczytKonfiguracji(server, "plik", Object.assign({ sciezka: path }, revision ? { rewizja: revision } : {}), { maxWiekMs: 30000 });
 }
 
-function zawartoscTresci(serwer, sciezka, rewizja) {
-  const w = wpisPliku(serwer, sciezka, rewizja);
-  if (!w.dane) return w.blad ? bladPliku(w, () => ponowOdczyt(serwer, "plik", Object.assign({ sciezka }, rewizja ? { rewizja } : {})), "plik|blad") : ladowanie("Wczytuję plik…", "plik|ladowanie");
-  const p = w.dane;
-  const ryzyka = tablica(p.ryzyka);
-  return [
-    rewizja ? komunikat("info", "Widzisz plik w rewizji " + rewizja.slice(0, 7) + ", nie jego bieżący stan.", h("a", { href: adresKonfiguracji(serwer, sciezka) }, "Pokaż bieżącą wersję")) : null,
-    p.niezatwierdzony ? komunikat("uwaga", "Plik ma niezatwierdzone zmiany w katalogu roboczym.", h("a", { href: adresKonfiguracji(serwer, sciezka, { karta: "roznice" }) }, "Zobacz różnice")) : null,
-    faktySzczegolow([
-      ["Rozmiar", bajty(p.rozmiar)], ["Wiersze", p.tresc === "" ? "0" : liczba(p.tresc.split("\n").length, 0)], ["Katalog z narzędziami", p.katalog || null], ["Kontrola składni", p.rodzaj_kontroli || null],
-      ["Na serwerze", tablica(p.miejsca).length ? tablica(p.miejsca).map((m) => m.plik_na_serwerze + " (" + (m.tryb === "dowiazanie" ? "dowiązanie: zmiana działa od razu" : "kopia przy wdrożeniu") + ")").join("; ") : null, null, "mono"],
-    ]),
-    ryzyka.length ? h("ul", { klasa: "konfiguracja-plik-ryzyka", klucz: "plik|ryzyka" }, ryzyka.map((r, i) => h("li", { klucz: "plik|ryzyko|" + i }, plakietka(opisRyzyka(r.rodzaj).poziom, opisRyzyka(r.rodzaj).tekst, null), " ", r.opis || ""))) : null,
-    p.tresc === "" ? pustyKomunikat("Plik jest pusty.", "info") : h("pre", { klasa: "konfiguracja-plik-tresc", tabindex: "0", "aria-label": "Treść pliku " + nazwaPliku(sciezka), klucz: "plik|tresc|" + (rewizja || "robocza") }, p.tresc),
-  ];
+function filesEntry(server) {
+  return odczytKonfiguracji(server, "pliki", { rewizja: "robocza" }, { maxWiekMs: 60000 });
 }
 
-function zawartoscRoznic(serwer, sciezka, rewizja) {
-  let cialo = { sciezka, od: "HEAD", do: "robocza" };
-  let opis = "Niezatwierdzone zmiany pliku względem ostatniego zatwierdzenia.";
-  if (rewizja) {
-    const z = odczytKonfiguracji(serwer, "zmiana", { rewizja }, { maxWiekMs: 300000 });
-    if (!z.dane) return z.blad ? bladPobierania(z.blad, null, "roznice|blad-zmiany") : ladowanie("Wczytuję zatwierdzenie…", "roznice|ladowanie-zmiany");
-    const rodzic = tablica(z.dane.rodzice)[0];
-    if (!rodzic) return komunikat("info", "To pierwsze zatwierdzenie w repozytorium, więc nie ma poprzedniej wersji do porównania.", null);
-    const wpisPliku0 = tablica(z.dane.pliki).find((x) => x.sciezka === sciezka);
-    cialo = { sciezka, od: rodzic, do: rewizja };
-    if (wpisPliku0 && wpisPliku0.poprzednia_sciezka) cialo.od_sciezka = wpisPliku0.poprzednia_sciezka;
-    opis = "Zmiana wprowadzona zatwierdzeniem " + rewizja.slice(0, 7) + (z.dane.temat ? ": " + z.dane.temat : "") + ".";
+/* Ścieżka, której nie ma na liście plików repozytorium, otwarta w karcie Edycja, to nowy plik; lista obcięta nie rozstrzyga. */
+export function isNewFile(t) {
+  if (fileCard(t) !== "edycja" || fileRevision(t)) return false;
+  const list = filesEntry(t.serwer);
+  return !!list.dane && !list.dane.obcieto && !tablica(list.dane.pliki).includes(t.sciezka);
+}
+
+/* Karty pliku dla szkieletu strony (`w.tabs`); nowy plik nie ma kart, bo ma tylko edycję. */
+export function fileTabs(t) {
+  if (isNewFile(t)) return null;
+  const revision = fileRevision(t);
+  const items = FILE_CARDS.filter((card) => !(card === "edycja" && revision)).map((card) => ({
+    id: card, label: FILE_CARD_LABELS[card], opis: FILE_CARD_HINTS[card],
+    address: adresKonfiguracji(t.serwer, t.sciezka, { karta: card === "tresc" ? null : card, rewizja: card === "tresc" || card === "roznice" ? revision : null }),
+  }));
+  return { label: "Karty pliku", active: fileCard(t), items };
+}
+
+/* Akcje pliku w szkielecie: „Edytuj” (poza edycją i starszą wersją) i w „Więcej” usunięcie pliku. */
+export function fileActions(t) {
+  const revision = fileRevision(t);
+  const card = fileCard(t);
+  const more = [];
+  const main = card === "edycja" || revision ? null : { id: "edit-file", label: CONFIG_REPO_LABELS.edit, href: adresKonfiguracji(t.serwer, t.sciezka, { karta: "edycja" }) };
+  if (!isNewFile(t) && !revision) more.push(usunPlikAkcja(t.serwer, t.sciezka, fileEntry(t.serwer, t.sciezka, null).dane));
+  return { main, more };
+}
+
+function noteFor(entry) {
+  return entry.kod && FILE_NOTES[entry.kod] && !entry.dane ? FILE_NOTES[entry.kod] : null;
+}
+
+function noteSection(key, title, note) {
+  return section({ key, title, level: "h3" }, komunikat("info", note, null));
+}
+
+function contentCard(server, path, revision) {
+  const entry = fileEntry(server, path, revision);
+  const note = noteFor(entry);
+  if (note) return noteSection("config-repo-file-content", CONFIG_REPO_LABELS.showContent, note);
+  const resource = entryResource(entry, () => ponowOdczyt(server, "plik", Object.assign({ sciezka: path }, revision ? { rewizja: revision } : {})));
+  return section({
+    key: "config-repo-file-content", title: CONFIG_REPO_LABELS.showContent, level: "h3", resource, resourceOptions: { what: "plik", height: 320 },
+    render: (p) => {
+      const risks = tablica(p.ryzyka);
+      const places = tablica(p.miejsca);
+      return [
+        revision ? komunikat("info", "Widzisz plik w rewizji " + revision.slice(0, 7) + ", nie jego bieżący stan.", h("a", { href: adresKonfiguracji(server, path) }, CONFIG_REPO_LABELS.currentVersion)) : null,
+        p.niezatwierdzony ? komunikat("uwaga", "Plik ma niezatwierdzone zmiany w katalogu roboczym.", h("a", { href: adresKonfiguracji(server, path, { karta: "roznice" }) }, "Zobacz różnice")) : null,
+        factList({ key: "plik-fakty", label: "Fakty o pliku", items: [
+          { id: "size", label: "Rozmiar", value: bajty(p.rozmiar) }, { id: "lines", label: "Wiersze", value: p.tresc === "" ? "0" : liczba(p.tresc.split("\n").length, 0) },
+          { id: "catalog", label: "Katalog z narzędziami", value: p.katalog || null, mono: true }, { id: "check", label: "Kontrola składni", value: p.rodzaj_kontroli || null },
+          { id: "places", label: "Na serwerze", value: places.length ? places.map((m) => m.plik_na_serwerze + " (" + (m.tryb === "dowiazanie" ? "dowiązanie: zmiana działa od razu" : "kopia przy wdrożeniu") + ")").join("; ") : null, mono: true },
+        ] }),
+        risks.length ? h("ul", { klasa: "konfiguracja-plik-ryzyka", klucz: "plik|ryzyka" }, risks.map((r, i) => h("li", { klucz: "plik|ryzyko|" + i }, plakietka(opisRyzyka(r.rodzaj).poziom, opisRyzyka(r.rodzaj).tekst, null), " ", r.opis || ""))) : null,
+        p.tresc === "" ? pustyKomunikat("Plik jest pusty.", "info") : h("pre", { klasa: "konfiguracja-plik-tresc", tabindex: "0", "aria-label": "Treść pliku " + nazwaPliku(path), klucz: "plik|tresc|" + (revision || "robocza") }, p.tresc),
+      ];
+    },
+  });
+}
+
+function diffCard(server, path, revision) {
+  const key = "config-repo-file-diff";
+  let body = { sciezka: path, od: "HEAD", do: "robocza" };
+  let description = "Niezatwierdzone zmiany pliku względem ostatniego zatwierdzenia.";
+  if (revision) {
+    const change = odczytKonfiguracji(server, "zmiana", { rewizja: revision }, { maxWiekMs: 300000 });
+    if (!change.dane) return section({ key, title: CONFIG_REPO_LABELS.showDiff, level: "h3", resource: entryResource(change, () => ponowOdczyt(server, "zmiana", { rewizja: revision })), resourceOptions: { what: "zatwierdzenie", height: 160 } });
+    const parent = tablica(change.dane.rodzice)[0];
+    if (!parent) return noteSection(key, CONFIG_REPO_LABELS.showDiff, "To pierwsze zatwierdzenie w repozytorium, więc nie ma poprzedniej wersji do porównania.");
+    const entry = tablica(change.dane.pliki).find((x) => x.sciezka === path);
+    body = { sciezka: path, od: parent, do: revision };
+    if (entry && entry.poprzednia_sciezka) body.od_sciezka = entry.poprzednia_sciezka;
+    description = "Zmiana wprowadzona zatwierdzeniem " + revision.slice(0, 7) + (change.dane.temat ? ": " + change.dane.temat : "") + ".";
   }
-  if (!ustawienia.pelneRoznice) cialo.kontekst = KONTEKST_ROZNIC;
-  const w = odczytKonfiguracji(serwer, "roznica", cialo, { maxWiekMs: 30000 });
-  const przelacznik = h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "roznice|pelne", opis: "Przełącza między samymi zmianami z kontekstem a całym plikiem.", "aria-pressed": ustawienia.pelneRoznice ? "true" : "false", onclick: () => { ustawienia.pelneRoznice = !ustawienia.pelneRoznice; odswiezWidok(); } }, ustawienia.pelneRoznice ? "Pokaż tylko zmiany" : "Pokaż cały plik");
-  if (!w.dane) return w.blad ? bladPliku(w, () => ponowOdczyt(serwer, "roznica", cialo), "roznice|blad") : ladowanie("Liczę różnice…", "roznice|ladowanie");
-  const r = w.dane;
-  if (r.rodzaj === "binarny") return komunikat("info", "To plik binarny, więc nie ma różnic tekstowych.", null);
-  return [
-    h("p", { klasa: "k-maly", klucz: "roznice|opis" }, opis),
-    r.rodzaj === "bez-zmian" ? pustyKomunikat(rewizja ? "To zatwierdzenie nie zmieniło tego pliku." : "Plik nie ma niezatwierdzonych zmian.", "ok") : [
-      przelacznik,
-      r.rodzaj === "dodany" ? komunikat("info", "Plik został dodany tą zmianą.", null) : null, r.rodzaj === "usuniety" ? komunikat("uwaga", "Plik został usunięty tą zmianą.", null) : null,
-      widokRoznic({ klucz: "konfiguracja-roznice-" + sciezka + "-" + (rewizja || "robocza"), etykieta: "Różnice w pliku " + nazwaPliku(sciezka), wiersze: tablica(r.wiersze) }),
-    ],
-  ];
+  if (!fileSettings.fullDiff) body.kontekst = FILE_DIFF_CONTEXT;
+  const entry = odczytKonfiguracji(server, "roznica", body, { maxWiekMs: 30000 });
+  const note = noteFor(entry);
+  if (note) return noteSection(key, CONFIG_REPO_LABELS.showDiff, note);
+  const toggle = h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "diff-full", "aria-pressed": fileSettings.fullDiff ? "true" : "false", opis: "Przełącza między samymi zmianami z kontekstem a całym plikiem.",
+    onclick: () => { fileSettings.fullDiff = !fileSettings.fullDiff; odswiezWidok(); } }, fileSettings.fullDiff ? CONFIG_REPO_LABELS.changesOnly : CONFIG_REPO_LABELS.fullFile);
+  return section({
+    key, title: CONFIG_REPO_LABELS.showDiff, level: "h3", subtitle: description, actions: entry.dane && entry.dane.rodzaj !== "bez-zmian" && entry.dane.rodzaj !== "binarny" ? toggle : null,
+    resource: entryResource(entry, () => ponowOdczyt(server, "roznica", body)), resourceOptions: { what: "różnice", height: 240 },
+    render: (r) => {
+      if (r.rodzaj === "binarny") return komunikat("info", "To plik binarny, więc nie ma różnic tekstowych.", null);
+      if (r.rodzaj === "bez-zmian") return pustyKomunikat(revision ? "To zatwierdzenie nie zmieniło tego pliku." : "Plik nie ma niezatwierdzonych zmian.", "ok");
+      return [
+        r.rodzaj === "dodany" ? komunikat("info", "Plik został dodany tą zmianą.", null) : null, r.rodzaj === "usuniety" ? komunikat("uwaga", "Plik został usunięty tą zmianą.", null) : null,
+        widokRoznic({ klucz: "konfiguracja-roznice-" + path + "-" + (revision || "robocza"), etykieta: "Różnice w pliku " + nazwaPliku(path), wiersze: tablica(r.wiersze) }),
+      ];
+    },
+  });
 }
 
-function zawartoscEdycji(serwer, sciezka) {
-  const w = wpisPliku(serwer, sciezka, null);
-  if (!w.dane) return w.blad ? bladPliku(w, () => ponowOdczyt(serwer, "plik", { sciezka }), "edycja|blad") : ladowanie("Wczytuję plik do edycji…", "edycja|ladowanie");
-  if (w.dane.zmieniono_ns === undefined) return komunikat("uwaga", "Usługa nie podała znacznika wersji pliku, więc edycja jest zablokowana.", null);
-  return edytorPliku(serwer, sciezka, w.dane);
+function deployCard(server, path, stanEntry) {
+  const key = "config-repo-file-deploy";
+  const entry = fileEntry(server, path, null);
+  const note = noteFor(entry);
+  if (note) return noteSection(key, "Wdrożenie", note);
+  if (!entry.dane || !stanEntry.dane) {
+    const waiting = !entry.dane ? entry : stanEntry;
+    return section({ key, title: "Wdrożenie", level: "h3", resource: entryResource(waiting, () => ponowOdczyt(server, waiting === entry ? "plik" : "stan", waiting === entry ? { sciezka: path } : {})), resourceOptions: { what: "dane wdrożenia", height: 160 } });
+  }
+  const catalog = entry.dane.katalog;
+  if (!catalog || !deployCatalogs(stanEntry.dane, catalog).length) return noteSection(key, "Wdrożenie", "Ten plik nie należy do katalogu z narzędziem wdrożenia ani testami.");
+  return widokWdrozen(server, stanEntry.dane, { catalog, file: entry.dane });
 }
 
-/* Edycja ścieżki, której nie ma na liście plików repozytorium, to nowy plik; edytor zaczyna od pustej treści, a zapis bez znacznika wersji go tworzy. */
-function zawartoscNowegoPliku(serwer, sciezka) {
-  return [komunikat("info", "Takiego pliku jeszcze nie ma. Powstanie dopiero po zapisie, razem z zatwierdzeniem w historii.", null),
-    edytorPliku(serwer, sciezka, { tresc: "", zmieniono_ns: null, nowy: true, ryzyka: [], testy: [], wdrozenie: false, katalog: null, niezatwierdzony: false })];
+function editCard(server, path) {
+  const key = "config-repo-file-edit";
+  const list = filesEntry(server);
+  const isNew = !!list.dane && !list.dane.obcieto && !tablica(list.dane.pliki).includes(path);
+  if (isNew) {
+    return section({ key, title: "Nowy plik", level: "h3" },
+      edytorPliku(server, path, { tresc: "", zmieniono_ns: null, nowy: true, ryzyka: [], testy: [], wdrozenie: false, katalog: null, niezatwierdzony: false }));
+  }
+  const entry = fileEntry(server, path, null);
+  const note = noteFor(entry);
+  if (note) return noteSection(key, CONFIG_REPO_LABELS.edit, note);
+  return section({
+    key, title: CONFIG_REPO_LABELS.edit, level: "h3", resource: entryResource(entry, () => ponowOdczyt(server, "plik", { sciezka: path })), resourceOptions: { what: "plik do edycji", height: 320 },
+    render: (p) => (p.zmieniono_ns === undefined ? komunikat("uwaga", "Usługa nie podała znacznika wersji pliku, więc edycja jest zablokowana.", null) : edytorPliku(server, path, p)),
+  });
 }
 
-export function panelPliku(t) {
-  const serwer = t.serwer;
-  const sciezka = t.sciezka;
-  const karta = KARTY_PLIKU.includes((t.parametry || {}).karta) ? t.parametry.karta : "tresc";
-  const rewizja = (t.parametry || {}).rewizja || null;
-  const lista = karta === "edycja" && !rewizja ? odczytKonfiguracji(serwer, "pliki", { rewizja: "robocza" }, { maxWiekMs: 60000 }) : null;
-  const nowy = !!lista && !!lista.dane && !lista.dane.obcieto && !tablica(lista.dane.pliki).includes(sciezka);
-  let tresc;
-  if (karta === "roznice") tresc = zawartoscRoznic(serwer, sciezka, rewizja);
-  else if (karta === "historia") tresc = historiaPliku(serwer, sciezka);
-  else if (karta === "edycja") tresc = rewizja ? komunikat("info", "Edytować można tylko bieżącą wersję pliku.", h("a", { href: adresKonfiguracji(serwer, sciezka, { karta: "edycja" }) }, "Przejdź do edycji")) : (nowy ? zawartoscNowegoPliku(serwer, sciezka) : zawartoscEdycji(serwer, sciezka));
-  else tresc = zawartoscTresci(serwer, sciezka, rewizja);
-  return blok({ klucz: "konfiguracja-plik", tytul: sciezka, klasaTytulu: "k-tytul-karty konfiguracja-plik-sciezka", kicker: nowy ? "Nowy plik repozytorium" : "Plik repozytorium" },
-    nowy ? null : nawigacjaKartPliku(serwer, sciezka, karta, rewizja), h("div", { klasa: "konfiguracja-plik-tresc-karty", klucz: "plik|panel|" + karta }, tresc));
+/* Treść strony pliku: nagłówek ze ścieżką i karta wskazana w adresie. `ctx.stan` to wpis stanu repozytorium (wdrożenie). */
+export function panelPliku(t, ctx) {
+  const server = t.serwer;
+  const path = t.sciezka;
+  const revision = fileRevision(t);
+  const card = fileCard(t);
+  let body;
+  if (card === "roznice") body = diffCard(server, path, revision);
+  else if (card === "historia") body = historiaPliku(server, path);
+  else if (card === "wdrozenie") body = deployCard(server, path, ctx.stan);
+  else if (card === "edycja") body = revision ? komunikat("info", "Edytować można tylko bieżącą wersję pliku.", h("a", { href: adresKonfiguracji(server, path, { karta: "edycja" }) }, "Przejdź do edycji")) : editCard(server, path);
+  else body = contentCard(server, path, revision);
+  return h("div", { klasa: "konfiguracja-plik", klucz: "plik|" + card, "data-karta-pliku": card },
+    h("div", { klasa: "konfiguracja-plik-naglowek", klucz: "plik|naglowek" }, h("p", { klasa: "k-kicker" }, isNewFile(t) ? "Nowy plik repozytorium" : "Plik repozytorium"), h("h2", { klasa: "konfiguracja-plik-sciezka" }, path)),
+    body);
 }
