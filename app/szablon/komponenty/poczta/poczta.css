@@ -1,44 +1,22 @@
 @layer aplikacja {
-  .poczta-siatka-formularza { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 16px 24px; align-items: start; margin: 16px 0; }
-  .poczta-formularz { display: grid; gap: 8px; }
-  .poczta-formularz-wciety { margin: 12px 0 20px; padding-left: 16px; border-left: 3px solid var(--zloto-linia); }
-  .poczta-wybor-adresu { display: flex; align-items: center; gap: 10px; }
-  .poczta-haslo-jednorazowe { flex: 1 1 18rem; min-width: min(18rem, 100%); }
-  .poczta-cloudflare { margin-top: 40px; }
-  .poczta-tabela-dns .poczta-wartosc-dns { overflow-wrap: anywhere; word-break: break-all; max-width: 40rem; }
-  .poczta-lista-aliasow, .poczta-lista-zalacznikow { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
-  .poczta-lista-aliasow li, .poczta-lista-zalacznikow li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 6px 0; border-bottom: 1px solid var(--linia); }
-  .poczta-skrzynka-uklad { display: grid; grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr); gap: 24px 32px; align-items: start; }
-  .poczta-skrzynka-foldery ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-  .poczta-skrzynka-foldery a { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border-left: 3px solid transparent; color: var(--tekst-silny); text-decoration: none; }
-  .poczta-skrzynka-foldery a:hover { background: var(--powierzchnia-chlodna); }
-  .poczta-skrzynka-foldery a[aria-current="page"] { border-left-color: var(--zloto-linia); background: var(--powierzchnia-chlodna); font-weight: 600; }
-  .poczta-skrzynka-foldery a.poczta-glebokosc-1 { padding-left: 26px; }
-  .poczta-skrzynka-foldery a.poczta-glebokosc-2 { padding-left: 40px; }
-  .poczta-skrzynka-foldery a.poczta-glebokosc-3 { padding-left: 54px; }
-  .poczta-skrzynka-glowna { min-width: 0; display: grid; gap: 16px; }
-  .poczta-tabela-wiadomosci tr.poczta-nieprzeczytana td.poczta-kol-nazwa a { font-weight: 700; }
-  .poczta-fakty-wiadomosci { display: grid; gap: 4px; margin: 0 0 16px; }
-  .poczta-fakty-wiadomosci div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 12px; }
-  .poczta-fakty-wiadomosci dt { color: var(--tekst-2); font-size: 0.8125rem; }
-  .poczta-fakty-wiadomosci dd { margin: 0; overflow-wrap: anywhere; }
-  .poczta-wiadomosc-ramka { display: block; width: 100%; height: 30rem; border: 1px solid var(--linia-mocna); background: var(--paper); }
-  .poczta-wiadomosc-tekst { margin: 0; padding: 16px; max-height: 32rem; overflow: auto; border: 1px solid var(--linia); background: var(--powierzchnia); font: 400 0.9375rem/1.5 var(--kroj-tresci); white-space: pre-wrap; overflow-wrap: anywhere; }
-  @media (max-width: 819px) {
-    .poczta-skrzynka-uklad { grid-template-columns: minmax(0, 1fr); }
-    .poczta-skrzynka-foldery ul { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; }
-    .poczta-tabela-wiadomosci .poczta-kol-liczba { display: none; }
-    .poczta-fakty-wiadomosci div { grid-template-columns: 4.5rem minmax(0, 1fr); }
-  }
-  .poczta-pokaz-haslo { justify-self: start; }
-  @media (max-width: 559px) {
-    .poczta-tabela thead { display: none; }
-    .poczta-tabela, .poczta-tabela tbody { display: block; }
-    .poczta-tabela tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--linia); }
-    .poczta-tabela td, .poczta-tabela td.poczta-kol-data, .poczta-tabela td.poczta-kol-prawa, .poczta-tabela td.poczta-kol-liczba, .poczta-tabela td.poczta-kol-akcje { display: block; padding: 2px 0; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
-    .poczta-tabela td[data-etykieta]::before { content: attr(data-etykieta) ": "; color: var(--tekst-2); }
-    .poczta-tabela .poczta-kol-akcje { margin-top: 6px; }
-    .poczta-tabela tr:hover td { background: none; }
-    .poczta-tabela td.poczta-wartosc-dns { max-width: none; }
-  }
+  .poczta-cell-main { display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .poczta-cell-link { color: var(--tekst-silny); font-weight: 600; overflow-wrap: anywhere; }
+  .poczta-cell-note { font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .poczta-actions-row, .poczta-password-row, .poczta-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }
+  .poczta-password-row { margin-top: 8px; }
+  .poczta-password-value { flex: 1 1 18rem; min-width: min(18rem, 100%); }
+  .poczta-pagination { margin-top: 12px; }
+  .poczta-reveal { display: inline-block; margin-top: 8px; }
+  .poczta-dns-name { overflow-wrap: anywhere; word-break: break-all; }
+  .poczta-dns-value { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+  .poczta-dns-value > .mono { overflow-wrap: anywhere; word-break: break-all; max-width: 40rem; }
+  .poczta-subject { text-align: left; color: var(--tekst-silny); overflow-wrap: anywhere; }
+  .poczta-subject.poczta-unread { font-weight: 700; }
+  .poczta-attachments { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+  .poczta-attachments li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 6px 0; border-bottom: 1px solid var(--linia); }
+  .poczta-message-body { display: grid; gap: 12px; min-width: 0; }
+  .poczta-message-frame { display: block; width: 100%; height: 30rem; border: 1px solid var(--linia-mocna); background: var(--paper); }
+  .poczta-message-text { margin: 0; padding: 16px; max-height: 32rem; overflow: auto; border: 1px solid var(--linia); background: var(--powierzchnia); font: 400 0.9375rem/1.5 var(--kroj-tresci); white-space: pre-wrap; overflow-wrap: anywhere; }
+  [data-detail-panel] .poczta-message-frame { height: 20rem; }
+  [data-detail-panel] .poczta-message-text { max-height: 20rem; padding: 12px; }
 }
