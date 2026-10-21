@@ -34,6 +34,9 @@ LIMIT_ZAPYTANIA_S = 5.0
 LIMIT_ZMIANY_S = 40.0
 LIMIT_STANU_S = 20.0
 ODSTEP_STANU_S = 0.5
+# Oczekiwanie na wynik kontroli zdrowia po starcie i czas, który kontener bez kontroli zdrowia musi przetrwać bez restartu, żeby uznać start za udany.
+LIMIT_ZDROWIA_S = 20.0
+STABILNOSC_BEZ_KONTROLI_S = 5.0
 DOMYSLNA_LICZBA_WIERSZY = 200
 MAKS_WIERSZY = 1000
 MAKS_WIERSZY_DO_SZUKANIA = 3000
@@ -289,13 +292,55 @@ def przygotuj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
                      "Kontener wraca do pracy sam po restarcie; przepada tylko to, co trzymał w pamięci.", fakty, SKUTEK_RESTARTU_KRYTYCZNEGO if krytyczny else None)
 
 
-def _poczekaj(nazwa: str, gotowy: Any) -> dict[str, Any]:
-    koniec = time.monotonic() + LIMIT_STANU_S
+def _poczekaj(nazwa: str, gotowy: Any, limit_s: float = LIMIT_STANU_S) -> dict[str, Any]:
+    koniec = time.monotonic() + limit_s
     szczegoly = _inspekcja(nazwa)
     while not gotowy(szczegoly) and time.monotonic() < koniec:
         time.sleep(ODSTEP_STANU_S)
         szczegoly = _inspekcja(nazwa)
     return szczegoly
+
+
+def zdrowie(szczegoly: dict[str, Any]) -> str | None:
+    """Wynik kontroli zdrowia kontenera (`healthy`, `unhealthy`, `starting`); None, gdy kontener nie ma zdefiniowanej kontroli zdrowia."""
+    stan_zdrowia = (szczegoly.get("State") or {}).get("Health")
+    status = stan_zdrowia.get("Status") if isinstance(stan_zdrowia, dict) else None
+    return status if isinstance(status, str) and status != "none" else None
+
+
+def liczba_restartow(szczegoly: dict[str, Any]) -> int:
+    liczba = szczegoly.get("RestartCount")
+    return liczba if isinstance(liczba, int) and not isinstance(liczba, bool) else 0
+
+
+def ocen_start(nazwa: str, identyfikator: str, po: dict[str, Any], restartow_przed: int) -> tuple[dict[str, Any], str]:
+    """Skutek uruchomienia albo restartu kontenera, który już działa: „działa” nie znaczy „zdrowy”.
+
+    Z kontrolą zdrowia czeka do `LIMIT_ZDROWIA_S` na `healthy` (`unhealthy` to brak skutku, `starting` po czasie to skutek częściowy,
+    a ostateczną ocenę wydaje weryfikacja odroczona). Bez kontroli zdrowia kontener musi przetrwać `STABILNOSC_BEZ_KONTROLI_S` sekund
+    bez wzrostu licznika restartów. Zwraca (stan po ocenie, skutek)."""
+    if zdrowie(po) is not None:
+        po = _poczekaj(identyfikator, lambda s: not _dziala(s) or zdrowie(s) in ("healthy", "unhealthy"), LIMIT_ZDROWIA_S)
+        if not _dziala(po):
+            raise BladAkcji("blad-wykonania", f"Kontener {nazwa} wystartował, ale od razu się zatrzymał. Sprawdź jego dziennik.")
+        return po, {"healthy": "ok", "unhealthy": "brak"}.get(zdrowie(po) or "", "czesciowo")
+    time.sleep(STABILNOSC_BEZ_KONTROLI_S)
+    po = _inspekcja(identyfikator)
+    if not _dziala(po):
+        raise BladAkcji("blad-wykonania", f"Kontener {nazwa} wystartował, ale od razu się zatrzymał. Sprawdź jego dziennik.")
+    if _status(po) == "restarting" or liczba_restartow(po) > restartow_przed:
+        return po, "brak"
+    return po, "ok"
+
+
+def _opis_zdrowia(po: dict[str, Any], skutek: str) -> str:
+    status = zdrowie(po)
+    if status is None:
+        return "" if skutek == "ok" else " Kontener restartuje się ponownie, więc naprawa nie przyniosła skutku."
+    return {
+        "healthy": " Kontrola zdrowia przeszła.",
+        "unhealthy": " Kontrola zdrowia zgłasza jednak stan „niezdrowy”, więc naprawa nie przyniosła skutku.",
+    }.get(status, f" Kontrola zdrowia jeszcze trwa (kontener ma stan „{status}”); wynik pokaże weryfikacja.")
 
 
 def _usun(nazwa: str, szczegoly: dict[str, Any]) -> dict[str, Any]:
@@ -391,5 +436,9 @@ def wykonaj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
     po = _poczekaj(identyfikator, lambda s: _dziala(s) and (akcja == URUCHOM or (s.get("State") or {}).get("StartedAt") != start_przed))
     if not _dziala(po) or (akcja == RESTART and (po.get("State") or {}).get("StartedAt") == start_przed):
         raise BladAkcji("blad-wykonania", f"Kontener {nazwa} nie wstał po poleceniu. Sprawdź jego dziennik.")
+    po, skutek = ocen_start(nazwa, identyfikator, po, liczba_restartow(przed))
     slowo = "uruchomiony" if akcja == URUCHOM else "uruchomiony ponownie"
-    return {"komunikat": f"Kontener {nazwa} został {slowo} i działa.", "szczegoly": {"kontener": nazwa, "stan": "active"}}
+    return {
+        "komunikat": f"Kontener {nazwa} został {slowo} i działa.{_opis_zdrowia(po, skutek)}",
+        "szczegoly": {"kontener": nazwa, "stan": "active", "zdrowie": zdrowie(po)}, "skutek": skutek,
+    }

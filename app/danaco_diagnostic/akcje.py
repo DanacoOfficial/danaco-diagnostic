@@ -20,7 +20,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from . import akcje_zadan, akcje_zarzadzania, aktualizacje, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, sesje, system, zakonczenie_grup, zarzadzanie_uslugami
+from . import akcje_zadan, akcje_zarzadzania, aktualizacje, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, sesje, system, weryfikacja_napraw, zakonczenie_grup, zarzadzanie_uslugami
 from .dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, Dostep, etykieta_klucza
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
@@ -307,9 +307,9 @@ class Akcje:
                     wynik = self._wykonaj_zdalnie(token.serwer, token.akcja, cel)
         except BladAkcji as blad:
             if blad.kod not in ("zle-haslo", "haslo-zablokowane", "haslo-nieustawione", "haslo-wymagane"):
-                self._zapisz("ostrzezenie", "wykonanie", token.akcja, token.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
+                self._zapisz("ostrzezenie", "wykonanie", token.akcja, token.serwer, cel, zrodlo, weryfikacja_napraw.wynik_odmowy(blad.kod), blad.komunikat)
             raise
-        self._zapisz("uwaga", "wykonanie", token.akcja, token.serwer, cel, zrodlo, "ok", wynik["komunikat"])
+        self._zapisz_wykonanie(token.akcja, token.serwer, cel, zrodlo, wynik)
         self._odswiez_stan_po_akcji(token.akcja, token.serwer)
         return {"ok": True, **wynik}
 
@@ -343,10 +343,10 @@ class Akcje:
             with dane_zadania(zrodlo_wlasciciela, sekret):
                 wynik = self.wykonaj_lokalnie(akcja, cel)
         except BladAkcji as blad:
-            self._zapisz("ostrzezenie", "wykonanie", akcja, self.ustawienia.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat, zlecenie=zlecenie)
+            self._zapisz("ostrzezenie", "wykonanie", akcja, self.ustawienia.serwer, cel, zrodlo, weryfikacja_napraw.wynik_odmowy(blad.kod), blad.komunikat, zlecenie=zlecenie)
             raise
         if akcja not in AKCJE_ODCZYTU:
-            self._zapisz("uwaga", "wykonanie", akcja, self.ustawienia.serwer, cel, zrodlo, "ok", wynik["komunikat"], zlecenie=zlecenie)
+            self._zapisz_wykonanie(akcja, self.ustawienia.serwer, cel, zrodlo, wynik, zlecenie=zlecenie)
             self._odswiez_stan_po_akcji(akcja, self.ustawienia.serwer)
         return {"ok": True, **wynik}
 
@@ -436,7 +436,7 @@ class Akcje:
             self.sasiedzi.rozlacz(serwer)
             try:
                 odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, {"akcja": "przywroc-klucze-ssh", "cel": {}, "tryb": "wykonaj"}, LIMIT_POLECENIA_ZDALNEGO_S)
-                komunikat = _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"), ("wiersze",))["komunikat"]
+                komunikat = _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"), ("wiersze", "skutek"))["komunikat"]
             except BladAkcji as blad:
                 return f"Połączenie SSH z {serwer} zestawione od nowa; przywrócenie kluczy na {serwer} nie udało się: {blad.komunikat}"
             return f"Połączenie SSH z {serwer} zestawione od nowa; serwer {serwer}: {komunikat}"
@@ -462,8 +462,10 @@ class Akcje:
         wyniki, do_naprawy, _ = self._plan_naprawy_polaczen(cel)
         dziennik_krokow = [f"Test: {polaczenia.opis_wyniku(w)}" for w in wyniki if w["stan"] != "ok"]
         if not do_naprawy:
+            # Nic nie zmieniono: gdy połączenia już działają, cel jest osiągnięty (`ok`); gdy nadal nie działają i nie mają naprawy, skutku nie ma (`brak`).
+            nadal_zle = any(w["stan"] != "ok" for w in wyniki)
             return {"komunikat": "Połączenia działają albo nie mają automatycznej naprawy — nic nie zmieniono.", "wiersze": dziennik_krokow,
-                    "szczegoly": {"naprawione": 0, "bez_poprawy": 0}}
+                    "szczegoly": {"naprawione": 0, "bez_poprawy": 0}, "skutek": weryfikacja_napraw.SKUTEK_BRAK if nadal_zle else weryfikacja_napraw.SKUTEK_OK}
         wykonane: dict[str, str] = {}
         for w in do_naprawy:
             naprawa = w["naprawa"]["id"]
@@ -491,7 +493,8 @@ class Akcje:
             komunikat = f"Naprawiono {len(naprawione)} z {len(do_naprawy)}; nadal nie działa: {', '.join(nadal)}."
         else:
             komunikat = "Naprawiono " + liczba_z_nazwa(len(naprawione), "połączenie", "połączenia", "połączeń") + "; ponowny test przeszedł."
-        return {"komunikat": komunikat, "wiersze": dziennik_krokow, "szczegoly": {"naprawione": len(naprawione), "bez_poprawy": len(nadal)}}
+        return {"komunikat": komunikat, "wiersze": dziennik_krokow, "szczegoly": {"naprawione": len(naprawione), "bez_poprawy": len(nadal)},
+                "skutek": weryfikacja_napraw.skutek_z_liczb(len(do_naprawy), len(naprawione))}
 
     # --- wspólne -------------------------------------------------------------------------------
 
@@ -508,9 +511,17 @@ class Akcje:
         return serwer, akcja, WALIDATORY_CELU[akcja](zadanie.get("cel"))
 
     def _zapisz(self, poziom: str, zdarzenie: str, akcja: str, serwer: str, cel: dict[str, Any], zrodlo: str,
-                wynik: str, komunikat: str | None = None, zlecenie: str | None = None) -> None:
+                wynik: str, komunikat: str | None = None, zlecenie: str | None = None, **dodatkowe: Any) -> None:
         dziennik.akcja(poziom, akcja=akcja, serwer=serwer, cel=cel, zrodlo=zrodlo, wynik=wynik, zdarzenie=zdarzenie,
-                       komunikat=komunikat, zlecenie=zlecenie)
+                       komunikat=komunikat, zlecenie=zlecenie, **dodatkowe)
+
+    def _zapisz_wykonanie(self, akcja: str, serwer: str, cel: dict[str, Any], zrodlo: str, wynik: dict[str, Any], zlecenie: str | None = None) -> None:
+        """Wpis `wykonanie` po akcji, która nie zgłosiła błędu: `ok`, a gdy akcja zgłosiła `skutek` — `czesciowo` albo `blad:brak-skutku`
+        (naprawa, która się wykonała, ale nic nie naprawiła, nie jest „ok”). Pole `skutek` dopisuje się tylko wtedy, gdy akcja je zgłosiła."""
+        skutek = weryfikacja_napraw.skutek_z_wyniku(wynik)
+        dodatkowe = {"skutek": skutek} if skutek is not None else {}
+        poziom = "uwaga" if skutek in (None, weryfikacja_napraw.SKUTEK_OK) else "ostrzezenie"
+        self._zapisz(poziom, "wykonanie", akcja, serwer, cel, zrodlo, weryfikacja_napraw.wynik_zapisu(wynik), wynik["komunikat"], zlecenie=zlecenie, **dodatkowe)
 
     @staticmethod
     def _sekret_zadania(akcja: str, cel: dict[str, Any], wartosc: Any) -> str | None:
@@ -603,7 +614,7 @@ class Akcje:
         if SEKRET_ZADANIA.get() is not None:
             tresc["sekret"] = SEKRET_ZADANIA.get()
         odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, tresc, LIMIT_POLECENIA_ZDALNEGO_S)
-        return _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"), ("wiersze",))
+        return _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"), ("wiersze", "skutek", "weryfikacja"))
 
     # --- zakończenie procesu -------------------------------------------------------------------
 
@@ -792,6 +803,8 @@ class Akcje:
                     "system i tak oddaje ją, gdy jest potrzebna."
                 ),
                 "Zwolnienie niczego nie przyspieszy: przez kilkanaście minut odczyty z dysku będą wolniejsze, bo system odbuduje pamięć podręczną od nowa.",
+                "To nie jest naprawa braku pamięci: pamięć dostępna po zwolnieniu nie rośnie (pamięć podręczna już się do niej wlicza), a może nawet spaść. "
+                "Gdy pamięci brakuje, trzeba zakończyć program, który ją zajmuje.",
             ],
             "niskie", "nie zatrzymuje żadnych programów ani usług i nie usuwa danych.",
             "tak", "Pamięć podręczna odbuduje się sama podczas normalnej pracy serwera.",
@@ -953,7 +966,34 @@ class Akcje:
         )
 
     def _wykonaj_zadanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
-        return akcje_zadan.wykonaj(self._kontekst(), akcja, cel)
+        wynik = akcje_zadan.wykonaj(self._kontekst(), akcja, cel)
+        if wynik.get("weryfikacja") == "odroczona":
+            self.uruchom_w_tle(partial(self._zapisz_koniec_zadania, akcja, cel, ZRODLO_ZADANIA.get()), "weryfikacja-zadania")
+        return wynik
+
+    def _zapisz_koniec_zadania(self, akcja: str, cel: dict[str, Any], zrodlo: str | None) -> None:
+        """Wątek weryfikacji zadania, które trwało dłużej niż czekało żądanie: po jego końcu wpis `weryfikacja` w dzienniku akcji z wynikiem końcowym
+        (`ok`, gdy zadanie zakończyło się bez błędu; `blad`, gdy zakończyło się błędem; `brak-konca`, gdy nie skończyło się w terminie)."""
+        try:
+            koniec = akcje_zadan.poczekaj_na_koniec(
+                self._kontekst(), cel["jednostka"], akcje_zadan.LIMIT_WERYFIKACJI_ZADANIA_S, akcje_zadan.ODSTEP_KONCA_ZADANIA_S, self.spij,
+            )
+        except (BladZrodla, BladAkcji, OSError) as blad:
+            self._zapisz("ostrzezenie", "weryfikacja", akcja, self.ustawienia.serwer, cel, zrodlo or "usluga", "blad", f"Nie udało się sprawdzić wyniku zadania: {blad}")
+            return
+        if not koniec["koniec"]:
+            wynik, poziom = "brak-konca", "ostrzezenie"
+        elif koniec["wynik"] == "sukces":
+            wynik, poziom = "ok", "info"
+        else:
+            wynik, poziom = "blad", "ostrzezenie"
+        kontrole = [weryfikacja_napraw.Kontrola("wynik zadania", "sukces", str(koniec["wynik"]), wynik == "ok").jako_slownik()]
+        komunikat = koniec["komunikat"] if wynik != "ok" else f"Zadanie {koniec['nazwa']} zakończyło się bez błędu."
+        self._zapisz(poziom, "weryfikacja", akcja, self.ustawienia.serwer, cel, zrodlo or "usluga", wynik, komunikat, kontrole=kontrole)
+
+    def uruchom_w_tle(self, funkcja: Callable[[], None], nazwa: str) -> None:
+        """Praca poza żądaniem (weryfikacja odroczona): osobny wątek demon; testy podstawiają natychmiastowe wywołanie."""
+        threading.Thread(target=funkcja, name=nazwa, daemon=True).start()
 
     # --- zarządzanie serwerem: konta, zapora, kontenery, Caddy ---------------------------------
 

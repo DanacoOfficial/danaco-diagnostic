@@ -82,7 +82,7 @@ export function trescCentrumNapraw(ctx) {
         kolumny: [z.kolumna, { id: "problem", naglowek: "Problem", glowna: true }, { id: "pilnosc", naglowek: "Pilność" }, { id: "naprawa", naglowek: "Naprawa", priorytet: 2 },
           { id: "ryzyko", naglowek: "Ryzyko", priorytet: 2 }, { id: "cofniecie", naglowek: "Cofnięcie", priorytet: 4 }, { id: "akcja", naglowek: "Działanie", akcja: true }],
         wiersze, pusty: "Nic nie wymaga naprawy.",
-      })] : pustyKomunikat("Nic nie wymaga naprawy: usługi i zadania działają, nie ma pozostałości po sesjach, pamięci jest dość.", "ok"),
+      })] : pustyKomunikat("Nic nie wymaga naprawy: usługi i zadania działają, nie ma pozostałości po sesjach.", "ok"),
       h("p", { klasa: "naglowek-strony-akcje-pasma", klucz: "centrum-napraw|historia" }, linkStrzalka("Historia wykonanych napraw", adresObszaru(ctx.nazwa, "naprawy")))),
       inne.length ? blok({ klucz: "centrum-napraw-inne", tytul: "Wymaga decyzji", klasaTytulu: "k-tytul-karty", podtytul: "Problemy bez automatycznej naprawy." },
         h("ul", { klasa: "centrum-napraw-lista", klucz: "centrum-napraw|inne" }, inne.map((x, i) => h("li", { klucz: "cni|" + i }, h("strong", null, x.problem), " ", x.rada, " ", linkStrzalka("Przejdź", x.adres))))) : null],

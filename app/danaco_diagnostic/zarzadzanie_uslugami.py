@@ -69,6 +69,8 @@ POWOD_ZAMASKOWANEJ = (
     "Odblokowanie wymaga zmiany w systemie poza tą stroną."
 )
 WLASCIWOSCI_OCZEKIWANIA = ("ActiveState", "SubState", "InvocationID", "Result", "UnitFileState")
+# Usługa, która wyczerpała limit uruchomień (start-limit-hit), odmawia startu, dopóki nie wyczyści się jej stanu błędu.
+OSTRZEZENIE_RESET_FAILED = "Przed uruchomieniem zostanie wyczyszczony stan błędu usługi (systemctl reset-failed), bo po wyczerpaniu limitu uruchomień system odmawia startu."
 POWOD_SZABLONU = "To szablon usługi: nie ma własnego stanu, uruchamiają się dopiero jego kopie (nazwa@instancja)."
 WLASCIWOSCI_AKCJI = (
     "Id", "Description", "LoadState", "ActiveState", "SubState", "ActiveEnterTimestamp", "InactiveEnterTimestamp", "MainPID", "UnitFileState",
@@ -455,6 +457,7 @@ def _przygotuj_uruchomienie(k: Kontekst, serwer: str, jednostka: str, w: dict[st
         ostrzezenia.append("To usługa jednorazowa: wykona swoje zadanie i może od razu się zakończyć.")
     if _stan_po_polsku(w) == "awaria":
         ostrzezenia.append("Poprzednio zakończyła się błędem. Jeśli przyczyna nie zniknęła, uruchomienie znów się nie uda.")
+        ostrzezenia.append(OSTRZEZENIE_RESET_FAILED)
     groza = krytyczne.groza_uruchomienia(jednostka)
     ryzyko, powod = "niskie", "uruchomienie usługi, która teraz nie działa, nie przerywa niczego innego."
     if groza is not None:
@@ -522,6 +525,8 @@ def _przygotuj_restart(k: Kontekst, serwer: str, jednostka: str, w: dict[str, st
         ostrzezenia.append("Ta strona działa przez tę usługę, więc na kilka sekund przestanie odpowiadać. Odśwież ją po chwili.")
     if stan != "dziala":
         ostrzezenia.append(f"Usługa nie działa teraz poprawnie (stan: {ETYKIETY_STANU.get(stan, stan)}) — ponowne uruchomienie może przywrócić jej działanie.")
+    if stan == "awaria":
+        ostrzezenia.append(OSTRZEZENIE_RESET_FAILED)
     ostrzezenia += zal_ostrzezenia
     blad_caddy = ostrzezenie_konfiguracji_caddy(k, w) if wpis is not None else None
     if blad_caddy:
@@ -592,10 +597,19 @@ def wykonaj(k: Kontekst, akcja: str, jednostka: str, spij: Any) -> dict[str, Any
     if akcja == ZATRZYMAJ:
         return _zatrzymaj(k, jednostka, spij)
     if akcja == URUCHOM:
-        return _uruchom(k, jednostka, spij)
+        return _uruchom(k, jednostka, spij, w)
     if akcja == RESTART:
         return _restartuj(k, jednostka, w, spij)
     return _ustaw_start(k, jednostka, w, akcja == WLACZ)
+
+
+def _wyczysc_stan_bledu(k: Kontekst, jednostka: str, w: dict[str, str]) -> bool | None:
+    """`systemctl reset-failed` przed startem usługi w stanie `failed` (po `start-limit-hit` start bez tego jest odrzucany).
+    None — nie było czego czyścić; True — wyczyszczono; False — polecenie nie powiodło się (start i tak jest próbowany, a błąd pokaże jego dziennik)."""
+    if w.get("ActiveState") != "failed":
+        return None
+    kod, _ = k.uruchom(["systemctl", "reset-failed", jednostka], LIMIT_POLECENIA_S)
+    return kod == 0
 
 
 def _zatrzymaj(k: Kontekst, jednostka: str, spij: Any) -> dict[str, Any]:
@@ -619,7 +633,8 @@ def _zatrzymaj(k: Kontekst, jednostka: str, spij: Any) -> dict[str, Any]:
     return {"komunikat": f"Usługa {jednostka} została zatrzymana.", "szczegoly": {"jednostka": jednostka, "stan": w.get("ActiveState"), "pod_stan": w.get("SubState")}}
 
 
-def _uruchom(k: Kontekst, jednostka: str, spij: Any) -> dict[str, Any]:
+def _uruchom(k: Kontekst, jednostka: str, spij: Any, przed: dict[str, str] | None = None) -> dict[str, Any]:
+    wyczyszczono = _wyczysc_stan_bledu(k, jednostka, przed or {})
     kod, _ = k.uruchom(["systemctl", "start", "--no-block", jednostka], LIMIT_POLECENIA_S)
     if kod != 0:
         raise blad_z_dziennikiem(k, jednostka, f"Nie udało się zlecić uruchomienia usługi {jednostka}.")
@@ -628,13 +643,12 @@ def _uruchom(k: Kontekst, jednostka: str, spij: Any) -> dict[str, Any]:
         lambda x: x.get("ActiveState") in ("active", "failed") or (x.get("ActiveState") == "inactive" and x.get("Result") == "success"),
     )
     stan = w.get("ActiveState")
+    dopisek = " Przed startem wyczyszczono stan błędu (reset-failed)." if wyczyszczono else ""
+    szczegoly = {"jednostka": jednostka, "stan": stan, "pod_stan": w.get("SubState"), **({"reset_failed": wyczyszczono} if wyczyszczono is not None else {})}
     if stan == "active":
-        return {"komunikat": f"Usługa {jednostka} została uruchomiona i działa.", "szczegoly": {"jednostka": jednostka, "stan": stan, "pod_stan": w.get("SubState")}}
+        return {"komunikat": f"Usługa {jednostka} została uruchomiona i działa.{dopisek}", "szczegoly": szczegoly, "skutek": "ok"}
     if stan == "inactive":
-        return {
-            "komunikat": f"Usługa {jednostka} wykonała swoje zadanie i zakończyła pracę bez błędu.",
-            "szczegoly": {"jednostka": jednostka, "stan": stan, "pod_stan": w.get("SubState")},
-        }
+        return {"komunikat": f"Usługa {jednostka} wykonała swoje zadanie i zakończyła pracę bez błędu.{dopisek}", "szczegoly": szczegoly, "skutek": "ok"}
     if stan == "failed":
         raise blad_z_dziennikiem(k, jednostka, f"Usługa {jednostka} nie uruchomiła się — start zakończył się błędem. Poniżej ostatnie wpisy jej dziennika.")
     raise blad_z_dziennikiem(k, jednostka, f"Usługa {jednostka} nie wystartowała w ciągu {LIMIT_ZMIANY_STANU_S} sekund (stan: {_etykieta(w)}).")
@@ -653,6 +667,7 @@ def _restartuj(k: Kontekst, jednostka: str, w: dict[str, str], spij: Any) -> dic
             "komunikat": f"Usługa {jednostka} uruchomi się ponownie za chwilę. Ta strona może na kilka sekund przestać odpowiadać — odśwież ją po chwili.",
             "szczegoly": {"jednostka": jednostka},
         }
+    wyczyszczono = _wyczysc_stan_bledu(k, jednostka, w)
     kod, _ = k.uruchom(["systemctl", "restart", "--no-block", jednostka], LIMIT_POLECENIA_S)
     if kod != 0:
         raise blad_z_dziennikiem(k, jednostka, f"Nie udało się zlecić ponownego uruchomienia usługi {jednostka}.")
@@ -662,9 +677,11 @@ def _restartuj(k: Kontekst, jednostka: str, w: dict[str, str], spij: Any) -> dic
     )
     stan = biezace.get("ActiveState")
     if stan == "active" and not (biezace.get("InvocationID", "") == przed and przed):
+        dopisek = " Przed startem wyczyszczono stan błędu (reset-failed)." if wyczyszczono else ""
         return {
-            "komunikat": f"Usługa {jednostka} została uruchomiona ponownie i działa.",
-            "szczegoly": {"jednostka": jednostka, "stan": stan, "pod_stan": biezace.get("SubState")},
+            "komunikat": f"Usługa {jednostka} została uruchomiona ponownie i działa.{dopisek}",
+            "szczegoly": {"jednostka": jednostka, "stan": stan, "pod_stan": biezace.get("SubState"), **({"reset_failed": wyczyszczono} if wyczyszczono is not None else {})},
+            "skutek": "ok",
         }
     if stan == "failed":
         raise blad_z_dziennikiem(k, jednostka, f"Usługa {jednostka} nie uruchomiła się ponownie — start zakończył się błędem. Poniżej ostatnie wpisy jej dziennika.")

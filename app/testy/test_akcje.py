@@ -10,7 +10,7 @@ from typing import Any, ClassVar
 from unittest import mock
 
 from danaco_diagnostic import akcje as modul_akcji
-from danaco_diagnostic import maszyny
+from danaco_diagnostic import historia_napraw, maszyny, weryfikacja_napraw
 from danaco_diagnostic.akcje import Akcje
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.maszyny import BladMaszyn
@@ -245,6 +245,40 @@ class TestUslug(PodstawaAkcji):
         wynik = self.wykonaj(przygotowanie["token"])
         self.assertIn("została uruchomiona ponownie i działa", wynik["komunikat"])
         self.assertIn(["systemctl", "restart", "--no-block", "danaco-x.service"], self.polecenia)
+
+    def wpis_wykonania(self) -> dict[str, Any]:
+        return next(w for w in self.dziennik.ostatnie_akcje(20) if w.get("zdarzenie") == "wykonanie")
+
+    def test_blad_wykonania_jest_zapisany_jako_blad_a_nie_odmowa(self) -> None:
+        # W5: naprawa, która się wykonała i nie udała, była w historii „Odmową”.
+        self.akcje.sciezka_zrzutu_pamieci = str(self.katalog / "nie-ma" / "drop_caches")
+        self.assertEqual(self.kod_bledu(self.wykonaj, self.przygotuj("zwolnij-pamiec-podreczna")["token"]), "blad-wykonania")
+        wpis = self.wpis_wykonania()
+        self.assertEqual(wpis["wynik"], "blad:blad-wykonania")
+        self.assertEqual(historia_napraw.rodzaj_wyniku(wpis["wynik"]), "nieudane")
+
+    def test_odmowa_zostaje_odmowa(self) -> None:
+        token = self.przygotuj("restart-uslugi", {"jednostka": "danaco-x.service"})["token"]
+        self.stan_uslugi.update(LoadState="not-found")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-niedozwolony")
+        self.assertEqual(self.wpis_wykonania()["wynik"], "odmowa:cel-niedozwolony")
+
+    def test_wynik_odmowy_rozroznia_blad_wykonania_od_odmowy(self) -> None:
+        self.assertEqual(weryfikacja_napraw.wynik_odmowy("blad-wykonania"), "blad:blad-wykonania")
+        for kod in ("cel-zmienil-sie", "cel-niedozwolony", "zle-zadanie", "token-niewazny"):
+            self.assertEqual(weryfikacja_napraw.wynik_odmowy(kod), f"odmowa:{kod}")
+
+    def test_wpis_wykonania_bez_skutku_nie_dostaje_pola_skutek(self) -> None:
+        # Format wpisów dziennika się nie zmienia: pole `skutek` pojawia się tylko, gdy akcja je zgłosiła.
+        self.wykonaj(self.przygotuj("zwolnij-pamiec-podreczna")["token"])
+        wpis = self.wpis_wykonania()
+        self.assertEqual(wpis["wynik"], "ok")
+        self.assertNotIn("skutek", wpis)
+
+    def test_wynik_zapisu_wedlug_skutku(self) -> None:
+        zapis = weryfikacja_napraw.wynik_zapisu
+        self.assertEqual([zapis({"skutek": s}) for s in ("ok", "czesciowo", "brak")], ["ok", "czesciowo", "blad:brak-skutku"])
+        self.assertEqual([zapis({}), zapis({"skutek": "cokolwiek"}), zapis(None)], ["ok", "ok", "ok"])
 
     def test_po_udanej_zmianie_stan_serwera_jest_odswiezany_przed_odpowiedzia(self) -> None:
         odswiezone: list[str] = []
@@ -584,6 +618,14 @@ class TestPoleceniaPodpisanego(PodstawaAkcji):
         self.assertIn("Pamięć podręczna została zwolniona", wynik["komunikat"])
         self.assertEqual((self.katalog / "drop_odbiorcy").read_text(encoding="ascii"), "3\n")
         self.assertTrue(any("zlecenie=zlecenie:danaco-nexus" in t for _, t in self.wpisy))
+
+    def test_blad_wykonania_na_zlecenie_jest_zapisany_jako_blad(self) -> None:
+        akcje, _ = self.odbiorca()
+        akcje.sciezka_zrzutu_pamieci = str(self.katalog / "nie-ma" / "drop_odbiorcy")
+        tresc, podpis = self.uw.podpisz({"akcja": "zwolnij-pamiec-podreczna", "cel": {}, "tryb": "wykonaj"})
+        self.assertEqual(self.kod_bledu(akcje.wykonaj_podpisane, tresc, podpis, "10.77.0.2"), "blad-wykonania")
+        wpis = next(w for w in self.dziennik.ostatnie_akcje(10) if w.get("zdarzenie") == "wykonanie")
+        self.assertEqual((wpis["wynik"], wpis["zlecenie"]), ("blad:blad-wykonania", "zlecenie:danaco-nexus"))
 
     def test_odswiezenie_kosza_na_zlecenie_mierzy_kosz_zbiera_stan_i_nie_trafia_do_dziennika_akcji(self) -> None:
         akcje, _ = self.odbiorca()

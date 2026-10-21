@@ -2,8 +2,9 @@ import socket
 import threading
 import unittest
 from typing import Any
+from unittest import mock
 
-from danaco_diagnostic import polaczenia
+from danaco_diagnostic import historia_napraw, polaczenia, weryfikacja_napraw
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
@@ -184,6 +185,37 @@ class TestNaprawyPolaczen(PodstawaAkcji):
         wynik = self.wykonaj(self.przygotuj("napraw-polaczenia")["token"])
         self.assertEqual(wynik["komunikat"], "Naprawiono 0 z 1; nadal nie działa: Tunel danaco-vrack.")
         self.assertEqual(sum(1 for w in wynik["wiersze"] if w.startswith("Ponowny test")), 1)
+
+    def wpis_wykonania(self) -> dict:
+        return next(w for w in self.dziennik.ostatnie_akcje(20) if w.get("akcja") == "napraw-polaczenia" and w.get("zdarzenie") == "wykonanie")
+
+    def test_udana_naprawa_ma_skutek_ok_i_wynik_ok_w_historii(self) -> None:
+        wynik = self.wykonaj(self.przygotuj("napraw-polaczenia")["token"])
+        self.assertEqual(wynik["skutek"], "ok")
+        wpis = self.wpis_wykonania()
+        self.assertEqual((wpis["wynik"], wpis["skutek"]), ("ok", "ok"))
+
+    def test_naprawa_bez_poprawy_ma_skutek_brak_i_nie_jest_ok_w_historii(self) -> None:
+        # W1: komunikat mówił „nadal nie działa”, a historia zapisywała zielone „ok”.
+        self.akcje.dostep.uruchom_tunel_ponownie = lambda: ["Tunel uruchomiony ponownie."]
+        wynik = self.wykonaj(self.przygotuj("napraw-polaczenia")["token"])
+        self.assertEqual(wynik["skutek"], "brak")
+        self.assertTrue(wynik["ok"])
+        wpis = self.wpis_wykonania()
+        self.assertEqual((wpis["wynik"], wpis["skutek"]), ("blad:brak-skutku", "brak"))
+        self.assertEqual(historia_napraw.rodzaj_wyniku(wpis["wynik"]), "nieudane")
+
+    def test_naprawa_poprawiajaca_czesc_polaczen_ma_skutek_czesciowo(self) -> None:
+        # Tunel wraca po restarcie, a DNS nadal nie odpowiada: jedna z dwóch napraw przyniosła skutek.
+        self.akcje.sondy_polaczen = lambda: sondy_probne(tunel=self.tunel, dns=lambda: (False, "brak odpowiedzi"))
+        with mock.patch.object(self.akcje, "_wykonaj_naprawe_polaczenia", side_effect=lambda naprawa, w: self.akcje.dostep.uruchom_tunel_ponownie() and f"{naprawa} wykonana"):
+            wynik = self.akcje._napraw_polaczenia({})
+        self.assertEqual((wynik["skutek"], wynik["szczegoly"]), ("czesciowo", {"naprawione": 1, "bez_poprawy": 1}))
+        self.assertIn("Naprawiono 1 z 2", wynik["komunikat"])
+
+    def test_skutek_z_liczb(self) -> None:
+        self.assertEqual([weryfikacja_napraw.skutek_z_liczb(2, n) for n in (2, 1, 0)], ["ok", "czesciowo", "brak"])
+        self.assertEqual(weryfikacja_napraw.skutek_z_liczb(0, 0), "ok")
 
     def test_test_polaczen_to_odczyt_bez_tokenu(self) -> None:
         self.assertEqual(self.kod_bledu(self.przygotuj, "testuj-polaczenia"), "zle-zadanie")

@@ -1,4 +1,4 @@
-import { bajty, ilosc, procent } from "../../wspolne/formatowanie.js";
+import { bajty, ilosc } from "../../wspolne/formatowanie.js";
 import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
 import { akcjeUslugi, uslugi } from "../uslugi/uslugi.js";
 import { zadaniaZStanu, nazwaZadania } from "../zadania/zadania.js";
@@ -8,7 +8,6 @@ import { aktualizacjeSerwera, liczbyAktualizacji } from "../aktualizacje/aktuali
 
 /* ---------- Centrum napraw w programie głównym: propozycje napraw ze stanu serwera i ocena kafla; widok obszaru (centrum-napraw.js) jest w pakiecie
    na żądanie „obszary” (`GET /api/pakiet?nazwa=obszary`), bo strona główna ma budżet bajtów. ---------- */
-const PROG_PAMIECI_DOSTEPNEJ = 0.1;
 export const PROG_DYSKU_PROC = 90;
 
 function propozycja(o) {
@@ -48,14 +47,8 @@ export function propozycjeNapraw(nazwa, st) {
       naprawa: "Zakończ wszystkie pozostałości", ryzyko: "niskie", cofniecie: "Nie. Zakończonych procesów nie da się przywrócić (to procesy bez sesji).", etykieta: "Pozostałości po sesjach",
     }));
   }
-  const pamiec = st.pamiec || {};
-  if (Number(pamiec.razem_b) > 0 && Number(pamiec.dostepne_b) / Number(pamiec.razem_b) < PROG_PAMIECI_DOSTEPNEJ) {
-    wynik.push(propozycja({
-      serwer: nazwa, akcja: "zwolnij-pamiec-podreczna", cel: {}, obszar: "pamiec", poziom: "uwaga",
-      problem: "Dostępnej pamięci zostało " + procent(100 * Number(pamiec.dostepne_b) / Number(pamiec.razem_b)) + ".", naprawa: "Zwolnij pamięć podręczną (cache)", ryzyko: "niskie",
-      cofniecie: "Nie trzeba: system sam z czasem wczyta dane z dysku z powrotem.", etykieta: "Pamięć podręczna",
-    }));
-  }
+  /* Zwolnienie pamięci podręcznej nie jest naprawą braku pamięci (pamięć dostępna po nim nie rośnie), więc nie jest tu proponowane;
+     zostaje jako ręczna czynność z opisem w obszarze Naprawy. */
   const akt = aktualizacjeSerwera(st);
   const l = akt ? liczbyAktualizacji(akt) : null;
   if (l && l.znane && l.bezpieczenstwa > 0) {

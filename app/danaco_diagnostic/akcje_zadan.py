@@ -23,6 +23,9 @@ POLECENIE_POZA_SANDBOX = ("systemd-run", "--quiet", "--pipe", "--wait", "--colle
 LIMIT_OCZEKIWANIA_NA_WYNIK_S = 6.0
 ODSTEP_SPRAWDZANIA_S = 0.5
 LIMIT_POLECENIA_S = 30.0
+# Wątek weryfikacji czeka na koniec zadania najwyżej tyle (audyt napraw 5.3: termin 15 min), sprawdzając co kilka sekund.
+LIMIT_WERYFIKACJI_ZADANIA_S = 900.0
+ODSTEP_KONCA_ZADANIA_S = 5.0
 SKUTEK_WYLACZENIA_KRYTYCZNEGO = (
     "To zadanie pilnuje czegoś ważnego dla serwera (kosz, kopie zapasowe, certyfikaty, aktualizacje, rotacja dzienników, kontrole): "
     "po wyłączeniu jego brak będzie po cichu pogarszał bezpieczeństwo albo groził utratą danych, a nic tego nie zasygnalizuje."
@@ -172,13 +175,37 @@ def _uruchom(k: Kontekst, cel: dict[str, Any]) -> dict[str, Any]:
     if not _ruszylo(przed, biezacy):
         raise BladAkcji("blad-wykonania", f"System nie uruchomił zadania {nazwa} (możliwy niespełniony warunek uruchomienia). Sprawdź jego dziennik.")
     if _pracuje(biezacy):
-        return {"komunikat": f"Zadanie {nazwa} zostało uruchomione i trwa. Jego wynik pojawi się na stronie zadania po zakończeniu.",
-                "szczegoly": {"jednostka": usluga, "stan": "activating"}}
+        # Wynik końcowy ustala osobny wątek (`poczekaj_na_koniec`, wołany przez `akcje`): żądanie nie czeka na koniec długiego zadania.
+        return {"komunikat": f"Zadanie {nazwa} zostało uruchomione i trwa. Jego wynik pojawi się na stronie zadania po zakończeniu, a diagnostyka zapisze go w historii napraw.",
+                "szczegoly": {"jednostka": usluga, "stan": "activating", "zadanie": z["zadanie"]}, "weryfikacja": "odroczona"}
     wynik = zadania.jedno(k, z["zadanie"]) or z
     if wynik["wynik"] == "blad":
         raise BladAkcji("blad-wykonania", f"Zadanie {nazwa} zakończyło się błędem: {wynik.get('komunikat') or 'nieznana przyczyna'}. Dziennik jest na stronie zadania.")
     czas = f" w {czas_trwania(wynik['czas_trwania_s'])}" if wynik.get("czas_trwania_s") is not None and wynik["czas_trwania_s"] >= 1 else ""
-    return {"komunikat": f"Zadanie {nazwa} zostało uruchomione i zakończyło się bez błędu{czas}.", "szczegoly": {"jednostka": usluga, "stan": "inactive"}}
+    return {"komunikat": f"Zadanie {nazwa} zostało uruchomione i zakończyło się bez błędu{czas}.", "szczegoly": {"jednostka": usluga, "stan": "inactive"}, "skutek": "ok"}
+
+
+def poczekaj_na_koniec(k: Kontekst, zadanie: str, limit_s: float = LIMIT_WERYFIKACJI_ZADANIA_S, odstep_s: float = ODSTEP_KONCA_ZADANIA_S,
+                       spij: Any = time.sleep, zegar: Any = time.monotonic) -> dict[str, Any]:
+    """Czeka (w osobnym wątku, nie w żądaniu) na koniec zadania uruchomionego „teraz” i zwraca jego wynik końcowy.
+
+    Wynik: `koniec` (czy zadanie przestało pracować w limicie), `wynik` (`sukces`/`blad`/…, jak w `zadania.jedno`), `komunikat`, `czas_trwania_s`
+    i `nazwa`. Przy przekroczeniu limitu `koniec` jest fałszywe, a naprawa zostaje bez oceny skutku."""
+    z = zadania.jedno(k, zadanie)
+    if z is None:
+        return {"koniec": False, "wynik": None, "komunikat": f"Zadania {zadanie} już nie ma na tym serwerze.", "czas_trwania_s": None, "nazwa": zadanie}
+    usluga = z["usluga"]
+    nazwa = zadania.nazwa_do_pokazania(z["zadanie"])
+    termin = zegar() + limit_s
+    while True:
+        biezacy = jednostki.odczytaj_jedna(k, usluga, zadania.WLASCIWOSCI_USLUGI)
+        if not _pracuje(biezacy):
+            break
+        if zegar() >= termin:
+            return {"koniec": False, "wynik": "trwa", "komunikat": f"Zadanie {nazwa} nadal trwa po {czas_trwania(limit_s)}.", "czas_trwania_s": None, "nazwa": nazwa}
+        spij(odstep_s)
+    koncowy = zadania.jedno(k, zadanie) or z
+    return {"koniec": True, "wynik": koncowy.get("wynik"), "komunikat": koncowy.get("komunikat"), "czas_trwania_s": koncowy.get("czas_trwania_s"), "nazwa": nazwa}
 
 
 def _zmien_timer(k: Kontekst, polecenie: str, timer: str) -> None:

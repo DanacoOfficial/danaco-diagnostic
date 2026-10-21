@@ -198,6 +198,9 @@ class FalszywySystemd:
         self.walidacje: list[list[str]] = []
         self.aliasy: dict[str, str] = {}
         self.ss = ""
+        # Jednostki po `start-limit-hit`: start i restart są odrzucane, dopóki ktoś nie wyczyści stanu błędu (`systemctl reset-failed`).
+        self.limit_startow: set[str] = set()
+        self.kod_reset = 0
 
     def dodaj(self, nazwa: str, **pola: str) -> None:
         self.jednostki[nazwa] = jednostka(nazwa, **pola)
@@ -236,11 +239,20 @@ class FalszywySystemd:
             if self.kod_stop == 0:
                 self.jednostki[nazwa].update(ActiveState="inactive", SubState="dead")
             return self.kod_stop, ""
+        if a[0] == "reset-failed":
+            if self.kod_reset == 0:
+                self.limit_startow.discard(nazwa)
+                self.jednostki[nazwa].update(ActiveState="inactive", SubState="dead", Result="success")
+            return self.kod_reset, ""
         if a[0] == "start":
+            if nazwa in self.limit_startow:
+                return 1, "Failed to start: Start request repeated too quickly."
             if self.kod_start == 0:
                 self.jednostki[nazwa].update(self.po_starcie)
             return self.kod_start, ""
         if a[0] == "restart":
+            if nazwa in self.limit_startow:
+                return 1, "Failed to restart: Start request repeated too quickly."
             self.jednostki[nazwa].update(self.po_restarcie)
             return 0, ""
         if a[0] in ("enable", "disable"):
@@ -499,6 +511,44 @@ class TestUruchomienia(PodstawaUslug):
         wynik = self.wykonaj(przygotowanie["token"])
         self.assertEqual(wynik["komunikat"], "Usługa danaco-x.service została uruchomiona i działa.")
         self.assertIn(["systemctl", "start", "--no-block", "danaco-x.service"], self.polecenia)
+
+    def po_limicie_startow(self) -> None:
+        self.systemd.jednostki["danaco-x.service"].update(ActiveState="failed", SubState="failed", Result="start-limit-hit")
+        self.systemd.limit_startow.add("danaco-x.service")
+
+    def test_po_start_limit_hit_stan_bledu_jest_czyszczony_przed_startem(self) -> None:
+        # W2: bez `reset-failed` system odrzuca start usługi, która wyczerpała limit uruchomień.
+        self.po_limicie_startow()
+        przygotowanie = self.przygotuj(zu.URUCHOM, {"jednostka": "danaco-x.service"})
+        self.assertTrue(any("reset-failed" in o for o in przygotowanie["ostrzezenia"]))
+        wynik = self.wykonaj(przygotowanie["token"])
+        self.assertEqual(wynik["skutek"], "ok")
+        self.assertTrue(wynik["szczegoly"]["reset_failed"])
+        self.assertIn("wyczyszczono stan błędu (reset-failed)", wynik["komunikat"])
+        polecenia = [p[1] for p in self.polecenia if p[0] == "systemctl" and p[1] in ("reset-failed", "start")]
+        self.assertEqual(polecenia, ["reset-failed", "start"])
+        self.assertIn(["systemctl", "reset-failed", "danaco-x.service"], self.polecenia)
+
+    def test_restart_po_start_limit_hit_tez_czysci_stan_bledu(self) -> None:
+        self.po_limicie_startow()
+        wynik = self.wykonaj_akcje(zu.RESTART)
+        self.assertEqual(wynik["skutek"], "ok")
+        self.assertTrue(wynik["szczegoly"]["reset_failed"])
+        polecenia = [p[1] for p in self.polecenia if p[0] == "systemctl" and p[1] in ("reset-failed", "restart")]
+        self.assertEqual(polecenia, ["reset-failed", "restart"])
+
+    def test_usluga_bez_stanu_bledu_nie_dostaje_reset_failed(self) -> None:
+        wynik = self.wykonaj_akcje(zu.URUCHOM)
+        self.assertNotIn("reset_failed", wynik["szczegoly"])
+        self.assertNotIn("reset-failed", [p[1] for p in self.polecenia if p[0] == "systemctl"])
+
+    def test_nieudany_reset_failed_nie_ukrywa_odmowy_systemu(self) -> None:
+        self.po_limicie_startow()
+        self.systemd.kod_reset = 1
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.wykonaj_akcje(zu.URUCHOM)
+        self.assertEqual(kontekst.exception.kod, "blad-wykonania")
+        self.assertIn(["systemctl", "reset-failed", "danaco-x.service"], self.polecenia)
 
     def test_uruchomienie_jednorazowej_konczy_sie_sukcesem(self) -> None:
         self.systemd.po_starcie = {"ActiveState": "inactive", "SubState": "dead", "Result": "success"}

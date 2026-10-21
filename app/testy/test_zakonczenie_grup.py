@@ -237,6 +237,64 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         pomocnik.wait(timeout=5)
 
 
+class TestSkutkuZakonczenia(PodstawaPozostalosci):
+    """W1: komunikat o odmowie systemu albo procesie, który nadal działa, nie może kończyć się „ok” w historii napraw."""
+
+    def proces(self, pid: int) -> zakonczenie_grup.Proces:
+        return mock.Mock(pid=pid, start="1")
+
+    def test_skutek_wyniku_ok_czesciowo_brak(self) -> None:
+        a, b, c = self.proces(1), self.proces(2), self.proces(3)
+        wynik = zakonczenie_grup.Wynik
+        self.assertEqual(zakonczenie_grup.skutek(wynik(po_prosbie=[a, b])), "ok")
+        self.assertEqual(zakonczenie_grup.skutek(wynik(zniknely=[a, b])), "ok")
+        self.assertEqual(zakonczenie_grup.skutek(wynik(po_prosbie=[a], silowo=[b])), "ok")
+        self.assertEqual(zakonczenie_grup.skutek(wynik(po_prosbie=[a], odmowa=[b])), "czesciowo")
+        self.assertEqual(zakonczenie_grup.skutek(wynik(silowo=[a], nadal_dzialaja=[b, c])), "czesciowo")
+        self.assertEqual(zakonczenie_grup.skutek(wynik(odmowa=[a, b])), "brak")
+        self.assertEqual(zakonczenie_grup.skutek(wynik(nadal_dzialaja=[a], zniknely=[])), "brak")
+
+    def test_opis_wyniku_niesie_skutek_obok_komunikatu(self) -> None:
+        pomocnik, chrome = self.przegladarka()
+        k = self.kontekst_mocka()
+        plan = zakonczenie_grup.zbuduj_plan(k, {"wszystkie": True})
+        wynik = zakonczenie_grup.zakoncz_zestaw(k, plan.procesy, czas_prosby_s=2.0, czas_sily_s=1.0)
+        self.assertEqual(zakonczenie_grup.opis_wyniku(wynik, plan, 0)["skutek"], "ok")
+        pomocnik.wait(timeout=5)
+        chrome.wait(timeout=5)
+        odmowa = zakonczenie_grup.Wynik(odmowa=plan.procesy[:1], po_prosbie=plan.procesy[1:])
+        opis = zakonczenie_grup.opis_wyniku(odmowa, plan, 0)
+        self.assertEqual(opis["skutek"], "czesciowo")
+        self.assertIn("System nie pozwolił zakończyć", opis["komunikat"])
+
+    def test_wykonanie_konczy_procesy_ze_skutkiem_ok_w_dzienniku(self) -> None:
+        pomocnik, chrome = self.przegladarka()
+        wynik = self.wykonaj(self.przygotuj("zakoncz-pozostalosci", {"wszystkie": True})["token"])
+        self.assertEqual(wynik["skutek"], "ok")
+        (wpis,) = [w for w in self.dziennik.ostatnie_akcje(10) if w.get("akcja") == "zakoncz-pozostalosci" and w.get("zdarzenie") == "wykonanie"]
+        self.assertEqual((wpis["wynik"], wpis["skutek"]), ("ok", "ok"))
+        pomocnik.wait(timeout=5)
+        chrome.wait(timeout=5)
+
+    def test_odmowa_systemu_zapisuje_w_historii_czesciowo_albo_blad_a_nie_ok(self) -> None:
+        pomocnik, chrome = self.przegladarka()
+        token = self.przygotuj("zakoncz-pozostalosci", {"wszystkie": True})["token"]
+        oryginal = zakonczenie_grup._wyslij
+        wyslane: list[int] = []
+
+        def odmawia_pierwszemu(uchwyt: int, sygnal: int) -> bool | None:
+            wyslane.append(uchwyt)
+            return None if len(wyslane) == 1 else oryginal(uchwyt, sygnal)
+        with mock.patch.object(zakonczenie_grup, "_wyslij", odmawia_pierwszemu):
+            wynik = self.wykonaj(token)
+        self.assertEqual(wynik["skutek"], "czesciowo")
+        (wpis,) = [w for w in self.dziennik.ostatnie_akcje(10) if w.get("akcja") == "zakoncz-pozostalosci" and w.get("zdarzenie") == "wykonanie"]
+        self.assertEqual((wpis["wynik"], wpis["skutek"]), ("czesciowo", "czesciowo"))
+        self.assertIn("System nie pozwolił zakończyć", wpis["komunikat"])
+        for dziecko in (pomocnik, chrome):
+            dziecko.kill()
+
+
 class TestCeluIOdczytu(PodstawaAkcji):
     def test_cel_pozostalosci_przyjmuje_tylko_grupe_albo_wszystkie(self) -> None:
         sprawdz = modul_akcji._cel_pozostalosci

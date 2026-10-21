@@ -94,7 +94,7 @@ const NAZWY_AKCJI = {
 };
 
 const NAPRAWY_SERWERA = [
-  { akcja: "zwolnij-pamiec-podreczna", tytul: "Zwolnij pamięć podręczną", ryzyko: "niskie", opis: "Opróżnia pamięć podręczną plików. Programy nie są przerywane i nic nie ginie. Zwykle nie jest to potrzebne, bo system oddaje tę pamięć sam.", cofniecie: "Nie ma czego cofać: pamięć podręczna sama odbuduje się podczas pracy." },
+  { akcja: "zwolnij-pamiec-podreczna", tytul: "Zwolnij pamięć podręczną", ryzyko: "niskie", opis: "Opróżnia pamięć podręczną plików. Programy nie są przerywane i nic nie ginie. Zwykle nie jest to potrzebne, bo system oddaje tę pamięć sam. To nie jest naprawa braku pamięci: pamięć dostępna po zwolnieniu nie rośnie.", cofniecie: "Nie ma czego cofać: pamięć podręczna sama odbuduje się podczas pracy." },
   { akcja: "restart-serwera", tytul: "Uruchom serwer ponownie", ryzyko: "wysokie", opis: "Uruchamia cały serwer ponownie po 15 sekundach. Wszystko, co na nim działa, zostanie przerwane na kilka minut.", cofniecie: "Nie da się cofnąć." },
 ];
 
@@ -109,7 +109,7 @@ const HISTORIA_NAPRAW = { otwarte: new Set(), limit: 300, limitPulpitu: 5, maksP
 
 const WYNIKI_HISTORII_NAPRAW = [["wszystkie", "Wszystkie wyniki"], ["ok", "Wykonane"], ["nieudane", "Nieudane"], ["czesciowo", "Wykonane częściowo"]];
 
-const OPISY_ODMOW_NAPRAW = { "zle-haslo": "złe hasło", "za-duzo-prob": "za dużo prób", "token-niewazny": "minął czas", "cel-zmienil-sie": "stan się zmienił", "proces-zakonczony": "proces już zakończony", "numer-przejety": "numer procesu przejął inny program", "potwierdzenie-niezgodne": "dawne potwierdzenie wpisem (już niewymagane)" };
+const OPISY_ODMOW_NAPRAW = { "zle-haslo": "złe hasło", "za-duzo-prob": "za dużo prób", "token-niewazny": "minął czas", "cel-zmienil-sie": "stan się zmienił", "proces-zakonczony": "proces już zakończony", "numer-przejety": "numer procesu przejął inny program", "brak-skutku": "bez skutku", "blad-wykonania": "nie udało się", "potwierdzenie-niezgodne": "dawne potwierdzenie wpisem (już niewymagane)" };
 
 // Akcje plików, których cel jest na pewno plikiem albo katalogiem: tylko dla nich element ścieżki proponuje podgląd albo terminal.
 const RODZAJE_SCIEZEK_AKCJI = { "pliki-zapisz": "plik", "pliki-wyslij": "plik", "pliki-spakuj": "plik", "pliki-pobierz": "plik", "pliki-katalog": "katalog" };
@@ -227,8 +227,9 @@ function etykietaWynikuNaprawy(w) {
   const t = String(w.wynik || "");
   if (t === "ok") return { poziom: "ok", tekst: "Wykonano", opis: tekstLub(w.komunikat, null) };
   if (t === "czesciowo") return { poziom: "uwaga", tekst: "Wykonano częściowo", opis: tekstLub(w.komunikat, "Części elementów nie udało się zmienić.") };
-  const blad = t.startsWith("blad");
   const kod = t.replace(/^(odmowa|blad):?/, "");
+  // Naprawa, która się wykonała i nie udała, to „Błąd”; starsze wpisy zapisywały ją jako „odmowa:blad-wykonania”.
+  const blad = t.startsWith("blad") || kod === "blad-wykonania";
   const opis = OPISY_ODMOW_NAPRAW[kod];
   return { poziom: kod === "zle-haslo" || kod === "za-duzo-prob" ? "uwaga" : "krytyczne", tekst: (blad ? "Błąd" : "Odmowa") + (opis ? ": " + opis : ""), opis: tekstLub(w.komunikat, KOMUNIKATY_BLEDOW[kod] || null) };
 }

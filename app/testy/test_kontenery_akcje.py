@@ -37,6 +37,8 @@ class FalszywyDocker:
         self.zostaw_po_usunieciu = False
         self.autousuwanie = False
         self.dziennik: dict[str, bytes] = {}
+        # O ile rośnie `RestartCount` kontenera przy każdym starcie albo restarcie (kontener w pętli restartów).
+        self.przyrost_restartow = 0
         falszywy = self
 
         class Obsluga(BaseHTTPRequestHandler):
@@ -90,6 +92,7 @@ class FalszywyDocker:
                 else:
                     stan.update({"Running": True, "Status": "running"})
                     stan["StartedAt"] = f"2026-10-07T12:00:{len(falszywy.zadania):02d}Z"
+                    falszywy.kontenery[nazwa]["RestartCount"] = falszywy.kontenery[nazwa].get("RestartCount", 0) + falszywy.przyrost_restartow
                 self.odpowiedz(204)
 
             def do_DELETE(self) -> None:
@@ -165,6 +168,76 @@ class TestWalidacji(PodstawaKontenerow):
         for cel in (None, {}, {"kontener": ""}, {"kontener": "-x"}, {"kontener": "a b"}, {"kontener": "a/../b"}, {"kontener": 5}, {"kontener": "x", "inne": 1}, {"kontener": "x" * 130}):
             with self.subTest(cel=cel):
                 self.assertEqual(self.kod_bledu(ka.waliduj_cel, ka.URUCHOM, cel), "zle-zadanie")
+
+
+class TestZdrowiaPoStarcie(PodstawaKontenerow):
+    """W3: „działa” nie znaczy „zdrowy” — restart i uruchomienie kontenera oceniają zdrowie albo stabilność (skutek ok / częściowo / brak)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        zalozenie = mock.patch.object(ka, "LIMIT_ZDROWIA_S", 0.0)
+        zalozenie.start()
+        self.addCleanup(zalozenie.stop)
+
+    def zdrowie(self, nazwa: str, status: str) -> None:
+        self.docker.kontenery[nazwa]["State"]["Health"] = {"Status": status}
+
+    def restart(self, nazwa: str = "samotny-1") -> dict[str, Any]:
+        return self.wykonaj(self.przygotuj(ka.RESTART, {"kontener": nazwa})["token"])
+
+    def wpis_wykonania(self) -> dict[str, Any]:
+        return next(w for w in self.dziennik.ostatnie_akcje(20) if w.get("zdarzenie") == "wykonanie")
+
+    def test_zdrowy_kontener_ma_skutek_ok(self) -> None:
+        self.zdrowie("samotny-1", "healthy")
+        wynik = self.restart()
+        self.assertEqual((wynik["skutek"], wynik["szczegoly"]["zdrowie"]), ("ok", "healthy"))
+        self.assertIn("Kontrola zdrowia przeszła.", wynik["komunikat"])
+        self.assertEqual((self.wpis_wykonania()["wynik"], self.wpis_wykonania()["skutek"]), ("ok", "ok"))
+
+    def test_niezdrowy_kontener_ma_skutek_brak_i_nie_jest_ok_w_historii(self) -> None:
+        self.zdrowie("samotny-1", "unhealthy")
+        wynik = self.restart()
+        self.assertEqual(wynik["skutek"], "brak")
+        self.assertIn("niezdrowy", wynik["komunikat"])
+        self.assertEqual(self.wpis_wykonania()["wynik"], "blad:brak-skutku")
+
+    def test_kontrola_zdrowia_w_toku_ma_skutek_czesciowo(self) -> None:
+        self.zdrowie("samotny-1", "starting")
+        wynik = self.restart()
+        self.assertEqual(wynik["skutek"], "czesciowo")
+        self.assertIn("jeszcze trwa", wynik["komunikat"])
+        self.assertEqual(self.wpis_wykonania()["wynik"], "czesciowo")
+
+    def test_kontener_bez_kontroli_zdrowia_musi_przetrwac_bez_restartu(self) -> None:
+        wynik = self.restart()
+        self.assertEqual((wynik["skutek"], wynik["szczegoly"]["zdrowie"]), ("ok", None))
+        self.assertIn(mock.call(ka.STABILNOSC_BEZ_KONTROLI_S), ka.time.sleep.call_args_list)
+
+    def test_kontener_w_petli_restartow_ma_skutek_brak(self) -> None:
+        self.docker.przyrost_restartow = 1
+        wynik = self.restart()
+        self.assertEqual(wynik["skutek"], "brak")
+        self.assertIn("restartuje się ponownie", wynik["komunikat"])
+
+    def test_kontener_ktory_pada_zaraz_po_starcie_to_blad_wykonania(self) -> None:
+        def zatrzymaj_w_czasie_stabilnosci(_: float) -> None:
+            self.docker.kontenery["samotny-1"]["State"].update({"Running": False, "Status": "exited"})
+        ka.time.sleep.side_effect = zatrzymaj_w_czasie_stabilnosci
+        token = self.przygotuj(ka.RESTART, {"kontener": "samotny-1"})["token"]
+        self.assertEqual(self.kod_bledu(self.wykonaj, token), "blad-wykonania")
+        self.assertEqual(self.wpis_wykonania()["wynik"], "blad:blad-wykonania")
+
+    def test_uruchomienie_zatrzymanego_tez_ocenia_zdrowie(self) -> None:
+        self.zdrowie("zatrzymany-1", "unhealthy")
+        wynik = self.wykonaj(self.przygotuj(ka.URUCHOM, {"kontener": "zatrzymany-1"})["token"])
+        self.assertEqual(wynik["skutek"], "brak")
+
+    def test_zdrowie_i_licznik_restartow_z_inspekcji(self) -> None:
+        self.assertIsNone(ka.zdrowie({"State": {}}))
+        self.assertIsNone(ka.zdrowie({"State": {"Health": {"Status": "none"}}}))
+        self.assertEqual(ka.zdrowie({"State": {"Health": {"Status": "healthy"}}}), "healthy")
+        self.assertEqual([ka.liczba_restartow(x) for x in ({}, {"RestartCount": 3}, {"RestartCount": True}, {"RestartCount": "2"})], [0, 3, 0, 0])
 
 
 class TestAkcjiKontenerow(PodstawaKontenerow):

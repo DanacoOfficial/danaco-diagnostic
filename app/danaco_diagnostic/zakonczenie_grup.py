@@ -238,8 +238,20 @@ def opis_wyniku(wynik: Wynik, plan: Plan, pominiete_nowe: int) -> dict[str, Any]
         komunikat += f" Nadal działają: PID {_pidy(wynik.nadal_dzialaja)}."
     return {
         "komunikat": komunikat,
+        "skutek": skutek(wynik),
         "szczegoly": {
             "grupy": len(plan.grupy), "zakonczone": len(zakonczone), "po_prosbie": len(wynik.po_prosbie), "silowo": len(wynik.silowo),
             "nadal_dzialaja": len(wynik.nadal_dzialaja), "pominiete": len(wynik.zniknely) + len(wynik.inny_program) + len(wynik.odmowa),
         },
     }
+
+
+def skutek(wynik: Wynik) -> str:
+    """Skutek zakończenia pozostałości: `ok`, gdy żaden proces nie został (zakończone albo zniknęły same); `czesciowo`, gdy część została
+    (system odmówił albo proces nie odpowiada), a część zniknęła; `brak`, gdy żaden proces nie zniknął. Komunikat sam nie wystarcza:
+    wynik „ok” przy odmowie systemu byłby fałszywym sukcesem."""
+    zostalo = len(wynik.odmowa) + len(wynik.nadal_dzialaja)
+    zniknelo = len(wynik.po_prosbie) + len(wynik.silowo) + len(wynik.zniknely) + len(wynik.inny_program)
+    if not zostalo:
+        return "ok"
+    return "czesciowo" if zniknelo else "brak"
