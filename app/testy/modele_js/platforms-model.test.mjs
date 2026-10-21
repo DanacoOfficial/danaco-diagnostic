@@ -28,25 +28,12 @@ test("stany platform: znane stany mają poziom plakietki, nieznany spada do brak
   assert.equal(m.platformState("cokolwiek").tekst, "Brak danych");
 });
 
-test("filtr z adresu: wartości spoza listy wracają do domyślnych, tekst jest przycinany", () => {
-  const serwery = ["danaco-nexus", "danaco-server"];
-  assert.deepEqual(m.platformFilter({}, serwery), { stan: "wszystkie", serwer: "wszystkie", sortuj: "stan", tekst: "" });
-  assert.deepEqual(m.platformFilter({ stan: "critical", serwer: "danaco-nexus", sortuj: "alarmy", q: "  lex " }, serwery), { stan: "critical", serwer: "danaco-nexus", sortuj: "alarmy", tekst: "lex" });
-  assert.deepEqual(m.platformFilter({ stan: "zly", serwer: "obcy", sortuj: "zly", q: "x".repeat(300) }, serwery).stan, "wszystkie");
-  assert.equal(m.platformFilter({ q: "x".repeat(300) }, serwery).tekst.length, 100);
-  assert.equal(m.platformFilter({ serwer: "obcy" }, serwery).serwer, "wszystkie");
-  assert.equal(m.platformFilter({ sortuj: "zly" }, serwery).sortuj, "stan");
-});
-
-test("filtrowanie po stanie, serwerze i tekście (nazwa, opis, powód, wersja)", () => {
-  assert.equal(m.filterPlatforms(LISTA, { stan: "ok" }).length, 2);
-  assert.equal(m.filterPlatforms(LISTA, { stan: "critical" })[0].id, "e-kancelaria");
-  assert.equal(m.filterPlatforms(LISTA, { serwer: "danaco-nexus" }).length, 2);
-  assert.equal(m.filterPlatforms(LISTA, { tekst: "E-KANCELARIA.SERVICE" })[0].id, "e-kancelaria", "szukanie obejmuje powody");
-  assert.equal(m.filterPlatforms(LISTA, { tekst: "opis mail" })[0].id, "mail");
-  assert.equal(m.filterPlatforms(LISTA, { stan: "ok", serwer: "danaco-nexus" }).length, 0);
-  assert.equal(m.filterPlatforms(LISTA, { stan: "wszystkie", serwer: "wszystkie", tekst: "" }).length, 5);
-  assert.equal(m.filterPlatforms(null, {}).length, 0);
+test("tekst do szukania na liście platform obejmuje nazwę, opis, serwery, powody i wydanie", () => {
+  const tekst = (p) => m.platformSearchText(p).toLowerCase();
+  assert.ok(tekst(LISTA[1]).includes("e-kancelaria.service"), "szukanie obejmuje powody");
+  assert.ok(tekst(LISTA[2]).includes("opis mail"));
+  assert.ok(tekst(LISTA[1]).includes("danaco-nexus"));
+  assert.ok(tekst(platforma("x", "ok", { wersja: { wydanie: "20261020-1" } })).includes("20261020-1"));
 });
 
 test("sortowanie: stan (najgorszy pierwszy), nazwa, alarmy, najbliższy certyfikat; lista wejściowa bez zmian", () => {
@@ -102,18 +89,16 @@ test("podsumowanie liczb i skrót commita", () => {
   assert.equal(m.shortCommit(null), null);
 });
 
-test("filtry usług firmy: rodzaj, stan, tekst; sortowanie od najgorszego stanu", () => {
+test("usługi firmy: od najgorszego stanu, potem po nazwie; tekst do szukania", () => {
   const uslugi = [
     { id: "a", nazwa: "Alfa", rodzaj: "mcp", stan: "ok", adres: "a.pl", opis: "", platforma_nazwa: "Core", protokol: "HTTPS" },
     { id: "b", nazwa: "Beta", rodzaj: "mail", stan: "critical", adres: "mail.b.pl", opis: "poczta", platforma_nazwa: "Mail", protokol: "SMTP" },
     { id: "c", nazwa: "Gamma", rodzaj: "mail", stan: "warning", adres: "mail.c.pl", opis: "", platforma_nazwa: "Mail", protokol: "SMTP" },
   ];
-  assert.deepEqual(m.serviceFilter({}), { rodzaj: "wszystkie", stan: "wszystkie", tekst: "" });
-  assert.deepEqual(m.serviceFilter({ rodzaj: "zly", stan: "zly", q: " x " }), { rodzaj: "wszystkie", stan: "wszystkie", tekst: "x" });
-  assert.deepEqual(m.filterServices(uslugi, m.serviceFilter({})).map((u) => u.id), ["b", "c", "a"]);
-  assert.deepEqual(m.filterServices(uslugi, m.serviceFilter({ rodzaj: "mail" })).map((u) => u.id), ["b", "c"]);
-  assert.deepEqual(m.filterServices(uslugi, m.serviceFilter({ stan: "warning" })).map((u) => u.id), ["c"]);
-  assert.deepEqual(m.filterServices(uslugi, m.serviceFilter({ q: "core" })).map((u) => u.id), ["a"]);
+  assert.deepEqual(m.sortServices(uslugi).map((u) => u.id), ["b", "c", "a"]);
+  assert.deepEqual(uslugi.map((u) => u.id), ["a", "b", "c"], "lista wejściowa bez zmian");
+  assert.ok(m.serviceSearchText(uslugi[0]).toLowerCase().includes("core"));
+  assert.ok(m.serviceSearchText(uslugi[1]).toLowerCase().includes("poczta"));
 });
 
 test("trasy w rejestrze: lista, platforma z kartą w zapytaniu i usługi firmy mają temat, rodzica i adres próbny", () => {

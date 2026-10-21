@@ -8,24 +8,30 @@
   .odwiedziny-probka-slupek { background: var(--niebieski); opacity: 0.85; }
   .odwiedziny-udzial { display: grid; gap: 4px; min-width: 5rem; justify-items: end; --miernik-szerokosc: 100%; }
   .odwiedziny-stopka { margin-top: 32px; }
-  .odwiedziny-karta-wazne { display: grid; gap: 16px; padding: 20px; margin: 24px 0; border: 1px solid var(--linia); background: var(--powierzchnia); }
-  .odwiedziny-karta-wazne dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 16px 24px; margin: 0; }
-  .odwiedziny-karta-wazne dt { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tekst-2); }
-  .odwiedziny-karta-wazne dd { margin: 4px 0 0; font-weight: 500; color: var(--tekst-silny); overflow-wrap: anywhere; }
-  .odwiedziny-co-liczymy summary, .odwiedziny-filtry-zwijane > summary { cursor: pointer; font-weight: 600; width: fit-content; max-width: 100%; min-height: 44px; display: flex; align-items: center; }
-  .odwiedziny-co-liczymy ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
-  .odwiedziny-uslugi-domeny { margin-top: 6px; }
-  .odwiedziny-uslugi-domeny summary { cursor: pointer; font-weight: 600; width: fit-content; max-width: 100%; min-height: 32px; display: flex; align-items: center; }
-  .odwiedziny-sekcja-hostow > summary { cursor: pointer; font-weight: 600; width: fit-content; max-width: 100%; min-height: 44px; display: flex; align-items: center; }
-  .odwiedziny-uslugi-domeny ul, .odwiedziny-sekcja-hostow > ul { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 4px; overflow-wrap: anywhere; }
-  .odwiedziny-sekcja-hostow { margin-top: 8px; }
+  .odwiedziny-metryki { margin: 24px 0; }
+  .odwiedziny-metryki .fact-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); column-gap: 24px; }
+  .odwiedziny-metryki .fact-row { grid-template-columns: minmax(0, 1fr); gap: 2px; border-top: 1px solid var(--linia); }
+  .odwiedziny-co-liczymy { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+  .odwiedziny-filtry-zwijane > summary { cursor: pointer; font-weight: 600; width: fit-content; max-width: 100%; min-height: 44px; display: flex; align-items: center; }
   .odwiedziny-filtry-zwijane > .odwiedziny-sterowanie-reszta { margin-top: 12px; display: grid; gap: 16px; }
   .odwiedziny-sterowanie-reszta { display: grid; gap: 16px; }
-  .odwiedziny-sciezka-wizyty { display: grid; }
-  .odwiedziny-sciezka-wizyty li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid var(--linia); }
-  .odwiedziny-sciezka-wizyty li:first-child { border-top: 1px solid var(--linia-tusz); }
-  .odwiedziny-sciezka-wizyty .odwiedziny-godzina-kroku { color: var(--tekst-2); flex: none; }
-  .odwiedziny-sciezka-wizyty .odwiedziny-adres-kroku { overflow-wrap: anywhere; min-width: 0; flex: 1 1 12rem; }
-  .odwiedziny-sciezka-wizyty li.odwiedziny-z-bledem .odwiedziny-adres-kroku { color: var(--krytyczne); }
-  .odwiedziny-wlasciwosc-google .odwiedziny-mono { overflow-wrap: anywhere; }
+  .odwiedziny-kto { display: grid; gap: 2px; min-width: 0; }
+  .odwiedziny-nazwa { font-weight: 600; color: var(--tekst-silny); overflow-wrap: break-word; }
+  .odwiedziny-sub { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--tekst-2); overflow-wrap: break-word; }
+  .odwiedziny-kroki { margin: 0; padding-left: 20px; display: grid; gap: 2px; font-weight: 400; }
+  .odwiedziny-adres-kroku { overflow-wrap: anywhere; min-width: 0; }
+  .odwiedziny-wiecej, .odwiedziny-strony { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+  .odwiedziny-wiecej-stan, .odwiedziny-strony-stan { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; }
+  .odwiedziny-mono { overflow-wrap: anywhere; }
+  .odwiedziny-nowrap { white-space: nowrap; }
+  .odwiedziny-segment { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); overflow: hidden; background: var(--powierzchnia); }
+  .odwiedziny-segment button {
+    min-height: 40px; padding: 0 16px; border: 0; border-right: 1px solid var(--linia-mocna); background: transparent; color: var(--tekst-silny);
+    font: 600 0.875rem/1.2 var(--kroj-tresci); cursor: pointer;
+  }
+  .odwiedziny-segment button:last-child { border-right: 0; }
+  .odwiedziny-segment button:hover { background: var(--powierzchnia-3); }
+  .odwiedziny-segment button[aria-pressed="true"] { background: var(--przycisk-tlo); color: var(--przycisk-tekst); }
+  .odwiedziny-segment button:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+  @media (pointer: coarse) { .odwiedziny-segment button { min-height: 44px; } }
 }

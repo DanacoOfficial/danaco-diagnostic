@@ -1,22 +1,22 @@
 # platformy
 
 ## Cel
-Widoki „Platformy” (`#/platformy`, `#/platformy/:id`) i „Usługi firmy” (`#/uslugi-firmy`): platformy firmy jako całość. Lista platform z oceną stanu (najgorszy stan składników), filtrami (stan, serwer, szukanie) i sortowaniem w adresie (`?stan=`, `?serwer=`, `?sortuj=`, `?q=`); widok platformy z kartami `?karta=` (przegląd, dostępność i certyfikaty, usługi i kontenery, bazy danych, wydania, alarmy) i odnośnikami do projektu, przeglądarki i odwiedzin; usługi publiczne firmy (MCP, API, poczta, worker Cloudflare) z dostępnością i certyfikatem. Wyłącznie odczyt: dane liczy zaplecze (`/api/platforms/list`, `/api/platforms/detail`, `/api/platforms/services`).
+Widoki „Platformy” (`#/platformy`, `#/platformy/:id`) i „Usługi firmy” (`#/uslugi-firmy`): platformy firmy jako całość. Lista platform i usług to `filter-list` (stan, serwer, rodzaj, szukanie: `?q=`, `?f=`) i `data-table` z wierszem rozwijanym (ocena składników, adresy) oraz panelem bocznym (`?panel=`, `?row=`, `?sort=`); widok platformy ma karty `?karta=` (przegląd, dostępność i certyfikaty, usługi i kontenery, bazy danych, wydania, alarmy) z tabelami `data-table` i odnośnikami do projektu, przeglądarki i odwiedzin. Metryki u góry to `fact-list`, stany ładowania, pustki i błędu prowadzi `Resource`. Wyłącznie odczyt: dane liczy zaplecze (`/api/platforms/list`, `/api/platforms/detail`, `/api/platforms/services`).
 
 ## Kto korzysta
-- Rejestr tras (`wspolne/route-registry.js`: trasy `platforms`, `platform`, `company-services`) i router widoków (`wspolne/widoki.js`) ładują pakiet na żądanie `platformy` (`danaco_diagnostic/skladanie_interfejsu.py`); wejściem są funkcje `platformsView`, `platformView` i `companyServicesView` z `platformy.js`.
-- Punkty styku: klasy z przedrostkiem `platformy-` należą do tego komponentu; tabele, bloki, plakietki, szkielet strony i okno błędu bierze z istniejących komponentów.
+- Rejestr tras (`wspolne/route-registry.js`: trasy `platforms`, `platform`, `company-services`) i router widoków (`wspolne/widoki.js`) ładują pakiet na żądanie `platforms` (`danaco_diagnostic/skladanie_interfejsu.py`); wejściem są `platformsView`, `platformView` i `companyServicesView` z `platforms.js`. W tym pakiecie są też widoki Stron (`komponenty/strony/strony-view.js`) i Witryn (`komponenty/witryny/witryny-view.js`).
+- Punkty styku: klasy z przedrostkiem `platforms-` należą do tego komponentu (używają ich też widoki Stron i Witryn); tabele, filtry, panel, plakietki i szkielet strony bierze z klocków.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | danaco-agent | tak |
-| `platformy.js` | widoki listy platform i usług firmy (wejście pakietu), filtry w adresie, opisy kolumn | danaco-agent | tak |
+| `platforms.js` | widoki listy platform i usług firmy (wejście pakietu), kolumny, filtry | danaco-agent | tak |
 | `platforms-details.js` | widok jednej platformy: karty, tabele składników, bazy, wydania, alarmy | danaco-agent | tak |
-| `platforms-model.js` | czysta logika bez DOM: stany, filtry, sortowanie, adresy powiązanych widoków, ocena składników (testy w node) | danaco-agent | tak |
-| `platforms-data.js` | pobieranie danych z API (wpisy z czasem pobrania, odświeżanie co 30 s, błędy) | danaco-agent | tak |
+| `platforms-model.js` | czysta logika bez DOM: stany, sortowanie, teksty wyszukiwania, adresy powiązanych widoków, ocena składników (testy w node) | danaco-agent | tak |
+| `platforms-data.js` | pobieranie danych z API jako `Resource` na klucz (odświeżanie, błędy) | danaco-agent | tak |
 | `platforms-elements.js` | drobne elementy wspólne: certyfikat, plakietka oceny, lista faktów | danaco-agent | tak |
-| `platformy.css` | arkusz stylów komponentu | danaco-agent | tak |
+| `platforms.css` | arkusz stylów komponentu | danaco-agent | tak |
 
 ## Sprzątanie
-Nic nie przyrasta; pamięć widoku to kilka wpisów odpowiedzi API na czas sesji strony.
+Nic nie przyrasta; pamięć widoku to kilka zasobów z odpowiedziami API na czas sesji strony.

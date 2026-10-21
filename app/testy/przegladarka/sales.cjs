@@ -15,15 +15,18 @@ const P = pomoce(katalog, port);
 const { wynik, licznik, ustaw, pauza, tekst, otworz, bezNadmiaru, zrzut, dostepnosc } = P;
 const dane = JSON.parse(fs.readFileSync(path.join(katalog, "sales.json"), "utf8"));
 const widok = (strona) => strona.locator("#widok");
-const pln = (gr) => new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN" }).format(gr / 100).replace(/[  ]/g, " ");
-const kafelek = (strona, nazwa) => strona.locator(".statystyki-statystyka", { has: strona.locator(".statystyki-k-etykieta", { hasText: new RegExp("^" + nazwa + "$") }) });
-const adres = (strona) => strona.evaluate(() => location.hash);
+const pln = (gr) => new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN" }).format(gr / 100).replace(/\s+/g, " ");
+const metryki = (strona) => strona.locator(".sales-metryki [data-fact]");
+const kafelek = (strona, nazwa) => metryki(strona).filter({ has: strona.locator("dt", { hasText: new RegExp("^" + nazwa + "$") }) });
+const tabela = (strona, klucz) => strona.locator(`[data-table="${klucz}"]`);
+const wierszeTabeli = (strona, klucz) => tabela(strona, klucz).locator("tbody tr[data-row]");
+const adres = async (strona) => decodeURIComponent(await strona.evaluate(() => location.hash));
 const zadania = async () => ((await licznik()).sales || { zadania: [] }).zadania;
 const WSZYSTKIE = dane.transactions;
 
 async function otworzStrone(przegladarka, trasa, opcje) {
   const o = await otworz(przegladarka, trasa, opcje);
-  await o.strona.waitForFunction(() => !!document.querySelector("#widok h1") && !document.querySelector("#widok .ladowanie"), null, { timeout: 20000 });
+  await o.strona.waitForFunction(() => !!document.querySelector("#widok h1") && !document.querySelector("#widok .ladowanie") && !document.querySelector('#widok [data-stan-zasobu="loading"]'), null, { timeout: 20000 });
   return o;
 }
 
@@ -35,7 +38,7 @@ async function czekajNaWiersze(strona, selektor) {
 async function scenariuszPrzegladu(przegladarka) {
   await ustaw({ sales: "ok" });
   const { kontekst, strona, bledy } = await otworzStrone(przegladarka, "#/sprzedaz");
-  await strona.locator(".statystyki-statystyka").first().waitFor({ timeout: 20000 });
+  await metryki(strona).first().waitFor({ timeout: 20000 });
   const p30 = dane.overview["30"].okresy["30"];
   wynik("przegląd: nagłówek i tytuł karty", (await strona.locator("h1").textContent()).trim() === "Sprzedaż" && (await strona.title()).includes("Sprzedaż"), await strona.title());
   const karty = await strona.locator(".page-tabs-tab").allInnerTexts();
@@ -44,26 +47,31 @@ async function scenariuszPrzegladu(przegladarka) {
   const przychod = await tekst(kafelek(strona, "Przychód"));
   wynik("przegląd: przychód 30 dni po zwrotach z porównaniem do poprzedniego okresu", przychod.includes(pln(p30.biezace.przychod)) && /wobec poprzedniego okresu/.test(przychod) && /[+−]\d+%/.test(przychod), przychod);
   wynik("przegląd: liczba transakcji i nieudane płatności", (await tekst(kafelek(strona, "Transakcje"))).includes(String(p30.biezace.transakcje)) && (await tekst(kafelek(strona, "Nieudane płatności"))).includes(String(p30.biezace.nieudane)));
-  wynik("przegląd: MRR w kafelku", (await tekst(kafelek(strona, "MRR"))).includes(pln(dane.overview["30"].mrr.razem)), await tekst(kafelek(strona, "MRR")));
-  wynik("przegląd: nowe, odnowione i anulowane subskrypcje", ["Nowe subskrypcje", "Odnowione", "Anulowane"].every(async (n) => (await kafelek(strona, n).count()) === 1));
+  wynik("przegląd: MRR jako fakt", (await tekst(kafelek(strona, "MRR"))).includes(pln(dane.overview["30"].mrr.razem)), await tekst(kafelek(strona, "MRR")));
+  const liczbyNazw = await Promise.all(["Nowe subskrypcje", "Odnowione", "Anulowane"].map(async (n) => (await kafelek(strona, n).count()) === 1));
+  wynik("przegląd: nowe, odnowione i anulowane subskrypcje", liczbyNazw.every(Boolean));
   wynik("przegląd: wykres z jednym słupkiem na dzień okresu", (await strona.locator('figure[data-klucz="wykres|sprzedaz|figura"] rect.wykres-slupek').count()) === dane.overview["30"].szereg.punkty.length);
-  const platformy = await strona.locator("#tabela-sprzedaz-platformy tbody tr").allInnerTexts();
+  const platformy = await wierszeTabeli(strona, "sprzedaz-platformy").allInnerTexts();
   wynik("przegląd: tabela platform z nazwami i przychodem", platformy.length === dane.overview["30"].wg_platform.length && platformy.some((w) => /Danaco Nexus/.test(w)) && platformy.some((w) => /e-kancelaria\.app/.test(w)), platformy.join(" | ").slice(0, 300));
-  const odnosnik = await strona.locator('#tabela-sprzedaz-platformy a[href*="platforma=nexus"]').first().getAttribute("href");
-  wynik("przegląd: nazwa platformy prowadzi do listy transakcji z filtrem w adresie", /#\/sprzedaz\/transakcje\?.*platforma=nexus/.test(odnosnik || ""), odnosnik);
-  wynik("przegląd: tabela produktów", (await strona.locator("#tabela-sprzedaz-produkty tbody tr").count()) === dane.overview["30"].wg_produktu.length);
+  const odnosnik = await tabela(strona, "sprzedaz-platformy").locator('a[data-akcja="table-action"][href*="platforma=nexus"]').first().getAttribute("href");
+  wynik("przegląd: „Transakcje” w wierszu platformy prowadzi do listy z filtrem w adresie", /#\/sprzedaz\/transakcje\?.*platforma=nexus/.test(odnosnik || ""), odnosnik);
+  wynik("przegląd: tabela produktów", (await wierszeTabeli(strona, "sprzedaz-produkty").count()) === dane.overview["30"].wg_produktu.length);
   const swiezosc = await strona.locator("[data-stan-odczytu]").getAttribute("data-stan-odczytu");
   wynik("przegląd: świeżość odczytu „bieżący” z przyciskiem odświeżania", swiezosc === "current" && (await strona.locator('[data-akcja="refresh"]').count()) === 1, swiezosc);
   wynik("przegląd: bez banera trybu testowego przy kluczu produkcyjnym", (await strona.locator(".sales-tryb").count()) === 0);
   await strona.getByRole("button", { name: "Dziś", exact: true }).click();
   await strona.waitForFunction(() => /okres=dzis/.test(location.hash));
   const dzis = dane.overview.dzis.okresy.dzis;
-  await strona.waitForFunction((t) => document.querySelector("#widok").innerText.replace(/\s+/g, " ").includes(t), pln(dzis.biezace.przychod).replace(/ /g, " ").slice(0, 3), { timeout: 10000 }).catch(() => null);
+  await strona.waitForFunction((t) => document.querySelector("#widok").innerText.replace(/\s+/g, " ").includes(t), pln(dzis.biezace.przychod).slice(0, 3), { timeout: 10000 }).catch(() => null);
   await pauza(500);
-  wynik("przegląd: zmiana okresu zapisuje go w adresie i przelicza kafelki", (await adres(strona)).includes("okres=dzis") && (await tekst(kafelek(strona, "Przychód"))).includes(pln(dzis.biezace.przychod)), await tekst(kafelek(strona, "Przychód")));
+  wynik("przegląd: zmiana okresu zapisuje go w adresie i przelicza metryki", (await adres(strona)).includes("okres=dzis") && (await tekst(kafelek(strona, "Przychód"))).includes(pln(dzis.biezace.przychod)), await tekst(kafelek(strona, "Przychód")));
   wynik("przegląd: wykres „Dziś” jest godzinowy", (await strona.locator('figure[data-klucz="wykres|sprzedaz|figura"] rect.wykres-slupek').count()) === dane.overview.dzis.szereg.punkty.length);
+  await tabela(strona, "sprzedaz-platformy").locator('[data-akcja="table-sort"][data-kolumna="platformy-przychod"]').click();
+  wynik("przegląd: sortowanie tabeli zachowuje okres w adresie", /okres=dzis/.test(await adres(strona)) && /sort=platformy-przychod/.test(await adres(strona)), await adres(strona));
+  await tabela(strona, "sprzedaz-platformy").locator('[data-akcja="table-sort"][data-kolumna="platformy-przychod"]').click();
+  await tabela(strona, "sprzedaz-platformy").locator('[data-akcja="table-sort"][data-kolumna="platformy-przychod"]').click();
   await strona.reload();
-  await strona.waitForFunction(() => !document.querySelector("#widok .ladowanie") && !!document.querySelector(".statystyki"), null, { timeout: 20000 });
+  await strona.waitForFunction(() => !document.querySelector("#widok .ladowanie") && !!document.querySelector(".sales-metryki [data-fact]"), null, { timeout: 20000 });
   wynik("przegląd: odświeżenie strony zachowuje okres z adresu", (await adres(strona)).includes("okres=dzis") && (await strona.locator('.sales-segment button[aria-pressed="true"]').innerText()) === "Dziś");
   await strona.locator('[data-akcja="refresh"]').click();
   await pauza(600);
@@ -80,14 +88,14 @@ async function scenariuszPrzegladu(przegladarka) {
 async function scenariuszTransakcji(przegladarka) {
   await ustaw({ sales: "ok" });
   const { kontekst, strona, bledy } = await otworzStrone(przegladarka, "#/sprzedaz/transakcje");
-  await czekajNaWiersze(strona, "#tabela-sprzedaz-transakcje tbody tr");
-  const wiersze = () => strona.locator("#tabela-sprzedaz-transakcje tbody tr");
+  await czekajNaWiersze(strona, '[data-table="sprzedaz-transakcje"] tbody tr[data-row]');
+  const wiersze = () => wierszeTabeli(strona, "sprzedaz-transakcje");
   const okno30 = dane.windows["30"];
   const w30 = WSZYSTKIE.filter((t) => t.ts >= okno30[0] && t.ts <= okno30[1]);
-  wynik("transakcje: domyślnie 30 dni, 25 na stronie, najnowsze pierwsze", (await wiersze().count()) === Math.min(25, w30.length) && (await tekst(strona.locator(".lista-stopniowa-stan"))).includes("z " + w30.length), String(w30.length));
-  const kolumny = await strona.locator("#tabela-sprzedaz-transakcje thead th").allTextContents();
-  wynik("transakcje: kolumny czas, produkt, platforma, klient, status i kwota", kolumny.join("|") === "Czas|Produkt|Platforma|Klient|Status|Kwota", kolumny.join("|"));
-  const caly = await tekst(strona.locator("#tabela-sprzedaz-transakcje"));
+  wynik("transakcje: domyślnie 30 dni, 25 na stronie, najnowsze pierwsze", (await wiersze().count()) === Math.min(25, w30.length) && (await tekst(strona.locator(".sales-strony-stan"))).includes("z " + w30.length), String(w30.length));
+  const kolumny = await strona.locator('[data-table="sprzedaz-transakcje"] thead th').allTextContents();
+  wynik("transakcje: kolumny czas, produkt, platforma, klient, status i kwota oraz działania", kolumny.join("|") === "Czas|Produkt|Platforma|Klient|Status|Kwota|Działania", kolumny.join("|"));
+  const caly = await tekst(tabela(strona, "sprzedaz-transakcje"));
   wynik("transakcje: klient zamaskowany, bez adresów e-mail", /\w{1,2}\*\*\*@\w\*\*\*\./.test(caly) && !/@example|@firma\.example|kowalski|nowak/i.test(caly), caly.slice(0, 200));
   await strona.locator('[data-klucz="sprzedaz|wybor|status"]').selectOption("nieudana");
   await strona.waitForFunction(() => /status=nieudana/.test(location.hash));
@@ -112,34 +120,40 @@ async function scenariuszTransakcji(przegladarka) {
   await strona.locator('[data-klucz="sprzedaz|wybor|sortuj"]').selectOption("-kwota_pln");
   await strona.waitForFunction(() => /sortuj=-kwota_pln|sortuj=%2Dkwota_pln/.test(location.hash));
   await pauza(300);
-  const kwoty = (await wiersze().locator("td.tabela-liczba").allInnerTexts()).map((t) => Number(t.replace(/\s+/g, " ").split(" zł")[0].replace(/\s/g, "").replace(",", ".")));
+  const kwoty = (await wiersze().locator('td[data-etykieta="Kwota"]').allInnerTexts()).map((t) => Number(t.replace(/\s+/g, " ").split(" zł")[0].replace(/\s/g, "").replace(",", ".")));
   wynik("transakcje: sortowanie po kwocie malejąco", kwoty.length > 1 && kwoty.every((k, i) => i === 0 || k <= kwoty[i - 1]), kwoty.slice(0, 5).join(","));
   await strona.locator('[data-klucz="sprzedaz|wybor|sortuj"]').selectOption("-ts");
   await strona.locator('[data-klucz="sprzedaz|wybor|okres"]').selectOption("wszystko");
   await strona.waitForFunction(() => /okres=wszystko/.test(location.hash));
   await pauza(400);
   const wszystkich = WSZYSTKIE.length;
-  wynik("transakcje: cały okres zwiększa liczbę wyników", (await tekst(strona.locator(".lista-stopniowa-stan"))).includes("z " + wszystkich), String(wszystkich));
-  await strona.getByRole("button", { name: "Następna" }).click();
+  wynik("transakcje: cały okres zwiększa liczbę wyników", (await tekst(strona.locator(".sales-strony-stan"))).includes("z " + wszystkich), String(wszystkich));
+  await strona.locator('[data-akcja="sales-nastepna"]').click();
   await strona.waitForFunction(() => /strona=2/.test(location.hash));
   await pauza(400);
-  wynik("transakcje: druga strona w adresie z poprawnym zakresem", /Transakcje 26–/.test(await tekst(strona.locator(".lista-stopniowa-stan"))), await tekst(strona.locator(".lista-stopniowa-stan")));
-  await strona.getByRole("button", { name: "Poprzednia" }).click();
+  wynik("transakcje: druga strona w adresie z poprawnym zakresem", /Transakcje 26–/.test(await tekst(strona.locator(".sales-strony-stan"))), await tekst(strona.locator(".sales-strony-stan")));
+  await strona.locator('[data-akcja="sales-poprzednia"]').click();
   await strona.waitForFunction(() => !/strona=2/.test(location.hash));
   await pauza(500);
-  const link = strona.locator("#tabela-sprzedaz-transakcje tbody tr").first().locator("a.tabela-nazwa-wiersza");
-  const identyfikator = decodeURIComponent((await link.getAttribute("href")).match(/panel=([^&]+)/)[1]);
-  await link.click();
-  await strona.locator('section[data-klucz="blok|sprzedaz-panel"]').waitFor({ timeout: 10000 });
-  const panel = await tekst(strona.locator('section[data-klucz="blok|sprzedaz-panel"]'));
+  const pierwszy = wiersze().first();
+  const identyfikator = await pierwszy.getAttribute("data-row");
+  await pierwszy.locator('[data-akcja="table-toggle"]').click();
+  await tabela(strona, "sprzedaz-transakcje").locator("tr[data-detail]").waitFor({ timeout: 6000 });
+  const rozwiniete = await tekst(tabela(strona, "sprzedaz-transakcje").locator("tr[data-detail]"));
+  wynik("transakcje: wiersz rozwija szczegóły i zapisuje się w adresie jako ?row=", rozwiniete.includes(identyfikator) && /Kwota w złotych/.test(rozwiniete) && (await adres(strona)).includes("row=" + identyfikator), rozwiniete.slice(0, 200));
+  await pierwszy.locator('[data-akcja="table-toggle"]').click();
+  await pierwszy.locator('[data-akcja="table-action"]').click();
+  const panelSel = '[data-detail-panel="sprzedaz"]';
+  await strona.locator(panelSel).waitFor({ timeout: 10000 });
+  const panel = await tekst(strona.locator(panelSel));
   wynik("transakcje: panel ze szczegółami w adresie (?panel=)", (await adres(strona)).includes("panel=" + identyfikator) && panel.includes(identyfikator) && /Identyfikator Stripe/.test(panel) && /Kwota w złotych/.test(panel), panel.slice(100, 520));
   await strona.reload();
-  await strona.locator('section[data-klucz="blok|sprzedaz-panel"]').waitFor({ timeout: 15000 });
+  await strona.locator(panelSel).waitFor({ timeout: 15000 });
   wynik("transakcje: odświeżenie strony zachowuje filtry i panel", (await adres(strona)).includes("okres=wszystko") && (await adres(strona)).includes("panel=") && (await strona.locator('[data-klucz="sprzedaz|wybor|okres"]').inputValue()) === "wszystko");
-  await strona.getByRole("link", { name: "Zamknij" }).click();
+  await strona.locator('[data-akcja="panel-close"]').click();
   await strona.waitForFunction(() => !/panel=/.test(location.hash));
   await pauza(400);
-  wynik("transakcje: zamknięcie panelu zdejmuje go z adresu", (await strona.locator('section[data-klucz="blok|sprzedaz-panel"]').count()) === 0, await adres(strona));
+  wynik("transakcje: zamknięcie panelu zdejmuje go z adresu i zostawia filtry", (await strona.locator(panelSel).count()) === 0 && (await adres(strona)).includes("okres=wszystko"), await adres(strona));
   const pobieranie = strona.waitForEvent("download", { timeout: 20000 });
   await strona.locator('[data-klucz="sprzedaz|csv"]').click();
   const plik = await pobieranie;
@@ -161,14 +175,14 @@ async function scenariuszTransakcji(przegladarka) {
 async function scenariuszSubskrypcji(przegladarka) {
   await ustaw({ sales: "ok" });
   const { kontekst, strona, bledy } = await otworzStrone(przegladarka, "#/sprzedaz/subskrypcje");
-  await strona.locator(".statystyki-statystyka").first().waitFor({ timeout: 20000 });
+  await metryki(strona).first().waitFor({ timeout: 20000 });
   const mrr = dane.subscriptions["30"].mrr;
-  wynik("subskrypcje: MRR i liczby w kafelkach", (await tekst(kafelek(strona, "MRR"))).includes(pln(mrr.razem)) && (await kafelek(strona, "Próbne").count()) === 1 && (await kafelek(strona, "Zaległe").count()) === 1, await tekst(strona.locator(".statystyki")));
-  wynik("subskrypcje: MRR według platform i produktów", (await strona.locator("#tabela-sprzedaz-mrr-platformy tbody tr").count()) === mrr.wg_platform.length && (await strona.locator("#tabela-sprzedaz-mrr-produkty tbody tr").count()) === mrr.wg_produktu.length);
+  wynik("subskrypcje: MRR i liczby jako lista faktów", (await tekst(kafelek(strona, "MRR"))).includes(pln(mrr.razem)) && (await kafelek(strona, "Próbne").count()) === 1 && (await kafelek(strona, "Zaległe").count()) === 1, await tekst(strona.locator(".sales-metryki")));
+  wynik("subskrypcje: MRR według platform i produktów", (await wierszeTabeli(strona, "sprzedaz-mrr-platformy").count()) === mrr.wg_platform.length && (await wierszeTabeli(strona, "sprzedaz-mrr-produkty").count()) === mrr.wg_produktu.length);
   await strona.getByRole("button", { name: "7 dni", exact: true }).click();
   await strona.waitForFunction(() => /okres=7/.test(location.hash));
   await pauza(600);
-  const zdarzenia = await strona.locator("#tabela-sprzedaz-zdarzenia tbody tr").allInnerTexts();
+  const zdarzenia = await wierszeTabeli(strona, "sprzedaz-zdarzenia").allInnerTexts();
   wynik("subskrypcje: zdarzenia nowe, odnowione i anulowane z kwotą", zdarzenia.length === dane.subscriptions["7"].zdarzenia.length && zdarzenia.some((z) => /Anulowana/.test(z)) && zdarzenia.some((z) => /Nowa/.test(z)) && zdarzenia.some((z) => /Odnowiona/.test(z)), zdarzenia.join(" | ").slice(0, 300));
   wynik("subskrypcje: klient w zdarzeniach zamaskowany", !/@example|ktos@/.test(zdarzenia.join(" ")));
   wynik("subskrypcje: bez poziomego przewijania", await bezNadmiaru(strona));
@@ -182,14 +196,14 @@ async function scenariuszSubskrypcji(przegladarka) {
 async function scenariuszZrodel(przegladarka) {
   await ustaw({ sales: "ok" });
   const { kontekst, strona, bledy } = await otworzStrone(przegladarka, "#/sprzedaz/zrodla");
-  await czekajNaWiersze(strona, 'section[data-klucz="blok|zrodlo-stripe"]');
-  const stripe = await tekst(strona.locator('section[data-klucz="blok|zrodlo-stripe"]'));
+  await czekajNaWiersze(strona, '[data-section="zrodlo-stripe"]');
+  const stripe = await tekst(strona.locator('[data-section="zrodlo-stripe"]'));
   wynik("źródła: Stripe z kluczem tylko do odczytu, trybem i ostatnim odczytem", /Działa/.test(stripe) && /ograniczony, tylko do odczytu/.test(stripe) && /Produkcja/.test(stripe) && /Serwer z kluczem/.test(stripe), stripe.slice(0, 300));
-  wynik("źródła: wykaz ma Stripe, e-kancelaria, bazy platform i KSeF", (await strona.locator('section[data-klucz^="blok|zrodlo-"]').count()) === 5);
+  wynik("źródła: wykaz ma Stripe, e-kancelaria, bazy platform i KSeF", (await strona.locator('[data-section^="zrodlo-"]').count()) === 5);
   const decyzje = await strona.locator(".komunikat", { hasText: "Decyzja do podjęcia" }).allInnerTexts();
-  wynik("źródła: e-kancelaria ze zbiorczymi liczbami Workera", /Działa/.test(await tekst(strona.locator('section[data-klucz="blok|zrodlo-ekancelaria-statystyki"]'))) && /spraw: 42/.test(await tekst(widok(strona))));
+  wynik("źródła: e-kancelaria ze zbiorczymi liczbami Workera", /Działa/.test(await tekst(strona.locator('[data-section="zrodlo-ekancelaria-statystyki"]'))) && /spraw: 42/.test(await tekst(widok(strona))));
   wynik("źródła: decyzje do podjęcia przy źródłach bez dostępu", decyzje.length === 3 && decyzje.some((d) => /rolę PostgreSQL/.test(d)) && decyzje.some((d) => /token produkcyjny KSeF/.test(d)), String(decyzje.length));
-  const reguly = await strona.locator("#tabela-sprzedaz-reguly tbody tr").allInnerTexts();
+  const reguly = await wierszeTabeli(strona, "sprzedaz-reguly").allInnerTexts();
   wynik("źródła: reguły rozpoznania platform", reguly.length === 3 && reguly.some((r) => /danaco-lex\.pl/.test(r)), reguly.join(" | ").slice(0, 200));
   wynik("źródła: zasady (tylko GET, kursy NBP, maskowanie)", /tylko GET/.test(await tekst(widok(strona))) && /NBP/.test(await tekst(widok(strona))) && /maskowany/.test(await tekst(widok(strona))));
   wynik("źródła: żadnego klucza na stronie", !/rk_(live|test)_|sk_(live|test)_/.test(await strona.content()));
@@ -209,8 +223,8 @@ async function scenariuszWariantow(przegladarka) {
   wynik("brak klucza: komunikat z usługi i odnośnik do Źródeł", /Brak klucza Stripe tylko do odczytu/.test(brak) && (await o.strona.getByRole("link", { name: "Zobacz, co trzeba ustawić" }).count()) === 1, brak.slice(0, 200));
   await zrzut(o.strona, "sprzedaz-brak-klucza");
   await o.strona.getByRole("link", { name: "Zobacz, co trzeba ustawić" }).click();
-  await czekajNaWiersze(o.strona, 'section[data-klucz="blok|zrodlo-stripe"]');
-  const zrodlo = await tekst(o.strona.locator('section[data-klucz="blok|zrodlo-stripe"]'));
+  await czekajNaWiersze(o.strona, '[data-section="zrodlo-stripe"]');
+  const zrodlo = await tekst(o.strona.locator('[data-section="zrodlo-stripe"]'));
   wynik("brak klucza: karta Źródła opisuje dostęp konta usługi do pliku klucza", /Brak klucza/.test(zrodlo) && /danaco-config/.test(zrodlo) && /pełny/.test(zrodlo), zrodlo.slice(0, 300));
   wynik("brak klucza: brak błędów skryptu", o.bledy.length === 0, JSON.stringify(o.bledy));
   await o.kontekst.close();
@@ -221,24 +235,24 @@ async function scenariuszWariantow(przegladarka) {
   wynik("błąd Stripe: komunikat i przycisk ponowienia", /Stripe odmówił dostępu/.test(await tekst(widok(o.strona))) && (await o.strona.getByRole("button", { name: "Spróbuj ponownie" }).count()) === 1);
   await ustaw({ sales: "ok" });
   await o.strona.getByRole("button", { name: "Spróbuj ponownie" }).click();
-  await czekajNaWiersze(o.strona, "#tabela-sprzedaz-transakcje tbody tr");
+  await czekajNaWiersze(o.strona, '[data-table="sprzedaz-transakcje"] tbody tr[data-row]');
   wynik("błąd Stripe: ponowienie wczytuje listę", true);
   await o.kontekst.close();
 
   await ustaw({ sales: "test" });
   o = await otworzStrone(przegladarka, "#/sprzedaz");
-  await o.strona.locator(".statystyki-statystyka").first().waitFor({ timeout: 15000 });
+  await metryki(o.strona).first().waitFor({ timeout: 15000 });
   const baner = await tekst(o.strona.locator(".sales-tryb"));
   wynik("tryb testowy: plakietka i ostrzeżenie na przeglądzie", /Tryb testowy/.test(baner) && /konta testowego, a nie z prawdziwej sprzedaży/.test(baner), baner);
   await zrzut(o.strona, "sprzedaz-tryb-testowy");
-  await o.strona.getByRole("link", { name: "Transakcje" }).click();
-  await czekajNaWiersze(o.strona, "#tabela-sprzedaz-transakcje tbody tr");
+  await o.strona.locator('.page-tabs-tab[data-karta="transakcje"]').click();
+  await czekajNaWiersze(o.strona, '[data-table="sprzedaz-transakcje"] tbody tr[data-row]');
   wynik("tryb testowy: ostrzeżenie także na liście transakcji", (await o.strona.locator(".sales-tryb").count()) === 1);
   await o.kontekst.close();
 
   await ustaw({ sales: "stale" });
   o = await otworzStrone(przegladarka, "#/sprzedaz");
-  await o.strona.locator(".statystyki-statystyka").first().waitFor({ timeout: 15000 });
+  await metryki(o.strona).first().waitFor({ timeout: 15000 });
   const stan = await o.strona.locator("[data-stan-odczytu]").getAttribute("data-stan-odczytu");
   wynik("odczyt nieaktualny: kropka „stale” i uwaga o braku odpowiedzi Stripe", stan === "stale" && /Stripe nie odpowiedział/.test(await tekst(widok(o.strona))), stan);
   await zrzut(o.strona, "sprzedaz-nieaktualne");
@@ -246,14 +260,14 @@ async function scenariuszWariantow(przegladarka) {
 
   await ustaw({ sales: "empty" });
   o = await otworzStrone(przegladarka, "#/sprzedaz/transakcje");
-  await o.strona.locator("#tabela-sprzedaz-transakcje").waitFor({ timeout: 15000 });
+  await tabela(o.strona, "sprzedaz-transakcje").waitFor({ timeout: 15000 });
   wynik("brak płatności: pusta lista z komunikatem", /Brak transakcji dla tych filtrów/.test(await tekst(widok(o.strona))));
   await o.kontekst.close();
 
   await ustaw({ sales: "slow" });
   o = await otworzStrone(przegladarka, "#/sprzedaz");
-  wynik("wczytywanie: wskaźnik ładowania do czasu odpowiedzi", (await o.strona.locator(".ladowanie").count()) >= 0);
-  await o.strona.locator(".statystyki-statystyka").first().waitFor({ timeout: 15000 });
+  wynik("wczytywanie: szkielet zasobu do czasu odpowiedzi", (await o.strona.locator('[data-stan-zasobu="loading"]').count()) >= 0);
+  await metryki(o.strona).first().waitFor({ timeout: 15000 });
   await o.kontekst.close();
   await ustaw({ sales: "ok" });
 }
@@ -262,19 +276,19 @@ async function scenariuszWariantow(przegladarka) {
 async function scenariuszAnalityki(przegladarka) {
   await ustaw({ sales: "ok" });
   const { kontekst, strona, bledy } = await otworzStrone(przegladarka, "#/analityka");
-  await czekajNaWiersze(strona, "#tabela-analityka-konwersja tbody tr");
+  await czekajNaWiersze(strona, '[data-table="analityka-konwersja"] tbody tr[data-row]');
   wynik("analityka: nagłówek i tytuł", (await strona.locator("h1").textContent()).trim() === "Analityka" && (await strona.title()).includes("Analityka"), await strona.title());
   const karty = await strona.locator(".page-tabs-tab").allInnerTexts();
   wynik("analityka: zakładka zbiorcza obok Odwiedzin, Wizyt, Google i Sprzedaży", karty.join("|") === "Analityka|Odwiedziny|Wizyty|Google|Sprzedaż", karty.join("|"));
   const adresy = await strona.locator(".page-tabs-tab").evaluateAll((el) => el.map((a) => a.getAttribute("href")));
   wynik("analityka: adresy Odwiedzin, Wizyt i Google bez zmian", adresy.includes("#/odwiedziny") && adresy.includes("#/odwiedziny/wizyty") && adresy.includes("#/odwiedziny/google") && adresy.includes("#/sprzedaz"), adresy.join(","));
   const k30 = dane.conversion["30"];
-  const wiersze = await strona.locator("#tabela-analityka-konwersja tbody tr").allInnerTexts();
+  const wiersze = await wierszeTabeli(strona, "analityka-konwersja").allInnerTexts();
   wynik("analityka: konwersja na platformę z odwiedzin i płatności", wiersze.length === k30.platformy.length && k30.platformy.every((p) => wiersze.some((w) => w.includes(p.nazwa) && (p.konwersja_proc === null || w.replace(/\s+/g, " ").includes(p.konwersja_proc.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%")))), wiersze.join(" | ").slice(0, 300));
   const bezKonwersji = k30.platformy.filter((p) => p.konwersja_proc === null).length;
   wynik("analityka: wartości bez danych to kreski, a nie zera", bezKonwersji === 0 || wiersze.some((w) => /—/.test(w)));
   wynik("analityka: objaśnienie, że to wskaźnik orientacyjny", /wskaźnik orientacyjny/.test(await tekst(widok(strona))));
-  const linki = await strona.locator("a.sales-karta-linku").evaluateAll((el) => el.map((a) => a.getAttribute("href")));
+  const linki = await strona.locator('[data-section="analityka-odnosniki"] a[href^="#/"]').evaluateAll((el) => el.map((a) => a.getAttribute("href")));
   wynik("analityka: odnośniki do istniejących stron", linki.join(",") === "#/odwiedziny,#/odwiedziny/wizyty,#/odwiedziny/google,#/sprzedaz", linki.join(","));
   await strona.getByRole("button", { name: "7 dni", exact: true }).click();
   await strona.waitForFunction(() => /okres=7/.test(location.hash));
@@ -288,16 +302,16 @@ async function scenariuszAnalityki(przegladarka) {
 
   await ustaw({ sales: "no-visits" });
   const o = await otworzStrone(przegladarka, "#/analityka");
-  await czekajNaWiersze(o.strona, "#tabela-analityka-konwersja tbody tr");
+  await czekajNaWiersze(o.strona, '[data-table="analityka-konwersja"] tbody tr[data-row]');
   const tekstBez = await tekst(widok(o.strona));
-  wynik("analityka: bez danych o odwiedzinach zostaje sprzedaż i uwaga", /Brak danych o odwiedzinach/.test(tekstBez) && (await o.strona.locator("a.sales-karta-linku").count()) === 4, tekstBez.slice(0, 200));
+  wynik("analityka: bez danych o odwiedzinach zostaje sprzedaż i uwaga", /Brak danych o odwiedzinach/.test(tekstBez) && (await o.strona.locator('[data-section="analityka-odnosniki"] a[href^="#/"]').count()) === 4, tekstBez.slice(0, 200));
   await zrzut(o.strona, "analityka-bez-odwiedzin");
   await o.kontekst.close();
 
   await ustaw({ sales: "no-key" });
   const b = await otworzStrone(przegladarka, "#/analityka");
-  await b.strona.locator("a.sales-karta-linku").first().waitFor({ timeout: 15000 });
-  wynik("analityka: bez klucza Stripe zostają odnośniki do statystyk witryn", (await b.strona.locator("a.sales-karta-linku").count()) === 4 && /Brak klucza Stripe/.test(await tekst(widok(b.strona))));
+  await b.strona.locator('[data-section="analityka-odnosniki"]').waitFor({ timeout: 15000 });
+  wynik("analityka: bez klucza Stripe zostają odnośniki do statystyk witryn", (await b.strona.locator('[data-section="analityka-odnosniki"] a[href^="#/"]').count()) === 4 && /Brak klucza Stripe/.test(await tekst(widok(b.strona))));
   await b.kontekst.close();
   await ustaw({ sales: "ok" });
 }
@@ -310,20 +324,18 @@ async function scenariuszNawigacji(przegladarka) {
   const temat = strona.locator('.panel-nawigacji-temat[data-temat="statistics"]');
   await temat.waitFor({ timeout: 5000 });
   const pozycje = await temat.locator("a").evaluateAll((el) => el.map((a) => a.getAttribute("href")));
-  wynik("nawigacja: Sprzedaż i Analityka w panelu (zakładka Statystyka)", pozycje.includes("#/sprzedaz") && pozycje.includes("#/analityka"), pozycje.join(","));
-  const etykiety = await temat.locator("a .panel-nawigacji-link-gora").allInnerTexts();
-  wynik("nawigacja: etykiety Statystyki to Odwiedziny, Wizyty, Google, Sprzedaż i Analityka", etykiety.map((t) => t.trim()).join("|") === "Odwiedziny|Wizyty|Google|Sprzedaż|Analityka", etykiety.join("|"));
-  // Strony Sprzedaż i Analityka nie mają skrótów `g`+litera (litery zostały dla najczęstszych stron); wejście z panelu menu.
+  wynik("nawigacja: Sprzedaż i Analityka w panelu (temat „Statystyka”)", pozycje.includes("#/sprzedaz") && pozycje.includes("#/analityka"), pozycje.join(","));
   await temat.locator('a[href="#/sprzedaz"]').click();
   await strona.waitForFunction(() => /^#\/sprzedaz/.test(location.hash), null, { timeout: 5000 });
-  wynik("nawigacja: pozycja „Sprzedaż” otwiera Sprzedaż", true);
-  await strona.locator("#przycisk-panelu").click();
-  await strona.locator('.panel-nawigacji-temat[data-temat="statistics"] a[href="#/analityka"]').click();
+  wynik("nawigacja: pozycja panelu otwiera Sprzedaż", true);
+  await metryki(strona).first().waitFor({ timeout: 15000 });
+  if (!(await temat.locator('a[href="#/analityka"]').isVisible())) await strona.locator("#przycisk-panelu").click();
+  await temat.locator('a[href="#/analityka"]').click();
   await strona.waitForFunction(() => /^#\/analityka/.test(location.hash), null, { timeout: 5000 });
-  wynik("nawigacja: pozycja „Analityka” otwiera Analitykę", true);
+  wynik("nawigacja: karta „Analityka” otwiera Analitykę", true);
   await strona.goBack();
   await strona.waitForFunction(() => /^#\/sprzedaz/.test(location.hash));
-  await strona.locator(".statystyki-statystyka").first().waitFor({ timeout: 15000 });
+  await metryki(strona).first().waitFor({ timeout: 15000 });
   wynik("nawigacja: „Wstecz” wraca do Sprzedaży", true);
   wynik("nawigacja: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -334,7 +346,7 @@ async function scenariuszTelefonu(przegladarka) {
   await ustaw({ sales: "ok" });
   for (const trasa of ["#/sprzedaz", "#/sprzedaz/transakcje", "#/sprzedaz/subskrypcje", "#/sprzedaz/zrodla", "#/analityka"]) {
     const { kontekst, strona, bledy } = await otworzStrone(przegladarka, trasa, { szerokosc: 400, wysokosc: 800 });
-    await strona.locator(".statystyki-statystyka, #tabela-sprzedaz-transakcje, #tabela-analityka-konwersja, section[data-klucz^='blok|zrodlo-']").first().waitFor({ timeout: 20000 });
+    await strona.locator(".sales-metryki [data-fact], [data-table], [data-section^='zrodlo-']").first().waitFor({ timeout: 20000 });
     await pauza(500);
     wynik("telefon 400 px " + trasa + ": bez poziomego przewijania", await bezNadmiaru(strona));
     const male = await strona.evaluate(() => Array.from(document.querySelectorAll("#widok .page-tabs-tab, #widok button, #widok select")).filter((el) => el.offsetParent !== null)

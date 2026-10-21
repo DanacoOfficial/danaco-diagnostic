@@ -53,8 +53,9 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "activity-log": ("komponenty/activity-log/activity-log.js",),
     # Strony „Tunel SSH” (`#/serwer/<serwer>/tunel`) i „Terminale” (`#/terminale`): widoki, klient API `/api/connectivity/…` i model danych.
     "connectivity": ("komponenty/connectivity/connectivity.js",),
-    # Platformy firmy i usługi firmy (trasy `#/platformy`, `#/platformy/:id`, `#/uslugi-firmy`): listy, szczegóły platformy, model widoków i pobieranie danych API.
-    "platforms": ("komponenty/platforms/platforms.js",),
+    # Witryny i ruch: platformy firmy i usługi firmy (trasy `#/platformy`, `#/platformy/:id`, `#/uslugi-firmy`), strony i usługi (`#/strony`, `#/strony/:id`) oraz obszar serwera „Witryny Caddy”:
+    # listy, szczegóły, model widoków i pobieranie danych API.
+    "platforms": ("komponenty/platforms/platforms.js", "komponenty/strony/strony-view.js", "komponenty/witryny/witryny-view.js"),
     # Strona „Skaner” (trasa `#/skaner`): możliwości skanera, formularz skanu, postęp zadania, lista skanów z podglądem i magazyn skanów.
     "scanner": ("komponenty/scanner/scanner.js",),
     # Obszar serwera „Historia logowań” (trasa `#/serwer/<serwer>/logowania`): widok, model danych i arkusz stylów komponentu `login-history`.
