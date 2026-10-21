@@ -35,6 +35,7 @@ from .sasiedzi import Sasiedzi
 from .serwer import SerwerHTTP, SerwerHTTPGniazdo
 from .strona import Strona
 from .strony import MonitorStron, SekcjeSasiadow
+from . import connectivity_terminals
 from .terminal import Terminale
 from .trend import Trend
 from .ustawienia import SCIEZKA_USTAWIEN, Ustawienia
@@ -93,6 +94,7 @@ class Usluga:
         self.asystent = Asystent(lambda: self.ustawienia, self.stan_zbiorczy_json)
         self.podglady_uprawnien = PodgladyUprawnien()
         self.terminale = Terminale(lambda: self.ustawienia, self.uwierzytelnianie, sprawdz_katalog=self._katalog_terminala)
+        connectivity_terminals.zarejestruj(self.terminale)
         self.zarzadzanie_poczta = PocztaSerwerow(lambda: self.ustawienia, self.sasiedzi)
         self.zadania_serwerow = ZadaniaSerwerow(lambda: self.ustawienia)
         self.odczyty = OdczytySerwerow(lambda: self.ustawienia)

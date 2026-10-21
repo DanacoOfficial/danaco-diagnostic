@@ -23,6 +23,7 @@ from . import WERSJA_KONTRAKTU, wersja_programu
 from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
+from . import connectivity_routes
 from . import archiwum_zip, asystent, config_accounts, costs, danaco_too, dostepy_akcje, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, printer_routes, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
@@ -1811,6 +1812,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/dostepy"): self._dostepy_odczyt,
             **danaco_too.trasy(self),  # Danaco Too: stan, akcje, rozmowa z asystentem (komponent danaco-too)
             **printer_routes.trasy(self),  # Drukarka: stan, historia i zalążki części kopii, druku i konfiguracji
+            **connectivity_routes.trasy(self),  # Tunel SSH i Terminale: odczyty łączności (tylko odczyt)
             ("POST", "/api/danaco-config/podglad"): self._config_podglad,
             ("POST", "/api/danaco-config/podglad-zasobu"): self._config_podglad_zasobu,
             ("POST", "/api/terminal/otworz"): self._terminal_otworz,
