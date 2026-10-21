@@ -1,37 +1,50 @@
 import { app } from "../../wspolne/stale.js";
-import { godzina, liczbaLub, pobierz, procent, tablica, tekstLub } from "../../wspolne/formatowanie.js";
+import { godzina, liczbaLub, ms, pobierz, procent, tekstLub, wiekOd } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
-import { adresDodawaniaSerwera, adresObszaru, adresSerwera } from "../../wspolne/trasy.js";
+import { adresDodawaniaSerwera, adresObszaru, adresSerwera, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { progi, stopien } from "../../wspolne/oceny.js";
+import { parseListState } from "../../wspolne/list-state.js";
+import { routeAddress } from "../../wspolne/route-registry.js";
+import { pakietNaZadanieGotowy, zaladujPakietNaZadanie } from "../../wspolne/pakiet-na-zadanie.js";
+import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { miernik, poziomMiernika } from "../miernik/miernik.js";
 import { wstega } from "../wstega/wstega.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
-import { blok } from "../blok/blok.js";
+import { section } from "../section/section.js";
+import { dataTable } from "../data-table/data-table.js";
+import { filterList } from "../filter-list/filter-list.js";
+import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { pustyKomunikat } from "../komunikat/komunikat.js";
-import { KOLEJNOSC_ALARMOW, alarmyPosortowane, kartaAlarmu, liczbaAlarmow } from "../alarm/alarm.js";
+import { KOLEJNOSC_ALARMOW, adresElementuAlarmu, alarmyPosortowane, liczbaAlarmow } from "../alarm/alarm.js";
 import { stanSerweraPoNazwie } from "../../wspolne/dla-obszarow.js";
 import { ocenaProcesora } from "../procesor/procesor.js";
 import { ocenaPamieci } from "../pamiec/pamiec.js";
 import { dyskiPosortowane } from "../dyski/dyski.js";
 import { liczbaZadanZBledem, sekcjaZadanDostepna } from "../zadania/zadania.js";
 import { punktyGodziny } from "../wykres/wykres.js";
-import { alarmyDzialaniaInformacje } from "../alarmy-dzialania/alarmy-dzialania.js";
-import { liczbaDoZatwierdzenia } from "../centrum-napraw/centrum-napraw-ladowanie.js";
-import { stanHistoriiNapraw, tabelaNapraw, wpisyHistoriiNapraw } from "../historia-napraw/historia-napraw.js";
+import { CZASY_WYCISZENIA_ALARMU, plakietkaWyciszenia, wyciszenieAlarmu } from "../alarmy-dzialania/alarmy-dzialania.js";
+import { liczbaDoZatwierdzenia, sekcjaKolejki } from "../centrum-napraw/centrum-napraw-ladowanie.js";
+import { stanHistoriiNapraw, tabelaNapraw } from "../historia-napraw/historia-napraw.js";
+import { danePanelu } from "../szczegoly/szczegoly.js";
 import { kolejnoscSerwerow, kontekstSerwera, opisSystemu, werdykt } from "../../wspolne/serwery.js";
 import { kafelekStron } from "../strony/strony.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
+import {
+  PULPIT_GRUPY_UWAGI, pulpitDoWyciszenia, pulpitDoZatwierdzenia, pulpitGrupaPoziomu, pulpitIdPanelu, pulpitUkladGrup,
+} from "./pulpit-model.js";
 
-/* ---------- Pulpit ---------- */
+/* ---------- Pulpit: karty serwerów, „Co wymaga uwagi” (grupy, filtry, zaznaczanie, panel), ostatnie naprawy ---------- */
 function miniMiernik(nazwa, wartoscTekst, wartosc, poziom, opis) {
   return h("span", { klasa: "kafelek-mini-miernik", opis },
     h("span", { klasa: "kafelek-mini-miernik-gora" }, h("span", { klasa: "k-etykieta" }, nazwa), h("span", { klasa: "kafelek-mini-miernik-wartosc" }, wartoscTekst || "—")),
     miernik({ wartosc: liczbaLub(wartosc, 0), poziom: poziomMiernika(poziom), etykieta: nazwa + " " + (wartoscTekst || "brak danych") }));
 }
 
+/* Karta serwera: stała budowa (nazwa i system, werdykt, cztery mierniki, wstęga godziny, zadania, stopka), więc karty obok siebie są tej samej wysokości i układają się w równe wiersze. */
 function kafelekSerwera(nazwa) {
   const ctx = kontekstSerwera(nazwa);
   const st = ctx.st;
@@ -60,7 +73,7 @@ function kafelekSerwera(nazwa) {
     }
   }
   return h("a", {
-    klasa: ["kafelek", "kafelek-serwera", w.poziom && "kafelek-" + w.poziom], href: adresSerwera(nazwa), klucz: "kafelek-serwera|" + nazwa,
+    klasa: ["kafelek", "kafelek-serwera", w.poziom && "kafelek-" + w.poziom], href: adresSerwera(nazwa), klucz: "kafelek-serwera|" + nazwa, "data-serwer": nazwa,
     "aria-label": "Serwer " + nazwa + ": " + w.tekst + (w.opis ? ", " + w.opis : "") + ". Otwórz serwer.",
   },
     h("div", { klasa: "kafelek-gora" },
@@ -71,47 +84,129 @@ function kafelekSerwera(nazwa) {
     h("div", { klasa: "kafelek-stopka" }, h("span", { klasa: "kafelek-link-tekst" }, "Otwórz serwer"), ikona("szewron-podwojny", "szewron kafelek-szewron")));
 }
 
-function problemyPulpitu() {
-  const wynik = [];
-  const informacje = [];
+/* ---------- Wiersze „Co wymaga uwagi”: alarmy wszystkich serwerów i brak łączności ---------- */
+function pulpitWierszeUwagi() {
+  const wiersze = [];
   for (const nazwa of kolejnoscSerwerow()) {
     const ctx = kontekstSerwera(nazwa);
     if (ctx.wylaczony) continue;
     if (ctx.niedostepny) {
-      wynik.push({ waga: 0, wezel: (i) => h("li", { klasa: "alarm alarm-krytyczny", klucz: "problem|" + nazwa + "|brak", "data-pozycja": String(i) },
-        plakietka("krytyczne", "Brak łączności"),
-        h("div", { klasa: "alarm-tresc" }, h("p", { klasa: "alarm-tekst" }, tekstLub(ctx.wpis && ctx.wpis.powod, "Serwer " + nazwa + " nie odpowiada.")),
-          h("p", { klasa: "alarm-rada" }, h("strong", null, "Co zrobić: "), "Sprawdź, czy serwer działa i czy działa na nim usługa danaco-diagnostic."),
-          h("p", { klasa: "alarm-pigulki" }, h("a", { href: adresSerwera(nazwa), klasa: "plakietka-rola" }, nazwa))),
-        h("div", { klasa: "alarm-boczne" }, linkStrzalka("Serwer", adresSerwera(nazwa)))) });
+      wiersze.push({ id: pulpitIdPanelu(nazwa, "brak"), serwer: nazwa, poziom: "krytyczny", tekst: tekstLub(ctx.wpis && ctx.wpis.powod, "Serwer " + nazwa + " nie odpowiada."),
+        rada: "Sprawdź, czy serwer działa i czy działa na nim usługa danaco-diagnostic.", od: null, alarm: null, wyciszony: null, naprawa: null, brak: true });
       continue;
     }
+    const kolejka = sekcjaKolejki(ctx.st);
     for (const a of alarmyPosortowane(ctx.st)) {
-      const pozycja = { waga: 1 + (KOLEJNOSC_ALARMOW[a.poziom] === undefined ? 3 : KOLEJNOSC_ALARMOW[a.poziom]), poziom: a.poziom, serwer: nazwa, wezel: (i) => kartaAlarmu(a, nazwa, ctx.st, { zSerwerem: true, pozycja: i }) };
-      (a.poziom === "informacja" ? informacje : wynik).push(pozycja);
+      const n = a.naprawa;
+      wiersze.push({
+        id: pulpitIdPanelu(nazwa, a.id || a.obszar + ":" + a.poziom), serwer: nazwa, poziom: KOLEJNOSC_ALARMOW[a.poziom] === undefined ? "ostrzezenie" : a.poziom, tekst: tekstLub(a.tekst, "Alarm bez opisu."),
+        rada: typeof a.rada === "string" && a.rada ? a.rada : null, od: ms(a.od), alarm: a, wyciszony: wyciszenieAlarmu(a), brak: false,
+        naprawa: n && kolejka && n.state === "ready" ? kolejka.ready.find((x) => x.id === n.id) || null : null,
+      });
     }
   }
-  const wagi = (a, b) => a.waga - b.waga;
-  return { problemy: wynik.sort(wagi), informacje: informacje.sort(wagi) };
+  return wiersze;
 }
 
-/* Ostatnie naprawy wszystkich serwerów; odnośnik prowadzi do historii serwera, którego dotyczą wpisy (przy kilku serwerach — do każdego). */
-function serweryOstatnichNapraw() {
-  const serwery = kolejnoscSerwerow();
-  const wpisy = tablica(wpisyHistoriiNapraw());
-  const wWpisach = serwery.filter((n) => wpisy.some((w) => w && w.serwer === n));
-  return wWpisach.length ? wWpisach : serwery.slice(0, 1);
+function pulpitDanePanelu(wiersz) {
+  if (wiersz.alarm) return danePanelu("alarm", wiersz.serwer, wiersz.alarm);
+  return {
+    title: "Brak łączności", kicker: "Serwer " + wiersz.serwer, pageHref: adresSerwera(wiersz.serwer), actions: [],
+    facts: [{ id: "powod", label: "Powód", value: wiersz.tekst }, { id: "rada", label: "Co zrobić", value: wiersz.rada }],
+    related: [{ label: "Serwer " + wiersz.serwer, href: adresSerwera(wiersz.serwer) }],
+  };
 }
 
-function ostatnieNaprawyPulpitu() {
+/* ---------- Działania zbiorcze: jedno okno potwierdzenia dla wszystkich zaznaczonych ---------- */
+export function pulpitSkroc(tekst, maks) {
+  return tekst.length > maks ? tekst.slice(0, maks - 1) + "…" : tekst;
+}
+
+/* Okna działań zbiorczych (potwierdzenie, seria wywołań usługi) są w pakiecie „szczegoly” (`pulpit-akcje.js`), ładowanym razem z widokami szczegółów, gdy na Pulpicie są alarmy. */
+function pulpitAkcjaZbiorcza(nazwa, ...argumenty) {
+  const api = pakietNaZadanieGotowy("szczegoly");
+  if (api) api[nazwa](...argumenty);
+  else { zaladujPakietNaZadanie("szczegoly"); powiadom("Wczytuję okno działania — spróbuj za chwilę.", "info"); }
+}
+
+function pulpitPrzyciskiZbiorcze(grupa) {
+  return (zaznaczone) => {
+    const wyciszenie = pulpitDoWyciszenia(zaznaczone).length > 0;
+    const naprawy = pulpitDoZatwierdzenia(zaznaczone).length > 0;
+    return [
+      naprawy ? h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: "zatwierdz", "data-akcja": "uwaga-zatwierdz", opis: "Otwiera jedno okno z naprawami zaznaczonych alarmów; nic nie wykona się bez potwierdzenia.", onclick: () => pulpitAkcjaZbiorcza("pulpitAkcjaZatwierdz", zaznaczone, grupa) }, "Zatwierdź naprawy") : null,
+      ...CZASY_WYCISZENIA_ALARMU.filter((c) => c.na === "4h" || c.na === "24h").map((c) => wyciszenie
+        ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "wycisz|" + c.na, "data-akcja": "uwaga-wycisz-" + c.na, opis: "Otwiera jedno okno wyciszenia zaznaczonych krytycznych alarmów na " + c.opis + ".", onclick: () => pulpitAkcjaZbiorcza("pulpitAkcjaWycisz", zaznaczone, c, grupa) }, "Wycisz " + c.tekst)
+        : null),
+    ];
+  };
+}
+
+/* ---------- Tabela jednej grupy ---------- */
+function pulpitWierszTabeli(w) {
+  return h("div", { klasa: "pulpit-uwaga-wiersz", klucz: "uwaga|" + w.id },
+    h("span", { klasa: "pulpit-uwaga-tekst" }, w.tekst),
+    w.rada ? h("span", { klasa: "pulpit-uwaga-rada k-maly" }, h("strong", null, "Co zrobić: "), w.rada) : null,
+    w.wyciszony || w.naprawa ? h("span", { klasa: "pulpit-uwaga-znaczniki" }, w.wyciszony ? plakietkaWyciszenia(w.wyciszony, "wyciszenie|" + w.id) : null, w.naprawa ? plakietka("info", "Naprawa gotowa", "System przygotował naprawę; czeka na zatwierdzenie.", "naprawa|" + w.id) : null) : null);
+}
+
+function pulpitTabelaGrupy(grupa, st) {
+  const element = (w) => (w.alarm ? adresElementuAlarmu(w.serwer, w.alarm, stanSerweraPoNazwie(w.serwer)) : null);
+  return dataTable({
+    key: "uwaga-" + grupa.id, label: "Alarmy: " + grupa.label, rowLabel: (w) => pulpitSkroc(w.serwer + ": " + w.tekst, 90), select: true, emptyText: "Brak alarmów.",
+    columns: [
+      { id: "alarm", label: "Alarm", priority: 1, main: true, render: pulpitWierszTabeli },
+      { id: "serwer", label: "Serwer", priority: 2, sortable: true, value: (w) => w.serwer, render: (w) => h("a", { href: adresSerwera(w.serwer), klasa: "plakietka-rola" }, w.serwer) },
+      { id: "element", label: "Dotyczy", priority: 3, render: (w) => (element(w) ? h("a", { href: element(w).adres }, element(w).tekst) : "—") },
+      { id: "od", label: "Od kiedy", priority: 2, sortable: true, value: (w) => w.od, render: (w) => (w.alarm && w.alarm.od ? "od " + (wiekOd(w.alarm.od) || "chwili") : "—") },
+    ],
+    rows: grupa.wiersze,
+    actions: (w) => ({ main: { label: "Szczegóły", icon: "strzalka", onclick: () => openDetailPanel(w.id), attrs: { "data-panel-opener": w.id } } }),
+    bulk: pulpitPrzyciskiZbiorcze(grupa.id),
+  });
+}
+
+function pulpitPrzelaczGrupe(stan, grupa) {
+  const biezace = Array.isArray(stan.more) ? stan.more : [];
+  const nowe = grupa.rozwinieta ? biezace.filter((id) => id !== grupa.id) : biezace.concat(grupa.id);
+  zmienParametryAdresu({ more: nowe.length ? nowe.join(",") : null });
+  odswiezWidok();
+}
+
+function pulpitSekcjaGrupy(grupa, stan) {
+  const wiecej = grupa.ukryte > 0 || (grupa.rozwinieta && grupa.razem > grupa.limit)
+    ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly pulpit-uwaga-wiecej", klucz: "wiecej", "data-akcja": "uwaga-more", "aria-expanded": grupa.rozwinieta ? "true" : "false", onclick: () => pulpitPrzelaczGrupe(stan, grupa) },
+      grupa.rozwinieta ? "Pokaż mniej" : "Pokaż jeszcze " + grupa.ukryte)
+    : null;
+  return section({ key: "uwaga-grupa-" + grupa.id, level: "h3", title: grupa.label + " (" + grupa.razem + ")", collapsible: true, collapsed: grupa.id === "informacje" && !grupa.rozwinieta },
+    pulpitTabelaGrupy(grupa), wiecej);
+}
+
+function pulpitCoWymagaUwagi() {
+  const wiersze = pulpitWierszeUwagi();
+  if (wiersze.length && app.tryb === "na-zywo") zaladujPakietNaZadanie("szczegoly");
+  const nazwy = kolejnoscSerwerow();
+  const stan = parseListState(app.trasa ? app.trasa.parametry : {}, {});
+  const bezPowaznych = !wiersze.some((w) => pulpitGrupaPoziomu(w.poziom) !== "informacje");
+  const serwery = [...new Set(wiersze.map((w) => w.serwer))];
+  const wymiary = [{ id: "poziom", label: "Poziom", options: PULPIT_GRUPY_UWAGI.map((g) => ({ value: g.id, label: g.label })), value: (w) => pulpitGrupaPoziomu(w.poziom) }]
+    .concat(serwery.length > 1 ? [{ id: "serwer", label: "Serwer", options: serwery.map((n) => ({ value: n, label: n })), value: (w) => w.serwer }] : []);
+  const lista = wiersze.length ? filterList({
+    key: "uwaga-pulpit", label: "Filtry alarmów", items: wiersze, text: (w) => w.tekst + " " + w.serwer + " " + (w.rada || ""), dimensions: wymiary, step: 1000, emptyText: "Brak alarmów.",
+    render: (widoczne) => pulpitUkladGrup(widoczne, stan).map((g) => pulpitSekcjaGrupy(g, stan)),
+  }) : null;
+  const panel = detailPanel({ key: "pulpit-uwaga", items: wiersze, getId: (w) => w.id, render: pulpitDanePanelu });
+  const brakProblemow = pustyKomunikat((nazwy.length === 2 ? "Na obu serwerach" : "Na wszystkich serwerach") + " wszystko w porządku. Ostatni pomiar: " + (godzina(app.stan.wygenerowano) || "—") + ".");
+  const alarmyLink = nazwy.length === 1 ? { actions: linkStrzalka("Wszystkie alarmy", adresObszaru(nazwy[0], "alarmy"), "alarmy|" + nazwy[0]) } : {};
+  return section(Object.assign({ key: "uwaga-pulpit", title: "Co wymaga uwagi", subtitle: "Alarmy wszystkich serwerów: krytyczne, ostrzeżenia i informacje. Zaznacz kilka, żeby zatwierdzić naprawy albo wyciszyć." }, alarmyLink),
+    bezPowaznych ? brakProblemow : null, lista ? detailLayout(lista, panel) : null);
+}
+
+/* ---------- Ostatnie naprawy: pięć najnowszych wpisów i przejście do Historii czynności ---------- */
+function pulpitOstatnieNaprawy() {
   if (app.tryb !== "na-zywo") return null;
-  const serwery = serweryOstatnichNapraw();
-  const link = serwery.length === 1 ? { tekst: "Historia napraw", adres: adresObszaru(serwery[0], "naprawy") } : null;
-  return blok({ klucz: "ostatnie-naprawy", kicker: "Dziennik", tytul: "Ostatnie naprawy", link },
-    stanHistoriiNapraw() || [
-      tabelaNapraw({ id: "tabela-ostatnie-naprawy", start: 0, zSerwerem: true, pusty: "W dzienniku nie ma jeszcze żadnych napraw." }),
-      serwery.length > 1 ? h("p", { klasa: "historia-napraw-linki-pulpitu", klucz: "historia-napraw|linki" }, serwery.map((n) => linkStrzalka("Historia napraw " + n, adresObszaru(n, "naprawy"), "naprawy|" + n))) : null,
-    ]);
+  return section({ key: "ostatnie-naprawy", title: "Ostatnie naprawy", subtitle: "Pięć ostatnich napraw na serwerach.", actions: linkStrzalka("Historia czynności", routeAddress("activity-log"), "historia-czynnosci") },
+    stanHistoriiNapraw() || tabelaNapraw({ id: "tabela-ostatnie-naprawy", start: 0, zSerwerem: true, pusty: "W dzienniku nie ma jeszcze żadnych napraw." }));
 }
 
 export function widokPulpit() {
@@ -129,9 +224,8 @@ export function widokPulpit() {
   else lead = zle.map((x) => (x.w.tekst === "Brak łączności" ? "Brak łączności z " + x.n + "." : x.n + " " + x.w.tekst.toLowerCase() + ": " + x.w.opis + ".")).join(" ");
   const kryt = nazwy.reduce((a, n) => a + liczbaAlarmow(stanSerweraPoNazwie(n), "krytyczny"), 0);
   const ost = nazwy.reduce((a, n) => a + liczbaAlarmow(stanSerweraPoNazwie(n), "ostrzezenie"), 0);
-  const { problemy, informacje } = problemyPulpitu();
-  const serweryProblemow = [...new Set(problemy.map((x) => x.serwer).filter(Boolean))];
-  const linkiAlarmow = problemy.length > 5 ? serweryProblemow.map((n) => ({ tekst: "Wszystkie alarmy " + n, adres: adresObszaru(n, "alarmy") })) : [];
+  const doZatwierdzenia = liczbaDoZatwierdzenia(nazwy);
+  const serwerKolejki = nazwy.find((n) => sekcjaKolejki(stanSerweraPoNazwie(n)));
   return {
     tytul: null, kicker: "Danaco Group · Infrastruktura", h1: "Stan serwerów", lead, znakWodny: true,
     akcjePasma: moznaZmieniacSerwery() ? [h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresDodawaniaSerwera(), klucz: "dodaj-serwer" }, ikona("plus"), "Dodaj serwer")] : null,
@@ -141,18 +235,12 @@ export function widokPulpit() {
       ["Alarmy krytyczne", String(kryt)],
       ["Ostrzeżenia", String(ost)],
       ["Zadania z błędem", String(nazwy.reduce((suma, n) => suma + liczbaZadanZBledem(stanSerweraPoNazwie(n)), 0))],
-      ["Do zatwierdzenia", liczbaDoZatwierdzenia(nazwy)],
+      ["Do zatwierdzenia", doZatwierdzenia === null ? null : h("a", { href: adresObszaru(serwerKolejki, "centrum-napraw"), "data-akcja": "do-zatwierdzenia", opis: "Naprawy przygotowane przez system, które czekają na Twoje zatwierdzenie. Otwiera Centrum napraw." }, doZatwierdzenia)],
     ]),
     tresc: [
-      h("div", { klasa: "kafelek-lista-serwerow", klucz: "kafelki-serwerow" }, nazwy.map(kafelekSerwera)),
-      h("div", { klasa: "kafelek-lista-stron", klucz: "kafelki-stron" }, kafelekStron()),
-      blok({ klucz: "uwaga-pulpit", kicker: "Najważniejsze problemy", tytul: "Co wymaga uwagi", link: linkiAlarmow.length === 1 ? linkiAlarmow[0] : null },
-        problemy.length
-          ? [h("ul", { klasa: "alarmy", klucz: "problemy" }, problemy.slice(0, 5).map((x, i) => x.wezel(i))),
-            linkiAlarmow.length > 1 ? h("p", { klasa: "alarmy-linki", klucz: "linki-alarmow" }, linkiAlarmow.map((l) => linkStrzalka(l.tekst, l.adres, "alarmy|" + l.tekst))) : null]
-          : pustyKomunikat((kolejnoscSerwerow().length === 2 ? "Na obu serwerach" : "Na wszystkich serwerach") + " wszystko w porządku. Ostatni pomiar: " + (godzina(app.stan.wygenerowano) || "—") + ".")),
-      alarmyDzialaniaInformacje(informacje),
-      ostatnieNaprawyPulpitu(),
+      h("div", { klasa: "kafelek-lista-serwerow", klucz: "kafelki-serwerow" }, nazwy.map(kafelekSerwera), kafelekStron()),
+      pulpitCoWymagaUwagi(),
+      pulpitOstatnieNaprawy(),
     ],
   };
 }

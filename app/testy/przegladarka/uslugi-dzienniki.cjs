@@ -135,6 +135,7 @@ async function scenariuszUslugNiewczytanych(przegladarka) {
 
   await przejdz(strona, "#/serwer/danaco-nexus/uslugi/mariadb.service");
   const panel = strona.locator(".panel-akcji");
+  await panel.waitFor({ timeout: 15000 });
   const przyciski = (await panel.locator("button").allTextContents()).map((t) => t.trim());
   wynik("karta niewczytanej: wyjaśnienie i panel z „Uruchom” i „Włącz przy starcie”", /Usługa poza pamięcią systemu/.test(await strona.locator("#widok").innerText())
     && JSON.stringify(przyciski) === JSON.stringify(["Uruchom", "Włącz przy starcie"]), przyciski.join("|"));

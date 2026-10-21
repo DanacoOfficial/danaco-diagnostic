@@ -77,6 +77,9 @@ const karta = (strona, fragment) => strona.locator("#widok li.alarm", { hasText:
 const przyciski = (lokalizator) => lokalizator.locator("button").evaluateAll((p) => p.map((x) => x.textContent.trim()));
 const przyciskCzasu = (lokalizator, tekst) => lokalizator.locator("button", { hasText: new RegExp("^" + tekst.replace(/\./g, "\\.") + "$") });
 const sekcja = (strona, idBloku) => strona.locator(`#widok section[aria-labelledby="${idBloku}"]`);
+// Sekcje klocka `section` (Pulpit, strony szczegółów) mają klucz w `data-section`.
+const sekcjaKlucz = (strona, klucz) => strona.locator(`#widok [data-section="${klucz}"]`);
+const wierszePulpitu = (strona, grupa) => sekcjaKlucz(strona, "uwaga-grupa-" + grupa).locator("tr.data-table-row");
 
 /* Stan próbny zmieniany „po stronie serwera”: wyciszenie dokłada do alarmu pole `wyciszony`, jak robi to alarmy.py. */
 async function zmienStan(zmiana) {
@@ -229,10 +232,10 @@ async function scenariuszSzczegolowAlarmu(przegladarka) {
   await strona.waitForFunction(() => /Alarm jest wyciszony do/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   wynik("wyciszony alarm: komunikat z czasem końca i „Zdejmij wyciszenie”", (await przyciski(sekcjaDzialan)).includes("Zdejmij wyciszenie") && (await przyciski(sekcjaDzialan)).includes("Uruchom teraz")
     && !(await przyciski(sekcjaDzialan)).includes("4 godz."));
-  wynik("wyciszony alarm: wiersz „Wyciszony do” w skrócie", /Wyciszony do/.test(await strona.locator("aside.naglowek-strony-skrot").innerText()));
+  wynik("wyciszony alarm: wiersz „Wyciszony do” w skrócie", /Wyciszony do/.test(await sekcjaKlucz(strona, "fakty").innerText()));
   await zrzut(strona, "szczegoly-1366");
   await przejdz(strona, "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("brak:takiego:krytyczny"));
-  wynik("alarm, którego nie ma: komunikat bez działań", /już nie występuje/.test(await strona.locator("#widok").innerText()) && (await strona.locator("#widok section[aria-labelledby=\"blok-alarm-dzialania\"]").count()) === 0);
+  wynik("alarm, którego nie ma: komunikat bez działań", /już nie występuje/.test(await strona.locator("#widok").innerText()) && (await sekcja(strona, "blok-alarm-dzialania").count()) === 0);
   wynik("szczegóły: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
@@ -303,33 +306,61 @@ async function scenariuszStanowHistorii(przegladarka) {
 
 /* ---------- Pulpit: informacje osobno od problemów, wyciszone w jednej linii ---------- */
 
-const listaPulpitu = (strona, idBloku) => sekcja(strona, idBloku).locator("li.alarm");
-
 async function scenariuszPulpitu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/");
-  await listaPulpitu(strona, "blok-uwaga-pulpit").first().waitFor({ timeout: 8000 });
-  const problemy = await listaPulpitu(strona, "blok-uwaga-pulpit").allInnerTexts();
-  wynik("Pulpit: problemy to alarmy krytyczne i ostrzeżenia, bez informacji", problemy.length === 5 && !problemy.some((t) => /setup\.sh/.test(t)), String(problemy.length));
-  const informacje = listaPulpitu(strona, "blok-informacje-pulpit");
-  wynik("Pulpit: informacje są widoczne w osobnym bloku także przy poważnych problemach", await informacje.count() === 1 && /setup\.sh/.test(await informacje.first().innerText()));
-  wynik("Pulpit: informacja nie ma wyciszenia, bo nie wysyła wiadomości", (await informacje.first().locator("summary").count()) === 0);
-  wynik("Pulpit: alarm krytyczny ma wyciszenie na karcie", (await listaPulpitu(strona, "blok-uwaga-pulpit").filter({ hasText: "Programy stoją" }).locator("summary").count()) === 1);
+  await wierszePulpitu(strona, "krytyczne").first().waitFor({ timeout: 8000 });
+  wynik("Pulpit: alarmy w grupach — krytyczne (3), ostrzeżenia (2), informacje (1)", (await wierszePulpitu(strona, "krytyczne").count()) === 3 && (await wierszePulpitu(strona, "ostrzezenia").count()) === 2
+    && (await wierszePulpitu(strona, "informacje").count()) === 1);
+  const informacje = sekcjaKlucz(strona, "uwaga-grupa-informacje");
+  wynik("Pulpit: informacje są w osobnej, domyślnie zwiniętej grupie", /setup\.sh/.test(await informacje.locator("tr.data-table-row").textContent()) && (await informacje.locator(".section-body").isHidden())
+    && (await sekcjaKlucz(strona, "uwaga-grupa-krytyczne").locator("tr.data-table-row", { hasText: "setup.sh" }).count()) === 0);
+  wynik("Pulpit: licznik grupy i filtry (Poziom, Szukaj) są nad grupami", /Krytyczne \(3\)/.test(await sekcjaKlucz(strona, "uwaga-grupa-krytyczne").innerText()) && (await sekcjaKlucz(strona, "uwaga-pulpit").locator("[data-filter-list] .filter-list-search-input").count()) === 1);
   await zrzut(strona, "pulpit-1366");
 
+  // Panel szczegółów alarmu z „Otwórz jako stronę” i czynnościami (pakiet „szczegoly” ładuje się przy alarmach).
+  const wierszDysku = wierszePulpitu(strona, "krytyczne").filter({ hasText: "Programy stoją" });
+  await wierszDysku.locator('[data-akcja="table-action"]').click();
+  const panel = strona.locator("[data-detail-panel]");
+  await panel.waitFor({ timeout: 8000 });
+  await panel.locator('[data-sekcja="akcje"] button', { hasText: "Wycisz 4 godz." }).waitFor({ timeout: 10000 });
+  wynik("Pulpit: „Szczegóły” otwiera panel alarmu z „Otwórz jako stronę” do adresu alarmu i czynnościami", /Programy stoją/.test(await panel.innerText()) && /panel=/.test(await hash(strona))
+    && /#\/serwer\/danaco-nexus\/alarmy\//.test(await panel.locator('[data-akcja="panel-page"]').getAttribute("href")));
+  await zrzut(strona, "pulpit-panel-1366");
+  await strona.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached", timeout: 3000 });
+  wynik("Pulpit: Esc zamyka panel i usuwa ?panel= z adresu", !/panel=/.test(await hash(strona)));
+
+  // Zaznaczenie grupy → jedno okno wyciszenia dla trzech alarmów krytycznych.
+  const tabelaKrytycznych = strona.locator('[data-table="uwaga-krytyczne"]');
+  await tabelaKrytycznych.locator('[data-akcja="table-select-all"]').check();
+  wynik("Pulpit: zaznaczenie grupy pokazuje pasek działań zbiorczych z wyciszeniem", (await tabelaKrytycznych.locator('[data-akcja="uwaga-wycisz-4h"]').count()) === 1 && /Zaznaczone: 3/.test(await tabelaKrytycznych.locator(".data-table-bulk").innerText()));
+  await tabelaKrytycznych.locator('[data-akcja="uwaga-wycisz-4h"]').click();
+  const oknoZbiorcze = strona.locator("#okno-potwierdzenia");
+  await oknoZbiorcze.waitFor({ state: "visible", timeout: 8000 });
+  wynik("Pulpit: wyciszenie zbiorcze to jedno okno potwierdzenia dla trzech alarmów", /Wyciszyć 3 alarmy\?/.test(await oknoZbiorcze.locator("h2").innerText()) && (await oknoZbiorcze.locator('[data-akcja="confirm"]').count()) === 1);
+  const przedWykonaniami = ((await licznik()).wykonania || []).length;
+  await oknoZbiorcze.locator('[data-akcja="confirm"]').click();
+  await oknoZbiorcze.waitFor({ state: "hidden", timeout: 10000 });
+  const wykonania = ((await licznik()).wykonania || []).slice(przedWykonaniami);
+  wynik("Pulpit: po zatwierdzeniu wykonują się trzy wyciszenia zwykłą drogą akcji", wykonania.length === 3 && wykonania.every((w) => w.akcja === "wycisz-alarm" && w.cel.na === "4h"), JSON.stringify(wykonania));
+
   await wycisz(ID_DYSKU, Date.now() + 3600 * 1000);
-  const wyciszonyNaPulpicie = listaPulpitu(strona, "blok-uwaga-pulpit").filter({ hasText: "Programy stoją" });
-  await wyciszonyNaPulpicie.locator(".plakietka", { hasText: "Wyciszony do" }).waitFor({ timeout: 10000 });
-  wynik("Pulpit: wyciszony alarm krytyczny zostaje na liście z oznaczeniem „Wyciszony do”", await listaPulpitu(strona, "blok-uwaga-pulpit").count() === 5
-    && (await wyciszonyNaPulpicie.locator("button", { hasText: "Zdejmij wyciszenie" }).count()) === 1);
-  await wyciszonyNaPulpicie.scrollIntoViewIfNeeded();
+  await wierszDysku.locator(".plakietka", { hasText: "Wyciszony do" }).waitFor({ timeout: 10000 });
+  wynik("Pulpit: wyciszony alarm krytyczny zostaje na liście z oznaczeniem „Wyciszony do”", (await wierszePulpitu(strona, "krytyczne").count()) === 3);
+  await wierszDysku.scrollIntoViewIfNeeded();
   await zrzut(strona, "pulpit-wyciszony-1366");
 
   await zmienStan((stan) => {
     for (let i = 1; i <= 4; i += 1) alarmyNexusa(stan).push({ id: `powiadomienie:usluga-${i}.service:informacja`, poziom: "informacja", obszar: "powiadomienie", tekst: `W ostatniej dobie usługa usluga-${i}.service na chwilę przestała działać.`,
       od: iso(Date.now() - i * 60000), cel: `usluga-${i}.service`, rada: "Jeśli to się powtarza, sprawdź jej dziennik." });
   });
-  await strona.waitForFunction(() => document.querySelectorAll('section[aria-labelledby="blok-informacje-pulpit"] li.alarm').length === 3, null, { timeout: 10000 });
-  wynik("Pulpit: informacji pokazuje najwyżej trzy, resztę zastępuje link do alarmów serwera", (await sekcja(strona, "blok-informacje-pulpit").locator("a", { hasText: "Wszystkie alarmy danaco-nexus" }).count()) === 1);
+  await strona.waitForFunction(() => document.querySelectorAll('[data-section="uwaga-grupa-informacje"] tr.data-table-row').length === 3, null, { timeout: 10000 });
+  await sekcjaKlucz(strona, "uwaga-grupa-informacje").locator('[data-akcja="section-toggle"]').click();
+  const wiecej = sekcjaKlucz(strona, "uwaga-grupa-informacje").locator('[data-akcja="uwaga-more"]');
+  wynik("Pulpit: informacji pokazuje najwyżej trzy, a „Pokaż jeszcze 2” rozwija resztę (stan w adresie)", /Pokaż jeszcze 2/i.test(await wiecej.innerText()));
+  await wiecej.click();
+  await strona.waitForFunction(() => document.querySelectorAll('[data-section="uwaga-grupa-informacje"] tr.data-table-row').length === 5, null, { timeout: 5000 });
+  wynik("Pulpit: rozwinięta grupa jest w adresie (?more=informacje)", /more=informacje/.test(await hash(strona)));
   wynik("Pulpit: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
@@ -337,12 +368,12 @@ async function scenariuszPulpitu(przegladarka) {
 async function scenariuszPulpituBezPowaznychProblemow(przegladarka) {
   await zmienStan((stan) => { stan.serwery[SERWER].alarmy = alarmyNexusa(stan).filter((a) => a.poziom === "informacja"); });
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/");
-  await sekcja(strona, "blok-uwaga-pulpit").waitFor({ timeout: 8000 });
-  wynik("Pulpit bez poważnych problemów: komunikat „wszystko w porządku” i informacje poniżej", /wszystko w porządku/.test(await sekcja(strona, "blok-uwaga-pulpit").innerText())
-    && await listaPulpitu(strona, "blok-informacje-pulpit").count() === 1);
+  await sekcjaKlucz(strona, "uwaga-pulpit").waitFor({ timeout: 8000 });
+  wynik("Pulpit bez poważnych problemów: komunikat „wszystko w porządku” i informacje poniżej", /wszystko w porządku/.test(await sekcjaKlucz(strona, "uwaga-pulpit").innerText())
+    && await wierszePulpitu(strona, "informacje").count() === 1 && (await wierszePulpitu(strona, "krytyczne").count()) === 0);
   await zmienStan((stan) => { stan.serwery[SERWER].alarmy = []; });
-  await strona.waitForFunction(() => !document.querySelector('section[aria-labelledby="blok-informacje-pulpit"]'), null, { timeout: 10000 });
-  wynik("Pulpit bez alarmów: nie ma pustego bloku informacji", true);
+  await strona.waitForFunction(() => !document.querySelector('[data-section="uwaga-grupa-informacje"]'), null, { timeout: 10000 });
+  wynik("Pulpit bez alarmów: nie ma pustych grup ani tabel", (await sekcjaKlucz(strona, "uwaga-pulpit").locator("[data-table]").count()) === 0);
   wynik("Pulpit bez problemów: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
@@ -380,7 +411,7 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
       wynik(`dostępność ${szerokosc} px: lista alarmów z działaniami i historia`, naruszenia.length === 0, naruszenia.join("; "));
     }
     await przejdz(strona, "#/");
-    await listaPulpitu(strona, "blok-informacje-pulpit").first().waitFor({ timeout: 8000 });
+    await wierszePulpitu(strona, "informacje").first().waitFor({ state: "attached", timeout: 8000 });
     if (szerokosc === 400) await zrzut(strona, "pulpit-400");
     wynik(`${szerokosc} px: Pulpit z informacjami bez przewijania w poziomie`, await bezNadmiaru(strona));
     if (axe) {

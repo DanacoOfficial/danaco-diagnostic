@@ -64,6 +64,9 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "git": ("komponenty/git/git.js",),
     # Strona „Sesje” (`#/sesje…`): zbiorczy widok sesji Code CLI i podagentów obu serwerów (lista, drzewo, szczegóły, działania zbiorcze).
     "sessions": ("komponenty/sessions/sessions.js",),
+    # Strony szczegółów (proces, usługa, kontener, maszyna, sesja, alarm, grupa pamięci: `#/serwer/<serwer>/<obszar>/<id>`), panel szczegółów obok list (`?panel=`) i działania zbiorcze
+    # na alarmach Pulpitu (zatwierdzenie napraw, wyciszenie jednym oknem); pomoce wspólne z innymi widokami zostają w programie głównym (`komponenty/szczegoly/szczegoly.js`).
+    "szczegoly": ("komponenty/szczegoly/szczegoly-widoki.js", "komponenty/pulpit/pulpit-akcje.js"),
     # Przyciski „Przygotuj naprawę” w karcie alarmu (kopia Veeam, zombie, dysk i kosz, zapis na dysk, pamięć, wdrożenie konfiguracji); ładowane przy pierwszym takim alarmie.
     "repairs": ("komponenty/repair-actions/repair-actions.js",),
     # Eksplorator plików (trasa `#/serwer/<serwer>/pliki/<ścieżka>`): pasek akcji, tabela z filtrami, Właściwości w panelu szczegółów i czynności w oknach potwierdzeń;

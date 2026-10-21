@@ -712,6 +712,7 @@ async function scenariuszLogowania(przegladarka) {
   await strona.locator("#logowanie-kod").fill("123456");
   await strona.locator("#logowanie-kod").press("Enter");
   await naZywo(strona);
+  await czekajNaTytul(strona, /danaco-nexus-api/);
   wynik("logowanie: hasło i kod z e-maila otwierają stronę", !(await ekran.isVisible()) && /danaco-nexus-api/.test(await tytul(strona)));
   wynik("logowanie: stan pobierany z kluczem sesji", (await licznik()).autoryzacja === "Bearer sesja-2");
 
@@ -1495,7 +1496,7 @@ async function scenariuszAktualizacji(przegladarka) {
   await przejdz(strona, "#/");
   await strona.click("#przycisk-odswiez");
   await strona.waitForFunction(() => /czeka 3 poprawki bezpieczeństwa/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
-  await strona.locator("#widok .alarm a", { hasText: "Aktualizacje" }).first().click();
+  await strona.locator("#widok tr.data-table-row a", { hasText: "Aktualizacje" }).first().click();
   await czekajNaTytul(strona, /Aktualizacje/);
   wynik("aktualizacje: alarm na pulpicie prowadzi do obszaru i jest ostrzeżeniem", /ostrzeżenie/.test(await tresc()) && /#\/serwer\/danaco-nexus\/aktualizacje/.test(await strona.evaluate(() => location.hash)));
   wynik("aktualizacje: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -2619,6 +2620,7 @@ async function scenariuszOpisuUslugISesji(przegladarka) {
   await wymiar("Filtr według ważności", /^Każda ważność/).click();
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/uslugi/ssh.service"));
   await naZywo(strona);
+  await strona.locator('[data-section="fakty"]').waitFor({ timeout: 15000 });
   const strony = (await strona.locator("main").innerText()).replace(/\s+/g, " ");
   wynik("usługi: strona usługi tłumaczy, do czego służy i jak ważna jest", /Do czego służy/.test(strony) && /System — nie ruszać/.test(strony));
 
@@ -3352,7 +3354,7 @@ async function scenariuszStron(przegladarka) {
   wynik("strony: kafelek na pulpicie mówi, co nie działa", /Strony i usługi/.test(kafelek) && /1 nie działa/.test(kafelek) && /e-kancelaria\.app/.test(kafelek), kafelek);
   const pozycja = strona.locator(".naglowek-nawigacja-link", { hasText: /^Witryny/ });
   wynik("strony: zakładka „Witryny” w nawigacji ma znacznik z liczbą niedziałających", /1/.test(await pozycja.innerText()), await pozycja.innerText());
-  const alarm = strona.locator("ul.alarmy li.alarm", { hasText: "e-kancelaria.app" }).first();
+  const alarm = strona.locator('[data-section="uwaga-pulpit"] tr.data-table-row', { hasText: "e-kancelaria.app" }).first();
   wynik("strony: alarm o stronie jest w „Co wymaga uwagi” z linkiem do szczegółów", (await alarm.locator('a[href^="#/strony/"]').count()) === 1, await alarm.innerText());
   await pozycja.click();
   await czekajNaTytul(strona, /^Strony i usługi$/);
@@ -3431,7 +3433,7 @@ async function scenariuszStron(przegladarka) {
   await przejdz(strona, "#/strony/" + encodeURIComponent("https:nie-ma.test"));
   wynik("strony: nieznana pozycja ma czytelny komunikat", /Nie ma takiej pozycji/.test(await tytul(strona)));
   await przejdz(strona, "#/");
-  await strona.locator(".alarmy a", { hasText: "Strona lub usługa" }).first().click();
+  await strona.locator('[data-section="uwaga-pulpit"] a', { hasText: "Strona lub usługa" }).first().click();
   await czekajNaTytul(strona, /^e-kancelaria\.app$/);
   wynik("strony: link z alarmu prowadzi do szczegółów strony", true);
   wynik("strony: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));

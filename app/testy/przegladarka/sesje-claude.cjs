@@ -296,6 +296,8 @@ async function scenariuszProcesuSesji(przegladarka) {
   await ustaw();
   const { kontekst, strona } = await otworz(przegladarka, { trasa: `${OBSZAR}/7100-8100` });
   await strona.locator("h1").waitFor({ timeout: 10000 });
+  // Strona szczegółów sesji pochodzi z pakietu „szczegoly”: do czasu jego załadowania widać nagłówek i „Wczytuję widok…”.
+  await strona.locator('[data-section="fakty"]').waitFor({ timeout: 15000 });
   const glowna = await tekst(strona.locator("#widok"));
   wynik("proces sesji w użyciu: można zakończyć, link do opisu i przebiegu", /zakończ/i.test(glowna) && (await strona.locator("button", { hasText: "Zakończ sesję" }).count()) === 1
     && (await strona.locator(`a[href="${OBSZAR}/${W_UZYCIU}"]`).count()) === 1, glowna.slice(0, 300));

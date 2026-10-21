@@ -167,26 +167,24 @@ async function scenariuszFiltrowIEksportu(przegladarka) {
 async function scenariuszPulpitu(przegladarka) {
   let { kontekst, strona, bledy } = await otworz(przegladarka, "#/");
   await czekajNaTabele(strona, "tabela-ostatnie-naprawy");
-  const blok = strona.locator("#blok-ostatnie-naprawy").locator("xpath=ancestor::section[1]");
+  const blok = strona.locator('[data-section="ostatnie-naprawy"]');
   wynik("pulpit: pięć ostatnich napraw z jednego zapytania", (await wierszeTabeli(strona, "tabela-ostatnie-naprawy").count()) === 5 && (await czekajNaZapytanie("limit=5")));
-  wynik("pulpit: odnośnik do historii serwera, którego dotyczą wpisy", (await blok.getByRole("link", { name: "Historia napraw" }).getAttribute("href")) === "#/serwer/danaco-nexus/naprawy");
+  wynik("pulpit: odnośnik „Historia czynności” prowadzi do jednej historii obu serwerów", (await blok.getByRole("link", { name: "Historia czynności" }).getAttribute("href")) === "#/historia-czynnosci");
   await kontekst.close();
   await stub("/_ustaw", { dziennik: "drugi-serwer" });
   ({ kontekst, strona } = await otworz(przegladarka, "#/"));
   await czekajNaTabele(strona, "tabela-ostatnie-naprawy");
-  const blokDrugi = strona.locator("#blok-ostatnie-naprawy").locator("xpath=ancestor::section[1]");
-  wynik("pulpit: wpisy drugiego serwera prowadzą do jego historii, nie pierwszego", (await blokDrugi.getByRole("link", { name: "Historia napraw" }).getAttribute("href")) === "#/serwer/danaco-server/naprawy");
+  const blokDrugi = strona.locator('[data-section="ostatnie-naprawy"]');
+  wynik("pulpit: wpisy drugiego serwera też prowadzą do Historii czynności, bez odnośników do historii pojedynczego serwera", (await blokDrugi.getByRole("link", { name: "Historia czynności" }).getAttribute("href")) === "#/historia-czynnosci"
+    && (await blokDrugi.locator(".historia-napraw-linki-pulpitu").count()) === 0);
   await kontekst.close();
   await stub("/_ustaw", { dziennik: "oba" });
   ({ kontekst, strona } = await otworz(przegladarka, "#/"));
   await czekajNaTabele(strona, "tabela-ostatnie-naprawy");
-  const blokOba = strona.locator("#blok-ostatnie-naprawy").locator("xpath=ancestor::section[1]");
-  const linki = await blokOba.locator(".historia-napraw-linki-pulpitu a").evaluateAll((a) => a.map((x) => x.textContent.trim() + "=" + x.getAttribute("href")));
-  wynik("pulpit: przy wpisach dwóch serwerów odnośnik do historii każdego", linki.join(" ") === "Historia napraw danaco-nexus=#/serwer/danaco-nexus/naprawy Historia napraw danaco-server=#/serwer/danaco-server/naprawy", linki.join(" "));
-  await blokOba.getByRole("link", { name: "Historia napraw danaco-server" }).click();
+  const blokOba = strona.locator('[data-section="ostatnie-naprawy"]');
+  await blokOba.getByRole("link", { name: "Historia czynności" }).click();
   await czekajNaWidok(strona);
-  await czekajNaTabele(strona);
-  wynik("pulpit: przejście otwiera historię drugiego serwera", (await strona.evaluate(() => location.hash)) === "#/serwer/danaco-server/naprawy" && (await czekajNaZapytanie("serwer=danaco-server")));
+  wynik("pulpit: przejście otwiera Historię czynności", (await strona.evaluate(() => location.hash)) === "#/historia-czynnosci");
   wynik("pulpit: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
