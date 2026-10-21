@@ -233,7 +233,7 @@ export function platformDetailsView(t) {
   const id = t.id;
   const resource = platformResource("szczegoly|" + id, platformDetailPath(id));
   const naglowek = {
-    tytul: id, okruszek: id, kicker: "Platforma", h1: id, lead: "Jeden widok platformy: dostępność, usługi na obu serwerach, kontenery, bazy, certyfikaty, wersja produkcji i alarmy.",
+    tytul: id, okruszek: id, kicker: "Witryny", h1: id, lead: "Jeden widok platformy: dostępność, usługi na obu serwerach, kontenery, bazy, certyfikaty, wersja produkcji i alarmy.",
     refresh: () => resource.reload(), freshness: resourceFreshness(resource), tabs: false,
   };
   if (!resource.data) {

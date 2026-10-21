@@ -27,7 +27,7 @@ import { phoneReload, phoneSection } from "../telefon/phone-view.js";
    oraz Powiadomienia (sekcja „Telefon i powiadomienia”). Formularze to `form` + `form-actions` (walidacja przy opuszczeniu pola, licznik zmian, „Zastosuj” z oknem potwierdzenia i podglądem
    „było → będzie”), odczyt profilu to zasób `Resource`, a czynności na urządzeniach idą przez okno potwierdzenia (także zbiorczo, jednym oknem). Hasła nie zostają w pamięci formularza po zapisie. */
 const PROFILE_LABELS = {
-  title: "Profil", kicker: "Właściciel", lead: "Konto właściciela: wygląd strony, hasło, adres e-mail, urządzenia do logowania i powiadomienia.",
+  title: "Profil", kicker: "Ustawienia", lead: "Konto właściciela: wygląd strony, hasło, adres e-mail, urządzenia do logowania i powiadomienia.",
   tabs: "Karty profilu", account: "Konto", devices: "Urządzenia", notifications: "Powiadomienia",
   appearance: "Wygląd", password: "Hasło", email: "Adres e-mail", keys: "Urządzenia do logowania", sessions: "Zalogowane urządzenia",
   textSize: "Wielkość tekstu", currentPassword: "Obecne hasło", newPassword: "Nowe hasło", repeatPassword: "Powtórz hasło", newEmail: "Nowy adres", code: "Kod z e-maila", currentEmail: "Obecny adres",

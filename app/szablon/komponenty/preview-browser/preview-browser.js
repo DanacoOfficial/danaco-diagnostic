@@ -496,7 +496,7 @@ function previewPreviewArea() {
 
 export function previewBrowserView(t) {
   const base = {
-    tytul: "Przeglądarka", kicker: "Serwery · Łączność", h1: "Przeglądarka", lead: "Podgląd produkcji i stagingu projektów bez wychodzenia z Diagnostic.",
+    tytul: "Przeglądarka", kicker: "Serwery", h1: "Przeglądarka", lead: "Podgląd produkcji i stagingu projektów bez wychodzenia z Diagnostic.",
     refresh: () => previewLoadTargets(true), freshness: { at: previewState.targets.fetchedAt || null, source: "manual", connected: previewConnected() },
   };
   if (!previewConnected()) return Object.assign(base, { tresc: [komunikat("info", "Przeglądarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });

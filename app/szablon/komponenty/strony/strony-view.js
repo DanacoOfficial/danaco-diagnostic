@@ -161,6 +161,7 @@ function sitesStateFacts(e, details) {
     e.stan !== "ok" && w && tablica(w.powody).length ? { id: "reasons", label: "Powód", value: tablica(w.powody).map(zKropka).join(" ") } : null,
     { id: "expected", label: "Oczekiwany stan", value: sitesExpectation(c) },
     { id: "address", label: "Adres", value: c.typ === "poczta" ? c.host + ":" + c.port : c.host, mono: true, copy: true },
+    { id: "kind", label: "Rodzaj", value: sitesKind(c) },
     { id: "server", label: "Serwer", value: c.serwer },
     sitesCertificateFact(w),
     { id: "response", label: "Odpowiedź", value: czasOdpowiedziTekst(w) },
@@ -376,7 +377,7 @@ export function stronyCelView(t) {
   const open = sitesOpenItem(e);
   const more = [open, ...witrynyLinkiCelu(c).map((l) => ({ id: l.id, label: l.label, href: l.href }))].filter(Boolean);
   return {
-    tytul: c.nazwa, kicker: sitesKind(c) + " · " + tekstLub(c.serwer, "—"), h1: c.nazwa, h1Dlugi: c.nazwa.length > 28, plakietka: plakietka(level, text), lead: sitesLead(e),
+    tytul: c.nazwa, kicker: "Witryny", h1: c.nazwa, h1Dlugi: c.nazwa.length > 28, plakietka: plakietka(level, text), lead: sitesLead(e),
     refresh: () => details.reload(),
     actions: { main: { id: "check-now", label: check.wpis.trwa ? "Sprawdzam…" : "Sprawdź teraz", disabled: !!check.powod, opis: check.powod ? "Niedostępne: " + check.powod : "Sprawdza tę pozycję od razu. Wynik nie zmienia historii dostępności ani alarmów.", onclick: check.uruchom }, more },
     tresc: [

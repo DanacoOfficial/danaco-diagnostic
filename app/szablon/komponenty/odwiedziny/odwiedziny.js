@@ -934,7 +934,7 @@ function trescWizyt(d, t) {
 
 /* Karta wizyty (#/odwiedziny/wizyty/<id>) */
 export function widokWizytyOdwiedzin(t) {
-  const naglowek = { tytul: "Wizyta", kicker: "Odwiedziny", h1: "Wizyta", tabs: false };
+  const naglowek = { tytul: "Wizyta", kicker: "Statystyka", h1: "Wizyta", tabs: false };
   const z = zasobWizyty(t.id);
   naglowek.refresh = () => z.reload();
   naglowek.freshness = resourceFreshness(z);

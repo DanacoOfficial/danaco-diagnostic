@@ -12,7 +12,7 @@ import { dataTable } from "../data-table/data-table.js";
 /* ---------- Pomoc (etap C8): rozdziały jako karty strony (`page-tabs`), sekcje (`section`), fakty (`fact-list`) i tabela napraw (`data-table`) ----------
    Adresy bez zmian: #/pomoc (wszystkie rozdziały) i #/pomoc/<rozdział>. Opis skrótów powstaje z rejestru tras (schemat A′): `g` + cyfra 1–9 albo 0 to zakładka,
    `g` + litera to jedna z najczęstszych stron (dziś 18). Strona jest w programie głównym, bo pomoc ma działać także bez połączenia z usługą. */
-const HELP_LABELS = { title: "Pomoc", kicker: "Program", all: "Wszystkie", tabs: "Rozdziały pomocy", repair: "Czynność", what: "Co robi", risk: "Ryzyko", undo: "Cofnięcie", topic: "Zakładka", page: "Strona", keys: "Skrót" };
+const HELP_LABELS = { title: "Pomoc", kicker: "Ustawienia", all: "Wszystkie", tabs: "Rozdziały pomocy", repair: "Czynność", what: "Co robi", risk: "Ryzyko", undo: "Cofnięcie", topic: "Zakładka", page: "Strona", keys: "Skrót" };
 const HELP_RISK_NAMES = { niskie: "Niskie", srednie: "Średnie", wysokie: "Wysokie" };
 const HELP_LEAD ="Objaśnienie kolorów, poziomów ryzyka, napraw, pojęć i obsługi z klawiatury.";
 
