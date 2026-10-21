@@ -39,11 +39,15 @@ class PakietyNaZadanie(unittest.TestCase):
                 self.assertIn(selektor, self.arkusze[nazwa])
                 self.assertNotIn(selektor, self.strona)
                 self.assertNotIn("/*", self.arkusze[nazwa])
-        # Komponent z modułem w programie głównym (np. ocena kafla obszaru w `*-ladowanie.js`) ma arkusz w stronie, a jego pakiet nie ma arkusza.
+        # Komponent z modułem w programie głównym (np. ocena kafla obszaru w `*-ladowanie.js`) ma arkusz w stronie, a jego pakiet nie ma jego arkusza;
+        # kolejka napraw (`repair-queue`) ma moduły tylko w pakiecie „obszary”, więc jej arkusz idzie z pakietem.
         for nazwa, selektor in (("obszary", ".danaco-too"), ("hooki", ".config-hooks")):
             with self.subTest(pakiet=nazwa):
-                self.assertEqual(self.arkusze[nazwa], "")
+                self.assertNotIn(selektor, self.arkusze[nazwa])
                 self.assertIn(selektor, self.strona)
+        self.assertEqual(self.arkusze["hooki"], "")
+        self.assertIn(".repair-queue-", self.arkusze["obszary"])
+        self.assertNotIn(".repair-queue-", self.strona)
         for selektor in (".blok", ".komunikat", ".tabela"):
             self.assertIn(selektor, self.strona)
         self.assertIn('id = "arkusz-pakietu-" + nazwa', self.strona)

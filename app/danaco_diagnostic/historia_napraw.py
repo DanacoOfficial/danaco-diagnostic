@@ -46,6 +46,17 @@ def _zdarzenie_przebiegu(w: dict[str, Any]) -> dict[str, Any]:
     return pola
 
 
+def _podsumowanie_weryfikacji(weryfikacja: dict[str, Any] | None, cofniecie: dict[str, Any] | None, pozycja: dict[str, Any] | None) -> dict[str, Any]:
+    """Gotowa etykieta kolumny „Weryfikacja” (poziom plakietki, tekst, opis): cofnięta, potwierdzona, bez skutku, trwa kontrola albo brak wyniku."""
+    if cofniecie is not None and cofniecie.get("wynik") == "ok":
+        return {"poziom": "neutralna", "tekst": "Cofnięta", "opis": None}
+    if weryfikacja is not None:
+        udana = weryfikacja.get("wynik") == "ok"
+        return {"poziom": "ok" if udana else "krytyczne", "tekst": "Potwierdzona" if udana else "Bez skutku", "opis": weryfikacja.get("komunikat")}
+    trwa = isinstance(pozycja, dict) and pozycja.get("state") == "running"
+    return {"poziom": "uwaga", "tekst": "Trwa kontrola" if trwa else "Brak wyniku", "opis": None}
+
+
 def _wiersz_przebiegu(identyfikator: str, zdarzenia: list[dict[str, Any]], pozycje: dict[str, Any] | None) -> dict[str, Any]:
     """Jeden wiersz z ciągu zdarzeń naprawy z kolejki (zdarzenia od najnowszego). Podstawą jest wpis `wykonanie` (a bez niego najstarsze zdarzenie);
     `wynik` wiersza jest `ok` tylko wtedy, gdy wykonanie się udało i kontrola skutku, jeśli już się skończyła, też przeszła."""
@@ -68,6 +79,7 @@ def _wiersz_przebiegu(identyfikator: str, zdarzenia: list[dict[str, Any]], pozyc
         "cofniecie": _zdarzenie_przebiegu(cofniecie) if cofniecie is not None else None,
         "pozycja": {k: pozycja.get(k) for k in ("state", "name", "problem")} if isinstance(pozycja, dict) else None,
     }
+    wiersz["przebieg"]["podsumowanie"] = _podsumowanie_weryfikacji(weryfikacja, cofniecie, pozycja if isinstance(pozycja, dict) else None)
     return wiersz
 
 

@@ -140,6 +140,7 @@ Object.assign(OPISY, {
     akcja: "Pokazuje tylko naprawy wybranego rodzaju. W nawiasie liczba wpisów w historii.",
     serwer: "Serwer, którego naprawy są pokazane. Wpisy usługi diagnostyki bez serwera (np. poczta) są widoczne przy każdym serwerze.",
     wynik: "Pokazuje tylko naprawy wykonane, nieudane (odmowa albo błąd) albo wykonane częściowo.",
+    kolejka: "Pokazuje tylko naprawy z kolejki przygotowanych napraw albo tylko pozostałe.",
     csv: "Zapisuje widoczną historię napraw w pliku CSV do otwarcia w arkuszu kalkulacyjnym.",
     wyczysc: "Przywraca wszystkie rodzaje, ten serwer i wszystkie wyniki.",
     ponow: "Pobiera historię napraw jeszcze raz.",
@@ -149,6 +150,7 @@ Object.assign(OPISY, {
 
 OPISY.kolumny.naprawy.cel = "Czego dotyczyła naprawa: proces, usługa, plik, maszyna albo cały serwer. Odnośnik prowadzi do tego elementu.";
 
+OPISY.kolumny.naprawy.weryfikacja = "Czy usługa potwierdziła skutek naprawy z kolejki.";
 OPISY.kolumny.naprawy.zrodlo = "Adres komputera, z którego wysłano naprawę, albo asystent, gdy polecenie wykonał asystent.";
 
 function nazwaAkcji(w) {
@@ -340,7 +342,7 @@ function filtrHistoriiNapraw(serwer) {
 }
 
 function filtrHistoriiAktywny(f, serwer) {
-  return f.akcja !== "wszystkie" || f.wynik !== "wszystkie" || f.serwer !== serwer;
+  return f.akcja !== "wszystkie" || f.wynik !== "wszystkie" || (f.kolejka || "wszystkie") !== "wszystkie" || f.serwer !== serwer;
 }
 
 function zmienFiltrHistoriiNapraw(f, zmiana) {
@@ -356,7 +358,7 @@ function zapytanieHistoriiNapraw(t) {
   if (t.widok !== "obszar" || t.obszar !== "naprawy") return null;
   const f = filtrHistoriiNapraw(t.serwer);
   const p = new URLSearchParams();
-  for (const pole of ["akcja", "serwer", "wynik"]) if (f[pole] !== "wszystkie") p.set(pole, f[pole]);
+  for (const pole of ["akcja", "serwer", "wynik", "kolejka"]) if (f[pole] && f[pole] !== "wszystkie") p.set(pole, f[pole]);
   p.set("limit", String(HISTORIA_NAPRAW.limit));
   return "?" + p.toString();
 }
@@ -401,11 +403,15 @@ function filtryHistoriiNapraw(ctx, f) {
       zmiana: (v) => zmienFiltrHistoriiNapraw(f, { serwer: v }),
     }),
     poleWyboru({ klucz: "historia-napraw-wynik", etykieta: "Wynik", wartosc: f.wynik, opis: OPISY.historiaNapraw.wynik, opcje: WYNIKI_HISTORII_NAPRAW, zmiana: (v) => zmienFiltrHistoriiNapraw(f, { wynik: v }) }),
+    poleWyboru({
+      klucz: "historia-napraw-kolejka", etykieta: "Pochodzi z kolejki", wartosc: f.kolejka || "wszystkie", opis: OPISY.historiaNapraw.kolejka,
+      opcje: [["wszystkie", "Wszystkie"], ["1", "Tak"], ["0", "Nie"]], zmiana: (v) => zmienFiltrHistoriiNapraw(f, { kolejka: v }),
+    }),
     h("div", { klasa: "historia-napraw-przyciski", klucz: "przyciski" },
       przyciskCsv({ klucz: "historia-napraw|csv", wylaczony: !wpisy.length, opis: OPISY.historiaNapraw.csv, dziala: () => zapiszCsvNapraw(f) }),
       filtrHistoriiAktywny(f, ctx.nazwa) ? h("button", {
         type: "button", klasa: "link-strzalka", klucz: "wyczysc", opis: OPISY.historiaNapraw.wyczysc,
-        onclick: () => zmienFiltrHistoriiNapraw(f, { akcja: "wszystkie", wynik: "wszystkie", serwer: ctx.nazwa }),
+        onclick: () => zmienFiltrHistoriiNapraw(f, { akcja: "wszystkie", wynik: "wszystkie", kolejka: "wszystkie", serwer: ctx.nazwa }),
       }, "Wyczyść filtry") : null));
 }
 
@@ -438,6 +444,7 @@ export function tabelaNapraw(o) {
         akcja: nazwaAkcji(w),
         cel: { tresc: celNaprawy(w) },
         wynik: { tresc: wynikNaprawy(w) },
+        weryfikacja: { tresc: w.przebieg && w.przebieg.podsumowanie ? plakietka(w.przebieg.podsumowanie.poziom, w.przebieg.podsumowanie.tekst, w.przebieg.podsumowanie.opis) : null },
         zrodlo: { tresc: h("span", { klasa: w.zrodlo === "asystent" ? null : "mono tabela-mono" }, zrodloNaprawy(w)) },
       },
     };
@@ -445,7 +452,7 @@ export function tabelaNapraw(o) {
   const tab = {
     id: o.id, rejestr: "naprawy", etykieta: "Historia napraw", start: o.start, krok: 20,
     kolumny: [
-      { id: "czas", naglowek: "Czas", glowna: true }, { id: "akcja", naglowek: "Naprawa" }, { id: "wynik", naglowek: "Wynik" },
+      { id: "czas", naglowek: "Czas", glowna: true }, { id: "akcja", naglowek: "Naprawa" }, { id: "wynik", naglowek: "Wynik" }, { id: "weryfikacja", naglowek: "Weryfikacja", priorytet: 2 },
       { id: "cel", naglowek: "Cel", priorytet: 2 }, { id: "zrodlo", naglowek: "Źródło", priorytet: 4 },
     ],
     wiersze, pusty: o.pusty,
@@ -464,7 +471,7 @@ function historiaNapraw(ctx) {
     filtryHistoriiNapraw(ctx, f),
     !wpisy.length && aktywny
       ? h("p", { klasa: "komunikat-pusty", klucz: "historia-napraw|pusty" }, ikona("info"), "Brak napraw pasujących do filtra. ", h("button", {
-        type: "button", klasa: "link-strzalka", opis: OPISY.historiaNapraw.wyczysc, onclick: () => zmienFiltrHistoriiNapraw(f, { akcja: "wszystkie", wynik: "wszystkie", serwer: ctx.nazwa }),
+        type: "button", klasa: "link-strzalka", opis: OPISY.historiaNapraw.wyczysc, onclick: () => zmienFiltrHistoriiNapraw(f, { akcja: "wszystkie", wynik: "wszystkie", kolejka: "wszystkie", serwer: ctx.nazwa }),
       }, "Wyczyść filtry"))
       : tabelaNapraw({ id: HISTORIA_NAPRAW.idTabeli, start: 10, zSerwerem: f.serwer !== ctx.nazwa, pusty: "W dzienniku nie ma jeszcze żadnych napraw." }),
     d.wiecej ? h("p", { klasa: "historia-napraw-dopisek", klucz: "historia-napraw|wiecej" }, "Pokazano " + wpisy.length + " najnowszych wpisów pasujących do filtra. Starsze zobaczysz po zawężeniu filtra.") : null,

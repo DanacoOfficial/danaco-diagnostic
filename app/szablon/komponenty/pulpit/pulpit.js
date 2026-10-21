@@ -19,6 +19,7 @@ import { dyskiPosortowane } from "../dyski/dyski.js";
 import { liczbaZadanZBledem, sekcjaZadanDostepna } from "../zadania/zadania.js";
 import { punktyGodziny } from "../wykres/wykres.js";
 import { alarmyDzialaniaInformacje } from "../alarmy-dzialania/alarmy-dzialania.js";
+import { liczbaDoZatwierdzenia } from "../centrum-napraw/centrum-napraw-ladowanie.js";
 import { stanHistoriiNapraw, tabelaNapraw, wpisyHistoriiNapraw } from "../historia-napraw/historia-napraw.js";
 import { kolejnoscSerwerow, kontekstSerwera, opisSystemu, werdykt } from "../../wspolne/serwery.js";
 import { kafelekStron } from "../strony/strony.js";
@@ -140,6 +141,7 @@ export function widokPulpit() {
       ["Alarmy krytyczne", String(kryt)],
       ["Ostrzeżenia", String(ost)],
       ["Zadania z błędem", String(nazwy.reduce((suma, n) => suma + liczbaZadanZBledem(stanSerweraPoNazwie(n)), 0))],
+      ["Do zatwierdzenia", liczbaDoZatwierdzenia(nazwy)],
     ]),
     tresc: [
       h("div", { klasa: "kafelek-lista-serwerow", klucz: "kafelki-serwerow" }, nazwy.map(kafelekSerwera)),

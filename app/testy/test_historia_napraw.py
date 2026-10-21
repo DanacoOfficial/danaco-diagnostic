@@ -174,6 +174,18 @@ class TestPrzebieguNaprawyZKolejki(unittest.TestCase):
         self.assertEqual(p["pozycja"], {"state": "running", "name": "Uruchom usługę", "problem": "Usługa się zatrzymała."})
         self.assertIsNone(h.historia(self.przebieg(weryfikacja=None))["wpisy"][0]["przebieg"]["pozycja"])
 
+    def test_podsumowanie_weryfikacji_ma_gotowa_etykiete_kolumny(self) -> None:
+        def podsumowanie(**opcje) -> dict:
+            return h.historia(self.przebieg(**opcje))["wpisy"][0]["przebieg"]["podsumowanie"]
+        self.assertEqual((podsumowanie()["poziom"], podsumowanie()["tekst"]), ("ok", "Potwierdzona"))
+        self.assertEqual(podsumowanie(weryfikacja="blad")["poziom"], "krytyczne")
+        self.assertEqual(podsumowanie(weryfikacja="blad")["tekst"], "Bez skutku")
+        self.assertEqual(podsumowanie(weryfikacja="blad")["opis"], "ActiveState: oczekiwano active, jest failed")
+        self.assertEqual(podsumowanie(cofniecie=True), {"poziom": "neutralna", "tekst": "Cofnięta", "opis": None})
+        self.assertEqual(podsumowanie(weryfikacja=None), {"poziom": "uwaga", "tekst": "Brak wyniku", "opis": None})
+        w = h.historia(self.przebieg(weryfikacja=None), pozycje={ID_POZYCJI: {"state": "running", "name": "x", "problem": "y"}})["wpisy"][0]["przebieg"]["podsumowanie"]
+        self.assertEqual((w["poziom"], w["tekst"]), ("uwaga", "Trwa kontrola"))
+
     def test_naprawa_odmowa_przy_zmianie_celu_ma_wiersz_z_zatwierdzeniem(self) -> None:
         zdarzenia = list(reversed([
             zdarzenie_pozycji("naprawa-zatwierdzona", "2026-10-09T22:49:10Z", zatwierdzil="hasło", tryb="single"),
