@@ -34,7 +34,9 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     # (odczyt, ocena kafla i ładowanie zostają w programie głównym, w plikach *-ladowanie.js; B0 etapu B: odzyskanie miejsca w budżecie bajtów).
     "obszary": ("komponenty/danaco-too/danaco-too.js", "komponenty/centrum-napraw/centrum-napraw.js", "komponenty/repair-queue/repair-queue.js", "komponenty/polaczenia/polaczenia.js",
                 "komponenty/uwierzytelnienia/uwierzytelnienia.js", "komponenty/automatyzacje/automatyzacje.js",
-                "komponenty/zapora/zapora.js", "komponenty/konta/konta.js", "komponenty/agenci-modelu/agenci-modelu.js"),
+                "komponenty/zapora/zapora.js", "komponenty/konta/konta.js", "komponenty/agenci-modelu/agenci-modelu.js",
+                # Etap C3a: listy obszarów na wspólnych klockach (usługi, kontenery, procesy, zadania, maszyny, aktualizacje, dyski, pamięć, procesor, sieć, sesje).
+                "komponenty/uslugi/services-view.js"),
     # Danaco Config: widoki zakładek, miejsca i edycji ze wszystkimi komponentami `config-*` (ładowane po wejściu na trasę `#/danaco-config…`).
     "config": (
         "komponenty/zakladka-config/zakladka-config.js", "komponenty/config-miejsce/config-miejsce.js", "komponenty/config-edycja/config-edycja.js",

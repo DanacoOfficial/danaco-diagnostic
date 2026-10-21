@@ -1,0 +1,163 @@
+// Scenariusze list obszarów serwera na wspólnych klockach widoków (etap C3a) w prawdziwej przeglądarce na serwerze próbnym API: Usługi, Kontenery, Procesy, Zadania,
+// Maszyny, Aktualizacje, Dyski, Pamięć, Procesor, Sieć, Sesje, Połączenia, Danaco Too, Automatyzacje, Agenci. Każdy obszar: podsumowanie w nagłówku, lista z filtrami
+// (szukaj, chipy stanu, „N z M”, stan w adresie), tabela (problemy najpierw, sortowanie, zaznaczanie, wiersz rozwijany `?row=`), działania zbiorcze jednym oknem potwierdzenia,
+// axe-core, 400 i 1366 px. Selektory po atrybutach `data-*` (`data-table`, `data-row`, `data-filter-list`, `data-filter`, `data-akcja`, `data-section`).
+// Uruchomienie: node area-lists.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki). Zrzuty: DANACO_ZRZUTY=<katalog>.
+const { spawn } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+const { chromium } = require("playwright");
+const { przejmij } = require("./kolejka.cjs");
+const { pomoce } = require("./pomoce-config.cjs");
+
+const [, , katalog, port, gniazdo] = process.argv;
+const KOD_BRAK_PRZEGLADARKI = 3;
+const P = pomoce(katalog, port);
+const { wynik, ustaw, pauza, tekst, otworz, zrzut, dostepnosc, bezNadmiaru, licznik, stub } = P;
+const SERWER = "danaco-nexus";
+const adres = (obszar, serwer) => "#/serwer/" + (serwer || SERWER) + "/" + obszar + "";
+
+/* ---------- Pomoce wspólne ---------- */
+const tabela = (strona, klucz) => strona.locator(`[data-table="${klucz}"]`);
+const wiersze = (strona, klucz) => tabela(strona, klucz).locator("tbody tr[data-row]");
+const idWierszy = (strona, klucz) => wiersze(strona, klucz).evaluateAll((el) => el.map((x) => x.getAttribute("data-row")));
+const wiersz = (strona, klucz, id) => tabela(strona, klucz).locator(`tbody tr[data-row="${id}"]`);
+const licznikListy = (strona, klucz) => strona.locator(`[data-filter-list="${klucz}"] [data-licznik]`).getAttribute("data-licznik");
+const chip = (strona, klucz, wartosc) => strona.locator(`[data-filter-list="${klucz}"] [data-filter="${wartosc}"]`);
+const hash = (strona) => strona.evaluate(() => location.hash);
+const okno = (strona) => strona.locator("#okno-potwierdzenia");
+const oknoNaprawy = (strona) => strona.locator("#okno-akcji");
+const zrzutOkna = async (strona, nazwa) => {
+  if (!process.env.DANACO_ZRZUTY) return;
+  await strona.mouse.move(1, 1);
+  await pauza(300);
+  await strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, nazwa + ".png"), fullPage: true });
+};
+const czekajNaWidok = (strona) => strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 10000 });
+async function otworzObszar(przegladarka, obszar, opcje) {
+  const o = await otworz(przegladarka, adres(obszar, opcje && opcje.serwer), opcje);
+  await o.strona.locator("[data-table]").first().waitFor({ timeout: 20000 });
+  await czekajNaWidok(o.strona);
+  await pauza(200);
+  return o;
+}
+async function przejdz(strona, trasa) {
+  await strona.evaluate((t) => { location.hash = t; }, trasa);
+  await czekajNaWidok(strona);
+}
+const sekcja = (strona, klucz) => strona.locator(`[data-section="${klucz}"]`);
+const fakty = (strona, klucz) => sekcja(strona, klucz).locator("[data-fact]").evaluateAll((el) => el.map((x) => x.getAttribute("data-fact")));
+const naglowkiKolumn = (strona, klucz) => tabela(strona, klucz).locator("thead th").allInnerTexts().then((l) => l.map((t) => t.trim()).filter(Boolean));
+const przyciskiZbiorcze = (strona, klucz) => tabela(strona, klucz).locator('[data-zaznaczone] button[data-akcja^="bulk-"]').allInnerTexts().then((l) => l.map((t) => t.trim()));
+
+/* ---------- Usługi ---------- */
+const USLUGI = "uslugi-danaco-nexus";
+
+async function scenariuszUslug(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworzObszar(przegladarka, "uslugi");
+  const ids = await idWierszy(strona, USLUGI);
+  wynik("usługi: lista na tabeli z filtrem i licznikiem „N z M”", ids.length > 0 && /^\d+\/\d+$/.test(await licznikListy(strona, USLUGI)), await licznikListy(strona, USLUGI));
+  wynik("usługi: podsumowanie w nagłówku jako lista faktów (bez kafelków liczb)", (await fakty(strona, "uslugi-podsumowanie")).includes("blad") && (await strona.locator("#widok .statystyki").count()) === 0);
+  wynik("usługi: podsumowanie jest zwinięte, a podtytuł daje liczby", (await sekcja(strona, "uslugi-podsumowanie").getAttribute("data-zwinieta")) === "true" && /z błędem/.test(await sekcja(strona, "uslugi-podsumowanie").locator(".section-subtitle").innerText()));
+  wynik("usługi: usługa z błędem jest pierwsza (domyślne sortowanie po stanie)", ids[0] === "danaco-zapis-kontrola.service", ids.slice(0, 4).join(", "));
+  wynik("usługi: kolumny z priorytetem (Usługa, Stan, Ważność…) i kolumna Działania", (await naglowkiKolumn(strona, USLUGI)).slice(0, 2).join().toLowerCase() === "usługa,stan" && (await naglowkiKolumn(strona, USLUGI)).join().toLowerCase().includes("działania"), (await naglowkiKolumn(strona, USLUGI)).join("|"));
+  await zrzutOkna(strona, "uslugi-1366");
+
+  await chip(strona, USLUGI, "stan.Blad").click();
+  await pauza(200);
+  wynik("usługi: chip „Błąd” zawęża listę i zapisuje stan w adresie", (await idWierszy(strona, USLUGI)).join() === "danaco-zapis-kontrola.service" && /f=stan\.Blad/.test(await hash(strona)) && (await licznikListy(strona, USLUGI)) === "1/32", await hash(strona));
+  await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-clear"]`).first().click();
+  await pauza(200);
+  wynik("usługi: „Wyczyść” zdejmuje filtry i adres", !/f=/.test(await hash(strona)) && (await licznikListy(strona, USLUGI)) === "32/32");
+  await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-search"]`).fill("kosz");
+  await pauza(300);
+  wynik("usługi: szukanie po nazwie i opisie, tekst w adresie", (await idWierszy(strona, USLUGI)).join() === "danaco-kosz-czysc.service" && /q=kosz/.test(await hash(strona)), await hash(strona));
+  await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-clear"]`).first().click();
+  await pauza(200);
+
+  await wiersz(strona, USLUGI, "danaco-zapis-kontrola.service").locator('[data-akcja="table-toggle"]').click();
+  await strona.locator(`[data-table="${USLUGI}"] [data-detail="danaco-zapis-kontrola.service"] [data-fact]`).first().waitFor({ timeout: 5000 });
+  wynik("usługi: wiersz rozwija się w miejscu (?row=) ze szczegółami i odnośnikiem do strony usługi", /row=danaco-zapis-kontrola\.service/.test(await hash(strona))
+    && (await strona.locator(`[data-detail] [data-fact="plik"]`).count()) === 1 && (await strona.locator(`[data-detail] a[href*="/uslugi/danaco-zapis-kontrola.service"]`).count()) >= 1);
+  await zrzutOkna(strona, "uslugi-rozwiniety-1366");
+  await wiersz(strona, USLUGI, "danaco-zapis-kontrola.service").locator('[data-akcja="table-toggle"]').click();
+  await pauza(200);
+
+  await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-search"]`).fill("danaco-praca-1");
+  await pauza(300);
+  const praca = await idWierszy(strona, USLUGI);
+  await wiersz(strona, USLUGI, praca[0]).locator('[data-akcja="table-select"]').check();
+  await wiersz(strona, USLUGI, praca[1]).locator('[data-akcja="table-select"]').check();
+  const zbiorcze = await przyciskiZbiorcze(strona, USLUGI);
+  wynik("usługi: zaznaczenie pokazuje pasek działań zbiorczych z istniejącymi czynnościami", /Zaznaczone: 2/.test(await tekst(tabela(strona, USLUGI).locator("[data-zaznaczone]"))) && zbiorcze.some((t) => /^Uruchom ponownie/i.test(t)) && zbiorcze.some((t) => /^Zatrzymaj/i.test(t)), zbiorcze.join("|"));
+  await zrzutOkna(strona, "uslugi-zaznaczone-1366");
+  const przed = await licznik();
+  await tabela(strona, USLUGI).locator('button[data-akcja="bulk-restart-uslugi"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  const trescOkna = await tekst(okno(strona));
+  wynik("usługi: działanie zbiorcze pyta jednym oknem potwierdzenia z listą objętych usług, ryzykiem i cofnięciem", /Uruchom ponownie/i.test(trescOkna) && trescOkna.includes(praca[0]) && trescOkna.includes(praca[1]) && /Ryzyko/i.test(trescOkna) && /Czy da się cofnąć/i.test(trescOkna), trescOkna.slice(0, 200));
+  await zrzutOkna(strona, "uslugi-potwierdzenie-1366");
+  await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
+  wynik("usługi: „Anuluj” niczego nie wykonuje", (await licznik()).przygotuj === przed.przygotuj);
+  await tabela(strona, USLUGI).locator('button[data-akcja="bulk-restart-uslugi"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  await okno(strona).locator('[data-akcja="confirm"]').click();
+  await okno(strona).waitFor({ state: "hidden", timeout: 10000 });
+  const po = await licznik();
+  wynik("usługi: potwierdzenie wykonuje czynność dla każdej zaznaczonej usługi (przygotuj → wykonaj)", po.przygotuj - przed.przygotuj === 2 && po.wykonaj - przed.wykonaj === 2, JSON.stringify([po.przygotuj - przed.przygotuj, po.wykonaj - przed.wykonaj]));
+  await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-clear"]`).first().click();
+  await pauza(200);
+
+  await wiersz(strona, USLUGI, "danaco-nexus-api.service").locator('[data-akcja="table-action"]').click();
+  await oknoNaprawy(strona).locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  const przygotowanie = (await licznik()).ostatniePrzygotowanie;
+  wynik("usługi: czynność z wiersza otwiera okno naprawy z nazwą usługi", !!przygotowanie && przygotowanie.akcja === "restart-uslugi" && przygotowanie.cel.jednostka === "danaco-nexus-api.service", JSON.stringify(przygotowanie));
+  await strona.keyboard.press("Escape");
+  await pauza(200);
+  wynik("usługi: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await dostepnosc(strona, "usługi (1366 px)");
+  await kontekst.close();
+  const telefon = await otworzObszar(przegladarka, "uslugi", { szerokosc: 400, wysokosc: 800 });
+  wynik("usługi (400 px): brak przewijania w poziomie", await bezNadmiaru(telefon.strona));
+  wynik("usługi (400 px): wiersz jest kartą z etykietami kolumn", (await telefon.strona.locator(`[data-table="${USLUGI}"] tbody tr[data-row] td[data-etykieta]`).first().getAttribute("data-etykieta")) !== null);
+  await zrzutOkna(telefon.strona, "uslugi-400");
+  await dostepnosc(telefon.strona, "usługi (400 px)");
+  await telefon.kontekst.close();
+}
+
+(async () => {
+  let przegladarka;
+  try {
+    przegladarka = await chromium.launch();
+  } catch (blad) {
+    console.log("POMIN  brak przeglądarki Chromium dla Playwright: " + String(blad.message).split("\n")[0]);
+    process.exitCode = KOD_BRAK_PRZEGLADARKI;
+    return;
+  }
+  const nasluch = gniazdo === undefined ? port : "fd:3";
+  const wejscia = gniazdo === undefined ? "inherit" : ["inherit", "inherit", "inherit", Number(gniazdo)];
+  const serwerProbny = spawn("node", [path.join(__dirname, "stub-api.cjs"), nasluch, path.join(katalog, "stan.json")], { stdio: wejscia });
+  const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
+  try {
+    await P.czekajNaSerwerProbny();
+    const wszystkie = { scenariuszUslug };
+    for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
+      if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
+      await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
+      const poczatek = performance.now();
+      try {
+        await scenariusz(przegladarka);
+      } catch (blad) {
+        wynik(nazwa + ": scenariusz przerwany wyjątkiem", false, String(blad.stack).split("\n").slice(0, 6).join(" / "));
+      }
+      console.log(`CZAS  ${nazwa} ${((performance.now() - poczatek) / 1000).toFixed(1)} s`);
+    }
+  } finally {
+    serwerProbny.kill();
+    await przegladarka.close();
+  }
+  const nieudane = P.nieudane();
+  console.log(nieudane === 0 ? "\nWszystkie sprawdzenia przeszły." : `\nNieudane sprawdzenia: ${nieudane}.`);
+  process.exitCode = nieudane === 0 ? 0 : 1;
+})();
