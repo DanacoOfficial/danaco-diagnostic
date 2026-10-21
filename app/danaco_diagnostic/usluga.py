@@ -124,6 +124,7 @@ class Usluga:
         self.printer = PrinterMonitor(lambda: self.ustawienia.printer, self._zatrzymaj)
         self._blokada = threading.Lock()
         self._blokada_probki = threading.Lock()
+        self._blokada_strony = threading.Lock()
         self._lokalny: dict[str, Any] | None = None
         self._lokalny_json: bytes | None = None
         self._zbiorczy_json: bytes | None = None
@@ -170,21 +171,33 @@ class Usluga:
             self._zbiorczy_json, self._zbiorczy_czas = tresc, time.monotonic()
         return tresc
 
-    def strona_html(self) -> bytes | None:
+    def _swieza_strona(self) -> bytes | None:
         with self._blokada:
             if self._html is not None and time.monotonic() - self._html_czas < WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S:
                 return self._html
-        stan = self._zbiorczy()
-        if stan is None:
-            return None
-        try:
-            html = self.strona.renderuj(stan).encode("utf-8")
-        except Exception as blad:  # noqa: BLE001 — brak szablonu nie może wyłączyć API
-            dziennik.blad_zrodla("strona", blad)
-            return None
-        with self._blokada:
-            self._html, self._html_czas = html, time.monotonic()
-        return html
+        return None
+
+    def strona_html(self) -> bytes | None:
+        html = self._swieza_strona()
+        if html is not None:
+            return html
+        # Jedno generowanie naraz: żądania przychodzące w trakcie czekają na jego wynik zamiast liczyć stronę od początku (przy zimnej pamięci składania
+        # każde takie żądanie zajmowało procesor tak długo, że wątki wzajemnie opóźniały się i strona nie była gotowa przez minuty).
+        with self._blokada_strony:
+            html = self._swieza_strona()
+            if html is not None:
+                return html
+            stan = self._zbiorczy()
+            if stan is None:
+                return None
+            try:
+                html = self.strona.renderuj(stan).encode("utf-8")
+            except Exception as blad:  # noqa: BLE001 — brak szablonu nie może wyłączyć API
+                dziennik.blad_zrodla("strona", blad)
+                return None
+            with self._blokada:
+                self._html, self._html_czas = html, time.monotonic()
+            return html
 
     def _sekcje_stron_sasiadow(self) -> SekcjeSasiadow:
         """Sekcja `strony` ostatniego znanego stanu każdego niewyłączonego sąsiada i czas jej pobrania."""
