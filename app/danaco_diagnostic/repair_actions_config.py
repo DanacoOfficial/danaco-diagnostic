@@ -298,23 +298,23 @@ def execute_restore(k: Kontekst, settings: Ustawienia, action: str, target: dict
     if not todo:
         raise refusal("cel-niedozwolony", "Nie ma plików, które można bezpiecznie przywrócić (wszystkie zmieniono po wdrożeniu albo brakuje kopii).")
     backup_dir = Path(entry["dane"].get("katalog_kopii") or settings.katalog_danych / BACKUP_DIR / entry["id"])
-    restored, failures = 0, []
+    failures: list[str] = []
     for item in todo:
         try:
             _restore_file(k, item, backup_dir)
-            restored += 1
         except BladAkcji as error:
             failures.append(shorten(error.komunikat, 160))
     if any(i["sciezka"].startswith("/etc/systemd/system") for i in todo):
         run_as_root(k, ["systemctl", "daemon-reload"], COMMAND_LIMIT_S)
-    wrong = [i["sciezka"] for i in todo if fingerprint(k.korzen / i["sciezka"].lstrip("/")) != i["przed"]]
-    checks = [Kontrola("pliki przywrócone", f"{len(todo)} z kopii", f"{restored - len(wrong)} zgodnych z kopią" + (f", rozbieżne: {', '.join(wrong[:3])}" if wrong else ""), not wrong and not failures)]
-    effect = SKUTEK_OK if checks[0].ok and not skipped else (SKUTEK_CZESCIOWO if restored - len(wrong) > 0 else SKUTEK_BRAK)
-    if restored - len(wrong) > 0:
-        RunStore(settings).mark_reverted(entry["id"], {"by": RESTORE, "przywrocono": restored - len(wrong), "pominieto": len(skipped)})
+    matching = [i for i in todo if fingerprint(k.korzen / i["sciezka"].lstrip("/")) == i["przed"]]
+    wrong = [i["sciezka"] for i in todo if i not in matching]
+    checks = [Kontrola("pliki przywrócone", f"{len(todo)} z kopii", f"{len(matching)} zgodnych z kopią" + (f", rozbieżne: {', '.join(wrong[:3])}" if wrong else ""), not wrong)]
+    effect = SKUTEK_OK if not wrong and not skipped else (SKUTEK_CZESCIOWO if matching else SKUTEK_BRAK)
+    if not wrong:
+        RunStore(settings).mark_reverted(entry["id"], {"by": RESTORE, "przywrocono": len(matching), "pominieto": len(skipped)})
     lines = failures + [f"Pominięto {r['sciezka']}: {r['powod']}" for r in skipped[:10]]
-    return action_result(f"Przywrócono {restored - len(wrong)} z {len(todo)} plików" + (f", pominięto {len(skipped)}" if skipped else "") + ".", effect, checks,
-                         {"przebieg": entry["id"], "przywrocono": restored - len(wrong), "pominieto": len(skipped)}, lines)
+    return action_result(f"Przywrócono {len(matching)} z {len(todo)} plików" + (f", pominięto {len(skipped)}" if skipped else "") + ".", effect, checks,
+                         {"przebieg": entry["id"], "przywrocono": len(matching), "pominieto": len(skipped)}, lines)
 
 
 def verify_restore(k: Kontekst, run: Przebieg) -> WynikWeryfikacji:
