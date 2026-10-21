@@ -94,7 +94,9 @@ function sessionsSessionItem(row, extras, now) {
     durationS: startMs !== null && endMs !== null && endMs >= startMs ? Math.round((endMs - startMs) / 1000) : null,
     memoryB: process ? sessionsNumber(process.pamiec_b) : null, processes: process ? 1 + (sessionsNumber(process.podprocesy) || 0) : null,
     costUsd: cost ? cost.cost_usd : null, subagentsUsd: cost ? cost.subagents_usd : null, turns: cost ? cost.turns : null, identifier, version: sessionsText((saved && saved.wersja) || (process && process.wersja)),
-    sessionDir: saved ? saved.katalog_sesji || null : null, sizeB: saved ? sessionsNumber(saved.rozmiar_b) : null, pid: process ? process.pid : null, row, agents: [], parentKey: null,
+    sessionDir: saved ? saved.katalog_sesji || null : null, sizeB: saved ? sessionsNumber(saved.rozmiar_b) : null, pid: process ? process.pid : null,
+    // Wiersz idzie do istniejących przycisków i okien sesji, które wpisują jego tytuł w opisy: dostaje tytuł bez treści rozmowy.
+    row: Object.assign({}, row, { tytul: sessionsTitle(row) }), agents: [], parentKey: null,
   };
 }
 

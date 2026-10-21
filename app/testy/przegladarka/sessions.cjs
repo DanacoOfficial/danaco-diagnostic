@@ -84,7 +84,7 @@ async function scenariuszListy(przegladarka) {
   const liczby = await tekst(strona.locator(".statystyki"));
   wynik("lista: liczby (sesje, aktywne, uwaga, podagenci, koszt, pamięć)", /6\s*Sesje/i.test(liczby) && /1\s*Aktywne/i.test(liczby) && /2\s*Wymaga uwagi/i.test(liczby) && /2\s*Podagenci pracują/i.test(liczby) && /\$16,06/.test(liczby) && /470\s*MiB/.test(liczby), liczby);
   const naglowki = (await strona.locator("#sessions-tabela thead th").allInnerTexts()).filter(Boolean);
-  wynik("lista: nagłówki kolumn po polsku do trzech słów", naglowki.every((n) => n.split(/\s+/).length <= 3) && ["nazwa", "stan", "projekt", "koszt", "model"].every((n) => naglowki.map((x) => x.toLowerCase()).includes(n)), naglowki.join("|"));
+  wynik("lista: nagłówki kolumn po polsku do trzech słów", naglowki.every((n) => n.split(/\s+/).length <= 3) && ["nazwa", "stan", "projekt", "koszt i model", "zasoby"].every((n) => naglowki.map((x) => x.toLowerCase()).includes(n)), naglowki.join("|"));
   const karty = (await strona.locator(".page-tabs-tab").allInnerTexts()).map((t) => t.replace(/\s+/g, " ")).join("|");
   wynik("lista: karty Drzewo, Sesje i Podagenci z licznikami", karty === "Drzewo 11|Sesje 6|Podagenci 5", karty);
   wynik("lista: bez poziomego przewijania przy 1366 px", await bezNadmiaru(strona));
@@ -148,6 +148,8 @@ async function scenariuszFiltrow(przegladarka) {
   await lista("Sortuj", "nazwa");
   await strona.waitForFunction(() => /sort=nazwa/.test(decodeURIComponent(location.hash)), null, { timeout: 5000 });
   wynik("sortowanie „Nazwa”: kolejność alfabetyczna po polsku", (await wiersze(strona).count()) === 11);
+  const zapytania = (await licznik()).sesje.odczyty.filter((o) => o.odczyt === "sesje-dodatki");
+  wynik("karty, filtry, szukanie i sortowanie nie pobierają dodatków od nowa (po jednym odczycie na serwer)", zapytania.length === 2, JSON.stringify(zapytania));
   await strona.goto(P.plik("zywa.html", "#/sesje?karta=sesje&q=mapa&filtr=stan:ended,serwer:danaco-server&sort=projekt"));
   await strona.reload();
   await strona.locator("#sessions-tabela").waitFor({ timeout: 15000 });
@@ -161,8 +163,6 @@ async function scenariuszFiltrow(przegladarka) {
     && /Drzewo/.test(await strona.locator('.page-tabs-tab[aria-current="page"]').innerText()));
   await szukaj.fill("nie-ma-takiej-sesji");
   wynik("szukanie bez wyników: komunikat z czyszczeniem filtra", /Nic nie pasuje do filtrów/.test(await tekst(strona.locator("#sessions-tabela"))) && (await strona.locator("#sessions-tabela button", { hasText: "Wyczyść filtr" }).count()) === 1);
-  const zapytania = (await licznik()).sesje.odczyty.filter((o) => o.odczyt === "sesje-dodatki");
-  wynik("filtry i karty nie pobierają dodatków od nowa (po jednym odczycie na serwer)", zapytania.length === 2, JSON.stringify(zapytania));
   wynik("filtry: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -206,11 +206,14 @@ async function scenariuszZbiorczych(przegladarka) {
   l = await licznik();
   wynik("zakończenie zbiorcze: anulowanie nic nie wysyła", l.sesjeClaude.wykonania.length === 2);
   await pasek.locator("button", { hasText: "Wyczyść" }).click();
-  await zaznacz(strona, ["Przegląd modułów", "Naprawa po limicie"]);
+  const bezSilnika = wiersz(strona, "Naprawa po limicie").locator("input.zaznaczanie-hurtowe-pole");
+  wynik("zaznaczanie: podagent serwera bez silnika agentów ma wyłączone pole z powodem, a zakończony podagent też", (await bezSilnika.isDisabled()) && /nie ma silnika agentów/.test(await bezSilnika.getAttribute("data-opis"))
+    && (await wiersz(strona, "Testy modelu widoku").locator("input.zaznaczanie-hurtowe-pole").isDisabled()));
+  await zaznacz(strona, ["Przegląd modułów"]);
   await pasek.locator("button", { hasText: "Zatrzymaj podagentów" }).click();
   await okno.locator("#zaznaczanie-hurtowe-potwierdz").waitFor({ timeout: 5000 });
   const agenci = await tekst(okno);
-  wynik("zatrzymanie podagentów: pracujący z silnikiem w „Obejmie”, podagent serwera bez silnika w „Pominie” z powodem", /Zatrzymanie podagentów: 1 pozycja/.test(agenci) && /Przegląd modułów/.test(agenci.split(/Pominie/i)[0]) && /Pominie \(1\)/i.test(agenci) && /nie ma silnika agentów/.test(agenci), agenci.slice(0, 600));
+  wynik("zatrzymanie podagentów: jedno okno z pracującym podagentem (silnik jest), ryzykiem i cofnięciem", /Zatrzymanie podagentów: 1 pozycja/.test(agenci) && /Przegląd modułów/.test(agenci) && /Ryzyko średnie/i.test(agenci) && /Cofnięcie/.test(agenci), agenci.slice(0, 600));
   await okno.locator("#zaznaczanie-hurtowe-potwierdz").click();
   await okno.locator("#zaznaczanie-hurtowe-zamknij").waitFor({ timeout: 15000 });
   l = await licznik();

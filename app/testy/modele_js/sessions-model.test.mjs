@@ -255,6 +255,7 @@ test("teksty: czas trwania, koszt i opis kroku bez treści", () => {
 
 test("model nie przenosi żadnej treści rozmowy: elementy nie mają pól z tekstem pytania ani odpowiedzi", () => {
   const d = m.sessionsBuild([wiersz("s", zapis(U1, { tytul: "Napraw token ghp_ABC", tytul_zrodlo: "pytanie", pierwsze_pytanie: "ghp_ABC", stan_opis: "ghp_ABC w opisie" }), null, "zapisana")], {}, TERAZ);
-  const tekst = JSON.stringify(d.sessions.map((s) => Object.assign({}, s, { row: undefined })));
+  const tekst = JSON.stringify(d.sessions.map((s) => Object.assign({}, s, { row: { tytul: s.row.tytul, kategoria: s.row.kategoria } })));
   assert.equal(tekst.includes("ghp_ABC"), false);
+  assert.equal(d.sessions[0].row.tytul, "Sesja 11111111");
 });

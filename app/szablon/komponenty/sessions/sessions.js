@@ -77,7 +77,7 @@ function sessionsRows(entries, extras, selection, parentTitles) {
         aktywnosc: item.lastActivity ? { tresc: h("span", { klasa: "sessions-komorka" }, sessionsAge(item.lastActivity), drugaLinia(sessionsDuration(item.durationS) ? "trwa " + sessionsDuration(item.durationS) : null, false)),
           opis: "Ostatnia aktywność: " + sessionsTime(item.lastActivity) + "." } : null,
         zasoby: item.memoryB !== null ? { tresc: h("span", { klasa: "sessions-komorka" }, bajty(item.memoryB), drugaLinia(ilosc(item.processes, "proces", "procesy", "procesów"), false)) } : null,
-        koszt: sessionsCost(item.costUsd), akcja: sessionsRowActions(item, extras), rodzic: item.parentKey && parentTitles ? parentTitles.get(item.parentKey) || null : null,
+        koszt: item.costUsd !== null || item.model ? { tresc: h("span", { klasa: "sessions-komorka" }, sessionsCost(item.costUsd) || "—", drugaLinia(item.model, false, "Model: " + item.model)) } : null, akcja: sessionsRowActions(item, extras), rodzic: item.parentKey && parentTitles ? parentTitles.get(item.parentKey) || null : null,
       },
     };
     row.komorki.wybor = selection.komorka(selection.elementy[index]);
@@ -89,7 +89,7 @@ function sessionsColumns(selection, withParent) {
   return [
     selection.kolumna, { id: "nazwa", naglowek: "Nazwa", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "projekt", naglowek: "Projekt", priorytet: 2 },
     withParent ? { id: "rodzic", naglowek: "Sesja", priorytet: 2 } : null, { id: "serwer", naglowek: "Serwer i konto", priorytet: 2 }, { id: "aktywnosc", naglowek: "Aktywność", priorytet: 2 },
-    { id: "koszt", naglowek: "Koszt", liczba: true, priorytet: 2 }, { id: "zasoby", naglowek: "Zasoby", liczba: true, priorytet: 3 }, { id: "model", naglowek: "Model", priorytet: 3 },
+    { id: "koszt", naglowek: "Koszt i model", priorytet: 2 }, { id: "zasoby", naglowek: "Zasoby", priorytet: 2 },
     { id: "akcja", naglowek: "Działanie", akcja: true },
   ].filter(Boolean);
 }
