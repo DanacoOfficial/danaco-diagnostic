@@ -31,8 +31,9 @@ Object.assign(OPISY.kolumny, {
     nazwa: "Tytuł sesji (nazwa nadana w aplikacji albo cel z jej opisu) albo opis podagenta; tytuł prowadzi do szczegółów. Treść rozmowy nie jest pokazywana.",
     stan: "Aktywna: proces działa i niedawno pracował. Bezczynna: proces działa, ale sesja czeka. Zakończona: procesu nie ma. Przy sesji urwanej, osieroconej albo przerwanej limitem stoi nazwa problemu.",
     projekt: "Projekt z katalogu roboczego sesji (katalog w danaco-projects).", model: "Model, na który przypadła największa część kosztu sesji (z danych kosztów).",
-    serwer: "Serwer, na którym jest sesja albo podagent.", konto: "Konto systemowe, na którym działa albo zapisała się sesja.", czas: "Czas od początku sesji do jej ostatniej aktywności (działająca sesja: do teraz).",
-    aktywnosc: "Kiedy sesja albo podagent ostatnio coś zapisał lub zrobił.", pamiec: "Pamięć RAM procesu sesji razem z programami, które uruchomiła.", procesy: "Liczba procesów działającej sesji (razem z uruchomionymi przez nią).",
+    serwer: "Serwer, na którym jest sesja albo podagent, a pod nim konto systemowe, na którym działa albo zapisała się sesja.",
+    aktywnosc: "Kiedy sesja albo podagent ostatnio coś zapisał lub zrobił, a pod spodem czas trwania (od początku do ostatniej aktywności; działająca sesja: do teraz).",
+    zasoby: "Pamięć RAM procesu działającej sesji razem z programami, które uruchomiła, i liczba procesów. Zakończona sesja nie ma zasobów.",
     koszt: "Koszt sesji z agregacji kosztów serwera; w kosztach podagenta — koszt z jego danych. Pusto, gdy koszt nie jest znany.", akcja: "Zakończ kończy proces sesji, Usuń przenosi zapisaną sesję do kosza, Zatrzymaj zatrzymuje podagenta. Każda czynność ma okno potwierdzenia.",
     rodzic: "Sesja, która uruchomiła podagenta.",
   },
@@ -71,10 +72,12 @@ function sessionsRows(entries, extras, selection, parentTitles) {
       klucz: item.key, klasa: depth ? "sessions-wiersz-podagent" : null,
       komorki: {
         nazwa: sessionsNameCell(item, depth, parentTitles ? parentTitles.get(item.parentKey) : null),
-        stan: { tresc: sessionsStateBadge(item) }, projekt: sessionsProjectCell(item), model: item.model, serwer: item.server, konto: item.account,
-        czas: sessionsDuration(item.durationS), aktywnosc: item.lastActivity ? { tresc: sessionsAge(item.lastActivity), opis: "Ostatnia aktywność: " + sessionsTime(item.lastActivity) + "." } : null,
-        pamiec: item.memoryB !== null ? bajty(item.memoryB) : null, procesy: item.processes !== null ? String(item.processes) : null, koszt: sessionsCost(item.costUsd), akcja: sessionsRowActions(item, extras),
-        rodzic: item.parentKey && parentTitles ? parentTitles.get(item.parentKey) || null : null,
+        stan: { tresc: sessionsStateBadge(item) }, projekt: sessionsProjectCell(item), model: item.model,
+        serwer: { tresc: h("span", { klasa: "sessions-komorka" }, item.server, drugaLinia(item.account, false, "Konto: " + item.account)) },
+        aktywnosc: item.lastActivity ? { tresc: h("span", { klasa: "sessions-komorka" }, sessionsAge(item.lastActivity), drugaLinia(sessionsDuration(item.durationS) ? "trwa " + sessionsDuration(item.durationS) : null, false)),
+          opis: "Ostatnia aktywność: " + sessionsTime(item.lastActivity) + "." } : null,
+        zasoby: item.memoryB !== null ? { tresc: h("span", { klasa: "sessions-komorka" }, bajty(item.memoryB), drugaLinia(ilosc(item.processes, "proces", "procesy", "procesów"), false)) } : null,
+        koszt: sessionsCost(item.costUsd), akcja: sessionsRowActions(item, extras), rodzic: item.parentKey && parentTitles ? parentTitles.get(item.parentKey) || null : null,
       },
     };
     row.komorki.wybor = selection.komorka(selection.elementy[index]);
@@ -85,11 +88,10 @@ function sessionsRows(entries, extras, selection, parentTitles) {
 function sessionsColumns(selection, withParent) {
   return [
     selection.kolumna, { id: "nazwa", naglowek: "Nazwa", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "projekt", naglowek: "Projekt", priorytet: 2 },
-    withParent ? { id: "rodzic", naglowek: "Sesja", priorytet: 2 } : { id: "serwer", naglowek: "Serwer", priorytet: 2 }, { id: "aktywnosc", naglowek: "Aktywność", priorytet: 2 },
-    { id: "koszt", naglowek: "Koszt", liczba: true, priorytet: 3 }, { id: "model", naglowek: "Model", priorytet: 3 }, { id: "konto", naglowek: "Konto", priorytet: 3 },
-    { id: "czas", naglowek: "Czas", liczba: true, priorytet: 4 }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 4 }, { id: "procesy", naglowek: "Procesy", liczba: true, priorytet: 4 },
+    withParent ? { id: "rodzic", naglowek: "Sesja", priorytet: 2 } : null, { id: "serwer", naglowek: "Serwer i konto", priorytet: 2 }, { id: "aktywnosc", naglowek: "Aktywność", priorytet: 2 },
+    { id: "koszt", naglowek: "Koszt", liczba: true, priorytet: 2 }, { id: "zasoby", naglowek: "Zasoby", liczba: true, priorytet: 3 }, { id: "model", naglowek: "Model", priorytet: 3 },
     { id: "akcja", naglowek: "Działanie", akcja: true },
-  ];
+  ].filter(Boolean);
 }
 
 /* ---------- Lista ---------- */

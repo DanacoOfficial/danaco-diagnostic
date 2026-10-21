@@ -6,6 +6,7 @@ import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 import { AKCJA_ZAKONCZ_SESJE, akcjeHurtoweSesji, kontekstUsunSesje, kontekstZakonczSesje, przyciskiSesjiClaude } from "../sesje-claude/sesje-claude.js";
 import { sessionsCost } from "./sessions-model.js";
+import { sessionsInvalidate } from "./sessions-data.js";
 
 /* ---------- Czynności strony „Sesje”: tylko istniejące, każda przez okno potwierdzenia (pojedynczo albo zbiorczo jednym oknem) ----------
    Sesja: `zakoncz-sesje-claude` (proces) i `usun-sesje-claude` (do kosza) — te same konteksty okna, co w obszarze „Sesje Claude”. Podagent: `stop-order` z akcji zleceń.
@@ -81,7 +82,7 @@ export function sessionsSelectionElement(item, extras) {
    Każde działanie otwiera jedno okno z listą „Obejmie” i „Pominie”, a potem wykonuje pozycje po kolei. */
 export function sessionsBulkActions(extras) {
   const forSessions = akcjeHurtoweSesji().map((action) => Object.assign({}, action, {
-    dostepnaDla: (element) => (element.dane.r ? action.dostepnaDla(element) : "To jest podagent, a nie sesja."),
+    dostepnaDla: (element) => (element.dane.r ? action.dostepnaDla(element) : "To jest podagent, a nie sesja."), poZakonczeniu: sessionsInvalidate,
   }));
   const stopAgents = {
     id: "stop-agents", tekst: "Zatrzymaj podagentów", niszczaca: true, rownolegle: 2, tytul: "Zatrzymać zaznaczonych podagentów?", przycisk: "Zatrzymaj podagentów", pytanie: "Zatrzymanie podagentów",
@@ -93,7 +94,7 @@ export function sessionsBulkActions(extras) {
       if (!sessionsAgentWorking(element.dane.item)) return "Ten podagent już nie pracuje.";
       return sessionsEngine(extras, element.dane.item.server) ? true : SESSIONS_REASON_NO_ENGINE;
     },
-    wykonaj: (element) => wykonajNaprawe(element.dane.item.server, SESSIONS_STOP_AGENT, { agent: element.dane.item.id }),
+    wykonaj: (element) => wykonajNaprawe(element.dane.item.server, SESSIONS_STOP_AGENT, { agent: element.dane.item.id }), poZakonczeniu: sessionsInvalidate,
   };
   return forSessions.concat([stopAgents]);
 }

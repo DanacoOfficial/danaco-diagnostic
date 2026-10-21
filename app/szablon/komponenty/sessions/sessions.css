@@ -6,6 +6,7 @@
   .sessions-nazwa:not(.sessions-nazwa-podagent) { grid-template-columns: minmax(0, 1fr); }
   .sessions-nazwa:not(.sessions-nazwa-podagent) > :not(.sessions-wciecie) { grid-column: 1; }
   .sessions-nazwa .tabela-nazwa-wiersza { display: inline-block; min-height: 24px; line-height: 24px; overflow-wrap: anywhere; }
+  .sessions-komorka { display: grid; gap: 2px; min-width: 0; }
   .sessions-wciecie { grid-row: 1; grid-column: 1; color: var(--tekst-2); }
   .sessions-wiersz-podagent { background: var(--powierzchnia-chlodna); }
   .sessions-link { display: inline-block; min-height: 24px; line-height: 24px; overflow-wrap: anywhere; color: var(--tekst-silny); text-decoration: underline; text-underline-offset: 3px; }

@@ -36,6 +36,12 @@ export function sessionsEnsure(force) {
   }
 }
 
+/* Po zbiorczej czynności (okno zaznaczania nie zeruje odczytów, jak okno pojedynczej czynności) odczyty są pobierane od nowa przy najbliższym rysowaniu. */
+export function sessionsInvalidate(results) {
+  for (const entry of Object.values(app.zarzadzanie)) entry.pobrano = 0;
+  return results;
+}
+
 export function sessionsFetchedAt() {
   const times = sessionsServers().map((server) => (app.zarzadzanie[kluczListySesjiClaude(server)] || { pobrano: 0 }).pobrano).filter((t) => t > 0);
   return times.length ? new Date(Math.min(...times)).toISOString() : null;
