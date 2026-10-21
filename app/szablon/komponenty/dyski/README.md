@@ -14,6 +14,7 @@ Obszar „Dyski”: punkty montowania, największe katalogi, macierze RAID i zdr
 | `README.md` | ten opis | administrator | tak |
 | `dyski.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
 | `dyski.js` | moduł ES komponentu | administrator | tak |
+| `disks-view.js` | widok obszaru „Dyski” (pakiet „obszary”): dyski, macierze, zdrowie, montowania, pomiar katalogów | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.

@@ -18,6 +18,7 @@ z włączaniem, wyłączaniem i uruchomieniem teraz (istniejące akcje zadań).
 | `automatyzacje-ladowanie.js` | ocena kafla i ładowanie widoku (program główny) | administrator | tak |
 | `automatyzacje.js` | widok obszaru (pakiet `obszary`) | administrator | tak |
 | `automatyzacje.css` | arkusz stylów obszaru | administrator | tak |
+| `automatyzacje.js` (etap C3a) | widok na wspólnych klockach (data-table, filter-list, confirm, section, fact-list, Resource); ładowany z pakietu „obszary” | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.

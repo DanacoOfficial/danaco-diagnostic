@@ -15,6 +15,7 @@ Obszar „Agenci i konta modelu” (P5.c, nadzór): podagenci w tle wszystkich k
 | `README.md` | ten opis | administrator | tak |
 | `agenci-modelu.js` | moduł ES widoku (pakiet „obszary”) | administrator | tak |
 | `agenci-modelu-ladowanie.js` | odczyt przy wejściu na obszar, ocena kafla i ładowanie widoku z pakietu (program główny) | administrator | tak |
+| `agenci-modelu.js` (etap C3a) | widok na wspólnych klockach (data-table, filter-list, confirm, section, fact-list, Resource); ładowany z pakietu „obszary” | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.
