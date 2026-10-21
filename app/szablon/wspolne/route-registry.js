@@ -175,6 +175,9 @@ DEFINITIONS.push(
   { id: "profile", pattern: "/profil", title: "Profil", parent: "dashboard", topic: "program", view: "profil", shortcut: "f", menu: { description: "Hasło, e-mail i logowanie.", order: 3 }, key: () => "profil", example: {} },
   { id: "add-server", pattern: "/dodaj-serwer", title: "Dodaj serwer", parent: "dashboard", topic: "program", view: "dodaj-serwer", shortcut: "j",
     menu: { description: "Podłącz kolejny serwer.", order: 4, special: "add-server" }, key: () => "dodaj-serwer", example: {} },
+  { id: "sessions", pattern: "/sesje", title: "Sesje", parent: "dashboard", topic: "agents", view: "sessions", lazyPackage: "sessions", loader: "sessionsView", shortcut: "q", tabField: "karta", defaultTab: "drzewo",
+    queryTabs: true, tabs: [{ id: "drzewo", label: "Drzewo" }, { id: "sesje", label: "Sesje" }, { id: "podagenci", label: "Podagenci" }], menu: { description: "Sesje i podagenci obu serwerów.", order: 1.5 }, example: {} },
+  { id: "session", pattern: "/sesje/:id", title: (p) => p.id, parent: "sessions", topic: "agents", view: "session", lazyPackage: "sessions", loader: "sessionView", leaf: "h1", key: (p) => "session|" + p.id, example: { id: "proces:1:1" } },
   { id: "not-found", pattern: null, title: "Nie ma takiej strony", parent: "dashboard", topic: null, view: "brak", example: null },
 );
 
@@ -199,6 +202,8 @@ const INTRODUCTIONS = {
   "config-place": { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
   "config-place-edit": { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
   printer: { h1: "Drukarka", lead: "Stan, kopie konfiguracji, drukowanie i ustawienia drukarki biurowej.", noConnection: "Drukarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
+  sessions: { h1: "Sesje", lead: "Sesje i podagenci obu serwerów.", noConnection: "Sesje są dostępne po połączeniu z usługą diagnostyki." },
+  session: { h1: "Sesja", lead: "Sesja albo podagent.", noConnection: "Sesja jest dostępna po połączeniu z usługą diagnostyki." },
   visits: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   visit: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
 };

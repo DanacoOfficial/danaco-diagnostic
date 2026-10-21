@@ -17,7 +17,22 @@ class PakietyNaZadanie(unittest.TestCase):
         cls.arkusze = {n: skladanie_interfejsu.arkusz_pakietu(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
 
     def test_sa_dokladnie_piec_pakietow_w_jednym_rejestrze(self) -> None:
-        self.assertEqual(sorted(self.pakiety), ["config", "hooki", "narzedzia", "obszary", "printer"])
+        self.assertEqual(sorted(self.pakiety), ["config", "hooki", "narzedzia", "obszary", "printer", "sessions"])
+
+    def test_strona_sesje_jest_w_pakiecie_a_trasa_i_odnosniki_w_stronie(self) -> None:
+        for fragment in ("function sessionsView(", "function sessionView(", "function sessionsBuild(", "function sessionsEnsure(", "function sessionsBulkActions("):
+            with self.subTest(fragment=fragment):
+                self.assertNotIn(fragment, self.strona)
+                self.assertIn(fragment, self.pakiety["sessions"])
+        self.assertIn('lazyPackage: "sessions", loader: "sessionsView"', self.strona)
+        self.assertIn('lazyPackage: "sessions", loader: "sessionView"', self.strona)
+        self.assertIn("function akcjeHurtoweSesji(", self.strona)
+        self.assertIn("function wierszeSesjiClaude(", self.strona)
+        self.assertIn(".sessions-fakty", self.arkusze["sessions"])
+        self.assertNotIn(".sessions-fakty", self.strona)
+        # Odnośniki z obszarów „Sesje Claude” i „Agenci i konta modelu” do nowej strony zostają w programie głównym.
+        self.assertIn('adres: "#/sesje"', self.strona)
+        self.assertIn('adres: "#/sesje?karta=podagenci"', self.strona)
 
     def test_karta_drukarki_jest_w_pakiecie_a_trasa_i_temat_w_stronie(self) -> None:
         for fragment in ("function printerView(", "function printerApiClient(", "function printerMarkerLevel(", "backupRestore: (id) =>"):

@@ -1,0 +1,22 @@
+@layer aplikacja {
+  .sessions-tresc { display: grid; gap: 32px; min-width: 0; }
+  .sessions-tresc .blok { margin-top: 0; }
+  .sessions-nazwa { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: baseline; min-width: 0; }
+  .sessions-nazwa > :not(.sessions-wciecie) { grid-column: 2; }
+  .sessions-nazwa:not(.sessions-nazwa-podagent) { grid-template-columns: minmax(0, 1fr); }
+  .sessions-nazwa:not(.sessions-nazwa-podagent) > :not(.sessions-wciecie) { grid-column: 1; }
+  .sessions-nazwa .tabela-nazwa-wiersza { display: inline-block; min-height: 24px; line-height: 24px; overflow-wrap: anywhere; }
+  .sessions-wciecie { grid-row: 1; grid-column: 1; color: var(--tekst-2); }
+  .sessions-wiersz-podagent { background: var(--powierzchnia-chlodna); }
+  .sessions-link { display: inline-block; min-height: 24px; line-height: 24px; overflow-wrap: anywhere; color: var(--tekst-silny); text-decoration: underline; text-underline-offset: 3px; }
+  .sessions-fakty { display: grid; grid-template-columns: minmax(9rem, max-content) minmax(0, 1fr); gap: 8px 24px; margin: 0; padding: 16px; border: 1px solid var(--linia); background: var(--powierzchnia-chlodna); max-width: 56rem; }
+  .sessions-fakty > div { display: contents; }
+  .sessions-fakty dt { color: var(--tekst-2); font-size: 0.8125rem; }
+  .sessions-fakty dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; color: var(--tekst-silny); font-weight: 600; }
+  .sessions-fakty dd.mono { font-weight: 400; }
+  .sessions-linki { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }
+  @media (max-width: 560px) {
+    .sessions-fakty { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .sessions-fakty > div { display: grid; gap: 2px; padding-bottom: 8px; }
+  }
+}
