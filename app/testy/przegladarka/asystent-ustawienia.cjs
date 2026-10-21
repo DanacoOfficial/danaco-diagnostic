@@ -32,7 +32,7 @@ async function zamknijOkno(strona, zamknij) {
 async function otworzZMenu(strona) {
   if (!(await strona.locator(PLUS_PASKA).isVisible())) {
     await strona.locator("#przycisk-panelu").click();
-    await strona.locator("#panel-nawigacji a", { hasText: "Ustawienia asystenta" }).click();
+    await strona.locator("#panel-nawigacji a", { hasText: /^Asystent/ }).click();
     await strona.locator(OKNO).waitFor({ state: "visible" });
     return;
   }
@@ -85,7 +85,7 @@ async function scenariuszOknaUstawien(przegladarka) {
   const fokusNaPlus = await strona.waitForFunction(() => document.activeElement && document.activeElement.hasAttribute("data-asystent-plus"), null, { timeout: 2000 }).then(() => true, () => false);
   wynik("ustawienia: Esc zamyka okno, a fokus wraca na przycisk „+” paska", fokusNaPlus);
   await strona.locator("#przycisk-panelu").click();
-  const pozycja = strona.locator("#panel-nawigacji a", { hasText: "Ustawienia asystenta" });
+  const pozycja = strona.locator("#panel-nawigacji a", { hasText: /^Asystent/ });
   await pozycja.waitFor({ state: "visible" });
   const adresPrzed = await strona.evaluate(() => location.hash);
   await pozycja.click();

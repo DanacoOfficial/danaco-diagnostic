@@ -4,7 +4,7 @@
 Menu „Więcej ▾” szkieletu strony: akcje drugorzędne i niszczące w jednym stałym miejscu nagłówka. Akcja niszcząca jest czerwona i zawsze przechodzi przez okno potwierdzenia z ryzykiem (`okno-naprawy`); menu samo niczego nie wykonuje bez wywołania przekazanego przez widok. Klawiatura: Enter i Spacja otwierają, strzałki wybierają, Esc zamyka i oddaje fokus przyciskowi.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/naglowek-strony/naglowek-strony.js`.
+- Moduły importujące: `komponenty/page-header/page-header.js`.
 - Publiczny interfejs (eksporty): `actionMenu`.
 - Punkty styku: klasy z przedrostkiem `action-menu-` należą wyłącznie do tego komponentu; pozycje mają atrybut `data-akcja` (selektory testów).
 

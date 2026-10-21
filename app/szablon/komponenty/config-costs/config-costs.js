@@ -7,7 +7,7 @@ import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
 import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
-import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
+import { kartaSkrotu } from "../page-header/page-header.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { miernik } from "../miernik/miernik.js";
 import { plakietka } from "../plakietka/plakietka.js";

@@ -5,7 +5,7 @@ import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-
 import { zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
-import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
+import { kartaSkrotu } from "../page-header/page-header.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";

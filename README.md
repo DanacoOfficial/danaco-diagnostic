@@ -131,19 +131,22 @@ w `/danaco-server/danaco-projects/danaco-diagnostic`). Dziennik akcji leży osob
    Z każdym pytaniem asystent dostaje opis ekranu: adres widoku, tytuł, tekst widoku, zaznaczenie i otwarte okno (hasła i tokeny
    zasłonięte); skrót stanu serwera z adresu dołącza usługa, strona go nie wysyła. Naprawę asystent może wykonać sam albo zaproponować
    przyciskiem, który otwiera zwykłe okno potwierdzenia.
-10. Nawigacja: górny pasek ma siedem tematów głównych (Pulpit, Serwery, Witryny i ruch, Poczta, Urządzenia, Agenci i Config,
-   Program), każdy jest skrótem do swojej głównej strony; każda strona należy do dokładnie jednego tematu, który ją podświetla i w którym
-   stoi w menu. Najechanie na pasek wysuwa pod nim panel na całą szerokość okna ze wszystkimi stronami programu w kolumnach tematów,
-   z jednozdaniowym opisem każdej pozycji. W kolumnie Serwery wybiera się serwer (domyślnie z bieżącej strony), którego 27 obszarów
-   pokazuje panel w grupach Stan, Usługi, Utrzymanie, Pliki i Bezpieczeństwo. Tematy i strony pochodzą z jednego rejestru tras
+10. Nawigacja: górny pasek ma dziesięć zakładek, każda jednym słowem (Pulpit, Serwery, Utrzymanie, Pliki, Witryny, Statystyka, Biuro,
+   Agenci, Konfiguracja, Ustawienia); każda jest skrótem do swojej głównej strony, a każda strona należy do dokładnie jednej zakładki,
+   która ją podświetla i w której stoi w menu (sekcja „Nawigacja: zakładki, grupy i skróty” niżej). Pasek mieści się w 1366 px bez
+   łamania; poniżej ok. 1220 px przewija się poziomo, a poniżej 1024 px zostaje przycisk panelu. Najechanie na pasek wysuwa pod nim panel
+   na całą szerokość okna ze wszystkimi stronami programu: 5 równych kolumn, Serwery na dwie kolumny z wierszem kafelków wyboru serwera
+   i grupami Sprzęt, System, Łączność i Bezpieczeństwo, pozycje o stałej wysokości (nazwa w jednym wierszu, jednozdaniowy opis do 50
+   znaków zawinięty do dwóch wierszy, bez wielokropka). Wybrany serwer dotyczy też pozycji serwera w zakładkach Utrzymanie, Pliki, Agenci
+   i Konfiguracja (nazwa serwera stoi przy nagłówku zakładki). Zakładki i strony pochodzą z jednego rejestru tras
    (`app/szablon/wspolne/route-registry.js`). Każda strona ma ten sam szkielet: przycisk „Wstecz” (poprzednia strona programu, a po
    wejściu z linku, e-maila albo powiadomienia — strona nadrzędna z rejestru, nie Pulpit), okruszki z rejestru, tytuł, w prawym górnym
    rogu świeżość odczytu („odczyt sprzed 8 s” / „dziś 11:57”, stan: bieżący, ręczny, nieaktualny, brak połączenia) z przyciskiem ⟳
    „Odśwież”, jedno miejsce akcji (akcja główna i menu „Więcej ▾”; akcje niszczące tylko w menu, czerwone) oraz karty w adresie.
    Skróty klawiszowe (nie działają w polach tekstowych): `u` w górę, `Alt+←` wstecz, `r` odśwież, `[` i `]` karty, `g` i cyfra
-   1–7 (tematy) albo litera (strony), `?` pełna lista, `/` i `Ctrl+K` paleta (z listą ostatnio odwiedzonych stron). Panel otwiera się po 150 ms i zamyka po 250 ms od zjechania kursorem, zamyka
-   się też po wyborze pozycji i po Esc. Bez myszy: przycisk z trzema kreskami (na telefonie panel jest listą na cały ekran
-   ze zwijanymi grupami), na szerokim ekranie dotykowym dotknięcie tematu w pasku, z klawiatury strzałka w dół na temacie.
+   1–9, 0 (zakładki) albo litera (najczęstsze strony), `?` pełna lista, `/` i `Ctrl+K` paleta (z listą ostatnio odwiedzonych stron). Panel otwiera się po 150 ms i zamyka po 250 ms od zjechania kursorem, zamyka
+   się też po wyborze pozycji i po Esc. Bez myszy: przycisk z trzema kreskami (na telefonie, 400 px, panel jest listą na cały ekran:
+   zakładki jako akordeon z grupami w środku), na szerokim ekranie dotykowym dotknięcie zakładki w pasku, z klawiatury strzałka w dół na zakładce.
 
 ### Co widać na stronie
 Wygląd strony powtarza stronę firmową danaco-group.pl (paleta, kroje Plus Jakarta Sans, Manrope i DM Sans osadzone w pliku,
@@ -156,19 +159,39 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 | `#/strony/<identyfikator>` | szczegóły pozycji: stan, wykres czasu odpowiedzi, sprawdzenia z zewnątrz i z własnego serwera, przerwy z 30 dni; „Sprawdź teraz” (wynik w bloku „Sprawdzenie na żądanie”), przejścia do Witryn Caddy serwera celu i do odwiedzin domeny |
 | `#/` | pulpit: kafelki serwerów z oceną („Wszystko w porządku”, „Wymaga uwagi”, „Wymaga reakcji”, „Brak łączności”), mini-miernikami i wstęgą ostatniej godziny, lista „Co wymaga uwagi” z radą, ostatnie naprawy |
 | `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 27 kafelków obszarów; akcje: Pliki, a w menu „Więcej ▾” Terminal, Oznacz jako wyłączony, Usuń serwer |
-| `#/serwer/<serwer>/terminal` | terminal w przeglądarce z samouczkiem poleceń (rozdział „Terminal w przeglądarce”); przycisk „Terminal” na stronie serwera i pozycja „Terminal” w panelu stron nagłówka (temat Serwery, w kolumnie wyboru serwera pod „Przeglądem serwera”, dla serwera wybranego w panelu; temat wynika z tego, że terminal jest narzędziem jednego serwera, jak jego obszary, a nie ogólnym narzędziem jak Pomoc i Profil; nie ma jej przy serwerach wyłączonych) |
+| `#/serwer/<serwer>/terminal` | terminal w przeglądarce z samouczkiem poleceń (rozdział „Terminal w przeglądarce”); przycisk „Terminal” na stronie serwera i pozycja „Terminal” w panelu stron nagłówka (zakładka Serwery, grupa Łączność, dla serwera wybranego w panelu; terminal jest narzędziem jednego serwera, jak jego obszary, a nie ogólnym narzędziem jak Pomoc i Profil; nie ma jej przy serwerach wyłączonych) |
 | `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, zadania, kontenery, procesy, maszyny, sieć, sesje, kosz, kopie, `aktualizacje`, `dostep`, `konta`, `zapora`, `dzienniki`, `witryny`, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
 | `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `zadania/<timer>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
-| `#/odwiedziny`, `#/odwiedziny/wizyty`, `#/odwiedziny/wizyty/<serwer>:<numer>`, `#/odwiedziny/google` | statystyki odwiedzin: przegląd („Teraz na stronach” z ostatnich 30 minut, liczby ze zmianą względem poprzedniego okresu, wykres z drugim przebiegiem poprzedniego okresu, zestawienie witryn obok siebie, zestawienia z przyciskiem „Pobierz CSV”), lista wizyt z filtrami, eksportem CSV i karta wizyty (przejścia: wszystkie wizyty z tego adresu IP z 90 dni, odwiedziny witryny, witryna i każda odwiedzona strona w nowej karcie; ścieżka zamaskowana przy zbieraniu zostaje tekstem), wyniki Google; filtry okresu, grupy i witryny są w adresie po `?` (np. `?okres=30&grupa=uslugi`) |
+| `#/odwiedziny`, `#/odwiedziny/wizyty`, `#/odwiedziny/wizyty/<serwer>:<numer>`, `#/odwiedziny/google` | Analityka (dawniej Odwiedziny; zakładka Statystyka): przegląd („Teraz na stronach” z ostatnich 30 minut, liczby ze zmianą względem poprzedniego okresu, wykres z drugim przebiegiem poprzedniego okresu, zestawienie witryn obok siebie, zestawienia z przyciskiem „Pobierz CSV”), lista wizyt z filtrami, eksportem CSV i karta wizyty (przejścia: wszystkie wizyty z tego adresu IP z 90 dni, odwiedziny witryny, witryna i każda odwiedzona strona w nowej karcie; ścieżka zamaskowana przy zbieraniu zostaje tekstem), wyniki Google; filtry okresu, grupy i witryny są w adresie po `?` (np. `?okres=30&grupa=uslugi`) |
 | `#/pomoc`, `#/pomoc/<rozdzial>` | pomoc: czytanie strony, kolory, naprawy i ryzyko, słowniczek, klawiatura |
-| `#/wydania` | Wydania (temat Program): kontrola, podgląd, wydanie z kontrolą pamięci, cofnięcie |
-| `#/zlecenia`, `#/zlecenia?karta=agenci\|decyzje\|nowe` | Centrum zleceń (temat Agenci i Config); bieżąca karta jest w adresie po „?” |
-| `#/koszty`, `#/koszty/konta\|zuzycie\|limity`, `#/konta-modelu` | Koszty i limity oraz Konta modelu (temat Agenci i Config; Konta modelu pod Kosztami) |
-| `#/dostepy` | Dostępy: terminal, asystent i konta automatów (temat Agenci i Config) |
-| `#/drukarka`, `#/drukarka/kopie\|drukowanie\|konfiguracja\|haslo`, `#/drukarka/konfiguracja?strona=<strona ustawień>` | Drukarka (temat Urządzenia); karta w ścieżce, wybrana strona ustawień po „?strona=” |
-| `#/danaco-config`, `#/danaco-config/<karta>`, `#/danaco-config/miejsce/<id>[/edycja]` | Danaco Config: osiem kart (uruchomienia, alarmy, raport, wersje, konfiguracja, zasoby, historia, hooki), strona i edycja miejsca (temat Agenci i Config) |
-| `#/profil`, `#/dodaj-serwer` | Profil i Dodaj serwer (temat Program) |
-| `#/wzorce`, `#/wzorce/<karta>` | Widok przykładowy wspólnych klocków widoków (etap B; karty: zasob, potwierdzenie, formularz, sekcja, fakty, kafelki, karty, tabela, lista, panel); pakiet na żądanie „examples”, bez pozycji w menu |
+| `#/wydania` | Wydania (zakładka Ustawienia): kontrola, podgląd, wydanie z kontrolą pamięci, cofnięcie |
+| `#/zlecenia`, `#/zlecenia?karta=agenci\|decyzje\|nowe` | Centrum zleceń (zakładka Agenci); bieżąca karta jest w adresie po „?” |
+| `#/koszty`, `#/koszty/konta\|zuzycie\|limity`, `#/konta-modelu` | Koszty i limity oraz Konta modelu (zakładka Agenci; Konta modelu pod Kosztami) |
+| `#/dostepy` | Dostępy: terminal, asystent i konta automatów (zakładka Konfiguracja) |
+| `#/drukarka`, `#/drukarka/kopie\|drukowanie\|konfiguracja\|haslo`, `#/drukarka/konfiguracja?strona=<strona ustawień>` | Drukarka (zakładka Biuro); karta w ścieżce, wybrana strona ustawień po „?strona=” |
+| `#/danaco-config`, `#/danaco-config/<karta>`, `#/danaco-config/miejsce/<id>[/edycja]` | Danaco Config: osiem kart (uruchomienia, alarmy, raport, wersje, konfiguracja, zasoby, historia, hooki), strona i edycja miejsca (zakładka Konfiguracja) |
+| `#/profil`, `#/dodaj-serwer` | Profil i Dodaj serwer (zakładka Ustawienia) |
+
+### Nawigacja: zakładki, grupy i skróty
+Adresy `#/…` stron nie zmieniły się przy przebudowie nawigacji (etap A′): zmieniło się tylko przypisanie strony do zakładki i grupy, jej nazwa w menu i opis (do 50 znaków).
+Tabela poniżej to rejestr tras w kolejności menu; litera po „g” to skrót `g`+litera (cyfry 1–9, 0 to zakładki w kolejności paska).
+
+| Zakładka (`g`+cyfra) | Grupy i strony w menu (adres) |
+|---|---|
+| Pulpit (`g 1`) | Pulpit `#/` (`g p`) |
+| Serwery (`g 2`) | wybór serwera (kafelki). **Sprzęt:** Procesor, Pamięć, Dyski (`g d`), Sieć, Ostatnia godzina · **System:** Usługi (`g u`), Procesy (`g r`), Zadania, Kontenery, Maszyny wirtualne, Automatyzacje, Aktualizacje, Danaco Too · **Łączność:** Połączenia, Terminal (`g t`) · **Bezpieczeństwo:** Dostęp, Konta, Zapora, Uwierzytelnienia — adresy `#/serwer/<serwer>/<obszar>` |
+| Utrzymanie (`g 3`) | Alarmy (`g a`), Naprawy (`g n`; jedna pozycja: Centrum napraw z linkiem do historii — adres `…/naprawy` zostaje), Dzienniki, Kopie zapasowe — strony wybranego serwera |
+| Pliki (`g 4`) | Eksplorator (`g l`), Kosz — strony wybranego serwera |
+| Witryny (`g 5`) | Strony `#/strony`, Witryny Caddy (`…/witryny` wybranego serwera) |
+| Statystyka (`g 6`) | Analityka `#/odwiedziny`, Wizyty, Google |
+| Biuro (`g 7`) | Poczta `#/poczta` (`g o`), Drukarka `#/drukarka` (`g b`) |
+| Agenci (`g 8`) | Zlecenia `#/zlecenia` (`g z`), Sesje (Sesje Claude; adres `…/sesje`, strona „Agenci i konta modelu” `…/agenci` zostaje), Koszty, Konta modelu |
+| Konfiguracja (`g 9`) | Danaco Config `#/danaco-config`, Dostępy, Repozytorium konfiguracji (wybranego serwera) |
+| Ustawienia (`g 0`) | Profil (`g f`), Asystent (okno ustawień asystenta), Wydania (`g w`), Dodaj serwer, Pomoc (`g h`) |
+
+Pozostałe strony otwiera paleta `Ctrl+K` albo lista w oknie `?` (z rejestru tras). Strony do zbudowania (nie ma ich jeszcze, więc nie ma pozycji w menu): Tunel SSH, Przeglądarka (`g v`), Historia logowań (Serwery);
+Historia czynności (`g c`), Przywracanie (Utrzymanie); Edytor, Repozytorium plików, Chmura (Pliki); Platformy, Usługi (Witryny); Sprzedaż (Statystyka); Skaner (Biuro); Projekty (`g j`), Repozytoria, Git (`g i`) (Agenci).
+Układ pełnej mapy to `MENU_LAYOUT` w rejestrze (kolumny różnią się najwyżej o 2 pozycje; po dobudowaniu stron przeliczyć).
 
 Parametry widoku po `?` (rozbiór w `parametryAdresu`, budowa w `zParametrami`; nieznane nazwy i niepoprawne wartości są pomijane, a adres z
 parametrem wraca przyciskiem „wstecz”; nowy stan widoku trafia do adresu wyłącznie po „?”, istniejące adresy ścieżkowe są niezmienne;

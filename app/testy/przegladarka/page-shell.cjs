@@ -128,8 +128,9 @@ async function scenariuszSwiezosciIMenu(przegladarka) {
   // Tematy z jedną stroną pokazują ją w nagłówku kolumny; terminal zależy od dostępności, więc nie jest wymagany.
   wynik("menu: panel zawiera wszystkie strony z rejestru tras (" + oczekiwane.length + ")", brakujace.filter((a) => !a.endsWith("/terminal")).length === 0, "brakuje: " + brakujace.join(", "));
   const temat = (adres) => strona.evaluate((a) => { const l = document.querySelector('#panel-nawigacji a[href="' + a + '"]'); const k = l && l.closest("[data-temat]"); return k ? k.getAttribute("data-temat") : null; }, adres);
-  wynik("menu: Wydania w temacie Program, Dostępy w Agenci i Config, Drukarka w Urządzenia, Kosz w Serwery",
-    (await temat("#/wydania")) === "program" && (await temat("#/dostepy")) === "agents" && (await temat("#/drukarka")) === "devices" && (await temat(`#/serwer/${SERWER}/kosz`)) === "serwery");
+  wynik("menu: Wydania w Ustawieniach, Dostępy w Konfiguracji, Drukarka w Biurze, Kosz w Plikach, Alarmy w Utrzymaniu, Usługi w Serwerach",
+    (await temat("#/wydania")) === "settings" && (await temat("#/dostepy")) === "configuration" && (await temat("#/drukarka")) === "office" && (await temat(`#/serwer/${SERWER}/kosz`)) === "files"
+    && (await temat(`#/serwer/${SERWER}/alarmy`)) === "maintenance" && (await temat(`#/serwer/${SERWER}/uslugi`)) === "serwery");
   wynik("menu: pięć dotąd osieroconych obszarów ma pozycje", ["automatyzacje", "polaczenia", "uwierzytelnienia", "danaco-too", "centrum-napraw"].every((o) => wPanelu.includes(`#/serwer/${SERWER}/${o}`)));
   // Widok „Konta modelu” na pustej odpowiedzi serwera próbnego zgłasza własny wyjątek (poza zakresem szkieletu): pomijany w tym sprawdzeniu.
   const wlasne = bledy.filter((b) => !/widokKontModelu/.test(b));
@@ -143,7 +144,7 @@ async function scenariuszKartIAkcji(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/drukarka");
   await zlecenia(strona);
   await strona.locator(".page-tabs").waitFor({ timeout: 10000 });
-  wynik("karty: Drukarka — okruszki Pulpit / Urządzenia / Drukarka (karta nie jest poziomem)", (await okruszki(strona)).join("|").toLowerCase() === "pulpit|urządzenia|drukarka", (await okruszki(strona)).join("|"));
+  wynik("karty: Drukarka — okruszki Pulpit / Biuro / Drukarka (karta nie jest poziomem)", (await okruszki(strona)).join("|").toLowerCase() === "pulpit|biuro|drukarka", (await okruszki(strona)).join("|"));
   await strona.locator('.page-tabs-tab[data-karta="kopie"]').click();
   await naStronie(strona, "#/drukarka/kopie");
   wynik("karty: wybór karty trafia do adresu i oznacza kartę bieżącą", (await strona.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "kopie");
@@ -221,6 +222,117 @@ async function scenariuszTelefonu(przegladarka) {
   await kontekst.close();
 }
 
+/* ---------- Pełna mapa menu i pasek zakładek: siatka 5 równych kolumn, stała wysokość pozycji, opisy bez ucinania, równe kolumny, 400 px, zrzut panelu ---------- */
+const ZAKLADKI_PASKA = ["Pulpit", "Serwery", "Utrzymanie", "Pliki", "Witryny", "Statystyka", "Biuro", "Agenci", "Konfiguracja", "Ustawienia"];
+const zapiszZrzut = (nazwa, bufor) => { if (process.env.DANACO_ZRZUTY) { fs.mkdirSync(process.env.DANACO_ZRZUTY, { recursive: true }); fs.writeFileSync(path.join(process.env.DANACO_ZRZUTY, nazwa + ".png"), bufor); } };
+
+async function otworzMenu(strona) {
+  if (await strona.locator("#panel-nawigacji").isHidden()) await strona.locator("#przycisk-panelu").click();
+  await strona.locator("#panel-nawigacji").waitFor({ state: "visible", timeout: 5000 });
+  await pauza(400);
+}
+
+/* Geometria panelu: kolumny wizualne (Serwery to dwie podkolumny), pozycje, opisy, kafelki serwerów i wystające treści. */
+const geometriaMenu = (strona) => strona.evaluate(() => {
+  const ramka = (el) => { const b = el.getBoundingClientRect(); return { x: Math.round(b.left * 10) / 10, y: Math.round(b.top * 10) / 10, w: Math.round(b.width * 10) / 10, h: Math.round(b.height * 10) / 10 }; };
+  const panel = document.getElementById("panel-nawigacji");
+  const kolumny = [...panel.querySelectorAll(".panel-nawigacji-kolumna")];
+  const wizualne = kolumny.flatMap((k) => (k.classList.contains("panel-nawigacji-kolumna-szeroka") ? [...k.querySelectorAll(".panel-nawigacji-podkolumna")] : [k]));
+  const pozycje = [...panel.querySelectorAll(".panel-nawigacji-link")];
+  return {
+    panel: ramka(panel), przewijaneW: panel.scrollHeight - panel.clientHeight, poziomo: panel.scrollWidth - panel.clientWidth,
+    kolumny: kolumny.map((k) => Object.assign(ramka(k), { szeroka: k.classList.contains("panel-nawigacji-kolumna-szeroka") })),
+    pozycjeNaKolumne: wizualne.map((k) => k.querySelectorAll(".panel-nawigacji-link").length + k.querySelectorAll(":scope > .panel-nawigacji-temat > .panel-nawigacji-temat-tresc > .panel-nawigacji-podpis").length),
+    wysokosciPozycji: [...new Set(pozycje.map((a) => Math.round(a.getBoundingClientRect().height)))],
+    uciete: pozycje.filter((a) => { const o = a.querySelector(".panel-nawigacji-link-opis"); const g = a.querySelector(".panel-nawigacji-link-gora"); return o.scrollHeight > o.clientHeight + 1 || g.scrollWidth > g.clientWidth + 1 || o.getBoundingClientRect().height > 33; }).map((a) => a.textContent),
+    wielokropek: [...panel.querySelectorAll(".panel-nawigacji-link, .panel-nawigacji-link *")].filter((el) => getComputedStyle(el).textOverflow === "ellipsis").length,
+    kafelki: [...panel.querySelectorAll(".panel-nawigacji-serwer")].map((b) => { const n = b.querySelector(".panel-nawigacji-serwer-nazwa"); return { nazwa: n.textContent.trim(), wiersze: Math.round(n.getBoundingClientRect().height / 20), wysokosc: Math.round(b.getBoundingClientRect().height), obciete: n.scrollWidth > n.clientWidth + 1 }; }),
+    naglowki: [...panel.querySelectorAll(".panel-nawigacji-temat-link")].map((a) => a.firstChild.textContent.trim()),
+  };
+});
+
+async function scenariuszPanelMenu(przegladarka) {
+  await ustaw();
+  for (const [szerokosc, wysokosc] of [[1366, 900], [1920, 1080]]) {
+    const { kontekst, strona, bledy } = await otworz(przegladarka, `#/serwer/${SERWER}/uslugi`, { szerokosc, wysokosc });
+    await zlecenia(strona);
+    const pasek = await strona.evaluate(() => {
+      const nav = document.getElementById("nawigacja-glowna");
+      const linki = [...nav.querySelectorAll("a.naglowek-nawigacja-link")];
+      const gora = document.getElementById("gora").getBoundingClientRect();
+      return { etykiety: linki.map((a) => a.firstChild.textContent.trim()), gory: [...new Set(linki.map((a) => Math.round(a.getBoundingClientRect().top)))], przewijanie: nav.scrollWidth - nav.clientWidth,
+        prawyLink: Math.round(Math.max(...linki.map((a) => a.getBoundingClientRect().right))), lewyPrzycisk: Math.round(document.getElementById("przycisk-szukaj").getBoundingClientRect().left), wysokoscGory: Math.round(gora.height),
+        poziomo: document.documentElement.scrollWidth - window.innerWidth };
+    });
+    wynik(`pasek ${szerokosc} px: dziesięć zakładek w jednym wierszu, bez przewijania i bez nakładania na ikony`, pasek.etykiety.join("|") === ZAKLADKI_PASKA.join("|") && pasek.gory.length === 1 && pasek.przewijanie <= 0
+      && pasek.prawyLink < pasek.lewyPrzycisk && pasek.poziomo <= 0, JSON.stringify(pasek));
+    if (process.env.DANACO_ZRZUTY) zapiszZrzut(`pasek-zakladek--${szerokosc}`, await strona.screenshot({ clip: { x: 0, y: 0, width: szerokosc, height: pasek.wysokoscGory + 4 } }));
+    await otworzMenu(strona);
+    const g = await geometriaMenu(strona);
+    const wąska = g.kolumny.filter((k) => !k.szeroka);
+    const szeroka = g.kolumny.find((k) => k.szeroka);
+    wynik(`menu ${szerokosc} px: pięć równych kolumn (cztery wąskie i Serwery na dwie), nagłówki w kolejności paska`, wąska.length === 3 && g.kolumny.length === 4
+      && wąska.every((k) => Math.abs(k.w - wąska[0].w) <= 1) && Math.abs(szeroka.w - (2 * wąska[0].w + 24)) <= 2 && g.naglowki.join("|") === ["Pulpit", "Utrzymanie", "Pliki", "Biuro", "Serwery", "Witryny", "Statystyka", "Konfiguracja", "Agenci", "Ustawienia"].join("|"),
+      JSON.stringify([g.kolumny, g.naglowki]));
+    wynik(`menu ${szerokosc} px: wszystkie pozycje mają tę samą wysokość 64 px (siatka 8 px)`, g.wysokosciPozycji.length === 1 && g.wysokosciPozycji[0] === 64, JSON.stringify(g.wysokosciPozycji));
+    wynik(`menu ${szerokosc} px: opisy zawijane do dwóch wierszy bez ucinania i bez wielokropka, nazwy w jednym wierszu`, g.uciete.length === 0 && g.wielokropek === 0, JSON.stringify([g.uciete, g.wielokropek]));
+    wynik(`menu ${szerokosc} px: różnica wysokości kolumn najwyżej 2 pozycje`, Math.max(...g.pozycjeNaKolumne) - Math.min(...g.pozycjeNaKolumne) <= 2, JSON.stringify(g.pozycjeNaKolumne));
+    wynik(`menu ${szerokosc} px: kafelki serwerów — nazwa w jednym wierszu, nieobcięta, wysokość 40 px`, g.kafelki.length >= 2 && g.kafelki.every((k) => k.wiersze <= 1 && !k.obciete && k.wysokosc === 40), JSON.stringify(g.kafelki));
+    wynik(`menu ${szerokosc} px: bez poziomego przewijania panelu`, g.poziomo <= 0, String(g.poziomo));
+    if (szerokosc === 1920) wynik("menu 1920 px: cała mapa mieści się w oknie bez przewijania panelu", g.przewijaneW <= 0, `przewijanie ${g.przewijaneW} px, wysokość panelu ${g.panel.h}`);
+    // Test zrzutu panelu menu: obraz panelu ma wymiary panelu i niepustą treść (PNG, a nie jednolite tło); z DANACO_ZRZUTY trafia do pliku.
+    const bufor = await strona.locator("#panel-nawigacji").screenshot();
+    const naglowekPng = bufor.subarray(0, 8).toString("hex") === "89504e470d0a1a0a";
+    const szerokoscPng = bufor.readUInt32BE(16);
+    const wysokoscPng = bufor.readUInt32BE(20);
+    wynik(`zrzut panelu menu ${szerokosc} px: PNG o wymiarach panelu i niepustej treści`, naglowekPng && Math.abs(szerokoscPng - g.panel.w) <= 1 && wysokoscPng >= Math.min(g.panel.h, wysokosc) - 2 && bufor.length > 30000, `${szerokoscPng}×${wysokoscPng}, ${bufor.length} B`);
+    zapiszZrzut(`menu-otwarte--${szerokosc}`, await strona.screenshot());
+    zapiszZrzut(`menu-panel--${szerokosc}`, bufor);
+    // Wybór serwera w menu przełącza adresy pozycji serwera we wszystkich zakładkach (Utrzymanie, Pliki, Konfiguracja) i podpis serwera.
+    const nazwy = g.kafelki.map((k) => k.nazwa);
+    await strona.locator(".panel-nawigacji-serwer", { hasText: nazwy[1] }).click();
+    await pauza(300);
+    const poWyborze = await strona.evaluate(() => ({ hrefy: [...document.querySelectorAll("#panel-nawigacji a[href]")].map((a) => a.getAttribute("href")),
+      podpisy: [...document.querySelectorAll("#panel-nawigacji .panel-nawigacji-temat-serwer")].map((s) => s.textContent.trim()) }));
+    wynik(`menu ${szerokosc} px: wybór serwera zmienia adresy Alarmów, Kosza i Repozytorium konfiguracji oraz podpisy zakładek`, poWyborze.hrefy.includes(`#/serwer/${nazwy[1]}/alarmy`)
+      && poWyborze.hrefy.includes(`#/serwer/${nazwy[1]}/kosz`) && poWyborze.hrefy.includes(`#/serwer/${nazwy[1]}/konfiguracja`) && poWyborze.podpisy.length === 5 && poWyborze.podpisy.every((p) => p === nazwy[1]), JSON.stringify(poWyborze.podpisy));
+    wynik(`menu ${szerokosc} px: brak błędów skryptu`, bledy.filter((b) => !/widokKontModelu/.test(b)).length === 0, JSON.stringify(bledy.slice(0, 3)));
+    if (szerokosc === 1366) await dostepnosc(strona, "menu otwarte 1366 px");
+    await kontekst.close();
+  }
+  // Węższe okna: zakładki w jednym wierszu (pasek przewijany), strona bez przewijania w poziomie.
+  for (const szerokosc of [1280, 1100]) {
+    const { kontekst, strona } = await otworz(przegladarka, "#/", { szerokosc, wysokosc: 900 });
+    const m = await strona.evaluate(() => { const linki = [...document.querySelectorAll("#nawigacja-glowna a.naglowek-nawigacja-link")]; return { gory: [...new Set(linki.map((a) => Math.round(a.getBoundingClientRect().top)))].length, ile: linki.length, poziomo: document.documentElement.scrollWidth - window.innerWidth }; });
+    wynik(`pasek ${szerokosc} px: dziesięć zakładek w jednym wierszu, strona bez przewijania w poziomie`, m.gory === 1 && m.ile === 10 && m.poziomo <= 0, JSON.stringify(m));
+    await otworzMenu(strona);
+    const g = await geometriaMenu(strona);
+    wynik(`menu ${szerokosc} px: pozycje 64 px, opisy bez ucinania, bez poziomego przewijania`, g.wysokosciPozycji.join() === "64" && g.uciete.length === 0 && g.poziomo <= 0, JSON.stringify([g.wysokosciPozycji, g.uciete, g.poziomo]));
+    if (szerokosc === 1100) zapiszZrzut("menu-otwarte--1100", await strona.screenshot());
+    await kontekst.close();
+  }
+  // 400 px: zakładki jako lista rozwijana (akordeon), grupy w środku.
+  const { kontekst, strona, bledy } = await otworz(przegladarka, `#/serwer/${SERWER}/uslugi`, { szerokosc: 400, wysokosc: 800 });
+  await strona.locator("#przycisk-panelu").click();
+  await strona.locator("#panel-nawigacji").waitFor({ state: "visible", timeout: 5000 });
+  await pauza(300);
+  const tel = await strona.evaluate(() => { const nazwa = (el) => el.querySelector(".panel-nawigacji-link-gora").firstChild.textContent.trim(); return {
+    przyciski: [...document.querySelectorAll("#panel-nawigacji .panel-nawigacji-temat-przycisk")].map(nazwa),
+    pojedyncze: [...document.querySelectorAll("#panel-nawigacji .panel-nawigacji-temat > a.panel-nawigacji-link")].map(nazwa), kolumny: document.querySelectorAll(".panel-nawigacji-kolumna").length,
+    poziomo: document.documentElement.scrollWidth - window.innerWidth, otwarte: [...document.querySelectorAll("#panel-nawigacji .panel-nawigacji-temat-przycisk[aria-expanded=true]")].map(nazwa) }; });
+  wynik("menu 400 px: dziewięć zakładek jako akordeon, Pulpit zwykłą pozycją, bez kolumn i bez przewijania w poziomie, otwarta zakładka bieżącej strony", tel.przyciski.join("|") === ZAKLADKI_PASKA.slice(1).join("|")
+    && tel.pojedyncze.join("|") === "Pulpit" && tel.kolumny === 0 && tel.poziomo <= 0 && tel.otwarte.join("|") === "Serwery", JSON.stringify(tel));
+  zapiszZrzut("menu-otwarte--400", await strona.screenshot());
+  await strona.locator(".panel-nawigacji-temat-przycisk", { hasText: "Utrzymanie" }).click();
+  await pauza(200);
+  const rozwiniete = await strona.locator('#panel-nawigacji [data-temat="maintenance"] .panel-nawigacji-link').allInnerTexts();
+  wynik("menu 400 px: rozwinięcie zakładki pokazuje jej pozycje z opisami", rozwiniete.length === 4 && rozwiniete.every((t) => t.trim().split("\n").length >= 2), JSON.stringify(rozwiniete));
+  zapiszZrzut("menu-akordeon-utrzymanie--400", await strona.screenshot());
+  await dostepnosc(strona, "menu 400 px: akordeon");
+  wynik("menu 400 px: brak błędów skryptu", bledy.filter((b) => !/widokKontModelu/.test(b)).length === 0, JSON.stringify(bledy.slice(0, 3)));
+  await kontekst.close();
+}
+
 /* ---------- Zrzuty ekranu szkieletu (tylko z DANACO_ZRZUTY): siedem widoków przy 1366 i 400 px, także sam pierwszy ekran telefonu ---------- */
 async function scenariuszZrzutow(przegladarka) {
   if (!process.env.DANACO_ZRZUTY) return;
@@ -271,7 +383,7 @@ async function scenariuszZrzutow(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszWstecz, scenariuszSwiezosciIMenu, scenariuszKartIAkcji, scenariuszTelefonu, scenariuszZrzutow };
+    const wszystkie = { scenariuszWstecz, scenariuszSwiezosciIMenu, scenariuszKartIAkcji, scenariuszTelefonu, scenariuszPanelMenu, scenariuszZrzutow };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));

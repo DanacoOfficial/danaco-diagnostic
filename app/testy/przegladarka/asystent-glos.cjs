@@ -402,7 +402,7 @@ async function scenariuszDiagnozyGlosuZUrzadzeniemProbnym() {
     const { kontekst, strona, bledy } = await otworz(przegladarkaProbna, { przezHttp: true, mikrofonPrzegladarki: true, trasa: "#/serwer/danaco-nexus/uslugi" });
     await kontekst.grantPermissions(["microphone"]);
     await strona.locator("#przycisk-panelu").click();
-    await strona.locator("#panel-nawigacji a", { hasText: "Ustawienia asystenta" }).click();
+    await strona.locator("#panel-nawigacji a", { hasText: /^Asystent/ }).click();
     await strona.locator("#ustawienia-asystenta").waitFor({ state: "visible" });
     await strona.locator('#ustawienia-asystenta [role="tab"][data-zakladka="diagnoza"]').click();
     await strona.locator('#ustawienia-asystenta [data-klucz="ua|diag|katalog"]').waitFor({ timeout: 8000 });

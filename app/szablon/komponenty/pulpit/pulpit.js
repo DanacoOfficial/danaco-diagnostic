@@ -7,7 +7,7 @@ import { progi, stopien } from "../../wspolne/oceny.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { miernik, poziomMiernika } from "../miernik/miernik.js";
 import { wstega } from "../wstega/wstega.js";
-import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
+import { kartaSkrotu } from "../page-header/page-header.js";
 import { blok } from "../blok/blok.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { pustyKomunikat } from "../komunikat/komunikat.js";

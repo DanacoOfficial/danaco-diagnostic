@@ -126,9 +126,9 @@ test("trasy w rejestrze: lista, platforma z kartą w zapytaniu i usługi firmy m
   assert.deepEqual(rozbierz("#/platformy/e-kancelaria"), { widok: "platform", id: "e-kancelaria", klucz: "platform|e-kancelaria" });
   assert.deepEqual(rozbierz("#/uslugi-firmy"), { widok: "company-services", klucz: "company-services" });
   for (const zly of ["#/platformy/Zly", "#/platformy/a/b", "#/platformy/a_b", "#/uslugi-firmy/x"]) assert.equal(rozbierz(zly), null, zly);
-  assert.deepEqual(r.breadcrumbs(rozbierz("#/platformy")).map((o) => o.label), ["Pulpit", "Witryny i ruch", "Platformy"]);
-  assert.deepEqual(r.breadcrumbs(rozbierz("#/platformy/lex"), "Danaco Lex").map((o) => o.label), ["Pulpit", "Witryny i ruch", "Platformy", "Danaco Lex"]);
-  assert.deepEqual(r.breadcrumbs(rozbierz("#/uslugi-firmy")).map((o) => o.label), ["Pulpit", "Witryny i ruch", "Usługi firmy"]);
+  assert.deepEqual(r.breadcrumbs(rozbierz("#/platformy")).map((o) => o.label), ["Pulpit", "Witryny", "Platformy"]);
+  assert.deepEqual(r.breadcrumbs(rozbierz("#/platformy/lex"), "Danaco Lex").map((o) => o.label), ["Pulpit", "Witryny", "Platformy", "Danaco Lex"]);
+  assert.deepEqual(r.breadcrumbs(rozbierz("#/uslugi-firmy")).map((o) => o.label), ["Pulpit", "Witryny", "Usługi firmy"]);
   assert.equal(r.parentAddress(rozbierz("#/platformy/lex")), "#/platformy");
   assert.equal(r.parentAddress(rozbierz("#/platformy")), "#/");
   assert.equal(r.routes.platform.lazyPackage, "platforms");
@@ -137,5 +137,5 @@ test("trasy w rejestrze: lista, platforma z kartą w zapytaniu i usługi firmy m
   assert.equal(r.routes["company-services"].loader, "companyServicesView");
   const menu = r.menuRoutes("witryny").map((x) => x.route.id);
   assert.ok(menu.includes("platforms") && menu.includes("company-services"));
-  assert.deepEqual(r.TOPICS.find((t) => t.id === "witryny").label, "Witryny i ruch");
+  assert.deepEqual(r.TOPICS.find((t) => t.id === "witryny").label, "Witryny");
 });

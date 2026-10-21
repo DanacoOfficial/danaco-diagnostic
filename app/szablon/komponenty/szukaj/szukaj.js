@@ -15,9 +15,8 @@ import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { testujPolaczenia } from "../polaczenia/polaczenia-ladowanie.js";
 import { kluczTokenowGithub } from "../uwierzytelnienia/uwierzytelnienia-ladowanie.js";
 
-/* ---------- Wyszukiwanie i paleta poleceń (skróty „/” i Ctrl+K, lupa w nagłówku), skróty „g …” i okno skrótów („?”) ----------
-   Indeks powstaje w przeglądarce z danych już załadowanych (serwery, obszary, karty Danaco Config, miejsca z raportu, strony stałe); wynik to adres trasy,
-   więc nie ma żadnego nowego zapytania do usługi. Trafia każdy wpis zawierający wszystkie wpisane słowa (bez rozróżniania wielkości liter i polskich znaków). */
+/* Wyszukiwanie i paleta poleceń („/”, Ctrl+K, lupa), skróty „g …” i okno skrótów („?”). Indeks powstaje w przeglądarce z załadowanych danych (serwery, obszary, karty Danaco Config,
+   miejsca, strony stałe z rejestru tras); wynik to adres trasy. Trafia wpis zawierający wszystkie wpisane słowa (bez rozróżniania wielkości liter i polskich znaków). */
 const MAKS_WYNIKOW = 12;
 const SZUKAJ = { wyniki: [], wybrany: 0 };
 
@@ -54,10 +53,10 @@ function polecenia() {
 
 /* Opisy stron w palecie (nazwy z rejestru tras uzupełnione słowami, pod którymi właściciel ich szuka). */
 const PAGE_KEYWORDS = {
-  dashboard: "Stan serwerów", releases: "Przedsionek i produkcja, wydanie z panelu, cofnięcie", costs: "Zużycie kont modelu, limity pracy agentów, alarmy",
+  dashboard: "Stan serwerów", releases: "Staging i produkcja, wydanie z panelu, cofnięcie", costs: "Zużycie kont modelu, limity pracy agentów, alarmy",
   "model-accounts": "Tokeny kont, organizacje, reguły przełączania", access: "Terminal i asystent panelu, konsole, konta techniczne automatów, klucze SSH",
   help: "Jak czytać tę stronę", profile: "Hasło, e-mail i logowanie", sites: "Strony i witryny, cele stron, odwiedziny", "add-server": "Nowy serwer w panelu", orders: "Centrum zleceń, agenci w tle i zespoły",
-  printer: "Drukarka biurowa", mail: "Domeny, konta i skrzynki pocztowe", visits: "Statystyki odwiedzin",
+  printer: "Drukarka biurowa", mail: "Domeny, konta i skrzynki pocztowe", visits: "Odwiedziny, goście, statystyki",
 };
 
 function pageDescription(route, topic) {
@@ -71,7 +70,7 @@ export function indeksSzukania() {
     const topic = TOPICS.find((x) => x.id === route.topic);
     // Strona z kartami: osobny wpis na każdą kartę („Danaco Config: Raport”, „Drukarka: Kopie”); karty Pomocy to rozdziały, więc mają jeden wpis.
     if (route.tabs && route.id !== "help") {
-      for (const tab of route.tabs) wynik.push(wpis((route.id === "visits" ? "Odwiedziny: " : route.title + ": ") + tab.label, pageDescription(route, topic), routeAddress(route.id, {}, tab.id)));
+      for (const tab of route.tabs) wynik.push(wpis(route.title + ": " + tab.label, pageDescription(route, topic), routeAddress(route.id, {}, tab.id)));
       if (route.id !== "config") wynik.push(wpis(route.title, pageDescription(route, topic), routeAddress(route.id)));
     } else {
       wynik.push(wpis(route.id === "sites" ? "Strony i witryny" : route.title, pageDescription(route, topic), routeAddress(route.id)));
@@ -80,7 +79,7 @@ export function indeksSzukania() {
   for (const serwer of kolejnoscSerwerow()) {
     wynik.push(wpis("Serwer " + serwer, "Strona serwera: stan, alarmy i obszary", adresSerwera(serwer)));
     for (const route of ROUTE_LIST) {
-      if (!route.menu || route.menu.scope !== "server") continue;
+      if (!route.menuInto && (!route.menu || route.menu.scope !== "server")) continue;
       wynik.push(wpis(route.title + " — " + serwer, (route.areaId ? "Obszar serwera " : "Serwer ") + serwer, routeAddress(route.id, { server: serwer })));
     }
   }
@@ -169,8 +168,7 @@ function zbudujOkno() {
     h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => o.close() }, "Zamknij"));
 }
 
-/* Skróty: „/” i Ctrl+K (Cmd+K) — paleta, „?” — okno skrótów, „g” i litera albo cyfra — przejście do tematu albo strony najwyższego poziomu (w obszarach: bieżący serwer).
-   Lista pochodzi z rejestru tras. */
+/* Skróty: „/” i Ctrl+K — paleta, „?” — okno skrótów, „g” i litera albo cyfra (1–9, 0: zakładki) — przejście do zakładki albo strony (w obszarach: bieżący serwer); lista z rejestru tras. */
 const SKROTY_G = {};
 for (const shortcut of gotoShortcuts()) {
   SKROTY_G[shortcut.key] = [shortcut.label, (serwer) => {

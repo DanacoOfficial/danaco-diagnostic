@@ -84,7 +84,7 @@ nie regułą na cudzej klasie.
 | `miernik/` | Miernik poziomu z progami: pasek wypełnienia w kolorze stanu. | administrator | tak |
 | `naglowek/` | Nagłówek aplikacji: logo, nawigacja główna, przyciski, stan połączenia i przewijanie. | administrator | tak |
 | `szukaj/` | Wyszukiwanie po wszystkim: lupa w nagłówku i skrót „/”, indeks z danych już załadowanych, wynik to adres trasy. | administrator | tak |
-| `naglowek-strony/` | Szkielet strony: pasek „Wstecz” i okruszki (z rejestru tras), pasmo z tytułem, świeżością i ⟳, akcją główną i menu „Więcej ▾”, karty i karta „w skrócie”. | administrator | tak |
+| `page-header/` | Szkielet strony: pasek „Wstecz” i okruszki (z rejestru tras), pasmo z tytułem, świeżością i ⟳, akcją główną i menu „Więcej ▾”, karty i karta „w skrócie”. | administrator | tak |
 | `freshness/` | Świeżość odczytu („odczyt sprzed 8 s”, stan kropki) i przycisk ⟳ „Odśwież” w prawym górnym rogu strony. | administrator | tak |
 | `action-menu/` | Menu „Więcej ▾” szkieletu strony: akcje drugorzędne i niszczące (czerwone, przez okno potwierdzenia). | administrator | tak |
 | `page-tabs/` | Karty strony jednego typu (klocek „tabs”): podkreślenie, karta w adresie (`?karta=`, `queryTabs` dla kart wewnątrz strony), przewijanie poziome na telefonie. | administrator | tak |

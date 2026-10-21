@@ -4,7 +4,7 @@
 Świeżość odczytu i odświeżanie w stałym miejscu każdej strony (prawy górny róg szkieletu): kropka stanu (bieżący odczyt, odczyt ręczny, nieaktualny odczyt, brak połączenia), format „odczyt sprzed 8 s” albo „dziś 11:57” i przycisk ⟳ z etykietą „Odśwież”. Stany i format liczy `wspolne/freshness-model.js`, etykiety daje `wspolne/labels.js`.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/naglowek-strony/naglowek-strony.js`.
+- Moduły importujące: `komponenty/page-header/page-header.js`.
 - Publiczny interfejs (eksporty): `freshnessIndicator`, `sharedStateFreshness`.
 - Punkty styku: klasy z przedrostkiem `freshness-` należą wyłącznie do tego komponentu; przycisk ma atrybut `data-akcja="refresh"`, a wskaźnik `data-stan-odczytu` (selektory testów).
 

@@ -58,7 +58,7 @@ const otworzUstawieniaAsystenta = async (strona) => {
     await strona.locator("#asystent-pasek [data-asystent-menu] button", { hasText: "Ustawienia asystenta" }).click();
   } else {
     await otworzPanelNawigacji(strona);
-    await strona.locator("#panel-nawigacji a", { hasText: "Ustawienia asystenta" }).click();
+    await strona.locator("#panel-nawigacji a", { hasText: /^Asystent/ }).click();
   }
   await strona.locator("#ustawienia-asystenta").waitFor({ state: "visible", timeout: 8000 });
   await strona.waitForFunction(() => !document.querySelector("#ustawienia-asystenta .ladowanie-kolko"), null, { timeout: 8000 });

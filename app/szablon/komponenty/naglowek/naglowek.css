@@ -7,20 +7,22 @@
   }
   .naglowek.naglowek-przewiniety { box-shadow: var(--cien-naglowka); }
   /* Wcięcie i odstęp liczą się od szerokości nagłówka (cqi), a nie okna: panel asystenta zawęża stronę, a okno nadal rośnie. */
-  .naglowek-wnetrze { display: flex; align-items: center; gap: clamp(8px, 1.6cqi, 28px); padding-inline: clamp(16px, 4cqi, 72px); min-height: var(--wysokosc-gory); }
+  .naglowek-wnetrze { display: flex; align-items: center; gap: clamp(8px, 1.4cqi, 20px); padding-inline: clamp(16px, 4cqi, 72px); min-height: var(--wysokosc-gory); }
   .naglowek-logo { display: flex; align-items: center; flex: none; }
   .naglowek-logo img { height: 32px; width: auto; }
-  /* Pasek zawiera tylko tematy główne; najechanie na cały nagłówek wysuwa panel-nawigacji ze wszystkimi stronami. */
-  .naglowek-nawigacja { display: flex; align-self: stretch; flex: none; }
-  .naglowek-nawigacja ul { display: flex; align-items: stretch; gap: clamp(4px, 1vw, 18px); }
+  /* Pasek zawiera tylko zakładki główne (10, jedno słowo każda); najechanie na cały nagłówek wysuwa panel-nawigacji ze wszystkimi stronami.
+     Gdy zakładki się nie mieszczą (węższy nagłówek), pasek przewija się poziomo bez paska przewijania; pełna mapa jest zawsze pod przyciskiem panelu. */
+  .naglowek-nawigacja { display: flex; align-self: stretch; flex: 0 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .naglowek-nawigacja::-webkit-scrollbar { display: none; }
+  .naglowek-nawigacja ul { display: flex; align-items: stretch; gap: clamp(2px, 0.45cqi, 6px); }
   .naglowek-nawigacja li { display: flex; }
   .naglowek-nawigacja-link {
-    position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0 4px;
-    font: 600 0.75rem/1.2 var(--kroj-etykiety); letter-spacing: 0.07em; text-transform: uppercase; color: var(--tekst); text-decoration: none; white-space: nowrap;
+    position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 0 4px;
+    font: 600 0.6875rem/1.2 var(--kroj-etykiety); letter-spacing: 0.05em; text-transform: uppercase; color: var(--tekst); text-decoration: none; white-space: nowrap;
   }
   .naglowek-nawigacja-link:hover, .naglowek-nawigacja-link[aria-current="page"] { color: var(--tekst-silny); }
   .naglowek-nawigacja-link::after {
-    content: ""; position: absolute; left: 4px; right: 4px; bottom: -1px; height: 2px; background: var(--zloto-linia);
+    content: ""; position: absolute; left: 4px; right: 4px; bottom: 0; height: 2px; background: var(--zloto-linia);
     transform: scaleX(0); transform-origin: left; transition: transform var(--czas-zwykly) var(--ruch-standard);
   }
   .naglowek-nawigacja-link:hover::after, .naglowek-nawigacja-link[aria-current="page"]::after { transform: scaleX(1); }
@@ -36,17 +38,14 @@
     .naglowek-prawa { gap: 4px; }
     .naglowek-prawa .naglowek-przycisk-ikona { width: 38px; height: 38px; }
   }
-  /* Progi nagłówka liczą się od jego szerokości, a nie od okna: panel asystenta zawęża stronę o swoją szerokość. Od 1280 px pełny pasek,
-     od 1024 do 1279 px wariant kompaktowy, poniżej 1024 px tylko przycisk panelu; stan połączenia jest samym znaczkiem do 1399 px
-     (długie „Dane nieaktualne” nie mieści się obok siedmiu tematów). */
-  .naglowek-temat-krotki { display: none; }
-  @container gora (min-width: 1024px) and (max-width: 1279px) {
+  /* Progi nagłówka liczą się od jego szerokości, a nie od okna: panel asystenta zawęża stronę o swoją szerokość. Od 1330 px pełny pasek z dziesięcioma zakładkami,
+     od 1024 do 1329 px wariant kompaktowy (poniżej ok. 1220 px przewijany), poniżej 1024 px tylko przycisk panelu; stan połączenia jest samym znaczkiem do 1449 px
+     (tekst „Na żywo” nie mieści się obok dziesięciu zakładek w węższym nagłówku). */
+  @container gora (min-width: 1024px) and (max-width: 1329px) {
     .naglowek-wnetrze { gap: 12px; }
-    .naglowek-nawigacja ul { gap: 12px; }
+    .naglowek-nawigacja ul { gap: 8px; }
     .naglowek-nawigacja-link { padding: 0 2px; font: 600 0.8125rem/1.2 var(--kroj-tresci); letter-spacing: 0; text-transform: none; }
     .naglowek-nawigacja-link::after { left: 2px; right: 2px; }
-    .naglowek-temat-pelny { display: none; }
-    .naglowek-temat-krotki { display: inline; }
     .naglowek-prawa { gap: 4px; }
   }
   @container gora (max-width: 1023px) {

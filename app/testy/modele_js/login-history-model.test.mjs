@@ -203,7 +203,7 @@ test("komunikaty o źródłach: niedostępne źródło to uwaga, ostrzeżenia z 
 test("trasa Historii logowań w rejestrze: adres, temat, grupa, pakiet na żądanie i okruszki", () => {
   const trasa = rejestr.routes["login-history"];
   assert.equal(trasa.pattern, "/serwer/:server/logowania");
-  assert.deepEqual([trasa.topic, trasa.group, trasa.parent, trasa.view], ["serwery", "bezpieczenstwo", "server", "logowania"]);
+  assert.deepEqual([trasa.topic, trasa.group, trasa.parent, trasa.view], ["serwery", "security", "server", "logowania"]);
   assert.deepEqual([trasa.lazyPackage, trasa.loader], ["login-history", "loginHistoryView"]);
   assert.ok(trasa.menu.description.length <= 50);
   assert.equal(rejestr.routeAddress("login-history", { server: "danaco-nexus" }), "#/serwer/danaco-nexus/logowania");
@@ -213,5 +213,5 @@ test("trasa Historii logowań w rejestrze: adres, temat, grupa, pakiet na żąda
   const stan = rejestr.routeStateFromMatch(dopasowanie);
   assert.deepEqual(rejestr.breadcrumbs(stan, null, "danaco-server").map((o) => o.label), ["Pulpit", "Serwery", "danaco-server", "Historia logowań"]);
   assert.equal(rejestr.parentAddress(stan), "#/serwer/danaco-server");
-  assert.ok(rejestr.menuRoutes("serwery", "bezpieczenstwo").some((p) => p.route.id === "login-history" && p.label === "Historia logowań"));
+  assert.ok(rejestr.menuRoutes("serwery", "security").some((p) => p.route.id === "login-history" && p.label === "Historia logowań"));
 });

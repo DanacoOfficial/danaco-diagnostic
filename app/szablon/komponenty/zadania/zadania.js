@@ -19,7 +19,7 @@ import { elementSciezki } from "../element-sciezki/element-sciezki.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { tabelaStopniowa } from "../lista-stopniowa/lista-stopniowa.js";
 import { filtrListy, filtry, pasujeDoTekstu, pustyPoFiltrze, zmienFiltr } from "../filtry/filtry.js";
-import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
+import { kartaSkrotu } from "../page-header/page-header.js";
 import { blok } from "../blok/blok.js";
 import { komunikat, niedostepna, pustyKomunikat } from "../komunikat/komunikat.js";
 import { przyciskAkcji } from "../przycisk/przycisk.js";

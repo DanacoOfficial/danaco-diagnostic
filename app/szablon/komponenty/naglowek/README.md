@@ -2,6 +2,7 @@
 
 ## Cel
 Nagłówek aplikacji: logo, nawigacja główna, przyciski, stan połączenia i przewijanie.
+Pasek zakładek ma dziesięć pozycji po jednym słowie (z rejestru tras): od 1330 px pełny wariant (wersaliki), od 1024 do 1329 px wariant kompaktowy, poniżej ok. 1220 px pasek przewija się poziomo, poniżej 1024 px zostaje przycisk panelu. Tekst stanu połączenia pokazuje się od 1450 px, opis „dane z …” nie jest pokazywany w nagłówku (miejsce zajmują zakładki). `modelNawigacji` buduje model menu (zakładki, grupy, wybór serwera, pozycja „Asystent” jako okno).
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/panel-nawigacji/panel-nawigacji.js`, `wspolne/rysowanie-widoku.js`, `wspolne/uruchomienie.js`.

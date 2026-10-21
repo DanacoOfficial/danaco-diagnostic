@@ -22,9 +22,9 @@ otwiera się z dysku i działa bez serwera, a polityka treści zna skróty SHA-2
 - Nowy panel: katalog `komponenty/<nazwa>/` z plikami i `README.md`, wpis `<link>` (po komponentach, które rozszerza), kontener `data-komponent` albo
   wpis `<script type="module">`. Kontenerem nie może być element bez znacznika zamykającego (`<input>`): pole owija się w `<div data-komponent>`.
 - Moduły wspólne dla wielu komponentów leżą w `wspolne/`; ostatnim wpisem montującym jest `wspolne/uruchomienie.js`.
-- Nawigacja i szkielet strony: jedno źródło tras to `wspolne/route-registry.js` (nowa strona = wpis w rejestrze: adres, tytuł, rodzic, temat, karty, skrót); z niego powstają menu, okruszki,
-  „Wstecz”, paleta i okno skrótów. Każdy widok składa `zlozWidok` w jednym szkielecie (Wstecz, okruszki, świeżość ze ⟳, akcja główna i „Więcej ▾”, karty w adresie). Klocki szkieletu (`freshness`,
-  `action-menu`, `page-tabs`, `naglowek-strony`) muszą być w programie głównym, nie w pakietach na żądanie (arkusze pakietów idą z pakietem). Stan widoku trafia do adresu tylko po „?”; adresy istniejące są niezmienne.
+- Nawigacja i szkielet strony: jedno źródło tras to `wspolne/route-registry.js` (nowa strona = wpis w rejestrze: adres, tytuł, rodzic, zakładka, grupa, karty, opis do 50 znaków; skrót literowy tylko dla najczęstszych stron); z niego powstają pasek
+  dziesięciu zakładek (`komponenty/naglowek`), pełna mapa menu w 5 równych kolumnach (`komponenty/panel-nawigacji`, układ `MENU_LAYOUT`), okruszki, „Wstecz”, paleta i okno skrótów. Każdy widok składa `zlozWidok` w jednym szkielecie (Wstecz, okruszki, świeżość ze ⟳, akcja główna i „Więcej ▾”, karty w adresie). Klocki szkieletu (`freshness`,
+  `action-menu`, `page-tabs`, `page-header`) muszą być w programie głównym, nie w pakietach na żądanie (arkusze pakietów idą z pakietem). Stan widoku trafia do adresu tylko po „?”; adresy istniejące są niezmienne.
   Progi responsywne: tokeny `--prog-telefon/-maly/-tablet/-komputer/-szeroki` (400/600/820/1200/1560 px).
 - Wspólne klocki widoków (etap B: `resource-state`, `confirm`, `form`, `form-actions`, `section`, `fact-list`, `tile-group`, `data-table`, `filter-list`, `detail-panel`, karty `page-tabs`) są w programie głównym; ich opis i interfejs: `wspolne/README.md`
   (rozdział „Klocki widoków”), przykłady użycia: widok `#/wzorce` (komponent `view-examples`, pakiet „examples”). Widoki dostępne tylko z połączeniem (Poczta, Repozytorium konfiguracji, Zapora, Konta, Agenci) idą w pakietach na żądanie — nowy klocek trafia do programu głównego, nie do pakietu.
