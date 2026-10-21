@@ -290,7 +290,7 @@ function ulubioneTabela(przeglad) {
       })));
 }
 
-function akcjeSzkieletu(przeglad) {
+function sharedFilesShellActions(przeglad) {
   const wysylanie = przeglad ? przeglad.katalogi.filter((k) => stanKataloguWspolnego(k).rodzaj === "ok").map((k) => ({ id: "upload-" + k.id, label: "Wyślij do: " + k.nazwa, onclick: () => wybierzPlikDoWyslania(k) })) : [];
   return {
     main: przeglad && przeglad.katalogi.length ? { id: "shared-focus-search", label: LABELS.search, ikona: "lupa", onclick: () => { const pole = document.getElementById("shared-files-search-tekst"); if (pole) { pole.scrollIntoView({ block: "center" }); pole.focus(); } } } : null,
@@ -320,7 +320,7 @@ export function sharedFilesView(t) {
   const wysyla = PW.wysylanie ? h("div", { klasa: "eksplorator-wysylanie", rola: "status", klucz: "shared-wysylanie", "data-shared": "upload-progress" },
     h("span", null, "Wysyłanie " + PW.wysylanie.nazwa + " · " + PW.wysylanie.procent + "%"), h("progress", { max: "100", value: String(PW.wysylanie.procent), "aria-label": "Postęp wysyłania pliku " + PW.wysylanie.nazwa })) : null;
   return Object.assign(baza, {
-    actions: akcjeSzkieletu(przeglad),
+    actions: sharedFilesShellActions(przeglad),
     tresc: [h("div", { klasa: "shared-files", klucz: "shared-files", "data-shared": "page" },
       komunikatStrony, wysyla, wejscieWysylania(),
       section({ key: "shared-katalogi", title: "Katalogi", subtitle: "Limit wysyłanego pliku: " + bajty(przeglad.limit_wysylania_b) + ". Wysyłanie nie nadpisuje istniejących plików." },

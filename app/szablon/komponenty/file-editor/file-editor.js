@@ -616,7 +616,7 @@ function zasobPliku(ed, t, klucz) {
   return resource;
 }
 
-function akcjeSzkieletu(t, ed, tryb, karty, katalog, nazwa, zapisuje, rodzaj) {
+function fileEditorShellActions(t, ed, tryb, karty, katalog, nazwa, zapisuje, rodzaj) {
   const wiecej = [];
   const main = tryb.tylko
     ? (ed.dane.kopia ? { id: "restore-file", label: "Przywróć", onclick: () => otworzPrzywracanie(t.serwer, t.sciezka, ed.dane.kopia), opis: "Przywraca ten wpis z kopii na serwer; przed zmianą pokaże dokąd trafi." } : null)
@@ -698,7 +698,7 @@ export function fileEditorView(t) {
   const chroniony = !!(ed.stanPliku && ed.stanPliku.ochrona);
   const zapisuje = !!(ed.zapisywanie || (EP.zapis && !EP.zapis.p));
   return Object.assign(baza, {
-    tabs: opisKart(t, karty), actions: akcjeSzkieletu(t, ed, tryb, karty, katalog, nazwa, zapisuje, rodzaj),
+    tabs: opisKart(t, karty), actions: fileEditorShellActions(t, ed, tryb, karty, katalog, nazwa, zapisuje, rodzaj),
     tresc: [h("div", { klasa: "edycja-pliku", klucz: "edycja|" + klucz, "data-files-editor": "page" },
       h("p", { klasa: "przyciszone file-editor-stan-pliku", klucz: "stan-pliku-wiersz", "data-files-editor": "status" }, ed.dane.nowy ? "Nowy plik" : bajty(ed.dane.rozmiar), ed.zmienione ? [" · ", h("span", { klasa: "edytor-niezapisane" }, "niezapisane zmiany")] : null,
         tryb.tylko ? [" · ", plakietkaEdytora("Tylko do odczytu", "file-editor-badge-readonly", tryb.opis)] : null,
