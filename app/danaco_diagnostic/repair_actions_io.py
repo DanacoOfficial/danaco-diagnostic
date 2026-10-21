@@ -305,7 +305,8 @@ def execute_throttle(k: Kontekst, settings: Ustawienia, action: str, target: dic
                             "nazwa": process.nazwa}
     if plan["mechanizm"] == "ionice":
         previous_class, previous_priority = read_ionice(k, process.pid)
-        data.update(poprzednia_klasa=previous_class, poprzedni_priorytet=previous_priority)
+        # Klasy „none” i „idle” nie mają priorytetu (ionice zgłasza o nim ostrzeżenie), więc zapisujemy go tylko dla realtime i best-effort.
+        data.update(poprzednia_klasa=previous_class, poprzedni_priorytet=previous_priority if previous_class in ("realtime", "best-effort") else None)
         code, text = run_as_root(k, ["ionice", "-c", "3", "-p", str(process.pid)], COMMAND_LIMIT_S)
         if code != 0:
             raise execution_error(f"ionice nie zmienił klasy procesu {process.pid}: {ostatni_wiersz(text)}")

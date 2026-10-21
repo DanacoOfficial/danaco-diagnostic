@@ -55,12 +55,16 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, { odpowiedz, scenariusz, li
     const token = "rep-" + (++numer);
     tokeny[token] = cialo;
     licznik.naprawyPrzygotowania = (licznik.naprawyPrzygotowania || []).concat([cialo]);
+    licznik.przygotuj += 1;
+    licznik.ostatniePrzygotowanie = cialo;
     odpowiedz(zadanie, wynik, 200, opis(cialo, token));
     return true;
   }
   if (adres === "/api/akcje/wykonaj" && cialo && tokeny[cialo.token]) {
     const przygotowane = tokeny[cialo.token];
     licznik.naprawyWykonania = (licznik.naprawyWykonania || []).concat([{ akcja: przygotowane.akcja, haslo: Boolean(cialo.haslo) }]);
+    licznik.wykonaj += 1;
+    licznik.ostatnieWykonanie = { haslo: Boolean(cialo.haslo), autoryzacja: zadanie.headers.authorization || null };
     const brak = scenariusz.naprawy_skutek === "brak";
     odpowiedz(zadanie, wynik, 200, {
       ok: true, komunikat: brak ? "Naprawa wykonana, ale nie przyniosła skutku." : "Naprawa wykonana.", skutek: brak ? "brak" : "ok",

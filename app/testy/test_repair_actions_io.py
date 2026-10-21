@@ -274,6 +274,14 @@ class TestRestore(IoCase):
         self.assertEqual(self.ionice_state[300], ("best-effort", 4))
         self.assertEqual(self.changes[-1], ["ionice", "-c", "2", "-n", "4", "-p", "300"])
 
+    def test_ionice_class_none_is_restored_without_priority(self) -> None:
+        self.set_scheduler("[bfq] none\n")
+        self.ionice_state[300] = ("none", 0)
+        run_id = io_actions.execute_throttle(self.context(), self.u, io_actions.THROTTLE, self.target)["szczegoly"]["przebieg"]
+        self.assertIsNone(RunStore(self.u).get(run_id)["dane"]["poprzedni_priorytet"])
+        result = io_actions.execute_restore(self.context(), self.u, io_actions.RESTORE, {"przebieg": run_id})
+        self.assertEqual((result["skutek"], self.changes[-1]), ("ok", ["ionice", "-c", "0", "-p", "300"]))
+
     def test_ionice_restore_refuses_when_process_is_gone(self) -> None:
         self.set_scheduler("[bfq] none\n")
         run_id = io_actions.execute_throttle(self.context(), self.u, io_actions.THROTTLE, self.target)["szczegoly"]["przebieg"]
