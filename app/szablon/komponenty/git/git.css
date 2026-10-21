@@ -29,7 +29,7 @@
 
   /* historia i wykres gałęzi */
   .git-historia { display: grid; margin: 0; padding: 0; list-style: none; }
-  .git-historia-wiersz { display: flex; align-items: center; gap: 10px; min-height: 30px; border-bottom: 1px solid var(--linia); }
+  .git-historia-wiersz { display: flex; align-items: center; gap: 10px; min-height: 56px; border-bottom: 1px solid var(--linia); }
   .git-historia-wiersz:last-child { border-bottom: 0; }
   .git-historia-wybrany { background: var(--info-tlo); }
   .git-wykres { flex: 0 0 auto; display: block; }

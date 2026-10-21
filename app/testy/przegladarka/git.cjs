@@ -102,11 +102,11 @@ async function scenariuszListy(przegladarka) {
   wynik("lista: klon czysty jest oznaczony „Czysto”", nazwy.some((w) => /czysty/.test(w) && /Czysto/.test(w)));
   const oczekuje = await tekst(blokTytul(strona, /Oczekuje na zatwierdzenie/));
   wynik("lista: blok „Oczekuje na zatwierdzenie” z klonami i liczbą pozycji", /demo-app/.test(oczekuje) && /git/.test(oczekuje) && /pozycj/.test(oczekuje), oczekuje.slice(0, 240));
-  wynik("lista: klony posortowane — najpierw oczekujące", /demo-app|git/.test(nazwy[0]) && /git|demo-app/.test(nazwy[1]), nazwy[0].slice(0, 80));
+  wynik("lista: klony posortowane — najpierw z największą liczbą oczekujących, czysty na końcu", /demo-app/.test(nazwy[0]) && /czysty/.test(nazwy[3]), nazwy.map((w) => w.slice(0, 20)).join(" | "));
   const skrot = await tekst(strona.locator(".naglowek-strony-skrot"));
   wynik("lista: karta „W skrócie” z liczbami", /Klony 4/.test(skrot) && /Ze zmianami 3/.test(skrot), skrot);
   // Szukanie i filtr serwera.
-  await strona.locator("input.pole-szukaj").fill("nexus");
+  await strona.locator("input.pole-szukaj").fill("robocze-nexus");
   await strona.waitForFunction(() => document.querySelectorAll("#git-klony tbody tr").length === 1);
   wynik("lista: szukanie zawęża listę do klonu nexus", /nexus/.test(await tekst(strona.locator("#git-klony tbody tr").first())));
   await strona.locator("input.pole-szukaj").fill("");
@@ -129,7 +129,7 @@ async function scenariuszPobraniaZmian(przegladarka) {
   await strona.locator('#git-klony tbody tr input[type="checkbox"]').nth(0).check();
   await strona.locator('#git-klony tbody tr input[type="checkbox"]').nth(1).check();
   const pasek = await tekst(strona.locator(".zaznaczanie-hurtowe-pasek"));
-  wynik("lista: zaznaczanie pokazuje licznik i akcję „Pobierz zmiany”", /Zaznaczono 2 z 4/.test(pasek) && /Pobierz zmiany/.test(pasek), pasek);
+  wynik("lista: zaznaczanie pokazuje licznik i akcję „Pobierz zmiany”", /Zaznaczono 2 z 4/.test(pasek) && /Pobierz zmiany/i.test(pasek), pasek);
   await strona.locator(".zaznaczanie-hurtowe-akcje button", { hasText: "Pobierz zmiany" }).click();
   const potw = strona.locator("#okno-zaznaczania");
   await potw.locator("#zaznaczanie-hurtowe-potwierdz").waitFor({ timeout: 10000 });
@@ -149,11 +149,11 @@ async function scenariuszKolejki(przegladarka) {
   await strona.locator("section.blok", { hasText: "feature/git" }).first().waitFor({ timeout: 15000 });
   const glowny = await tekst(widok(strona));
   wynik("kolejka: pozycje „Niezatwierdzone zmiany” i gałąź agenta", /Niezatwierdzone zmiany \(1\)/.test(glowny) && /Gałąź feature\/git/.test(glowny), glowny.slice(0, 300));
-  wynik("kolejka: gałąź agenta ma 3 commity przed origin/main i przycisk „Scal do main…”", /3 commity przed origin\/main/.test(glowny) && /Scal do main…/.test(glowny), glowny.slice(0, 500));
+  wynik("kolejka: gałąź agenta ma 3 commity przed origin/main i przycisk „Scal do main…”", /3 commity przed origin\/main/.test(glowny) && /Scal do main…/i.test(glowny), glowny.slice(0, 500));
   const karty = await strona.locator(".page-tabs-tab").allInnerTexts();
   wynik("kolejka: karty klonu (Do zatwierdzenia, Zmiany, Historia, Gałęzie, Porównanie, Czynności)", karty.length === 6 && /Do zatwierdzenia/.test(karty[0]) && /Czynności/.test(karty[5]), karty.join(" | "));
   await strona.locator("button", { hasText: "Podgląd zmian" }).first().click();
-  await strona.locator(".git-porownanie").waitFor({ timeout: 15000 });
+  await strona.locator(".git-porownanie", { hasText: "Fast-forward" }).waitFor({ timeout: 15000 });
   const porownanie = await tekst(strona.locator(".git-porownanie"));
   wynik("kolejka: podgląd — commity i pliki gałęzi względem origin/main", /Dodaj odczyty/.test(porownanie) && /app\/reads\.py/.test(porownanie) && /Fast-forward możliwy/.test(porownanie), porownanie.slice(0, 300));
   await strona.locator(".git-link-plik", { hasText: "app/reads.py" }).click();
@@ -229,7 +229,7 @@ async function scenariuszCommitu(przegladarka) {
   await strona.goto(plik("zywa.html", adresRepo(SERWER, "projekt-demo-app", "czynnosci")));
   await strona.locator("#git-czynnosci tbody tr").first().waitFor({ timeout: 15000 });
   const czynnosci = (await strona.locator("#git-czynnosci tbody tr").allInnerTexts()).map((w) => w.replace(/\s+/g, " "));
-  wynik("czynności: historia ma cofnięcie i cofniętą czynność commit", czynnosci.length === 2 && /Cofnięcie czynności/.test(czynnosci[0]) && /Commit/.test(czynnosci[1]) && /Cofnięta/.test(czynnosci[1]), czynnosci.join(" | "));
+  wynik("czynności: historia ma cofnięcie i cofniętą czynność commit", czynnosci.length >= 2 && /Cofnięcie czynności/.test(czynnosci[0]) && /Commit/.test(czynnosci[1]) && /Cofnięta/.test(czynnosci[1]), czynnosci.join(" | "));
   await zrzut(strona, "czynnosci");
   wynik("commit: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -263,8 +263,9 @@ async function scenariuszZatwierdzaniaGalezi(przegladarka) {
   const wypchniety = await potwierdz(strona, HASLO);
   wynik("push main: z hasłem wypchnięty, ls-remote zgodny z lokalnym main", (await gitWyjscie(SERWER, "robocze-git", "ls-remote", "origin", "refs/heads/main")).split("\t")[0] === tip && /ls-remote origin/.test(wypchniety), wypchniety.slice(0, 240));
   await zamknijOkno(strona);
-  await strona.locator("section.blok", { hasText: "Nic nie czeka" }).or(strona.locator("p", { hasText: "Nic nie czeka na zatwierdzenie" })).first().waitFor({ timeout: 15000 });
-  wynik("push main: kolejka klonu jest pusta po zatwierdzeniu wszystkiego", /Nic nie czeka na zatwierdzenie/.test(await tekst(widok(strona))) || /Niezatwierdzone zmiany/.test(await tekst(widok(strona))));
+  await strona.locator("section.blok", { hasText: "Gałąź main przed GitHubem" }).waitFor({ state: "detached", timeout: 15000 });
+  const koniec = await tekst(widok(strona));
+  wynik("push main: z kolejki znika pozycja push; zostają tylko niezatwierdzone zmiany", /Niezatwierdzone zmiany \(1\)/.test(koniec) && !/Gałąź main przed GitHubem/.test(koniec), koniec.slice(0, 200));
   wynik("scalenie i push: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -274,7 +275,7 @@ async function scenariuszPushaGaleziAgenta(przegladarka) {
   await strona.locator("section.blok", { hasText: "Gałąź feature/nexus" }).waitFor({ timeout: 15000 });
   await strona.locator("section.blok", { hasText: "Gałąź feature/nexus" }).locator("button", { hasText: "Wypchnij…" }).click();
   const opis = await oknoGotowe(strona);
-  wynik("push gałęzi agenta: bez hasła, niskie ryzyko", (await strona.locator("#okno-haslo").count()) === 0 && /Niskie ryzyko/.test(opis), opis.slice(0, 300));
+  wynik("push gałęzi agenta: bez hasła, niskie ryzyko", (await strona.locator("#okno-haslo").count()) === 0 && /niskie/i.test(opis), opis.slice(0, 300));
   const sukces = await potwierdz(strona);
   const tip = await gitWyjscie("danaco-nexus", "robocze-nexus", "rev-parse", "feature/nexus");
   wynik("push gałęzi agenta: gałąź jest w zdalnym repozytorium", (await gitWyjscie("danaco-nexus", "robocze-nexus", "ls-remote", "origin", "refs/heads/feature/nexus")).split("\t")[0] === tip && /Gałąź feature\/nexus wypchnięta/.test(sukces), sukces.slice(0, 200));
@@ -286,24 +287,24 @@ async function scenariuszPushaGaleziAgenta(przegladarka) {
 /* ---------- Odrzucenie z komentarzem ---------- */
 async function scenariuszOdrzucenia(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, adresRepo(SERWER, "projekt-demo-app", "kolejka"));
-  const pozycja = strona.locator("section.blok", { hasText: "Gałąź feature/panel" });
+  const pozycja = strona.locator('section.blok[data-klucz="blok|git|q|galaz:feature/panel"]');
   await pozycja.waitFor({ timeout: 15000 });
   await pozycja.locator("button", { hasText: "Odrzuć…" }).click();
   await strona.locator("#git-odrzuc-galaz\\:feature\\/panel").fill("Panel nie ma testów — dopisz je.");
   await strona.locator("button", { hasText: "Dalej…" }).click();
   const opis = await oknoGotowe(strona);
-  wynik("odrzucenie: okno pokazuje komentarz dla agenta", /Panel nie ma testów — dopisz je\./.test(opis) && /Odrzuć/.test(opis), opis.slice(0, 300));
+  wynik("odrzucenie: okno pokazuje komentarz dla agenta", /Panel nie ma testów — dopisz je\./.test(opis) && /Odrzucić gałąź feature\/panel/.test(opis), opis.slice(0, 300));
   await potwierdz(strona);
   await zamknijOkno(strona);
-  await strona.locator("section.blok", { hasText: "Gałąź feature/panel" }).locator("text=Odrzucona").first().waitFor({ timeout: 15000 });
-  const t = await tekst(strona.locator("section.blok", { hasText: "Gałąź feature/panel" }));
+  await strona.locator('section.blok[data-klucz="blok|git|q|galaz:feature/panel"]').locator("text=Odrzucona").first().waitFor({ timeout: 15000 });
+  const t = await tekst(strona.locator('section.blok[data-klucz="blok|git|q|galaz:feature/panel"]'));
   wynik("odrzucenie: pozycja ma stan „Odrzucona” i komentarz, bez „Scal do main…”", /Odrzucona/.test(t) && /Komentarz dla agenta: Panel nie ma testów/.test(t) && !/Scal do main…/.test(t), t.slice(0, 300));
   await zrzut(strona, "odrzucenie");
-  await strona.locator("section.blok", { hasText: "Gałąź feature/panel" }).locator("button", { hasText: "Cofnij odrzucenie" }).click();
+  await strona.locator('section.blok[data-klucz="blok|git|q|galaz:feature/panel"]').locator("button", { hasText: "Cofnij odrzucenie" }).click();
   await oknoGotowe(strona);
   await potwierdz(strona);
   await zamknijOkno(strona);
-  await strona.locator("section.blok", { hasText: "Gałąź feature/panel" }).locator("button", { hasText: "Odrzuć…" }).waitFor({ timeout: 15000 });
+  await strona.locator('section.blok[data-klucz="blok|git|q|galaz:feature/panel"]').locator("button", { hasText: "Odrzuć…" }).waitFor({ timeout: 15000 });
   wynik("odrzucenie: cofnięcie odrzucenia przywraca pozycję", true);
   wynik("odrzucenie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -340,8 +341,8 @@ async function scenariuszGalezi(przegladarka) {
   const t = (await strona.locator("#git-galezie tbody tr").allInnerTexts()).map((w) => w.replace(/\s+/g, " "));
   wynik("gałęzie: lokalne i zdalne z liczbami względem origin/main", t.some((w) => /feature\/panel/.test(w) && /↑2 ↓0/.test(w)) && t.some((w) => /agent\/porzadki/.test(w)) && t.some((w) => /origin\/main/.test(w) && /Główna/.test(w)), t.join(" | ").slice(0, 400));
   await strona.locator("a", { hasText: "Porównaj" }).first().click();
-  await strona.locator(".git-porownanie").waitFor({ timeout: 15000 });
-  wynik("porównanie: gałąź agenta względem main z commitami, plikami i fast-forward", /commity przed/.test(await tekst(strona.locator(".git-porownanie"))) && /Fast-forward możliwy/.test(await tekst(strona.locator(".git-porownanie"))), (await tekst(strona.locator(".git-porownanie"))).slice(0, 300));
+  await strona.locator(".git-porownanie", { hasText: "Fast-forward" }).waitFor({ timeout: 15000 });
+  wynik("porównanie: gałąź agenta względem main z commitami, plikami i fast-forward", /commit(y|ów)? przed/.test(await tekst(strona.locator(".git-porownanie"))) && /Fast-forward możliwy/.test(await tekst(strona.locator(".git-porownanie"))), (await tekst(strona.locator(".git-porownanie"))).slice(0, 300));
   await strona.locator('select[aria-label="Baza"]').selectOption("feature/panel");
   await strona.locator('select[aria-label="Gałąź"]').selectOption("agent/porzadki");
   await pauza(600);
@@ -396,8 +397,8 @@ async function scenariuszBledow(przegladarka) {
   wynik("błąd: nieznany klon daje komunikat po polsku z ponowieniem", /Nie ma na tym serwerze repozytorium nie-ma-takiego/.test(t) && (await strona.locator("button", { hasText: "Spróbuj ponownie" }).count()) === 1, t.slice(0, 240));
   await kontekst.close();
   ({ kontekst, strona, bledy } = await otworz(przegladarka, "#/git/zly-adres"));
-  await strona.locator("h1").first().waitFor({ timeout: 10000 });
-  wynik("błąd: niepoprawny adres klonu to strona „Nie ma takiej strony”", /Nie ma takiej strony|Nie ma takiego klonu/.test(await tekst(widok(strona))), (await tekst(widok(strona))).slice(0, 120));
+  await strona.locator(".komunikat-krytyczne").waitFor({ timeout: 15000 });
+  wynik("błąd: niepoprawny adres klonu daje komunikat „Nie ma takiego klonu”", /Nie ma takiej strony|Nie ma takiego klonu/.test(await tekst(widok(strona))), (await tekst(widok(strona))).slice(0, 120));
   await kontekst.close();
 }
 

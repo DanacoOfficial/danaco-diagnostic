@@ -465,13 +465,17 @@ function gitChangesTab(server, repo, state, t) {
   if (note) return [note];
   const status = state.status.data;
   const key = gitRepoKey(server, repo);
-  if (!gitState.messages.has(key)) gitState.messages.set(key, { text: "", touched: false });
+  if (!gitState.messages.has(key)) gitState.messages.set(key, { text: "", touched: false, version: 0 });
   const message = gitState.messages.get(key);
   const elements = status.zmiany.map((c) => ({ id: c.sciezka, etykieta: c.sciezka, dostepny: c.rodzaj !== "konflikt" ? true : false, powod: c.rodzaj === "konflikt" ? "Plik ma nierozwiązany konflikt." : null, dane: c }));
   const byId = new Map(elements.map((e) => [e.id, e]));
   const z = zaznaczanie("git-zmiany|" + key, { etykieta: "pliki", elementy: elements, nazwaPliku: "zmiany-" + repo, kolumnyCsv: ["Plik", "Rodzaj", "Dodane", "Usunięte"] });
   const selected = z.wybrane().map((e) => e.dane);
-  if (!message.touched) message.text = gitSuggestSubject(selected);
+  // Uzgadnianie widoku nie zmienia wartości istniejącego pola, więc zmiana podpowiedzi tworzy pole od nowa (inny klucz); wpisany przez użytkownika tekst nigdy nie jest nadpisywany.
+  if (!message.touched) {
+    const suggestion = gitSuggestSubject(selected);
+    if (suggestion !== message.text) { message.text = suggestion; message.version += 1; }
+  }
   const wanted = t.parametry && t.parametry.panel ? t.parametry.panel : null;
   const rows = status.zmiany.map((c) => ({
     klucz: c.sciezka,
@@ -486,7 +490,7 @@ function gitChangesTab(server, repo, state, t) {
   const form = h("div", { klasa: "git-formularz", klucz: "git|commit|formularz" },
     h("div", { klasa: "pole", klucz: "git|commit|pole" },
       h("label", { for: "git-wiadomosc" }, "Wiadomość commitu"),
-      h("textarea", { id: "git-wiadomosc", klasa: "git-pole-tekst", rows: "4", wartosc: message.text, maxlength: "3000", oninput: (e) => { message.text = e.target.value; message.touched = true; } }),
+      h("textarea", { id: "git-wiadomosc", klucz: "git|msg|" + message.version, klasa: "git-pole-tekst", rows: "4", wartosc: message.text, maxlength: "3000", oninput: (e) => { message.text = e.target.value; message.touched = true; } }),
       h("p", { klasa: "pole-podpowiedz" }, "Usługa dopisze na końcu wiersz: " + GIT_TRAILER)),
     przyciskAkcji({ klucz: "git|commit|zatwierdz", tekst: "Zatwierdź zaznaczone…", dostepna: !blocked, powodBlokady: blocked || "", wariant: "przycisk", maly: false,
       opis: "Otwiera okno potwierdzenia z listą plików, wiadomością i gałęzią. Commit powstaje dopiero po potwierdzeniu.",
@@ -509,7 +513,7 @@ function gitChangesTab(server, repo, state, t) {
 /* Wykres gałęzi: jeden rząd SVG na commit (tory, punkt, połączenia scaleń). */
 function gitGraphCell(row, width) {
   const lane = 14;
-  const height = 30;
+  const height = 56;
   const mid = height / 2;
   const x = (i) => i * lane + lane / 2;
   const color = (i) => GIT_LANE_COLORS[i % GIT_LANE_COLORS.length];
@@ -547,7 +551,7 @@ function gitCommitDetails(server, repo, state, revision) {
   const diff = panel && tablica(c.pliki).some((f) => f.sciezka === panel) ? gitLoadDiff(server, repo, state, panel, "commit", { rewizja: c.rewizja }) : null;
   return blok({ klucz: "git|commit", tytul: "Commit " + gitShort(c.rewizja), klasaTytulu: "k-tytul-karty", podtytul: c.autor + " · " + (czasZWiekiem(c.czas) || "") },
     h("pre", { klasa: "git-komunikat-commitu", klucz: "git|commit|tresc" }, c.komunikat),
-    h("p", { klasa: "k-maly" }, ilosc(tablica(c.pliki).length, "plik", "pliki", "plików") + " zmienionych."), fileList,
+    h("p", { klasa: "k-maly" }, "Zmienione pliki: " + tablica(c.pliki).length + "."), fileList,
     h("div", { klasa: "git-pozycja-pasek", klucz: "git|commit|akcje" },
       przyciskAkcji({ klucz: "git|commit|cofnij", tekst: "Cofnij commit…", dostepna: c.rodzice.length === 1, powodBlokady: c.rodzice.length > 1 ? "Scalenia nie da się cofnąć jednym krokiem." : "To pierwszy commit repozytorium.", maly: true, wariant: "przycisk-obrys",
         opis: "Dodaje na bieżącej gałęzi commit odwracający zmiany tego commitu, po potwierdzeniu.", dziala: () => gitRevertWindow(server, repo, c.rewizja) })),
