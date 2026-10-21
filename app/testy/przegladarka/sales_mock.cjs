@@ -1,5 +1,5 @@
 // Mock API strony „Sprzedaż” w serwerze próbnym (stub-api.cjs): trasy GET `/api/sales/…` w kształcie odpowiedzi usługi. Dane (`sales.json`) zapisuje test
-// z prawdziwego kodu (`Sales` na atrapie Stripe i NBP); mock tylko filtruje, sortuje i dzieli na strony listę transakcji. Tylko testy: plik nie trafia do strony ani do usługi.
+// z prawdziwego kodu (`Sales` na mocku Stripe i NBP); mock tylko filtruje, sortuje i dzieli na strony listę transakcji. Tylko testy: plik nie trafia do strony ani do usługi.
 // Warianty w scenariusz.sales: "ok" (domyślny), "test" (tryb testowy Stripe), "no-key" (503 stripe-no-key), "error" (502 stripe-denied), "stale"
 // (odczyt sprzed 10 min i błąd odświeżenia), "empty" (bez płatności), "slow" (opóźnienie odpowiedzi 1,2 s), "no-visits" (konwersja bez danych o odwiedzinach).
 const fs = require("fs");

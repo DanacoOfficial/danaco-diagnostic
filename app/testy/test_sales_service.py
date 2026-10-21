@@ -23,7 +23,7 @@ from .sales_helpers import (
     KLUCZ_OGRANICZONY_TESTOWY,
     KLUCZ_PELNY_PRODUKCYJNY,
     TERAZ,
-    AtrapaStripe,
+    MockStripe,
     transport_nbp,
     zapisz_klucz,
 )
@@ -43,7 +43,7 @@ class PodstawaSprzedazy(unittest.TestCase):
         self.katalog = Path(tempfile.mkdtemp(prefix="sales-usluga-"))
         self.klucz = zapisz_klucz(self.katalog / "sekrety", KLUCZ_OGRANICZONY_TESTOWY)
         self.zegar = Zegar()
-        self.stripe = AtrapaStripe()
+        self.stripe = MockStripe()
         self.zapytania_nbp: list[str] = []
 
     def ustawienia(self, nazwa: str = "a", **sales: Any):
@@ -201,7 +201,7 @@ class TestOdczyt(PodstawaSprzedazy):
                 usluga.lokalnie(nazwa, parametry)
 
     def test_obciete_listy_daja_ostrzezenie(self) -> None:
-        self.stripe = AtrapaStripe(rozmiar_strony=1)
+        self.stripe = MockStripe(rozmiar_strony=1)
         with mock.patch("danaco_diagnostic.sales.pobierz_dane", wraps=lambda klient, od: __import__("danaco_diagnostic.sales_stripe", fromlist=["x"]).pobierz_dane(klient, od, maks_stron=2)):
             wynik = self.usluga().lokalnie("overview", {"okres": "30"})
         self.assertTrue(any("obcięta" in o for o in wynik["ostrzezenia"]))
@@ -465,7 +465,7 @@ class TestApiHttp(PodstawaSerwera):
         self.katalog_s = Path(tempfile.mkdtemp(prefix="sales-http-"))
         klucz = zapisz_klucz(self.katalog_s / "sekrety", KLUCZ_OGRANICZONY_TESTOWY)
         self.ust = ustawienia_probne(self.katalog_s / "u", sales={"stripe": {"key_file": str(klucz)}})
-        self.stripe = AtrapaStripe()
+        self.stripe = MockStripe()
         self.usluga.sales = Sales(lambda: self.ust, zegar=lambda: TERAZ, transport_stripe=self.stripe, transport_nbp=transport_nbp())
         self.sesja = self.zaloguj()
 

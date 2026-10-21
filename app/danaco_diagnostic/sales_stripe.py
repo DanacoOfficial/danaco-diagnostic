@@ -5,7 +5,7 @@ Zasady:
   (komunikaty błędów Stripe są oczyszczane z kształtu klucza);
 - wysyłane są wyłącznie żądania GET (metodę wymusza `KlientStripe.pobierz`), więc nawet klucz pełny niczego na koncie nie zmieni;
 - domyślnie przyjmowany jest tylko klucz ograniczony (`rk_…`); klucz pełny (`sk_…`) wymaga jawnej zgody w ustawieniach (`stripe.dopusc_klucz_pelny`);
-- transport jest wymienny (testy używają atrapy, nic nie wychodzi do sieci).
+- transport jest wymienny (testy używają mocka, nic nie wychodzi do sieci).
 """
 
 import json

@@ -1,6 +1,6 @@
 """Strony „Sprzedaż” i „Analityka” w prawdziwej przeglądarce: pakiet na żądanie, Przegląd, Transakcje (filtry w adresie, sortowanie, panel, CSV), Subskrypcje, Źródła,
 brak klucza, tryb testowy, odczyt nieaktualny, konwersja, nawigacja, telefon i axe-core. Odpowiedzi API `/api/sales/…` daje mock `przegladarka/sales_mock.cjs`
-z danych zapisanych tu z prawdziwego kodu (`Sales` na atrapie Stripe i NBP)."""
+z danych zapisanych tu z prawdziwego kodu (`Sales` na mocku Stripe i NBP)."""
 
 import json
 import os
@@ -17,7 +17,7 @@ from danaco_diagnostic.sales import DECYZJE_STRIPE, Sales
 from danaco_diagnostic.strona import wygeneruj
 
 from .podstawa import ustawienia_probne
-from .sales_helpers import KLUCZ_OGRANICZONY_TESTOWY, TERAZ, AtrapaStripe, czas, oplata, oplaty_probne, transport_nbp, zapisz_klucz
+from .sales_helpers import KLUCZ_OGRANICZONY_TESTOWY, TERAZ, MockStripe, czas, oplata, oplaty_probne, transport_nbp, zapisz_klucz
 from .stan_probny import stan_zbiorczy, szczegoly_stron
 from .test_strona_przegladarka import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI, SZABLON, ZMIENNA_WLACZAJACA, _uruchom_scenariusze
 
@@ -43,7 +43,7 @@ def zbuduj_dane(katalog: Path) -> dict[str, Any]:
     klucz = zapisz_klucz(katalog / "sekrety", KLUCZ_OGRANICZONY_TESTOWY)
     ustawienia = ustawienia_probne(katalog / "u", sales={"stripe": {"key_file": str(klucz)}})
     oplaty = sorted(oplaty_probne() + dodatkowe_oplaty(), key=lambda o: -o["created"])
-    usluga = Sales(lambda: ustawienia, odwiedziny=lambda nazwa, parametry: ODWIEDZINY_PROBNE, zegar=lambda: TERAZ, transport_stripe=AtrapaStripe(oplaty=oplaty), transport_nbp=transport_nbp())
+    usluga = Sales(lambda: ustawienia, odwiedziny=lambda nazwa, parametry: ODWIEDZINY_PROBNE, zegar=lambda: TERAZ, transport_stripe=MockStripe(oplaty=oplaty), transport_nbp=transport_nbp())
     wszystkie = usluga.lokalnie("transactions", {"okres": "wszystko", "na_stronie": 500})
     okna = model.okna(TERAZ)
     return {

@@ -10,7 +10,7 @@ from .sales_helpers import (
     KLUCZ_OGRANICZONY_PRODUKCYJNY,
     KLUCZ_OGRANICZONY_TESTOWY,
     KLUCZ_PELNY_PRODUKCYJNY,
-    AtrapaStripe,
+    MockStripe,
     czas,
     oplata,
     zapisz_klucz,
@@ -52,7 +52,7 @@ class TestKlucz(unittest.TestCase):
         klucz = wczytaj_klucz(zapisz_klucz(self.katalog, KLUCZ_OGRANICZONY_TESTOWY))
         self.assertNotIn(KLUCZ_OGRANICZONY_TESTOWY, repr(klucz))
         self.assertNotIn(KLUCZ_OGRANICZONY_TESTOWY, str(klucz))
-        self.assertNotIn(KLUCZ_OGRANICZONY_TESTOWY, repr(KlientStripe(klucz, AtrapaStripe())))
+        self.assertNotIn(KLUCZ_OGRANICZONY_TESTOWY, repr(KlientStripe(klucz, MockStripe())))
 
     def test_oczyszczanie_tekstu_z_ksztaltu_klucza(self) -> None:
         tekst = f"Invalid API Key provided: {KLUCZ_PELNY_PRODUKCYJNY} i {KLUCZ_OGRANICZONY_TESTOWY}"
@@ -67,13 +67,13 @@ class TestKlient(unittest.TestCase):
         self.klucz = wczytaj_klucz(zapisz_klucz(katalog, KLUCZ_OGRANICZONY_TESTOWY))
         self.uspienia: list[float] = []
 
-    def klient(self, atrapa: AtrapaStripe) -> KlientStripe:
-        return KlientStripe(self.klucz, atrapa, uspij=self.uspienia.append)
+    def klient(self, mock: MockStripe) -> KlientStripe:
+        return KlientStripe(self.klucz, mock, uspij=self.uspienia.append)
 
     def test_zapytanie_ma_naglowek_wersji_i_autoryzacji_ale_nie_klucz_w_adresie(self) -> None:
-        atrapa = AtrapaStripe()
-        self.klient(atrapa).pobierz("/v1/charges", {"created": {"gte": 123}, "expand": ["data.invoice", "data.customer"], "limit": 100})
-        sciezka, naglowki, zapytanie = atrapa.zapytania[0]
+        mock = MockStripe()
+        self.klient(mock).pobierz("/v1/charges", {"created": {"gte": 123}, "expand": ["data.invoice", "data.customer"], "limit": 100})
+        sciezka, naglowki, zapytanie = mock.zapytania[0]
         self.assertEqual(sciezka, "/v1/charges")
         self.assertEqual(naglowki["Authorization"], "Bearer " + KLUCZ_OGRANICZONY_TESTOWY)
         self.assertEqual(naglowki["Stripe-Version"], stripe.WERSJA_API_DOMYSLNA)
@@ -95,14 +95,14 @@ class TestKlient(unittest.TestCase):
             self.assertNotIn(zakazane, zrodlo)
 
     def test_lista_przechodzi_wszystkie_strony(self) -> None:
-        atrapa = AtrapaStripe(rozmiar_strony=3)
-        wiersze, obcieto = self.klient(atrapa).lista("/v1/charges", {"created": {"gte": czas(60)}})
+        mock = MockStripe(rozmiar_strony=3)
+        wiersze, obcieto = self.klient(mock).lista("/v1/charges", {"created": {"gte": czas(60)}})
         self.assertEqual(len(wiersze), 10)
         self.assertFalse(obcieto)
-        self.assertEqual(len(atrapa.zapytania), 4)
+        self.assertEqual(len(mock.zapytania), 4)
 
     def test_lista_zaznacza_obciecie_po_limicie_stron(self) -> None:
-        wiersze, obcieto = self.klient(AtrapaStripe(rozmiar_strony=3)).lista("/v1/charges", {"created": {"gte": czas(60)}}, maks_stron=2)
+        wiersze, obcieto = self.klient(MockStripe(rozmiar_strony=3)).lista("/v1/charges", {"created": {"gte": czas(60)}}, maks_stron=2)
         self.assertEqual((len(wiersze), obcieto), (6, True))
 
     def test_ponawia_429_z_przerwa_a_potem_zwraca_dane(self) -> None:
@@ -116,10 +116,10 @@ class TestKlient(unittest.TestCase):
         self.assertEqual(len(self.uspienia), 2)
 
     def test_odmowa_stripe_nie_zdradza_klucza_w_komunikacie(self) -> None:
-        atrapa = AtrapaStripe()
-        atrapa.odmowa_dla = {"/v1/charges"}
+        mock = MockStripe()
+        mock.odmowa_dla = {"/v1/charges"}
         with self.assertRaises(BladStripe) as w:
-            self.klient(atrapa).pobierz("/v1/charges")
+            self.klient(mock).pobierz("/v1/charges")
         self.assertEqual(w.exception.kod, "stripe-denied")
         self.assertNotIn("rk_test_", w.exception.komunikat)
 
@@ -135,34 +135,34 @@ class TestPobieranieDanych(unittest.TestCase):
         self.klucz = wczytaj_klucz(zapisz_klucz(katalog, KLUCZ_OGRANICZONY_TESTOWY))
 
     def test_pobiera_oplaty_zwroty_subskrypcje_i_produkty(self) -> None:
-        atrapa = AtrapaStripe()
-        odczyt = pobierz_dane(KlientStripe(self.klucz, atrapa), czas(70))
+        mock = MockStripe()
+        odczyt = pobierz_dane(KlientStripe(self.klucz, mock), czas(70))
         self.assertEqual((len(odczyt.oplaty), len(odczyt.zwroty), len(odczyt.subskrypcje)), (10, 2, 4))
         self.assertEqual(odczyt.produkty["prod_nexus_pro"], "Nexus Pro")
         self.assertEqual(odczyt.bledy, [])
-        sciezki = [z[0] for z in atrapa.zapytania]
+        sciezki = [z[0] for z in mock.zapytania]
         self.assertEqual(sorted(set(sciezki)), ["/v1/charges", "/v1/products", "/v1/refunds", "/v1/subscriptions"])
-        oplaty = next(z for z in atrapa.zapytania if z[0] == "/v1/charges")[2]
+        oplaty = next(z for z in mock.zapytania if z[0] == "/v1/charges")[2]
         self.assertEqual(oplaty["expand[]"], ["data.invoice", "data.customer"])
 
     def test_brak_uprawnienia_do_zasobu_pobocznego_to_ostrzezenie_a_nie_przerwanie(self) -> None:
-        atrapa = AtrapaStripe()
-        atrapa.odmowa_dla = {"/v1/refunds"}
-        odczyt = pobierz_dane(KlientStripe(self.klucz, atrapa), czas(70))
+        mock = MockStripe()
+        mock.odmowa_dla = {"/v1/refunds"}
+        odczyt = pobierz_dane(KlientStripe(self.klucz, mock), czas(70))
         self.assertEqual(odczyt.zwroty, [])
         self.assertEqual(len(odczyt.oplaty), 10)
         self.assertTrue(any(b.startswith("zwroty:") for b in odczyt.bledy))
         self.assertNotIn("rk_test_", " ".join(odczyt.bledy))
 
     def test_brak_uprawnienia_do_oplat_przerywa(self) -> None:
-        atrapa = AtrapaStripe()
-        atrapa.odmowa_dla = {"/v1/charges"}
+        mock = MockStripe()
+        mock.odmowa_dla = {"/v1/charges"}
         with self.assertRaises(BladStripe) as w:
-            pobierz_dane(KlientStripe(self.klucz, atrapa), czas(70))
+            pobierz_dane(KlientStripe(self.klucz, mock), czas(70))
         self.assertEqual(w.exception.kod, "stripe-denied")
 
     def test_pusta_lista_to_pusty_odczyt(self) -> None:
-        odczyt = pobierz_dane(KlientStripe(self.klucz, AtrapaStripe(oplaty=[])), czas(70))
+        odczyt = pobierz_dane(KlientStripe(self.klucz, MockStripe(oplaty=[])), czas(70))
         self.assertEqual(odczyt.oplaty, [])
         self.assertTrue(oplata("ch_x", czas(1), 100)["id"])
 

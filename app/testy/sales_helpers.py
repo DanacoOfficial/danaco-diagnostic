@@ -1,4 +1,4 @@
-"""Dane próbne strony „Sprzedaż”: obiekty w kształcie API Stripe (wersja 2024-06-20), atrapa transportu Stripe/NBP i ustawienia z plikiem klucza.
+"""Dane próbne strony „Sprzedaż”: obiekty w kształcie API Stripe (wersja 2024-06-20), mock transportu Stripe/NBP i ustawienia z plikiem klucza.
 
 Czas zegara testów to 21.10.2026 12:00 czasu polskiego (środa), więc okna „dziś”, „7 dni”, „30 dni” i „miesiąc” mają przewidywalne granice.
 Klucze w testach są wymyślone (kształt `rk_test_…`/`sk_live_…`), nigdy prawdziwe.
@@ -115,7 +115,7 @@ NOTOWANIA_USD = {"2026-10-14": "3.9000", "2026-10-16": "3.9100", "2026-10-19": "
 
 
 def transport_nbp(zadania: list[str] | None = None) -> Callable[[str, float], tuple[int, bytes]]:
-    """Atrapa API NBP: tabela A dla USD i EUR, 404 dla reszty."""
+    """Mock API NBP: tabela A dla USD i EUR, 404 dla reszty."""
     def transport(adres: str, limit_s: float) -> tuple[int, bytes]:
         if zadania is not None:
             zadania.append(adres)
@@ -131,7 +131,7 @@ def transport_nbp(zadania: list[str] | None = None) -> Callable[[str, float], tu
     return transport
 
 
-class AtrapaStripe:
+class MockStripe:
     """Transport Stripe w pamięci: odpowiada na listy z obiektów próbnych (z `has_more`), zapisuje zapytania i potrafi udawać błędy."""
 
     def __init__(self, rozmiar_strony: int = 100, oplaty: list[dict[str, Any]] | None = None, **kolejne: Any) -> None:
