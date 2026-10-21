@@ -181,11 +181,16 @@ class TestListyWidokow(unittest.TestCase):
         widoki = z.zbierz_widoki()
         identyfikatory = [w["id"] for w in widoki]
         self.assertEqual(len(identyfikatory), len(set(identyfikatory)))
-        zrodlo = z.odczytaj_zrodla_interfejsu()
-        for obszar in z.wartosci_stalej(zrodlo, "ID_OBSZAROW", r'"([a-z0-9-]+)"'):
+        rejestr = z.load_route_registry()
+        self.assertEqual(len(rejestr["areas"]), 27)
+        for obszar in rejestr["areas"]:
             self.assertIn(f"widok-serwer-danaco-nexus-{obszar}", identyfikatory)
-        for temat in z.wartosci_stalej(zrodlo, "TEMATY_NAWIGACJI", r'\bid:\s*"([a-z0-9-]+)"'):
+        self.assertEqual(len(rejestr["topics"]), 7)
+        for temat in rejestr["topics"]:
             self.assertIn(f"stan-nawigacja-{temat}", identyfikatory)
+        # Każdy adres próbny z rejestru ma zrzut (identyfikator z adresu).
+        for adres in rejestr["addresses"]:
+            self.assertIn("widok-" + z.identyfikator_trasy(adres), identyfikatory, adres)
 
     def test_kazde_okno_dialogowe_ma_stan_w_zrzutach(self) -> None:
         # Okna, których stan wymaga dłuższego scenariusza mocka (konflikt nazw w koszu, zamontowana kopia, maszyna w strefie), są na razie

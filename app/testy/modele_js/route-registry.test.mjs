@@ -167,3 +167,16 @@ test("budowa adresów: karta domyślna pomijana, parametry kodowane jak dotąd",
   assert.equal(r.routeAddress("files", { server: "n", path: "/srv/a b" }), "#/serwer/n/pliki/%2Fsrv%2Fa%20b");
   assert.equal(r.routeAddress("config-place-edit", { id: "a/b" }), "#/danaco-config/miejsce/a%2Fb/edycja");
 });
+
+test("test dostępności tras bierze listę tras z rejestru (każda trasa i karta ma adres próbny)", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const zrodlo = await readFile(new URL("../przegladarka/dostepnosc-tras.cjs", import.meta.url), "utf8");
+  assert.match(zrodlo, /route-registry\.js/);
+  assert.match(zrodlo, /exampleAddresses/);
+  const adresy = r.exampleAddresses({ server: SERWER });
+  for (const trasa of r.ROUTE_LIST) {
+    if (!trasa.example) continue;
+    assert.ok(adresy.some((a) => a.route === trasa.id), "brak adresu próbnego trasy " + trasa.id);
+    for (const karta of trasa.tabs || []) if (!trasa.queryTabs) assert.ok(adresy.some((a) => a.route === trasa.id && a.tab === karta.id), trasa.id + ":" + karta.id);
+  }
+});

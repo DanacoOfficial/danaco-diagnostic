@@ -11,16 +11,17 @@ const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
 const KOD_BRAK_PRZEGLADARKI = 3;
 const ZNACZNIKI_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const OBSZARY = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "automatyzacje", "kontenery", "procesy", "maszyny", "siec", "polaczenia", "sesje", "kosz", "kopie",
-  "aktualizacje", "dostep", "uwierzytelnienia", "konta", "zapora", "dzienniki", "witryny", "trend", "danaco-too", "centrum-napraw", "naprawy"];
-const TRASY = [
-  "#/", "#/serwer/danaco-nexus", "#/serwer/danaco-server", ...OBSZARY.map((o) => "#/serwer/danaco-nexus/" + o), ...["polaczenia", "automatyzacje", "uwierzytelnienia"].map((o) => "#/serwer/danaco-server/" + o),
-  "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1",
-  "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/serwer/danaco-nexus/maszyny/linux-1", "#/serwer/danaco-nexus/sesje/7101-8101",
-  "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("usluga:danaco-zapis-kontrola.service:ostrzezenie"), "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/srv/dane"),
-  "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/strony", "#/poczta", "#/profil", "#/dodaj-serwer", "#/pomoc", "#/pomoc/slowniczek",
-  "#/wydania", "#/zlecenia", "#/koszty", "#/konta-modelu", "#/dostepy", "#/danaco-config", "#/nie/ma/takiej",
-];
+// Lista tras pochodzi z rejestru tras strony (`szablon/wspolne/route-registry.js`): każda trasa i każda karta ma adres próbny; dochodzą strona drugiego serwera,
+// jego obszary z pakietu „obszary”, rozdział Pomocy i adres, którego nie ma. Rejestr wczytuje się dynamicznie (moduł ES), więc lista powstaje przed pierwszym audytem.
+const SZABLON_REJESTRU = path.join(__dirname, "..", "..", "szablon", "wspolne", "route-registry.js");
+let TRASY = [];
+async function wczytajTrasy() {
+  const rejestr = await import(require("url").pathToFileURL(SZABLON_REJESTRU).href);
+  const adresy = rejestr.exampleAddresses({ server: "danaco-nexus" }).map((a) => a.address);
+  const drugiSerwer = ["", ...["polaczenia", "automatyzacje", "uwierzytelnienia"].map((o) => "/" + o)].map((o) => "#/serwer/danaco-server" + o);
+  TRASY = [...new Set([...adresy, ...drugiSerwer, "#/pomoc/slowniczek", "#/nie/ma/takiej"])];
+  return rejestr;
+}
 const TRASY_TELEFONU = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/polaczenia", "#/serwer/danaco-nexus/automatyzacje", "#/serwer/danaco-nexus/uwierzytelnienia",
   "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/centrum-napraw", "#/wydania", "#/danaco-config"];
 let nieudane = 0;
@@ -71,6 +72,7 @@ async function czekajNaSerwerProbny() {
 }
 
 (async () => {
+  await wczytajTrasy();
   let przegladarka;
   try {
     przegladarka = await chromium.launch();

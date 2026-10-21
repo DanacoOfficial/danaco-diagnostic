@@ -82,11 +82,6 @@ def wartosci_stalej(zrodlo: str, nazwa: str, wzorzec_elementu: str) -> list[str]
     return wartosci
 
 
-def sprawdz_rozbior_adresu(zrodlo: str) -> None:
-    if not re.search(r"\bfunction\s+rozbierzAdres\s*\(", zrodlo):
-        raise BladZrzutow("W źródłach interfejsu nie ma funkcji rozbierzAdres; zaktualizuj odczyt listy widoków w testy/zrzuty_ekranu.py.")
-
-
 # Trasy ze szczegółami elementów, które istnieją w stanie próbnym (procesy, usługi, zadania, kontenery, maszyny, sesje, alarmy, grupy).
 TRASY_SZCZEGOLOW = (
     "pamiec/grupy/" + "sesja%3Asession-12.scope%20%28admin%29",
@@ -120,35 +115,48 @@ def identyfikator_trasy(trasa: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", z_adresu.lower()).strip("-") or "pulpit"
 
 
-def zbierz_trasy(zrodlo: str) -> list[str]:
-    """Adresy wszystkich widoków programu: trasy stałe, tematy nawigacji, obszary serwerów, podwidoki pamięci i szczegóły elementów."""
-    sprawdz_rozbior_adresu(zrodlo)
-    obszary = wartosci_stalej(zrodlo, "ID_OBSZAROW", r'"([a-z0-9-]+)"')
-    podwidoki_pamieci = wartosci_stalej(zrodlo, "PODWIDOKI_PAMIECI", r'"([a-z0-9-]+)"')
-    rozdzialy_pomocy = wartosci_stalej(zrodlo, "ROZDZIALY_POMOCY", r'\bid:\s*"([a-z0-9-]+)"')
-    trasy = ["#/", *TRASY_STALE_BEZ_SERWERA]
-    trasy += [f"#/pomoc/{rozdzial}" for rozdzial in rozdzialy_pomocy]
-    for serwer in SERWERY:
-        trasy.append(f"#/serwer/{serwer}")
-    trasy += [f"#/serwer/{SERWER_GLOWNY}/{obszar}" for obszar in obszary]
+REGISTRY_SCRIPT = (
+    "import { pathToFileURL } from 'node:url';"
+    "const r = await import(pathToFileURL(process.argv[1]).href);"
+    "console.log(JSON.stringify({ addresses: r.exampleAddresses({ server: process.argv[2], mailAccount: 'j', mailDomain: 'c' }).map((a) => a.address),"
+    " topics: r.TOPICS.map((t) => t.id), areas: r.AREA_IDS }));"
+)
+
+
+def load_route_registry(szablon: Path = KATALOG_SZABLONU, serwer: str = SERWER_GLOWNY) -> dict[str, list[str]]:
+    """Adresy próbne tras, tematy i obszary z rejestru tras strony (`wspolne/route-registry.js`, moduł bez zależności), odczytane w Node."""
+    wezel = shutil.which("node")
+    plik = szablon / "wspolne" / "route-registry.js"
+    if wezel is None or not plik.is_file():
+        raise BladZrzutow(f"Do odczytu rejestru tras potrzebny jest program node i plik {plik}.")
+    wynik = subprocess.run([wezel, "--input-type=module", "-e", REGISTRY_SCRIPT, str(plik), serwer], capture_output=True, text=True, timeout=60, check=False)
+    if wynik.returncode != 0:
+        raise BladZrzutow(f"Nie udało się odczytać rejestru tras: {wynik.stderr.strip()[:300]}")
+    return json.loads(wynik.stdout)
+
+
+def zbierz_trasy(rejestr: dict[str, list[str]]) -> list[str]:
+    """Adresy wszystkich widoków programu: trasy z rejestru tras (każda trasa i karta), obszary drugiego serwera i widoki zależne od danych próbnych."""
+    trasy = list(rejestr["addresses"])
+    trasy += TRASY_STALE_BEZ_SERWERA
+    trasy += [f"#/pomoc/{rozdzial}" for rozdzial in ("czytanie", "kolory", "naprawy", "slowniczek", "klawiatura")]
+    trasy += [f"#/serwer/{serwer}" for serwer in SERWERY]
     trasy += [f"#/serwer/{SERWERY[1]}/{obszar}" for obszar in ("uslugi", "kontenery", "kosz")]
-    trasy += [f"#/serwer/{SERWER_GLOWNY}/pamiec/{podwidok}" for podwidok in podwidoki_pamieci if podwidok != "grupy"]
     trasy += [f"#/serwer/{SERWER_GLOWNY}/{szczegoly}" for szczegoly in TRASY_SZCZEGOLOW]
     trasy += [f"#/serwer/{SERWER_GLOWNY}/{plik}" for plik in TRASY_PLIKOW]
     trasy.append("#/serwer/nieznany")
-    return trasy
+    return list(dict.fromkeys(trasy))
 
 
 # Widok, na którym dany temat paska jest bieżący; panel nawigacji otwiera się na nim w osobnym zrzucie.
 TRASY_TEMATOW = {
-    "pulpit": "#/", "serwery": f"#/serwer/{SERWER_GLOWNY}", "pliki": f"#/serwer/{SERWER_GLOWNY}/pliki", "witryny": f"#/serwer/{SERWER_GLOWNY}/witryny",
-    "poczta": "#/poczta", "bezpieczenstwo": f"#/serwer/{SERWER_GLOWNY}/zapora", "narzedzia": "#/pomoc",
+    "pulpit": "#/", "serwery": f"#/serwer/{SERWER_GLOWNY}", "witryny": "#/strony", "poczta": "#/poczta", "devices": "#/drukarka", "agents": "#/zlecenia", "program": "#/wydania",
 }
 
 
-def stany_nawigacji(zrodlo: str) -> list[dict[str, str]]:
+def stany_nawigacji(rejestr: dict[str, list[str]]) -> list[dict[str, str]]:
     """Po jednym stanie otwartego panelu nawigacji na każdy temat paska; temat bez znanej trasy to błąd (nowy temat wymaga wpisu)."""
-    tematy = wartosci_stalej(zrodlo, "TEMATY_NAWIGACJI", r'\bid:\s*"([a-z0-9-]+)"')
+    tematy = rejestr["topics"]
     nieznane = [t for t in tematy if t not in TRASY_TEMATOW]
     if nieznane:
         raise BladZrzutow(f"Temat nawigacji bez trasy w TRASY_TEMATOW (testy/zrzuty_ekranu.py): {', '.join(nieznane)}.")
@@ -156,11 +164,11 @@ def stany_nawigacji(zrodlo: str) -> list[dict[str, str]]:
 
 
 def zbierz_widoki(szablon: Path = KATALOG_SZABLONU) -> list[dict[str, str]]:
-    """Widoki do sfotografowania z trasami ze źródeł; identyfikatory są jednoznaczne i stabilne między przebiegami."""
-    zrodlo = odczytaj_zrodla_interfejsu(szablon)
+    """Widoki do sfotografowania z trasami z rejestru tras; identyfikatory są jednoznaczne i stabilne między przebiegami."""
+    rejestr = load_route_registry(szablon)
     widoki: list[dict[str, str]] = []
     uzyte: set[str] = set()
-    for trasa in zbierz_trasy(zrodlo):
+    for trasa in zbierz_trasy(rejestr):
         podstawa = "widok-" + identyfikator_trasy(trasa)
         identyfikator, numer = podstawa, 1
         while identyfikator in uzyte:
@@ -168,7 +176,7 @@ def zbierz_widoki(szablon: Path = KATALOG_SZABLONU) -> list[dict[str, str]]:
             identyfikator = f"{podstawa}-{numer}"
         uzyte.add(identyfikator)
         widoki.append({"id": identyfikator, "trasa": trasa})
-    return widoki + stany_nawigacji(zrodlo)
+    return widoki + stany_nawigacji(rejestr)
 
 
 # ---------------------------------------------------------------- PNG bez zależności: odczyt, zapis, porównanie
