@@ -1,7 +1,7 @@
 # stan-polaczenia
 
 ## Cel
-Plakietka stanu połączenia w nagłówku.
+Plakietka stanu połączenia w nagłówku. Etap C8: nazwy stanów to te same słowa co świeżość odczytu na stronach (`FRESHNESS_STATES`): „Bieżący odczyt” i „Brak połączenia” (zamiast „Bieżący” i „Bez połączenia”); na telefonie w nagłówku zostaje sam znaczek, a tekst czyta czytnik ekranu.
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/baner/baner.js`, `wspolne/komunikacja.js`, `wspolne/rysowanie-widoku.js`, `wspolne/uruchomienie.js`.

@@ -145,8 +145,9 @@ function terminalSamouczek(ts, st) {
     }, h("span", { klasa: "samouczek-etykieta" }, p.etykieta, p.zmienia ? h("span", { klasa: "samouczek-znacznik" }, SAMOUCZEK_ETYKIETY.changes) : null), h("code", null, p.polecenie))))));
   grupy.push(section({ key: "samouczek-skroty", level: "h3", title: SAMOUCZEK_ETYKIETY.shortcuts, collapsible: true, collapsed: true },
     factList({ key: "samouczek-skroty", label: SAMOUCZEK_ETYKIETY.shortcuts, items: TERMINAL_SKROTY.map(([klawisze, opis], i) => ({ id: "skrot-" + i, label: h("kbd", null, klawisze), value: opis })) })));
-  return h("div", { klasa: "samouczek", klucz: "samouczek", "data-widok": "samouczek" },
-    section({ key: "samouczek", title: SAMOUCZEK_ETYKIETY.title, subtitle: "Kliknięcie wstawia polecenie do terminala; uruchamia je dopiero Enter." }, h("div", { klasa: "samouczek-lista", klucz: "samouczek|lista" }, grupy)));
+  return h("section", { klasa: "samouczek", klucz: "samouczek", "data-widok": "samouczek", "aria-labelledby": "samouczek-naglowek" },
+    h("h2", { klasa: "k-h3", id: "samouczek-naglowek" }, SAMOUCZEK_ETYKIETY.title),
+    h("div", { klasa: "samouczek-lista", klucz: "samouczek|lista" }, grupy));
 }
 
 /* Wybór konsoli dla nowego terminala: włączone konsole z modelu dostępów (GET /api/dostepy); wybór trafia do adresu (?konsola=) i do otwarcia terminala. */

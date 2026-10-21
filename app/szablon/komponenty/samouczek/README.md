@@ -1,7 +1,7 @@
 # samouczek
 
 ## Cel
-Samouczek terminala: polecenia ogólne i właściwe dla serwera oraz skróty.
+Samouczek terminala (etap C8; pakiet „terminal”): grupy poleceń ogólnych i właściwych dla serwera jako zwijane `section` (pierwsza rozwinięta, stan zwinięcia pamięta klocek), polecenie to przycisk wstawiający tekst do terminala bez uruchamiania, skróty klawiszowe to `fact-list`. Opisy bez określenia „na żywo” („na bieżąco”, „bieżący”).
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/kosz/kosz.js`, `komponenty/terminal/terminal.js`.

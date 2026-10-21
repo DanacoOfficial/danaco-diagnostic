@@ -7,7 +7,7 @@ import { factList } from "../fact-list/fact-list.js";
 
 /* ---------- Widok „Nie ma takiej strony” (404, etap C8) ----------
    Szkielet strony daje Wstecz i okruszki z rejestru tras. Treść: sekcja „Co możesz zrobić” (fakty: wpisany adres, Pulpit, Pomoc, szukanie) oraz — gdy nazwa z adresu pasuje do tytułu strony
-   bez parametrów — sekcja „Podobne strony”. Akcja główna to Pulpit, w „Więcej ▾” Pomoc. Stan widoku nie ma parametrów w adresie. */
+   bez parametrów — sekcja „Podobne strony”. Akcja główna to Pulpit, w „Więcej ▾” Pomoc. Stan widoku nie ma parametrów w adresie; świeżość i ⟳ idą ze szkieletu, bo ten sam widok jest awaryjnym ekranem błędu rysowania. */
 const NOT_FOUND_LEAD = "Adres nie prowadzi do żadnej strony tego pulpitu. Mógł się zmienić albo zawierać literówkę.";
 const NOT_FOUND_LABELS = { title: "Nie ma takiej strony", kicker: "Błąd adresu", address: "Wpisany adres", dashboard: "Pulpit", help: "Pomoc", search: "Szukanie", similar: "Podobne strony", open: "Otwórz" };
 
@@ -43,7 +43,6 @@ export function notFoundView(state, sentence) {
   ];
   return {
     tytul: NOT_FOUND_LABELS.title, kicker: NOT_FOUND_LABELS.kicker, h1: NOT_FOUND_LABELS.title, lead: sentence || NOT_FOUND_LEAD,
-    freshness: false, refresh: false,
     actions: { main: { id: "dashboard", label: NOT_FOUND_LABELS.dashboard, href: adresPulpitu() }, more: [{ id: "help", label: NOT_FOUND_LABELS.help, href: adresPomocy() }] },
     tresc: [
       h("div", { klasa: "not-found", klucz: "nie-ma-strony", "data-widok": "not-found" },

@@ -1,7 +1,7 @@
 # propozycja-powiadomien
 
 ## Cel
-Propozycja włączenia powiadomień po instalacji aplikacji.
+Propozycja włączenia powiadomień po instalacji aplikacji. Etap C8: „Włącz” otwiera okno `confirm` (ryzyko niskie, „było → będzie”); zgoda przeglądarki i zapis w usłudze idą dopiero po potwierdzeniu, a błąd zostaje w oknie z powodem.
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/logowanie/logowanie.js`, `komponenty/telefon/telefon.js`, `wspolne/komunikacja.js`, `wspolne/uruchomienie.js`.

@@ -1,11 +1,13 @@
 # profil
 
 ## Cel
-Profil właściciela: dane, zmiana hasła, urządzenia i powiadomienia.
+Profil właściciela (etap C8) na wspólnych klockach, w pakiecie na żądanie „profile” (`profil.js`): karty `?karta=` Konto (wygląd, hasło, adres e-mail jako `form` + `form-actions`, „Zastosuj” z oknem potwierdzenia i podglądem „było → będzie”), Urządzenia (klucze logowania i zalogowane urządzenia jako `data-table` z zaznaczaniem i jednym oknem `confirm` na czynność zbiorczą) i Powiadomienia (sekcja z `komponenty/telefon/phone-view.js`). Odczyt profilu to zasób `Resource`. Hasła nie zostają w pamięci formularza po zapisie.
+Wielkość tekstu (`appearance.js`) zostaje w programie głównym, bo zapamiętaną wielkość trzeba zastosować przy starcie strony.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/kosz/kosz.js`, `komponenty/telefon/telefon.js`.
-- Publiczny interfejs (eksporty): `komunikatProfilu`, `przyciskProfilu`, `dzialanieProfilu`, `widokProfil`.
+- Moduły importujące: pakiet „profile” z rejestru tras (`lazyPackage`); `appearance.js` ładuje `index.html`.
+- Publiczny interfejs (eksporty): `profileView` (`profil.js`); `WIELKOSCI_TEKSTU`, `wielkoscTekstu`, `zastosujWielkoscTekstu` (`appearance.js`).
+- Selektory testów: `data-widok="profile"`, `data-form="profile-…"`, `data-form-actions`, `data-table` (`profil-klucze`, `profil-sesje`), `data-akcja` (`key-add`, `keys-remove-selected`, `sessions-logout-selected`, `table-action`).
 - Punkty styku: klasy z przedrostkiem `profil-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz
@@ -13,7 +15,8 @@ Profil właściciela: dane, zmiana hasła, urządzenia i powiadomienia.
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
 | `profil.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
-| `profil.js` | moduł ES komponentu | administrator | tak |
+| `profil.js` | widok profilu (pakiet „profile”) | administrator | tak |
+| `appearance.js` | wielkość tekstu strony (program główny) | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.

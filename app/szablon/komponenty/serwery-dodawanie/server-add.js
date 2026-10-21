@@ -32,7 +32,7 @@ const SERVER_ADD_STEP_STATES = { czeka: ["neutralna", "Oczekuje"], trwa: ["info"
 const SERVER_ADD_NAME = /^[A-Za-z][A-Za-z0-9-]{1,40}$/;
 const SERVER_ADD_ADDRESS = /^(?:(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|[0-9A-Fa-f:]{2,39})$/;
 const SERVER_ADD_ACCOUNT = /^[a-z_][a-z0-9_-]{0,31}$/;
-const SERVER_ADD_SECTIONS = [{ id: "server", title: SERVER_ADD_LABELS.data, fields: [
+const SERVER_ADD_SECTIONS = [{ id: "server", title: "Nowy serwer", fields: [
   { id: "nazwa", type: "text", label: SERVER_ADD_LABELS.name, required: true, mono: true, maxLength: 41, pattern: SERVER_ADD_NAME, patternMessage: "Nazwa może zawierać tylko małe litery, cyfry i myślniki (np. danaco-backup).",
     hint: "Małe litery, cyfry i myślniki, np. danaco-backup. Pod tą nazwą serwer pojawi się na Pulpicie." },
   { id: "adres", type: "text", label: SERVER_ADD_LABELS.address, required: true, mono: true, pattern: SERVER_ADD_ADDRESS, patternMessage: "Podaj adres IP albo nazwę serwera (np. 51.68.10.20).",

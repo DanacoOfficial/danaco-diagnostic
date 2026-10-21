@@ -1,7 +1,7 @@
 # stopka
 
 ## Cel
-Stopka programu: logo, teksty o stanie i odnośniki.
+Stopka programu: logo, teksty o stanie i odnośniki. Etap C8: źródło danych w stopce nazywa się jak świeżość odczytu na stronach („Bieżący odczyt z usługi…”, „Brak połączenia: dane zapisane w pliku…”).
 
 ## Kto korzysta
 - Moduły importujące: `wspolne/komunikacja.js`, `wspolne/rysowanie-widoku.js`.
