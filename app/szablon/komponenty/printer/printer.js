@@ -1,6 +1,7 @@
 import { app } from "../../wspolne/stale.js";
 import { bajty, dataGodzina, ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { IKONY_POZIOMU } from "../../wspolne/oceny.js";
 import { PRINTER_TABS, adresPulpitu, printerAddress } from "../../wspolne/trasy.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
@@ -134,6 +135,12 @@ function printerButton(key, text, description, onClick, variant) {
   return h("button", { type: "button", klasa: ["przycisk okno-przycisk przycisk-maly", variant || "przycisk-obrys"], klucz: key, opis: description, onclick: onClick }, text);
 }
 
+/* Stan w liczniku: kolor z ikoną i tekstem (nie sam kolor), zgodnie z tonami plakietek. */
+function printerStatValue(text, tone) {
+  const known = IKONY_POZIOMU[tone] ? tone : "neutralna";
+  return h("span", { klasa: "printer-stan printer-stan-" + known }, ikona(IKONY_POZIOMU[known]), text);
+}
+
 /* ---------- Stan ---------- */
 function printerLoadStatus(force) {
   printerFetch(printerState.status, () => printerClient.status(), force, PRINTER_STATUS_MAX_AGE_MS);
@@ -143,7 +150,7 @@ function printerLoadStatus(force) {
 function printerMarkerRow(marker, index) {
   const level = printerMarkerLevel(marker);
   const name = String(marker.name);
-  return h("li", { klasa: "printer-material", klucz: "printer|material|" + index + "|" + name },
+  return h("li", { klasa: "printer-material printer-material-" + level.tone, klucz: "printer|material|" + index + "|" + name },
     h("span", { klasa: "printer-material-nazwa" }, name),
     h("span", { klasa: "printer-material-pasek" }, miernik({ wartosc: level.percent === null ? NaN : level.percent, maks: 100, poziom: level.tone, progi: [level.threshold], gruby: true,
       etykieta: name + ": " + (level.percent === null ? "poziom nieznany" : level.percent + "%") })),
@@ -189,11 +196,11 @@ function printerTraysBlock(status) {
 function printerAlertsBlock(status) {
   const alerts = printerList(status.alerts, "alerts").filter((a) => a && typeof a.message === "string");
   const reasons = printerActiveReasons(status.state_reasons);
-  const items = alerts.map((a, index) => h("li", { klasa: "printer-alarm", klucz: "printer|alarm|" + (a.id || index) },
+  const items = alerts.map((a, index) => h("li", { klasa: "printer-alarm printer-alarm-" + (a.severity === "critical" ? "krytyczne" : "uwaga"), klucz: "printer|alarm|" + (a.id || index) },
     plakietka(a.severity === "critical" ? "krytyczne" : "uwaga", a.severity === "critical" ? "Krytyczny" : "Ostrzeżenie", null),
-    h("span", null, a.message), a.since ? h("span", { klasa: "k-maly" }, "od " + czasZWiekiem(a.since)) : null))
-    .concat(reasons.map((r) => h("li", { klasa: "printer-alarm", klucz: "printer|powod|" + r.raw },
-      plakietka(r.tone, r.text, "Powód stanu zgłoszony przez drukarkę: " + r.raw + "."), h("span", { klasa: "mono" }, r.raw))));
+    h("span", { klasa: "printer-alarm-tekst" }, a.message), a.since ? h("span", { klasa: "k-maly printer-alarm-czas" }, "od " + czasZWiekiem(a.since)) : null))
+    .concat(reasons.map((r) => h("li", { klasa: "printer-alarm printer-alarm-" + (IKONY_POZIOMU[r.tone] ? r.tone : "neutralna"), klucz: "printer|powod|" + r.raw },
+      plakietka(r.tone, r.text, "Powód stanu zgłoszony przez drukarkę: " + r.raw + "."), h("span", { klasa: "mono printer-alarm-tekst" }, r.raw))));
   return blok({ klucz: "printer-alarmy", tytul: "Alarmy" },
     items.length ? h("ul", { klasa: "printer-lista" }, items) : pustyKomunikat("Brak alarmów i ostrzeżeń drukarki.", "ok"));
 }
@@ -232,9 +239,9 @@ function printerStatusView() {
   const pages = status.counters && Number.isFinite(status.counters.pages_total) ? liczba(status.counters.pages_total, 0) : null;
   return {
     statystyki: [
-      { etykieta: "Łączność", wartosc: status.online === false ? "Brak" : "Online", slowna: true, opis: "Czy usługa diagnostyki dostała odpowiedź drukarki przez komputer biurowy." },
-      { etykieta: "Stan", wartosc: state.text, slowna: true, opis: "Stan drukarki według IPP (printer-state)." },
-      { etykieta: "Alarmy", wartosc: String(alerts), opis: "Alarmy usługi i powody stanu zgłoszone przez drukarkę." },
+      { etykieta: "Łączność", wartosc: printerStatValue(status.online === false ? "Brak" : "Online", status.online === false ? "krytyczne" : "ok"), slowna: true, opis: "Czy usługa diagnostyki dostała odpowiedź drukarki przez komputer biurowy." },
+      { etykieta: "Stan", wartosc: printerStatValue(state.text, state.tone), slowna: true, opis: "Stan drukarki według IPP (printer-state)." },
+      { etykieta: "Alarmy", wartosc: printerStatValue(String(alerts), alerts > 0 ? "uwaga" : "ok"), opis: "Alarmy usługi i powody stanu zgłoszone przez drukarkę." },
       { etykieta: "Strony", wartosc: pages, opis: "Licznik wydrukowanych stron." },
     ],
     tresc: [
@@ -299,7 +306,7 @@ function printerBackupsTable() {
         skrot: { tresc: h("span", { klasa: "mono printer-skrot" }, String(b.sha256 || "—").slice(0, 12)), opis: b.sha256 ? "SHA-256: " + b.sha256 : null },
         zrodlo: printerBackupSource(b.source),
         akcje: { tresc: h("span", { klasa: "printer-rzad" },
-          printerButton("printer|przywroc|" + b.id, "Przywróć", "Przywraca ustawienia drukarki z tej kopii po potwierdzeniu.", () => printerAction(printerBackupRestoreContext(b)), "przycisk-niebezpieczny"),
+          printerButton("printer|przywroc|" + b.id, "Przywróć", "Przywraca ustawienia drukarki z tej kopii po potwierdzeniu.", () => printerAction(printerBackupRestoreContext(b)), "przycisk-obrys printer-przycisk-ryzyko"),
           printerButton("printer|usun|" + b.id, "Usuń", "Usuwa tę kopię z serwera po potwierdzeniu.", () => printerAction(printerBackupDeleteContext(b)))) },
       },
     })),
@@ -314,7 +321,7 @@ function printerChecklistBlock() {
   const done = items.filter((i) => printerState.checklistDone.has(i.id)).length;
   return blok({ klucz: "printer-lista-kontrolna", tytul: "Lista kontrolna", podtytul: "Po reinstalacji albo awarii komputera biurowego: konta, udziały, reguły zapory i przekierowania portów. Zaznaczenia zostają tylko w tej karcie przeglądarki." },
     waiting || (items.length ? [
-      h("p", { klasa: "k-maly", klucz: "printer|lista|postep", rola: "status" }, "Zrobione: " + done + " z " + items.length + "."),
+      h("p", { klasa: "k-maly printer-postep", klucz: "printer|lista|postep", rola: "status" }, "Zrobione: " + done + " z " + items.length + "."),
       h("ol", { klasa: "printer-kroki", klucz: "printer|lista|kroki" }, items.map((item) => {
         const fieldId = "printer-krok-" + item.id.replace(/[^A-Za-z0-9_-]/g, "-");
         return h("li", { klasa: "printer-krok", klucz: "printer|krok|" + item.id },
