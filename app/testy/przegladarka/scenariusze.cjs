@@ -3795,7 +3795,7 @@ async function scenariuszStron(przegladarka) {
   const otworz2 = strona.locator("a", { hasText: "Otwórz stronę" });
   wynik("strony: odnośnik do strony otwiera nową kartę bez przekazywania powiązania", (await otworz2.getAttribute("href")) === "https://e-kancelaria.app/" && (await otworz2.getAttribute("target")) === "_blank" && /noopener/.test(await otworz2.getAttribute("rel")));
   const okruszki = await strona.locator(".naglowek-strony-okruszki li").allInnerTexts();
-  wynik("strony: okruszki prowadzą z pulpitu przez temat i listę", okruszki.length === 4 && /witryny i ruch/i.test(okruszki[1]) && /^strony$/i.test(okruszki[2].trim()), okruszki.join(" / "));
+  wynik("strony: okruszki prowadzą z pulpitu przez temat i listę", okruszki.length === 4 && /^witryny$/i.test(okruszki[1].trim()) && /^strony$/i.test(okruszki[2].trim()), okruszki.join(" / "));
   wynik("strony: szczegóły są pobierane osobną trasą, a nie ze stanu zbiorczego", (await licznik()).szczegoly >= 1);
   await stub("/_scenariusz", { szczegoly: "blad" });
   await przejdz(strona, "#/strony/" + encodeURIComponent("https:danaco-lex.pl"));
@@ -4030,7 +4030,7 @@ async function scenariuszOdwiedzinWizyt(przegladarka) {
   const karta = await strona.locator("#widok").innerText();
   wynik("karta wizyty: szczegóły i ścieżka stron", /91\.201\.1\./.test(karta) && /\/cennik/.test(karta) && /\/nie-ma/.test(karta) && (await strona.locator(".odwiedziny-sciezka-wizyty li").count()) === 3);
   wynik("karta wizyty: błąd 404 oznaczony plakietką", (await strona.locator(".odwiedziny-sciezka-wizyty li.odwiedziny-z-bledem .plakietka").innerText()).includes("404"));
-  wynik("karta wizyty: okruszki prowadzą do listy wizyt", /wizyty/i.test(await strona.locator(".naglowek-strony-okruszki").innerText()) || /odwiedziny/i.test(await strona.locator(".naglowek-strony-okruszki").innerText()));
+  wynik("karta wizyty: okruszki prowadzą do listy wizyt", /wizyty/i.test(await strona.locator(".naglowek-strony-okruszki").innerText()) || /analityka/i.test(await strona.locator(".naglowek-strony-okruszki").innerText()));
   await strona.locator('a[data-akcja="back"]').click();
   await czekajNaTytul(strona, /^Wizyty$/);
   await strona.goto(plik("zywa.html", "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:999")));
