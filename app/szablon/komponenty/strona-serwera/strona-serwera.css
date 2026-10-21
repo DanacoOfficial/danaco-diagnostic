@@ -1,0 +1,12 @@
+@layer aplikacja {
+  /* Metryki: lista faktów w równych kolumnach (do trzech na szerokim ekranie), wiersze o jednakowej budowie. */
+  .strona-serwera-metryki .fact-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0 32px; }
+  .strona-serwera-metryki .fact-list .fact-row { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; border-bottom: 0; border-top: 1px solid var(--linia-tusz); padding: 12px 0 16px; }
+  .strona-serwera-metryki .fact-list .fact-value { gap: 4px 10px; font-size: 1.375rem; }
+  .strona-serwera-metryki .fact-list .fact-hint { font-size: 0.8125rem; order: 3; }
+  /* Obszary: kafelki równej wysokości, opis ucięty do trzech wierszy (pełny jest na stronie obszaru). */
+  .strona-serwera-obszary .tile-group-tiles[data-view="tiles"] { grid-auto-rows: 1fr; }
+  .strona-serwera-obszary .tile-group-tiles[data-view="tiles"] .tile-group-tile { min-height: 7.5rem; }
+  .strona-serwera-obszary .tile-group-tiles[data-view="tiles"] .tile-group-link { height: 100%; }
+  .strona-serwera-obszary .tile-group-tiles[data-view="tiles"] .tile-group-fact { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+}
