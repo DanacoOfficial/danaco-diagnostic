@@ -80,7 +80,7 @@ class TestCloudflare(PodstawaCloudflare):
         self.assertEqual(ruch["wg_stref"][0]["strefa"], "e-kancelaria.app")
         zablokowane = analityka["zablokowane"]
         self.assertEqual((zablokowane["stan"], zablokowane["liczba"], zablokowane["okres"]), ("ok", 45, "24 h"))
-        self.assertEqual(zablokowane["wg_akcji"], [{"akcja": "block", "liczba": 40}, {"akcja": "managed_challenge", "liczba": 5}])
+        self.assertEqual(zablokowane["wg_akcji"], [{"dzialanie": "block", "liczba": 40}, {"dzialanie": "managed_challenge", "liczba": 5}])
         self.assertEqual(zablokowane["wg_stref"][0], {"strefa": "e-kancelaria.app", "liczba": 45})
 
     def test_brak_uprawnien_do_analityki_to_sekcja_a_nie_blad_strony(self) -> None:

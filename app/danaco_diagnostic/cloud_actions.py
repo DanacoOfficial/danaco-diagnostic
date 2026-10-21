@@ -81,7 +81,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
              "Pobierz obiekt wcześniej, jeśli może być jeszcze potrzebny."],
             "wysokie", "usunięcie z chmury jest nieodwracalne i omija każdy kosz.", "nie", "Nie. W chmurze nie ma kosza ani wersji; obiekt można tylko wysłać od nowa z kopii na serwerze.",
             base + [("Rozmiar", _size_text(existing["rozmiar_b"])), ("Zmieniono", existing.get("zmieniono") or "—"), ("Suma ETag", existing.get("etag") or "—")],
-            krytyczne_skutek="Obiekt zostanie trwale usunięty z chmury — bez kosza i bez możliwości przywrócenia.", wymaga_hasla=True)
+            krytyczne="Obiekt zostanie trwale usunięty z chmury — bez kosza i bez możliwości przywrócenia.", wymaga_hasla=True)
     source, size = check_upload_source(cel["sciezka"], service.settings)
     if existing is not None and not cel["nadpisz"]:
         raise BladAkcji("istnieje", f"Obiekt {key} już jest w zasobniku {bucket}. Zmień klucz albo zaznacz nadpisanie.")

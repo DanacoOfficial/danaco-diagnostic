@@ -266,7 +266,7 @@ class CloudflareClient:
                         by_action[str(dims.get("action"))] = by_action.get(str(dims.get("action")), 0) + number
                         by_source[str(dims.get("source"))] = by_source.get(str(dims.get("source")), 0) + number
                     per_zone.append({"strefa": names.get(zone.get("zoneTag"), zone.get("zoneTag")), "liczba": count})
-                blocked = {"stan": "ok", "okres": "24 h", "liczba": sum(by_action.values()), "wg_akcji": [{"akcja": k, "liczba": v} for k, v in sorted(by_action.items(), key=lambda x: -x[1])],
+                blocked = {"stan": "ok", "okres": "24 h", "liczba": sum(by_action.values()), "wg_akcji": [{"dzialanie": k, "liczba": v} for k, v in sorted(by_action.items(), key=lambda x: -x[1])],
                            "wg_zrodla": [{"zrodlo": k, "liczba": v} for k, v in sorted(by_source.items(), key=lambda x: -x[1])[:6]],
                            "wg_stref": sorted(per_zone, key=lambda z: -z["liczba"])}
             except CloudError as error:

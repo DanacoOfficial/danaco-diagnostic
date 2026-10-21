@@ -98,8 +98,6 @@ class ReadCache:
         with guard:
             with self._lock:
                 entry = self._entries.get(key)
-            if entry is not None and self._clock() - entry.read_at < min(ttl_s, 2.0) and force:
-                return self._view(entry, ttl_s, True)
             if entry is not None and not force and self._clock() - entry.read_at < ttl_s:
                 return self._view(entry, ttl_s, True)
             try:
