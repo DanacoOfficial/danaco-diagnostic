@@ -2,9 +2,9 @@
 // Gdy strona powstaje, dostaje trasę z `menu` o tym samym temacie, grupie i kolejności, a wpis stąd znika (lista w specyfikacji nawigacji, rozdz. 2a).
 export const PLANNED_PAGES = [
   { label: "Tunel SSH", topic: "serwery", group: "connectivity", order: 2, description: "Stan tunelu SSH i ponowne połączenie." },
-  { label: "Przeglądarka", topic: "serwery", group: "connectivity", order: 4, description: "Wbudowana przeglądarka: produkcja i przedsionek." },
+  { label: "Przeglądarka", topic: "serwery", group: "connectivity", order: 4, shortcut: "v", description: "Wbudowana przeglądarka: produkcja i przedsionek." },
   { label: "Historia logowań", topic: "serwery", group: "security", order: 5, description: "Kto i skąd logował się na serwer." },
-  { label: "Historia czynności", topic: "maintenance", group: null, order: 3, description: "Wszystkie czynności i naprawy z wynikiem." },
+  { label: "Historia czynności", topic: "maintenance", group: null, order: 3, shortcut: "c", description: "Wszystkie czynności i naprawy z wynikiem." },
   { label: "Przywracanie", topic: "maintenance", group: null, order: 6, description: "Przywracanie plików i usług z kopii." },
   { label: "Edytor", topic: "files", group: null, order: 2, description: "Edytor plików serwera z podglądem zmian." },
   { label: "Repozytorium plików", topic: "files", group: null, order: 4, description: "Pliki firmy w jednym repozytorium." },
@@ -13,9 +13,9 @@ export const PLANNED_PAGES = [
   { label: "Usługi", topic: "witryny", group: null, order: 3, description: "Usługi publiczne firmy i ich dostępność." },
   { label: "Sprzedaż", topic: "statistics", group: null, order: 4, description: "Zamówienia i przychody." },
   { label: "Skaner", topic: "office", group: null, order: 3, description: "Skanowanie z drukarki biurowej (eSCL)." },
-  { label: "Projekty", topic: "agents", group: null, order: 3, description: "Projekty agentów: katalogi, stan i zlecenia." },
+  { label: "Projekty", topic: "agents", group: null, order: 3, shortcut: "j", description: "Projekty agentów: katalogi, stan i zlecenia." },
   { label: "Repozytoria", topic: "agents", group: null, order: 4, description: "Repozytoria projektów i ich gałęzie." },
-  { label: "Git", topic: "agents", group: null, order: 5, description: "Zmiany i zatwierdzanie commitów." },
+  { label: "Git", topic: "agents", group: null, order: 5, shortcut: "i", description: "Zmiany i zatwierdzanie commitów." },
 ];
 
 // Wysokość kolumn pełnej mapy menu w pozycjach (kolumny według `MENU_LAYOUT`, Serwery jako dwie podkolumny grup); `includePlanned` dolicza strony z `PLANNED_PAGES`.

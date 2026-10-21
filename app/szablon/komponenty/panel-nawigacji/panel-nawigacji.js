@@ -78,14 +78,14 @@ function wyborSerwera(tm) {
 /* Grupy Serwerów w dwóch podkolumnach według `MENU_LAYOUT`. */
 function trescSerwerowPanelu(tm) {
   return [wyborSerwera(tm), h("div", { klasa: "panel-nawigacji-serwery", klucz: "serwery|siatka" }, SERVER_GROUP_COLUMNS.map((ids, i) => h("div", { klasa: "panel-nawigacji-podkolumna", klucz: "serwery|k|" + i },
-    tm.grupy.filter((g) => ids.includes(g.id)).map((g) => grupaPanelu(g, "serwery|g|" + g.tytul)))))];
+    tm.grupy.filter((g) => ids.includes(g.id)).map((g) => grupaPanelu(g, "serwery|g|" + g.id)))))];
 }
 
 /* Zakładka z jedną pozycją (Pulpit): sam opis pod nagłówkiem-odnośnikiem. */
 function trescTematuPanelu(tm) {
   if (tm.id === "serwery") return trescSerwerowPanelu(tm);
   if (tm.opis) return h("p", { klasa: "panel-nawigacji-podpis", klucz: tm.id + "|opis" }, tm.opis);
-  return tm.grupy.map((g) => grupaPanelu(g, tm.id + "|g|" + (g.tytul || "")));
+  return tm.grupy.map((g) => grupaPanelu(g, tm.id + "|g"));
 }
 
 function rozwinieteTematyPanelu(model) {

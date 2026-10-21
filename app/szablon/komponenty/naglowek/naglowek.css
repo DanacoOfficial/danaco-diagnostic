@@ -14,11 +14,6 @@
      Gdy zakładki się nie mieszczą (węższy nagłówek), pasek przewija się poziomo bez paska przewijania; pełna mapa jest zawsze pod przyciskiem panelu. */
   .naglowek-nawigacja { display: flex; align-self: stretch; flex: 0 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .naglowek-nawigacja::-webkit-scrollbar { display: none; }
-  /* Gdy pasek się przewija, jego prawy brzeg zanika aż do końca przewinięcia. */
-  @supports (animation-timeline: scroll()) {
-    .naglowek-nawigacja { animation: naglowek-zanik linear both; animation-timeline: scroll(self inline); }
-    @keyframes naglowek-zanik { 0%, 99% { mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); } 100% { mask-image: none; } }
-  }
   .naglowek-nawigacja ul { display: flex; align-items: stretch; gap: clamp(2px, 0.45cqi, 6px); }
   .naglowek-nawigacja li { display: flex; }
   .naglowek-nawigacja-link {
@@ -43,10 +38,10 @@
     .naglowek-prawa { gap: 4px; }
     .naglowek-prawa .naglowek-przycisk-ikona { width: 38px; height: 38px; }
   }
-  /* Progi nagłówka liczą się od jego szerokości, a nie od okna: panel asystenta zawęża stronę o swoją szerokość. Od 1280 px pełny pasek z dziesięcioma zakładkami,
-     od 1024 do 1279 px wariant kompaktowy (przewijany), poniżej 1024 px tylko przycisk panelu; stan połączenia jest samym znaczkiem do 1399 px
-     (długie „Dane nieaktualne” nie mieści się obok dziesięciu zakładek). */
-  @container gora (min-width: 1024px) and (max-width: 1279px) {
+  /* Progi nagłówka liczą się od jego szerokości, a nie od okna: panel asystenta zawęża stronę o swoją szerokość. Od 1330 px pełny pasek z dziesięcioma zakładkami,
+     od 1024 do 1329 px wariant kompaktowy (poniżej ok. 1220 px przewijany), poniżej 1024 px tylko przycisk panelu; stan połączenia jest samym znaczkiem do 1449 px
+     (tekst „Na żywo” nie mieści się obok dziesięciu zakładek w węższym nagłówku). */
+  @container gora (min-width: 1024px) and (max-width: 1329px) {
     .naglowek-wnetrze { gap: 12px; }
     .naglowek-nawigacja ul { gap: 8px; }
     .naglowek-nawigacja-link { padding: 0 2px; font: 600 0.8125rem/1.2 var(--kroj-tresci); letter-spacing: 0; text-transform: none; }

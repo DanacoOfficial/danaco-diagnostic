@@ -32,13 +32,20 @@ test("wzorce adresów są unikalne, a skróty „g” jednoznaczne", () => {
   assert.equal(new Set(klawisze).size, klawisze.length, klawisze.join());
   for (const k of klawisze) assert.match(k, /^[a-z0-9]$/);
   assert.ok(!klawisze.includes("g"));
-  // Dotychczasowe skróty zostają przy tych samych stronach.
+  // Schemat: „g” + cyfra 1…9, 0 to dziesięć zakładek; „g” + litera tylko dla najczęstszych stron (najwyżej 20), reszta przez paletę Ctrl+K i okno „?”.
   const wg = Object.fromEntries(r.gotoShortcuts().map((s) => [s.key, s.id]));
-  assert.deepEqual([wg.p, wg.d, wg.w, wg.k, wg.m, wg.h, wg.n, wg.c, wg.a, wg.u, wg.s, wg.r],
-    ["dashboard", "config", "releases", "costs", "model-accounts", "help", "area:centrum-napraw", "area:polaczenia", "area:automatyzacje", "area:uwierzytelnienia", "area:sesje", "area:naprawy"]);
-  // Każdy temat i każda strona najwyższego poziomu bez parametrów ma skrót.
-  for (const t of r.TOPICS) assert.ok(klawisze.includes(t.shortcut), "temat " + t.id);
-  for (const t of r.ROUTE_LIST) if (t.menu && t.menu.scope !== "server" && t.parent === "dashboard") assert.ok(t.shortcut, "skrót strony " + t.id);
+  assert.deepEqual(r.TOPICS.map((t) => t.shortcut), ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]);
+  for (const t of r.TOPICS) assert.ok(klawisze.includes(t.shortcut) && /^[0-9]$/.test(t.shortcut), "temat " + t.id);
+  const litery = r.ROUTE_LIST.filter((t) => t.shortcut);
+  assert.ok(litery.length <= 20, "liter: " + litery.length);
+  for (const t of litery) assert.match(t.shortcut, /^[a-z]$/, t.id);
+  assert.deepEqual([wg.p, wg.a, wg.u, wg.r, wg.d, wg.l, wg.t, wg.n, wg.z, wg.o, wg.b, wg.w, wg.h, wg.f],
+    ["dashboard", "area:alarmy", "area:uslugi", "area:procesy", "area:dyski", "files", "terminal", "area:centrum-napraw", "orders", "mail", "printer", "releases", "help", "profile"]);
+  // Litery zarezerwowane dla stron z listy do zbudowania (Historia czynności, Projekty, Git, Przeglądarka) nie są użyte przez żadną działającą stronę.
+  for (const p of PLANNED_PAGES) if (p.shortcut) assert.ok(!klawisze.includes(p.shortcut), "litera zarezerwowana dla " + p.label);
+  const wszystkieLitery = [...litery.map((t) => t.shortcut), ...PLANNED_PAGES.filter((p) => p.shortcut).map((p) => p.shortcut)];
+  assert.equal(new Set(wszystkieLitery).size, wszystkieLitery.length);
+  assert.ok(wszystkieLitery.length <= 20, "liter razem ze stronami do zbudowania: " + wszystkieLitery.length);
 });
 
 test("głębokość z łańcucha rodziców zgadza się z dotychczasową tablicą", () => {

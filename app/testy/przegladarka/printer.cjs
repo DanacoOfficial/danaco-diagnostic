@@ -52,9 +52,9 @@ async function scenariuszStanu(przegladarka) {
   await strona.locator("#przycisk-panelu").click();
   const pozycja = strona.locator('#panel-nawigacji a[href="#/drukarka"]').first();
   await pozycja.waitFor({ timeout: 5000 });
-  wynik("nawigacja: „Drukarka” w temacie Urządzenia panelu, oznaczona jako bieżąca", (await pozycja.getAttribute("aria-current")) === "page"
-    && (await strona.locator('.panel-nawigacji-temat[data-temat="devices"] a[href="#/drukarka"]').count()) === 1
-    && (await strona.locator('.naglowek-nawigacja-link[data-temat="devices"]').getAttribute("aria-current")) === "page");
+  wynik("nawigacja: „Drukarka” w zakładce Biuro panelu, oznaczona jako bieżąca", (await pozycja.getAttribute("aria-current")) === "page"
+    && (await strona.locator('.panel-nawigacji-temat[data-temat="office"] a[href="#/drukarka"]').count()) === 1
+    && (await strona.locator('.naglowek-nawigacja-link[data-temat="office"]').getAttribute("aria-current")) === "page");
   await strona.locator("#przycisk-panelu").click();
   await strona.locator("#panel-nawigacji").waitFor({ state: "hidden", timeout: 5000 });
   const liczby = await tekst(strona.locator(".statystyki"));

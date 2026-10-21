@@ -235,7 +235,9 @@ async function scenariuszPaletyISkrotow(przegladarka) {
   const skroty = strona.locator("#okno-skrotow");
   await skroty.waitFor({ state: "visible", timeout: 5000 });
   const ts = await skroty.innerText();
-  wynik("skróty: „?” otwiera okno skrótów z Ctrl+K i „g c”", /Ctrl\+K/.test(ts) && /g c/.test(ts) && /Połączenia/.test(ts), ts.replace(/\s+/g, " ").slice(0, 200));
+  wynik("skróty: „?” otwiera okno skrótów z Ctrl+K i „g a”", /Ctrl\+K/.test(ts) && /g a/.test(ts) && /Alarmy/.test(ts), ts.replace(/\s+/g, " ").slice(0, 200));
+  wynik("skróty: okno zawiera „g 1” … „g 0” dla dziesięciu zakładek", ["Pulpit", "Serwery", "Utrzymanie", "Pliki", "Witryny", "Statystyka", "Biuro", "Agenci", "Konfiguracja", "Ustawienia"]
+    .every((nazwa, i) => new RegExp("g " + ((i + 1) % 10) + "\\s+Przejdź: " + nazwa).test(ts)), ts.replace(/\s+/g, " ").slice(0, 600));
   if (axe) {
     const naruszenia = await naruszeniaAxe(strona, axe, "#okno-skrotow");
     wynik("skróty: axe bez naruszeń", naruszenia.length === 0, naruszenia.join(" | "));
@@ -243,13 +245,24 @@ async function scenariuszPaletyISkrotow(przegladarka) {
   await zrzut(strona, "skroty");
   await strona.keyboard.press("Escape");
   await strona.keyboard.press("g");
-  await strona.keyboard.press("a");
-  await strona.waitForFunction(() => /automatyzacje$/.test(location.hash), null, { timeout: 5000 }).catch(() => {});
-  wynik("skróty: „g a” przechodzi do Automatyzacji bieżącego serwera", /#\/serwer\/danaco-nexus\/automatyzacje$/.test(await strona.evaluate(() => location.hash)), await strona.evaluate(() => location.hash));
+  await strona.keyboard.press("u");
+  await strona.waitForFunction(() => /uslugi$/.test(location.hash), null, { timeout: 5000 }).catch(() => {});
+  wynik("skróty: „g u” przechodzi do Usług bieżącego serwera", /#\/serwer\/danaco-nexus\/uslugi$/.test(await strona.evaluate(() => location.hash)), await strona.evaluate(() => location.hash));
   await strona.keyboard.press("g");
   await strona.keyboard.press("p");
   await strona.waitForFunction(() => location.hash === "#/" || location.hash === "", null, { timeout: 5000 }).catch(() => {});
   wynik("skróty: „g p” wraca na Pulpit", ["#/", ""].includes(await strona.evaluate(() => location.hash)));
+  for (const [klawisz, adres, opis] of [["3", /#\/serwer\/danaco-nexus\/alarmy$/, "Utrzymanie (Alarmy bieżącego serwera)"], ["4", /#\/serwer\/danaco-nexus\/pliki$/, "Pliki (Eksplorator)"], ["6", /#\/odwiedziny$/, "Statystyka (Analityka)"],
+    ["7", /#\/poczta$/, "Biuro (Poczta)"], ["8", /#\/zlecenia$/, "Agenci (Zlecenia)"], ["9", /#\/danaco-config$/, "Konfiguracja (Danaco Config)"], ["0", /#\/profil$/, "Ustawienia (Profil)"]]) {
+    await strona.keyboard.press("g");
+    await strona.keyboard.press(klawisz);
+    await strona.waitForFunction((wzor) => new RegExp(wzor).test(location.hash), adres.source, { timeout: 5000 }).catch(() => {});
+    wynik(`skróty: „g ${klawisz}” przechodzi do zakładki ${opis}`, adres.test(await strona.evaluate(() => location.hash)), await strona.evaluate(() => location.hash));
+  }
+  await strona.keyboard.press("Control+k");
+  await strona.locator("#szukaj-pole").fill("drukarka");
+  wynik("paleta: wpisanie „drukarka” znajduje stronę w zakładce Biuro", /Drukarka/.test(await strona.locator("#szukaj-wyniki").innerText()) && /Biuro/.test(await strona.locator("#szukaj-wyniki").innerText()), (await strona.locator("#szukaj-wyniki").innerText()).slice(0, 200));
+  await strona.keyboard.press("Escape");
   wynik("paleta i skróty: brak błędów konsoli", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }

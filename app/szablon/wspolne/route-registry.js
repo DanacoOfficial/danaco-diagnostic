@@ -59,8 +59,8 @@ const AREAS = [
   { id: "naprawy", title: "Naprawy", topic: "maintenance", menuInto: "centrum-napraw" },
 ];
 
-/* Skróty „g” + litera (stare zostają bez zmian); tematy mają cyfry 1–9 i 0. */
-const AREA_SHORTCUTS = { "centrum-napraw": "n", polaczenia: "c", automatyzacje: "a", uwierzytelnienia: "u", sesje: "s", naprawy: "r" };
+/* Skróty „g”: cyfry 1–9 i 0 to zakładki; litery tylko dla najczęstszych stron (reszta przez Ctrl+K i „?”). */
+const AREA_SHORTCUTS = { alarmy: "a", uslugi: "u", procesy: "r", dyski: "d", "centrum-napraw": "n" };
 
 /* Obszary ładowane z pakietu na żądanie „obszary” (ocena kafla zostaje w programie głównym). */
 const LAZY_AREAS = ["danaco-too", "centrum-napraw", "polaczenia", "uwierzytelnienia", "automatyzacje"];
@@ -128,9 +128,9 @@ DEFINITIONS.push(
     example: { server: "$server", path: "/etc/hosts" } },
   { id: "terminal", pattern: "/serwer/:server/terminal", title: "Terminal", parent: "server", topic: "serwery", group: "connectivity", view: "terminal", fields: { server: "serwer" }, shortcut: "t",
     menu: { description: "Powłoka konta właściciela z samouczkiem poleceń.", order: 3, scope: "server", special: "terminal" }, key: (p) => "terminal|" + p.server, example: { server: "$server" } },
-  { id: "sites", pattern: "/strony", title: "Strony", parent: "dashboard", topic: "witryny", view: "strony", shortcut: "y", menu: { description: "Czy strony firmy działają.", order: 1 }, key: () => "strony", example: {} },
+  { id: "sites", pattern: "/strony", title: "Strony", parent: "dashboard", topic: "witryny", view: "strony", menu: { description: "Czy strony firmy działają.", order: 1 }, key: () => "strony", example: {} },
   { id: "site", pattern: "/strony/:id", title: (p) => p.id, parent: "sites", topic: "witryny", view: "cel-strony", leaf: "h1", key: (p) => "cel-strony|" + p.id, example: { id: "danaco-group-pl" } },
-  { id: "visits", pattern: "/odwiedziny", title: "Analityka", parent: "dashboard", topic: "statistics", view: "odwiedziny", shortcut: "i", defaultTab: "przeglad", tabField: "podwidok",
+  { id: "visits", pattern: "/odwiedziny", title: "Analityka", parent: "dashboard", topic: "statistics", view: "odwiedziny", defaultTab: "przeglad", tabField: "podwidok",
     menu: { order: 1 },
     tabs: [{ id: "przeglad", label: "Przegląd", segment: "", explicit: false, menu: { label: "Analityka", description: "Odwiedziny, goście i źródła ruchu.", order: 1 } },
       { id: "wizyty", label: "Wizyty", segment: "wizyty", menu: { label: "Wizyty", description: "Pojedyncze wizyty i eksport.", order: 2 } },
@@ -151,12 +151,12 @@ DEFINITIONS.push(
     tabField: "karta", defaultTab: "zlecenia", shellTabs: true, queryTabs: true,
     tabs: [{ id: "zlecenia", label: "Zlecenia", segment: "zlecenia" }, { id: "agenci", label: "Agenci", segment: "agenci" }, { id: "decyzje", label: "Decyzje", segment: "decyzje" }],
     menu: { description: "Agenci w tle i zespoły.", order: 1 }, key: () => "zlecenia", example: {} },
-  { id: "costs", pattern: "/koszty", title: "Koszty i limity", parent: "dashboard", topic: "agents", view: "koszty", lazyPackage: "narzedzia", loader: "widokKoszty", shortcut: "k", defaultTab: "konta", tabField: "karta",
+  { id: "costs", pattern: "/koszty", title: "Koszty i limity", parent: "dashboard", topic: "agents", view: "koszty", lazyPackage: "narzedzia", loader: "widokKoszty", defaultTab: "konta", tabField: "karta",
     tabs: [{ id: "konta", label: "Konta", segment: "konta" }, { id: "zuzycie", label: "Zużycie", segment: "zuzycie" }, { id: "limity", label: "Limity", segment: "limity" }],
     menu: { description: "Zużycie kont modelu i limity.", order: 6, label: "Koszty" }, key: (p, tab) => "koszty|" + (tab || "konta"), example: {} },
-  { id: "model-accounts", pattern: "/konta-modelu", title: "Konta modelu", parent: "costs", topic: "agents", view: "konta-modelu", lazyPackage: "narzedzia", loader: "widokKontModelu", shortcut: "m",
+  { id: "model-accounts", pattern: "/konta-modelu", title: "Konta modelu", parent: "costs", topic: "agents", view: "konta-modelu", lazyPackage: "narzedzia", loader: "widokKontModelu",
     menu: { description: "Tokeny kont modelu i reguły przełączania.", order: 7 }, key: () => "konta-modelu", example: {} },
-  { id: "config", pattern: "/danaco-config", title: "Danaco Config", parent: "dashboard", topic: "configuration", view: "danaco-config", lazyPackage: "config", loader: "widokZakladkiConfig", shortcut: "d", defaultTab: "uruchomienia",
+  { id: "config", pattern: "/danaco-config", title: "Danaco Config", parent: "dashboard", topic: "configuration", view: "danaco-config", lazyPackage: "config", loader: "widokZakladkiConfig", defaultTab: "uruchomienia",
     tabField: "karta", tabs: [{ id: "uruchomienia", label: "Uruchomienia", segment: "uruchomienia" }, { id: "alarmy", label: "Alarmy", segment: "alarmy" }, { id: "raport", label: "Raport", segment: "raport" },
       { id: "wersje", label: "Wersje Code CLI", segment: "wersje" }, { id: "konfiguracja", label: "Konfiguracja", segment: "konfiguracja" }, { id: "zasoby", label: "Instrukcje i polityka", segment: "zasoby" },
       { id: "historia", label: "Historia zmian", segment: "historia" }, { id: "hooki", label: "Hooki", segment: "hooki" }],
@@ -165,10 +165,10 @@ DEFINITIONS.push(
     check: { id: (v) => PLACE_ID_PATTERN.test(v) }, leaf: "h1", key: (p) => "danaco-config-miejsce|" + p.id, example: { id: "danaco-official/danaco-official" } },
   { id: "config-place-edit", pattern: "/danaco-config/miejsce/:id/edycja", title: "Zmiana konfiguracji", parent: "config-place", topic: "configuration", view: "danaco-config-edycja", lazyPackage: "config", loader: "widokEdycjiConfig",
     check: { id: (v) => PLACE_ID_PATTERN.test(v) }, key: (p) => "danaco-config-edycja|" + p.id, example: { id: "danaco-official/danaco-official" } },
-  { id: "access", pattern: "/dostepy", title: "Dostępy", parent: "dashboard", topic: "configuration", view: "dostepy", lazyPackage: "narzedzia", loader: "widokDostepow", shortcut: "e",
+  { id: "access", pattern: "/dostepy", title: "Dostępy", parent: "dashboard", topic: "configuration", view: "dostepy", lazyPackage: "narzedzia", loader: "widokDostepow",
     menu: { description: "Terminal, asystent i konta automatów.", order: 2 }, key: () => "dostepy", example: {} },
   { id: "config-repository", pattern: "/serwer/:server/konfiguracja/:file?", title: "Repozytorium konfiguracji", parent: "config", topic: "configuration", view: "konfiguracja", fields: { server: "serwer", file: "sciezka" },
-    check: { file: repositoryPath }, defaults: { file: null }, shortcut: "x", menu: { description: "Pliki, historia i zmiany w danaco-config.", order: 3, scope: "server" },
+    check: { file: repositoryPath }, defaults: { file: null }, menu: { description: "Pliki, historia i zmiany w danaco-config.", order: 3, scope: "server" },
     key: (p) => "konfiguracja|" + p.server + (p.file ? "|" + p.file : ""), example: { server: "$server" } },
   { id: "releases", pattern: "/wydania", title: "Wydania", parent: "dashboard", topic: "settings", view: "wydania", lazyPackage: "narzedzia", loader: "widokWydania", shortcut: "w",
     menu: { description: "Wydanie, cofnięcie i push.", order: 3 }, key: () => "wydania", example: {} },
@@ -177,7 +177,7 @@ DEFINITIONS.push(
       { id: "slowniczek", label: "Słowniczek", segment: "slowniczek" }, { id: "klawiatura", label: "Klawiatura", segment: "klawiatura" }],
     menu: { description: "Jak czytać tę stronę.", order: 5 }, key: () => "pomoc", example: {} },
   { id: "profile", pattern: "/profil", title: "Profil", parent: "dashboard", topic: "settings", view: "profil", shortcut: "f", menu: { description: "Hasło, e-mail i logowanie.", order: 1 }, key: () => "profil", example: {} },
-  { id: "add-server", pattern: "/dodaj-serwer", title: "Dodaj serwer", parent: "dashboard", topic: "settings", view: "dodaj-serwer", shortcut: "j",
+  { id: "add-server", pattern: "/dodaj-serwer", title: "Dodaj serwer", parent: "dashboard", topic: "settings", view: "dodaj-serwer",
     menu: { description: "Podłącz kolejny serwer.", order: 4, special: "add-server" }, key: () => "dodaj-serwer", example: {} },
   { id: "not-found", pattern: null, title: "Nie ma takiej strony", parent: "dashboard", topic: null, view: "brak", example: null },
 );
