@@ -13,6 +13,9 @@ Testy pakietu (`test_usluga.py`, `test_strona*.py`, `test_printer_scan.py`) uruc
 |---|---|---|---|
 | `README.md` | ten opis | danaco-official | tak |
 | `szablon-probny.html` | uproszczony szablon strony z miejscem na osadzony stan (`stan-poczatkowy`) | danaco-official | tak |
+| `escl-scanner-capabilities-response.json` | odpowiedź trasy `GET /api/printer/scan/capabilities` dla pliku `escl-scanner-capabilities.xml` (czyta ją test modelu strony Skaner w node; zgodność z parserem sprawdza `test_printer_scan.py`) | danaco-official | tak |
+| `escl-hp-blank-page-scan.pdf` | prawdziwy PDF z próby skanu na HP E87660 (pusta strona A4, 200 dpi, `/Filter [/FlateDecode /DCTDecode]`, skala szarości) do testów liczenia stron i podglądu | danaco-official | tak |
+| `scanner-sample-page.jpg` | próbny obraz strony (JPEG 240×340) dla mocka API w testach przeglądarkowych podglądu skanów | danaco-official | tak |
 | `escl-scanner-capabilities.xml` | odpowiedź `GET /eSCL/ScannerCapabilities` drukarki HP Color LaserJet Flow E87660 z 21.10.2026 (wersja eSCL 2.9, szyba, podajnik jedno- i dwustronny); numer seryjny i UUID zamienione na wartości próbne | danaco-official | tak |
 
 ## Sprzątanie

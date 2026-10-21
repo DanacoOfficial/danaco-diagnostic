@@ -32,6 +32,7 @@
   .skaner-krok-active { border-left-color: var(--info-wyp); background: var(--info-tlo); }
   .skaner-krok-error { border-left-color: var(--krytyczne-wyp); background: var(--krytyczne-tlo); }
   .skaner-krok-znacznik .ikona { width: 1.1em; height: 1.1em; }
+  .skaner-krok-kropka { display: inline-block; width: 14px; height: 14px; margin: 2px; border: 2px solid var(--linia-mocna); border-radius: 50%; }
   .skaner-krok-tekst { display: grid; gap: 4px; color: var(--tekst-silny); }
   .skaner-krok-opis { display: block; color: var(--tekst-2); }
   .skaner-pasek { display: block; width: 100%; max-width: 32rem; height: 12px; margin: 0 0 12px; accent-color: var(--info-wyp); }
@@ -39,7 +40,7 @@
   .skaner-filtry { margin: 0 0 16px; }
   .skaner-licznik { margin: 0 0 8px; }
   .skaner-nazwa { display: grid; gap: 2px; justify-items: start; min-width: 0; }
-  .skaner-nazwa-przycisk { padding: 0; border: 0; background: transparent; color: var(--tekst-silny); font: inherit; font-weight: 700; text-align: left; overflow-wrap: anywhere; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .skaner-nazwa-przycisk { min-height: 24px; padding: 0; border: 0; background: transparent; color: var(--tekst-silny); font: inherit; font-weight: 700; text-align: left; overflow-wrap: anywhere; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
   .skaner-nazwa-przycisk:focus-visible, .skaner-sortuj:focus-visible, .skaner-podglad:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
   .skaner-sortuj { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; cursor: pointer; }
   .skaner-sortuj-aktywne { color: var(--tekst-silny); }

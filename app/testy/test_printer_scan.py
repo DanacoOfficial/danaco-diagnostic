@@ -35,7 +35,7 @@ FIRST_NAME = "scan-20261021-080000-001.pdf"
 SECOND_NAME = "scan-20261021-080000-002.pdf"
 PWG = "{http://www.pwg.org/schemas/2010/12/sm}"
 SCAN = "{http://schemas.hp.com/imaging/escl/2011/05/03}"
-PDF_Z_DRUKARKI = Path(__file__).resolve().parent / "dane" / "escl-skan-hp-pusta-strona.pdf"
+PDF_Z_DRUKARKI = Path(__file__).resolve().parent / "dane" / "escl-hp-blank-page-scan.pdf"
 
 
 def pdf_z_obrazami(obrazy: list[dict[str, Any]]) -> bytes:
@@ -167,8 +167,8 @@ class TestMozliwosciIStanu(PodstawaSkanowania):
         self.assertEqual([(m, p, h) for m, p, h, _ in self.state.requests], [("GET", "/eSCL/ScannerCapabilities", PRINTER_HOST)])
 
     def test_dane_modeli_js_zgodne_z_odpowiedzia_uslugi(self) -> None:
-        """`dane/escl-mozliwosci-skanera.json` czyta test modelu strony „Skaner” (node); ma być dokładnie tym, co zwraca trasa możliwości."""
-        zapisane = json.loads((Path(__file__).resolve().parent / "dane" / "escl-mozliwosci-skanera.json").read_text(encoding="utf-8"))
+        """`dane/escl-scanner-capabilities-response.json` czyta test modelu strony „Skaner” (node); ma być dokładnie tym, co zwraca trasa możliwości."""
+        zapisane = json.loads((Path(__file__).resolve().parent / "dane" / "escl-scanner-capabilities-response.json").read_text(encoding="utf-8"))
         self.assertEqual(zapisane, {"ok": True, "capabilities": printer_scan.parse_capabilities(self.state.capabilities)})
 
     def test_mozliwosci_bez_podajnika(self) -> None:

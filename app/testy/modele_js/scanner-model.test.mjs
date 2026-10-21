@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import * as m from "../../szablon/komponenty/scanner/scanner-model.js";
 
 // Odpowiedź /api/printer/scan/capabilities zapisana z kodu usługi na pliku XML z prawdziwego HP E87660 (pilnuje jej `test_printer_scan.py`).
-const caps = m.scannerCapabilities(JSON.parse(readFileSync(new URL("../dane/escl-mozliwosci-skanera.json", import.meta.url), "utf8")).capabilities);
+const caps = m.scannerCapabilities(JSON.parse(readFileSync(new URL("../dane/escl-scanner-capabilities-response.json", import.meta.url), "utf8")).capabilities);
 const NOW = Date.parse("2026-10-21T10:00:00Z");
 
 const scan = (name, extra) => Object.assign({ name, created_at: "2026-10-21T08:00:00Z", size: 1000, pages: 1, format: name.endsWith(".pdf") ? "application/pdf" : "image/jpeg", source: "platen", color_mode: "RGB24", resolution_dpi: 300,

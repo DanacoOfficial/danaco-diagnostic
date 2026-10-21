@@ -311,7 +311,7 @@ function scannerStepLabel(status) {
 
 function scannerStepDetail(step, view) {
   if (step.id === "accepting" && step.status === "active" && view.acceptLimit !== null) {
-    return "Skaner przyjmuje zadanie dopiero po zeskanowaniu pierwszej strony: " + scannerDuration(view.acceptElapsed) + " z " + scannerDuration(view.acceptLimit) + ".";
+    return "Skaner przyjmuje zadanie dopiero po zeskanowaniu pierwszej strony: " + Math.floor(view.acceptElapsed) + " s z " + view.acceptLimit + " s.";
   }
   if (step.id === "downloading" && (step.status === "active" || step.status === "done") && (view.documents || view.bytes)) {
     return "Pobrane dokumenty: " + view.documents + ", " + (bajty(view.bytes) || "0 B") + ".";
@@ -334,7 +334,7 @@ function scannerProgressBlock() {
     h("ol", { klasa: "skaner-kroki", klucz: "skaner|kroki", "aria-label": "Kroki skanowania" }, view.steps.map((step) => {
       const detail = scannerStepDetail(step, view);
       return h("li", { klasa: ["skaner-krok", "skaner-krok-" + step.status], klucz: "skaner|krok|" + step.id, "aria-current": step.status === "active" ? "step" : null },
-        h("span", { klasa: "skaner-krok-znacznik" }, ikona(step.status === "done" ? "ok" : (step.status === "error" ? "krytyczne" : (step.status === "active" ? "info" : "uwaga")))),
+        h("span", { klasa: "skaner-krok-znacznik" }, step.status === "pending" ? h("span", { klasa: "skaner-krok-kropka", "aria-hidden": "true" }) : ikona(step.status === "done" ? "ok" : (step.status === "error" ? "krytyczne" : "info"))),
         h("span", { klasa: "skaner-krok-tekst" }, h("strong", null, step.label), " — ", scannerStepLabel(step.status), detail ? h("span", { klasa: "k-maly skaner-krok-opis" }, detail) : null));
     })),
     accepting ? h("progress", { klasa: "skaner-pasek", max: String(view.acceptLimit), value: String(view.acceptElapsed || 0), "aria-label": "Czas oczekiwania na przyjęcie zadania", klucz: "skaner|pasek" }) : null,
