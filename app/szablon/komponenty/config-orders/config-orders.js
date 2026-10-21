@@ -12,9 +12,10 @@ import { miernik } from "../miernik/miernik.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { przyciskAkcji } from "../przycisk/przycisk.js";
+import { LABELS, TEAM_LABELS } from "../../wspolne/labels.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
 
-/* ---------- Centrum zleceń: widok i sterowanie silnikiem zespołu z części A (agenci w tle, zlecenia, sprawy). Panel nie ma własnego stanu zlecenia. ---------- */
+/* ---------- Centrum zleceń: widok i sterowanie kolejką zespołu z części A (agenci w tle, zlecenia, sprawy). Panel nie ma własnego stanu zlecenia. ---------- */
 /* Moduły strony są sklejane w jeden skrypt, więc nazwy najwyższego poziomu muszą być unikalne w całej stronie (stąd przyrostki „Zlec”). */
 const OKRES_ODSWIEZANIA_ZLEC_MS = 5000;
 const KARTY_ZLEC = [["zlecenia", "Zlecenia"], ["agenci", "Agenci"], ["decyzje", "Decyzje"], ["nowe", "Nowe zlecenie"]];
@@ -141,7 +142,7 @@ function kontekstRuchuZlec(akcja, zespol, opisy) {
 function kontekstWstrzymaniaZlec(zespol) {
   return kontekstRuchuZlec("pause-order", zespol, {
     tytul: "Wstrzymać pracę?", przycisk: "Wstrzymaj", tytulSukcesu: "Praca wstrzymana", tytulBledu: "Nie wstrzymano pracy",
-    coSieStanie: ["Silnik zespołu zawiesza agentów tego zlecenia. Gdy silnik nie ma jeszcze wstrzymywania (faza A), akcja zgłosi błąd i niczego nie zmieni."],
+    coSieStanie: ["Kolejka zespołu zawiesza agentów tego zlecenia. Gdy nie ma jeszcze wstrzymywania (faza A), akcja zgłosi błąd i niczego nie zmieni."],
     ryzyko: { poziom: "niskie", powod: "agenci czekają na wznowienie, praca nie jest tracona." }, cofniecie: "Przycisk „Wznów” przywraca pracę.",
   });
 }
@@ -149,7 +150,7 @@ function kontekstWstrzymaniaZlec(zespol) {
 function kontekstWznowieniaZlec(zespol) {
   return kontekstRuchuZlec("resume-order", zespol, {
     tytul: "Wznowić pracę?", przycisk: "Wznów", tytulSukcesu: "Praca wznowiona", tytulBledu: "Nie wznowiono pracy",
-    coSieStanie: ["Silnik zespołu przywraca pracę wstrzymanych agentów tego zlecenia."], ryzyko: { poziom: "niskie", powod: "wznowienie przywraca pracę, która została wstrzymana." }, cofniecie: "Wstrzymanie ponownie zatrzymuje pracę.",
+    coSieStanie: ["Kolejka zespołu przywraca pracę wstrzymanych agentów tego zlecenia."], ryzyko: { poziom: "niskie", powod: "wznowienie przywraca pracę, która została wstrzymana." }, cofniecie: "Wstrzymanie ponownie zatrzymuje pracę.",
   });
 }
 
@@ -201,9 +202,9 @@ function celNowegoZlecenia() {
 
 function kontekstNowegoZlecenia(cel) {
   return kontekstZlec("run-order", cel, {
-    tytul: "Zapisać zlecenie dla silnika zespołu?", przycisk: "Zapisz zlecenie", tytulSukcesu: "Zlecenie zapisane", tytulBledu: "Nie zapisano zlecenia",
+    tytul: "Zapisać zlecenie w kolejce zespołu?", przycisk: "Zapisz zlecenie", tytulSukcesu: "Zlecenie zapisane", tytulBledu: "Nie zapisano zlecenia",
     fakty: [["Cel", cel.goal.length > 160 ? cel.goal.slice(0, 160) + "…" : cel.goal], ["Role", cel.roles.join(", ")], ["Budżet", usdZlec(cel.budget_usd)], ["Zakres zapisu", tablica(cel.write_scope).join(", ") || "bez zakresu"]],
-    coSieStanie: ["Panel nie uruchamia podagenta sam: uruchomienie wymaga sesji zlecającej. Zlecenie trafia do kolejki silnika, który podejmie je w sesji i pilnuje budżetu oraz tur."],
+    coSieStanie: ["Panel nie uruchamia podagenta sam: uruchomienie wymaga sesji zlecającej. Zlecenie trafia do kolejki zespołu, która podejmie je w sesji i pilnuje budżetu oraz tur."],
     ryzyko: { poziom: "srednie", powod: "zlecenie zużywa budżet konta modelu do wskazanego limitu." }, cofniecie: "Po podjęciu zlecenia zatrzymuje je „Zatrzymaj”.",
   });
 }
@@ -237,7 +238,7 @@ function kartyZlec(d) {
 function akcjeZlec(d) {
   return {
     main: stanZlec.karta === "nowe" ? null : { id: "new-order", label: "Nowe zlecenie", href: adresZlecen("nowe"), opis: "Otwiera formularz nowego zlecenia dla zespołu agentów." },
-    more: [{ id: "stop-all", label: "Zatrzymaj wszystko", danger: true, disabled: !(d.silnik && d.statystyki.agenci_pracujacy > 0), reason: d.silnik ? "Żaden agent nie pracuje." : "Na tym serwerze nie ma silnika agentów w tle.",
+    more: [{ id: "stop-all", label: "Zatrzymaj wszystko", danger: true, disabled: !(d.silnik && d.statystyki.agenci_pracujacy > 0), reason: d.silnik ? "Żaden agent nie pracuje." : "Na tym serwerze nie ma kolejki agentów w tle.",
       hint: "Wyłącznik awaryjny: zatrzymuje wszystkich pracujących agentów.", opis: "Zatrzymuje wszystkich pracujących agentów (do 20 s). Częściowa praca zostaje w ich katalogach.", onclick: () => otworzOknoAkcji(kontekstStopWszystkoZlec()) }],
   };
 }
@@ -268,7 +269,7 @@ function szczegolyZespoluZlec(z, d) {
   const pracuje = agenci.some((a) => a.stan === "pracuje" || a.stan === "uruchamianie");
   const wstrzymane = agenci.some((a) => a.stan === "wstrzymany");
   const dost = !!d.silnik;
-  const powod = d.silnik ? "Nikt w tym zleceniu nie pracuje." : "Na tym serwerze nie ma silnika agentów w tle.";
+  const powod = d.silnik ? "Nikt w tym zleceniu nie pracuje." : "Na tym serwerze nie ma kolejki agentów w tle.";
   const maxTur = agenci.reduce((s, a) => s + (a.max_tur || 0), 0);
   const warunki = [
     z.budzet_usd ? wierszWarunkuZlec("Budżet", z.koszt_usd, z.budzet_usd, usdZlec(z.koszt_usd) + " / " + usdZlec(z.budzet_usd), poziomBudzetuZlec(z.koszt_usd, z.budzet_usd)) : null,
@@ -314,7 +315,7 @@ function trescZlecen(d) {
   const z = zespolWybranyZlec();
   return [
     h("div", { klasa: "config-orders-uklad", klucz: "zlec|uklad" },
-      blok({ klucz: "config-orders-lista", tytul: "Zlecenia", klasaTytulu: "k-tytul-karty", podtytul: "Odświeżane co 5 s · stan z agent.json i eksportu zespołu", akcja: plakietka("info", "na żywo", null) }, tabelaZlecen(d), kolejkaZlec(d)),
+      blok({ klucz: "config-orders-lista", tytul: "Zlecenia", klasaTytulu: "k-tytul-karty", podtytul: "Odświeżane co 5 s · stan z agent.json i eksportu zespołu", akcja: plakietka("info", LABELS.current.toLowerCase(), null) }, tabelaZlecen(d), kolejkaZlec(d)),
       z ? szczegolyZespoluZlec(z, d) : null),
     z ? tabelaRoliZlec(z) : null,
     z ? blokPrzebieguZlec() : null,
@@ -324,7 +325,7 @@ function trescZlecen(d) {
 function kolejkaZlec(d) {
   const kolejka = tablica(d.kolejka);
   if (!kolejka.length) return null;
-  return h("div", { klucz: "zlec|kolejka" }, h("h3", { klasa: "k-etykieta" }, "W kolejce silnika"), h("ul", { klasa: "config-orders-warunki" }, kolejka.map((k) => h("li", { klucz: "kolejka|" + k.id }, h("span", null, k.cel), plakietka("info", "Czeka na silnik", null)))));
+  return h("div", { klucz: "zlec|kolejka" }, h("h3", { klasa: "k-etykieta" }, TEAM_LABELS.inQueue), h("ul", { klasa: "config-orders-warunki" }, kolejka.map((k) => h("li", { klucz: "kolejka|" + k.id }, h("span", null, k.cel), plakietka("info", "Czeka na silnik", null)))));
 }
 
 /* ---------- widok: agenci ---------- */
@@ -350,7 +351,7 @@ function formularzWiadomosciZlec(agent, d) {
     h("label", { klasa: "k-etykieta", "for": "config-orders-tekst", klucz: "wiadomosc|etykieta" }, "Treść wiadomości"),
     h("textarea", { id: "config-orders-tekst", klasa: "config-orders-pole-tekstu", rows: "4", maxlength: "4000", klucz: "wiadomosc|tekst", wartosc: stanZlec.tekst, oninput: (e) => { stanZlec.tekst = e.target.value; } }),
     h("div", { klasa: "config-orders-rzad", klucz: "wiadomosc|przyciski" },
-      przyciskAkcji({ klucz: "config-orders|wyslij", tekst: "Wyślij", dostepna: !!d.silnik && !!tekst, maly: false, wariant: "przycisk", powodBlokady: d.silnik ? "Wpisz treść wiadomości." : "Na tym serwerze nie ma silnika agentów w tle.", opis: "Wysyła wiadomość do agenta po potwierdzeniu; zakończony agent zostanie wznowiony.", dziala: () => otworzOknoAkcji(kontekstWiadomosciZlec(agent, tekst)) }),
+      przyciskAkcji({ klucz: "config-orders|wyslij", tekst: "Wyślij", dostepna: !!d.silnik && !!tekst, maly: false, wariant: "przycisk", powodBlokady: d.silnik ? "Wpisz treść wiadomości." : "Na tym serwerze nie ma kolejki agentów w tle.", opis: "Wysyła wiadomość do agenta po potwierdzeniu; zakończony agent zostanie wznowiony.", dziala: () => otworzOknoAkcji(kontekstWiadomosciZlec(agent, tekst)) }),
       przyciskAkcji({ klucz: "config-orders|zatrzymaj-agenta", tekst: "Zatrzymaj agenta", dostepna: !!d.silnik && (agent.stan === "pracuje" || agent.stan === "uruchamianie"), maly: false, wariant: "przycisk-niebezpieczny", powodBlokady: "Ten agent nie pracuje.", opis: "Zatrzymuje tego agenta (do 20 s).",
         dziala: () => otworzOknoAkcji(kontekstZlec("stop-order", { agent: agent.id }, { tytul: "Zatrzymać agenta " + agent.nr + "?", przycisk: "Zatrzymaj", tytulSukcesu: "Agent zatrzymany", tytulBledu: "Nie zatrzymano agenta",
           fakty: [["Agent", agent.nr + " · " + agent.typ], ["Koszt dotychczas", usdZlec(agent.koszt_usd)]], coSieStanie: ["Agent dostaje sygnał zatrzymania (do 20 s). Częściowa praca zostaje w jego katalogu roboczym."],
@@ -382,7 +383,7 @@ function liczbaZlec(id, pole, min, max) {
 function trescNowegoZlec(d) {
   const f = stanZlec.formularz;
   const gotowe = f.cel.trim().length >= 3 && f.role.length > 0 && Number(f.budzet) > 0;
-  return blok({ klucz: "config-orders-nowe", tytul: "Nowe zlecenie", klasaTytulu: "k-tytul-karty", podtytul: "Panel zapisuje zlecenie w kolejce silnika zespołu; podagenta uruchamia silnik w sesji zlecającej, a budżet i tury egzekwuje on sam." },
+  return blok({ klucz: "config-orders-nowe", tytul: "Nowe zlecenie", klasaTytulu: "k-tytul-karty", podtytul: "Panel zapisuje zlecenie w kolejce zespołu; podagenta uruchamia zespół w sesji zlecającej, a budżet i tury egzekwuje sam." },
     h("form", { klasa: "config-orders-formularz", klucz: "nowe|formularz", onsubmit: (e) => e.preventDefault() },
       poleZlec("Cel", "config-orders-cel", h("textarea", { id: "config-orders-cel", rows: "3", maxlength: "2000", klucz: "nowe|cel", wartosc: f.cel, oninput: (e) => { f.cel = e.target.value; } }), "Pełny zakres, zakazy i oczekiwany wynik (agent nie widzi rozmowy)."),
       h("div", { klasa: "config-orders-siatka", klucz: "nowe|siatka" },
@@ -417,10 +418,10 @@ export function widokZlecen(t) {
   const s = d.statystyki;
   return Object.assign(naglowek, {
     tabs: kartyZlec(d), actions: akcjeZlec(d),
-    skrot: kartaSkrotu([["Serwer", d.serwer], ["Agenci", s.agenci_pracujacy + " pracuje z " + tablica(d.agenci).length], ["Koszt dziś", usdZlec(s.koszt_dzis_usd)], ["Silnik", d.silnik ? "dostępny" : "brak na tym serwerze"], ["Odczyt", d.zmierzono ? czasZWiekiem(d.zmierzono) : null]], "Skrót"),
+    skrot: kartaSkrotu([["Serwer", d.serwer], ["Agenci", s.agenci_pracujacy + " pracuje z " + tablica(d.agenci).length], ["Koszt dziś", usdZlec(s.koszt_dzis_usd)], [TEAM_LABELS.queue, d.silnik ? "dostępna" : "brak na tym serwerze"], ["Odczyt", d.zmierzono ? czasZWiekiem(d.zmierzono) : null]], "Skrót"),
     tresc: [
       stanZlec.blad ? komunikat("uwaga", stanZlec.blad + " Pokazuję dane sprzed chwili.", null) : null,
-      !d.silnik ? komunikat("info", "Na tym serwerze nie ma silnika agentów w tle: widok jest tylko do odczytu.", null) : null,
+      !d.silnik ? komunikat("info", "Na tym serwerze nie ma kolejki agentów w tle: widok jest tylko do odczytu.", null) : null,
       statystykiZlec(d),
       h("div", { klasa: "config-orders-tresc", klucz: "zlec|tresc|" + stanZlec.karta }, stanZlec.karta === "agenci" ? trescAgentow(d) : (stanZlec.karta === "decyzje" ? trescDecyzji(d) : (stanZlec.karta === "nowe" ? trescNowegoZlec(d) : trescZlecen(d)))),
     ],

@@ -63,7 +63,7 @@ async function scenariuszWstecz(przegladarka) {
   await strona.waitForFunction(() => location.hash === "#/");
   wynik("wstecz: Alt+← też wraca po stosie aplikacji", (await hash(strona)) === "#/");
   await strona.goto(P.plik("zywa.html", `#/serwer/${SERWER}/uslugi`));
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await strona.keyboard.press("u");
   await strona.waitForFunction((a) => location.hash === a, `#/serwer/${SERWER}`);
   wynik("wstecz: skrót u przechodzi do strony nadrzędnej z rejestru", (await hash(strona)) === `#/serwer/${SERWER}`);
@@ -163,7 +163,7 @@ async function scenariuszKartIAkcji(przegladarka) {
     wynik("stan w adresie: wybrana strona ustawień Drukarki jest w `?strona=`", /\?strona=/.test(await hash(strona)));
     const adres = await hash(strona);
     await strona.goto(P.plik("zywa.html", adres));
-    await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+    await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
     await strona.locator('.printer-strona[aria-current="true"]').waitFor({ timeout: 10000 });
     wynik("stan w adresie: po wejściu z linku strona ustawień jest wybrana", (await strona.locator('.printer-strona[aria-current="true"]').count()) === 1);
   }
@@ -174,7 +174,7 @@ async function scenariuszKartIAkcji(przegladarka) {
   await naStronie(strona, "#/zlecenia?karta=agenci");
   wynik("karty: Centrum zleceń — karta jest w adresie `?karta=agenci`", (await strona.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "agenci");
   await strona.goto(P.plik("zywa.html", "#/zlecenia?karta=decyzje"));
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await strona.locator('.page-tabs-tab[aria-current="page"]').waitFor({ timeout: 10000 });
   wynik("karty: Centrum zleceń — link z `?karta=decyzje` otwiera tę kartę", (await strona.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "decyzje");
   const glowna = strona.locator('.naglowek-strony-akcje [data-akcja="new-order"]');

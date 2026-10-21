@@ -11,6 +11,7 @@ export const LABELS = {
   close: "Zamknij",
   delete: "Usuń",
   more: "Więcej",
+  current: "Bieżący",
   undo: "Cofnij",
   confirmation: "Potwierdzenie",
   risk: "Ryzyko",
@@ -72,6 +73,10 @@ export const MESSAGES = {
   empty: (what) => "Brak " + what,
   dataAge: (age) => "dane sprzed " + age,
 };
+
+/* Zespół agentów w tle (Zlecenia) i ocena reguł hooków: nazwy według funkcji (zamiast dawnych określeń technicznych). */
+export const TEAM_LABELS = { queue: "Kolejka zespołu", inQueue: "W kolejce zespołu" };
+export const HOOK_LABELS = { evaluationUnavailable: "Ocena reguł niedostępna" };
 
 /* Stany oceny obszaru i elementu listy: te same nazwy w kafelkach, filtrach i plakietkach. */
 export const STATE_LABELS = { krytyczne: "Wymaga reakcji", uwaga: "Wymaga uwagi", info: "Informacja", ok: "W normie", neutralna: "Bez oceny" };

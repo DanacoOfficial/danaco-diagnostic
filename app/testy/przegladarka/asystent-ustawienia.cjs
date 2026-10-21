@@ -292,7 +292,7 @@ async function scenariuszMikrofonuWUstawieniach(przegladarka) {
   wynik("mikrofon: czułość i czas ciszy zapisują się w tej przeglądarce, a nie w usłudze",
     zapis && zapis.czulosc === 5 && zapis.ciszaMs === 2000 && zapis.urzadzenie === "" && !((await licznik()).asystent || { zapisyUstawien: [] }).zapisyUstawien.length, JSON.stringify(zapis));
   await strona.reload();
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await otworzZMenu(strona);
   await karta(strona, "mikrofon").click();
   wynik("mikrofon: po przeładowaniu okno pokazuje zapisane wartości", (await pole(strona, "czulosc").inputValue()) === "5" && (await pole(strona, "cisza-wartosc").innerText()) === "2,0 s"
@@ -302,7 +302,7 @@ async function scenariuszMikrofonuWUstawieniach(przegladarka) {
   wynik("mikrofon: „Przywróć domyślne” wraca do średniej czułości i 1,4 s", poPrzywroceniu.czulosc === 3 && poPrzywroceniu.ciszaMs === 1400 && (await pole(strona, "cisza").inputValue()) === "1400");
   await strona.evaluate((k) => localStorage.setItem(k, JSON.stringify({ czulosc: 99, ciszaMs: 50, urzadzenie: 7 })), KLUCZ_MIKROFONU);
   await strona.reload();
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await otworzZMenu(strona);
   await karta(strona, "mikrofon").click();
   wynik("mikrofon: uszkodzony zapis w przeglądarce daje wartości domyślne, a czas spoza zakresu najbliższą dozwoloną",

@@ -42,7 +42,7 @@ function pomoce(katalog, port) {
     strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
     if (opcje.przedWejsciem) await opcje.przedWejsciem(kontekst);
     await strona.goto(plik("zywa.html", trasa));
-    await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+    await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
     return { kontekst, strona, bledy };
   }
 

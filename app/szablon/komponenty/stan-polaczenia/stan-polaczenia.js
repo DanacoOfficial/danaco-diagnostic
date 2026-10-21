@@ -3,6 +3,7 @@ import { godzina, ms } from "../../wspolne/formatowanie.js";
 import { h, id } from "../../wspolne/drzewo-dom.js";
 import { uzgodnijZawartosc } from "../../wspolne/uzgadnianie.js";
 import { OPISY } from "../../wspolne/opisy.js";
+import { LABELS } from "../../wspolne/labels.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { asystPobierzStanGdyPotrzebny } from "../asystent/asystent.js";
 
@@ -19,11 +20,11 @@ export function rysujPolaczenie() {
   let opis = null;
   const godz = app.stan ? godzina(app.stan.wygenerowano, true) : null;
   if (app.tryb === "na-zywo" && wiekStanuS() !== null && wiekStanuS() > CZAS.staroscStanuS) {
-    // Nieaktualne dane opisuje baner; zielone „Na żywo” obok niego byłoby sprzeczne.
+    // Nieaktualne dane opisuje baner; zielone „Bieżący” obok niego byłoby sprzeczne.
     plakietkaWezel = plakietka("uwaga", "Dane nieaktualne", OPISY.polaczenie.nieaktualne, "polaczenie|plakietka");
     opis = godz ? "dane z " + godz : null;
   } else if (app.tryb === "na-zywo") {
-    plakietkaWezel = plakietka("ok", "Na żywo", OPISY.polaczenie.zywo, "polaczenie|plakietka");
+    plakietkaWezel = plakietka("ok", LABELS.current, OPISY.polaczenie.zywo, "polaczenie|plakietka");
     opis = godz ? "dane z " + godz : null;
   } else if (app.tryb === "ladowanie") {
     plakietkaWezel = h("span", { klasa: "plakietka stan-polaczenia-plakietka plakietka-info", opis: OPISY.polaczenie.ladowanie, klucz: "polaczenie|plakietka" }, h("span", { klasa: "ladowanie-kolko" }), "Łączenie…");

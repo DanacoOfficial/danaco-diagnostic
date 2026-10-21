@@ -94,8 +94,8 @@ async function otworz(przegladarka, opcje = {}) {
   strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
   return { kontekst, strona, bledy };
 }
-// Połączenie z usługą: „Na żywo”, a gdy dane próbne zestarzeją się w długim przebiegu — „Dane nieaktualne”.
-const naZywo = (strona) => strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+// Połączenie z usługą: „Bieżący”, a gdy dane próbne zestarzeją się w długim przebiegu — „Dane nieaktualne”.
+const naZywo = (strona) => strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
 // Chromium nie zachowuje pewnie sessionStorage stron file:// przy przeładowaniu (raz zostaje, raz znika), choć pod https
 // karta go zachowuje. Pamięć karty przechodzi więc przez window.name i wraca do sessionStorage raz, na starcie nowego dokumentu.
 const PREFIKS_PAMIECI_KARTY = "danaco-test-pamiec-karty:";

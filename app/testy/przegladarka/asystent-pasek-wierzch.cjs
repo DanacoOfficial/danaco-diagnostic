@@ -217,7 +217,7 @@ async function scenariuszPaskaNaWierzchuZMenuIUtratyMikrofonu(przegladarka) {
   await czekajNaKoniecFazy(strona);
   wynik("pasek na wierzchu: okno zostaje po zakończeniu rozmowy przyciskiem w oknie", (await oknoNaWierzchu(strona)) !== null);
   await strona.reload();
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   wynik("odświeżenie strony: okno na wierzchu znika razem z nią, a przycisk wraca do stanu zamkniętego", (await oknoNaWierzchu(strona)) === null);
   wynik("menu i utrata mikrofonu: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
   await kontekst.close();

@@ -136,7 +136,7 @@ export function widokPulpit() {
     akcjePasma: moznaZmieniacSerwery() ? [h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresDodawaniaSerwera(), klucz: "dodaj-serwer" }, ikona("plus"), "Dodaj serwer")] : null,
     skrot: kartaSkrotu([
       ["Stan z", godzina(app.stan.wygenerowano, true)],
-      ["Źródło", app.tryb === "na-zywo" ? "na żywo z usługi" : "plik zapisany przez usługę"],
+      ["Źródło", app.tryb === "na-zywo" ? "bieżący odczyt z usługi" : "plik zapisany przez usługę"],
       ["Alarmy krytyczne", String(kryt)],
       ["Ostrzeżenia", String(ost)],
       ["Zadania z błędem", String(nazwy.reduce((suma, n) => suma + liczbaZadanZBledem(stanSerweraPoNazwie(n)), 0))],

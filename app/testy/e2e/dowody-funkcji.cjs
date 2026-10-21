@@ -63,7 +63,7 @@ const ksztalt = (v) => (Array.isArray(v) ? `lista(${v.length})` : v && typeof v 
       const bledy = [];
       strona.on("pageerror", (b) => bledy.push(b.message));
       await strona.goto(ADRES + "/");
-      await strona.waitForFunction(() => /Na żywo/.test(document.querySelector("#stan-polaczenia")?.textContent || ""), null, { timeout: 90000 });
+      await strona.waitForFunction(() => /Bieżący/.test(document.querySelector("#stan-polaczenia")?.textContent || ""), null, { timeout: 90000 });
       for (const w of WIDOKI) {
         await strona.evaluate((a) => { location.hash = a; }, w.adres);
         await strona.waitForFunction((t) => (document.querySelector("#widok h1")?.textContent || "").trim() === t, w.h1, { timeout: 90000 });
