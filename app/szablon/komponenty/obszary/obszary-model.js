@@ -2,8 +2,23 @@
    Grupa obszaru wynika z rejestru tras: `group` trasy (Sprzęt, System, Łączność, Bezpieczeństwo) albo zakładka „Utrzymanie” (Alarmy, Naprawy, Dzienniki, Kopie zapasowe).
    Obszary z innych zakładek menu, które na serwerze są zwykłymi stronami obszaru, mają stałe miejsce: Kosz — Utrzymanie, Sesje — System, Witryny Caddy — Łączność.
    Strony scalone w menu (`menuInto`: Agenci i konta modelu w Sesjach, Naprawy w Centrum napraw) nie mają własnej pozycji; ich stan zapala pozycję strony, do której należą. */
-import { SERVER_GROUPS, routes } from "../../wspolne/route-registry.js";
+import { SERVER_GROUPS, TOPICS, routes, topicOfState } from "../../wspolne/route-registry.js";
 import { TILE_STATE_ORDER } from "../../wspolne/tile-group-model.js";
+
+/* Nadtytuł (kicker) strony = nazwa zakładki A′ z rejestru tras: według stanu trasy (`app.trasa`) albo identyfikatora trasy (np. „dashboard”, „server”, „area:alarmy”). */
+function nazwaZakladki(idZakladki) {
+  const zakladka = TOPICS.find((t) => t.id === idZakladki);
+  return zakladka ? zakladka.label : "";
+}
+
+export function nadtytulStanu(stan) {
+  return nazwaZakladki(topicOfState(stan));
+}
+
+export function nadtytulTrasy(idTrasy) {
+  const trasa = routes[idTrasy];
+  return trasa ? nazwaZakladki(trasa.topic) : "";
+}
 
 export const OBSZARY_GRUPY = SERVER_GROUPS.concat([{ id: "maintenance", label: "Utrzymanie" }]);
 const OBSZARY_GRUPY_STALE = { kosz: "maintenance", sesje: "system", witryny: "connectivity" };

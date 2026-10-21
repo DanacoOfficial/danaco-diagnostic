@@ -18,6 +18,7 @@ import { KOMUNIKATY_BLEDOW, kontekstAkcjiUslugi, otworzOknoAkcji } from "../okno
 import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
 import { testujPolaczenia, wynikTestuPolaczen } from "../polaczenia/polaczenia-ladowanie.js";
+import { nadtytulStanu } from "../obszary/obszary-model.js";
 import { CONNECTIVITY_ACTIONS, connectivityApiClient } from "./connectivity-api.js";
 import {
   CONNECTIVITY_SORTS,
@@ -461,7 +462,7 @@ export function tunnelView(t) {
   const wg = data && data.wireguard && typeof data.wireguard === "object" ? data.wireguard : null;
   const summary = connectivityTunnelSummary(wg);
   const base = {
-    kicker: "Serwery · " + server, h1: "Tunel SSH", lead: "Tunel WireGuard między serwerami, tunele i przekierowania SSH, klucze połączeń i komputer właściciela. Zmiany tylko przez okno potwierdzenia.",
+    kicker: nadtytulStanu(t), h1: "Tunel SSH", lead: "Tunel WireGuard między serwerami, tunele i przekierowania SSH, klucze połączeń i komputer właściciela. Zmiany tylko przez okno potwierdzenia.",
     refresh: () => { connectivityLoad("tunnel", server, true); if (tab === "test") testujPolaczenia(server, true); },
     freshness: { at: resource.fetchedAt || null, source: "manual", connected },
     tabs: connectivityTabs("Tunel SSH", routeAddress("ssh-tunnel", { server }), TUNNEL_TAB_LABELS, tab),
@@ -657,7 +658,7 @@ export function terminalsView(t) {
   }
   const defaultServer = servers.find((s) => terminalsReachable(s)) || servers[0] || null;
   const base = {
-    kicker: "Serwery · Łączność", h1: "Terminale", lead: "Terminale otwarte przez Diagnostic na obu serwerach, sesje tmux i screen kont oraz zamykanie terminali. Nowy terminal otwiera się na wybranym serwerze.",
+    kicker: nadtytulStanu(t), h1: "Terminale", lead: "Terminale otwarte przez Diagnostic na obu serwerach, sesje tmux i screen kont oraz zamykanie terminali. Nowy terminal otwiera się na wybranym serwerze.",
     refresh: () => connectivityReloadAll("terminals", servers.filter(terminalsReachable)),
     freshness: { at: Math.max(0, ...servers.map((s) => results[s].fetchedAt)) || null, source: "manual", connected },
     tabs: connectivityTabs("Terminale", routeAddress("terminals"), TERMINAL_TAB_LABELS, tab),

@@ -33,6 +33,7 @@ import { danePanelu } from "../szczegoly/szczegoly.js";
 import { kolejnoscSerwerow, kontekstSerwera, opisSystemu, werdykt } from "../../wspolne/serwery.js";
 import { kafelekStron } from "../strony/strony.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
+import { nadtytulTrasy } from "../obszary/obszary-model.js";
 import {
   PULPIT_GRUPY_UWAGI, pulpitDoWyciszenia, pulpitDoZatwierdzenia, pulpitGrupaPoziomu, pulpitIdPanelu, pulpitUkladGrup,
 } from "./pulpit-model.js";
@@ -227,7 +228,7 @@ export function widokPulpit() {
   const doZatwierdzenia = liczbaDoZatwierdzenia(nazwy);
   const serwerKolejki = nazwy.find((n) => sekcjaKolejki(stanSerweraPoNazwie(n)));
   return {
-    tytul: null, kicker: "Danaco Group · Infrastruktura", h1: "Stan serwerów", lead, znakWodny: true,
+    tytul: null, kicker: nadtytulTrasy("dashboard"), h1: "Stan serwerów", lead, znakWodny: true,
     akcjePasma: moznaZmieniacSerwery() ? [h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresDodawaniaSerwera(), klucz: "dodaj-serwer" }, ikona("plus"), "Dodaj serwer")] : null,
     skrot: kartaSkrotu([
       ["Stan z", godzina(app.stan.wygenerowano, true)],

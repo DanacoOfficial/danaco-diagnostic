@@ -12,6 +12,7 @@ import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { ETYKIETY_ALARMOW, alarmyPosortowane } from "../alarm/alarm.js";
 import { uwagiOStanieSerwera } from "../../wspolne/serwery.js";
+import { nadtytulStanu } from "../obszary/obszary-model.js";
 
 /* ---------- Strony szczegółów i panel szczegółów: część wspólna (program główny) ----------
    Każdy rodzaj (proces, usługa, kontener, maszyna, sesja, alarm, grupa pamięci) ma jeden opis (`komponenty/szczegoly/szczegoly-widoki.js`, pakiet na żądanie „szczegoly”): fakty, akcje, sekcje
@@ -59,7 +60,7 @@ export function szkieletSzczegolow(t, o) {
     h("div", { klucz: "glowna" }, o.akcja || null, fakty, o.sekcje),
     h("div", { klucz: "boczna" }, powiazane(o.powiazane || [])));
   return {
-    tytul: o.h1 + " · " + t.serwer, okruszek: o.okruszek || null, kicker: o.kicker + " · " + t.serwer, h1: o.h1, h1Dlugi: o.h1Dlugi, lead: o.lead, plakietka: o.plakietka || null,
+    tytul: o.h1 + " · " + t.serwer, okruszek: o.okruszek || null, kicker: nadtytulStanu(t), h1: o.h1, h1Dlugi: o.h1Dlugi, lead: o.lead, plakietka: o.plakietka || null,
     skrot: o.skrot || null,
     tresc: [
       h("div", { klasa: "blok", klucz: "uwagi" }, uwagiOStanieSerwera(o.ctx), o.uwaga || null),

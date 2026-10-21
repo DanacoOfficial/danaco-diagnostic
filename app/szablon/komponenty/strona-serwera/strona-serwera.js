@@ -25,7 +25,7 @@ import { kontekstSerwera, uwagiOStanieSerwera, werdykt } from "../../wspolne/ser
 import { akcjeSerwera } from "../serwery-dodawanie/serwery-dodawanie.js";
 import { tileGroup } from "../tile-group/tile-group.js";
 import { danePanelu } from "../szczegoly/szczegoly.js";
-import { OBSZARY_GRUPY, kafelkiObszarowSerwera } from "../obszary/obszary-model.js";
+import { OBSZARY_GRUPY, kafelkiObszarowSerwera, nadtytulStanu } from "../obszary/obszary-model.js";
 
 /* ---------- Strona serwera: metryki (lista faktów), ostatnia godzina, alarmy (lista z rozwijaniem i panelem), obszary w grupach menu ---------- */
 function zdanieWerdyktu(w, ctx) {
@@ -120,7 +120,7 @@ export function widokSerwer(t) {
   const st = ctx.st;
   const akcje = akcjeSerwera(t.serwer);
   const baza = {
-    tytul: t.serwer, kicker: "Serwer", h1: t.serwer, plakietka: plakietka(w.poziom, w.tekst), lead: zdanieWerdyktu(w, ctx),
+    tytul: t.serwer, kicker: nadtytulStanu(t), h1: t.serwer, plakietka: plakietka(w.poziom, w.tekst), lead: zdanieWerdyktu(w, ctx),
     actions: akcje.actions,
     skrot: kartaSkrotu([
       ["System", st && typeof st.system === "string" ? st.system : null],

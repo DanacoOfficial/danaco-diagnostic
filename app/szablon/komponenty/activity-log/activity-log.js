@@ -18,6 +18,7 @@ import { plakietka } from "../plakietka/plakietka.js";
 import { zapiszPlikCsv } from "../odwiedziny/odwiedziny-adresy.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { NAZWY_AKCJI } from "../historia-napraw/historia-napraw.js";
+import { nadtytulTrasy } from "../obszary/obszary-model.js";
 import {
   CZYNNOSCI_NA_STRONIE, CZYNNOSCI_RODZAJE, CZYNNOSCI_WYNIKI, czynnosciCzasLokalny, czynnosciEtykietaAkcji, czynnosciEtykietaOsoby, czynnosciEtykietaRodzaju, czynnosciEtykietaWyniku,
   czynnosciFiltrAktywny, czynnosciFiltrZAdresu, czynnosciNazwaPlikuCsv, czynnosciOdnosnikCofniecia, czynnosciPodsumowanie, czynnosciPrzejscia, czynnosciWierszeCsv,
@@ -364,7 +365,7 @@ function czynnosciTresc() {
 export function widokHistoriiCzynnosci(t) {
   const stan = CZYNNOSCI_STAN;
   const naglowek = {
-    tytul: "Historia czynności", kicker: "Utrzymanie", h1: "Historia czynności",
+    tytul: "Historia czynności", kicker: nadtytulTrasy("activity-log"), h1: "Historia czynności",
     lead: "Co zrobiono na obu serwerach i przez kogo: naprawy, pliki, kosz, Danaco Config, drukarka, polecenia między serwerami, logowania i wydania.",
     refresh: () => czynnosciPobierz(true), freshness: { at: stan.pobrano || null, source: "auto", connected: czynnosciPolaczony() },
   };

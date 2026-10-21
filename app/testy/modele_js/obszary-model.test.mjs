@@ -53,6 +53,27 @@ test("spis w grupach według kolejności menu; pozycje spoza menu (Kosz, Sesje) 
   assert.deepEqual(sprzet, kolejnosc);
 });
 
+test("nadtytuł strony = nazwa zakładki A′ z rejestru tras", () => {
+  assert.equal(m.nadtytulTrasy("dashboard"), "Pulpit");
+  assert.equal(m.nadtytulTrasy("server"), "Serwery");
+  assert.equal(m.nadtytulTrasy("area:uslugi"), "Serwery");
+  assert.equal(m.nadtytulTrasy("area:alarmy"), "Utrzymanie");
+  assert.equal(m.nadtytulTrasy("area:kosz"), "Pliki");
+  assert.equal(m.nadtytulTrasy("activity-log"), "Utrzymanie");
+  assert.equal(m.nadtytulTrasy("backup-restore"), "Utrzymanie");
+  assert.equal(m.nadtytulTrasy("login-history"), "Serwery");
+  assert.equal(m.nadtytulTrasy("nie-ma"), "");
+  assert.equal(m.nadtytulStanu({ widok: "pulpit" }), "Pulpit");
+  assert.equal(m.nadtytulStanu({ widok: "serwer", serwer: "n" }), "Serwery");
+  assert.equal(m.nadtytulStanu({ widok: "obszar", obszar: "dyski" }), "Serwery");
+  assert.equal(m.nadtytulStanu({ widok: "obszar", obszar: "centrum-napraw" }), "Utrzymanie");
+  assert.equal(m.nadtytulStanu({ widok: "obszar", obszar: "sesje" }), "Agenci");
+  assert.equal(m.nadtytulStanu({ widok: "alarm", obszar: "alarmy" }), "Utrzymanie");
+  assert.equal(m.nadtytulStanu({ widok: "usluga", obszar: "uslugi" }), "Serwery");
+  assert.equal(m.nadtytulStanu({ widok: "sesja", obszar: "sesje" }), "Agenci");
+  assert.equal(m.nadtytulStanu({ widok: "terminals" }), "Serwery");
+});
+
 test("gorszy stan: reakcja przed uwagą, informacją, normą i brakiem oceny", () => {
   assert.equal(m.gorszyStan("ok", "uwaga"), "uwaga");
   assert.equal(m.gorszyStan("krytyczne", "uwaga"), "krytyczne");

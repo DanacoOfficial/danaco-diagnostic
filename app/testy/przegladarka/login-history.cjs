@@ -294,7 +294,7 @@ async function scenariuszDrugiegoSerwera(przegladarka) {
   await czekajNaListe(strona);
   const odczyt = await ostatniOdczyt();
   wynik("drugi serwer: odczyt dotyczy danaco-server", odczyt.serwer === "danaco-server", JSON.stringify(odczyt));
-  wynik("drugi serwer: kicker i okruszki z nazwą serwera", (await strona.locator(".k-kicker").first().textContent()).includes("danaco-server")
+  wynik("drugi serwer: nadtytuł to nazwa zakładki, okruszki z nazwą serwera", (await klucz(strona, "kicker").first().textContent()).trim() === "Serwery"
     && (await teksty(strona.locator(".naglowek-strony-okruszki li"))).includes("danaco-server"));
   await wiersze(strona, "tabela-logowania-lista").first().locator("button[data-klucz^='lh|szczegoly|']").click();
   await klucz(strona, "lh|fakty").waitFor({ timeout: 5000 });
