@@ -3,7 +3,7 @@
 `waliduj_cel` sprawdza tylko kształt celu (działa także na serwerze bez drukarki), `przygotuj` opisuje skutki bez zmian w drukarce,
 `wykonaj` woła funkcje części 3, 4 i 6. Utworzenie i przywrócenie kopii trwają do ok. 10 minut: `wykonaj` uruchamia zadanie w tle
 (`printer_tasks`) i zwraca jego identyfikator, a stan czyta `GET /api/printer/backups/status?id=`. Tak samo działa skanowanie
-(`printer.scan.start`, grupa zadań `scan`, stan: `GET /api/printer/scan/tasks?id=`); `printer.scan.delete` usuwa skan do kosza od razu. Przygotowanie i wykonanie zapisuje
+(`printer.scan.start`, grupa zadań `scan`, stan: `GET /api/printer/scan/tasks?id=`); `printer.scan.delete` usuwa skan od razu i nieodwracalnie (bez kosza). Skanowanie i kopie konfiguracji nie idą równocześnie. Przygotowanie i wykonanie zapisuje
 dziennik akcji (`akcje.py`); koniec zadania w tle zapisuje tu `_audit_task`.
 """
 
@@ -96,7 +96,7 @@ def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
     if akcja == SCAN_DELETE:
         name = _only_keys(cel, {"name"}, {"name"})["name"]
         if not isinstance(name, str) or not printer_scan.SCAN_NAME.match(name):
-            raise _bad("Skan wskazuje nazwa pliku w postaci scan-RRRRMMDD-GGMMSS-NN.pdf, .jpg albo .tiff.")
+            raise _bad("Skan wskazuje nazwa pliku w postaci scan-RRRRMMDD-GGMMSS-NNN.pdf, .jpg albo .tiff.")
         return {"name": name}
     if akcja == PRINT:
         cel = _only_keys(cel, {"file_id", "preset", "copies"}, {"file_id", "preset"})
@@ -181,13 +181,14 @@ def _ensure_scan_idle(settings: printer_settings.PrinterSettings) -> None:
 def _describe_scan(akcja: str, cel: dict[str, Any], settings: printer_settings.PrinterSettings, target: list[tuple[str, str]]) -> OpisAkcji:
     if akcja == SCAN_START:
         _ensure_scan_idle(settings)
+        _ensure_backup_idle(settings)
         loading = ("Włóż dokumenty do podajnika i sprawdź, czy prowadnice dotykają kartek." if cel["source"] == "adf"
                    else "Połóż dokument na szybie skanera i zamknij pokrywę.")
         return OpisAkcji(
             "Zeskanować dokument na drukarce?",
             [loading, "Skanowanie działa w tle od kilkunastu sekund do kilku minut; w tym czasie nie da się zacząć drugiego skanu."],
             "niskie", "skaner tylko odczytuje dokument i zapisuje plik na serwerze, ustawienia drukarki się nie zmieniają.", "tak",
-            "Zapisany skan można usunąć z listy skanów (plik trafia do kosza serwera).",
+            "Zapisany skan można usunąć z listy skanów; usunięcie jest nieodwracalne (plik nie trafia do kosza).",
             [*target, ("Źródło", SOURCE_LABELS[cel["source"]]), ("Kolor", COLOR_LABELS[cel["color_mode"]]), ("Rozdzielczość", f"{cel['resolution_dpi']} dpi"),
              ("Format", cel["document_format"]), ("Dwustronnie", "tak" if cel["duplex"] else "nie"), ("Katalog skanów", str(settings.scans_dir)),
              ("Retencja", f"{settings.scan_retention_days} dni, najwyżej {settings.scan_quota_bytes // (1024 * 1024)} MiB")],
@@ -197,9 +198,9 @@ def _describe_scan(akcja: str, cel: dict[str, Any], settings: printer_settings.P
     except printer_scan.ScanNotFound as error:
         raise BladAkcji("cel-zmienil-sie", f"{error.message} Odśwież listę skanów.") from error
     return OpisAkcji(
-        f"Usunąć skan {entry['name']}?", ["Plik skanu trafi do kosza serwera, a wpis zniknie z listy skanów."],
-        "srednie", "skan może być jedyną kopią zeskanowanego dokumentu.", "częściowo",
-        "Plik można przywrócić z kosza serwera w ciągu doby; potem tylko z kopii zapasowej.",
+        f"Usunąć skan {entry['name']}?", ["Plik zostanie usunięty trwale; nie da się tego cofnąć (plik nie trafia do kosza), a wpis zniknie z listy skanów."],
+        "srednie", "skan może być jedyną kopią zeskanowanego dokumentu, a usuniętego pliku nie da się odzyskać z panelu.", "nie",
+        "Brak: zeskanuj dokument ponownie, jeśli skan jest potrzebny.",
         [("Skan", entry["name"]), ("Utworzony", str(entry.get("created_at", "?"))), ("Rozmiar", f"{entry.get('size', 0)} B"), ("SHA-256", str(entry.get("sha256", ""))[:16] + "…")],
     )
 
@@ -210,6 +211,7 @@ def _describe(akcja: str, cel: dict[str, Any], settings: printer_settings.Printe
         return _describe_scan(akcja, cel, settings, target)
     if akcja == BACKUP_CREATE:
         _ensure_backup_idle(settings)
+        _ensure_scan_idle(settings)
         return OpisAkcji(
             "Utworzyć kopię konfiguracji drukarki?",
             ["Kopia działa w tle do ok. 10 minut; w tym czasie nie da się uruchomić innej operacji na kopiach."],
@@ -219,6 +221,7 @@ def _describe(akcja: str, cel: dict[str, Any], settings: printer_settings.Printe
         )
     if akcja == BACKUP_RESTORE:
         _ensure_backup_idle(settings)
+        _ensure_scan_idle(settings)
         entry = _backup(cel["id"])
         return OpisAkcji(
             f"Przywrócić konfigurację drukarki z kopii {entry['id']}?",
@@ -325,12 +328,11 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
     try:
         if akcja == SCAN_DELETE:
             result = printer_scan.delete_scan(cel["name"], who)
-            return {"komunikat": f"Skan {cel['name']} usunięty" + (" (przeniesiony do kosza)." if result["trashed"] else "."), "szczegoly": result}
+            return {"komunikat": f"Skan {cel['name']} usunięty nieodwracalnie.", "szczegoly": result}
         if akcja in BACKGROUND:
-            if akcja == SCAN_START:
-                _ensure_scan_idle(settings)
-            else:
-                _ensure_backup_idle(settings)
+            # Skanowanie i operacje kopii (restart drukarki przy przywracaniu) nie idą równocześnie.
+            _ensure_scan_idle(settings)
+            _ensure_backup_idle(settings)
             return _start_background(k, ustawienia, akcja, cel, settings)
         if akcja == BACKUP_DELETE:
             _ensure_backup_idle(settings)

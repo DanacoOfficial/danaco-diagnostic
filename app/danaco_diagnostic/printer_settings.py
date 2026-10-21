@@ -37,7 +37,7 @@ FIELDS = {
     "backup_sftp_key", "backup_sftp_user", "backup_sftp_host", "backup_sftp_known_hosts", "backup_sftp_dir",
     "backup_account_password_file", "backup_encryption_key_file", "backup_unc", "backup_unc_domain", "backup_unc_user",
     "poll_interval_s", "marker_alert_percent", "paper_alert_percent", "offline_alert_s", "forbidden_config_paths", "max_print_bytes",
-    "scan_retention_days", "scan_quota_bytes",
+    "scan_retention_days", "scan_quota_bytes", "scan_job_timeout_s",
 }
 SCANS_DIR_NAME = "scans"
 SCAN_QUOTA_MIN = 1024 * 1024
@@ -80,6 +80,7 @@ class PrinterSettings:
     max_print_bytes: int = 50 * 1000 * 1000
     scan_retention_days: int = 90
     scan_quota_bytes: int = 2 * 1024 ** 3
+    scan_job_timeout_s: int = 600
     enabled: bool = True
     # Katalog danych usługi (`Ustawienia.katalog_danych`), nie pole sekcji `printer`: podaje go `ustawienia.py`.
     data_dir: Path = Path("data")
@@ -255,5 +256,6 @@ def from_dict(data: Any, data_dir: Path = PrinterSettings.data_dir) -> PrinterSe
         max_print_bytes=_integer(data, "max_print_bytes", defaults.max_print_bytes, 1, 4 * 1000 * 1000 * 1000),
         scan_retention_days=_integer(data, "scan_retention_days", defaults.scan_retention_days, 1, 3650),
         scan_quota_bytes=_integer(data, "scan_quota_bytes", defaults.scan_quota_bytes, SCAN_QUOTA_MIN, SCAN_QUOTA_MAX),
+        scan_job_timeout_s=_integer(data, "scan_job_timeout_s", defaults.scan_job_timeout_s, 60, 3600),
         data_dir=Path(data_dir),
     )

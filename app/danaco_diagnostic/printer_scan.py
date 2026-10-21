@@ -5,9 +5,11 @@ Zadanie: `POST /eSCL/ScanJobs` z XML `ScanSettings` → nagłówek `Location` za
 dokumenty), aż drukarka odpowie 404. Z nagłówka `Location` bierzemy tylko ścieżkę (drukarka podaje w nim własny adres z sieci biurowej,
 niedostępny z serwera, a obcy host nie może przekierować żądań). Zadanie w tle uruchamia akcja `printer.scan.start` (`printer_actions`).
 
-Magazyn: katalog `data/printer/scans/` (0700), pliki `scan-RRRRMMDD-GGMMSS-NN.<pdf|jpg|tiff>` (0600, czas UTC, NN to numer dokumentu
+Magazyn: katalog `data/printer/scans/` (0700), pliki `scan-RRRRMMDD-GGMMSS-NNN.<pdf|jpg|tiff>` (0600, czas UTC, NNN to numer dokumentu
 w zadaniu) i indeks `data/printer/scans.json` (zapis atomowy, 0600). Retencja: wpisy starsze niż `scan_retention_days` i najstarsze wpisy
-ponad `scan_quota_bytes` trafiają do kosza serwera (nakładka `rm`); bez nakładki plik jest usuwany, jak kopie w `printer_backup`.
+ponad `scan_quota_bytes` są usuwane trwale (jak kopie w `printer_backup`: konto usługi nie ma dostępu do kosza serwera), więc usunięcie skanu
+jest nieodwracalne. Jedno zadanie ma wspólne limity: czas `scan_job_timeout_s` od `POST` do ostatniego dokumentu, łączny rozmiar do
+`scan_quota_bytes` i wolne miejsce na dysku powyżej `DISK_MARGIN_BYTES`; po przekroczeniu zadanie jest anulowane (`DELETE`).
 """
 
 from __future__ import annotations
@@ -19,19 +21,20 @@ import http.client
 import json
 import os
 import re
+import shutil
 import stat
-import subprocess
 import threading
 import time
 import xml.etree.ElementTree as ElementTree
 from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, BinaryIO
 from urllib.parse import urlsplit
 from xml.sax.saxutils import escape
 
-from . import printer_settings
+from . import printer_backup, printer_settings
 from .pliki import zapisz_atomowo
 from .printer_ews import PrinterError, PrinterFormError, PrinterUnavailable
 from .printer_settings import PrinterSettings, printer_data_path
@@ -48,18 +51,17 @@ UNITS_DPI = 300
 USER_AGENT = "danaco-diagnostic-printer"
 MAX_XML_BYTES = 1024 * 1024
 MAX_DOCUMENT_BYTES = 512 * 1024 * 1024
-MAX_DOCUMENTS = 99
+MAX_DOCUMENTS = 500
 CHUNK_BYTES = 1024 * 1024
+DISK_MARGIN_BYTES = 256 * 1024 * 1024
+DISK_CHECK_BYTES = 8 * 1024 * 1024
 DOCUMENT_TIMEOUT_S = 120.0
-SCAN_WAIT_S = 600.0
 RETRY_MIN_S = 1
 RETRY_MAX_S = 10
 INDEX_FILE = "scans.json"
 LOCK_FILE = "scans.lock"
 INDEX_VERSION = 1
 DEFAULT_AREA = {"x": 0, "y": 0, "width": 2480, "height": 3508}
-TRASH_PROGRAM = Path("/danaco-server/danaco-services/trash-fs/app/bin/rm")
-TRASH_TIMEOUT_S = 60
 
 COLOR_MODES = ("RGB24", "Grayscale8", "BlackAndWhite1")
 SOURCES = ("platen", "adf")
@@ -72,7 +74,7 @@ SIGNATURES = ((b"%PDF-", "application/pdf"), (b"\xff\xd8\xff", "image/jpeg"), (b
 INTENTS = ("Document", "TextAndGraphic", "Photo", "Preview", "BusinessCard")
 DEFAULT_OPTIONS: dict[str, Any] = {"color_mode": "RGB24", "resolution_dpi": 300, "document_format": "application/pdf", "source": "platen", "duplex": False}
 MIN_DPI, MAX_DPI = 75, 1200
-SCAN_NAME = re.compile(r"^scan-(\d{8})-(\d{6})-(\d{2})\.(pdf|jpg|tiff)\Z")
+SCAN_NAME = re.compile(r"^scan-(\d{8})-(\d{6})-(\d{2,3})\.(pdf|jpg|tiff)\Z")
 PUBLIC_FIELDS = ("name", "created_at", "size", "sha256", "format", "color_mode", "resolution_dpi", "source", "duplex", "documents", "job", "number", "actor")
 STATE_LABELS = {"Idle": "Gotowy", "Processing": "Skanuje", "Testing": "Test", "Stopped": "Zatrzymany", "Down": "Niedostępny"}
 ADF_LABELS = {"ScannerAdfLoaded": "Dokumenty w podajniku", "ScannerAdfEmpty": "Podajnik pusty", "ScannerAdfProcessing": "Podajnik pracuje",
@@ -101,6 +103,14 @@ class ScanNotFound(PrinterError):
 
 class ScanUnavailable(PrinterUnavailable):
     """Skaner odpowiedział HTTP 503 albo 5xx."""
+
+
+class ScanTimeout(ScanUnavailable):
+    """Zadanie przekroczyło budżet czasu `scan_job_timeout_s`."""
+
+
+class ScanLimitExceeded(ScanError):
+    """Zadanie przekroczyło limit rozmiaru (`scan_quota_bytes`, dokument) albo wolnego miejsca na dysku."""
 
 
 class ScanFormError(PrinterFormError):
@@ -388,6 +398,8 @@ def resolve_options(options: dict[str, Any], caps: dict[str, Any]) -> dict[str, 
                                     ("Format", options["document_format"], input_caps["document_formats"])):
         if supported and value not in supported:
             raise _form(f"{label} „{value}” nie jest obsługiwany przez skaner (dostępne: {', '.join(supported)}).")
+    if options["color_mode"] == "BlackAndWhite1" and options["document_format"] == "image/jpeg":
+        raise _form("Format JPEG nie obsługuje trybu czarno-białego (1 bit na piksel); wybierz PDF albo TIFF albo tryb odcieni szarości.")
     dpi = options["resolution_dpi"]
     discrete, dpi_range = input_caps["resolutions_dpi"], input_caps["resolution_range"]
     if discrete and dpi not in discrete:
@@ -439,7 +451,9 @@ def build_scan_settings(resolved: dict[str, Any]) -> bytes:
 
 
 def _scans_dir(settings: PrinterSettings) -> Path:
-    directory = printer_data_path(settings, printer_settings.SCANS_DIR_NAME, "x").parent
+    """Katalog skanów (0700 od razu przy tworzeniu); katalog nadrzędny `printer/` zakłada `printer_data_path`."""
+    printer_data_path(settings, printer_settings.SCANS_DIR_NAME)
+    directory = settings.scans_dir
     try:
         directory.mkdir(mode=0o700, exist_ok=True)
         os.chmod(directory, 0o700)
@@ -496,9 +510,9 @@ def _sha256(path: Path) -> str:
 
 
 def check_name(name: Any) -> str:
-    """Nazwa pliku skanu w postaci `scan-RRRRMMDD-GGMMSS-NN.<pdf|jpg|tiff>`; inne nazwy (ścieżki, `..`, ukryte pliki) są odrzucane."""
+    """Nazwa pliku skanu w postaci `scan-RRRRMMDD-GGMMSS-NNN.<pdf|jpg|tiff>`; inne nazwy (ścieżki, `..`, ukryte pliki) są odrzucane."""
     if not isinstance(name, str) or not SCAN_NAME.match(name):
-        raise ScanNotFound("Nieprawidłowa nazwa skanu (oczekiwana postać scan-RRRRMMDD-GGMMSS-NN.pdf, .jpg albo .tiff).")
+        raise ScanNotFound("Nieprawidłowa nazwa skanu (oczekiwana postać scan-RRRRMMDD-GGMMSS-NNN.pdf, .jpg albo .tiff).")
     return name
 
 
@@ -508,21 +522,15 @@ def _job_time(name: str) -> datetime:
     return datetime.strptime(match.group(1) + match.group(2), "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)
 
 
-def _discard(path: Path) -> bool:
-    """Usuwa plik skanu: do kosza serwera przez nakładkę `rm` (zwraca True) albo, gdy nakładki nie ma na tym serwerze, trwale (zwraca False).
-    Odmowa nakładki kończy się błędem, plik zostaje."""
-    if TRASH_PROGRAM.is_file() and os.access(TRASH_PROGRAM, os.X_OK):
-        try:
-            result = subprocess.run([str(TRASH_PROGRAM), "-f", "--", str(path)], capture_output=True, stdin=subprocess.DEVNULL,
-                                    timeout=TRASH_TIMEOUT_S, check=False)
-        except (OSError, subprocess.SubprocessError) as error:
-            raise ScanError(f"Nie można przenieść skanu {path.name} do kosza ({type(error).__name__}).") from None
-        if result.returncode != 0 and path.exists():
-            raise ScanError(f"Kosz serwera odmówił przyjęcia skanu {path.name} (kod {result.returncode}); plik zostaje na miejscu.")
-        return True
-    with contextlib.suppress(FileNotFoundError):
+def _discard(path: Path) -> None:
+    """Usuwa plik skanu trwale (jak `printer_backup.delete_backup`: konto usługi nie ma dostępu do kosza serwera). Brak pliku nie jest błędem;
+    odmowa systemu plików kończy się `ScanError`, a plik i wpis zostają."""
+    try:
         path.unlink()
-    return False
+    except FileNotFoundError:
+        pass
+    except OSError as error:
+        raise ScanError(f"Nie można usunąć pliku skanu {path.name} ({error.strerror or type(error).__name__}); plik i wpis na liście zostają.") from None
 
 
 def usage(settings: PrinterSettings, entries: list[dict[str, Any]]) -> dict[str, Any]:
@@ -567,8 +575,10 @@ def _retention(settings: PrinterSettings, entries: list[dict[str, Any]], directo
 
 
 def cleanup() -> dict[str, Any]:
-    """Zastosowanie retencji i limitu miejsca bez nowego skanu."""
+    """Zastosowanie retencji i limitu miejsca bez nowego skanu (wywołuje je monitor drukarki raz na dobę); bez indeksu nic nie tworzy."""
     settings = _settings()
+    if not _index_path(settings).exists():
+        return {"removed": [], "warnings": [], "usage": usage(settings, [])}
     directory = _scans_dir(settings)
     with _index_lock(settings):
         entries = _read_index(settings)
@@ -612,7 +622,7 @@ def open_scan(name: Any) -> tuple[BinaryIO, dict[str, Any]]:
 
 
 def delete_scan(name: Any, actor: str) -> dict[str, Any]:
-    """Usunięcie skanu z indeksu i dysku (plik do kosza serwera); `actor` jest tylko śladem w wyniku."""
+    """Usunięcie skanu z dysku i z indeksu; usunięcie jest nieodwracalne (bez kosza). `actor` jest tylko śladem w wyniku."""
     name = check_name(name)
     settings = _settings()
     directory = _scans_dir(settings)
@@ -620,9 +630,9 @@ def delete_scan(name: Any, actor: str) -> dict[str, Any]:
         entries = _read_index(settings)
         if not any(e["name"] == name for e in entries):
             raise ScanNotFound(f"Nie ma skanu {name} na liście skanów.")
-        trashed = _discard(directory / name)
+        _discard(directory / name)
         _write_index(settings, [e for e in entries if e["name"] != name])
-    return {"name": name, "trashed": trashed, "actor": actor}
+    return {"name": name, "actor": actor}
 
 
 # --- zadanie skanowania ------------------------------------------------------------------------------------------------------------
@@ -673,9 +683,44 @@ class _NotReady(Exception):
         self.delay = delay
 
 
-def _next_document(settings: PrinterSettings, job_path: str, directory: Path, job_id: str, number: int) -> dict[str, Any] | None:
-    """Pobranie kolejnego dokumentu do pliku tymczasowego i podmiana na nazwę docelową. None = 404 (koniec), `_NotReady` = 503 (jeszcze nie gotowy)."""
-    with _exchange(settings, "GET", f"{job_path}/NextDocument", accept="*/*", timeout=max(settings.timeout_s, DOCUMENT_TIMEOUT_S)) as response:
+@dataclass
+class _Limits:
+    """Wspólne limity jednego zadania: termin (`_monotonic`), rozmiar łączny (`scan_quota_bytes`) i dotychczas pobrane bajty."""
+
+    deadline: float
+    timeout_s: int
+    quota_bytes: int
+    used: int = 0
+
+    def remaining_s(self) -> float:
+        return self.deadline - _monotonic()
+
+    def check_time(self) -> None:
+        if self.remaining_s() <= 0:
+            raise ScanTimeout(f"Skanowanie przekroczyło limit czasu {self.timeout_s} s od utworzenia zadania; zadanie zostało anulowane.")
+
+
+def _timeout(settings: PrinterSettings, job_path: str, limits: _Limits) -> ScanTimeout:
+    description = _job_description(_job_info(settings, job_path))
+    return ScanTimeout(f"Skanowanie przekroczyło limit czasu {limits.timeout_s} s od utworzenia zadania ({description}); zadanie zostało anulowane.")
+
+
+def _free_bytes(directory: Path) -> int:
+    return shutil.disk_usage(directory).free
+
+
+def _check_disk(directory: Path) -> None:
+    free = _free_bytes(directory)
+    if free < DISK_MARGIN_BYTES:
+        raise ScanLimitExceeded(f"Na dysku danych zostało {free // (1024 * 1024)} MiB wolnego miejsca (wymagane co najmniej "
+                                f"{DISK_MARGIN_BYTES // (1024 * 1024)} MiB); skanowanie przerwane.")
+
+
+def _next_document(settings: PrinterSettings, job_path: str, directory: Path, job_id: str, number: int, limits: _Limits) -> dict[str, Any] | None:
+    """Pobranie kolejnego dokumentu do pliku tymczasowego i podmiana na nazwę docelową. None = 404 (koniec), `_NotReady` = 503 (jeszcze nie gotowy).
+    Przerywa błędem, gdy dokument przekroczy limit rozmiaru, łączny rozmiar zadania `scan_quota_bytes`, wolne miejsce albo termin zadania."""
+    request_timeout = max(1.0, min(max(settings.timeout_s, DOCUMENT_TIMEOUT_S), limits.remaining_s()))
+    with _exchange(settings, "GET", f"{job_path}/NextDocument", accept="*/*", timeout=request_timeout) as response:
         if response.status in (404, 410):
             _read(response, 1024)
             return None
@@ -687,15 +732,26 @@ def _next_document(settings: PrinterSettings, job_path: str, directory: Path, jo
             _read(response, 1024)
             _check(response.status, "pobranie zeskanowanego dokumentu")
             raise ScanError(f"Skaner odpowiedział nieoczekiwanym kodem HTTP {response.status} przy pobieraniu dokumentu.", status=response.status)
-        partial = directory / f".scan-{job_id}-{number:02d}.part"
-        digest, size, head = hashlib.sha256(), 0, b""
+        if number > MAX_DOCUMENTS:
+            _read(response, 1024)
+            raise ScanLimitExceeded(f"Skaner zwrócił więcej niż {MAX_DOCUMENTS} dokumentów; skanowanie przerwane.")
+        partial = directory / f".scan-{job_id}-{number:03d}.part"
+        digest, size, head, last_disk_check = hashlib.sha256(), 0, b"", 0
+        _check_disk(directory)
         descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
         try:
             with os.fdopen(descriptor, "wb") as writer:
                 while chunk := _read_chunk(response):
                     size += len(chunk)
+                    limits.used += len(chunk)
                     if size > MAX_DOCUMENT_BYTES:
-                        raise ScanError(f"Zeskanowany dokument przekracza limit {MAX_DOCUMENT_BYTES // (1024 * 1024)} MiB; skanowanie przerwane.")
+                        raise ScanLimitExceeded(f"Zeskanowany dokument przekracza limit {MAX_DOCUMENT_BYTES // (1024 * 1024)} MiB; skanowanie przerwane.")
+                    if limits.used > limits.quota_bytes:
+                        raise ScanLimitExceeded(f"Skany z tego zadania przekraczają limit miejsca {limits.quota_bytes} B (scan_quota_bytes); skanowanie przerwane.")
+                    if size - last_disk_check >= DISK_CHECK_BYTES:
+                        last_disk_check = size
+                        _check_disk(directory)
+                    limits.check_time()
                     head = (head + chunk)[:8]
                     digest.update(chunk)
                     writer.write(chunk)
@@ -704,7 +760,7 @@ def _next_document(settings: PrinterSettings, job_path: str, directory: Path, jo
             document_format = next((mime for signature, mime in SIGNATURES if head.startswith(signature)), None)
             if size == 0 or document_format is None:
                 raise ScanError("Skaner zwrócił dokument w nieznanym formacie albo pusty plik; skan nie został zapisany.")
-            name = f"scan-{job_id}-{number:02d}.{EXTENSION[document_format]}"
+            name = f"scan-{job_id}-{number:03d}.{EXTENSION[document_format]}"
             if (directory / name).exists():
                 raise ScanError(f"Plik skanu {name} już istnieje; spróbuj za sekundę.")
             os.replace(partial, directory / name)
@@ -749,56 +805,70 @@ def scan(options: Any = None, actor: str = "") -> dict[str, Any]:
     if not _scan_lock.acquire(blocking=False):
         raise ScanBusy("Trwa inne skanowanie z tego panelu. Poczekaj na jego koniec.")
     try:
-        normalized = normalize_options(options)
-        directory = _scans_dir(settings)
-        with _index_lock(settings):
-            _read_index(settings)
-        resolved = resolve_options(normalized, capabilities())
-        status_code, headers, _ = _request(settings, "POST", JOBS_PATH, build_scan_settings(resolved))
-        if status_code not in (200, 201):
-            _check(status_code, "utworzenie zadania skanowania")
-            raise ScanError(f"Skaner odpowiedział nieoczekiwanym kodem HTTP {status_code} przy tworzeniu zadania skanowania.", status=status_code)
-        job_path = _job_path(headers.get("Location"))
-        started = _now()
-        job_id = _free_job_id(directory, started)
-        documents: list[dict[str, Any]] = []
-        failure: PrinterError | None = None
-        deadline = _monotonic() + SCAN_WAIT_S
+        # Ta sama blokada co kopie konfiguracji (`printer_backup`): skanowanie nie idzie w trakcie kopii ani przywracania (restart drukarki),
+        # a kopia nie rusza w trakcie skanowania.
         try:
-            while len(documents) < MAX_DOCUMENTS:
-                try:
-                    document = _next_document(settings, job_path, directory, job_id, len(documents) + 1)
-                except _NotReady as waiting:
-                    if _monotonic() + waiting.delay > deadline:
-                        raise ScanUnavailable(f"Skaner nie oddał dokumentu w ciągu {int(SCAN_WAIT_S // 60)} minut ({_job_description(_job_info(settings, job_path))}).") from None
-                    _sleep(waiting.delay)
-                    continue
-                if document is None:
-                    break
-                documents.append({**document, "created_at": _iso(_now())})
-            else:
-                raise ScanError(f"Skaner zwrócił więcej niż {MAX_DOCUMENTS} dokumentów; skanowanie przerwane.")
-            if not documents:
-                raise ScanError("Skaner nie zwrócił żadnej strony (" + _job_description(_job_info(settings, job_path)) +
-                                "). Sprawdź, czy dokument leży na szybie albo w podajniku.")
-        except PrinterError as error:
-            failure = error
-            _cancel(settings, job_path)
-        info = _job_info(settings, job_path)
-        saved: list[dict[str, Any]] = []
-        removed: list[str] = []
-        warnings: list[str] = []
-        if documents:
-            base = {"color_mode": resolved["color_mode"], "resolution_dpi": resolved["resolution_dpi"], "source": resolved["source"],
-                    "duplex": resolved["duplex"], "job": job_id, "actor": actor}
-            saved, removed, warnings = _register(settings, directory, documents, base)
-        if failure is not None:
-            if saved:
-                failure.message += f" Przed błędem zapisano dokumenty: {len(saved)}."
-                failure.args = (failure.message,)
-            raise failure
-        return {"job": job_id, "count": len(saved), "documents": saved, "job_state": info["state"] if info else None,
-                "removed_by_retention": removed, "warnings": warnings, "options": {k: resolved[k] for k in ("color_mode", "resolution_dpi", "document_format",
-                                                                                                   "source", "duplex", "intent", "area")}}
+            with printer_backup.exclusive(settings):
+                return _run_scan(settings, options, actor)
+        except printer_backup.BackupBusy:
+            raise ScanBusy("Trwa kopia albo przywracanie konfiguracji drukarki (drukarka może się restartować). "
+                           "Skanowanie jest możliwe po jego zakończeniu.") from None
     finally:
         _scan_lock.release()
+
+
+def _run_scan(settings: PrinterSettings, options: Any, actor: str) -> dict[str, Any]:
+    normalized = normalize_options(options)
+    directory = _scans_dir(settings)
+    with _index_lock(settings):
+        _read_index(settings)
+    resolved = resolve_options(normalized, capabilities())
+    job_id = _free_job_id(directory, _now())
+    _check_disk(directory)
+    status_code, headers, _ = _request(settings, "POST", JOBS_PATH, build_scan_settings(resolved))
+    limits = _Limits(_monotonic() + settings.scan_job_timeout_s, settings.scan_job_timeout_s, settings.scan_quota_bytes)
+    if status_code not in (200, 201):
+        _check(status_code, "utworzenie zadania skanowania")
+        raise ScanError(f"Skaner odpowiedział nieoczekiwanym kodem HTTP {status_code} przy tworzeniu zadania skanowania.", status=status_code)
+    job_path = _job_path(headers.get("Location"))
+    documents: list[dict[str, Any]] = []
+    failure: PrinterError | None = None
+    try:
+        while True:
+            if limits.remaining_s() <= 0:
+                raise _timeout(settings, job_path, limits)
+            try:
+                document = _next_document(settings, job_path, directory, job_id, len(documents) + 1, limits)
+            except _NotReady as waiting:
+                if limits.remaining_s() <= waiting.delay:
+                    raise _timeout(settings, job_path, limits) from None
+                _sleep(waiting.delay)
+                continue
+            if document is None:
+                break
+            documents.append({**document, "created_at": _iso(_now())})
+        if not documents:
+            raise ScanError("Skaner nie zwrócił żadnej strony (" + _job_description(_job_info(settings, job_path)) +
+                            "). Sprawdź, czy dokument leży na szybie albo w podajniku.")
+    except PrinterError as error:
+        failure = error
+        _cancel(settings, job_path)
+    except OSError as error:
+        failure = ScanError(f"Nie można zapisać skanu na dysku ({error.strerror or type(error).__name__}).")
+        _cancel(settings, job_path)
+    info = _job_info(settings, job_path)
+    saved: list[dict[str, Any]] = []
+    removed: list[str] = []
+    warnings: list[str] = []
+    if documents:
+        base = {"color_mode": resolved["color_mode"], "resolution_dpi": resolved["resolution_dpi"], "source": resolved["source"],
+                "duplex": resolved["duplex"], "job": job_id, "actor": actor}
+        saved, removed, warnings = _register(settings, directory, documents, base)
+    if failure is not None:
+        if saved:
+            failure.message += f" Przed błędem zapisano dokumenty: {len(saved)}."
+            failure.args = (failure.message,)
+        raise failure
+    return {"job": job_id, "count": len(saved), "documents": saved, "job_state": info["state"] if info else None,
+            "removed_by_retention": removed, "warnings": warnings,
+            "options": {k: resolved[k] for k in ("color_mode", "resolution_dpi", "document_format", "source", "duplex", "intent", "area")}}
