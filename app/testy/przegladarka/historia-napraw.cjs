@@ -79,6 +79,7 @@ async function wybierz(strona, wymiar, wartosc) {
 }
 async function naruszeniaAxe(strona, axe, zakres) {
   await strona.mouse.move(4, 300);
+  await strona.evaluate(() => window.scrollTo(0, 0));
   await pauza(400);
   await strona.evaluate(axe);
   return strona.evaluate(async ([znaczniki, selektor]) => (await window.axe.run({ include: [selektor] }, { runOnly: { type: "tag", values: znaczniki } }))
@@ -137,6 +138,7 @@ async function scenariuszFiltrowIEksportu(przegladarka) {
   await wybierz(strona, "akcja", "kosz-usun");
   await wybierz(strona, "wynik", "nieudane");
   wynik("filtr wyniku: tylko nieudane", (await wierszeTabeli(strona).count()) === 1 && /Odmowa: złe hasło/.test(await wierszeTabeli(strona).first().innerText()));
+  await wybierz(strona, "wynik", "nieudane");
   await wybierz(strona, "akcja", "restart-uslugi");
   await wybierz(strona, "wynik", "czesciowo");
   const pusty = await strona.locator("#widok").innerText();

@@ -304,7 +304,7 @@ function celPaczkiNaprawy(w) {
       ontoggle: (e) => { if (e.currentTarget.open) HISTORIA_NAPRAW.otwarte.add(klucz); else HISTORIA_NAPRAW.otwarte.delete(klucz); },
     },
     h("summary", { klasa: "historia-napraw-przelacznik", opis: OPISY.historiaNapraw.elementy, "aria-label": "Pokaż elementy: " + opis }, h("span", null, opis), ikona("szewron", "historia-napraw-szewron")),
-    h("ul", { klasa: "historia-napraw-lista", klucz: "lista" }, elementy.map((e, i) => elementPaczkiNaprawy(w, e, i, n))),
+    h("ul", { klasa: "historia-napraw-lista", klucz: "lista", tabindex: "0", "aria-label": "Elementy serii: " + opis }, elementy.map((e, i) => elementPaczkiNaprawy(w, e, i, n))),
     liczba > elementy.length ? h("p", { klasa: "historia-napraw-dopisek", klucz: "reszta" }, "Pokazano " + elementy.length + " z " + liczba + ". Pełna lista jest w dzienniku akcji usługi diagnostyki.") : null),
   przejscia);
 }
