@@ -126,6 +126,94 @@ async function scenariuszUslug(przegladarka) {
   await telefon.kontekst.close();
 }
 
+/* ---------- Wspólny przebieg dla obszaru z listą: otwarcie, podsumowanie, kolejność, filtry, szukanie, wiersz rozwijany, działania zbiorcze, axe, 400 px ----------
+   o: { nazwa, obszar, klucz, serwer?, pierwszy (id wiersza na wierzchu), podsumowanie (klucz sekcji), chip?: [wartość, id[]], szukaj?: [tekst, id[]], rozwin?: [id, selektor faktu],
+        zbiorcze?: { ids, przycisk, przygotuj, wykonaj, okno? }, akcjaWiersza?: [id, akcja], dodatkowe?: async (strona) => void } */
+async function przebiegObszaru(przegladarka, o) {
+  await ustaw();
+  const serwer = o.serwer || SERWER;
+  const klucz = o.klucz + "-" + serwer;
+  const { kontekst, strona, bledy } = await otworzObszar(przegladarka, o.obszar, { serwer });
+  const ids = await idWierszy(strona, klucz);
+  const n = o.nazwa;
+  wynik(n + ": lista na tabeli z filtrem i licznikiem „N z M”", ids.length > 0 && /^\d+\/\d+$/.test(await licznikListy(strona, klucz)), await licznikListy(strona, klucz));
+  if (o.podsumowanie) wynik(n + ": podsumowanie w nagłówku jako lista faktów, zwinięta, z liczbami w podtytule", (await fakty(strona, o.podsumowanie)).length > 0 && (await sekcja(strona, o.podsumowanie).getAttribute("data-zwinieta")) === "true" && (await strona.locator("#widok .statystyki").count()) === 0);
+  if (o.pierwszy) wynik(n + ": problemy na wierzchu (domyślne sortowanie po stanie)", ids[0] === o.pierwszy, ids.slice(0, 4).join(", "));
+  await zrzutOkna(strona, o.plik + "-1366");
+  if (o.chip) {
+    await chip(strona, klucz, o.chip[0]).click();
+    await pauza(250);
+    wynik(n + ": chip stanu zawęża listę i zapisuje stan w adresie", (await idWierszy(strona, klucz)).join() === o.chip[1].join() && /f=/.test(await hash(strona)), (await idWierszy(strona, klucz)).join() + " " + await hash(strona));
+    await strona.locator(`[data-filter-list="${klucz}"] [data-akcja="list-clear"]`).first().click();
+    await pauza(250);
+    wynik(n + ": „Wyczyść” zdejmuje filtry z adresu", !/f=/.test(await hash(strona)));
+  }
+  if (o.szukaj) {
+    await strona.locator(`[data-filter-list="${klucz}"] [data-akcja="list-search"]`).fill(o.szukaj[0]);
+    await pauza(300);
+    wynik(n + ": szukanie zawęża listę i zapisuje tekst w adresie", (await idWierszy(strona, klucz)).join() === o.szukaj[1].join() && /q=/.test(await hash(strona)), (await idWierszy(strona, klucz)).join());
+    await strona.locator(`[data-filter-list="${klucz}"] [data-akcja="list-clear"]`).first().click();
+    await pauza(250);
+  }
+  if (o.rozwin) {
+    await wiersz(strona, klucz, o.rozwin[0]).locator('[data-akcja="table-toggle"]').click();
+    await strona.locator(`[data-table="${klucz}"] [data-detail] ${o.rozwin[1]}`).first().waitFor({ timeout: 6000 });
+    wynik(n + ": wiersz rozwija się w miejscu (?row=) ze szczegółami", /row=/.test(await hash(strona)) && (await strona.locator(`[data-table="${klucz}"] [data-detail] [data-fact]`).count()) > 0, await hash(strona));
+    await zrzutOkna(strona, o.plik + "-rozwiniety-1366");
+    await wiersz(strona, klucz, o.rozwin[0]).locator('[data-akcja="table-toggle"]').click();
+    await pauza(200);
+    wynik(n + ": zwinięcie wiersza zdejmuje ?row= z adresu", !/row=/.test(await hash(strona)));
+  }
+  if (o.zbiorcze) {
+    const z = o.zbiorcze;
+    for (const id of z.ids) await wiersz(strona, klucz, id).locator('[data-akcja="table-select"]').check();
+    const przyciski = await przyciskiZbiorcze(strona, klucz);
+    wynik(n + ": zaznaczenie pokazuje pasek działań zbiorczych (tylko istniejące czynności)", przyciski.length > 0 && new RegExp("Zaznaczone: " + z.ids.length).test(await tekst(tabela(strona, klucz).locator("[data-zaznaczone]"))), przyciski.join("|"));
+    await zrzutOkna(strona, o.plik + "-zaznaczone-1366");
+    const przed = await licznik();
+    await tabela(strona, klucz).locator(`button[data-akcja="${z.przycisk}"]`).click();
+    await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+    const trescOkna = await tekst(okno(strona));
+    wynik(n + ": działanie zbiorcze pyta jednym oknem z listą objętych pozycji, ryzykiem i cofnięciem", z.ids.every((id) => trescOkna.includes(id)) && /Ryzyko/i.test(trescOkna) && /Czy da się cofnąć/i.test(trescOkna), trescOkna.slice(0, 160));
+    await zrzutOkna(strona, o.plik + "-potwierdzenie-1366");
+    await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
+    wynik(n + ": „Anuluj” niczego nie wykonuje", (await licznik()).przygotuj === przed.przygotuj);
+    await tabela(strona, klucz).locator(`button[data-akcja="${z.przycisk}"]`).click();
+    await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+    await okno(strona).locator('[data-akcja="confirm"]').click();
+    await okno(strona).waitFor({ state: "hidden", timeout: 15000 });
+    const po = await licznik();
+    wynik(n + ": potwierdzenie wykonuje czynność dla każdej zaznaczonej pozycji (przygotuj → wykonaj)", po.przygotuj - przed.przygotuj === z.ids.length && po.wykonaj - przed.wykonaj === z.ids.length, JSON.stringify([po.przygotuj - przed.przygotuj, po.wykonaj - przed.wykonaj]));
+    const ostatnia = po.ostatniePrzygotowanie || {};
+    if (z.akcja) wynik(n + ": wykonana akcja to " + z.akcja, ostatnia.akcja === z.akcja, JSON.stringify(ostatnia));
+  }
+  if (o.akcjaWiersza) {
+    await wiersz(strona, klucz, o.akcjaWiersza[0]).locator('[data-akcja="table-action"]').click();
+    await oknoNaprawy(strona).locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+    const p = (await licznik()).ostatniePrzygotowanie;
+    wynik(n + ": czynność z wiersza otwiera okno naprawy z nazwą pozycji", !!p && p.akcja === o.akcjaWiersza[1], JSON.stringify(p));
+    await strona.keyboard.press("Escape");
+    await pauza(200);
+  }
+  if (o.dodatkowe) await o.dodatkowe(strona, kontekst);
+  wynik(n + ": brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await dostepnosc(strona, n + " (1366 px)");
+  await kontekst.close();
+  const telefon = await otworzObszar(przegladarka, o.obszar, { serwer, szerokosc: 400, wysokosc: 800 });
+  wynik(n + " (400 px): brak przewijania w poziomie", await bezNadmiaru(telefon.strona));
+  await zrzutOkna(telefon.strona, o.plik + "-400");
+  await dostepnosc(telefon.strona, n + " (400 px)");
+  await telefon.kontekst.close();
+}
+
+/* ---------- Kontenery ---------- */
+const scenariuszKontenerow = (przegladarka) => przebiegObszaru(przegladarka, {
+  nazwa: "kontenery", obszar: "kontenery", klucz: "kontenery", plik: "kontenery", pierwszy: "nexus-minio-1", podsumowanie: "kontenery-podsumowanie",
+  chip: ["stan.Dziala", ["nexus-minio-1", "nexus-api-1"]], szukaj: ["minio", ["nexus-minio-1"]], rozwin: ["nexus-minio-1", '[data-fact="obraz"]'],
+  zbiorcze: { ids: ["nexus-migracja-1", "nexus-test-1"], przycisk: "bulk-uruchom-kontener", akcja: "uruchom-kontener" },
+  akcjaWiersza: ["nexus-api-1", "restartuj-kontener"],
+});
+
 (async () => {
   let przegladarka;
   try {
@@ -141,7 +229,7 @@ async function scenariuszUslug(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszUslug };
+    const wszystkie = { scenariuszUslug, scenariuszKontenerow };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
