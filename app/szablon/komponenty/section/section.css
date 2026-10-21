@@ -1,0 +1,21 @@
+@layer aplikacja {
+  .section { display: grid; align-content: start; gap: 16px; min-width: 0; margin-top: clamp(24px, 3vw, 40px); }
+  .section-collapsed { gap: 0; }
+  .section-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 24px; min-width: 0; }
+  .section-heading { display: grid; gap: 6px; min-width: 0; flex: 1 1 16rem; }
+  .section-title { margin: 0; font: 400 1.375rem/1.3 var(--kroj-naglowka); color: var(--naglowek); letter-spacing: -0.01em; }
+  h3.section-title { font-size: 1.125rem; }
+  .section-subtitle { margin: 0; color: var(--tekst-2); max-width: 70ch; }
+  .section-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
+  .section-toggle {
+    display: inline-flex; align-items: center; gap: 10px; min-height: 40px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer;
+  }
+  .section-toggle:focus-visible { outline: 2px solid var(--fokus); outline-offset: 3px; }
+  .section-chevron { flex: none; width: 18px; height: 18px; transition: transform var(--czas-krotki) var(--ruch-standard); }
+  .section-toggle[aria-expanded="true"] .section-chevron { transform: rotate(180deg); }
+  .section-body { min-width: 0; }
+  .section-body[hidden] { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .section-chevron { transition: none; }
+  }
+}

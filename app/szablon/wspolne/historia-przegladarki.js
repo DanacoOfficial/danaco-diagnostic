@@ -6,6 +6,7 @@ import { parentAddress, titleOfState } from "./route-registry.js";
 import { backTarget, recordScroll, recordVisit } from "./route-history.js";
 import { edycjaNiezapisana, kartaEdytora, zapytajOWyjscieZEdytora } from "../komponenty/edytor/edytor.js";
 import { rysujWidok } from "./rysowanie-widoku.js";
+import { askToLeave, hasUnsavedChanges } from "./leave-guard.js";
 import { zamknijPanel } from "../komponenty/panel-nawigacji/panel-nawigacji.js";
 
 /* ---------- Historia przeglądarki: przewinięcie, listy i filtry każdego wpisu (działa także z file://) ---------- */
@@ -58,6 +59,13 @@ export function poZmianieAdresu() {
     const cel = location.hash;
     history.replaceState(history.state, "", ostatniAdresStrony || "#");
     zapytajOWyjscieZEdytora(cel, true);
+    return;
+  }
+  if (hasUnsavedChanges() && nowa.klucz !== poprzednia.klucz) {
+    // Formularz z niezapisanymi zmianami: adres wraca na bieżącą stronę, a decyzję podejmuje użytkownik w oknie potwierdzenia (po zgodzie zmiany przepadają).
+    const cel = location.hash;
+    history.replaceState(history.state, "", ostatniAdresStrony || "#");
+    askToLeave(() => { location.hash = cel; });
     return;
   }
   ostatniAdresStrony = location.hash;

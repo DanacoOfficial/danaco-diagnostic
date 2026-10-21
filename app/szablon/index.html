@@ -61,6 +61,7 @@
 <link rel="stylesheet" href="komponenty/fakty-wiersze/fakty-wiersze.css">
 <link rel="stylesheet" href="komponenty/szczegoly/szczegoly.css">
 <link rel="stylesheet" href="komponenty/komunikat/komunikat.css">
+<link rel="stylesheet" href="komponenty/resource-state/resource-state.css">
 <link rel="stylesheet" href="komponenty/historia-napraw/historia-napraw.css">
 <link rel="stylesheet" href="komponenty/pamiec/pamiec.css">
 <link rel="stylesheet" href="komponenty/wstega/wstega.css">
@@ -68,6 +69,15 @@
 <link rel="stylesheet" href="komponenty/odwiedziny/odwiedziny.css">
 <link rel="stylesheet" href="komponenty/okno/okno.css">
 <link rel="stylesheet" href="komponenty/okno-naprawy/okno-naprawy.css">
+<link rel="stylesheet" href="komponenty/confirm/confirm.css">
+<link rel="stylesheet" href="komponenty/form/form.css">
+<link rel="stylesheet" href="komponenty/form-actions/form-actions.css">
+<link rel="stylesheet" href="komponenty/section/section.css">
+<link rel="stylesheet" href="komponenty/fact-list/fact-list.css">
+<link rel="stylesheet" href="komponenty/tile-group/tile-group.css">
+<link rel="stylesheet" href="komponenty/data-table/data-table.css">
+<link rel="stylesheet" href="komponenty/filter-list/filter-list.css">
+<link rel="stylesheet" href="komponenty/detail-panel/detail-panel.css">
 <link rel="stylesheet" href="komponenty/szukaj/szukaj.css">
 <link rel="stylesheet" href="komponenty/zaznaczanie-hurtowe/zaznaczanie-hurtowe.css">
 <link rel="stylesheet" href="komponenty/wlasciwosci/wlasciwosci.css">
@@ -141,6 +151,7 @@
 <link rel="stylesheet" href="komponenty/konfiguracja-plik/konfiguracja-plik.css">
 <link rel="stylesheet" href="komponenty/repozytorium-konfiguracji/repozytorium-konfiguracji.css">
 <link rel="stylesheet" href="komponenty/platforms/platforms.css">
+<link rel="stylesheet" href="komponenty/view-examples/view-examples.css">
 </head>
 <body>
 <a data-komponent="pomin-do-tresci" class="pomin-do-tresci" href="#tresc" id="pomin"></a>
@@ -151,7 +162,8 @@
 <main data-komponent="tresc" data-ukryj-bez-logowania id="tresc" tabindex="-1"></main>
 <footer data-komponent="stopka" data-ukryj-bez-logowania class="stopka" id="stopka"></footer>
 <dialog data-komponent="okno-naprawy" class="okno" id="okno-akcji" aria-labelledby="okno-akcji-tytul"></dialog>
-<dialog data-komponent="szukaj" class="okno" id="okno-szukaj" aria-labelledby="okno-szukaj-tytul"></dialog>
+<dialog data-komponent="confirm" class="okno confirm-okno" id="okno-potwierdzenia" aria-labelledby="okno-potwierdzenia-tytul"></dialog>
+<dialog data-komponent="szukaj" class="okno" id="okno-szukaj"aria-labelledby="okno-szukaj-tytul"></dialog>
 <dialog data-komponent="szukaj" class="okno" id="okno-skrotow" aria-labelledby="okno-skrotow-tytul"></dialog>
 <dialog data-komponent="zaznaczanie-hurtowe" class="okno" id="okno-zaznaczania" aria-labelledby="okno-zaznaczania-tytul"></dialog>
 <dialog data-komponent="kosz" class="okno" id="okno-kosza" aria-labelledby="okno-kosza-tytul"></dialog>
@@ -181,6 +193,16 @@
 <script type="module" src="komponenty/blok/blok.js"></script>
 <script type="module" src="komponenty/link-strzalka/link-strzalka.js"></script>
 <script type="module" src="komponenty/komunikat/komunikat.js"></script>
+<script type="module" src="komponenty/resource-state/resource-state.js"></script>
+<script type="module" src="komponenty/confirm/confirm.js"></script>
+<script type="module" src="komponenty/form/form.js"></script>
+<script type="module" src="komponenty/form-actions/form-actions.js"></script>
+<script type="module" src="komponenty/section/section.js"></script>
+<script type="module" src="komponenty/fact-list/fact-list.js"></script>
+<script type="module" src="komponenty/tile-group/tile-group.js"></script>
+<script type="module" src="komponenty/data-table/data-table.js"></script>
+<script type="module" src="komponenty/filter-list/filter-list.js"></script>
+<script type="module" src="komponenty/detail-panel/detail-panel.js"></script>
 <script type="module" src="komponenty/obszary/obszary.js"></script>
 <script type="module" src="komponenty/przycisk/przycisk.js"></script>
 <script type="module" src="komponenty/powiadomienie/powiadomienie.js"></script>
@@ -194,7 +216,6 @@
 <script type="module" src="komponenty/maszyny/maszyny.js"></script>
 <script type="module" src="komponenty/siec/siec.js"></script>
 <script type="module" src="komponenty/sesje-claude/sesje-claude.js"></script>
-<script type="module" src="komponenty/agenci-modelu/agenci-modelu.js"></script>
 <script type="module" src="komponenty/kosz/kosz.js"></script>
 <script type="module" src="komponenty/kopie/kopie.js"></script>
 <script type="module" src="komponenty/dostep/dostep.js"></script>
@@ -204,8 +225,6 @@
 <script type="module" src="komponenty/alarmy/alarmy.js"></script>
 <script type="module" src="komponenty/alarmy-dzialania/alarmy-dzialania.js"></script>
 <script type="module" src="komponenty/historia-napraw/historia-napraw.js"></script>
-<script type="module" src="komponenty/konta/konta.js"></script>
-<script type="module" src="komponenty/zapora/zapora.js"></script>
 <script type="module" src="komponenty/dzienniki/dzienniki.js"></script>
 <script type="module" src="komponenty/witryny/witryny.js"></script>
 <script type="module" src="komponenty/strony/strony.js"></script>
@@ -220,11 +239,9 @@
 <script type="module" src="komponenty/propozycja-powiadomien/propozycja-powiadomien.js"></script>
 <script type="module" src="komponenty/telefon/telefon.js"></script>
 <script type="module" src="komponenty/serwery-dodawanie/serwery-dodawanie.js"></script>
-<script type="module" src="komponenty/poczta/poczta.js"></script>
 <script type="module" src="komponenty/eksplorator/eksplorator.js"></script>
 <script type="module" src="komponenty/edytor/edytor.js"></script>
 <script type="module" src="komponenty/terminal/terminal.js"></script>
-<script type="module" src="komponenty/samouczek/samouczek.js"></script>
 <script type="module" src="komponenty/wlasciwosci/wlasciwosci.js"></script>
 <script type="module" src="komponenty/przywracanie-kopii/przywracanie-kopii.js"></script>
 <script type="module" src="komponenty/uprawnienia/uprawnienia.js"></script>
@@ -243,12 +260,6 @@
 <script type="module" src="komponenty/ustawienia-asystenta/ustawienia-asystenta.js"></script>
 <script type="module" src="komponenty/roznice/roznice.js"></script>
 <script type="module" src="komponenty/rozwijany-blok/rozwijany-blok.js"></script>
-<script type="module" src="komponenty/konfiguracja-drzewo/konfiguracja-drzewo.js"></script>
-<script type="module" src="komponenty/konfiguracja-historia/konfiguracja-historia.js"></script>
-<script type="module" src="komponenty/konfiguracja-wdrozenie/konfiguracja-wdrozenie.js"></script>
-<script type="module" src="komponenty/konfiguracja-edycja/konfiguracja-edycja.js"></script>
-<script type="module" src="komponenty/konfiguracja-plik/konfiguracja-plik.js"></script>
-<script type="module" src="komponenty/repozytorium-konfiguracji/repozytorium-konfiguracji.js"></script>
 <script type="module" src="wspolne/uruchomienie.js"></script>
 </body>
 </html>

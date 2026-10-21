@@ -88,7 +88,7 @@ async function scenariuszWyboruGlosu(przegladarka) {
   wynik("wybór głosu: usługa dostaje wybrany głos przy czytaniu odpowiedzi", (await licznik()).asystent.glosMowy === "lokalny:pl_PL-gosia-medium", String((await licznik()).asystent.glosMowy));
   await zakonczRozmowe(strona);
   await strona.reload();
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await strona.locator("#asystent-glos-wybor").waitFor({ state: "visible", timeout: 8000 });
   wynik("wybór głosu: po odświeżeniu strony wybrany głos jest zachowany", (await strona.locator("#asystent-glos-wybor").inputValue()) === "lokalny:pl_PL-gosia-medium");
   await kontekst.close();

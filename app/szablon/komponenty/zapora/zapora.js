@@ -1,4 +1,4 @@
-import { dataGodzina, ilosc, tablica, tekstLub } from "../../wspolne/formatowanie.js";
+import { dataGodzina, tablica, tekstLub } from "../../wspolne/formatowanie.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { drugaLinia, linkWiersza, tabela } from "../tabela/tabela.js";
 import { OPISY } from "../../wspolne/opisy.js";
@@ -13,16 +13,15 @@ import {
   kontekstZarzadzania,
   poleTekstowe,
   poleWyboru,
-  wpisZarzadzania,
   wstepZarzadzania,
 } from "../../wspolne/zarzadzanie.js";
-import { KONTEKSTY_ZARZADZANIA, ODCZYTY_OBSZAROW } from "../../wspolne/rejestry-zarzadzania.js";
+import { KONTEKSTY_ZARZADZANIA } from "../../wspolne/rejestry-zarzadzania.js";
+import { daneZapory } from "./zapora-ladowanie.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 
-/* ---------- Zapora UFW ---------- */
-ODCZYTY_OBSZAROW.zapora = "zapora";
+/* ---------- Zapora UFW (widok w pakiecie „obszary”; odczyt i ocena kafla w `zapora-ladowanie.js`) ---------- */
 
 const FORMULARZ_NOWEJ_REGULY = { port: "", protokol: "tcp", zrodlo: "", interfejs: "", komentarz: "" };
 
@@ -126,18 +125,6 @@ function powodBledowBlokady(adres, komentarz) {
   if (komentarz.length > 80) return "Komentarz może mieć najwyżej 80 znaków.";
   if (komentarz.includes("'")) return "Komentarz nie może zawierać apostrofu.";
   return null;
-}
-
-function daneZapory(ctx) {
-  const w = wpisZarzadzania(ctx.nazwa + "|zapora");
-  return { w, d: w.dane, reguly: w.dane ? tablica(w.dane.reguly).filter((r) => r && typeof r.id === "string") : [] };
-}
-
-export function ocenaObszaruZapora(ctx) {
-  const { d, reguly } = daneZapory(ctx);
-  if (!d) return { poziom: "neutralna", fakt: "Reguły zapory UFW" };
-  if (!d.aktywna) return { poziom: "uwaga", fakt: "Zapora jest wyłączona" };
-  return { poziom: "ok", fakt: "Zapora włączona, " + ilosc(reguly.length, "reguła", "reguły", "reguł") };
 }
 
 /* ---------- Zaznaczanie hurtowe reguł zapory: usunięcie wielu reguł (od najwyższego numeru, bo numery niższych się nie przesuwają) ---------- */

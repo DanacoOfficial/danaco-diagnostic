@@ -12,7 +12,7 @@ function trescPomocy(rozdzial) {
     czytanie: [
       h("p", null, "Strona pokazuje stan serwerów Danaco. Zaczynasz od pulpitu ze wszystkimi serwerami i listą tego, co wymaga uwagi. Kafelek serwera prowadzi do jego strony, a stamtąd wchodzisz w obszary: alarmy, procesor, pamięć, dyski, usługi i pozostałe. Nazwa procesu, usługi, kontenera czy sesji na liście prowadzi do jej szczegółów."),
       h("p", null, "Ścieżka nad tytułem pokazuje, gdzie jesteś, i pozwala wrócić wyżej. Działa też przycisk „wstecz” przeglądarki: przywraca przewinięcie, filtry i rozwinięte listy."),
-      h("p", null, "Gdy strona łączy się z usługą diagnostyki, u góry widać „Na żywo”, a dane odświeżają się co 5 sekund. Bez połączenia strona pokazuje ostatnie pobrane dane, a naprawy są wyłączone."),
+      h("p", null, "Gdy strona łączy się z usługą diagnostyki, u góry widać „Bieżący”, a dane odświeżają się co 5 sekund. Bez połączenia strona pokazuje ostatnie pobrane dane, a naprawy są wyłączone."),
       h("p", null, "Najedź kursorem na przycisk, kolumnę, kolor albo liczbę, żeby zobaczyć opis: co to jest, co zrobi i jakie ma skutki. Na telefonie dotknij elementu, żeby zobaczyć opis; dotknij ponownie, żeby go schować."),
     ],
     kolory: [

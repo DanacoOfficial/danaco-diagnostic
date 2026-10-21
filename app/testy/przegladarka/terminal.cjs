@@ -62,7 +62,7 @@ async function otworz(przegladarka, opcje = {}) {
   });
   strona.on("pageerror", (blad) => { if (process.env.DANACO_KONSOLA === "1") console.log("WYJATEK " + blad.message); bledy.push("wyjątek: " + blad.message); });
   await strona.goto(plik("zywa.html", opcje.trasa || "#/"));
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   return { kontekst, strona, bledy, naruszeniaCsp };
 }
 const ekran = (strona) => strona.evaluate(() => window.__ekranTerminala());
@@ -435,7 +435,7 @@ async function scenariuszWznowienia(przegladarka) {
 
   const idPrzedOdswiezeniem = potem;
   await przeladujZPamieciaKarty(strona);
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await czekajNaStan(strona, "dziala");
   await czekajNaEkran(strona, /po-powrocie/);
   l = await licznik();

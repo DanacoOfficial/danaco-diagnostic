@@ -1,0 +1,20 @@
+# view-examples
+
+## Cel
+Widok przykładowy wspólnych klocków widoków (etap B): strona `#/wzorce` z jedną kartą na klocek (`#/wzorce/<karta>`: stany zasobu, potwierdzenie, formularz, sekcja, fakty, karty, tabela,
+lista z filtrem, panel szczegółów). Pokazuje każdy klocek w użyciu, służy do przeglądu i do testów przeglądarkowych (selektory po `data-*`). Strony nie ma w menu.
+
+## Kto korzysta
+- Widok ładuje pakiet na żądanie „examples” (`GET /api/pakiet?nazwa=examples`; trasa `components` w rejestrze tras); moduł nie wchodzi do strony głównej.
+- Publiczny interfejs (eksporty): `viewExamplesView(t)`.
+- Punkty styku: klasy z przedrostkiem `view-examples-` należą wyłącznie do tego komponentu; karta jest w atrybucie `data-example-card`, stan pokazany w siatce w `data-example-state`.
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `README.md` | ten opis | administrator | tak |
+| `view-examples.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
+| `view-examples.js` | moduł ES komponentu (widok i karty przykładów) | administrator | tak |
+
+## Sprzątanie
+Nic nie przyrasta.

@@ -12,7 +12,7 @@ import { komunikat } from "../komunikat/komunikat.js";
 import { miernik } from "../miernik/miernik.js";
 import { plakietka } from "../plakietka/plakietka.js";
 
-/* ---------- Koszty i limity: konta modelu, zużycie sesji i agentów, limity z formularzem ze schematu części A. Panel pokazuje i alarmuje; limity egzekwuje silnik. ---------- */
+/* ---------- Koszty i limity: konta modelu, zużycie sesji i agentów, limity z formularzem ze schematu części A. Panel pokazuje i alarmuje; limity egzekwuje zespół agentów. ---------- */
 const SERWER_ZAPISU_LIMITOW = "danaco-server";
 const GRUPY_ZUZYCIA = [["session", "Sesje"], ["day", "Dni"], ["agent", "Agenci w tle"], ["model", "Modele"], ["account", "Konta systemowe"], ["project", "Projekty"]];
 const ZAKRESY_ZUZYCIA = [["1", "Dziś"], ["7", "7 dni"], ["30", "30 dni"]];
@@ -171,7 +171,7 @@ function formularzLimitow(konf) {
   for (const p of tablica(konf.pola)) grupy.set(p.grupa, [...(grupy.get(p.grupa) || []), p]);
   const liczbaZmian = Object.keys(zmienioneLimity()).length;
   return blok({ klucz: "config-costs-formularz", tytul: "Limity pracy", klasaTytulu: "k-tytul-karty", podtytul: "Schemat pól i granice pochodzą z części A (" + (konf.schemat === "danaco-config" ? "danaco-config" : "kopia robocza do czasu dostarczenia schematu") + ")." },
-    komunikat("info", "Panel nie egzekwuje limitów. Po przekroczeniu silnik zatrzymuje pracę, zapisuje limit-raport.md i zgłasza sprawę l1; odczyt dalej jest dozwolony. Nowe wartości dostanie następna sesja.", null),
+    komunikat("info", "Panel nie egzekwuje limitów. Po przekroczeniu zespół agentów zatrzymuje pracę, zapisuje limit-raport.md i zgłasza sprawę l1; odczyt dalej jest dozwolony. Nowe wartości dostanie następna sesja.", null),
     [...grupy.entries()].map(([grupa, pola]) => h("fieldset", { klasa: "config-costs-grupa", klucz: "limit|grupa|" + grupa }, h("legend", null, grupa), h("div", { klasa: "config-costs-pola" }, pola.map(poleLimitu)))),
     h("div", { klasa: "config-costs-przyciski", klucz: "limit|przyciski|" + stanLimitow.numer },
       h("p", { klasa: "config-costs-zmiany", "aria-live": "polite" }, liczbaZmian ? "Zmienione limity: " + liczbaZmian + "." : "Nic nie zmieniono."),

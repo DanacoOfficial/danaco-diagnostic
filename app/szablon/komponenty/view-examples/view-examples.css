@@ -1,0 +1,9 @@
+@layer aplikacja {
+  .view-examples { display: grid; gap: 8px; min-width: 0; }
+  .view-examples-note { color: var(--tekst-2); max-width: 70ch; }
+  .view-examples-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+  .view-examples-frame { padding: 20px; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia); min-width: 0; }
+  .view-examples-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 16px; }
+  .view-examples-card { display: grid; gap: 12px; align-content: start; padding: 16px; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia); min-width: 0; }
+  .view-examples-list { display: grid; gap: 6px; padding-left: 20px; }
+}

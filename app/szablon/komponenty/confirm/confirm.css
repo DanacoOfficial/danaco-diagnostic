@@ -1,0 +1,27 @@
+@layer aplikacja {
+  .confirm-okno { width: min(36rem, calc(100vw - 24px)); }
+  .confirm-target { margin: 0; font-size: 1.0625rem; font-weight: 600; color: var(--tekst-silny); overflow-wrap: anywhere; }
+  .confirm-assessment { display: grid; gap: 12px; margin: 0; }
+  .confirm-assessment > div { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 4px 16px; align-items: start; }
+  .confirm-assessment dt { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--zloto); padding-top: 4px; }
+  .confirm-assessment dd { margin: 0; min-width: 0; display: grid; gap: 6px; justify-items: start; }
+  .confirm-assessment p { margin: 0; }
+  .confirm-changes { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia-2); }
+  .confirm-change-list { display: grid; gap: 10px; margin: 0; }
+  .confirm-change { display: grid; grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr); gap: 4px 16px; font-size: 0.875rem; }
+  .confirm-change dt { color: var(--tekst-2); }
+  .confirm-change dd { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; overflow-wrap: anywhere; }
+  .confirm-before { color: var(--krytyczne); text-decoration: line-through; text-decoration-thickness: 1px; }
+  .confirm-after { color: var(--ok); font-weight: 600; }
+  .confirm-arrow { color: var(--tekst-2); }
+  /* Toast akcji odwracalnej: w kontenerze powiadomień, z przyciskiem „Cofnij”. */
+  .confirm-toast { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--powierzchnia); border: 1px solid var(--linia); border-left: 3px solid var(--ok-wyp); box-shadow: var(--cien-2); font-weight: 600; color: var(--tekst-silny); }
+  .confirm-toast svg { flex: none; }
+  .confirm-toast-text { flex: 1 1 auto; min-width: 0; }
+  @media (max-width: 599px) {
+    .confirm-assessment > div, .confirm-change { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (forced-colors: active) {
+    .confirm-toast { border: 1px solid CanvasText; }
+  }
+}

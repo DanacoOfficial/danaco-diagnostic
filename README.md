@@ -168,6 +168,7 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 | `#/drukarka`, `#/drukarka/kopie\|drukowanie\|konfiguracja\|haslo`, `#/drukarka/konfiguracja?strona=<strona ustawień>` | Drukarka (temat Urządzenia); karta w ścieżce, wybrana strona ustawień po „?strona=” |
 | `#/danaco-config`, `#/danaco-config/<karta>`, `#/danaco-config/miejsce/<id>[/edycja]` | Danaco Config: osiem kart (uruchomienia, alarmy, raport, wersje, konfiguracja, zasoby, historia, hooki), strona i edycja miejsca (temat Agenci i Config) |
 | `#/profil`, `#/dodaj-serwer` | Profil i Dodaj serwer (temat Program) |
+| `#/wzorce`, `#/wzorce/<karta>` | Widok przykładowy wspólnych klocków widoków (etap B; karty: zasob, potwierdzenie, formularz, sekcja, fakty, kafelki, karty, tabela, lista, panel); pakiet na żądanie „examples”, bez pozycji w menu |
 
 Parametry widoku po `?` (rozbiór w `parametryAdresu`, budowa w `zParametrami`; nieznane nazwy i niepoprawne wartości są pomijane, a adres z
 parametrem wraca przyciskiem „wstecz”; nowy stan widoku trafia do adresu wyłącznie po „?”, istniejące adresy ścieżkowe są niezmienne;

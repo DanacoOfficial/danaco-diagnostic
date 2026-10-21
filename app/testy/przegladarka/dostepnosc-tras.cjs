@@ -46,7 +46,7 @@ async function audyt(przegladarka, axe, trasy, szerokosc, schemat) {
   await kontekst.addInitScript(() => { try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak pamięci karty */ } });
   const strona = await kontekst.newPage();
   await strona.goto("file://" + path.join(katalog, "zywa.html") + "#/");
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   const zle = [];
   for (const trasa of trasy) {
     await strona.evaluate((t) => { location.hash = t; }, trasa);

@@ -58,7 +58,7 @@ async function scenariuszJednejFormy(przegladarka) {
   wynik("forma: zwinięcie jest zapamiętane, a pigułka ma wciśnięty przycisk nagłówka", (await zapisane(strona)).zwiniety === true && (await stanUkladu(strona)).pigulka);
   await zrzut(strona, "asystent-1366-pigulka");
   await strona.reload();
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await strona.locator(PIGULKA).waitFor({ state: "visible", timeout: 8000 });
   wynik("forma: po odświeżeniu strony pigułka zostaje zwinięta", (await stanUkladu(strona)).pigulka);
   await strona.locator("#asystent-pasek-rozwin").click();
@@ -347,7 +347,7 @@ const KLUCZ_ROZMOWY = "danaco-diagnostic-asystent-rozmowa";
 const zapamietanaRozmowa = (strona) => strona.evaluate((k) => localStorage.getItem(k), KLUCZ_ROZMOWY);
 async function przeladuj(strona) {
   await strona.reload();
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
 }
 const pytaniaWPanelu = (strona) => strona.locator("#asystent-rozmowa .asystent-uzytkownik").allInnerTexts();
 
@@ -456,7 +456,7 @@ async function scenariuszTrybow(przegladarka) {
   s = await stanUkladu(strona);
   wynik("tryby: przycisk rozmowy głosowej na pasku otwiera okno głosowe i od razu słucha", s.karta && !s.pasek && !s.panel, JSON.stringify(s));
   await strona.reload();
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await strona.locator("#asystent-karta").waitFor({ state: "visible", timeout: 8000 });
   wynik("tryby: po odświeżeniu strony wraca okno głosowe (bez włączonego mikrofonu)", (await stanUkladu(strona)).karta && (await faza(strona)) === null);
   await strona.locator(GLOS_OKNA).focus();
@@ -618,7 +618,7 @@ async function scenariuszPrzeciaganiaPaska(przegladarka) {
     wynik(`${opis}: miejsce jest zapisane w pamięci przeglądarki`, zapamietane && Math.abs(zapamietane.x - po.x) < 2 && zapamietane.rog === null, JSON.stringify(zapamietane));
     await strona.reload();
     await strona.mouse.move(4, 300);
-    await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+    await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
     await strona.locator(selektor).waitFor({ state: "visible", timeout: 8000 });
     const poOdswiezeniu = await ramka(strona, selektor);
     wynik(`${opis}: po odświeżeniu stoi w zapamiętanym miejscu`, Math.abs(poOdswiezeniu.x - po.x) < 3 && Math.abs(poOdswiezeniu.y - po.y) < 3, JSON.stringify({ po, poOdswiezeniu }));
@@ -699,7 +699,7 @@ async function scenariuszPolozeniaOkna(przegladarka) {
   wynik("okno: swobodne miejsce jest zapisane, a róg wyzerowany", zapis.rog === null && Math.abs(zapis.x - przesuniete.x) <= 1 && Math.abs(zapis.y - przesuniete.y) <= 1, JSON.stringify(zapis));
   await strona.reload();
   await strona.mouse.move(4, 300);
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await strona.locator("#asystent-karta").waitFor({ state: "visible", timeout: 8000 });
   const poOdswiezeniu = await karta();
   wynik("okno: po odświeżeniu stoi w zapamiętanym miejscu", Math.abs(poOdswiezeniu.x - przesuniete.x) <= 2 && Math.abs(poOdswiezeniu.y - przesuniete.y) <= 2, JSON.stringify({ przesuniete, poOdswiezeniu }));

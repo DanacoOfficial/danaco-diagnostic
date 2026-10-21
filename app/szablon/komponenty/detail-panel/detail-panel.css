@@ -1,0 +1,37 @@
+@layer aplikacja {
+  .detail-panel-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; min-width: 0; }
+  .detail-panel-main { min-width: 0; }
+  .detail-panel {
+    display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--powierzchnia); border: 1px solid var(--linia-mocna); border-radius: var(--promien-faktow); min-width: 0; box-shadow: var(--cien-2);
+  }
+  .detail-panel:focus-visible { outline: 2px solid var(--fokus); }
+  .detail-panel-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 16px 12px 20px; border-bottom: 1px solid var(--linia); }
+  .detail-panel-heading { display: grid; gap: 6px; min-width: 0; }
+  .detail-panel-title { margin: 0; font: 400 1.25rem/1.3 var(--kroj-naglowka); color: var(--naglowek); overflow-wrap: anywhere; }
+  .detail-panel-title:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .detail-panel-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; flex: none; }
+  .detail-panel-page { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; color: var(--niebieski-tekst); font: 600 0.8125rem/1.2 var(--kroj-tresci); text-decoration: none; }
+  .detail-panel-page:hover { text-decoration: underline; }
+  .detail-panel-close { width: 40px; height: 40px; }
+  .detail-panel-body { display: grid; gap: 20px; align-content: start; padding: 16px 20px 24px; overflow-y: auto; min-width: 0; }
+  .detail-panel-section { display: grid; gap: 10px; min-width: 0; }
+  .detail-panel-section-title { margin: 0; font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--zloto); }
+  .detail-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .detail-panel-related { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .detail-panel-gone { margin: 0; color: var(--tekst-2); }
+  /* Od 1200 px panel stoi obok treści (kolumna 480 px, przyklejona przy przewijaniu). */
+  @media (min-width: 1200px) {
+    .detail-panel-layout[data-panel-otwarty="true"] { grid-template-columns: minmax(0, 1fr) 480px; }
+    .detail-panel { position: sticky; top: 88px; max-height: calc(100vh - 104px); }
+  }
+  /* 820–1199 px: nakładka po prawej nad treścią. */
+  @media (min-width: 820px) and (max-width: 1199px) {
+    .detail-panel { position: fixed; top: 88px; right: 16px; bottom: 16px; z-index: 40; width: min(480px, calc(100vw - 32px)); box-shadow: var(--cien-okna); }
+  }
+  /* Poniżej 820 px panel zajmuje cały ekran. */
+  @media (max-width: 819px) {
+    .detail-panel { position: fixed; inset: 0; z-index: 60; width: auto; border: 0; border-radius: 0; overflow: hidden; }
+    .detail-panel-header { padding: 12px 12px 12px 16px; }
+  }
+  @media (forced-colors: active) { .detail-panel { border: 2px solid CanvasText; } }
+}

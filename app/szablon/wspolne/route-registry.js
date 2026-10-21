@@ -62,7 +62,7 @@ const AREAS = [
 const AREA_SHORTCUTS = { "centrum-napraw": "n", polaczenia: "c", automatyzacje: "a", uwierzytelnienia: "u", sesje: "s", naprawy: "r" };
 
 /* Obszary ładowane z pakietu na żądanie „obszary” (ocena kafla zostaje w programie głównym). */
-const LAZY_AREAS = ["danaco-too", "centrum-napraw", "polaczenia", "uwierzytelnienia", "automatyzacje"];
+const LAZY_AREAS = ["danaco-too", "centrum-napraw", "polaczenia", "uwierzytelnienia", "automatyzacje", "zapora", "konta", "agenci"];
 
 /* Szczegóły elementu obszaru: widok w adresie #/serwer/<serwer>/<obszar>/<id>. */
 const DETAIL_VIEWS = { procesy: "proces", uslugi: "usluga", zadania: "zadanie", kontenery: "kontener", maszyny: "maszyna", sesje: "sesja", alarmy: "alarm" };
@@ -212,6 +212,11 @@ DEFINITIONS.push(
   { id: "sessions", pattern: "/sesje", title: "Sesje", parent: "dashboard", topic: "agents", view: "sessions", lazyPackage: "sessions", loader: "sessionsView", tabField: "karta", defaultTab: "drzewo",
     queryTabs: true, tabs: [{ id: "drzewo", label: "Drzewo" }, { id: "sesje", label: "Sesje" }, { id: "podagenci", label: "Podagenci" }], menu: { description: "Sesje i podagenci obu serwerów.", order: 1.5 }, example: {} },
   { id: "session", pattern: "/sesje/:id", title: (p) => p.id, parent: "sessions", topic: "agents", view: "session", lazyPackage: "sessions", loader: "sessionView", leaf: "h1", key: (p) => "session|" + p.id, example: { id: "proces:1:1" } },
+  { id: "components", pattern: "/wzorce", title: "Klocki widoków", parent: "dashboard", topic: "program", view: "examples", defaultTab: "zasob", tabField: "karta",
+    tabs: [{ id: "zasob", label: "Stany zasobu", segment: "zasob" }, { id: "potwierdzenie", label: "Potwierdzenie", segment: "potwierdzenie" }, { id: "formularz", label: "Formularz", segment: "formularz" },
+      { id: "sekcja", label: "Sekcja", segment: "sekcja" }, { id: "fakty", label: "Fakty", segment: "fakty" }, { id: "kafelki", label: "Kafelki grup", segment: "kafelki" }, { id: "karty", label: "Karty", segment: "karty" },
+      { id: "tabela", label: "Tabela", segment: "tabela" }, { id: "lista", label: "Lista z filtrem", segment: "lista" }, { id: "panel", label: "Panel szczegółów", segment: "panel" }],
+    key: (p, tab) => "examples|" + (tab || "zasob"), example: {} },
   { id: "not-found", pattern: null, title: "Nie ma takiej strony", parent: "dashboard", topic: null, view: "brak", example: null },
 );
 
@@ -257,8 +262,24 @@ const INTRODUCTIONS = {
   visits: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   visit: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
 };
-/* Odwiedziny: widoki w pakiecie „narzedzia” (pakiet i funkcja widoku). */
-const VIEW_PACKAGES = { visits: ["narzedzia", "widokOdwiedziny"], visit: ["narzedzia", "widokWizytyOdwiedzin"] };
+/* Poczta (pakiet „poczta”) i Repozytorium konfiguracji (pakiet „konfiguracja”): widoki dostępne tylko z połączeniem, więc poza stroną główną. */
+const MAIL_NO_CONNECTION = "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.";
+Object.assign(INTRODUCTIONS, {
+  mail: { h1: "Poczta", lead: null, noConnection: MAIL_NO_CONNECTION },
+  "mail-account": { h1: "Konto pocztowe", lead: null, noConnection: MAIL_NO_CONNECTION },
+  "mail-domain": { h1: "Domena pocztowa", lead: null, noConnection: MAIL_NO_CONNECTION },
+  mailbox: { h1: "Skrzynka", lead: null, noConnection: MAIL_NO_CONNECTION },
+  terminal: { h1: "Terminal", lead: null, noConnection: "Terminal jest dostępny po zalogowaniu, gdy strona ma połączenie z usługą diagnostyki." },
+  components: { h1: "Klocki widoków", lead: "Przykłady użycia wspólnych klocków widoków: jedna karta na klocek.", noConnection: "Przykłady klocków są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+  "config-repository": { h1: "Repozytorium konfiguracji", lead: "Pliki konfiguracji i dokumentacji serwera z historią gita. Zmiany widać na czerwono i zielono, a zapis zatwierdza się w historii z opisem.",
+    noConnection: "Repozytorium konfiguracji jest dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+});
+/* Widoki w pakietach (pakiet i funkcja widoku): Odwiedziny w „narzedzia”, Poczta w „poczta”, Repozytorium konfiguracji w „konfiguracja”. */
+const VIEW_PACKAGES = {
+  visits: ["narzedzia", "widokOdwiedziny"], visit: ["narzedzia", "widokWizytyOdwiedzin"],
+  mail: ["poczta", "widokPoczta"], "mail-account": ["poczta", "widokKontaPoczty"], "mail-domain": ["poczta", "widokDomenyPoczty"], mailbox: ["poczta", "widokSkrzynki"],
+  "config-repository": ["konfiguracja", "widokKonfiguracji"], components: ["examples", "viewExamplesView"], terminal: ["terminal", "widokTerminal"],
+};
 for (const [routeId, introduction] of Object.entries(INTRODUCTIONS)) {
   routes[routeId].intro = introduction;
   if (VIEW_PACKAGES[routeId]) Object.assign(routes[routeId], { lazyPackage: VIEW_PACKAGES[routeId][0], loader: VIEW_PACKAGES[routeId][1] });

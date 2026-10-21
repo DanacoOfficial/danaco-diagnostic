@@ -16,6 +16,7 @@ import { blok } from "../blok/blok.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
+import { HOOK_LABELS } from "../../wspolne/labels.js";
 import { widokRoznic } from "../roznice/roznice.js";
 
 /* ---------- Karta „Hooki”: reguły hooków jako dane (hook-rules.json): lista z przełącznikami, formularz, podgląd różnic, próby, dziennik i wyłącznik awaryjny ---------- */
@@ -441,7 +442,7 @@ function hooksKillContext(raport, server, on) {
   return {
     serwer: server, akcja: "rules-kill-switch", cel: { stan: on ? "on" : "off" }, kicker: HOOKS_KICKER, tytul: on ? "Wyłączyć wszystkie reguły hooków?" : "Wznowić reguły hooków?",
     przycisk: on ? "Wyłącz reguły" : "Wznów reguły", tytulSukcesu: on ? "Reguły wyłączone" : "Reguły wznowione", tytulBledu: "Nie wykonano zmiany", fakty: [["Serwer", server]],
-    coSieStanie: [on ? "Silnik przestanie oceniać reguły z edytora; stałe zabezpieczenia działają dalej." : "Silnik znów oceni włączone reguły z edytora."],
+    coSieStanie: [on ? "Ocena reguł z edytora zostanie wyłączona; stałe zabezpieczenia działają dalej." : "Ocena reguł z edytora znów będzie działać dla włączonych reguł."],
     ryzyko: { poziom: "srednie", powod: "Wyłącznik zmienia działanie wszystkich reguł na tym serwerze." }, cofniecie: "Tak: ten sam przycisk zmienia stan z powrotem.", ostrzezenia: [],
     poSukcesie: hooksRefreshAfterChange,
     nastepne: () => hooksOtherServers(raport).map((s) => ({ tekst: (on ? "Wyłącz reguły na " : "Wznów reguły na ") + s, opis: "Pokazuje okno potwierdzenia dla drugiego serwera.", dziala: () => otworzOknoAkcji(hooksKillContext(raport, s, on)) })),
@@ -561,7 +562,7 @@ function hooksPreviewPanel() {
     h("div", { id: "config-hooks-wyniki-walidacji", klucz: "hooks|walidacja", hidden: v ? null : true }, v ? [
       h("div", { klasa: "config-hooks-rzad" }, plakietka(v.ok ? "ok" : "krytyczne", v.ok ? "Walidacja poprawna" : "Błędy walidacji: " + tablica(v.bledy).length, null),
         plakietka(v.ryzyko.poziom === "niskie" ? "ok" : (v.ryzyko.poziom === "srednie" ? "uwaga" : "krytyczne"), "Ryzyko " + v.ryzyko.poziom, v.ryzyko.powod),
-        v.engine && !v.engine.dostepny ? plakietka("uwaga", "Silnik niedostępny", v.engine.powod) : null, v.wymaga_hasla ? plakietka("uwaga", "Wymaga hasła", "Zmiana dotyka straży krytycznej.") : null),
+        v.engine && !v.engine.dostepny ? plakietka("uwaga", HOOK_LABELS.evaluationUnavailable, v.engine.powod) : null, v.wymaga_hasla ? plakietka("uwaga", "Wymaga hasła", "Zmiana dotyka straży krytycznej.") : null),
       tablica(v.bledy).length ? h("ul", { klasa: "config-hooks-powody" }, v.bledy.map((b, i) => h("li", { klucz: "blad|" + i }, (b.path ? b.path + ": " : "") + b.message))) : null,
       tablica(v.ostrzezenia).length ? h("ul", { klasa: "config-hooks-powody" }, v.ostrzezenia.map((b, i) => h("li", { klucz: "ostrzezenie|" + i }, b))) : null] : null),
   ];
@@ -612,7 +613,7 @@ function hooksJournal() {
   hooksFetchJournal(hooksState.selected, false);
   const entry = hooksJournalEntry(hooksState.selected);
   const items = entry.dane ? tablica(entry.dane.wpisy) : [];
-  return blok({ klucz: "config-hooks-dziennik", tytul: "Dziennik prób", klasaTytulu: "k-tytul-karty", podtytul: "Ostatnie trafienia reguły zapisane przez silnik (w trybie „Tylko dziennik” jako „zablokowałaby”)." },
+  return blok({ klucz: "config-hooks-dziennik", tytul: "Dziennik prób", klasaTytulu: "k-tytul-karty", podtytul: "Ostatnie trafienia reguły zapisane przez ocenę reguł (w trybie „Tylko dziennik” jako „zablokowałaby”)." },
     entry.blad ? komunikat("uwaga", entry.blad, null) : (items.length ? h("table", { klasa: "config-hooks-tabela", klucz: "hooks|dziennik" },
       h("thead", null, h("tr", null, ["Czas", "Konto", "Wynik", "Szczegóły"].map((t) => h("th", { scope: "col" }, t)))),
       h("tbody", null, items.slice(0, 50).map((x, i) => h("tr", { klucz: "hooks|dziennik|" + i }, h("td", null, x.time || ""), h("td", null, x.account || ""), h("td", null, x.result || x.decision || ""),
@@ -663,11 +664,11 @@ export function hooksContent(raport) {
   hooksSync(data);
   return [h("div", { klasa: "config-hooks", klucz: "hooks|korzen" },
     hooksInstalled(),
-    komunikat("info", "Własne reguły to dane w pliku hook-rules.json: silnik czyta je przy każdym zdarzeniu, więc zapisana zmiana działa od następnego zdarzenia bez restartu sesji. Stałe zabezpieczenia w kodzie hooków zostają poza edytorem.", null),
+    komunikat("info", "Własne reguły to dane w pliku hook-rules.json: ocena reguł czyta je przy każdym zdarzeniu, więc zapisana zmiana działa od następnego zdarzenia bez restartu sesji. Stałe zabezpieczenia w kodzie hooków zostają poza edytorem.", null),
     hooksBanner(data, raport),
     hooksStats(data),
     h("div", { klasa: "config-hooks-rzad", klucz: "hooks|narzedzia" },
-      !data.engine.dostepny ? plakietka("uwaga", "Silnik reguł niedostępny", data.engine.powod) : null,
+      !data.engine.dostepny ? plakietka("uwaga", HOOK_LABELS.evaluationUnavailable, data.engine.powod) : null,
       tablica(data.potrzeby && Object.keys(data.potrzeby.events || {})).length ? plakietka("uwaga", "Brakuje rejestracji hooka dla: " + Object.keys(data.potrzeby.events).join(", "), "Plik potrzeb prosi o rejestrację zdarzeń, których nie obsługuje zarejestrowany hook.") : null,
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly config-hooks-do-prawej", onclick: () => otworzOknoAkcji(hooksKillContext(raport, raport.serwer_zapisu || data.serwer, true)),
         opis: "Wyłącza wszystkie reguły z edytora na wskazanym serwerze; stałe zabezpieczenia działają dalej." }, "Wyłącz wszystkie")),

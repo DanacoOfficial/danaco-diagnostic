@@ -55,7 +55,7 @@ async function otworz(przegladarka, trasa, opcje = {}) {
   strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
   await strona.goto(plik("zywa.html", trasa || "#/"));
   await strona.mouse.move(4, 300);
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await czekajNaWidok(strona);
   return { kontekst, strona, bledy };
 }

@@ -3,7 +3,7 @@ import { powiadom } from "../powiadomienie/powiadomienie.js";
 
 /* ---------- Menu „Więcej ▾”: akcje drugorzędne i niszczące w jednym stałym miejscu szkieletu strony ----------
    Akcja niszcząca (`danger`) jest czerwona i zawsze otwiera okno potwierdzenia z ryzykiem (`otworzOknoAkcji`), nigdy nie wykonuje się wprost; robi to wywołujący w `onclick`.
-   Opcje: label, items ([{ id, label, onclick albo href, danger, disabled, reason, hint }]), key. Stan otwarcia pamięta moduł, więc odświeżenie widoku nie zamyka menu. */
+   Opcje: label, items ([{ id, label, onclick albo href, danger, disabled, reason, hint }]), key, compact (przycisk „⋯” z nazwą dla czytnika — menu działań w wierszu tabeli). Stan otwarcia pamięta moduł, więc odświeżenie widoku nie zamyka menu. */
 const MENU_STATE = { open: null, ready: false };
 
 function menuElement(button) {
@@ -78,7 +78,7 @@ export function actionMenu(options) {
   const open = MENU_STATE.open === key;
   return h("div", { klasa: ["action-menu", open && "action-menu-open"], klucz: "menu|" + key },
     h("button", {
-      type: "button", klasa: "przycisk przycisk-obrys przycisk-maly action-menu-toggle", "aria-haspopup": "menu", "aria-expanded": open ? "true" : "false", "aria-controls": menuId, "data-akcja": "more",
+      type: "button", klasa: ["przycisk przycisk-obrys przycisk-maly action-menu-toggle", options.compact && "action-menu-toggle-compact"], etykieta: options.compact ? options.label : null, "aria-haspopup": "menu", "aria-expanded": open ? "true" : "false", "aria-controls": menuId, "data-akcja": "more",
       onclick: (event) => {
         const menu = menuElement(event.currentTarget);
         const willOpen = menu.querySelector(".action-menu-list").hidden;
@@ -89,7 +89,7 @@ export function actionMenu(options) {
           if (first && event.detail === 0) first.focus();
         }
       },
-    }, options.label, ikona("szewron")),
+    }, options.compact ? h("span", { klasa: "action-menu-dots", "aria-hidden": "true" }, "⋯") : [options.label, ikona("szewron")]),
     h("ul", { klasa: "action-menu-list", role: "menu", id: menuId, "aria-label": options.label, hidden: open ? null : true },
       items.map((item) => h("li", { role: "none", klucz: menuId + "|li|" + (item.id || item.label) }, menuItem(item, menuId)))));
 }

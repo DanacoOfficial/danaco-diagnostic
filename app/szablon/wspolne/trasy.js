@@ -58,6 +58,8 @@ export function adresPomocy(r) { return "#/pomoc" + (r ? "/" + r : ""); }
 
 export function adresProfilu() { return "#/profil"; }
 
+export function adresPoczty() { return "#/poczta"; }
+
 export function adresStron() { return "#/strony"; }
 
 export function adresCelu(idCelu) { return adresStron() + "/" + segment(idCelu); }
@@ -74,7 +76,8 @@ export function idAlarmu(a) {
 
 /* Parametry adresu widoku (część po „?”): tylko znane nazwy i tylko poprawne wartości. Inne widoki i paczki linkują przez nie do
    konkretnego elementu (np. ?plik= w eksploratorze, ?katalog= w terminalu); widok czyta je z `t.parametry`. */
-const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji", konsola: "konsola", q: "tekst", panel: "panel", strona: "strona", serwer: "serwer", filtr: "filtr", sort: "sort",
+const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji", konsola: "konsola", q: "tekst", panel: "panel", strona: "strona", serwer: "serwer", filtr: "filtr",
+  f: "filtry", sort: "sortowanie", view: "widok-listy", more: "grupy", row: "wiersz",
   stan: "karta", rodzaj: "karta", sortuj: "karta",
   usluga: "filtr-usluga", wynik: "filtr-wynik", okres: "filtr-okres", konto: "filtr-konto", adres: "filtr-adres" };
 
@@ -103,17 +106,22 @@ export function parametrPoprawny(rodzaj, w) {
   if (rodzaj === "tekst") return w.length <= 100;
   if (rodzaj === "panel") return w.length <= 256;
   if (rodzaj === "strona") return /^[A-Za-z0-9_.\/-]{1,200}$/.test(w);
-  // Projekty i Repozytoria: serwer projektu, filtry listy (`stan:z-kandydatem,serwer:danaco-nexus`) i sortowanie (wspólne `sort`; Historia logowań
-  // przekazuje w nim kolumnę z „-” dla malejącego, np. `-czas`, a model widoku sam odrzuca nieznane kolumny).
+  // Projekty, Repozytoria i Sesje: serwer projektu i filtry listy (`stan:z-kandydatem,serwer:danaco-nexus`); sortowanie to wspólne `sort` (rodzaj „sortowanie”).
   if (rodzaj === "serwer") return /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/.test(w);
   if (rodzaj === "filtr") return /^[A-Za-z0-9:,._-]{1,120}$/.test(w);
-  if (rodzaj === "sort") return /^[a-z0-9-]{1,40}$/.test(w);
   // Filtry listy Historii logowań (`#/serwer/<serwer>/logowania`): usługa, wynik, okres, konto i adres.
   if (rodzaj === "filtr-usluga") return /^(?:dostep|wszystkie|ssh|diagnostic|konsola|sudo|su)$/.test(w);
   if (rodzaj === "filtr-wynik") return /^(?:ok|failed|info)$/.test(w);
   if (rodzaj === "filtr-okres") return /^(?:1h|6h|24h|7d|30d)$/.test(w);
   if (rodzaj === "filtr-konto") return w.length <= 64;
   if (rodzaj === "filtr-adres") return /^[0-9A-Fa-f:.\[\]/]{1,50}$/.test(w);
+  // Stan list (etap B, `wspolne/list-state.js`): filtry „wymiar.wartość” po przecinku, kolumna sortowania („-” = malejąco), widok kafelków albo listy, rozwinięte grupy i wiersz.
+  if (rodzaj === "filtry") return /^[a-z0-9-]{1,30}\.[A-Za-z0-9_-]{1,40}(?:,[a-z0-9-]{1,30}\.[A-Za-z0-9_-]{1,40}){0,19}$/.test(w);
+  // Sortowanie: kolumna z „-” na początku dla malejącego; dopuszcza też myślnik w nazwie (np. Projekty), bo widok sam odrzuca nieznane kolumny.
+  if (rodzaj === "sortowanie") return /^-?[a-z0-9_-]{1,40}$/.test(w);
+  if (rodzaj === "widok-listy") return w === "tiles" || w === "list";
+  if (rodzaj === "grupy") return /^(?:all|[a-z0-9-]{1,40}(?:,[a-z0-9-]{1,40}){0,29})$/.test(w);
+  if (rodzaj === "wiersz") return /^[A-Za-z0-9_.:@\/+-]{1,200}$/.test(w);
   if (rodzaj === "rewizja") return /^[0-9a-f]{7,40}$/.test(w);
   if (rodzaj === "polecenie-sesji") return WZOR_POLECENIA_SESJI.test(w);
   // Konsola terminala: identyfikator z modelu dostępów (bash, pwsh, node…); usługa sprawdza, czy jest włączona.

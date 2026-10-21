@@ -30,9 +30,11 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "narzedzia": ("komponenty/config-releases/config-releases.js", "komponenty/config-costs/config-costs.js", "komponenty/config-orders/config-orders.js",
                    "komponenty/config-accounts/config-accounts.js", "komponenty/config-dostepy/config-dostepy.js", "komponenty/odwiedziny/odwiedziny.js"),
     "hooki": ("komponenty/config-hooks/config-hooks.js",),
-    # Obszary serwera ładowane po wejściu na nie: Danaco Too, Centrum napraw, Połączenia, Uwierzytelnienia i Automatyzacje (ocena kafla zostaje w programie głównym, w plikach *-ladowanie.js).
+    # Obszary serwera ładowane po wejściu na nie: Danaco Too, Centrum napraw, Połączenia, Uwierzytelnienia, Automatyzacje, Zapora, Konta oraz Agenci i konta modelu
+    # (odczyt, ocena kafla i ładowanie zostają w programie głównym, w plikach *-ladowanie.js; B0 etapu B: odzyskanie miejsca w budżecie bajtów).
     "obszary": ("komponenty/danaco-too/danaco-too.js", "komponenty/centrum-napraw/centrum-napraw.js", "komponenty/polaczenia/polaczenia.js",
-                "komponenty/uwierzytelnienia/uwierzytelnienia.js", "komponenty/automatyzacje/automatyzacje.js"),
+                "komponenty/uwierzytelnienia/uwierzytelnienia.js", "komponenty/automatyzacje/automatyzacje.js",
+                "komponenty/zapora/zapora.js", "komponenty/konta/konta.js", "komponenty/agenci-modelu/agenci-modelu.js"),
     # Danaco Config: widoki zakładek, miejsca i edycji ze wszystkimi komponentami `config-*` (ładowane po wejściu na trasę `#/danaco-config…`).
     "config": (
         "komponenty/zakladka-config/zakladka-config.js", "komponenty/config-miejsce/config-miejsce.js", "komponenty/config-edycja/config-edycja.js",
@@ -66,6 +68,14 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "file-editor": ("komponenty/file-editor/file-editor.js",),
     # Repozytorium plików (trasa `#/pliki-wspolne`): katalogi wspólne, szukanie po nazwie i treści, ulubione, wysyłanie z limitem.
     "shared-files": ("komponenty/shared-files/shared-files.js",),
+    # Poczta (trasy `#/poczta…`): widoki domen, kont i skrzynek; przycisk „Kopiuj” i adres Poczty zostają w programie głównym (używa ich widok sesji i historia napraw).
+    "poczta": ("komponenty/poczta/poczta.js",),
+    # Repozytorium konfiguracji (trasa `#/serwer/<serwer>/konfiguracja…`): drzewo plików, plik z różnicami i edycją, historia i wdrożenia.
+    "konfiguracja": ("komponenty/repozytorium-konfiguracji/repozytorium-konfiguracji.js",),
+    # Widok przykładowy wspólnych klocków widoków (trasa `#/wzorce`): pokazuje klocki etapu B w użyciu; poza stroną główną, bo służy do przeglądu i testów.
+    "examples": ("komponenty/view-examples/view-examples.js",),
+    # Terminal (trasa `#/serwer/<serwer>/terminal`): widok z samouczkiem poleceń; moduł xterm i sesje zostają w programie głównym (`komponenty/terminal`).
+    "terminal": ("komponenty/samouczek/samouczek.js",),
 }
 WZORZEC_IMPORTU_NAZWANEGO = re.compile(r'^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";', re.MULTILINE)
 WZORZEC_NAZWY_EKSPORTU = re.compile(r"^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)", re.MULTILINE)

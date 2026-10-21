@@ -283,7 +283,7 @@ async function kontoProbne(przegladarka) {
     await kontekst.addInitScript((k) => { sessionStorage.setItem("danaco-diagnostic-sesja", k); }, klucz);
     const strona = await kontekst.newPage();
     await strona.goto(ADRES + "/");
-    await strona.waitForFunction(() => /Na żywo/.test(document.querySelector("#stan-polaczenia")?.textContent || ""), null, { timeout: 60000 });
+    await strona.waitForFunction(() => /Bieżący/.test(document.querySelector("#stan-polaczenia")?.textContent || ""), null, { timeout: 60000 });
     wynik("konto próbne: wejście bez hasła i kodu, pulpit na żywo", !(await strona.locator("#logowanie").isVisible()));
     await widokFunkcji(strona, WIDOKI_FUNKCJI[1], "konto próbne: ");
     const odmowy = await strona.evaluate(async (k) => {
@@ -315,7 +315,7 @@ async function kontoProbne(przegladarka) {
     await strona.locator("#logowanie-kod").waitFor({ timeout: 30000 });
     await strona.locator("#logowanie-kod").fill(ostatniKod());
     await strona.locator("#logowanie-kod").press("Enter");
-    await strona.waitForFunction(() => /Na żywo/.test(document.querySelector("#stan-polaczenia")?.textContent || ""), null, { timeout: 60000 });
+    await strona.waitForFunction(() => /Bieżący/.test(document.querySelector("#stan-polaczenia")?.textContent || ""), null, { timeout: 60000 });
     wynik("logowanie: hasło i kod z e-maila", !(await strona.locator("#logowanie").isVisible()));
     await strona.screenshot({ path: path.join(zrzuty, "e2e-pulpit.png"), fullPage: true });
     for (const serwer of ["danaco-nexus", "danaco-server"]) await eksplorator(strona, serwer);

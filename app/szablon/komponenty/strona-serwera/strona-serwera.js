@@ -1,5 +1,5 @@
 import { bajty, bajtyCzesci, godzina, liczba, liczbaLub, pierwszaWielka, pobierz, tekstLub, wiekOd } from "../../wspolne/formatowanie.js";
-import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { h } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { adresObszaru } from "../../wspolne/trasy.js";
 import { progi, stopien } from "../../wspolne/oceny.js";
@@ -9,7 +9,6 @@ import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
 import { blok } from "../blok/blok.js";
 import { pustyKomunikat } from "../komunikat/komunikat.js";
 import { alarmyPosortowane, kartaAlarmu } from "../alarm/alarm.js";
-import { plakietkaObszaru } from "../../wspolne/dla-obszarow.js";
 import { ocenaProcesora } from "../procesor/procesor.js";
 import { ocenaPamieci, ocenaSwapu } from "../pamiec/pamiec.js";
 import { dyskiPosortowane } from "../dyski/dyski.js";
@@ -17,8 +16,23 @@ import { punktyGodziny } from "../wykres/wykres.js";
 import { OBSZARY, ocenyObszarow } from "../../wspolne/rejestr-obszarow.js";
 import { kontekstSerwera, uwagiOStanieSerwera, werdykt } from "../../wspolne/serwery.js";
 import { akcjeSerwera } from "../serwery-dodawanie/serwery-dodawanie.js";
+import { SERVER_GROUPS, routes } from "../../wspolne/route-registry.js";
+import { tileGroup } from "../tile-group/tile-group.js";
 
 /* ---------- Strona serwera ---------- */
+/* Grupy kafelków z rejestru tras (grupa obszaru); obszar bez grupy trafia do „Inne”. */
+function grupyObszarow() {
+  return SERVER_GROUPS.map((g) => ({ id: g.id, label: g.label })).concat([{ id: "inne", label: "Inne" }]);
+}
+
+function kafelkiObszarow(serwer, oceny) {
+  return OBSZARY.map((o) => {
+    const trasa = routes["area:" + o.id];
+    const oc = oceny[o.id];
+    return { id: o.id, title: o.tytul, state: oc.poziom, fact: oc.fakt, href: adresObszaru(serwer, o.id), group: (trasa && trasa.group) || "inne" };
+  });
+}
+
 function zdanieWerdyktu(w, ctx) {
   if (ctx.niedostepny) return tekstLub(ctx.wpis && ctx.wpis.powod, "Serwer nie odpowiada.");
   const najwazniejszy = alarmyPosortowane(ctx.st)[0];
@@ -72,13 +86,7 @@ export function widokSerwer(t) {
       blok({ klucz: "alarmy-serwera", kicker: "Alarmy", tytul: alarmy.length ? "Najważniejsze alarmy" : "Alarmy", klasaTytulu: "k-tytul-karty", link: alarmy.length ? { tekst: "Wszystkie alarmy (" + alarmy.length + ")", adres: adresObszaru(t.serwer, "alarmy") } : null },
         alarmy.length ? h("ul", { klasa: "alarmy", klucz: "alarmy-serwera-lista" }, alarmy.slice(0, 3).map((a, i) => kartaAlarmu(a, t.serwer, st, { pozycja: i }))) : pustyKomunikat("Brak alarmów. Diagnostyka nie widzi żadnego problemu na tym serwerze.")),
       blok({ klucz: "obszary-serwera", kicker: "Obszary", tytul: "Co sprawdzić na serwerze", klasaTytulu: "k-tytul-karty" },
-        h("ul", { klasa: "kafelek-lista-obszarow", klucz: "kafelki-obszarow" }, OBSZARY.map((o) => {
-          const oc = oceny[o.id];
-          return h("li", { klucz: "kafelek-obszaru|" + o.id, klasa: "kafelek-li" }, h("a", { klasa: ["kafelek", oc.poziom === "uwaga" || oc.poziom === "krytyczne" ? "kafelek-" + oc.poziom : null], href: adresObszaru(t.serwer, o.id) },
-            h("div", { klasa: "kafelek-gora" }, plakietkaObszaru(oc), ikona("szewron-podwojny", "szewron kafelek-szewron")),
-            h("h3", { klasa: "k-tytul-karty" }, o.tytul),
-            h("p", { klasa: "k-maly" }, oc.fakt)));
-        }))),
+        tileGroup({ key: "obszary-" + t.serwer, label: "Obszary serwera " + t.serwer, groups: grupyObszarow(), tiles: kafelkiObszarow(t.serwer, oceny) })),
     ],
   });
 }

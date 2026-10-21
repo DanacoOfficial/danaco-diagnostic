@@ -87,7 +87,18 @@ nie regułą na cudzej klasie.
 | `naglowek-strony/` | Szkielet strony: pasek „Wstecz” i okruszki (z rejestru tras), pasmo z tytułem, świeżością i ⟳, akcją główną i menu „Więcej ▾”, karty i karta „w skrócie”. | administrator | tak |
 | `freshness/` | Świeżość odczytu („odczyt sprzed 8 s”, stan kropki) i przycisk ⟳ „Odśwież” w prawym górnym rogu strony. | administrator | tak |
 | `action-menu/` | Menu „Więcej ▾” szkieletu strony: akcje drugorzędne i niszczące (czerwone, przez okno potwierdzenia). | administrator | tak |
-| `page-tabs/` | Karty strony jednego typu: podkreślenie, karta w adresie, przewijanie poziome na telefonie. | administrator | tak |
+| `page-tabs/` | Karty strony jednego typu (klocek „tabs”): podkreślenie, karta w adresie (`?karta=`, `queryTabs` dla kart wewnątrz strony), przewijanie poziome na telefonie. | administrator | tak |
+| `resource-state/` | Render stanów zasobu `Resource` (etap B1): szkielet o docelowej wysokości, odświeżanie z paskiem, błąd z „Spróbuj ponownie” i starymi danymi, brak danych z następnym krokiem. | administrator | tak |
+| `confirm/` | Jedno okno potwierdzenia (etap B2): czasownik i „Anuluj”, ryzyko, „Czy da się cofnąć”, podgląd „było → będzie”; `undoableAction` z „Cofnij” w toaście. | administrator | tak |
+| `form/` | Formularz (etap B3): sekcje w jednej kolumnie, walidacja przy opuszczeniu pola, „Zaawansowane”, ochrona przed utratą zmian. | administrator | tak |
+| `form-actions/` | Przyklejony pasek akcji formularza: licznik zmian, „Przywróć wartości”, „Zastosuj” z oknem potwierdzenia (etap B3). | administrator | tak |
+| `section/` | Sekcja strony (etap B4): tytuł, podtytuł, akcje, zwijanie, własny zasób i własna świeżość. | administrator | tak |
+| `fact-list/` | Wiersze faktów (etap B5): etykieta, wartość, podpowiedź, stan, kopiowanie, link do szczegółu. | administrator | tak |
+| `tile-group/` | Kafelki pogrupowane z licznikiem stanów, filtrami, sortowaniem, przełącznikiem Kafelki/Lista i naprawą zbiorczą (etap B10). | administrator | tak |
+| `data-table/` | Tabela danych (etap B7): kolumny z priorytetem, karty, sortowanie, zaznaczanie, „Działania”, wiersz rozwijany. | administrator | tak |
+| `filter-list/` | Lista z filtrami (etap B8): szukanie, chipy, „N z M”, stan w adresie, „Pokaż kolejne”. | administrator | tak |
+| `detail-panel/` | Panel szczegółów obok listy (etap B9): `?panel=`, Esc, fokus na element, „Otwórz jako stronę”. | administrator | tak |
+| `view-examples/` | Widok przykładowy klocków widoków `#/wzorce` (pakiet na żądanie „examples”): jedna karta na klocek. | administrator | tak |
 | `nowa-wersja/` | Wykrywanie nowej wersji programu i przeładowanie strony. | administrator | tak |
 | `obszary/` | Panel obszarów serwera: lista obszarów z licznikami uwag i przełącznik serwera. | administrator | tak |
 | `odwiedziny/` | Obszar „Odwiedziny”: statystyki witryn i usług firmy oraz wyniki w Google. | administrator | tak |

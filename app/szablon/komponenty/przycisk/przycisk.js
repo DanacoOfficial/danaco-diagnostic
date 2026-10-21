@@ -48,3 +48,14 @@ export function niemozliwoscWKomorce(p, klucz) {
   return h("span", { klasa: "przycisk-blokada", klucz, opis: "Niedostępne: " + powod },
     ikona("blokada"), h("span", null, etykietaNiemozliwosci(p)), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
 }
+
+/* Przycisk „Kopiuj”: tekst do schowka, na 2 s zmienia podpis na wynik. Używają go widoki sesji i Poczty (widoki Poczty są w pakiecie na żądanie, więc przycisk jest w programie głównym). */
+function kopiujZPrzycisku(tekst, przycisk) {
+  const wynik = (t) => { przycisk.textContent = t; setTimeout(() => { przycisk.textContent = "Kopiuj"; }, 2000); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(tekst).then(() => wynik("Skopiowano"), () => wynik("Zaznacz i skopiuj ręcznie"));
+  else wynik("Zaznacz i skopiuj ręcznie");
+}
+
+export function przyciskKopiuj(tekst, klucz, opis, etykieta) {
+  return h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz, etykieta: etykieta || null, opis: opis || "Kopiuje tekst do schowka.", onclick: (e) => kopiujZPrzycisku(tekst, e.currentTarget) }, "Kopiuj");
+}

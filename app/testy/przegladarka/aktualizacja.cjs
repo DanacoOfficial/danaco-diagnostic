@@ -34,7 +34,7 @@ const wydaj = (wersja, plik) => stub("/_ustaw", { wersja, plik_strony: plik });
 const pobraniaStrony = async () => ((await licznik()).pobrania || {})["/"] || 0;
 const pobraniaSkryptu = async () => ((await licznik()).pobrania || {})["/service-worker.js"] || 0;
 const zdrowie = async () => (await licznik()).zdrowie || 0;
-const naZywo = (strona) => strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test((document.querySelector("#stan-polaczenia") || {}).textContent || ""), null, { timeout: 15000 });
+const naZywo = (strona) => strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test((document.querySelector("#stan-polaczenia") || {}).textContent || ""), null, { timeout: 15000 });
 // Po starcie strona sama pyta usługę o wersję (połączenie i pętla odświeżania; liczy to `LICZNIK_ZDROWIA`). Zmiana wersji w usłudze
 // przed odpowiedzią na to pytanie przeładowałaby stronę bez sygnału scenariusza.
 const poSprawdzeniuWersji = (strona) => strona.waitForFunction(() => window.__zdrowie.rozpoczete >= 2 && window.__zdrowie.w_toku === 0, null, { timeout: 15000 });
@@ -146,7 +146,7 @@ async function scenariuszBezczynnej(przegladarka) {
   wynik("bezczynna: nowa wersja w usłudze przeładowuje stronę", await czekajNaPobranieStrony(przed + 1));
   await poPrzeladowaniu(strona);
   wynik("bezczynna: po przeładowaniu działa nowa wersja strony", (await wersjaStrony(strona)) === "wydanie-b" && !(await pozostalaStara(strona)));
-  wynik("bezczynna: trasa (adres #/…) zostaje ta sama, a użytkownik zalogowany", (await hash(strona)) === trasa && /Na żywo|Dane nieaktualne/.test(await strona.locator("#stan-polaczenia").innerText()));
+  wynik("bezczynna: trasa (adres #/…) zostaje ta sama, a użytkownik zalogowany", (await hash(strona)) === trasa && /Bieżący|Dane nieaktualne/.test(await strona.locator("#stan-polaczenia").innerText()));
   wynik("bezczynna: komunikat o nowej wersji nie jest widoczny po przeładowaniu", !(await komunikatWidoczny(strona)));
   await pauza(4000);
   wynik("bezczynna: po przejściu na nową wersję nie ma kolejnych przeładowań", (await pobraniaStrony()) === przed + 1, String(await pobraniaStrony()) + " zamiast " + (przed + 1));

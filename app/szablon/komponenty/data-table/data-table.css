@@ -1,0 +1,66 @@
+@layer aplikacja {
+  .data-table { container: data-table / inline-size; min-width: 0; display: grid; gap: 12px; }
+  .data-table-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.45; border-top: 1px solid var(--linia-tusz); }
+  .data-table-table th {
+    padding: 12px 16px; text-align: left; vertical-align: bottom; border-bottom: 1px solid var(--linia);
+    font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--zloto); white-space: nowrap;
+  }
+  .data-table-table td { padding: 12px 16px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--linia); min-width: 0; overflow-wrap: anywhere; }
+  .data-table-table .data-table-numeric { text-align: right; white-space: nowrap; }
+  .data-table-row:hover td { background: var(--powierzchnia-2); }
+  .data-table-row[data-zaznaczony="true"] td { background: var(--info-tlo); }
+  .data-table-row[data-row-state="busy"] td { opacity: 0.6; }
+  .data-table-row[data-row-state="error"] > td:first-child { box-shadow: inset 3px 0 0 var(--krytyczne-wyp); }
+  .data-table-row[data-rozwiniety="true"] td { border-bottom-color: transparent; background: var(--powierzchnia-2); }
+  .data-table-cell-select { width: 1%; padding-right: 0; }
+  .data-table-check { width: 24px; height: 24px; margin: 0; accent-color: var(--tekst-silny); cursor: pointer; }
+  .data-table-main { font-weight: 600; color: var(--tekst-silny); }
+  .data-table-main .data-table-value { display: inline-block; }
+  .data-table-toggle {
+    display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 0 8px 0 -8px; padding: 0; border: 0; border-radius: var(--promien-pola);
+    background: transparent; color: var(--tekst-silny); vertical-align: middle; cursor: pointer;
+  }
+  .data-table-toggle:hover { background: var(--neutralne-tlo); }
+  .data-table-toggle:focus-visible { outline: 2px solid var(--fokus); outline-offset: 1px; }
+  .data-table-chevron { width: 18px; height: 18px; transform: rotate(-90deg); transition: transform var(--czas-krotki) var(--ruch-standard); }
+  .data-table-toggle[aria-expanded="true"] .data-table-chevron { transform: rotate(0deg); }
+  .data-table-sort { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+  .data-table-sort:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .data-table-sort-mark::after { content: "↕"; opacity: 0.4; }
+  th[aria-sort="ascending"] .data-table-sort-mark::after { content: "▲"; opacity: 1; }
+  th[aria-sort="descending"] .data-table-sort-mark::after { content: "▼"; opacity: 1; }
+  .data-table-table .data-table-cell-actions { width: 1%; white-space: nowrap; text-align: right; }
+  .data-table-actions { display: inline-flex; align-items: center; gap: 8px; }
+  .data-table-action svg { width: 16px; height: 16px; }
+  .data-table-detail > td { padding: 0; background: var(--powierzchnia-2); border-bottom: 1px solid var(--linia); }
+  .data-table-detail-body { padding: 8px 16px 20px 56px; min-width: 0; }
+  .data-table-empty { padding: 20px 16px; color: var(--tekst-2); }
+  .data-table-bulk { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 16px; border: 1px solid var(--info-wyp); border-radius: var(--promien-pola); background: var(--info-tlo); }
+  .data-table-bulk-count { margin: 0; font-weight: 600; color: var(--tekst-silny); }
+  .data-table-bulk-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  /* Priorytety kolumn: p4 znika najpierw, potem p3, p2; kolumna p1 i „Działania” zostają. */
+  @container data-table (max-width: 1099px) { .data-table-p4 { display: none; } }
+  @container data-table (max-width: 819px) { .data-table-p3 { display: none; } }
+  @container data-table (max-width: 659px) { .data-table-p2 { display: none; } }
+  /* Poniżej 560 px wiersz to karta: etykieta kolumny przed wartością (z atrybutu data-etykieta), nagłówek tylko dla czytnika, bez kolumny p4. */
+  @container data-table (max-width: 559px) {
+    .data-table-table { border-top: 0; }
+    .data-table-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .data-table-table, .data-table-table tbody, .data-table-table tr, .data-table-table td { display: block; }
+    .data-table-table .data-table-row { display: grid; gap: 6px; margin-bottom: 12px; padding: 12px; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia); }
+    .data-table-table td { display: flex; align-items: baseline; gap: 12px; padding: 0; border: 0; }
+    .data-table-table .data-table-row td, .data-table-table .data-table-row:hover td { background: none; }
+    .data-table-row[data-zaznaczony="true"] { background: var(--info-tlo); border-color: var(--info-wyp); }
+    .data-table-table td.data-table-p2, .data-table-table td.data-table-p3 { display: flex; }
+    .data-table-table td[data-etykieta]:not(.data-table-main)::before { content: attr(data-etykieta); flex: 0 0 7rem; color: var(--tekst-2); font-size: 0.8125rem; }
+    .data-table-table .data-table-numeric { text-align: left; }
+    .data-table-table .data-table-cell-actions { width: auto; text-align: left; }
+    .data-table-table td.data-table-cell-actions::before { content: none; }
+    .data-table-detail { margin: -8px 0 12px; }
+    .data-table-detail > td { display: block; border: 1px solid var(--linia); border-radius: var(--promien-faktow); }
+    .data-table-detail-body { padding: 12px; }
+    .data-table-action-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
+  @media (prefers-reduced-motion: reduce) { .data-table-chevron { transition: none; } }
+  @media (forced-colors: active) { .data-table-row[data-zaznaczony="true"] td { outline: 1px solid Highlight; } }
+}

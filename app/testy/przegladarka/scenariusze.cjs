@@ -104,8 +104,8 @@ async function otworz(przegladarka, opcje = {}) {
   strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
   return { kontekst, strona, bledy };
 }
-// Połączenie z usługą: „Na żywo”, a gdy dane próbne zestarzeją się w długim przebiegu — „Dane nieaktualne”.
-const naZywo = (strona) => strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+// Połączenie z usługą: „Bieżący”, a gdy dane próbne zestarzeją się w długim przebiegu — „Dane nieaktualne”.
+const naZywo = (strona) => strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
 // Chromium nie zachowuje pewnie sessionStorage stron file:// przy przeładowaniu (raz zostaje, raz znika), choć pod https
 // karta go zachowuje. Pamięć karty przechodzi więc przez window.name i wraca do sessionStorage raz, na starcie nowego dokumentu.
 const PREFIKS_PAMIECI_KARTY = "danaco-test-pamiec-karty:";
@@ -128,6 +128,13 @@ const tytul = (strona) => strona.locator("#tytul-widoku").innerText();
 const czekajNaTytul = (strona, wzor) => strona.waitForFunction((w) => new RegExp(w).test((document.querySelector("#tytul-widoku") || {}).textContent || ""), wzor.source, { timeout: 8000 });
 // Wykres i przerwy celu strony przychodzą osobnym żądaniem po narysowaniu widoku; do tego czasu stoi w nich „Pobieram szczegóły…”.
 const czekajNaSzczegolyStrony = (strona) => strona.waitForFunction(() => { const w = document.querySelector("#widok"); return w && !/Pobieram szczegóły/.test(w.textContent); }, null, { timeout: 8000 });
+/* Kafelek obszaru na stronie serwera (klocek tile-group): kafelki „w normie” są za przyciskiem „Pokaż jeszcze N”, więc najpierw rozwija wszystkie grupy. */
+async function kafelekObszaru(strona, id) {
+  const zwiniete = strona.locator('[data-tile-group] [data-akcja="tile-more"][aria-expanded="false"]');
+  while ((await zwiniete.count()) > 0) await zwiniete.first().click();
+  return strona.locator(`[data-tile="${id}"]`);
+}
+
 async function przejdz(strona, trasa, czekajNaKosz) {
   await strona.evaluate((t) => { location.hash = t; }, trasa);
   await strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
@@ -195,7 +202,9 @@ async function scenariuszPrzejsc(przegladarka) {
   wynik("przejścia: fokus trafia na tytuł nowej strony", await strona.evaluate(() => document.activeElement && document.activeElement.id === "tytul-widoku"));
   const okruszki = await strona.locator(".naglowek-strony-okruszki li").allInnerTexts();
   wynik("przejścia: okruszki prowadzą od pulpitu przez temat Serwery", okruszki.length === 3 && /pulpit/i.test(okruszki[0]) && /serwery/i.test(okruszki[1]) && /danaco-nexus/i.test(okruszki[2]), okruszki.join(" / "));
-  await strona.locator(".kafelek-lista-obszarow a", { hasText: "Usługi" }).click();
+  // Kafelki obszarów (klocek tile-group): „w normie” są schowane za „Pokaż jeszcze N”, więc przed wyborem kafelka rozwija się wszystkie grupy.
+  while ((await strona.locator('[data-tile-group] [data-akcja="tile-more"][aria-expanded="false"]').count()) > 0) await strona.locator('[data-tile-group] [data-akcja="tile-more"][aria-expanded="false"]').first().click();
+  await strona.locator("[data-tile-group] a.tile-group-link", { hasText: "Usługi" }).click();
   await czekajNaTytul(strona, /^Usługi$/);
   await wybierzOpcjeFiltra(strona, "Działające");
   await strona.locator('[data-wiecej="tabela-uslugi"]').click();
@@ -223,7 +232,7 @@ async function scenariuszPrzejsc(przegladarka) {
   wynik("wstecz: trzy kroki wstecz wracają na pulpit", (await strona.evaluate(() => location.hash)) === "#/");
   await strona.goForward();
   await czekajNaTytul(strona, /^danaco-nexus$/);
-  wynik("naprzód: przycisk naprzód przeglądarki działa", (await strona.evaluate(() => location.hash)) === "#/serwer/danaco-nexus");
+  wynik("naprzód: przycisk naprzód przeglądarki działa", (await strona.evaluate(() => location.hash.split("?")[0])) === "#/serwer/danaco-nexus");
   wynik("przejścia: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
   const wejscie = await otworz(przegladarka);
@@ -1222,9 +1231,9 @@ async function scenariuszZadan(przegladarka) {
   const pulpit = await widok();
   wynik("zadania, pulpit: kafelek każdego serwera pokazuje liczbę zadań z błędem", (pulpit.match(/Zadania z błędem: 2/g) || []).length === 2, pulpit.slice(0, 300));
   wynik("zadania, pulpit: karta w skrócie sumuje zadania z błędem obu serwerów", /Zadania z błędem 4/.test(await strona.locator(".naglowek-strony-skrot").innerText().then((t) => t.replace(/\s+/g, " "))));
-  const kafelki = await strona.locator(".kafelek-lista-obszarow").count();
+  const kafelki = await strona.locator("[data-tile-group]").count();
   await przejdz(strona, "#/serwer/danaco-nexus");
-  wynik("zadania, strona serwera: kafelek obszaru „Zadania” z liczbą zadań i błędów", /Zadania\s+13 zadań, 2 z błędem, 1 spóźnione/.test((await strona.locator(".kafelek-lista-obszarow").innerText()).replace(/\s+/g, " ")), String(kafelki));
+  wynik("zadania, strona serwera: kafelek obszaru „Zadania” z liczbą zadań i błędów", /Zadania\s+13 zadań, 2 z błędem, 1 spóźnione/.test((await strona.locator("[data-tile-group]").innerText()).replace(/\s+/g, " ")), String(kafelki));
 
   await przejdz(strona, "#/serwer/danaco-nexus/zadania");
   await strona.locator("#tabela-zadania-danaco").waitFor({ timeout: 8000 });
@@ -1422,7 +1431,7 @@ async function scenariuszDostepu(przegladarka) {
   await okno.getByRole("button", { name: "Anuluj" }).click();
 
   await przejdz(strona, "#/serwer/danaco-nexus");
-  const kafelek = (await strona.locator('.kafelek:has(h3:text-is("Dostęp"))').innerText()).replace(/\s+/g, " ");
+  const kafelek = (await (await kafelekObszaru(strona, "dostep")).innerText()).replace(/\s+/g, " ");
   wynik("dostęp: kafelek serwera pokazuje, co jest do naprawy", /Klucze logowania/.test(kafelek) && /Wymaga reakcji/.test(kafelek), kafelek);
 
   await stub("/_scenariusz", { dostep: "zgodny" });
@@ -2608,7 +2617,7 @@ async function scenariuszKont(przegladarka) {
   const bezOpisu = await bezOpisuWWidoku(strona);
   wynik("konta: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
   await przejdz(strona, "#/serwer/danaco-nexus");
-  const kafelek = (await strona.locator('.kafelek:has(h3:text-is("Konta"))').innerText()).replace(/\s+/g, " ");
+  const kafelek = (await (await kafelekObszaru(strona, "konta")).innerText()).replace(/\s+/g, " ");
   wynik("konta: kafelek serwera pokazuje liczbę kont", /Konta/.test(kafelek) && /5 kont/.test(kafelek), kafelek);
 
   await stub("/_scenariusz", { zarzadzanie: "blad" });
@@ -2687,7 +2696,7 @@ async function scenariuszZapory(przegladarka) {
   const bezOpisu = await bezOpisuWWidoku(strona);
   wynik("zapora: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
   await przejdz(strona, "#/serwer/danaco-nexus");
-  wynik("zapora: kafelek serwera pokazuje liczbę reguł", /Zapora włączona, 6 reguł/.test((await strona.locator('.kafelek:has(h3:text-is("Zapora"))').innerText()).replace(/\s+/g, " ")));
+  wynik("zapora: kafelek serwera pokazuje liczbę reguł", /Zapora włączona, 6 reguł/.test((await (await kafelekObszaru(strona, "zapora")).innerText()).replace(/\s+/g, " ")));
 
   await stub("/_scenariusz", { zapora: "wylaczona" });
   await strona.reload();
@@ -2878,7 +2887,7 @@ async function scenariuszWitryn(przegladarka) {
   wynik("witryny: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
 
   await przejdz(strona, "#/serwer/danaco-nexus");
-  const kafelek = (await strona.locator('.kafelek:has(h3:text-is("Witryny"))').innerText()).replace(/\s+/g, " ");
+  const kafelek = (await (await kafelekObszaru(strona, "witryny")).innerText()).replace(/\s+/g, " ");
   wynik("witryny: kafelek serwera ostrzega o wygasłym certyfikacie", /Wymaga reakcji/.test(kafelek) && /certyfikat wygasł/.test(kafelek), kafelek);
   await przejdz(strona, "#/serwer/danaco-nexus/alarmy");
   const alarmy = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");

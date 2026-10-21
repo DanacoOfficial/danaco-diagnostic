@@ -8,6 +8,7 @@ import {
   adresMaszyny,
   adresObszaru,
   adresPlikow,
+  adresPoczty,
   adresSerwera,
   adresUslugi,
   sciezkaPoprawna,
@@ -29,7 +30,6 @@ import { poleWyboru } from "../../wspolne/zarzadzanie.js";
 import { obszarPoId } from "../../wspolne/rejestr-obszarow.js";
 import { kolejnoscSerwerow } from "../../wspolne/serwery.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
-import { adresPoczty } from "../poczta/poczta.js";
 import { polaczSciezke, rodzicSciezki } from "../eksplorator/eksplorator.js";
 import { adresTerminala } from "../terminal/terminal.js";
 import { dataKopii } from "../przywracanie-kopii/przywracanie-kopii.js";
@@ -82,7 +82,7 @@ export const NAZWY_AKCJI = {
   "git-reset": "Cofnięcie czynności Git", "git-reject": "Odrzucenie gałęzi Git", "git-unreject": "Cofnięcie odrzucenia Git", "git-fetch": "Pobranie zmian Git",
   "usun-kontener": "Usunięcie kontenera", "wstrzymaj-kontener": "Wstrzymanie kontenera", "wznow-kontener": "Wznowienie kontenera", "uruchom-maszyne": "Uruchomienie maszyny", "pobierz-wyniki-maszyny": "Pobranie wyników z maszyny",
   "wycisz-alarm": "Wyciszenie alarmu", "zdejmij-wyciszenie-alarmu": "Zdjęcie wyciszenia alarmu",
-  "run-order": "Zlecenie w kolejce silnika", "pause-order": "Wstrzymanie zlecenia", "resume-order": "Wznowienie zlecenia", "stop-order": "Zatrzymanie zlecenia", "takeover-order": "Przejęcie zlecenia",
+  "run-order": "Zlecenie w kolejce zespołu", "pause-order": "Wstrzymanie zlecenia", "resume-order": "Wznowienie zlecenia", "stop-order": "Zatrzymanie zlecenia", "takeover-order": "Przejęcie zlecenia",
   "message-agent": "Wiadomość do agenta", "stop-all-agents": "Zatrzymanie agentów",
   "release-prepare": "Przygotowanie wersji do wydania", "release-run": "Wydanie wersji na produkcję", "release-rollback": "Cofnięcie produkcji do poprzedniej wersji", "push-main": "Push main do GitHuba", "releases-check": "Kontrola gotowości wydania",
   "zablokuj-adres-w-zaporze": "Zablokowanie adresu w zaporze", "zdejmij-blokade-fail2ban": "Zdjęcie blokady Fail2ban", "dodaj-klucz-ssh": "Dodanie klucza SSH",
