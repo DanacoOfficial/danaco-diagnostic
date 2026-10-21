@@ -8,6 +8,7 @@ z `index.html`. Pliki modułów są zwykłymi modułami ES (importy i eksporty),
 """
 
 import re
+import threading
 from pathlib import Path
 
 WZORZEC_ARKUSZA = re.compile(r'[ \t]*<link rel="stylesheet" href="([^"]+)">[ \t]*\n?')
@@ -91,6 +92,13 @@ WZORZEC_NAZWY_EKSPORTU = re.compile(r"^export\s+(?:async\s+)?(?:function\*?|cons
 _pamiec: dict[Path, tuple[tuple[tuple[str, int, int], ...], str]] = {}
 _pamiec_pakietow: dict[tuple[Path, str], tuple[tuple[tuple[str, int, int], ...], str]] = {}
 _pamiec_arkuszy_pakietow: dict[tuple[Path, str], tuple[tuple[tuple[str, int, int], ...], str]] = {}
+_pamiec_podzialu_arkuszy: dict[Path, tuple[tuple[tuple[str, int, int], ...], dict[str, list[Path]]]] = {}
+# Program główny i podział arkuszy na pakiety zależą od wszystkich plików interfejsu, a nie od jednego pakietu: liczone raz na zmianę któregoś z plików.
+_pamiec_programu_glownego: dict[tuple[Path, tuple[str, ...]], tuple[tuple[tuple[str, int, int], ...], tuple[str, list[Path]]]] = {}
+# Składanie jest drogie (setki milisekund do kilku sekund przy zimnej pamięci), a pierwsze żądania strony przychodzą równolegle: bez blokady każdy wątek
+# liczyłby to samo od początku, dzieląc procesor, i pierwsza strona usługi nie byłaby gotowa przez minutę. Wątek, który zdążył pierwszy, zapisuje wynik w pamięci
+# podręcznej, a pozostałe po zdobyciu blokady czytają go bez liczenia.
+_blokada_skladania = threading.RLock()
 
 
 def _wewnatrz(korzen: Path, sciezka: Path) -> Path:
@@ -100,12 +108,16 @@ def _wewnatrz(korzen: Path, sciezka: Path) -> Path:
     return rozwiazana
 
 
-def _czytaj(korzen: Path, sciezka: Path) -> str:
-    rozwiazana = _wewnatrz(korzen, sciezka)
+def _czytaj_rozwiazany(korzen: Path, rozwiazana: Path) -> str:
+    """Treść pliku o ścieżce już sprawdzonej przez `_wewnatrz` (bez ponownego rozwiązywania ścieżki)."""
     try:
         return rozwiazana.read_text(encoding="utf-8")
     except FileNotFoundError:
         raise ValueError(f"Szablon strony jest uszkodzony: brak pliku {rozwiazana.relative_to(korzen)}.") from None
+
+
+def _czytaj(korzen: Path, sciezka: Path) -> str:
+    return _czytaj_rozwiazany(korzen, _wewnatrz(korzen, sciezka))
 
 
 def zwez_css(css: str) -> str:
@@ -122,16 +134,21 @@ def zloz_modul_es(korzen: Path, wejscia: list[Path], pominiete: frozenset[Path] 
     `pominiete` to moduły, które są już w innym skrypcie (nie trafiają do wyniku i nie są przeglądane w głąb); `wypisane` dostaje moduły wpisane do wyniku w kolejności."""
     zlozone: list[str] = []
     stan: dict[Path, str] = {}
+    # Ten sam moduł jest importowany z wielu miejsc: ścieżka jest rozwiązywana (system plików) raz na wywołanie, nie przy każdym imporcie.
+    rozwiazane: dict[Path, Path] = {}
 
     def odwiedz(plik: Path) -> None:
-        plik = _wewnatrz(korzen, plik)
+        wejsciowy = plik
+        plik = rozwiazane.get(wejsciowy)
+        if plik is None:
+            plik = rozwiazane[wejsciowy] = _wewnatrz(korzen, wejsciowy)
         if plik in stan:
             return
         stan[plik] = "w toku"
         if plik in pominiete:
             stan[plik] = "gotowy"
             return
-        tekst = _czytaj(korzen, plik)
+        tekst = _czytaj_rozwiazany(korzen, plik)
         for import_ in WZORZEC_IMPORTU.finditer(tekst):
             odwiedz(plik.parent / import_.group(1))
         tekst = WZORZEC_EKSPORTU.sub("", WZORZEC_IMPORTU.sub("", tekst))
@@ -152,7 +169,21 @@ def zloz_modul_es(korzen: Path, wejscia: list[Path], pominiete: frozenset[Path] 
 def _zloz_glowny_program(korzen: Path, moduly: list[str]) -> tuple[str, list[Path]]:
     """Program główny: moduły z `index.html` oraz moduły wspólne pakietów (każdy moduł ma dokładnie jedną kopię, więc jego stan jest jeden).
 
-    Moduł, który weszłoby do dwóch pakietów na żądanie, zostaje w programie głównym: pakiety zbudowane osobno powielałyby jego dane i stan."""
+    Moduł, który weszłoby do dwóch pakietów na żądanie, zostaje w programie głównym: pakiety zbudowane osobno powielałyby jego dane i stan.
+    Wynik zależy od wszystkich plików interfejsu i jest pamiętany do zmiany któregoś z nich (wywołują go złożenie strony, każdego pakietu i każdego arkusza
+    pakietu, więc bez pamięci strona z kilkudziesięcioma pakietami składałaby program główny kilkadziesiąt razy). Lista modułów jest tylko do odczytu."""
+    odciski = _odciski(korzen)
+    klucz = (korzen, tuple(moduly))
+    with _blokada_skladania:
+        wpis = _pamiec_programu_glownego.get(klucz)
+        if wpis is not None and wpis[0] == odciski:
+            return wpis[1]
+        wynik = _zloz_glowny_program_od_zera(korzen, moduly)
+        _pamiec_programu_glownego[klucz] = (odciski, wynik)
+        return wynik
+
+
+def _zloz_glowny_program_od_zera(korzen: Path, moduly: list[str]) -> tuple[str, list[Path]]:
     wejscia = [korzen / m for m in moduly]
     while True:
         wypisane: list[Path] = []
@@ -249,7 +280,7 @@ def _zloz(index: Path) -> str:
     program, wypisane = _zloz_glowny_program(korzen, moduly) if moduly else ("", [])
     if arkusze:
         # Arkusze komponentów pakietów na żądanie idą z pakietem (budżet bajtów strony), nie do strony głównej.
-        poza_strona = {a for lista in _arkusze_pakietow(korzen, arkusze, wypisane).values() for a in lista} if moduly else set()
+        poza_strona = {a for lista in _podzial_arkuszy(index, korzen, _odciski(korzen)).values() for a in lista} if moduly else set()
         css = zwez_css("\n".join(_czytaj(korzen, korzen / a).strip("\n") for a in arkusze if _wewnatrz(korzen, korzen / a) not in poza_strona))
         pierwszy = True
 
@@ -307,11 +338,29 @@ def zloz_pakiet(index: Path | str, nazwa: str) -> str:
     wpis = _pamiec_pakietow.get((index, nazwa))
     if wpis is not None and wpis[0] == odciski:
         return wpis[1]
-    moduly = WZORZEC_MODULU.findall(index.read_text(encoding="utf-8"))
-    _, wypisane = _zloz_glowny_program(korzen, moduly)
-    wynik = _tekst_pakietu(korzen, nazwa, set(wypisane))
-    _pamiec_pakietow[(index, nazwa)] = (odciski, wynik)
-    return wynik
+    with _blokada_skladania:
+        wpis = _pamiec_pakietow.get((index, nazwa))
+        if wpis is not None and wpis[0] == odciski:
+            return wpis[1]
+        moduly = WZORZEC_MODULU.findall(index.read_text(encoding="utf-8"))
+        _, wypisane = _zloz_glowny_program(korzen, moduly)
+        wynik = _tekst_pakietu(korzen, nazwa, set(wypisane))
+        _pamiec_pakietow[(index, nazwa)] = (odciski, wynik)
+        return wynik
+
+
+def _podzial_arkuszy(index: Path, korzen: Path, odciski: tuple[tuple[str, int, int], ...]) -> dict[str, list[Path]]:
+    """Arkusze komponentów każdego pakietu na żądanie (`_arkusze_pakietow`), liczone raz na zmianę któregoś z plików interfejsu dla wszystkich pakietów naraz:
+    podział wymaga złożenia każdego pakietu, więc liczenie go osobno dla każdego pakietu kosztowałoby tyle razy więcej, ile jest pakietów."""
+    with _blokada_skladania:
+        wpis = _pamiec_podzialu_arkuszy.get(index)
+        if wpis is not None and wpis[0] == odciski:
+            return wpis[1]
+        tekst = index.read_text(encoding="utf-8")
+        _, wypisane = _zloz_glowny_program(korzen, WZORZEC_MODULU.findall(tekst))
+        podzial = _arkusze_pakietow(korzen, WZORZEC_ARKUSZA.findall(tekst), wypisane)
+        _pamiec_podzialu_arkuszy[index] = (odciski, podzial)
+        return podzial
 
 
 def arkusz_pakietu(index: Path | str, nazwa: str) -> str:
@@ -326,13 +375,14 @@ def arkusz_pakietu(index: Path | str, nazwa: str) -> str:
     wpis = _pamiec_arkuszy_pakietow.get((index, nazwa))
     if wpis is not None and wpis[0] == odciski:
         return wpis[1]
-    tekst = index.read_text(encoding="utf-8")
-    moduly = WZORZEC_MODULU.findall(tekst)
-    _, wypisane = _zloz_glowny_program(korzen, moduly)
-    arkusze = _arkusze_pakietow(korzen, WZORZEC_ARKUSZA.findall(tekst), wypisane)[nazwa]
-    wynik = zwez_css("\n".join(_czytaj(korzen, a).strip("\n") for a in arkusze)) if arkusze else ""
-    _pamiec_arkuszy_pakietow[(index, nazwa)] = (odciski, wynik)
-    return wynik
+    with _blokada_skladania:
+        wpis = _pamiec_arkuszy_pakietow.get((index, nazwa))
+        if wpis is not None and wpis[0] == odciski:
+            return wpis[1]
+        arkusze = _podzial_arkuszy(index, korzen, odciski)[nazwa]
+        wynik = zwez_css("\n".join(_czytaj(korzen, a).strip("\n") for a in arkusze)) if arkusze else ""
+        _pamiec_arkuszy_pakietow[(index, nazwa)] = (odciski, wynik)
+        return wynik
 
 
 def zloz_szablon(index: Path | str) -> str:
@@ -344,6 +394,10 @@ def zloz_szablon(index: Path | str) -> str:
     wpis = _pamiec.get(index)
     if wpis is not None and wpis[0] == odciski:
         return wpis[1]
-    wynik = _zloz(index)
-    _pamiec[index] = (odciski, wynik)
-    return wynik
+    with _blokada_skladania:
+        wpis = _pamiec.get(index)
+        if wpis is not None and wpis[0] == odciski:
+            return wpis[1]
+        wynik = _zloz(index)
+        _pamiec[index] = (odciski, wynik)
+        return wynik
