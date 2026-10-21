@@ -1,4 +1,22 @@
 @layer aplikacja {
   .alarmy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .alarmy-linki { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 32px; margin-top: 20px; }
+  .alarms-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-bottom: 12px; }
+  .alarms-text { overflow-wrap: anywhere; }
+  .area-kit-choice { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .area-kit-choice-label { color: var(--tekst-2); font-size: 0.8125rem; font-weight: 600; }
+  .area-kit-choice-button {
+    min-height: 36px; padding: 0 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pigulki); background: var(--powierzchnia); color: var(--tekst-silny);
+    font: 600 0.8125rem/1 var(--kroj-tresci); cursor: pointer;
+  }
+  .area-kit-choice-button[aria-pressed="true"] { background: var(--przycisk-tlo); border-color: var(--przycisk-tlo); color: var(--przycisk-tekst); }
+  .area-kit-choice-button:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .area-kit-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .area-kit-note { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; }
+  .area-kit-badges { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; margin-left: 6px; vertical-align: middle; }
+  .area-kit-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 12px 16px; align-items: end; }
+  .area-kit-log { margin: 0; max-height: 18rem; overflow: auto; padding: 8px 12px; border: 1px solid var(--linia); background: var(--powierzchnia-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (forced-colors: active) {
+    .area-kit-choice-button[aria-pressed="true"] { background: Highlight; color: HighlightText; }
+  }
 }

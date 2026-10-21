@@ -11,12 +11,6 @@
   .alarmy-dzialania-menu[open] .alarmy-dzialania-szewron { transform: rotate(180deg); }
   .alarmy-dzialania-czasy { display: flex; flex-wrap: wrap; gap: var(--odstep-2); margin-top: var(--odstep-2); }
   .alarmy-dzialania-wyciszony { border-left-style: dashed; }
-  .alarmy-dzialania-filtry {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--odstep-3) var(--odstep-4); align-items: end; margin-bottom: var(--odstep-5);
-  }
-  .alarmy-dzialania-przyciski { display: flex; align-items: center; min-height: 52px; }
-  .alarmy-dzialania-opis { max-width: 100%; overflow-wrap: anywhere; }
-  .alarmy-dzialania-nota { margin: var(--odstep-3) 0 0; color: var(--tekst-2); font-size: 0.8125rem; }
   @media (max-width: 599px) {
     .alarmy-dzialania-przelacznik { min-height: 44px; }
   }
