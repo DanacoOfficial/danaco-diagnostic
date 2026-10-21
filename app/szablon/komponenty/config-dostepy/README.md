@@ -11,7 +11,7 @@ postęp (etapy i kroki) ekran pokazuje na żywo, odpytując odczyt, i sam wraca 
 
 ## Kto korzysta
 - Moduły importujące: żaden — komponent jest w pakiecie na żądanie `narzedzia` (`skladanie_interfejsu.PAKIETY_NA_ZADANIE`); `wspolne/widoki.js` i `wspolne/pakiet-na-zadanie.js`
-  wołają go po wejściu na trasę. Arkusz stylów jest w stronie głównej. Wejście: menu Narzędzia („Dostępy”) i wyszukiwarka.
+  wołają go po wejściu na trasę. Arkusz stylów idzie z pakietem (`arkusz` w `GET /api/pakiet`), nie ze stroną główną. Wejście: menu Narzędzia („Dostępy”) i wyszukiwarka.
 - Publiczny interfejs (eksporty): `widokDostepow(t)`, `pobierzDostepy(t)`.
 - Dane: `GET /api/dostepy` (bez kluczy prywatnych; polecenia kont technicznych, stan pc-access.tsv, wiersze do dopisania na komputerze), `POST /api/danaco-config/podglad-zasobu` (rodzaj `dostepy`, pola `zmiany` i `polecenia`), akcja `zastosuj-dostepy` (pole `zadanie` odczytu to jej postęp).
 - Punkty styku: klasy z przedrostkiem `config-dostepy-` należą wyłącznie do tego komponentu.

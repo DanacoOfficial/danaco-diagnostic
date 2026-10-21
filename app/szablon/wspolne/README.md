@@ -19,7 +19,7 @@ Moduły komponentów (`../komponenty/*`) przez importy; `uruchomienie.js` jest o
 | `komunikacja.js` | komunikacja z usługą diagnostyki: pobieranie stanu i cykl odświeżania | administrator | tak |
 | `oceny.js` | stopnie oceny, progi i ikony poziomów | administrator | tak |
 | `opisy.js` | katalog opisów dymków, okien potwierdzeń i pomocy | administrator | tak |
-| `pakiet-na-zadanie.js` | ładowanie pakietów widoków na żądanie (Wydania, Koszty): pobranie z `GET /api/pakiet`, uruchomienie z adresu blob:, rejestr nazw z programu głównego | administrator | tak |
+| `pakiet-na-zadanie.js` | ładowanie pakietów widoków na żądanie (Wydania, Koszty, Danaco Config, Hooki, Drukarka): pobranie z `GET /api/pakiet` (pola `kod` i `arkusz`), wstawienie arkusza pakietu jako `<style id="arkusz-pakietu-<nazwa>">` (skrót arkusza jest w polityce treści strony), uruchomienie kodu z adresu blob:, rejestr nazw z programu głównego | administrator | tak |
 | `rejestr-obszarow.js` | rejestr obszarów w kolejności wiążącej | administrator | tak |
 | `rejestry-zarzadzania.js` | rejestry odczytów i kontekstów okien zarządzania uzupełniane przez obszary | administrator | tak |
 | `rysowanie-widoku.js` | składanie i odświeżanie widoku | administrator | tak |
