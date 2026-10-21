@@ -10,14 +10,12 @@ import { widokCelStrony, widokStrony } from "../komponenty/strony/strony.js";
 import { widokPulpit } from "../komponenty/pulpit/pulpit.js";
 import { widokZPakietuNaZadanie } from "./pakiet-na-zadanie.js";
 import { routeOfState } from "./route-registry.js";
-import { widokKonfiguracji } from "../komponenty/repozytorium-konfiguracji/repozytorium-konfiguracji.js";
 import { widokSerwer } from "../komponenty/strona-serwera/strona-serwera.js";
 import { widokObszar } from "../komponenty/strona-obszaru/strona-obszaru.js";
 import { widokAlarm, widokGrupa, widokKontener, widokMaszyna, widokProces, widokSesja, widokUsluga } from "../komponenty/szczegoly/szczegoly.js";
 import { widokPomoc } from "../komponenty/pomoc/pomoc.js";
 import { widokProfil } from "../komponenty/profil/profil.js";
 import { widokDodajSerwer } from "../komponenty/serwery-dodawanie/serwery-dodawanie.js";
-import { widokDomenyPoczty, widokKontaPoczty, widokPoczta, widokSkrzynki } from "../komponenty/poczta/poczta.js";
 import { widokPliki } from "../komponenty/eksplorator/eksplorator.js";
 import { widokEdycji } from "../komponenty/edytor/edytor.js";
 import { widokTerminal } from "../komponenty/samouczek/samouczek.js";
@@ -55,10 +53,10 @@ export function zbudujWidok(t) {
     case "sesja": return widokSesja(t);
     case "alarm": return widokAlarm(t);
     case "grupa": return widokGrupa(t);
-    // Widoki z pakietów na żądanie (Wydania, Zlecenia, Koszty, Konta modelu, Dostępy, Danaco Config, Drukarka, Odwiedziny) wskazuje rejestr tras:
+    // Widoki z pakietów na żądanie (Wydania, Zlecenia, Koszty, Konta modelu, Dostępy, Danaco Config, Drukarka, Odwiedziny, Poczta, Repozytorium konfiguracji) wskazuje rejestr tras:
     // `lazyPackage` (pakiet), `loader` (funkcja widoku w pakiecie) i `intro` (nagłówek do czasu załadowania pakietu).
     case "wydania": case "zlecenia": case "koszty": case "konta-modelu": case "dostepy": case "danaco-config": case "danaco-config-miejsce": case "danaco-config-edycja":
-    case "printer": case "odwiedziny": case "odwiedziny-wizyta": {
+    case "printer": case "odwiedziny": case "odwiedziny-wizyta": case "poczta": case "poczta-konto": case "poczta-domena": case "poczta-skrzynka": case "konfiguracja": {
       const r = routeOfState(t);
       return widokZPakietuNaZadanie(t, r.loader, r.intro, r.lazyPackage);
     }
@@ -67,13 +65,8 @@ export function zbudujWidok(t) {
     case "strony": return widokStrony();
     case "cel-strony": return widokCelStrony(t);
     case "dodaj-serwer": return widokDodajSerwer();
-    case "poczta": return widokPoczta();
-    case "poczta-konto": return widokKontaPoczty(t);
-    case "poczta-domena": return widokDomenyPoczty(t);
-    case "poczta-skrzynka": return widokSkrzynki(t);
     case "pliki": return widokPliki(t);
     case "edycja": return widokEdycji(t);
-    case "konfiguracja": return widokKonfiguracji(t);
     case "terminal": return widokTerminal(t);
     default: return widokBrak(t, t.serwer && !kolejnoscSerwerow().includes(t.serwer) ? "Serwera " + t.serwer + " nie ma w danych." : null);
   }

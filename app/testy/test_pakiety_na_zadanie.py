@@ -16,8 +16,22 @@ class PakietyNaZadanie(unittest.TestCase):
         cls.pakiety = {n: skladanie_interfejsu.zloz_pakiet(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
         cls.arkusze = {n: skladanie_interfejsu.arkusz_pakietu(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
 
-    def test_sa_dokladnie_piec_pakietow_w_jednym_rejestrze(self) -> None:
-        self.assertEqual(sorted(self.pakiety), ["config", "hooki", "narzedzia", "obszary", "printer"])
+    def test_sa_dokladnie_siedem_pakietow_w_jednym_rejestrze(self) -> None:
+        self.assertEqual(sorted(self.pakiety), ["config", "hooki", "konfiguracja", "narzedzia", "obszary", "poczta", "printer"])
+
+    def test_widoki_poczty_i_repozytorium_konfiguracji_sa_w_pakietach_a_nie_w_stronie_glownej(self) -> None:
+        """B0 etapu B: widoki dostępne tylko z połączeniem (Poczta, Repozytorium konfiguracji) idą z pakietem; w stronie zostają adresy, przycisk „Kopiuj” i wpisy rejestru tras."""
+        for pakiet, fragmenty in (("poczta", ("function widokPoczta(", "function widokKontaPoczty(", "function widokDomenyPoczty(", "function widokSkrzynki(", "function blokHasla(")),
+                                  ("konfiguracja", ("function widokKonfiguracji(", "function drzewoPlikow(", "function panelPliku(", "function historiaRepozytorium(", "function widokWdrozen("))):
+            for fragment in fragmenty:
+                with self.subTest(pakiet=pakiet, fragment=fragment):
+                    self.assertNotIn(fragment, self.strona)
+                    self.assertIn(fragment, self.pakiety[pakiet])
+        for fragment in ("function adresPoczty(", "function przyciskKopiuj(", 'mail: ["poczta", "widokPoczta"]', '"config-repository": ["konfiguracja", "widokKonfiguracji"]'):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, self.strona)
+        self.assertIn(".poczta-cloudflare", self.arkusze["poczta"])
+        self.assertNotIn(".poczta-cloudflare", self.strona)
 
     def test_karta_drukarki_jest_w_pakiecie_a_trasa_i_temat_w_stronie(self) -> None:
         for fragment in ("function printerView(", "function printerApiClient(", "function printerMarkerLevel(", "backupRestore: (id) =>"):

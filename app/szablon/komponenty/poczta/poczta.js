@@ -1,7 +1,8 @@
 import { CZAS, app } from "../../wspolne/stale.js";
 import { bajty, dataGodzina, ilosc, tablica, tekstLub } from "../../wspolne/formatowanie.js";
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
-import { segment } from "../../wspolne/trasy.js";
+import { adresPoczty, segment } from "../../wspolne/trasy.js";
+import { przyciskKopiuj } from "../przycisk/przycisk.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { pasujeDoTekstu } from "../filtry/filtry.js";
 import { blok } from "../blok/blok.js";
@@ -24,8 +25,6 @@ const ROLE_FOLDEROW = { inbox: "Odebrane", drafts: "Szkice", sent: "Wysłane", j
 // Ramka dziedziczy politykę strony (skrypty i style tylko ze skrótami, obrazy tylko z data:), więc treść wiadomości nie ładuje niczego z internetu.
 const IFRAME_NAGLOWEK = "<!doctype html><meta charset=\"utf-8\"><meta name=\"referrer\" content=\"no-referrer\"><base target=\"_blank\">" +
   "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\">";
-
-export function adresPoczty() { return "#/poczta"; }
 
 function adresKontaPoczty(idKonta) { return "#/poczta/konto/" + segment(idKonta); }
 
@@ -141,16 +140,6 @@ function wyborPoczty(o) {
     h("label", { for: "poczta-" + o.nazwa }, o.etykieta),
     h("select", { id: "poczta-" + o.nazwa, klucz: klucz + "|wybor", onchange: (e) => { o.ustaw(e.target.value); } },
       o.opcje.map((p) => h("option", { value: p.wartosc, selected: p.wartosc === o.wartosc ? true : null, klucz: klucz + "|" + p.wartosc }, p.tekst))));
-}
-
-function kopiujPoczty(tekst, przycisk) {
-  const wynik = (t) => { przycisk.textContent = t; setTimeout(() => { przycisk.textContent = "Kopiuj"; }, 2000); };
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(tekst).then(() => wynik("Skopiowano"), () => wynik("Zaznacz i skopiuj ręcznie"));
-  else wynik("Zaznacz i skopiuj ręcznie");
-}
-
-export function przyciskKopiuj(tekst, klucz, opis) {
-  return h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz, opis: opis || "Kopiuje tekst do schowka.", onclick: (e) => kopiujPoczty(tekst, e.currentTarget) }, "Kopiuj");
 }
 
 function blokHasla() {

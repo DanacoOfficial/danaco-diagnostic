@@ -202,8 +202,22 @@ const INTRODUCTIONS = {
   visits: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   visit: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
 };
-/* Odwiedziny: widoki w pakiecie „narzedzia” (pakiet i funkcja widoku). */
-const VIEW_PACKAGES = { visits: ["narzedzia", "widokOdwiedziny"], visit: ["narzedzia", "widokWizytyOdwiedzin"] };
+/* Poczta (pakiet „poczta”) i Repozytorium konfiguracji (pakiet „konfiguracja”): widoki dostępne tylko z połączeniem, więc poza stroną główną. */
+const MAIL_NO_CONNECTION = "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.";
+Object.assign(INTRODUCTIONS, {
+  mail: { h1: "Poczta", lead: null, noConnection: MAIL_NO_CONNECTION },
+  "mail-account": { h1: "Konto pocztowe", lead: null, noConnection: MAIL_NO_CONNECTION },
+  "mail-domain": { h1: "Domena pocztowa", lead: null, noConnection: MAIL_NO_CONNECTION },
+  mailbox: { h1: "Skrzynka", lead: null, noConnection: MAIL_NO_CONNECTION },
+  "config-repository": { h1: "Repozytorium konfiguracji", lead: "Pliki konfiguracji i dokumentacji serwera z historią gita. Zmiany widać na czerwono i zielono, a zapis zatwierdza się w historii z opisem.",
+    noConnection: "Repozytorium konfiguracji jest dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+});
+/* Widoki w pakietach (pakiet i funkcja widoku): Odwiedziny w „narzedzia”, Poczta w „poczta”, Repozytorium konfiguracji w „konfiguracja”. */
+const VIEW_PACKAGES = {
+  visits: ["narzedzia", "widokOdwiedziny"], visit: ["narzedzia", "widokWizytyOdwiedzin"],
+  mail: ["poczta", "widokPoczta"], "mail-account": ["poczta", "widokKontaPoczty"], "mail-domain": ["poczta", "widokDomenyPoczty"], mailbox: ["poczta", "widokSkrzynki"],
+  "config-repository": ["konfiguracja", "widokKonfiguracji"],
+};
 for (const [routeId, introduction] of Object.entries(INTRODUCTIONS)) {
   routes[routeId].intro = introduction;
   if (VIEW_PACKAGES[routeId]) Object.assign(routes[routeId], { lazyPackage: VIEW_PACKAGES[routeId][0], loader: VIEW_PACKAGES[routeId][1] });

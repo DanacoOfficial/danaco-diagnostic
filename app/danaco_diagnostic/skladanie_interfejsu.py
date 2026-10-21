@@ -44,6 +44,10 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     ),
     # Karta „Drukarka” (trasa `#/drukarka…`): widoki, klient API `/api/printer/…` i model danych drukarki.
     "printer": ("komponenty/printer/printer.js",),
+    # Poczta (trasy `#/poczta…`): widoki domen, kont i skrzynek; przycisk „Kopiuj” i adres Poczty zostają w programie głównym (używa ich widok sesji i historia napraw).
+    "poczta": ("komponenty/poczta/poczta.js",),
+    # Repozytorium konfiguracji (trasa `#/serwer/<serwer>/konfiguracja…`): drzewo plików, plik z różnicami i edycją, historia i wdrożenia.
+    "konfiguracja": ("komponenty/repozytorium-konfiguracji/repozytorium-konfiguracji.js",),
 }
 WZORZEC_IMPORTU_NAZWANEGO = re.compile(r'^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";', re.MULTILINE)
 WZORZEC_NAZWY_EKSPORTU = re.compile(r"^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)", re.MULTILINE)

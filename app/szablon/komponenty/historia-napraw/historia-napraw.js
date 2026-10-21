@@ -8,6 +8,7 @@ import {
   adresMaszyny,
   adresObszaru,
   adresPlikow,
+  adresPoczty,
   adresSerwera,
   adresUslugi,
   sciezkaPoprawna,
@@ -29,7 +30,6 @@ import { poleWyboru } from "../../wspolne/zarzadzanie.js";
 import { obszarPoId } from "../../wspolne/rejestr-obszarow.js";
 import { kolejnoscSerwerow } from "../../wspolne/serwery.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
-import { adresPoczty } from "../poczta/poczta.js";
 import { polaczSciezke, rodzicSciezki } from "../eksplorator/eksplorator.js";
 import { adresTerminala } from "../terminal/terminal.js";
 import { dataKopii } from "../przywracanie-kopii/przywracanie-kopii.js";

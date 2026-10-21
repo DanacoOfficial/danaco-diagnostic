@@ -4,8 +4,8 @@
 Obszar „Poczta”: domeny, konta, skrzynki, wiadomości i przekazywanie.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/historia-napraw/historia-napraw.js`, `komponenty/kosz/kosz.js`, `komponenty/naglowek/naglowek.js`, `komponenty/sesje-claude/sesje-claude.js`.
-- Publiczny interfejs (eksporty): `adresPoczty`, `przyciskKopiuj`, `widokPoczta`, `widokKontaPoczty`, `widokDomenyPoczty`, `widokSkrzynki`.
+- Moduł jest w pakiecie na żądanie „poczta” (`GET /api/pakiet?nazwa=poczta`; rejestr tras: `mail`, `mail-account`, `mail-domain`, `mailbox`), nie w programie głównym strony (etap B0: odzyskanie miejsca w budżecie bajtów). Adres `adresPoczty` leży w `wspolne/trasy.js`, a przycisk „Kopiuj” `przyciskKopiuj` w `komponenty/przycisk/przycisk.js`.
+- Publiczny interfejs (eksporty): `widokPoczta`, `widokKontaPoczty`, `widokDomenyPoczty`, `widokSkrzynki`.
 - Punkty styku: klasy z przedrostkiem `poczta-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

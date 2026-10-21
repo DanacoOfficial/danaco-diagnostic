@@ -12,7 +12,7 @@ import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
 import { blok } from "../blok/blok.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
-import { niemozliwoscWKomorce, przyciskAkcji } from "../przycisk/przycisk.js";
+import { niemozliwoscWKomorce, przyciskAkcji, przyciskKopiuj } from "../przycisk/przycisk.js";
 import { notatkaNapraw } from "../../wspolne/dla-obszarow.js";
 import { podsumowaniePorzadku } from "../procesy/procesy.js";
 import { plakietkaStanuSesji } from "../uslugi/uslugi.js";
@@ -20,7 +20,6 @@ import { pobierzOdczytZarzadzania, wpisZarzadzania } from "../../wspolne/zarzadz
 import { kolejnoscSerwerow, kontekstSerwera, wylaczony } from "../../wspolne/serwery.js";
 import { faktySzczegolow, sekcjaSzczegolow, szkieletSzczegolow } from "../szczegoly/szczegoly.js";
 import { panelAkcji } from "../panel-akcji/panel-akcji.js";
-import { przyciskKopiuj } from "../poczta/poczta.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { wykonajNaprawe, zaznaczanie } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";

@@ -58,6 +58,8 @@ export function adresPomocy(r) { return "#/pomoc" + (r ? "/" + r : ""); }
 
 export function adresProfilu() { return "#/profil"; }
 
+export function adresPoczty() { return "#/poczta"; }
+
 export function adresStron() { return "#/strony"; }
 
 export function adresCelu(idCelu) { return adresStron() + "/" + segment(idCelu); }
