@@ -1,7 +1,7 @@
 // Scenariusz sekcji „Code CLI” na stronie miejsca Danaco Config w prawdziwej przeglądarce: grupy zwijane, wyszukiwarka, filtr, pozycje ukryte, kontrolki według typu,
 // blokada z powodem, wartość startowa, kontrola zakresu i zakazanych wartości, podgląd zmian drogą `POST /api/danaco-config/podglad` i zapis przez okno potwierdzenia.
 // Odpowiedzi API pochodzą z serwera próbnego (danaco-config.json z testy/dane_config.py); gdy zaplecze nie podaje jeszcze klucza `code_cli` katalogu albo `pliki`
-// i `uklad` miejsca, scenariusz dokłada je z pozycji poniżej (wybrane pozycje katalogu `opcje/code-cli.json`). Podgląd zmian Code CLI jest odpowiadany tutaj.
+// i `uklad` miejsca, scenariusz dokłada je z pozycji poniżej (wybrane pozycje katalogu `options/code-cli.json`). Podgląd zmian Code CLI jest odpowiadany tutaj.
 // Uruchomienie: node config-code-cli.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
 const fs = require("fs");

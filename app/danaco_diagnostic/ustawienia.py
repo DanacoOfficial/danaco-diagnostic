@@ -34,7 +34,8 @@ PROGI_DOMYSLNE: dict[str, tuple[float, float]] = {
 # sesje jawnie, a te wartości obowiązują tylko przy ich braku.
 KATALOG_SERWERA = Path("/") / socket.gethostname().split(".")[0]
 KOSZ_DOMYSLNY = KATALOG_SERWERA / "danaco-trash"
-SESJE_DOMYSLNE = KATALOG_SERWERA / "danaco-users" / "sessions"
+# Katalog użytkowników serwera: katalogi sesji leżą w domach kont (<dom>/sessions/danaco-<projekt>/…, P7.2, W3).
+SESJE_DOMYSLNE = KATALOG_SERWERA / "danaco-users"
 # Ustawienia, klucze i profil właściciela leżą w katalogu sekretów serwera (/etc/danaco/secrets/danaco-diagnostic, prawdziwy
 # katalog, bez dowiązań); serwer bez katalogu sekretów Danaco (dodany ze strony) trzyma je w /etc/danaco/danaco-diagnostic.
 # Katalog zakłada instalator, więc usługa i instalator wybierają to samo miejsce.
@@ -496,6 +497,12 @@ def _sciezka(dane: dict[str, Any], pole: str, domyslna: Path | None = None) -> P
     if not isinstance(wartosc, str) or not wartosc.startswith("/"):
         raise _blad(pole, "musi być ścieżką bezwzględną")
     return Path(wartosc)
+
+
+def _katalog_sesji(sciezka: Path) -> Path:
+    """Ustawienie `sesje` z dawną wartością `…/danaco-user/sessions` albo `…/danaco-users/sessions` (przed P7.2) wskazuje katalog
+    użytkowników serwera."""
+    return sciezka.parent if sciezka.name == "sessions" and sciezka.parent.name in ("danaco-user", "danaco-users") else sciezka
 
 
 def _sciezka_lub_nic(dane: dict[str, Any], pole: str, domyslna: Path | None) -> Path | None:
@@ -1146,7 +1153,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         srodowiska_kod=_sciezka_lub_nic(dane, "srodowiska_kod", None),
         kosz=_sciezka(dane, "kosz", KOSZ_DOMYSLNY),
         rm_kosz=_sciezka_lub_nic(dane, "rm_kosz", None),
-        sesje=_sciezka(dane, "sesje", SESJE_DOMYSLNE),
+        sesje=_katalog_sesji(_sciezka(dane, "sesje", SESJE_DOMYSLNE)),
         konfiguracje_claude=_wzorce_sciezek(dane, "konfiguracje_claude", KONFIGURACJE_CLAUDE_DOMYSLNE),
         siec=_siec(dane.get("siec")),
         uslugi_restart=_lista_tekstow(dane, "uslugi_restart", USLUGI_RESTART_DOMYSLNE),

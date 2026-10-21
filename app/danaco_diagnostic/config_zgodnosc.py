@@ -316,8 +316,11 @@ def sprawdz_binarke(u: dict[str, Any], magazyn: str, stan: dict[str, Any] | None
         wynik["powod"] = f"uruchamiany plik spoza magazynu Code CLI ({magazyn}): {binarka['sciezka']}"
         return wynik
     wynik["powod"] = f"uruchamiany plik z magazynu Code CLI, wersja {binarka['wersja'] or 'nieznana'}"
-    etap = binarka.get("etap") or (str(polecenie["program"]).rsplit("claude-", 1)[-1] if polecenie and "claude-" in str(polecenie.get("program")) else None)
-    # `etap` bywa nazwą kanoniczną (staging) albo dotychczasową z programu `claude-<etap>`; stan automatu czytamy pod obiema.
+    przedrostek = etapy_code_cli.PRZEDROSTEK_PROGRAMU
+    program = str(polecenie.get("program")) if polecenie else ""
+    etap = binarka.get("etap") or (program.rsplit(przedrostek, 1)[-1] if przedrostek in program else None)
+    # `etap` bywa nazwą kanoniczną (staging, production z programu `<przedrostek><etap>`) albo dotychczasową z danych automatu;
+    # stan automatu czytamy pod obiema.
     przypieta = (etapy_code_cli.odczyt(stan, etapy_code_cli.kanoniczny(etap) or etap) or {}).get("wersja") if etap else None
     if przypieta and binarka["wersja"] and przypieta != binarka["wersja"]:
         wynik["uwaga"] = f"proces działa na wersji {binarka['wersja']}, a przypięta do etapu {etap} jest {przypieta} (proces sprzed zmiany przypięcia)"

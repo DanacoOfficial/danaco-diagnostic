@@ -1,6 +1,6 @@
 """Etapy wersji Code CLI (staging i produkcja) w danych magazynu Code CLI.
 
-Dane `danaco-code-cli` (stan automatu aktualizacji, programy `bin/claude-<etap>`, pole `wersja` pliku miejsca) nazywają staging dawnym słowem
+Dane `danaco-code-cli` (stan automatu aktualizacji, pole `wersja` pliku miejsca) nazywają staging dawnym słowem
 „przedsionek”. Plan zmiany nazw zastępuje je w tych danych nazwą `staging` (a `produkcja` nazwą `production`) razem ze zmianą w `danaco-code-cli`.
 Do tego czasu panel czyta obie nazwy, a zapisuje tę, którą przyjmuje składanie miejsc (`NAZWA_ZAPISU`); to jedyne miejsce programu, w którym
 występuje dawna nazwa staging.
@@ -16,8 +16,10 @@ PRODUKCJA = "produkcja"
 NAZWY_ETAPU = {STAGING: ("staging", "przedsionek"), PRODUKCJA: ("production", "produkcja")}
 # Nazwa, którą składanie miejsc przyjmuje dziś w polu `wersja` miejsca.
 NAZWA_ZAPISU = {STAGING: "przedsionek", PRODUKCJA: "produkcja"}
-NAZWY_PROGRAMOW = tuple(f"claude-{n}" for nazwy in NAZWY_ETAPU.values() for n in nazwy)
-WZOR_PROGRAMU_ETAPU = re.compile(r"claude-(?:" + "|".join(n for nazwy in NAZWY_ETAPU.values() for n in nazwy) + r")")
+# Dowiązania etapów w `bin/` magazynu: `danaco-official-engine-<staging|production>` (dawne `claude-<etap>` usunięte w etapie g2z).
+PRZEDROSTEK_PROGRAMU = "danaco-official-engine-"
+NAZWY_PROGRAMOW = tuple(f"{PRZEDROSTEK_PROGRAMU}{nazwy[0]}" for nazwy in NAZWY_ETAPU.values())
+WZOR_PROGRAMU_ETAPU = re.compile(re.escape(PRZEDROSTEK_PROGRAMU) + r"(?:" + "|".join(nazwy[0] for nazwy in NAZWY_ETAPU.values()) + r")")
 
 
 def kanoniczny(nazwa: Any) -> str | None:
@@ -34,5 +36,5 @@ def odczyt(dane: dict[str, Any] | None, etap: str) -> Any:
 
 
 def dowiazania_programow(magazyn: Path) -> list[tuple[str, Path]]:
-    """Dowiązania `bin/claude-<etap>` magazynu Code CLI pod nową i dawną nazwą etapu: pary (nazwa programu, ścieżka)."""
+    """Dowiązania `bin/danaco-official-engine-<etap>` magazynu Code CLI: pary (nazwa programu, ścieżka)."""
     return [(n, magazyn / "bin" / n) for n in NAZWY_PROGRAMOW if (magazyn / "bin" / n).is_symlink()]

@@ -11,7 +11,7 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
-from . import aktualizacje, config_hooki_zainstalowane, config_mcp, config_raport, config_zasoby, dyski_szczegoly, dziennik_systemowy, historia_alarmow, konta_serwera, kontenery_akcje, kopie, procesy_lista, danaco_code_cli_sessions, strony_na_zadanie, synchronizacja, tokeny_github, witryny_caddy, zapora
+from . import agenci_modelu, aktualizacje, config_hooki_zainstalowane, config_mcp, config_raport, config_zasoby, dyski_szczegoly, dziennik_systemowy, historia_alarmow, konta_serwera, kontenery_akcje, kopie, procesy_lista, danaco_code_cli_sessions, strony_na_zadanie, synchronizacja, tokeny_github, witryny_caddy, zapora
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
 from .sasiedzi import ssh_do
 from .ustawienia import Ustawienia
@@ -30,6 +30,7 @@ ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] 
     "sesje-claude": danaco_code_cli_sessions.odczytaj_liste,
     "sesja-opis": danaco_code_cli_sessions.odczytaj_opis,
     "sesja-przebieg": danaco_code_cli_sessions.odczytaj_przebieg,
+    "agenci-modelu": agenci_modelu.odczytaj,
     witryny_caddy.CADDY_SPRAWDZENIE: witryny_caddy.sprawdz_ustawienia,
     "strona-sprawdzenie": strony_na_zadanie.sprawdz_teraz,
     "kopie-sesje": kopie.odczytaj_sesje,

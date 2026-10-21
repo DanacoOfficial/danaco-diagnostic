@@ -116,7 +116,7 @@ class TestUsunieciaKonta(PodstawaUsuwania):
     def test_konta_krytyczne_maja_okno_z_opisem_skutku_zamiast_odmowy(self) -> None:
         oczekiwane = {
             "root": "właściciela albo usługi Danaco", "danaco-official": "właściciela albo usługi Danaco", "danaco-agent": "właściciela albo usługi Danaco",
-            "danaco-nexus-agent": "właściciela albo usługi Danaco", "danaco-diagnostic": "właściciela albo usługi Danaco", "danaco-usluga": "konto usługi Danaco",
+            "danaco-nexus-agent": "właściciela albo usługi Danaco", "danaco-diagnostic": "konto usługi Danaco", "danaco-usluga": "konto usługi Danaco",
             "lacznik": "serwery łączą się", "daemon": "poniżej 1000",
         }
         for konto, fragment in oczekiwane.items():

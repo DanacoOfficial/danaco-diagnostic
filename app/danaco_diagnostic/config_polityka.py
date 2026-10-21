@@ -5,7 +5,7 @@ Polityka obowiązuje w każdej sesji każdego konta na serwerze (`/etc/claude-co
 2. Pozycje zabronione w katalogu Code CLI (zmienne, ustawienia i ich zakazane wartości) są odrzucane także w polityce; zmienne nie przyjmują wartości
    wyglądających na sekret.
 3. Hooki: polecenie musi leżeć w `/usr/local/sbin` i mieć wiersz w manifeście `danaco-server-config`; hooki chronione (guardy, hooki sesji, języka, sekretów
-   i pracy) nie mogą zniknąć ani zmienić zdarzenia, dopasowania lub polecenia. Lista chronionych programów jest daną (`managed/chronione-hooki.json`), a bez niej
+   i pracy) nie mogą zniknąć ani zmienić zdarzenia, dopasowania lub polecenia. Lista chronionych programów jest daną (`managed/protected-hooks.json`), a bez niej
    obowiązuje lista wbudowana.
 4. Przed zapisem kandydat przechodzi wdrożenie próbne `danaco-managed-deploy --dry-run` (kontrola składni, manifestu hooków, wartości tajnych w `env` i testy
    guardów) w kopii próbnej repozytorium oraz złożenie miejsc, które przejmują politykę serwera.
@@ -31,7 +31,9 @@ CHRONIONE_DOMYSLNE = (
     "danaco-straze-hook", "danaco-praca-hook", "danaco-sesja-hook", "danaco-jezyk-hook", "danaco-secrets-hook", "danaco-po-zapisie-hook",
     "danaco-programs-hook", "danaco-jednokrotne-testy-hook",
 )
-PLIK_CHRONIONYCH = f"{KATALOG_CODE_CLI}/managed/chronione-hooki.json"
+PLIK_CHRONIONYCH = f"{KATALOG_CODE_CLI}/managed/protected-hooks.json"
+# Nazwa sprzed zmiany nazw w danaco-config (seria g2e 2a), czytana, dopóki nowej nie ma.
+PLIK_CHRONIONYCH_DAWNY = f"{KATALOG_CODE_CLI}/managed/chronione-hooki.json"
 WDROZENIE = f"{KATALOG_CODE_CLI}/deploy/danaco-managed-deploy"
 MANIFEST_SERWERA = "danaco-server-config/deploy/manifest.tsv"
 WZOR_ZMIENNEJ = re.compile(r"^[A-Z][A-Z0-9_]{0,99}\Z")
@@ -52,7 +54,8 @@ def sciezka_polityki(serwer: str) -> str:
 
 
 def _chronione_programy(u: Ustawienia) -> set[str]:
-    dane = z.czytaj_obiekt_json(u, PLIK_CHRONIONYCH) if z.czytaj_tekst(u, PLIK_CHRONIONYCH) is not None else {}
+    plik = next((p for p in (PLIK_CHRONIONYCH, PLIK_CHRONIONYCH_DAWNY) if z.czytaj_tekst(u, p) is not None), None)
+    dane = z.czytaj_obiekt_json(u, plik) if plik is not None else {}
     return set(CHRONIONE_DOMYSLNE) | {p for p in dane.get("programy", []) if isinstance(p, str)}
 
 

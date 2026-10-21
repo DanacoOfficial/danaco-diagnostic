@@ -34,7 +34,9 @@ KATALOG_HOOKOW = "danaco-server-config/hooks/work-mode"
 PLIK_REGUL = z.PLIK_REGUL_HOOKOW
 PLIK_POTRZEB = z.PLIK_POTRZEB_HOOKOW
 PLIK_SCHEMATU = f"{KATALOG_HOOKOW}/hook-rules.schema.json"
-PLIK_ZDARZEN = "danaco-code-cli-config/code-cli/walidator-ustawien/indexes/hooki-zdarzenia.tsv"
+PLIK_ZDARZEN = "danaco-code-cli-config/code-cli/settings-validator/indexes/hook-events.tsv"
+# Nazwa sprzed zmiany nazw w danaco-config (seria g2e 2a), czytana, dopóki nowej nie ma.
+PLIK_ZDARZEN_DAWNY = "danaco-code-cli-config/code-cli/walidator-ustawien/indexes/hooki-zdarzenia.tsv"
 KATALOG_STANU = ust.KATALOG_SERWERA / "danaco-cache" / "system" / "hook-rules"
 KOPIA_SCHEMATU = "hook-rules.schema.json"
 MAKS_REGUL = 200
@@ -89,7 +91,8 @@ OCENY_RYZYKA = {"niskie": 0, "srednie": 1, "wysokie": 2}
 
 def events(u: Ustawienia) -> list[dict[str, Any]]:
     """Zdarzenia hooków z pliku `hooki-zdarzenia.tsv` (nazwa i informacja, czy zdarzenie może blokować); bez pliku lista rezerwowa tych samych 33 nazw."""
-    plik = u.danaco_config.korzen / PLIK_ZDARZEN
+    plik = next((u.danaco_config.korzen / p for p in (PLIK_ZDARZEN, PLIK_ZDARZEN_DAWNY) if (u.danaco_config.korzen / p).is_file()),
+                u.danaco_config.korzen / PLIK_ZDARZEN)
     try:
         wiersze = plik.read_text(encoding="utf-8").splitlines()[1:]
     except OSError:

@@ -19,6 +19,7 @@ export const OPISY_OBSZAROW_PANELU = {
   maszyny: "Działające maszyny wirtualne.",
   procesy: "Procesy, procesor i pamięć.",
   sesje: "Sesje Claude na serwerze.",
+  agenci: "Podagenci, konta modelu i sesje miejsc.",
   aktualizacje: "Poprawki systemu i instalacja.",
   kopie: "Ostatnie przebiegi i zadania kopii.",
   naprawy: "Bezpieczne naprawy i ich historia.",

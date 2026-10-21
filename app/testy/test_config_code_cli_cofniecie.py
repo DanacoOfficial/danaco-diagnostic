@@ -25,7 +25,7 @@ class PodstawaCofniecia(PrzypadekZKatalogiem):
         super().setUp()
         zaufany_katalog_testu(self)
         self.s = SerwerNowegoUkladu(self.katalog)
-        plik = self.s.korzen / "danaco-code-cli-config" / "opcje" / "code-cli.json"
+        plik = self.s.korzen / "danaco-code-cli-config" / "options" / "code-cli.json"
         plik.write_text(serializuj(KATALOG_CODE_CLI_PROBNY), encoding="utf-8")
         self.zatwierdz("profile.json", {**PLIKI_NOWEGO_MIEJSCA["profile.json"], "izolacja": {"bwrap": False, "ukryj_polityke_anthropic": True}})
         self.miejsce_przed = self.s.plik("profile.json")

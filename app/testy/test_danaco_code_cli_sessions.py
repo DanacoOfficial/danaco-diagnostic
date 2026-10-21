@@ -170,7 +170,7 @@ class TestZbieraniaSesji(PodstawaSesjiClaude):
     def test_katalog_konfiguracji_dzialajacego_procesu_i_bez_dowiazan(self) -> None:
         inny = self.katalog / "inny-profil"
         zapisz_jsonl(inny / "projects" / "-x" / f"{U5}.jsonl", [rekord("user", "Sesja z procesu")])
-        self.proc.dodaj(40, "claude", argv=["/opt/code-cli/bin/claude-produkcja"], uid=os.getuid(), srodowisko={"CLAUDE_CONFIG_DIR": str(inny)})
+        self.proc.dodaj(40, "claude", argv=["/opt/code-cli/bin/danaco-official-engine-production"], uid=os.getuid(), srodowisko={"CLAUDE_CONFIG_DIR": str(inny)})
         dowiazany = self.dom_wlasciciela / ".claude" / "projects" / "-dowiazanie"
         dowiazany.symlink_to(inny / "projects" / "-x")
         sesje_ = self.po_kluczu()
@@ -331,7 +331,7 @@ class TestRodzajuProcesuSesji(PrzypadekZKatalogiem):
         profil_staging = "/danaco-nexus/danaco-projects/danaco-nexus-1.0/environments/staging/nexus/data/claude-profil"
         proc.dodaj(10, "claude", argv=["/home/x/.claude/remote/ccd-cli/2.1.293", "--output-format", "stream-json"], uid=uid_konta)
         proc.dodaj(11, "claude", ppid=10, argv=["/home/x/.claude/remote/ccd-cli/2.1.293"], uid=uid_konta)
-        proc.dodaj(12, "claude", argv=["/danaco-nexus/danaco-services/code-cli/bin/claude-produkcja", "-p"], uid=uid_konta, srodowisko={"CLAUDE_CONFIG_DIR": asystent})
+        proc.dodaj(12, "claude", argv=["/danaco-nexus/danaco-services/code-cli/bin/danaco-official-engine-production", "-p"], uid=uid_konta, srodowisko={"CLAUDE_CONFIG_DIR": asystent})
         proc.dodaj(13, "claude", argv=["/danaco-nexus/danaco-services/code-cli/wersje/2.1.289/claude"], uid=uid_konta, srodowisko={"CLAUDE_CONFIG_DIR": profil_staging})
         proc.dodaj(14, "claude", argv=["/usr/bin/claude"], uid=999999)
         k = self.kontekst(u, proc)

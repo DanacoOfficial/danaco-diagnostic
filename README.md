@@ -1449,7 +1449,7 @@ wersje wycofane (`wycofane`), wynik automatu (`wdrozona`, `wycofana`, `blad`, `n
 uwagi, ocena aktualizacji. „Zainstaluj” nie istnieje (automat wdraża po zaliczonym teście bez karencji); akcje: `wroc-wersje-code-cli` („Wróć do
 poprzedniej”) i `przypnij-wersje-code-cli` (ręczne przypięcie przetestowanej wersji).
 
-**Odczyt i zapis konfiguracji miejsc.** Katalog opcji (`config_katalog.py`) składa listy wyboru z `opcje/` (modele z wersją minimalną i
+**Odczyt i zapis konfiguracji miejsc.** Katalog opcji (`config_katalog.py`) składa listy wyboru z `options/` (modele z wersją minimalną i
 wysiłkami, narzędzia, serwery MCP, dalsze pliki `hooki.json`, `skille.json`, `terytorium.json` po ich dodaniu w etapie 7), z profili wzorcowych,
 kont systemu, kont płatnika (nazwy plików tokenów) i dziedzin katalogu programów; pole bez katalogu opcji jest nieedytowalne z powodem. Zmiana
 wartości jest sprawdzana wobec katalogu (`config_zmiany.py`), plik miejsca zapisuje się w układzie repozytorium (jedno pole w wierszu), a
@@ -1469,7 +1469,7 @@ dawnego układu (powód w `powod_blokady`).
 
 **Code CLI** (gałąź `funkcja-silnik-panel`, scalona do `wydanie-naprawy` 11.10.2026, wydana (produkcja `bbc040f` od 12.10.2026); kontrakt w `dokumentacja/code-cli-panel-kontrakt.md`). Każda pozycja konfiguracji Code CLI jest ustawialna
 z zakładki Danaco Config dla każdego miejsca (projekt + konto); w Danaco Diagnostic nie jest wpisane na stałe nic poza katalogiem. Źródłem jest katalog
-`opcje/code-cli.json` (`danaco-code-cli-config`, format 1, 1178 pozycji: zmienne, ustawienia, flagi, narzędzia, zdarzenia hooków, pola profilu i miejsca;
+`options/code-cli.json` (`danaco-code-cli-config`, format 1, 1178 pozycji: zmienne, ustawienia, flagi, narzędzia, zdarzenia hooków, pola profilu i miejsca;
 pole najwyższego poziomu `grupy` daje polskie tytuły grup w `code_cli.grupy[].tytul`).
 Pozycja ma `id` w postaci `<rodzaj>:<nazwa>`, plik i ścieżkę w konfiguracji miejsca, `typ` (`logiczny`, `wybor`, `liczba`, `tekst`, `json`) z listą wartości albo
 zakresem, prosty opis dla właściciela (`co_robi`, `polecam`, `dlaczego`), grupę, decyzję, blokadę (`zabronione` z `powod`) i wartość startową osobno dla miejsc projektu

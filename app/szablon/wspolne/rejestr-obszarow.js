@@ -7,6 +7,7 @@ import { ocenaObszaruKontenery, trescKontenery } from "../komponenty/kontenery/k
 import { ocenaObszaruMaszyny, trescMaszyny } from "../komponenty/maszyny/maszyny.js";
 import { ocenaObszaruSiec, trescSiec } from "../komponenty/siec/siec.js";
 import { ocenaObszaruSesje, trescSesje } from "../komponenty/sesje-claude/sesje-claude.js";
+import { ocenaObszaruAgenci, trescAgenci } from "../komponenty/agenci-modelu/agenci-modelu.js";
 import { ocenaObszaruKosz, trescKosz } from "../komponenty/kosz/kosz.js";
 import { ocenaObszaruKopie, trescKopie } from "../komponenty/kopie/kopie.js";
 import { ocenaObszaruDostep, trescDostep } from "../komponenty/dostep/dostep.js";
@@ -40,6 +41,7 @@ export const OBSZARY = [
   { id: "siec", tytul: "Sieć", ocena: ocenaObszaruSiec, tresc: trescSiec, lead: null },
   { id: "polaczenia", tytul: "Połączenia", ocena: ocenaObszaruPolaczenia, tresc: trescPolaczeniaLadowanie, lead: null },
   { id: "sesje", tytul: "Sesje Claude", ocena: ocenaObszaruSesje, tresc: trescSesje, lead: null },
+  { id: "agenci", tytul: "Agenci i konta modelu", ocena: ocenaObszaruAgenci, tresc: trescAgenci, lead: null },
   { id: "kosz", tytul: "Kosz", ocena: ocenaObszaruKosz, tresc: trescKosz, lead: null },
   { id: "kopie", tytul: "Kopie zapasowe", ocena: ocenaObszaruKopie, tresc: trescKopie, lead: null },
   { id: "aktualizacje", tytul: "Aktualizacje", ocena: ocenaObszaruAktualizacje, tresc: trescAktualizacje, lead: null },

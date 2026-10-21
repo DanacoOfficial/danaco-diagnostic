@@ -2,7 +2,7 @@
 
 ## Cel
 Sekcja „Code CLI” na stronie miejsca Code CLI (`#/danaco-config/miejsce/<projekt>/<miejsce>`): każda pozycja katalogu Code CLI
-(`danaco-code-cli-config/opcje/code-cli.json`; podawana przez zaplecze w kluczu `code_cli` odpowiedzi katalogu opcji) jako zwarty formularz do przejścia
+(`danaco-code-cli-config/options/code-cli.json`; podawana przez zaplecze w kluczu `code_cli` odpowiedzi katalogu opcji) jako zwarty formularz do przejścia
 z góry na dół. Układ: z lewej menu (widoki „Wymaga uwagi” — pozycje do decyzji i z wartością inną niż zalecana, „Ustawione w tym miejscu”, „Niezapisane zmiany”,
 „Wszystkie pozycje”, potem tematy katalogu (`tematy`, np. „Model, wysiłek i myślenie”, „Uprawnienia, piaskownica i bezpieczeństwo”) w kolejności z katalogu, z liczbą
 pozycji i liczbą pozycji wymagających uwagi; pozycja bez pola `temat` stoi w swojej grupie za tematami); z prawej pozycje wybranego widoku. Pozycja z blokadą

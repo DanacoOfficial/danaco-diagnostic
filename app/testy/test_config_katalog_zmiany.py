@@ -69,7 +69,7 @@ class TestKatalogu(PodstawaKatalogu):
         self.assertFalse(po_nazwie["zmienne"]["edytowalne"])
 
     def test_plik_w_zniesionym_katalogu_opcji_nie_wlacza_pola(self) -> None:
-        zapisz_json(self.korzen / "danaco-code-cli-config" / "opcje" / "hooki.json", ["blokada-sekretow", {"nazwa": "kontrola-zapisu", "opis": "Kontrola zapisu"}])
+        zapisz_json(self.korzen / "danaco-code-cli-config" / "options" / "hooki.json", ["blokada-sekretow", {"nazwa": "kontrola-zapisu", "opis": "Kontrola zapisu"}])
         po_nazwie = {p["pole"]: p for p in ck.zbuduj(self.u)["pola"]}
         self.assertFalse(po_nazwie["hooki"]["edytowalne"])
         self.assertNotIn("opcje", po_nazwie["hooki"])

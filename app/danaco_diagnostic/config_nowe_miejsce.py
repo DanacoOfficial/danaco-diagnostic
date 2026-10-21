@@ -19,7 +19,7 @@ from .kontekst import Kontekst
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
-KATALOG_SZABLONOW = f"{KATALOG_CODE_CLI}/szablony"
+KATALOG_SZABLONOW = f"{KATALOG_CODE_CLI}/templates"
 # Etapy wersji w oknie założenia miejsca; do pliku miejsca trafia nazwa, którą przyjmuje składanie (`etapy_code_cli.NAZWA_ZAPISU`).
 ETAPY = (etapy_code_cli.PRODUKCJA, etapy_code_cli.STAGING)
 ZAKRESY = ("serwer", "projekt")

@@ -95,7 +95,7 @@ class PodstawaCodeCli(PrzypadekZKatalogiem):
         })
 
     def zapisz_katalog(self, pozycje: list[dict[str, Any]] | None = None, plik: str = "code-cli.json", **dodatkowe: Any) -> None:
-        zapisz_json(self.repozytorium / "opcje" / plik,
+        zapisz_json(self.repozytorium / "options" / plik,
                     {"format": 1, "wersja_silnika": "2.1.296", "pozycje": POZYCJE if pozycje is None else pozycje, **dodatkowe})
 
     def code_cli(self) -> dict[str, Any]:
@@ -123,7 +123,7 @@ class TestBrakuKatalogu(PodstawaCodeCli):
         self.zapisz_katalog(plik="silnik.json")
         bez_nowego = self.code_cli()
         self.assertFalse(bez_nowego["dostepny"], "dawna nazwa pliku nie jest już zapasem katalogu")
-        self.assertTrue(bez_nowego["plik"].endswith("opcje/code-cli.json"))
+        self.assertTrue(bez_nowego["plik"].endswith("options/code-cli.json"))
         self.zapisz_katalog([POZYCJE[0]])
         nowy = self.code_cli()
         self.assertTrue(nowy["dostepny"])
@@ -135,7 +135,7 @@ class TestBrakuKatalogu(PodstawaCodeCli):
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
 
     def test_uszkodzony_i_obcy_format(self) -> None:
-        plik = self.repozytorium / "opcje" / "code-cli.json"
+        plik = self.repozytorium / "options" / "code-cli.json"
         plik.parent.mkdir(parents=True, exist_ok=True)
         plik.write_text("{nie json", encoding="utf-8")
         self.assertIn("nieczytelny", self.code_cli()["powod"])
