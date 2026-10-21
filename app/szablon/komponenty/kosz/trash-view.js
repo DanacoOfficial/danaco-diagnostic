@@ -101,7 +101,7 @@ function trashResultText(results, verb) {
   if (gone.length) parts.push(gone.length === 1 ? "Ten wpis już zniknął z kosza (kosz opróżnia się automatycznie)." : "Wpisy, które już zniknęły z kosza: " + gone.length + ".");
   for (const b of errors.slice(0, 3)) parts.push(b.komunikat || "Nie udało się wykonać operacji.");
   if (errors.length > 3) parts.push("Pozostałe błędy: " + (errors.length - 3) + ".");
-  return { ok: !gone.length && !errors.length, text: parts.join(" ") };
+  return { ok: !gone.length && !errors.length, tekst: parts.join(" ") };
 }
 
 async function trashBatches(api, serwer, paths, extra) {
@@ -147,7 +147,7 @@ async function trashRestore(serwer, paths, conflict) {
   const conflicts = w.wyniki.filter((x) => x.status === "konflikt");
   const others = w.wyniki.filter((x) => x.status !== "konflikt");
   const text = trashResultText(others, "Przywrócono");
-  kz.komunikat = w.ok ? (others.length ? text : null) : { ok: false, tekst: [text.text, w.blad].filter(Boolean).join(" ") };
+  kz.komunikat = w.ok ? (others.length ? text : null) : { ok: false, tekst: [text.tekst, w.blad].filter(Boolean).join(" ") };
   trashAfter(serwer);
   return { ok: w.ok, konflikty: w.ok ? conflicts : [] };
 }
@@ -162,7 +162,7 @@ async function trashDelete(serwer, paths) {
   kz.zajete = null;
   if (w.wyniki.length) {
     const text = trashResultText(w.wyniki, "Usunięto z kosza na stałe");
-    kz.komunikat = w.ok ? text : { ok: false, tekst: [text.text, w.blad].filter(Boolean).join(" ") };
+    kz.komunikat = w.ok ? text : { ok: false, tekst: [text.tekst, w.blad].filter(Boolean).join(" ") };
     trashAfter(serwer);
   } else if (w.blad) {
     kz.komunikat = { ok: false, tekst: w.blad };
@@ -184,7 +184,7 @@ async function trashEmpty(serwer) {
     const results = tablica(w.dane.wyniki);
     const text = trashResultText(results, "Usunięto z kosza na stałe");
     const rest = w.dane.obcieto ? " W koszu zostały jeszcze wpisy. Opróżnij kosz jeszcze raz." : "";
-    kz.komunikat = results.length ? { ok: text.ok && !rest, tekst: text.text + rest } : { ok: true, tekst: "Kosz był już pusty." };
+    kz.komunikat = results.length ? { ok: text.ok && !rest, tekst: text.tekst + rest } : { ok: true, tekst: "Kosz był już pusty." };
   } else {
     kz.komunikat = { ok: false, tekst: w.blad || "Nie udało się opróżnić kosza." };
   }
