@@ -3,13 +3,14 @@ import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
 import { serweryRaportu, poziomOcenyWersji, wynikTestuStaging } from "../../wspolne/config-model.js";
 import { uniewaznijDaneConfig } from "../../wspolne/config-dane.js";
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
-import { blok } from "../blok/blok.js";
+import { factList } from "../fact-list/fact-list.js";
+import { potwierdzAkcje } from "../confirm-adapter/confirm-adapter.js";
 import { komunikat } from "../komunikat/komunikat.js";
-import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
-import { przyciskAkcji } from "../przycisk/przycisk.js";
-import { faktySzczegolow } from "../szczegoly/szczegoly.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
+import { section } from "../section/section.js";
 
+/* ---------- Karta „Wersje Code CLI”: sekcja na serwer, fakty (fact-list), wynik testu staging, przypięcie i powrót przez okno potwierdzenia (confirm) ---------- */
 function wersjaZCzasem(wpis) {
   if (!wpis || !wpis.wersja) return null;
   return wpis.wersja + (wpis.od || wpis.sprawdzono ? " · " + czasZWiekiem(wpis.od || wpis.sprawdzono) : "");
@@ -22,7 +23,7 @@ function kontekstCofnieciaWersji(serwer, w) {
     serwer, akcja: "wroc-wersje-code-cli", tytulSukcesu: "Wersja przywrócona", tytulBledu: "Nie zmieniono wersji", cel: {}, kicker: "Wersje Code CLI", tytul: "Wrócić do poprzedniej wersji?", przycisk: "Wróć do poprzedniej",
     fakty: [["Serwer", serwer], ["Obecna produkcja", obecna], ["Poprzednia wersja", poprzednia]],
     coSieStanie: ["Produkcja wróci do wersji " + poprzednia + ", a wersja " + obecna + " zostanie oznaczona jako wycofana."],
-    ryzyko: { poziom: "srednie", powod: "Cofnięcie pomija wymóg testu staging." }, cofniecie: "Wersję można przypiąć ponownie po zaliczonym teście staging.", ostrzezenia: [],
+    ryzyko: { poziom: "srednie", powod: "Cofnięcie pomija wymóg testu staging." }, cofniecie: "Tak: wersję można przypiąć ponownie po zaliczonym teście staging.", odwracalne: "yes", ostrzezenia: [],
     poSukcesie: uniewaznijDaneConfig,
   };
 }
@@ -35,7 +36,7 @@ function kontekstPrzypiecia(serwer, w) {
     serwer, akcja: "przypnij-wersje-code-cli", tytulSukcesu: "Wersja przypięta", tytulBledu: "Nie zmieniono wersji", cel: { wersja }, kicker: "Wersje Code CLI", tytul: "Przypiąć wersję do produkcji?", przycisk: "Przypnij wersję",
     fakty: [["Serwer", serwer], ["Obecna produkcja", (w.produkcja || {}).wersja], ["Przypinana wersja", wersja]],
     coSieStanie: ["Produkcja przejdzie na wersję " + wersja + ", przetestowaną w staging."],
-    ryzyko: { poziom: "niskie", powod: "Wersja przeszła test staging, a poprzednia zostaje do cofnięcia." }, cofniecie: "Przycisk „Wróć do poprzedniej” przywraca poprzednią wersję.", ostrzezenia: [], dodatkowe,
+    ryzyko: { poziom: "niskie", powod: "Wersja przeszła test staging, a poprzednia zostaje do cofnięcia." }, cofniecie: "Tak: przycisk „Wróć do poprzedniej” przywraca poprzednią wersję.", odwracalne: "yes", ostrzezenia: [], dodatkowe,
     poSukcesie: uniewaznijDaneConfig,
   };
 }
@@ -43,15 +44,13 @@ function kontekstPrzypiecia(serwer, w) {
 function przyciskiWersji(serwer, w) {
   const wroc = w.akcje.wroc;
   const przypnij = w.akcje.przypnij;
+  const przycisk = (id, tekst, dostepna, powod, opis, wariant, dziala) => h("button", {
+    type: "button", klasa: ["przycisk przycisk-maly", wariant], "data-akcja": id, klucz: "config-wersje|" + id + "|" + serwer, "aria-disabled": dostepna ? null : "true", opis,
+    onclick: () => { if (dostepna) dziala(); else powiadom(powod || "Ta czynność jest teraz niedostępna.", "info"); },
+  }, tekst);
   return h("div", { klasa: "config-wersje-przyciski", klucz: "config-wersje|przyciski|" + serwer },
-    przypnij.dostepna ? przyciskAkcji({
-      klucz: "config-wersje|przypnij|" + serwer, tekst: "Przypnij " + przypnij.wersja, dostepna: true, maly: true, wariant: "przycisk",
-      opis: "Ręcznie przypina do produkcji wersję przetestowaną w staging, gdy automat tego nie zrobił. Wymaga potwierdzenia w oknie.", dziala: () => otworzOknoAkcji(kontekstPrzypiecia(serwer, w)),
-    }) : null,
-    przyciskAkcji({
-      klucz: "config-wersje|wroc|" + serwer, tekst: wroc.dostepna ? "Wróć do " + wroc.wersja : "Wróć do poprzedniej", dostepna: wroc.dostepna, maly: true, powodBlokady: wroc.powod,
-      opis: "Przywraca poprzednią wersję produkcji. Wymaga potwierdzenia w oknie.", dziala: () => otworzOknoAkcji(kontekstCofnieciaWersji(serwer, w)),
-    }),
+    przypnij.dostepna ? przycisk("pin", "Przypnij " + przypnij.wersja, true, null, "Ręcznie przypina do produkcji wersję przetestowaną w staging, gdy automat tego nie zrobił. Wymaga potwierdzenia w oknie.", null, () => potwierdzAkcje(kontekstPrzypiecia(serwer, w))) : null,
+    przycisk("rollback", wroc.dostepna ? "Wróć do " + wroc.wersja : "Wróć do poprzedniej", wroc.dostepna, wroc.powod, "Przywraca poprzednią wersję produkcji. Wymaga potwierdzenia w oknie.", "przycisk-obrys", () => potwierdzAkcje(kontekstCofnieciaWersji(serwer, w))),
     przypnij.dostepna ? null : h("p", { klasa: "k-maly" }, "Nie ma wersji do ręcznego przypięcia: automat przypina przetestowane wersje sam, więc przycisku „Zainstaluj” nie ma."));
 }
 
@@ -61,39 +60,40 @@ function testStaging(w) {
   const wynik = wynikTestuStaging(t);
   const uwagi = tablica(t.pozycje_do_uwagi);
   return [
-    faktySzczegolow([
-      ["Wynik", plakietka(wynik.poziom, wynik.tekst, null), null],
-      ["Wersja", t.wersja], ["Czas testu", czasZWiekiem(t.czas)], ["Czas trwania", Number.isFinite(t.czas_trwania_s) ? liczba(t.czas_trwania_s, 1) + " s" : null],
-      ["Sprawdzone pozycje", Number.isFinite(t.liczba_pozycji) ? String(t.liczba_pozycji) : null], ["Przyczyny", tablica(t.przyczyny).join("; ") || null],
-    ]),
+    factList({ key: "staging-" + (t.wersja || "x"), label: "Wynik testu staging", items: [
+      { id: "wynik", label: "Wynik", value: wynik.tekst, state: { level: wynik.poziom, text: wynik.tekst } }, { id: "wersja", label: "Wersja", value: t.wersja }, { id: "czas", label: "Czas testu", value: czasZWiekiem(t.czas) },
+      { id: "trwanie", label: "Czas trwania", value: Number.isFinite(t.czas_trwania_s) ? liczba(t.czas_trwania_s, 1) + " s" : null }, { id: "pozycje", label: "Sprawdzone pozycje", value: Number.isFinite(t.liczba_pozycji) ? String(t.liczba_pozycji) : null },
+      { id: "przyczyny", label: "Przyczyny", value: tablica(t.przyczyny).join("; ") || null },
+    ] }),
     uwagi.length ? h("ul", { klasa: "config-wersje-uwagi", "aria-label": "Pozycje testu do uwagi" }, uwagi.map((p, i) => h("li", { klucz: "uwaga|" + i },
       plakietka(p.wynik === "blad" ? "krytyczne" : "uwaga", p.wynik === "blad" ? "Błąd" : "Uwaga", null), " ", h("strong", null, p.nazwa), p.opis ? " — " + p.opis : ""))) : null,
   ];
 }
 
-function blokSerwera(serwer, raport) {
+function sekcjaSerwera(serwer, raport) {
   const w = (raport.wersje || {})[serwer];
   const klucz = "config-wersje-" + serwer;
-  if (!w) return blok({ klucz, tytul: serwer, klasaTytulu: "k-tytul-karty" }, komunikat("uwaga", "Serwer nie przekazał raportu, więc nie znamy jego wersji Code CLI.", null));
-  if (w.dostepne === false) return blok({ klucz, tytul: serwer, klasaTytulu: "k-tytul-karty" }, komunikat("info", w.powod || "Automat wersji nie zapisał jeszcze stanu.", null));
+  if (!w) return section({ key: klucz, title: serwer }, komunikat("uwaga", "Serwer nie przekazał raportu, więc nie znamy jego wersji Code CLI.", null));
+  if (w.dostepne === false) return section({ key: klucz, title: serwer }, komunikat("info", w.powod || "Automat wersji nie zapisał jeszcze stanu.", null));
   const a = w.aktualizacja || {};
   const poziom = poziomOcenyWersji(a);
   const automat = w.automat || {};
-  return blok({ klucz, tytul: serwer, klasaTytulu: "k-tytul-karty", podtytul: a.tekst || null },
+  return section({ key: klucz, title: serwer, subtitle: a.tekst || null },
     w.nieswiezy ? komunikat("uwaga", "Automat nie zapisał stanu od ponad dwóch dób, więc nowe wersje nie są pobierane ani testowane.", null) : null,
     w.wymagana_kontrola_produkcji ? komunikat("uwaga", "Po awaryjnym cofnięciu produkcja czeka na kontrolę: " + (w.wymagana_kontrola_produkcji.powod || "brak opisu") + ".", null) : null,
     a.wycofana_wczesniej ? komunikat("uwaga", "Dostępna wersja " + a.wersja + " była już wycofana awaryjnie (" + czasZWiekiem(a.wycofana_wczesniej) + "). Po poprawce wymaga nowego testu w staging.", null) : null,
-    faktySzczegolow([
-      ["Produkcja", wersjaZCzasem(w.produkcja)], ["Staging", wersjaZCzasem(w.staging)], ["Dostępna u producenta", wersjaZCzasem(w.dostepna)], ["Poprzednia produkcja", wersjaZCzasem(w.poprzednia_produkcja)],
-      ["Ocena aktualizacji", plakietka(poziom, a.przetestowana ? "Przetestowana, można wdrożyć" : (a.tekst || "Brak oceny"), null), null],
-      ["Wersja do oceny", a.wersja], ["Przetestowana od", a.przetestowana_od ? czasZWiekiem(a.przetestowana_od) : null],
-      ["Ostatni przebieg automatu", automat.czas ? czasZWiekiem(automat.czas) + (automat.wynik ? " · " + automat.wynik : "") : null], ["Przyczyny", tablica(automat.przyczyny).join("; ") || null],
-      ["Wersje wycofane", Object.keys(w.wycofane || {}).length ? ilosc(Object.keys(w.wycofane).length, "wersja", "wersje", "wersji") + ": " + Object.keys(w.wycofane).join(", ") : null],
-    ]),
+    factList({ key: "wersje-" + serwer, label: "Wersje Code CLI na serwerze " + serwer, items: [
+      { id: "produkcja", label: "Produkcja", value: wersjaZCzasem(w.produkcja) }, { id: "staging", label: "Staging", value: wersjaZCzasem(w.staging) }, { id: "dostepna", label: "Dostępna u producenta", value: wersjaZCzasem(w.dostepna) },
+      { id: "poprzednia", label: "Poprzednia produkcja", value: wersjaZCzasem(w.poprzednia_produkcja) },
+      { id: "ocena", label: "Ocena aktualizacji", value: a.przetestowana ? "Przetestowana, można wdrożyć" : (a.tekst || "Brak oceny"), state: { level: poziom, text: a.przetestowana ? "Przetestowana, można wdrożyć" : (a.tekst || "Brak oceny") } },
+      { id: "do-oceny", label: "Wersja do oceny", value: a.wersja }, { id: "od", label: "Przetestowana od", value: a.przetestowana_od ? czasZWiekiem(a.przetestowana_od) : null },
+      { id: "przebieg", label: "Ostatni przebieg automatu", value: automat.czas ? czasZWiekiem(automat.czas) + (automat.wynik ? " · " + automat.wynik : "") : null }, { id: "przyczyny", label: "Przyczyny", value: tablica(automat.przyczyny).join("; ") || null },
+      { id: "wycofane", label: "Wersje wycofane", value: Object.keys(w.wycofane || {}).length ? ilosc(Object.keys(w.wycofane).length, "wersja", "wersje", "wersji") + ": " + Object.keys(w.wycofane).join(", ") : null },
+    ] }),
     h("h3", { klasa: "k-etykieta" }, "Test w staging"), testStaging(w),
     przyciskiWersji(serwer, w));
 }
 
 export function trescWersji(raport) {
-  return serweryRaportu(raport).map((s) => blokSerwera(s, raport));
+  return serweryRaportu(raport).map((s) => sekcjaSerwera(s, raport));
 }

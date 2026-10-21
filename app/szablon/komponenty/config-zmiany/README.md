@@ -3,6 +3,8 @@
 ## Cel
 Historia zmian konfiguracji miejsc: kto zmienił (właściciel, agent albo ręcznie poza panelem), kiedy i co, różnice w plikach każdego zatwierdzenia, cofnięcie zmiany (nowe zatwierdzenie) oraz wypchnięcie zaległych zatwierdzeń do repozytorium zdalnego. Używana jako zakładka „Historia zmian” i jako lista zmian na stronie miejsca.
 
+Klocki (etap C2): `data-table` z `filter-list` (autor), różnice zatwierdzenia w wierszu rozwijanym, „Cofnij” i „Wypchnij zmiany” przez `confirm`, stan odczytu przez `resource-state`.
+
 ## Kto korzysta
 - Moduły importujące: `komponenty/zakladka-config`, `komponenty/config-miejsce`.
 - Publiczny interfejs (eksporty): `trescHistorii(raport)`, `listaZmian(zmiany, serwerZapisu, pusty)`.

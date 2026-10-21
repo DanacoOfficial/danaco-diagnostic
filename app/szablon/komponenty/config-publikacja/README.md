@@ -5,6 +5,8 @@ Stan wysyłania zmian konfiguracji na drugi serwer w zakładce Danaco Config (K-
 do wysyłania, ile zatwierdzeń klon ma przed i za repozytorium zdalnym oraz czy czekają niewysłane zatwierdzenia spoza panelu. Powody blokady są zapisane zwykłym językiem, bez poleceń
 do terminala. Na serwerze zapisu jest przycisk wysłania zmian (okno potwierdzenia z jednym przyciskiem, D-48).
 
+Klocki (etap C2): `section` na serwer + `fact-list`, wysłanie przez `confirm`, stan odczytu przez `resource-state`.
+
 ## Kto korzysta
 - Moduły importujące: `komponenty/config-zasoby`.
 - Publiczny interfejs (eksporty): `trescPublikacji()`.

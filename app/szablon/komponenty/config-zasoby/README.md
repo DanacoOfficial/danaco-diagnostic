@@ -5,6 +5,8 @@ Karta „Instrukcje i polityka” zakładki Danaco Config: powłoka z podkartami
 instrukcje i bloki wspólne, narzędzia MCP i programy, polityka serwera, nowe miejsce z szablonu, historia tych zmian i stan wysyłania zmian na drugi serwer. Wybrana podkarta
 jest stanem widoku (bez zmiany adresu), a każdy edytor jest osobnym komponentem.
 
+Klocki (etap C2): podkarty to `queryTabs` w adresie `?karta=`.
+
 ## Kto korzysta
 - Moduły importujące: `komponenty/zakladka-config`.
 - Publiczny interfejs (eksporty): `trescZasobow(raport)`.

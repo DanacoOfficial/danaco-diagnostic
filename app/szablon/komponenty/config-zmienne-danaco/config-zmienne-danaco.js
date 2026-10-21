@@ -1,9 +1,9 @@
 import { h } from "../../wspolne/drzewo-dom.js";
 import { tablica } from "../../wspolne/formatowanie.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
-import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
+import { stanOdczytu } from "../confirm-adapter/confirm-adapter.js";
 import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
 
@@ -194,6 +194,6 @@ function formularzZmiennych(dane, serwerZapisu) {
 export function trescZmiennychDanaco(raport) {
   const wpis = wpisZasobu(SCIEZKA_ZMIENNYCH);
   pobierzZasob(SCIEZKA_ZMIENNYCH, false);
-  if (!wpis.dane) return [wpis.blad ? bladPobierania(wpis.blad, () => pobierzZasob(SCIEZKA_ZMIENNYCH, true), "zmienne|blad") : ladowanie("Wczytuję zmienne Danaco…", "zmienne|ladowanie")];
+  if (!wpis.dane) return [stanOdczytu(wpis, () => pobierzZasob(SCIEZKA_ZMIENNYCH, true), "zmienne Danaco", "zmienne")];
   return formularzZmiennych(wpis.dane, raport.serwer_zapisu);
 }

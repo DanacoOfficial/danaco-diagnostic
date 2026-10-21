@@ -517,7 +517,7 @@ class WidokKosztowWPakiecie(unittest.TestCase):
         index = KATALOG_PROGRAMU / "app" / "szablon" / "index.html"
         strona = skladanie_interfejsu.zloz_szablon(index)
         arkusz = skladanie_interfejsu.arkusz_pakietu(index, "narzedzia")
-        for selektor in (".config-costs-konto", ".config-releases-kroki"):
+        for selektor in (".config-costs-tresc", ".config-releases-kroki"):
             self.assertNotIn(selektor, strona)
             self.assertIn(selektor, arkusz)
 

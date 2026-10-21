@@ -5,7 +5,6 @@ import { nawiguj } from "../../wspolne/historia-przegladarki.js";
 import { adresDanacoConfig, adresMiejscaConfig } from "../../wspolne/trasy.js";
 import { podgladZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { kontekstZapisuZasobu } from "../../wspolne/config-zasoby-akcje.js";
-import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import {
   HOOKS_ACTION_LEVELS, HOOKS_AGENT_SCOPES, HOOKS_CONDITION_FIELDS, HOOKS_CONDITION_OPERATORS, HOOKS_NOTIFY_LEVELS, HOOKS_PATTERN_TYPES, HOOKS_SERVER_SCOPES, HOOKS_STATE_LABELS,
@@ -14,7 +13,7 @@ import {
 } from "../../wspolne/config-hooks-data.js";
 import { blok } from "../blok/blok.js";
 import { komunikat } from "../komunikat/komunikat.js";
-import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
+import { potwierdzAkcje, stanOdczytu } from "../confirm-adapter/confirm-adapter.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { HOOK_LABELS } from "../../wspolne/labels.js";
 import { widokRoznic } from "../roznice/roznice.js";
@@ -192,7 +191,7 @@ function hooksInstalled() {
   hooksFetchInstalled(false);
   if (!entry.dane) {
     return blok({ klucz: "config-hooks-zainstalowane", tytul: "Zainstalowane hooki", klasaTytulu: "k-tytul-karty" },
-      entry.blad ? bladPobierania(entry.blad, () => hooksFetchInstalled(true), "hooks|zainstalowane-blad") : ladowanie("Wczytuję zainstalowane hooki i wywołania z 24 godzin…", "hooks|zainstalowane-ladowanie"));
+      stanOdczytu(entry, () => hooksFetchInstalled(true), "zainstalowane hooki i wywołania z 24 godzin", "hooks-zainstalowane"));
   }
   const data = entry.dane;
   const servers = Object.keys(data.serwery);
@@ -395,7 +394,7 @@ function hooksSafeguards() {
 
 /* ---------- Zapis, podgląd, zmiany szybkie ---------- */
 function hooksOpenSave(data, raport, preview, keepEdits) {
-  otworzOknoAkcji(kontekstZapisuZasobu(raport.serwer_zapisu, preview, () => {
+  potwierdzAkcje(kontekstZapisuZasobu(raport.serwer_zapisu, preview, () => {
     Object.assign(hooksState, keepEdits ? { base: null } : { dirty: false, preview: null, validation: null, base: null });
     hooksRefreshAfterChange();
   }));
@@ -445,7 +444,7 @@ function hooksKillContext(raport, server, on) {
     coSieStanie: [on ? "Ocena reguł z edytora zostanie wyłączona; stałe zabezpieczenia działają dalej." : "Ocena reguł z edytora znów będzie działać dla włączonych reguł."],
     ryzyko: { poziom: "srednie", powod: "Wyłącznik zmienia działanie wszystkich reguł na tym serwerze." }, cofniecie: "Tak: ten sam przycisk zmienia stan z powrotem.", ostrzezenia: [],
     poSukcesie: hooksRefreshAfterChange,
-    nastepne: () => hooksOtherServers(raport).map((s) => ({ tekst: (on ? "Wyłącz reguły na " : "Wznów reguły na ") + s, opis: "Pokazuje okno potwierdzenia dla drugiego serwera.", dziala: () => otworzOknoAkcji(hooksKillContext(raport, s, on)) })),
+    dalej: () => hooksOtherServers(raport).map((s) => hooksKillContext(raport, s, on)),
   };
 }
 
@@ -591,7 +590,7 @@ function hooksRulesList(data, raport) {
         etykieta: (logOnly ? "Tryb dziennika: " : (r.state === "enabled" ? "Wyłącz regułę " : "Włącz regułę ")) + r.name, disabled: hooksState.busy ? true : null, klucz: "hooks|przelacznik|" + r.id,
         onclick: (e) => { e.stopPropagation(); hooksToggle(data, raport, r); } })),
       h("td", { klasa: "config-hooks-nazwa" }, r.name, " ", auto[r.id] ? plakietka("uwaga", "auto", "Wyłączona samoczynnie po błędach albo przekroczeniach czasu.") : null,
-        auto[r.id] ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: (e) => { e.stopPropagation(); otworzOknoAkcji(hooksResumeContext(raport.serwer_zapisu, r.id)); } }, "Wznów") : null),
+        auto[r.id] ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: (e) => { e.stopPropagation(); potwierdzAkcje(hooksResumeContext(raport.serwer_zapisu, r.id)); } }, "Wznów") : null),
       h("td", null, r.event), h("td", null, hooksActionBadge(r, labels)), h("td", { klasa: "config-hooks-liczba" }, String((counters[r.id] || {}).hits_24h || 0)));
     }))) : hooksEmptyRules(),
   h("h3", { klasa: "k-etykieta", klucz: "hooks|stale-tytul" }, "Stałe"),
@@ -623,7 +622,7 @@ function hooksJournal() {
 function hooksBanner(data, raport) {
   const ks = data.stan.kill_switch || {};
   return ks.active ? komunikat("krytyczne", "Wyłącznik awaryjny jest aktywny od " + (ks.since || "?") + ": reguły z edytora nie działają na serwerze " + data.serwer + ". Stałe zabezpieczenia działają.",
-    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", onclick: () => otworzOknoAkcji(hooksKillContext(raport, raport.serwer_zapisu || data.serwer, false)) }, "Wznów reguły")) : null;
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", onclick: () => potwierdzAkcje(hooksKillContext(raport, raport.serwer_zapisu || data.serwer, false)) }, "Wznów reguły")) : null;
 }
 
 function hooksForm(data, raport) {
@@ -659,7 +658,7 @@ export function hooksContent(raport) {
   const entry = hooksEntry();
   hooksFetch(false);
   hooksFetchScope(false);
-  if (!entry.dane) return [hooksInstalled(), entry.blad ? bladPobierania(entry.blad, () => hooksFetch(true), "hooks|blad") : ladowanie("Wczytuję reguły hooków…", "hooks|ladowanie")];
+  if (!entry.dane) return [hooksInstalled(), stanOdczytu(entry, () => hooksFetch(true), "reguły hooków", "hooks")];
   const data = entry.dane;
   hooksSync(data);
   return [h("div", { klasa: "config-hooks", klucz: "hooks|korzen" },
@@ -670,7 +669,7 @@ export function hooksContent(raport) {
     h("div", { klasa: "config-hooks-rzad", klucz: "hooks|narzedzia" },
       !data.engine.dostepny ? plakietka("uwaga", HOOK_LABELS.evaluationUnavailable, data.engine.powod) : null,
       tablica(data.potrzeby && Object.keys(data.potrzeby.events || {})).length ? plakietka("uwaga", "Brakuje rejestracji hooka dla: " + Object.keys(data.potrzeby.events).join(", "), "Plik potrzeb prosi o rejestrację zdarzeń, których nie obsługuje zarejestrowany hook.") : null,
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly config-hooks-do-prawej", onclick: () => otworzOknoAkcji(hooksKillContext(raport, raport.serwer_zapisu || data.serwer, true)),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly config-hooks-do-prawej", onclick: () => potwierdzAkcje(hooksKillContext(raport, raport.serwer_zapisu || data.serwer, true)),
         opis: "Wyłącza wszystkie reguły z edytora na wskazanym serwerze; stałe zabezpieczenia działają dalej." }, "Wyłącz wszystkie")),
     hooksForm(data, raport))];
 }

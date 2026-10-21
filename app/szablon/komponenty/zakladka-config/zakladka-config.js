@@ -4,10 +4,11 @@ import { liczba } from "../../wspolne/formatowanie.js";
 import { adresDanacoConfig } from "../../wspolne/trasy.js";
 import { KARTY_CONFIG, liczbyNaruszen, serweryRaportu } from "../../wspolne/config-model.js";
 import { pobierzRaport, raportConfig } from "../../wspolne/config-dane.js";
-import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
+import { czasZWiekiem } from "../../wspolne/elementy-config.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
 import { komunikat } from "../komunikat/komunikat.js";
-import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
+import { potwierdzAkcje, zasobZWpisu } from "../confirm-adapter/confirm-adapter.js";
+import { resourceView } from "../resource-state/resource-state.js";
 import { trescUruchomien } from "../config-uruchomienia/config-uruchomienia.js";
 import { trescAlarmow } from "../config-alarmy/config-alarmy.js";
 import { trescRaportu } from "../config-raport/config-raport.js";
@@ -29,7 +30,7 @@ export function polaczonyZUsluga() {
 /* Nagłówek widoków Danaco Config: okruszki, ⟳ i świeżość raportu daje szkielet strony (odczyt raportu na żądanie przyciskiem ⟳ z obu serwerów). */
 export function naglowekConfig(h1, lead) {
   return {
-    tytul: h1, kicker: "Agenci i Config · Code CLI", h1, lead,
+    tytul: h1, kicker: "Konfiguracja · Code CLI", h1, lead,
     refresh: () => pobierzRaport(true), freshness: { at: raportConfig().pobrano || null, source: "manual", connected: polaczonyZUsluga() },
   };
 }
@@ -49,8 +50,8 @@ export function composeMenuItems(lista) {
   const akcyjny = app.stan && app.stan.serwer_akcji;
   const serwery = [...new Set(lista || [])].sort((a, b) => (b === akcyjny) - (a === akcyjny) || a.localeCompare(b));
   return serwery.flatMap((s) => [
-    { id: "compose-" + s, label: "Złóż ponownie na " + s, hint: "Zmienione miejsca", opis: "Wysyła albo pobiera zmiany i składa ponownie nieaktualne miejsca na serwerze " + s + "; najpierw okno skutków.", onclick: () => otworzOknoAkcji(composeContext(s, false)) },
-    { id: "compose-all-" + s, label: "Złóż wszystkie na " + s, hint: "Także bez wykrytej zmiany", opis: "Składa od nowa wszystkie miejsca serwera " + s + ", także bez wykrytej zmiany; najpierw okno skutków.", onclick: () => otworzOknoAkcji(composeContext(s, true)) },
+    { id: "compose-" + s, label: "Złóż ponownie na " + s, hint: "Zmienione miejsca", opis: "Wysyła albo pobiera zmiany i składa ponownie nieaktualne miejsca na serwerze " + s + "; najpierw okno skutków.", onclick: () => potwierdzAkcje(composeContext(s, false)) },
+    { id: "compose-all-" + s, label: "Złóż wszystkie na " + s, hint: "Także bez wykrytej zmiany", opis: "Składa od nowa wszystkie miejsca serwera " + s + ", także bez wykrytej zmiany; najpierw okno skutków.", onclick: () => potwierdzAkcje(composeContext(s, true)) },
   ]);
 }
 
@@ -102,7 +103,7 @@ export function widokZakladkiConfig(t) {
   const r = raportConfig();
   const tabs = configTabs(karta.id, r.dane);
   if (!r.dane) {
-    const zawartosc = r.blad ? bladPobierania(r.blad, () => pobierzRaport(true), "config|blad") : ladowanie("Zbieram raport z obu serwerów. Pierwszy raport może potrwać kilkanaście sekund…", "config|ladowanie");
+    const zawartosc = resourceView(zasobZWpisu(r, () => pobierzRaport(true)), { key: "config-raport", what: "raport z obu serwerów (pierwszy raport może potrwać kilkanaście sekund)", height: 240 });
     return Object.assign(baza, { tabs, tresc: [zawartosc] });
   }
   return Object.assign(baza, {

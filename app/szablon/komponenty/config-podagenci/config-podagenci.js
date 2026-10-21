@@ -1,9 +1,9 @@
 import { h } from "../../wspolne/drzewo-dom.js";
 import { tablica } from "../../wspolne/formatowanie.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
-import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
+import { stanOdczytu } from "../confirm-adapter/confirm-adapter.js";
 import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
 
@@ -113,6 +113,6 @@ function formularz(dane, serwerZapisu) {
 export function trescPodagentow(raport) {
   const wpis = wpisZasobu(SCIEZKA);
   pobierzZasob(SCIEZKA, false);
-  if (!wpis.dane) return [wpis.blad ? bladPobierania(wpis.blad, () => pobierzZasob(SCIEZKA, true), "podagenci|blad") : ladowanie("Wczytuję konfigurację podagentów…", "podagenci|ladowanie")];
+  if (!wpis.dane) return [stanOdczytu(wpis, () => pobierzZasob(SCIEZKA, true), "konfigurację podagentów", "podagenci")];
   return formularz(wpis.dane, raport.serwer_zapisu);
 }

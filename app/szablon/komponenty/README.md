@@ -36,11 +36,12 @@ nie regułą na cudzej klasie.
 | `config-wersje/` | Zakładka „Wersje Code CLI” w Danaco Config: produkcja, staging, przypięcie i powrót do wersji. | administrator | tak |
 | `config-zmiany/` | Zakładka „Historia zmian” w Danaco Config: autorzy, różnice zatwierdzeń, cofnięcie i wypchnięcie. | administrator | tak |
 | `config-zasoby/` | Karta „Instrukcje i polityka” w Danaco Config: powłoka z podkartami edytorów spoza katalogu miejsca. | administrator | tak |
-| `config-podglad-zasobu/` | Wspólny podgląd zmiany spoza katalogu miejsca: ryzyko, różnice, złożone pliki miejsc i przycisk zapisu z oknem potwierdzenia. | administrator | tak |
+| `confirm-adapter/` | Adapter potwierdzeń widoków Danaco Config i narzędzi do klocków: stan odczytu jako `Resource` i akcje usługi przez okno potwierdzenia `confirm` (przygotuj → potwierdź → wykonaj); w programie głównym. | administrator | tak |
+| `config-podglad-zasobu/` | Wspólny podgląd zmiany (Danaco Config i narzędzia): ryzyko, różnice, złożone pliki miejsc, kontroler podglądu liczonego samego i blok z „Zapisz zmianę…” przez okno potwierdzenia. | administrator | tak |
 | `config-instrukcja/` | Okno „Instrukcja”: treść podstawy, dopisek i bloki miejsca oraz edycja bloków wspólnych. | administrator | tak |
 | `config-mcp/` | Okno „Narzędzia MCP i programy”: wybór serwerów, narzędzi, dziedzin i programów miejsca. | administrator | tak |
 | `config-podagenci/` | Okno „Podagenci w tle”: modele i limity podagentów (`agenci.json`) z podglądem i zapisem; konta i miejsca tylko do odczytu. | administrator | tak |
-| `config-orders/` | Widok „Centrum zleceń” (`#/zlecenia`): zlecenia i agenci w tle, koszt na żywo, wiadomość, zatrzymanie, przejęcie, sprawy do rozstrzygnięcia i zapis nowego zlecenia w kolejce silnika; w pakiecie na żądanie. | administrator | tak |
+| `config-orders/` | Widok „Centrum zleceń” (`#/zlecenia`): zlecenia i agenci w tle (karty w adresie, tabele z filtrami, panel szczegółów), koszt na bieżąco, wiadomość, zatrzymanie, przejęcie, sprawy do rozstrzygnięcia i zapis nowego zlecenia w kolejce zespołu; w pakiecie na żądanie. | administrator | tak |
 | `config-releases/` | Widok „Wydania” (`#/wydania`): kontrola, przygotowanie, podgląd, wydanie z kontrolą pamięci, cofnięcie jednym przyciskiem i push main po potwierdzeniu. | administrator | tak |
 | `config-costs/` | Widok „Koszty i limity” (`#/koszty`): konta modelu, zużycie sesji i agentów, limity ze schematu części A z alarmami 80 % / 100 %. | administrator | tak |
 | `config-hooks/` | Karta „Hooki” w Danaco Config: reguły hooków jako dane (lista z przełącznikami, formularz, podgląd różnic, próby, dziennik, wyłącznik awaryjny); kod ładowany na żądanie jako pakiet `hooki` (`GET /api/pakiet?nazwa=hooki`). | administrator | tak |

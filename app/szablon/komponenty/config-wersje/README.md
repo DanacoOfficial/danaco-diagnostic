@@ -3,6 +3,8 @@
 ## Cel
 Zakładka „Wersje Code CLI” w Danaco Config: dla każdego serwera produkcja, staging, wersja dostępna i poprzednia, wynik automatycznego testu staging z pozycjami do uwagi, ocena aktualizacji oraz przyciski „Wróć do poprzedniej” (z drugim potwierdzeniem) i „Przypnij” (ręczne przypięcie przetestowanej wersji). Przycisku „Zainstaluj” nie ma, bo automat przypina przetestowane wersje sam.
 
+Klocki (etap C2): `section` + `fact-list` na serwer, przyciski „Wróć do <wersja>” i „Przypnij <wersja>” przez `confirm` (ryzyko i odwracalność z odpowiedzi usługi), `resource-state`.
+
 ## Kto korzysta
 - Moduły importujące: `komponenty/zakladka-config`.
 - Publiczny interfejs (eksporty): `trescWersji(raport)`.

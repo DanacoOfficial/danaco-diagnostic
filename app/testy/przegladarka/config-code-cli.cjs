@@ -17,7 +17,6 @@ const P = pomoce(katalog, port);
 const { wynik, licznik, ustaw, tekst, otworz, bezNadmiaru, zrzut, dostepnosc } = P;
 const ID = DANE.stale.identyfikator;
 const adresMiejsca = (id) => "#/danaco-config/miejsce/" + encodeURIComponent(id);
-const okno = (strona) => strona.locator("#okno-akcji");
 
 const POZYCJE = [
   { id: "ustawienie:autoCompactWindow", rodzaj: "ustawienie", nazwa: "autoCompactWindow", plik: "ustawienia.json", sciezka: "autoCompactWindow", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "Memory and context", temat: "kontekst", decyzja: "do_decyzji", co_robi: "Ustala, przy jakiej długości rozmowy program zastępuje jej starszą część streszczeniem.", polecam: "Twoja decyzja: w aplikacjach proponuję 400 tysięcy jednostek tekstu; u siebie bez zmiany", dlaczego: "Wcześniejsze skracanie obniża koszt, ale nie mamy pomiarów wpływu na jakość.", typ: "liczba", min: 100000, max: 1000000, start: { wlasciciel: null, aplikacje: "400000" }, dla_nas: "U nas decyduje, kiedy długa rozmowa w aplikacji zostaje streszczona.", skutki: { wiecej: "Streszczenie później: więcej pamięci rozmowy, wyższy koszt.", mniej: "Streszczenie wcześniej: niższy koszt, mniej szczegółów." }, plik_polityki: "polityka.json", sciezka_polityki: "autoCompactWindow" },
@@ -207,14 +206,15 @@ async function scenariuszCodeCli(przegladarka) {
   await dostepnosc(strona, "sekcja Code CLI 1366 px");
   await zrzut(strona, "danaco-config-code-cli");
   await strona.locator('[data-klucz="code-cli|zapisz"]').click();
-  await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
-  const oknoZapisu = await tekst(okno(strona));
-  wynik("okno zapisu: potwierdzenie przyciskiem, bez pola do wpisywania", /Zapisać zmianę konfiguracji miejsca/.test(oknoZapisu) && (await okno(strona).locator('input[type="text"], textarea').count()) === 0, oknoZapisu.slice(0, 300));
-  await strona.locator("#okno-wykonaj").click();
-  await strona.locator("#okno-zamknij-koncowe").waitFor({ timeout: 15000 });
+  const potwierdzenie = strona.locator("#okno-potwierdzenia[open]");
+  await potwierdzenie.waitFor({ timeout: 10000 });
+  const oknoZapisu = await tekst(potwierdzenie);
+  wynik("okno zapisu: potwierdzenie przyciskiem (confirm), bez pola do wpisywania", /Zapisać zmianę konfiguracji miejsca/.test(oknoZapisu) && (await potwierdzenie.locator('input[type="text"], textarea').count()) === 0, oknoZapisu.slice(0, 300));
+  await strona.locator('#okno-potwierdzenia [data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => { const o = document.querySelector("#okno-potwierdzenia"); return !o.open || /Wdrożyć konfigurację/.test(o.innerText); }, null, { timeout: 15000 });
+  if (await potwierdzenie.count()) await strona.locator('#okno-potwierdzenia [data-akcja="confirm-cancel"]').click();
   const l2 = await licznik();
   wynik("zapis: akcja zapisz-konfiguracje-miejsca z propozycją podglądu", l2.config.wykonania.some((w) => w.akcja === "zapisz-konfiguracje-miejsca" && w.cel.propozycja === "propozycja-code-cli"), JSON.stringify(l2.config.wykonania));
-  await strona.locator("#okno-zamknij-koncowe").click();
   await strona.locator(".config-code-cli-stan-zmian").waitFor({ timeout: 10000 });
   wynik("po zapisie sekcja bez niezapisanych zmian", /Brak zmian w pozycjach Code CLI/.test(await stanZmian(strona)));
   wynik("code-cli: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));

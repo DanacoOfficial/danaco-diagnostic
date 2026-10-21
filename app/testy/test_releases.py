@@ -567,7 +567,7 @@ class PakietNaZadanie(unittest.TestCase):
     def test_pakiet_jest_funkcja_z_rejestrem_nazw_i_eksportami_widokow(self) -> None:
         self.assertTrue(self.pakiet.startswith('(globalThis.DanacoPakiety = globalThis.DanacoPakiety || {})["narzedzia"] = function (S) {'))
         self.assertRegex(self.pakiet, r"\nreturn \{[^}]*\bwidokWydania\b[^}]*\};\n\};\n$")
-        self.assertRegex(self.pakiet, r"const \{ [^}]*\bblok\b[^}]*\} = S;")
+        self.assertRegex(self.pakiet, r"const \{ [^}]*\bsection\b[^}]*\} = S;")
 
     def test_pakiet_nie_powtarza_modulow_programu_glownego(self) -> None:
         for deklaracja in ("function blok(", "function plakietka(", "function przyciskAkcji(", "function otworzOknoAkcji(", "const app = "):

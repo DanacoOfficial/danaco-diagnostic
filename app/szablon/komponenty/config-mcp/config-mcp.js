@@ -2,9 +2,9 @@ import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, tablica } from "../../wspolne/formatowanie.js";
 import { miejscaRejestru } from "../../wspolne/config-model.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
-import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
+import { stanOdczytu } from "../confirm-adapter/confirm-adapter.js";
 import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
 
@@ -138,6 +138,6 @@ export function trescMcp(raport) {
   const wpisProgramow = wpisZasobu("/api/danaco-config/programy");
   pobierzZasob(sciezka, false);
   pobierzZasob("/api/danaco-config/programy", false);
-  if (!wpis.dane) return [wybor, wpis.blad ? bladPobierania(wpis.blad, () => pobierzZasob(sciezka, true), "mcp|blad") : ladowanie("Wczytuję serwery MCP i przydział miejsca…", "mcp|ladowanie")];
+  if (!wpis.dane) return [wybor, stanOdczytu(wpis, () => pobierzZasob(sciezka, true), "serwery MCP i przydział miejsca", "mcp")];
   return [wybor, ...formularzMcp(wpis.dane, wpisProgramow.dane, serwerZapisu)];
 }

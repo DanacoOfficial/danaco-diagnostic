@@ -2,9 +2,9 @@ import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, tablica } from "../../wspolne/formatowanie.js";
 import { miejscaRejestru } from "../../wspolne/config-model.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
-import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
+import { stanOdczytu } from "../confirm-adapter/confirm-adapter.js";
 import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
@@ -146,7 +146,7 @@ function widokMiejsca(raport, serwerZapisu) {
   const sciezka = "/api/danaco-config/instrukcja?id=" + encodeURIComponent(stanInstrukcji.miejsce);
   const wpis = wpisZasobu(sciezka);
   pobierzZasob(sciezka, false);
-  if (!wpis.dane) return [wybor, wpis.blad ? bladPobierania(wpis.blad, () => pobierzZasob(sciezka, true), "instrukcja|blad") : ladowanie("Wczytuję instrukcję miejsca…", "instrukcja|ladowanie")];
+  if (!wpis.dane) return [wybor, stanOdczytu(wpis, () => pobierzZasob(sciezka, true), "instrukcję miejsca", "instrukcja")];
   return [wybor, ...formularzMiejsca(wpis.dane, serwerZapisu)];
 }
 
@@ -176,7 +176,7 @@ function formularzBloku(dane, serwerZapisu) {
 function widokBlokow(serwerZapisu) {
   const lista = wpisZasobu("/api/danaco-config/bloki");
   pobierzZasob("/api/danaco-config/bloki", false);
-  if (!lista.dane) return [lista.blad ? bladPobierania(lista.blad, () => pobierzZasob("/api/danaco-config/bloki", true), "instrukcja|bloki-blad") : ladowanie("Wczytuję bloki wspólne…", "instrukcja|bloki-ladowanie")];
+  if (!lista.dane) return [stanOdczytu(lista, () => pobierzZasob("/api/danaco-config/bloki", true), "bloki wspólne", "instrukcja-bloki")];
   const wybor = h("div", { klasa: "pole", klucz: "instrukcja|wybor-bloku" }, h("label", { for: "config-instrukcja-wybor-bloku" }, "Blok wspólny"),
     h("select", { id: "config-instrukcja-wybor-bloku", klucz: "instrukcja|wb", onchange: (ev) => { stanInstrukcji.blok = ev.target.value; odswiezWidok(); } },
       h("option", { value: "", selected: !stanInstrukcji.blok ? true : null }, "(wybierz blok)"),
@@ -185,7 +185,7 @@ function widokBlokow(serwerZapisu) {
   const sciezka = "/api/danaco-config/blok?nazwa=" + encodeURIComponent(stanInstrukcji.blok);
   const wpis = wpisZasobu(sciezka);
   pobierzZasob(sciezka, false);
-  if (!wpis.dane) return [wybor, wpis.blad ? bladPobierania(wpis.blad, () => pobierzZasob(sciezka, true), "instrukcja|blok-blad") : ladowanie("Wczytuję blok…", "instrukcja|blok-ladowanie")];
+  if (!wpis.dane) return [wybor, stanOdczytu(wpis, () => pobierzZasob(sciezka, true), "blok", "instrukcja-blok")];
   return [wybor, ...formularzBloku(wpis.dane, serwerZapisu)];
 }
 

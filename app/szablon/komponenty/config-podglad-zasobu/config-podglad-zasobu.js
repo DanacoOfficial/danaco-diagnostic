@@ -1,26 +1,29 @@
 import { h } from "../../wspolne/drzewo-dom.js";
 import { tablica } from "../../wspolne/formatowanie.js";
+import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { pokazWartosc } from "../../wspolne/config-model.js";
 import { plikiRoznicZlozonych } from "../../wspolne/roznice-model.js";
-import { ladowanie } from "../../wspolne/elementy-config.js";
 import { kontekstZapisuZasobu } from "../../wspolne/config-zasoby-akcje.js";
-import { blok } from "../blok/blok.js";
+import { errorReason } from "../../wspolne/resource-model.js";
+import { factList } from "../fact-list/fact-list.js";
 import { komunikat } from "../komunikat/komunikat.js";
-import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
+import { resourceView } from "../resource-state/resource-state.js";
 import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
+import { section } from "../section/section.js";
 import { widokRoznic } from "../roznice/roznice.js";
+import { potwierdzAkcje } from "../confirm-adapter/confirm-adapter.js";
 
-/* ---------- Podgląd zmiany spoza katalogu miejsca: ryzyko, różnice, złożone pliki miejsc, instrukcja po złożeniu i przycisk zapisu z oknem potwierdzenia ---------- */
+/* Podgląd zmiany wspólny dla Danaco Config i narzędzi (edytory instrukcji, MCP, polityki, zmiennych, podagentów, nowego miejsca, formularz miejsca, limity kosztów, reguły kont):
+   ryzyko, „było → będzie”, różnice złożonych plików, kontroler podglądu liczonego samego po zmianie pola i blok z przyciskiem „Zapisz zmianę…”. */
 const OCENY_RYZYKA_PODGLADU = { niskie: "ok", srednie: "uwaga", wysokie: "krytyczne" };
 
 function listaRoznic(podglad) {
   const roznice = tablica(podglad.roznice);
   if (!roznice.length) return h("p", { klasa: "przyciszone", klucz: "podglad-zasobu|brak-roznic" }, "Zmiana nie ma opisu różnic.");
-  return h("dl", { klasa: "config-podglad-zasobu-roznice", klucz: "podglad-zasobu|roznice" }, roznice.map((r, i) => [
-    h("dt", { klucz: "r-dt|" + i }, r.etykieta),
-    h("dd", { klucz: "r-dd|" + i }, h("span", { klasa: "config-podglad-zasobu-bylo" }, pokazWartosc(r.bylo)), " → ", h("strong", null, pokazWartosc(r.jest))),
-  ]));
+  return factList({ key: "podglad-zasobu-roznice", label: "Różnice zmiany", items: roznice.map((r, i) => ({
+    id: "r" + i, label: r.etykieta, value: h("span", { klasa: "config-podglad-zasobu-wartosc" }, h("span", { klasa: "config-podglad-zasobu-bylo" }, pokazWartosc(r.bylo)), " → ", h("strong", null, pokazWartosc(r.jest))),
+  })) });
 }
 
 function roznicePlikow(podglad) {
@@ -35,15 +38,9 @@ function roznicePlikow(podglad) {
   });
 }
 
-/* `stan`: `{podglad, trwa, blad, wygasaO}` edytora; `opcje`: `{serwerZapisu, poSukcesie, tytul}`. */
-export function blokPodgladuZasobu(stan, opcje) {
+function trescPodgladuZmiany(podglad, wygaslo, opcje) {
   const klucz = opcje.klucz || "zasoby";
-  if (stan.trwa) return ladowanie("Sprawdzam zmianę i składam dotknięte miejsca na próbę…", "podglad-zasobu|ladowanie|" + klucz);
-  if (stan.blad) return h("div", { klucz: "podglad-zasobu|blad|" + klucz }, komunikat("krytyczne", stan.blad.blad, null));
-  const podglad = stan.podglad;
-  if (!podglad) return null;
-  const wygaslo = stan.wygasaO && Date.now() > stan.wygasaO;
-  return blok({ klucz: "config-podglad-zasobu-" + klucz, tytul: opcje.tytul || "Podgląd zmiany", klasaTytulu: "k-tytul-karty", podtytul: "Nic nie zostało jeszcze zapisane. Tak będzie po zapisie." },
+  return [
     h("div", { klasa: "config-podglad-zasobu-ryzyko", klucz: "podglad-zasobu|ryzyko|" + klucz }, plakietka(OCENY_RYZYKA_PODGLADU[podglad.ryzyko.poziom] || "uwaga", "Ryzyko: " + podglad.ryzyko.poziom, null), h("span", null, podglad.ryzyko.powod)),
     listaRoznic(podglad),
     tablica(podglad.uwagi).length ? h("ul", { klasa: "config-podglad-zasobu-lista", klucz: "podglad-zasobu|uwagi|" + klucz }, podglad.uwagi.map((u, i) => h("li", { klucz: "uwaga|" + i }, u))) : null,
@@ -52,10 +49,69 @@ export function blokPodgladuZasobu(stan, opcje) {
     roznicePlikow(podglad),
     podglad.podglad_instrukcji ? rozwijanyBlok("config-podglad-zasobu-instrukcja|" + klucz, "Instrukcja po złożeniu (cała)", h("pre", { klasa: "config-podglad-zasobu-plik", tabindex: "0", "aria-label": "Instrukcja po złożeniu" }, podglad.podglad_instrukcji), false) : null,
     wygaslo ? komunikat("uwaga", "Podgląd wygasł po 30 minutach. Przygotuj go jeszcze raz.", null) : h("p", { klasa: "k-maly" }, "Podgląd jest ważny 30 minut. Zapis wymaga potwierdzenia w oknie."),
-    h("div", { klasa: "config-podglad-zasobu-przyciski", klucz: "podglad-zasobu|zapisz|" + klucz },
+    opcje.bezZapisu ? null : h("div", { klasa: "config-podglad-zasobu-przyciski", klucz: "podglad-zasobu|zapisz|" + klucz },
       h("button", {
-        type: "button", klasa: "przycisk okno-przycisk", disabled: wygaslo || !opcje.serwerZapisu ? true : null, klucz: "podglad-zasobu|zapisz|przycisk|" + klucz,
+        type: "button", klasa: "przycisk", disabled: wygaslo || !opcje.serwerZapisu ? true : null, klucz: "podglad-zasobu|zapisz|przycisk|" + klucz, "data-akcja": "save-resource",
         opis: "Otwiera okno potwierdzenia zapisu. Zmiana zostanie zatwierdzona w historii konfiguracji i sprawdzona prawdziwym złożeniem miejsc.",
-        onclick: () => otworzOknoAkcji(kontekstZapisuZasobu(opcje.serwerZapisu, podglad, opcje.poSukcesie)),
-      }, "Zapisz zmianę…")));
+        onclick: () => potwierdzAkcje(kontekstZapisuZasobu(opcje.serwerZapisu, podglad, opcje.poSukcesie)),
+      }, "Zapisz zmianę…")),
+  ];
+}
+
+/* ----- podgląd zmian formularza liczony sam ----- */
+const ZWLOKA_PODGLADU_ZMIANY_MS = 600;
+const PODGLADY = new Map();
+
+/* Stan podglądu formularza o danym kluczu: `{ podglad, trwa, blad, wygasaO }` oraz podpis sprawdzonych zmian. */
+export function stanPodgladu(klucz) {
+  if (!PODGLADY.has(klucz)) PODGLADY.set(klucz, { podglad: null, trwa: false, blad: null, wygasaO: 0, zegar: null, numer: 0, podpis: "{}" });
+  return PODGLADY.get(klucz);
+}
+
+export function wyczyscPodglad(stan) {
+  clearTimeout(stan.zegar);
+  Object.assign(stan, { podglad: null, trwa: false, blad: null, zegar: null, numer: stan.numer + 1, podpis: "{}" });
+}
+
+/* Wołane przy każdym rysowaniu formularza z jego zmienionymi wartościami: nowy zestaw zmian planuje podgląd po chwili bezczynności, brak zmian czyści stan.
+   `pobierz(zmienione)` zwraca `{ ok, dane }` albo `{ ok: false, blad, kod }`. */
+export function synchronizujPodglad(stan, zmienione, pobierz) {
+  const podpis = JSON.stringify(zmienione);
+  if (podpis === stan.podpis) return;
+  wyczyscPodglad(stan);
+  stan.podpis = podpis;
+  if (podpis === "{}") return;
+  const numer = stan.numer;
+  stan.trwa = true;
+  stan.zegar = setTimeout(async () => {
+    stan.zegar = null;
+    const odp = await pobierz(zmienione);
+    if (numer !== stan.numer) return;
+    stan.trwa = false;
+    if (odp.ok) Object.assign(stan, { podglad: odp.dane, wygasaO: Date.now() + (odp.dane.wygasa_s || 1800) * 1000 });
+    else stan.blad = odp;
+    odswiezWidok();
+  }, ZWLOKA_PODGLADU_ZMIANY_MS);
+}
+
+/* „Zastosuj” nie czeka na bezczynność: zwraca ważny podgląd tych zmian (albo liczy go od razu); błąd usługi wraca jako wyjątek i zostaje w oknie potwierdzenia. */
+export async function pewnyPodglad(stan, zmienione, pobierz) {
+  const podpis = JSON.stringify(zmienione);
+  if (stan.podglad && stan.podpis === podpis && Date.now() <= stan.wygasaO) return stan.podglad;
+  clearTimeout(stan.zegar);
+  stan.numer += 1;
+  const odp = await pobierz(zmienione);
+  if (!odp.ok) { Object.assign(stan, { trwa: false, blad: odp, podpis }); throw new Error(odp.blad); }
+  Object.assign(stan, { podglad: odp.dane, wygasaO: Date.now() + (odp.dane.wygasa_s || 1800) * 1000, trwa: false, blad: null, podpis });
+  return odp.dane;
+}
+
+/* `stan`: `{podglad, trwa, blad, wygasaO}` edytora; `opcje`: `{serwerZapisu, poSukcesie, tytul, klucz}`. */
+export function blokPodgladuZasobu(stan, opcje) {
+  if (!stan.trwa && !stan.blad && !stan.podglad) return null;
+  const klucz = opcje.klucz || "zasoby";
+  const wygaslo = !!(stan.wygasaO && Date.now() > stan.wygasaO);
+  const zasob = { state: stan.trwa ? "loading" : (stan.blad ? "error" : "ready"), data: stan.podglad || null, error: stan.blad ? { message: errorReason(stan.blad.blad), code: stan.blad.kod || null } : null, fetchedAt: null, source: "manual", reload: null };
+  return section({ key: "config-podglad-zasobu-" + klucz, title: opcje.tytul || "Podgląd zmiany", subtitle: "Nic nie zostało jeszcze zapisane. Tak będzie po zapisie." },
+    resourceView(zasob, { key: "podglad-" + klucz, what: "podgląd zmiany", height: 160, render: (podglad) => trescPodgladuZmiany(podglad, wygaslo, opcje) }));
 }
