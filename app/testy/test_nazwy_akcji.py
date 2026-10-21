@@ -30,6 +30,8 @@ MIEJSCA_NAZW_DYNAMICZNYCH = frozenset({
     ("dostepy_akcje.py", "_zastosuj"), ("dostepy_akcje.py", "praca"),
     # Drukarka: wpis o końcu zadania w tle (kopia, przywrócenie) z nazwą akcji, która je uruchomiła (`printer_actions.AKCJE`).
     ("printer_actions.py", "_audit_task"),
+    # Git: wpis historii czynności (`git_journal`) ma własny rodzaj czynności (commit, merge, push…), a nie nazwę akcji panelu (`git_actions.AKCJE`).
+    ("git_actions.py", "_journal"),
 })
 
 
