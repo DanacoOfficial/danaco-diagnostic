@@ -20,6 +20,10 @@ Dane: sekcja `repair_queue` stanu każdego serwera (`GET /api/stan`); czynności
   szczegóły pozycji (polecenie, warunki, kontrole skutku, cofnięcie, ryzyko, ostatni przebieg). Wysokie ryzyko zatwierdza się tylko osobno.
 - „W toku i ostatnie”: naprawy zatwierdzone, zweryfikowane, nieudane, cofnięte i wycofane z kolumną „Weryfikacja” i przyciskiem „Cofnij” (gdzie jest cofnięcie).
 - „Co jest przygotowywane”: przełączniki przygotowawców serwera (akcja `repair-preparer-toggle`; wyłączenie niczego nie wykonuje).
+- „Wymaga decyzji” (blok w Centrum napraw, nie w tabeli do zatwierdzenia): problemy, dla których nie ma bezpiecznej naprawy, z powodem — brak uprawnień (polkit, `drop_caches`),
+  brak procesu, który wolno zakończyć, ta sama przyczyna po nieudanej naprawie, wdrożenie dotyczące innego serwera albo odmowa przy zatwierdzaniu (pozycja wycofana z powodem).
+  Dane: pole `decisions` sekcji `repair_queue` (`{id, name, problem, reason, area, since}`); model: `decyzjeSekcji` w `repair-queue-model.js`; bez przycisków (to nie naprawa).
+  Nieudana naprawa daje też alarm krytyczny `naprawa-nieudana` (obszar alarmu `naprawa`; karta prowadzi do Centrum napraw).
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |

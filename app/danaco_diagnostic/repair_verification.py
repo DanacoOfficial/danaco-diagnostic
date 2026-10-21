@@ -64,11 +64,13 @@ class Kontrola:
 
 @dataclass
 class WynikWeryfikacji:
-    """Wynik weryfikatora. `trwa=True` oznacza, że kontrole jeszcze nie osiągnęły stanu końcowego (np. czekanie do `deadline_s`)."""
+    """Wynik weryfikatora. `trwa=True` oznacza, że kontrole jeszcze nie osiągnęły stanu końcowego (np. czekanie do `deadline_s`); `finalny=True` — że niezaliczona kontrola
+    jest już rozstrzygnięta (np. kopia zakończona błędem), więc porażka następuje od razu, bez czekania do terminu."""
 
     passed: bool
     checks: list[Kontrola] = field(default_factory=list)
     trwa: bool = False
+    finalny: bool = False
 
     def jako_slownik(self) -> dict[str, Any]:
         return {"passed": self.passed, "trwa": self.trwa, "checks": [c.jako_slownik() for c in self.checks]}
@@ -153,12 +155,15 @@ def uruchom(k: Any, przebieg: Przebieg, okno: Okno, teraz_unix: float | None = N
         wynik = weryfikator(k, przebieg)
     except (BladZrodla, BladAkcji, OSError, ValueError) as blad:
         wynik = WynikWeryfikacji(False, [Kontrola("odczyt stanu", "odczyt powiódł się", str(getattr(blad, "komunikat", blad))[:200], False)])
+    finalny = bool(getattr(wynik, "finalny", False))
     dodatkowe = kontrole_dodatkowe(k, przebieg)
     if dodatkowe:
-        wynik = WynikWeryfikacji(wynik.passed and all(c.ok for c in dodatkowe), [*wynik.checks, *dodatkowe], getattr(wynik, "trwa", False))
+        wynik = WynikWeryfikacji(wynik.passed and all(c.ok for c in dodatkowe), [*wynik.checks, *dodatkowe], getattr(wynik, "trwa", False), finalny)
     wszystkie_ok = bool(wynik.checks) and all(c.ok for c in wynik.checks)
     if wszystkie_ok and uplynelo >= okno.settle_s:
         return WynikWeryfikacji(True, wynik.checks)
+    if finalny and not wszystkie_ok:
+        return WynikWeryfikacji(False, wynik.checks)  # porażka rozstrzygnięta (np. kopia zakończona błędem): bez czekania do terminu
     if uplynelo < okno.deadline_s:
         return WynikWeryfikacji(False, wynik.checks, trwa=True)
     return WynikWeryfikacji(False, wynik.checks)

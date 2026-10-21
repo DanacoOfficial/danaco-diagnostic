@@ -63,7 +63,7 @@ WYBOR_IO_PROBA_CO_S = 60.0
 WYBOR_IO_WAZNOSC_S = 300.0
 OBSZARY_KONFIGURACJI_CO_S = 600.0
 PLAN_DOSTEPU_CO_S = 60.0
-OKNO_PORAZKI_TEJ_SAMEJ_PRZYCZYNY_S = 7 * 86400
+MAKS_PROCESOW_NA_KROK = 10
 
 
 def _cofniecie_z_przebiegu(akcja: str, opis: str, ryzyko: str, powod: str) -> dict[str, Any]:
@@ -329,6 +329,7 @@ def process_end(k: Any, stan: dict[str, Any], opcje: dict[str, Any]) -> list[Pro
     """`zakoncz-proces` dla procesów z alarmu (zapomniane, wstrzymane i — gdy nie ma pozostałości po sesjach — sieroty) oraz dla programu nadrzędnego zombie, którego odebranie
     przez SIGCHLD się nie powiodło. Proces krytyczny dla serwera daje „Wymaga decyzji” zamiast naprawy."""
     wynik: list[Propozycja | Decyzja] = []
+    pojedyncze: list[tuple[int, Propozycja | Decyzja]] = []
     procesy_stan = _slownik(stan.get("procesy"))
     pozostalosci = int(((procesy_stan.get("porzadek") or {}).get("pozostalosci") or {}).get("grupy") or 0)
     for alarm in _alarmy(stan):
@@ -340,7 +341,8 @@ def process_end(k: Any, stan: dict[str, Any], opcje: dict[str, Any]) -> list[Pro
             if proces is None or (rodzaj == "sieroty" and pozostalosci > 0) or "zakoncz-proces" not in (proces.get("akcje") or []) or not isinstance(proces.get("start"), str):
                 continue
             nazwy = {"sieroty": "Zakończ proces sierotę", "zapomniane": "Zakończ zapomniany proces", "zatrzymane": "Zakończ wstrzymany proces"}
-            wynik.append(_zakoncz_proces(k, proces, alarm, str(alarm.get("tekst") or f"Proces {proces.get('nazwa')} (PID {pid}) nie jest potrzebny."), f"proces:{rodzaj}:{pid}", nazwy[rodzaj]))
+            pojedyncze.append((int(proces.get("pamiec_b") or 0), _zakoncz_proces(
+                k, proces, alarm, str(alarm.get("tekst") or f"Proces {proces.get('nazwa')} (PID {pid}) nie jest potrzebny."), f"proces:{rodzaj}:{pid}", nazwy[rodzaj])))
             continue
         wpis = _zombie_z_rodzicem(stan, alarm)
         if wpis is None:
@@ -353,7 +355,9 @@ def process_end(k: Any, stan: dict[str, Any], opcje: dict[str, Any]) -> list[Pro
             k, rodzic, alarm, f"Program nadrzędny {rodzic.get('nazwa')} (PID {rodzic['pid']}) nie odebrał zakończonego procesu {zombie['pid']} po sygnale SIGCHLD.",
             f"zombie-rodzic:{rodzic['pid']}", "Zakończ proces nadrzędny", [f"zombie {zombie['pid']} nadal jest na liście procesów"],
         ))
-    return wynik
+    # Wiele zapomnianych procesów naraz nie zalewa listy: najwięcej pamięci zajmują te, od których warto zacząć (reszta pojawi się, gdy te znikną).
+    pojedyncze.sort(key=lambda wpis: -wpis[0])
+    return [*(w for _, w in pojedyncze[:MAKS_PROCESOW_NA_KROK]), *wynik]
 
 
 # --- 8. dysk nie nadąża -----------------------------------------------------------------------------------------------------------

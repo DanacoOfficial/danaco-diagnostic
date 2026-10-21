@@ -15,15 +15,18 @@ import { propozycjeNapraw, sekcjaKolejki } from "./centrum-napraw-ladowanie.js";
 import { kolejnoscSerwerow } from "../../wspolne/serwery.js";
 import { stanSerweraPoNazwie } from "../../wspolne/dla-obszarow.js";
 import { trescKolejkiNapraw } from "../repair-queue/repair-queue.js";
+import { decyzjeSekcji } from "../repair-queue/repair-queue-model.js";
 
 /* ---------- Centrum napraw (pakiet na żądanie „obszary”; propozycje i ocena kafla są w centrum-napraw-ladowanie.js): problemy wykryte w stanie serwera z gotową naprawą z zamkniętej listy (przycisk „Napraw” albo hurtem „Napraw zaznaczone”).
    Każda naprawa idzie zwykłą drogą (przygotuj → token → wykonaj): uprawnienia sesji, dziennik akcji, okno skutków; wynik i historia — obszar Naprawy. ---------- */
-/* Problemy bez automatycznej naprawy: przejście do obszaru, w którym decyduje właściciel (np. co usunąć z pełnego dysku). */
+/* Problemy bez automatycznej naprawy: przejście do obszaru, w którym decyduje właściciel (np. co usunąć z pełnego dysku); dochodzą decyzje z kolejki napraw
+   (powód, dla którego naprawa nie została przygotowana: brak uprawnień, brak procesu do zakończenia, odmowa przy zatwierdzaniu). */
 function bezAutomatu(nazwa, st) {
   const wynik = [];
   for (const d of dyskiZajete(st)) {
     wynik.push({ problem: "Dysk " + tekstLub(d.punkt, "?") + " jest zapełniony w " + procent(d.uzycie_proc) + ".", rada: "Wybierz, co usunąć: największe katalogi w obszarze Dyski, kosz, stare sesje (Sesje Claude, zaznaczanie hurtowe).", adres: adresObszaru(nazwa, "dyski") });
   }
+  for (const d of decyzjeSekcji(st && st.repair_queue)) wynik.push({ problem: d.problem, rada: d.powod, adres: adresObszaru(nazwa, d.obszar) });
   return wynik;
 }
 

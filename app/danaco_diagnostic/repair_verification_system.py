@@ -16,7 +16,7 @@ import socket
 from collections.abc import Callable
 from typing import Any
 
-from . import procesy, repair_actions_process, repair_actions_veeam, witryny_caddy
+from . import repair_actions_process, repair_actions_veeam, witryny_caddy
 from .dostep import Dostep
 from .kontekst import Kontekst
 from .repair_verification import DODATKOWE_KONTROLE, Kontrola, Okno, Przebieg, WynikWeryfikacji, _z_alarmem, weryfikator

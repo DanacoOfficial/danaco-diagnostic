@@ -20,7 +20,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from . import akcje_zadan, akcje_zarzadzania, aktualizacje, backup_restore_actions, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, repair_preflight, repair_queue, repair_queue_actions, repair_verification, sesje, system, zakonczenie_grup, zarzadzanie_uslugami
+from . import akcje_zadan, akcje_zarzadzania, aktualizacje, backup_restore_actions, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, repair_actions_common, repair_preflight, repair_queue, repair_queue_actions, repair_verification, sesje, system, zakonczenie_grup, zarzadzanie_uslugami
 from .dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, Dostep, etykieta_klucza
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
@@ -450,11 +450,12 @@ class Akcje:
             raise BladAkcji("cel-niedozwolony", "Ta akcja nie ma weryfikatora skutku, więc nie można jej zatwierdzić z kolejki napraw.")
         repair_queue.zatwierdz(self.ustawienia, kolejka_id, self.ustawienia.serwer, akcja, cel, zatwierdzil, tryb, self.zegar_unix(), ZRODLO_ZADANIA.get() or "kolejka")
         znacznik = KOLEJKA_WYKONANIA.set(kolejka_id)
+        poczatek = self.zegar_unix()
         try:
             return self.wykonaj_lokalnie(akcja, cel)
         except BladAkcji as blad:
             if blad.kod in repair_verification.KODY_BLEDOW_WYKONANIA:
-                repair_queue.niepowodzenie(self.ustawienia, kolejka_id, blad.kod, blad.komunikat, self.zegar_unix())
+                repair_queue.niepowodzenie(self.ustawienia, kolejka_id, blad.kod, blad.komunikat, self.zegar_unix(), self._baza_nieudanej(akcja, cel, poczatek))
             else:
                 repair_queue.wycofaj(self.ustawienia, kolejka_id, blad.kod, blad.komunikat, self.zegar_unix())
             raise
@@ -463,6 +464,17 @@ class Akcje:
             raise
         finally:
             KOLEJKA_WYKONANIA.reset(znacznik)
+
+    def _baza_nieudanej(self, akcja: str, cel: dict[str, Any], od_unix: float) -> dict[str, Any]:
+        """Odczyty bazowe nieudanej naprawy (numer przebiegu z zapisem do cofnięcia): także nieudaną naprawę wolno cofnąć, o ile akcja zdążyła coś zapisać. Zapis przebiegu
+        starszy niż zatwierdzenie (`od_unix`) to wcześniejsza naprawa tego celu, której nie wolno cofać jako tej; jego numer jest pomijany."""
+        baza = repair_verification.zbierz_baze(self._kontekst(), akcja, cel)
+        przebieg = baza.get("przebieg")
+        if isinstance(przebieg, str):
+            zapis = repair_actions_common.RunStore(self.ustawienia).get(przebieg)
+            if zapis is None or float(zapis.get("koniec") or 0.0) < od_unix - 2.0:
+                baza = {k: v for k, v in baza.items() if k != "przebieg"}
+        return baza
 
     def _po_wykonaniu_zatwierdzonej(self, kolejka_id: str, wynik: dict[str, Any]) -> None:
         """Po zapisaniu `wykonanie`: pozycja przechodzi w `running` z odczytami bazowymi i dostaje pierwszą ocenę skutku. Akcja, która sama zgłosiła brak skutku,
@@ -473,7 +485,8 @@ class Akcje:
                 return
             skutek = repair_verification.skutek_z_wyniku(wynik)
             if skutek == repair_verification.SKUTEK_BRAK:
-                repair_queue.niepowodzenie(self.ustawienia, kolejka_id, repair_verification.KOD_BRAKU_SKUTKU, str(wynik.get("komunikat") or "Naprawa nie przyniosła skutku."), self.zegar_unix())
+                repair_queue.niepowodzenie(self.ustawienia, kolejka_id, repair_verification.KOD_BRAKU_SKUTKU, str(wynik.get("komunikat") or "Naprawa nie przyniosła skutku."), self.zegar_unix(),
+                                           self._baza_nieudanej(p["action"], p["target"], unix_z_iso((p.get("approval") or {}).get("at")) or 0.0))
                 return
             k = self._kontekst()
             baza = repair_verification.zbierz_baze(k, p["action"], p["target"])

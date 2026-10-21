@@ -335,6 +335,14 @@ class TestZakonczeniaProcesu(Etap2Case):
         self.assertEqual(self.przygotuj_etap("process_end", self.stan("sieroty", pozostalosci=2)), [])
         self.assertEqual(len(self.przygotuj_etap("process_end", self.stan("zapomniane", pozostalosci=2))), 1)
 
+    def test_wiele_zapomnianych_procesow_daje_najwyzej_dziesiec_pozycji_od_najwiekszego(self) -> None:
+        procesy_zapomniane = [self.proces(pid=1000 + i, pamiec_b=(100 + i) << 20, start=str(i)) for i in range(15)]
+        stan = {"alarmy": [alarm(f"proces:zapomniane-{p['pid']}:informacja", "proces", "informacja", p["pid"]) for p in procesy_zapomniane],
+                "procesy": {"dostepne": True, "zombie": [], "sieroty": [], "zapomniane": procesy_zapomniane, "zatrzymane": []}}
+        wynik = self.przygotuj_etap("process_end", stan)
+        self.assertEqual(len(wynik), 10)
+        self.assertEqual([w.target["pid"] for w in wynik], [1014 - i for i in range(10)])
+
     def test_proces_krytyczny_to_wymaga_decyzji_zamiast_naprawy(self) -> None:
         d = self.decyzja("process_end", self.stan("zapomniane", self.proces(krytyczny=True, krytyczny_rodzaj="baza-danych", skutek="To baza danych.")))
         self.assertIn("To baza danych.", d.reason)

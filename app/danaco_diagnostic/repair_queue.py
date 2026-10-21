@@ -566,22 +566,25 @@ def zakoncz(ustawienia: Ustawienia, identyfikator: str, passed: bool, kontrole: 
     return _zmien(ustawienia, teraz_unix, zmiana)
 
 
-def _zakoncz_bledem(p: dict[str, Any], kod: str, komunikat: str, teraz_unix: float) -> None:
-    """Pozycja w trakcie wykonania kończy się niepowodzeniem: `approved` przechodzi przez `running` do `failed` (zgodnie z maszyną stanów)."""
+def _zakoncz_bledem(p: dict[str, Any], kod: str, komunikat: str, teraz_unix: float, baza: dict[str, Any] | None = None) -> None:
+    """Pozycja w trakcie wykonania kończy się niepowodzeniem: `approved` przechodzi przez `running` do `failed` (zgodnie z maszyną stanów). `baza` to odczyty z chwili końca
+    akcji (np. numer przebiegu z zapisem do cofnięcia): nieudana naprawa też bywa cofana, więc zapis zostaje przy pozycji."""
     if p["state"] == APPROVED:
         _przejdz(p, RUNNING, teraz_unix)
     _przejdz(p, FAILED, teraz_unix)
     run = p.get("run") or {"started_at": (p.get("approval") or {}).get("at") or iso(teraz_unix), "checks": []}
     run.update(finished_at=iso(teraz_unix), message=run.get("message") or komunikat, failure=komunikat, error_code=kod)
+    if baza:
+        run["baseline"] = {**(run.get("baseline") or {}), **baza}
     p["run"] = run
     _zdarzenie("ostrzezenie", "weryfikacja", p, "blad", komunikat, kontrole=run.get("checks") or [], kod=kod)
 
 
-def niepowodzenie(ustawienia: Ustawienia, identyfikator: str, kod: str, komunikat: str, teraz_unix: float) -> dict[str, Any]:
+def niepowodzenie(ustawienia: Ustawienia, identyfikator: str, kod: str, komunikat: str, teraz_unix: float, baza: dict[str, Any] | None = None) -> dict[str, Any]:
     """Akcja zgłosiła błąd wykonania (`blad-wykonania`) albo kontrola skutku się nie powiodła: pozycja kończy w stanie `failed`."""
     def zmiana(magazyn: dict[str, Any]) -> dict[str, Any]:
         p = _wymagaj(ustawienia, magazyn, identyfikator)
-        _zakoncz_bledem(p, kod, komunikat, teraz_unix)
+        _zakoncz_bledem(p, kod, komunikat, teraz_unix, baza)
         return dict(p)
 
     return _zmien(ustawienia, teraz_unix, zmiana)

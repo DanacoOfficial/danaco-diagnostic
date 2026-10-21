@@ -473,6 +473,72 @@ async function scenariuszPrzelacznikow(przegladarka) {
   await kontekst.close();
 }
 
+/* ---------- „Wymaga decyzji” i alarm nieudanej naprawy ---------- */
+const POWOD_TUNELU = "Konto usługi diagnostyki nie ma uprawnienia polkit org.freedesktop.network1.reload, więc „networkctl reload” kończy się odmową. Uprawnienie musi nadać administrator serwera.";
+const POWOD_PAMIECI = "Nie ma procesu, który można bezpiecznie zaproponować do zakończenia albo restartu; zostaje decyzja właściciela.";
+const ID_ALARMU_PORAZKI = `naprawa:${POZYCJA_NIEUDANA}:krytyczny`;
+function dodajDecyzje(stan) {
+  const s = stan.serwery[SERWER].repair_queue;
+  s.decisions = [
+    { id: "dec-aaaaaaaaaaaa", preparer: "tunnel_restart", server: SERWER, name: "Napraw tunel", problem: "Połączenie sieciowe danaco-vrack jest wyłączone.", reason: POWOD_TUNELU, kind: "siec", area: "polaczenia", alarm_id: "siec:danaco-vrack:ostrzezenie", since: iso(12) },
+    { id: "dec-bbbbbbbbbbbb", preparer: "memory_consumer_action", server: SERWER, name: "Zwolnij pamięć", problem: "Zostało mało wolnej pamięci RAM: 4%.", reason: POWOD_PAMIECI, kind: "pamiec", area: "pamiec", alarm_id: "pamiec:dostepna:krytyczny", since: iso(8) },
+  ];
+  stan.serwery[SERWER].alarmy.push({
+    id: ID_ALARMU_PORAZKI, poziom: "krytyczny", obszar: "naprawa", cel: POZYCJA_NIEUDANA, od: iso(5),
+    tekst: "Naprawa „Zakończ pozostałości” na serwerze danaco-nexus nie powiodła się: Nadal działają 2 procesy. Problem: Po zakończonych sesjach zostało 11 procesów.",
+    rada: "Sprawdź przebieg i kontrole skutku w Centrum napraw (pozycja w sekcji „W toku i ostatnie”). System nie ponowi jej sam: kolejna propozycja pojawi się po godzinie albo po zmianie przyczyny i znów będzie czekać na Twoje zatwierdzenie.",
+  });
+}
+async function scenariuszWymagaDecyzji(przegladarka) {
+  await ustawKolejke(dodajDecyzje);
+  const { kontekst, strona, bledy } = await otworz(przegladarka, CENTRUM);
+  await czekajNaTabele(strona);
+  const lista = strona.locator("ul.centrum-napraw-lista li");
+  const decyzje = lista.filter({ hasText: "Połączenie sieciowe danaco-vrack jest wyłączone." });
+  const tekst = await tekstStrony(strona);
+  wynik("decyzje: blok „Wymaga decyzji” ma obie decyzje z kolejki z powodem", /Wymaga decyzji/.test(tekst) && await decyzje.count() === 1 && /networkctl reload/.test(await decyzje.innerText())
+    && /zostaje decyzja właściciela/.test(await lista.filter({ hasText: "Zostało mało wolnej pamięci RAM" }).innerText()), (await lista.allInnerTexts()).join(" | ").slice(0, 300));
+  const bez = await strona.locator(".statystyki-statystyka", { hasText: "Bez automatu" }).first().innerText();
+  wynik("decyzje: statystyka „Bez automatu” liczy te wiersze", Number((bez.match(/\d+/) || ["-1"])[0]) === await lista.count(), bez.replace(/\s+/g, " "));
+  wynik("decyzje: przejście prowadzi do obszaru Połączenia", (await decyzje.locator("a").first().getAttribute("href")).endsWith(`#/serwer/${SERWER}/polaczenia`));
+  wynik("decyzje: nie mają przycisku zatwierdzenia ani pola w tabeli do zatwierdzenia", (await decyzje.locator("button").count()) === 0 && !/Połączenie sieciowe danaco-vrack/.test(await wiersze(strona).allInnerTexts().then((x) => x.join(" "))));
+  wynik("decyzje: nic nie zostało przygotowane ani wykonane", (await licznik()).przygotuj === 0 && ((await licznik()).wykonania || []).length === 0);
+  await strona.locator("#widok h2", { hasText: "Wymaga decyzji" }).scrollIntoViewIfNeeded();
+  await zrzut(strona, "wymaga-decyzji-1366");
+  wynik("decyzje: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
+  await kontekst.close();
+
+  const alarm = await otworz(przegladarka, ALARMY);
+  const karta = alarm.strona.locator("#widok li.alarm", { hasText: "Naprawa „Zakończ pozostałości”" });
+  await karta.waitFor({ timeout: 8000 });
+  const odnosnik = karta.locator("a", { hasText: "Centrum napraw" }).first();
+  wynik("alarm nieudanej naprawy: karta krytyczna prowadzi do Centrum napraw", /Krytyczny/.test(await karta.innerText()) && (await odnosnik.getAttribute("href")).endsWith(`#/serwer/${SERWER}/centrum-napraw`), (await karta.innerText()).replace(/\s+/g, " ").slice(0, 200));
+  wynik("alarm nieudanej naprawy: rada nie obiecuje automatycznej próby", /nie ponowi jej sam/.test(await karta.innerText()) && (await karta.locator("button", { hasText: /Zatwierdź|Napraw|Uruchom/ }).count()) === 0);
+  await karta.scrollIntoViewIfNeeded();
+  await zrzut(alarm.strona, "alarm-nieudanej-naprawy-1366");
+  wynik("alarm nieudanej naprawy: brak błędów skryptu", alarm.bledy.length === 0, alarm.bledy.join(" | "));
+  await alarm.kontekst.close();
+
+  const axe = zrodloAxe();
+  for (const szerokosc of [1366, 400]) {
+    await ustawKolejke(dodajDecyzje);
+    const telefon = await otworz(przegladarka, CENTRUM, { szerokosc });
+    await czekajNaTabele(telefon.strona);
+    wynik(`decyzje ${szerokosc} px: brak poziomego przewijania`, await bezNadmiaru(telefon.strona));
+    wynik(`decyzje ${szerokosc} px: powód jest widoczny`, await telefon.strona.locator("ul.centrum-napraw-lista li", { hasText: "networkctl reload" }).first().isVisible());
+    if (szerokosc === 400) {
+      await telefon.strona.locator("#widok h2", { hasText: "Wymaga decyzji" }).scrollIntoViewIfNeeded();
+      await zrzut(telefon.strona, "wymaga-decyzji-400");
+    }
+    if (axe) {
+      const naruszenia = await naruszeniaAxe(telefon.strona, axe);
+      wynik(`dostępność ${szerokosc} px: Centrum napraw z decyzjami`, naruszenia.length === 0, naruszenia.join("; "));
+    }
+    wynik(`decyzje ${szerokosc} px: brak błędów skryptu`, telefon.bledy.length === 0, telefon.bledy.join(" | "));
+    await telefon.kontekst.close();
+  }
+}
+
 /* ---------- Telefon i dostępność ---------- */
 async function scenariuszTelefonuIDostepnosci(przegladarka) {
   const axe = zrodloAxe();
@@ -528,7 +594,7 @@ async function czekajNaSerwerProbny() {
     await czekajNaSerwerProbny();
     const wszystkie = {
       scenariuszListyIFiltrow, scenariuszKolejkiWylaczonej, scenariuszZatwierdzeniaPojedynczego, scenariuszZatwierdzeniaZbiorczego, scenariuszCofnijIOdrzuc,
-      scenariuszOdmowyBezSesji, scenariuszKartyAlarmuIPulpitu, scenariuszHistoriiNapraw, scenariuszPrzelacznikow, scenariuszTelefonuIDostepnosci,
+      scenariuszOdmowyBezSesji, scenariuszKartyAlarmuIPulpitu, scenariuszHistoriiNapraw, scenariuszPrzelacznikow, scenariuszWymagaDecyzji, scenariuszTelefonuIDostepnosci,
     };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;

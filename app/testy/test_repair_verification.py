@@ -115,6 +115,27 @@ class TestCzasuWeryfikacji(PodstawaWeryfikacji):
             self.assertEqual([(w.passed, w.trwa) for w in (self.uruchom(10, rv.Okno(60, 180)), self.uruchom(179, rv.Okno(60, 180)), self.uruchom(180, rv.Okno(60, 180)))],
                              [(False, True), (False, True), (False, False)])
 
+    def test_porazka_rozstrzygnieta_przez_weryfikator_konczy_weryfikacje_od_razu_a_zwykla_czeka_do_terminu(self) -> None:
+        kontrola = rv.Kontrola("sesja kopii", "Success", "failed", False)
+        finalna = {"akcja-probna": lambda k, p: rv.WynikWeryfikacji(False, [kontrola], finalny=True)}
+        zwykla = {"akcja-probna": lambda k, p: rv.WynikWeryfikacji(False, [kontrola])}
+        with mock.patch.dict(rv.REJESTR_WERYFIKATOROW, finalna):
+            wynik = self.uruchom(10, rv.Okno(0, 7200))
+            self.assertEqual((wynik.passed, wynik.trwa, [c.nazwa for c in wynik.checks]), (False, False, ["sesja kopii"]))
+        with mock.patch.dict(rv.REJESTR_WERYFIKATOROW, zwykla):
+            self.assertEqual((self.uruchom(10, rv.Okno(0, 7200)).trwa), True)
+
+    def test_finalna_porazka_z_kontrola_dodatkowa_zostaje_finalna_a_finalny_sukces_nie_jest_porazka(self) -> None:
+        kontrola = rv.Kontrola("sesja kopii", "Success", "failed", False)
+        with mock.patch.dict(rv.REJESTR_WERYFIKATOROW, {"akcja-probna": lambda k, p: rv.WynikWeryfikacji(False, [kontrola], finalny=True)}), \
+                mock.patch.dict(rv.DODATKOWE_KONTROLE, {"x": lambda k, p, par: [rv.Kontrola("dodatkowa", "ok", "ok", True)]}):
+            self.teraz = T0 + 5
+            wynik = rv.uruchom(self.kontekst(), self.przebieg("akcja-probna", {}, baza={"verify_extra": [{"id": "x"}]}), rv.Okno(0, 7200))
+            self.assertEqual((wynik.passed, wynik.trwa, len(wynik.checks)), (False, False, 2))
+        dobra = rv.Kontrola("sesja kopii", "Success", "Success", True)
+        with mock.patch.dict(rv.REJESTR_WERYFIKATOROW, {"akcja-probna": lambda k, p: rv.WynikWeryfikacji(True, [dobra], finalny=True)}):
+            self.assertTrue(self.uruchom(10, rv.Okno(0, 7200)).passed)
+
     def test_brak_weryfikatora_i_blad_odczytu_to_porazka_a_nie_sukces(self) -> None:
         wynik = rv.uruchom(self.kontekst(), self.przebieg("nie-ma-takiej", {}), rv.Okno(0, 0))
         self.assertEqual((wynik.passed, wynik.checks[0].nazwa), (False, "weryfikator"))
