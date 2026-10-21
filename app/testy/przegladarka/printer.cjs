@@ -383,7 +383,8 @@ async function scenariuszKopii(przegladarka) {
   await wiersze(strona, "kopie").first().waitFor({ timeout: 15000 });
   const pierwszy = await tekst(wiersze(strona, "kopie").first());
   wynik("kopie: lista z nazwą, datą, rozmiarem, źródłem i zgodnością z bieżącą konfiguracją", (await wiersze(strona, "kopie").count()) === 2 && /config-backup-20261021\.backup\.zip/.test(pierwszy) && /Ręczna/.test(pierwszy) && /Zgodna/.test(pierwszy), pierwszy);
-  wynik("kopie: harmonogram — kopie automatyczne, następna i ostatnie kopie", /Włączone/.test(await fakt(strona, "automatyczne")) && /Co tydzień/.test(await fakt(strona, "automatyczne")) && /14 paź|2026/.test(await fakt(strona, "ostatnia-automatyczna")) && /21 paź|dziś/.test(await fakt(strona, "ostatnia-reczna")));
+  await strona.waitForFunction(() => /Włączone/.test((document.querySelector('[data-fact="automatyczne"]') || {}).textContent || ""), null, { timeout: 10000 });
+  wynik("kopie: harmonogram — kopie automatyczne, następna i ostatnie kopie", /Włączone/.test(await fakt(strona, "automatyczne")) && /Co tydzień/.test(await fakt(strona, "automatyczne")) && /14 paź/.test(await fakt(strona, "ostatnia-automatyczna")) && /(21 paź|dziś|wczoraj) .*temu/.test(await fakt(strona, "ostatnia-reczna")), (await fakt(strona, "ostatnia-automatyczna")) + " | " + (await fakt(strona, "ostatnia-reczna")));
   wynik("kopie: chipy źródła z liczbami", /Ręczna \(1\)/.test(await tekst(strona.locator('[data-filter="zrodlo.manual"]'))) && /Automatyczna \(1\)/.test(await tekst(strona.locator('[data-filter="zrodlo.scheduled"]'))));
   await strona.locator('[data-filter="zrodlo.scheduled"]').click();
   wynik("kopie: filtr źródła zawęża listę", (await wiersze(strona, "kopie").count()) === 1 && /20261014/.test(await tekst(wiersze(strona, "kopie").first())));
@@ -516,7 +517,7 @@ async function scenariuszBledow(przegladarka) {
   await wiersze(o.strona, "kopie").nth(0).locator('[data-akcja="table-select"]').check();
   await wiersze(o.strona, "kopie").nth(1).locator('[data-akcja="table-select"]').check();
   await o.strona.locator('[data-akcja="backups-compare"]').click();
-  await o.strona.locator('[data-detail-panel="kopie"] [data-fact="porownanie"]').waitFor({ timeout: 10000 });
+  await o.strona.waitForFunction(() => /nie jest jeszcze dostępne/.test((document.querySelector('[data-detail-panel="kopie"]') || {}).textContent || ""), null, { timeout: 10000 });
   wynik("błędy: usługa bez porównania kopii — panel mówi, że funkcja jest jeszcze niedostępna", /nie jest jeszcze dostępne/.test(await tekst(o.strona.locator('[data-detail-panel="kopie"]'))));
   await o.kontekst.close();
 }

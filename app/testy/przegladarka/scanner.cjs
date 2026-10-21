@@ -189,13 +189,13 @@ async function scenariuszListy(przegladarka) {
   await zaczekajNaListe(strona, 2);
   wynik("filtr: źródło „Podajnik dokumentów”", true);
   await strona.locator('[data-filter="zrodlo.adf"]').click();
-  await strona.locator('[data-filter="okres.tydzien"]').click();
-  await zaczekajNaListe(strona, 2);
-  wynik("filtr: okres „Ostatnie 7 dni” (poza dzisiejszymi)", true);
-  await strona.locator('[data-filter="okres.tydzien"]').click();
-  // Skany „sprzed 10 minut” są dzisiejsze, chyba że test działa tuż po północy w Warszawie.
+  // Skany „sprzed 10 minut” są dzisiejsze, chyba że test działa tuż po północy w Warszawie (wtedy należą do „Ostatnich 7 dni”).
   const teraz = Date.now();
   const dzisiejsze = DZIEN_WARSZAWY.format(teraz - 10 * 60000) === DZIEN_WARSZAWY.format(teraz) ? 2 : 0;
+  await strona.locator('[data-filter="okres.tydzien"]').click();
+  await zaczekajNaListe(strona, 4 - dzisiejsze);
+  wynik("filtr: okres „Ostatnie 7 dni” nie zawiera dzisiejszych ani starszych", true);
+  await strona.locator('[data-filter="okres.tydzien"]').click();
   await strona.locator('[data-filter="okres.dzis"]').click();
   await zaczekajNaListe(strona, dzisiejsze);
   wynik("filtr: okres „Dziś” zostawia tylko dzisiejsze skany", (await liczbaWierszy(strona)) === dzisiejsze, String(await liczbaWierszy(strona)));
