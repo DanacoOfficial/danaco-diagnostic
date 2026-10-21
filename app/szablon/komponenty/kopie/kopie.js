@@ -150,7 +150,7 @@ function komorkaDziennikaKopii(serwer, s) {
     "aria-label": (otwarty ? "Ukryj dziennik kopii z " : "Pokaż dziennik kopii z ") + (dataGodzina(s.rozpoczeto) || "nieznanej daty"), onclick: () => przelaczDziennikKopii(serwer, s) }, otwarty ? "Ukryj dziennik" : "Dziennik") : "—";
 }
 
-/* Zadania kopii z uruchomieniem, źródła, oś czasu i wejście na stronę Przywracanie: bloki z pakietu na żądanie „backup-restore” (po połączeniu z usługą). */
+/* Bloki Przywracania z pakietu na żądanie (po połączeniu z usługą). */
 function blokiPrzywracania(ctx) {
   if (!odczytyNaZadanieDostepne()) return [];
   const pakiet = pakietNaZadanieGotowy("backup-restore");
@@ -191,7 +191,7 @@ export function trescKopie(ctx) {
             }))))
           : pustyKomunikat("Nie było jeszcze żadnej kopii.", "info"),
         przyciskStarszychKopii(ctx.nazwa, sesjeStanu, sesje, starsze),
-        h("p", { klasa: "przyciszone", klucz: "kopie-tylko-odczyt" }, "Obraz maszyny uruchamia harmonogram agenta Veeam (zarządza nim portal kopii), więc ta lista tylko pokazuje jego stan i dzienniki. Kopie plikowe zadań systemu uruchomisz w bloku „Zadania kopii”."),
+        h("p", { klasa: "przyciszone", klucz: "kopie-tylko-odczyt" }, "Obraz maszyny uruchamia harmonogram agenta Veeam. Zadania kopii systemu uruchomisz w bloku „Zadania kopii”."),
         k.zmierzono ? h("p", { klasa: "przyciszone", klucz: "zadanie-kopii" }, "Sprawdzono " + dataGodzina(k.zmierzono)) : null),
       blokDziennikaSesjiKopii(ctx.nazwa, sesje),
       blokPunktowKopii(ctx),

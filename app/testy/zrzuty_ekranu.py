@@ -150,7 +150,7 @@ def zbierz_trasy(rejestr: dict[str, list[str]]) -> list[str]:
 
 # Widok, na którym dany temat paska jest bieżący; panel nawigacji otwiera się na nim w osobnym zrzucie.
 TRASY_TEMATOW = {
-    "pulpit": "#/", "serwery": f"#/serwer/{SERWER_GLOWNY}", "witryny": "#/strony", "poczta": "#/poczta", "devices": "#/drukarka", "agents": "#/zlecenia", "program": "#/wydania",
+    "pulpit": "#/", "serwery": f"#/serwer/{SERWER_GLOWNY}", "witryny": "#/strony", "poczta": "#/poczta", "devices": "#/drukarka", "agents": "#/zlecenia", "maintenance": "#/przywracanie", "program": "#/wydania",
 }
 
 

@@ -12,7 +12,7 @@ export const TOPICS = [
   { id: "poczta", label: "Poczta", description: "Domeny, konta i skrzynki.", shortcut: "4" },
   { id: "devices", label: "Urządzenia", description: "Drukarka biurowa: stan, kopie, drukowanie i ustawienia.", shortcut: "5" },
   { id: "agents", label: "Agenci i Config", short: "Agenci", description: "Zlecenia, koszty, konta modelu, Danaco Config i dostępy.", shortcut: "6" },
-  { id: "maintenance", label: "Utrzymanie", description: "Kopie zapasowe i przywracanie plików.", shortcut: "8" },
+  { id: "maintenance", label: "Utrzymanie", description: "Kopie i przywracanie plików.", shortcut: "8" },
   { id: "program", label: "Program", description: "Wydania, pomoc, profil i dodawanie serwerów.", shortcut: "7" },
 ];
 
@@ -145,9 +145,7 @@ DEFINITIONS.push(
       { id: "konfiguracja", label: "Konfiguracja", segment: "konfiguracja" }, { id: "haslo", label: "Hasło administratora", segment: "haslo" }],
     menu: { description: "Stan, kopie i drukowanie.", order: 1 }, key: (p, tab) => "printer|" + (tab || "stan"), example: {} },
   { id: "backup-restore", pattern: "/przywracanie", title: "Przywracanie", parent: "dashboard", topic: "maintenance", view: "przywracanie", lazyPackage: "backup-restore", loader: "widokPrzywracania", shortcut: "v",
-    tabField: "karta", defaultTab: "kopie", shellTabs: false, queryTabs: true, tabs: [{ id: "kopie", label: "Kopie", segment: "kopie" }, { id: "przegladanie", label: "Przeglądanie", segment: "przegladanie" },
-      { id: "szukanie", label: "Szukanie", segment: "szukanie" }, { id: "historia", label: "Historia", segment: "historia" }],
-    menu: { description: "Kopie, przeglądanie i przywracanie plików.", order: 1 }, key: (p, tab) => "przywracanie|" + (tab || "kopie"), example: {} },
+    menu: { description: "Kopie, przeglądanie i przywracanie plików.", order: 1 }, example: {} },
   { id: "orders", pattern: "/zlecenia", title: "Zlecenia", parent: "dashboard", topic: "agents", view: "zlecenia", lazyPackage: "narzedzia", loader: "widokZlecen", shortcut: "z",
     tabField: "karta", defaultTab: "zlecenia", shellTabs: true, queryTabs: true,
     tabs: [{ id: "zlecenia", label: "Zlecenia", segment: "zlecenia" }, { id: "agenci", label: "Agenci", segment: "agenci" }, { id: "decyzje", label: "Decyzje", segment: "decyzje" }],
@@ -203,7 +201,7 @@ const INTRODUCTIONS = {
   config: { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
   "config-place": { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
   "config-place-edit": { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
-  "backup-restore": { h1: "Przywracanie", lead: "Kopie obu serwerów: oś czasu, przeglądanie, porównanie pliku z obecnym, szukanie i przywracanie jednym oknem.", noConnection: "Przywracanie jest dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+  "backup-restore": { h1: "Przywracanie", lead: "Kopie obu serwerów: oś czasu, przeglądanie, szukanie i przywracanie." },
   printer: { h1: "Drukarka", lead: "Stan, kopie konfiguracji, drukowanie i ustawienia drukarki biurowej.", noConnection: "Drukarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
   visits: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   visit: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },

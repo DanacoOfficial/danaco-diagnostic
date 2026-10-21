@@ -185,15 +185,15 @@ async function scenariuszStarszychKopii(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, trasaKopii);
   await wierszeSesji(strona).first().waitFor({ timeout: 8000 });
   wynik("kopie: pierwsze dziesięć sesji ze stanu, z kolumną dziennika", (await wierszeSesji(strona).count()) === 10 && (await blokSesji(strona).locator("th", { hasText: "Dziennik" }).count()) === 1);
-  wynik("kopie: nie ma przycisku uruchamiającego kopię, a strona mówi, że tylko pokazuje", (await strona.getByRole("button", { name: /Uruchom kopię|Uruchom teraz|Wykonaj kopię/ }).count()) === 0
-    && /niczego nie uruchamia/.test(await tekstWidoku(strona)));
+  wynik("kopie: przy obrazie maszyny (Veeam) nie ma przycisku uruchamiającego kopię, a strona mówi, że uruchamia go harmonogram agenta", (await blokSesji(strona).getByRole("button", { name: /Uruchom kopię|Uruchom teraz|Wykonaj kopię/ }).count()) === 0
+    && /Obraz maszyny uruchamia harmonogram agenta Veeam/.test(await tekstWidoku(strona)));
 
   await stub("/_ustaw", { kopie_odczyt: "blad" });
   await przyciskStarszych(strona).click();
   await czekajNaTekst(strona, /Brak połączenia SSH z serwerem danaco-nexus\./);
-  wynik("kopie: błąd pobrania starszych kopii ma komunikat i ponowienie, a lista zostaje", (await wierszeSesji(strona).count()) === 10 && (await strona.getByRole("button", { name: "Spróbuj ponownie" }).count()) >= 1);
+  wynik("kopie: błąd pobrania starszych kopii ma komunikat i ponowienie, a lista zostaje", (await wierszeSesji(strona).count()) === 10 && (await blokSesji(strona).getByRole("button", { name: "Spróbuj ponownie" }).count()) >= 1);
   await stub("/_ustaw", { kopie_odczyt: null });
-  await strona.getByRole("button", { name: "Spróbuj ponownie" }).first().click();
+  await blokSesji(strona).getByRole("button", { name: "Spróbuj ponownie" }).first().click();
   await czekajNaTekst(strona, /Pokazano 35 z 60 kopii\./);
   wynik("kopie: ponowienie dopisuje następną stronę", (await wierszeSesji(strona).count()) === 35);
   await przyciskStarszych(strona).click();

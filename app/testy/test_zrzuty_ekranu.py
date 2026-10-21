@@ -185,7 +185,7 @@ class TestListyWidokow(unittest.TestCase):
         self.assertEqual(len(rejestr["areas"]), 27)
         for obszar in rejestr["areas"]:
             self.assertIn(f"widok-serwer-danaco-nexus-{obszar}", identyfikatory)
-        self.assertEqual(len(rejestr["topics"]), 7)
+        self.assertEqual(len(rejestr["topics"]), 8)
         for temat in rejestr["topics"]:
             self.assertIn(f"stan-nawigacja-{temat}", identyfikatory)
         # Każdy adres próbny z rejestru ma zrzut (identyfikator z adresu).

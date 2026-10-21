@@ -49,7 +49,7 @@ const NAZWY_AKCJI = {
   "dodanie-serwera": "Dodanie serwera", "usuniecie-serwera": "Usunięcie serwera", "wylaczenie-serwera": "Oznaczenie serwera jako wyłączonego", "wlaczenie-serwera": "Przywrócenie kontroli serwera",
   "pliki-zapisz": "Zapis pliku", "pliki-katalog": "Nowy katalog", "pliki-nazwa": "Zmiana nazwy", "pliki-usun": "Usunięcie do kosza",
   "pliki-wyslij": "Wysłanie pliku", "pliki-pobierz": "Pobranie pliku", "pliki-uprawnienia-ustaw": "Zmiana uprawnień",
-  "kopie-punkt-montuj": "Zamontowanie punktu kopii", "kopie-punkt-odmontuj": "Odmontowanie punktu kopii", "pliki-punkt-przywroc": "Przywrócenie z kopii", "przywroc-z-kopii": "Przywrócenie z kopii (strona Przywracanie)",
+  "kopie-punkt-montuj": "Zamontowanie punktu kopii", "kopie-punkt-odmontuj": "Odmontowanie punktu kopii", "pliki-punkt-przywroc": "Przywrócenie z kopii", "przywroc-z-kopii": "Przywrócenie z kopii",
   "terminal-otwarcie": "Otwarcie terminala", "terminal-zamkniecie": "Zamknięcie terminala",
   "zapamietaj-wzorzec-dostepu": "Zapamiętanie wzorca dostępu", "przywroc-dostep": "Przywrócenie dostępu", "przywroc-klucze-ssh": "Przywrócenie kluczy SSH",
   "uruchom-ponownie-tunel": "Ponowne uruchomienie tunelu", "usun-obcy-klucz": "Usunięcie obcego klucza",

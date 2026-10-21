@@ -536,7 +536,7 @@ function brSearchResults(server, data, sources) {
     const point = { id: g.point, created: g.created, source: g.source, kind: g.point.startsWith("veeam:") ? "image" : "files" };
     const selected = brState.selection.point === g.point ? brState.selection.paths.length : 0;
     return h("section", { klasa: "backup-restore-grupa", klucz: "br|grupa|" + g.point, "aria-label": brSourceName(sources, g.source) + ", " + dataGodzina(g.created) },
-      h("div", { klasa: "backup-restore-grupa-glowa" }, h("h3", { klasa: "backup-restore-dzien-tytul" }, brSourceName(sources, g.source) + " · " + dataGodzina(g.created)),
+      h("div", { klasa: "backup-restore-grupa-glowa" }, h("h3", { klasa: "backup-restore-grupa-tytul" }, brSourceName(sources, g.source) + " · " + dataGodzina(g.created)),
         h("span", { klasa: "backup-restore-grupa-akcje" },
           h("a", { klasa: "przycisk przycisk-maly przycisk-obrys", href: brAddress({ karta: "przegladanie", serwer: server, panel: g.point }), klucz: "br|grupa|" + g.point + "|przegladaj" }, "Przeglądaj kopię"),
           selected ? h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: "br|grupa|" + g.point + "|przywroc", onclick: () => brOpenRestore(server, point) }, "Przywróć zaznaczone (" + selected + ")…") : null)),
