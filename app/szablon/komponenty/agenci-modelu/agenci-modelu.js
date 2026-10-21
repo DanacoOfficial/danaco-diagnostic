@@ -165,7 +165,7 @@ function agtHistory(ctx, history) {
 export function trescAgenci(ctx) {
   const { w, wstep, d } = daneAgentow(ctx);
   const resource = areaEntryResource(w, () => { w.pobrano = 0; odswiezWidok(); }, () => false);
-  if (!d) return { statystyki: [], tresc: [areaSection({ key: "agenci-lista", title: "Agenci w tle", subtitle: "Podagenci uruchomieni w tle przez sesje Danaco Official." }, resource, { what: "agentów i konta modelu", emptyWhat: "agentów", height: 240 }, () => null), wstep] };
+  if (!d) return { statystyki: [], tresc: [areaSection({ key: "agenci-lista", title: "Agenci w tle", subtitle: "Podagenci uruchomieni w tle przez sesje Danaco Official." }, resource, { what: "agentów i konta modelu", emptyWhat: "agentów", height: 240 }, () => null), ["offline", "idle"].includes(resource.state) ? wstep : null] };
   const agents = tablica(d.agenci);
   const p = d.podsumowanie || {};
   const km = d.konta_modelu || {};

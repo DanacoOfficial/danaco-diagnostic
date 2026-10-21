@@ -286,13 +286,127 @@ const scenariuszNajwiekszychProcesow = (przegladarka) => przebiegObszaru(przegla
 
 const scenariuszSwapu = (przegladarka) => przebiegObszaru(przegladarka, { nazwa: "pamięć (swap)", obszar: "pamiec/swap", klucz: "pamiec-swap", plik: "pamiec-swap", rozwin: ["5260:6260", '[data-fact="pid"]'] });
 
+/* ---------- Zadania, Maszyny, Automatyzacje ---------- */
+const scenariuszZadan = (przegladarka) => przebiegObszaru(przegladarka, {
+  nazwa: "zadania", obszar: "zadania", klucz: "zadania", plik: "zadania", pierwszy: "danaco-aio-kopia.timer", podsumowanie: "zadania-podsumowanie",
+  chip: ["stan.Blad", ["danaco-aio-kopia.timer", "e2scrub_all.timer"]], szukaj: ["kosz", ["danaco-kosz-czysc.timer"]], rozwin: ["danaco-aio-kopia.timer", '[data-fact="timer"]'],
+  zbiorcze: { ids: ["danaco-haslo-wyslij.timer", "danaco-kosz-czysc.timer"], nazwy: ["danaco-haslo-wyslij", "danaco-kosz-czysc"], przycisk: "bulk-uruchom-zadanie-teraz", akcja: "uruchom-zadanie-teraz" },
+  akcjaWiersza: ["danaco-aio-kopia.timer", "uruchom-zadanie-teraz"],
+});
+
+const scenariuszMaszyn = (przegladarka) => przebiegObszaru(przegladarka, {
+  nazwa: "maszyny", obszar: "maszyny", klucz: "maszyny", plik: "maszyny", pierwszy: "linux:1", podsumowanie: "maszyny-podsumowanie",
+  chip: ["stan.Nie_odpowiada", ["linux:1"]], szukaj: ["agent-cli", ["linux:1"]], rozwin: ["linux:1", '[data-fact="stan"]'],
+  zbiorcze: { ids: ["windows:1", "linux:1"], nazwy: ["windows · gniazdo 1", "linux · gniazdo 1"], przycisk: "bulk-zatrzymaj-maszyne", akcja: "zatrzymaj-maszyne" },
+  dodatkowe: async (strona) => {
+    await strona.locator('[data-akcja="vms-start"][data-strefa="windows"]').click();
+    await oknoNaprawy(strona).locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+    const p = (await licznik()).ostatniePrzygotowanie;
+    wynik("maszyny: „Uruchom maszynę” w strefie otwiera okno naprawy z nazwą strefy", !!p && p.akcja === "uruchom-maszyne" && p.cel.strefa === "windows", JSON.stringify(p));
+    await strona.keyboard.press("Escape");
+    await pauza(200);
+    await menuWiersza(strona, "maszyny-" + SERWER, "windows:1", "vms-stop");
+    await oknoNaprawy(strona).locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+    const s = (await licznik()).ostatniePrzygotowanie;
+    wynik("maszyny: „Zatrzymaj maszynę” z menu „⋯” otwiera okno naprawy", !!s && s.akcja === "zatrzymaj-maszyne" && s.cel.gniazdo === 1, JSON.stringify(s));
+    await strona.keyboard.press("Escape");
+    await pauza(200);
+  },
+});
+
+const scenariuszAutomatyzacji = (przegladarka) => przebiegObszaru(przegladarka, {
+  nazwa: "automatyzacje", obszar: "automatyzacje", klucz: "automatyzacje", plik: "automatyzacje", pierwszy: "danaco-aio-kopia.timer", podsumowanie: "automatyzacje-podsumowanie",
+  chip: ["rodzaj.kopia", ["danaco-aio-kopia.timer"]], szukaj: ["synchronizacja", ["danaco-wtyczki-synchronizacja.timer"]], rozwin: ["danaco-aio-kopia.timer", '[data-fact="timer"]'],
+  zbiorcze: { ids: ["danaco-nexus-raport-marzy.timer", "danaco-kosz-czysc.timer"], nazwy: ["danaco-nexus-raport-marzy", "danaco-kosz-czysc"], przycisk: "bulk-uruchom-zadanie-teraz", akcja: "uruchom-zadanie-teraz" },
+  dodatkowe: async (strona) => {
+    const sync = await idWierszy(strona, "automatyzacje-synchronizacja-" + SERWER);
+    wynik("automatyzacje: synchronizacja konfiguracji w tabeli (po wierszu na serwer) z przyciskiem „Sprawdź GitHub”", sync.length === 2 && (await strona.locator('[data-akcja="sync-check"]').count()) === 1, sync.join(", "));
+  },
+});
+
+/* ---------- Aktualizacje, Dyski, Sieć, Połączenia ---------- */
+const scenariuszAktualizacji = (przegladarka) => przebiegObszaru(przegladarka, {
+  nazwa: "aktualizacje", obszar: "aktualizacje", klucz: "aktualizacje", plik: "aktualizacje", pierwszy: "librsvg2-2", podsumowanie: "aktualizacje-podsumowanie",
+  chip: ["rodzaj.Bezpieczenstwo", ["librsvg2-2", "libsoup-3.0-0", "linux-image-7.0.0-38-generic"]], szukaj: ["alsa", ["alsa-ucm-conf"]], rozwin: ["libsoup-3.0-0", '[data-fact="nowa"]'],
+  zbiorcze: { ids: ["alsa-ucm-conf", "python3-distupgrade"], przycisk: "bulk-wstrzymaj-pakiet", akcja: "wstrzymaj-pakiet" },
+  dodatkowe: async (strona) => {
+    await strona.locator('[data-klucz="aktualizacje|aktualizuj-bezpieczenstwa"]').click();
+    await oknoNaprawy(strona).locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+    const p = (await licznik()).ostatniePrzygotowanie;
+    wynik("aktualizacje: „Zainstaluj poprawki bezpieczeństwa” idzie przez okno naprawy", !!p && p.akcja === "aktualizuj-bezpieczenstwa", JSON.stringify(p));
+    await strona.keyboard.press("Escape");
+    await pauza(200);
+  },
+});
+
+const scenariuszDyskow = (przegladarka) => przebiegObszaru(przegladarka, {
+  nazwa: "dyski", obszar: "dyski", klucz: "dyski", plik: "dyski", pierwszy: "_boot_efi", podsumowanie: "dyski-podsumowanie", szukaj: ["boot", ["_boot_efi"]], rozwin: ["_boot_efi", '[data-fact="urzadzenie"]'],
+  dodatkowe: async (strona) => {
+    const raid = await idWierszy(strona, "dyski-macierze-" + SERWER);
+    const fiz = await idWierszy(strona, "dyski-fizyczne-" + SERWER);
+    wynik("dyski: macierze RAID i zdrowie dysków w tabelach (problemy najpierw)", raid.length === 4 && fiz.length === 2, raid.join(", ") + " / " + fiz.join(", "));
+    await strona.locator("#zarz-sciezka-pomiaru").fill("/");
+    await strona.locator('[data-klucz="dyski|zmierz"]').click();
+    await strona.locator('[data-table^="dyski-pomiar"]').waitFor({ timeout: 20000 });
+    const klucz = await strona.locator('[data-table^="dyski-pomiar"]').getAttribute("data-table");
+    const wiersze2 = await idWierszy(strona, klucz);
+    wynik("dyski: pomiar największych katalogów w tabeli z zaznaczaniem i „Zmierz głębiej”", wiersze2.length > 0 && (await tabela(strona, klucz).locator('[data-akcja="table-action"]').count()) === wiersze2.length, wiersze2.join(", "));
+    await wiersze(strona, klucz).first().locator('[data-akcja="table-select"]').check();
+    wynik("dyski: pomiar ma działanie zbiorcze „Usuń do kosza” jednym oknem", (await przyciskiZbiorcze(strona, klucz)).length === 1);
+  },
+});
+
+const scenariuszSieci = (przegladarka) => przebiegObszaru(przegladarka, {
+  nazwa: "sieć", obszar: "siec", klucz: "siec", plik: "siec", pierwszy: "enp6s0", podsumowanie: "siec-podsumowanie", chip: ["rola.vrack", ["enp7s0"]], szukaj: ["docker", ["docker0"]], rozwin: ["enp6s0", '[data-fact="adresy"]'],
+  dodatkowe: async (strona) => {
+    wynik("sieć: drugi serwer i urządzenia tunelu w tabelach", (await idWierszy(strona, "siec-sasiedzi-" + SERWER)).length === 1 && (await idWierszy(strona, "siec-tunel-" + SERWER)).length === 2);
+    await strona.locator('[data-klucz="siec|tunel|restart"]').click();
+    await oknoNaprawy(strona).locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+    // Akcje tunelu obsługuje serwer próbny łączności (osobny licznik przygotowań).
+    const p = ((await licznik()).connectivity || { przygotowania: [] }).przygotowania.slice(-1)[0];
+    wynik("sieć: „Uruchom tunel ponownie” idzie przez okno naprawy", !!p && p.akcja === "uruchom-ponownie-tunel", JSON.stringify(p));
+    await strona.keyboard.press("Escape");
+    await pauza(200);
+  },
+});
+
+const scenariuszPolaczen = (przegladarka) => przebiegObszaru(przegladarka, {
+  nazwa: "połączenia", obszar: "polaczenia", klucz: "polaczenia", plik: "polaczenia", podsumowanie: "polaczenia-podsumowanie", szukaj: ["caddy", ["caddy"]], rozwin: ["github", '[data-fact="cel"]'],
+  dodatkowe: async (strona) => {
+    wynik("połączenia: przyciski „Testuj ponownie” i „Napraw wszystkie” są w nagłówku sekcji", (await strona.locator('[data-section="polaczenia"] [data-klucz="polaczenia|testuj"]').count()) === 1 && (await strona.locator('[data-section="polaczenia"] [data-klucz="polaczenia|napraw-wszystkie"]').count()) === 1);
+  },
+});
+
+/* ---------- Sesje, Agenci, Danaco Too ---------- */
+const scenariuszSesji = (przegladarka) => przebiegObszaru(przegladarka, {
+  nazwa: "sesje", obszar: "sesje", klucz: "sesje", plik: "sesje", podsumowanie: "sesje-podsumowanie", rozwin: ["danaco-nexus_p:7100:8100", '[data-fact="stan"]'],
+  dodatkowe: async (strona) => {
+    wynik("sesje: link „Sesje obu serwerów” prowadzi do #/sesje", (await strona.locator('[data-section="sesje"] a[href="#/sesje"]').count()) === 1);
+  },
+});
+
+const scenariuszAgentow = (przegladarka) => przebiegObszaru(przegladarka, {
+  nazwa: "agenci", obszar: "agenci", klucz: "agenci", plik: "agenci", pierwszy: "6d66cf5f-fcac-4c65-9af2-1215149d8b26-2", podsumowanie: "agenci-podsumowanie",
+  chip: ["stan.Bez_procesu", ["6d66cf5f-fcac-4c65-9af2-1215149d8b26-2"]], szukaj: ["dokumentacji", ["aaaaaaaa-1111-4222-8333-444444444444-1"]], rozwin: ["6d66cf5f-fcac-4c65-9af2-1215149d8b26-2", '[data-fact="sesja"]'],
+  dodatkowe: async (strona) => {
+    wynik("agenci: widok tylko do odczytu — bez zaznaczania i pasków zbiorczych", (await strona.locator('[data-table="agenci-' + SERWER + '"] [data-akcja="table-select"]').count()) === 0);
+  },
+});
+
+const scenariuszDanacoToo = (przegladarka) => przebiegObszaru(przegladarka, {
+  nazwa: "danaco too", obszar: "danaco-too", klucz: "danaco-too-jednostki", serwer: "danaco-server", plik: "danaco-too", pierwszy: "danaco-too-worker_service", podsumowanie: "danaco-too-podsumowanie",
+  chip: ["stan.Blad", ["danaco-too-worker_service"]], szukaj: ["proxy", ["danaco-too-proxy_service"]], rozwin: ["danaco-too-worker_service", '[data-fact="restarty"]'],
+  zbiorcze: { ids: ["danaco-too-proxy_service", "danaco-too-worker_service"], nazwy: ["danaco-too-proxy.service", "danaco-too-worker.service"], przycisk: "bulk-restart-uslugi", akcja: "restart-uslugi" },
+  akcjaWiersza: ["danaco-too-proxy_service", "restart-uslugi"],
+});
+
 /* ---------- Pomocnicze rozpoznanie (DANACO_SCENARIUSZE=scenariuszRozpoznania): identyfikatory wierszy i zrzuty widoków ---------- */
 async function scenariuszRozpoznania(przegladarka) {
   await ustaw();
-  const trasy = (process.env.DANACO_TRASY || "procesy,procesy?karta=grupy,procesy?karta=szukaj,procesor,pamiec,pamiec/procesy,pamiec/swap").split(",");
+  const trasy = (process.env.DANACO_TRASY || "zadania,maszyny,automatyzacje,aktualizacje,dyski,siec,polaczenia,sesje,agenci,danaco-server/danaco-too").split(",");
   const { kontekst, strona } = await otworz(przegladarka, "#/", {});
   for (const t of trasy) {
-    await przejdz(strona, adres(t));
+    await przejdz(strona, t.startsWith("danaco-server/") ? adres(t.split("/")[1], "danaco-server") : adres(t));
     await pauza(1200);
     const tabele = await strona.locator("[data-table]").evaluateAll((el) => el.map((x) => x.getAttribute("data-table") + ": " + [...x.querySelectorAll("tbody tr[data-row]")].map((r) => r.getAttribute("data-row")).join(" | ")));
     console.log("TRASA " + t + " -> " + tabele.join(" ;; "));
@@ -316,7 +430,7 @@ async function scenariuszRozpoznania(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszUslug, scenariuszKontenerow, scenariuszProcesow, scenariuszGrupProcesow, scenariuszWyszukiwaniaProcesow, scenariuszProcesora, scenariuszPamieci, scenariuszNajwiekszychProcesow, scenariuszSwapu, scenariuszRozpoznania };
+    const wszystkie = { scenariuszUslug, scenariuszKontenerow, scenariuszProcesow, scenariuszGrupProcesow, scenariuszWyszukiwaniaProcesow, scenariuszProcesora, scenariuszPamieci, scenariuszNajwiekszychProcesow, scenariuszSwapu, scenariuszZadan, scenariuszMaszyn, scenariuszAutomatyzacji, scenariuszAktualizacji, scenariuszDyskow, scenariuszSieci, scenariuszPolaczen, scenariuszSesji, scenariuszAgentow, scenariuszDanacoToo, scenariuszRozpoznania };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
