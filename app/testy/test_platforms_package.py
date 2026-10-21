@@ -17,7 +17,7 @@ class TestPakietuPlatform(unittest.TestCase):
         cls.arkusz = skladanie_interfejsu.arkusz_pakietu(INDEX, "platforms")
 
     def test_widoki_sa_w_pakiecie_a_nie_w_stronie(self) -> None:
-        for fragment in ("function platformsView(", "function platformView(", "function companyServicesView(", "function platformDetailsView(", "function filterPlatforms("):
+        for fragment in ("function platformsView(", "function platformView(", "function companyServicesView(", "function platformDetailsView(", "function platformsContent("):
             with self.subTest(fragment=fragment):
                 self.assertNotIn(fragment, self.strona)
                 self.assertIn(fragment, self.pakiet)
@@ -39,8 +39,8 @@ class TestPakietuPlatform(unittest.TestCase):
                 self.assertIn(fragment, self.strona)
 
     def test_style_komponentu_ida_z_pakietem(self) -> None:
-        self.assertNotIn(".platforms-filters", self.strona)
-        self.assertIn(".platforms-filters", self.arkusz)
+        self.assertNotIn(".platforms-metrics", self.strona)
+        self.assertIn(".platforms-metrics", self.arkusz)
 
     def test_dopisek_do_programu_glownego_jest_maly(self) -> None:
         """W programie głównym zostają tylko trasy, opisy wprowadzające, przełącznik widoków i parametry adresu platform (wiersze z nazwami platform); reszta idzie z pakietem."""

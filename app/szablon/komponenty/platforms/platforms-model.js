@@ -23,10 +23,6 @@ export const RATING_COMPONENTS = [
   { id: "serwery", etykieta: "Serwery", opis: "Czy serwery platformy odpowiadają." },
 ];
 
-export const SORT_OPTIONS = [
-  { id: "stan", etykieta: "Stan" }, { id: "nazwa", etykieta: "Nazwa" }, { id: "alarmy", etykieta: "Alarmy" }, { id: "certyfikat", etykieta: "Certyfikat" },
-];
-
 export const PLATFORM_TABS = [
   { id: "przeglad", etykieta: "Przegląd" }, { id: "dostepnosc", etykieta: "Dostępność" }, { id: "skladniki", etykieta: "Usługi i kontenery" },
   { id: "bazy", etykieta: "Bazy danych" }, { id: "wydania", etykieta: "Wydania" }, { id: "alarmy", etykieta: "Alarmy" },
@@ -65,27 +61,12 @@ export function platformLinks(platforma) {
   };
 }
 
-/* Filtry listy z parametrów adresu (`stan`, `serwer`, `sortuj`, `q`); wartości spoza listy wracają do domyślnych. */
-export function platformFilter(parametry, serwery) {
-  const p = parametry || {};
-  const stan = p.stan === "wszystkie" || PLATFORM_STATES[p.stan] ? p.stan : "wszystkie";
-  const serwer = (serwery || []).includes(p.serwer) ? p.serwer : "wszystkie";
-  const sortuj = SORT_OPTIONS.some((s) => s.id === p.sortuj) ? p.sortuj : "stan";
-  return { stan: stan || "wszystkie", serwer, sortuj, tekst: typeof p.q === "string" ? p.q.trim().slice(0, 100) : "" };
+/* Tekst do szukania na liście platform (filter-list): nazwa, opis, serwery, powody i wydanie. */
+export function platformSearchText(p) {
+  return [p.id, p.nazwa, p.opis, ...(p.serwery || []), ...(p.powody || []).map((r) => r.tekst), p.wersja ? p.wersja.wydanie : ""].join(" ");
 }
 
-function platformSearchText(p) {
-  return [p.id, p.nazwa, p.opis, ...(p.serwery || []), ...(p.powody || []).map((r) => r.tekst), p.wersja ? p.wersja.wydanie : ""].join(" ").toLowerCase();
-}
-
-export function filterPlatforms(lista, filtr) {
-  const f = filtr || {};
-  const tekst = (f.tekst || "").trim().toLowerCase();
-  return (lista || []).filter((p) => (!f.stan || f.stan === "wszystkie" || p.stan === f.stan)
-    && (!f.serwer || f.serwer === "wszystkie" || (p.serwery || []).includes(f.serwer))
-    && (!tekst || platformSearchText(p).includes(tekst)));
-}
-
+/* Kolejność domyślna listy: najgorszy stan pierwszy (`stan`), albo nazwa, alarmy, najbliższy certyfikat; lista wejściowa bez zmian. */
 export function sortPlatforms(lista, sortuj) {
   const po = (a, b) => String(a.nazwa).localeCompare(String(b.nazwa), "pl");
   const alarmy = (p) => (p.alarmy ? p.alarmy.krytyczny * 1000 + p.alarmy.ostrzezenie : 0);
@@ -144,21 +125,13 @@ export function shortCommit(commit) {
   return typeof commit === "string" && commit ? commit.slice(0, 8) : null;
 }
 
-/* Filtry usług firmy: rodzaj, stan, tekst; sortowanie od najgorszego stanu. */
-export function serviceFilter(parametry) {
-  const p = parametry || {};
-  return {
-    rodzaj: SERVICE_KINDS.some((r) => r.id === p.rodzaj) ? p.rodzaj : "wszystkie",
-    stan: PLATFORM_STATES[p.stan] ? p.stan : "wszystkie",
-    tekst: typeof p.q === "string" ? p.q.trim().slice(0, 100) : "",
-  };
+/* Usługi firmy od najgorszego stanu (potem po nazwie); tekst do szukania na liście (filter-list). */
+export function sortServices(lista) {
+  return (lista || []).slice().sort((a, b) => platformState(a.stan).waga - platformState(b.stan).waga || String(a.nazwa).localeCompare(String(b.nazwa), "pl"));
 }
 
-export function filterServices(lista, filtr) {
-  const tekst = (filtr.tekst || "").toLowerCase();
-  const wynik = (lista || []).filter((u) => (filtr.rodzaj === "wszystkie" || u.rodzaj === filtr.rodzaj) && (filtr.stan === "wszystkie" || u.stan === filtr.stan)
-    && (!tekst || [u.nazwa, u.adres, u.opis, u.platforma_nazwa, u.protokol].join(" ").toLowerCase().includes(tekst)));
-  return wynik.sort((a, b) => platformState(a.stan).waga - platformState(b.stan).waga || String(a.nazwa).localeCompare(String(b.nazwa), "pl"));
+export function serviceSearchText(u) {
+  return [u.nazwa, u.adres, u.opis, u.platforma_nazwa, u.protokol].join(" ");
 }
 
 /* Adres szczegółów elementu w widokach serwera (usługa, kontener, alarm) — z rejestru tras. */

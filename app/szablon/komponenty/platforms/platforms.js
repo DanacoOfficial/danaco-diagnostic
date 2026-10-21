@@ -1,49 +1,31 @@
-import { h, ikona } from "../../wspolne/drzewo-dom.js";
-import { OPISY } from "../../wspolne/opisy.js";
-import { bajty, dataGodzina, ilosc, liczba, mnoga, procent, tablica, tekstLub } from "../../wspolne/formatowanie.js";
-import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
-import { zmienParametryAdresu } from "../../wspolne/trasy.js";
-import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
-import { blok } from "../blok/blok.js";
-import { kartaSkrotu } from "../page-header/page-header.js";
+import { bajty, dataGodzina, liczba, mnoga, procent, tablica, tekstLub } from "../../wspolne/formatowanie.js";
+import { czasZWiekiem } from "../../wspolne/elementy-config.js";
+import { STATE_LABELS } from "../../wspolne/labels.js";
+import { resourceFreshness } from "../../wspolne/resource-model.js";
+import { section } from "../section/section.js";
+import { resourceView } from "../resource-state/resource-state.js";
+import { factList } from "../fact-list/fact-list.js";
+import { dataTable } from "../data-table/data-table.js";
+import { filterList } from "../filter-list/filter-list.js";
+import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
-import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
-import { drugaLinia, linkWiersza, tabela } from "../tabela/tabela.js";
-import { listAddress, platformAddress, companyServicesAddress, platformFilter, serviceFilter, filterPlatforms, filterServices, stateCounts, countsSummary, SERVICE_KINDS, platformServers, SORT_OPTIONS, sortPlatforms, PLATFORM_STATES, platformState } from "./platforms-model.js";
-import { fetchPlatformResource, platformsConnected, platformsListPath, companyServicesPath, platformStore, schedulePlatformRead } from "./platforms-data.js";
-import { certificateBadge } from "./platforms-elements.js";
+import { h } from "../../wspolne/drzewo-dom.js";
+import { metricsFacts } from "../odwiedziny/odwiedziny-zasoby.js";
+import {
+  listAddress, platformAddress, companyServicesAddress, platformLinks, stateCounts, countsSummary, SERVICE_KINDS, sortPlatforms, sortServices, platformSearchText, serviceSearchText,
+  ratingComponents, PLATFORM_STATES, COMPONENT_BADGE_LEVELS, platformState,
+} from "./platforms-model.js";
+import { platformResource, platformsListPath, companyServicesPath } from "./platforms-data.js";
+import { certificateBadge, certificateText, RATING_LABELS } from "./platforms-elements.js";
 import { platformDetailsView } from "./platforms-details.js";
 
-/* ---------- Platformy (#/platformy) i Usługi firmy (#/uslugi-firmy): widoki w pakiecie na żądanie „platformy” ---------- */
-Object.assign(OPISY.kolumny, {
-  platformy: {
-    platforma: "Platforma firmy: odnośnik otwiera jej widok ze wszystkimi składnikami.",
-    stan: "Ocena z reguł: najgorszy stan składników platformy (adresy, certyfikaty, usługi, kontenery, bazy, alarmy).",
-    serwery: "Serwery, na których działają składniki platformy.",
-    strony: "Adresy platformy, które odpowiadają z zewnątrz, z liczby sprawdzanych (bez testowych).",
-    uslugi: "Usługi systemd platformy, które działają, z liczby usług, które powinny działać.",
-    kontenery: "Kontenery platformy, które działają, z liczby kontenerów, które powinny działać.",
-    bazy: "Bazy danych platformy w dobrym stanie, z liczby baz.",
-    certyfikat: "Najbliższe wygaśnięcie certyfikatu TLS spośród adresów platformy.",
-    wersja: "Wydanie produkcji platformy według rejestru wydań projektu i czas jego zbudowania.",
-    alarmy: "Trwające alarmy krytyczne i ostrzegawcze dotyczące platformy.",
-  },
-  companyServices: {
-    usluga: "Usługa publiczna firmy z adresem, pod którym jest dostępna.",
-    rodzaj: "Rodzaj usługi: MCP, API, poczta, worker, aplikacja, chmura albo narzędzie.",
-    platforma: "Platforma, do której należy usługa.",
-    stan: "Ocena z wyniku sprawdzania z zewnątrz, certyfikatu i usług, na których usługa działa.",
-    h24: "Dostępność w ostatnich 24 godzinach (najgorsza z adresów usługi).",
-    d7: "Dostępność w ostatnich 7 dniach (najgorsza z adresów usługi).",
-    d30: "Dostępność w ostatnich 30 dniach (najgorsza z adresów usługi).",
-    certyfikat: "Najbliższe wygaśnięcie certyfikatu TLS adresów usługi.",
-    odpowiedz: "Najdłuższy czas odpowiedzi spośród adresów usługi w ostatnim sprawdzeniu.",
-    sprawdza: "Serwery, które sprawdzają usługę z zewnątrz.",
-  },
-});
-
+/* ---------- Platformy (#/platformy) i Usługi firmy (#/uslugi-firmy): widoki w pakiecie na żądanie „platforms” ----------
+   Metryki u góry to `fact-list`, lista to `filter-list` (szukanie, stan i serwer w adresie: `?q=`, `?f=`) z `data-table` (wiersz rozwijany `?row=`, sortowanie `?sort=`),
+   a szczegóły platformy otwierają się w `detail-panel` (`?panel=`) albo na stronie platformy. Odczyty to `Resource` z odświeżaniem (`platforms-data.js`). */
 const SERVICE_KIND_LABELS = Object.fromEntries(SERVICE_KINDS.map((r) => [r.id, r.etykieta]));
+
+const LIST_STEP = 20;
 
 function alarmCountsText(a) {
   const czesci = [];
@@ -52,67 +34,93 @@ function alarmCountsText(a) {
   return czesci.length ? czesci.join(", ") : null;
 }
 
-function filterBar(o) {
-  const zmien = (zmiana) => { zmienParametryAdresu(zmiana); odswiezWidok(); };
-  const lista = (klucz, etykieta, opcje, wartosc, pole) => h("label", { klasa: ["platforms-field", wartosc !== "wszystkie" && pole !== "sortuj" && "platforms-field-active"], klucz: o.klucz + "|l|" + klucz },
-    h("span", { klasa: "platforms-label" }, etykieta),
-    h("select", { klasa: "platforms-select", klucz: o.klucz + "|s|" + klucz, etykieta, onchange: (e) => zmien({ [pole]: e.target.value === o.domyslne[pole] ? null : e.target.value }) },
-      opcje.map((op) => h("option", { value: op.wartosc, selected: op.wartosc === wartosc ? true : null, klucz: o.klucz + "|o|" + klucz + "|" + op.wartosc }, op.tekst + (Number.isFinite(op.liczba) ? " (" + op.liczba + ")" : "")))));
-  const aktywne = o.aktywne;
-  return h("div", { klasa: "platforms-filters", klucz: o.klucz + "|filtry", rola: "search", etykieta: o.etykieta },
-    h("div", { klasa: "pole-szukaj-opakowanie platforms-search", klucz: o.klucz + "|szukaj" }, ikona("lupa"),
-      h("input", { type: "search", klasa: "pole-szukaj", klucz: o.klucz + "|szukaj-pole", placeholder: o.szukaj, etykieta: o.szukaj, wartosc: o.tekst, autocomplete: "off", oninput: (e) => zmien({ q: e.target.value || null }) })),
-    o.listy.map((l) => lista(l.klucz, l.etykieta, l.opcje, l.wartosc, l.pole)),
-    aktywne ? h("button", { type: "button", klasa: "platforms-clear", klucz: o.klucz + "|wyczysc", onclick: () => zmien(o.czysc) }, "Wyczyść") : null);
+function dash(x) {
+  return x === null || x === undefined || x === "" ? "—" : x;
+}
+
+function ratioValue(counts, ok, total) {
+  return counts && counts[total] ? counts[ok] / counts[total] : null;
 }
 
 /* ---------- Lista platform ---------- */
 function platformRow(p) {
-  const stan = platformState(p.stan);
-  const liczby = countsSummary(p);
-  const powod = tablica(p.powody)[0];
+  const state = platformState(p.stan);
+  return { id: p.id, p, name: p.nazwa, state, counts: countsSummary(p), servers: tablica(p.serwery).join(", "), certificateDays: p.certyfikat && Number.isFinite(p.certyfikat.min_dni) ? p.certyfikat.min_dni : null, alarmWeight: p.alarmy ? p.alarmy.krytyczny * 1000 + p.alarmy.ostrzezenie : 0 };
+}
+
+function platformColumns() {
+  return [
+    { id: "name", label: "Platforma", priority: 1, main: true, sortable: true, value: (r) => r.name,
+      render: (r) => h("span", { klasa: "platforms-name-main" }, r.name) },
+    { id: "state", label: "Stan", priority: 1, sortable: true, value: (r) => r.state.waga,
+      render: (r) => h("span", { klasa: "platforms-state" }, plakietka(r.state.poziom, r.state.tekst, r.state.opis), tablica(r.p.powody)[0] ? h("span", { klasa: "platforms-sub" }, r.p.powody[0].tekst) : null) },
+    { id: "servers", label: "Serwery", priority: 3, sortable: true, value: (r) => r.servers, render: (r) => dash(r.servers) },
+    { id: "pages", label: "Adresy", priority: 2, numeric: true, sortable: true, value: (r) => ratioValue(r.p.strony, "ok", "razem"), render: (r) => dash(r.counts.strony) },
+    { id: "units", label: "Usługi", priority: 2, numeric: true, sortable: true, value: (r) => ratioValue(r.p.uslugi, "dziala", "razem"), render: (r) => dash(r.counts.uslugi) },
+    { id: "containers", label: "Kontenery", priority: 4, numeric: true, sortable: true, value: (r) => ratioValue(r.p.kontenery, "dziala", "razem"), render: (r) => dash(r.counts.kontenery) },
+    { id: "databases", label: "Bazy", priority: 3, numeric: true, sortable: true, value: (r) => ratioValue(r.p.bazy, "ok", "razem"),
+      render: (r) => (r.p.bazy.razem ? h("span", { klasa: "platforms-name" }, r.counts.bazy, r.p.bazy.rozmiar_b !== null ? h("span", { klasa: "platforms-sub" }, bajty(r.p.bazy.rozmiar_b) + (r.p.bazy.rozmiar_niepelny ? "+" : "")) : null) : "—") },
+    { id: "certificate", label: "Certyfikat", priority: 2, numeric: true, sortable: true, value: (r) => r.certificateDays, render: (r) => dash(r.p.certyfikat ? certificateBadge(r.p.certyfikat) : null) },
+    { id: "version", label: "Wersja", priority: 4, sortable: true, value: (r) => (r.p.wersja ? r.p.wersja.wydanie : null),
+      render: (r) => (r.p.wersja && r.p.wersja.wydanie ? h("span", { klasa: "platforms-name" }, r.p.wersja.wydanie, r.p.wersja.zbudowano ? h("span", { klasa: "platforms-sub" }, dataGodzina(r.p.wersja.zbudowano)) : null) : "—") },
+    { id: "alarms", label: "Alarmy", priority: 2, sortable: true, value: (r) => r.alarmWeight, render: (r) => dash(alarmCountsText(r.p.alarmy || {})) },
+  ];
+}
+
+function ratingItems(p) {
+  return ratingComponents(p).map((s) => ({ id: s.id, label: s.etykieta, value: s.tekst || RATING_LABELS[s.poziom] || RATING_LABELS.unknown, tooltip: s.opis, state: { level: COMPONENT_BADGE_LEVELS[s.poziom] || "neutralna", text: RATING_LABELS[s.poziom] || RATING_LABELS.unknown } }));
+}
+
+function platformActions(row) {
+  const links = platformLinks(row.p);
   return {
-    klucz: p.id, klasa: p.stan === "critical" ? "tabela-blad" : (p.stan === "warning" ? "tabela-problem" : null),
-    komorki: {
-      platforma: { tresc: [linkWiersza(p.nazwa, platformAddress(p.id)), drugaLinia(p.opis)] },
-      stan: { tresc: [plakietka(stan.poziom, stan.tekst, stan.opis), powod ? drugaLinia(powod.tekst) : null] },
-      serwery: tablica(p.serwery).join(", ") || null, strony: liczby.strony, uslugi: liczby.uslugi, kontenery: liczby.kontenery,
-      bazy: p.bazy.razem ? { tresc: [liczby.bazy, p.bazy.rozmiar_b !== null ? drugaLinia(bajty(p.bazy.rozmiar_b) + (p.bazy.rozmiar_niepelny ? "+" : "")) : null] } : null,
-      certyfikat: p.certyfikat ? { tresc: certificateBadge(p.certyfikat) } : null,
-      wersja: p.wersja && p.wersja.wydanie ? { tresc: [p.wersja.wydanie, p.wersja.zbudowano ? drugaLinia(dataGodzina(p.wersja.zbudowano)) : null] } : null,
-      alarmy: alarmCountsText(p.alarmy || {}),
-    },
+    main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) },
+    more: [{ id: "open-page", label: "Otwórz jako stronę", href: platformAddress(row.id) }, links.project ? { id: "project", label: "Projekt", href: links.project } : null,
+      links.browser ? { id: "browser", label: "Przeglądarka", href: links.browser } : null, links.visits ? { id: "visits", label: "Odwiedziny platformy", href: links.visits } : null].filter(Boolean),
   };
 }
 
-function platformsTable(platformy) {
-  return tabela({
-    id: "platforms-table", rejestr: "platformy", etykieta: "Platformy firmy",
-    kolumny: [
-      { id: "platforma", naglowek: "Platforma", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "serwery", naglowek: "Serwery", priorytet: 2 },
-      { id: "strony", naglowek: "Adresy", liczba: true, priorytet: 2 }, { id: "uslugi", naglowek: "Usługi", liczba: true, priorytet: 2 }, { id: "kontenery", naglowek: "Kontenery", liczba: true, priorytet: 3 },
-      { id: "bazy", naglowek: "Bazy", liczba: true, priorytet: 3 }, { id: "certyfikat", naglowek: "Certyfikat", liczba: true, priorytet: 2 }, { id: "wersja", naglowek: "Wersja", priorytet: 3 },
-      { id: "alarmy", naglowek: "Alarmy", priorytet: 2 },
-    ],
-    wiersze: platformy.map(platformRow), pusty: "Żadna platforma nie pasuje do filtrów.",
+function platformPanelFacts(p) {
+  const state = platformState(p.stan);
+  const counts = countsSummary(p);
+  return [
+    { id: "state", label: "Stan", value: tablica(p.powody)[0] ? p.powody[0].tekst : state.opis, state: { level: state.poziom, text: state.tekst } },
+    { id: "description", label: "Opis", value: p.opis },
+    { id: "servers", label: "Serwery", value: tablica(p.serwery).join(", ") || null },
+    { id: "version", label: "Wersja produkcji", value: p.wersja ? p.wersja.wydanie : null, hint: p.wersja && p.wersja.zbudowano ? "Zbudowano " + czasZWiekiem(p.wersja.zbudowano) : null },
+    { id: "pages", label: "Adresy", value: counts.strony }, { id: "units", label: "Usługi", value: counts.uslugi }, { id: "containers", label: "Kontenery", value: counts.kontenery },
+    { id: "databases", label: "Bazy", value: counts.bazy, hint: p.bazy.razem && p.bazy.rozmiar_b !== null ? bajty(p.bazy.rozmiar_b) + (p.bazy.rozmiar_niepelny ? "+" : "") : null },
+    { id: "certificate", label: "Certyfikat", value: p.certyfikat ? certificateText(p.certyfikat.min_dni) : null, hint: p.certyfikat ? p.certyfikat.host : null },
+    { id: "alarms", label: "Alarmy", value: alarmCountsText(p.alarmy || {}) || "brak" },
+  ];
+}
+
+function platformPanel(rows) {
+  return detailPanel({
+    key: "platformy", items: rows, getId: (r) => r.id,
+    render: (r) => {
+      const links = platformLinks(r.p);
+      return {
+        title: r.name, kicker: "Platforma", pageHref: platformAddress(r.id), facts: platformPanelFacts(r.p),
+        related: [links.project ? { label: "Projekt", href: links.project } : null, links.browser ? { label: "Przeglądarka", href: links.browser } : null, links.visits ? { label: "Odwiedziny platformy", href: links.visits } : null].filter(Boolean),
+      };
+    },
   });
 }
 
-function unassignedBlock(nieprzypisane) {
+function unassignedSection(nieprzypisane) {
   const hosty = tablica(nieprzypisane.hosty);
   const uslugi = tablica(nieprzypisane.uslugi);
   const kontenery = tablica(nieprzypisane.kontenery);
   if (!hosty.length && !uslugi.length && !kontenery.length) return null;
-  const lista = (klucz, tytul, elementy) => (elementy.length ? h("div", { klasa: "platforms-unassigned-group", klucz: "np|" + klucz },
-    h("h3", { klasa: "k-etykieta" }, tytul + " (" + elementy.length + ")"), h("ul", { klasa: "platforms-unassigned-list" }, elementy.map((x, i) => h("li", { klucz: "np|" + klucz + "|" + i }, x)))) : null);
-  return blok({ klucz: "platforms-unassigned", tytul: "Bez platformy", klasaTytulu: "k-tytul-karty",
-    podtytul: "Składniki, których wykrycie nie przypisało do żadnej platformy. Przypisanie dopisuje się w ustawieniach (platforms.assignments w settings.json)." },
-  lista("hosty", "Adresy", hosty.map((x) => x.host + " (" + tekstLub(x.serwer, "—") + ")")),
-  lista("uslugi", "Usługi", uslugi.map((x) => x.jednostka + " (" + x.serwer + ")")),
-  lista("kontenery", "Kontenery", kontenery.map((x) => x.nazwa + " (" + x.serwer + ")")));
+  const items = [].concat(hosty.map((x) => ({ id: "adres-" + x.host, label: "Adres", value: x.host + " (" + tekstLub(x.serwer, "—") + ")", mono: true })),
+    uslugi.map((x) => ({ id: "usluga-" + x.serwer + "-" + x.jednostka, label: "Usługa", value: x.jednostka + " (" + x.serwer + ")", mono: true })),
+    kontenery.map((x) => ({ id: "kontener-" + x.serwer + "-" + x.nazwa, label: "Kontener", value: x.nazwa + " (" + x.serwer + ")", mono: true })));
+  return section({ key: "platformy-bez", title: "Bez platformy", subtitle: "Składniki, których wykrycie nie przypisało do żadnej platformy. Przypisanie dopisuje się w ustawieniach (platforms.assignments w settings.json).", collapsible: true, collapsed: true },
+    factList({ key: "platformy-bez", label: "Składniki bez platformy", items }));
 }
 
-function platformsLead(d, wszystkie) {
+function platformsLead(wszystkie) {
   const l = stateCounts(wszystkie);
   if (!wszystkie.length) return "Brak platform w danych serwerów.";
   if (l.critical) return "Nie działa: " + wszystkie.filter((p) => p.stan === "critical").map((p) => p.nazwa).join(", ") + ".";
@@ -121,63 +129,51 @@ function platformsLead(d, wszystkie) {
   return "Wszystkie platformy firmy działają bez zastrzeżeń.";
 }
 
-export function platformsView(t) {
-  const wpis = platformStore.lista;
-  const naglowek = {
-    tytul: "Platformy", kicker: "Witryny i ruch", h1: "Platformy", lead: "Platformy firmy jako całość: dostępność z zewnątrz, usługi, kontenery, bazy, certyfikaty, wersje i alarmy.",
-    refresh: () => fetchPlatformResource(wpis, platformsListPath(), true), freshness: { at: wpis.pobrano || null, source: "manual", connected: platformsConnected() },
-    akcjePasma: [linkStrzalka("Usługi firmy", companyServicesAddress()), linkStrzalka("Strony i usługi", "#/strony")],
-  };
-  if (!platformsConnected()) return Object.assign(naglowek, { tresc: [komunikat("info", "Platformy są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
-  schedulePlatformRead(wpis, platformsListPath());
-  if (!wpis.dane) return Object.assign(naglowek, { tresc: [wpis.blad ? bladPobierania(wpis.blad, () => fetchPlatformResource(wpis, platformsListPath(), true), "platforms|blad") : ladowanie("Wczytuję platformy…", "platforms|ladowanie")] });
-  const d = wpis.dane;
+function stateMetric(label, count, level, opis) {
+  return { etykieta: label, wartosc: String(count), opis, stan: count ? { level, text: STATE_LABELS[level] } : null };
+}
+
+function platformsContent(d) {
   const wszystkie = tablica(d.platformy);
-  const serwery = platformServers(wszystkie);
-  const f = platformFilter({ stan: (t.parametry || {}).stan, serwer: (t.parametry || {}).serwer, sortuj: (t.parametry || {}).sortuj, q: (t.parametry || {}).q }, serwery);
   const liczby = stateCounts(wszystkie);
-  const pokazane = sortPlatforms(filterPlatforms(wszystkie, f), f.sortuj);
-  const aktywne = f.stan !== "wszystkie" || f.serwer !== "wszystkie" || f.tekst !== "" || f.sortuj !== "stan";
+  const rows = sortPlatforms(wszystkie, "stan").map(platformRow);
   const nieosiagalne = tablica(d.serwery).filter((s) => !s.osiagalny && !s.wylaczony);
-  return Object.assign(naglowek, {
-    lead: platformsLead(d, wszystkie),
-    skrot: kartaSkrotu([["Platform", String(wszystkie.length)], ["Serwery", serwery.join(", ") || null], ["Odczyt", d.wygenerowano ? czasZWiekiem(d.wygenerowano) : null]]),
-    statystyki: [
-      { etykieta: "Platform", wartosc: String(liczby.wszystkie) }, { etykieta: "Nie działa", wartosc: String(liczby.critical), opis: PLATFORM_STATES.critical.opis },
-      { etykieta: "Wymaga uwagi", wartosc: String(liczby.warning), opis: PLATFORM_STATES.warning.opis }, { etykieta: "Brak danych", wartosc: String(liczby.unknown), opis: PLATFORM_STATES.unknown.opis },
-    ],
-    tresc: [
-      wpis.blad ? komunikat("uwaga", wpis.blad + " Pokazuję dane sprzed chwili.") : null,
-      nieosiagalne.length ? komunikat("info", "Serwer " + nieosiagalne.map((s) => s.serwer).join(", ") + " nie odpowiada, więc dane jego platform są niepełne.") : null,
-      ...tablica(d.ostrzezenia).map((o, i) => komunikat("uwaga", o)),
-      filterBar({
-        klucz: "platformy", etykieta: "Filtry platform", szukaj: "Szukaj platformy", tekst: f.tekst, aktywne, domyslne: { stan: "wszystkie", serwer: "wszystkie", sortuj: "stan" },
-        czysc: { stan: null, serwer: null, sortuj: null, q: null },
-        listy: [
-          { klucz: "stan", pole: "stan", etykieta: "Stan", wartosc: f.stan, opcje: [{ wartosc: "wszystkie", tekst: "Wszystkie", liczba: liczby.wszystkie }].concat(Object.entries(PLATFORM_STATES).map(([id, s]) => ({ wartosc: id, tekst: s.tekst, liczba: liczby[id] }))) },
-          { klucz: "serwer", pole: "serwer", etykieta: "Serwer", wartosc: f.serwer, opcje: [{ wartosc: "wszystkie", tekst: "Wszystkie" }].concat(serwery.map((s) => ({ wartosc: s, tekst: s, liczba: wszystkie.filter((p) => tablica(p.serwery).includes(s)).length }))) },
-          { klucz: "sortuj", pole: "sortuj", etykieta: "Sortuj", wartosc: f.sortuj, opcje: SORT_OPTIONS.map((s) => ({ wartosc: s.id, tekst: s.etykieta })) },
-        ],
-      }),
-      h("p", { klasa: "platforms-counter", klucz: "platforms|licznik", rola: "status" }, "Pokazano " + pokazane.length + " z " + wszystkie.length + "."),
-      pokazane.length ? platformsTable(pokazane) : pustyKomunikat("Żadna platforma nie pasuje do filtrów.", "info"),
-      unassignedBlock(d.nieprzypisane || {}),
-    ],
-  });
+  const stany = Object.entries(PLATFORM_STATES).filter(([id]) => liczby[id] > 0).map(([id, s]) => ({ value: id, label: s.tekst }));
+  const list = rows.length
+    ? filterList({
+      key: "platformy", items: rows, step: LIST_STEP, label: "Filtry platform", text: (r) => platformSearchText(r.p), emptyText: "Żadna platforma nie pasuje do filtrów.",
+      dimensions: [{ id: "stan", label: "Stan", value: (r) => r.p.stan, options: stany }],
+      render: (visible) => dataTable({ key: "platformy", label: "Platformy firmy", rows: visible, columns: platformColumns(), rowLabel: (r) => r.name, actions: platformActions, emptyText: "Żadna platforma nie pasuje do filtrów.",
+        expand: { what: "oceny składników", height: 160, load: (r) => Promise.resolve(r), render: (r) => factList({ key: "platforma-ocena-" + r.id, label: "Ocena składników: " + r.name, items: [{ id: "description", label: "Opis", value: r.p.opis }].concat(ratingItems(r.p)) }) } }),
+    })
+    : pustyKomunikat("Brak platform w danych serwerów.", "info");
+  return [
+    nieosiagalne.length ? komunikat("info", "Serwer " + nieosiagalne.map((s) => s.serwer).join(", ") + " nie odpowiada, więc dane jego platform są niepełne.") : null,
+    ...tablica(d.ostrzezenia).map((o) => komunikat("uwaga", o)),
+    metricsFacts("platformy", "Platformy w skrócie", [
+      { etykieta: "Platform", wartosc: String(liczby.wszystkie) }, stateMetric("Nie działa", liczby.critical, "krytyczne", PLATFORM_STATES.critical.opis),
+      stateMetric("Wymaga uwagi", liczby.warning, "uwaga", PLATFORM_STATES.warning.opis), { etykieta: "Brak danych", wartosc: String(liczby.unknown), opis: PLATFORM_STATES.unknown.opis },
+      d.wygenerowano ? { etykieta: "Odczyt", wartosc: czasZWiekiem(d.wygenerowano) } : null,
+    ], "platforms-metrics"),
+    section({ key: "platformy-lista", title: "Platformy firmy", subtitle: "Najgorszy stan na początku. „Szczegóły” otwierają panel obok listy, strzałka rozwija ocenę składników." }, detailLayout(list, rows.length ? platformPanel(rows) : null)),
+    unassignedSection(d.nieprzypisane || {}),
+  ];
+}
+
+export function platformsView() {
+  const resource = platformResource("lista", platformsListPath());
+  const wszystkie = resource.data ? tablica(resource.data.platformy) : [];
+  return {
+    tytul: "Platformy", kicker: "Witryny i ruch", h1: "Platformy", lead: resource.data ? platformsLead(wszystkie) : "Platformy firmy jako całość: dostępność z zewnątrz, usługi, kontenery, bazy, certyfikaty, wersje i alarmy.",
+    refresh: () => resource.reload(), freshness: resourceFreshness(resource),
+    actions: { more: [{ id: "company-services", label: "Usługi firmy", href: companyServicesAddress() }, { id: "sites", label: "Strony i usługi", href: "#/strony" }] },
+    tresc: [resourceView(resource, { key: "platformy", what: "platform", emptyWhat: "platform", height: 240, render: platformsContent })],
+  };
 }
 
 /* ---------- Usługi firmy ---------- */
 function serviceAvailabilityText(x) {
   return Number.isFinite(x) ? procent(x, x === 100 ? 0 : 2) : null;
-}
-
-function serviceDetails(u) {
-  return h("details", { klasa: "platforms-service-details", klucz: "usluga|" + u.id + "|szczegoly" },
-    h("summary", null, ilosc(u.cele.length, "adres", "adresy", "adresów") + (u.uslugi.length ? ", " + ilosc(u.uslugi.length, "usługa serwera", "usługi serwera", "usług serwera") : "")),
-    h("ul", { klasa: "platforms-target-list" }, u.cele.map((c) => h("li", { klucz: "usluga|" + u.id + "|cel|" + c.id },
-      h("a", { href: "#/strony/" + encodeURIComponent(c.id) }, c.nazwa), " — ", targetStateText(c)))),
-    u.uslugi.length ? h("ul", { klasa: "platforms-target-list" }, u.uslugi.map((x) => h("li", { klucz: "usluga|" + u.id + "|jednostka|" + x.serwer + "|" + x.jednostka },
-      x.jednostka + " (" + x.serwer + ") — " + (x.stan === "dziala" ? "działa" : tekstLub(x.stan, "brak danych"))))) : null);
 }
 
 function targetStateText(c) {
@@ -186,69 +182,76 @@ function targetStateText(c) {
 }
 
 function serviceRow(u) {
-  const stan = platformState(u.stan);
-  const powod = tablica(u.powody)[0];
-  return {
-    klucz: u.id, klasa: u.stan === "critical" ? "tabela-blad" : (u.stan === "warning" ? "tabela-problem" : null),
-    komorki: {
-      usluga: { tresc: [h("span", { klasa: "tabela-nazwa-wiersza" }, u.nazwa), drugaLinia(u.adres + " · " + u.protokol, true), serviceDetails(u)] },
-      rodzaj: SERVICE_KIND_LABELS[u.rodzaj] || u.rodzaj,
-      platforma: u.platforma ? { tresc: linkWiersza(u.platforma_nazwa, platformAddress(u.platforma)) } : null,
-      stan: { tresc: [plakietka(stan.poziom, stan.tekst, stan.opis), powod ? drugaLinia(powod.tekst) : null] },
-      h24: serviceAvailabilityText(u.dostepnosc.h24), d7: serviceAvailabilityText(u.dostepnosc.d7), d30: serviceAvailabilityText(u.dostepnosc.d30),
-      certyfikat: u.certyfikat ? { tresc: certificateBadge(u.certyfikat) } : null,
-      odpowiedz: Number.isFinite(u.odpowiedz_ms) ? liczba(u.odpowiedz_ms, 0) + " ms" : null,
-      sprawdza: tablica(u.cele).map((c) => c.sprawdzajacy).filter((x, i, a) => x && a.indexOf(x) === i).join(", ") || null,
-    },
-  };
+  const dostepnosc = u.dostepnosc || {};
+  return { id: u.id, u, name: u.nazwa, state: platformState(u.stan), kind: SERVICE_KIND_LABELS[u.rodzaj] || u.rodzaj, h24: dostepnosc.h24, d7: dostepnosc.d7, d30: dostepnosc.d30,
+    certificateDays: u.certyfikat && Number.isFinite(u.certyfikat.min_dni) ? u.certyfikat.min_dni : null, checkers: tablica(u.cele).map((c) => c.sprawdzajacy).filter((x, i, a) => x && a.indexOf(x) === i).join(", ") };
 }
 
-export function companyServicesView(t) {
-  const wpis = platformStore.uslugi;
-  const naglowek = {
-    tytul: "Usługi firmy", kicker: "Witryny i ruch", h1: "Usługi firmy", lead: "Usługi publiczne firmy (MCP, API, poczta, worker Cloudflare) z dostępnością i certyfikatem.",
-    refresh: () => fetchPlatformResource(wpis, companyServicesPath(), true), freshness: { at: wpis.pobrano || null, source: "manual", connected: platformsConnected() },
-    akcjePasma: [linkStrzalka("Platformy", listAddress()), linkStrzalka("Strony i usługi", "#/strony")],
-  };
-  if (!platformsConnected()) return Object.assign(naglowek, { tresc: [komunikat("info", "Usługi firmy są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
-  schedulePlatformRead(wpis, companyServicesPath());
-  if (!wpis.dane) return Object.assign(naglowek, { tresc: [wpis.blad ? bladPobierania(wpis.blad, () => fetchPlatformResource(wpis, companyServicesPath(), true), "company-services|blad") : ladowanie("Wczytuję usługi firmy…", "company-services|ladowanie")] });
-  const wszystkie = tablica(wpis.dane.uslugi);
-  const parametry = t.parametry || {};
-  const f = serviceFilter({ rodzaj: parametry.rodzaj, stan: parametry.stan, q: parametry.q });
-  const pokazane = filterServices(wszystkie, f);
+function serviceColumns() {
+  return [
+    { id: "name", label: "Usługa", priority: 1, main: true, sortable: true, value: (r) => r.name,
+      render: (r) => h("span", { klasa: "platforms-name" }, h("span", { klasa: "platforms-name-main" }, r.name), h("span", { klasa: "platforms-sub mono" }, r.u.adres + " · " + r.u.protokol)) },
+    { id: "kind", label: "Rodzaj", priority: 2, sortable: true, value: (r) => r.kind },
+    { id: "platform", label: "Platforma", priority: 2, sortable: true, value: (r) => r.u.platforma_nazwa, render: (r) => dash(r.u.platforma_nazwa) },
+    { id: "state", label: "Stan", priority: 1, sortable: true, value: (r) => r.state.waga,
+      render: (r) => h("span", { klasa: "platforms-state" }, plakietka(r.state.poziom, r.state.tekst, r.state.opis), tablica(r.u.powody)[0] ? h("span", { klasa: "platforms-sub" }, r.u.powody[0].tekst) : null) },
+    { id: "h24", label: "24 godz.", priority: 3, numeric: true, sortable: true, value: (r) => r.h24, render: (r) => dash(serviceAvailabilityText(r.h24)) },
+    { id: "d7", label: "7 dni", priority: 3, numeric: true, sortable: true, value: (r) => r.d7, render: (r) => dash(serviceAvailabilityText(r.d7)) },
+    { id: "d30", label: "30 dni", priority: 4, numeric: true, sortable: true, value: (r) => r.d30, render: (r) => dash(serviceAvailabilityText(r.d30)) },
+    { id: "certificate", label: "Certyfikat", priority: 2, numeric: true, sortable: true, value: (r) => r.certificateDays, render: (r) => dash(r.u.certyfikat ? certificateBadge(r.u.certyfikat) : null) },
+    { id: "response", label: "Odpowiedź", priority: 3, numeric: true, sortable: true, value: (r) => (Number.isFinite(r.u.odpowiedz_ms) ? r.u.odpowiedz_ms : null), render: (r) => dash(Number.isFinite(r.u.odpowiedz_ms) ? liczba(r.u.odpowiedz_ms, 0) + " ms" : null) },
+    { id: "checkers", label: "Sprawdza", priority: 4, sortable: true, value: (r) => r.checkers, render: (r) => dash(r.checkers) },
+  ];
+}
+
+function serviceDetailItems(r) {
+  const u = r.u;
+  return [
+    ...tablica(u.cele).map((c) => ({ id: "cel-" + c.id, label: "Adres " + c.nazwa, value: targetStateText(c), href: "#/strony/" + encodeURIComponent(c.id), linkLabel: "Monitoring" })),
+    ...tablica(u.uslugi).map((x) => ({ id: "jednostka-" + x.serwer + "-" + x.jednostka, label: "Usługa serwera", value: x.jednostka + " (" + x.serwer + ") — " + (x.stan === "dziala" ? "działa" : tekstLub(x.stan, "brak danych")), mono: true })),
+    u.platforma ? { id: "platforma", label: "Platforma", value: u.platforma_nazwa, href: platformAddress(u.platforma), linkLabel: "Platforma" } : null,
+    u.opis ? { id: "opis", label: "Opis", value: u.opis } : null,
+  ].filter(Boolean);
+}
+
+function servicesContent(d) {
+  const wszystkie = tablica(d.uslugi);
   const liczby = stateCounts(wszystkie);
+  const rows = sortServices(wszystkie).map(serviceRow);
   const rodzaje = SERVICE_KINDS.filter((r) => wszystkie.some((u) => u.rodzaj === r.id));
-  const aktywne = f.rodzaj !== "wszystkie" || f.stan !== "wszystkie" || f.tekst !== "";
-  return Object.assign(naglowek, {
-    lead: !wszystkie.length ? "Brak usług publicznych w katalogu." : (liczby.critical ? "Nie działa: " + wszystkie.filter((u) => u.stan === "critical").map((u) => u.nazwa).join(", ") + "."
-      : (liczby.warning ? "Wymaga uwagi: " + wszystkie.filter((u) => u.stan === "warning").map((u) => u.nazwa).join(", ") + "." : "Wszystkie usługi firmy działają bez zastrzeżeń.")),
-    skrot: kartaSkrotu([["Usług", String(wszystkie.length)], ["Odczyt", wpis.dane.wygenerowano ? czasZWiekiem(wpis.dane.wygenerowano) : null]]),
-    statystyki: [
-      { etykieta: "Usług", wartosc: String(liczby.wszystkie) }, { etykieta: "Nie działa", wartosc: String(liczby.critical) }, { etykieta: "Wymaga uwagi", wartosc: String(liczby.warning) },
-      { etykieta: "Brak danych", wartosc: String(liczby.unknown) },
-    ],
-    tresc: [
-      wpis.blad ? komunikat("uwaga", wpis.blad + " Pokazuję dane sprzed chwili.") : null,
-      filterBar({
-        klucz: "uslugi-firmy", etykieta: "Filtry usług firmy", szukaj: "Szukaj usługi", tekst: f.tekst, aktywne, domyslne: { stan: "wszystkie", rodzaj: "wszystkie" }, czysc: { stan: null, rodzaj: null, q: null },
-        listy: [
-          { klucz: "rodzaj", pole: "rodzaj", etykieta: "Rodzaj", wartosc: f.rodzaj, opcje: [{ wartosc: "wszystkie", tekst: "Wszystkie", liczba: wszystkie.length }].concat(rodzaje.map((r) => ({ wartosc: r.id, tekst: r.etykieta, liczba: wszystkie.filter((u) => u.rodzaj === r.id).length }))) },
-          { klucz: "stan", pole: "stan", etykieta: "Stan", wartosc: f.stan, opcje: [{ wartosc: "wszystkie", tekst: "Wszystkie", liczba: liczby.wszystkie }].concat(Object.entries(PLATFORM_STATES).map(([id, s]) => ({ wartosc: id, tekst: s.tekst, liczba: liczby[id] }))) },
-        ],
-      }),
-      h("p", { klasa: "platforms-counter", klucz: "company-services|licznik", rola: "status" }, "Pokazano " + pokazane.length + " z " + wszystkie.length + "."),
-      pokazane.length ? tabela({
-        id: "company-services-table", rejestr: "companyServices", etykieta: "Usługi firmy",
-        kolumny: [
-          { id: "usluga", naglowek: "Usługa", glowna: true }, { id: "rodzaj", naglowek: "Rodzaj", priorytet: 2 }, { id: "platforma", naglowek: "Platforma", priorytet: 2 }, { id: "stan", naglowek: "Stan" },
-          { id: "h24", naglowek: "24 godz.", liczba: true, priorytet: 3 }, { id: "d7", naglowek: "7 dni", liczba: true, priorytet: 3 }, { id: "d30", naglowek: "30 dni", liczba: true, priorytet: 4 },
-          { id: "certyfikat", naglowek: "Certyfikat", liczba: true, priorytet: 2 }, { id: "odpowiedz", naglowek: "Odpowiedź", liczba: true, priorytet: 3 }, { id: "sprawdza", naglowek: "Sprawdza", priorytet: 4 },
-        ],
-        wiersze: pokazane.map(serviceRow), pusty: "Żadna usługa nie pasuje do filtrów.",
-      }) : pustyKomunikat("Żadna usługa nie pasuje do filtrów.", "info"),
-    ],
-  });
+  const stany = Object.entries(PLATFORM_STATES).filter(([id]) => liczby[id] > 0).map(([id, s]) => ({ value: id, label: s.tekst }));
+  const list = rows.length
+    ? filterList({
+      key: "uslugi-firmy", items: rows, step: LIST_STEP, label: "Filtry usług firmy", text: (r) => serviceSearchText(r.u), emptyText: "Żadna usługa nie pasuje do filtrów.",
+      dimensions: [{ id: "rodzaj", label: "Rodzaj", value: (r) => r.u.rodzaj, options: rodzaje.map((r) => ({ value: r.id, label: r.etykieta })) }, { id: "stan", label: "Stan", value: (r) => r.u.stan, options: stany }],
+      render: (visible) => dataTable({ key: "uslugi-firmy", label: "Usługi firmy", rows: visible, columns: serviceColumns(), rowLabel: (r) => r.name, emptyText: "Żadna usługa nie pasuje do filtrów.",
+        expand: { what: "adresów usługi", height: 120, load: (r) => Promise.resolve(r), render: (r) => factList({ key: "usluga-" + r.id, label: "Szczegóły: " + r.name, items: serviceDetailItems(r) }) } }),
+    })
+    : pustyKomunikat("Brak usług publicznych w katalogu.", "info");
+  return [
+    metricsFacts("uslugi-firmy", "Usługi firmy w skrócie", [
+      { etykieta: "Usług", wartosc: String(liczby.wszystkie) }, stateMetric("Nie działa", liczby.critical, "krytyczne"), stateMetric("Wymaga uwagi", liczby.warning, "uwaga"),
+      { etykieta: "Brak danych", wartosc: String(liczby.unknown) }, d.wygenerowano ? { etykieta: "Odczyt", wartosc: czasZWiekiem(d.wygenerowano) } : null,
+    ], "platforms-metrics"),
+    section({ key: "uslugi-firmy-lista", title: "Usługi publiczne", subtitle: "Najgorszy stan na początku; strzałka rozwija adresy usługi i usługi serwera." }, list),
+  ];
+}
+
+export function companyServicesView() {
+  const resource = platformResource("uslugi", companyServicesPath());
+  const wszystkie = resource.data ? tablica(resource.data.uslugi) : [];
+  const liczby = stateCounts(wszystkie);
+  let lead = "Usługi publiczne firmy (MCP, API, poczta, worker Cloudflare) z dostępnością i certyfikatem.";
+  if (resource.data) {
+    if (!wszystkie.length) lead = "Brak usług publicznych w katalogu.";
+    else if (liczby.critical) lead = "Nie działa: " + wszystkie.filter((u) => u.stan === "critical").map((u) => u.nazwa).join(", ") + ".";
+    else lead = liczby.warning ? "Wymaga uwagi: " + wszystkie.filter((u) => u.stan === "warning").map((u) => u.nazwa).join(", ") + "." : "Wszystkie usługi firmy działają bez zastrzeżeń.";
+  }
+  return {
+    tytul: "Usługi firmy", kicker: "Witryny i ruch", h1: "Usługi firmy", lead, refresh: () => resource.reload(), freshness: resourceFreshness(resource),
+    actions: { more: [{ id: "platforms", label: "Platformy", href: listAddress() }, { id: "sites", label: "Strony i usługi", href: "#/strony" }] },
+    tresc: [resourceView(resource, { key: "uslugi-firmy", what: "usług firmy", emptyWhat: "usług", height: 240, render: servicesContent })],
+  };
 }
 
 /* Szczegóły jednej platformy (#/platformy/:id) są w osobnym pliku; ta funkcja jest wejściem dla rejestru tras. */

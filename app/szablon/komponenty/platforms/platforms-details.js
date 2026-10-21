@@ -1,52 +1,23 @@
 import { h } from "../../wspolne/drzewo-dom.js";
-import { OPISY } from "../../wspolne/opisy.js";
 import { bajty, dataGodzina, ilosc, liczba, mnoga, procent, tablica, tekstLub } from "../../wspolne/formatowanie.js";
-import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
-import { blok } from "../blok/blok.js";
-import { kartaSkrotu } from "../page-header/page-header.js";
+import { czasZWiekiem } from "../../wspolne/elementy-config.js";
+import { resourceFreshness } from "../../wspolne/resource-model.js";
+import { section } from "../section/section.js";
+import { resourceView } from "../resource-state/resource-state.js";
+import { factList } from "../fact-list/fact-list.js";
+import { dataTable } from "../data-table/data-table.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
-import { drugaLinia, linkWiersza, tabela } from "../tabela/tabela.js";
+import { metricsFacts } from "../odwiedziny/odwiedziny-zasoby.js";
 import {
   serverItemAddress, listAddress, platformAddress, companyServicesAddress, platformLinks, PLATFORM_TABS, DATABASE_KINDS, ratingComponents, shortCommit, platformState,
 } from "./platforms-model.js";
-import { fetchPlatformResource, platformsConnected, platformDetailPath, platformDetailEntry, schedulePlatformRead } from "./platforms-data.js";
-import {
-  factsList, ratingBadge, UNIT_STATE_LABELS, CONTAINER_STATE_LABELS, certificateText,
-} from "./platforms-elements.js";
+import { platformResource, platformDetailPath } from "./platforms-data.js";
+import { UNIT_STATE_LABELS, CONTAINER_STATE_LABELS, certificateText, ratingBadge } from "./platforms-elements.js";
 
-/* ---------- Platforma (#/platformy/:id): jeden widok łączący dane Diagnostic o platformie, karty w adresie (?karta=) ---------- */
-Object.assign(OPISY.kolumny, {
-  platformRating: {
-    skladnik: "Składnik oceny platformy.", stan: "Ocena składnika; stan platformy to najgorsza z ocen.", szczegoly: "Co składnik zgłasza: nazwy elementów, które nie działają, albo opis braku danych.",
-  },
-  platformAddresses: {
-    adres: "Adres platformy sprawdzany z zewnątrz (moduł Strony); odnośnik otwiera szczegóły sprawdzania.", stan: "Ocena adresu z wyniku sprawdzania.", kod: "Kod odpowiedzi serwera.",
-    odpowiedz: "Czas odpowiedzi w ostatnim sprawdzeniu.", certyfikat: "Dni do wygaśnięcia certyfikatu TLS adresu i ocena (ostrzeżenie albo stan krytyczny).",
-    dns: "Czy adres w publicznym DNS wskazuje ten serwer.", h24: "Dostępność w ostatnich 24 godzinach.", d7: "Dostępność w ostatnich 7 dniach.", d30: "Dostępność w ostatnich 30 dniach.",
-    sprawdza: "Serwer, który sprawdził adres, i droga sprawdzania.",
-  },
-  platformCertificates: { host: "Nazwa, dla której wystawiono certyfikat.", dni: "Ile dni zostało do wygaśnięcia.", do: "Data wygaśnięcia certyfikatu.", ocena: "Ocena: ostrzeżenie albo stan krytyczny według progów w ustawieniach." },
-  platformUnits: {
-    jednostka: "Usługa systemd; odnośnik otwiera jej szczegóły na serwerze.", serwer: "Serwer, na którym działa usługa.", stan: "Ocena usługi i jej stan w systemd.", od: "Od kiedy usługa ma obecny stan.",
-    restarty: "Liczba automatycznych restartów od uruchomienia.", pamiec: "Pamięć zajmowana przez usługę.", waznosc: "Ważność usługi: system, projekt albo narzędzie.",
-  },
-  platformContainers: {
-    kontener: "Kontener Docker; odnośnik otwiera jego szczegóły na serwerze.", serwer: "Serwer, na którym działa kontener.", stan: "Ocena kontenera, jego stan i zdrowie.", obraz: "Obraz, z którego powstał kontener.",
-    od: "Od kiedy kontener ma obecny stan.", pamiec: "Pamięć zajmowana przez kontener.",
-  },
-  platformDatabases: {
-    baza: "Baza danych platformy i usługa albo kontener, z którego pochodzi jej stan.", rodzaj: "Rodzaj bazy.", serwer: "Serwer bazy.", stan: "Ocena z stanu usługi, kontenera albo celu sprawdzania bazy zewnętrznej.",
-    rozmiar: "Zajęte miejsce katalogu danych (odczyt metadanych plików, bez logowania do bazy); plus oznacza pomiar niepełny.", zmierzono: "Kiedy zmierzono rozmiar.", zrodlo: "Skąd pochodzi stan bazy.",
-  },
-  platformReleases: {
-    projekt: "Projekt, a w nim program wydania (np. strona albo usługi).", serwer: "Serwer, na którym leży projekt.", wydanie: "Wydanie na produkcji (cel dowiązania current).", commit: "Początek skrótu commita wydania.",
-    zbudowano: "Kiedy zbudowano wydanie.", poprzednie: "Liczba wydań zachowanych w katalogu wydań projektu.",
-  },
-  platformAlarms: { poziom: "Poziom alarmu.", alarm: "Treść alarmu; odnośnik otwiera jego szczegóły na serwerze.", serwer: "Serwer, który zgłosił alarm.", od: "Od kiedy alarm trwa." },
-});
-
+/* ---------- Platforma (#/platformy/:id): jeden widok łączący dane Diagnostic o platformie, karty w adresie (?karta=) ----------
+   Metryki u góry to `fact-list`, każda karta składa się z sekcji z `data-table` (sortowanie po nagłówku, „Szczegóły” prowadzą do elementu na serwerze); odczyt to `Resource`. */
 const MESSAGE_LEVELS = { critical: "krytyczne", warning: "uwaga", unknown: "info" };
 const IMPORTANCE_LABELS = { system: "System", projekt: "Projekt", narzedzie: "Narzędzie" };
 const DATABASE_SOURCES = { jednostka: "Usługa", kontener: "Kontener", zewnetrzna: "Zewnętrzna" };
@@ -56,210 +27,187 @@ function availabilityText(x) {
   return Number.isFinite(x) ? procent(x, x === 100 ? 0 : 2) : null;
 }
 
-function ratingRow(s) {
-  return { klucz: s.id, komorki: { skladnik: { tresc: [s.etykieta, drugaLinia(s.opis)] }, stan: { tresc: ratingBadge(s.poziom) }, szczegoly: s.tekst || null } };
+function blank(x) {
+  return x === null || x === undefined || x === "" ? "—" : x;
 }
 
-function ratingBlock(p) {
-  return blok({ klucz: "platform-rating", tytul: "Ocena stanu", klasaTytulu: "k-tytul-karty", podtytul: "Stan platformy to najgorszy stan jej składników." },
-    tabela({
-      id: "platform-rating-table", rejestr: "platformRating", etykieta: "Ocena składników platformy", zaznaczanie: false,
-      kolumny: [{ id: "skladnik", naglowek: "Składnik", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "szczegoly", naglowek: "Szczegóły", priorytet: 2, szeroka: true }],
-      wiersze: ratingComponents(p).map(ratingRow), pusty: "Brak składników.",
+function twoLines(main, sub, mono) {
+  return h("span", { klasa: "platforms-name" }, h("span", { klasa: "platforms-name-main" }, main), sub ? h("span", { klasa: ["platforms-sub", mono && "mono"] }, sub) : null);
+}
+
+function detailsAction(address, label) {
+  return { main: { label: label || "Szczegóły", icon: "strzalka", href: address } };
+}
+
+/* ---------- Przegląd ---------- */
+function ratingSection(p) {
+  const rows = ratingComponents(p).map((s) => ({ id: s.id, s }));
+  return section({ key: "platforma-ocena", title: "Ocena stanu", subtitle: "Stan platformy to najgorszy stan jej składników." },
+    dataTable({
+      key: "platforma-ocena", label: "Ocena składników platformy", rows, rowLabel: (r) => r.s.etykieta, emptyText: "Brak składników.",
+      columns: [
+        { id: "component", label: "Składnik", priority: 1, main: true, value: (r) => r.s.etykieta, render: (r) => twoLines(r.s.etykieta, r.s.opis) },
+        { id: "rating", label: "Stan", priority: 1, value: (r) => r.s.poziom, render: (r) => ratingBadge(r.s.poziom) },
+        { id: "details", label: "Szczegóły", priority: 2, value: (r) => r.s.tekst },
+      ],
     }));
 }
 
-function versionBlock(d, p) {
+function versionSection(d, p) {
   const wydania = tablica(d.wydania);
-  const fakty = p.wersja ? factsList("platform|wersja", [
-    ["Wersja produkcji", p.wersja.wydanie, "Wydanie na produkcji według rejestru wydań projektu."], ["Commit", shortCommit(p.wersja.commit)],
-    ["Ostatnie wydanie", czasZWiekiem(p.wersja.zbudowano), "Kiedy zbudowano najnowsze z wydań platformy."], ["Programy wydań", p.wersja.liczba_programow > 1 ? String(p.wersja.liczba_programow) : null, "Platforma ma kilka programów wydawanych osobno."],
-  ]) : null;
-  return blok({ klucz: "platform-version", tytul: "Wersja produkcji", klasaTytulu: "k-tytul-karty", podtytul: wydania.length ? ilosc(wydania.length, "wydanie w rejestrze", "wydania w rejestrze", "wydań w rejestrze") : null },
-    fakty || pustyKomunikat("Rejestr wydań tej platformy nie jest dostępny: serwer nie podaje wydań (inny układ projektu albo starsza wersja programu).", "info"));
+  const items = p.wersja ? [
+    { id: "release", label: "Wersja produkcji", value: p.wersja.wydanie, tooltip: "Wydanie na produkcji według rejestru wydań projektu." }, { id: "commit", label: "Commit", value: shortCommit(p.wersja.commit), mono: true },
+    { id: "built", label: "Ostatnie wydanie", value: p.wersja.zbudowano ? czasZWiekiem(p.wersja.zbudowano) : null, tooltip: "Kiedy zbudowano najnowsze z wydań platformy." },
+    { id: "programs", label: "Programy wydań", value: p.wersja.liczba_programow > 1 ? String(p.wersja.liczba_programow) : null, tooltip: "Platforma ma kilka programów wydawanych osobno." },
+  ] : null;
+  return section({ key: "platforma-wersja", title: "Wersja produkcji", subtitle: wydania.length ? ilosc(wydania.length, "wydanie w rejestrze", "wydania w rejestrze", "wydań w rejestrze") : null },
+    items ? factList({ key: "platforma-wersja", label: "Wersja produkcji", items }) : pustyKomunikat("Rejestr wydań tej platformy nie jest dostępny: serwer nie podaje wydań (inny układ projektu albo starsza wersja programu).", "info"));
 }
 
-function relatedBlock(p, links) {
+function relatedSection(links) {
   const linki = [
     links.project ? ["Projekt", links.project, "project"] : null, links.browser ? ["Przeglądarka", links.browser, "browser"] : null,
     links.visits ? ["Odwiedziny platformy", links.visits, "visits"] : null, ["Strony i usługi", "#/strony", "sites"], ["Usługi firmy", companyServicesAddress(), "company-services"],
   ].filter(Boolean);
-  return blok({ klucz: "platform-related", tytul: "Powiązane widoki", klasaTytulu: "k-tytul-karty" },
-    h("ul", { klasa: "platforms-links", klucz: "platform|linki" }, linki.map((l) => h("li", { klucz: "platform|link|" + l[2] }, linkStrzalka(l[0], l[1])))));
+  return section({ key: "platforma-powiazane", title: "Powiązane widoki" }, h("ul", { klasa: "platforms-links", klucz: "platform|linki" }, linki.map((l) => h("li", { klucz: "platform|link|" + l[2] }, linkStrzalka(l[0], l[1])))));
 }
 
 function overviewContent(d, p, links) {
   const powody = tablica(p.powody);
   return [
-    powody.length ? h("div", { klasa: "komunikaty", klucz: "platform|powody" }, powody.map((r, i) => komunikat(MESSAGE_LEVELS[r.poziom] || "info", r.tekst))) : pustyKomunikat("Wszystkie składniki platformy działają.", "ok"),
-    ratingBlock(p),
-    h("div", { klasa: "platforms-layout", klucz: "platform|uklad" }, versionBlock(d, p), relatedBlock(p, links)),
+    powody.length ? h("div", { klasa: "komunikaty", klucz: "platform|powody" }, powody.map((r) => komunikat(MESSAGE_LEVELS[r.poziom] || "info", r.tekst))) : pustyKomunikat("Wszystkie składniki platformy działają.", "ok"),
+    ratingSection(p), versionSection(d, p), relatedSection(links),
   ];
 }
 
 /* ---------- Dostępność i certyfikaty ---------- */
 function addressRow(s) {
   const stan = s.ocena === "ok" ? ["ok", "Działa"] : (s.ocena === "warning" ? ["uwaga", "Wymaga uwagi"] : (s.ocena === "critical" ? ["krytyczne", "Nie działa"] : ["neutralna", "Brak wyniku"]));
-  const certyfikat = s.certyfikat_dni === null ? null : (s.certyfikat_ocena === "ok" ? certificateText(s.certyfikat_dni) : plakietka(s.certyfikat_ocena === "critical" ? "krytyczne" : "uwaga", certificateText(s.certyfikat_dni), "Certyfikat wygasa wkrótce."));
-  return {
-    klucz: s.id, klasa: s.ocena === "critical" ? "tabela-blad" : (s.ocena === "warning" ? "tabela-problem" : null),
-    komorki: {
-      adres: { tresc: [linkWiersza(s.nazwa, "#/strony/" + encodeURIComponent(s.id)), drugaLinia(tekstLub(s.serwer, "—") + (s.testowy ? " · testowy" : ""))] },
-      stan: { tresc: [plakietka(stan[0], stan[1]), s.nieaktualny ? drugaLinia("nieaktualne") : null, tablica(s.powody)[0] ? drugaLinia(s.powody[0]) : null] },
-      kod: Number.isFinite(s.kod) ? String(s.kod) : null, odpowiedz: Number.isFinite(s.czas_ms) ? liczba(s.czas_ms, 0) + " ms" : null, certyfikat: certyfikat === null ? null : { tresc: certyfikat },
-      dns: s.dns_zgodny === null || s.dns_zgodny === undefined ? null : (s.dns_zgodny ? "zgodny" : "niezgodny"),
-      h24: availabilityText(s.dostepnosc.h24), d7: availabilityText(s.dostepnosc.d7), d30: availabilityText(s.dostepnosc.d30),
-      sprawdza: s.sprawdzajacy ? s.sprawdzajacy + (s.droga === "zewnatrz" ? " (z zewnątrz)" : " (lokalnie)") : null,
-    },
-  };
+  const d = s.dostepnosc || {};
+  return { id: s.id, s, level: stan[0], text: stan[1], h24: d.h24, d7: d.d7, d30: d.d30 };
 }
 
 function availabilityContent(d) {
-  const strony = tablica(d.strony);
-  const certyfikaty = tablica(d.certyfikaty);
+  const strony = tablica(d.strony).map(addressRow);
+  const certyfikaty = tablica(d.certyfikaty).map((c) => ({ id: c.host + "|" + c.do, c }));
   return [
-    blok({ klucz: "platform-addresses", tytul: "Adresy i dostępność", klasaTytulu: "k-tytul-karty", podtytul: ilosc(strony.length, "adres", "adresy", "adresów") + " sprawdzane z zewnątrz; testowe na końcu listy.",
-      link: { tekst: "Strony i usługi", adres: "#/strony" } },
-    strony.length ? tabela({
-      id: "platform-addresses-table", rejestr: "platformAddresses", etykieta: "Adresy platformy",
-      kolumny: [
-        { id: "adres", naglowek: "Adres", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "kod", naglowek: "Kod", liczba: true, priorytet: 3 }, { id: "odpowiedz", naglowek: "Odpowiedź", liczba: true, priorytet: 2 },
-        { id: "certyfikat", naglowek: "Certyfikat", liczba: true, priorytet: 2 }, { id: "dns", naglowek: "DNS", priorytet: 4 }, { id: "h24", naglowek: "24 godz.", liczba: true, priorytet: 3 },
-        { id: "d7", naglowek: "7 dni", liczba: true, priorytet: 3 }, { id: "d30", naglowek: "30 dni", liczba: true, priorytet: 4 }, { id: "sprawdza", naglowek: "Sprawdza", priorytet: 4 },
-      ],
-      wiersze: strony.map(addressRow), pusty: "Brak adresów.",
-    }) : pustyKomunikat("Ta platforma nie ma adresów sprawdzanych z zewnątrz.", "info")),
-    blok({ klucz: "platform-certificates", tytul: "Certyfikaty TLS", klasaTytulu: "k-tytul-karty", podtytul: "Najbliższe wygaśnięcia; ostrzeżenie i stan krytyczny według progów w ustawieniach." },
-      certyfikaty.length ? tabela({
-        id: "platform-certificates-table", rejestr: "platformCertificates", etykieta: "Certyfikaty platformy", zaznaczanie: false,
-        kolumny: [{ id: "host", naglowek: "Nazwa", glowna: true }, { id: "dni", naglowek: "Dni do końca", liczba: true }, { id: "do", naglowek: "Ważny do", priorytet: 2 }, { id: "ocena", naglowek: "Ocena", priorytet: 2 }],
-        wiersze: certyfikaty.map((c) => ({
-          klucz: c.host + "|" + c.do, klasa: c.ocena === "critical" ? "tabela-blad" : (c.ocena === "warning" ? "tabela-problem" : null),
-          komorki: { host: c.host, dni: certificateText(c.dni), do: c.do ? dataGodzina(c.do) : null, ocena: { tresc: ratingBadge(c.ocena === "ok" ? "ok" : c.ocena, c.ocena === "ok" ? "W normie" : null) } },
-        })), pusty: "Brak certyfikatów.",
+    section({ key: "platforma-adresy", title: "Adresy i dostępność", subtitle: ilosc(strony.length, "adres", "adresy", "adresów") + " sprawdzane z zewnątrz; testowe na końcu listy." },
+      strony.length ? dataTable({
+        key: "platforma-adresy", label: "Adresy platformy", rows: strony, rowLabel: (r) => r.s.nazwa, emptyText: "Brak adresów.", actions: (r) => detailsAction("#/strony/" + encodeURIComponent(r.id), "Monitoring"),
+        columns: [
+          { id: "address", label: "Adres", priority: 1, main: true, sortable: true, value: (r) => r.s.nazwa, render: (r) => twoLines(r.s.nazwa, tekstLub(r.s.serwer, "—") + (r.s.testowy ? " · testowy" : "")) },
+          { id: "state", label: "Stan", priority: 1, value: (r) => r.level, render: (r) => h("span", { klasa: "platforms-state" }, plakietka(r.level, r.text), r.s.nieaktualny ? h("span", { klasa: "platforms-sub" }, "nieaktualne") : null, tablica(r.s.powody)[0] ? h("span", { klasa: "platforms-sub" }, r.s.powody[0]) : null) },
+          { id: "code", label: "Kod", priority: 3, numeric: true, value: (r) => (Number.isFinite(r.s.kod) ? r.s.kod : null), render: (r) => blank(Number.isFinite(r.s.kod) ? String(r.s.kod) : null) },
+          { id: "response", label: "Odpowiedź", priority: 2, numeric: true, sortable: true, value: (r) => (Number.isFinite(r.s.czas_ms) ? r.s.czas_ms : null), render: (r) => blank(Number.isFinite(r.s.czas_ms) ? liczba(r.s.czas_ms, 0) + " ms" : null) },
+          { id: "certificate", label: "Certyfikat", priority: 2, numeric: true, sortable: true, value: (r) => (Number.isFinite(r.s.certyfikat_dni) ? r.s.certyfikat_dni : null),
+            render: (r) => (r.s.certyfikat_dni === null || r.s.certyfikat_dni === undefined ? "—" : (r.s.certyfikat_ocena === "ok" ? certificateText(r.s.certyfikat_dni) : plakietka(r.s.certyfikat_ocena === "critical" ? "krytyczne" : "uwaga", certificateText(r.s.certyfikat_dni), "Certyfikat wygasa wkrótce."))) },
+          { id: "dns", label: "DNS", priority: 4, value: (r) => r.s.dns_zgodny, render: (r) => (r.s.dns_zgodny === null || r.s.dns_zgodny === undefined ? "—" : (r.s.dns_zgodny ? "zgodny" : "niezgodny")) },
+          { id: "h24", label: "24 godz.", priority: 3, numeric: true, sortable: true, value: (r) => r.h24, render: (r) => blank(availabilityText(r.h24)) },
+          { id: "d7", label: "7 dni", priority: 3, numeric: true, sortable: true, value: (r) => r.d7, render: (r) => blank(availabilityText(r.d7)) },
+          { id: "d30", label: "30 dni", priority: 4, numeric: true, sortable: true, value: (r) => r.d30, render: (r) => blank(availabilityText(r.d30)) },
+          { id: "checks", label: "Sprawdza", priority: 4, value: (r) => r.s.sprawdzajacy, render: (r) => blank(r.s.sprawdzajacy ? r.s.sprawdzajacy + (r.s.droga === "zewnatrz" ? " (z zewnątrz)" : " (lokalnie)") : null) },
+        ],
+      }) : pustyKomunikat("Ta platforma nie ma adresów sprawdzanych z zewnątrz.", "info")),
+    section({ key: "platforma-certyfikaty", title: "Certyfikaty TLS", subtitle: "Najbliższe wygaśnięcia; ostrzeżenie i stan krytyczny według progów w ustawieniach." },
+      certyfikaty.length ? dataTable({
+        key: "platforma-certyfikaty", label: "Certyfikaty platformy", rows: certyfikaty, rowLabel: (r) => r.c.host, emptyText: "Brak certyfikatów.",
+        columns: [
+          { id: "cert-host", label: "Nazwa", priority: 1, main: true, sortable: true, value: (r) => r.c.host },
+          { id: "cert-days", label: "Dni do końca", priority: 1, numeric: true, sortable: true, value: (r) => r.c.dni, render: (r) => blank(certificateText(r.c.dni)) },
+          { id: "cert-until", label: "Ważny do", priority: 2, value: (r) => r.c.do, render: (r) => blank(r.c.do ? dataGodzina(r.c.do) : null) },
+          { id: "cert-rating", label: "Ocena", priority: 2, value: (r) => r.c.ocena, render: (r) => ratingBadge(r.c.ocena === "ok" ? "ok" : r.c.ocena, r.c.ocena === "ok" ? "W normie" : null) },
+        ],
       }) : pustyKomunikat("Brak odczytanych certyfikatów.", "info")),
   ];
 }
 
 /* ---------- Usługi i kontenery ---------- */
-function unitRow(u) {
-  return {
-    klucz: u.serwer + "|" + u.jednostka, klasa: u.ocena === "critical" ? "tabela-blad" : (u.ocena === "warning" ? "tabela-problem" : null),
-    komorki: {
-      jednostka: { tresc: [linkWiersza(u.jednostka, serverItemAddress(u.serwer, "uslugi", u.jednostka)), drugaLinia(u.opis)] }, serwer: u.serwer,
-      stan: { tresc: [ratingBadge(u.ocena, u.ocena === "neutral" && u.stan === "zatrzymana" ? "Zatrzymana celowo" : (UNIT_STATE_LABELS[u.stan] || tekstLub(u.stan, "Brak danych")),
-        u.ocena === "neutral" ? "Usługa jest zatrzymana celowo (nie powinna działać), więc nie wpływa na ocenę platformy." : null), u.uwaga ? drugaLinia(u.uwaga) : null] },
-      od: u.od ? dataGodzina(u.od) : null, restarty: Number.isFinite(u.restarty) ? String(u.restarty) : null, pamiec: Number.isFinite(u.pamiec_b) ? bajty(u.pamiec_b) : null,
-      waznosc: IMPORTANCE_LABELS[u.waznosc] || null,
-    },
-  };
-}
-
-function containerRow(k) {
-  const stan = (CONTAINER_STATE_LABELS[k.stan] || tekstLub(k.stan, "Brak danych")) + (k.zdrowie === "chory" ? ", chory" : "");
-  return {
-    klucz: k.serwer + "|" + k.nazwa, klasa: k.ocena === "critical" ? "tabela-blad" : (k.ocena === "warning" ? "tabela-problem" : null),
-    komorki: {
-      kontener: { tresc: linkWiersza(k.nazwa, serverItemAddress(k.serwer, "kontenery", k.nazwa)) }, serwer: k.serwer, stan: { tresc: ratingBadge(k.ocena, stan) },
-      obraz: k.obraz ? { tresc: drugaLinia(k.obraz, true) } : null, od: k.od ? dataGodzina(k.od) : null, pamiec: Number.isFinite(k.pamiec_b) ? bajty(k.pamiec_b) : null,
-    },
-  };
-}
-
 function componentsContent(d, p) {
-  const uslugi = tablica(d.uslugi);
-  const kontenery = tablica(d.kontenery);
+  const uslugi = tablica(d.uslugi).map((u) => ({ id: u.serwer + "|" + u.jednostka, u }));
+  const kontenery = tablica(d.kontenery).map((k) => ({ id: k.serwer + "|" + k.nazwa, k }));
   return [
-    blok({ klucz: "platform-units", tytul: "Usługi systemd", klasaTytulu: "k-tytul-karty", podtytul: ilosc(uslugi.length, "usługa", "usługi", "usług") + " na " + ilosc(tablica(p.serwery).length, "serwerze", "serwerach", "serwerach") + "; zatrzymane celowo są obojętne dla oceny." },
-    uslugi.length ? tabela({
-      id: "platform-units-table", rejestr: "platformUnits", etykieta: "Usługi platformy",
-      kolumny: [
-        { id: "jednostka", naglowek: "Usługa", glowna: true }, { id: "serwer", naglowek: "Serwer", priorytet: 2 }, { id: "stan", naglowek: "Stan" }, { id: "od", naglowek: "Od", priorytet: 3 },
-        { id: "restarty", naglowek: "Restarty", liczba: true, priorytet: 4 }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 3 }, { id: "waznosc", naglowek: "Ważność", priorytet: 4 },
-      ],
-      wiersze: uslugi.map(unitRow), pusty: "Brak usług.",
-    }) : pustyKomunikat("Nie wykryto usług systemd tej platformy.", "info")),
-    blok({ klucz: "platform-containers", tytul: "Kontenery", klasaTytulu: "k-tytul-karty", podtytul: ilosc(kontenery.length, "kontener", "kontenery", "kontenerów") },
-    kontenery.length ? tabela({
-      id: "platform-containers-table", rejestr: "platformContainers", etykieta: "Kontenery platformy",
-      kolumny: [
-        { id: "kontener", naglowek: "Kontener", glowna: true }, { id: "serwer", naglowek: "Serwer", priorytet: 2 }, { id: "stan", naglowek: "Stan" }, { id: "obraz", naglowek: "Obraz", priorytet: 3 },
-        { id: "od", naglowek: "Od", priorytet: 3 }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 3 },
-      ],
-      wiersze: kontenery.map(containerRow), pusty: "Brak kontenerów.",
-    }) : pustyKomunikat("Ta platforma nie ma kontenerów.", "info")),
+    section({ key: "platforma-uslugi", title: "Usługi systemd", subtitle: ilosc(uslugi.length, "usługa", "usługi", "usług") + " na " + ilosc(tablica(p.serwery).length, "serwerze", "serwerach", "serwerach") + "; zatrzymane celowo są obojętne dla oceny." },
+      uslugi.length ? dataTable({
+        key: "platforma-uslugi", label: "Usługi platformy", rows: uslugi, rowLabel: (r) => r.u.jednostka, emptyText: "Brak usług.", actions: (r) => detailsAction(serverItemAddress(r.u.serwer, "uslugi", r.u.jednostka)),
+        columns: [
+          { id: "unit", label: "Usługa", priority: 1, main: true, sortable: true, value: (r) => r.u.jednostka, render: (r) => twoLines(r.u.jednostka, r.u.opis) },
+          { id: "unit-server", label: "Serwer", priority: 2, sortable: true, value: (r) => r.u.serwer },
+          { id: "unit-state", label: "Stan", priority: 1, sortable: true, value: (r) => r.u.ocena,
+            render: (r) => h("span", { klasa: "platforms-state" }, ratingBadge(r.u.ocena, r.u.ocena === "neutral" && r.u.stan === "zatrzymana" ? "Zatrzymana celowo" : (UNIT_STATE_LABELS[r.u.stan] || tekstLub(r.u.stan, "Brak danych")),
+              r.u.ocena === "neutral" ? "Usługa jest zatrzymana celowo (nie powinna działać), więc nie wpływa na ocenę platformy." : null), r.u.uwaga ? h("span", { klasa: "platforms-sub" }, r.u.uwaga) : null) },
+          { id: "unit-since", label: "Od", priority: 3, sortable: true, value: (r) => r.u.od, render: (r) => blank(r.u.od ? dataGodzina(r.u.od) : null) },
+          { id: "unit-restarts", label: "Restarty", priority: 4, numeric: true, sortable: true, value: (r) => (Number.isFinite(r.u.restarty) ? r.u.restarty : null), render: (r) => blank(Number.isFinite(r.u.restarty) ? String(r.u.restarty) : null) },
+          { id: "unit-memory", label: "Pamięć", priority: 3, numeric: true, sortable: true, value: (r) => (Number.isFinite(r.u.pamiec_b) ? r.u.pamiec_b : null), render: (r) => blank(Number.isFinite(r.u.pamiec_b) ? bajty(r.u.pamiec_b) : null) },
+          { id: "unit-importance", label: "Ważność", priority: 4, value: (r) => r.u.waznosc, render: (r) => blank(IMPORTANCE_LABELS[r.u.waznosc]) },
+        ],
+      }) : pustyKomunikat("Nie wykryto usług systemd tej platformy.", "info")),
+    section({ key: "platforma-kontenery", title: "Kontenery", subtitle: ilosc(kontenery.length, "kontener", "kontenery", "kontenerów") },
+      kontenery.length ? dataTable({
+        key: "platforma-kontenery", label: "Kontenery platformy", rows: kontenery, rowLabel: (r) => r.k.nazwa, emptyText: "Brak kontenerów.", actions: (r) => detailsAction(serverItemAddress(r.k.serwer, "kontenery", r.k.nazwa)),
+        columns: [
+          { id: "container", label: "Kontener", priority: 1, main: true, sortable: true, value: (r) => r.k.nazwa },
+          { id: "container-server", label: "Serwer", priority: 2, sortable: true, value: (r) => r.k.serwer },
+          { id: "container-state", label: "Stan", priority: 1, sortable: true, value: (r) => r.k.ocena, render: (r) => ratingBadge(r.k.ocena, (CONTAINER_STATE_LABELS[r.k.stan] || tekstLub(r.k.stan, "Brak danych")) + (r.k.zdrowie === "chory" ? ", chory" : "")) },
+          { id: "container-image", label: "Obraz", priority: 3, value: (r) => r.k.obraz, render: (r) => (r.k.obraz ? h("span", { klasa: "platforms-sub mono" }, r.k.obraz) : "—") },
+          { id: "container-since", label: "Od", priority: 3, sortable: true, value: (r) => r.k.od, render: (r) => blank(r.k.od ? dataGodzina(r.k.od) : null) },
+          { id: "container-memory", label: "Pamięć", priority: 3, numeric: true, sortable: true, value: (r) => (Number.isFinite(r.k.pamiec_b) ? r.k.pamiec_b : null), render: (r) => blank(Number.isFinite(r.k.pamiec_b) ? bajty(r.k.pamiec_b) : null) },
+        ],
+      }) : pustyKomunikat("Ta platforma nie ma kontenerów.", "info")),
   ];
 }
 
 /* ---------- Bazy danych ---------- */
 function databaseSize(b) {
-  if (!Number.isFinite(b.rozmiar_b)) return { tresc: drugaLinia(tekstLub(b.rozmiar_powod, "Rozmiar nieznany."), false, tekstLub(b.rozmiar_powod, "Rozmiar nieznany.")) };
-  return { tresc: [bajty(b.rozmiar_b) + (b.niepelny ? "+" : ""), b.niepelny ? drugaLinia("pomiar niepełny", false, "Pomiar przerwano z powodu limitu czasu albo liczby plików.") : null] };
-}
-
-function databaseRow(b) {
-  const stan = b.stan ? (UNIT_STATE_LABELS[b.stan] || CONTAINER_STATE_LABELS[b.stan] || b.stan) : null;
-  return {
-    klucz: b.id + "|" + tekstLub(b.serwer, "-"), klasa: b.ocena === "critical" ? "tabela-blad" : (b.ocena === "warning" ? "tabela-problem" : null),
-    komorki: {
-      baza: { tresc: [b.nazwa, drugaLinia(b.nazwa_zrodla, true)] }, rodzaj: DATABASE_KINDS[b.rodzaj] || DATABASE_KINDS.other, serwer: b.serwer,
-      stan: { tresc: [ratingBadge(b.ocena, stan), b.powod ? drugaLinia(b.powod) : null] }, rozmiar: databaseSize(b), zmierzono: b.zmierzono ? czasZWiekiem(b.zmierzono) : null, zrodlo: DATABASE_SOURCES[b.zrodlo] || null,
-    },
-  };
+  if (!Number.isFinite(b.rozmiar_b)) return twoLines("—", tekstLub(b.rozmiar_powod, "Rozmiar nieznany."));
+  return b.niepelny ? twoLines(bajty(b.rozmiar_b) + "+", "pomiar niepełny") : bajty(b.rozmiar_b);
 }
 
 function databasesContent(d) {
-  const bazy = tablica(d.bazy);
-  return [blok({ klucz: "platform-databases", tytul: "Bazy danych", klasaTytulu: "k-tytul-karty", podtytul: "Stan usługi albo kontenera i rozmiar katalogu danych (tylko odczyt metadanych plików; program nie loguje się do baz)." },
-    bazy.length ? tabela({
-      id: "platform-databases-table", rejestr: "platformDatabases", etykieta: "Bazy danych platformy",
-      kolumny: [
-        { id: "baza", naglowek: "Baza", glowna: true }, { id: "rodzaj", naglowek: "Rodzaj", priorytet: 2 }, { id: "serwer", naglowek: "Serwer", priorytet: 3 }, { id: "stan", naglowek: "Stan" },
-        { id: "rozmiar", naglowek: "Rozmiar", liczba: true, priorytet: 2 }, { id: "zmierzono", naglowek: "Zmierzono", priorytet: 4 }, { id: "zrodlo", naglowek: "Źródło", priorytet: 4 },
+  const bazy = tablica(d.bazy).map((b) => ({ id: b.id + "|" + tekstLub(b.serwer, "-"), b }));
+  return [section({ key: "platforma-bazy", title: "Bazy danych", subtitle: "Stan usługi albo kontenera i rozmiar katalogu danych (tylko odczyt metadanych plików; program nie loguje się do baz)." },
+    bazy.length ? dataTable({
+      key: "platforma-bazy", label: "Bazy danych platformy", rows: bazy, rowLabel: (r) => r.b.nazwa, emptyText: "Brak baz.",
+      columns: [
+        { id: "db", label: "Baza", priority: 1, main: true, sortable: true, value: (r) => r.b.nazwa, render: (r) => twoLines(r.b.nazwa, r.b.nazwa_zrodla, true) },
+        { id: "db-kind", label: "Rodzaj", priority: 2, sortable: true, value: (r) => DATABASE_KINDS[r.b.rodzaj] || DATABASE_KINDS.other, render: (r) => DATABASE_KINDS[r.b.rodzaj] || DATABASE_KINDS.other },
+        { id: "db-server", label: "Serwer", priority: 3, sortable: true, value: (r) => r.b.serwer, render: (r) => blank(r.b.serwer) },
+        { id: "db-state", label: "Stan", priority: 1, sortable: true, value: (r) => r.b.ocena,
+          render: (r) => h("span", { klasa: "platforms-state" }, ratingBadge(r.b.ocena, r.b.stan ? (UNIT_STATE_LABELS[r.b.stan] || CONTAINER_STATE_LABELS[r.b.stan] || r.b.stan) : null), r.b.powod ? h("span", { klasa: "platforms-sub" }, r.b.powod) : null) },
+        { id: "db-size", label: "Rozmiar", priority: 2, numeric: true, sortable: true, value: (r) => (Number.isFinite(r.b.rozmiar_b) ? r.b.rozmiar_b : null), render: (r) => databaseSize(r.b) },
+        { id: "db-measured", label: "Zmierzono", priority: 4, value: (r) => r.b.zmierzono, render: (r) => blank(r.b.zmierzono ? czasZWiekiem(r.b.zmierzono) : null) },
+        { id: "db-source", label: "Źródło", priority: 4, value: (r) => r.b.zrodlo, render: (r) => blank(DATABASE_SOURCES[r.b.zrodlo]) },
       ],
-      wiersze: bazy.map(databaseRow), pusty: "Brak baz.",
     }) : pustyKomunikat("Nie wykryto baz danych tej platformy.", "info"))];
 }
 
 /* ---------- Wydania i alarmy ---------- */
-function releaseRow(w) {
-  return {
-    klucz: [w.serwer, w.projekt || w.platforma, w.program].join("|"),
-    komorki: {
-      projekt: { tresc: [tekstLub(w.projekt, "program") , w.program ? drugaLinia(w.program) : null] }, serwer: w.serwer, wydanie: { tresc: [h("span", { klasa: "mono" }, w.wydanie), w.zrodlo === "plik-wersji" ? drugaLinia("z pliku wersji") : null] },
-      commit: shortCommit(w.commit), zbudowano: w.zbudowano ? czasZWiekiem(w.zbudowano) : null, poprzednie: Number.isFinite(w.liczba_wydan) ? String(w.liczba_wydan) : null,
-    },
-  };
-}
-
 function releasesContent(d) {
-  const wydania = tablica(d.wydania);
-  return [blok({ klucz: "platform-releases", tytul: "Rejestr wydań", klasaTytulu: "k-tytul-karty", podtytul: "Wydanie na produkcji (dowiązanie current) i liczba wydań w katalogu projektu." },
-    wydania.length ? tabela({
-      id: "platform-releases-table", rejestr: "platformReleases", etykieta: "Wydania platformy",
-      kolumny: [
-        { id: "projekt", naglowek: "Projekt", glowna: true }, { id: "serwer", naglowek: "Serwer", priorytet: 2 }, { id: "wydanie", naglowek: "Wydanie" }, { id: "commit", naglowek: "Commit", priorytet: 3 },
-        { id: "zbudowano", naglowek: "Zbudowano", priorytet: 2 }, { id: "poprzednie", naglowek: "Wydań", liczba: true, priorytet: 4 },
+  const wydania = tablica(d.wydania).map((w) => ({ id: [w.serwer, w.projekt || w.platforma, w.program].join("|"), w }));
+  return [section({ key: "platforma-wydania", title: "Rejestr wydań", subtitle: "Wydanie na produkcji (dowiązanie current) i liczba wydań w katalogu projektu." },
+    wydania.length ? dataTable({
+      key: "platforma-wydania", label: "Wydania platformy", rows: wydania, rowLabel: (r) => tekstLub(r.w.projekt, "program"), emptyText: "Brak wydań.",
+      columns: [
+        { id: "release-project", label: "Projekt", priority: 1, main: true, sortable: true, value: (r) => tekstLub(r.w.projekt, "program"), render: (r) => twoLines(tekstLub(r.w.projekt, "program"), r.w.program) },
+        { id: "release-server", label: "Serwer", priority: 2, sortable: true, value: (r) => r.w.serwer },
+        { id: "release", label: "Wydanie", priority: 1, sortable: true, value: (r) => r.w.wydanie, render: (r) => twoLines(r.w.wydanie, r.w.zrodlo === "plik-wersji" ? "z pliku wersji" : null, true) },
+        { id: "release-commit", label: "Commit", priority: 3, value: (r) => r.w.commit, render: (r) => blank(shortCommit(r.w.commit)) },
+        { id: "release-built", label: "Zbudowano", priority: 2, sortable: true, value: (r) => r.w.zbudowano, render: (r) => blank(r.w.zbudowano ? czasZWiekiem(r.w.zbudowano) : null) },
+        { id: "release-count", label: "Wydań", priority: 4, numeric: true, sortable: true, value: (r) => (Number.isFinite(r.w.liczba_wydan) ? r.w.liczba_wydan : null), render: (r) => blank(Number.isFinite(r.w.liczba_wydan) ? String(r.w.liczba_wydan) : null) },
       ],
-      wiersze: wydania.map(releaseRow), pusty: "Brak wydań.",
     }) : pustyKomunikat("Rejestr wydań tej platformy nie jest dostępny: serwer nie podaje wydań (inny układ projektu albo starsza wersja programu).", "info"))];
 }
 
-function alarmRow(a) {
-  const poziom = ALARM_LEVELS[a.poziom] || ["neutralna", "Brak"];
-  return {
-    klucz: a.serwer + "|" + a.id, klasa: a.poziom === "krytyczny" ? "tabela-blad" : (a.poziom === "ostrzezenie" ? "tabela-problem" : null),
-    komorki: { poziom: { tresc: plakietka(poziom[0], poziom[1]) }, alarm: { tresc: linkWiersza(a.tekst, serverItemAddress(a.serwer, "alarmy", a.id)) }, serwer: a.serwer, od: a.od ? czasZWiekiem(a.od) : null },
-  };
-}
-
 function alarmsContent(d) {
-  const alarmy = tablica(d.alarmy);
-  return [blok({ klucz: "platform-alarms", tytul: "Alarmy platformy", klasaTytulu: "k-tytul-karty", podtytul: "Alarmy usług, kontenerów, adresów i zadań należących do platformy." },
-    alarmy.length ? tabela({
-      id: "platform-alarms-table", rejestr: "platformAlarms", etykieta: "Alarmy platformy",
-      kolumny: [{ id: "poziom", naglowek: "Poziom" }, { id: "alarm", naglowek: "Alarm", glowna: true, szeroka: true }, { id: "serwer", naglowek: "Serwer", priorytet: 2 }, { id: "od", naglowek: "Od", priorytet: 3 }],
-      wiersze: alarmy.map(alarmRow), pusty: "Brak alarmów.",
+  const alarmy = tablica(d.alarmy).map((a) => ({ id: a.serwer + "|" + a.id, a }));
+  return [section({ key: "platforma-alarmy", title: "Alarmy platformy", subtitle: "Alarmy usług, kontenerów, adresów i zadań należących do platformy." },
+    alarmy.length ? dataTable({
+      key: "platforma-alarmy", label: "Alarmy platformy", rows: alarmy, rowLabel: (r) => r.a.tekst, emptyText: "Brak alarmów.", actions: (r) => detailsAction(serverItemAddress(r.a.serwer, "alarmy", r.a.id)),
+      columns: [
+        { id: "alarm-level", label: "Poziom", priority: 1, sortable: true, value: (r) => (ALARM_LEVELS[r.a.poziom] || ["neutralna", "Brak"])[1], render: (r) => { const p = ALARM_LEVELS[r.a.poziom] || ["neutralna", "Brak"]; return plakietka(p[0], p[1]); } },
+        { id: "alarm", label: "Alarm", priority: 1, main: true, value: (r) => r.a.tekst },
+        { id: "alarm-server", label: "Serwer", priority: 2, sortable: true, value: (r) => r.a.serwer },
+        { id: "alarm-since", label: "Od", priority: 3, sortable: true, value: (r) => r.a.od, render: (r) => blank(r.a.od ? czasZWiekiem(r.a.od) : null) },
+      ],
     }) : pustyKomunikat("Żaden alarm nie dotyczy tej platformy.", "ok"))];
 }
 
@@ -283,23 +231,19 @@ function platformStatistics(p) {
 
 export function platformDetailsView(t) {
   const id = t.id;
-  const wpis = platformDetailEntry(id);
-  const sciezka = platformDetailPath(id);
+  const resource = platformResource("szczegoly|" + id, platformDetailPath(id));
   const naglowek = {
     tytul: id, okruszek: id, kicker: "Platforma", h1: id, lead: "Jeden widok platformy: dostępność, usługi na obu serwerach, kontenery, bazy, certyfikaty, wersja produkcji i alarmy.",
-    refresh: () => fetchPlatformResource(wpis, sciezka, true), freshness: { at: wpis.pobrano || null, source: "manual", connected: platformsConnected() }, tabs: false,
-    akcjePasma: [linkStrzalka("Platformy", listAddress())],
+    refresh: () => resource.reload(), freshness: resourceFreshness(resource), tabs: false,
   };
-  if (!platformsConnected()) return Object.assign(naglowek, { tresc: [komunikat("info", "Platformy są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
-  schedulePlatformRead(wpis, sciezka);
-  if (!wpis.dane) {
-    if (wpis.kod === "nie-ma") {
+  if (!resource.data) {
+    if (resource.state === "error" && resource.error && resource.error.code === "nie-ma") {
       return Object.assign(naglowek, { tytul: "Nie ma takiej platformy", okruszek: "Nie ma takiej platformy", kicker: "Błąd adresu", h1: "Nie ma takiej platformy",
-        lead: "Platforma „" + id + "” nie istnieje albo jest ukryta w ustawieniach (platforms.disabled).", tresc: [] });
+        lead: "Platforma „" + id + "” nie istnieje albo jest ukryta w ustawieniach (platforms.disabled).", actions: { main: { id: "platforms", label: "Platformy", href: listAddress() } }, tresc: [] });
     }
-    return Object.assign(naglowek, { tresc: [wpis.blad ? bladPobierania(wpis.blad, () => fetchPlatformResource(wpis, sciezka, true), "platform|blad") : ladowanie("Wczytuję platformę…", "platform|ladowanie")] });
+    return Object.assign(naglowek, { actions: { more: [{ id: "platforms", label: "Platformy", href: listAddress() }] }, tresc: [resourceView(resource, { key: "platforma", what: "platformy", emptyWhat: "danych platformy", height: 240, render: () => null })] });
   }
-  const d = wpis.dane;
+  const d = resource.data;
   const p = d.platforma;
   const stan = platformState(p.stan);
   const links = platformLinks(p);
@@ -308,6 +252,7 @@ export function platformDetailsView(t) {
   const wiecej = [
     links.browser ? { id: "browser", label: "Przeglądarka", href: links.browser, opis: "Otwiera szybki podgląd produkcji projektu platformy w przeglądarce programu." } : null,
     links.visits ? { id: "visits", label: "Odwiedziny platformy", href: links.visits, opis: "Otwiera statystyki odwiedzin witryny platformy." } : null,
+    { id: "platforms", label: "Platformy", href: listAddress(), opis: "Wraca do listy platform." },
     { id: "sites", label: "Strony i usługi", href: "#/strony", opis: "Otwiera listę wszystkich stron i usług firmy." },
   ].filter(Boolean);
   const tresc = { przeglad: () => overviewContent(d, p, links), dostepnosc: () => availabilityContent(d), skladniki: () => componentsContent(d, p), bazy: () => databasesContent(d), wydania: () => releasesContent(d), alarmy: () => alarmsContent(d) }[karta]();
@@ -315,12 +260,11 @@ export function platformDetailsView(t) {
   return Object.assign(naglowek, {
     tytul: p.nazwa, okruszek: p.nazwa, h1: p.nazwa, h1Dlugi: p.nazwa.length > 28, plakietka: plakietka(stan.poziom, stan.tekst, stan.opis), lead: p.opis,
     actions: { main: links.project ? { id: "project", label: "Projekt", href: links.project, opis: "Otwiera widok projektu tej platformy." } : null, more: wiecej },
-    skrot: kartaSkrotu([["Serwery", tablica(p.serwery).join(", ") || null], ["Wersja produkcji", p.wersja ? p.wersja.wydanie : null, "Wydanie na produkcji według rejestru wydań projektu."],
-      ["Ostatnie wydanie", p.wersja && p.wersja.zbudowano ? czasZWiekiem(p.wersja.zbudowano) : null], ["Odczyt", d.wygenerowano ? czasZWiekiem(d.wygenerowano) : null]]),
-    statystyki: platformStatistics(p), tabs: tabsFor(p, d, karta),
+    tabs: tabsFor(p, d, karta),
     tresc: [
-      wpis.blad ? komunikat("uwaga", wpis.blad + " Pokazuję dane sprzed chwili.") : null,
+      resource.state === "error" ? resourceView(resource, { key: "platforma", what: "platformy", height: 80, render: () => null }) : null,
       nieosiagalne.length ? komunikat("info", "Serwer " + nieosiagalne.map((s) => s.serwer).join(", ") + " nie odpowiada, więc dane tej platformy są niepełne.") : null,
+      metricsFacts("platforma-" + p.id, "Platforma w skrócie", platformStatistics(p).concat([{ etykieta: "Serwery", wartosc: tablica(p.serwery).join(", ") || null }, d.wygenerowano ? { etykieta: "Odczyt", wartosc: czasZWiekiem(d.wygenerowano) } : null]), "platforms-metrics"),
       h("div", { klasa: "platforms-tab-content", klucz: "platform|karta|" + karta }, tresc),
     ],
   });
