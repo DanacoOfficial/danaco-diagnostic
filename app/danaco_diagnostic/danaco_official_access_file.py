@@ -1,8 +1,8 @@
-"""Plik pochodny dla pomocnika połączenia z komputerem właściciela (`danaco-diagnostic dostep-komputera`, ProxyCommand w ssh_config).
+"""Plik pochodny dla pomocnika połączenia z komputerem właściciela (`danaco-diagnostic danaco-official-access`, ProxyCommand w ssh_config).
 
 Pomocnik uruchamiają konta bez roota, a `settings.json` jest `root:root 0600` (poświadczenia, ścieżki sekretów, sekcje poczty, drukarki
 i asystenta). Zamiast rozluźniać prawa tego pliku albo uruchamiać pomocnika przez `sudo`, usługa zapisuje przy starcie jawny, niewrażliwy
-plik `/etc/danaco/diagnostic/dostep-komputera.json` (0644) z trzema polami potrzebnymi do połączenia:
+plik `/etc/danaco/diagnostic/danaco-official-access.json` (0644) z trzema polami potrzebnymi do połączenia:
 
 * `serwer` — nazwa serwera (wiersze `pc-access.tsv` i model dostępów są per serwer),
 * `wyjscie` — katalog programu; z niego wynika katalog danych (`<wyjscie>/data`),
@@ -18,13 +18,15 @@ import json
 import os
 import pwd
 import stat
+import subprocess
 import tempfile
 from pathlib import Path
 
 from .konto_uslugi import KONTO_USLUGI
 from .ustawienia import BladUstawien, Ustawienia, z_slownika
 
-SCIEZKA_DOSTEPU_KOMPUTERA = Path("/etc/danaco/diagnostic/dostep-komputera.json")
+SCIEZKA_DOSTEPU_KOMPUTERA = Path("/etc/danaco/diagnostic/danaco-official-access.json")
+NAZWA_DAWNEGO_PLIKU = "dostep-komputera.json"
 MAKS_ROZMIAR_B = 4096
 TRYB_PLIKU = 0o644
 POLA_NAJWYZSZEGO_POZIOMU = ("serwer", "wyjscie")
@@ -58,7 +60,7 @@ def zapisz(u: Ustawienia, sciezka: Path = SCIEZKA_DOSTEPU_KOMPUTERA) -> bool:
     nowa = tresc(u)
     if _czytaj_istniejacy(sciezka) == (nowa, TRYB_PLIKU):
         return False
-    deskryptor, tymczasowy = tempfile.mkstemp(prefix=".dostep-komputera.", suffix=".nowy", dir=sciezka.parent)
+    deskryptor, tymczasowy = tempfile.mkstemp(prefix=".danaco-official-access.", suffix=".nowy", dir=sciezka.parent)
     try:
         with os.fdopen(deskryptor, "w", encoding="utf-8") as plik:
             os.fchmod(plik.fileno(), TRYB_PLIKU)
@@ -77,6 +79,18 @@ def zapisz(u: Ustawienia, sciezka: Path = SCIEZKA_DOSTEPU_KOMPUTERA) -> bool:
             pass
         raise
     return True
+
+
+def usun_dawny(sciezka: Path, rm_kosz: Path | None) -> bool:
+    """Usuwa dawny plik pochodny `dostep-komputera.json` z katalogu pliku `sciezka` (do kosza nakładką `rm` serwera, bez kopii). Dawnego pliku
+    nie rusza, gdy nowy jeszcze nie istnieje albo nie ma nakładki; wynik: czy dawny plik został usunięty. Błąd nakładki to `OSError`."""
+    dawny = sciezka.parent / NAZWA_DAWNEGO_PLIKU
+    if rm_kosz is None or not sciezka.is_file() or not (dawny.is_file() or dawny.is_symlink()):
+        return False
+    wynik = subprocess.run([str(rm_kosz), "--", str(dawny)], capture_output=True, timeout=30, check=False, stdin=subprocess.DEVNULL)
+    if wynik.returncode != 0:
+        raise OSError(f"nakładka rm nie usunęła {dawny}: {wynik.stderr.decode('utf-8', 'replace').strip()[:200]}")
+    return not (dawny.is_file() or dawny.is_symlink())
 
 
 def _zaufani_wlasciciele() -> frozenset[int]:

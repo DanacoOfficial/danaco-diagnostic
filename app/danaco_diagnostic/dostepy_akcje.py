@@ -1,7 +1,7 @@
 """Ekran „Dostępy”: odczyt, podgląd zmiany, zapis z kluczami i wdrożenie skutków na serwerze.
 
 * odczyt (`odczyt`) — pola wyboru z modelu, opisy konsol, automatów, kont technicznych i kluczy (bez kluczy prywatnych); bez modelu w repozytorium
-  ekran startuje od wartości startowych programu (`diagnostic-config/dostepy.json`), które zapisują się dopiero zapisem;
+  ekran startuje od wartości startowych programu (`diagnostic-config/access.json`), które zapisują się dopiero zapisem;
 * podgląd (rodzaj `dostepy` potoku `config_zasoby`) — nowy model z pól wyboru, skutki w plikach danaco-config (`dostepy_skutki`), różnice i ryzyko;
 * `zapisz-dostepy` (tylko serwer zapisu konfiguracji, zawsze po haśle Danaco Official) — brakujące klucze powstają na swoich serwerach źródłowych
   (ten serwer: `dostepy_klucze`; drugi: akcja `dostepy-klucze` kanałem podpisanym), skutki są budowane ponownie z kluczami publicznymi, potem jedno
@@ -46,7 +46,7 @@ WYMAGAJA_HASLA = (ZAPISZ, WDROZ, ZASTOSUJ)
 LIMIT_WDROZENIA_ZDALNEGO_S = 1800.0
 LIMIT_KLUCZY_ZDALNYCH_S = 120.0
 LIMIT_KROKU_WDROZENIA_S = 600.0
-PLIK_STARTOWY = "dostepy.json"
+PLIK_STARTOWY = "access.json"
 KANDYDACI_STARTOWI = (Path(__file__).resolve().parent.parent / "diagnostic-config", Path(__file__).resolve().parent.parent.parent / "diagnostic-config")
 
 
@@ -116,9 +116,9 @@ def konta_do_komputera(m: d.Model, czytaj: dostepy_skutki.Czytaj) -> list[tuple[
 def _domyslne_konta(m: d.Model, czytaj: dostepy_skutki.Czytaj) -> dict[tuple[str, str], str]:
     """Stały dostęp na start (D12): konta z `domyslnie`, które nie mają jeszcze wiersza wspólnego klucza w pc-access.tsv."""
     kk = m.konta_komputera
-    if kk is None or not kk.domyslnie or not m.pliki.dostep_komputera:
+    if kk is None or not kk.domyslnie or not m.pliki.danaco_official_access:
         return {}
-    obecne = dostepy_skutki.czytaj_dostep_komputera(czytaj(m.pliki.dostep_komputera))
+    obecne = dostepy_skutki.czytaj_danaco_official_access(czytaj(m.pliki.danaco_official_access))
     return {(m.serwery[serwer].katalog, konto): "tak" for serwer, konto, _ in konta_do_komputera(m, czytaj)
             if konto in kk.domyslnie and konto != m.asystent.konto and (m.serwery[serwer].katalog, konto, kk.klucz) not in obecne}
 
@@ -184,7 +184,7 @@ def odczyt(u: Ustawienia) -> dict[str, Any]:
     publiczne = publiczne_z_repozytorium(m, _czytaj(u))
     czytaj = _czytaj(u)
     polecenia = d.czytaj_polecenia(czytaj(m.pliki.polecenia_zdalne)) if m.pliki.polecenia_zdalne else []
-    dostep_pc = dostepy_skutki.czytaj_dostep_komputera(czytaj(m.pliki.dostep_komputera)) if m.pliki.dostep_komputera else {}
+    dostep_pc = dostepy_skutki.czytaj_danaco_official_access(czytaj(m.pliki.danaco_official_access)) if m.pliki.danaco_official_access else {}
     pk = m.asystent.polaczenie_komputera
     sieci = dostepy_skutki.czytaj_sieci(czytaj(m.pliki.sieci)) if m.pliki.sieci else {}
 
@@ -210,7 +210,7 @@ def odczyt(u: Ustawienia) -> dict[str, Any]:
         "zapisany": zapisany is not None,
         "polecenia": [{"serwer": x.serwer, "konto": x.konto, "wzorzec": x.wzorzec, "opis": x.opis} for x in polecenia],
         "plik_polecen": m.pliki.polecenia_zdalne or None,
-        "dostep_komputera": [{"serwer": s.nazwa, "pozycja": m.asystent.konto, "klucz": kk.klucz, "dostep": dostep_pc.get((s.katalog, m.asystent.konto, kk.klucz))}
+        "danaco_official_access": [{"serwer": s.nazwa, "pozycja": m.asystent.konto, "klucz": kk.klucz, "dostep": dostep_pc.get((s.katalog, m.asystent.konto, kk.klucz))}
                              for s in m.serwery.values()] if pk and kk else [],
         # Przełącznik kont do wspólnego klucza komputera: stan z pc-access.tsv; ACL na dysku (tylko ten serwer) do porównania — ustawia ją generator kluczy.
         "konta_komputera": {"klucz": kk.klucz, "acl_odczytana": acl is not None, "konta": [
@@ -243,13 +243,13 @@ def _konta_komputera_z_zadania(m: d.Model, czytaj: dostepy_skutki.Czytaj, dane: 
     """`{"<serwer>/<konto>": true|false}` z ekranu → (katalog serwera, konto) → dostęp; tylko konta z listy przełącznika i wartości różne od obecnych."""
     if dane is None:
         return None
-    if m.konta_komputera is None or not m.pliki.dostep_komputera:
-        raise BladAkcji("zle-zadanie", "Model dostępów nie ma przełącznika kont do komputera (konta_komputera, pliki.dostep_komputera).")
+    if m.konta_komputera is None or not m.pliki.danaco_official_access:
+        raise BladAkcji("zle-zadanie", "Model dostępów nie ma przełącznika kont do komputera (konta_komputera, pliki.danaco_official_access).")
     if not isinstance(dane, dict) or len(dane) > 200:
         raise BladAkcji("zle-zadanie", "Przełącznik kont do komputera to obiekt „serwer/konto” → tak, haslo albo nie.")
     # Konto asystenta ma dostęp z pola „komputer” asystenta, nie z przełącznika.
     dozwolone = {f"{serwer}/{konto}" for serwer, konto, _ in konta_do_komputera(m, czytaj) if konto != m.asystent.konto}
-    obecne = dostepy_skutki.czytaj_dostep_komputera(czytaj(m.pliki.dostep_komputera))
+    obecne = dostepy_skutki.czytaj_danaco_official_access(czytaj(m.pliki.danaco_official_access))
     wynik = {}
     for klucz, wartosc in dane.items():
         if klucz not in dozwolone:
@@ -553,8 +553,8 @@ def _zapisz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
         publiczne.update(_klucze_do_zalozenia(k, u, m, brakujace))
         polecenia = d.czytaj_polecenia(propozycja["pliki"][m.pliki.polecenia_zdalne]) if m.pliki.polecenia_zdalne in propozycja["pliki"] else None
         konta = None
-        if m.konta_komputera is not None and m.pliki.dostep_komputera in propozycja["pliki"]:
-            wiersze = dostepy_skutki.czytaj_dostep_komputera(propozycja["pliki"][m.pliki.dostep_komputera])
+        if m.konta_komputera is not None and m.pliki.danaco_official_access in propozycja["pliki"]:
+            wiersze = dostepy_skutki.czytaj_danaco_official_access(propozycja["pliki"][m.pliki.danaco_official_access])
             konta = {(katalog, konto): dostep for (katalog, konto, klucz), dostep in wiersze.items()
                      if klucz == m.konta_komputera.klucz and dostep in dostepy_skutki.DOSTEPY_KOMPUTERA}
         skutki = dostepy_skutki.zbuduj(m, tekst, czytaj, publiczne, polecenia, _dzis(), konta)
@@ -684,9 +684,9 @@ def dostep_do_komputera(u: Ustawienia, konto: str | None = None) -> tuple[bool, 
     m = d.wczytaj(u)
     pk, kk = m.asystent.polaczenie_komputera, m.konta_komputera
     konto = konto or pwd.getpwuid(os.getuid()).pw_name
-    if pk is None or kk is None or u.serwer not in m.serwery or not m.pliki.dostep_komputera:
+    if pk is None or kk is None or u.serwer not in m.serwery or not m.pliki.danaco_official_access:
         return False, "Model dostępów nie wskazuje wspólnego klucza ani rejestru dostępu do komputera (pc-access.tsv) dla tego serwera.", pk
-    wiersze = dostepy_skutki.czytaj_dostep_komputera(z.czytaj_tekst(u, m.pliki.dostep_komputera))
+    wiersze = dostepy_skutki.czytaj_danaco_official_access(z.czytaj_tekst(u, m.pliki.danaco_official_access))
     dostep = wiersze.get((m.serwery[u.serwer].katalog, konto, kk.klucz))
     if dostep == "tak":
         return True, "", pk
@@ -695,4 +695,4 @@ def dostep_do_komputera(u: Ustawienia, konto: str | None = None) -> tuple[bool, 
         return True, "", pk
     if dostep == "haslo":
         return False, f"Konto {konto} na {u.serwer} ma dostęp do komputera tylko po /haslo, a nie ma ważnego dostępu doraźnego.", pk
-    return False, f"Konto {konto} na {u.serwer} nie ma dostępu do komputera ({m.pliki.dostep_komputera}: dostep={dostep or 'brak wiersza'}).", pk
+    return False, f"Konto {konto} na {u.serwer} nie ma dostępu do komputera ({m.pliki.danaco_official_access}: dostep={dostep or 'brak wiersza'}).", pk

@@ -20,7 +20,7 @@ PRZESTRZEN_HOSTA = "pid:[4026531836]"
 
 
 def model_dostepow_probny(**terminal: Any) -> Any:
-    """Model dostępów z wartości startowych programu (`diagnostic-config/dostepy.json`) ze zmienionymi polami terminala."""
+    """Model dostępów z wartości startowych programu (`diagnostic-config/access.json`) ze zmienionymi polami terminala."""
     from danaco_diagnostic import dostepy, dostepy_akcje
 
     dane = json.loads(dostepy_akcje._tekst_startowy())

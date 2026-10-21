@@ -284,8 +284,8 @@ class TestSkutkow(unittest.TestCase):
                       "    IdentityFile /etc/danaco/secrets/servers/danaco-diagnostic-agent-danaco-server-danaco-nexus\n", tekst)
         self.assertIn("Match host danaco-official-pc,komputer\n    HostName 10.77.0.10\n    HostKeyAlias danaco-official-pc\n    User Użytkownik\n"
                       "    IdentityFile /etc/danaco/secrets/servers/danaco-agent-danaco-official-pc\n", tekst)
-        self.assertIn("    ProxyCommand /usr/local/sbin/danaco-diagnostic --ustawienia /etc/danaco/diagnostic/dostep-komputera.json dostep-komputera %h %p\n", tekst)
-        self.assertNotIn("settings.json dostep-komputera", tekst, "pomocnik bez roota nie czyta settings.json (root 0600)")
+        self.assertIn("    ProxyCommand /usr/local/sbin/danaco-diagnostic --ustawienia /etc/danaco/diagnostic/danaco-official-access.json danaco-official-access %h %p\n", tekst)
+        self.assertNotIn("settings.json danaco-official-access", tekst, "pomocnik bez roota nie czyta settings.json (root 0600)")
         self.assertNotIn("Host danaco-server\n", tekst)
 
     def test_wpisy_w_ustawieniach_programow(self) -> None:
@@ -601,7 +601,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         mozna, powod, _ = dostepy_akcje.dostep_do_komputera(self.u, asystent)
         self.assertFalse(mozna)
         self.assertIn("dostep=nie", powod)
-        self.assertEqual([x["dostep"] for x in dostepy_akcje.odczyt(self.u)["dostep_komputera"]], ["tak", "nie"])
+        self.assertEqual([x["dostep"] for x in dostepy_akcje.odczyt(self.u)["danaco_official_access"]], ["tak", "nie"])
         self.assertEqual(dostepy_akcje.odczyt(self.u)["komputer_dopisz"], [], "bez pliku wspólnego klucza w rejestrze nie ma czego dopisać")
         (self.korzen / "danaco-users-config" / "ssh" / "keys" / "danaco-agent-danaco-official-pc.pub").write_text(
             "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIwspolny danaco-agent@danaco-official-pc\n", encoding="utf-8")
@@ -628,16 +628,16 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         with mock.patch.object(dostepy_akcje, "_dorazne", return_value=[{"sesja": "s1", "wygasa": "2000-01-01T00:00:00Z"}]):
             self.assertFalse(dostepy_akcje.dostep_do_komputera(self.u, "danaco-official")[0], "wygasły dostęp doraźny")
 
-    def test_polecenie_dostep_komputera_odmawia_bez_trasy_i_przy_dostep_nie(self) -> None:
+    def test_polecenie_danaco_official_access_odmawia_bez_trasy_i_przy_dostep_nie(self) -> None:
         from danaco_diagnostic import __main__ as glowny
 
         argumenty = mock.Mock(host="komputer", port="22")
         with mock.patch.object(dostepy_akcje, "dostep_do_komputera", return_value=(False, "dostep=nie", None)), mock.patch("os.execv") as uruchom:
-            self.assertEqual(glowny.polecenie_dostep_komputera(self.u, argumenty), 1)
+            self.assertEqual(glowny.polecenie_danaco_official_access(self.u, argumenty), 1)
         uruchom.assert_not_called()
         polaczenie = dostepy.PolaczenieKomputera("komputer", "10.77.0.10", "Użytkownik", "danaco-official-pc", ("10.77.0.1",), "/usr/local/sbin/danaco-pc-route", "danaco-official")
         with mock.patch.object(dostepy_akcje, "dostep_do_komputera", return_value=(True, "", polaczenie)), mock.patch("os.execv") as uruchom:
-            glowny.polecenie_dostep_komputera(self.u, argumenty)
+            glowny.polecenie_danaco_official_access(self.u, argumenty)
         uruchom.assert_called_once_with("/usr/local/sbin/danaco-pc-route", ["/usr/local/sbin/danaco-pc-route", "komputer", "22"])
 
     def test_wiersze_pc_access_wspolnego_klucza_sa_osobne_dla_kazdego_konta(self) -> None:
@@ -654,7 +654,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         plik.write_text(tekst.replace(f"nexus\tdanaco-official\t{wspolny}\tnie", f"nexus\tdanaco-official\t{wspolny}\ttak"), encoding="utf-8")
         self.assertFalse(dostepy_akcje.dostep_do_komputera(self.u, asystent)[0], "dostep=tak innego konta nie daje dostępu asystentowi")
         self.assertTrue(dostepy_akcje.dostep_do_komputera(self.u, "danaco-official")[0])
-        wiersze = dostepy_skutki.czytaj_dostep_komputera(plik.read_text(encoding="utf-8"))
+        wiersze = dostepy_skutki.czytaj_danaco_official_access(plik.read_text(encoding="utf-8"))
         self.assertEqual((wiersze[("nexus", "danaco-official", wspolny)], wiersze[("nexus", asystent, wspolny)]), ("tak", "nie"))
 
     def test_przelacznik_kont_komputera_w_podgladzie_i_zapisie(self) -> None:

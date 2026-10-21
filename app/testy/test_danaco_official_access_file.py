@@ -1,5 +1,5 @@
 """Plik pochodny dla pomocnika połączenia z komputerem (DIAG-1): zawartość (tylko trzy pola), zapis przy starcie usługi, wczytanie przez pomocnika
-na koncie bez roota (zaufanie do właściciela i praw), brak dostępu pomocnika do `settings.json` i działanie polecenia `dostep-komputera` od początku do końca."""
+na koncie bez roota (zaufanie do właściciela i praw), brak dostępu pomocnika do `settings.json` i działanie polecenia `danaco-official-access` od początku do końca."""
 
 import json
 import os
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from danaco_diagnostic import dostep_komputera_plik as plik_dostepu
+from danaco_diagnostic import danaco_official_access_file as plik_dostepu
 from danaco_diagnostic import dostepy
 from danaco_diagnostic.dziennik import dziennik
 from danaco_diagnostic.ustawienia import BladUstawien, wczytaj, z_slownika
@@ -28,7 +28,7 @@ class PodstawaPliku(PrzypadekZKatalogiem):
         self.etc = self.katalog / "etc"
         self.etc.mkdir(mode=0o755)
         self.etc.chmod(0o755)
-        self.plik = self.etc / "dostep-komputera.json"
+        self.plik = self.etc / "danaco-official-access.json"
         self.u = ustawienia_probne(self.katalog, printer={"enabled": True}, poczta={"serwer": "poczta.example.invalid", "port": 587, "nadawca": "a@example.invalid",
                                                                                    "plik_hasla": str(self.katalog / "sekret-poczty")})
 
@@ -71,7 +71,7 @@ class TestZawartosciPliku(PodstawaPliku):
         self.plik.chmod(0o600)
         self.assertTrue(plik_dostepu.zapisz(self.u, self.plik), "inne prawa: plik jest odtwarzany")
         self.assertEqual(oct(self.plik.stat().st_mode & 0o777), "0o644")
-        self.assertEqual([p.name for p in self.etc.iterdir()], ["dostep-komputera.json"], "po zapisie nie zostaje plik tymczasowy")
+        self.assertEqual([p.name for p in self.etc.iterdir()], ["danaco-official-access.json"], "po zapisie nie zostaje plik tymczasowy")
 
     def test_zmiana_pola_nadpisuje_plik_atomowo(self) -> None:
         plik_dostepu.zapisz(self.u, self.plik)
@@ -81,7 +81,7 @@ class TestZawartosciPliku(PodstawaPliku):
 
     def test_brak_katalogu_docelowego_to_file_not_found(self) -> None:
         with self.assertRaises(FileNotFoundError):
-            plik_dostepu.zapisz(self.u, self.etc / "brak" / "dostep-komputera.json")
+            plik_dostepu.zapisz(self.u, self.etc / "brak" / "danaco-official-access.json")
 
     def test_plik_pochodny_jest_poprawnymi_ustawieniami_dla_wydania_pomocnika_sprzed_zmiany(self) -> None:
         plik_dostepu.zapisz(self.u, self.plik)
@@ -187,16 +187,46 @@ class TestZapisuPrzyStarcieUslugi(PodstawaPliku):
         zapis.assert_not_called()
 
     def test_brak_katalogu_i_blad_zapisu_nie_zatrzymuja_uslugi(self) -> None:
-        self.usluga(self.etc / "brak" / "dostep-komputera.json")._zapisz_plik_dostepu_komputera()
+        self.usluga(self.etc / "brak" / "danaco-official-access.json")._zapisz_plik_dostepu_komputera()
         self.etc.chmod(0o555)
         try:
             with mock.patch.object(dziennik, "blad_zrodla") as blad:
                 self.usluga(self.plik)._zapisz_plik_dostepu_komputera()
             if os.geteuid() != 0:
                 blad.assert_called_once()
-                self.assertEqual(blad.call_args.args[0], "dostep-komputera-plik")
+                self.assertEqual(blad.call_args.args[0], "danaco-official-access-file")
         finally:
             self.etc.chmod(0o755)
+
+    def _nakladka_rm(self, kod: int = 0) -> Path:
+        """Próbna nakładka `rm`: zapisuje wywołanie do dziennika i (przy kodzie 0) przenosi plik do `kosz/` zamiast go kasować."""
+        kosz = self.katalog / "kosz"
+        kosz.mkdir(exist_ok=True)
+        program = self.katalog / "rm-probny"
+        program.write_text(f'#!/bin/sh\necho "$@" >> "{self.katalog}/wywolania-rm"\n[ {kod} -eq 0 ] && mv "$2" "{kosz}/"\nexit {kod}\n', encoding="utf-8")
+        program.chmod(0o755)
+        return program
+
+    def test_start_uslugi_usuwa_dawny_plik_do_kosza_nakladka_rm(self) -> None:
+        dawny = self.etc / plik_dostepu.NAZWA_DAWNEGO_PLIKU
+        dawny.write_text("{}\n", encoding="utf-8")
+        usluga = self.usluga(self.plik)
+        usluga.ustawienia = ustawienia_probne(self.katalog, rm_kosz=self._nakladka_rm())
+        usluga._zapisz_plik_dostepu_komputera()
+        self.assertFalse(dawny.exists())
+        self.assertTrue((self.katalog / "kosz" / plik_dostepu.NAZWA_DAWNEGO_PLIKU).exists(), "dawny plik idzie do kosza, bez kopii .bak")
+        self.assertEqual([p.name for p in self.etc.iterdir()], ["danaco-official-access.json"])
+        usluga._zapisz_plik_dostepu_komputera()  # drugi start: nic do usunięcia
+
+    def test_dawny_plik_zostaje_bez_nakladki_albo_gdy_nowego_pliku_nie_ma_i_przy_bledzie_nakladki(self) -> None:
+        dawny = self.etc / plik_dostepu.NAZWA_DAWNEGO_PLIKU
+        dawny.write_text("{}\n", encoding="utf-8")
+        self.assertFalse(plik_dostepu.usun_dawny(self.plik, self._nakladka_rm()), "nowy plik jeszcze nie istnieje")
+        plik_dostepu.zapisz(self.u, self.plik)
+        self.assertFalse(plik_dostepu.usun_dawny(self.plik, None), "bez nakładki rm nic nie jest kasowane")
+        with self.assertRaises(OSError):
+            plik_dostepu.usun_dawny(self.plik, self._nakladka_rm(kod=1))
+        self.assertTrue(dawny.exists())
 
     def test_ustawienia_domyslne_uslugi_nie_wskazuja_pliku(self) -> None:
         self.assertIsNone(self.usluga(None).plik_dostepu_komputera)
@@ -207,7 +237,7 @@ class TestPolecenia(PodstawaPliku):
 
     def uruchom(self, plik: Path, *dodatkowe_env: tuple[str, str]) -> subprocess.CompletedProcess:
         srodowisko = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(APLIKACJA), **dict(dodatkowe_env)}
-        return subprocess.run(["/usr/bin/python3", "-s", "-m", "danaco_diagnostic", "--ustawienia", str(plik), "dostep-komputera", "komputer", "22"],
+        return subprocess.run(["/usr/bin/python3", "-s", "-m", "danaco_diagnostic", "--ustawienia", str(plik), "danaco-official-access", "komputer", "22"],
                               capture_output=True, text=True, timeout=60, check=False, env=srodowisko, cwd=self.katalog)
 
     def test_pomocnik_ufa_tylko_plikowi_roota_albo_konta_uslugi(self) -> None:
@@ -241,25 +271,25 @@ class TestPolecenia(PodstawaPliku):
         self.assertEqual(blad.exception.kod, "dostepy-niedostepne")
         model = self.u.danaco_config.korzen / dostepy.PLIK_MODELU
         model.parent.mkdir(parents=True)
-        model.write_text((KATALOG_KONFIGURACJI / "dostepy.json").read_text(encoding="utf-8"), encoding="utf-8")
+        model.write_text((KATALOG_KONFIGURACJI / "access.json").read_text(encoding="utf-8"), encoding="utf-8")
         mozna, powod, polaczenie = dostepy_akcje.dostep_do_komputera(u, "danaco-agent")
         self.assertFalse(mozna)
         self.assertIn("nie ma dostępu do komputera", powod)
         self.assertEqual(polaczenie.cel_klucza, "danaco-official-pc")
 
     def test_pomocnik_nie_ma_dostepu_do_settings_json_w_katalogu_sekretow(self) -> None:
-        """Ścieżka domyślna dla `dostep-komputera` to plik pochodny, nie `settings.json` (root 0600)."""
+        """Ścieżka domyślna dla `danaco-official-access` to plik pochodny, nie `settings.json` (root 0600)."""
         from danaco_diagnostic.__main__ import zbuduj_parser
 
-        self.assertEqual(plik_dostepu.SCIEZKA_DOSTEPU_KOMPUTERA, Path("/etc/danaco/diagnostic/dostep-komputera.json"))
-        self.assertIsNone(zbuduj_parser().parse_args(["dostep-komputera", "h", "22"]).ustawienia)
+        self.assertEqual(plik_dostepu.SCIEZKA_DOSTEPU_KOMPUTERA, Path("/etc/danaco/diagnostic/danaco-official-access.json"))
+        self.assertIsNone(zbuduj_parser().parse_args(["danaco-official-access", "h", "22"]).ustawienia)
 
     def test_model_startowy_wskazuje_plik_pochodny_dla_pomocnika(self) -> None:
-        model = dostepy.z_danych(json.loads((KATALOG_KONFIGURACJI / "dostepy.json").read_text(encoding="utf-8")))
+        model = dostepy.z_danych(json.loads((KATALOG_KONFIGURACJI / "access.json").read_text(encoding="utf-8")))
         self.assertEqual(model.asystent.polaczenie_komputera.ustawienia_pomocnika, str(plik_dostepu.SCIEZKA_DOSTEPU_KOMPUTERA))
 
     def test_model_startowy_nie_ma_dawnej_nazwy_pliku_ustawien(self) -> None:
-        tekst = (KATALOG_KONFIGURACJI / "dostepy.json").read_text(encoding="utf-8")
+        tekst = (KATALOG_KONFIGURACJI / "access.json").read_text(encoding="utf-8")
         self.assertNotIn("ustawienia.json", tekst)
         self.assertIn("danaco-server-config/diagnostic/{katalog}/settings.json", tekst)
 

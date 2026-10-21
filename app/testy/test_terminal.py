@@ -600,7 +600,7 @@ class TestPolecenTerminala(PrzypadekZKatalogiem):
         terminale = Terminale(lambda: self.u, mock.Mock())
         with mock.patch("danaco_diagnostic.dostepy.tekst_modelu", return_value=None):
             argv, _ = terminale.polecenie_terminala("danaco-nexus", "abc")
-        self.assertIn("User=danaco-official", argv, "konto terminala z diagnostic-config/dostepy.json")
+        self.assertIn("User=danaco-official", argv, "konto terminala z diagnostic-config/access.json")
         with mock.patch("danaco_diagnostic.dostepy.tekst_modelu", return_value=None), mock.patch("danaco_diagnostic.dostepy_akcje.KANDYDACI_STARTOWI", ()):
             with self.assertRaises(BladAkcji) as kontekst:
                 terminale.polecenie_terminala("danaco-nexus", "abc")

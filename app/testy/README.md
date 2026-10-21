@@ -116,7 +116,7 @@ od razu (`serve_forever(poll_interval=0.02)`), zamiast czekać domyślne 0,5 s p
 | `test_eksplorator_nazwy.py` | Nazwy plików spoza UTF-8 i bardzo długie nazwy w operacjach eksploratora (usterki wykryte na instancji próbnej 11.10.2026). | danaco-official | tak |
 | `test_harmonogram.py` | testy: harmonogram | danaco-official | tak |
 | `test_historia_sciezki.py` | testy: historia sciezki | danaco-official | tak |
-| `test_dostep_komputera_plik.py` | Plik pochodny pomocnika połączenia z komputerem (DIAG-1): tylko trzy pola, prawa 0644 i idempotentny zapis przy starcie usługi, wczytanie przez pomocnika (właściciel i prawa pliku, dowiązania, rozmiar, pola pomijane), polecenie `dostep-komputera` z plikiem pochodnym zamiast `settings.json` | danaco-official | tak |
+| `test_danaco_official_access_file.py` | Plik pochodny pomocnika połączenia z komputerem (DIAG-1): tylko trzy pola, prawa 0644 i idempotentny zapis przy starcie usługi, wczytanie przez pomocnika (właściciel i prawa pliku, dowiązania, rozmiar, pola pomijane), polecenie `danaco-official-access` z plikiem pochodnym zamiast `settings.json` | danaco-official | tak |
 | `test_instalator_serwer_akcji.py` | Opcja `--serwer-akcji` instalatora w trybie próbnym (`--korzen`): serwer naprawczy zadany z zewnątrz trafia tylko do nowo tworzonych ustawień. | danaco-official | tak |
 | `test_jednostki.py` | testy: jednostki | danaco-official | tak |
 | `test_kody_logowania.py` | Zgadywanie kodu z e-maila rozłożone na wiele prób oraz kolejność sprawdzeń przy zmianie zapomnianego hasła. | danaco-official | tak |

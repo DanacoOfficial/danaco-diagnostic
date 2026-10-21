@@ -10,7 +10,7 @@ klucze Danaco Official między serwerami (terminal zdalny, asystent) i klucz Dan
 z „-” zamiast „@” (reguła rejestru `keys.tsv`, klucze-ssh D1); `from=` to wyłącznie adres vRack źródła (D5), a dla komputera adresy tunelu z modelu.
 
 Polecenia kont technicznych (`remote-commands.tsv`: serwer, konto, wzorzec, opis) ekran też zmienia; sudoers kont technicznych wynikają z ich wierszy `sudo -n …`.
-Dostęp asystenta do komputera zapisuje się w `pc-access.tsv` (`dostep` tak/nie) i sprawdza przed każdym połączeniem (`danaco-diagnostic dostep-komputera`);
+Dostęp asystenta do komputera zapisuje się w `pc-access.tsv` (`dostep` tak/nie) i sprawdza przed każdym połączeniem (`danaco-diagnostic danaco-official-access`);
 w tym samym pliku jest przełącznik kont do wspólnego klucza komputera (ACL na pliku klucza ustawia generator kluczy przy wdrożeniu).
 Adresy sieci i hostów pochodzą z rejestru `networks.tsv` i `hosts.tsv` (klucze-ssh 4.6): opcje kluczy mają `from="{siec:<nazwa>}"`, które rozwija generator
 `danaco-ssh-keys-deploy`, a ekran pokazuje je rozwinięte.
@@ -162,8 +162,8 @@ class PolaczenieKomputera:
     # Nazwa sieci z networks.tsv z adresami serwerów w tunelu (from= kluczy asystenta); bez niej adresy wprost z `adresy_zrodel`.
     siec_zrodel: str = ""
     # Plik, który pomocnik czyta jako konto łączące się z komputerem (ProxyCommand nie działa jako usługa panelu, a `settings.json`
-    # w katalogu sekretów czyta tylko ona): niewrażliwy plik pochodny `dostep-komputera.json` z tylko trzema polami (moduł `dostep_komputera_plik`),
-    # np. /etc/danaco/diagnostic/dostep-komputera.json, który usługa zapisuje przy starcie. Puste = domyślne ustawienia programu.
+    # w katalogu sekretów czyta tylko ona): niewrażliwy plik pochodny `danaco-official-access.json` z tylko trzema polami (moduł `danaco_official_access_file`),
+    # np. /etc/danaco/diagnostic/danaco-official-access.json, który usługa zapisuje przy starcie. Puste = domyślne ustawienia programu.
     ustawienia_pomocnika: str = ""
 
     def zrodla_from(self) -> str:
@@ -248,7 +248,7 @@ class Pliki:
     ssh_config_wlasciciela_wdrozony: str
     sudoers_wdrozony: str
     polecenia_zdalne: str = ""
-    dostep_komputera: str = ""
+    danaco_official_access: str = ""
     dostep_ssh_wlasciciela: str = ""
     sieci: str = ""
     hosty: str = ""
@@ -375,7 +375,7 @@ def _serwery(dane: Any) -> dict[str, Serwer]:
 
 def _pliki(dane: Any) -> Pliki:
     pola = {"konta", "klucze", "autoryzacje", "katalog_publicznych", "sudoers", "dostep_ssh", "manifest", "ssh_config_wlasciciela"}
-    opcjonalne = {"polecenia_zdalne", "dostep_komputera", "dostep_ssh_wlasciciela", "sieci", "hosty"}
+    opcjonalne = {"polecenia_zdalne", "danaco_official_access", "dostep_ssh_wlasciciela", "sieci", "hosty"}
     dane = _slownik(dane, "pliki", pola | opcjonalne | {"ssh_config_wlasciciela_wdrozony", "sudoers_wdrozony"}, pola | {"ssh_config_wlasciciela_wdrozony", "sudoers_wdrozony"})
     return Pliki(**{p: _sciezka_repo(dane, p, "pliki") for p in sorted(pola)},
                  **{p: _sciezka_repo(dane, p, "pliki") if dane.get(p) else "" for p in sorted(opcjonalne)},

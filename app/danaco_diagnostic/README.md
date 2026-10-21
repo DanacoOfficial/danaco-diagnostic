@@ -16,7 +16,7 @@ w `README.md` katalogu diagnostyki.
 | `__init__.py` | stałe programu, wersja programu i kontraktu | danaco-official | tak |
 | `__main__.py` | polecenia: `usluga`, `stan`, `strona`, `wykonaj-podpisane`, `sprawdz`, `pliki`, `zadania-szczegoly`, `zarzadzanie-odczyt` | danaco-official | tak |
 | `ustawienia.py` | wczytanie i walidacja `settings.json` z wartościami domyślnymi | danaco-official | tak |
-| `dostep_komputera_plik.py` | plik pochodny `/etc/danaco/diagnostic/dostep-komputera.json` (0644, tylko `serwer`, `wyjscie`, `danaco_config.korzen`) zapisywany przy starcie usługi i wczytywany przez pomocnika połączenia z komputerem właściciela na kontach bez roota (kontrola właściciela i praw pliku) | danaco-official | tak |
+| `danaco_official_access_file.py` | plik pochodny `/etc/danaco/diagnostic/danaco-official-access.json` (0644, tylko `serwer`, `wyjscie`, `danaco_config.korzen`) zapisywany przy starcie usługi i wczytywany przez pomocnika połączenia z komputerem właściciela na kontach bez roota (kontrola właściciela i praw pliku) | danaco-official | tak |
 | `krytyczne.py` | wbudowana lista obiektów krytycznych dla serwera (usługi, kontenery, zadania) i teksty ostrzeżeń „Obiekt krytyczny dla serwera. <skutek>” dla okien potwierdzenia; niczego nie blokuje | danaco-official | tak |
 | `asystent.py` | asystent AI: konta Claude, rozmowy, strumień zdarzeń, kontekst ekranu, propozycje napraw, mowa (rozpoznawanie i synteza) | danaco-official | tak |
 | `asystent_rozmowy.py` | historia rozmów asystenta na serwerze (`data/asystent/rozmowy.json`, 0600): wczytanie odporne na uszkodzenia, zapis atomowy, limit rozmów i retencja z ustawień (domyślnie 8 rozmów, 30 dni) | danaco-official | tak |

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
-from . import aktualizacje, asystent_proces, dostep_komputera_plik, eksplorator, git_repozytorium, katalog_terminala, kosz_wpisy, odczyty_zarzadzania, punkty_kopii, repozytorium_konfiguracji, uprawnienia, wlasciwosci, zadania_szczegoly, zarzadzanie_poczta
+from . import aktualizacje, asystent_proces, danaco_official_access_file, eksplorator, git_repozytorium, katalog_terminala, kosz_wpisy, odczyty_zarzadzania, punkty_kopii, repozytorium_konfiguracji, uprawnienia, wlasciwosci, zadania_szczegoly, zarzadzanie_poczta
 from . import adresy_wlasciciela as modul_adresow
 from . import odwiedziny as modul_odwiedzin
 from . import stan as modul_stanu
@@ -20,7 +20,7 @@ from .dziennik import dziennik
 from .kontekst import Kontekst
 from .sasiedzi import Sasiedzi
 from .sprawdzenie import sprawdz_instalacje
-from .dostep_komputera_plik import SCIEZKA_DOSTEPU_KOMPUTERA
+from .danaco_official_access_file import SCIEZKA_DOSTEPU_KOMPUTERA
 from .stalwart import KlientStalwart
 from .strona import Strona
 from .usluga import Usluga
@@ -245,7 +245,7 @@ def polecenie_koszty(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
     return 0
 
 
-def polecenie_dostep_komputera(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+def polecenie_danaco_official_access(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
     """ProxyCommand połączenia Danaco Official z komputerem: kontrola pc-access.tsv przed każdym połączeniem, potem trasa z modelu (stdin/stdout ssh)."""
     from . import dostepy_akcje
     from .uwierzytelnianie import BladAkcji
@@ -266,7 +266,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
         prog="danaco-diagnostic",
         description=f"danaco-diagnostic: diagnostyka serwera (usługa {NAZWA_USLUGI}, wersja programu {wersja_programu()}, kontrakt {WERSJA_KONTRAKTU}).",
     )
-    parser.add_argument("--ustawienia", default=None, help=f"plik ustawień (domyślnie {SCIEZKA_USTAWIEN}; dla dostep-komputera plik pochodny {SCIEZKA_DOSTEPU_KOMPUTERA})")
+    parser.add_argument("--ustawienia", default=None, help=f"plik ustawień (domyślnie {SCIEZKA_USTAWIEN}; dla danaco-official-access plik pochodny {SCIEZKA_DOSTEPU_KOMPUTERA})")
     polecenia = parser.add_subparsers(dest="polecenie", required=True)
     polecenia.add_parser("usluga", help="uruchamia usługę (zbieranie stanu, API HTTP, generowanie strony)")
     stan = polecenia.add_parser("stan", help="jednorazowo wypisuje stan serwera jako JSON")
@@ -296,7 +296,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     odwiedziny = polecenia.add_parser("odwiedziny", help="zestawienie z bazy odwiedzin tego serwera (JSON z parametrami; wynik JSON na stdout)")
     odwiedziny.add_argument("zestawienie", choices=("witryny", "przeglad", "wizyty", "wizyta", "teraz"))
     odwiedziny.add_argument("parametry", choices=("-",), help="myślnik: parametry zestawienia (obiekt JSON) są pierwszym wierszem standardowego wejścia")
-    komputer = polecenia.add_parser("dostep-komputera", help="ProxyCommand połączenia z komputerem właściciela: sprawdza pc-access.tsv, potem uruchamia trasę z modelu dostępów")
+    komputer = polecenia.add_parser("danaco-official-access", help="ProxyCommand połączenia z komputerem właściciela: sprawdza pc-access.tsv, potem uruchamia trasę z modelu dostępów")
     komputer.add_argument("host")
     komputer.add_argument("port")
     asystent = polecenia.add_parser("asystent", help="proces asystenta AI (Claude Code na koncie właściciela); uruchamia go usługa przez systemd-run")
@@ -318,7 +318,7 @@ POLECENIA = {
     "aktualizuj": polecenie_aktualizuj,
     "odwiedziny": polecenie_odwiedziny,
     "koszty": polecenie_koszty,
-    "dostep-komputera": polecenie_dostep_komputera,
+    "danaco-official-access": polecenie_danaco_official_access,
 }
 
 
@@ -327,9 +327,9 @@ def main(argv: list[str] | None = None) -> int:
     if argumenty.polecenie == "asystent":
         # Proces asystenta nie wczytuje ustawień usługi i nie ma wglądu w katalog z tokenami.
         return asystent_proces.main()
-    if argumenty.polecenie == "dostep-komputera":
+    if argumenty.polecenie == "danaco-official-access":
         # Pomocnik połączenia z komputerem działa na kontach bez roota, które nie czytają settings.json (root 0600): dostaje tylko plik pochodny z trzema polami.
-        ustawienia = _wczytaj_ustawienia(argumenty.ustawienia or SCIEZKA_DOSTEPU_KOMPUTERA, dostep_komputera_plik.wczytaj)
+        ustawienia = _wczytaj_ustawienia(argumenty.ustawienia or SCIEZKA_DOSTEPU_KOMPUTERA, danaco_official_access_file.wczytaj)
     else:
         ustawienia = _wczytaj_ustawienia(argumenty.ustawienia or SCIEZKA_USTAWIEN)
     return POLECENIA[argumenty.polecenie](ustawienia, argumenty)

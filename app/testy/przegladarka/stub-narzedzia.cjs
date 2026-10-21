@@ -59,7 +59,7 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
         { id: "danaco-diagnostic-remote-danaco-nexus-danaco-server", zrodlo: "danaco-nexus", cel: "danaco-server", konto: "danaco-diagnostic-remote", wlasciciel: "danaco-diagnostic-remote", opis: "panel", stan: "jest" }],
       plik_polecen: "danaco-server-config/accounts/remote-commands.tsv",
       polecenia: [{ serwer: "oba", konto: "danaco-password-remote", wzorzec: "sudo -n /usr/local/sbin/danaco-password receive", opis: "odbiór stanu hasła" }],
-      dostep_komputera: [{ serwer: "danaco-server", pozycja: "danaco-diagnostic-agent", dostep: "tak" }, { serwer: "danaco-nexus", pozycja: "danaco-diagnostic-agent", dostep: null }],
+      danaco_official_access: [{ serwer: "danaco-server", pozycja: "danaco-diagnostic-agent", dostep: "tak" }, { serwer: "danaco-nexus", pozycja: "danaco-diagnostic-agent", dostep: null }],
       konta_komputera: { klucz: "danaco-agent-danaco-official-pc", acl_odczytana: false, konta: [
         { serwer: "danaco-nexus", konto: "danaco-agent", rodzaj: "tozsamosc", dostep: "tak", acl: null }, { serwer: "danaco-nexus", konto: "danaco-harvey-agent", rodzaj: "projekt", dostep: null, acl: null, dorazne: [{ sesja: "s-probna", wygasa: "2026-10-16T18:00:00Z" }] },
         { serwer: "danaco-nexus", konto: "danaco-diagnostic-agent", rodzaj: "asystent", dostep: "tak", acl: null, asystent: true }] },

@@ -608,20 +608,20 @@ Kontrakt wersji 1 z uzupełnieniami; trwała wersja tej specyfikacji (katalog se
 | Interpreter | `/usr/bin/python3`, tylko biblioteka standardowa |
 | Nasłuch | `127.0.0.1:9180` i adres serwera w tunelu danaco-vrack (`10.77.0.2` nexus, `10.77.0.1` server; `IP_FREEBIND`, więc działa przed powstaniem `danaco-vrack`); nigdy adresy publiczne ani vRack |
 | Ustawienia | `<sekrety>/settings.json` (root 0600; `<sekrety>` = `/etc/danaco/secrets/danaco-diagnostic`, na serwerze bez katalogu sekretów `/etc/danaco/danaco-diagnostic`) |
-| Plik pochodny dla pomocnika połączenia z komputerem | `/etc/danaco/diagnostic/dostep-komputera.json` (0644, tylko `serwer`, `wyjscie`, `danaco_config.korzen`; usługa zapisuje go przy starcie; opis w „Dostęp do komputera właściciela”) |
+| Plik pochodny dla pomocnika połączenia z komputerem | `/etc/danaco/diagnostic/danaco-official-access.json` (0644, tylko `serwer`, `wyjscie`, `danaco_config.korzen`; usługa zapisuje go przy starcie; opis w „Dostęp do komputera właściciela”) |
 | Klucz serwerów | `<sekrety>/servers-key` (0600, 64 znaki szesnastkowe, ten sam na obu serwerach) |
 | Klucz powiadomień push | `<sekrety>/vapid.key` (0600, klucz prywatny VAPID, tworzony przy pierwszym uruchomieniu usługi na serwerze naprawczym; jego wymiana unieważnia subskrypcje urządzeń). Subskrypcje urządzeń są w profilu `wlasciciel.json` (pole `powiadomienia`) |
 | Stan bieżący | `/run/danaco-diagnostic/stan.json` (stan lokalny), `trend.json`, `nonce`, `ssh-<konto>/<serwer>` (gniazdo trwałego połączenia zapasowej drogi SSH) |
 | Dziennik | `journalctl -t danaco-diagnostic` oraz `<katalog_logow>/akcje-RRRR-MM.jsonl` (`/<serwer>/danaco-services/logs/danaco-diagnostic/production`; bez pola `katalog_logow` `<wyjscie>/logs`) |
 | Rytm | próbka 10 s, `index.html` 60 s, drugi serwer 15 s, kosz 900 s, trend 60 punktów co 60 s |
 
-### Dostęp do komputera właściciela (pomocnik `dostep-komputera`)
-`ProxyCommand` z `ssh_config-danaco-official` (`danaco-diagnostic --ustawienia <plik> dostep-komputera %h %p`) uruchamiają konta bez roota, a
-`settings.json` jest `root:root 0600`. Prawa pliku zostają bez zmian: usługa zapisuje przy starcie (`dostep_komputera_plik.zapisz`, atomowo,
-tylko przy zmianie treści) jawny plik pochodny `/etc/danaco/diagnostic/dostep-komputera.json` (0644, katalog `ReadWritePaths` jednostki) z trzema
+### Dostęp do komputera właściciela (pomocnik `danaco-official-access`)
+`ProxyCommand` z `ssh_config-danaco-official` (`danaco-diagnostic --ustawienia <plik> danaco-official-access %h %p`) uruchamiają konta bez roota, a
+`settings.json` jest `root:root 0600`. Prawa pliku zostają bez zmian: usługa zapisuje przy starcie (`danaco_official_access_file.zapisz`, atomowo,
+tylko przy zmianie treści) jawny plik pochodny `/etc/danaco/diagnostic/danaco-official-access.json` (0644, katalog `ReadWritePaths` jednostki) z trzema
 polami — `serwer`, `wyjscie` (z niego katalog danych `<wyjscie>/data`) i `danaco_config.korzen` (klon danaco-config z modelem dostępów
 `diagnostic/dostepy.json` i rejestrem `pc-access.tsv`); bez ścieżek sekretów i sekcji `printer`, `poczta`, `asystent`. Pomocnik wczytuje go przez
-`dostep_komputera_plik.wczytaj`: bierze tylko te pola (reszta pliku jest pomijana), wymaga zwykłego pliku roota albo konta usługi,
+`danaco_official_access_file.wczytaj`: bierze tylko te pola (reszta pliku jest pomijana), wymaga zwykłego pliku roota albo konta usługi,
 niezapisywalnego dla grupy i innych, w katalogu o tych cechach (konto bez roota nie podmieni go na własny rejestr). Błąd odczytu kończy się kodem 78
 z powodem na stderr i odmową połączenia. Plik jest podzbiorem `settings.json`, więc wydania pomocnika sprzed zmiany też go czytają. Pole modelu
 dostępów `asystent.polaczenie_komputera.ustawienia_pomocnika` wskazuje ten plik.

@@ -5,12 +5,13 @@ import os
 import select
 import signal
 import socket
+import subprocess
 import threading
 import time
 from pathlib import Path
 from typing import Any
 
-from . import dostep_komputera_plik, dyski_szczegoly, orders, orders_supervision, pamiec_procesu, punkty_kopii
+from . import danaco_official_access_file, dyski_szczegoly, orders, orders_supervision, pamiec_procesu, punkty_kopii
 from . import stan as modul_stanu
 from .akcje import Akcje
 from .aplikacja import Aplikacja
@@ -324,12 +325,17 @@ class Usluga:
         if self.plik_dostepu_komputera is None:
             return
         try:
-            if dostep_komputera_plik.zapisz(self.ustawienia, self.plik_dostepu_komputera):
+            if danaco_official_access_file.zapisz(self.ustawienia, self.plik_dostepu_komputera):
                 dziennik.info(f"zapisano plik pochodny pomocnika połączenia z komputerem: {self.plik_dostepu_komputera}")
         except FileNotFoundError:
             dziennik.info(f"brak katalogu pliku pochodnego pomocnika połączenia z komputerem ({self.plik_dostepu_komputera.parent}) — pomijam")
         except OSError as blad:
-            dziennik.blad_zrodla("dostep-komputera-plik", blad)
+            dziennik.blad_zrodla("danaco-official-access-file", blad)
+        try:
+            if danaco_official_access_file.usun_dawny(self.plik_dostepu_komputera, self.ustawienia.rm_kosz):
+                dziennik.info(f"usunięto do kosza dawny plik pochodny {danaco_official_access_file.NAZWA_DAWNEGO_PLIKU} z {self.plik_dostepu_komputera.parent}")
+        except (OSError, subprocess.SubprocessError) as blad:
+            dziennik.blad_zrodla("danaco-official-access-dawny-plik", blad)
 
     def start(self) -> None:
         """Otwiera dziennik, wiąże serwery HTTP i uruchamia wątki; wraca po pierwszej próbce stanu (albo po 30 s)."""

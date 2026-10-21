@@ -4,7 +4,7 @@
 Ekran „Dostępy” (`#/dostepy`): terminal panelu (ten serwer i drugi, konto terminala, konsole bash/PowerShell/node i inne z modelu, konsola domyślna),
 asystent panelu (konto, pełne uprawnienia bez `/haslo`, dostęp do drugiego serwera i do komputera właściciela) oraz konto techniczne każdego automatu
 (połączenia serwer↔serwer kontami z grupy `danaco-runtime`). Wszystko polami wyboru; nazwy kont, kluczy i konsol pochodzą z modelu dostępów w danaco-config
-(`danaco-server-config/diagnostic/dostepy.json`, `dostepy.py`), a bez modelu z wartości startowych programu (`diagnostic-config/dostepy.json`).
+(`danaco-server-config/diagnostic/dostepy.json`, `dostepy.py`), a bez modelu z wartości startowych programu (`diagnostic-config/access.json`).
 Podgląd (rodzaj `dostepy` w `podglad-zasobu`) liczy się sam chwilę po każdej zmianie pola i pokazuje skutki w plikach konfiguracji w pasku zmian
 przypiętym na dole. Jeden przycisk „Zastosuj…” (akcja `zastosuj-dostepy`, jedno hasło Danaco Official) zapisuje zmianę i wdraża ją po kolei na serwerach;
 postęp (etapy i kroki) ekran pokazuje na żywo, odpytując odczyt, i sam wraca do nowego stanu po zakończeniu. Rozwinięte sekcje zostają rozwinięte po przerysowaniu.

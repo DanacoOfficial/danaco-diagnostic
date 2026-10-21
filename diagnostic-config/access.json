@@ -30,7 +30,7 @@
     "ssh_config_wlasciciela_wdrozony": "/etc/danaco/diagnostic/ssh_config-danaco-official",
     "dostep_ssh_wlasciciela": "danaco-server-config/accounts/{katalog}/ssh/sshd_config.d/20-danaco-access.conf",
     "polecenia_zdalne": "danaco-server-config/accounts/remote-commands.tsv",
-    "dostep_komputera": "danaco-users-config/ssh/pc-access.tsv",
+    "danaco_official_access": "danaco-users-config/ssh/pc-access.tsv",
     "sieci": "danaco-users-config/ssh/networks.tsv",
     "hosty": "danaco-users-config/ssh/hosts.tsv"
   },
@@ -106,7 +106,7 @@
       "pomocnik": "/usr/local/sbin/danaco-diagnostic",
       "siec_zrodel": "danaco-vrack-serwery",
       "cel_klucza": "danaco-official-pc",
-      "ustawienia_pomocnika": "/etc/danaco/diagnostic/dostep-komputera.json"
+      "ustawienia_pomocnika": "/etc/danaco/diagnostic/danaco-official-access.json"
     },
     "wpisy": [
       {

@@ -360,7 +360,7 @@ def rozwin_sieci(tekst: str, sieci: dict[str, str]) -> str:
 DOSTEPY_KOMPUTERA = ("tak", "haslo", "nie")
 
 
-def czytaj_dostep_komputera(tekst: str | None) -> dict[tuple[str, str, str], str]:
+def czytaj_danaco_official_access(tekst: str | None) -> dict[tuple[str, str, str], str]:
     """`(katalog serwera, konto, klucz) → tak|haslo|nie` z pc-access.tsv (klucze-ssh 4.6: serwer, konto, klucz, dostep, zmienil, kiedy)."""
     return {(w[0], w[1], w[2]): w[3] for w in _dane_tsv(tekst, NAGLOWEK_DOSTEPU_KOMPUTERA) if w[0] and w[1]}
 
@@ -374,13 +374,13 @@ def _ustaw_dostep(wiersze: list[str], katalog: str, konto: str, klucz: str, dost
         wiersze[indeks] = nowy
 
 
-def _dostep_komputera(m: d.Model, p: _Pliki, teraz: str, konta: dict[tuple[str, str], str] | None) -> None:
+def _danaco_official_access(m: d.Model, p: _Pliki, teraz: str, konta: dict[tuple[str, str], str] | None) -> None:
     """pc-access.tsv: konto asystenta panelu na każdym serwerze (wspólny klucz, pole „komputer” asystenta) i przełącznik kont do wspólnego klucza komputera
     (`konta`: (katalog serwera, konto) → tak|haslo|nie; None = bez zmian). Wiersz zmienia się tylko przy zmianie wartości."""
     kk = m.konta_komputera
-    if not m.pliki.dostep_komputera or kk is None:
+    if not m.pliki.danaco_official_access or kk is None:
         return
-    obecny = p.tekst(m.pliki.dostep_komputera)
+    obecny = p.tekst(m.pliki.danaco_official_access)
     wiersze = _wiersze(obecny) if obecny else ["\t".join(NAGLOWEK_DOSTEPU_KOMPUTERA)]
     if m.asystent.polaczenie_komputera is not None:
         # Asystent panelu łączy się z komputerem wspólnym kluczem jako swoje konto (D13): stały dostęp tego konta wynika z pola „komputer”.
@@ -391,7 +391,7 @@ def _dostep_komputera(m: d.Model, p: _Pliki, teraz: str, konta: dict[tuple[str, 
         for (katalog, konto), dostep in sorted(konta.items()):
             _ustaw_dostep(wiersze, katalog, konto, m.konta_komputera.klucz, dostep, teraz)
     if obecny is not None or len(wiersze) > 1:
-        p.ustaw(m.pliki.dostep_komputera, _zloz(wiersze))
+        p.ustaw(m.pliki.danaco_official_access, _zloz(wiersze))
 
 
 def _adres_hosta(m: d.Model, p: _Pliki, alias: str, zapasowy: str) -> tuple[str, str, tuple[str, ...]]:
@@ -429,7 +429,7 @@ def tresc_ssh_config_wlasciciela(m: d.Model, s: d.Serwer, sciezka: str, p: _Plik
         if pk.pomocnik:
             # Przed każdym połączeniem pomocnik sprawdza pc-access.tsv (dostep=nie to odmowa), potem uruchamia trasę do komputera.
             ustawienia = f" --ustawienia {pk.ustawienia_pomocnika}" if pk.ustawienia_pomocnika else ""
-            wiersze.append(f"    ProxyCommand {pk.pomocnik}{ustawienia} dostep-komputera %h %p")
+            wiersze.append(f"    ProxyCommand {pk.pomocnik}{ustawienia} danaco-official-access %h %p")
     return _zloz(wiersze)
 
 
@@ -597,7 +597,7 @@ def zbuduj(m: d.Model, tekst_modelu: str, czytaj: Czytaj, publiczne: dict[str, K
     manifest += _ssh_config_wlasciciela(m, p)
     _manifest(m, p, manifest)
     _dostep_ssh(m, p, potrzebne, uwagi)
-    _dostep_komputera(m, p, teraz, konta_komputera)
+    _danaco_official_access(m, p, teraz, konta_komputera)
     for a in m.automaty:
         _wpisy_automatu(m, a, p)
     _wpisy_asystenta(m, p, uwagi)
