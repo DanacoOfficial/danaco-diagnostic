@@ -33,8 +33,8 @@ def _przebieg_agenta(katalog: Path) -> None:
 
 
 @contextmanager
-def _kontekst_serwera(katalog: Path, serwer: str, silnik: bool):
-    """Kontekst serwera ze stanem zleceń w katalogu próbnym i silnikiem agentów według serwera (na drugim serwerze go nie ma)."""
+def _kontekst_serwera(katalog: Path, serwer: str, program: bool):
+    """Kontekst serwera ze stanem zleceń w katalogu próbnym i programem zarządzającym agentami według serwera (na drugim serwerze go nie ma)."""
     baza = katalog / "drzewa" / serwer
     u = ustawienia_probne(baza, serwer=serwer)
     cache = baza / "danaco-cache"
@@ -42,7 +42,7 @@ def _kontekst_serwera(katalog: Path, serwer: str, silnik: bool):
     orders._pamiec_agentow.clear()
     with ExitStack() as stos:
         stos.enter_context(mock.patch.object(orders, "CACHE", cache))
-        stos.enter_context(mock.patch.object(orders, "silnik", return_value=Path("/x/silnik.py") if silnik else None))
+        stos.enter_context(mock.patch.object(orders, "silnik", return_value=Path("/x/program.py") if program else None))
         yield Kontekst(u), u, cache
 
 
@@ -75,8 +75,8 @@ def zbuduj(katalog: Path) -> dict[str, Any]:
     """Wszystkie odpowiedzi API strony „Sesje” dla dwóch serwerów próbnych (`dane_sesji` tworzy drzewa w `katalog/drzewa`); wynik idzie do `sessions-api.json`."""
     sesje = dane_sesji(katalog / "drzewa")
     wynik: dict[str, Any] = {"sesje_claude": sesje, "dodatki": {}, "kroki": {}, "przygotowania": {}}
-    for serwer, silnik in SERWERY:
-        with _kontekst_serwera(katalog, serwer, silnik) as (k, u, cache):
+    for serwer, program in SERWERY:
+        with _kontekst_serwera(katalog, serwer, program) as (k, u, cache):
             _stan_serwera(serwer, u, cache)
             dodatki = sessions.odczytaj_dodatki(k, None)
             wynik["dodatki"][serwer] = dodatki
@@ -86,5 +86,5 @@ def zbuduj(katalog: Path) -> dict[str, Any]:
                 if (cache / "accounts" / a["account"] / "agenci-w-tle" / a["session"] / f"{a['number']:03d}" / "przebieg.jsonl").is_file():
                     kroki[f"agent|{a['id']}"] = sessions.odczytaj_kroki(k, {"agent": a["id"]})
             wynik["kroki"][serwer] = kroki
-            wynik["przygotowania"][serwer] = {a["id"]: akcje._opis_przygotowania(*orders_actions.przygotuj(k, u, "stop-order", {"agent": a["id"]})) for a in pracujacy} if silnik else {}
+            wynik["przygotowania"][serwer] = {a["id"]: akcje._opis_przygotowania(*orders_actions.przygotuj(k, u, "stop-order", {"agent": a["id"]})) for a in pracujacy} if program else {}
     return wynik

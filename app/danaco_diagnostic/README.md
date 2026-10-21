@@ -46,6 +46,7 @@ w `README.md` katalogu diagnostyki.
 | `siec.py` | interfejsy, WireGuard, osiągalność drugiego serwera, monitoring sieci | danaco-official | tak |
 | `wireguard.py` | odczyt interfejsu WireGuard przez generic netlink (bez narzędzia `wg`, bez kluczy) | danaco-official | tak |
 | `sesje.py` | sesje Claude Code i agentów (rodzaj, miejsce Code CLI aplikacji), katalogi sesji, sekcje README sesji, ocena aktywności sesji | danaco-official | tak |
+| `sessions.py` | strona „Sesje”: odczyty `sesje-dodatki` (podagenci ze zleceń, koszt i model sesji z agregacji kosztów) i `sesje-kroki` (ostatnie kroki jako metadane, bez treści rozmów) | danaco-official | tak |
 | `danaco_code_cli_sessions.py` | pełny wykaz sesji zapisanych wszystkich kont (katalogi sesji, transkrypty katalogów konfiguracji Claude), opis i przebieg rozmowy (odczyty `sesje-claude`, `sesja-opis`, `sesja-przebieg`), akcje `usun-sesje-claude` (do kosza) i `zakoncz-sesje-claude` | danaco-official | tak |
 | `porzadek.py` | powiązanie procesów z sesjami, grupy (przeglądarki, procesy sesji, usługi, kontenery), bezczynność z historii próbek, pozostałości | danaco-official | tak |
 | `zakonczenie_grup.py` | plan, podgląd i wykonanie zakończenia pozostałości: sygnały całej grupie przez `pidfd`, ponowne sprawdzenie numeru i czasu startu | danaco-official | tak |

@@ -67,6 +67,7 @@ Konto `danaco-official` przy weryfikacji strony; test jest pomijany w środowisk
 | `danaco-config.cjs` | Scenariusze zakładki Danaco Config w prawdziwej przeglądarce na serwerze próbnym API: uruchomienia (wychwytywanie, filtry, grupy spoza rejestru), alarmy i kod, | danaco-official | tak |
 | `pomoce-config.cjs` | Wspólne pomoce przeglądarkowych scenariuszy Danaco Config i repozytorium konfiguracji: wynik sprawdzeń, serwer próbny, otwarcie strony z sesją, axe-core. | danaco-official | tak |
 | `repozytorium-konfiguracji.cjs` | Scenariusze podglądu i edycji repozytorium konfiguracji w prawdziwej przeglądarce na serwerze próbnym API: stan i drzewo plików, plik z różnicami gita | danaco-official | tak |
+| `sessions.cjs`, `sessions_mock.cjs` | Scenariusze strony „Sesje” w Chromium (drzewo, filtry w adresie, zaznaczanie grupowe, szczegóły sesji i podagenta, brak treści rozmów, błędy odczytów, telefon 400 px, axe-core); mock odczytów `sesje-dodatki` i `sesje-kroki` oraz `stop-order` oddaje odpowiedzi z `sessions-api.json` wyliczone prawdziwym kodem usługi (`../sessions_browser_data.py`); uruchamia je `../test_sessions_browser.py` | danaco-official | tak |
 | `stub-config.cjs` | Danaco Config i repozytorium konfiguracji w serwerze próbnym API: trasy GET /api/danaco-config/*, POST /api/danaco-config/podglad, POST /api/konfiguracja/* | danaco-official | tak |
 
 ## Sprzątanie

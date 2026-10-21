@@ -12,13 +12,13 @@ import { sessionsInvalidate } from "./sessions-data.js";
    Sesja: `zakoncz-sesje-claude` (proces) i `usun-sesje-claude` (do kosza) — te same konteksty okna, co w obszarze „Sesje Claude”. Podagent: `stop-order` z akcji zleceń.
    Strona nie dodaje żadnej nowej czynności i niczego nie wykonuje bez okna. */
 const SESSIONS_STOP_AGENT = "stop-order";
-const SESSIONS_REASON_NO_ENGINE = "Na tym serwerze nie ma silnika agentów w tle, więc nie da się zatrzymać podagenta.";
+const SESSIONS_REASON_NO_ENGINE = "Na tym serwerze nie ma programu do zarządzania agentami w tle, więc nie da się zatrzymać podagenta.";
 
 export function sessionsAgentWorking(item) {
   return item.kind === "agent" && item.state === "active";
 }
 
-/* Silnik agentów jest per serwer: odczyt `sesje-dodatki` zgłasza jego brak w polu `engine`. */
+/* Program do zarządzania agentami w tle jest na każdym serwerze osobno: odczyt `sesje-dodatki` zgłasza jego brak w polu `engine`. */
 export function sessionsEngine(extras, server) {
   const data = extras ? extras[server] : null;
   return !!data && data.engine === true;

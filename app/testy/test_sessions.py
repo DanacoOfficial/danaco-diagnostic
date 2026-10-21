@@ -140,7 +140,7 @@ class PodagenciZeZlecen(PodstawaDodatkow):
         _agent(self.cache, 1, model="claude-nowy-9")
         self.assertEqual(self.dodatki()["agents"][0]["model"], "inny:nowy-9")
 
-    def test_silnik_agentow_jest_zgloszony_stronie(self) -> None:
+    def test_program_zarzadzajacy_agentami_jest_zgloszony_stronie(self) -> None:
         with mock.patch.object(orders, "silnik", return_value=Path("/x/background_agents.py")):
             self.assertTrue(self.dodatki()["engine"])
         with mock.patch.object(orders, "silnik", return_value=None):

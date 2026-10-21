@@ -206,14 +206,14 @@ async function scenariuszZbiorczych(przegladarka) {
   l = await licznik();
   wynik("zakończenie zbiorcze: anulowanie nic nie wysyła", l.sesjeClaude.wykonania.length === 2);
   await pasek.locator("button", { hasText: "Wyczyść" }).click();
-  const bezSilnika = wiersz(strona, "Naprawa po limicie").locator("input.zaznaczanie-hurtowe-pole");
-  wynik("zaznaczanie: podagent serwera bez silnika agentów ma wyłączone pole z powodem, a zakończony podagent też", (await bezSilnika.isDisabled()) && /nie ma silnika agentów/.test(await bezSilnika.getAttribute("data-opis"))
+  const bezProgramu = wiersz(strona, "Naprawa po limicie").locator("input.zaznaczanie-hurtowe-pole");
+  wynik("zaznaczanie: podagent serwera bez programu zarządzającego agentami ma wyłączone pole z powodem, a zakończony podagent też", (await bezProgramu.isDisabled()) && /nie ma programu do zarządzania agentami/.test(await bezProgramu.getAttribute("data-opis"))
     && (await wiersz(strona, "Testy modelu widoku").locator("input.zaznaczanie-hurtowe-pole").isDisabled()));
   await zaznacz(strona, ["Przegląd modułów"]);
   await pasek.locator("button", { hasText: "Zatrzymaj podagentów" }).click();
   await okno.locator("#zaznaczanie-hurtowe-potwierdz").waitFor({ timeout: 5000 });
   const agenci = await tekst(okno);
-  wynik("zatrzymanie podagentów: jedno okno z pracującym podagentem (silnik jest), ryzykiem i cofnięciem", /Zatrzymanie podagentów: 1 pozycja/.test(agenci) && /Przegląd modułów/.test(agenci) && /Ryzyko średnie/i.test(agenci) && /Cofnięcie/.test(agenci), agenci.slice(0, 600));
+  wynik("zatrzymanie podagentów: jedno okno z pracującym podagentem (program zarządzający jest), ryzykiem i cofnięciem", /Zatrzymanie podagentów: 1 pozycja/.test(agenci) && /Przegląd modułów/.test(agenci) && /Ryzyko średnie/i.test(agenci) && /Cofnięcie/.test(agenci), agenci.slice(0, 600));
   await okno.locator("#zaznaczanie-hurtowe-potwierdz").click();
   await okno.locator("#zaznaczanie-hurtowe-zamknij").waitFor({ timeout: 15000 });
   l = await licznik();
