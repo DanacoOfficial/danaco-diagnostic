@@ -1,10 +1,14 @@
-import { bajty, ilosc, procent } from "../../wspolne/formatowanie.js";
+import { bajty, ilosc } from "../../wspolne/formatowanie.js";
 import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
 import { akcjeUslugi, uslugi } from "../uslugi/uslugi.js";
 import { zadaniaZStanu, nazwaZadania } from "../zadania/zadania.js";
 import { kontenery, problemKontenera } from "../kontenery/kontenery.js";
 import { podsumowaniePorzadku } from "../procesy/procesy.js";
 import { aktualizacjeSerwera, liczbyAktualizacji } from "../aktualizacje/aktualizacje.js";
+import { plakietka } from "../plakietka/plakietka.js";
+import { przyciskAkcji } from "../przycisk/przycisk.js";
+import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
+import { stanSerweraPoNazwie } from "../../wspolne/dla-obszarow.js";
 
 /* ---------- Centrum napraw w programie głównym: propozycje napraw ze stanu serwera i ocena kafla; widok obszaru (centrum-napraw.js) jest w pakiecie
    na żądanie „obszary” (`GET /api/pakiet?nazwa=obszary`), bo strona główna ma budżet bajtów. ---------- */
@@ -47,14 +51,8 @@ export function propozycjeNapraw(nazwa, st) {
       naprawa: "Zakończ wszystkie pozostałości", ryzyko: "niskie", cofniecie: "Nie. Zakończonych procesów nie da się przywrócić (to procesy bez sesji).", etykieta: "Pozostałości po sesjach",
     }));
   }
-  const pamiec = st.pamiec || {};
-  if (Number(pamiec.razem_b) > 0 && Number(pamiec.dostepne_b) / Number(pamiec.razem_b) < PROG_PAMIECI_DOSTEPNEJ) {
-    wynik.push(propozycja({
-      serwer: nazwa, akcja: "zwolnij-pamiec-podreczna", cel: {}, obszar: "pamiec", poziom: "uwaga",
-      problem: "Dostępnej pamięci zostało " + procent(100 * Number(pamiec.dostepne_b) / Number(pamiec.razem_b)) + ".", naprawa: "Zwolnij pamięć podręczną (cache)", ryzyko: "niskie",
-      cofniecie: "Nie trzeba: system sam z czasem wczyta dane z dysku z powrotem.", etykieta: "Pamięć podręczna",
-    }));
-  }
+  /* Zwolnienie pamięci podręcznej nie jest naprawą braku pamięci (pamięć dostępna po nim nie rośnie), więc nie jest tu proponowane;
+     zostaje jako ręczna czynność z opisem w obszarze Naprawy. */
   const akt = aktualizacjeSerwera(st);
   const l = akt ? liczbyAktualizacji(akt) : null;
   if (l && l.znane && l.bezpieczenstwa > 0) {
@@ -67,9 +65,40 @@ export function propozycjeNapraw(nazwa, st) {
   return wynik;
 }
 
+export function sekcjaKolejki(st) {
+  const s = st && st.repair_queue;
+  return s && s.enabled === true && Array.isArray(s.ready) ? s : null;
+}
+
+export function kontekstPozycjiKolejki(p) {
+  const pl = p.plan || {};
+  return {
+    serwer: p.server, akcja: p.action, cel: p.target, kolejka: p.id, tytul: "Zatwierdzić naprawę?", przycisk: "Zatwierdź", tytulSukcesu: "Naprawa zatwierdzona",
+    fakty: [["Serwer", p.server], ["Problem", p.problem]], coSieStanie: [p.name], ryzyko: { poziom: pl.risk || "srednie", powod: p.problem }, ostrzezenia: [],
+  };
+}
+
+export function liczbaDoZatwierdzenia(nazwy) {
+  const s = nazwy.map((n) => sekcjaKolejki(stanSerweraPoNazwie(n))).filter(Boolean);
+  return s.length ? String(s.reduce((suma, x) => suma + x.ready.length, 0)) : null;
+}
+
+export function przyciskiNaprawyKolejki(a, nazwa, st, ctx, klucz) {
+  const n = a.naprawa;
+  const s = sekcjaKolejki(st);
+  const p = n && s && n.state === "ready" ? s.ready.find((x) => x.id === n.id) : null;
+  if (n && n.state !== "ready") return [plakietka("uwaga", "Naprawa w toku", null, klucz + "|naprawa")];
+  return p ? [przyciskAkcji({
+    klucz: klucz + "|naprawa", tekst: "Zatwierdź naprawę: " + p.name, maly: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada, opis: "Otwiera okno z poleceniem, kontrolami, cofnięciem i ryzykiem tej naprawy.",
+    dziala: () => otworzOknoAkcji(kontekstPozycjiKolejki(p)),
+  })] : [];
+}
+
 export function ocenaObszaruCentrumNapraw(ctx) {
-  const n = propozycjeNapraw(ctx.nazwa, ctx.st).length;
-  return n ? { poziom: "uwaga", fakt: ilosc(n, "naprawa do wykonania", "naprawy do wykonania", "napraw do wykonania"), znacznik: { tekst: String(n), poziom: "uwaga", etykieta: ilosc(n, "naprawa", "naprawy", "napraw") } }
+  const s = sekcjaKolejki(ctx.st);
+  const n = s ? s.ready.length : propozycjeNapraw(ctx.nazwa, ctx.st).length;
+  const co = s ? " do zatwierdzenia" : " do wykonania";
+  return n ? { poziom: "uwaga", fakt: ilosc(n, "naprawa" + co, "naprawy" + co, "napraw" + co), znacznik: { tekst: String(n), poziom: "uwaga", etykieta: ilosc(n, "naprawa", "naprawy", "napraw") } }
     : { poziom: "ok", fakt: "Nic nie wymaga naprawy" };
 }
 

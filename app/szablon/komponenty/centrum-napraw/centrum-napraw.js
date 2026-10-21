@@ -11,7 +11,10 @@ import { notatkaNapraw, ryzykoPlakietka } from "../../wspolne/dla-obszarow.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { wykonajNaprawe, zaznaczanie } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 import { dyskiZajete } from "../../wspolne/oceny.js";
-import { propozycjeNapraw } from "./centrum-napraw-ladowanie.js";
+import { propozycjeNapraw, sekcjaKolejki } from "./centrum-napraw-ladowanie.js";
+import { kolejnoscSerwerow } from "../../wspolne/serwery.js";
+import { stanSerweraPoNazwie } from "../../wspolne/dla-obszarow.js";
+import { trescKolejkiNapraw } from "../repair-queue/repair-queue.js";
 
 /* ---------- Centrum napraw (pakiet na żądanie „obszary”; propozycje i ocena kafla są w centrum-napraw-ladowanie.js): problemy wykryte w stanie serwera z gotową naprawą z zamkniętej listy (przycisk „Napraw” albo hurtem „Napraw zaznaczone”).
    Każda naprawa idzie zwykłą drogą (przygotuj → token → wykonaj): uprawnienia sesji, dziennik akcji, okno skutków; wynik i historia — obszar Naprawy. ---------- */
@@ -34,7 +37,20 @@ function kontekstPropozycji(p) {
   };
 }
 
+function blokBezAutomatu(inne) {
+  return inne.length ? blok({ klucz: "centrum-napraw-inne", tytul: "Wymaga decyzji", klasaTytulu: "k-tytul-karty", podtytul: "Problemy bez automatycznej naprawy." },
+    h("ul", { klasa: "centrum-napraw-lista", klucz: "centrum-napraw|inne" }, inne.map((x, i) => h("li", { klucz: "cni|" + i }, h("strong", null, x.problem), " ", x.rada, " ", linkStrzalka("Przejdź", x.adres))))) : null;
+}
+
+const OPIS_BEZ_AUTOMATU = "Problemy, w których decyzja należy do właściciela (np. co usunąć z pełnego dysku).";
+
+/* Kolejka przygotowanych napraw (komponent repair-queue) zastępuje listę propozycji na serwerze z włączoną kolejką; gdzie kolejki nie ma, zostaje lista propozycji. */
 export function trescCentrumNapraw(ctx) {
+  const kolejka = kolejnoscSerwerow().some((n) => sekcjaKolejki(stanSerweraPoNazwie(n))) ? trescKolejkiNapraw(ctx) : null;
+  if (kolejka && sekcjaKolejki(ctx.st)) {
+    const bez = bezAutomatu(ctx.nazwa, ctx.st);
+    return { statystyki: [...kolejka.statystyki, { etykieta: "Bez automatu", wartosc: String(bez.length), opis: OPIS_BEZ_AUTOMATU }], tresc: [...kolejka.bloki, blokBezAutomatu(bez)] };
+  }
   const lista = propozycjeNapraw(ctx.nazwa, ctx.st);
   const inne = bezAutomatu(ctx.nazwa, ctx.st);
   const elementy = lista.map((p) => ({ id: p.id, etykieta: p.etykieta + " — " + p.naprawa, dane: p }));
@@ -73,7 +89,7 @@ export function trescCentrumNapraw(ctx) {
     statystyki: [
       { etykieta: "Do naprawy", wartosc: String(lista.length), opis: "Problemy wykryte w stanie serwera, dla których jest gotowa naprawa z zamkniętej listy." },
       { etykieta: "Pilne", wartosc: String(lista.filter((p) => p.poziom === "krytyczne").length) },
-      { etykieta: "Bez automatu", wartosc: String(inne.length), opis: "Problemy, w których decyzja należy do właściciela (np. co usunąć z pełnego dysku)." },
+      { etykieta: "Bez automatu", wartosc: String(inne.length), opis: OPIS_BEZ_AUTOMATU },
     ],
     tresc: [notatkaNapraw(ctx),
       blok({ klucz: "centrum-napraw", tytul: "Naprawy do wykonania", klasaTytulu: "k-tytul-karty",
@@ -83,9 +99,8 @@ export function trescCentrumNapraw(ctx) {
         kolumny: [z.kolumna, { id: "problem", naglowek: "Problem", glowna: true }, { id: "pilnosc", naglowek: "Pilność" }, { id: "naprawa", naglowek: "Naprawa", priorytet: 2 },
           { id: "ryzyko", naglowek: "Ryzyko", priorytet: 2 }, { id: "cofniecie", naglowek: "Cofnięcie", priorytet: 4 }, { id: "akcja", naglowek: "Działanie", akcja: true }],
         wiersze, pusty: "Nic nie wymaga naprawy.",
-      })] : pustyKomunikat("Nic nie wymaga naprawy: usługi i zadania działają, nie ma pozostałości po sesjach, pamięci jest dość.", "ok"),
+      })] : pustyKomunikat("Nic nie wymaga naprawy: usługi i zadania działają, nie ma pozostałości po sesjach.", "ok"),
       h("p", { klasa: "naglowek-strony-akcje-pasma", klucz: "centrum-napraw|historia" }, linkStrzalka("Historia wykonanych napraw", adresObszaru(ctx.nazwa, "naprawy")))),
-      inne.length ? blok({ klucz: "centrum-napraw-inne", tytul: "Wymaga decyzji", klasaTytulu: "k-tytul-karty", podtytul: "Problemy bez automatycznej naprawy." },
-        h("ul", { klasa: "centrum-napraw-lista", klucz: "centrum-napraw|inne" }, inne.map((x, i) => h("li", { klucz: "cni|" + i }, h("strong", null, x.problem), " ", x.rada, " ", linkStrzalka("Przejdź", x.adres))))) : null],
+      blokBezAutomatu(inne), ...(kolejka ? kolejka.bloki.slice(1) : [])],
   };
 }

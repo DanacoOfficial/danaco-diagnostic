@@ -5,7 +5,7 @@ from functools import partial
 from typing import Any
 
 from . import connectivity_terminals
-from . import backup_restore_actions, config_accounts_akcje, config_akcje, dostepy_akcje, git_actions, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, orders_actions, printer_actions, releases_actions, repair_actions, danaco_code_cli_sessions, synchronizacja, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
+from . import backup_restore_actions, repair_queue_actions, config_accounts_akcje, config_akcje, dostepy_akcje, git_actions, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, orders_actions, printer_actions, releases_actions, repair_actions, danaco_code_cli_sessions, synchronizacja, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -44,6 +44,8 @@ MODULY: dict[str, Any] = {
     **dict.fromkeys(repair_actions.AKCJE, repair_actions),
     # Strona Przywracanie: przywrócenie plików i katalogów z kopii (obok albo na miejsce z koszem, suma kontrolna, hasło przy ryzyku).
     **dict.fromkeys(backup_restore_actions.AKCJE, backup_restore_actions),
+    # Kolejka przygotowanych napraw: odrzucenie pozycji, cofnięcie wykonanej naprawy i włącznik przygotowawcy (zatwierdzenie idzie akcją naprawy z `queue_id`).
+    **dict.fromkeys(repair_queue_actions.AKCJE, repair_queue_actions),
 }
 SEKRETY: dict[str, Callable[[dict[str, Any], Any], str]] = {
     konta_bezpieczenstwo.USTAW_HASLO: konta_bezpieczenstwo.waliduj_sekret, config_accounts_akcje.SET: config_accounts_akcje.waliduj_sekret,

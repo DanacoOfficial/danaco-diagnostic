@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import danaco_official_access_file, dyski_szczegoly, orders, orders_supervision, pamiec_procesu, punkty_kopii
+from . import danaco_official_access_file, dyski_szczegoly, orders, orders_supervision, pamiec_procesu, punkty_kopii, repair_queue, repair_verification
 from . import stan as modul_stanu
 from .akcje import Akcje
 from .aplikacja import Aplikacja
@@ -19,7 +19,7 @@ from .asystent import Asystent
 from .config_usluga import DanacoConfigUslugi
 from .dodawanie_serwerow import DodawanieSerwerow
 from .dziennik import dziennik
-from .kontekst import Kontekst
+from .kontekst import Kontekst, niedostepne
 from .logowanie import Logowanie
 from .odwiedziny import Odwiedziny
 from .file_editor_service import UslugaEdytora
@@ -32,6 +32,7 @@ from .poczta import Poczta
 from .printer_status import PrinterMonitor
 from .powiadomienia_alarmow import PowiadomieniaAlarmow
 from .powiadomienia_push import KluczeVapid, PowiadomieniaPush
+from .repair_notifications import PowiadomieniaNapraw
 from .profil import Profil
 from .sasiedzi import Sasiedzi
 from .serwer import SerwerHTTP, SerwerHTTPGniazdo
@@ -89,6 +90,7 @@ class Usluga:
         self.sasiedzi = Sasiedzi(ustawienia, self.uwierzytelnianie, polaczenia_trwale=True)
         self.akcje = Akcje(ustawienia, self.uwierzytelnianie, self.sasiedzi, self.poprzednia)
         self.akcje.po_zmianie = self._po_zmianie
+        self.przygotowanie_napraw = repair_queue.PrzygotowanieNapraw()
         self.logowanie = Logowanie(ustawienia, self.uwierzytelnianie, Profil(ustawienia.profil, ustawienia.email_wlasciciela), Poczta(ustawienia.poczta, logo=ustawienia.katalog_aplikacji / "szablon" / "zasoby" / "logo-jasny-motyw.png"))
         self.strona = Strona(ustawienia)
         self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
@@ -110,9 +112,12 @@ class Usluga:
                                       po_wygasnieciu=lambda wygasle, zostalo: self.powiadomienia_alarmow.push_wygasl(wygasle, zostalo))
         self.powiadomienia_alarmow = PowiadomieniaAlarmow(ustawienia.profil.parent / "powiadomienia-alarmow.json", self.logowanie.poczta,
                                                           lambda: self.logowanie.profil.email, push=self.push)
+        self.powiadomienia_napraw = PowiadomieniaNapraw(ustawienia.profil.parent / "powiadomienia-napraw.json", self.logowanie.poczta, lambda: self.logowanie.profil.email,
+                                                        lambda: self.ustawienia, push=self.push)
         self.dodawanie = DodawanieSerwerow(lambda: self.ustawienia, self.zmien_ustawienia, plik_ustawien,
                                            ustawienia.katalog_aplikacji / "danaco-diagnostic-zainstaluj", konto_ssh=lambda: self.ustawienia.konto_dodawania_serwerow)
         self._zatrzymaj = threading.Event()
+        self.weryfikacja_napraw = repair_verification.WatekWeryfikacji(lambda: self.ustawienia, self.akcje._kontekst, self._zatrzymaj)
         self.monitor_stron = MonitorStron(lambda: self.ustawienia, self._sekcje_stron_sasiadow, self._zatrzymaj)
         self.printer = PrinterMonitor(lambda: self.ustawienia.printer, self._zatrzymaj)
         self._blokada = threading.Lock()
@@ -208,6 +213,7 @@ class Usluga:
             k.sekcja_stron = self.monitor_stron.sekcja
             k.postep = self._zglos_postep
             stan = modul_stanu.zbierz_serwer(k, self.trend)
+            self._przygotuj_naprawy(k, stan)
             dyski_szczegoly.sprzatnij_okresowo(k)
             tresc = json.dumps(stan, ensure_ascii=False, separators=(",", ":"))
             zapisz_atomowo(self.ustawienia.katalog_stanu / NAZWA_PLIKU_STANU, tresc, 0o644)
@@ -218,6 +224,31 @@ class Usluga:
         self.wyniki_maszyn.sprzatnij()
         # Wątki żądań HTTP giną, a ich areny malloc zatrzymują wolną pamięć: bez oddawania jej usługa rosła do limitu jednostki.
         pamiec_procesu.zwolnij_nieuzywana()
+
+    def pozycje_kolejki(self) -> dict[str, dict[str, Any]]:
+        """Pozycje kolejki napraw obu serwerów (identyfikator → pozycja) z ostatniego stanu zbiorczego; historia napraw uzupełnia nimi wiersze naprawy
+        zatwierdzonej z kolejki (stan pozycji drugiego serwera zna tylko jego stan)."""
+        stan = self._zbiorczy()
+        wynik: dict[str, dict[str, Any]] = {}
+        for serwer in (stan or {}).get("serwery", {}).values():
+            sekcja = serwer.get("repair_queue") if isinstance(serwer, dict) else None
+            for lista in ("ready", "running", "recent"):
+                for pozycja in (sekcja or {}).get(lista, []) if isinstance(sekcja, dict) else []:
+                    if isinstance(pozycja, dict) and isinstance(pozycja.get("id"), str):
+                        wynik[pozycja["id"]] = pozycja
+        return wynik
+
+    def _przygotuj_naprawy(self, k: Kontekst, stan: dict[str, Any]) -> None:
+        """Krok kolejki napraw po próbce stanu: przygotowawcy (tylko odczyt) uzgadniają swoje propozycje z pozycjami, a sekcja `repair_queue` i pole `naprawa`
+        alarmów trafiają do stanu serwera. Kolejka niczego nie wykonuje; błąd tego kroku nie psuje próbki stanu."""
+        try:
+            self.przygotowanie_napraw.krok(k, stan)
+            sekcja = repair_queue.sekcja_stanu(self.ustawienia, k.teraz_unix())
+            repair_queue.polacz_z_alarmami(stan.get("alarmy"), sekcja)
+        except Exception as blad:  # noqa: BLE001 — błąd kolejki nie może zatrzymać zbierania stanu
+            dziennik.blad_zrodla("kolejka-napraw", blad)
+            sekcja = niedostepne("Nie udało się odczytać kolejki napraw.")
+        stan["repair_queue"] = sekcja
 
     def po_zmianie_kosza(self, serwer: str, czekaj: bool = True) -> None:
         """Przywrócenie, usunięcie z kosza, opróżnienie i usunięcie pliku do kosza idą przez eksplorator, nie przez akcje, a stan kosza mierzy się
@@ -267,6 +298,10 @@ class Usluga:
             self.strona.zapisz(stan)
             if self.ustawienia.serwer_wydaje_polecenia:
                 self.powiadomienia_alarmow.sprawdz(stan)
+                try:
+                    self.powiadomienia_napraw.sprawdz(stan)
+                except Exception as blad:  # noqa: BLE001 — awaria powiadomień o naprawach nie może wstrzymać strony ani powiadomień o alarmach
+                    dziennik.blad_zrodla("powiadomienia-napraw", blad)
 
     def _petla_strony(self) -> None:
         while not self._zatrzymaj.is_set():
@@ -368,6 +403,7 @@ class Usluga:
         self._uruchom_watek(self._petla_sasiadow, "sasiedzi")
         self._uruchom_watek(self._petla_punktow_kopii, "punkty-kopii")
         self._uruchom_watek(self._petla_nadzoru_zlecen, "zlecenia-nadzor")
+        self._uruchom_watek(self.weryfikacja_napraw.petla, "weryfikacja-napraw")
         self._uruchom_watek(self.monitor_stron.petla, "strony-sprawdzanie")
         if self.printer.enabled():
             self._uruchom_watek(self.printer.loop, "printer-status")

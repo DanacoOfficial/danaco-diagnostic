@@ -555,17 +555,20 @@ class Obsluga(BaseHTTPRequestHandler):
         zapytanie = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
         akcja, serwer, wynik, limit = zapytanie.get("akcja") or None, zapytanie.get("serwer") or None, zapytanie.get("wynik") or None, zapytanie.get("limit")
         wszystkie = zapytanie.get("wszystkie")
+        z_kolejki = zapytanie.get("kolejka")
         if (akcja is not None and not WZOR_AKCJI_DZIENNIKA.fullmatch(akcja)) or (serwer is not None and not WZOR_SERWERA_DZIENNIKA.fullmatch(serwer)) \
-                or (wynik is not None and wynik not in historia_napraw.WYNIKI) or (wszystkie not in (None, "0", "1")) \
-                or (wszystkie == "1" and (akcja or serwer or wynik)) \
+                or (wynik is not None and wynik not in historia_napraw.WYNIKI) or (wszystkie not in (None, "0", "1")) or (z_kolejki not in (None, "0", "1")) \
+                or (wszystkie == "1" and (akcja or serwer or wynik or z_kolejki)) \
                 or (limit is not None and not (WZOR_LIMITU_DZIENNIKA.fullmatch(limit) and 1 <= int(limit) <= historia_napraw.MAKS_LIMIT)):
             raise BladAkcji("dane-niepoprawne", "Niepoprawny filtr historii napraw.")
         if wszystkie == "1":
             self._json({"ok": True, "wpisy": dziennik.ostatnie_akcje(int(limit or LIMIT_SUROWEGO_DZIENNIKA))})
             return
         akcje = dziennik.ostatnie_akcje(historia_napraw.MAKS_PRZEGLADANYCH_WPISOW)
+        pozycje = self.usluga.pozycje_kolejki() if any(isinstance(w.get("kolejka"), str) for w in akcje) else None
         self._json({"ok": True, **historia_napraw.historia(akcje, akcja=akcja, serwer=serwer, wynik=wynik, limit=int(limit or historia_napraw.DOMYSLNY_LIMIT),
-                                                            niepelna=len(akcje) >= historia_napraw.MAKS_PRZEGLADANYCH_WPISOW)})
+                                                            niepelna=len(akcje) >= historia_napraw.MAKS_PRZEGLADANYCH_WPISOW,
+                                                            z_kolejki=None if z_kolejki is None else z_kolejki == "1", pozycje=pozycje)})
 
     def _activity_log(self) -> None:
         """Historia czynności obu serwerów (naprawy, pliki, kosz, Danaco Config, drukarka, polecenia podpisane, logowania, wydania) w jednym formacie, z filtrami
@@ -592,7 +595,9 @@ class Obsluga(BaseHTTPRequestHandler):
     def _wykonaj(self) -> None:
         zadanie = self._zadanie_akcji("wykonanie")
         zalogowany = self._zalogowany(aktywnosc=True)
-        self._json(self.usluga.akcje.wykonaj(zadanie, self.zrodlo(), zalogowany=zalogowany))
+        # Opis sesji trafia do zatwierdzenia naprawy z kolejki („kto zatwierdził”); bez sesji (hasło w żądaniu) pozycja dostaje opis hasła.
+        opis_sesji = self.usluga.uwierzytelnianie.opis_sesji(self._klucz_sesji()) if zalogowany else ""
+        self._json(self.usluga.akcje.wykonaj(zadanie, self.zrodlo(), zalogowany=zalogowany, zatwierdzil=opis_sesji))
 
     def _zaloguj(self) -> None:
         self._json(self.usluga.logowanie.zaloguj(self._zadanie_akcji("logowanie"), self.zrodlo(), self.headers.get("Origin")))

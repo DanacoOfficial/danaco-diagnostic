@@ -190,7 +190,7 @@ class TestWykonania(PodstawaPrzywracania):
         self.assertIn("Przywrócono 1 z 2 wpisów", kontekst.exception.komunikat)
         self.assertIn("/dane-Tue.dump: Brak miejsca na dysku.", kontekst.exception.komunikat)
         wpis = next(w for w in self.wpisy_dziennika() if w["zdarzenie"] == "wykonanie")
-        self.assertEqual(wpis["wynik"], "odmowa:blad-wykonania")
+        self.assertEqual(wpis["wynik"], "blad:blad-wykonania")  # kolejka napraw (W5): błąd wykonania to „blad:”, odmowa to „odmowa:”
 
     def test_niezgodna_suma_to_blad_akcji(self) -> None:
         opis = self.przygotuj(akcja_kopii.PRZYWROC, self.cel())

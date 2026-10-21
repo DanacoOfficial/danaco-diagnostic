@@ -32,7 +32,7 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "hooki": ("komponenty/config-hooks/config-hooks.js",),
     # Obszary serwera ładowane po wejściu na nie: Danaco Too, Centrum napraw, Połączenia, Uwierzytelnienia, Automatyzacje, Zapora, Konta oraz Agenci i konta modelu
     # (odczyt, ocena kafla i ładowanie zostają w programie głównym, w plikach *-ladowanie.js; B0 etapu B: odzyskanie miejsca w budżecie bajtów).
-    "obszary": ("komponenty/danaco-too/danaco-too.js", "komponenty/centrum-napraw/centrum-napraw.js", "komponenty/polaczenia/polaczenia.js",
+    "obszary": ("komponenty/danaco-too/danaco-too.js", "komponenty/centrum-napraw/centrum-napraw.js", "komponenty/repair-queue/repair-queue.js", "komponenty/polaczenia/polaczenia.js",
                 "komponenty/uwierzytelnienia/uwierzytelnienia.js", "komponenty/automatyzacje/automatyzacje.js",
                 "komponenty/zapora/zapora.js", "komponenty/konta/konta.js", "komponenty/agenci-modelu/agenci-modelu.js"),
     # Danaco Config: widoki zakładek, miejsca i edycji ze wszystkimi komponentami `config-*` (ładowane po wejściu na trasę `#/danaco-config…`).

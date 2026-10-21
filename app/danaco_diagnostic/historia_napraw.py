@@ -1,7 +1,8 @@
 """Historia napraw z dziennika akcji: wybór wpisów napraw, filtr po akcji, serwerze i wyniku oraz łączenie serii operacji kosza.
 
 Naprawą jest wykonanie akcji (`zdarzenie: wykonanie`) albo odrzucone hasło przy akcji; przygotowania, logowania i inne zdarzenia
-nie trafiają do historii. Przywracanie i usuwanie z kosza strona wysyła paczkami, a starsze wersje usługi zapisywały każdy element
+nie trafiają do historii. Naprawa zatwierdzona z kolejki napraw ma w dzienniku kilka zdarzeń z tym samym polem `kolejka` (zatwierdzenie, wykonanie,
+weryfikacja, cofnięcie); historia pokazuje je jako jeden wiersz z polem `przebieg` (kolumna „Weryfikacja” i filtr „Pochodzi z kolejki”). Przywracanie i usuwanie z kosza strona wysyła paczkami, a starsze wersje usługi zapisywały każdy element
 osobno, więc kolejne wpisy tej samej operacji kosza (ten sam serwer i źródło, przerwy do `PRZERWA_SERII_S`) są pokazywane jako
 jeden wpis z listą elementów (w odpowiedzi do `MAKS_ELEMENTOW_W_ODPOWIEDZI`, bez ścieżki wewnątrz kosza). Plik dziennika się nie zmienia: połączenie jest liczone przy każdym odczycie.
 """
@@ -19,14 +20,88 @@ MAKS_LIMIT = 1000
 WYNIKI = ("ok", "nieudane", "czesciowo")
 
 
+ZDARZENIA_PRZEBIEGU = ("naprawa-zatwierdzona", "weryfikacja", "cofniecie")
+MAKS_KONTROLI_W_WIERSZU = 8
+
+
 def jest_naprawa(wpis: Any) -> bool:
-    return isinstance(wpis, dict) and (wpis.get("zdarzenie") == "wykonanie" or (wpis.get("zdarzenie") == "haslo" and wpis.get("wynik") != "ok"))
+    """Wykonanie akcji, odrzucone hasło przy akcji oraz zdarzenia przebiegu naprawy z kolejki (zatwierdzenie, weryfikacja, cofnięcie);
+    przygotowania, wycofania i pozostałe zdarzenia nie są naprawami."""
+    if not isinstance(wpis, dict):
+        return False
+    return wpis.get("zdarzenie") in ("wykonanie", *ZDARZENIA_PRZEBIEGU) or (wpis.get("zdarzenie") == "haslo" and wpis.get("wynik") != "ok")
 
 
 def rodzaj_wyniku(wynik: Any) -> str:
     """`ok`, `czesciowo` albo `nieudane` (odmowa, błąd i każdy inny zapis)."""
     tekst = str(wynik or "")
     return tekst if tekst in ("ok", "czesciowo") else "nieudane"
+
+
+def _zdarzenie_przebiegu(w: dict[str, Any]) -> dict[str, Any]:
+    pola = {k: w.get(k) for k in ("czas", "zdarzenie", "wynik", "komunikat", "zrodlo", "skutek", "zatwierdzil", "tryb", "akcja_cofajaca") if w.get(k) is not None}
+    kontrole = w.get("kontrole")
+    if isinstance(kontrole, list):
+        pola["kontrole"] = [k for k in kontrole if isinstance(k, dict)][:MAKS_KONTROLI_W_WIERSZU]
+    return pola
+
+
+def _podsumowanie_weryfikacji(weryfikacja: dict[str, Any] | None, cofniecie: dict[str, Any] | None, pozycja: dict[str, Any] | None) -> dict[str, Any]:
+    """Gotowa etykieta kolumny „Weryfikacja” (poziom plakietki, tekst, opis): cofnięta, potwierdzona, bez skutku, trwa kontrola albo brak wyniku."""
+    if cofniecie is not None and cofniecie.get("wynik") == "ok":
+        return {"poziom": "neutralna", "tekst": "Cofnięta", "opis": None}
+    if weryfikacja is not None:
+        udana = weryfikacja.get("wynik") == "ok"
+        return {"poziom": "ok" if udana else "krytyczne", "tekst": "Potwierdzona" if udana else "Bez skutku", "opis": weryfikacja.get("komunikat")}
+    trwa = isinstance(pozycja, dict) and pozycja.get("state") == "running"
+    return {"poziom": "uwaga", "tekst": "Trwa kontrola" if trwa else "Brak wyniku", "opis": None}
+
+
+def _wiersz_przebiegu(identyfikator: str, zdarzenia: list[dict[str, Any]], pozycje: dict[str, Any] | None) -> dict[str, Any]:
+    """Jeden wiersz z ciągu zdarzeń naprawy z kolejki (zdarzenia od najnowszego). Podstawą jest wpis `wykonanie` (a bez niego najstarsze zdarzenie);
+    `wynik` wiersza jest `ok` tylko wtedy, gdy wykonanie się udało i kontrola skutku, jeśli już się skończyła, też przeszła."""
+    chronologicznie = list(reversed(zdarzenia))
+    wykonanie = next((w for w in chronologicznie if w.get("zdarzenie") == "wykonanie"), None)
+    zatwierdzenie = next((w for w in chronologicznie if w.get("zdarzenie") == "naprawa-zatwierdzona"), None)
+    weryfikacja = next((w for w in zdarzenia if w.get("zdarzenie") == "weryfikacja"), None)
+    cofniecie = next((w for w in zdarzenia if w.get("zdarzenie") == "cofniecie"), None)
+    podstawa = wykonanie or zatwierdzenie or chronologicznie[0]
+    wiersz = {k: v for k, v in podstawa.items() if k not in ("kontrole", "tryb", "zatwierdzil")}
+    wiersz["zdarzenie"] = "wykonanie"
+    if podstawa.get("wynik") == "ok" and weryfikacja is not None and weryfikacja.get("wynik") != "ok":
+        wiersz["wynik"] = "blad:weryfikacja-nieudana"
+        wiersz["komunikat"] = weryfikacja.get("komunikat") or wiersz.get("komunikat")
+    pozycja = (pozycje or {}).get(identyfikator)
+    wiersz["przebieg"] = {
+        "kolejka": identyfikator, "zdarzenia": [_zdarzenie_przebiegu(w) for w in chronologicznie],
+        "zatwierdzil": (zatwierdzenie or {}).get("zatwierdzil"), "tryb": (zatwierdzenie or {}).get("tryb"),
+        "weryfikacja": _zdarzenie_przebiegu(weryfikacja) if weryfikacja is not None else None,
+        "cofniecie": _zdarzenie_przebiegu(cofniecie) if cofniecie is not None else None,
+        "pozycja": {k: pozycja.get(k) for k in ("state", "name", "problem")} if isinstance(pozycja, dict) else None,
+    }
+    wiersz["przebieg"]["podsumowanie"] = _podsumowanie_weryfikacji(weryfikacja, cofniecie, pozycja if isinstance(pozycja, dict) else None)
+    return wiersz
+
+
+def polacz_przebiegi(wpisy: list[dict[str, Any]], pozycje: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Zdarzenia tej samej naprawy z kolejki (wspólne pole `kolejka`) jako jeden wiersz w miejscu najnowszego z nich; pozostałe wpisy bez zmian.
+    `pozycje` (identyfikator → pozycja kolejki) uzupełnia wiersz o stan pozycji, także gdy jej serwer zapisał weryfikację we własnym dzienniku."""
+    grupy: dict[str, list[dict[str, Any]]] = {}
+    for wpis in wpisy:
+        identyfikator = wpis.get("kolejka")
+        if isinstance(identyfikator, str) and identyfikator and wpis.get("zdarzenie") in ("wykonanie", *ZDARZENIA_PRZEBIEGU):
+            grupy.setdefault(identyfikator, []).append(wpis)
+    wynik: list[dict[str, Any]] = []
+    zrobione: set[str] = set()
+    for wpis in wpisy:
+        identyfikator = wpis.get("kolejka")
+        if isinstance(identyfikator, str) and identyfikator in grupy and wpis.get("zdarzenie") in ("wykonanie", *ZDARZENIA_PRZEBIEGU):
+            if identyfikator not in zrobione:
+                zrobione.add(identyfikator)
+                wynik.append(_wiersz_przebiegu(identyfikator, grupy[identyfikator], pozycje))
+            continue
+        wynik.append(wpis)
+    return wynik
 
 
 def _czas(wpis: dict[str, Any]) -> float | None:
@@ -104,15 +179,19 @@ def polacz_serie(wpisy: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def historia(akcje: list[dict[str, Any]], *, akcja: str | None = None, serwer: str | None = None, wynik: str | None = None,
-             limit: int = DOMYSLNY_LIMIT, niepelna: bool = False) -> dict[str, Any]:
+             limit: int = DOMYSLNY_LIMIT, niepelna: bool = False, z_kolejki: bool | None = None, pozycje: dict[str, Any] | None = None) -> dict[str, Any]:
     """Wpisy napraw od najnowszego po połączeniu serii i filtrach. Wpis bez serwera (np. poczta, ustawienia asystenta) dotyczy
     usługi diagnostyki, więc pasuje do każdego serwera. `akcje` to liczba wpisów każdej akcji przy filtrze serwera (do listy wyboru)."""
     naprawy = [w for w in akcje if jest_naprawa(w) and (not serwer or not w.get("serwer") or w.get("serwer") == serwer)]
-    polaczone = polacz_serie(naprawy)
+    polaczone = polacz_serie(polacz_przebiegi(naprawy, pozycje))
     liczby: dict[str, int] = {}
     for w in polaczone:
         if isinstance(w.get("akcja"), str):
             liczby[w["akcja"]] = liczby.get(w["akcja"], 0) + 1
-    wybrane = [w for w in polaczone if (not akcja or w.get("akcja") == akcja) and (not wynik or rodzaj_wyniku(w.get("wynik")) == wynik)]
+    wybrane = [
+        w for w in polaczone
+        if (not akcja or w.get("akcja") == akcja) and (not wynik or rodzaj_wyniku(w.get("wynik")) == wynik)
+        and (z_kolejki is None or bool(w.get("kolejka")) == z_kolejki)
+    ]
     serwery = sorted({w["serwer"] for w in akcje if jest_naprawa(w) and isinstance(w.get("serwer"), str)})
     return {"wpisy": wybrane[:limit], "wiecej": len(wybrane) > limit, "akcje": liczby, "serwery": serwery, "niepelna": niepelna}

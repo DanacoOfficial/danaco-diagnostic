@@ -6,10 +6,11 @@ ponowne uruchomienie zadania zakończonego błędem, restart kontenera, który s
 podręcznej przy braku pamięci, poprawki bezpieczeństwa). Naprawa pojedyncza otwiera okno skutków; hurtem: zaznaczanie i „Napraw zaznaczone” (po kolei,
 z podsumowaniem). Każda naprawa idzie zwykłą drogą akcji (przygotuj → token → wykonaj), więc działają uprawnienia sesji i dziennik napraw. Problemy bez automatu
 (np. pełny dysk) mają przejście do obszaru, w którym decyduje właściciel.
+Gdy serwer ma włączoną kolejkę przygotowanych napraw (`repair_queue.enabled`), widok pokazuje kolejkę (komponent `repair-queue`: zatwierdzanie, odrzucanie, cofanie, przełączniki), a lista propozycji zostaje tylko na serwerach bez kolejki.
 
 ## Kto korzysta
 - Moduły importujące: `wspolne/rejestr-obszarow.js` importuje `centrum-napraw-ladowanie.js` (obszar `centrum-napraw`, trasa `#/serwer/<serwer>/centrum-napraw`); widok `centrum-napraw.js` jest w pakiecie na żądanie `obszary` (budżet bajtów strony głównej).
-- Publiczny interfejs (eksporty): `propozycjeNapraw(nazwa, st)`, (dyski „bez automatu” liczy `dyskiZajete(st)` z `wspolne/oceny.js`: od progu ostrzeżenia `progi.dysk_proc`, jak alarm), `ocenaObszaruCentrumNapraw(ctx)`, `trescCentrumNaprawLadowanie(ctx)` (ładowanie) i `trescCentrumNapraw(ctx)` (pakiet `obszary`).
+- Publiczny interfejs (eksporty): `propozycjeNapraw(nazwa, st)` (dyski „bez automatu” liczy `dyskiZajete(st)` z `wspolne/oceny.js`: od progu ostrzeżenia `progi.dysk_proc`, jak alarm), `ocenaObszaruCentrumNapraw(ctx)`, `trescCentrumNaprawLadowanie(ctx)` (ładowanie) i `trescCentrumNapraw(ctx)` (pakiet `obszary`); dla kolejki: `sekcjaKolejki(st)`, `kontekstPozycjiKolejki(p)`, `liczbaDoZatwierdzenia(nazwy)`, `przyciskiNaprawyKolejki(…)` (karta alarmu; „Przygotuj naprawę” z `repair-actions` to `przyciskiNaprawyAlarmu`).
 - Punkty styku: klasy z przedrostkiem `centrum-napraw-`; kolory tylko ze zmiennych motywu.
 
 ## Wykaz

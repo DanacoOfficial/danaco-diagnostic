@@ -49,8 +49,12 @@ class FalszywaUsluga:
         self.zbiorczy: bytes | None = None
         self.html: bytes | None = None
         self.zmiany_kosza: list[tuple[str, bool]] = []
+        self.pozycje: dict[str, Any] = {}
         self.monitor_stron = FalszywyMonitorStron()
         self.sasiedzi = FalszywiSasiedziStron()
+
+    def pozycje_kolejki(self) -> dict[str, Any]:
+        return self.pozycje
 
     def akcje_dostepne(self) -> tuple[bool, str | None]:
         return self.uw.dostepnosc()[:2]
@@ -206,6 +210,31 @@ class TestTras(PodstawaSerwera):
         self.assertEqual([w["serwer"] for w in dane["wpisy"]], ["danaco-server"])
         for zapytanie in ("akcja=Z%C5%81A", "serwer=..%2Fetc", "wynik=dobry", "limit=0", "limit=5000", "limit=abc", "limit=%C2%B2", "limit=%D9%A1",
                           "wszystkie=tak", "wszystkie=1&akcja=restart-uslugi"):
+            with self.subTest(zapytanie=zapytanie):
+                status, _, dane = self.json("GET", "/api/akcje/dziennik?" + zapytanie)
+                self.assertEqual((status, dane["kod"]), (400, "dane-niepoprawne"))
+
+    def test_historia_napraw_filtr_kolejki_i_przebieg_naprawy_z_kolejki(self) -> None:
+        dziennik = serwer.dziennik
+        dziennik.ustaw_katalog_akcji(self.katalog / "logs")
+        self.addCleanup(dziennik.ustaw_katalog_akcji, None)
+        identyfikator = "rep-20261021060000-aaaaaaaa"
+        cel = {"jednostka": "a.service"}
+        dziennik.akcja("info", akcja="uruchom-usluge", serwer="danaco-nexus", cel=cel, zrodlo="10.77.0.10", wynik="ok", zdarzenie="naprawa-zatwierdzona", kolejka=identyfikator, zatwierdzil="sesja", tryb="single")
+        dziennik.akcja("info", akcja="uruchom-usluge", serwer="danaco-nexus", cel=cel, zrodlo="10.77.0.10", wynik="ok", zdarzenie="wykonanie", komunikat="Usługa uruchomiona.", kolejka=identyfikator)
+        dziennik.akcja("info", akcja="uruchom-usluge", serwer="danaco-nexus", cel=cel, zrodlo="10.77.0.10", wynik="ok", zdarzenie="weryfikacja", komunikat="Skutek potwierdzony.", kolejka=identyfikator)
+        dziennik.akcja("info", akcja="restart-uslugi", serwer="danaco-nexus", cel=cel, zrodlo="10.77.0.10", wynik="ok", zdarzenie="wykonanie")
+        self.usluga.pozycje = {identyfikator: {"state": "verified", "name": "Uruchom usługę", "problem": "Usługa się zatrzymała."}}
+        status, _, dane = self.json("GET", "/api/akcje/dziennik?kolejka=1")
+        self.assertEqual(status, 200)
+        (wiersz,) = dane["wpisy"]
+        self.assertEqual((wiersz["akcja"], wiersz["kolejka"], wiersz["przebieg"]["pozycja"]["state"]), ("uruchom-usluge", identyfikator, "verified"))
+        self.assertEqual((wiersz["przebieg"]["podsumowanie"]["tekst"], wiersz["przebieg"]["podsumowanie"]["poziom"]), ("Potwierdzona", "ok"))
+        status, _, dane = self.json("GET", "/api/akcje/dziennik?kolejka=0")
+        self.assertEqual([w["akcja"] for w in dane["wpisy"]], ["restart-uslugi"])
+        status, _, dane = self.json("GET", "/api/akcje/dziennik")
+        self.assertEqual(sorted(w["akcja"] for w in dane["wpisy"]), ["restart-uslugi", "uruchom-usluge"])
+        for zapytanie in ("kolejka=2", "kolejka=tak", "kolejka=1&wszystkie=1"):
             with self.subTest(zapytanie=zapytanie):
                 status, _, dane = self.json("GET", "/api/akcje/dziennik?" + zapytanie)
                 self.assertEqual((status, dane["kod"]), (400, "dane-niepoprawne"))

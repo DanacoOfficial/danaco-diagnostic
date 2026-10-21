@@ -63,7 +63,7 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_caddy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_caddy", "grupa_caddy", "strony", "odwiedziny", "zarzadzanie_poczta", "asystent",
-    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow", "printer", "platforms", "git_repositories", "edytor_plikow", "pliki_wspolne",
+    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow", "printer", "platforms", "git_repositories", "edytor_plikow", "pliki_wspolne", "repair_queue",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
     # Wycofane 11.10.2026 (listy ochrony usług, kontenerów i zadań): nic już nie jest chronione przed zakończeniem, zatrzymaniem ani wyłączeniem,
@@ -78,6 +78,20 @@ EDYTOR_PLIKOW_POLA = {"chronione", "sprawdzanie_zmian_s", "wazny_podglad_s"}
 PLIKI_WSPOLNE_POLA = {"katalogi", "limit_wysylania_mb", "maks_ulubionych"}
 KATALOG_WSPOLNY_POLA = {"id", "nazwa", "serwer", "sciezka"}
 WZOR_ID_KATALOGU_WSPOLNEGO = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+# Przygotowawcy kolejki napraw (audyt napraw, rozdz. 6) z wartością startową włącznika; przełącznik z interfejsu zapisuje nadpisanie w danych kolejki.
+# Kopia zapasowa Veeam i wdrożenie konfiguracji są domyślnie wyłączone, bo ich realne akcje dochodzą w następnym etapie.
+PRZYGOTOWAWCY_KOLEJKI: dict[str, bool] = {
+    "service_start": True, "service_crashloop_stop": True, "task_retry": True, "ekancelaria_component_restart": True, "site_backend_restart": True,
+    "tunnel_restart": True, "container_start": True, "container_unhealthy_restart": True, "container_loop_stop": True, "orphans_end": True,
+    "security_updates_install": True, "reboot_after_update": True, "machine_stop": True, "timer_enable": True,
+    "backup_job_start": False, "veeam_agent_restart": True, "disk_cleanup": True, "cache_cleanup": True, "zombie_reap": True, "io_throttle": True,
+    "memory_consumer_action": True, "config_deploy": False, "config_render": True,
+}
+# Opcje przygotowawców (poza `enabled`): nazwa → dozwolone opcje. Nieznana opcja przygotowawcy kończy się błędem ustawień.
+OPCJE_PRZYGOTOWAWCOW_KOLEJKI: dict[str, tuple[str, ...]] = {
+    "service_start": ("include_units", "exclude_units"), "task_retry": ("transient_only",), "disk_cleanup": ("trash_empty_min_gib",),
+    "ekancelaria_component_restart": ("check_to_unit",),
+}
 GRUPY_STRON = ("witryny", "uslugi", "poczta", "testowe")
 GRUPY_STRON_DOMYSLNE: dict[str, tuple[str, ...]] = {
     "testowe": ("test.*", "test-*", "*.test.*"),
@@ -191,6 +205,54 @@ class Zapomniane:
     wiek_min_h: float = 6.0
     cpu_maks_proc: float = 1.0
     wzorce: tuple[str, ...] = WZORCE_ZAPOMNIANYCH_DOMYSLNE
+
+
+@dataclass(frozen=True)
+class PowiadomieniaKolejkiNapraw:
+    """Powiadomienia o przygotowanych naprawach (push i e-mail): nowe pozycje grupowane w oknie `digest_s`, przypomnienie o niezatwierdzonych co `reminder_s`."""
+
+    push: bool = True
+    email: bool = True
+    digest_s: int = 120
+    reminder_s: int = 86400
+    on_failed: bool = True
+    on_verified: bool = False
+
+
+@dataclass(frozen=True)
+class OknoWeryfikacjiNapraw:
+    settle_s: int = 60
+    deadline_s: int = 180
+
+
+@dataclass(frozen=True)
+class PrzygotowawcaKolejkiNapraw:
+    """Ustawienie jednego przygotowawcy: wartość startowa włącznika (przełącznik z interfejsu zapisuje nadpisanie w danych kolejki) i jego opcje."""
+
+    enabled: bool = True
+    opcje: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class KolejkaNaprawUstawienia:
+    """Kolejka przygotowanych napraw (sekcja `repair_queue`). Kolejka tylko wykrywa problemy i przygotowuje naprawy; nic nie jest wykonywane bez zatwierdzenia
+    właściciela, więc nie ma żadnego pola „wykonuj automatycznie”. Domyślnie wyłączona."""
+
+    enabled: bool = False
+    check_interval_s: int = 15
+    expire_after_s: int = 86400
+    reprepare_after_failure_s: int = 3600
+    history_days: int = 30
+    history_limit: int = 500
+    condition_min_age_s: int = 180
+    notify: PowiadomieniaKolejkiNapraw = field(default_factory=PowiadomieniaKolejkiNapraw)
+    verify_defaults: OknoWeryfikacjiNapraw = field(default_factory=OknoWeryfikacjiNapraw)
+    preparers: dict[str, PrzygotowawcaKolejkiNapraw] = field(default_factory=dict)
+
+    def przygotowawca(self, identyfikator: str) -> PrzygotowawcaKolejkiNapraw:
+        """Ustawienie przygotowawcy; bez wpisu obowiązuje wartość startowa z `PRZYGOTOWAWCY_KOLEJKI`."""
+        wpis = self.preparers.get(identyfikator)
+        return wpis if wpis is not None else PrzygotowawcaKolejkiNapraw(enabled=PRZYGOTOWAWCY_KOLEJKI.get(identyfikator, False))
 
 
 @dataclass(frozen=True)
@@ -468,6 +530,8 @@ class Ustawienia:
     git_repositories: git_settings.GitSettings = field(default_factory=git_settings.GitSettings)
     edytor_plikow: EdytorPlikow = field(default_factory=EdytorPlikow)
     pliki_wspolne: PlikiWspolne = field(default_factory=PlikiWspolne)
+    # Kolejka przygotowanych napraw (sekcja `repair_queue`); domyślnie wyłączona, a po włączeniu niczego sama nie wykonuje.
+    repair_queue: KolejkaNaprawUstawienia = field(default_factory=KolejkaNaprawUstawienia)
 
     @property
     def katalog_danych_config(self) -> Path:
@@ -1204,6 +1268,96 @@ def _danaco_config(dane: Any) -> DanacoConfig:
     )
 
 
+def _wartosc_logiczna(dane: dict[str, Any], pole: str, domyslna: bool, sciezka: str) -> bool:
+    wartosc = dane.get(pole, domyslna)
+    if not isinstance(wartosc, bool):
+        raise _blad(f"{sciezka}.{pole}", "musi być wartością true albo false")
+    return wartosc
+
+
+def _obiekt_z_polami(dane: Any, sciezka: str, pola: set[str]) -> dict[str, Any]:
+    if dane is None:
+        return {}
+    if not isinstance(dane, dict):
+        raise _blad(sciezka, "musi być obiektem")
+    nieznane = set(dane) - pola
+    if nieznane:
+        raise _blad(sciezka, f"zawiera nieznane pola: {', '.join(sorted(nieznane))}")
+    return dane
+
+
+def _opcje_przygotowawcy(identyfikator: str, dane: dict[str, Any]) -> dict[str, Any]:
+    sciezka = f"repair_queue.preparers.{identyfikator}"
+    opcje = {pole: wartosc for pole, wartosc in dane.items() if pole != "enabled"}
+    nieznane = set(opcje) - set(OPCJE_PRZYGOTOWAWCOW_KOLEJKI.get(identyfikator, ()))
+    if nieznane:
+        raise _blad(sciezka, f"zawiera nieznane pola: {', '.join(sorted(nieznane))}")
+    for pole in ("include_units", "exclude_units"):
+        if pole in opcje:
+            opcje[pole] = list(_lista_tekstow(opcje, pole, (), f"{sciezka}.{pole}"))
+    if "transient_only" in opcje:
+        opcje["transient_only"] = _wartosc_logiczna(opcje, "transient_only", True, sciezka)
+    if "trash_empty_min_gib" in opcje:
+        opcje["trash_empty_min_gib"] = _liczba(opcje, "trash_empty_min_gib", 10, 0, 100000)
+    if "check_to_unit" in opcje:
+        mapa = opcje["check_to_unit"]
+        if not isinstance(mapa, dict) or not all(isinstance(k, str) and k.strip() and isinstance(v, str) and v.strip() for k, v in mapa.items()):
+            raise _blad(f"{sciezka}.check_to_unit", "musi być obiektem, w którym nazwie kontroli odpowiada nazwa jednostki")
+        opcje["check_to_unit"] = {k.strip(): v.strip() for k, v in mapa.items()}
+    return opcje
+
+
+def _repair_queue(dane: Any) -> KolejkaNaprawUstawienia:
+    """Sekcja `repair_queue`: wartości domyślne w kodzie, nieznane pola i niepoprawne wartości kończą się błędem ustawień. Brak pola „wykonuj automatycznie” jest zamierzony."""
+    pole = "repair_queue"
+    if dane is None:
+        return KolejkaNaprawUstawienia()
+    dane = _obiekt_z_polami(dane, pole, {
+        "enabled", "check_interval_s", "expire_after_s", "reprepare_after_failure_s", "history_days", "history_limit", "condition_min_age_s",
+        "notify", "verify_defaults", "preparers",
+    })
+    domyslne = KolejkaNaprawUstawienia()
+    powiadomienia = _obiekt_z_polami(dane.get("notify"), f"{pole}.notify", {"push", "email", "digest_s", "reminder_s", "on_failed", "on_verified"})
+    domyslne_powiadomien = PowiadomieniaKolejkiNapraw()
+    okno = _obiekt_z_polami(dane.get("verify_defaults"), f"{pole}.verify_defaults", {"settle_s", "deadline_s"})
+    domyslne_okno = OknoWeryfikacjiNapraw()
+    settle, deadline = int(_liczba(okno, "settle_s", domyslne_okno.settle_s, 0, 3600)), int(_liczba(okno, "deadline_s", domyslne_okno.deadline_s, 1, 86400))
+    if deadline < settle:
+        raise _blad(f"{pole}.verify_defaults.deadline_s", "nie może być krótszy niż settle_s")
+    przygotowawcy_dane = dane.get("preparers")
+    if przygotowawcy_dane is not None and not isinstance(przygotowawcy_dane, dict):
+        raise _blad(f"{pole}.preparers", "musi być obiektem")
+    przygotowawcy: dict[str, PrzygotowawcaKolejkiNapraw] = {}
+    for identyfikator, wpis in (przygotowawcy_dane or {}).items():
+        if identyfikator not in PRZYGOTOWAWCY_KOLEJKI:
+            raise _blad(f"{pole}.preparers", f"zawiera nieznanego przygotowawcę: {identyfikator}")
+        if not isinstance(wpis, dict):
+            raise _blad(f"{pole}.preparers.{identyfikator}", "musi być obiektem")
+        przygotowawcy[identyfikator] = PrzygotowawcaKolejkiNapraw(
+            enabled=_wartosc_logiczna(wpis, "enabled", PRZYGOTOWAWCY_KOLEJKI[identyfikator], f"{pole}.preparers.{identyfikator}"),
+            opcje=_opcje_przygotowawcy(identyfikator, wpis),
+        )
+    return KolejkaNaprawUstawienia(
+        enabled=_wartosc_logiczna(dane, "enabled", domyslne.enabled, pole),
+        check_interval_s=int(_liczba(dane, "check_interval_s", domyslne.check_interval_s, 5, 3600)),
+        expire_after_s=int(_liczba(dane, "expire_after_s", domyslne.expire_after_s, 600, 30 * 86400)),
+        reprepare_after_failure_s=int(_liczba(dane, "reprepare_after_failure_s", domyslne.reprepare_after_failure_s, 0, 30 * 86400)),
+        history_days=int(_liczba(dane, "history_days", domyslne.history_days, 1, 365)),
+        history_limit=int(_liczba(dane, "history_limit", domyslne.history_limit, 50, 5000)),
+        condition_min_age_s=int(_liczba(dane, "condition_min_age_s", domyslne.condition_min_age_s, 0, 86400)),
+        notify=PowiadomieniaKolejkiNapraw(
+            push=_wartosc_logiczna(powiadomienia, "push", domyslne_powiadomien.push, f"{pole}.notify"),
+            email=_wartosc_logiczna(powiadomienia, "email", domyslne_powiadomien.email, f"{pole}.notify"),
+            digest_s=int(_liczba(powiadomienia, "digest_s", domyslne_powiadomien.digest_s, 0, 3600)),
+            reminder_s=int(_liczba(powiadomienia, "reminder_s", domyslne_powiadomien.reminder_s, 3600, 30 * 86400)),
+            on_failed=_wartosc_logiczna(powiadomienia, "on_failed", domyslne_powiadomien.on_failed, f"{pole}.notify"),
+            on_verified=_wartosc_logiczna(powiadomienia, "on_verified", domyslne_powiadomien.on_verified, f"{pole}.notify"),
+        ),
+        verify_defaults=OknoWeryfikacjiNapraw(settle_s=settle, deadline_s=deadline),
+        preparers=przygotowawcy,
+    )
+
+
 def z_slownika(dane: Any) -> Ustawienia:
     if not isinstance(dane, dict):
         raise BladUstawien("Ustawienia: plik musi zawierać obiekt JSON.")
@@ -1279,6 +1433,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         git_repositories=_git_repositories(dane.get("git_repositories")),
         edytor_plikow=_edytor_plikow(dane.get("edytor_plikow")),
         pliki_wspolne=_pliki_wspolne(dane.get("pliki_wspolne")),
+        repair_queue=_repair_queue(dane.get("repair_queue")),
     )
 
 

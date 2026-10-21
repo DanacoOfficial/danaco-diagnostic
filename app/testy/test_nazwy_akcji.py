@@ -32,6 +32,8 @@ MIEJSCA_NAZW_DYNAMICZNYCH = frozenset({
     ("printer_actions.py", "_audit_task"),
     # Git: wpis historii czynności (`git_journal`) ma własny rodzaj czynności (commit, merge, push…), a nie nazwę akcji panelu (`git_actions.AKCJE`).
     ("git_actions.py", "_journal"),
+    # Kolejka napraw: zdarzenia dziennika z akcją pozycji, akcja cofająca zapisana w pozycji i przebieg odtworzony z pozycji (nazwy akcji istniejących).
+    ("repair_queue.py", "_zdarzenie"), ("repair_queue_actions.py", "_cofnij"), ("repair_queue_actions.py", "porazka"), ("repair_verification.py", "przebieg_z_pozycji"),
 })
 
 

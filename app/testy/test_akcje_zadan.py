@@ -3,6 +3,7 @@ import unittest
 from typing import Any
 from unittest import mock
 
+from danaco_diagnostic import akcje as akcje_modul
 from danaco_diagnostic import akcje_zadan
 from danaco_diagnostic.akcje import Akcje
 from danaco_diagnostic.uwierzytelnianie import Uwierzytelnianie
@@ -23,6 +24,9 @@ class PodstawaAkcjiZadan(PodstawaAkcji):
         self.zmiana_dziala = True
         self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"]}])
         self.akcje = Akcje(self.u, self.uw, self.sasiedzi, wykonawca=self.wykonawca, sciezka_zrzutu_pamieci=str(self.katalog / "drop_caches"))
+        # Prace w tle (weryfikacja zadania, które trwa dłużej niż czeka żądanie) test uruchamia sam, w wybranej chwili.
+        self.w_tle: list[Any] = []
+        self.akcje.uruchom_w_tle = lambda funkcja, nazwa: self.w_tle.append(funkcja)
 
     def dodaj(self, nazwa: str, **pola: Any) -> None:
         usluga_nazwa = nazwa.replace(".timer", ".service")
@@ -134,7 +138,74 @@ class TestUruchomieniaTeraz(PodstawaAkcjiZadan):
         self.po_starcie = {"ActiveState": "activating", "SubState": "start", "InactiveExitTimestamp": znacznik(1), "InactiveEnterTimestamp": znacznik(7000)}
         with mock.patch.object(akcje_zadan, "LIMIT_OCZEKIWANIA_NA_WYNIK_S", 0.0):
             wynik = self.wykonaj_zadanie("uruchom-zadanie-teraz")
-        self.assertEqual(wynik["komunikat"], "Zadanie danaco-x zostało uruchomione i trwa. Jego wynik pojawi się na stronie zadania po zakończeniu.")
+        self.assertEqual(
+            wynik["komunikat"],
+            "Zadanie danaco-x zostało uruchomione i trwa. Jego wynik pojawi się na stronie zadania po zakończeniu, a diagnostyka zapisze go w historii napraw.",
+        )
+
+    def trwajace_zadanie(self) -> dict[str, Any]:
+        """Uruchomienie zadania dłuższego niż czeka żądanie: wynik akcji; wątek weryfikacji czeka w `self.w_tle`."""
+        self.dodaj("danaco-x.timer")
+        self.po_starcie = {"ActiveState": "activating", "SubState": "start", "InactiveExitTimestamp": znacznik(1), "InactiveEnterTimestamp": znacznik(7000)}
+        with mock.patch.object(akcje_zadan, "LIMIT_OCZEKIWANIA_NA_WYNIK_S", 0.0):
+            return self.wykonaj_zadanie("uruchom-zadanie-teraz")
+
+    def wpisy_weryfikacji(self) -> list[dict[str, Any]]:
+        return [w for w in self.dziennik.ostatnie_akcje(50) if w.get("zdarzenie") == "weryfikacja"]
+
+    def test_krotkie_zadanie_zglasza_skutek_ok(self) -> None:
+        self.dodaj("danaco-x.timer")
+        wynik = self.wykonaj_zadanie("uruchom-zadanie-teraz")
+        self.assertEqual(wynik["skutek"], "ok")
+        self.assertNotIn("weryfikacja", wynik)
+        self.assertEqual(self.w_tle, [])
+
+    def test_dlugie_zadanie_nie_blokuje_zadania_i_odracza_weryfikacje_do_watku(self) -> None:
+        wynik = self.trwajace_zadanie()
+        self.assertEqual(wynik["weryfikacja"], "odroczona")
+        self.assertNotIn("skutek", wynik)
+        self.assertEqual(len(self.w_tle), 1)
+        wpis = next(w for w in self.dziennik.ostatnie_akcje(50) if w.get("zdarzenie") == "wykonanie")
+        # Wpis wykonania nie udaje sukcesu: bez pola `skutek`, a wynik końcowy dopisze wątek weryfikacji.
+        self.assertEqual((wpis["wynik"], "skutek" in wpis), ("ok", False))
+        self.assertEqual(self.wpisy_weryfikacji(), [])
+
+    def test_zadanie_wykonywane_dla_pozycji_kolejki_nie_dostaje_osobnego_watku_weryfikacji(self) -> None:
+        # Wynik końcowy takiego zadania ocenia weryfikacja pozycji kolejki; osobny wpis „weryfikacja” bez pola `kolejka` dublowałby ją w historii.
+        znacznik = akcje_modul.KOLEJKA_WYKONANIA.set("rep-20260921141320-deadbeef")
+        try:
+            self.trwajace_zadanie()
+        finally:
+            akcje_modul.KOLEJKA_WYKONANIA.reset(znacznik)
+        self.assertEqual(self.w_tle, [])
+
+    def test_koniec_dlugiego_zadania_bez_bledu_zapisuje_weryfikacje_ok(self) -> None:
+        self.trwajace_zadanie()
+        self.uslugi["danaco-x.service"].update(ActiveState="inactive", SubState="dead", Result="success", InactiveEnterTimestamp=znacznik(1))
+        with self.kontekst_czasu():
+            self.w_tle[0]()
+        (wpis,) = self.wpisy_weryfikacji()
+        self.assertEqual((wpis["akcja"], wpis["wynik"], wpis["cel"]), ("uruchom-zadanie-teraz", "ok", {"jednostka": "danaco-x.timer"}))
+        self.assertEqual(wpis["kontrole"], [{"nazwa": "wynik zadania", "oczekiwane": "sukces", "zaobserwowane": "sukces", "ok": True}])
+
+    def test_koniec_dlugiego_zadania_z_bledem_zapisuje_weryfikacje_blad_z_przyczyna(self) -> None:
+        self.trwajace_zadanie()
+        self.uslugi["danaco-x.service"].update(ActiveState="failed", SubState="failed", Result="exit-code", ExecMainStatus="7")
+        with self.kontekst_czasu():
+            self.w_tle[0]()
+        (wpis,) = self.wpisy_weryfikacji()
+        self.assertEqual(wpis["wynik"], "blad")
+        self.assertFalse(wpis["kontrole"][0]["ok"])
+        self.assertIn("kod wyjścia 7", wpis["komunikat"])
+
+    def test_zadanie_ktore_nie_konczy_sie_w_terminie_dostaje_weryfikacje_brak_konca(self) -> None:
+        self.trwajace_zadanie()
+        self.uslugi["danaco-x.service"].update(ActiveState="activating", SubState="start")
+        with self.kontekst_czasu(), mock.patch.object(akcje_zadan, "LIMIT_WERYFIKACJI_ZADANIA_S", 0.0):
+            self.w_tle[0]()
+        (wpis,) = self.wpisy_weryfikacji()
+        self.assertEqual(wpis["wynik"], "brak-konca")
+        self.assertIn("nadal trwa", wpis["komunikat"])
 
     def test_system_nie_uruchomil_zadania(self) -> None:
         self.dodaj("danaco-x.timer")

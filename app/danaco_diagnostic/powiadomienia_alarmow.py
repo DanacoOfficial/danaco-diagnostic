@@ -125,8 +125,17 @@ class PowiadomieniaAlarmow:
             for alarm in wpis.get("alarmy") or []:
                 if not isinstance(alarm, dict) or alarm.get("poziom") != "krytyczny":
                     continue
-                wynik[f"{serwer}|{alarm.get('id')}"] = (serwer, str(alarm.get("tekst") or ""), alarm.get("rada"))
+                wynik[f"{serwer}|{alarm.get('id')}"] = (serwer, str(alarm.get("tekst") or "") + PowiadomieniaAlarmow._dopisek_naprawy(alarm), alarm.get("rada"))
         return wynik
+
+    @staticmethod
+    def _dopisek_naprawy(alarm: dict[str, Any]) -> str:
+        """Wiersz „Naprawa przygotowana: <nazwa> — zatwierdź w Centrum napraw” dla alarmu z gotową naprawą z kolejki: właściciel nie dostaje dwóch niezależnych wiadomości
+        o tym samym problemie. Bez linku zatwierdzającego: zatwierdzenie wymaga zalogowanej sesji."""
+        naprawa = alarm.get("naprawa")
+        if not isinstance(naprawa, dict) or naprawa.get("state") != "ready" or not isinstance(naprawa.get("name"), str):
+            return ""
+        return f"\nNaprawa przygotowana: {naprawa['name']} — zatwierdź w Centrum napraw."
 
     @staticmethod
     def _wyciszone(zbiorczy: dict[str, Any]) -> dict[str, float]:

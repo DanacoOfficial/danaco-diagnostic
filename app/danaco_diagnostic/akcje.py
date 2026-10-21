@@ -20,7 +20,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from . import akcje_zadan, akcje_zarzadzania, aktualizacje, backup_restore_actions, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, sesje, system, zakonczenie_grup, zarzadzanie_uslugami
+from . import akcje_zadan, akcje_zarzadzania, aktualizacje, backup_restore_actions, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, repair_queue, repair_queue_actions, repair_verification, sesje, system, zakonczenie_grup, zarzadzanie_uslugami
 from .dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, Dostep, etykieta_klucza
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
@@ -42,6 +42,8 @@ AKCJE_ODCZYTU = ("sprawdz-dostep", "porzadek-procesow", "odswiez-stan-kosza", po
 AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel", "zakoncz-pozostalosci", "przeladuj-caddy", polaczenia.AKCJA_NAPRAWY, "przywroc-z-kopii")
 ZRODLO_ZADANIA: ContextVar[str | None] = ContextVar("zrodlo_zadania", default=None)
 SEKRET_ZADANIA: ContextVar[str | None] = ContextVar("sekret_zadania", default=None)
+# Pozycja kolejki napraw, której akcja jest teraz wykonywana: koniec długiego zadania ocenia wtedy weryfikacja pozycji, a nie osobny wpis „weryfikacja” zadania.
+KOLEJKA_WYKONANIA: ContextVar[str | None] = ContextVar("kolejka_wykonania", default=None)
 JEDNOSTKA_RESTARTU = "danaco-diagnostic-restart"
 OPOZNIENIE_RESTARTU_S = 15
 CZAS_PROSBY_O_KONIEC_S = 10.0
@@ -240,6 +242,8 @@ class Akcje:
         # Sondy testu połączeń i oczekiwanie między ponownymi testami po naprawie (do podmiany w testach).
         self.sondy_polaczen: Callable[[], polaczenia.Sondy] = lambda: polaczenia.Sondy(wykonawca=self.wykonawca, tunel=self.dostep.tunel)
         self.spij: Callable[[float], None] = time.sleep
+        # Zegar pozycji kolejki napraw (czas zatwierdzenia, wykonania i weryfikacji); testy podstawiają stały.
+        self.zegar_unix: Callable[[], float] = time.time
 
     # --- punkty wejścia dla warstwy HTTP -------------------------------------------------------
 
@@ -247,6 +251,7 @@ class Akcje:
         try:
             serwer, akcja, cel = self._rozbierz_zadanie(zadanie)
             sekret = self._sekret_zadania(akcja, cel, zadanie.get("sekret"))
+            kolejka_id = self._kolejka_zadania(zadanie.get("queue_id"), akcja)
         except BladAkcji as blad:
             dziennik.akcja(
                 "ostrzezenie", akcja=_do_dziennika(zadanie.get("akcja")), serwer=_do_dziennika(zadanie.get("serwer")),
@@ -260,22 +265,49 @@ class Akcje:
             lokalnie = serwer == self.ustawienia.serwer
             if not lokalnie and akcja in akcje_zarzadzania.TYLKO_LOKALNIE:
                 raise BladAkcji("cel-niedozwolony", f"Tę akcję wykonuje się w panelu serwera {serwer} (wymaga tam ponownego hasła).")
+            pozycja = self._sprawdz_pozycje_do_zatwierdzenia(kolejka_id, serwer, akcja, cel) if lokalnie else None
             with dane_zadania(zrodlo):
-                opis = self.przygotuj_lokalnie(akcja, cel) if lokalnie else self._przygotuj_zdalnie(serwer, akcja, cel)
-            token = self.uwierzytelnianie.wydaj_token(serwer, akcja, cel, zrodlo, sekret)
+                opis = self.przygotuj_lokalnie(akcja, cel) if lokalnie else self._przygotuj_zdalnie(serwer, akcja, cel, kolejka_id)
+            if pozycja is not None:
+                opis = _opis_z_pozycji(opis, pozycja)
+            token = self.uwierzytelnianie.wydaj_token(serwer, akcja, cel, zrodlo, sekret, kolejka_id)
         except BladAkcji as blad:
-            self._zapisz("ostrzezenie", "przygotuj", akcja, serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
+            self._zapisz("ostrzezenie", "przygotuj", akcja, serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat, **({"kolejka": kolejka_id} if kolejka_id else {}))
             raise
-        self._zapisz("info", "przygotuj", akcja, serwer, cel, zrodlo, "ok", opis["opis"])
+        self._zapisz("info", "przygotuj", akcja, serwer, cel, zrodlo, "ok", opis["opis"], **({"kolejka": kolejka_id} if kolejka_id else {}))
         return {"ok": True, "token": token, **opis, "wygasa_s": 120}
+
+    @staticmethod
+    def _kolejka_zadania(wartosc: Any, akcja: str) -> str | None:
+        """Pole `queue_id` żądania: identyfikator pozycji kolejki napraw, którą to potwierdzenie zatwierdza. Dotyczy akcji, które zmieniają system, a nie akcji
+        samej kolejki (odrzucenie, cofnięcie, włącznik): tych nie zatwierdza się pozycją."""
+        if wartosc is None:
+            return None
+        if not isinstance(wartosc, str) or not repair_queue.WZOR_ID.fullmatch(wartosc):
+            raise _zle_zadanie("Identyfikator naprawy z kolejki (queue_id) jest niepoprawny.")
+        if akcja in AKCJE_ODCZYTU or akcja in repair_queue_actions.AKCJE:
+            raise _zle_zadanie("Tej akcji nie zatwierdza się pozycją kolejki napraw.")
+        return wartosc
+
+    def _sprawdz_pozycje_do_zatwierdzenia(self, kolejka_id: str | None, serwer: str, akcja: str, cel: dict[str, Any]) -> dict[str, Any] | None:
+        """Pozycja kolejki na tym serwerze musi być gotowa i dotyczyć dokładnie tej akcji i tego celu, a akcja musi mieć weryfikator skutku
+        (bez weryfikatora nie ma stanu „zweryfikowana”, więc naprawa nie wchodzi do kolejki)."""
+        if kolejka_id is None:
+            return None
+        if akcja not in repair_verification.REJESTR_WERYFIKATOROW:
+            raise BladAkcji("cel-niedozwolony", "Ta akcja nie ma weryfikatora skutku, więc nie można jej zatwierdzić z kolejki napraw.")
+        return repair_queue.sprawdz_do_zatwierdzenia(self.ustawienia, kolejka_id, serwer, akcja, cel, self.zegar_unix())
 
     def wyloguj(self, klucz: str | None, zrodlo: str) -> dict[str, Any]:
         self.uwierzytelnianie.wyloguj(klucz)
         dziennik.akcja("info", zdarzenie="wylogowanie", zrodlo=zrodlo, wynik="ok", komunikat="Właściciel wylogował się ze strony.")
         return {"ok": True}
 
-    def wykonaj(self, zadanie: dict[str, Any], zrodlo: str, zalogowany: bool = False) -> dict[str, Any]:
-        """Wykonuje przygotowaną naprawę; zalogowana strona nie podaje hasła, wywołanie bez sesji musi je podać."""
+    def wykonaj(self, zadanie: dict[str, Any], zrodlo: str, zalogowany: bool = False, zatwierdzil: str = "") -> dict[str, Any]:
+        """Wykonuje przygotowaną naprawę; zalogowana strona nie podaje hasła, wywołanie bez sesji musi je podać.
+
+        Gdy potwierdzenie dotyczy pozycji kolejki napraw (`queue_id` przy przygotowaniu), wykonanie jest zatwierdzeniem tej pozycji: `zatwierdzil` to opis sesji
+        właściciela, a `tryb` żądania (`single` albo `bulk`) mówi, czy zatwierdzono ją pojedynczo, czy zbiorczo w jednym oknie."""
         token_tekst, haslo = zadanie.get("token"), zadanie.get("haslo")
         poprawne_typy = isinstance(token_tekst, str) and (isinstance(haslo, str) or (zalogowany and haslo is None))
         if not poprawne_typy:
@@ -288,6 +320,10 @@ class Akcje:
             dziennik.akcja("ostrzezenie", zdarzenie="wykonanie", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
             raise
         cel = json.loads(token.cel)
+        kolejka_id = token.kolejka
+        tryb_zatwierdzenia = zadanie.get("tryb") if zadanie.get("tryb") in repair_queue.TRYBY_ZATWIERDZENIA else "single"
+        opis_zatwierdzajacego = zatwierdzil or ("hasło (bez sesji)" if not zalogowany else "sesja strony")
+        dodatkowe_wpisu = {"kolejka": kolejka_id} if kolejka_id else {}
         try:
             # Straże krytyczne (edytor hooków) wymagają ponownego hasła także w zalogowanej sesji; hasło sprawdza ten sam pomocnik z limitem prób.
             wymagane = token.serwer == self.ustawienia.serwer and akcje_zarzadzania.wymaga_hasla(self.ustawienia, token.akcja, cel)
@@ -302,14 +338,19 @@ class Akcje:
                 self._zapisz("info", "haslo", token.akcja, token.serwer, cel, zrodlo, "ok")
             with dane_zadania(zrodlo, token.sekret):
                 if token.serwer == self.ustawienia.serwer:
-                    wynik = self.wykonaj_lokalnie(token.akcja, cel)
+                    if kolejka_id:
+                        wynik = self._wykonaj_zatwierdzona(token.akcja, cel, kolejka_id, zrodlo, opis_zatwierdzajacego, tryb_zatwierdzenia)
+                    else:
+                        wynik = self.wykonaj_lokalnie(token.akcja, cel)
                 else:
-                    wynik = self._wykonaj_zdalnie(token.serwer, token.akcja, cel)
+                    wynik = self._wykonaj_zdalnie(token.serwer, token.akcja, cel, kolejka_id, opis_zatwierdzajacego, tryb_zatwierdzenia)
         except BladAkcji as blad:
             if blad.kod not in ("zle-haslo", "haslo-zablokowane", "haslo-nieustawione", "haslo-wymagane"):
-                self._zapisz("ostrzezenie", "wykonanie", token.akcja, token.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
+                self._zapisz("ostrzezenie", "wykonanie", token.akcja, token.serwer, cel, zrodlo, repair_verification.wynik_odmowy(blad.kod), blad.komunikat, **dodatkowe_wpisu)
             raise
-        self._zapisz("uwaga", "wykonanie", token.akcja, token.serwer, cel, zrodlo, "ok", wynik["komunikat"])
+        self._zapisz_wykonanie(token.akcja, token.serwer, cel, zrodlo, wynik, kolejka=kolejka_id)
+        if kolejka_id and token.serwer == self.ustawienia.serwer:
+            self._po_wykonaniu_zatwierdzonej(kolejka_id, wynik)
         self._odswiez_stan_po_akcji(token.akcja, token.serwer)
         return {"ok": True, **wynik}
 
@@ -332,23 +373,82 @@ class Akcje:
             zrodlo_wlasciciela = dane.get("zrodlo_wlasciciela")
             if zrodlo_wlasciciela is not None and not isinstance(zrodlo_wlasciciela, str):
                 raise _zle_zadanie("Adres zlecającego jest niepoprawny.")
+            # Pozycja kolejki napraw tego serwera: zatwierdziła ją sesja właściciela na serwerze akcji (hasło sprawdził on), a ten serwer jeszcze raz sprawdza,
+            # że pozycja jest gotowa i dotyczy dokładnie tej akcji i tego celu. Samo polecenie podpisane niczego z kolejki nie zatwierdza.
+            kolejka_id = self._kolejka_zadania(dane.get("kolejka"), akcja)
+            zatwierdzil, tryb_zatwierdzenia = dane.get("zatwierdzil"), dane.get("tryb_zatwierdzenia", "single")
+            if tryb == "wykonaj" and kolejka_id is not None and (not isinstance(zatwierdzil, str) or len(zatwierdzil) > 200 or tryb_zatwierdzenia not in repair_queue.TRYBY_ZATWIERDZENIA):
+                raise _zle_zadanie("Dane zatwierdzenia naprawy z kolejki są niepoprawne.")
+            if kolejka_id is not None:
+                self._sprawdz_pozycje_do_zatwierdzenia(kolejka_id, self.ustawienia.serwer, akcja, cel)
         except BladAkcji as blad:
             dziennik.akcja("ostrzezenie", zdarzenie="polecenie-podpisane", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
             raise
         zlecenie = f"zlecenie:{dane['zlecil']}"
         if tryb == "przygotuj":
             with dane_zadania(zrodlo_wlasciciela):
-                return {"ok": True, **self.przygotuj_lokalnie(akcja, cel)}
+                opis = self.przygotuj_lokalnie(akcja, cel)
+            if kolejka_id is not None:
+                opis = _opis_z_pozycji(opis, repair_queue.pozycja(self.ustawienia, kolejka_id) or {})
+            return {"ok": True, **opis}
+        dodatkowe_wpisu = {"kolejka": kolejka_id} if kolejka_id else {}
         try:
             with dane_zadania(zrodlo_wlasciciela, sekret):
-                wynik = self.wykonaj_lokalnie(akcja, cel)
+                if kolejka_id:
+                    wynik = self._wykonaj_zatwierdzona(akcja, cel, kolejka_id, zrodlo, str(zatwierdzil), str(tryb_zatwierdzenia))
+                else:
+                    wynik = self.wykonaj_lokalnie(akcja, cel)
         except BladAkcji as blad:
-            self._zapisz("ostrzezenie", "wykonanie", akcja, self.ustawienia.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat, zlecenie=zlecenie)
+            self._zapisz("ostrzezenie", "wykonanie", akcja, self.ustawienia.serwer, cel, zrodlo, repair_verification.wynik_odmowy(blad.kod), blad.komunikat, zlecenie=zlecenie, **dodatkowe_wpisu)
             raise
         if akcja not in AKCJE_ODCZYTU:
-            self._zapisz("uwaga", "wykonanie", akcja, self.ustawienia.serwer, cel, zrodlo, "ok", wynik["komunikat"], zlecenie=zlecenie)
+            self._zapisz_wykonanie(akcja, self.ustawienia.serwer, cel, zrodlo, wynik, zlecenie=zlecenie, kolejka=kolejka_id)
+            if kolejka_id:
+                self._po_wykonaniu_zatwierdzonej(kolejka_id, wynik)
             self._odswiez_stan_po_akcji(akcja, self.ustawienia.serwer)
         return {"ok": True, **wynik}
+
+    # --- pozycje kolejki napraw: zatwierdzenie, wykonanie, pierwsza kontrola skutku -----------------
+
+    def _wykonaj_zatwierdzona(self, akcja: str, cel: dict[str, Any], kolejka_id: str, zrodlo: str, zatwierdzil: str, tryb: str) -> dict[str, Any]:
+        """Wykonanie zatwierdzonej pozycji na tym serwerze: `ready` → `approved` (kto, kiedy, tryb), potem zwykłe wykonanie akcji z ponowną walidacją celu.
+        Odmowa walidacji (zmiana celu, cel niedozwolony) wycofuje pozycję; błąd wykonania kończy ją jako nieudaną. Stan `running` i kontrola skutku
+        powstają dopiero po zapisaniu wpisu `wykonanie` (`_po_wykonaniu_zatwierdzonej`), żeby kolejność zdarzeń w dzienniku była zgodna z przebiegiem."""
+        if akcja not in repair_verification.REJESTR_WERYFIKATOROW:
+            raise BladAkcji("cel-niedozwolony", "Ta akcja nie ma weryfikatora skutku, więc nie można jej zatwierdzić z kolejki napraw.")
+        repair_queue.zatwierdz(self.ustawienia, kolejka_id, self.ustawienia.serwer, akcja, cel, zatwierdzil, tryb, self.zegar_unix(), ZRODLO_ZADANIA.get() or "kolejka")
+        znacznik = KOLEJKA_WYKONANIA.set(kolejka_id)
+        try:
+            return self.wykonaj_lokalnie(akcja, cel)
+        except BladAkcji as blad:
+            if blad.kod in repair_verification.KODY_BLEDOW_WYKONANIA:
+                repair_queue.niepowodzenie(self.ustawienia, kolejka_id, blad.kod, blad.komunikat, self.zegar_unix())
+            else:
+                repair_queue.wycofaj(self.ustawienia, kolejka_id, blad.kod, blad.komunikat, self.zegar_unix())
+            raise
+        except Exception as blad:
+            repair_queue.niepowodzenie(self.ustawienia, kolejka_id, "wyjatek", f"Nieoczekiwany błąd wykonania: {type(blad).__name__}", self.zegar_unix())
+            raise
+        finally:
+            KOLEJKA_WYKONANIA.reset(znacznik)
+
+    def _po_wykonaniu_zatwierdzonej(self, kolejka_id: str, wynik: dict[str, Any]) -> None:
+        """Po zapisaniu `wykonanie`: pozycja przechodzi w `running` z odczytami bazowymi i dostaje pierwszą ocenę skutku. Akcja, która sama zgłosiła brak skutku,
+        kończy pozycję jako nieudaną od razu; ocena odroczona (czas ustalenia, termin) zostaje wątkowi weryfikacji. Błąd tej części nie unieważnia wykonanej naprawy."""
+        try:
+            p = repair_queue.pozycja(self.ustawienia, kolejka_id)
+            if p is None or p["state"] != repair_queue.APPROVED:
+                return
+            skutek = repair_verification.skutek_z_wyniku(wynik)
+            if skutek == repair_verification.SKUTEK_BRAK:
+                repair_queue.niepowodzenie(self.ustawienia, kolejka_id, repair_verification.KOD_BRAKU_SKUTKU, str(wynik.get("komunikat") or "Naprawa nie przyniosła skutku."), self.zegar_unix())
+                return
+            k = self._kontekst()
+            baza = repair_verification.zbierz_baze(k, p["action"], p["target"])
+            p = repair_queue.uruchomiona(self.ustawienia, kolejka_id, str(wynik.get("komunikat") or ""), skutek, self.zegar_unix(), baza)
+            repair_verification.sprawdz_pozycje(self.ustawienia, k, p, self.zegar_unix())
+        except (BladAkcji, BladZrodla, OSError) as blad:
+            dziennik.blad_zrodla("kolejka-napraw-weryfikacja", blad)
 
     def odswiez_kosz(self, czekaj: bool = True) -> dict[str, Any]:
         """Pomiar kosza tego serwera od razu, potem nowa próbka stanu (zmiana kosza nie przechodzi przez akcje, więc nikt inny tego nie zrobi).
@@ -436,7 +536,7 @@ class Akcje:
             self.sasiedzi.rozlacz(serwer)
             try:
                 odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, {"akcja": "przywroc-klucze-ssh", "cel": {}, "tryb": "wykonaj"}, LIMIT_POLECENIA_ZDALNEGO_S)
-                komunikat = _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"), ("wiersze",))["komunikat"]
+                komunikat = _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"), ("wiersze", "skutek"))["komunikat"]
             except BladAkcji as blad:
                 return f"Połączenie SSH z {serwer} zestawione od nowa; przywrócenie kluczy na {serwer} nie udało się: {blad.komunikat}"
             return f"Połączenie SSH z {serwer} zestawione od nowa; serwer {serwer}: {komunikat}"
@@ -462,8 +562,10 @@ class Akcje:
         wyniki, do_naprawy, _ = self._plan_naprawy_polaczen(cel)
         dziennik_krokow = [f"Test: {polaczenia.opis_wyniku(w)}" for w in wyniki if w["stan"] != "ok"]
         if not do_naprawy:
+            # Nic nie zmieniono: gdy połączenia już działają, cel jest osiągnięty (`ok`); gdy nadal nie działają i nie mają naprawy, skutku nie ma (`brak`).
+            nadal_zle = any(w["stan"] != "ok" for w in wyniki)
             return {"komunikat": "Połączenia działają albo nie mają automatycznej naprawy — nic nie zmieniono.", "wiersze": dziennik_krokow,
-                    "szczegoly": {"naprawione": 0, "bez_poprawy": 0}}
+                    "szczegoly": {"naprawione": 0, "bez_poprawy": 0}, "skutek": repair_verification.SKUTEK_BRAK if nadal_zle else repair_verification.SKUTEK_OK}
         wykonane: dict[str, str] = {}
         for w in do_naprawy:
             naprawa = w["naprawa"]["id"]
@@ -491,7 +593,8 @@ class Akcje:
             komunikat = f"Naprawiono {len(naprawione)} z {len(do_naprawy)}; nadal nie działa: {', '.join(nadal)}."
         else:
             komunikat = "Naprawiono " + liczba_z_nazwa(len(naprawione), "połączenie", "połączenia", "połączeń") + "; ponowny test przeszedł."
-        return {"komunikat": komunikat, "wiersze": dziennik_krokow, "szczegoly": {"naprawione": len(naprawione), "bez_poprawy": len(nadal)}}
+        return {"komunikat": komunikat, "wiersze": dziennik_krokow, "szczegoly": {"naprawione": len(naprawione), "bez_poprawy": len(nadal)},
+                "skutek": repair_verification.skutek_z_liczb(len(do_naprawy), len(naprawione))}
 
     # --- wspólne -------------------------------------------------------------------------------
 
@@ -508,9 +611,19 @@ class Akcje:
         return serwer, akcja, WALIDATORY_CELU[akcja](zadanie.get("cel"))
 
     def _zapisz(self, poziom: str, zdarzenie: str, akcja: str, serwer: str, cel: dict[str, Any], zrodlo: str,
-                wynik: str, komunikat: str | None = None, zlecenie: str | None = None) -> None:
+                wynik: str, komunikat: str | None = None, zlecenie: str | None = None, **dodatkowe: Any) -> None:
         dziennik.akcja(poziom, akcja=akcja, serwer=serwer, cel=cel, zrodlo=zrodlo, wynik=wynik, zdarzenie=zdarzenie,
-                       komunikat=komunikat, zlecenie=zlecenie)
+                       komunikat=komunikat, zlecenie=zlecenie, **dodatkowe)
+
+    def _zapisz_wykonanie(self, akcja: str, serwer: str, cel: dict[str, Any], zrodlo: str, wynik: dict[str, Any], zlecenie: str | None = None, kolejka: str | None = None) -> None:
+        """Wpis `wykonanie` po akcji, która nie zgłosiła błędu: `ok`, a gdy akcja zgłosiła `skutek` — `czesciowo` albo `blad:brak-skutku`
+        (naprawa, która się wykonała, ale nic nie naprawiła, nie jest „ok”). Pola `skutek` i `kolejka` dopisują się tylko wtedy, gdy są znane."""
+        skutek = repair_verification.skutek_z_wyniku(wynik)
+        dodatkowe = {"skutek": skutek} if skutek is not None else {}
+        if kolejka:
+            dodatkowe["kolejka"] = kolejka
+        poziom = "uwaga" if skutek in (None, repair_verification.SKUTEK_OK) else "ostrzezenie"
+        self._zapisz(poziom, "wykonanie", akcja, serwer, cel, zrodlo, repair_verification.wynik_zapisu(wynik), wynik["komunikat"], zlecenie=zlecenie, **dodatkowe)
 
     @staticmethod
     def _sekret_zadania(akcja: str, cel: dict[str, Any], wartosc: Any) -> str | None:
@@ -526,6 +639,7 @@ class Akcje:
         k = Kontekst(self.ustawienia, self.poprzednia, wykonawca=self.wykonawca, korzen=self.korzen)
         k.zrodlo_zadania, k.sekret_zadania = ZRODLO_ZADANIA.get(), SEKRET_ZADANIA.get()
         k.polecenie_sasiada = self.sasiedzi.wyslij_polecenie
+        k.wykonaj_akcje = self.wykonaj_lokalnie
         sesje.podlacz(k)
         if z_kontenerami:
             kontenery.zbierz(k)
@@ -593,17 +707,22 @@ class Akcje:
             if blokada is not None:
                 blokada.release()
 
-    def _przygotuj_zdalnie(self, serwer: str, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
-        tresc = {"akcja": akcja, "cel": cel, "tryb": "przygotuj", "zrodlo_wlasciciela": ZRODLO_ZADANIA.get()}
+    def _przygotuj_zdalnie(self, serwer: str, akcja: str, cel: dict[str, Any], kolejka_id: str | None = None) -> dict[str, Any]:
+        tresc: dict[str, Any] = {"akcja": akcja, "cel": cel, "tryb": "przygotuj", "zrodlo_wlasciciela": ZRODLO_ZADANIA.get()}
+        if kolejka_id:
+            tresc["kolejka"] = kolejka_id
         odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, tresc, LIMIT_PRZYGOTOWANIA_ZDALNEGO_S)
-        return _wynik_zdalny(odpowiedz, ("opis", "skutek", "ostrzezenia", "ryzyko", "ryzyko_opis", "odwracalne", "cofniecie", "szczegoly"), ("krytyczne",))
+        return _wynik_zdalny(odpowiedz, ("opis", "skutek", "ostrzezenia", "ryzyko", "ryzyko_opis", "odwracalne", "cofniecie", "szczegoly"), ("krytyczne", "pozycja"))
 
-    def _wykonaj_zdalnie(self, serwer: str, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
-        tresc = {"akcja": akcja, "cel": cel, "tryb": "wykonaj", "zrodlo_wlasciciela": ZRODLO_ZADANIA.get()}
+    def _wykonaj_zdalnie(self, serwer: str, akcja: str, cel: dict[str, Any], kolejka_id: str | None = None, zatwierdzil: str = "", tryb: str = "single") -> dict[str, Any]:
+        tresc: dict[str, Any] = {"akcja": akcja, "cel": cel, "tryb": "wykonaj", "zrodlo_wlasciciela": ZRODLO_ZADANIA.get()}
+        if kolejka_id:
+            # Zatwierdza sesja właściciela na tym (pierwszym) serwerze; drugi serwer tylko zapisuje to w swojej kolejce po własnym sprawdzeniu pozycji.
+            tresc.update({"kolejka": kolejka_id, "zatwierdzil": zatwierdzil, "tryb_zatwierdzenia": tryb})
         if SEKRET_ZADANIA.get() is not None:
             tresc["sekret"] = SEKRET_ZADANIA.get()
         odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, tresc, backup_restore_actions.LIMIT_ZDALNEGO_WYKONANIA_S if akcja in backup_restore_actions.AKCJE else LIMIT_POLECENIA_ZDALNEGO_S)
-        return _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"), ("wiersze",))
+        return _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"), ("wiersze", "skutek", "weryfikacja"))
 
     # --- zakończenie procesu -------------------------------------------------------------------
 
@@ -792,6 +911,8 @@ class Akcje:
                     "system i tak oddaje ją, gdy jest potrzebna."
                 ),
                 "Zwolnienie niczego nie przyspieszy: przez kilkanaście minut odczyty z dysku będą wolniejsze, bo system odbuduje pamięć podręczną od nowa.",
+                "To nie jest naprawa braku pamięci: pamięć dostępna po zwolnieniu nie rośnie (pamięć podręczna już się do niej wlicza), a może nawet spaść. "
+                "Gdy pamięci brakuje, trzeba zakończyć program, który ją zajmuje.",
             ],
             "niskie", "nie zatrzymuje żadnych programów ani usług i nie usuwa danych.",
             "tak", "Pamięć podręczna odbuduje się sama podczas normalnej pracy serwera.",
@@ -953,7 +1074,34 @@ class Akcje:
         )
 
     def _wykonaj_zadanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
-        return akcje_zadan.wykonaj(self._kontekst(), akcja, cel)
+        wynik = akcje_zadan.wykonaj(self._kontekst(), akcja, cel)
+        if wynik.get("weryfikacja") == "odroczona" and KOLEJKA_WYKONANIA.get() is None:
+            self.uruchom_w_tle(partial(self._zapisz_koniec_zadania, akcja, cel, ZRODLO_ZADANIA.get()), "weryfikacja-zadania")
+        return wynik
+
+    def _zapisz_koniec_zadania(self, akcja: str, cel: dict[str, Any], zrodlo: str | None) -> None:
+        """Wątek weryfikacji zadania, które trwało dłużej niż czekało żądanie: po jego końcu wpis `weryfikacja` w dzienniku akcji z wynikiem końcowym
+        (`ok`, gdy zadanie zakończyło się bez błędu; `blad`, gdy zakończyło się błędem; `brak-konca`, gdy nie skończyło się w terminie)."""
+        try:
+            koniec = akcje_zadan.poczekaj_na_koniec(
+                self._kontekst(), cel["jednostka"], akcje_zadan.LIMIT_WERYFIKACJI_ZADANIA_S, akcje_zadan.ODSTEP_KONCA_ZADANIA_S, self.spij,
+            )
+        except (BladZrodla, BladAkcji, OSError) as blad:
+            self._zapisz("ostrzezenie", "weryfikacja", akcja, self.ustawienia.serwer, cel, zrodlo or "usluga", "blad", f"Nie udało się sprawdzić wyniku zadania: {blad}")
+            return
+        if not koniec["koniec"]:
+            wynik, poziom = "brak-konca", "ostrzezenie"
+        elif koniec["wynik"] == "sukces":
+            wynik, poziom = "ok", "info"
+        else:
+            wynik, poziom = "blad", "ostrzezenie"
+        kontrole = [repair_verification.Kontrola("wynik zadania", "sukces", str(koniec["wynik"]), wynik == "ok").jako_slownik()]
+        komunikat = koniec["komunikat"] if wynik != "ok" else f"Zadanie {koniec['nazwa']} zakończyło się bez błędu."
+        self._zapisz(poziom, "weryfikacja", akcja, self.ustawienia.serwer, cel, zrodlo or "usluga", wynik, komunikat, kontrole=kontrole)
+
+    def uruchom_w_tle(self, funkcja: Callable[[], None], nazwa: str) -> None:
+        """Praca poza żądaniem (weryfikacja odroczona): osobny wątek demon; testy podstawiają natychmiastowe wywołanie."""
+        threading.Thread(target=funkcja, name=nazwa, daemon=True).start()
 
     # --- zarządzanie serwerem: konta, zapora, kontenery, Caddy ---------------------------------
 
@@ -1204,6 +1352,16 @@ class Akcje:
             "wysokie", "odcina każdego, kto loguje się tym kluczem; klucz mógł być potrzebny i po prostu nie trafił do wzorca.",
             "nie", "Klucza nie da się odzyskać z tej strony. Trzeba go dopisać do pliku od nowa.", szczegoly,
         )
+
+
+def _opis_z_pozycji(opis: dict[str, Any], pozycja: dict[str, Any]) -> dict[str, Any]:
+    """Opis przygotowania naprawy z kolejki: szczegóły planu (problem, polecenie, kontrole skutku, cofnięcie) przed faktami z bieżącego odczytu i
+    pole `pozycja` dla okna potwierdzenia."""
+    if not pozycja:
+        return opis
+    plan = {k: v for k, v in pozycja["plan"].items() if k in ("command", "preconditions", "verify", "undo", "undo_reason", "risk", "risk_reason")}
+    szczegoly = [{"etykieta": e, "wartosc": w} for e, w in repair_queue.opis_okna(pozycja)]
+    return {**opis, "szczegoly": [*szczegoly, *opis["szczegoly"]], "pozycja": {"id": pozycja["id"], "name": pozycja["name"], "problem": pozycja["problem"], "plan": plan}}
 
 
 def _wynik_z_listy(wiersze: list[str], gdy_pusto: str, komunikat: str) -> dict[str, Any]:

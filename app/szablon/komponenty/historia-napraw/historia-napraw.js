@@ -82,6 +82,7 @@ export const NAZWY_AKCJI = {
   "git-reset": "Cofnięcie czynności Git", "git-reject": "Odrzucenie gałęzi Git", "git-unreject": "Cofnięcie odrzucenia Git", "git-fetch": "Pobranie zmian Git",
   "usun-kontener": "Usunięcie kontenera", "wstrzymaj-kontener": "Wstrzymanie kontenera", "wznow-kontener": "Wznowienie kontenera", "uruchom-maszyne": "Uruchomienie maszyny", "pobierz-wyniki-maszyny": "Pobranie wyników z maszyny",
   "wycisz-alarm": "Wyciszenie alarmu", "zdejmij-wyciszenie-alarmu": "Zdjęcie wyciszenia alarmu",
+  "repair-dismiss": "Odrzucenie naprawy z kolejki", "repair-undo": "Cofnięcie naprawy z kolejki", "repair-preparer-toggle": "Przygotowywanie napraw (włącznik)",
   "run-order": "Zlecenie w kolejce zespołu", "pause-order": "Wstrzymanie zlecenia", "resume-order": "Wznowienie zlecenia", "stop-order": "Zatrzymanie zlecenia", "takeover-order": "Przejęcie zlecenia",
   "message-agent": "Wiadomość do agenta", "stop-all-agents": "Zatrzymanie agentów",
   "release-prepare": "Przygotowanie wersji do wydania", "release-run": "Wydanie wersji na produkcję", "release-rollback": "Cofnięcie produkcji do poprzedniej wersji", "push-main": "Push main do GitHuba", "releases-check": "Kontrola gotowości wydania",
@@ -100,7 +101,7 @@ export const NAZWY_AKCJI = {
 };
 
 const NAPRAWY_SERWERA = [
-  { akcja: "zwolnij-pamiec-podreczna", tytul: "Zwolnij pamięć podręczną", ryzyko: "niskie", opis: "Opróżnia pamięć podręczną plików. Programy nie są przerywane i nic nie ginie. Zwykle nie jest to potrzebne, bo system oddaje tę pamięć sam.", cofniecie: "Nie ma czego cofać: pamięć podręczna sama odbuduje się podczas pracy." },
+  { akcja: "zwolnij-pamiec-podreczna", tytul: "Zwolnij pamięć podręczną", ryzyko: "niskie", opis: "Opróżnia pamięć podręczną plików. Programy nie są przerywane i nic nie ginie. Zwykle nie jest to potrzebne, bo system oddaje tę pamięć sam. To nie jest naprawa braku pamięci: pamięć dostępna po zwolnieniu nie rośnie.", cofniecie: "Nie ma czego cofać: pamięć podręczna sama odbuduje się podczas pracy." },
   { akcja: "restart-serwera", tytul: "Uruchom serwer ponownie", ryzyko: "wysokie", opis: "Uruchamia cały serwer ponownie po 15 sekundach. Wszystko, co na nim działa, zostanie przerwane na kilka minut.", cofniecie: "Nie da się cofnąć." },
 ];
 
@@ -115,7 +116,7 @@ const HISTORIA_NAPRAW = { otwarte: new Set(), limit: 300, limitPulpitu: 5, maksP
 
 const WYNIKI_HISTORII_NAPRAW = [["wszystkie", "Wszystkie wyniki"], ["ok", "Wykonane"], ["nieudane", "Nieudane"], ["czesciowo", "Wykonane częściowo"]];
 
-const OPISY_ODMOW_NAPRAW = { "zle-haslo": "złe hasło", "za-duzo-prob": "za dużo prób", "token-niewazny": "minął czas", "cel-zmienil-sie": "stan się zmienił", "proces-zakonczony": "proces już zakończony", "numer-przejety": "numer procesu przejął inny program", "potwierdzenie-niezgodne": "dawne potwierdzenie wpisem (już niewymagane)" };
+const OPISY_ODMOW_NAPRAW = { "zle-haslo": "złe hasło", "za-duzo-prob": "za dużo prób", "token-niewazny": "minął czas", "cel-zmienil-sie": "stan się zmienił", "proces-zakonczony": "proces już zakończony", "numer-przejety": "numer procesu przejął inny program", "brak-skutku": "bez skutku", "blad-wykonania": "nie udało się", "potwierdzenie-niezgodne": "dawne potwierdzenie wpisem (już niewymagane)" };
 
 // Akcje plików, których cel jest na pewno plikiem albo katalogiem: tylko dla nich element ścieżki proponuje podgląd albo terminal.
 const RODZAJE_SCIEZEK_AKCJI = { "pliki-zapisz": "plik", "pliki-wyslij": "plik", "pliki-spakuj": "plik", "pliki-pobierz": "plik", "pliki-katalog": "katalog" };
@@ -145,6 +146,7 @@ Object.assign(OPISY, {
     akcja: "Pokazuje tylko naprawy wybranego rodzaju. W nawiasie liczba wpisów w historii.",
     serwer: "Serwer, którego naprawy są pokazane. Wpisy usługi diagnostyki bez serwera (np. poczta) są widoczne przy każdym serwerze.",
     wynik: "Pokazuje tylko naprawy wykonane, nieudane (odmowa albo błąd) albo wykonane częściowo.",
+    kolejka: "Pokazuje tylko naprawy z kolejki przygotowanych napraw albo tylko pozostałe.",
     csv: "Zapisuje widoczną historię napraw w pliku CSV do otwarcia w arkuszu kalkulacyjnym.",
     wyczysc: "Przywraca wszystkie rodzaje, ten serwer i wszystkie wyniki.",
     ponow: "Pobiera historię napraw jeszcze raz.",
@@ -154,6 +156,7 @@ Object.assign(OPISY, {
 
 OPISY.kolumny.naprawy.cel = "Czego dotyczyła naprawa: proces, usługa, plik, maszyna albo cały serwer. Odnośnik prowadzi do tego elementu.";
 
+OPISY.kolumny.naprawy.weryfikacja = "Czy usługa potwierdziła skutek naprawy z kolejki.";
 OPISY.kolumny.naprawy.zrodlo = "Adres komputera, z którego wysłano naprawę, albo asystent, gdy polecenie wykonał asystent.";
 
 function nazwaAkcji(w) {
@@ -233,8 +236,9 @@ function etykietaWynikuNaprawy(w) {
   const t = String(w.wynik || "");
   if (t === "ok") return { poziom: "ok", tekst: "Wykonano", opis: tekstLub(w.komunikat, null) };
   if (t === "czesciowo") return { poziom: "uwaga", tekst: "Wykonano częściowo", opis: tekstLub(w.komunikat, "Części elementów nie udało się zmienić.") };
-  const blad = t.startsWith("blad");
   const kod = t.replace(/^(odmowa|blad):?/, "");
+  // Naprawa, która się wykonała i nie udała, to „Błąd”; starsze wpisy zapisywały ją jako „odmowa:blad-wykonania”.
+  const blad = t.startsWith("blad") || kod === "blad-wykonania";
   const opis = OPISY_ODMOW_NAPRAW[kod];
   return { poziom: kod === "zle-haslo" || kod === "za-duzo-prob" ? "uwaga" : "krytyczne", tekst: (blad ? "Błąd" : "Odmowa") + (opis ? ": " + opis : ""), opis: tekstLub(w.komunikat, KOMUNIKATY_BLEDOW[kod] || null) };
 }
@@ -344,7 +348,7 @@ function filtrHistoriiNapraw(serwer) {
 }
 
 function filtrHistoriiAktywny(f, serwer) {
-  return f.akcja !== "wszystkie" || f.wynik !== "wszystkie" || f.serwer !== serwer;
+  return f.akcja !== "wszystkie" || f.wynik !== "wszystkie" || (f.kolejka || "wszystkie") !== "wszystkie" || f.serwer !== serwer;
 }
 
 function zmienFiltrHistoriiNapraw(f, zmiana) {
@@ -360,7 +364,7 @@ function zapytanieHistoriiNapraw(t) {
   if (t.widok !== "obszar" || t.obszar !== "naprawy") return null;
   const f = filtrHistoriiNapraw(t.serwer);
   const p = new URLSearchParams();
-  for (const pole of ["akcja", "serwer", "wynik"]) if (f[pole] !== "wszystkie") p.set(pole, f[pole]);
+  for (const pole of ["akcja", "serwer", "wynik", "kolejka"]) if (f[pole] && f[pole] !== "wszystkie") p.set(pole, f[pole]);
   p.set("limit", String(HISTORIA_NAPRAW.limit));
   return "?" + p.toString();
 }
@@ -405,11 +409,15 @@ function filtryHistoriiNapraw(ctx, f) {
       zmiana: (v) => zmienFiltrHistoriiNapraw(f, { serwer: v }),
     }),
     poleWyboru({ klucz: "historia-napraw-wynik", etykieta: "Wynik", wartosc: f.wynik, opis: OPISY.historiaNapraw.wynik, opcje: WYNIKI_HISTORII_NAPRAW, zmiana: (v) => zmienFiltrHistoriiNapraw(f, { wynik: v }) }),
+    poleWyboru({
+      klucz: "historia-napraw-kolejka", etykieta: "Pochodzi z kolejki", wartosc: f.kolejka || "wszystkie", opis: OPISY.historiaNapraw.kolejka,
+      opcje: [["wszystkie", "Wszystkie"], ["1", "Tak"], ["0", "Nie"]], zmiana: (v) => zmienFiltrHistoriiNapraw(f, { kolejka: v }),
+    }),
     h("div", { klasa: "historia-napraw-przyciski", klucz: "przyciski" },
       przyciskCsv({ klucz: "historia-napraw|csv", wylaczony: !wpisy.length, opis: OPISY.historiaNapraw.csv, dziala: () => zapiszCsvNapraw(f) }),
       filtrHistoriiAktywny(f, ctx.nazwa) ? h("button", {
         type: "button", klasa: "link-strzalka", klucz: "wyczysc", opis: OPISY.historiaNapraw.wyczysc,
-        onclick: () => zmienFiltrHistoriiNapraw(f, { akcja: "wszystkie", wynik: "wszystkie", serwer: ctx.nazwa }),
+        onclick: () => zmienFiltrHistoriiNapraw(f, { akcja: "wszystkie", wynik: "wszystkie", kolejka: "wszystkie", serwer: ctx.nazwa }),
       }, "Wyczyść filtry") : null));
 }
 
@@ -442,6 +450,7 @@ export function tabelaNapraw(o) {
         akcja: nazwaAkcji(w),
         cel: { tresc: celNaprawy(w) },
         wynik: { tresc: wynikNaprawy(w) },
+        weryfikacja: { tresc: w.przebieg && w.przebieg.podsumowanie ? plakietka(w.przebieg.podsumowanie.poziom, w.przebieg.podsumowanie.tekst, w.przebieg.podsumowanie.opis) : null },
         zrodlo: { tresc: h("span", { klasa: w.zrodlo === "asystent" ? null : "mono tabela-mono" }, zrodloNaprawy(w)) },
       },
     };
@@ -449,7 +458,7 @@ export function tabelaNapraw(o) {
   const tab = {
     id: o.id, rejestr: "naprawy", etykieta: "Historia napraw", start: o.start, krok: 20,
     kolumny: [
-      { id: "czas", naglowek: "Czas", glowna: true }, { id: "akcja", naglowek: "Naprawa" }, { id: "wynik", naglowek: "Wynik" },
+      { id: "czas", naglowek: "Czas", glowna: true }, { id: "akcja", naglowek: "Naprawa" }, { id: "wynik", naglowek: "Wynik" }, { id: "weryfikacja", naglowek: "Weryfikacja", priorytet: 2 },
       { id: "cel", naglowek: "Cel", priorytet: 2 }, { id: "zrodlo", naglowek: "Źródło", priorytet: 4 },
     ],
     wiersze, pusty: o.pusty,
@@ -468,7 +477,7 @@ function historiaNapraw(ctx) {
     filtryHistoriiNapraw(ctx, f),
     !wpisy.length && aktywny
       ? h("p", { klasa: "komunikat-pusty", klucz: "historia-napraw|pusty" }, ikona("info"), "Brak napraw pasujących do filtra. ", h("button", {
-        type: "button", klasa: "link-strzalka", opis: OPISY.historiaNapraw.wyczysc, onclick: () => zmienFiltrHistoriiNapraw(f, { akcja: "wszystkie", wynik: "wszystkie", serwer: ctx.nazwa }),
+        type: "button", klasa: "link-strzalka", opis: OPISY.historiaNapraw.wyczysc, onclick: () => zmienFiltrHistoriiNapraw(f, { akcja: "wszystkie", wynik: "wszystkie", kolejka: "wszystkie", serwer: ctx.nazwa }),
       }, "Wyczyść filtry"))
       : tabelaNapraw({ id: HISTORIA_NAPRAW.idTabeli, start: 10, zSerwerem: f.serwer !== ctx.nazwa, pusty: "W dzienniku nie ma jeszcze żadnych napraw." }),
     d.wiecej ? h("p", { klasa: "historia-napraw-dopisek", klucz: "historia-napraw|wiecej" }, "Pokazano " + wpisy.length + " najnowszych wpisów pasujących do filtra. Starsze zobaczysz po zawężeniu filtra.") : null,

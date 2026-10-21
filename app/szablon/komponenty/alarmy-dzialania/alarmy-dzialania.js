@@ -20,6 +20,7 @@ import { sekcjaSzczegolow } from "../szczegoly/szczegoly.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { kontekstAkcjiUslugi, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { przyciskiNaprawyAlarmu } from "../repair-actions/repair-actions-ladowanie.js";
+import { przyciskiNaprawyKolejki } from "../centrum-napraw/centrum-napraw-ladowanie.js";
 
 /* ---------- Alarmy: wyciszanie, szybkie działania, historia i informacje na Pulpicie, przedrostek „alarmy-dzialania-” ----------
    Wyciszenie trzyma serwer alarmu (pole `wyciszony`), historię zapisuje każdy serwer sam. */
@@ -131,14 +132,17 @@ function alarmyDzialaniaMenuWyciszenia(a, nazwa, ctx) {
 }
 
 function alarmyDzialaniaSzybkie(a, nazwa, st, ctx) {
-  return [...przyciskiNaprawyAlarmu(a, nazwa, st, ctx), ...alarmyDzialaniaSzybkieUslugiIZadania(a, nazwa, st, ctx)];
+  const klucz = kluczAlarmuDzialan(nazwa, a);
+  // Najpierw naprawa przygotowana w kolejce (zatwierdzenie albo „w toku”), potem przyciski „Przygotuj naprawę” i szybkie działania.
+  const zKolejki = przyciskiNaprawyKolejki(a, nazwa, st, ctx, klucz);
+  if (zKolejki.length) return zKolejki;
+  return [...przyciskiNaprawyAlarmu(a, nazwa, st, ctx), ...alarmyDzialaniaSzybkieUslugiIZadania(a, nazwa, st, ctx, klucz)];
 }
 
 /* „Uruchom usługę” przy alarmie usługi, która nie działa, i „Uruchom teraz” przy alarmie zadania; oba otwierają zwykłe okno naprawy. */
-function alarmyDzialaniaSzybkieUslugiIZadania(a, nazwa, st, ctx) {
+function alarmyDzialaniaSzybkieUslugiIZadania(a, nazwa, st, ctx, klucz) {
   const cel = typeof a.cel === "string" ? a.cel : null;
   if (!cel || !st) return [];
-  const klucz = kluczAlarmuDzialan(nazwa, a);
   if (a.obszar === "usluga" || a.obszar === "powiadomienie") {
     const u = uslugi(st).find((x) => x.jednostka === cel);
     if (!u || u.stan === "dziala" || !akcjeUslugi(u).includes("uruchom-usluge")) return [];

@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 from danaco_diagnostic import dziennik as modul_dziennika
+from danaco_diagnostic import repair_queue
 from danaco_diagnostic.powiadomienia_push import KluczeVapid
 from danaco_diagnostic.usluga import Usluga
 
@@ -194,7 +195,7 @@ class TestUslugi(PodstawaUslugi):
         usluga = self.nowa("a", wolny_port())
         usluga.start()
         watki = list(usluga._watki)
-        self.assertEqual({w.name.rsplit(":", 1)[0] for w in watki}, {"http-127.0.0.1", "zbieranie", "sasiedzi", "punkty-kopii", "zlecenia-nadzor", "strony-sprawdzanie", "strona"})
+        self.assertEqual({w.name.rsplit(":", 1)[0] for w in watki}, {"http-127.0.0.1", "zbieranie", "sasiedzi", "punkty-kopii", "zlecenia-nadzor", "weryfikacja-napraw", "strony-sprawdzanie", "strona"})
         usluga.zatrzymaj()
         self.assertEqual([w.name for w in watki if w.is_alive()], [])
 
@@ -393,6 +394,62 @@ class TestOdswiezeniaKoszaSasiada(PodstawaUslugi):
         usluga.sasiedzi.wyslij_polecenie.assert_called_once()
         self.assertEqual(usluga.sasiedzi.wyslij_polecenie.call_args.args[:2], ("danaco-nexus", {"akcja": "odswiez-stan-kosza", "cel": {}, "tryb": "wykonaj", "zrodlo_wlasciciela": None}))
         usluga._po_zmianie.assert_called_once_with("danaco-nexus")
+class TestKolejkiNaprawWUsludze(PodstawaUslugi):
+    """Krok kolejki napraw w pętli stanu: sekcja `repair_queue`, przygotowawcy tylko do odczytu i odporność próbki stanu na błąd kolejki."""
+
+    def propozycja(self):
+        from .test_repair_queue import propozycja
+        return propozycja()
+
+    def test_kolejka_wylaczona_daje_sekcje_enabled_false_i_niczego_nie_przygotowuje(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        wolane: list[int] = []
+        usluga.przygotowanie_napraw = repair_queue.PrzygotowanieNapraw({"service_start": lambda k, stan, opcje: wolane.append(1) or [self.propozycja()]})
+        usluga._probka()
+        sekcja = usluga._lokalny["repair_queue"]
+        self.assertEqual((sekcja["enabled"], sekcja["ready"], sekcja["running"], sekcja["recent"], wolane), (False, [], [], [], []))
+        self.assertEqual(json.loads(usluga.stan_lokalny_json())["repair_queue"]["enabled"], False)
+
+    def test_wlaczona_kolejka_przygotowuje_pozycje_bez_wykonania_i_pokazuje_ja_w_stanie(self) -> None:
+        usluga = self.nowa("b", wolny_port(), repair_queue={"enabled": True, "condition_min_age_s": 0})
+        usluga.przygotowanie_napraw = repair_queue.PrzygotowanieNapraw({"service_start": lambda k, stan, opcje: [self.propozycja()]})
+        with mock.patch("danaco_diagnostic.akcje.Akcje.wykonaj_lokalnie", side_effect=AssertionError("kolejka wykonała naprawę")):
+            usluga._probka()
+        sekcja = usluga._lokalny["repair_queue"]
+        self.assertEqual((sekcja["enabled"], len(sekcja["ready"]), sekcja["counts"]["ready"]), (True, 1, 1))
+        self.assertEqual((sekcja["ready"][0]["state"], sekcja["ready"][0]["action"]), ("ready", "uruchom-usluge"))
+        zapisane = json.loads((usluga.ustawienia.katalog_stanu / "stan.json").read_text(encoding="utf-8"))
+        self.assertEqual(zapisane["repair_queue"]["ready"][0]["id"], sekcja["ready"][0]["id"])
+        usluga._probka()
+        self.assertEqual(len(usluga._lokalny["repair_queue"]["ready"]), 1)
+
+    def test_alarm_powiazany_z_pozycja_dostaje_pole_naprawa(self) -> None:
+        usluga = self.nowa("c", wolny_port(), repair_queue={"enabled": True, "condition_min_age_s": 0})
+        usluga.przygotowanie_napraw = repair_queue.PrzygotowanieNapraw({"service_start": lambda k, stan, opcje: [self.propozycja()]})
+        stan = {"alarmy": [{"id": "usluga:danaco-x.service:ostrzezenie", "poziom": "ostrzezenie"}]}
+        k = mock.Mock(ustawienia=usluga.ustawienia)
+        k.teraz_unix.return_value = time.time()
+        usluga._przygotuj_naprawy(k, stan)
+        self.assertEqual(stan["alarmy"][0]["naprawa"]["state"], "ready")
+        self.assertEqual(stan["alarmy"][0]["naprawa"]["name"], "Uruchom usługę")
+
+    def test_blad_kolejki_nie_psuje_probki_stanu(self) -> None:
+        usluga = self.nowa("d", wolny_port(), repair_queue={"enabled": True})
+        with mock.patch.object(repair_queue, "sekcja_stanu", side_effect=RuntimeError("zepsuty plik")):
+            usluga._probka()
+        sekcja = usluga._lokalny["repair_queue"]
+        self.assertEqual(sekcja["dostepne"], False)
+        self.assertIn("kolejki napraw", sekcja["powod"])
+        self.assertIn("procesor", usluga._lokalny)
+
+    def test_pozycje_kolejki_obu_serwerow_dla_historii(self) -> None:
+        usluga = self.nowa("e", wolny_port(), repair_queue={"enabled": True, "condition_min_age_s": 0})
+        usluga.przygotowanie_napraw = repair_queue.PrzygotowanieNapraw({"service_start": lambda k, stan, opcje: [self.propozycja()]})
+        usluga._probka()
+        pozycje = usluga.pozycje_kolejki()
+        (identyfikator,) = [p["id"] for p in usluga._lokalny["repair_queue"]["ready"]]
+        self.assertEqual(set(pozycje), {identyfikator})
+        self.assertEqual(pozycje[identyfikator]["state"], "ready")
 
 
 if __name__ == "__main__":

@@ -336,7 +336,7 @@ export const OPISY = {
     katalog: "Katalog strefy na dysku: wzorzec maszyny, sesje gniazd i migawki.",
   },
   naprawyRodzaje: {
-    "zwolnij-pamiec-podreczna": "Zapisze dane z pamięci na dysk i opróżni pamięć podręczną plików. Żaden program nie zostanie przerwany i nic nie zginie. Skutek: przez kilka minut serwer może pracować odrobinę wolniej, bo często używane pliki trzeba wczytać z dysku od nowa. Pamięć podręczna i tak jest oddawana programom automatycznie, więc zwykle nie ma potrzeby tego robić. Nie ma czego cofać. Ryzyko niskie. Wymaga potwierdzenia.",
+    "zwolnij-pamiec-podreczna": "Zapisze dane z pamięci na dysk i opróżni pamięć podręczną plików. Żaden program nie zostanie przerwany i nic nie zginie. Skutek: przez kilka minut serwer może pracować odrobinę wolniej, bo często używane pliki trzeba wczytać z dysku od nowa. Pamięć podręczna i tak jest oddawana programom automatycznie, więc zwykle nie ma potrzeby tego robić. To nie jest naprawa braku pamięci: pamięć dostępna po zwolnieniu nie rośnie. Nie ma czego cofać. Ryzyko niskie. Wymaga potwierdzenia.",
     "restart-serwera": "Uruchomi cały serwer ponownie po 15 sekundach. Wszystkie usługi, kontenery, maszyny wirtualne i sesje Claude zostaną przerwane, a serwer będzie niedostępny przez kilka minut. Po starcie usługi uruchomią się same. Z tej strony nie da się tego cofnąć. Ryzyko wysokie.",
   },
   odwiedziny: {

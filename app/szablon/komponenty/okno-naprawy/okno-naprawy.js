@@ -330,6 +330,7 @@ export function bladZOdpowiedzi(odp) {
 function trescPrzygotowania(k) {
   const tresc = { serwer: k.serwer, akcja: k.akcja, cel: k.cel };
   if (typeof k.sekret === "string") tresc.sekret = k.sekret;
+  if (typeof k.kolejka === "string") tresc.queue_id = k.kolejka;
   return tresc;
 }
 
