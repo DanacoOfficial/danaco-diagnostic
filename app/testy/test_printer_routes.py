@@ -1,8 +1,8 @@
-"""Trasy `/api/printer/*` przez prawdziwy serwer HTTP usługi: sesja, stan 200 i 503, historia, moduł wyłączony, zalążki 501."""
+"""Trasy `/api/printer/*` przez prawdziwy serwer HTTP usługi: sesja, stan 200 i 503, historia, moduł wyłączony, druk bez łączności, zalążki 501."""
 
 import threading
 
-from danaco_diagnostic import printer_settings
+from danaco_diagnostic import printer_print, printer_settings
 from danaco_diagnostic.printer_ews import PrinterUnavailable
 from danaco_diagnostic.printer_status import PrinterMonitor
 
@@ -10,8 +10,8 @@ from .mock_printer import printer_settings_for
 from .test_printer_status import START, KlientProbny, sample_attributes
 from .test_serwer import PodstawaSerwera
 
-ODCZYTY_501 = ("/api/printer/backups", "/api/printer/restore-checklist", "/api/printer/presets", "/api/printer/jobs?id=5",
-               "/api/printer/config/groups", "/api/printer/config/page?path=/hp/device/DefaultPrintOptions/Index", "/api/printer/config/history",
+ODCZYTY_DRUKU = ("/api/printer/presets", "/api/printer/jobs?id=5")
+ODCZYTY_501 = ("/api/printer/backups", "/api/printer/restore-checklist", "/api/printer/config/groups", "/api/printer/config/page?path=/hp/device/DefaultPrintOptions/Index", "/api/printer/config/history",
                "/api/printer/password/status")
 
 
@@ -19,6 +19,8 @@ class PodstawaTrasDrukarki(PodstawaSerwera):
     def setUp(self) -> None:
         super().setUp()
         self.addCleanup(printer_settings.configure, None)
+        printer_print.reset_support_cache()
+        self.addCleanup(printer_print.reset_support_cache)
         self.czas = [START]
         self.klient = KlientProbny(sample_attributes())
         self.ustawienia_drukarki = printer_settings_for(self.katalog)
@@ -28,7 +30,7 @@ class PodstawaTrasDrukarki(PodstawaSerwera):
 
 class TestTrasDrukarki(PodstawaTrasDrukarki):
     def test_kazda_trasa_wymaga_sesji(self) -> None:
-        for sciezka in ("/api/printer/status", "/api/printer/status/history", *ODCZYTY_501):
+        for sciezka in ("/api/printer/status", "/api/printer/status/history", *ODCZYTY_DRUKU, *ODCZYTY_501):
             with self.subTest(sciezka=sciezka):
                 status, _, dane = self.json("GET", sciezka, naglowki={"Origin": "null"})
                 self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
@@ -74,13 +76,20 @@ class TestTrasDrukarki(PodstawaTrasDrukarki):
                 self.assertIn("nie jest włączony", dane["komunikat"])
         self.assertEqual(self.klient.wywolania, 0)
 
-    def test_zalazki_czesci_kopii_druku_i_konfiguracji_to_501(self) -> None:
+    def test_druk_bez_lacznosci_z_drukarka(self) -> None:
+        status, _, dane = self.json("GET", "/api/printer/presets", naglowki=self.naglowki)
+        self.assertEqual((status, len(dane["presets"])), (200, len(printer_print.PRESETS)))
+        self.assertEqual({p["support_source"] for p in dane["presets"]}, {"snapshot"})
+        status, _, dane = self.json("GET", "/api/printer/jobs?id=5", naglowki=self.naglowki)
+        self.assertEqual((status, dane["error"]), (503, "printer_unavailable"))
+        status, _, dane = self.json("POST", "/api/printer/print/validate", {"file_id": "plik-1", "preset": "a4-duplex", "copies": 1}, self.naglowki)
+        self.assertEqual((status, dane["error"]), (400, "printer_form"))
+
+    def test_zalazki_czesci_kopii_i_konfiguracji_to_501(self) -> None:
         for sciezka in ODCZYTY_501:
             with self.subTest(sciezka=sciezka):
                 status, _, dane = self.json("GET", sciezka, naglowki=self.naglowki)
                 self.assertEqual((status, dane["error"], dane["ok"]), (501, "not_implemented", False))
-        status, _, dane = self.json("POST", "/api/printer/print/validate", {"file_id": "plik-1", "preset": "a4-duplex", "copies": 1}, self.naglowki)
-        self.assertEqual((status, dane["error"]), (501, "not_implemented"))
         status, _, dane = self.json("POST", "/api/printer/print/validate", {"file_id": "plik-1", "preset": "a4-duplex", "copies": 0}, self.naglowki)
         self.assertEqual((status, dane["kod"]), (400, "dane-niepoprawne"))
         status, _, dane = self.json("GET", "/api/printer/config/page?path=bez-ukosnika", naglowki=self.naglowki)
