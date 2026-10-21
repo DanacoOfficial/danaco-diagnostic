@@ -4670,7 +4670,8 @@ async function scenariuszNaglowka(przegladarka) {
   }
   await asyst.strona.locator("#przycisk-panelu").click();
   await asyst.strona.locator("#panel-nawigacji").waitFor({ state: "visible", timeout: 3000 });
-  wynik("nagłówek (1366 px, otwarty panel asystenta): panel stron otwiera się przyciskiem i nie wychodzi poza okno", (await ukladPanelu(asyst.strona)).problemy.length === 0);
+  const ukladZAsystentem = await ukladPanelu(asyst.strona);
+  wynik("nagłówek (1366 px, otwarty panel asystenta): panel stron otwiera się przyciskiem i nie wychodzi poza okno", ukladZAsystentem.problemy.length === 0, JSON.stringify(ukladZAsystentem));
   await asyst.strona.keyboard.press("Escape");
   wynik("nagłówek (1366 px, otwarty panel asystenta): brak błędów skryptu", asyst.bledy.length === 0, JSON.stringify(asyst.bledy));
   await asyst.kontekst.close();

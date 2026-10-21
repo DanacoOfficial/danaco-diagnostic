@@ -46,7 +46,8 @@
     /* Tytuły pozycji leżą w osi nagłówków kolumn; podświetlenie wystaje w odstęp między kolumnami. */
     .panel-nawigacji-lista { margin-inline: -12px; }
   }
-  @media (min-width: 1280px) {
+  /* Pięć kolumn od 1280 px szerokości nagłówka (nie okna): otwarty panel asystenta zawęża nagłówek, a nazwy pozycji (w jednym wierszu) nie mieszczą się w węższych kolumnach. */
+  @container gora (min-width: 1280px) {
     .panel-nawigacji-wnetrze { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   }
   @media (max-width: 767px) {
