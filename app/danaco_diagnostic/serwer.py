@@ -88,6 +88,14 @@ MAKS_DLUGOSC_ID_CELU = 300
 LIMIT_CZASU_POLACZENIA_S = 20
 STATUSY_BLEDOW = {
     "zle-zadanie": HTTPStatus.BAD_REQUEST,
+    # Moduł „Drukarka” (kody z kontraktu API drukarki, także w akcjach `printer.*`).
+    "printer_unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
+    "printer_auth": HTTPStatus.BAD_GATEWAY,
+    "printer_form": HTTPStatus.BAD_REQUEST,
+    "printer_backup": HTTPStatus.BAD_GATEWAY,
+    "printer_backup_integrity": HTTPStatus.BAD_GATEWAY,
+    "printer_sftp": HTTPStatus.BAD_GATEWAY,
+    "not_implemented": HTTPStatus.NOT_IMPLEMENTED,
     "zle-haslo": HTTPStatus.FORBIDDEN,
     "haslo-nieustawione": HTTPStatus.CONFLICT,
     "haslo-zablokowane": HTTPStatus.LOCKED,

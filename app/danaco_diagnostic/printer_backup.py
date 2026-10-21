@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import threading
 import time
 import zipfile
@@ -38,7 +39,9 @@ RESTART_WAIT_S = 120
 MAX_ENCRYPTION_KEY = 32
 BACKUP_ID = re.compile(r"^\d{8}-\d{6}$")
 PRINTER_BACKUP_NAME = re.compile(r"^AdminBackup_[A-Za-z0-9_.-]+\.backup\.zip$")
-SOURCES = ("manual", "scheduled")
+SOURCES = ("manual", "scheduled", "imported")
+IMPORT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.backup\.zip$")
+COPY_CHUNK = 1024 * 1024
 PUBLIC_FIELDS = ("id", "name", "created_at", "size", "sha256", "source", "actor", "restored_at", "restored_by")
 RESOURCES = Path(__file__).resolve().parent / "resources" / "printer"
 RESTORE_SCRIPT = "komputer-biuro-odtworzenie.ps1"
@@ -381,6 +384,75 @@ def delete_backup(backup_id: str, actor: str) -> None:
         _write_registry(settings, [e for e in entries if e["id"] != backup_id])
         with contextlib.suppress(FileNotFoundError):
             (Path(settings.backup_dir) / _file_name(backup_id)).unlink()
+
+
+def import_source(settings: Any, name: Any) -> Path:
+    """Plik do importu: sama nazwa pliku w katalogu sekretów drukarki (katalog nadrzędny `backup_dir`), bez ścieżek."""
+    if not isinstance(name, str) or not IMPORT_NAME.match(name):
+        raise BackupNotFound("Nazwa pliku do importu musi mieć postać <nazwa>.backup.zip, bez katalogów.")
+    return Path(settings.backup_dir).parent / name
+
+
+def _copy_to_partial(source: Path, partial: Path) -> tuple[os.stat_result, str]:
+    """Kopia źródła (bez dowiązań, tylko zwykły plik) do pliku tymczasowego 0600 z SHA-256 liczonym w trakcie; źródło tylko czytane."""
+    try:
+        descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError as error:
+        raise BackupNotFound(f"Nie można otworzyć pliku {source} ({error.strerror or error}).") from error
+    with os.fdopen(descriptor, "rb") as reader:
+        info = os.fstat(reader.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_size == 0:
+            raise BackupNotFound(f"{source} nie jest niepustym zwykłym plikiem.")
+        digest = hashlib.sha256()
+        output = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        with os.fdopen(output, "wb") as writer:
+            while chunk := reader.read(COPY_CHUNK):
+                digest.update(chunk)
+                writer.write(chunk)
+            writer.flush()
+            os.fsync(writer.fileno())
+    return info, digest.hexdigest()
+
+
+def import_backup(name: str, actor: str) -> dict[str, Any]:
+    """Dopisanie istniejącego pliku kopii (np. kopii ręcznej sprzed modułu) do `backup_dir` i rejestru; plik źródłowy zostaje bez zmian.
+
+    Identyfikator kopii to czas modyfikacji pliku (UTC); ta sama treść (SHA-256) nie trafia do rejestru drugi raz.
+    """
+    settings = _settings()
+    source = import_source(settings, name)
+    with _exclusive(settings):
+        entries = _read_registry(settings)
+        directory = _backup_dir(settings)
+        if source.parent.resolve() == directory.resolve():
+            raise BackupNotFound("Plik do importu nie może leżeć w katalogu kopii modułu.")
+        partial = directory / f".import-{os.getpid()}-{threading.get_ident()}.backup.zip.part"
+        try:
+            info, digest = _copy_to_partial(source, partial)
+            if partial.stat().st_size != info.st_size:
+                raise BackupIntegrityError(f"Kopia pliku ma {partial.stat().st_size} B zamiast {info.st_size} B; import przerwany.")
+            if not zipfile.is_zipfile(partial):
+                raise BackupIntegrityError(f"{source.name} nie jest archiwum ZIP; import przerwany.")
+            same = next((e for e in entries if e.get("sha256") == digest), None)
+            if same is not None:
+                raise BackupBusy(f"Ta kopia jest już w rejestrze jako {same['id']}.")
+            created = datetime.fromtimestamp(info.st_mtime, timezone.utc).replace(microsecond=0)
+            backup_id = created.strftime("%Y%m%d-%H%M%S")
+            target = directory / _file_name(backup_id)
+            if any(e["id"] == backup_id for e in entries) or target.exists():
+                raise BackupBusy(f"Kopia o identyfikatorze {backup_id} już istnieje; import przerwany.")
+            os.replace(partial, target)
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                partial.unlink()
+        if _sha256(target) != digest:
+            with contextlib.suppress(FileNotFoundError):
+                target.unlink()
+            raise BackupIntegrityError("Suma SHA-256 zapisanej kopii różni się od źródła; import przerwany.")
+        entry = {"id": backup_id, "name": target.name, "created_at": _iso(created), "size": info.st_size, "sha256": digest,
+                 "source": "imported", "actor": actor, "imported_from": str(source)}
+        removed = _save_with_retention(settings, [entry, *entries], directory)
+        return {**_public(entry), "imported_from": str(source), "removed_by_retention": removed}
 
 
 def restore_checklist() -> list[dict[str, Any]]:

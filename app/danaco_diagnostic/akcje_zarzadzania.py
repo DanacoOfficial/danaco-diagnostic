@@ -4,7 +4,7 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from . import config_accounts_akcje, config_akcje, dostepy_akcje, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, orders_actions, releases_actions, danaco_code_cli_sessions, synchronizacja, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
+from . import config_accounts_akcje, config_akcje, dostepy_akcje, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, orders_actions, printer_actions, releases_actions, danaco_code_cli_sessions, synchronizacja, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -34,6 +34,7 @@ MODULY: dict[str, Any] = {
     **dict.fromkeys(synchronizacja.AKCJE, synchronizacja),
     # Ekran Dostępy: klucze SSH modelu na serwerze źródłowym, zapis modelu ze skutkami w danaco-config (po haśle) i wdrożenie skutków na serwerze.
     **dict.fromkeys(dostepy_akcje.AKCJE, dostepy_akcje),
+    **dict.fromkeys(printer_actions.AKCJE, printer_actions),
 }
 SEKRETY: dict[str, Callable[[dict[str, Any], Any], str]] = {
     konta_bezpieczenstwo.USTAW_HASLO: konta_bezpieczenstwo.waliduj_sekret, config_accounts_akcje.SET: config_accounts_akcje.waliduj_sekret,

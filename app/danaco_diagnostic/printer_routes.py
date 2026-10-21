@@ -1,13 +1,17 @@
 """Trasy API modułu „Drukarka” (rejestrowane jednym wpisem `**printer_routes.trasy(self)` w serwer.py; wszystkie wymagają sesji).
 
 Błędy w formacie `serwer.py` (`ok`, `kod`, `komunikat`) z polem `error` z kontraktu: 503 `printer_unavailable` (komputer albo
-drukarka nie odpowiada, moduł wyłączony), 502 `printer_auth`, 400 `printer_form`, 501 `not_implemented` (części 3, 4 i 6).
-Zmiany (kopia, druk, zapis konfiguracji, hasło) idą przez okno potwierdzenia `akcje/przygotuj` → `akcje/wykonaj`, nie tymi trasami.
+drukarka nie odpowiada, moduł wyłączony), 502 `printer_auth`, 400 `printer_form`, 501 `not_implemented`.
+Zmiany idą przez okno potwierdzenia `akcje/przygotuj` → `akcje/wykonaj` (`printer_actions`: `printer.backup.create|restore|delete|import`,
+`printer.print`, `printer.config.apply|revert`, `printer.password.change`), nie tymi trasami.
 
   GET  /api/printer/status                  stan z ostatniego odczytu monitora (odczyt na żądanie, gdy nieświeży)
   GET  /api/printer/status/history?hours=24 próbki {ts, online, state, min_marker_level}
-  GET  /api/printer/backups, /api/printer/restore-checklist, /api/printer/presets, /api/printer/jobs?id=N
-  POST /api/printer/print/validate          {"file_id", "preset", "copies"}
+  GET  /api/printer/backups, /api/printer/restore-checklist
+  GET  /api/printer/backups/status[?id=]    stan zadania kopii w tle (bez id: zadanie trwające i ostatnie zadania)
+  GET  /api/printer/presets                 {presets, upload_dir} (katalog plików do druku dla `/api/pliki/wyslij`)
+  GET  /api/printer/jobs?id=N               stan zlecenia druku
+  POST /api/printer/print/validate          {"file_id" (ścieżka w upload_dir), "preset", "copies"}
   GET  /api/printer/config/groups, /api/printer/config/page?path=…, /api/printer/config/history, /api/printer/password/status
 """
 
@@ -20,7 +24,7 @@ from http import HTTPStatus
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from . import printer_backup, printer_config, printer_print, printer_settings
+from . import printer_actions, printer_backup, printer_config, printer_print, printer_settings, printer_tasks
 from .kontekst import unix_z_iso
 from .printer_ews import PrinterAuthError, PrinterError, PrinterFormError, PrinterNotImplemented, PrinterUnavailable
 from .uwierzytelnianie import BladAkcji
@@ -28,6 +32,7 @@ from .uwierzytelnianie import BladAkcji
 HISTORY_DEFAULT_HOURS = 24
 HISTORY_MAX_HOURS = 168
 CONFIG_HISTORY_MAX = 1000
+TASKS_SHOWN = 10
 MAX_QUERY_VALUE = 300
 
 
@@ -102,20 +107,62 @@ def _print_validate(handler: Any, request: dict[str, Any]) -> None:
     file_id, preset, copies = request.get("file_id"), request.get("preset"), request.get("copies", 1)
     if not isinstance(file_id, str) or not isinstance(preset, str) or isinstance(copies, bool) or not isinstance(copies, int) or not 1 <= copies <= 999:
         raise BladAkcji("dane-niepoprawne", "Podaj file_id, preset i copies (1–999).")
-    _result(handler, "validation", printer_print.validate_print(file_id, preset, copies))
+    file_path = printer_actions.upload_path(printer_settings.load(), file_id)
+    _result(handler, "validation", printer_print.validate_print(file_path, preset, copies))
+
+
+def _presets(handler: Any) -> None:
+    upload_dir = printer_actions.upload_dir(printer_settings.load())
+    _send(handler, HTTPStatus.OK, {"ok": True, "presets": printer_print.list_presets(), "upload_dir": str(upload_dir)})
+
+
+def _backup_status(handler: Any) -> None:
+    settings, task_id = printer_settings.load(), _query(handler).get("id")
+    if task_id is not None:
+        _result(handler, "task", printer_tasks.get(settings, task_id))
+        return
+    _send(handler, HTTPStatus.OK, {"ok": True, "running": printer_tasks.running(settings, printer_actions.BACKUP_GROUP),
+                                   "tasks": printer_tasks.recent(settings, printer_actions.BACKUP_GROUP, TASKS_SHOWN)})
+
+
+def _groups() -> list[dict[str, Any]]:
+    return [{**group, "pages": [{**page, "locked": not page.get("editable", False)} for page in group["pages"]]}
+            for group in printer_config.list_groups()]
+
+
+def _page(path: str) -> dict[str, Any]:
+    page = printer_config.read_page(path)
+    return {**page, "locked": not page.get("editable", False)}
+
+
+def _history(limit: int) -> list[dict[str, Any]]:
+    """Wpisy historii z polami widoku: `at`, `before`, `after` i `reverted` (czy późniejszy wpis cofnął tę zmianę)."""
+    entries = printer_config.history(limit)
+    reverted = {e.get("revert_of") for e in printer_config.history(CONFIG_HISTORY_MAX) if e.get("revert_of")}
+    view = []
+    for entry in entries:
+        changes = entry.get("changes") if isinstance(entry.get("changes"), dict) else {}
+        view.append({**entry, "at": entry.get("ts"), "reverted": entry.get("id") in reverted,
+                     "before": {n: c.get("before") for n, c in changes.items() if isinstance(c, dict)},
+                     "after": {n: c.get("after") for n, c in changes.items() if isinstance(c, dict)}})
+    return view
+
+
+def _checklist() -> list[dict[str, Any]]:
+    return [{**step, "commands": [step["command"]]} if step.get("command") else step for step in printer_backup.restore_checklist()]
 
 
 READS: dict[str, Callable[[Any], None]] = {
     "/api/printer/status": _status,
     "/api/printer/status/history": _status_history,
     "/api/printer/backups": lambda h: _result(h, "backups", printer_backup.list_backups()),
-    "/api/printer/restore-checklist": lambda h: _result(h, "steps", printer_backup.restore_checklist()),
-    "/api/printer/presets": lambda h: _result(h, "presets", printer_print.list_presets()),
+    "/api/printer/backups/status": _backup_status,
+    "/api/printer/restore-checklist": lambda h: _result(h, "steps", _checklist()),
+    "/api/printer/presets": _presets,
     "/api/printer/jobs": lambda h: _result(h, "job", printer_print.job_status(_int_param(_query(h), "id", None, 1, 2**31 - 1))),
-    "/api/printer/config/groups": lambda h: _result(h, "groups", printer_config.list_groups()),
-    "/api/printer/config/page": lambda h: _result(h, "page", printer_config.read_page(_path_param(h))),
-    "/api/printer/config/history": lambda h: _result(h, "entries", printer_config.history(
-        _int_param(_query(h), "limit", 100, 1, CONFIG_HISTORY_MAX))),
+    "/api/printer/config/groups": lambda h: _result(h, "groups", _groups()),
+    "/api/printer/config/page": lambda h: _result(h, "page", _page(_path_param(h))),
+    "/api/printer/config/history": lambda h: _result(h, "entries", _history(_int_param(_query(h), "limit", 100, 1, CONFIG_HISTORY_MAX))),
     "/api/printer/password/status": lambda h: _result(h, "password", printer_config.password_status()),
 }
 WRITES: dict[str, Callable[[Any, dict[str, Any]], None]] = {

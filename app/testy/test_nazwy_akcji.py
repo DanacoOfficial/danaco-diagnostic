@@ -17,7 +17,7 @@ from danaco_diagnostic.skladanie_interfejsu import zloz_szablon
 
 KATALOG_PAKIETU = Path(akcje.__file__).resolve().parent
 SZABLON = KATALOG_PAKIETU.parent / "szablon" / "index.html"
-NAZWA = r"[a-z0-9]+(?:-[a-z0-9]+)+"
+NAZWA = r"[a-z0-9]+(?:[.-][a-z0-9]+)+"
 # Miejsca z nazwą akcji z czasu działania i źródło ich nazw: `akcje.AKCJE`, `aktualizacje.AKCJE_ZADAN`, trasy w `serwer.py`
 # (wyrażenia regularne niżej) albo odczyt dziennika i pola spoza dziennika (reguła Cloudflare, historia).
 MIEJSCA_NAZW_DYNAMICZNYCH = frozenset({
@@ -28,6 +28,8 @@ MIEJSCA_NAZW_DYNAMICZNYCH = frozenset({
     ("serwer.py", "_dziennik_poczty"), ("serwer.py", "_dziennik_asystenta"), ("serwer.py", "_dziennik_akcji"), ("serwer.py", "_config_hooki_zapis"),
     # Zastosowanie dostępów: stałe WDROZ i ZASTOSUJ modułu (kanał podpisany do drugiego serwera i wpis dziennika z wątku w tle).
     ("dostepy_akcje.py", "_zastosuj"), ("dostepy_akcje.py", "praca"),
+    # Drukarka: wpis o końcu zadania w tle (kopia, przywrócenie) z nazwą akcji, która je uruchomiła (`printer_actions.AKCJE`).
+    ("printer_actions.py", "_audit_task"),
 })
 
 
