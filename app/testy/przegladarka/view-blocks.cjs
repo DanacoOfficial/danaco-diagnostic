@@ -1,0 +1,126 @@
+// Scenariusze wspólnych klocków widoków (etap B) w prawdziwej przeglądarce na serwerze próbnym API: każdy klocek w widoku przykładowym `#/wzorce/<karta>`
+// (stany zasobu, potwierdzenie, formularz, sekcja, fakty, karty, tabela, lista z filtrem, panel szczegółów), axe-core i układ 400 px oraz 1366 px.
+// Selektory po atrybutach `data-*` (`data-stan-zasobu`, `data-akcja`, `data-example-card`), nie po tekstach i klasach.
+// Uruchomienie: node view-blocks.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki). Zrzuty: DANACO_ZRZUTY=<katalog>.
+const { spawn } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+const { chromium } = require("playwright");
+const { przejmij } = require("./kolejka.cjs");
+const { pomoce } = require("./pomoce-config.cjs");
+
+const [, , katalog, port, gniazdo] = process.argv;
+const KOD_BRAK_PRZEGLADARKI = 3;
+const P = pomoce(katalog, port);
+const { wynik, ustaw, pauza, tekst, otworz, zrzut, dostepnosc, bezNadmiaru } = P;
+const KARTY = ["zasob", "potwierdzenie", "formularz", "sekcja", "fakty", "karty", "tabela", "lista", "panel"];
+const adresKarty = (karta) => (karta === "zasob" ? "#/wzorce" : "#/wzorce/" + karta);
+
+async function otworzKarte(przegladarka, karta, opcje) {
+  const o = await otworz(przegladarka, adresKarty(karta), opcje);
+  await o.strona.locator(`[data-example-card="${karta}"]`).waitFor({ timeout: 15000 });
+  await pauza(200);
+  return o;
+}
+
+const stanZasobu = (strona) => strona.locator('[data-demo="resource"] [data-stan-zasobu]').first().getAttribute("data-stan-zasobu");
+const czekajStan = (strona, stan) => strona.waitForFunction((s) => { const el = document.querySelector('[data-demo="resource"] [data-stan-zasobu]'); return !!el && el.getAttribute("data-stan-zasobu") === s; }, stan, { timeout: 5000 });
+
+/* ---------- B1: stany zasobu ---------- */
+async function scenariuszZasobu(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "zasob");
+  wynik("zasób: na początku jest bezczynny i nie ma własnego komunikatu", (await stanZasobu(strona)) === "idle" && (await tekst(strona.locator('[data-demo="resource"]'))) === "");
+  await strona.locator('[data-akcja="demo-load"]').click();
+  await czekajStan(strona, "loading");
+  const szkielet = strona.locator('[data-demo="resource"] .resource-state-loading');
+  wynik("zasób: wczytywanie to szkielet o docelowej wysokości z tekstem dla czytnika", (await szkielet.getAttribute("data-wysokosc")) === "120" && /Wczytuję listę usług…/.test(await szkielet.innerText().catch(() => "") + (await szkielet.textContent())), await szkielet.textContent());
+  wynik("zasób: szkielet nie jest czytany jako treść (kreski ukryte przed czytnikiem)", (await strona.locator('[data-demo="resource"] .resource-state-skeleton[aria-hidden="true"]').count()) === 1);
+  await czekajStan(strona, "ready");
+  wynik("zasób: po pobraniu są trzy usługi", (await strona.locator('[data-demo="resource"] li').count()) === 3);
+  await strona.locator('[data-akcja="demo-load"]').click();
+  await czekajStan(strona, "refreshing");
+  wynik("zasób: odświeżanie zostawia stare dane i pokazuje pasek postępu", (await strona.locator('[data-demo="resource"] li').count()) === 3 && (await strona.locator('[data-demo="resource"] [role="progressbar"]').count()) === 1);
+  await czekajStan(strona, "ready");
+  await strona.locator('[data-akcja="demo-error"]').click();
+  await czekajStan(strona, "error");
+  const blad = await tekst(strona.locator('[data-demo="resource"]'));
+  wynik("zasób: błąd ma komunikat „Nie udało się pobrać <czego>: <powód>.”, „Spróbuj ponownie” i stare dane z wiekiem", /Nie udało się pobrać listę usług: usługa nie odpowiada\./.test(blad) && /spróbuj ponownie/i.test(blad) &&/dane sprzed \d+ (s|min)/.test(blad) && (await strona.locator('[data-demo="resource"] li').count()) === 3, blad);
+  await strona.locator('[data-demo="resource"] [data-akcja="retry"]').click();
+  await czekajStan(strona, "ready");
+  wynik("zasób: „Spróbuj ponownie” pobiera dane od nowa", (await strona.locator('[data-demo="resource"] [role="alert"]').count()) === 0);
+  await strona.locator('[data-akcja="demo-empty"]').click();
+  await czekajStan(strona, "empty");
+  wynik("zasób: pusta lista to „Brak usług” z przyciskiem następnego kroku", /Brak usług/.test(await tekst(strona.locator('[data-demo="resource"]'))) && (await strona.locator('[data-demo="resource"] [data-akcja="next-step"]').count()) === 1);
+  await strona.locator('[data-demo="resource"] [data-akcja="next-step"]').click();
+  await czekajStan(strona, "ready");
+  await strona.locator('[data-akcja="demo-offline"]').click();
+  await czekajStan(strona, "offline");
+  wynik("zasób: brak połączenia nie dodaje własnego komunikatu, dane zostają", !/Nie udało|Brak/.test(await tekst(strona.locator('[data-demo="resource"]'))) && (await strona.locator('[data-demo="resource"] li').count()) === 3);
+  await strona.locator('[data-akcja="demo-online"]').click();
+  await czekajStan(strona, "ready");
+  const siatka = await strona.locator("[data-example-state]").evaluateAll((el) => el.map((x) => x.getAttribute("data-example-state")));
+  wynik("zasób: siatka pokazuje wszystkie sześć stanów", siatka.join() === "loading,refreshing,ready,empty,error,offline", siatka.join());
+  await dostepnosc(strona, "zasób (1366 px)");
+  wynik("zasób: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  const telefon = await otworzKarte(przegladarka, "zasob", { szerokosc: 400, wysokosc: 800 });
+  wynik("zasób (400 px): brak przewijania w poziomie", await bezNadmiaru(telefon.strona));
+  await dostepnosc(telefon.strona, "zasób (400 px)");
+  await telefon.kontekst.close();
+}
+
+/* ---------- Zrzuty „po” (DANACO_ZRZUTY): każda karta w 1366 i 400 px ---------- */
+async function scenariuszZrzutow(przegladarka) {
+  if (!process.env.DANACO_ZRZUTY) return;
+  fs.mkdirSync(process.env.DANACO_ZRZUTY, { recursive: true });
+  await ustaw();
+  for (const [szerokosc, wysokosc] of [[1366, 900], [400, 800]]) {
+    const { kontekst, strona } = await otworz(przegladarka, "#/", { szerokosc, wysokosc });
+    for (const karta of KARTY) {
+      await strona.evaluate((a) => { location.hash = a; }, adresKarty(karta));
+      const element = strona.locator(`[data-example-card="${karta}"]`);
+      if (!(await element.waitFor({ timeout: 4000 }).then(() => true).catch(() => false))) continue;
+      await pauza(500);
+      await strona.mouse.move(1, 1);
+      await zrzut(strona, `klocek-${karta}--${szerokosc}`);
+    }
+    await kontekst.close();
+  }
+}
+
+(async () => {
+  let przegladarka;
+  try {
+    przegladarka = await chromium.launch();
+  } catch (blad) {
+    console.log("POMIN  brak przeglądarki Chromium dla Playwright: " + String(blad.message).split("\n")[0]);
+    process.exitCode = KOD_BRAK_PRZEGLADARKI;
+    return;
+  }
+  const nasluch = gniazdo === undefined ? port : "fd:3";
+  const wejscia = gniazdo === undefined ? "inherit" : ["inherit", "inherit", "inherit", Number(gniazdo)];
+  const serwerProbny = spawn("node", [path.join(__dirname, "stub-api.cjs"), nasluch, path.join(katalog, "stan.json")], { stdio: wejscia });
+  const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
+  try {
+    await P.czekajNaSerwerProbny();
+    const wszystkie = { scenariuszZasobu, scenariuszZrzutow };
+    for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
+      if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
+      await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
+      const poczatek = performance.now();
+      try {
+        await scenariusz(przegladarka);
+      } catch (blad) {
+        wynik(nazwa + ": scenariusz przerwany wyjątkiem", false, String(blad.stack).split("\n").slice(0, 6).join(" / "));
+      }
+      console.log(`CZAS  ${nazwa} ${((performance.now() - poczatek) / 1000).toFixed(1)} s`);
+    }
+  } finally {
+    serwerProbny.kill();
+    await przegladarka.close();
+  }
+  const nieudane = P.nieudane();
+  console.log(nieudane === 0 ? "\nWszystkie sprawdzenia przeszły." : `\nNieudane sprawdzenia: ${nieudane}.`);
+  process.exitCode = nieudane === 0 ? 0 : 1;
+})();

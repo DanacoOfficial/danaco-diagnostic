@@ -48,6 +48,8 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "poczta": ("komponenty/poczta/poczta.js",),
     # Repozytorium konfiguracji (trasa `#/serwer/<serwer>/konfiguracja…`): drzewo plików, plik z różnicami i edycją, historia i wdrożenia.
     "konfiguracja": ("komponenty/repozytorium-konfiguracji/repozytorium-konfiguracji.js",),
+    # Widok przykładowy wspólnych klocków widoków (trasa `#/wzorce`): pokazuje klocki etapu B w użyciu; poza stroną główną, bo służy do przeglądu i testów.
+    "examples": ("komponenty/view-examples/view-examples.js",),
 }
 WZORZEC_IMPORTU_NAZWANEGO = re.compile(r'^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";', re.MULTILINE)
 WZORZEC_NAZWY_EKSPORTU = re.compile(r"^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)", re.MULTILINE)

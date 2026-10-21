@@ -175,6 +175,11 @@ DEFINITIONS.push(
   { id: "profile", pattern: "/profil", title: "Profil", parent: "dashboard", topic: "program", view: "profil", shortcut: "f", menu: { description: "Hasło, e-mail i logowanie.", order: 3 }, key: () => "profil", example: {} },
   { id: "add-server", pattern: "/dodaj-serwer", title: "Dodaj serwer", parent: "dashboard", topic: "program", view: "dodaj-serwer", shortcut: "j",
     menu: { description: "Podłącz kolejny serwer.", order: 4, special: "add-server" }, key: () => "dodaj-serwer", example: {} },
+  { id: "components", pattern: "/wzorce", title: "Klocki widoków", parent: "dashboard", topic: "program", view: "examples", defaultTab: "zasob", tabField: "karta",
+    tabs: [{ id: "zasob", label: "Stany zasobu", segment: "zasob" }, { id: "potwierdzenie", label: "Potwierdzenie", segment: "potwierdzenie" }, { id: "formularz", label: "Formularz", segment: "formularz" },
+      { id: "sekcja", label: "Sekcja", segment: "sekcja" }, { id: "fakty", label: "Fakty", segment: "fakty" }, { id: "karty", label: "Karty", segment: "karty" },
+      { id: "tabela", label: "Tabela", segment: "tabela" }, { id: "lista", label: "Lista z filtrem", segment: "lista" }, { id: "panel", label: "Panel szczegółów", segment: "panel" }],
+    key: (p, tab) => "examples|" + (tab || "zasob"), example: {} },
   { id: "not-found", pattern: null, title: "Nie ma takiej strony", parent: "dashboard", topic: null, view: "brak", example: null },
 );
 
@@ -209,6 +214,7 @@ Object.assign(INTRODUCTIONS, {
   "mail-account": { h1: "Konto pocztowe", lead: null, noConnection: MAIL_NO_CONNECTION },
   "mail-domain": { h1: "Domena pocztowa", lead: null, noConnection: MAIL_NO_CONNECTION },
   mailbox: { h1: "Skrzynka", lead: null, noConnection: MAIL_NO_CONNECTION },
+  components: { h1: "Klocki widoków", lead: "Przykłady użycia wspólnych klocków widoków: jedna karta na klocek.", noConnection: "Przykłady klocków są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   "config-repository": { h1: "Repozytorium konfiguracji", lead: "Pliki konfiguracji i dokumentacji serwera z historią gita. Zmiany widać na czerwono i zielono, a zapis zatwierdza się w historii z opisem.",
     noConnection: "Repozytorium konfiguracji jest dostępne, gdy strona ma połączenie z usługą diagnostyki." },
 });
@@ -216,7 +222,7 @@ Object.assign(INTRODUCTIONS, {
 const VIEW_PACKAGES = {
   visits: ["narzedzia", "widokOdwiedziny"], visit: ["narzedzia", "widokWizytyOdwiedzin"],
   mail: ["poczta", "widokPoczta"], "mail-account": ["poczta", "widokKontaPoczty"], "mail-domain": ["poczta", "widokDomenyPoczty"], mailbox: ["poczta", "widokSkrzynki"],
-  "config-repository": ["konfiguracja", "widokKonfiguracji"],
+  "config-repository": ["konfiguracja", "widokKonfiguracji"], components: ["examples", "viewExamplesView"],
 };
 for (const [routeId, introduction] of Object.entries(INTRODUCTIONS)) {
   routes[routeId].intro = introduction;

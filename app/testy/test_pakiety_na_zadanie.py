@@ -16,8 +16,18 @@ class PakietyNaZadanie(unittest.TestCase):
         cls.pakiety = {n: skladanie_interfejsu.zloz_pakiet(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
         cls.arkusze = {n: skladanie_interfejsu.arkusz_pakietu(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
 
-    def test_sa_dokladnie_siedem_pakietow_w_jednym_rejestrze(self) -> None:
-        self.assertEqual(sorted(self.pakiety), ["config", "hooki", "konfiguracja", "narzedzia", "obszary", "poczta", "printer"])
+    def test_sa_dokladnie_osiem_pakietow_w_jednym_rejestrze(self) -> None:
+        self.assertEqual(sorted(self.pakiety), ["config", "examples", "hooki", "konfiguracja", "narzedzia", "obszary", "poczta", "printer"])
+
+    def test_widok_przykladowy_klockow_jest_w_pakiecie_a_klocki_w_stronie(self) -> None:
+        """Klocki widoków (etap B) są w programie głównym, a widok przykładowy tylko w pakiecie „examples” razem ze swoim arkuszem."""
+        self.assertIn("function viewExamplesView(", self.pakiety["examples"])
+        self.assertNotIn("function viewExamplesView(", self.strona)
+        self.assertIn("function resourceView(", self.strona)
+        self.assertNotIn("function resourceView(", self.pakiety["examples"])
+        self.assertIn(".view-examples-grid", self.arkusze["examples"])
+        self.assertNotIn(".view-examples-grid", self.strona)
+        self.assertIn(".resource-state-skeleton", self.strona)
 
     def test_widoki_poczty_i_repozytorium_konfiguracji_sa_w_pakietach_a_nie_w_stronie_glownej(self) -> None:
         """B0 etapu B: widoki dostępne tylko z połączeniem (Poczta, Repozytorium konfiguracji) idą z pakietem; w stronie zostają adresy, przycisk „Kopiuj” i wpisy rejestru tras."""

@@ -16,6 +16,15 @@ export const LABELS = {
   recentPages: "Ostatnio odwiedzone",
 };
 
+/* Komunikaty zasobu z danymi (etap B1): rzecz („co”) wynika z kontekstu strony i wchodzi w treść zdania, np. „Nie udało się pobrać listy usług: brak odpowiedzi.” */
+export const MESSAGES = {
+  noReason: "brak odpowiedzi",
+  loading: (what) => "Wczytuję " + what + "…",
+  loadFailed: (what, reason) => "Nie udało się pobrać " + what + ": " + reason + ".",
+  empty: (what) => "Brak " + what,
+  dataAge: (age) => "dane sprzed " + age,
+};
+
 /* Nazwy stanów odczytu przy tytule strony: jeden zestaw w całym programie (bieżący, ręczny, nieaktualny, brak połączenia). */
 export const FRESHNESS_STATES = {
   current: "bieżący odczyt",
