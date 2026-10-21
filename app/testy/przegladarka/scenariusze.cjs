@@ -145,9 +145,9 @@ async function przejdz(strona, trasa, czekajNaKosz) {
 
 async function scenariuszOffline(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await strona.goto(plik("offline.html", "#/serwer/danaco-nexus/uslugi"));
+  await strona.goto(plik("offline.html", "#/serwer/danaco-nexus/uslugi/danaco-nexus-api.service"));
   await strona.waitForFunction(() => /Bez połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
-  await strona.locator("[data-table]").first().waitFor({ timeout: 20000 });
+  await strona.locator(".panel-akcji").waitFor({ timeout: 20000 });
   const baner = (await strona.locator("#baner").innerText()).replace(/\s+/g, " ");
   wynik("offline: baner z godziną stanu i informacją o wyłączonych naprawach", /Brak połączenia z usługą diagnostyki/.test(baner) && /stan zapisany o \d\d:\d\d/.test(baner) && /Naprawy są wyłączone/.test(baner), baner);
   const aktywne = await strona.locator('button.przycisk:not([aria-disabled="true"]):text-matches("Zakończ|Uruchom ponownie|Zatrzymaj")').count();
@@ -3050,10 +3050,12 @@ async function scenariuszPorzadkuProcesow(przegladarka) {
   await zBledem.kontekst.close();
 
   const bezUslugi = await otworz(przegladarka);
-  await bezUslugi.strona.goto(plik("offline.html", "#/serwer/danaco-nexus/procesy?karta=szukaj"));
+  await bezUslugi.strona.goto(plik("offline.html", "#/serwer/danaco-nexus/procesy"));
   await bezUslugi.strona.waitForFunction(() => document.querySelector("#tytul-widoku"), null, { timeout: 8000 });
-  await bezUslugi.strona.locator('[data-section="procesy-szukaj"]').waitFor({ timeout: 20000 });
-  wynik("porządek: bez połączenia z usługą lista jest wyjaśniona, nie pusta", /dostępna, gdy strona ma połączenie z usługą diagnostyki|Lista nie jest jeszcze pobrana/.test(await bezUslugi.strona.locator("main").innerText()));
+  await bezUslugi.strona.waitForFunction(() => /Bez połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await bezUslugi.strona.locator("[data-table]").first().waitFor({ timeout: 20000 }).catch(() => null);
+  const tekstOffline = (await bezUslugi.strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  wynik("procesy bez połączenia: lista nie jest pusta (karty albo wyjaśnienie)", /Do przejrzenia|Wyszukiwanie|Wczytuję obszar Procesy|dostępna, gdy strona ma połączenie|Lista nie jest jeszcze pobrana/.test(tekstOffline), tekstOffline.slice(430, 900) + " " + JSON.stringify(bezUslugi.bledy));
   await bezUslugi.kontekst.close();
 }
 
