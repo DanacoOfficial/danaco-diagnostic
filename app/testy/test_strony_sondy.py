@@ -3,7 +3,7 @@ import http.server
 import socket
 import ssl
 import threading
-import time
+import types
 import unittest
 from collections.abc import Callable
 from unittest import mock
@@ -347,17 +347,23 @@ class TestPoczty(PrzypadekZSerwerami):
 class TestOgranicznikaPolaczen(unittest.TestCase):
     def test_polaczenia_do_jednego_adresu_sa_rozlozone_w_czasie(self) -> None:
         ogranicznik = strony_sondy.OgranicznikPolaczen()
-        momenty: list[float] = []
+        uspienia: list[float] = []
         blokada = threading.Lock()
+
+        def spij(sekundy: float) -> None:
+            with blokada:
+                uspienia.append(round(sekundy, 3))
+        # Zegar i uśpienie podstawione tylko w module sond: odstępy wynikają z terminów wyliczonych przez ogranicznik, a nie z opóźnień
+        # planisty (moment zapisu po wybudzeniu wątku przy obciążonym serwerze mógłby się przestawić i zmniejszyć zmierzony odstęp).
+        zegar = types.SimpleNamespace(monotonic=lambda: 100.0, sleep=spij)
 
         def polacz() -> None:
             ogranicznik.poczekaj("203.0.113.1", 0.1)
-            with blokada:
-                momenty.append(time.monotonic())
-        watki = [threading.Thread(target=polacz) for _ in range(4)]
-        for w in watki:
-            w.start()
-        for w in watki:
-            w.join()
-        momenty.sort()
-        self.assertTrue(all(b - a >= 0.08 for a, b in zip(momenty, momenty[1:], strict=False)), momenty)
+        with mock.patch.object(strony_sondy, "time", zegar):
+            watki = [threading.Thread(target=polacz) for _ in range(4)]
+            for w in watki:
+                w.start()
+            for w in watki:
+                w.join()
+        # Pierwsze połączenie idzie od razu, kolejne po 0,1 s od poprzedniego.
+        self.assertEqual(sorted(uspienia), [0.1, 0.2, 0.3])

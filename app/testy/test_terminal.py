@@ -241,7 +241,7 @@ class TestZablokowanegoOdbiorcy(PodstawaTerminala):
         poczatek = time.monotonic()
         self.terminale.wejscie(identyfikator, self.sesja, polozenie, b"\x03")
         self.assertLess(time.monotonic() - poczatek, PROG_BEZ_CZEKANIA_S, "Ctrl+C nie może czekać za zapchanym wejściem")
-        self.assertTrue(zbieracz.czekaj_na(b"przerwany-sleep", 10), bytes(zbieracz.dane)[-200:])
+        self.assertTrue(zbieracz.czekaj_na(b"przerwany-sleep"), bytes(zbieracz.dane)[-200:])
 
     def test_ctrl_c_w_zapchanym_trybie_raw_przerywa_polecenie_sygnalem_do_grupy_pierwszoplanowej(self) -> None:
         self.terminale.korzen_cgroup = str(self.katalog / "cgroup")
@@ -268,7 +268,7 @@ class TestZablokowanegoOdbiorcy(PodstawaTerminala):
         poczatek = time.monotonic()
         self.terminale.wejscie(identyfikator, self.sesja, self.terminale._przebiegi[identyfikator].przyjete_wejscie, b"\x03")
         self.assertLess(time.monotonic() - poczatek, terminal.LIMIT_ZAPISU_S + ZAPAS_OBCIAZENIA_S)
-        self.assertTrue(zbieracz.czekaj_na(b"przerwano-sygnalem", 10), bytes(zbieracz.dane)[-200:])
+        self.assertTrue(zbieracz.czekaj_na(b"przerwano-sygnalem"), bytes(zbieracz.dane)[-200:])
 
     def test_grupy_pierwszoplanowe_pomijaja_procesy_bez_terminala_i_w_tle(self) -> None:
         import subprocess
