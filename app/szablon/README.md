@@ -22,6 +22,10 @@ otwiera się z dysku i działa bez serwera, a polityka treści zna skróty SHA-2
 - Nowy panel: katalog `komponenty/<nazwa>/` z plikami i `README.md`, wpis `<link>` (po komponentach, które rozszerza), kontener `data-komponent` albo
   wpis `<script type="module">`. Kontenerem nie może być element bez znacznika zamykającego (`<input>`): pole owija się w `<div data-komponent>`.
 - Moduły wspólne dla wielu komponentów leżą w `wspolne/`; ostatnim wpisem montującym jest `wspolne/uruchomienie.js`.
+- Nawigacja i szkielet strony: jedno źródło tras to `wspolne/route-registry.js` (nowa strona = wpis w rejestrze: adres, tytuł, rodzic, temat, karty, skrót); z niego powstają menu, okruszki,
+  „Wstecz”, paleta i okno skrótów. Każdy widok składa `zlozWidok` w jednym szkielecie (Wstecz, okruszki, świeżość ze ⟳, akcja główna i „Więcej ▾”, karty w adresie). Klocki szkieletu (`freshness`,
+  `action-menu`, `page-tabs`, `naglowek-strony`) muszą być w programie głównym, nie w pakietach na żądanie (arkusze pakietów idą z pakietem). Stan widoku trafia do adresu tylko po „?”; adresy istniejące są niezmienne.
+  Progi responsywne: tokeny `--prog-telefon/-maly/-tablet/-komputer/-szeroki` (400/600/820/1200/1560 px).
 - Walidator interfejsu (program `danaco-straznik-interfejsu`) sprawdza arkusze i punkt montowania; narzędzie wydań `danaco-diagnostic-wydanie wydaj` uruchamia go
   przed testami (`wydanie <korzeń drzewa> <commit z produkcji>`), a naruszenie blokuje wydanie.
 

@@ -33,6 +33,7 @@ Konto `danaco-official` przy weryfikacji strony; test jest pomijany w środowisk
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | danaco-official | tak |
+| `page-shell.cjs` | scenariusze wspólnego szkieletu strony (`../test_page_shell_browser.py`): „Wstecz” ze stosu aplikacji i z rodzica, okruszki z rejestru tras, świeżość ze ⟳ na każdej trasie rejestru, menu „Więcej ▾”, karty w adresie, skróty, menu ze wszystkimi trasami, 400 px, axe-core; selektory po atrybutach `data-akcja`, `data-karta`, `data-stan-odczytu`; z `DANACO_ZRZUTY` zrzuty widoków | danaco-official | tak |
 | `pomoce-filtrow.cjs` | `opcjaFiltra(strona, wzorzec, grupa)`: wybór opcji w zwartym pasku filtrów (listy rozwijane) z metodami lokalizatora (click, count, first, waitFor, aria-pressed) dla scenariuszy | danaco-official | tak |
 | `scenariusze.cjs` | scenariusze Playwright: trasy, przejścia, listy, układ, jasny wygląd, kroje, okna napraw, dymki, klawiatura, dane, dostępność | danaco-official | tak |
 | `dostep-probny.json` | odpowiedzi „sprawdź dostęp” (warianty nie-zapisany, zgodny, roznice) zapisane z prawdziwego kodu; kształt pilnuje `test_dostep.py` | danaco-official | tak |

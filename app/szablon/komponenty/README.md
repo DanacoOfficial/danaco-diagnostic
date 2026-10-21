@@ -82,7 +82,10 @@ nie regułą na cudzej klasie.
 | `miernik/` | Miernik poziomu z progami: pasek wypełnienia w kolorze stanu. | administrator | tak |
 | `naglowek/` | Nagłówek aplikacji: logo, nawigacja główna, przyciski, stan połączenia i przewijanie. | administrator | tak |
 | `szukaj/` | Wyszukiwanie po wszystkim: lupa w nagłówku i skrót „/”, indeks z danych już załadowanych, wynik to adres trasy. | administrator | tak |
-| `naglowek-strony/` | Pasmo nagłówka strony: okruszki, tytuł, opis, akcje i karta „w skrócie”. | administrator | tak |
+| `naglowek-strony/` | Szkielet strony: pasek „Wstecz” i okruszki (z rejestru tras), pasmo z tytułem, świeżością i ⟳, akcją główną i menu „Więcej ▾”, karty i karta „w skrócie”. | administrator | tak |
+| `freshness/` | Świeżość odczytu („odczyt sprzed 8 s”, stan kropki) i przycisk ⟳ „Odśwież” w prawym górnym rogu strony. | administrator | tak |
+| `action-menu/` | Menu „Więcej ▾” szkieletu strony: akcje drugorzędne i niszczące (czerwone, przez okno potwierdzenia). | administrator | tak |
+| `page-tabs/` | Karty strony jednego typu: podkreślenie, karta w adresie, przewijanie poziome na telefonie. | administrator | tak |
 | `nowa-wersja/` | Wykrywanie nowej wersji programu i przeładowanie strony. | administrator | tak |
 | `obszary/` | Panel obszarów serwera: lista obszarów z licznikami uwag i przełącznik serwera. | administrator | tak |
 | `odwiedziny/` | Obszar „Odwiedziny”: statystyki witryn i usług firmy oraz wyniki w Google. | administrator | tak |
@@ -137,7 +140,7 @@ nie regułą na cudzej klasie.
 | `wstega/` | Wstęga ostatniej godziny: stan w każdej minucie. | administrator | tak |
 | `wykres/` | Wykresy ostatniej godziny: linie, pola, siatka, legenda i oś czasu. | administrator | tak |
 | `zadania/` | Obszar „Zadania”: zadania zaplanowane (timery systemd), przebiegi i dzienniki. | administrator | tak |
-| `zakladka-config/` | Powłoka zakładki Danaco Config: nagłówek, okruszki, statystyki raportu i sześć zakładek. | administrator | tak |
+| `zakladka-config/` | Powłoka zakładki Danaco Config: nagłówek, statystyki raportu, osiem kart (rysuje je szkielet strony) i menu „Więcej ▾” ze złożeniem miejsc. | administrator | tak |
 | `zapora/` | Obszar „Zapora”: reguły zapory UFW i blokady Fail2ban. | administrator | tak |
 
 ## Sprzątanie

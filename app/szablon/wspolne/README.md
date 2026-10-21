@@ -15,19 +15,23 @@ Moduły komponentów (`../komponenty/*`) przez importy; `uruchomienie.js` jest o
 | `dla-obszarow.js` | stałe i funkcje wspólne dla obszarów serwera: ryzyko, role procesów, stan serwera | administrator | tak |
 | `drzewo-dom.js` | budowanie drzewa DOM: dane wchodzą wyłącznie jako tekst | administrator | tak |
 | `formatowanie.js` | formatowanie liczb, bajtów, czasu i dat w strefie Europe/Warsaw | administrator | tak |
-| `historia-przegladarki.js` | historia przeglądarki: przewinięcie, listy i filtry każdego wpisu | administrator | tak |
+| `historia-przegladarki.js` | historia przeglądarki: przewinięcie, listy i filtry każdego wpisu; stos tras aplikacji, `wstecz()` i `wGore()` (skróty Alt+← i `u`) | administrator | tak |
 | `komunikacja.js` | komunikacja z usługą diagnostyki: pobieranie stanu i cykl odświeżania | administrator | tak |
 | `oceny.js` | stopnie oceny, progi i ikony poziomów | administrator | tak |
 | `opisy.js` | katalog opisów dymków, okien potwierdzeń i pomocy | administrator | tak |
 | `pakiet-na-zadanie.js` | ładowanie pakietów widoków na żądanie (Wydania, Koszty, Danaco Config, Hooki, Drukarka): pobranie z `GET /api/pakiet` (pola `kod` i `arkusz`), wstawienie arkusza pakietu jako `<style id="arkusz-pakietu-<nazwa>">` (skrót arkusza jest w polityce treści strony), uruchomienie kodu z adresu blob:, rejestr nazw z programu głównego | administrator | tak |
 | `rejestr-obszarow.js` | rejestr obszarów w kolejności wiążącej | administrator | tak |
 | `rejestry-zarzadzania.js` | rejestry odczytów i kontekstów okien zarządzania uzupełniane przez obszary | administrator | tak |
-| `rysowanie-widoku.js` | składanie i odświeżanie widoku | administrator | tak |
+| `rysowanie-widoku.js` | składanie i odświeżanie widoku; wspólny szkielet strony w `zlozWidok` (adapter z rejestru tras: pasek „Wstecz” i okruszki, świeżość z ⟳, akcje, karty; opis widoku może podać `back`, `freshness`, `refresh`, `actions`, `tabs`, a `false` wyłącza element) | administrator | tak |
 | `serwery.js` | kolejność serwerów, ocena i kontekst | administrator | tak |
 | `stale.js` | stałe programu, czasy odświeżania i obiekt stanu strony | administrator | tak |
-| `trasy.js` | adresy w części # i rozbiór tras | administrator | tak |
+| `route-registry.js` | rejestr tras jako dane (bez DOM i importów): tematy menu, grupy serwera, trasy z adresem (`pattern`), tytułem, rodzicem, tematem, kartami, widokiem, skrótem `g`, pakietem na żądanie i adresem próbnym; z niego powstają rozbiór adresu, menu i panel stron, okruszki, rodzic dla „Wstecz”, głębokość, tytuł dokumentu, paleta Ctrl+K, okno skrótów oraz listy tras testów dostępności i zrzutów ekranu; nowa trasa = jeden wpis | administrator | tak |
+| `route-history.js` | własny stos 20 ostatnich tras aplikacji (numer wpisu historii przeglądarki, adres, tytuł, przewinięcie): „Wstecz” szkieletu wraca do poprzedniej trasy ze stosu, a bez niej do rodzica z rejestru; „Ostatnio” w palecie | administrator | tak |
+| `freshness-model.js` | świeżość odczytu bez DOM: format „odczyt sprzed 8 s” / „dziś 11:57” i stany kropki (bieżący, ręczny, nieaktualny, brak połączenia) | administrator | tak |
+| `labels.js` | słownik wspólnych etykiet czasowników (Wstecz, Odśwież, Spróbuj ponownie, Zastosuj, Przywróć wartości, Anuluj, Zamknij, Usuń) i nazw stanów odczytu; w etapie A używa go szkielet strony | administrator | tak |
+| `trasy.js` | adresy w części # (budowniczowie adresów), parametry po „?” (`karta`, `q`, `panel`, `strona`, `katalog`, `plik`…) i rozbiór tras na podstawie rejestru | administrator | tak |
 | `uruchomienie.js` | uruchomienie programu: przygotowanie strony i pierwszy cykl | administrator | tak |
-| `widoki.js` | router widoków: adres w części # na widok strony (`zbudujWidok`) | administrator | tak |
+| `widoki.js` | router widoków: adres w części # na widok strony (`zbudujWidok`); widoki z pakietów na żądanie wskazuje rejestr tras (`lazyPackage`, `loader`, `intro`) | administrator | tak |
 | `uzgadnianie.js` | uzgadnianie drzewa DOM z zachowaniem fokusu, przewijania i podpowiedzi | administrator | tak |
 | `zarzadzanie.js` | wspólne dla obszarów zarządzania serwerem: odczyty, formularze i wstępy | administrator | tak |
 | `config-akcje.js` | konteksty okna potwierdzenia dla zapisu, cofnięcia, publikacji i wdrożenia konfiguracji miejsc | administrator | tak |
@@ -40,6 +44,14 @@ Moduły komponentów (`../komponenty/*`) przez importy; `uruchomienie.js` jest o
 | `konfiguracja-dane.js` | odczyty i zmiany repozytorium konfiguracji przez trasy `/api/konfiguracja/*` | administrator | tak |
 | `konfiguracja-model.js` | logika bez DOM repozytorium konfiguracji: trasy, drzewo, stan, ryzyka | administrator | tak |
 | `roznice-model.js` | rozbiór różnic zunifikowanych na wiersze widoku różnic | administrator | tak |
+
+## Rejestr tras i szkielet strony
+Każda strona programu to jeden wpis w `route-registry.js` (`routes`): `id`, `pattern`, `title`, `parent`, `topic` (dokładnie jeden temat), `tabs`, `view`, `shortcut`, `lazyPackage`/`loader`, `menu`, a głębokość wynika z łańcucha rodziców.
+Siedem tematów menu: Pulpit, Serwery (grupy Stan, Usługi, Utrzymanie, Pliki, Bezpieczeństwo), Witryny i ruch, Poczta, Urządzenia, Agenci i Config, Program.
+Szkielet strony (`rysowanie-widoku.js` + `komponenty/naglowek-strony`, `freshness`, `action-menu`, `page-tabs`) daje każdemu widokowi bez przepisywania treści:
+`[← Wstecz]` (poprzednia trasa ze stosu aplikacji, a bez niej rodzic z rejestru), okruszki z rejestru, tytuł dokumentu, świeżość odczytu z przyciskiem ⟳ „Odśwież”, jedno miejsce akcji (główna + „Więcej ▾”, akcje niszczące tylko tam,
+czerwone) i karty w adresie. Stan widoku trafia do adresu wyłącznie po „?” (`?karta=`, `?q=`, `?panel=`, `?strona=`); istniejące adresy (`#/serwer/…`, `#/drukarka/…`, linki z e-maili i powiadomień) są niezmienne.
+Skróty (nie działają w polach tekstowych): `u` w górę, `Alt+←` Wstecz, `r` odśwież, `[` i `]` karty, `g` + cyfra 1–7 (tematy) albo litera (strony), `?` lista z rejestru. Progi responsywne: tokeny `--prog-*` w `style/motyw.css` i `PROGI_RESPONSYWNE` w `stale.js`.
 
 ## Sprzątanie
 Nic nie przyrasta.
