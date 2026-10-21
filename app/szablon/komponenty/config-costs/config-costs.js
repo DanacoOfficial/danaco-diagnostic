@@ -6,13 +6,12 @@ import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-za
 import { kontekstZapisuZasobu } from "../../wspolne/config-zasoby-akcje.js";
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
-import { MESSAGES } from "../../wspolne/labels.js";
 import { changedValues, ensureForm } from "../../wspolne/form-model.js";
 import { dataTable } from "../data-table/data-table.js";
 import { filterList } from "../filter-list/filter-list.js";
 import { formView } from "../form/form.js";
 import { applyForm, formActions } from "../form-actions/form-actions.js";
-import { blokPodgladuZasobu, pewnyPodglad, stanPodgladu, synchronizujPodglad, wyczyscPodglad, wykonajAkcje, zasobZWpisu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { blokPodgladuZasobu, pewnyPodglad, stanPodgladu, synchronizujPodglad, wyczyscPodglad, wykonajCzynnosc, zasobZWpisu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { miernik } from "../miernik/miernik.js";
@@ -79,7 +78,7 @@ function stanKonta(k) {
   return k.wolne ? ["ok", "Wolne"] : [k.stan === "limited" ? "krytyczne" : "uwaga", k.stan === "limited" ? "Na limicie" : String(k.stan)];
 }
 
-function tabelaKont(d) {
+function tabelaKontKosztow(d) {
   const konta = tablica(d.konta).map((k) => Object.assign({}, k, { stanOpis: stanKonta(k)[1] }));
   return filterList({
     key: "koszty-konta", items: konta, label: "Filtry kont", step: 10, emptyText: "Brak kont modelu.", text: (k) => k.id + " " + k.stanOpis,
@@ -99,13 +98,13 @@ function tabelaKont(d) {
   });
 }
 
-function trescKont() {
+function trescKontKosztow() {
   return zawartosc("/api/costs/accounts", "konta", "stan kont modelu", (d) => {
     if (!d.dostepne) return [komunikat("info", d.powod, null)];
     return [
       ...tablica(d.alarmy).map((a) => komunikat(a.poziom === "krytyczne" ? "krytyczne" : "uwaga", a.tekst, null)),
       d.stare ? komunikat("uwaga", "Stan kont modelu jest starszy niż pół godziny.", null) : null,
-      section({ key: "koszty-konta", title: "Konta modelu", subtitle: ilosc(d.dostepne_konta, "wolne konto", "wolne konta", "wolnych kont") + " z " + tablica(d.konta).length + ". Odczyt " + (d.zaktualizowano ? czasZWiekiem(d.zaktualizowano) : "—") + " z serwera " + (d.host || "—") + "." }, tabelaKont(d)),
+      section({ key: "koszty-konta", title: "Konta modelu", subtitle: ilosc(d.dostepne_konta, "wolne konto", "wolne konta", "wolnych kont") + " z " + tablica(d.konta).length + ". Odczyt " + (d.zaktualizowano ? czasZWiekiem(d.zaktualizowano) : "—") + " z serwera " + (d.host || "—") + "." }, tabelaKontKosztow(d)),
       h("p", { klasa: "k-maly", klucz: "konta|zarzadzanie" }, h("a", { href: adresKontModelu() }, "Zarządzaj kontami"), " — tokeny, organizacje i reguły przełączania kont."),
     ];
   });
@@ -163,8 +162,8 @@ function polaGrupyLimitow(pola) {
         if (v === null || v === undefined || v === "") return null;
         const n = Number(v);
         if (p.typ === "integer" && !Number.isInteger(n)) return "Podaj liczbę całkowitą.";
-        if (p.minWylacznie && ma(p.min) && n <= p.min) return MESSAGES.tooSmall(p.min + " (wyłącznie)");
-        if (p.maxWylacznie && ma(p.max) && n >= p.max) return MESSAGES.tooLarge(p.max + " (wyłącznie)");
+        if (p.minWylacznie && ma(p.min) && n <= p.min) return "Wartość musi być większa niż " + p.min + ".";
+        if (p.maxWylacznie && ma(p.max) && n >= p.max) return "Wartość musi być mniejsza niż " + p.max + ".";
         return null;
       },
     };
@@ -187,7 +186,7 @@ function formularzLimitow(konf) {
     risk: ryzyko ? { level: ryzyko.poziom, reason: ryzyko.powod } : { level: "srednie", reason: "Nowe wartości limitów dostanie następna sesja." }, reversible: { value: "yes", note: "Zmianę cofniesz w Danaco Config › Historia zmian albo wpisując poprzednie wartości." },
     onApply: async (zmienioneWartosci) => {
       const podglad = await pewnyPodglad(podgladLimitow, zmienioneWartosci, pobierz);
-      await wykonajAkcje(kontekstZapisuZasobu(SERWER_ZAPISU_LIMITOW, podglad, () => wyczyscPodglad(podgladLimitow)));
+      await wykonajCzynnosc(kontekstZapisuZasobu(SERWER_ZAPISU_LIMITOW, podglad, () => wyczyscPodglad(podgladLimitow)));
     },
   };
   return section({ key: "koszty-limity-formularz", title: "Limity pracy", subtitle: "Schemat pól i granice pochodzą z części A (" + (konf.schemat === "danaco-config" ? "danaco-config" : "kopia robocza do czasu dostarczenia schematu") + ")." },
@@ -249,6 +248,6 @@ export function widokKoszty(t) {
   const wolne = konta && konta.dostepne ? konta.dostepne_konta : null;
   return Object.assign(naglowek, {
     skrot: kartaSkrotu([["Wolne konta modelu", wolne === null ? null : wolne + " z " + tablica(konta.konta).length], ["Odczyt kont", konta && konta.zaktualizowano ? czasZWiekiem(konta.zaktualizowano) : null]], "Konta"),
-    tresc: [h("div", { klasa: "config-costs-tresc", klucz: "tresc|" + karta }, karta === "konta" ? trescKont() : (karta === "zuzycie" ? trescZuzycia() : trescLimitow()))],
+    tresc: [h("div", { klasa: "config-costs-tresc", klucz: "tresc|" + karta }, karta === "konta" ? trescKontKosztow() : (karta === "zuzycie" ? trescZuzycia() : trescLimitow()))],
   });
 }

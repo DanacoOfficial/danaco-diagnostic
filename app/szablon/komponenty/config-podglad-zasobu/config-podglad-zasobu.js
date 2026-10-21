@@ -71,30 +71,30 @@ function kontekstyDalej(dane) {
   }).filter(Boolean);
 }
 
-function trescPrzygotowania(k) {
+function trescPrzygotowaniaCzynnosci(k) {
   const tresc = { serwer: k.serwer, akcja: k.akcja, cel: k.cel };
   if (typeof k.sekret === "string") tresc.sekret = k.sekret;
   if (typeof k.kolejka === "string") tresc.queue_id = k.kolejka;
   return tresc;
 }
 
-function opisBledu(odp) {
+function opisBleduCzynnosci(odp) {
   const b = bladZOdpowiedzi(odp);
   if (b.kod === "sesja-wygasla") wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]);
   return { kod: b.kod || null, tekst: b.komunikat + (b.pomoc ? " " + b.pomoc : "") };
 }
 
-async function przygotuj(k) {
-  const odp = await zadanieUslugi("/api/akcje/przygotuj", trescPrzygotowania(k));
+async function przygotujCzynnosc(k) {
+  const odp = await zadanieUslugi("/api/akcje/przygotuj", trescPrzygotowaniaCzynnosci(k));
   if (odp.siec && odp.dane && odp.dane.ok === true && typeof odp.dane.token === "string") return { ok: true, dane: odp.dane, wygasaO: Date.now() + (Number(odp.dane.wygasa_s) || 120) * 1000 };
-  return { ok: false, blad: opisBledu(odp) };
+  return { ok: false, blad: opisBleduCzynnosci(odp) };
 }
 
-async function wykonaj(k, przygotowana) {
+async function wykonajPrzygotowana(k, przygotowana) {
   let biezaca = przygotowana;
   // Przygotowanie ważne tylko chwilę: po dłuższym namyśle usługa dostaje nowe, o tym samym opisie, zamiast prosić o ponowne otwarcie okna.
   if (Date.now() > biezaca.wygasaO) {
-    const nowa = await przygotuj(k);
+    const nowa = await przygotujCzynnosc(k);
     if (!nowa.ok) throw new Error(nowa.blad.tekst);
     if (nowa.dane.wymaga_hasla === true) throw new Error("Ta czynność wymaga hasła. Zamknij okno i otwórz je jeszcze raz.");
     biezaca = nowa;
@@ -102,7 +102,7 @@ async function wykonaj(k, przygotowana) {
   const odp = await zadanieUslugi("/api/akcje/wykonaj", { token: biezaca.dane.token }, CZAS.limitAkcja);
   if (odp.siec && odp.dane && odp.dane.ok === true) return odp.dane;
   if (!odp.siec) throw new Error((odp.przerwane ? "Usługa diagnostyki nie odpowiedziała na czas." : "Utracono połączenie z usługą diagnostyki w trakcie czynności.") + " Nie wiadomo, czy czynność została wykonana: odśwież stan i sprawdź serwer, zanim spróbujesz jeszcze raz.");
-  const b = opisBledu(odp);
+  const b = opisBleduCzynnosci(odp);
   throw new Error(b.kod === "token-niewazny" ? KOMUNIKATY_BLEDOW["token-niewazny"] : b.tekst);
 }
 
@@ -123,7 +123,7 @@ export async function potwierdzAkcje(kontekst) {
   const blokada = powodBlokadyNapraw(k.serwer);
   if (blokada) { powiadom(blokada, "info"); return false; }
   if (k.haslo === true) { otworzOknoAkcji(k); return false; }
-  const przygotowana = await przygotuj(k);
+  const przygotowana = await przygotujCzynnosc(k);
   if (!przygotowana.ok) {
     if (przygotowana.blad.kod !== "sesja-wygasla") powiadom((k.tytulBledu || "Nie wykonano czynności") + ": " + przygotowana.blad.tekst, "blad");
     return false;
@@ -134,7 +134,7 @@ export async function potwierdzAkcje(kontekst) {
   let wynik = null;
   const potwierdzono = await confirmAction({
     verb: k.przycisk, title: k.tytul, risk: ryzyko, reversible: odwracalnosc(odp, k), facts: faktyPotwierdzenia(odp, k), danger: k.danger === true || ryzyko.level === "wysokie",
-    onConfirm: async () => { wynik = await wykonaj(k, przygotowana); },
+    onConfirm: async () => { wynik = await wykonajPrzygotowana(k, przygotowana); },
   });
   if (!potwierdzono) return false;
   poWykonaniu(k, wynik);
@@ -145,11 +145,11 @@ export async function potwierdzAkcje(kontekst) {
 }
 
 /* Czynność bez własnego okna: dla formularzy, których potwierdzenie pokazuje `form-actions` (przygotuj → wykonaj). Błąd wraca jako wyjątek i zostaje w oknie potwierdzenia. */
-export async function wykonajAkcje(kontekst) {
-  const przygotowana = await przygotuj(kontekst);
+export async function wykonajCzynnosc(kontekst) {
+  const przygotowana = await przygotujCzynnosc(kontekst);
   if (!przygotowana.ok) throw new Error(przygotowana.blad.tekst);
   if (przygotowana.dane.wymaga_hasla === true) throw new Error("Ta czynność wymaga hasła, którego to okno nie zbiera. Użyj przycisku czynności na stronie.");
-  const dane = await wykonaj(kontekst, przygotowana);
+  const dane = await wykonajPrzygotowana(kontekst, przygotowana);
   poWykonaniu(kontekst, dane);
   // Okno potwierdzenia formularza zamyka się dopiero po tej czynności, więc kolejne kroki (np. wdrożenie na drugim serwerze) ruszają zaraz po jego zamknięciu.
   setTimeout(async () => { for (const dalej of kontekstyDalej(dane)) { if (!(await potwierdzAkcje(dalej))) break; } }, 0);
@@ -167,10 +167,10 @@ export async function potwierdzSerie(opis) {
     onConfirm: async () => {
       while (wykonane < opis.konteksty.length) {
         const k = opis.konteksty[wykonane];
-        const przygotowana = await przygotuj(k);
+        const przygotowana = await przygotujCzynnosc(k);
         if (!przygotowana.ok) throw new Error(przygotowana.blad.tekst);
         if (przygotowana.dane.wymaga_hasla === true) throw new Error("Ta czynność wymaga hasła, więc nie da się jej wykonać zbiorczo.");
-        await wykonaj(k, przygotowana);
+        await wykonajPrzygotowana(k, przygotowana);
         wykonane += 1;
       }
     },

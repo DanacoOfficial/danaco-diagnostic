@@ -15,7 +15,7 @@ import { filterList } from "../filter-list/filter-list.js";
 import { formView } from "../form/form.js";
 import { applyForm, formActions } from "../form-actions/form-actions.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
-import { potwierdzAkcje, potwierdzSerie, wykonajAkcje } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { potwierdzAkcje, potwierdzSerie, wykonajCzynnosc } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { miernik } from "../miernik/miernik.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi } from "../okno-naprawy/okno-naprawy.js";
@@ -36,7 +36,7 @@ const POZIOMY_AGENTOW = { uruchamianie: "ok", pracuje: "ok", wstrzymany: "info",
 const BRAK_KOLEJKI_ZLEC = "Na tym serwerze nie ma kolejki agentów w tle.";
 const KLUCZ_FORMULARZA_ZLEC = "zlecenie-nowe";
 const POLA_NOWEGO_ZLECENIA = { cel: "", budzet: 15, minuty: 120, tury: null, brakPostepu: 5, effort: "medium", zakres: "", worktree: true, rola_wykonawca: true };
-const stanZlec = { karta: "zlecenia", agent: null, agentWiersz: null, slad: { agent: null, zdarzenia: [], przesuniecie: 0, blad: null, trwa: false }, pokazSprawe: null, polecenia: null, czasomierz: null };
+const stanZlec = { karta: "zlecenia", cicho: false, agent: null, agentWiersz: null, slad: { agent: null, zdarzenia: [], przesuniecie: 0, blad: null, trwa: false }, pokazSprawe: null, polecenia: null, czasomierz: null };
 const zasobZlec = bindResource(createResource({ source: "auto" }), pobierzListeZlec, { onChange: () => odswiezWidok() });
 
 function polaczonyZlec() {
@@ -88,8 +88,14 @@ async function pobierzListeZlec() {
 }
 
 /* Odświeżanie co 5 s jest ciche: dane podmieniają się bez paska postępu i bez skoku układu, a błąd zostawia stare dane z napisem „dane sprzed…”. */
+/* Zasób zmienia stan i przerysowuje widok jeszcze przed ustawieniem `pending`, więc o trwającym pobraniu decyduje stan zasobu (inaczej przerysowanie ruszałoby pobranie bez końca). */
+function pobieranieZlecTrwa() {
+  return stanZlec.cicho || zasobZlec.state === "loading" || zasobZlec.state === "refreshing";
+}
+
 async function odswiezCichoZlec() {
-  if (zasobZlec.pending) return;
+  if (pobieranieZlecTrwa()) return;
+  stanZlec.cicho = true;
   const numer = ++zasobZlec.requestId;
   try {
     const dane = await pobierzListeZlec();
@@ -97,6 +103,7 @@ async function odswiezCichoZlec() {
   } catch (blad) {
     rejectLoad(zasobZlec, numer, blad);
   }
+  stanZlec.cicho = false;
   odswiezWidok();
   poOdswiezeniuZlec();
 }
@@ -151,7 +158,7 @@ function agentSladuZlec(t, d) {
 
 export function pobierzZlecenia(t) {
   if (!t || t.widok !== "zlecenia" || !polaczonyZlec()) return;
-  if (!zasobZlec.pending && (!zasobZlec.fetchedAt || Date.now() - zasobZlec.fetchedAt > 20000) && zasobZlec.state !== "error") odswiezZlec();
+  if (!pobieranieZlecTrwa() && (!zasobZlec.fetchedAt || Date.now() - zasobZlec.fetchedAt > 20000) && zasobZlec.state !== "error") odswiezZlec();
   else if (!stanZlec.czasomierz) planujOdswiezenieZlec();
   const d = daneZlec();
   const agent = d ? agentSladuZlec(t, d) : null;
@@ -571,7 +578,7 @@ function trescNowegoZlec(d) {
   const opcje = {
     confirmTitle: "Zapisać zlecenie w kolejce zespołu?", target: "Nowe zlecenie", successMessage: "Zlecenie zapisane.",
     risk: { level: "srednie", reason: "Zlecenie zużywa budżet konta modelu do wskazanego limitu." }, reversible: { value: "partly", note: "Po podjęciu zlecenia zatrzymuje je „Zatrzymaj”." },
-    onApply: async (_zmienione, f) => { await wykonajAkcje(kontekstNowegoZlecenia(celNowegoZlecenia(f.values))); },
+    onApply: async (_zmienione, f) => { await wykonajCzynnosc(kontekstNowegoZlecenia(celNowegoZlecenia(f.values))); },
   };
   return [
     !d.silnik ? komunikat("info", BRAK_KOLEJKI_ZLEC + " Zapis zlecenia jest wyłączony.", null) : null,

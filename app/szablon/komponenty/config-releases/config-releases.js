@@ -116,9 +116,14 @@ async function odpytajPostepWydan() {
   stanWydan.czasomierz = setTimeout(odpytajPostepWydan, OKRES_ODPYTYWANIA_MS);
 }
 
+/* Zasób zmienia stan i przerysowuje widok jeszcze przed ustawieniem `pending`, więc o trwającym pobraniu decyduje stan zasobu (inaczej przerysowanie ruszałoby pobranie bez końca). */
+function pobieranieWydanTrwa() {
+  return zasobWydan.state === "loading" || zasobWydan.state === "refreshing";
+}
+
 export function pobierzWydania(t) {
   if (!t || t.widok !== "wydania" || !polaczonyWydania()) return;
-  if (!zasobWydan.pending && zasobWydan.state !== "error" && (!zasobWydan.fetchedAt || Date.now() - zasobWydan.fetchedAt > 20000)) odswiezWydania();
+  if (!pobieranieWydanTrwa() && zasobWydan.state !== "error" && (!zasobWydan.fetchedAt || Date.now() - zasobWydan.fetchedAt > 20000)) odswiezWydania();
 }
 
 /* ---------- potwierdzenia ---------- */
