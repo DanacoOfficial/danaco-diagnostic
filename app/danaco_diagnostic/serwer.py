@@ -97,15 +97,15 @@ STATUSY_BLEDOW = {
     "printer_sftp": HTTPStatus.BAD_GATEWAY,
     "not_implemented": HTTPStatus.NOT_IMPLEMENTED,
     # Strona „Sprzedaż” (Stripe tylko do odczytu).
-    "stripe-brak-klucza": HTTPStatus.SERVICE_UNAVAILABLE,
-    "stripe-klucz-pelny": HTTPStatus.CONFLICT,
-    "stripe-klucz-niepoprawny": HTTPStatus.CONFLICT,
-    "stripe-odmowa": HTTPStatus.BAD_GATEWAY,
-    "stripe-brak-polaczenia": HTTPStatus.BAD_GATEWAY,
-    "stripe-blad": HTTPStatus.BAD_GATEWAY,
-    "stripe-limit": HTTPStatus.TOO_MANY_REQUESTS,
-    "sprzedaz-wylaczona": HTTPStatus.SERVICE_UNAVAILABLE,
-    "odwiedziny-niedostepne": HTTPStatus.SERVICE_UNAVAILABLE,
+    "stripe-no-key": HTTPStatus.SERVICE_UNAVAILABLE,
+    "stripe-full-key": HTTPStatus.CONFLICT,
+    "stripe-bad-key": HTTPStatus.CONFLICT,
+    "stripe-denied": HTTPStatus.BAD_GATEWAY,
+    "stripe-unreachable": HTTPStatus.BAD_GATEWAY,
+    "stripe-error": HTTPStatus.BAD_GATEWAY,
+    "stripe-rate-limit": HTTPStatus.TOO_MANY_REQUESTS,
+    "sales-disabled": HTTPStatus.SERVICE_UNAVAILABLE,
+    "visits-unavailable": HTTPStatus.SERVICE_UNAVAILABLE,
     "zle-haslo": HTTPStatus.FORBIDDEN,
     "haslo-nieustawione": HTTPStatus.CONFLICT,
     "haslo-zablokowane": HTTPStatus.LOCKED,
@@ -1608,11 +1608,11 @@ class Obsluga(BaseHTTPRequestHandler):
 
     # --- sprzedaż --------------------------------------------------------------------------------
 
-    def _sprzedaz(self, nazwa: str) -> None:
+    def _sales(self, nazwa: str) -> None:
         """Zestawienia sprzedaży ze Stripe (parametry w adresie); wymaga sesji, także od narzędzi lokalnych. Sam odczyt, więc nie przedłuża sesji."""
         self._wymagaj_sesji(aktywnosc=False)
         parametry = {k: (v[0] if k not in ("strona", "na_stronie") or not _liczba_ascii(v[0]) else int(v[0])) for k, v in parse_qs(urlsplit(self.path).query).items()}
-        self._json({"ok": True, **{k: w for k, w in self.usluga.sprzedaz.wykonaj(nazwa, parametry).items() if k != "ok"}})
+        self._json({"ok": True, **{k: w for k, w in self.usluga.sales.wykonaj(nazwa, parametry).items() if k != "ok"}})
 
     def _dostep_sprawdz(self) -> None:
         zadanie = self._zadanie_akcji("dostep")
@@ -1796,7 +1796,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/odwiedziny/wizyta"): lambda: self._odwiedziny("wizyta"),
             ("GET", "/api/odwiedziny/teraz"): lambda: self._odwiedziny("teraz"),
             ("GET", "/api/odwiedziny/google"): lambda: self._odwiedziny("google"),
-            **{("GET", "/api/sprzedaz/" + nazwa): partial(self._sprzedaz, nazwa) for nazwa in ("przeglad", "transakcje", "subskrypcje", "zrodla", "konwersja")},
+            **{("GET", "/api/sales/" + nazwa): partial(self._sales, nazwa) for nazwa in ("overview", "transactions", "subscriptions", "sources", "conversion")},
             ("GET", "/api/asystent/stan"): self._asystent_stan,
             ("GET", "/api/asystent/diagnoza"): self._asystent_diagnoza,
             ("GET", "/api/asystent/rozmowa"): self._asystent_rozmowa,

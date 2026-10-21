@@ -6,7 +6,7 @@ from pathlib import Path
 from danaco_diagnostic import sales_stripe as stripe
 from danaco_diagnostic.sales_stripe import BladStripe, KlientStripe, pobierz_dane, wczytaj_klucz
 
-from .sprzedaz_pomoc import (
+from .sales_helpers import (
     KLUCZ_OGRANICZONY_PRODUKCYJNY,
     KLUCZ_OGRANICZONY_TESTOWY,
     KLUCZ_PELNY_PRODUKCYJNY,
@@ -19,7 +19,7 @@ from .sprzedaz_pomoc import (
 
 class TestKlucz(unittest.TestCase):
     def setUp(self) -> None:
-        self.katalog = Path(tempfile.mkdtemp(prefix="sprzedaz-klucz-"))
+        self.katalog = Path(tempfile.mkdtemp(prefix="sales-klucz-"))
 
     def test_klucz_ograniczony_testowy_jest_rozpoznany_z_trybem(self) -> None:
         klucz = wczytaj_klucz(zapisz_klucz(self.katalog, KLUCZ_OGRANICZONY_TESTOWY))
@@ -32,7 +32,7 @@ class TestKlucz(unittest.TestCase):
     def test_klucz_pelny_jest_odrzucany_bez_zgody(self) -> None:
         with self.assertRaises(BladStripe) as w:
             wczytaj_klucz(zapisz_klucz(self.katalog, KLUCZ_PELNY_PRODUKCYJNY))
-        self.assertEqual(w.exception.kod, "stripe-klucz-pelny")
+        self.assertEqual(w.exception.kod, "stripe-full-key")
         self.assertNotIn(KLUCZ_PELNY_PRODUKCYJNY, w.exception.komunikat)
 
     def test_klucz_pelny_po_zgodzie_jest_oznaczony_jako_nieograniczony(self) -> None:
@@ -42,11 +42,11 @@ class TestKlucz(unittest.TestCase):
     def test_brak_pliku_i_zly_ksztalt(self) -> None:
         with self.assertRaises(BladStripe) as brak:
             wczytaj_klucz(self.katalog / "nie-ma")
-        self.assertEqual(brak.exception.kod, "stripe-brak-klucza")
+        self.assertEqual(brak.exception.kod, "stripe-no-key")
         for tresc in ("", "pk_live_" + "a" * 24, "rk_test_krotki", "cokolwiek"):
             with self.subTest(tresc=tresc), self.assertRaises(BladStripe) as zly:
                 wczytaj_klucz(zapisz_klucz(self.katalog, tresc, "inny"))
-            self.assertEqual(zly.exception.kod, "stripe-klucz-niepoprawny")
+            self.assertEqual(zly.exception.kod, "stripe-bad-key")
 
     def test_wartosc_klucza_nie_wychodzi_z_obiektu(self) -> None:
         klucz = wczytaj_klucz(zapisz_klucz(self.katalog, KLUCZ_OGRANICZONY_TESTOWY))
@@ -63,7 +63,7 @@ class TestKlucz(unittest.TestCase):
 
 class TestKlient(unittest.TestCase):
     def setUp(self) -> None:
-        katalog = Path(tempfile.mkdtemp(prefix="sprzedaz-klient-"))
+        katalog = Path(tempfile.mkdtemp(prefix="sales-klient-"))
         self.klucz = wczytaj_klucz(zapisz_klucz(katalog, KLUCZ_OGRANICZONY_TESTOWY))
         self.uspienia: list[float] = []
 
@@ -120,18 +120,18 @@ class TestKlient(unittest.TestCase):
         atrapa.odmowa_dla = {"/v1/charges"}
         with self.assertRaises(BladStripe) as w:
             self.klient(atrapa).pobierz("/v1/charges")
-        self.assertEqual(w.exception.kod, "stripe-odmowa")
+        self.assertEqual(w.exception.kod, "stripe-denied")
         self.assertNotIn("rk_test_", w.exception.komunikat)
 
     def test_zepsuta_odpowiedz_to_blad_stripe(self) -> None:
         for status, tresc in ((200, b"to nie jest json"), (200, b"[1, 2]"), (500, b"<html>")):
             with self.subTest(status=status), self.assertRaises(BladStripe):
-                KlientStripe(self.klucz, lambda a, n, l, s=status, t=tresc: (s, t), uspij=lambda _: None).pobierz("/v1/charges")
+                KlientStripe(self.klucz, lambda a, n, limit, s=status, t=tresc: (s, t), uspij=lambda _: None).pobierz("/v1/charges")
 
 
 class TestPobieranieDanych(unittest.TestCase):
     def setUp(self) -> None:
-        katalog = Path(tempfile.mkdtemp(prefix="sprzedaz-dane-"))
+        katalog = Path(tempfile.mkdtemp(prefix="sales-dane-"))
         self.klucz = wczytaj_klucz(zapisz_klucz(katalog, KLUCZ_OGRANICZONY_TESTOWY))
 
     def test_pobiera_oplaty_zwroty_subskrypcje_i_produkty(self) -> None:
@@ -159,7 +159,7 @@ class TestPobieranieDanych(unittest.TestCase):
         atrapa.odmowa_dla = {"/v1/charges"}
         with self.assertRaises(BladStripe) as w:
             pobierz_dane(KlientStripe(self.klucz, atrapa), czas(70))
-        self.assertEqual(w.exception.kod, "stripe-odmowa")
+        self.assertEqual(w.exception.kod, "stripe-denied")
 
     def test_pusta_lista_to_pusty_odczyt(self) -> None:
         odczyt = pobierz_dane(KlientStripe(self.klucz, AtrapaStripe(oplaty=[])), czas(70))

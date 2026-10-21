@@ -1,9 +1,9 @@
-/* ---------- Sprzedaż: klient API `/api/sprzedaz/…` z wymiennym transportem ----------
+/* ---------- Sprzedaż: klient API `/api/sales/…` z wymiennym transportem ----------
    Transport to obiekt `{ request(path, { method, timeoutMs }) }`, który zwraca obietnicę `{ network, timeout, status, data }`. Strona podaje transport HTTP usługi, a testy w Node mock w pamięci.
    Usługa zwraca błędy w formacie `{ ok: false, kod, komunikat }`; komunikat jest już po polsku, a kod pozwala widokowi wskazać kartę „Źródła”. */
 const SALES_TIMEOUT_MS = 100000;
 
-const SALES_KEY_CODES = ["stripe-brak-klucza", "stripe-klucz-pelny", "stripe-klucz-niepoprawny"];
+const SALES_KEY_CODES = ["stripe-no-key", "stripe-full-key", "stripe-bad-key"];
 
 export function salesError(response) {
   if (!response || !response.network) {
@@ -27,12 +27,12 @@ function salesQueryText(params) {
 }
 
 export function salesApiClient(transport) {
-  const get = (name, params) => transport.request("/api/sprzedaz/" + name + salesQueryText(params), { method: "GET", timeoutMs: SALES_TIMEOUT_MS }).then(salesResult);
+  const get = (name, params) => transport.request("/api/sales/" + name + salesQueryText(params), { method: "GET", timeoutMs: SALES_TIMEOUT_MS }).then(salesResult);
   return {
-    overview: (period, force) => get("przeglad", { okres: period, wymus: force ? "1" : "" }),
-    transactions: (params, force) => get("transakcje", Object.assign({}, params, { wymus: force ? "1" : "" })),
-    subscriptions: (period, force) => get("subskrypcje", { okres: period, wymus: force ? "1" : "" }),
-    sources: () => get("zrodla", {}),
-    conversion: (period, force) => get("konwersja", { okres: period, wymus: force ? "1" : "" }),
+    overview: (period, force) => get("overview", { okres: period, wymus: force ? "1" : "" }),
+    transactions: (params, force) => get("transactions", Object.assign({}, params, { wymus: force ? "1" : "" })),
+    subscriptions: (period, force) => get("subscriptions", { okres: period, wymus: force ? "1" : "" }),
+    sources: () => get("sources", {}),
+    conversion: (period, force) => get("conversion", { okres: period, wymus: force ? "1" : "" }),
   };
 }

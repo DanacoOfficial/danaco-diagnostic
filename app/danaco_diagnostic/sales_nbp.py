@@ -25,7 +25,7 @@ TransportNBP = Callable[[str, float], tuple[int, bytes]]
 
 def transport_nbp(adres: str, limit_s: float) -> tuple[int, bytes]:
     try:
-        with urllib.request.urlopen(adres, timeout=limit_s) as odpowiedz:  # noqa: S310 — adres zbudowany z ADRES_NBP
+        with urllib.request.urlopen(adres, timeout=limit_s) as odpowiedz:
             return odpowiedz.status, odpowiedz.read(2 * 1024 * 1024)
     except urllib.error.HTTPError as blad:
         return blad.code, b""

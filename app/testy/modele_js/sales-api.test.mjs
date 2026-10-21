@@ -18,8 +18,8 @@ const ok = (data) => ({ network: true, timeout: false, status: 200, data: Object
 
 test("odczyty: ścieżki, parametry i dane bez zmian; wszystkie żądania to GET", async () => {
   const t = fakeTransport({
-    "/api/sprzedaz/przeglad": ok({ okres: "7" }), "/api/sprzedaz/transakcje": ok({ razem: 3 }), "/api/sprzedaz/subskrypcje": ok({ zdarzenia: [] }),
-    "/api/sprzedaz/zrodla": ok({ zrodla: [] }), "/api/sprzedaz/konwersja": ok({ platformy: [] }),
+    "/api/sales/overview": ok({ okres: "7" }), "/api/sales/transactions": ok({ razem: 3 }), "/api/sales/subscriptions": ok({ zdarzenia: [] }),
+    "/api/sales/sources": ok({ zrodla: [] }), "/api/sales/conversion": ok({ platformy: [] }),
   });
   const client = salesApiClient(t);
   assert.deepEqual(await client.overview("7", false), { ok: true, data: { ok: true, okres: "7" } });
@@ -29,20 +29,20 @@ test("odczyty: ścieżki, parametry i dane bez zmian; wszystkie żądania to GET
   await client.sources();
   await client.conversion("miesiac", true);
   assert.deepEqual(t.calls.map((c) => [c.method, c.path]), [
-    ["GET", "/api/sprzedaz/przeglad?okres=7"], ["GET", "/api/sprzedaz/przeglad?okres=30&wymus=1"],
-    ["GET", "/api/sprzedaz/transakcje?okres=30&platforma=lex&q=a+b&strona=2"], ["GET", "/api/sprzedaz/subskrypcje?okres=dzis"],
-    ["GET", "/api/sprzedaz/zrodla"], ["GET", "/api/sprzedaz/konwersja?okres=miesiac&wymus=1"],
+    ["GET", "/api/sales/overview?okres=7"], ["GET", "/api/sales/overview?okres=30&wymus=1"],
+    ["GET", "/api/sales/transactions?okres=30&platforma=lex&q=a+b&strona=2"], ["GET", "/api/sales/subscriptions?okres=dzis"],
+    ["GET", "/api/sales/sources"], ["GET", "/api/sales/conversion?okres=miesiac&wymus=1"],
   ]);
   assert.ok(t.calls.every((c) => c.timeoutMs >= 60000));
 });
 
 test("błędy usługi: komunikat po polsku i kod; brak klucza oznacza problem klucza", async () => {
-  const brakKlucza = { network: true, timeout: false, status: 503, data: { ok: false, kod: "stripe-brak-klucza", komunikat: "Brak klucza Stripe tylko do odczytu." } };
-  const client = salesApiClient(fakeTransport({ "/api/sprzedaz/przeglad": brakKlucza }));
+  const brakKlucza = { network: true, timeout: false, status: 503, data: { ok: false, kod: "stripe-no-key", komunikat: "Brak klucza Stripe tylko do odczytu." } };
+  const client = salesApiClient(fakeTransport({ "/api/sales/overview": brakKlucza }));
   const r = await client.overview("30", false);
   assert.equal(r.ok, false);
-  assert.deepEqual(r.error, { code: "stripe-brak-klucza", text: "Brak klucza Stripe tylko do odczytu.", keyProblem: true });
-  const inny = salesError({ network: true, timeout: false, status: 502, data: { ok: false, kod: "stripe-odmowa", komunikat: "Stripe odmówił dostępu." } });
+  assert.deepEqual(r.error, { code: "stripe-no-key", text: "Brak klucza Stripe tylko do odczytu.", keyProblem: true });
+  const inny = salesError({ network: true, timeout: false, status: 502, data: { ok: false, kod: "stripe-denied", komunikat: "Stripe odmówił dostępu." } });
   assert.equal(inny.keyProblem, false);
 });
 
@@ -55,7 +55,7 @@ test("błędy transportu i nieznane odpowiedzi", () => {
 });
 
 test("odpowiedź 200 bez ok: true nie jest sukcesem", async () => {
-  const client = salesApiClient(fakeTransport({ "/api/sprzedaz/zrodla": { network: true, timeout: false, status: 200, data: { zrodla: [] } } }));
+  const client = salesApiClient(fakeTransport({ "/api/sales/sources": { network: true, timeout: false, status: 200, data: { zrodla: [] } } }));
   const r = await client.sources();
   assert.equal(r.ok, false);
 });

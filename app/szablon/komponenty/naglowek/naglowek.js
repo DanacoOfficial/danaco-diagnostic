@@ -69,7 +69,6 @@ export function modelNawigacji() {
   model.witryny.znacznik = znacznikStron();
   model.witryny.grupy = [{ tytul: null, pozycje: topicItems("witryny") }];
   model.agents.grupy = [{ tytul: null, pozycje: topicItems("agents") }];
-  model.statistics.grupy = [{ tytul: null, pozycje: topicItems("statistics") }];
   model.program.grupy = [{ tytul: null, pozycje: [
     ...topicItems("program"),
     // Okno, nie strona: adres prowadzi do Pomocy tylko przy otwarciu w nowej karcie, a kliknięcie otwiera okno ustawień.

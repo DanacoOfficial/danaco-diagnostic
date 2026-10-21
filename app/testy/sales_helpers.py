@@ -166,7 +166,7 @@ class AtrapaStripe:
         return 200, json.dumps({"object": "list", "data": strona, "has_more": start + limit < len(wiersze)}).encode()
 
 
-def zapisz_klucz(katalog: Path, wartosc: str, nazwa: str = "stripe-odczyt") -> Path:
+def zapisz_klucz(katalog: Path, wartosc: str, nazwa: str = "stripe-readonly-key") -> Path:
     sciezka = katalog / nazwa
     sciezka.parent.mkdir(parents=True, exist_ok=True)
     sciezka.write_text(wartosc + "\n", encoding="utf-8")

@@ -18,6 +18,7 @@
   .sales-probka-slupek { background: var(--niebieski); opacity: 0.85; }
   .sales-udzial { display: grid; gap: 4px; min-width: 5rem; justify-items: end; --miernik-szerokosc: 100%; }
   .sales-kwota { display: grid; justify-items: end; }
+  .sales-kwota .tabela-druga-linia { white-space: normal; text-align: right; max-width: none; overflow: visible; text-overflow: clip; }
   .sales-wiersz-wybrany { background: var(--info-tlo); }
   .sales-fakty { display: grid; grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr); align-items: baseline; gap: 8px 24px; margin: 0 0 16px; max-width: 48rem; }
   .sales-fakty dt { color: var(--tekst-2); font-size: 0.8125rem; }

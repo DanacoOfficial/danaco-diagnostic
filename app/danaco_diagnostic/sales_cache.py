@@ -19,7 +19,7 @@ WERSJA_FORMATU = 1
 MAKS_ROZMIAR_B = 24 * 1024 * 1024
 
 
-class PamiecSprzedazy:
+class SalesCache:
     """Jeden zapisany odczyt: `dane` (zbiór), `pobrano` (Unix), `tryb` (live/test), `kursy` (NBP) i `okno_od` (od kiedy sięga zbiór)."""
 
     def __init__(self, katalog: Path | None, zegar: Callable[[], float]) -> None:
@@ -88,4 +88,4 @@ class PamiecSprzedazy:
                     pass
                 raise
         except OSError as blad:
-            dziennik.ostrzezenie(f"sprzedaz: nie udało się zapisać pamięci podręcznej ({blad.strerror}); dane zostają tylko w pamięci procesu")
+            dziennik.ostrzezenie(f"sales: nie udało się zapisać pamięci podręcznej ({blad.strerror}); dane zostają tylko w pamięci procesu")

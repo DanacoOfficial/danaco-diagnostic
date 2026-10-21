@@ -7,7 +7,7 @@ from danaco_diagnostic import sales_model as model
 from danaco_diagnostic.sales_nbp import KursyNBP
 from danaco_diagnostic.sales_stripe import OdczytStripe
 
-from .sprzedaz_pomoc import PRODUKTY, TERAZ, oplaty_probne, subskrypcje_probne, transport_nbp, zwroty_probne
+from .sales_helpers import PRODUKTY, TERAZ, oplaty_probne, subskrypcje_probne, transport_nbp, zwroty_probne
 
 PLATFORMY = model.PLATFORMY_DOMYSLNE
 NAZWY = {p.id: p.nazwa for p in PLATFORMY} | {"inne": "Inne"}
@@ -200,7 +200,7 @@ class TestOkresy(unittest.TestCase):
 
 
 def oplata_gbp() -> dict[str, Any]:
-    from .sprzedaz_pomoc import czas, oplata
+    from .sales_helpers import czas, oplata
 
     return oplata("ch_gbp", czas(1), 1000, "gbp")
 

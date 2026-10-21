@@ -1,7 +1,7 @@
 """Klient Stripe tylko do odczytu dla strony „Sprzedaż”: klucz z pliku, rozpoznanie trybu (live/test) i rodzaju klucza, strony wyników, ponowienia.
 
 Zasady:
-- klucz czyta wyłącznie ten moduł, z pliku o prawach 0600 (domyślnie `<sekrety>/stripe-odczyt`); wartość nigdy nie trafia do dziennika, wyjątku ani odpowiedzi API
+- klucz czyta wyłącznie ten moduł, z pliku o prawach 0600 (domyślnie `<sekrety>/stripe-readonly-key`); wartość nigdy nie trafia do dziennika, wyjątku ani odpowiedzi API
   (komunikaty błędów Stripe są oczyszczane z kształtu klucza);
 - wysyłane są wyłącznie żądania GET (metodę wymusza `KlientStripe.pobierz`), więc nawet klucz pełny niczego na koncie nie zmieni;
 - domyślnie przyjmowany jest tylko klucz ograniczony (`rk_…`); klucz pełny (`sk_…`) wymaga jawnej zgody w ustawieniach (`stripe.dopusc_klucz_pelny`);
@@ -67,16 +67,16 @@ def wczytaj_klucz(sciezka: Path, dopusc_klucz_pelny: bool = False) -> KluczStrip
     try:
         zawartosc = Path(sciezka).read_text(encoding="utf-8")
     except FileNotFoundError as blad:
-        raise BladStripe("stripe-brak-klucza", "Brak klucza Stripe tylko do odczytu na serwerze danaco-nexus (plik nie istnieje).") from blad
+        raise BladStripe("stripe-no-key", "Brak klucza Stripe tylko do odczytu na serwerze danaco-nexus (plik nie istnieje).") from blad
     except OSError as blad:
-        raise BladStripe("stripe-brak-klucza", f"Nie można odczytać pliku z kluczem Stripe ({blad.strerror}).") from blad
+        raise BladStripe("stripe-no-key", f"Nie można odczytać pliku z kluczem Stripe ({blad.strerror}).") from blad
     wartosc = zawartosc.strip().splitlines()[0].strip() if zawartosc.strip() else ""
     dopasowanie = WZORZEC_KSZTALTU.match(wartosc)
     if not dopasowanie:
-        raise BladStripe("stripe-klucz-niepoprawny", "Plik z kluczem Stripe nie zawiera klucza w znanym kształcie (sk_… albo rk_…).")
+        raise BladStripe("stripe-bad-key", "Plik z kluczem Stripe nie zawiera klucza w znanym kształcie (sk_… albo rk_…).")
     ograniczony = dopasowanie.group(1) == "rk"
     if not ograniczony and not dopusc_klucz_pelny:
-        raise BladStripe("stripe-klucz-pelny", "Plik zawiera klucz pełny (sk_…) umożliwiający zapis na koncie Stripe. Strona wymaga klucza ograniczonego tylko do odczytu (rk_…).")
+        raise BladStripe("stripe-full-key", "Plik zawiera klucz pełny (sk_…) umożliwiający zapis na koncie Stripe. Strona wymaga klucza ograniczonego tylko do odczytu (rk_…).")
     return KluczStripe(wartosc, dopasowanie.group(2), ograniczony)
 
 
@@ -87,12 +87,12 @@ def transport_http(adres: str, naglowki: dict[str, str], limit_s: float) -> tupl
     """Domyślny transport: GET przez urllib; kody 4xx/5xx wracają jako zwykła odpowiedź."""
     zadanie = urllib.request.Request(adres, headers=naglowki, method="GET")
     try:
-        with urllib.request.urlopen(zadanie, timeout=limit_s) as odpowiedz:  # noqa: S310 — adres zbudowany z ADRES_API
+        with urllib.request.urlopen(zadanie, timeout=limit_s) as odpowiedz:
             return odpowiedz.status, odpowiedz.read(MAKS_ODPOWIEDZ_B)
     except urllib.error.HTTPError as blad:
         return blad.code, blad.read(MAKS_ODPOWIEDZ_B)
     except (urllib.error.URLError, TimeoutError, OSError) as blad:
-        raise BladStripe("stripe-brak-polaczenia", "Nie udało się połączyć z api.stripe.com.") from blad
+        raise BladStripe("stripe-unreachable", "Nie udało się połączyć z api.stripe.com.") from blad
 
 
 class KlientStripe:
@@ -117,7 +117,7 @@ class KlientStripe:
     def pobierz(self, sciezka: str, parametry: dict[str, Any] | None = None) -> dict[str, Any]:
         """GET `sciezka` z parametrami (listy jako `expand[]=…`); ponawia 429 i błędy serwera, a resztę zamienia na `BladStripe`."""
         adres = ADRES_API + sciezka + ("?" + _zapytanie(parametry) if parametry else "")
-        naglowki = {"Authorization": self._klucz.naglowek(), "Stripe-Version": self._wersja, "Accept": "application/json", "User-Agent": "danaco-diagnostic-sprzedaz/1"}
+        naglowki = {"Authorization": self._klucz.naglowek(), "Stripe-Version": self._wersja, "Accept": "application/json", "User-Agent": "danaco-diagnostic-sales/1"}
         for proba in range(MAKS_PONOWIEN + 1):
             self.liczba_zapytan += 1
             status, tresc = self._transport(adres, naglowki, self._limit_s)
@@ -125,27 +125,27 @@ class KlientStripe:
                 self._uspij(min(8.0, 0.5 * (2 ** proba)))
                 continue
             return self._odpowiedz(status, tresc)
-        raise BladStripe("stripe-blad", "Stripe nie odpowiada poprawnie.")
+        raise BladStripe("stripe-error", "Stripe nie odpowiada poprawnie.")
 
     @staticmethod
     def _odpowiedz(status: int, tresc: bytes) -> dict[str, Any]:
         try:
             dane = json.loads(tresc.decode("utf-8", errors="replace"))
         except ValueError as blad:
-            raise BladStripe("stripe-blad", f"Stripe zwrócił odpowiedź, której nie da się odczytać (HTTP {status}).") from blad
+            raise BladStripe("stripe-error", f"Stripe zwrócił odpowiedź, której nie da się odczytać (HTTP {status}).") from blad
         if not isinstance(dane, dict):
-            raise BladStripe("stripe-blad", f"Stripe zwrócił nieoczekiwany kształt odpowiedzi (HTTP {status}).")
+            raise BladStripe("stripe-error", f"Stripe zwrócił nieoczekiwany kształt odpowiedzi (HTTP {status}).")
         if status == 200:
             return dane
         blad = dane.get("error") if isinstance(dane.get("error"), dict) else {}
         opis = oczysc_tekst(str(blad.get("message") or "")).strip()[:200]
         if status in (401, 403):
-            kod = "stripe-odmowa"
+            kod = "stripe-denied"
             komunikat = "Stripe odmówił dostępu temu kluczowi" + (f": {opis}" if opis else ".")
         elif status == 429:
-            kod, komunikat = "stripe-limit", "Stripe ograniczył liczbę zapytań; spróbuj za chwilę."
+            kod, komunikat = "stripe-rate-limit", "Stripe ograniczył liczbę zapytań; spróbuj za chwilę."
         else:
-            kod, komunikat = "stripe-blad", f"Stripe zwrócił błąd HTTP {status}" + (f": {opis}" if opis else ".")
+            kod, komunikat = "stripe-error", f"Stripe zwrócił błąd HTTP {status}" + (f": {opis}" if opis else ".")
         raise BladStripe(kod, komunikat, status=status)
 
     def lista(
@@ -160,7 +160,7 @@ class KlientStripe:
             odpowiedz = self.pobierz(sciezka, zapytanie)
             dane = odpowiedz.get("data")
             if not isinstance(dane, list):
-                raise BladStripe("stripe-blad", "Stripe zwrócił listę w nieoczekiwanym kształcie.")
+                raise BladStripe("stripe-error", "Stripe zwrócił listę w nieoczekiwanym kształcie.")
             wiersze.extend(w for w in dane if isinstance(w, dict))
             if not odpowiedz.get("has_more") or not dane:
                 return wiersze, False
@@ -211,7 +211,7 @@ def pobierz_dane(klient: KlientStripe, od_ts: int, maks_stron: int = 15, budzet_
         try:
             wiersze, ucieto = klient.lista(sciezka, parametry, maks_stron=maks_stron, budzet_s=budzet_s)
         except BladStripe as blad:
-            if blad.kod in ("stripe-odmowa", "stripe-brak-polaczenia", "stripe-limit") and nazwa != "oplaty":
+            if blad.kod in ("stripe-denied", "stripe-unreachable", "stripe-rate-limit") and nazwa != "oplaty":
                 bledy.append(f"{nazwa}: {blad.komunikat}")
                 obciete[nazwa] = True
                 return []

@@ -247,10 +247,10 @@ export function salesFreshness(data, connected) {
   return { at: fresh && Number.isFinite(fresh.pobrano) ? Math.round(fresh.pobrano * 1000) : null, source: "auto", connected, note };
 }
 
-export const SALES_SOURCE_LEVELS = { ok: "ok", nieustawione: "neutralna", "brak-dostepu": "uwaga", blad: "krytyczne", "serwer-niedostepny": "krytyczne", "sprzedaz-wylaczona": "neutralna" };
+export const SALES_SOURCE_LEVELS = { ok: "ok", unset: "neutralna", "no-access": "uwaga", error: "krytyczne", "server-unavailable": "krytyczne", "sales-disabled": "neutralna" };
 const SOURCE_LABELS = {
-  ok: "Działa", nieustawione: "Wyłączone", "brak-dostepu": "Brak dostępu", blad: "Błąd", "serwer-niedostepny": "Serwer niedostępny", "sprzedaz-wylaczona": "Wyłączone",
-  "stripe-brak-klucza": "Brak klucza", "stripe-klucz-pelny": "Klucz pełny", "stripe-klucz-niepoprawny": "Zły klucz",
+  ok: "Działa", unset: "Wyłączone", "no-access": "Brak dostępu", error: "Błąd", "server-unavailable": "Serwer niedostępny", "sales-disabled": "Wyłączone",
+  "stripe-no-key": "Brak klucza", "stripe-full-key": "Klucz pełny", "stripe-bad-key": "Zły klucz",
 };
 
 export function salesSourceLevel(state) {

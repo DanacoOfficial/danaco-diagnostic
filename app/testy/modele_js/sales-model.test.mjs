@@ -154,9 +154,9 @@ test("świeżość: czas odczytu usługi w milisekundach i dopiski", () => {
 
 test("źródła: poziomy i etykiety stanów, tryb Stripe", () => {
   assert.equal(m.salesSourceLevel("ok"), "ok");
-  assert.equal(m.salesSourceLevel("nieustawione"), "neutralna");
-  assert.equal(m.salesSourceLevel("stripe-brak-klucza"), "krytyczne");
-  assert.equal(m.salesSourceLabel("stripe-brak-klucza"), "Brak klucza");
+  assert.equal(m.salesSourceLevel("unset"), "neutralna");
+  assert.equal(m.salesSourceLevel("stripe-no-key"), "krytyczne");
+  assert.equal(m.salesSourceLabel("stripe-no-key"), "Brak klucza");
   assert.equal(m.salesSourceLabel("coś-nowego"), "Brak odczytu");
   assert.equal(m.salesModeLabel("test"), "Tryb testowy");
   assert.equal(m.salesModeLabel("live"), "Produkcja");
