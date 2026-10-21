@@ -23,7 +23,7 @@ from .uwierzytelnianie import BladAkcji
 AKCJE = (ACTION_CREATE, ACTION_UPDATE, ACTION_DELETE, ACTION_PROXY)
 # Hasło sprawdza tylko serwer strony: te akcje nie przechodzą kanałem podpisanym do drugiego serwera (`akcje_zarzadzania.TYLKO_LOKALNIE`).
 LOKALNE = AKCJE
-VERBS = {ACTION_CREATE: "Dodać", ACTION_UPDATE: "Zmienić", ACTION_DELETE: "Usunąć", ACTION_PROXY: "Przełączyć proxy dla"}
+VERBS = {ACTION_CREATE: "Dodać rekord", ACTION_UPDATE: "Zmienić rekord", ACTION_DELETE: "Usunąć rekord", ACTION_PROXY: "Przełączyć proxy rekordu"}
 COMMON = {"strefa_id", "sprawdz_dns", "cofniecie_wpisu"}
 SHAPES: dict[str, tuple[set[str], set[str]]] = {
     ACTION_CREATE: ({"typ", "nazwa", "wartosc"}, {"ttl", "proxy", "priorytet", "komentarz"}),
@@ -137,7 +137,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     if reasons:
         details.append(("Rekord krytyczny", "tak: " + "; ".join(reasons)))
     undo = "Tak: poprzedni stan rekordu zapisujemy w historii zmian DNS; przycisk „Cofnij” otwiera to samo okno (z hasłem) z akcją odwrotną."
-    return OpisAkcji(f"{VERBS[akcja]} rekord {target.get('typ')} {target.get('nazwa')}?", warnings, risk, why, "tak", undo, details,
+    return OpisAkcji(f"{VERBS[akcja]} {target.get('typ')} {target.get('nazwa')}?", warnings, risk, why, "tak", undo, details,
                      krytyczne=("Rekord krytyczny: " + "; ".join(reasons) + ".") if reasons else None, wymaga_hasla=True)
 
 
