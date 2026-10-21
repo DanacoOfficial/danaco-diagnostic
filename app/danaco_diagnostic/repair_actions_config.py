@@ -105,6 +105,24 @@ def check_area(k: Kontekst, area: str) -> tuple[int, dict[str, Any], str]:
     return code, parse_check(text), text
 
 
+def deploy_areas(k: Kontekst, parameters: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Obszary repozytorium z różnicami wobec serwera (grupowanie wyniku `--check` po dwóch pierwszych członach ścieżki źródła), do wyboru obszaru wdrożenia. Tylko odczyt."""
+    if not (k.korzen / PROGRAM.lstrip("/")).exists():
+        raise refusal("cel-niedozwolony", "Na tym serwerze nie ma programu danaco-config-deploy.")
+    code, text = run_as_root(k, [PROGRAM, "--check"], CHECK_LIMIT_S)
+    plan = parse_check(text)
+    if code not in (0, 1):
+        raise refusal("cel-niedozwolony", f"Sprawdzenie zgodności nie powiodło się (kod {code}): {ostatni_wiersz(text)}")
+    groups: dict[str, list[str]] = {}
+    for row in plan["zmiany"]:
+        parts = [part for part in row["zrodlo"].split("/") if part][:-1] if row["kierunek"] == "<-" else ["systemd"]
+        area = "/".join(parts[:2]) if parts else ""
+        if area and AREA.fullmatch(area):
+            groups.setdefault(area, []).append(row["sciezka"])
+    return {"kod": code, "obszary": [{"obszar": area, "plikow": len(paths), "przyklady": paths[:3]} for area, paths in sorted(groups.items())],
+            "poza_wykazem": len(plan["poza_wykazem"]), "podsumowanie": plan["podsumowanie"]}
+
+
 def repository_dirty(k: Kontekst, settings: Ustawienia) -> str | None:
     """Wiersze `git status --porcelain` klonu serwera albo None, gdy czysto; nieudane sprawdzenie to odmowa (nie wdrażamy niesprawdzonego repozytorium)."""
     clone = f"/{settings.serwer}/danaco-config/danaco-server-config"

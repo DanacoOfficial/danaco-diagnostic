@@ -36,7 +36,7 @@ class TestCatalog(unittest.TestCase):
                 self.assertNotIn(action, akcje.AKCJE_ODCZYTU)
 
     def test_reads_are_in_the_management_reads_and_not_actions(self) -> None:
-        for name in ("memory-consumer-select", "io-throttle-select"):
+        for name in ("memory-consumer-select", "io-throttle-select", "config-deploy-areas"):
             self.assertIn(name, odczyty_zarzadzania.ODCZYTY)
             self.assertNotIn(name, akcje.AKCJE)
 

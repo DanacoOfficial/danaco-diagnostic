@@ -82,7 +82,7 @@ class ConfigCase(RepairCase):
         return None
 
     def program(self, args: list[str]) -> tuple[int, str]:
-        area = args[args.index("--area") + 1]
+        area = args[args.index("--area") + 1] if "--area" in args else None
         if args[0] == "--check":
             lines = self.diffs()
             summary = f"Serwer nexus: zgodne 10, różnice {len(lines)}, zmienione 0, błędy 0"
@@ -116,6 +116,27 @@ class TestCheckParsing(ConfigCase):
         ])
         self.assertEqual({r["sciezka"] for r in plan["poza_wykazem"]}, {"/etc/systemd/system/danaco-stary.service", "/etc/systemd/system/danaco-obcy.service", "/etc/passwd"})
         self.assertEqual(plan["podsumowanie"], {"same": 599, "diff": 6, "changed": 0, "errors": 0})
+
+
+class TestAreasRead(ConfigCase):
+    def test_groups_differences_by_repository_area_without_changing_anything(self) -> None:
+        original = config.run_as_root
+        config.run_as_root = lambda k, argv, limit: (1, CHECK_SAMPLE)
+        self.addCleanup(setattr, config, "run_as_root", original)
+        result = config.deploy_areas(self.k, {})
+        self.assertEqual([(a["obszar"], a["plikow"]) for a in result["obszary"]], [("layout", 1), ("services/code-cli", 1), ("systemd", 1)])
+        self.assertEqual(result["poza_wykazem"], 3)
+        self.assertEqual(self.changes, [])
+
+    def test_compliant_server_has_no_areas(self) -> None:
+        self.repo = {}
+        self.assertEqual(config.deploy_areas(self.k, None)["obszary"], [])
+
+    def test_check_failure_is_refused(self) -> None:
+        original = config.run_as_root
+        config.run_as_root = lambda k, argv, limit: (3, "błąd\n")
+        self.addCleanup(setattr, config, "run_as_root", original)
+        self.assertEqual(self.kod_bledu(config.deploy_areas, self.k, None), "cel-niedozwolony")
 
 
 class TestPrepare(ConfigCase):

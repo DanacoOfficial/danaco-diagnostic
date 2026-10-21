@@ -1,7 +1,7 @@
 """Rejestr nowych napraw etapu 2: akcje zamkniętego katalogu (walidacja celu, opis przygotowania, wykonanie), weryfikatory, cofnięcia i odczyty wyboru celu.
 
 Moduł jest podpięty do katalogu akcji jednym wpisem w `akcje_zarzadzania.MODULY` (kontrakt jak innych modułów zarządzania: `AKCJE`, `waliduj_cel`, `przygotuj`,
-`wykonaj`, `wymaga_hasla`), a odczyty `memory-consumer-select` i `io-throttle-select` jednym wpisem w `odczyty_zarzadzania.ODCZYTY`. Żadna z napraw nie uruchamia się sama:
+`wykonaj`, `wymaga_hasla`), a odczyty `memory-consumer-select`, `io-throttle-select` i `config-deploy-areas` jednym wpisem w `odczyty_zarzadzania.ODCZYTY`. Żadna z napraw nie uruchamia się sama:
 każda przechodzi `przygotuj → token → wykonaj` z oknem potwierdzenia (dokładne polecenie, ryzyko, cofnięcie), a wynik niesie `skutek` (ok / czesciowo / brak).
 
 Kolejka przygotowanych napraw (`repair_queue*`, `repair_preparers`, `repair_verification`) dostaje stąd gotowe weryfikatory w jej kontrakcie
@@ -45,6 +45,7 @@ OKNA: dict[str, tuple[float, float]] = {a: w for m in MODULES for a, w in m.WIND
 ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] = {
     "memory-consumer-select": repair_actions_process.select_memory_consumer,
     "io-throttle-select": repair_actions_io.select_io_writer,
+    "config-deploy-areas": repair_actions_config.deploy_areas,
 }
 _LOCKS: dict[ModuleType, threading.Lock] = {module: threading.Lock() for module in MODULES}
 

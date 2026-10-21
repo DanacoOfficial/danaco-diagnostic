@@ -19,6 +19,7 @@ import { kolejnoscSerwerow, kontekstSerwera } from "../../wspolne/serwery.js";
 import { sekcjaSzczegolow } from "../szczegoly/szczegoly.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { kontekstAkcjiUslugi, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
+import { przyciskiNaprawyAlarmu } from "../repair-actions/repair-actions-ladowanie.js";
 
 /* ---------- Alarmy: wyciszanie, szybkie działania, historia i informacje na Pulpicie, przedrostek „alarmy-dzialania-” ----------
    Wyciszenie trzyma serwer alarmu (pole `wyciszony`), historię zapisuje każdy serwer sam. */
@@ -129,8 +130,12 @@ function alarmyDzialaniaMenuWyciszenia(a, nazwa, ctx) {
   h("div", { klasa: "alarmy-dzialania-czasy", rola: "group", "aria-label": "Na jak długo wyciszyć", klucz: klucz + "|czasy" }, alarmyDzialaniaPrzyciskiCzasow(a, nazwa, ctx)));
 }
 
-/* „Uruchom usługę” przy alarmie usługi, która nie działa, i „Uruchom teraz” przy alarmie zadania; oba otwierają zwykłe okno naprawy. */
 function alarmyDzialaniaSzybkie(a, nazwa, st, ctx) {
+  return [...przyciskiNaprawyAlarmu(a, nazwa, st, ctx), ...alarmyDzialaniaSzybkieUslugiIZadania(a, nazwa, st, ctx)];
+}
+
+/* „Uruchom usługę” przy alarmie usługi, która nie działa, i „Uruchom teraz” przy alarmie zadania; oba otwierają zwykłe okno naprawy. */
+function alarmyDzialaniaSzybkieUslugiIZadania(a, nazwa, st, ctx) {
   const cel = typeof a.cel === "string" ? a.cel : null;
   if (!cel || !st) return [];
   const klucz = kluczAlarmuDzialan(nazwa, a);
