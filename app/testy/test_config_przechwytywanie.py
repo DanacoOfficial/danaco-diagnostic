@@ -292,7 +292,7 @@ class TestOdczytuProcesu(PodstawaPrzechwytywania):
         self.assertEqual(rekord["flagi"]["setting_sources"], "")
         self.assertEqual((rekord["uwierzytelnienie"], rekord["jednostka"], rekord["katalog_roboczy"]), ("token-oauth", "e.service", "/srv/x"))
         self.assertEqual(rekord["miejsce"]["id"], "a/b")
-        self.assertIsNotNone(rekord["polityka_skrot"])
+        self.assertIsNotNone(rekord["managed_settings_digest"])
         self.assertNotIn("tajne", json.dumps(rekord))
         self.assertTrue(rekord["klucz"].startswith("boot-probny:200:"))
 

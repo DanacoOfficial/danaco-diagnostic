@@ -267,11 +267,13 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
     nazwa = "polityka zarządzana"
     if pola.get("polityka") == "wlasna":
         oczekiwany_skrot = (zlozone.get("skroty") or {}).get(PLIK_POLITYKI)
-        if u.get("polityka_skrot") is None and oczekiwany_skrot not in SKROTY_PUSTEJ_POLITYKI:
+        # Zgodność wsteczna dziennika: nowe rekordy mają `managed_settings_digest`, starsze (przez okres retencji) `polityka_skrot`.
+        digest = u["managed_settings_digest"] if "managed_settings_digest" in u else u.get("polityka_skrot")
+        if digest is None and oczekiwany_skrot not in SKROTY_PUSTEJ_POLITYKI:
             wynik[nazwa] = _niezgodny(nazwa, "proces nie widzi przesłoniętej polityki miejsca w /etc/claude-code")
-        elif u.get("polityka_skrot") is None:
+        elif digest is None:
             wynik[nazwa] = _zgodny(nazwa, "polityka miejsca jest pusta, a polityka serwera ukryta: proces nie widzi żadnej polityki")
-        elif oczekiwany_skrot and u["polityka_skrot"] != oczekiwany_skrot:
+        elif oczekiwany_skrot and digest != oczekiwany_skrot:
             wynik[nazwa] = _niezgodny(nazwa, "polityka widziana przez proces różni się od polityki miejsca")
         else:
             wynik[nazwa] = _zgodny(nazwa, "proces widzi politykę miejsca")

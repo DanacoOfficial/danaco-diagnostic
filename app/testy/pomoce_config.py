@@ -267,7 +267,7 @@ def uruchomienie_z_polecenia(
     katalog_zlozony: Path, magazyn: Path, serwer: str = "danaco-nexus", start: float = 1_800_000_000.0, pid: int = 5000, **nadpisania: Any,
 ) -> dict[str, Any]:
     """Rekord uruchomienia (jak z `config_rozpoznanie.rozpoznaj`) dokładnie według wiersza polecenia konfiguracji złożonej; `nadpisania` zmieniają dane procesu
-    (`argv`, `zmienne`, `exe`, `konto`, `cgroup`, `uwierzytelnienie`, `polityka_skrot`, `przodek_claude`)."""
+    (`argv`, `zmienne`, `exe`, `konto`, `cgroup`, `uwierzytelnienie`, `managed_settings_digest`, `przodek_claude`)."""
     polecenie = json.loads((katalog_zlozony / "polecenie.json").read_text(encoding="utf-8"))
     zmienne = {k: v for k, v in polecenie["zmienne"].items() if not v.startswith("<")}
     zmienne["CLAUDE_CONFIG_DIR"] = "/dane/konfiguracja-miejsca"
@@ -275,7 +275,7 @@ def uruchomienie_z_polecenia(
         pid=pid, ppid=1, start=str(pid * 10), start_s=start, uid=1001, konto="admin", exe=str(magazyn / "wersje" / "2.1.296" / "claude"),
         argv=[polecenie["program"], *polecenie["argumenty"]], cwd="/srv/projekt", cgroup="/system.slice/danaco-diagnostic.service", zmienne=zmienne,
         uwierzytelnienie="token-oauth",
-        polityka_skrot=json.loads((katalog_zlozony / "odcisk.json").read_text(encoding="utf-8"))["pliki"].get("polityka/managed-settings.json"),
+        managed_settings_digest=json.loads((katalog_zlozony / "odcisk.json").read_text(encoding="utf-8"))["pliki"].get("polityka/managed-settings.json"),
     )
     for nazwa, wartosc in nadpisania.items():
         setattr(dane, nazwa, wartosc)

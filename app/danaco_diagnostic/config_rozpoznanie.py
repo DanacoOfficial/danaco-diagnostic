@@ -60,7 +60,7 @@ class DaneProcesu:
     cgroup: str
     zmienne: dict[str, str] = field(default_factory=dict)
     uwierzytelnienie: str = "nieznane"
-    polityka_skrot: str | None = None
+    managed_settings_digest: str | None = None
     przodek_claude: bool = False
     konto_z_logowaniem: bool = False
 
@@ -307,5 +307,5 @@ def rozpoznaj(dane: DaneProcesu, serwer: str, magazyn: str, znaczniki_prob: tupl
         "zmienne": dane.zmienne,
         "wejscie": dane.zmienne.get("CLAUDE_CODE_ENTRYPOINT"),
         "uwierzytelnienie": dane.uwierzytelnienie,
-        "polityka_skrot": dane.polityka_skrot,
+        "managed_settings_digest": dane.managed_settings_digest,
     }
