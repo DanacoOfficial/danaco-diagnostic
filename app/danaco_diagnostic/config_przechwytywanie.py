@@ -49,7 +49,7 @@ NAGLOWEK_CN = struct.Struct("=IIIIHH")
 NAGLOWEK_ZDARZENIA = struct.Struct("=IIQ")
 DANE_EXEC = struct.Struct("=ii")
 DANE_EXIT = struct.Struct("=iiII")
-POLITYKA_W_PROCESIE = "etc/claude-code/managed-settings.json"
+MANAGED_SETTINGS_DEFAULT_PATH = "etc/claude-code/managed-settings.json"
 MAKS_ZMIENNYCH_B = 1 << 20
 MAKS_PRZODKOW = 64
 CO_ILE_SKANU_S = 5.0
@@ -155,10 +155,12 @@ class CzytnikProc:
     def zmienne(self, pid: int) -> tuple[dict[str, str], str]:
         return zmienne_z_environ(_odczytaj(self.proc / str(pid) / "environ", MAKS_ZMIENNYCH_B) or b"")
 
-    def skrot_polityki(self, pid: int) -> str | None:
-        """Skrót polityki zarządzanej widzianej przez proces (jego własna przestrzeń montowań), `None`, gdy pliku nie ma."""
+    def managed_settings_digest(self, pid: int) -> str | None:
+        """Skrót ustawień zarządzanych widzianych przez proces: plik wskazany zmienną DANACO_MANAGED_SOURCE jego środowiska
+        (domyślnie etc/claude-code/managed-settings.json), w jego własnej przestrzeni montowań; `None`, gdy pliku nie ma."""
+        source = self.zmienne(pid)[0].get("DANACO_MANAGED_SOURCE", MANAGED_SETTINGS_DEFAULT_PATH).lstrip("/")
         try:
-            with open(self.proc / str(pid) / "root" / POLITYKA_W_PROCESIE, "rb") as plik:
+            with open(self.proc / str(pid) / "root" / source, "rb") as plik:
                 return hashlib.sha256(plik.read(1 << 20)).hexdigest()
         except OSError:
             return None
@@ -267,7 +269,7 @@ class Przechwytywanie:
         dane = DaneProcesu(
             pid=pid, ppid=stat["ppid"], start=stat["start"], start_s=self._czas_rozruchu() + int(stat["start"]) / CLK_TCK,
             uid=uid, konto=konto, exe=exe, argv=argv or [], cwd=cwd, cgroup=cgroup, zmienne=zmienne, uwierzytelnienie=uwierzytelnienie,
-            polityka_skrot=self._czytnik.skrot_polityki(pid), przodek_claude=self._przodek_claude(stat["ppid"]), konto_z_logowaniem=z_logowaniem,
+            managed_settings_digest=self._czytnik.managed_settings_digest(pid), przodek_claude=self._przodek_claude(stat["ppid"]), konto_z_logowaniem=z_logowaniem,
         )
         return rozpoznaj(dane, ustawienia.serwer, str(konfiguracja.magazyn), konfiguracja.znaczniki_prob,
                          str(ustawienia.katalog_danych_asystenta / "konfiguracja"), self._boot())

@@ -131,16 +131,16 @@ class TestOdstepstw(PodstawaZgodnosci):
 
     def test_polityka_miejsca_musi_byc_widoczna_dla_procesu(self) -> None:
         self.zloz(polityka='{"permissions": {"deny": ["WebFetch"]}}\n')
-        self.assertIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot=None))))
-        self.assertIn("różni się", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot="inny")))["polityka zarządzana"])
+        self.assertIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(managed_settings_digest=None))))
+        self.assertIn("różni się", self.niezgodne(self.ocen(self.uruchomienie(managed_settings_digest="inny")))["polityka zarządzana"])
 
     def test_pusta_polityka_miejsca_przy_ukrytej_polityce_serwera_jest_zgodna(self) -> None:
         """Sesja z ukrytą polityką serwera (pusty tmpfs) nie widzi żadnego pliku polityki; przy pustej polityce miejsca to stan zamierzony."""
         for tresc in ("{}\n", "{}"):
             with self.subTest(tresc=tresc):
                 self.zloz(polityka=tresc)
-                self.assertNotIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot=None))))
-                self.assertIn("różni się", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot="inny")))["polityka zarządzana"])
+                self.assertNotIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(managed_settings_digest=None))))
+                self.assertIn("różni się", self.niezgodne(self.ocen(self.uruchomienie(managed_settings_digest="inny")))["polityka zarządzana"])
 
     def test_plik_ustawien_zmieniony_poza_skladaniem_dotyka_hookow_i_skilli(self) -> None:
         self.zloz(zmien={"ustawienia.json": '{"hooks": {}}\n'})

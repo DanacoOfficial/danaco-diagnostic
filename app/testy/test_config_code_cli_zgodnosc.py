@@ -246,11 +246,11 @@ class TestZgodnosciPelnego(PodstawaNowegoUkladuZgodnosci):
 
     def test_ukryj_polityke_anthropic_wymaga_polityki_miejsca_w_procesie(self) -> None:
         # Pusta polityka miejsca przy ukrytej polityce serwera: brak pliku w procesie (pusty tmpfs) daje to samo co pusty plik.
-        self.assertNotIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot=None))))
-        self.assertIn("różni się", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot="inny")))["polityka zarządzana"])
+        self.assertNotIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(managed_settings_digest=None))))
+        self.assertIn("różni się", self.niezgodne(self.ocen(self.uruchomienie(managed_settings_digest="inny")))["polityka zarządzana"])
         self.pliki["polityka.json"] = {"env": {"DISABLE_TELEMETRY": "1"}}
         self.zbuduj()
-        self.assertIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot=None))))
+        self.assertIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(managed_settings_digest=None))))
 
     def test_polityka_serwera_jest_nieweryfikowalna_a_polityka_json_wymaga_skrotu(self) -> None:
         self.pliki["profile.json"]["izolacja"] = {"bwrap": False, "ukryj_polityke_anthropic": False}
@@ -259,7 +259,7 @@ class TestZgodnosciPelnego(PodstawaNowegoUkladuZgodnosci):
         self.pliki["polityka.json"] = {"env": {"DISABLE_TELEMETRY": "1"}}
         self.zbuduj()
         self.assertEqual(self.wyniki(self.ocen(self.uruchomienie()))["polityka zarządzana"], "zgodny")
-        self.assertIn("różni się", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot=skrot_tekstu("{}\n"))))["polityka zarządzana"])
+        self.assertIn("różni się", self.niezgodne(self.ocen(self.uruchomienie(managed_settings_digest=skrot_tekstu("{}\n"))))["polityka zarządzana"])
 
     def test_zrodla_ustawien_miejsca_sa_oczekiwane_we_fladze(self) -> None:
         self.pliki["profile.json"]["zrodla_ustawien"] = ["user", "project"]
