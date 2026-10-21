@@ -1,4 +1,15 @@
 @layer aplikacja {
+  .platforms-name { display: grid; gap: 2px; min-width: 0; }
+  .platforms-name-main { font-weight: 600; color: var(--tekst-silny); overflow-wrap: break-word; }
+  .platforms-sub { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--tekst-2); overflow-wrap: break-word; }
+  .platforms-state { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .platforms-metrics { margin: var(--odstep-4, 24px) 0; }
+  .platforms-metrics .fact-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); column-gap: 24px; }
+  .platforms-metrics .fact-row { grid-template-columns: minmax(0, 1fr); gap: 2px; border-top: 1px solid var(--linia); }
+  .platforms-buttons { display: flex; flex-wrap: wrap; gap: var(--odstep-2); }
+  .platforms-check-result { display: grid; gap: var(--odstep-3); min-width: 0; }
+  .platforms-check-result:empty { display: none; }
+  .platforms-check-ok { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-2); margin: 0; color: var(--tekst-silny); }
   .platforms-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--odstep-2) var(--odstep-3); margin-bottom: var(--odstep-3); }
   .platforms-search { flex: 1 1 16rem; min-width: min(100%, 14rem); }
   .platforms-field { display: grid; gap: 2px; min-width: 9rem; max-width: 18rem; }

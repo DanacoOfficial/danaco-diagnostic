@@ -143,9 +143,9 @@ DEFINITIONS.push(
     shortcut: "v", menu: { description: "Podgląd produkcji i stagingu.", order: 4, label: "Przeglądarka" }, key: () => "przegladarka", example: {} },
   { id: "sites", pattern: "/strony", title: "Strony", parent: "dashboard", topic: "witryny", view: "strony", menu: { description: "Czy strony firmy działają.", order: 1 }, key: () => "strony", example: {} },
   { id: "site", pattern: "/strony/:id", title: (p) => p.id, parent: "sites", topic: "witryny", view: "cel-strony", leaf: "h1", key: (p) => "cel-strony|" + p.id, example: { id: "danaco-group-pl" } },
-  { id: "visits", pattern: "/odwiedziny", title: "Analityka", parent: "dashboard", topic: "statistics", view: "odwiedziny", defaultTab: "przeglad", tabField: "podwidok",
+  { id: "visits", pattern: "/odwiedziny", title: "Odwiedziny", parent: "dashboard", topic: "statistics", view: "odwiedziny", defaultTab: "przeglad", tabField: "podwidok",
     menu: { order: 1 },
-    tabs: [{ id: "przeglad", label: "Przegląd", segment: "", explicit: false, menu: { label: "Analityka", description: "Odwiedziny, goście i źródła ruchu.", order: 1 } },
+    tabs: [{ id: "przeglad", label: "Przegląd", segment: "", explicit: false, menu: { label: "Odwiedziny", description: "Odwiedziny, goście i źródła ruchu.", order: 1 } },
       { id: "wizyty", label: "Wizyty", segment: "wizyty", menu: { label: "Wizyty", description: "Pojedyncze wizyty i eksport.", order: 2 } },
       { id: "google", label: "Google", segment: "google", menu: { label: "Google", description: "Wyniki wyszukiwania Google.", order: 3 } }],
     key: (p, tab) => "odwiedziny|" + (tab || "przeglad"), example: {} },
@@ -279,11 +279,11 @@ const INTRODUCTIONS = {
   sessions: { h1: "Sesje", lead: "Sesje i podagenci obu serwerów.", noConnection: "Sesje są dostępne po połączeniu z usługą diagnostyki." },
   "preview-browser": { h1: "Przeglądarka", lead: "Podgląd produkcji i stagingu projektów bez wychodzenia z Diagnostic.", noConnection: "Przeglądarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
   session: { h1: "Sesja", lead: "Sesja albo podagent.", noConnection: "Sesja jest dostępna po połączeniu z usługą diagnostyki." },
-  visits: { h1: "Analityka", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+  visits: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   sales: { h1: "Sprzedaż", lead: "Przychód i subskrypcje platform firmy." },
   analytics: { h1: "Analityka", lead: "Odwiedziny i sprzedaż razem." },
   cloud: { h1: "Chmura", lead: "OVH, Cloudflare, Hugging Face i magazyny sieciowe.", noConnection: "Chmura wymaga połączenia z usługą diagnostyki." },
-  visit: { h1: "Analityka", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+  visit: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
 };
 /* Poczta (pakiet „poczta”) i Repozytorium konfiguracji (pakiet „konfiguracja”): widoki dostępne tylko z połączeniem, więc poza stroną główną. */
 const MAIL_NO_CONNECTION = "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.";

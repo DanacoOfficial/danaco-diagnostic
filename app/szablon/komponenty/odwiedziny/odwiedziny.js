@@ -836,6 +836,12 @@ function blokBlokadyZWizyty(w) {
       serwer ? linkStrzalka("Zapora serwera " + serwer, adresObszaru(serwer, "zapora"), "odw|blokada|zapora") : null));
 }
 
+function krokWizyty(w, o) {
+  const adres = witrynyLinkiKrokWizyty(w, o.sciezka);
+  if (!adres) return h("span", { klasa: "mono tabela-mono odwiedziny-mono odwiedziny-adres-kroku" }, o.sciezka);
+  return h("a", { klasa: "mono tabela-mono odwiedziny-mono odwiedziny-adres-kroku witryny-linki-krok", href: adres, target: "_blank", rel: "noopener noreferrer", "aria-label": "Otwórz stronę " + w.witryna.toLowerCase() + o.sciezka + " (otwiera się w nowej karcie)" }, o.sciezka);
+}
+
 function trescKartyWizyty(w) {
   const fakty = [
     ["Witryna", w.witryna], ["Początek", dataGodzina(new Date(w.poczatek * 1000).toISOString(), undefined)], ["Koniec", dataGodzina(new Date(w.koniec * 1000).toISOString())],
@@ -847,12 +853,14 @@ function trescKartyWizyty(w) {
   return [
     blok({ klucz: "odw-fakty", tytul: "Szczegóły", klasaTytulu: "k-tytul-karty" },
       h("dl", { klasa: "fakty-wiersze", klucz: "odw|fakty" }, fakty.map(([nazwa, wartosc]) => h("div", { klucz: "odw|fakt|" + nazwa }, h("dt", null, nazwa), h("dd", null, wartosc)))),
-      witrynyLinkiWizyty(w)),
+      h("span", { klasa: "witryny-linki", rola: "group", "aria-label": "Przejścia z wizyty", klucz: "odw|przejscia" }, witrynyLinkiWizyty(w).map((l) => h("a", {
+        klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", href: l.href, klucz: "odw|przejscie|" + l.id, target: l.external ? "_blank" : null, rel: l.external ? "noopener noreferrer" : null,
+      }, l.label)))),
     blokBlokadyZWizyty(w),
     blok({ klucz: "odw-sciezka", tytul: "Co oglądał", klasaTytulu: "k-tytul-karty" },
       odslony.length ? h("ol", { klasa: "odwiedziny-sciezka-wizyty", klucz: "odw|sciezka" }, odslony.map((o, i) => h("li", { klucz: "odw|krok|" + i, klasa: o.blad ? "odwiedziny-z-bledem" : null },
         h("span", { klasa: "mono tabela-mono odwiedziny-mono odwiedziny-godzina-kroku" }, godzina(new Date(o.t * 1000).toISOString(), true) || "—"),
-        witrynyLinkiKrokWizyty(w, o),
+        krokWizyty(w, o),
         o.blad ? plakietka("krytyczne", String(o.status), OPISY.odwiedziny.blad) : null)))
         : pustyKomunikat("Ta wizyta nie ma zapisanych stron.", "info"),
       w.ucieto ? h("p", { klasa: "k-maly formularz-zarzadzania-k-maly" }, "Pokazano początek wizyty: zapisujemy najwyżej 60 stron i 20 błędów z jednej wizyty.") : null),
