@@ -1379,6 +1379,12 @@ def wykonaj(operacja: str, parametry: Any, kosz: ZasadyKosza, wejscie: BinaryIO,
         zmieniono = parametry.get("zmieniono_ns")
         if zmieniono is not None and not (isinstance(zmieniono, str) and WZORZEC_WERSJI.match(zmieniono)):
             raise BladPliku("dane-niepoprawne", "Niepoprawna wersja pliku.")
+        wzorce = parametry.get("chronione")
+        if isinstance(wzorce, list):
+            # Usługa przekazuje wzorce plików chronionych hasłem: zwykły zapis ich nie obejmuje, bo hasło sprawdza dopiero zapis z edytora plików.
+            from . import file_editor
+            if file_editor.ochrona(p, os.path.realpath(p), [w for w in wzorce if isinstance(w, str)]) is not None:
+                raise BladPliku("haslo-wymagane", "Ten plik chroni hasło. Zapisz go w edytorze plików, który poprosi o hasło.")
         return zapisz(p, wejscie.read(MAKS_TEKST_B + 1), zmieniono, kosz)
     if operacja == "katalog":
         return katalog(p, kosz)

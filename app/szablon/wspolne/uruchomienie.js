@@ -7,7 +7,7 @@ import { kopia, poZmianieAdresu, stanHistorii, zapiszMiejsce, zapiszMiejscePozni
 import { przygotujSprawdzanieWersji } from "../komponenty/nowa-wersja/nowa-wersja.js";
 import { przygotujPropozycjePowiadomien } from "../komponenty/propozycja-powiadomien/propozycja-powiadomien.js";
 import { przygotujInstalacjeAplikacji, zarejestrujSkryptPowiadomien } from "../komponenty/telefon/telefon.js";
-import { edycjaNiezapisana, zapytajOWyjscieZEdytora } from "../komponenty/edytor/edytor.js";
+import { edycjaNiezapisana, kartaEdytora, zapytajOWyjscieZEdytora } from "../komponenty/edytor/edytor.js";
 import { rysujWidok, zdejmijAnimacje } from "./rysowanie-widoku.js";
 import { przygotujPrzyciskiGorne } from "../komponenty/naglowek/naglowek.js";
 import {
@@ -65,7 +65,7 @@ function uruchom() {
     const a = e.target.closest ? e.target.closest("a[href]") : null;
     if (a && edycjaNiezapisana() && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
       const cel = a.getAttribute("href");
-      if (cel.startsWith("#/") && cel !== location.hash) {
+      if (cel.startsWith("#/") && cel !== location.hash && !kartaEdytora(rozbierzAdres(cel))) {
         e.preventDefault();
         e.stopPropagation();
         zapytajOWyjscieZEdytora(cel);

@@ -22,6 +22,7 @@ const connectivityStub = require("./stub-connectivity.cjs");
 const scannerMock = require("./scanner_mock.cjs");
 const logowaniaStub = require("./stub-login-history.cjs");
 const sessionsMock = require("./sessions_mock.cjs");
+const edytorStub = require("./stub-file-editor.cjs");
 
 const nasluch = process.argv[2];
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
@@ -1104,6 +1105,7 @@ http.createServer((zadanie, wynik) => {
     if (sessionsMock.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (configStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (platformsStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
+    if (edytorStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, pliki: () => pliki, czasPliku })) return;
     if (adresBezZapytania === "/api/strony/szczegoly") {
       licznik.szczegoly += 1;
       if (scenariusz.sesja === "wygasla") return odpowiedz(zadanie, wynik, 401, { ok: false, kod: "sesja-wygasla", komunikat: "Zaloguj się, żeby zobaczyć stan serwerów." });
@@ -1209,6 +1211,7 @@ http.createServer((zadanie, wynik) => {
         connectivityStub.zeruj();
         scannerMock.zeruj();
         sessionsMock.zeruj();
+        edytorStub.zeruj();
         licznik = { przygotuj: 0, wykonaj: 0, stan: 0, szczegoly: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_ustaw":

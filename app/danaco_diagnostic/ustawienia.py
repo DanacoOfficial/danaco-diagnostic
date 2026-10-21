@@ -63,13 +63,21 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_caddy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_caddy", "grupa_caddy", "strony", "odwiedziny", "zarzadzanie_poczta", "asystent",
-    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow", "printer", "platforms", "git_repositories",
+    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow", "printer", "platforms", "git_repositories", "edytor_plikow", "pliki_wspolne",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
     # Wycofane 11.10.2026 (listy ochrony usług, kontenerów i zadań): nic już nie jest chronione przed zakończeniem, zatrzymaniem ani wyłączeniem,
     # a obiekty krytyczne rozpoznaje `krytyczne.py`. Pola przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zadania_chronione",
 }
+# Edytor plików: pliki, których zapis wymaga ponownego hasła (wzorce `fnmatch`, `*` obejmuje też `/`), i odstęp sprawdzania zmiany pliku na dysku.
+EDYTOR_CHRONIONE_DOMYSLNE = ("/etc/*", "settings.json", "*/settings.json")
+EDYTOR_PLIKOW_POLA = {"chronione", "sprawdzanie_zmian_s", "wazny_podglad_s"}
+# Repozytorium plików (`#/pliki-wspolne`): katalogi wspólnego magazynu. Jedyne jednoznaczne miejsce w opisach serwera to skrzynka plików
+# `danaco-server/danaco-cloud` (grupa `danaco-skrzynka`); kolejne katalogi dopisuje się w ustawieniach.
+PLIKI_WSPOLNE_POLA = {"katalogi", "limit_wysylania_mb", "maks_ulubionych"}
+KATALOG_WSPOLNY_POLA = {"id", "nazwa", "serwer", "sciezka"}
+WZOR_ID_KATALOGU_WSPOLNEGO = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 GRUPY_STRON = ("witryny", "uslugi", "poczta", "testowe")
 GRUPY_STRON_DOMYSLNE: dict[str, tuple[str, ...]] = {
     "testowe": ("test.*", "test-*", "*.test.*"),
@@ -359,6 +367,35 @@ class DanacoConfig:
 
 
 @dataclass(frozen=True)
+class EdytorPlikow:
+    """Edytor plików: ochrona hasłem, odstęp sprawdzania zmiany pliku na dysku i czas ważności podglądu zapisu."""
+
+    chronione: tuple[str, ...] = EDYTOR_CHRONIONE_DOMYSLNE
+    sprawdzanie_zmian_s: int = 15
+    wazny_podglad_s: int = 600
+
+
+@dataclass(frozen=True)
+class KatalogWspolny:
+    id: str
+    nazwa: str
+    serwer: str
+    sciezka: str
+
+
+KATALOGI_WSPOLNE_DOMYSLNE = (KatalogWspolny("skrzynka-plikow", "Skrzynka plików", "danaco-server", "/danaco-server/danaco-cloud"),)
+
+
+@dataclass(frozen=True)
+class PlikiWspolne:
+    """Repozytorium plików: katalogi wspólnego magazynu, limit wysyłanego pliku (MiB) i liczba ulubionych."""
+
+    katalogi: tuple[KatalogWspolny, ...] = KATALOGI_WSPOLNE_DOMYSLNE
+    limit_wysylania_mb: int = 200
+    maks_ulubionych: int = 200
+
+
+@dataclass(frozen=True)
 class Odwiedziny:
     """Statystyki odwiedzin z dzienników Caddy tego serwera (wyłączone, dopóki ustawienia tego nie włączą)."""
 
@@ -429,6 +466,8 @@ class Ustawienia:
     platforms: platforms_settings.PlatformsSettings = field(default_factory=platforms_settings.PlatformsSettings)
     # Strona „Git” (sekcja `git_repositories`): lokalne klony, konto właściciela klonów i klucze SSH; brak sekcji = wartości domyślne z `git_settings`.
     git_repositories: git_settings.GitSettings = field(default_factory=git_settings.GitSettings)
+    edytor_plikow: EdytorPlikow = field(default_factory=EdytorPlikow)
+    pliki_wspolne: PlikiWspolne = field(default_factory=PlikiWspolne)
 
     @property
     def katalog_danych_config(self) -> Path:
@@ -677,6 +716,58 @@ def _git_repositories(dane: Any) -> git_settings.GitSettings:
         return git_settings.from_dict(dane)
     except git_settings.GitSettingsError as blad:
         raise BladUstawien(f"{blad}.") from blad
+def _edytor_plikow(dane: Any) -> EdytorPlikow:
+    if dane is None:
+        return EdytorPlikow()
+    if not isinstance(dane, dict) or set(dane) - EDYTOR_PLIKOW_POLA:
+        raise _blad("edytor_plikow", "musi być obiektem ze znanymi polami (chronione, sprawdzanie_zmian_s, wazny_podglad_s)")
+    domyslne = EdytorPlikow()
+    chronione = _lista_tekstow(dane, "chronione", domyslne.chronione, "edytor_plikow.chronione")
+    if len(chronione) > 100 or any(len(w) > 300 for w in chronione):
+        raise _blad("edytor_plikow.chronione", "może mieć do 100 wzorców po najwyżej 300 znaków")
+    return EdytorPlikow(
+        chronione=chronione,
+        sprawdzanie_zmian_s=int(_liczba(dane, "sprawdzanie_zmian_s", domyslne.sprawdzanie_zmian_s, 5, 600)),
+        wazny_podglad_s=int(_liczba(dane, "wazny_podglad_s", domyslne.wazny_podglad_s, 60, 3600)),
+    )
+
+
+def _katalog_wspolny(wpis: Any) -> KatalogWspolny:
+    if not isinstance(wpis, dict) or set(wpis) - KATALOG_WSPOLNY_POLA:
+        raise _blad("pliki_wspolne.katalogi", "ma niepoprawny wpis (dozwolone: id, nazwa, serwer, sciezka)")
+    id_katalogu = _tekst(wpis, "id")
+    if not WZOR_ID_KATALOGU_WSPOLNEGO.match(id_katalogu):
+        raise _blad("pliki_wspolne.katalogi.id", "musi być identyfikatorem z małych liter, cyfr i myślników")
+    serwer = _tekst(wpis, "serwer")
+    if not NAZWA_SERWERA.match(serwer):
+        raise _blad("pliki_wspolne.katalogi.serwer", f"zawiera niepoprawną nazwę „{serwer}”")
+    sciezka = _tekst(wpis, "sciezka")
+    if not sciezka.startswith("/") or "\x00" in sciezka or len(sciezka) > 4096 or sciezka.rstrip("/") == "" or ".." in sciezka.split("/"):
+        raise _blad("pliki_wspolne.katalogi.sciezka", "musi być ścieżką bezwzględną bez „..” i nie może być katalogiem głównym")
+    nazwa = _tekst(wpis, "nazwa", id_katalogu)
+    if len(nazwa) > 80:
+        raise _blad("pliki_wspolne.katalogi.nazwa", "może mieć najwyżej 80 znaków")
+    return KatalogWspolny(id_katalogu, nazwa, serwer, "/" + sciezka.strip("/"))
+
+
+def _pliki_wspolne(dane: Any) -> PlikiWspolne:
+    if dane is None:
+        return PlikiWspolne()
+    if not isinstance(dane, dict) or set(dane) - PLIKI_WSPOLNE_POLA:
+        raise _blad("pliki_wspolne", "musi być obiektem ze znanymi polami (katalogi, limit_wysylania_mb, maks_ulubionych)")
+    domyslne = PlikiWspolne()
+    katalogi = domyslne.katalogi
+    if "katalogi" in dane:
+        if not isinstance(dane["katalogi"], list) or len(dane["katalogi"]) > 50:
+            raise _blad("pliki_wspolne.katalogi", "musi być listą najwyżej 50 katalogów")
+        katalogi = tuple(_katalog_wspolny(w) for w in dane["katalogi"])
+        if len({k.id for k in katalogi}) != len(katalogi):
+            raise _blad("pliki_wspolne.katalogi", "ma powtórzony identyfikator")
+    return PlikiWspolne(
+        katalogi=katalogi,
+        limit_wysylania_mb=int(_liczba(dane, "limit_wysylania_mb", domyslne.limit_wysylania_mb, 1, 4000)),
+        maks_ulubionych=int(_liczba(dane, "maks_ulubionych", domyslne.maks_ulubionych, 1, 2000)),
+    )
 
 
 def _konfiguracja_git(dane: Any) -> KonfiguracjaGit:
@@ -1186,6 +1277,8 @@ def z_slownika(dane: Any) -> Ustawienia:
         printer=_printer(dane.get("printer"), wyjscie / "data"),
         platforms=_platforms(dane.get("platforms")),
         git_repositories=_git_repositories(dane.get("git_repositories")),
+        edytor_plikow=_edytor_plikow(dane.get("edytor_plikow")),
+        pliki_wspolne=_pliki_wspolne(dane.get("pliki_wspolne")),
     )
 
 

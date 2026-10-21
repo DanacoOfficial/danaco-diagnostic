@@ -56,6 +56,8 @@ nie regułą na cudzej klasie.
 | `dzienniki/` | Obszar „Dzienniki”: wpisy dziennika systemowego z filtrami i stronicowaniem. | administrator | tak |
 | `edytor/` | Edytor plików: edytor kodu ładowany przy otwarciu pliku, szkic niezapisanych zmian i pytanie przy opuszczaniu edytora. | administrator | tak |
 | `eksplorator/` | Eksplorator plików serwera: lista katalogu, ścieżka, wysyłanie, operacje na plikach i zbiorcze. | administrator | tak |
+| `file-editor/` | Widok edytora plików w pakiecie na żądanie: karty, podgląd różnic, zapis z potwierdzeniem, wykrycie zmiany pliku, formatowanie JSON i YAML. | danaco-official | tak |
+| `shared-files/` | Repozytorium plików (`#/pliki-wspolne`) w pakiecie na żądanie: katalogi z ustawień, szukanie, ulubione, wysyłanie z limitem. | danaco-official | tak |
 | `element-sciezki/` | Pełna ścieżka pliku albo katalogu z działaniami (kopiowanie, otwarcie w eksploratorze, edytorze i terminalu). | administrator | tak |
 | `fakty-wiersze/` | Lista faktów w wierszach (nazwa i wartość) na stronach szczegółów. | administrator | tak |
 | `filtry/` | Filtry list: przyciski wyboru wymiaru, pole wyszukiwania i dopasowanie wierszy do filtra. | administrator | tak |

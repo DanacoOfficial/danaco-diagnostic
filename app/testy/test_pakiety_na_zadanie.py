@@ -17,7 +17,7 @@ class PakietyNaZadanie(unittest.TestCase):
         cls.arkusze = {n: skladanie_interfejsu.arkusz_pakietu(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
 
     def test_rejestr_pakietow_ma_oczekiwane_pakiety(self) -> None:
-        self.assertEqual(sorted(self.pakiety), ["activity-log", "config", "connectivity", "git", "hooki", "login-history", "narzedzia", "obszary", "platforms", "printer", "projects", "repairs", "scanner", "sessions"])
+        self.assertEqual(sorted(self.pakiety), ["activity-log", "config", "connectivity", "file-editor", "git", "hooki", "login-history", "narzedzia", "obszary", "platforms", "printer", "projects", "repairs", "scanner", "sessions", "shared-files"])
 
     def test_pakiety_bazowe_sa_w_jednym_rejestrze(self) -> None:
         """Pięć pakietów bazowych jest zawsze; nowe strony dopisują własne pakiety do tego samego rejestru (każdy ma osobny test swojej strony)."""

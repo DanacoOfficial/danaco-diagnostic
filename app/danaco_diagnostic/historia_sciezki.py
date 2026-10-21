@@ -14,7 +14,8 @@ PREFIKSY_AKCJI = ("pliki-", "kosz-")
 POMIJANE_AKCJE = frozenset({"pliki-pobierz"})
 MAKS_PRZEGLADANYCH_WPISOW = 50_000
 MAKS_WPISOW_HISTORII = 100
-POLA_SZCZEGOLOW = ("bylo", "jest", "zmieniono", "rekurencja", "trwale", "bledow", "dziennik_cofania", "konflikt")
+POLA_SZCZEGOLOW = ("bylo", "jest", "zmieniono", "rekurencja", "trwale", "bledow", "dziennik_cofania", "konflikt",
+                   "suma_przed", "suma", "rozmiar", "kopia", "chroniony", "weryfikacja", "nowy")
 
 
 def _normalna(tekst: Any) -> str | None:
