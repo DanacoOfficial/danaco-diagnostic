@@ -285,6 +285,104 @@ export function printerFieldDisplay(field, value) {
   return option ? option.label : String(value);
 }
 
+/* ---------- Układ formularza ustawień: sekcje, powiązanie pól „edytowalne przez użytkownika”, pola techniczne ---------- */
+// Drukarka oddaje płaską listę pól w kolejności HTML. Pole „Możliwość edytowania przez użytkownika” to osobny checkbox stojący za polem,
+// którego dotyczy (nazwa zwykle kończy się na „Editable”); układ łączy je z tym polem zamiast pokazywać jako osobny element.
+const PRINTER_FLAG_LABEL = /edytowa\p{L}*\s+przez\s+u[żz]ytkownik|u[żz]ytkownik\p{L}*\s+(mo[żz]e|mog[ąa])\s+edytowa|user[\s-]*edit|editable\s+by\s+user/iu;
+const PRINTER_FLAG_NAME = /(?:User)?Editable$|EditableBy\p{L}*$|UserEdit\p{L}*$|AllowUserEdit\p{L}*$/u;
+const PRINTER_FLAG_SUFFIX = /(?:UserEditable|EditableByUser|Editable|UserEdit|AllowUserEdit|Allow)$/;
+const PRINTER_TECHNICAL_NAME = /^Smtp|ContractId|SelectAll|ViewState|Csrf|Token|[a-z0-9]Guid$|[a-z0-9]Id$|^Id$/;
+const PRINTER_MASTER_LABEL = /^(w[łl]ącz|wyłącz|enable|aktywuj|zezwalaj|allow)/iu;
+const PRINTER_SECTION_RULES = [
+  { id: "sender", title: "Nadawca", pattern: /(?:^|[^\p{L}])(?:od|from|nadawc\p{L}*|wy[śs]wietlan\p{L}*|display\s*name)(?:[^\p{L}]|$)/iu },
+  { id: "message", title: "Wiadomość", pattern: /temat|subject|wiadomo[śs]|message|odbiorc|recipient|(?:^|[^\p{L}])(?:do|to|dw|cc|bcc)(?:[^\p{L}]|$)/iu },
+  { id: "file", title: "Plik skanu", pattern: /plik|file|kolor|color|jako[śs][ćc]|quality|rozdziel|resolution|dpi|orientacj|skala/iu },
+];
+
+export function printerFieldLabel(field) {
+  return typeof field.label === "string" && field.label.trim() ? field.label.trim() : field.name;
+}
+
+export function printerIsFlagField(field) {
+  if (printerFieldType(field) !== "checkbox") return false;
+  return PRINTER_FLAG_LABEL.test(printerFieldLabel(field)) || PRINTER_FLAG_NAME.test(field.name);
+}
+
+/* Pole techniczne: nazwa z urządzenia zamiast etykiety albo identyfikator (Smtp…, …ContractId); trafia do „Zaawansowane”. */
+export function printerIsTechnicalField(field) {
+  return printerFieldLabel(field) === field.name || PRINTER_TECHNICAL_NAME.test(field.name);
+}
+
+function printerSectionOf(field) {
+  const label = printerFieldLabel(field);
+  if (printerFieldType(field) === "checkbox" && PRINTER_MASTER_LABEL.test(label)) return { id: "general", title: "Ogólne" };
+  const rule = PRINTER_SECTION_RULES.find((r) => r.pattern.test(label));
+  return rule ? { id: rule.id, title: rule.title } : null;
+}
+
+/* Powiązanie pól „edytowalne przez użytkownika” z polem głównym: po nazwie (SubjectEditable → Subject), a gdy się nie da — z poprzednim
+   polem głównym w kolejności z drukarki. Pole bez pary zostaje zwykłym wierszem. */
+export function printerPairFlags(fields) {
+  const main = fields.filter((f) => !printerIsFlagField(f));
+  const byName = new Map(main.map((f) => [f.name, f]));
+  const claimed = new Map();
+  const standalone = new Set();
+  let previous = null;
+  for (const field of fields) {
+    if (!printerIsFlagField(field)) { previous = field; continue; }
+    const base = field.name.replace(PRINTER_FLAG_SUFFIX, "");
+    const byBase = base && base !== field.name ? byName.get(base) : null;
+    const target = byBase && !claimed.has(byBase.name) ? byBase : (previous && !claimed.has(previous.name) ? previous : null);
+    if (target) claimed.set(target.name, field);
+    else standalone.add(field.name);
+  }
+  return { claimed, standalone, flags: new Set(fields.filter((f) => printerIsFlagField(f) && !standalone.has(f.name)).map((f) => f.name)) };
+}
+
+/* Układ do narysowania: sekcje z wierszami {field, flag} i osobna lista pól technicznych. Kolejność pól z drukarki zostaje zachowana. */
+export function printerFormLayout(fields) {
+  const { claimed, flags } = printerPairFlags(fields);
+  const sections = [];
+  const technical = [];
+  let current = null;
+  for (const field of fields) {
+    if (flags.has(field.name)) continue;
+    const row = { field, flag: claimed.get(field.name) || null };
+    if (printerIsTechnicalField(field) && !printerIsFlagField(field)) { technical.push(row); continue; }
+    const found = printerSectionOf(field);
+    if (found) current = found;
+    else if (!current) current = { id: "general", title: "Ogólne" };
+    let section = sections.find((s) => s.id === current.id);
+    if (!section) { section = { id: current.id, title: current.title, rows: [] }; sections.push(section); }
+    section.rows.push(row);
+  }
+  if (sections.length === 1 && sections[0].id === "general") sections[0].title = "Ustawienia";
+  return { sections, technical };
+}
+
+/* Licznik zmian: „1 zmiana”, „2 zmiany”, „5 zmian”; bez zmian: „Brak zmian”. */
+export function printerChangesText(count) {
+  if (!count) return "Brak zmian";
+  const last = count % 10;
+  const form = count === 1 ? "zmiana" : (last >= 2 && last <= 4 && !(count % 100 >= 12 && count % 100 <= 14) ? "zmiany" : "zmian");
+  return count + " " + form;
+}
+
+/* Jedna linia pomocnicza pola: zakres liczby albo limit długości. */
+export function printerFieldHint(field) {
+  const type = printerFieldType(field);
+  if (type === "number") {
+    const min = printerNumber(field.min);
+    const max = printerNumber(field.max);
+    if (min !== null && max !== null) return "Wartość od " + min + " do " + max + ".";
+    if (min !== null) return "Wartość co najmniej " + min + ".";
+    if (max !== null) return "Wartość najwyżej " + max + ".";
+  }
+  const maxLength = printerNumber(field.maxlength) ?? printerNumber(field.max_length);
+  if ((type === "text" || type === "textarea") && maxLength !== null) return "Najwyżej " + maxLength + " znaków.";
+  return null;
+}
+
 /* ---------- Grupy stron, historia zmian, lista kontrolna, historia stanu ---------- */
 export function printerConfigGroups(data) {
   return printerList(data, "groups").filter((g) => g && typeof g === "object").map((g, index) => ({
