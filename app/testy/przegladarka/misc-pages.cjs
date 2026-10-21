@@ -179,7 +179,86 @@ async function scenariuszProfilu(przegladarka) {
   await telefon.kontekst.close();
 }
 
-const SCENARIUSZE = { scenariuszPomocy, scenariuszBraku, scenariuszProfilu };
+/* ---------- Dodaj serwer ---------- */
+async function scenariuszDodajSerwer(przegladarka) {
+  await ustaw();
+  await P.stub("/_scenariusz", { dodawanie: "brak-dostepu" });
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/dodaj-serwer");
+  await pole(strona, "server-add", "nazwa").waitFor({ timeout: 10000 }).catch(async (blad) => { throw new Error(blad.message.split("\n")[0] + " | widok: " + (await tekst(strona.locator("#widok"))).slice(0, 300) + " | błędy: " + JSON.stringify(bledy)); });
+  wynik("dodaj serwer: szkielet strony ma Wstecz, okruszki i formularz z kontem danaco-official", (await strona.locator('a[data-akcja="back"]').count()) === 1 && (await pole(strona, "server-add", "konto").inputValue()) === "danaco-official");
+  await pole(strona, "server-add", "nazwa").fill("Zła Nazwa");
+  await pole(strona, "server-add", "adres").fill("51.68.10.20");
+  await strona.keyboard.press("Tab");
+  await zrzut(strona, "dodaj-serwer-blad--1366");
+  await dostepnosc(strona, "dodaj serwer: błąd pola (1366 px)");
+  await pole(strona, "server-add", "nazwa").fill("danaco-backup");
+  await zastosuj(strona, "server-add").click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  await zrzut(strona, "dodaj-serwer-okno--1366");
+  await potwierdz(strona);
+  await strona.locator("pre.serwery-dodawanie-klucz").waitFor({ timeout: 10000 });
+  await zrzut(strona, "dodaj-serwer-klucz--1366");
+  await dostepnosc(strona, "dodaj serwer: klucz publiczny (1366 px)");
+  wynik("dodaj serwer: brak dostępu SSH ma „Spróbuj ponownie” jako akcję główną i klucz do skopiowania", (await strona.locator('[data-akcja="retry"]').count()) === 1 && (await strona.locator('[data-section="dodawanie-klucz"] [data-fact="key"] button').count()) === 1);
+  wynik("dodaj serwer: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  const telefon = await otworz(przegladarka, "#/dodaj-serwer", { szerokosc: 400, wysokosc: 800 });
+  // Usługa pamięta ostatnie dodawanie (z błędem dostępu), więc nowa karta pokazuje jego postęp z kluczem, a formularz wraca po „Zmień dane”.
+  await telefon.strona.locator('[data-section="dodawanie-klucz"]').waitFor({ timeout: 10000 });
+  wynik("dodaj serwer (400 px): postęp i klucz bez przewijania w poziomie", await bezNadmiaru(telefon.strona));
+  await zrzut(telefon.strona, "dodaj-serwer-klucz--400");
+  await telefon.strona.locator('[data-akcja="more"]').click();
+  await telefon.strona.locator('.action-menu-list [data-akcja="change"]').click();
+  await pole(telefon.strona, "server-add", "nazwa").waitFor({ timeout: 10000 });
+  wynik("dodaj serwer (400 px): „Zmień dane” wraca do formularza z poprzednimi wartościami", (await pole(telefon.strona, "server-add", "nazwa").inputValue()) === "danaco-backup");
+  wynik("dodaj serwer (400 px): formularz bez przewijania w poziomie", await bezNadmiaru(telefon.strona));
+  await zrzut(telefon.strona, "dodaj-serwer--400");
+  await dostepnosc(telefon.strona, "dodaj serwer (400 px)");
+  await telefon.kontekst.close();
+}
+
+/* ---------- Logowanie (bez sesji) ---------- */
+async function scenariuszLogowania(przegladarka) {
+  await ustaw();
+  for (const [szerokosc, wysokosc] of [[1366, 900], [400, 800]]) {
+    const kontekst = await przegladarka.newContext({ viewport: { width: szerokosc, height: wysokosc }, locale: "pl-PL", timezoneId: "Europe/Warsaw", colorScheme: "light", reducedMotion: "reduce" });
+    const strona = await kontekst.newPage();
+    const bledy = [];
+    strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
+    await strona.goto(P.plik("zywa.html", "#/"));
+    await strona.locator("#logowanie-haslo").waitFor({ timeout: 10000 });
+    await strona.waitForFunction(() => !document.querySelector("#logowanie-zaloguj")?.disabled, null, { timeout: 15000 });
+    wynik(`logowanie (${szerokosc} px): pole hasła w klasach klocka formularza, a strona niezalogowana nie pokazuje treści`, (await strona.locator("#logowanie .form-field .form-control#logowanie-haslo").count()) === 1 && (await strona.locator("#tresc").isHidden()));
+    await strona.locator("#logowanie-zaloguj").click();
+    await strona.locator("#logowanie-blad").waitFor({ state: "visible", timeout: 5000 });
+    wynik(`logowanie (${szerokosc} px): puste hasło to błąd w klasie klocka formularza`, (await strona.locator("#logowanie-blad.form-error").count()) === 1 && /Wpisz hasło/.test(await tekst(strona.locator("#logowanie-blad"))));
+    await zrzut(strona, "logowanie--" + szerokosc);
+    wynik(`logowanie (${szerokosc} px): brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy));
+    await kontekst.close();
+  }
+}
+
+/* ---------- Stan połączenia i stopka ---------- */
+async function scenariuszStanuPolaczenia(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/");
+  const nagl = await tekst(strona.locator("#stan-polaczenia"));
+  const stopka = (await strona.locator("#stopka-teksty p").getAttribute("data-opis")) || "";
+  wynik("stan połączenia: plakietka mówi „Bieżący odczyt”, a stopka „Bieżący odczyt z usługi”", /Bieżący odczyt/.test(nagl) && /Bieżący odczyt z usługi/.test(stopka) && !/na żywo/i.test(nagl + stopka), nagl + " | " + stopka);
+  await kontekst.close();
+  const bez = await przegladarka.newContext({ viewport: { width: 1366, height: 900 }, locale: "pl-PL", colorScheme: "light" });
+  await bez.addInitScript(() => { try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak pamięci karty */ } });
+  const offline = await bez.newPage();
+  await offline.goto(P.plik("offline.html", "#/"));
+  await offline.waitForFunction(() => /Brak połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  const stopkaOffline = (await offline.locator("#stopka-teksty p").getAttribute("data-opis")) || "";
+  wynik("stan połączenia: bez usługi plakietka mówi „Brak połączenia”, a świeżość przy tytule też", /Brak połączenia/.test(await tekst(offline.locator("#stan-polaczenia"))) && /brak połączenia/.test(await tekst(offline.locator("#widok .freshness"))) && /Brak połączenia: dane zapisane/.test(stopkaOffline), stopkaOffline);
+  await zrzut(offline, "stan-polaczenia-offline--1366");
+  await bez.close();
+  wynik("stan połączenia: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+}
+
+const SCENARIUSZE = { scenariuszPomocy, scenariuszBraku, scenariuszProfilu, scenariuszDodajSerwer, scenariuszLogowania, scenariuszStanuPolaczenia };
 
 (async () => {
   let przegladarka;

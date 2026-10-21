@@ -69,6 +69,6 @@
   /* Klocki widoków w oknie: sekcje bez górnego odstępu strony, formularze na całą szerokość okna, pasek akcji przyklejony do dołu przewijanej treści. */
   .ustawienia-asystenta-panel .section { margin-top: 0; }
   .ustawienia-asystenta-panel .form { max-width: none; }
-  .ustawienia-asystenta-panel .form-actions { max-width: none; }
+  .ustawienia-asystenta-panel .form-actions { max-width: none; position: static; }
   .ustawienia-asystenta-panel .data-table-table { min-width: 0; }
 }
