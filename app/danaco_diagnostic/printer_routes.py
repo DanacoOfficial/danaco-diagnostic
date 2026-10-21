@@ -3,7 +3,7 @@
 Błędy w formacie `serwer.py` (`ok`, `kod`, `komunikat`) z polem `error` z kontraktu: 503 `printer_unavailable` (komputer albo
 drukarka nie odpowiada, moduł wyłączony), 502 `printer_auth`, 400 `printer_form`, 501 `not_implemented`.
 Zmiany idą przez okno potwierdzenia `akcje/przygotuj` → `akcje/wykonaj` (`printer_actions`: `printer.backup.create|restore|delete|import`,
-`printer.print`, `printer.config.apply|revert`, `printer.password.change`), nie tymi trasami.
+`printer.print`, `printer.config.apply|revert`, `printer.password.change`, `printer.scan.start|delete`), nie tymi trasami.
 
   GET  /api/printer/status                  stan z ostatniego odczytu monitora (odczyt na żądanie, gdy nieświeży)
   GET  /api/printer/status/history?hours=24 próbki {ts, online, state, min_marker_level}
@@ -13,6 +13,11 @@ Zmiany idą przez okno potwierdzenia `akcje/przygotuj` → `akcje/wykonaj` (`pri
   GET  /api/printer/jobs?id=N               stan zlecenia druku
   POST /api/printer/print/validate          {"file_id" (ścieżka w upload_dir), "preset", "copies"}
   GET  /api/printer/config/groups, /api/printer/config/page?path=…, /api/printer/config/history, /api/printer/password/status
+  GET  /api/printer/scan/capabilities       możliwości skanera eSCL (źródła, tryby koloru, formaty, rozdzielczości, obszar)
+  GET  /api/printer/scan/status             stan skanera i zadań (eSCL) oraz zadanie skanowania w tle (`running`, `tasks`)
+  GET  /api/printer/scan/tasks[?id=]        stan zadania skanowania w tle (bez id: trwające i ostatnie zadania; bez łączności z drukarką)
+  GET  /api/printer/scans                   lista zapisanych skanów {scans, usage}
+  GET  /api/printer/scans/<name>            pobranie pliku skanu (Content-Type z formatu, Content-Disposition: attachment); trasa z końcówką w ścieżce
 """
 
 from __future__ import annotations
@@ -24,7 +29,7 @@ from http import HTTPStatus
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from . import printer_actions, printer_backup, printer_config, printer_print, printer_settings, printer_tasks
+from . import printer_actions, printer_backup, printer_config, printer_print, printer_scan, printer_settings, printer_tasks
 from .kontekst import unix_z_iso
 from .printer_ews import PrinterAuthError, PrinterError, PrinterFormError, PrinterNotImplemented, PrinterUnavailable
 from .uwierzytelnianie import BladAkcji
@@ -33,6 +38,8 @@ HISTORY_DEFAULT_HOURS = 24
 HISTORY_MAX_HOURS = 168
 CONFIG_HISTORY_MAX = 1000
 TASKS_SHOWN = 10
+SCAN_TASKS_SHOWN = 5
+SCAN_FILE_PREFIX = "/api/printer/scans/"
 MAX_QUERY_VALUE = 300
 
 
@@ -51,6 +58,10 @@ def _error_status(error: Exception) -> tuple[HTTPStatus, str, str]:
         return HTTPStatus.BAD_GATEWAY, "printer_auth", error.message
     if isinstance(error, PrinterFormError):
         return HTTPStatus.BAD_REQUEST, "printer_form", error.message
+    if isinstance(error, printer_scan.ScanBusy):
+        return HTTPStatus.CONFLICT, error.code, error.message
+    if isinstance(error, printer_scan.ScanNotFound):
+        return HTTPStatus.NOT_FOUND, error.code, error.message
     assert isinstance(error, PrinterError)
     return HTTPStatus.BAD_GATEWAY, error.code, error.message
 
@@ -125,6 +136,50 @@ def _backup_status(handler: Any) -> None:
                                    "tasks": printer_tasks.recent(settings, printer_actions.BACKUP_GROUP, TASKS_SHOWN)})
 
 
+def _scan_tasks_view(settings: printer_settings.PrinterSettings) -> dict[str, Any]:
+    return {"running": printer_tasks.running(settings, printer_actions.SCAN_GROUP),
+            "tasks": printer_tasks.recent(settings, printer_actions.SCAN_GROUP, SCAN_TASKS_SHOWN)}
+
+
+def _scan_status(handler: Any) -> None:
+    settings = printer_settings.load()
+    try:
+        scanner = printer_scan.status()
+    except PrinterError as error:
+        send_error(handler, error, **_scan_tasks_view(settings))
+        return
+    _send(handler, HTTPStatus.OK, {"ok": True, "scanner": scanner, **_scan_tasks_view(settings)})
+
+
+def _scan_tasks(handler: Any) -> None:
+    settings, task_id = printer_settings.load(), _query(handler).get("id")
+    if task_id is not None:
+        _result(handler, "task", printer_tasks.get(settings, task_id))
+        return
+    _send(handler, HTTPStatus.OK, {"ok": True, **_scan_tasks_view(settings)})
+
+
+def _scan_file(handler: Any, name: str) -> None:
+    handler._wymagaj_sesji(aktywnosc=False)
+    try:
+        printer_settings.load()
+        handle, entry = printer_scan.open_scan(name)
+    except (PrinterError, printer_settings.PrinterSettingsError) as error:
+        send_error(handler, error)
+        return
+    with handle:
+        extension = name.rsplit(".", 1)[-1]
+        handler._wyslij_strumien(handle, entry["size"], printer_scan.CONTENT_TYPE[extension],
+                                 [("Content-Disposition", f'attachment; filename="{name}"')])
+
+
+def trasa_prefiksowa(handler: Any, method: str, path: str) -> Callable[[], None] | None:
+    """Trasa z końcówką w ścieżce (`GET /api/printer/scans/<name>`), której nie da się wpisać do rejestru tras; nazwa musi mieć postać pliku skanu."""
+    if method == "GET" and path.startswith(SCAN_FILE_PREFIX) and printer_scan.SCAN_NAME.match(path[len(SCAN_FILE_PREFIX):]):
+        return partial(_scan_file, handler, path[len(SCAN_FILE_PREFIX):])
+    return None
+
+
 def _groups() -> list[dict[str, Any]]:
     return [{**group, "pages": [{**page, "locked": not page.get("editable", False)} for page in group["pages"]]}
             for group in printer_config.list_groups()]
@@ -164,6 +219,10 @@ READS: dict[str, Callable[[Any], None]] = {
     "/api/printer/config/page": lambda h: _result(h, "page", _page(_path_param(h))),
     "/api/printer/config/history": lambda h: _result(h, "entries", _history(_int_param(_query(h), "limit", 100, 1, CONFIG_HISTORY_MAX))),
     "/api/printer/password/status": lambda h: _result(h, "password", printer_config.password_status()),
+    "/api/printer/scan/capabilities": lambda h: _result(h, "capabilities", printer_scan.capabilities()),
+    "/api/printer/scan/status": _scan_status,
+    "/api/printer/scan/tasks": _scan_tasks,
+    "/api/printer/scans": lambda h: _send(h, HTTPStatus.OK, {"ok": True, **printer_scan.list_scans()}),
 }
 WRITES: dict[str, Callable[[Any, dict[str, Any]], None]] = {
     "/api/printer/print/validate": _print_validate,
