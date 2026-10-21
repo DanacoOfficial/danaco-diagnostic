@@ -9,6 +9,7 @@ import { LIMIT_ZARZADZANIA_MS, formularzZarzadzania, pobierzOdczytZarzadzania, w
 import { bladKopii, zapytaniePlikow } from "../eksplorator/eksplorator.js";
 import { blokPunktowKopii } from "../przywracanie-kopii/przywracanie-kopii.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
+import { pakietNaZadanieGotowy, zaladujPakietNaZadanie } from "../../wspolne/pakiet-na-zadanie.js";
 
 /* ---------- Kopie zapasowe (Veeam) ---------- */
 const STANY_SESJI_KOPII = { success: ["ok", "Udana"], warning: ["uwaga", "Udana z ostrzeżeniem"], failed: ["krytyczne", "Nieudana"], running: ["info", "Trwa"] };
@@ -149,10 +150,18 @@ function komorkaDziennikaKopii(serwer, s) {
     "aria-label": (otwarty ? "Ukryj dziennik kopii z " : "Pokaż dziennik kopii z ") + (dataGodzina(s.rozpoczeto) || "nieznanej daty"), onclick: () => przelaczDziennikKopii(serwer, s) }, otwarty ? "Ukryj dziennik" : "Dziennik") : "—";
 }
 
+/* Bloki Przywracania z pakietu na żądanie (po połączeniu z usługą). */
+function blokiPrzywracania(ctx) {
+  if (!odczytyNaZadanieDostepne()) return [];
+  const pakiet = pakietNaZadanieGotowy("backup-restore");
+  if (!pakiet) zaladujPakietNaZadanie("backup-restore");
+  return pakiet ? pakiet.blokiKopii(ctx) : [];
+}
+
 export function trescKopie(ctx) {
   const k = ctx.st.kopie;
   if (!k || typeof k !== "object") return { statystyki: [], tresc: [pustyKomunikat("Brak danych o kopiach zapasowych.", "info")] };
-  if (k.brak_agenta) return { statystyki: [], tresc: [komunikat("info", "Na tym serwerze nie ma agenta kopii Veeam.")] };
+  if (k.brak_agenta) return { statystyki: [], tresc: [komunikat("info", "Na tym serwerze nie ma agenta kopii Veeam."), ...blokiPrzywracania(ctx)] };
   const brak = niedostepna(k);
   if (brak) return { statystyki: [], tresc: [brak] };
   const sesjeStanu = tablica(k.sesje);
@@ -169,6 +178,7 @@ export function trescKopie(ctx) {
     ],
     tresc: [
       alarmy.length ? h("ul", { klasa: "alarmy", klucz: "alarmy-kopii" }, alarmy.map((a, i) => kartaAlarmu(a, ctx.nazwa, ctx.st, { pozycja: i }))) : null,
+      ...blokiPrzywracania(ctx),
       blok({ klucz: "sesje-kopii", tytul: "Ostatnie kopie", klasaTytulu: "k-tytul-karty" },
         sesje.length
           ? h("div", { klasa: "tabela-plikow-ramka", klucz: "sesje-kopii-tabela", tabindex: "0", rola: "group", "aria-label": "Ostatnie kopie" }, h("table", { klasa: "tabela-plikow" },
@@ -181,7 +191,7 @@ export function trescKopie(ctx) {
             }))))
           : pustyKomunikat("Nie było jeszcze żadnej kopii.", "info"),
         przyciskStarszychKopii(ctx.nazwa, sesjeStanu, sesje, starsze),
-        h("p", { klasa: "przyciszone", klucz: "kopie-tylko-odczyt" }, "Kopie uruchamia harmonogram agenta Veeam. Ta strona pokazuje ich stan i dzienniki, ale niczego nie uruchamia."),
+        h("p", { klasa: "przyciszone", klucz: "kopie-tylko-odczyt" }, "Obraz maszyny uruchamia harmonogram agenta Veeam. Zadania kopii systemu uruchomisz w bloku „Zadania kopii”."),
         k.zmierzono ? h("p", { klasa: "przyciszone", klucz: "zadanie-kopii" }, "Sprawdzono " + dataGodzina(k.zmierzono)) : null),
       blokDziennikaSesjiKopii(ctx.nazwa, sesje),
       blokPunktowKopii(ctx),

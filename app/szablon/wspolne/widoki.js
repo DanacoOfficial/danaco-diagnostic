@@ -58,7 +58,7 @@ export function zbudujWidok(t) {
     case "printer": case "scanner": case "odwiedziny": case "odwiedziny-wizyta": case "projekty": case "projekt": case "repozytoria": case "repozytorium": case "activity-log":
     case "ssh-tunnel": case "terminals": case "logowania": case "git": case "git-repo": case "sessions": case "session": case "shared-files":
     case "poczta": case "poczta-konto": case "poczta-domena": case "poczta-skrzynka": case "konfiguracja": case "examples": case "terminal":
-    case "platforms": case "platform": case "company-services": {
+    case "platforms": case "platform": case "company-services": case "przywracanie": {
       const r = routeOfState(t);
       return widokZPakietuNaZadanie(t, r.loader, r.intro, r.lazyPackage);
     }

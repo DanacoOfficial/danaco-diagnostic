@@ -79,7 +79,7 @@ export function idAlarmu(a) {
 const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji", konsola: "konsola", q: "tekst", panel: "panel", strona: "strona", serwer: "serwer", filtr: "filtr",
   f: "filtry", sort: "sortowanie", view: "widok-listy", more: "grupy", row: "wiersz",
   stan: "karta", rodzaj: "karta", sortuj: "karta",
-  usluga: "filtr-usluga", wynik: "filtr-wynik", okres: "filtr-okres", konto: "filtr-konto", adres: "filtr-adres" };
+  usluga: "filtr-usluga", wynik: "filtr-wynik", okres: "filtr-okres", konto: "filtr-konto", adres: "filtr-adres", zrodlo: "jednostka" };
 
 /* ?wstaw= w terminalu: wyłącznie polecenie przejęcia sesji z identyfikatorem albo stałe polecenie odnowienia logowania gh (bez innych znaków
    powłoki). Terminal wstawia je do wiersza poleceń bez Enter, więc odnośnik nie może sam niczego uruchomić. */
@@ -112,7 +112,8 @@ export function parametrPoprawny(rodzaj, w) {
   // Filtry listy Historii logowań (`#/serwer/<serwer>/logowania`): usługa, wynik, okres, konto i adres.
   if (rodzaj === "filtr-usluga") return /^(?:dostep|wszystkie|ssh|diagnostic|konsola|sudo|su)$/.test(w);
   if (rodzaj === "filtr-wynik") return /^(?:ok|failed|info)$/.test(w);
-  if (rodzaj === "filtr-okres") return /^(?:1h|6h|24h|7d|30d)$/.test(w);
+  // `okres`: Historia logowań (1h…30d) i Przywracanie (wszystkie, 7, 14, 30 dni wstecz).
+  if (rodzaj === "filtr-okres") return /^(?:1h|6h|24h|7d|30d|wszystkie|7|14|30)$/.test(w);
   if (rodzaj === "filtr-konto") return w.length <= 64;
   if (rodzaj === "filtr-adres") return /^[0-9A-Fa-f:.\[\]/]{1,50}$/.test(w);
   // Stan list (etap B, `wspolne/list-state.js`): filtry „wymiar.wartość” po przecinku, kolumna sortowania („-” = malejąco), widok kafelków albo listy, rozwinięte grupy i wiersz.

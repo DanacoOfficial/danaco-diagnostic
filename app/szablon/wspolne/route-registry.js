@@ -24,7 +24,7 @@ export const SERVER_GROUPS = [
 ];
 
 /* Pełna mapa: 5 kolumn (Serwery na dwie), zakładki jedna pod drugą; kolumny różnią się najwyżej o 2 pozycje (test). */
-export const MENU_LAYOUT = [["pulpit", "maintenance", "files", "office"], ["serwery"], ["witryny", "statistics", "settings"], ["agents", "configuration"]];
+export const MENU_LAYOUT = [["pulpit", "agents", "configuration"], ["serwery"], ["maintenance", "files", "office"], ["witryny", "statistics", "settings"]];
 export const SERVER_GROUP_COLUMNS = [["hardware", "security"], ["system", "connectivity"]];
 
 /* Obszary serwera (#/serwer/<serwer>/<id>). Menu: topic, group, order, menuLabel; menuInto — scalona z pozycją innej strony, covers — strony podświetlane przez pozycję. */
@@ -164,6 +164,8 @@ DEFINITIONS.push(
     menu: { description: "Stan, kopie i drukowanie.", order: 2 }, key: (p, tab) => "printer|" + (tab || "stan"), example: {} },
   { id: "scanner", pattern: "/skaner", title: "Skaner", parent: "printer", topic: "office", view: "scanner", lazyPackage: "scanner", loader: "scannerView",
     menu: { description: "Skanuj i przeglądaj zeskanowane dokumenty.", order: 3 }, key: () => "skaner", example: {} },
+  { id: "backup-restore", pattern: "/przywracanie", title: "Przywracanie", parent: "dashboard", topic: "maintenance", view: "przywracanie", lazyPackage: "backup-restore", loader: "widokPrzywracania",
+    menu: { description: "Kopie, przeglądanie i przywracanie plików.", order: 6 }, example: {} },
   { id: "orders", pattern: "/zlecenia", title: "Zlecenia", parent: "dashboard", topic: "agents", view: "zlecenia", lazyPackage: "narzedzia", loader: "widokZlecen", shortcut: "z",
     tabField: "karta", defaultTab: "zlecenia", shellTabs: true, queryTabs: true,
     tabs: [{ id: "zlecenia", label: "Zlecenia", segment: "zlecenia" }, { id: "agenci", label: "Agenci", segment: "agenci" }, { id: "decyzje", label: "Decyzje", segment: "decyzje" }],
@@ -251,6 +253,7 @@ const INTRODUCTIONS = {
   git: { h1: "Git", lead: "Klony projektów i agentów: zmiany, historia i zatwierdzanie commitów." },
   "git-repo": { h1: "Git", lead: "Zmiany, historia i kolejka zatwierdzania klonu." },
   "shared-files": { h1: "Repozytorium plików", lead: "Wspólny magazyn plików Danaco: katalogi z ustawień, szukanie po nazwie i treści, wysyłanie, pobieranie i ulubione.", noConnection: "Repozytorium plików jest dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+  "backup-restore": { h1: "Przywracanie", lead: "Kopie obu serwerów: oś czasu, przeglądanie, szukanie i przywracanie." },
   printer: { h1: "Drukarka", lead: "Stan, kopie konfiguracji, drukowanie i ustawienia drukarki biurowej.", noConnection: "Drukarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
   "ssh-tunnel": { h1: "Tunel SSH", lead: "Tunel WireGuard, tunele i klucze SSH." },
   terminals: { h1: "Terminale", lead: "Terminale Diagnostic, tmux i screen." },

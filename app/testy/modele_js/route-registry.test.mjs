@@ -49,7 +49,7 @@ test("wzorce adresów są unikalne, a skróty „g” jednoznaczne", () => {
 });
 
 test("głębokość z łańcucha rodziców zgadza się z dotychczasową tablicą", () => {
-  const stara = { pulpit: 0, wydania: 1, koszty: 1, "konta-modelu": 2, dostepy: 1, zlecenia: 1, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, printer: 1,
+  const stara = { pulpit: 0, wydania: 1, koszty: 1, "konta-modelu": 2, dostepy: 1, zlecenia: 1, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, printer: 1, przywracanie: 1,
     "danaco-config": 1, brak: 1, obszar: 2, "cel-strony": 2, pliki: 2, konfiguracja: 2, "danaco-config-miejsce": 2, "danaco-config-edycja": 3, "odwiedziny-wizyta": 2, terminal: 2, logowania: 2,
     "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3, projekty: 1, projekt: 2, repozytoria: 1, repozytorium: 2, "activity-log": 1, "ssh-tunnel": 2, terminals: 1,
     platforms: 1, platform: 2, "company-services": 1, scanner: 2, git: 1, "git-repo": 2, sessions: 1, session: 2, "shared-files": 1, examples: 1 };
@@ -198,7 +198,7 @@ test("menu: strony z menu mają temat zakładki, a scalone strony mają jedną p
   assert.equal(kolejnosc("system"), "Usługi|Procesy|Zadania|Kontenery|Maszyny wirtualne|Automatyzacje|Aktualizacje|Danaco Too");
   assert.equal(kolejnosc("connectivity"), "Połączenia|Tunel SSH|Terminal|Terminale");
   assert.equal(kolejnosc("security"), "Dostęp|Konta|Zapora|Uwierzytelnienia|Historia logowań");
-  assert.equal(r.menuRoutes("maintenance").map((p) => p.label).join("|"), "Alarmy|Naprawy|Historia czynności|Dzienniki|Kopie zapasowe");
+  assert.equal(r.menuRoutes("maintenance").map((p) => p.label).join("|"), "Alarmy|Naprawy|Historia czynności|Dzienniki|Kopie zapasowe|Przywracanie");
   assert.equal(r.menuRoutes("statistics").map((p) => p.label).join("|"), "Analityka|Wizyty|Google");
   assert.equal(r.menuRoutes("agents").map((p) => p.label).join("|"), "Zlecenia|Sesje|Sesje i podagenci|Projekty|Repozytoria|Git|Koszty|Konta modelu");
 });
@@ -238,7 +238,7 @@ test("układ pełnej mapy menu: każda zakładka w jednej kolumnie, 5 kolumn, r�
 test("strony do zbudowania nie są w menu (bez stron pozornych) i mają zakładkę oraz grupę", () => {
   const wMenu = new Set(r.TOPICS.flatMap((t) => r.menuRoutes(t.id).map((p) => t.id + "/" + p.label)));
   const nazwy = PLANNED_PAGES.map((p) => p.topic + "/" + p.label);
-  assert.equal(nazwy.length, 4);
+  assert.equal(nazwy.length, 3);
   assert.equal(new Set(nazwy).size, nazwy.length);
   const tematy = new Set(r.TOPICS.map((t) => t.id));
   for (const p of PLANNED_PAGES) {
@@ -259,7 +259,7 @@ test("adresy istniejących stron są niezmienne względem wydania fac5fe72", () 
     "files=/serwer/:server/pliki/:path?", "editor=/serwer/:server/edycja/:path", "shared-files=/pliki-wspolne", "terminal=/serwer/:server/terminal", "ssh-tunnel=/serwer/:server/tunel", "terminals=/terminale",
     "login-history=/serwer/:server/logowania", "sites=/strony", "site=/strony/:id", "visits=/odwiedziny", "visit=/odwiedziny/wizyty/:id", "platforms=/platformy", "platform=/platformy/:id",
     "company-services=/uslugi-firmy", "mail=/poczta",
-    "mail-account=/poczta/konto/:id", "mail-domain=/poczta/domena/:id", "mailbox=/poczta/skrzynka/:account/:folder?/:message?", "printer=/drukarka", "scanner=/skaner", "orders=/zlecenia", "costs=/koszty", "model-accounts=/konta-modelu",
+    "mail-account=/poczta/konto/:id", "mail-domain=/poczta/domena/:id", "mailbox=/poczta/skrzynka/:account/:folder?/:message?", "printer=/drukarka", "scanner=/skaner", "backup-restore=/przywracanie", "orders=/zlecenia", "costs=/koszty", "model-accounts=/konta-modelu",
     "config=/danaco-config", "config-place=/danaco-config/miejsce/:id", "config-place-edit=/danaco-config/miejsce/:id/edycja", "access=/dostepy", "config-repository=/serwer/:server/konfiguracja/:file?", "activity-log=/historia-czynnosci", "git=/git", "git-repo=/git/:repo", "releases=/wydania",
     "help=/pomoc", "profile=/profil", "add-server=/dodaj-serwer", "projects=/projekty", "project=/projekty/:id", "repositories=/repozytoria", "repository=/repozytoria/:id", "sessions=/sesje", "session=/sesje/:id",
     "components=/wzorce"];

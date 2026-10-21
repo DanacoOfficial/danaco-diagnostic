@@ -14,6 +14,7 @@ const utrzymanieStub = require("./stub-kosz-kopie-aktualizacje.cjs");
 const maszynyStub = require("./stub-maszyny.cjs");
 const configStub = require("./stub-config.cjs");
 const platformsStub = require("./stub-platforms.cjs");
+const przywracanieStub = require("./stub-backup-restore.cjs");
 const narzedziaStub = require("./stub-narzedzia.cjs");
 const naprawyStub = require("./stub-repairs.cjs");
 const printerMock = require("./printer_mock.cjs");
@@ -1106,6 +1107,7 @@ http.createServer((zadanie, wynik) => {
     if (configStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (platformsStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (edytorStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, pliki: () => pliki, czasPliku })) return;
+    if (przywracanieStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (adresBezZapytania === "/api/strony/szczegoly") {
       licznik.szczegoly += 1;
       if (scenariusz.sesja === "wygasla") return odpowiedz(zadanie, wynik, 401, { ok: false, kod: "sesja-wygasla", komunikat: "Zaloguj się, żeby zobaczyć stan serwerów." });
@@ -1206,6 +1208,7 @@ http.createServer((zadanie, wynik) => {
         zakonczoneProcesy = new Set();
         poczta = nowyStanPoczty();
         narzedziaStub.zeruj();
+        przywracanieStub.zeruj();
         printerMock.zeruj();
         projectsMock.zeruj();
         connectivityStub.zeruj();

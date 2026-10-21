@@ -19,6 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import IO, Any
 
+from . import backup_restore
 from .kontekst import SRODOWISKO_POLECEN
 from .sasiedzi import Sasiedzi, ssh_do
 from .ustawienia import Ustawienia
@@ -35,6 +36,7 @@ MAKS_WYSYLANIE_B = 4 * 1000 ** 3  # tyle samo przepuszcza Caddy (request_body ma
 KOD_ODMOWY = 2
 OPERACJE_DO_ODCZYTU = frozenset({"lista", "tekst", "szukaj", "katalog-terminala", "kosz-lista", "kosz-rozmiar", "uprawnienia-odczyt", "uprawnienia-podglad",
                                  "wlasciwosci-odczyt", "wlasciwosci-rozmiar", "wlasciwosci-suma", "punkt-stan", "punkt-przywroc-podglad", "punkt-porownaj",
+                                 *sorted(backup_restore.READ_OPERATIONS),
                                  "konfig-stan", "konfig-pliki", "konfig-plik", "konfig-historia", "konfig-zmiana", "konfig-roznica", "konfig-sprawdz",
                                  "edytor-stan", "edytor-przygotuj", "wspolne-szukaj"})
 MAKS_BLAD_B = 4096
@@ -43,7 +45,7 @@ ZNACZNIK_NIEZNANEJ_OPERACJI = b"invalid choice"
 # jednostka dostaje `RuntimeMaxSec` równe limitowi usługi i systemd kończy ją sam. Na innych serwerach operacja przerywa się po
 # własnym terminie (krótszym od limitu usługi), bo połączenie SSH zamknięte przez usługę nie kończy programu na drugim końcu.
 OPERACJE_Z_LIMITEM_JEDNOSTKI = frozenset({"przenies", "kopiuj", "spakuj", "wlasciwosci-rozmiar", "wlasciwosci-suma", "punkt-montuj", "punkt-przywroc",
-                                          "konfig-zapisz", "konfig-usun", "konfig-cofnij", "konfig-wdroz", "konfig-testy", "edytor-zapisz"})
+                                          "kopie-szukaj", "kopie-przywroc", "konfig-zapisz", "konfig-usun", "konfig-cofnij", "konfig-wdroz", "konfig-testy", "edytor-zapisz"})
 
 
 @dataclass

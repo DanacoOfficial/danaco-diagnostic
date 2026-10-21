@@ -76,6 +76,8 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "examples": ("komponenty/view-examples/view-examples.js",),
     # Terminal (trasa `#/serwer/<serwer>/terminal`): widok z samouczkiem poleceń; moduł xterm i sesje zostają w programie głównym (`komponenty/terminal`).
     "terminal": ("komponenty/samouczek/samouczek.js",),
+    # Strona Przywracanie (`#/przywracanie`) i bloki obszaru Kopie zapasowe: oś czasu, przeglądanie, szukanie, przywracanie.
+    "backup-restore": ("komponenty/backup-restore/backup-restore.js",),
 }
 WZORZEC_IMPORTU_NAZWANEGO = re.compile(r'^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";', re.MULTILINE)
 WZORZEC_NAZWY_EKSPORTU = re.compile(r"^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)", re.MULTILINE)

@@ -1,0 +1,21 @@
+# backup-restore
+
+## Cel
+Strona „Przywracanie” (`#/przywracanie`, temat Utrzymanie) i bloki obszaru „Kopie zapasowe” (`#/serwer/<serwer>/kopie`): oś czasu kopii obu serwerów (obraz maszyny Veeam i kopie plikowe zadań systemd), filtry, przeglądanie zawartości kopii, podgląd i porównanie pliku z obecnym, szukanie pliku we wszystkich kopiach, przywracanie wielu wpisów jednym oknem potwierdzenia, uruchomienie zadania kopii od razu i historia przywróceń. Dane pochodzą z API `/api/backup-restore/*` (`danaco_diagnostic/backup_restore.py`), a przywracanie idzie akcją `przywroc-z-kopii` (`backup_restore_actions.py`).
+
+## Kto korzysta
+- Pakiet na żądanie `backup-restore` (`PAKIETY_NA_ZADANIE` w `skladanie_interfejsu.py`); widok `widokPrzywracania` wskazuje trasa `backup-restore` w `wspolne/route-registry.js`.
+- Obszar „Kopie zapasowe” (`komponenty/kopie/kopie.js`) dokłada bloki `blokiKopii`, gdy pakiet jest załadowany.
+- Publiczny interfejs (eksporty): `widokPrzywracania`, `blokiKopii`; model bez DOM: `backup-restore-model.js` (testy `testy/modele_js/backup-restore-model.test.mjs`).
+- Punkty styku: klasy z przedrostkiem `backup-restore-` należą wyłącznie do tego komponentu; nazwy najwyższego poziomu w modułach mają przedrostek `br` (pakiet jest sklejany w jeden skrypt).
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `README.md` | ten opis | danaco-agent | tak |
+| `backup-restore.js` | widok strony, bloki obszaru, komunikacja z API i okno przywracania | danaco-agent | tak |
+| `backup-restore-model.js` | filtry, oś czasu, macierz dni, zaznaczanie, cel akcji (czysta logika) | danaco-agent | tak |
+| `backup-restore.css` | arkusz stylów komponentu | danaco-agent | tak |
+
+## Sprzątanie
+Nic nie przyrasta po stronie przeglądarki; stan widoku jest w pamięci strony i w adresie (`?serwer=`, `?karta=`, `?panel=`, `?katalog=`, `?q=`, `?zrodlo=`, `?okres=`, `?stan=`).

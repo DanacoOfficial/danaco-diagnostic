@@ -156,6 +156,8 @@ w `README.md` katalogu diagnostyki.
 | `klucze_ssh.py` | pliki `authorized_keys` i drop-iny sshd: rozbiór wierszy, odciski (bez treści kluczy), różnica ze wzorcem, atomowy zapis | danaco-official | tak |
 | `kopie.py` | kopie zapasowe Veeam (tylko odczyt): zadania z retencją, sesje, ostatnia udana kopia, restore points, starsze sesje stronami i dziennik sesji na żądanie | danaco-official | tak |
 | `punkty_kopii.py` | podgląd restore pointu Veeam i przywracanie z niego plików: montowanie tylko do odczytu (`point mount`), ochrona ścieżek w restore poincie, odmontowanie po bezczynności, przywracanie z koszem zamiast nadpisania, porównanie wersji (operacje `punkt-*`) | danaco-official | tak |
+| `backup_restore.py` | przywracanie z kopii (strona `#/przywracanie`): źródła kopii (obraz Veeam i pliki zadań systemd), punkty z rozmiarem i zawartością, drzewo, podgląd z ukrytymi sekretami, różnica z obecnym plikiem, szukanie we wszystkich kopiach, plan i przywrócenie `obok`/`na-miejsce` z sumą SHA-256 (operacje `kopie-*` jako root) | danaco-agent | tak |
+| `backup_restore_actions.py` | akcja `przywroc-z-kopii` (okno potwierdzenia, hasło przy ryzyku, dziennik akcji, limit dla drugiego serwera) | danaco-agent | tak |
 | `zadania.py` | zadania zaplanowane (timery systemd): odczyt, wynik ostatniego przebiegu, zaległość, ochrona, teksty alarmów | danaco-official | tak |
 | `harmonogram.py` | opis harmonogramu timera po polsku z `OnCalendar` i `On…USec` oraz okres między uruchomieniami | danaco-official | tak |
 | `zadania_szczegoly.py` | historia przebiegów i dziennik zadania z `journalctl`; odczyt na tym serwerze albo przez SSH | danaco-official | tak |
