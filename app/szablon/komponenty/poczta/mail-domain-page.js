@@ -11,12 +11,11 @@ import { section } from "../section/section.js";
 import { mailDeleteDomain } from "./mail-actions.js";
 import { mailDns, mailOverview } from "./mail-api.js";
 import { mailOpenForm } from "./mail-forms.js";
-import { mailAddress, mailDomainById, mailFilteredAddress } from "./mail-model.js";
+import { MAIL_OFFLINE, mailAddress, mailDomainById, mailFilteredAddress } from "./mail-model.js";
 
 /* ---------- Poczta, strona domeny (#/poczta/domena/<id>): rekordy DNS na `data-table` + `filter-list`, fakty, usunięcie pustej domeny ---------- */
 const MAIL_DNS_KINDS = [["mx", "Odbiór poczty (MX)"], ["spf", "Nadawcy (SPF)"], ["dkim", "Podpis (DKIM)"], ["dmarc", "Polityka (DMARC)"], ["dane", "Szyfrowanie połączeń (TLSA)"], ["usluga", "Adresy usług (SRV)"], ["inne", "Pozostałe"]];
 const MAIL_DNS_MISSING = { mx: "MX", spf: "SPF", dkim: "DKIM", dmarc: "DMARC" };
-const MAIL_OFFLINE = "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.";
 
 function mailDnsRows(data) {
   const known = new Set(MAIL_DNS_KINDS.map(([kind]) => kind));
@@ -62,7 +61,7 @@ export function mailDomainPage(t) {
   if (!row) {
     return Object.assign(base, {
       refresh: () => overview.reload(), freshness: { at: overview.fetchedAt, source: "manual", connected: true },
-      tresc: [overview.data ? komunikat("info", "Nie ma takiej domeny.", h("p", null, h("a", { href: mailAddress("domeny") }, "Wróć do poczty")))
+      tresc: [overview.data && (overview.state === "ready" || overview.state === "empty") ? komunikat("info", "Nie ma takiej domeny.", h("p", null, h("a", { href: mailAddress("domeny") }, "Wróć do poczty")))
         : resourceView(overview, { key: "mail-domena-ladowanie", what: "domenę", emptyWhat: "domen", height: 160, render: () => null })],
     });
   }

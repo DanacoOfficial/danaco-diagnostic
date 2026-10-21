@@ -9,14 +9,12 @@ import { mailDomainPage } from "./mail-domain-page.js";
 import { mailMailboxPage } from "./mail-mailbox.js";
 import { mailCloudflare, mailOverview, mailRefreshAll } from "./mail-api.js";
 import { mailOpenForm } from "./mail-forms.js";
-import { MAIL_TABS, mailAddress, mailCount, mailRuleRows, mailSummary, mailTab } from "./mail-model.js";
+import { MAIL_OFFLINE, MAIL_TABS, mailAddress, mailCount, mailRuleRows, mailSummary, mailTab } from "./mail-model.js";
 
 /* ---------- Poczta: domeny, konta, skrzynki i przekazywanie ----------
    Strona #/poczta ma karty w adresie (?karta=): „Konta” (domyślna), „Domeny” i „Przekazywanie” (Cloudflare). Listy to `data-table` z `filter-list`, formularze to `form`,
    potwierdzenia to `confirm`, stany ładowania i błędu to `Resource`. Szczegóły i ustawienia kont: #/poczta/konto/<id>; rekordy DNS: #/poczta/domena/<id>;
    skrzynka tylko do odczytu: #/poczta/skrzynka/<konto>[/<folder>[/<wiadomość>]]. Kod jest w plikach mail-*.js tego katalogu. */
-const MAIL_OFFLINE = "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.";
-
 function mailLead(domains) {
   const summary = mailSummary(domains);
   return [mailCount(summary.domains, "domena", "domeny", "domen"), mailCount(summary.accounts, "konto", "konta", "kont"), "zajęte " + bajty(summary.size),

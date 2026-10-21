@@ -2,6 +2,8 @@
    Wiersze list kont, domen, reguł przekazywania i wiadomości, wymiary filtrów (stan, domena, rozmiar), plany działań zbiorczych (kogo pominąć i dlaczego), opisy pól formularzy
    dla klocka `form` oraz adresy stron Poczty (adresy `#/poczta…` zostają bez zmian, stan widoku jest po „?”). */
 const MAIL_MIB = 1048576;
+
+export const MAIL_OFFLINE = "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.";
 const MAIL_GIB = 1073741824;
 
 export const MAIL_TABS = [{ id: "konta", label: "Konta" }, { id: "domeny", label: "Domeny" }, { id: "przekazywanie", label: "Przekazywanie" }];
@@ -331,7 +333,7 @@ function mailPasswordField(label, hint) {
 }
 
 export function mailAccountFormSections(domains) {
-  return [{ id: "account", title: "Nowe konto", fields: [
+  return [{ id: "account", title: "Dane konta", fields: [
     { id: "name", type: "text", label: "Nazwa przed @", required: true, maxLength: 64, mono: true },
     { id: "domain", type: "select", label: "Domena", required: true, options: mailList(domains).map((domain) => ({ value: domain.id, label: "@" + domain.nazwa })) },
     { id: "description", type: "text", label: "Opis", maxLength: 200 },
@@ -341,7 +343,7 @@ export function mailAccountFormSections(domains) {
 }
 
 export function mailDomainFormSections() {
-  return [{ id: "domain", title: "Nowa domena", fields: [
+  return [{ id: "domain", title: "Dane domeny", fields: [
     { id: "name", type: "text", label: "Nazwa domeny", required: true, maxLength: 253, mono: true, pattern: /^([A-Za-z0-9-]+\.)+[A-Za-z]{2,}$/, patternMessage: "Podaj nazwę domeny, np. przyklad.pl.", hint: "Rekordów DNS nie zmieniamy: pokażemy, które trzeba ustawić." },
     { id: "description", type: "text", label: "Opis", maxLength: 200 },
   ] }];
@@ -355,7 +357,7 @@ export function mailSettingsFormSections() {
 }
 
 export function mailAliasFormSections(domains) {
-  return [{ id: "alias", title: "Nowy alias", fields: [
+  return [{ id: "alias", title: "Dane aliasu", fields: [
     { id: "name", type: "text", label: "Nazwa aliasu", required: true, maxLength: 64, mono: true },
     { id: "domain", type: "select", label: "Domena", required: true, options: mailList(domains).map((domain) => ({ value: domain.id, label: "@" + domain.nazwa })) },
   ] }];
@@ -368,7 +370,7 @@ export function mailTargetFieldId(target) {
 export function mailRuleFormSections(zones, targets) {
   const anyTarget = (values) => targets.some((target) => values[mailTargetFieldId(target)] === true);
   return [
-    { id: "rule", title: "Nowa reguła", fields: [
+    { id: "rule", title: "Adres reguły", fields: [
       { id: "zone", type: "select", label: "Domena", required: true, options: mailList(zones).map((zone) => ({ value: zone.id, label: "@" + zone.nazwa })) },
       { id: "local", type: "text", label: "Adres przed @", required: true, maxLength: 64, mono: true },
       { id: "name", type: "text", label: "Nazwa reguły", maxLength: 100 },
@@ -380,5 +382,5 @@ export function mailRuleFormSections(zones, targets) {
 }
 
 export function mailTargetFormSections() {
-  return [{ id: "target", title: "Nowy adres docelowy", fields: [{ id: "email", type: "email", label: "Adres e-mail", required: true, maxLength: 254, hint: "Cloudflare wyśle na ten adres link potwierdzający." }] }];
+  return [{ id: "target", title: "Dane adresu", fields: [{ id: "email", type: "email", label: "Adres e-mail", required: true, maxLength: 254, hint: "Cloudflare wyśle na ten adres link potwierdzający." }] }];
 }

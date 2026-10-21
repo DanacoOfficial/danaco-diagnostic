@@ -70,7 +70,7 @@ class PakietyNaZadanie(unittest.TestCase):
 
     def test_widoki_poczty_i_repozytorium_konfiguracji_sa_w_pakietach_a_nie_w_stronie_glownej(self) -> None:
         """B0 etapu B: widoki dostępne tylko z połączeniem (Poczta, Repozytorium konfiguracji) idą z pakietem; w stronie zostają adresy, przycisk „Kopiuj” i wpisy rejestru tras."""
-        for pakiet, fragmenty in (("poczta", ("function widokPoczta(", "function widokKontaPoczty(", "function widokDomenyPoczty(", "function widokSkrzynki(", "function blokHasla(")),
+        for pakiet, fragmenty in (("poczta", ("function widokPoczta(", "function widokKontaPoczty(", "function widokDomenyPoczty(", "function widokSkrzynki(", "function mailPasswordSection(", "function mailAccountsTab(", "function mailMailboxPage(")),
                                   ("konfiguracja", ("function widokKonfiguracji(", "function drzewoPlikow(", "function panelPliku(", "function historiaRepozytorium(", "function widokWdrozen("))):
             for fragment in fragmenty:
                 with self.subTest(pakiet=pakiet, fragment=fragment):
@@ -79,8 +79,13 @@ class PakietyNaZadanie(unittest.TestCase):
         for fragment in ("function adresPoczty(", "function przyciskKopiuj(", 'mail: ["poczta", "widokPoczta"]', '"config-repository": ["konfiguracja", "widokKonfiguracji"]'):
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, self.strona)
-        self.assertIn(".poczta-cloudflare", self.arkusze["poczta"])
-        self.assertNotIn(".poczta-cloudflare", self.strona)
+        self.assertIn(".poczta-message-frame", self.arkusze["poczta"])
+        self.assertNotIn(".poczta-message-frame", self.strona)
+        # C5: widoki Poczty składają się na wspólnych klockach, które zostają w programie głównym (pakiet ich nie powiela).
+        for klocek in ("function dataTable(", "function filterList(", "function formView(", "function confirmAction(", "function detailPanel(", "function resourceView("):
+            with self.subTest(klocek=klocek):
+                self.assertIn(klocek, self.strona)
+                self.assertNotIn(klocek, self.pakiety["poczta"])
 
     def test_karta_drukarki_jest_w_pakiecie_a_trasa_i_temat_w_stronie(self) -> None:
         for fragment in ("function printerView(", "function printerApiClient(", "function printerMarkerLevel(", "backupRestore: (id) =>"):

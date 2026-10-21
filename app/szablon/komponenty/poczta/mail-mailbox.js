@@ -13,13 +13,12 @@ import { resourceView } from "../resource-state/resource-state.js";
 import { section } from "../section/section.js";
 import { mailFolders, mailMessage, mailMessageList, mailOverview, mailRedraw, mailRequest, mailStore } from "./mail-api.js";
 import {
-  mailAccountById, mailFolderName, mailMailboxAddress, mailMessageDimensions, mailMessageRows, mailPageRange, mailPersons, mailPickFolder,
+  MAIL_OFFLINE, mailAccountById, mailFolderName, mailMailboxAddress, mailMessageDimensions, mailMessageRows, mailPageRange, mailPersons, mailPickFolder,
 } from "./mail-model.js";
 
 /* ---------- Poczta, skrzynka (#/poczta/skrzynka/<konto>[/<folder>[/<wiadomość>]]): foldery jako karty, lista wiadomości na `data-table` + `filter-list`, wiadomość w `detail-panel` ----------
    Skrzynka jest tylko do odczytu. Szukanie w folderze (`?q=`) idzie do usługi (nadawca, temat i treść), a chipy „Stan” i „Załącznik” zawężają wiadomości wczytanej strony.
-   Treść HTML jest w ramce z piaskownicą bez skryptów, a ramka dziedziczy politykę strony (obrazy tylko z data:). */
-const MAIL_OFFLINE = "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.";
+   Treść HTML jest w ramce sandbox bez skryptów, a ramka dziedziczy politykę strony (obrazy tylko z data:). */
 const MAIL_FRAME_HEADER = "<!doctype html><meta charset=\"utf-8\"><meta name=\"referrer\" content=\"no-referrer\"><base target=\"_blank\">" +
   "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\">";
 const MAIL_SEARCH_DELAY = 350;

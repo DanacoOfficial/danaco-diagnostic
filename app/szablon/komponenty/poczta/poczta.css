@@ -17,6 +17,8 @@
   .poczta-message-body { display: grid; gap: 12px; min-width: 0; }
   .poczta-message-frame { display: block; width: 100%; height: 30rem; border: 1px solid var(--linia-mocna); background: var(--paper); }
   .poczta-message-text { margin: 0; padding: 16px; max-height: 32rem; overflow: auto; border: 1px solid var(--linia); background: var(--powierzchnia); font: 400 0.9375rem/1.5 var(--kroj-tresci); white-space: pre-wrap; overflow-wrap: anywhere; }
+  [data-detail-panel] .fact-row[data-fact$="-body"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  [data-detail-panel] .fact-row[data-fact$="-body"] .fact-value, [data-detail-panel] .fact-row[data-fact$="-body"] .fact-text { display: block; min-width: 0; width: 100%; }
   [data-detail-panel] .poczta-message-frame { height: 20rem; }
   [data-detail-panel] .poczta-message-text { max-height: 20rem; padding: 12px; }
 }

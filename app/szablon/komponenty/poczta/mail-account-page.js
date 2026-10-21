@@ -14,12 +14,11 @@ import { mailChange, mailOverview, mailRefreshOverview, mailStore } from "./mail
 import { mailPasswordSection, mailRevealSections, mailRevealToggle } from "./mail-forms.js";
 import { mailSizeText } from "./mail-accounts.js";
 import {
-  MAIL_ACCOUNT_TABS, MAIL_STATE_HINTS, MAIL_STATE_LEVELS, MAIL_ACCOUNT_STATES, bytesToMib, mailAccountAddress, mailChangedIds, mailAccountById, mailAccountTab, mailAddress, mailAliasFormSections,
+  MAIL_ACCOUNT_TABS, MAIL_OFFLINE, MAIL_STATE_HINTS, MAIL_STATE_LEVELS, MAIL_ACCOUNT_STATES, bytesToMib, mailAccountAddress, mailChangedIds, mailAccountById, mailAccountTab, mailAddress, mailAliasFormSections,
   mailDomainAddress, mailMailboxAddress, mailSettingsFormSections, mibToBytes,
 } from "./mail-model.js";
 
 /* ---------- Poczta, strona konta (#/poczta/konto/<id>): karty „Ustawienia” i „Aliasy”, formularze na `form`, czynności przez okno potwierdzenia ---------- */
-const MAIL_OFFLINE = "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.";
 const MAIL_ADMIN_NOTICE = "To konto administracyjne serwera pocztowego, którego używa diagnostyka. Zmiana jego hasła, wyłączenie albo usunięcie odetnie diagnostykę od serwera pocztowego: strona Poczta przestanie działać, dopóki konta nie naprawisz w konsoli serwera pocztowego.";
 const MAIL_STATE_NAME = Object.fromEntries(MAIL_ACCOUNT_STATES);
 
@@ -106,7 +105,7 @@ function mailAccountTabs(row, active) {
 }
 
 function mailMissingAccount(overview) {
-  if (overview.data) {
+  if (overview.data && (overview.state === "ready" || overview.state === "empty")) {
     return komunikat("info", "Nie ma takiego konta. Mogło zostać usunięte.", h("p", null, h("a", { href: mailAddress() }, "Wróć do poczty")));
   }
   return resourceView(overview, { key: "mail-konto-ladowanie", what: "konto", emptyWhat: "kont", height: 160, render: () => null });
