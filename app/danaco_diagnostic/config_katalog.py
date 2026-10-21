@@ -216,8 +216,9 @@ def sekcje_opis() -> list[dict[str, str]]:
 
 # ---------------------------------------------------------------- katalog pozycji konfiguracji Code CLI (`options/code-cli.json`)
 
-# Plik katalogu: `options/code-cli.json` (jedyne źródło; dawny plik zapasowy sprzed zmiany nazw nie jest już czytany).
-PLIKI_KATALOGU_CODE_CLI = (Path("options") / "code-cli.json",)
+# Plik katalogu: `options/code-cli.json` (nazwa z serii g2e 2a); dopóki danaco-config ma jeszcze katalog `opcje/`, czytany jest
+# `opcje/code-cli.json`. Dawny plik zapasowy sprzed zmiany nazw nie jest czytany.
+PLIKI_KATALOGU_CODE_CLI = (Path("options") / "code-cli.json", Path("opcje") / "code-cli.json")
 FORMAT_KATALOGU_CODE_CLI = 1
 MAKS_KATALOGU_CODE_CLI_B = 16 << 20
 PRZEDROSTEK_CODE_CLI = "code-cli:"
@@ -289,8 +290,9 @@ def czesci_sciezki_polityki(sciezka_polityki: str) -> list[str]:
 
 
 def plik_katalogu_code_cli(repozytorium: Path) -> Path:
-    """Plik katalogu Code CLI w repozytorium: `options/code-cli.json` (ścieżka jest zwracana także wtedy, gdy pliku nie ma, żeby komunikat ją wskazał)."""
-    return repozytorium / PLIKI_KATALOGU_CODE_CLI[0]
+    """Plik katalogu Code CLI w repozytorium: `options/code-cli.json`, a przy jego braku `opcje/code-cli.json` (danaco-config przed
+    zmianą nazw); bez obu — ścieżka nowej nazwy, żeby komunikat ją wskazał."""
+    return next((repozytorium / p for p in PLIKI_KATALOGU_CODE_CLI if (repozytorium / p).is_file()), repozytorium / PLIKI_KATALOGU_CODE_CLI[0])
 
 
 def czytaj_katalog_code_cli(repozytorium: Path) -> tuple[list[dict[str, Any]], dict[str, Any], str | None]:

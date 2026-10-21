@@ -32,6 +32,8 @@ CHRONIONE_DOMYSLNE = (
     "danaco-programs-hook", "danaco-jednokrotne-testy-hook",
 )
 PLIK_CHRONIONYCH = f"{KATALOG_CODE_CLI}/managed/protected-hooks.json"
+# Nazwa sprzed zmiany nazw w danaco-config (seria g2e 2a), czytana, dopóki nowej nie ma.
+PLIK_CHRONIONYCH_DAWNY = f"{KATALOG_CODE_CLI}/managed/chronione-hooki.json"
 WDROZENIE = f"{KATALOG_CODE_CLI}/deploy/danaco-managed-deploy"
 MANIFEST_SERWERA = "danaco-server-config/deploy/manifest.tsv"
 WZOR_ZMIENNEJ = re.compile(r"^[A-Z][A-Z0-9_]{0,99}\Z")
@@ -52,7 +54,8 @@ def sciezka_polityki(serwer: str) -> str:
 
 
 def _chronione_programy(u: Ustawienia) -> set[str]:
-    dane = z.czytaj_obiekt_json(u, PLIK_CHRONIONYCH) if z.czytaj_tekst(u, PLIK_CHRONIONYCH) is not None else {}
+    plik = next((p for p in (PLIK_CHRONIONYCH, PLIK_CHRONIONYCH_DAWNY) if z.czytaj_tekst(u, p) is not None), None)
+    dane = z.czytaj_obiekt_json(u, plik) if plik is not None else {}
     return set(CHRONIONE_DOMYSLNE) | {p for p in dane.get("programy", []) if isinstance(p, str)}
 
 

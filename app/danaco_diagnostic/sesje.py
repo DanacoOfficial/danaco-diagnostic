@@ -41,8 +41,9 @@ WZOR_NAZWY_KONTA = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 
 def katalogi_sesji_kont(korzen: Path, limit: int = 20000) -> list[tuple[str, Path]]:
     """Pary (konto, katalog sesji) w układzie W3 (P7.2): domy `korzen/<konto>/sessions` i `korzen/<grupa>/<konto>/sessions`, w nich
-    `<projekt>/<data>-<id>`, `<projekt>/<asystent>/<data>-<id>` i podagenci `<…>/<data>-<id>/podagenci/<data>-<id>`. Dowiązania
-    pomijane (każdy katalog raz, pod ścieżką rzeczywistą); `limit` ogranicza liczbę wyników."""
+    `<projekt>/<data>-<id>`, `<projekt>/<asystent>/<data>-<id>` i podagenci `<…>/<data>-<id>/podagenci/<data>-<id>`; do tego dawny
+    wspólny katalog `korzen/<konto>/<data>-<id>` (jak w `danaco_code_cli_sessions`). Dowiązania pomijane (każdy katalog raz, pod
+    ścieżką rzeczywistą); `limit` ogranicza liczbę wyników."""
     def katalogi(sciezka: Path) -> list[Path]:
         try:
             return sorted(w for w in sciezka.iterdir() if w.is_dir() and not w.is_symlink())
@@ -59,6 +60,10 @@ def katalogi_sesji_kont(korzen: Path, limit: int = 20000) -> list[tuple[str, Pat
         return WZOR_NAZWY_KATALOGU_SESJI.fullmatch(katalog.name) is not None or (katalog / "sesja.json").is_file()
 
     wynik: list[tuple[str, Path]] = []
+    # Dawny wspólny katalog sesji: `korzen/<konto>/<data>-<id>/` (ustawienie `sesje` wskazujące katalog sesji, nie użytkowników).
+    for wpis in katalogi(korzen):
+        if WZOR_NAZWY_KONTA.fullmatch(wpis.name):
+            wynik += [(wpis.name, d) for d in katalogi(wpis) if sesja(d)]
     for dom in domy:
         for projekt in katalogi(dom / "sessions"):
             for wpis in katalogi(projekt):
@@ -68,7 +73,7 @@ def katalogi_sesji_kont(korzen: Path, limit: int = 20000) -> list[tuple[str, Pat
                     wynik += [(dom.name, p) for p in katalogi(katalog / "podagenci") if sesja(p)]
                     if len(wynik) >= limit:
                         return wynik[:limit]
-    return wynik
+    return wynik[:limit]
 
 
 def tekst_sekcji(tekst: str, tytul: str) -> str | None:

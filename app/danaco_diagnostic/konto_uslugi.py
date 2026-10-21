@@ -14,7 +14,8 @@ from pathlib import Path
 KONTO_USLUGI = "danaco-diagnostic-service"
 KONFIGURACJA_SSH_USLUGI = Path("/etc/danaco/diagnostic/ssh_config")
 NAKLADKA_USLUG = "claude-z-miejsca-produkcja"
-ZMIENNA_MIEJSCA_USLUGI = "DANACO_MIEJSCE_USLUGI"
+# Nazwa zmiennej z `env_keep` reguły sudoers `danaco-diagnostic-service` i z programu uruchamiającego miejsca (danaco-config, po zmianie nazw).
+ZMIENNA_MIEJSCA_USLUGI = "DANACO_PROFILE_SERVICE"
 ZMIENNA_TOKENU = "CLAUDE_CODE_OAUTH_TOKEN"
 ZMIENNA_KATALOGU_KONFIGURACJI = "CLAUDE_CONFIG_DIR"
 

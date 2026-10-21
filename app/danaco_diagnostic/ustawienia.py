@@ -496,8 +496,9 @@ def _sciezka(dane: dict[str, Any], pole: str, domyslna: Path | None = None) -> P
 
 
 def _katalog_sesji(sciezka: Path) -> Path:
-    """Ustawienie `sesje` z dawną wartością `…/danaco-user/sessions` (przed P7.2) wskazuje katalog użytkowników serwera."""
-    return sciezka.parent if sciezka.name == "sessions" and sciezka.parent.name == "danaco-user" else sciezka
+    """Ustawienie `sesje` z dawną wartością `…/danaco-user/sessions` albo `…/danaco-users/sessions` (przed P7.2) wskazuje katalog
+    użytkowników serwera."""
+    return sciezka.parent if sciezka.name == "sessions" and sciezka.parent.name in ("danaco-user", "danaco-users") else sciezka
 
 
 def _sciezka_lub_nic(dane: dict[str, Any], pole: str, domyslna: Path | None) -> Path | None:
