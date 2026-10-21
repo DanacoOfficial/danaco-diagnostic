@@ -25,11 +25,11 @@ export const SERVER_GROUPS = [
   { id: "security", label: "Bezpieczeństwo" },
 ];
 
-/* Pełna mapa: 5 kolumn (Serwery na dwie), zakładki jedna pod drugą; kolumny różnią się najwyżej o 2 pozycje (test). */
+/* Pełna mapa: 5 kolumn (Serwery na dwie), zakładki jedna pod drugą; kolumny różnią się najwyżej o 2 pozycje (test); Sieć stoi w grupie Łączność, bo przy czterech grupach (4, 8, 6, 5) tylko tak Serwery dają kolumny 12 i 11. */
 export const MENU_LAYOUT = [["pulpit", "files", "statistics", "configuration"], ["serwery"], ["maintenance", "witryny", "office"], ["agents", "settings"]];
-export const SERVER_GROUP_COLUMNS = [["hardware", "security"], ["system", "connectivity"]];
+export const SERVER_GROUP_COLUMNS = [["hardware", "system"], ["connectivity", "security"]];
 
-/* Obszary serwera (#/serwer/<serwer>/<id>). Menu: topic, group, order, menuLabel; menuInto — scalona z pozycją innej strony, covers — strony podświetlane przez pozycję. */
+/* Obszary serwera (#/serwer/<serwer>/<id>). Menu: topic, group, order, menuLabel; menuInto — scalona z pozycją innej strony (id obszaru albo trasy, np. „sessions”), covers — strony podświetlane przez pozycję. */
 const AREAS = [
   { id: "alarmy", title: "Alarmy", topic: "maintenance", order: 1, description: "Co na serwerze wymaga uwagi." },
   { id: "procesor", title: "Procesor", group: "hardware", order: 1, description: "Obciążenie i najcięższe procesy." },
@@ -42,10 +42,10 @@ const AREAS = [
   { id: "kontenery", title: "Kontenery", group: "system", order: 4, description: "Stan i kontrola kontenerów." },
   { id: "procesy", title: "Procesy", group: "system", order: 2, description: "Procesy, procesor i pamięć." },
   { id: "maszyny", title: "Maszyny wirtualne", group: "system", order: 5, description: "Działające maszyny wirtualne." },
-  { id: "siec", title: "Sieć", group: "hardware", order: 4, description: "Interfejsy i ruch sieciowy." },
+  { id: "siec", title: "Sieć", group: "connectivity", order: 1.5, description: "Interfejsy i ruch sieciowy." },
   { id: "polaczenia", title: "Połączenia", group: "connectivity", order: 1, description: "Test SSH, tunelu, DNS, GitHub i Danaco Too." },
-  { id: "sesje", title: "Sesje Claude", topic: "agents", order: 2, menuLabel: "Sesje", description: "Sesje Claude, agenci i konta modelu.", covers: ["area:agenci"] },
-  { id: "agenci", title: "Agenci i konta modelu", topic: "agents", menuInto: "sesje" },
+  { id: "sesje", title: "Sesje Claude", topic: "agents", menuInto: "sessions" },
+  { id: "agenci", title: "Agenci i konta modelu", topic: "agents", menuInto: "sessions" },
   { id: "kosz", title: "Kosz", topic: "files", order: 3, description: "Usunięte pliki i ich przywracanie." },
   { id: "kopie", title: "Kopie zapasowe", topic: "maintenance", order: 5, description: "Ostatnie przebiegi i zadania kopii." },
   { id: "aktualizacje", title: "Aktualizacje", group: "system", order: 7, description: "Poprawki systemu i instalacja." },
@@ -101,7 +101,7 @@ for (const area of AREAS) {
     id: "area:" + area.id, pattern: "/serwer/:server/" + area.id, title: area.title, parent: "server", topic: area.topic || "serwery", group: area.group || null, view: "obszar", fields: { server: "serwer" },
     fixed: { obszar: area.id, podwidok: null }, tabs: area.tabs ? area.tabs.map((tab) => Object.assign({}, tab)) : null, defaultTab: area.tabs ? "grupy" : null, tabField: "podwidok",
     menu: area.menuInto ? null : { description: area.description, order: area.order, label: area.menuLabel || null, scope: "server", covers: area.covers || [] },
-    menuInto: area.menuInto ? "area:" + area.menuInto : null, shortcut: AREA_SHORTCUTS[area.id] || null,
+    menuInto: area.menuInto ? (AREAS.some((a) => a.id === area.menuInto) ? "area:" : "") + area.menuInto : null, shortcut: AREA_SHORTCUTS[area.id] || null,
     lazyPackage: LAZY_AREAS.includes(area.id) ? "obszary" : null, areaId: area.id,
     key: (p, tab) => "obszar|" + p.server + "|" + area.id + (area.tabs ? "|" + (tab || "grupy") : ""), example: { server: "$server" },
   });
@@ -145,7 +145,7 @@ DEFINITIONS.push(
   { id: "site", pattern: "/strony/:id", title: (p) => p.id, parent: "sites", topic: "witryny", view: "cel-strony", leaf: "h1", key: (p) => "cel-strony|" + p.id, example: { id: "danaco-group-pl" } },
   { id: "visits", pattern: "/odwiedziny", title: "Analityka", parent: "dashboard", topic: "statistics", view: "odwiedziny", defaultTab: "przeglad", tabField: "podwidok",
     menu: { order: 1 },
-    tabs: [{ id: "przeglad", label: "Przegląd", segment: "", explicit: false, menu: { label: "Analityka", description: "Odwiedziny, goście i źródła ruchu.", order: 1 } },
+    tabs: [{ id: "przeglad", label: "Przegląd", segment: "", explicit: false, menu: { label: "Odwiedziny", description: "Odwiedziny, goście i źródła ruchu.", order: 1 } },
       { id: "wizyty", label: "Wizyty", segment: "wizyty", menu: { label: "Wizyty", description: "Pojedyncze wizyty i eksport.", order: 2 } },
       { id: "google", label: "Google", segment: "google", menu: { label: "Google", description: "Wyniki wyszukiwania Google.", order: 3 } }],
     key: (p, tab) => "odwiedziny|" + (tab || "przeglad"), example: {} },
@@ -209,7 +209,7 @@ DEFINITIONS.push(
       { id: "zrodla", label: "Źródła", segment: "zrodla" }],
     menu: { description: "Przychód, transakcje, subskrypcje.", order: 4 }, key: (p, tab) => "sprzedaz|" + (tab || "przeglad"), example: {} },
   { id: "analytics", pattern: "/analityka", title: "Analityka", parent: "dashboard", topic: "statistics", view: "analityka", lazyPackage: "sales", loader: "analyticsView",
-    menu: { description: "Odwiedziny, wizyty, Google i sprzedaż.", order: 5, label: "Odwiedziny i sprzedaż" }, key: () => "analityka", example: {} },
+    menu: { description: "Odwiedziny, wizyty, Google i sprzedaż.", order: 5, label: "Analityka" }, key: () => "analityka", example: {} },
   { id: "releases", pattern: "/wydania", title: "Wydania", parent: "dashboard", topic: "settings", view: "wydania", lazyPackage: "narzedzia", loader: "widokWydania", shortcut: "w",
     menu: { description: "Wydanie, cofnięcie i push.", order: 3 }, key: () => "wydania", example: {} },
   { id: "help", pattern: "/pomoc", title: "Pomoc", parent: "dashboard", topic: "settings", view: "pomoc", shortcut: "h", defaultTab: null, tabField: "rozdzial", shellTabs: false,
@@ -228,7 +228,7 @@ DEFINITIONS.push(
   { id: "repository", pattern: "/repozytoria/:id", title: (p) => p.id, parent: "repositories", topic: "agents", view: "repozytorium", lazyPackage: "projects", loader: "repositoryView", leaf: "h1",
     key: (p) => "repozytorium|" + p.id, example: { id: "danaco-diagnostic" } },
   { id: "sessions", pattern: "/sesje", title: "Sesje", parent: "dashboard", topic: "agents", view: "sessions", lazyPackage: "sessions", loader: "sessionsView", tabField: "karta", defaultTab: "drzewo",
-    queryTabs: true, tabs: [{ id: "drzewo", label: "Drzewo" }, { id: "sesje", label: "Sesje" }, { id: "podagenci", label: "Podagenci" }], menu: { description: "Sesje i podagenci obu serwerów.", order: 2.5, label: "Sesje i podagenci" }, example: {} },
+    queryTabs: true, tabs: [{ id: "drzewo", label: "Drzewo" }, { id: "sesje", label: "Sesje" }, { id: "podagenci", label: "Podagenci" }], menu: { description: "Sesje i podagenci obu serwerów.", order: 2, label: "Sesje", covers: ["area:sesje", "area:agenci"] }, example: {} },
   { id: "session", pattern: "/sesje/:id", title: (p) => p.id, parent: "sessions", topic: "agents", view: "session", lazyPackage: "sessions", loader: "sessionView", leaf: "h1", key: (p) => "session|" + p.id, example: { id: "proces:1:1" } },
   { id: "components", pattern: "/wzorce", title: "Klocki widoków", parent: "dashboard", topic: "settings", view: "examples", defaultTab: "zasob", tabField: "karta",
     tabs: [{ id: "zasob", label: "Stany zasobu", segment: "zasob" }, { id: "potwierdzenie", label: "Potwierdzenie", segment: "potwierdzenie" }, { id: "formularz", label: "Formularz", segment: "formularz" },
