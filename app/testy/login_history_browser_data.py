@@ -1,6 +1,6 @@
-"""Odczyt historii logowań prawdziwym kodem usługi na wycinkach dziennika, dla serwera próbnego przeglądarki (`przegladarka/stub-logowania.cjs`).
+"""Odczyt historii logowań prawdziwym kodem usługi na wycinkach dziennika, dla serwera próbnego przeglądarki (`przegladarka/stub-login-history.cjs`).
 
-Uruchomienie: `python3 -m testy.logowania_probne` w katalogu `app`; na standardowe wejście idzie JSON `{"serwer": …, "parametry": {…}}`, na wyjście wraca odpowiedź odczytu
+Uruchomienie: `python3 -m testy.login_history_browser_data` w katalogu `app`; na standardowe wejście idzie JSON `{"serwer": …, "parametry": {…}}`, na wyjście wraca odpowiedź odczytu
 (`{"ok": true, …}`) albo błąd żądania (`{"ok": false, "kod": …, "komunikat": …}`). Baza lokalizacji i pliki konsoli powstają w katalogu tymczasowym."""
 
 import json
@@ -13,7 +13,7 @@ from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from . import mmdb_probny
-from .login_history_pomoc import TERAZ, dziennik_probny, zapisz_pliki_konsoli
+from .login_history_helpers import TERAZ, dziennik_probny, zapisz_pliki_konsoli
 from .podstawa import ustawienia_probne
 
 GEO_MIASTA = {

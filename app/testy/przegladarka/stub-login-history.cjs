@@ -1,5 +1,5 @@
 // Historia logowań w serwerze próbnym API: odczyt „logowania” (POST /api/zarzadzanie/odczyt) liczony prawdziwym kodem usługi na wycinkach dziennika
-// (testy/dane/login-history) przez `python3 -m testy.logowania_probne`; odpowiedzi są pamiętane dla pary serwer + parametry.
+// (testy/dane/login-history) przez `python3 -m testy.login_history_browser_data`; odpowiedzi są pamiętane dla pary serwer + parametry.
 // Warianty: scenariusz.logowania = "blad" (odczyt kończy się błędem 502) albo "wolne" (odpowiedź po 1,5 s).
 // Licznik: licznik.logowania.odczyty (ciała żądań, w kolejności).
 const { execFileSync } = require("child_process");
@@ -11,7 +11,7 @@ const ZAPAMIETANE = new Map();
 function policz(serwer, parametry) {
   const klucz = serwer + "|" + JSON.stringify(parametry || {});
   if (!ZAPAMIETANE.has(klucz)) {
-    const wyjscie = execFileSync("python3", ["-B", "-m", "testy.logowania_probne"], {
+    const wyjscie = execFileSync("python3", ["-B", "-m", "testy.login_history_browser_data"], {
       cwd: APLIKACJA, env: Object.assign({}, process.env, { PYTHONPATH: APLIKACJA }), input: JSON.stringify({ serwer, parametry: parametry || {} }), encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
     });
     ZAPAMIETANE.set(klucz, JSON.parse(wyjscie));

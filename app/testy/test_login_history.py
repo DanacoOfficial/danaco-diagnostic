@@ -13,7 +13,7 @@ from danaco_diagnostic.kontekst import BladPolecenia
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from . import mmdb_probny
-from .login_history_pomoc import TERAZ, TERAZ_UNIX, dziennik_probny, wpis_utmp
+from .login_history_helpers import TERAZ, TERAZ_UNIX, dziennik_probny, wpis_utmp
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
 
 G, D = 3600, 86400

@@ -1,5 +1,5 @@
 """Historia logowań w prawdziwej przeglądarce: kafelki i podsumowanie, źródła nieudanych prób i nowe adresy z blokadą tylko przez okno zapory, lista z filtrami w adresie,
-sortowanie i szczegóły, drugi serwer, błąd odczytu, telefon 400 px i axe-core. Odczyty liczy prawdziwy kod usługi na wycinkach dziennika (`logowania_probne.py`)."""
+sortowanie i szczegóły, drugi serwer, błąd odczytu, telefon 400 px i axe-core. Odczyty liczy prawdziwy kod usługi na wycinkach dziennika (`login_history_browser_data.py`)."""
 
 import json
 import os
@@ -15,7 +15,7 @@ from danaco_diagnostic.strona import wygeneruj
 from .stan_probny import stan_zbiorczy, szczegoly_stron
 from .test_strona_przegladarka import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI, SZABLON, ZMIENNA_WLACZAJACA, _uruchom_scenariusze
 
-SCENARIUSZE_LOGOWAN = Path(__file__).resolve().parent / "przegladarka" / "logowania.cjs"
+SCENARIUSZE_LOGOWAN = Path(__file__).resolve().parent / "przegladarka" / "login-history.cjs"
 
 
 class TestHistoriiLogowanWPrzegladarce(unittest.TestCase):

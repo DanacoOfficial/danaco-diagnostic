@@ -1,7 +1,7 @@
 // Scenariusze obszaru „Historia logowań” (#/serwer/<serwer>/logowania): kafelki i podsumowanie, źródła nieudanych prób i nowe adresy z blokadą tylko przez okno zapory,
 // lista z filtrami w adresie, sortowaniem i szczegółami, drugi serwer, błąd odczytu z ponowieniem, telefon 400 px i axe-core. Odczyty liczy prawdziwy kod usługi na wycinkach
-// dziennika (stub-logowania.cjs). Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym.
-// Uruchomienie: node logowania.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
+// dziennika (stub-login-history.cjs). Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym.
+// Uruchomienie: node login-history.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");

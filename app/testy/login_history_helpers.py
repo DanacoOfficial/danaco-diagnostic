@@ -1,5 +1,5 @@
 """Pomoce testów historii logowań: wycinki dziennika systemd z `testy/dane/login-history`, zastępnik `journalctl`, rekordy `wtmp`/`btmp` i odczyt na próbnym drzewie
-(używają go testy jednostkowe i serwer próbny przeglądarki, `logowania_probne.py`)."""
+(używają go testy jednostkowe i serwer próbny przeglądarki, `login_history_browser_data.py`)."""
 
 import json
 import re
@@ -12,8 +12,8 @@ DANE = Path(__file__).resolve().parent / "dane" / "login-history"
 TERAZ = datetime(2026, 10, 21, 12, 0, 0, tzinfo=timezone.utc)
 TERAZ_UNIX = TERAZ.timestamp()
 PLIKI_PO_IDENTYFIKATORZE = {
-    "sshd": "dziennik-ssh.jsonl", "sshd-session": "dziennik-ssh.jsonl", "sshd-auth": "dziennik-ssh.jsonl", "sudo": "dziennik-sudo.jsonl",
-    "su": "dziennik-su.jsonl", "su-l": "dziennik-su.jsonl", "login": "dziennik-login.jsonl", "danaco-diagnostic": "dziennik-diagnostic.jsonl",
+    "sshd": "journal-ssh.jsonl", "sshd-session": "journal-ssh.jsonl", "sshd-auth": "journal-ssh.jsonl", "sudo": "journal-sudo.jsonl",
+    "su": "journal-su.jsonl", "su-l": "journal-su.jsonl", "login": "journal-login.jsonl", "danaco-diagnostic": "journal-diagnostic.jsonl",
 }
 
 

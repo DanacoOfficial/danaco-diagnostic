@@ -160,6 +160,7 @@ w `README.md` katalogu diagnostyki.
 | `opis_akcji.py` | kształt opisu akcji dla okna potwierdzenia w obszarach zarządzania | danaco-official | tak |
 | `akcje_zarzadzania.py` | rejestr akcji zarządzania serwerem (konta, zapora, kontenery, Caddy, sesje Claude, katalogi dysku) dla modułu `akcje` | danaco-official | tak |
 | `odczyty_zarzadzania.py` | rejestr odczytów obszarów zarządzania na żądanie; lokalnie albo przez SSH (`zarzadzanie-odczyt -`, zlecenie na stdin) | danaco-official | tak |
+| `login_history.py` | odczyt `logowania` (Historia logowań): zdarzenia SSH, sudo, su, konsoli (dziennik, `wtmp`, `btmp`) i Diagnostic z dziennika systemd sprowadzone do jednego kształtu, podsumowanie 24 h i 7 dni, nowe adresy, źródła nieudanych prób, adresy własne i lokalizacja z baz Odwiedzin; tylko odczyt | danaco-official | tak |
 | `konta_serwera.py` | konta użytkowników serwera: lista z grupami, powłoką, logowaniem i kluczami; zakładanie, blokowanie, grupy | danaco-official | tak |
 | `zapora.py` | zapora UFW: lista reguł (IPv4 i IPv6 razem), dodawanie, blokowanie adresu i usuwanie, ochrona reguł SSH, diagnostyki i WireGuard; odczyt niesie sekcje Fail2ban i Dockera | danaco-official | tak |
 | `wstrzymanie_pakietow.py` | akcje `wstrzymaj-pakiet` i `zdejmij-wstrzymanie-pakietu` (`apt-mark hold` i `unhold` poza sandboxem, z kontrolą stanu w bazie dpkg i blokady apt) | danaco-official | tak |
