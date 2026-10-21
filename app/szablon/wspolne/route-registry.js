@@ -2,7 +2,8 @@
    Jedno źródło prawdy o stronach programu: adres (`pattern`), tytuł, rodzic (okruszki i „Wstecz”), temat menu, karty, widok, skrót `g`, pakiet na żądanie.
    Z rejestru powstają: rozbiór adresu (`matchSegments`), menu główne i panel stron, okruszki, rodzic dla „Wstecz”, głębokość, tytuł dokumentu,
    paleta Ctrl+K, okno skrótów, lista tras testu dostępności i zrzutów ekranu. Adresy istniejące są niezmienne; nowy stan widoku idzie tylko po „?”.
-   Wzorzec: segmenty literalne, `:nazwa` (jeden segment), `:nazwa?` (opcjonalny, ostatni). Karty (`tabs`) dopisują własny segment po wzorcu. */
+   Wzorzec: segmenty literalne, `:nazwa` (jeden segment), `:nazwa?` (opcjonalny, ostatni). Karty (`tabs`) dopisują własny segment po wzorcu.
+   Trasa w dotychczasowym kształcie (`app.trasa`: widok, serwer, obszar, karta, klucz…) to „stan trasy” (state). */
 
 export const TOPICS = [
   { id: "pulpit", label: "Pulpit", description: "Stan wszystkich serwerów.", shortcut: "1" },
@@ -49,7 +50,7 @@ const AREAS = [
   { id: "zapora", title: "Zapora", group: "bezpieczenstwo", order: 3, description: "Stan zapory i jej reguły." },
   { id: "dzienniki", title: "Dzienniki", group: "bezpieczenstwo", order: 4, description: "Dziennik systemowy z filtrami." },
   { id: "witryny", title: "Witryny", topic: "witryny", group: null, order: 5, description: "Caddy i witryny serwera.", menuLabel: "Witryny Caddy" },
-  { id: "danaco-too", title: "Danaco Too", group: "uslugi", order: 8, description: "Rdzeń Danaco Too: stan, wydania i dziennik.", lazyPackage: "obszary" },
+  { id: "danaco-too", title: "Danaco Too", group: "uslugi", order: 8, description: "Rdzeń Danaco Too: stan, wydania i dziennik." },
   { id: "trend", title: "Ostatnia godzina", group: "stan", order: 6, description: "Procesor i pamięć co minutę." },
   { id: "centrum-napraw", title: "Centrum napraw", group: "utrzymanie", order: 3, description: "Problemy z gotową naprawą: pojedynczo albo hurtem." },
   { id: "naprawy", title: "Naprawy", group: "utrzymanie", order: 2, description: "Bezpieczne naprawy i ich historia." },
@@ -58,44 +59,47 @@ const AREAS = [
 /* Skróty „g” + litera (stare zostają bez zmian); tematy mają cyfry 1–7. */
 const AREA_SHORTCUTS = { "centrum-napraw": "n", polaczenia: "c", automatyzacje: "a", uwierzytelnienia: "u", sesje: "s", naprawy: "r" };
 
-/* Szczegóły elementu obszaru: widok, parametr identyfikatora (adres #/serwer/<serwer>/<obszar>/<id>). */
+/* Obszary ładowane z pakietu na żądanie „obszary” (ocena kafla zostaje w programie głównym). */
+const LAZY_AREAS = ["danaco-too", "centrum-napraw", "polaczenia", "uwierzytelnienia", "automatyzacje"];
+
+/* Szczegóły elementu obszaru: widok w adresie #/serwer/<serwer>/<obszar>/<id>. */
 const DETAIL_VIEWS = { procesy: "proces", uslugi: "usluga", zadania: "zadanie", kontenery: "kontener", maszyny: "maszyna", sesje: "sesja", alarmy: "alarm" };
 
-const ID_MIEJSCA = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const ZNAKI_STERUJACE_ADRESU = /[\u0000-\u001f\u007f]/;
-const MAKS_DLUGOSC_SCIEZKI_REJESTRU = 4096;
+const PLACE_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const ADDRESS_CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+const MAX_REGISTRY_PATH_LENGTH = 4096;
 
-function sciezkaBezwzgledna(s) {
-  return typeof s === "string" && s.startsWith("/");
+function absolutePath(value) {
+  return typeof value === "string" && value.startsWith("/");
 }
 
 /* Ścieżka pliku w repozytorium konfiguracji jest względna, bez „.” i „..”, bez pustych członów i znaków sterujących. */
-function sciezkaRepozytorium(s) {
-  if (typeof s !== "string" || !s || s.length > MAKS_DLUGOSC_SCIEZKI_REJESTRU || s.startsWith("/") || ZNAKI_STERUJACE_ADRESU.test(s)) return false;
-  return s.split("/").every((czlon) => czlon !== "" && czlon !== "." && czlon !== "..");
+function repositoryPath(value) {
+  if (typeof value !== "string" || !value || value.length > MAX_REGISTRY_PATH_LENGTH || value.startsWith("/") || ADDRESS_CONTROL_CHARS.test(value)) return false;
+  return value.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 }
 
-function katalogNadrzedny(sciezka) {
-  const i = String(sciezka || "").lastIndexOf("/");
-  return i <= 0 ? "/" : sciezka.slice(0, i);
+function parentDirectory(path) {
+  const index = String(path || "").lastIndexOf("/");
+  return index <= 0 ? "/" : path.slice(0, index);
 }
 
 /* Definicje tras. Pola: id, pattern, title (tekst albo funkcja parametrów), parent (id), topic, group (grupa „Serwery”), tabs, view (nazwa widoku w `app.trasa.widok`),
-   lazyPackage + loader (widok w pakiecie na żądanie), shortcut (litera po „g”), menu ({ description, order, label, scope: "server" }), fields (parametr → pole trasy),
-   fixed (stałe pola trasy), key (klucz rysowania), check (walidacja parametrów), leaf ("h1": ostatni okruszek bierze tytuł widoku), example (parametry próbne). */
+   lazyPackage + loader (widok w pakiecie na żądanie), shortcut (litera po „g”), menu ({ description, order, label, scope: "server" }), fields (parametr → pole stanu trasy),
+   fixed (stałe pola stanu), key (klucz rysowania), check (walidacja parametrów), leaf ("h1": ostatni okruszek bierze tytuł widoku), example (parametry próbne). */
 const DEFINITIONS = [
   { id: "dashboard", pattern: "/", title: "Pulpit", parent: null, topic: "pulpit", view: "pulpit", shortcut: "p", example: {} },
   { id: "server", pattern: "/serwer/:server", title: (p) => p.server, parent: "dashboard", topic: "serwery", view: "serwer", fields: { server: "serwer" },
     key: (p) => "serwer|" + p.server, example: { server: "$server" } },
 ];
 
-for (const a of AREAS) {
+for (const area of AREAS) {
   DEFINITIONS.push({
-    id: "area:" + a.id, pattern: "/serwer/:server/" + a.id, title: a.title, parent: "server", topic: a.topic || "serwery", group: a.group, view: "obszar", fields: { server: "serwer" },
-    fixed: { obszar: a.id, podwidok: null }, tabs: a.tabs ? a.tabs.map((k) => Object.assign({}, k)) : null, defaultTab: a.tabs ? "grupy" : null, tabField: "podwidok",
-    menu: { description: a.description, order: a.order, label: a.menuLabel || null, scope: "server" }, shortcut: AREA_SHORTCUTS[a.id] || null, lazyPackage: a.lazyPackage || null,
-    areaId: a.id,
-    key: (p, tab) => "obszar|" + p.server + "|" + a.id + (a.tabs ? "|" + (tab || "grupy") : ""), example: { server: "$server" },
+    id: "area:" + area.id, pattern: "/serwer/:server/" + area.id, title: area.title, parent: "server", topic: area.topic || "serwery", group: area.group, view: "obszar", fields: { server: "serwer" },
+    fixed: { obszar: area.id, podwidok: null }, tabs: area.tabs ? area.tabs.map((tab) => Object.assign({}, tab)) : null, defaultTab: area.tabs ? "grupy" : null, tabField: "podwidok",
+    menu: { description: area.description, order: area.order, label: area.menuLabel || null, scope: "server" }, shortcut: AREA_SHORTCUTS[area.id] || null,
+    lazyPackage: LAZY_AREAS.includes(area.id) ? "obszary" : null, areaId: area.id,
+    key: (p, tab) => "obszar|" + p.server + "|" + area.id + (area.tabs ? "|" + (tab || "grupy") : ""), example: { server: "$server" },
   });
 }
 
@@ -104,25 +108,26 @@ DEFINITIONS.push(
     fixed: { obszar: "pamiec" }, leaf: "h1", key: (p) => "grupa|" + p.server + "|" + p.id, example: { server: "$server", id: "systemd:ssh.service" } },
 );
 
-for (const [obszar, widok] of Object.entries(DETAIL_VIEWS)) {
+for (const [areaId, view] of Object.entries(DETAIL_VIEWS)) {
   DEFINITIONS.push({
-    id: "detail:" + widok, pattern: "/serwer/:server/" + obszar + "/:id", title: (p) => p.id, parent: "area:" + obszar, topic: "serwery", group: AREAS.find((a) => a.id === obszar).group, view: widok,
-    fields: { server: "serwer" }, fixed: { obszar }, leaf: "h1", key: (p) => widok + "|" + p.server + "|" + p.id, example: { server: "$server", id: "$" + widok },
+    id: "detail:" + view, pattern: "/serwer/:server/" + areaId + "/:id", title: (p) => p.id, parent: "area:" + areaId, topic: "serwery", group: AREAS.find((a) => a.id === areaId).group, view,
+    fields: { server: "serwer" }, fixed: { obszar: areaId }, leaf: "h1", key: (p) => view + "|" + p.server + "|" + p.id, example: { server: "$server", id: "$" + view },
   });
 }
 
 DEFINITIONS.push(
   { id: "files", pattern: "/serwer/:server/pliki/:path?", title: "Pliki", parent: "server", topic: "serwery", group: "pliki", view: "pliki", fields: { server: "serwer", path: "sciezka" },
-    check: { path: sciezkaBezwzgledna }, defaults: { path: "/" }, shortcut: "l", menu: { description: "Przeglądanie i edycja plików.", order: 1, label: "Eksplorator", scope: "server" },
+    check: { path: absolutePath }, defaults: { path: "/" }, shortcut: "l", menu: { description: "Przeglądanie i edycja plików.", order: 1, label: "Eksplorator", scope: "server" },
     key: (p) => "pliki|" + p.server, example: { server: "$server", path: "/srv/dane" } },
-  { id: "editor", pattern: "/serwer/:server/edycja/:path", title: (p) => p.path, parent: "files", parentParams: (p) => ({ server: p.server, path: katalogNadrzedny(p.path) }), topic: "serwery", group: "pliki",
-    view: "edycja", fields: { server: "serwer", path: "sciezka" }, check: { path: sciezkaBezwzgledna }, leaf: "h1", key: (p) => "edycja|" + p.server + "|" + p.path,
+  { id: "editor", pattern: "/serwer/:server/edycja/:path", title: (p) => p.path, parent: "files", parentParams: (p) => ({ server: p.server, path: parentDirectory(p.path) }), topic: "serwery", group: "pliki",
+    view: "edycja", fields: { server: "serwer", path: "sciezka" }, check: { path: absolutePath }, leaf: "h1", key: (p) => "edycja|" + p.server + "|" + p.path,
     example: { server: "$server", path: "/etc/hosts" } },
   { id: "terminal", pattern: "/serwer/:server/terminal", title: "Terminal", parent: "server", topic: "serwery", group: "utrzymanie", view: "terminal", fields: { server: "serwer" }, shortcut: "t",
     menu: { description: "Powłoka konta właściciela z samouczkiem poleceń.", order: 6, scope: "server", special: "terminal" }, key: (p) => "terminal|" + p.server, example: { server: "$server" } },
   { id: "sites", pattern: "/strony", title: "Strony", parent: "dashboard", topic: "witryny", view: "strony", shortcut: "y", menu: { description: "Czy strony firmy działają.", order: 1 }, key: () => "strony", example: {} },
   { id: "site", pattern: "/strony/:id", title: (p) => p.id, parent: "sites", topic: "witryny", view: "cel-strony", leaf: "h1", key: (p) => "cel-strony|" + p.id, example: { id: "danaco-group-pl" } },
   { id: "visits", pattern: "/odwiedziny", title: "Odwiedziny", parent: "dashboard", topic: "witryny", view: "odwiedziny", shortcut: "i", defaultTab: "przeglad", tabField: "podwidok",
+    menu: { order: 2, description: "Statystyki odwiedzin." },
     tabs: [{ id: "przeglad", label: "Przegląd", segment: "", explicit: false, menu: { label: "Odwiedziny", description: "Ilu gości i skąd przychodzą.", order: 2 } },
       { id: "wizyty", label: "Wizyty", segment: "wizyty", menu: { label: "Wizyty", description: "Pojedyncze wizyty i eksport.", order: 3 } },
       { id: "google", label: "Google", segment: "google", menu: { label: "Google", description: "Wyniki wyszukiwania Google.", order: 4 } }],
@@ -139,6 +144,8 @@ DEFINITIONS.push(
       { id: "konfiguracja", label: "Konfiguracja", segment: "konfiguracja" }, { id: "haslo", label: "Hasło", segment: "haslo" }],
     menu: { description: "Stan, kopie i drukowanie.", order: 1 }, key: (p, tab) => "printer|" + (tab || "stan"), example: {} },
   { id: "orders", pattern: "/zlecenia", title: "Zlecenia", parent: "dashboard", topic: "agents", view: "zlecenia", lazyPackage: "narzedzia", loader: "widokZlecen", shortcut: "z",
+    tabField: "karta", defaultTab: "zlecenia", shellTabs: true, queryTabs: true,
+    tabs: [{ id: "zlecenia", label: "Zlecenia", segment: "zlecenia" }, { id: "agenci", label: "Agenci", segment: "agenci" }, { id: "decyzje", label: "Decyzje", segment: "decyzje" }],
     menu: { description: "Agenci w tle i zespoły.", order: 1 }, key: () => "zlecenia", example: {} },
   { id: "costs", pattern: "/koszty", title: "Koszty i limity", parent: "dashboard", topic: "agents", view: "koszty", lazyPackage: "narzedzia", loader: "widokKoszty", shortcut: "k", defaultTab: "konta", tabField: "karta",
     tabs: [{ id: "konta", label: "Konta", segment: "konta" }, { id: "zuzycie", label: "Zużycie", segment: "zuzycie" }, { id: "limity", label: "Limity", segment: "limity" }],
@@ -151,13 +158,13 @@ DEFINITIONS.push(
       { id: "historia", label: "Historia zmian", segment: "historia" }, { id: "hooki", label: "Hooki", segment: "hooki" }],
     menu: { description: "Konfiguracja Code CLI, uruchomienia i wersje.", order: 4 }, key: (p, tab) => "danaco-config|" + (tab || "uruchomienia"), example: {} },
   { id: "config-place", pattern: "/danaco-config/miejsce/:id", title: (p) => p.id, parent: "config", topic: "agents", view: "danaco-config-miejsce", lazyPackage: "config", loader: "widokMiejscaConfig",
-    check: { id: (v) => ID_MIEJSCA.test(v) }, leaf: "h1", key: (p) => "danaco-config-miejsce|" + p.id, example: { id: "danaco-official/danaco-official" } },
+    check: { id: (v) => PLACE_ID_PATTERN.test(v) }, leaf: "h1", key: (p) => "danaco-config-miejsce|" + p.id, example: { id: "danaco-official/danaco-official" } },
   { id: "config-place-edit", pattern: "/danaco-config/miejsce/:id/edycja", title: "Zmiana konfiguracji", parent: "config-place", topic: "agents", view: "danaco-config-edycja", lazyPackage: "config", loader: "widokEdycjiConfig",
-    check: { id: (v) => ID_MIEJSCA.test(v) }, key: (p) => "danaco-config-edycja|" + p.id, example: { id: "danaco-official/danaco-official" } },
+    check: { id: (v) => PLACE_ID_PATTERN.test(v) }, key: (p) => "danaco-config-edycja|" + p.id, example: { id: "danaco-official/danaco-official" } },
   { id: "access", pattern: "/dostepy", title: "Dostępy", parent: "dashboard", topic: "agents", view: "dostepy", lazyPackage: "narzedzia", loader: "widokDostepow", shortcut: "e",
     menu: { description: "Terminal, asystent i konta automatów.", order: 5 }, key: () => "dostepy", example: {} },
   { id: "config-repository", pattern: "/serwer/:server/konfiguracja/:file?", title: "Repozytorium konfiguracji", parent: "config", topic: "agents", view: "konfiguracja", fields: { server: "serwer", file: "sciezka" },
-    check: { file: sciezkaRepozytorium }, defaults: { file: null }, shortcut: "x", menu: { description: "Pliki, historia i zmiany w danaco-config.", order: 6, scope: "server" },
+    check: { file: repositoryPath }, defaults: { file: null }, shortcut: "x", menu: { description: "Pliki, historia i zmiany w danaco-config.", order: 6, scope: "server" },
     key: (p) => "konfiguracja|" + p.server + (p.file ? "|" + p.file : ""), example: { server: "$server" } },
   { id: "releases", pattern: "/wydania", title: "Wydania", parent: "dashboard", topic: "program", view: "wydania", lazyPackage: "narzedzia", loader: "widokWydania", shortcut: "w",
     menu: { description: "Wydanie, cofnięcie i push.", order: 1 }, key: () => "wydania", example: {} },
@@ -171,21 +178,42 @@ DEFINITIONS.push(
   { id: "not-found", pattern: null, title: "Nie ma takiej strony", parent: "dashboard", topic: null, view: "brak", example: null },
 );
 
-function segmentyWzorca(pattern) {
+function patternSegments(pattern) {
   return pattern === null ? [] : pattern.split("/").filter((x) => x !== "").map((x) => (x.startsWith(":") ? { param: x.replace(/^:|\?$/g, ""), optional: x.endsWith("?") } : { lit: x }));
 }
 
 export const routes = {};
-for (const d of DEFINITIONS) {
-  routes[d.id] = Object.assign({ shortcut: null, menu: null, tabs: null, defaultTab: null, tabField: null, fields: {}, fixed: {}, check: {}, defaults: {}, lazyPackage: null, loader: null,
-    leaf: null, group: null, example: null, shellTabs: true, key: null, parentParams: null, parentTab: null, areaId: null }, d, { segments: segmentyWzorca(d.pattern) });
+for (const definition of DEFINITIONS) {
+  routes[definition.id] = Object.assign({ shortcut: null, menu: null, tabs: null, defaultTab: null, tabField: null, fields: {}, fixed: {}, check: {}, defaults: {}, lazyPackage: null, loader: null,
+    leaf: null, group: null, example: null, shellTabs: true, queryTabs: false, key: null, parentParams: null, parentTab: null, areaId: null, intro: null }, definition, { segments: patternSegments(definition.pattern) });
+}
+
+/* Wprowadzenie widoku ładowanego z pakietu na żądanie: nagłówek strony do czasu, aż pakiet się załaduje (potem nagłówek rysuje sam widok). */
+const INTRODUCTIONS = {
+  releases: { h1: "Wydania", lead: "Przedsionek i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem." },
+  orders: { h1: "Centrum zleceń", lead: "Agenci w tle i zespoły: stan, koszt, wiadomości i sprawy do rozstrzygnięcia." },
+  costs: { h1: "Koszty i limity", lead: "Zużycie kont modelu i sesji, limity pracy agentów i alarmy 80 % / 100 %." },
+  "model-accounts": { h1: "Konta modelu", lead: "Stan, organizacje i tokeny kont modelu oraz reguły ich przełączania." },
+  access: { h1: "Dostępy", lead: "Terminal i asystent panelu oraz konta techniczne automatów — polami wyboru, ze skutkami w danaco-config." },
+  config: { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
+  "config-place": { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
+  "config-place-edit": { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
+  printer: { h1: "Drukarka", lead: "Stan, kopie konfiguracji, drukowanie i ustawienia drukarki biurowej.", noConnection: "Drukarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
+  visits: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+  visit: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+};
+/* Odwiedziny: widoki w pakiecie „narzedzia” (pakiet i funkcja widoku). */
+const VIEW_PACKAGES = { visits: ["narzedzia", "widokOdwiedziny"], visit: ["narzedzia", "widokWizytyOdwiedzin"] };
+for (const [routeId, introduction] of Object.entries(INTRODUCTIONS)) {
+  routes[routeId].intro = introduction;
+  if (VIEW_PACKAGES[routeId]) Object.assign(routes[routeId], { lazyPackage: VIEW_PACKAGES[routeId][0], loader: VIEW_PACKAGES[routeId][1] });
 }
 
 /* Głębokość strony = długość łańcucha rodziców (Pulpit 0); steruje kierunkiem animacji przejścia. */
-for (const r of Object.values(routes)) {
-  let glebokosc = 0;
-  for (let p = r.parent; p; p = routes[p].parent) glebokosc += 1;
-  r.depth = glebokosc;
+for (const route of Object.values(routes)) {
+  let depth = 0;
+  for (let parent = route.parent; parent; parent = routes[parent].parent) depth += 1;
+  route.depth = depth;
 }
 
 export const ROUTE_LIST = Object.values(routes);
@@ -193,232 +221,231 @@ export const ROUTE_LIST = Object.values(routes);
 /* Identyfikatory obszarów serwera w kolejności wiążącej i identyfikatory kart trasy (adresy #/serwer/<serwer>/<obszar>, #/drukarka/<karta>). */
 export const AREA_IDS = AREAS.map((a) => a.id);
 
-export function tabIds(idTrasy) {
-  return routes[idTrasy].tabs.map((k) => k.id);
+export function tabIds(routeId) {
+  return routes[routeId].tabs.map((tab) => tab.id);
 }
 
 /* ---------- Rozbiór adresu ---------- */
-function dopasujSegmenty(r, czesci, tabSegment) {
-  const wzorzec = r.segments;
+function matchRouteSegments(route, parts) {
+  const pattern = route.segments;
   const params = {};
-  const ileWymaganych = wzorzec.filter((s) => !s.optional).length;
-  if (czesci.length < ileWymaganych || czesci.length > wzorzec.length) return null;
-  for (let i = 0; i < wzorzec.length; i += 1) {
-    const s = wzorzec[i];
-    const c = czesci[i];
-    if (s.lit !== undefined) {
-      if (c !== s.lit) return null;
-    } else if (c === undefined) {
-      params[s.param] = r.defaults[s.param] === undefined ? null : r.defaults[s.param];
+  const required = pattern.filter((s) => !s.optional).length;
+  if (parts.length < required || parts.length > pattern.length) return null;
+  for (let i = 0; i < pattern.length; i += 1) {
+    const segment = pattern[i];
+    const part = parts[i];
+    if (segment.lit !== undefined) {
+      if (part !== segment.lit) return null;
+    } else if (part === undefined) {
+      params[segment.param] = route.defaults[segment.param] === undefined ? null : route.defaults[segment.param];
     } else {
-      if (c === "" || ZNAKI_STERUJACE_ADRESU.test(c)) return null;
-      if (r.check[s.param] && !r.check[s.param](c)) return null;
-      params[s.param] = c;
+      if (part === "" || ADDRESS_CONTROL_CHARS.test(part)) return null;
+      if (route.check[segment.param] && !route.check[segment.param](part)) return null;
+      params[segment.param] = part;
     }
   }
   return params;
 }
 
-function dopasujKarte(r, reszta) {
-  if (!r.tabs) return reszta.length === 0 ? { tab: r.defaultTab } : null;
-  if (reszta.length === 0) return { tab: r.defaultTab };
-  if (reszta.length > 1) return null;
-  const k = r.tabs.find((x) => x.segment === reszta[0] && x.explicit !== false && x.segment !== "");
-  return k ? { tab: k.id } : null;
+function matchTab(route, rest) {
+  if (!route.tabs) return rest.length === 0 ? { tab: route.defaultTab } : null;
+  if (rest.length === 0) return { tab: route.defaultTab };
+  if (rest.length > 1) return null;
+  const tab = route.tabs.find((x) => x.segment === rest[0] && x.explicit !== false && x.segment !== "");
+  return tab ? { tab: tab.id } : null;
 }
 
-/* Najpierw trasy o dłuższym wzorcu (konkretniejsze), potem krótsze; karta dopisuje segment po wzorcu. */
-const POSORTOWANE = ROUTE_LIST.filter((r) => r.pattern !== null).sort((a, b) => b.segments.length - a.segments.length);
+/* Najpierw trasy o dłuższym wzorcu (konkretniejsze), potem krótsze; karta dopisuje segment po wzorcu. Trasy z kartą tylko w zapytaniu (`queryTabs`) nie mają segmentu karty. */
+const ROUTES_BY_DEPTH = ROUTE_LIST.filter((r) => r.pattern !== null).sort((a, b) => b.segments.length - a.segments.length);
 
-export function matchSegments(czesci) {
-  for (const r of POSORTOWANE) {
-    const maks = r.segments.length;
-    const wymagane = r.segments.filter((s) => !s.optional).length;
-    // Trasa z kartą: segment karty leży po wzorcu (jeden segment).
-    const ileTrasy = czesci.length - (r.tabs && czesci.length > maks ? 1 : 0);
-    if (ileTrasy < wymagane || ileTrasy > maks) continue;
-    const params = dopasujSegmenty(r, czesci.slice(0, ileTrasy), null);
+export function matchSegments(parts) {
+  for (const route of ROUTES_BY_DEPTH) {
+    const max = route.segments.length;
+    const required = route.segments.filter((s) => !s.optional).length;
+    const hasPathTabs = route.tabs && !route.queryTabs;
+    // Trasa z kartą w ścieżce: segment karty leży po wzorcu (jeden segment).
+    const routeLength = parts.length - (hasPathTabs && parts.length > max ? 1 : 0);
+    if (routeLength < required || routeLength > max) continue;
+    const params = matchRouteSegments(route, parts.slice(0, routeLength));
     if (!params) continue;
-    const karta = dopasujKarte(r, czesci.slice(ileTrasy));
-    if (karta) return { route: r, params, tab: karta.tab };
+    const tab = hasPathTabs ? matchTab(route, parts.slice(routeLength)) : (parts.length === routeLength ? { tab: route.defaultTab } : null);
+    if (tab) return { route, params, tab: tab.tab };
   }
   return null;
 }
 
-/* Trasa w dotychczasowym kształcie (`app.trasa`): pola widoku wynikają z `fields`, `fixed` i karty. */
-export function trasaZDopasowania(m) {
-  const r = m.route;
-  const t = { widok: r.view };
-  for (const [param, pole] of Object.entries(r.fields)) t[pole] = m.params[param];
-  for (const [param, wartosc] of Object.entries(m.params)) if (!(param in r.fields) && param !== "server") t[param] = wartosc;
-  Object.assign(t, r.fixed);
-  if (r.tabField) t[r.tabField] = m.tab;
-  t.klucz = r.key ? r.key(m.params, m.tab) : r.view;
-  return t;
+/* Stan trasy w dotychczasowym kształcie (`app.trasa`): pola widoku wynikają z `fields`, `fixed` i karty. */
+export function routeStateFromMatch(match) {
+  const route = match.route;
+  const state = { widok: route.view };
+  for (const [param, field] of Object.entries(route.fields)) state[field] = match.params[param];
+  for (const [param, value] of Object.entries(match.params)) if (!(param in route.fields) && param !== "server") state[param] = value;
+  Object.assign(state, route.fixed);
+  if (route.tabField) state[route.tabField] = match.tab;
+  state.klucz = route.key ? route.key(match.params, match.tab) : route.view;
+  return state;
 }
 
 /* ---------- Adresy ---------- */
-export function segmentAdresu(t) {
-  return encodeURIComponent(String(t));
+export function addressSegment(value) {
+  return encodeURIComponent(String(value));
 }
 
 /* Adres „#/…” trasy z rejestru: parametry kodowane jak dotąd (jeden segment na parametr), karta tylko gdy nie jest domyślna. */
-export function routeAddress(idTrasy, params, tab) {
-  const r = routes[idTrasy];
-  if (!r || r.pattern === null) return "#/";
-  const p = params || {};
-  const czesci = [];
-  for (const s of r.segments) {
-    if (s.lit !== undefined) { czesci.push(s.lit); continue; }
-    const w = p[s.param] === undefined ? r.defaults[s.param] : p[s.param];
-    if (w === null || w === undefined || (s.optional && w === r.defaults[s.param] && s.param === "path")) continue;
-    czesci.push(segmentAdresu(w));
+export function routeAddress(routeId, params, tab) {
+  const route = routes[routeId];
+  if (!route || route.pattern === null) return "#/";
+  const values = params || {};
+  const parts = [];
+  for (const segment of route.segments) {
+    if (segment.lit !== undefined) { parts.push(segment.lit); continue; }
+    const value = values[segment.param] === undefined ? route.defaults[segment.param] : values[segment.param];
+    if (value === null || value === undefined || (segment.optional && value === route.defaults[segment.param] && segment.param === "path")) continue;
+    parts.push(addressSegment(value));
   }
-  if (tab !== null && tab !== undefined && tab !== r.defaultTab && r.tabs) {
-    const k = r.tabs.find((x) => x.id === tab);
-    if (k && k.segment) czesci.push(k.segment);
+  if (tab !== null && tab !== undefined && tab !== route.defaultTab && route.tabs && !route.queryTabs) {
+    const found = route.tabs.find((x) => x.id === tab);
+    if (found && found.segment) parts.push(found.segment);
   }
-  return "#/" + czesci.join("/");
+  return "#/" + parts.join("/");
 }
 
-/* Trasa z rejestru dla trasy w kształcie `app.trasa`. */
-export function routeOfTrasa(t) {
-  if (!t) return routes["not-found"];
-  if (t.widok === "pulpit") return routes.dashboard;
-  if (t.widok === "obszar") return routes["area:" + t.obszar] || routes["not-found"];
-  return ROUTE_LIST.find((r) => r.view === t.widok) || routes["not-found"];
+/* Trasa z rejestru dla stanu trasy w kształcie `app.trasa`. */
+export function routeOfState(state) {
+  if (!state) return routes["not-found"];
+  if (state.widok === "pulpit") return routes.dashboard;
+  if (state.widok === "obszar") return routes["area:" + state.obszar] || routes["not-found"];
+  return ROUTE_LIST.find((r) => r.view === state.widok) || routes["not-found"];
 }
 
-export function paramsOfTrasa(r, t) {
-  const p = {};
-  for (const s of r.segments) {
-    if (s.param === undefined) continue;
-    const pole = r.fields[s.param] || s.param;
-    p[s.param] = t[pole] === undefined ? null : t[pole];
+export function paramsOfState(route, state) {
+  const params = {};
+  for (const segment of route.segments) {
+    if (segment.param === undefined) continue;
+    const field = route.fields[segment.param] || segment.param;
+    params[segment.param] = state[field] === undefined ? null : state[field];
   }
-  return p;
+  return params;
 }
 
-export function tabOfTrasa(r, t) {
-  return r.tabField ? (t[r.tabField] || null) : null;
+export function tabOfState(route, state) {
+  return route.tabField ? (state[route.tabField] || null) : null;
 }
 
-function tytulTrasy(r, params) {
-  return typeof r.title === "function" ? String(r.title(params)) : r.title;
+function routeTitle(route, params) {
+  return typeof route.title === "function" ? String(route.title(params)) : route.title;
 }
 
-/* Rodzic z rejestru: adres, do którego prowadzi „Wstecz” bez historii i okruszek poprzedni. */
-export function parentRoute(t) {
-  const r = routeOfTrasa(t);
-  if (!r.parent) return null;
-  const rodzic = routes[r.parent];
-  const params = paramsOfTrasa(r, t);
-  const doRodzica = r.parentParams ? r.parentParams(params) : params;
-  return { route: rodzic, params: doRodzica, tab: r.parentTab, adres: routeAddress(rodzic.id, doRodzica, r.parentTab), tytul: tytulTrasy(rodzic, doRodzica) };
+/* Rodzic z rejestru: adres, do którego prowadzi „Wstecz” bez historii, i poprzedni okruszek. */
+export function parentRoute(state) {
+  const route = routeOfState(state);
+  if (!route.parent) return null;
+  const parent = routes[route.parent];
+  const params = paramsOfState(route, state);
+  const parentParams = route.parentParams ? route.parentParams(params) : params;
+  return { route: parent, params: parentParams, tab: route.parentTab, address: routeAddress(parent.id, parentParams, route.parentTab), title: routeTitle(parent, parentParams) };
 }
 
-export function parentAddress(t) {
-  const rodzic = parentRoute(t);
-  return rodzic ? rodzic.adres : "#/";
+export function parentAddress(state) {
+  const parent = parentRoute(state);
+  return parent ? parent.address : "#/";
 }
 
-export function topicOfTrasa(t) {
-  const r = routeOfTrasa(t);
-  return r.topic;
+export function topicOfState(state) {
+  return routeOfState(state).topic;
 }
 
-/* Adres główny tematu: pierwsza pozycja menu tematu bez parametru serwera (Serwery: strona wybranego serwera, ustawia wywołujący). */
-export function topicHome(idTematu, serwer) {
-  if (idTematu === "pulpit") return "#/";
-  if (idTematu === "serwery") return serwer ? routeAddress("server", { server: serwer }) : "#/";
-  const pierwsza = menuRoutes(idTematu).find((x) => x.route.menu.scope !== "server");
-  return pierwsza ? pierwsza.adres : "#/";
+/* Adres główny tematu: pierwsza pozycja menu tematu bez parametru serwera (Serwery: strona wybranego serwera, gdy podano serwer). */
+export function topicHome(topicId, server) {
+  if (topicId === "pulpit") return "#/";
+  if (topicId === "serwery") return server ? routeAddress("server", { server }) : "#/";
+  const first = menuRoutes(topicId).find((x) => x.route.menu.scope !== "server");
+  return first ? first.address : "#/";
 }
 
 /* Łańcuch od Pulpitu do bieżącej strony: [{ route, params, tab }]; rodzic dostaje parametry dziecka (albo z `parentParams`) i kartę z `parentTab`. */
-export function routeChain(t) {
-  let bierzacy = routeOfTrasa(t);
-  let params = paramsOfTrasa(bierzacy, t);
-  const wpisy = [{ route: bierzacy, params, tab: tabOfTrasa(bierzacy, t) }];
-  while (bierzacy.parent) {
-    params = bierzacy.parentParams ? bierzacy.parentParams(params) : params;
-    const rodzic = routes[bierzacy.parent];
-    wpisy.unshift({ route: rodzic, params, tab: bierzacy.parentTab });
-    bierzacy = rodzic;
+export function routeChain(state) {
+  let current = routeOfState(state);
+  let params = paramsOfState(current, state);
+  const chain = [{ route: current, params, tab: tabOfState(current, state) }];
+  while (current.parent) {
+    params = current.parentParams ? current.parentParams(params) : params;
+    const parent = routes[current.parent];
+    chain.unshift({ route: parent, params, tab: current.parentTab });
+    current = parent;
   }
-  return wpisy;
+  return chain;
 }
 
-/* Okruszki z rejestru: Pulpit, temat (gdy inny niż Pulpit), łańcuch rodziców; ostatni okruszek to bieżąca strona (`etykietaLiscia` z widoku dla tras z `leaf`).
+/* Okruszki z rejestru: Pulpit, temat (gdy inny niż Pulpit), łańcuch rodziców; ostatni okruszek to bieżąca strona (`leafLabel` z widoku dla tras z `leaf`).
    Karta nie jest poziomem okruszków: wpisuje się w tytuł („Drukarka · Kopie”). */
-export function breadcrumbs(t, etykietaLiscia, serwer) {
-  const r = routeOfTrasa(t);
-  const wpisy = routeChain(t);
-  const wynik = [];
-  const temat = r.topic ? TOPICS.find((x) => x.id === r.topic) : null;
-  wpisy.forEach((w, i) => {
-    const ostatni = i === wpisy.length - 1;
-    const tekst = ostatni && etykietaLiscia && r.leaf === "h1" ? etykietaLiscia : tytulTrasy(w.route, w.params);
-    if (i === 1 && temat && temat.id !== "pulpit") wynik.push({ tekst: temat.label, adres: topicHome(temat.id, serwer || w.params.server), temat: temat.id });
-    wynik.push({ tekst, adres: ostatni ? null : routeAddress(w.route.id, w.params, w.tab) });
+export function breadcrumbs(state, leafLabel, server) {
+  const route = routeOfState(state);
+  const chain = routeChain(state);
+  const result = [];
+  const topic = route.topic ? TOPICS.find((x) => x.id === route.topic) : null;
+  chain.forEach((entry, index) => {
+    const last = index === chain.length - 1;
+    const label = last && leafLabel && route.leaf === "h1" ? leafLabel : routeTitle(entry.route, entry.params);
+    if (index === 1 && topic && topic.id !== "pulpit") result.push({ label: topic.label, address: topicHome(topic.id, server || entry.params.server), topic: topic.id });
+    result.push({ label, address: last ? null : routeAddress(entry.route.id, entry.params, entry.tab) });
   });
-  if (wpisy.length === 1 && temat && temat.id !== "pulpit") wynik.unshift({ tekst: "Pulpit", adres: "#/" });
-  return wynik;
+  return result;
 }
 
 /* ---------- Menu ---------- */
 /* Pozycje menu tematu (w kolejności `menu.order`); karty z `menu` (Odwiedziny) dają osobne pozycje. */
-export function menuRoutes(idTematu, grupa) {
-  const wynik = [];
-  for (const r of ROUTE_LIST) {
-    if (r.topic !== idTematu || !r.menu) continue;
-    if (grupa !== undefined && r.group !== grupa) continue;
-    const kartyMenu = r.tabs ? r.tabs.filter((k) => k.menu) : [];
-    if (kartyMenu.length) {
-      for (const k of kartyMenu) wynik.push({ route: r, tab: k.id, label: k.menu.label, description: k.menu.description, order: k.menu.order, adres: routeAddress(r.id, {}, k.id), group: r.group });
+export function menuRoutes(topicId, group) {
+  const result = [];
+  for (const route of ROUTE_LIST) {
+    if (route.topic !== topicId || !route.menu) continue;
+    if (group !== undefined && route.group !== group) continue;
+    const menuTabs = route.tabs ? route.tabs.filter((tab) => tab.menu) : [];
+    if (menuTabs.length) {
+      for (const tab of menuTabs) result.push({ route, tab: tab.id, label: tab.menu.label, description: tab.menu.description, order: tab.menu.order, address: routeAddress(route.id, {}, tab.id), group: route.group });
     } else {
-      wynik.push({ route: r, tab: null, label: r.menu.label || (typeof r.title === "string" ? r.title : r.id), description: r.menu.description, order: r.menu.order, adres: routeAddress(r.id, {}, null), group: r.group });
+      result.push({ route, tab: null, label: route.menu.label || (typeof route.title === "string" ? route.title : route.id), description: route.menu.description, order: route.menu.order,
+        address: routeAddress(route.id, {}, null), group: route.group });
     }
   }
-  return wynik.sort((a, b) => a.order - b.order);
+  return result.sort((a, b) => a.order - b.order);
 }
 
 /* ---------- Skróty „g” + litera i okno skrótów ---------- */
 export function gotoShortcuts() {
-  const wynik = [];
-  for (const t of TOPICS) wynik.push({ key: t.shortcut, label: t.label, kind: "topic", id: t.id });
-  for (const r of ROUTE_LIST) {
-    if (!r.shortcut) continue;
-    const opis = r.menu && r.menu.scope === "server" ? typeof r.title === "string" ? r.title : (r.areaId ? r.title : r.id) : (typeof r.title === "string" ? r.title : r.id);
-    wynik.push({ key: r.shortcut, label: opis, kind: "route", id: r.id, scope: r.pattern && r.pattern.includes(":server") ? "server" : "global" });
+  const result = [];
+  for (const topic of TOPICS) result.push({ key: topic.shortcut, label: topic.label, kind: "topic", id: topic.id });
+  for (const route of ROUTE_LIST) {
+    if (!route.shortcut) continue;
+    result.push({ key: route.shortcut, label: typeof route.title === "string" ? route.title : route.id, kind: "route", id: route.id, scope: route.pattern && route.pattern.includes(":server") ? "server" : "global" });
   }
-  return wynik;
+  return result;
 }
 
 /* ---------- Próbne adresy wszystkich tras (test dostępności, zrzuty ekranu) ---------- */
-const PROBKI = { "$proces": "7002-8002", "$usluga": "danaco-zapis-kontrola.service", "$zadanie": "danaco-aio-kopia.timer", "$kontener": "nexus-minio-1", "$maszyna": "linux-1", "$sesja": "7101-8101",
-  "$alarm": "usluga:danaco-zapis-kontrola.service:ostrzezenie" };
+const SAMPLE_PARAMS = { $proces: "7002-8002", $usluga: "danaco-zapis-kontrola.service", $zadanie: "danaco-aio-kopia.timer", $kontener: "nexus-minio-1", $maszyna: "linux-1", $sesja: "7101-8101",
+  $alarm: "usluga:danaco-zapis-kontrola.service:ostrzezenie" };
 
-export function exampleAddresses(opcje) {
-  const o = Object.assign({ server: "danaco-nexus", mailAccount: "j@danaco-group.pl", mailDomain: "danaco-group.pl" }, opcje || {});
-  const wynik = [];
-  for (const r of ROUTE_LIST) {
-    if (!r.example) continue;
+export function exampleAddresses(options) {
+  const config = Object.assign({ server: "danaco-nexus", mailAccount: "j@danaco-group.pl", mailDomain: "danaco-group.pl" }, options || {});
+  const result = [];
+  for (const route of ROUTE_LIST) {
+    if (!route.example) continue;
     const params = {};
-    for (const [k, v] of Object.entries(r.example)) {
-      let w = v;
-      if (w === "$server") w = o.server;
-      else if (w === "$mail-account") w = o.mailAccount;
-      else if (w === "$mail-domain") w = o.mailDomain;
-      else if (typeof w === "string" && w.startsWith("$")) w = PROBKI[w] || w;
-      params[k] = w;
+    for (const [name, sample] of Object.entries(route.example)) {
+      let value = sample;
+      if (value === "$server") value = config.server;
+      else if (value === "$mail-account") value = config.mailAccount;
+      else if (value === "$mail-domain") value = config.mailDomain;
+      else if (typeof value === "string" && value.startsWith("$")) value = SAMPLE_PARAMS[value] || value;
+      params[name] = value;
     }
-    if (r.tabs && r.shellTabs !== false || r.tabs) {
-      for (const k of r.tabs) wynik.push({ route: r.id, tab: k.id, adres: routeAddress(r.id, params, k.id) });
-      if (r.defaultTab === null) wynik.push({ route: r.id, tab: null, adres: routeAddress(r.id, params, null) });
+    if (route.tabs && !route.queryTabs) {
+      for (const tab of route.tabs) result.push({ route: route.id, tab: tab.id, address: routeAddress(route.id, params, tab.id) });
+      if (route.defaultTab === null) result.push({ route: route.id, tab: null, address: routeAddress(route.id, params, null) });
     } else {
-      wynik.push({ route: r.id, tab: null, adres: routeAddress(r.id, params, null) });
+      result.push({ route: route.id, tab: null, address: routeAddress(route.id, params, null) });
     }
   }
-  return wynik;
+  return result;
 }

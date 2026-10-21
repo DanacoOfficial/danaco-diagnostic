@@ -1,6 +1,6 @@
 import { h } from "../../wspolne/drzewo-dom.js";
 import { segment } from "../../wspolne/trasy.js";
-import { matchSegments, trasaZDopasowania } from "../../wspolne/route-registry.js";
+import { matchSegments, routeStateFromMatch } from "../../wspolne/route-registry.js";
 
 /* ---------- Odwiedziny w programie głównym: filtry i adresy tras (#/odwiedziny…), eksport CSV. Widoki (odwiedziny.js) są w pakiecie na żądanie „narzedzia”. ---------- */
 export const OKRESY_ODWIEDZIN = [["dzis", "Dziś"], ["wczoraj", "Wczoraj"], ["7", "7 dni"], ["30", "30 dni"], ["90", "90 dni"], ["wlasny", "Własny"]];
@@ -47,9 +47,9 @@ export function adresOdwiedzin(podwidok, filtr, id) {
 }
 
 export function rozbierzOdwiedziny(cz, zapytanie, brak) {
-  const dopasowanie = matchSegments(cz);
-  if (!dopasowanie || !dopasowanie.route.view.startsWith("odwiedziny")) return brak;
-  return Object.assign(trasaZDopasowania(dopasowanie), { filtr: filtrZAdresu(zapytanie) });
+  const match = matchSegments(cz);
+  if (!match || !match.route.view.startsWith("odwiedziny")) return brak;
+  return Object.assign(routeStateFromMatch(match), { filtr: filtrZAdresu(zapytanie) });
 }
 
 /* Eksport do pliku CSV: średniki i UTF-8 z BOM, żeby polski arkusz kalkulacyjny otworzył plik bez importu. */

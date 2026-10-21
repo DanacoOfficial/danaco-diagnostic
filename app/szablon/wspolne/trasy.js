@@ -2,7 +2,7 @@ import { app } from "./stale.js";
 import { zapamietajAdresStrony } from "./historia-przegladarki.js";
 import { filtrZAdresu } from "../komponenty/odwiedziny/odwiedziny-adresy.js";
 import { KARTY_PLIKU } from "./konfiguracja-model.js";
-import { matchSegments, routeAddress, routeOfTrasa, routes, tabIds, trasaZDopasowania } from "./route-registry.js";
+import { matchSegments, routeAddress, routeOfState, routes, tabIds, routeStateFromMatch } from "./route-registry.js";
 
 /* ---------- Trasy: adresy w części # (tablica tras: wspolne/route-registry.js) ---------- */
 export const PODWIDOKI_PAMIECI = tabIds("area:pamiec");
@@ -19,7 +19,7 @@ export function adresPulpitu() { return "#/"; }
 
 export function adresSerwera(n) { return routeAddress("server", { server: n }); }
 
-export function adresObszaru(n, o, pod) { return routes["area:" + o] ? routeAddress("area:" + o, { server: n }, pod) : adresSerwera(n) + "/" + o + (pod ? "/" + pod : ""); }
+export function adresObszaru(n, o, pod) { return (routes["area:" + o] ? routeAddress("area:" + o, { server: n }) : adresSerwera(n) + "/" + o) + (pod ? "/" + pod : ""); }
 
 export function adresProcesu(n, p) { return adresObszaru(n, "procesy") + "/" + segment(p.pid + "-" + p.start); }
 
@@ -141,7 +141,7 @@ export function rozbierzAdres(hash) {
 
 function rozbierzTrase(hash) {
   const [surowy, zapytanieAdresu] = String(hash || "").replace(/^#/, "").split("?", 2);
-  if (surowy === "" || surowy === "/") return trasaZDopasowania(matchSegments([]));
+  if (surowy === "" || surowy === "/") return routeStateFromMatch(matchSegments([]));
   let cz;
   try {
     cz = surowy.replace(/^\//, "").split("/").map((x) => decodeURIComponent(x));
@@ -151,14 +151,14 @@ function rozbierzTrase(hash) {
   while (cz.length && cz[cz.length - 1] === "") cz.pop();
   const brak = { widok: "brak", klucz: "brak|" + surowy };
   if (!surowy.startsWith("/")) return brak;
-  const dopasowanie = matchSegments(cz);
-  if (!dopasowanie) return cz[0] === "serwer" && cz[1] ? Object.assign(brak, { serwer: cz[1] }) : brak;
-  const t = trasaZDopasowania(dopasowanie);
+  const match = matchSegments(cz);
+  if (!match) return cz[0] === "serwer" && cz[1] ? Object.assign(brak, { serwer: cz[1] }) : brak;
+  const t = routeStateFromMatch(match);
   if (t.widok === "odwiedziny" || t.widok === "odwiedziny-wizyta") t.filtr = filtrZAdresu(zapytanieAdresu);
   return t;
 }
 
 /* Głębokość strony z rejestru (długość łańcucha rodziców); steruje kierunkiem animacji przejścia. */
 export function glebokosc(t) {
-  return t ? routeOfTrasa(t).depth : 0;
+  return t ? routeOfState(t).depth : 0;
 }

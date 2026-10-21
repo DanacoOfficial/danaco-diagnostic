@@ -1,4 +1,4 @@
-import { matchSegments, trasaZDopasowania } from "./route-registry.js";
+import { matchSegments, routeStateFromMatch } from "./route-registry.js";
 
 /* ---------- Danaco Config: model widoków (czysta logika bez DOM; testy w node) ---------- */
 export const KARTY_CONFIG = [
@@ -47,8 +47,8 @@ export const ETYKIETY_RODZAJOW_BINARKI = { "code-cli": "Code CLI", "aplikacja-cl
 
 /* ---------- Adresy widoków: część po „danaco-config” ---------- */
 export function rozbierzTraseConfig(cz, brak) {
-  const dopasowanie = matchSegments(cz);
-  return dopasowanie && dopasowanie.route.view.startsWith("danaco-config") ? trasaZDopasowania(dopasowanie) : brak;
+  const match = matchSegments(cz);
+  return match && match.route.view.startsWith("danaco-config") ? routeStateFromMatch(match) : brak;
 }
 
 /* ---------- Zgodność i uruchomienia ---------- */
