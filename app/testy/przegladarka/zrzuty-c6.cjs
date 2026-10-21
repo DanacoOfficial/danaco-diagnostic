@@ -29,6 +29,21 @@ const WIDOKI = {
   "wizyty-wiersz": "#/odwiedziny/wizyty?row=" + id("danaco-nexus:1"),
   "wizyta": "#/odwiedziny/wizyty/" + id("danaco-nexus:1"),
   "google": "#/odwiedziny/google",
+  "platformy": "#/platformy",
+  "platformy-wiersz": "#/platformy?row=lex",
+  "platformy-panel": "#/platformy?panel=lex",
+  "platforma": "#/platformy/lex",
+  "platforma-dostepnosc": "#/platformy/lex?karta=dostepnosc",
+  "platforma-skladniki": "#/platformy/lex?karta=skladniki",
+  "uslugi-firmy": "#/uslugi-firmy",
+  "uslugi-firmy-wiersz": "#/uslugi-firmy?row=" + id("worker-e-kancelaria"),
+  "sprzedaz": "#/sprzedaz",
+  "sprzedaz-transakcje": "#/sprzedaz/transakcje",
+  "sprzedaz-wiersz": "#/sprzedaz/transakcje?okres=wszystko&row=" + id("ch_dzis_nexus"),
+  "sprzedaz-filtr": "#/sprzedaz/transakcje?status=nieudana",
+  "sprzedaz-subskrypcje": "#/sprzedaz/subskrypcje",
+  "sprzedaz-zrodla": "#/sprzedaz/zrodla",
+  "analityka": "#/analityka",
   "witryny-caddy": `#/serwer/${S}/witryny`,
   "witryny-caddy-wiersz": `#/serwer/${S}/witryny?row=app.example.pl_www.example.pl`,
 };
@@ -43,7 +58,7 @@ async function przejdz(strona, adres) {
 async function zrzuty(przegladarka) {
   const wybrane = process.env.DANACO_WIDOKI ? process.env.DANACO_WIDOKI.split(",") : Object.keys(WIDOKI);
   const szerokosci = (process.env.DANACO_SZEROKOSCI || "1366,400").split(",").map(Number);
-  await ustaw({});
+  await ustaw({ sales: "ok" });
   for (const szerokosc of szerokosci) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, "#/", { szerokosc, wysokosc: szerokosc > 500 ? 900 : 800 });
     for (const nazwa of wybrane) {
