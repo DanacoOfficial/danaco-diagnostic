@@ -142,7 +142,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     if akcja == URUCHOM:
         return OpisAkcji(
             "Zapisać zlecenie dla silnika zespołu?",
-            ["Panel nie uruchamia podagenta sam: zlecenie trafia do kolejki silnika, który podejmie je w sesji zlecającej i pilnuje budżetu oraz tur."],
+            ["Panel nie uruchamia podagenta sam: zlecenie trafia do kolejki zespołu, która podejmie je w sesji zlecającej i sprawdza budżet oraz liczbę tur."],
             "srednie", "zlecenie zużywa budżet konta modelu do wskazanego limitu.", "tak", "Kolejkę można opróżnić; po podjęciu zlecenie zatrzymuje „Zatrzymaj”.",
             [("Cel", cel["goal"][:160]), ("Role", ", ".join(cel["roles"])), ("Budżet", f"{cel['budget_usd']:.2f} USD"), ("Effort", cel.get("effort", "domyślny")),
              ("Tury", str(cel.get("max_turns", "domyślnie"))), ("Czas", f"{cel['max_minutes']} min" if "max_minutes" in cel else "domyślnie"), ("Zakres zapisu", ", ".join(cel.get("write_scope", [])) or "bez zakresu"),
