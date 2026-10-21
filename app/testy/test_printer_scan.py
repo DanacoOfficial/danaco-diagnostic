@@ -491,7 +491,7 @@ class TestMagazynuSkanow(PodstawaSkanowania):
         self.assertEqual(printer_scan.list_scans()["usage"]["bytes"], limit)
 
     def test_skany_chronione_ponad_limit_daja_ostrzezenie(self) -> None:
-        """Ostrzeżenie zostaje na wypadek, gdy chronione (właśnie zapisane) wpisy same przekraczają limit; samo zadanie pilnuje limitu już w pętli."""
+        """Ostrzeżenie zostaje na wypadek, gdy chronione (właśnie zapisane) wpisy same przekraczają limit; samo zadanie sprawdza limit już w pętli."""
         self.seed(("scan-20260901-100000-001.pdf", 1000))
         self.use(scan_quota_bytes=10)
         wpisy = printer_scan._read_index(self.settings)
