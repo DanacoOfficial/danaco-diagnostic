@@ -17,7 +17,9 @@ from typing import Any
 
 from .cloud_cache import ReadCache, RequestGate, gated
 from .cloud_cloudflare import CloudflareClient
+from .cloud_dns import DnsHistory, Lookup, protected_hosts
 from .cloud_http import CloudError, Transport, http_transport
+from .dns_publiczny import Resolwer
 from .cloud_ovh import OvhClient
 from .cloud_s3 import S3Client, check_bucket, check_key
 from .cloud_settings import CloudSettings
@@ -101,6 +103,13 @@ def cloudflare_alerts(data: dict[str, Any]) -> list[dict[str, Any]]:
     analytics = data.get("analityka") or {}
     if analytics.get("stan") in ("brak-uprawnien", "blad"):
         alerts.append(alert("cloudflare:sekcja:analityka", "informacja", "cloudflare", analytics.get("komunikat") or "Brak odczytu analityki.", "cloudflare"))
+    dns_edit = data.get("dns_edycja") or {}
+    days = dns_edit.get("dni_do_wygasniecia")
+    if isinstance(days, int) and days <= 14:
+        level = "krytyczny" if days <= 3 else "ostrzezenie"
+        text = f"Token Cloudflare ({dns_edit.get('token')}) wygasa {dns_edit.get('wygasa')} (za {days} dni); po wygaśnięciu strona straci odczyt i edycję DNS." if days >= 0 \
+            else f"Token Cloudflare ({dns_edit.get('token')}) wygasł {dns_edit.get('wygasa')}."
+        alerts.append(alert("cloudflare:token:wygasa", level, "cloudflare", text, "cloudflare"))
     return _sorted_alerts(alerts)
 
 
@@ -150,7 +159,8 @@ def service_for(settings_owner: Any, state_source: Callable[[], dict[str, Any] |
     with _SERVICES_LOCK:
         service = _SERVICES.get(id(settings_owner))
         if service is None:
-            service = CloudService(settings_owner.cloud, state_source or (lambda: None), settings_owner.serwer)
+            service = CloudService(settings_owner.cloud, state_source or (lambda: None), settings_owner.serwer,
+                                   history_path=Path(settings_owner.katalog_danych) / "cloud-dns-historia.jsonl")
             _SERVICES[id(settings_owner)] = service
         elif state_source is not None:
             service.bind_state(state_source)
@@ -165,8 +175,11 @@ def register_service(settings_owner: Any, service: CloudService) -> None:
 
 class CloudService:
     def __init__(self, settings: CloudSettings, state_source: Callable[[], dict[str, Any] | None], server: str, *, transport: Transport = http_transport,
-                 clock: Callable[[], float] = time.time, mounts_text: Callable[[], str] | None = None, statvfs: Callable[[str], Any] = os.statvfs) -> None:
+                 clock: Callable[[], float] = time.time, mounts_text: Callable[[], str] | None = None, statvfs: Callable[[str], Any] = os.statvfs,
+                 history_path: Path | None = None, lookup: Lookup | None = None) -> None:
         self.settings = settings
+        self.dns_history = DnsHistory(history_path, settings.dns_history_limit)
+        self.lookup: Lookup | None = lookup or (lambda name, kind: Resolwer(settings.dns_resolvers).rozwiaz(name, kind))
         self._state_source = state_source
         self._server = server
         self._clock = clock
@@ -180,6 +193,7 @@ class CloudService:
         timeout = settings.request_timeout_s
         self._ovh = OvhClient(settings.ovh_file, gated(transport, self.gate, "ovh"), clock, timeout, settings.ovh_item_limit, settings.renewal_warn_days)
         self._cloudflare = CloudflareClient(settings.cloudflare_file, gated(transport, self.gate, "cloudflare"), clock, timeout, settings.cloudflare_zone_limit, settings.renewal_warn_days)
+        self._cloudflare_actions = CloudflareClient(settings.cloudflare_file, gated(transport, self.gate, "cloudflare-akcje"), clock, 30.0, settings.cloudflare_zone_limit, settings.renewal_warn_days)
         self._s3 = S3Client(settings.huggingface_s3_file, gated(transport, self.gate, "huggingface"), clock, timeout, settings.max_objects_counted, settings.s3_buckets)
         self._s3_actions = S3Client(settings.huggingface_s3_file, gated(transport, self.gate, "huggingface-akcje"), clock, 60.0, settings.max_objects_counted, settings.s3_buckets)
 
@@ -209,11 +223,35 @@ class CloudService:
         def analytics() -> dict[str, Any]:
             return self._cloudflare.analytics([z["id"] for z in zones], {z["id"]: z["nazwa"] for z in zones}) if zones else {"stan": "ok", "okres": "7 dni (UTC)", "ruch": None, "zablokowane": None}
         extra = self.cache.get("cloudflare:analityka", analytics, self.settings.analytics_ttl_s, force)
-        data = {**base["dane"], "analityka": extra["dane"]}
+        data = {**base["dane"], "analityka": extra["dane"], "dns_edycja": self.dns_capability(force)}
         view = {**base, "dane": data, "analityka_odczytano": extra["odczytano"], "analityka_wiek_s": extra["wiek_s"], "analityka_wazne_s": extra["wazne_s"]}
         if extra.get("blad") and not view.get("blad"):
             view["blad"], view["nieaktualne"] = extra["blad"], True
         return self._envelope("cloudflare", view, cloudflare_alerts(data))
+
+    def cloudflare_actions(self) -> CloudflareClient:
+        """Klient Cloudflare dla akcji z potwierdzeniem: osobny limit zapytań (`cloudflare-akcje`), żeby odczyty strony nie blokowały zapisu DNS."""
+        return self._cloudflare_actions
+
+    def protected_hosts(self) -> dict[str, str]:
+        return protected_hosts(self._state_source())
+
+    def dns_capability(self, force: bool = False) -> dict[str, Any]:
+        """Prawo edycji DNS (token, data ważności) z pamięcią podręczną; wyłączone ustawieniem, brak odczytu lub limit to stan „nieznane” z powodem."""
+        if not self.settings.dns_edit:
+            return {"stan": "wylaczone", "powod": "Edycja DNS jest wyłączona w ustawieniach usługi (cloud.dns_edit).", "token": None, "wygasa": None, "dni_do_wygasniecia": None}
+        try:
+            return self.cache.get("cloudflare:dns-prawo", self._cloudflare_actions.dns_capability, self.settings.cache_ttl_s, force)["dane"]
+        except CloudError as error:
+            return {"stan": "nieznane", "powod": error.komunikat, "token": None, "wygasa": None, "dni_do_wygasniecia": None}
+
+    def refresh_dns_capability(self) -> None:
+        self.cache.invalidate("cloudflare:dns-prawo")
+
+    def dns_history_view(self, zone_id: Any = None, limit: int = 50) -> dict[str, Any]:
+        if zone_id is not None and (not isinstance(zone_id, str) or not zone_id.isalnum() or len(zone_id) > 64):
+            raise CloudError("dane-niepoprawne", "Identyfikator strefy jest niepoprawny.")
+        return {"ok": True, "wpisy": self.dns_history.list(max(1, min(limit, 200)), zone_id)}
 
     def cloudflare_zone(self, zone_id: Any, force: bool = False) -> dict[str, Any]:
         if not isinstance(zone_id, str) or not zone_id.isalnum() or len(zone_id) > 64:

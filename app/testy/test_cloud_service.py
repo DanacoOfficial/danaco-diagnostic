@@ -95,7 +95,7 @@ class TestOdczytow(PodstawaUslugi):
 
     def test_strefa_cloudflare_osobno_bez_zapisu_dns(self) -> None:
         koperta = self.usluga.cloudflare_zone("a" * 32)
-        self.assertEqual((koperta["dane"]["zapis_dns"], koperta["dane"]["strefa"]["nazwa"]), ("wylaczony", "e-kancelaria.app"))
+        self.assertEqual((koperta["dane"]["zapis_dns"], koperta["dane"]["strefa"]["nazwa"]), ("za-zgoda", "e-kancelaria.app"))
         for zly in (None, "", "a/../b", "x" * 80, 5):
             with self.subTest(zly=zly), self.assertRaises(CloudError):
                 self.usluga.cloudflare_zone(zly)

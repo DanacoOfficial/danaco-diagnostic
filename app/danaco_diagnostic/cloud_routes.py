@@ -8,10 +8,11 @@ Odczyty (pamięć podręczna z czasem odczytu; `?odswiez=1` pyta dostawcę od no
   GET  /api/cloud/obiekty?zasobnik=&prefiks=&token=   lista obiektów (strona po 200)
   GET  /api/cloud/magazyny                 zamontowane udziały sieciowe, kopie, zdalne rclone i szybkość transferów
   GET  /api/cloud/limity                   limity zapytań i czasy ważności pamięci
+  GET  /api/cloud/dns/historia?strefa=     historia zmian DNS z akcją odwrotną (`cofnij`) przy każdym wpisie, który można cofnąć
   GET  /api/cloud/obiekt/plik?t=           pobranie obiektu linkiem z jednorazowym tokenem
   POST /api/cloud/obiekt/pobierz           {"zasobnik", "klucz"} → token pobrania
-Zmiany (wysłanie pliku, usunięcie obiektu) idą wyłącznie oknem potwierdzenia: akcje `cloud.object.upload` i `cloud.object.delete` (`cloud_actions`).
-Zmian DNS w tej wersji nie ma: nie istnieje żadna trasa ani akcja zapisująca strefy Cloudflare.
+Zmiany idą wyłącznie oknem potwierdzenia: akcje `cloud.object.upload` i `cloud.object.delete` (`cloud_actions`) oraz `cloud.dns.create|update|delete|proxy-toggle`
+(`cloud_dns_actions`, zawsze z hasłem). Żadna trasa tego modułu niczego nie zapisuje w Cloudflare ani u innych dostawców.
 """
 
 from __future__ import annotations
@@ -87,6 +88,10 @@ def _limits(cloud: CloudService, query: dict[str, str]) -> dict[str, Any]:
     return cloud.limits()
 
 
+def _dns_history(cloud: CloudService, query: dict[str, str]) -> dict[str, Any]:
+    return cloud.dns_history_view(query.get("strefa"), int(query["limit"]) if query.get("limit", "").isdigit() else 50)
+
+
 READS: dict[str, Callable[[CloudService, dict[str, str]], dict[str, Any]]] = {
     "/api/cloud/ovh": _ovh,
     "/api/cloud/cloudflare": _cloudflare,
@@ -95,6 +100,7 @@ READS: dict[str, Callable[[CloudService, dict[str, str]], dict[str, Any]]] = {
     "/api/cloud/obiekty": _objects,
     "/api/cloud/magazyny": _storage,
     "/api/cloud/limity": _limits,
+    "/api/cloud/dns/historia": _dns_history,
 }
 
 

@@ -78,6 +78,7 @@ const NAZWY_AKCJI = {
   "printer.print": "Wydruk", "printer.config.apply": "Zmiana konfiguracji drukarki", "printer.config.revert": "Cofnięcie zmiany konfiguracji drukarki",
   "printer.password.change": "Zmiana hasła administratora drukarki", "printer.scan.start": "Skanowanie na drukarce", "printer.scan.delete": "Usunięcie skanu z serwera",
   "cloud.object.upload": "Wysłanie pliku do chmury", "cloud.object.delete": "Usunięcie obiektu z chmury", "cloud.object.download": "Pobranie obiektu z chmury",
+  "cloud.dns.create": "Dodanie rekordu DNS", "cloud.dns.update": "Zmiana rekordu DNS", "cloud.dns.delete": "Usunięcie rekordu DNS", "cloud.dns.proxy-toggle": "Przełączenie proxy rekordu DNS",
   "usun-kontener": "Usunięcie kontenera", "wstrzymaj-kontener": "Wstrzymanie kontenera", "wznow-kontener": "Wznowienie kontenera", "uruchom-maszyne": "Uruchomienie maszyny", "pobierz-wyniki-maszyny": "Pobranie wyników z maszyny",
   "wycisz-alarm": "Wyciszenie alarmu", "zdejmij-wyciszenie-alarmu": "Zdjęcie wyciszenia alarmu",
   "run-order": "Zlecenie w kolejce silnika", "pause-order": "Wstrzymanie zlecenia", "resume-order": "Wznowienie zlecenia", "stop-order": "Zatrzymanie zlecenia", "takeover-order": "Przejęcie zlecenia",

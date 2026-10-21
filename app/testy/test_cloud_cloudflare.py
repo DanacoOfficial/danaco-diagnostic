@@ -39,21 +39,24 @@ class TestCloudflare(PodstawaCloudflare):
 
     def test_rekordy_dns_tylko_do_odczytu_ze_stanem_proxy(self) -> None:
         rekordy = self.klient.records(ZONE_A, full=True)
-        self.assertEqual((rekordy["liczba"], rekordy["wczytano"], rekordy["obciete"]), (5, 5, False))
-        self.assertEqual(rekordy["wg_typu"], {"A": 2, "CNAME": 1, "MX": 1, "TXT": 1})
-        self.assertEqual(rekordy["proxy"], {"wlaczone": 2, "wylaczone": 1})
+        self.assertEqual((rekordy["liczba"], rekordy["wczytano"], rekordy["obciete"]), (6, 6, False))
+        self.assertEqual(rekordy["wg_typu"], {"A": 3, "CNAME": 1, "MX": 1, "TXT": 1})
+        self.assertEqual(rekordy["proxy"], {"wlaczone": 2, "wylaczone": 2})
         mx = next(r for r in rekordy["rekordy"] if r["typ"] == "MX")
         self.assertEqual((mx["proxy"], mx["priorytet"], mx["ttl"]), (None, 10, "auto"))
         przeglad = self.klient.records(ZONE_A)
         self.assertEqual(przeglad["rekordy"], [])
         self.assertEqual(przeglad["proxy"], rekordy["proxy"])
 
-    def test_klient_nie_wysyla_zadnych_zmian_poza_zapytaniem_graphql(self) -> None:
+    def test_odczyty_nie_wysylaja_zmian_poza_zapytaniem_graphql_a_zapis_ma_trzy_metody(self) -> None:
         self.klient.overview()
         self.klient.zone_detail(ZONE_A)
+        self.klient.dns_capability()
         metody = {(m, url.split("?")[0].rsplit("/", 1)[-1]) for m, url in self.api.calls if m != "GET"}
         self.assertEqual(metody, {("POST", "graphql")})
+        self.assertEqual(self.api.writes, [])
         self.assertFalse([n for n in dir(self.klient) if n.startswith(("create", "update", "delete", "set_", "put", "patch", "write"))])
+        self.assertEqual(sorted(n for n in dir(self.klient) if n.startswith("dns_record_") and n != "dns_record_get"), ["dns_record_add", "dns_record_change", "dns_record_remove"])
 
     def test_certyfikaty_i_ustawienia_ssl_i_trasy_workerow_strefy(self) -> None:
         szczegoly = self.klient.zone_detail(ZONE_A)
@@ -61,7 +64,7 @@ class TestCloudflare(PodstawaCloudflare):
         self.assertEqual((cert["typ"], cert["wygasa"], cert["dni_do"], cert["ocena"], cert["ca"]), ("universal", "2026-11-10", 19, "wkrotce", "lets_encrypt"))
         self.assertEqual(szczegoly["ustawienia"]["dane"], {"ssl": "strict", "always_use_https": "on", "min_tls_version": "1.2"})
         self.assertEqual(szczegoly["trasy"]["dane"], [{"wzorzec": "api.e-kancelaria.app/*", "worker": "e-kancelaria-api"}])
-        self.assertEqual(szczegoly["zapis_dns"], "wylaczony")
+        self.assertEqual(szczegoly["zapis_dns"], "za-zgoda")
         with self.assertRaises(CloudError) as brak:
             self.klient.zone_detail("d" * 32)
         self.assertEqual(brak.exception.kod, "chmura-nie-ma")
@@ -96,8 +99,8 @@ class TestCloudflare(PodstawaCloudflare):
 
     def test_przeglad_i_brak_tokenu(self) -> None:
         przeglad = self.klient.overview()
-        self.assertEqual(przeglad["zapis_dns"], "wylaczony")
-        self.assertEqual({z["nazwa"]: z["dns"]["liczba"] for z in przeglad["strefy"]}, {"danaco-group.pl": 0, "e-kancelaria.app": 5})
+        self.assertEqual(przeglad["zapis_dns"], "za-zgoda")
+        self.assertEqual({z["nazwa"]: z["dns"]["liczba"] for z in przeglad["strefy"]}, {"danaco-group.pl": 0, "e-kancelaria.app": 6})
         tekst = json.dumps(przeglad, ensure_ascii=False)
         for tajne in (CF_TOKEN_READ, CF_TOKEN_ANALYTICS, CF_TOKEN_MANAGER):
             self.assertNotIn(tajne, tekst)

@@ -30,6 +30,8 @@ MIEJSCA_NAZW_DYNAMICZNYCH = frozenset({
     ("dostepy_akcje.py", "_zastosuj"), ("dostepy_akcje.py", "praca"),
     # Drukarka: wpis o końcu zadania w tle (kopia, przywrócenie) z nazwą akcji, która je uruchomiła (`printer_actions.AKCJE`).
     ("printer_actions.py", "_audit_task"),
+    # Chmura: wpis historii zmian DNS z nazwą akcji z czasu działania i akcja odwrotna zbudowana z wpisu (nazwy są w `cloud_dns.ACTION_*`, a lista w `cloud_dns_actions.AKCJE`).
+    ("cloud_dns_actions.py", "wykonaj"), ("cloud_dns.py", "inverse"),
 })
 
 

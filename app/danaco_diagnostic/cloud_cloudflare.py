@@ -1,9 +1,9 @@
-"""Odczyt Cloudflare (API v4 i GraphQL Analytics): strefy, rekordy DNS (tylko odczyt), stan proxy, certyfikaty, workery, ruch i zablokowane żądania.
+"""Cloudflare (API v4 i GraphQL Analytics): strefy, rekordy DNS, stan proxy, certyfikaty, workery, ruch i zablokowane żądania; zapis DNS tylko metodami `dns_record_*`.
 
 Tokeny czyta usługa z `cloudflare.env` przy każdym wywołaniu. Plik ma kilka zmiennych (tokeny API, token zarządcy tokenów, identyfikatory konta), a nazwy
-mogą się zmieniać, więc do odczytu wybieramy zmienne z `TOKEN` albo `API_KEY` w nazwie, z pominięciem zarządców tokenów; każde zapytanie próbuje kolejnych
-tokenów, aż któryś ma uprawnienia, i zapamiętuje nazwę (bez wartości) działającego tokenu dla danego rodzaju odczytu. Moduł nie ma żadnej metody
-zmieniającej DNS ani strefy: zmiany DNS to osobna decyzja (nie wchodzą w tę wersję).
+mogą się zmieniać, więc wybieramy zmienne z `TOKEN` albo `API_KEY` w nazwie, z pominięciem zarządców tokenów i identyfikatorów; każde zapytanie próbuje kolejnych
+tokenów, aż któryś ma uprawnienia, i zapamiętuje nazwę (bez wartości) działającego tokenu dla danego rodzaju. Token zarządcy tokenów nie jest nigdy używany.
+Zapis DNS (`dns_record_add`, `dns_record_change`, `dns_record_remove`) woła wyłącznie moduł akcji `cloud_dns_actions` po potwierdzeniu w oknie i haśle Danaco Official.
 """
 
 from __future__ import annotations
@@ -24,7 +24,8 @@ API = "https://api.cloudflare.com/client/v4"
 GRAPHQL = API + "/graphql"
 TOKEN_NAME = re.compile(r"TOKEN|API_KEY", re.IGNORECASE)
 MANAGER_NAME = re.compile(r"MANAGER|ZARZ|CREATOR|MINT|GLOBAL|ADMIN", re.IGNORECASE)
-ACCOUNT_NAME = re.compile(r"ACCOUNT", re.IGNORECASE)
+ACCOUNT_NAME = re.compile(r"ACCOUNT|KONT[AO]", re.IGNORECASE)
+IDENTIFIER_NAME = re.compile(r"(?:^|_)ID(?:_|$)", re.IGNORECASE)
 DENIED_CODES = {9109, 10000, 10001, 9106, 6003, 6102}
 PAGE_SIZE = 100
 MAX_PAGES = 5
@@ -53,18 +54,21 @@ class CloudflareClient:
         self._zone_limit = zone_limit
         self._warn_days = warn_days
         self._good: dict[str, str] = {}
+        self._dns_denied = False
 
     # --- tokeny i zapytania -----------------------------------------------------------------------------
 
     def _tokens(self) -> tuple[list[tuple[str, str]], list[str]]:
         values = read_env_file(self._env_file)
-        tokens = [(name, value) for name, value in values.items() if value and TOKEN_NAME.search(name) and not MANAGER_NAME.search(name) and not ACCOUNT_NAME.search(name)]
+        tokens = [(name, value) for name, value in values.items()
+                  if value and TOKEN_NAME.search(name) and not MANAGER_NAME.search(name) and not ACCOUNT_NAME.search(name) and not IDENTIFIER_NAME.search(name)]
         accounts = [value for name, value in values.items() if value and ACCOUNT_NAME.search(name) and re.fullmatch(r"[0-9a-f]{32}", value)]
         if not tokens:
             raise CloudError("chmura-brak-danych", f"W pliku {self._env_file} nie ma zmiennej z tokenem do odczytu (nazwa z TOKEN albo API_KEY, poza zarządcami tokenów).")
         return tokens, accounts
 
     def _send(self, method: str, url: str, token: str, body: dict[str, Any] | None = None) -> tuple[int, Any]:
+        """Jedno zapytanie; `method` jest jawna (GET, POST, PATCH, PUT, DELETE), treść JSON tylko gdy `body` nie jest `None`."""
         headers = {"Authorization": "Bearer " + token, "Accept": "application/json"}
         data = None
         if body is not None:
@@ -82,15 +86,17 @@ class CloudflareClient:
             return error_from_status("Cloudflare", 403, message)
         return error_from_status("Cloudflare", status if status >= 400 else 502, message)
 
-    def _request(self, kind: str, path: str, query: dict[str, str] | None = None, body: dict[str, Any] | None = None) -> Any:
-        """Zapytanie z doborem tokenu: najpierw token zapamiętany dla `kind`, potem pozostałe; odmowa uprawnień przechodzi do następnego tokenu."""
+    def _request(self, kind: str, path: str, query: dict[str, str] | None = None, body: dict[str, Any] | None = None, method: str | None = None) -> Any:
+        """Zapytanie z doborem tokenu: najpierw token zapamiętany dla `kind`, potem pozostałe; odmowa uprawnień przechodzi do następnego tokenu.
+        Odmowa (403) niczego nie zmienia po stronie Cloudflare, więc próba kolejnego tokenu jest bezpieczna także przy zapisie; błąd inny niż odmowa kończy próby."""
         tokens, _ = self._tokens()
         first = self._good.get(kind)
         tokens.sort(key=lambda item: item[0] != first)
+        verb = method or ("POST" if body is not None else "GET")
         url = (path if path.startswith("https://") else API + path) + (("?" + urlencode(query)) if query else "")
         denied: CloudError | None = None
         for name, token in tokens:
-            status, data = self._send("POST" if body is not None else "GET", url, token, body)
+            status, data = self._send(verb, url, token, body)
             ok = isinstance(data, dict) and data.get("success") is True or (body is not None and isinstance(data, dict) and data.get("data") is not None)
             if 200 <= status < 300 and ok:
                 self._good[kind] = name
@@ -99,7 +105,8 @@ class CloudflareClient:
             if error.kod != "chmura-odmowa":
                 raise error
             denied = error
-        raise CloudError("chmura-odmowa", f"Żaden token z {self._env_file.name} nie ma uprawnień do odczytu „{kind}”. "
+        action = "zapisu" if verb != "GET" and path != GRAPHQL else "odczytu"
+        raise CloudError("chmura-odmowa", f"Żaden token z {self._env_file.name} nie ma uprawnień do {action} „{kind}”. "
                          + (denied.komunikat if denied else ""), http=403)
 
     def _pages(self, kind: str, path: str, query: dict[str, str] | None = None, max_pages: int = MAX_PAGES) -> tuple[list[Any], int]:
@@ -143,7 +150,7 @@ class CloudflareClient:
         kind = record.get("type")
         proxiable = kind in ("A", "AAAA", "CNAME")
         ttl = record.get("ttl")
-        return {"typ": kind, "nazwa": record.get("name"), "wartosc": str(record.get("content") or "")[:200], "proxy": bool(record.get("proxied")) if proxiable else None,
+        return {"id": record.get("id"), "typ": kind, "nazwa": record.get("name"), "wartosc": str(record.get("content") or "")[:2048], "proxy": bool(record.get("proxied")) if proxiable else None,
                 "ttl": "auto" if ttl == 1 else ttl, "priorytet": record.get("priority"), "komentarz": (record.get("comment") or "")[:120] or None}
 
     def records(self, zone_id: str, full: bool = False) -> dict[str, Any]:
@@ -322,7 +329,7 @@ class CloudflareClient:
             for zone, records in zip(zones, pool.map(zone_records, zones), strict=True):
                 zone["dns"] = records
         accounts = list(dict.fromkeys([z["konto_id"] for z in zones if z["konto_id"]] + env_accounts))
-        return {"dostawca": "cloudflare", "zapis_dns": "wylaczony", "strefy": zones, "workery": self.workers(accounts), "koszty": self.costs(accounts),
+        return {"dostawca": "cloudflare", "zapis_dns": "za-zgoda", "strefy": zones, "workery": self.workers(accounts), "koszty": self.costs(accounts),
                 "konta": [{"id": a, "nazwa": next((z["konto"] for z in zones if z["konto_id"] == a), None)} for a in accounts]}
 
     def zone_detail(self, zone_id: str) -> dict[str, Any]:
@@ -340,4 +347,81 @@ class CloudflareClient:
                 return {"stan": "brak-uprawnien" if error.kod == "chmura-odmowa" else "blad", "komunikat": error.komunikat, "dane": empty}
 
         return {"strefa": zone, "dns": part(lambda: self.records(zone_id, full=True), {}), "certyfikaty": part(lambda: self.certificates(zone_id), []),
-                "ustawienia": part(lambda: self.ssl_settings(zone_id), {}), "trasy": part(lambda: self.routes(zone_id), []), "zapis_dns": "wylaczony"}
+                "ustawienia": part(lambda: self.ssl_settings(zone_id), {}), "trasy": part(lambda: self.routes(zone_id), []), "zapis_dns": "za-zgoda"}
+
+    # --- zapis DNS: tylko przez akcje z potwierdzeniem i hasłem (`cloud_dns_actions`); strona nie ma innej drogi do zapisu --------------
+
+    record_view = staticmethod(_record_view)
+
+    def dns_capability(self) -> dict[str, Any]:
+        """Czy któryś token z pliku ma prawo edycji DNS: `GET /user/tokens/verify` (stan i data ważności) i, jeśli token może czytać własne polityki,
+        nazwy grup uprawnień (szukamy „DNS Write”). Tylko odczyt; nazwy zmiennych tak, wartości nigdy. Stany: `tak`, `nie`, `nieznane` (uprawnień tokenu nie da się odczytać;
+        pierwsza odmowa przy zapisie przestawia stan na `nie`)."""
+        tokens, _ = self._tokens()
+        found: list[dict[str, Any]] = []
+        for name, token in tokens:
+            status, data = self._send("GET", API + "/user/tokens/verify", token)
+            result = data.get("result") if isinstance(data, dict) else None
+            if status != 200 or not isinstance(result, dict) or result.get("status") != "active":
+                continue
+            expires = str(result.get("expires_on") or "")[:10] or None
+            days = None
+            if expires:
+                try:
+                    days = int((datetime.fromisoformat(expires).replace(tzinfo=timezone.utc).timestamp() - self._clock()) // 86400)
+                except ValueError:
+                    days = None
+            groups: list[str] | None = None
+            if isinstance(result.get("id"), str):
+                status2, details = self._send("GET", API + "/user/tokens/" + quote(result["id"], safe=""), token)
+                policies = (details.get("result") or {}).get("policies") if status2 == 200 and isinstance(details, dict) else None
+                if isinstance(policies, list):
+                    groups = [str(g.get("name")) for p in policies if isinstance(p, dict) for g in p.get("permission_groups") or [] if isinstance(g, dict)]
+            found.append({"token": name, "wygasa": expires, "dni_do_wygasniecia": days, "grupy": groups})
+        if self._dns_denied:
+            return {"stan": "nie", "powod": "Token bez prawa edycji DNS: Cloudflare odmówił ostatniego zapisu.", "token": None, "wygasa": None, "dni_do_wygasniecia": None}
+        if not found:
+            return {"stan": "nie", "powod": "Żaden token z pliku kluczy nie jest aktywny.", "token": None, "wygasa": None, "dni_do_wygasniecia": None}
+        with_dns = [f for f in found if f["grupy"] is not None and any("DNS" in g and "Write" in g for g in f["grupy"])]
+        if with_dns:
+            best = with_dns[0]
+            return {"stan": "tak", "powod": None, "token": best["token"], "wygasa": best["wygasa"], "dni_do_wygasniecia": best["dni_do_wygasniecia"]}
+        if all(f["grupy"] is not None for f in found):
+            return {"stan": "nie", "powod": "Token bez prawa edycji DNS (brak uprawnienia „DNS Write”).", "token": None, "wygasa": None, "dni_do_wygasniecia": None}
+        first = found[0]
+        return {"stan": "nieznane", "powod": "Nie da się odczytać uprawnień tokenu; prawo edycji DNS wyjdzie przy pierwszym zapisie.", "token": first["token"],
+                "wygasa": first["wygasa"], "dni_do_wygasniecia": first["dni_do_wygasniecia"]}
+
+    def zone_name(self, zone_id: str) -> str:
+        result = self._request("strefy", f"/zones/{quote(zone_id, safe='')}").get("result")
+        if not isinstance(result, dict) or not result.get("name"):
+            raise CloudError("chmura-nie-ma", "Nie ma takiej strefy w koncie Cloudflare.")
+        return str(result["name"])
+
+    def dns_record_get(self, zone_id: str, record_id: str) -> dict[str, Any]:
+        """Rekord DNS po identyfikatorze (surowa odpowiedź Cloudflare bez ścinania wartości); brak rekordu to `chmura-nie-ma`."""
+        result = self._request("dns", f"/zones/{quote(zone_id, safe='')}/dns_records/{quote(record_id, safe='')}").get("result")
+        if not isinstance(result, dict) or not result.get("id"):
+            raise CloudError("chmura-nie-ma", "Nie ma takiego rekordu DNS w tej strefie.")
+        return result
+
+    def _dns_write(self, method: str, path: str, body: dict[str, Any] | None) -> dict[str, Any]:
+        try:
+            data = self._request("dns-zapis", path, body=body, method=method)
+        except CloudError as error:
+            if error.kod == "chmura-odmowa":
+                self._dns_denied = True
+                raise CloudError("chmura-odmowa", "Token bez prawa edycji DNS: Cloudflare odmówił zapisu. Utwórz token z uprawnieniem „Zone → DNS → Edit” i wpisz go w pliku kluczy.", http=403) from None
+            raise
+        self._dns_denied = False
+        result = data.get("result")
+        return result if isinstance(result, dict) else {}
+
+    def dns_record_add(self, zone_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._dns_write("POST", f"/zones/{quote(zone_id, safe='')}/dns_records", payload)
+
+    def dns_record_change(self, zone_id: str, record_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._dns_write("PATCH", f"/zones/{quote(zone_id, safe='')}/dns_records/{quote(record_id, safe='')}", payload)
+
+    def dns_record_remove(self, zone_id: str, record_id: str) -> dict[str, Any]:
+        return self._dns_write("DELETE", f"/zones/{quote(zone_id, safe='')}/dns_records/{quote(record_id, safe='')}", None)

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import xml.sax.saxutils as xml_escape
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,7 @@ CF_TOKEN_ANALYTICS = "cf-token-analityka-tajny"
 CF_TOKEN_MANAGER = "cf-token-zarzadca-tajny"
 S3_ACCESS, S3_SECRET = "AKIAPROBNYDOSTEP", "s3-sekret-probny-tajny"
 ZONE_A, ZONE_B = "a" * 32, "b" * 32
+REC_APEX, REC_WWW, REC_MAIL, REC_MX, REC_SPF, REC_TEST = "1" * 32, "2" * 32, "3" * 32, "4" * 32, "5" * 32, "6" * 32
 ACCOUNT = "c" * 32
 SECRET_VALUES = (OVH_AS, OVH_CK, CF_TOKEN_READ, CF_TOKEN_ANALYTICS, CF_TOKEN_MANAGER, S3_SECRET)
 
@@ -56,6 +58,23 @@ class MockCloud:
         self.tokens_used: list[str] = []
         self.deny_ovh: set[str] = {"/veeamCloudConnect"}
         self.deny_cloudflare_analytics = False
+        # Edycja DNS: prawo zapisu tokenu, odczyt polityk tokenu ("dns" = ma DNS Write, "no-dns", "denied" = nie da się odczytać), data ważności, zapisy do kontroli, zepsucie zapisu.
+        self.dns_edit = True
+        self.token_details = "dns"
+        self.token_expires = "2026-11-01T14:50:13Z"
+        self.writes: list[tuple[str, str, Any]] = []
+        self.corrupt_after_write = False
+        self.records: dict[str, list[dict[str, Any]]] = {
+            ZONE_A: [
+                {"id": REC_APEX, "type": "A", "name": "e-kancelaria.app", "content": "203.0.113.5", "proxied": True, "ttl": 1},
+                {"id": REC_WWW, "type": "CNAME", "name": "www.e-kancelaria.app", "content": "e-kancelaria.app", "proxied": True, "ttl": 1},
+                {"id": REC_MAIL, "type": "A", "name": "mail.e-kancelaria.app", "content": "203.0.113.6", "proxied": False, "ttl": 300},
+                {"id": REC_MX, "type": "MX", "name": "e-kancelaria.app", "content": "route1.mx.cloudflare.net", "priority": 10, "ttl": 1},
+                {"id": REC_SPF, "type": "TXT", "name": "e-kancelaria.app", "content": "v=spf1 include:_spf.mx.cloudflare.net ~all", "ttl": 1},
+                {"id": REC_TEST, "type": "A", "name": "test.e-kancelaria.app", "content": "203.0.113.9", "proxied": False, "ttl": 300, "comment": "stary test"},
+            ],
+            ZONE_B: [],
+        }
         self.fail_after: int | None = None
         self.objects: dict[str, dict[str, bytes]] = {
             "danaco-modele": {"modele/bielik.gguf": b"x" * 5000, "modele/pllum.gguf": b"y" * 7000, "readme.txt": b"opis"},
@@ -132,6 +151,13 @@ class MockCloud:
         self.tokens_used.append(token)
         path = parts.path.removeprefix("/client/v4")
         denied = _response(403, {"success": False, "errors": [{"code": 10000, "message": "Authentication error"}]})
+        if path == "/user/tokens/verify":
+            return _response(200, {"success": True, "errors": [], "result": {"id": "tok" + hashlib.md5(token.encode()).hexdigest()[:29], "status": "active", "expires_on": self.token_expires}})
+        if path.startswith("/user/tokens/tok"):
+            if self.token_details == "denied" or token == CF_TOKEN_MANAGER:
+                return _response(403, {"success": False, "errors": [{"code": 9109, "message": "Valid user-level authentication not found"}]})
+            groups = ["Zone Read", "DNS Write"] if token == CF_TOKEN_READ and self.token_details == "dns" else (["Analytics Read"] if token == CF_TOKEN_ANALYTICS else ["Zone Read"])
+            return _response(200, {"success": True, "errors": [], "result": {"policies": [{"effect": "allow", "permission_groups": [{"name": g} for g in groups]}]}})
         if token == CF_TOKEN_MANAGER:
             return denied
         if path == "/graphql":
@@ -160,15 +186,14 @@ class MockCloud:
                 {"id": ZONE_B, "name": "danaco-group.pl", "status": "pending", "paused": False, "type": "full", "plan": {"name": "Free Website"},
                  "name_servers": [], "account": {"id": ACCOUNT, "name": "Danaco"}, "created_on": "2026-01-01T00:00:00Z"}],
                 "result_info": {"page": 1, "per_page": 100, "total_pages": 1, "total_count": 2}})
-        if path == f"/zones/{ZONE_A}/dns_records":
-            records = [{"type": "A", "name": "e-kancelaria.app", "content": "203.0.113.5", "proxied": True, "ttl": 1},
-                       {"type": "CNAME", "name": "www.e-kancelaria.app", "content": "e-kancelaria.app", "proxied": True, "ttl": 1},
-                       {"type": "A", "name": "mail.e-kancelaria.app", "content": "203.0.113.6", "proxied": False, "ttl": 300},
-                       {"type": "MX", "name": "e-kancelaria.app", "content": "route1.mx.cloudflare.net", "priority": 10, "ttl": 1},
-                       {"type": "TXT", "name": "e-kancelaria.app", "content": "v=spf1 include:_spf.mx.cloudflare.net ~all", "ttl": 1}]
-            return _response(200, {**ok, "result": records, "result_info": {"page": 1, "total_pages": 1, "total_count": len(records)}})
-        if path == f"/zones/{ZONE_B}/dns_records":
-            return _response(200, {**ok, "result": [], "result_info": {"page": 1, "total_pages": 1, "total_count": 0}})
+        dns = re.fullmatch(r"/zones/([0-9a-f]{32})/dns_records(?:/([0-9a-f]{32}))?", path)
+        if dns and dns.group(1) in self.records:
+            return self._dns(request, dns.group(1), dns.group(2), denied)
+        if dns:
+            return _response(404, {"success": False, "errors": [{"code": 7003, "message": "Could not route to /zones/x/dns_records"}]})
+        zone_single = re.fullmatch(r"/zones/([0-9a-f]{32})", path)
+        if zone_single and zone_single.group(1) in (ZONE_A, ZONE_B):
+            return _response(200, {**ok, "result": {"id": zone_single.group(1), "name": "e-kancelaria.app" if zone_single.group(1) == ZONE_A else "danaco-group.pl"}})
         if path == f"/zones/{ZONE_A}/ssl/certificate_packs":
             return _response(200, {**ok, "result": [{"id": "p1", "type": "universal", "hosts": ["e-kancelaria.app", "*.e-kancelaria.app"], "status": "active",
                                                       "certificate_authority": "lets_encrypt", "certificates": [{"expires_on": "2026-11-10T00:00:00Z"}]}]})
@@ -183,6 +208,58 @@ class MockCloud:
             return _response(200, {**ok, "result": [{"id": "s1", "state": "Paid", "price": 0, "currency": "USD", "frequency": "monthly", "rate_plan": {"public_name": "Free Website"}},
                                                      {"id": "s2", "state": "Paid", "price": 120, "currency": "USD", "frequency": "yearly", "rate_plan": {"public_name": "Workers Paid"}}]})
         return _response(404, {"success": False, "errors": [{"code": 7003, "message": "No route for the URI"}]})
+
+    def _dns(self, request: HttpRequest, zone: str, record_id: str | None, denied: HttpResponse) -> HttpResponse:
+        """Rekordy DNS strefy w pamięci: odczyt, dodanie, zmiana (PATCH), usunięcie; zapis wymaga `dns_edit` (inaczej 403 jak token bez prawa edycji)."""
+        ok = {"success": True, "errors": [], "messages": []}
+        records = self.records[zone]
+
+        def out(record: dict[str, Any]) -> dict[str, Any]:
+            copy = dict(record)
+            if copy["type"] == "TXT":
+                copy["content"] = '"' + copy["content"] + '"'  # Cloudflare zwraca TXT w cudzysłowach
+            return copy
+
+        def error(status: int, code: int, message: str) -> HttpResponse:
+            return _response(status, {"success": False, "errors": [{"code": code, "message": message}]})
+        if request.method == "GET":
+            if record_id is None:
+                return _response(200, {**ok, "result": [out(r) for r in records], "result_info": {"page": 1, "total_pages": 1, "total_count": len(records)}})
+            found = next((r for r in records if r["id"] == record_id), None)
+            return _response(200, {**ok, "result": out(found)}) if found else error(404, 81044, "Record does not exist.")
+        body = json.loads(request.body or b"{}")
+        self.writes.append((request.method, request.url.split("/client/v4")[1], body))
+        if not self.dns_edit:
+            return denied
+        if request.method == "POST" and record_id is None:
+            if any((r["type"], r["name"], r["content"]) == (body.get("type"), body.get("name"), body.get("content")) for r in records):
+                return error(400, 81057, "The record already exists.")
+            record = {"id": f"{len(self.writes) + 100:032x}", "type": body["type"], "name": body["name"], "content": body["content"], "ttl": body.get("ttl", 1)}
+            if body["type"] in ("A", "AAAA", "CNAME"):
+                record["proxied"] = bool(body.get("proxied"))
+            if "priority" in body:
+                record["priority"] = body["priority"]
+            if body.get("comment"):
+                record["comment"] = body["comment"]
+            records.append(record)
+        else:
+            found = next((r for r in records if r["id"] == record_id), None)
+            if found is None:
+                return error(404, 81044, "Record does not exist.")
+            if request.method == "DELETE":
+                records.remove(found)
+                return _response(200, {**ok, "result": {"id": record_id}})
+            if request.method != "PATCH":
+                return error(405, 1000, "Method not allowed")
+            for api_name in ("name", "content", "ttl", "proxied", "priority", "comment"):
+                if api_name in body:
+                    found[api_name] = body[api_name]
+            if found.get("proxied"):
+                found["ttl"] = 1
+            record = found
+        if self.corrupt_after_write:
+            record["content"] = record["content"] + "X"
+        return _response(200, {**ok, "result": out(record)})
 
     # --- S3 ---------------------------------------------------------------------------------------------------
 

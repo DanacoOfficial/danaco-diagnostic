@@ -4,7 +4,7 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from . import cloud_actions, config_accounts_akcje, config_akcje, dostepy_akcje, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, orders_actions, printer_actions, releases_actions, danaco_code_cli_sessions, synchronizacja, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
+from . import cloud_actions, cloud_dns_actions, config_accounts_akcje, config_akcje, dostepy_akcje, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, orders_actions, printer_actions, releases_actions, danaco_code_cli_sessions, synchronizacja, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -37,13 +37,15 @@ MODULY: dict[str, Any] = {
     **dict.fromkeys(printer_actions.AKCJE, printer_actions),
     # Strona „Chmura”: wysłanie pliku do zasobnika S3 i usunięcie obiektu (usunięcie po ponownym haśle).
     **dict.fromkeys(cloud_actions.AKCJE, cloud_actions),
+    # Edycja DNS w Cloudflare (dodanie, zmiana, usunięcie, proxy): zawsze z hasłem, porównaniem przed/po, weryfikacją skutku i historią z cofnięciem.
+    **dict.fromkeys(cloud_dns_actions.AKCJE, cloud_dns_actions),
 }
 SEKRETY: dict[str, Callable[[dict[str, Any], Any], str]] = {
     konta_bezpieczenstwo.USTAW_HASLO: konta_bezpieczenstwo.waliduj_sekret, config_accounts_akcje.SET: config_accounts_akcje.waliduj_sekret,
     config_accounts_akcje.OAUTH_FINISH: config_accounts_akcje.waliduj_kod_logowania,
 }
 # Akcje, których hasło sprawdza tylko serwer strony: nie przechodzą kanałem podpisanym do drugiego serwera (tam hasła nikt by nie sprawdził).
-TYLKO_LOKALNIE = frozenset((*config_accounts_akcje.LOKALNE, *dostepy_akcje.LOKALNE, *cloud_actions.LOKALNE))
+TYLKO_LOKALNIE = frozenset((*config_accounts_akcje.LOKALNE, *dostepy_akcje.LOKALNE, *cloud_actions.LOKALNE, *cloud_dns_actions.LOKALNE))
 AKCJE = tuple(MODULY)
 WALIDATORY: dict[str, Callable[[Any], dict[str, Any]]] = {akcja: partial(modul.waliduj_cel, akcja) for akcja, modul in MODULY.items()}
 

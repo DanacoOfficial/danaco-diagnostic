@@ -18,6 +18,7 @@ FIELDS = {
     "requests_per_minute", "request_timeout_s", "max_download_bytes", "max_upload_bytes", "max_objects_counted",
     "mount_roots", "disk_warn_percent", "disk_critical_percent", "rclone_config_files", "rclone_log_file", "rclone_rc_url",
     "upload_roots", "renewal_warn_days", "cloudflare_zone_limit", "ovh_item_limit", "s3_buckets",
+    "dns_edit", "dns_resolvers", "dns_history_limit",
 }
 MIB = 1024 * 1024
 
@@ -58,6 +59,11 @@ class CloudSettings:
     ovh_item_limit: int = 60
     # Zasobniki S3 do pokazania, gdy punkt końcowy nie udostępnia listy zasobników (ListBuckets odmówiony).
     s3_buckets: tuple[str, ...] = ()
+    # Edycja DNS w Cloudflare (akcje `cloud.dns.*`, zawsze z potwierdzeniem i hasłem); `False` wyłącza ją w całości (przyciski znikają, akcje odmawiają).
+    dns_edit: bool = True
+    # Resolwery do sprawdzenia skutku zmiany DNS (publiczne, bez lokalnego resolwera i /etc/hosts).
+    dns_resolvers: tuple[str, ...] = ("1.1.1.1",)
+    dns_history_limit: int = 500
 
 
 def _number(data: dict[str, Any], name: str, default: float, low: float, high: float) -> float:
@@ -105,6 +111,13 @@ def from_dict(data: Any) -> CloudSettings:
     if not isinstance(raw_buckets, list) or not all(isinstance(x, str) and re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]", x) for x in raw_buckets):
         raise CloudSettingsError("cloud.s3_buckets: musi być listą nazw zasobników")
     buckets = tuple(raw_buckets)
+    dns_edit = data.get("dns_edit", True)
+    if not isinstance(dns_edit, bool):
+        raise CloudSettingsError("cloud.dns_edit: musi być wartością logiczną")
+    raw_resolvers = data.get("dns_resolvers", list(default.dns_resolvers))
+    if not isinstance(raw_resolvers, list) or not raw_resolvers or len(raw_resolvers) > 3 or not all(isinstance(x, str) and re.fullmatch(r"[0-9a-fA-F:.]{3,45}", x) for x in raw_resolvers):
+        raise CloudSettingsError("cloud.dns_resolvers: musi być listą 1–3 adresów IP resolwerów")
+    resolvers = tuple(raw_resolvers)
     enabled = data.get("enabled", True)
     if not isinstance(enabled, bool):
         raise CloudSettingsError("cloud.enabled: musi być wartością logiczną")
@@ -136,4 +149,7 @@ def from_dict(data: Any) -> CloudSettings:
         cloudflare_zone_limit=int(_number(data, "cloudflare_zone_limit", default.cloudflare_zone_limit, 1, 200)),
         ovh_item_limit=int(_number(data, "ovh_item_limit", default.ovh_item_limit, 1, 500)),
         s3_buckets=buckets,
+        dns_edit=dns_edit,
+        dns_resolvers=resolvers,
+        dns_history_limit=int(_number(data, "dns_history_limit", default.dns_history_limit, 10, 5000)),
     )
