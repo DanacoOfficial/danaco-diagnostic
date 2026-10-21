@@ -371,5 +371,29 @@ class TestZatrzymaniaSygnalem(PrzypadekZKatalogiem):
         self.sprawdz_zakonczenie(signal.SIGTERM, 0.0)
 
 
+class TestOdswiezeniaKoszaSasiada(PodstawaUslugi):
+    """Polecenie `odswiez-stan-kosza` idzie tylko od serwera akcji do serwera, który je przyjmuje; odwrotny kierunek kończył się
+    odmową w dzienniku serwera akcji (468 wpisów `polecenie-podpisane` z `zrodlo-niedozwolone` w październiku 2026)."""
+
+    def usluga_z_sasiadem(self, serwer: str, sasiad: str, adres: str) -> Usluga:
+        usluga = self.nowa("a", wolny_port(), serwer=serwer, serwer_akcji="danaco-server", sasiedzi=[{"serwer": sasiad, "adresy": [adres], "ssh": sasiad, "ssh_konto": "admin"}])
+        usluga.sasiedzi.wyslij_polecenie = mock.Mock(return_value={"ok": True})
+        usluga._po_zmianie = mock.Mock()
+        return usluga
+
+    def test_serwer_bez_akcji_nie_wysyla_polecenia_do_serwera_akcji(self) -> None:
+        usluga = self.usluga_z_sasiadem("danaco-nexus", "danaco-server", "http://10.77.0.1:9180")
+        usluga.po_zmianie_kosza("danaco-server")
+        usluga.sasiedzi.wyslij_polecenie.assert_not_called()
+        usluga._po_zmianie.assert_called_once_with("danaco-server")
+
+    def test_serwer_akcji_wysyla_polecenie_do_drugiego_serwera(self) -> None:
+        usluga = self.usluga_z_sasiadem("danaco-server", "danaco-nexus", "http://10.77.0.2:9180")
+        usluga.po_zmianie_kosza("danaco-nexus")
+        usluga.sasiedzi.wyslij_polecenie.assert_called_once()
+        self.assertEqual(usluga.sasiedzi.wyslij_polecenie.call_args.args[:2], ("danaco-nexus", {"akcja": "odswiez-stan-kosza", "cel": {}, "tryb": "wykonaj", "zrodlo_wlasciciela": None}))
+        usluga._po_zmianie.assert_called_once_with("danaco-nexus")
+
+
 if __name__ == "__main__":
     unittest.main()

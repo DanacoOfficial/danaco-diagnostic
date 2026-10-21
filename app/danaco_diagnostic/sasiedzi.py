@@ -351,11 +351,18 @@ class Sasiedzi:
 
     # --- polecenia ---------------------------------------------------------------------------------
 
+    def przyjmuje_polecenia(self, serwer: str) -> bool:
+        """Czy ten serwer może wysłać polecenie podpisane serwerowi `serwer`: polecenia wydaje tylko serwer akcji, a serwer akcji ich nie przyjmuje
+        (`Uwierzytelnianie.zweryfikuj_podpis`), więc wysłane do niego kończyłyby się odmową wpisaną do jego dziennika."""
+        return self.ustawienia.serwer_wydaje_polecenia and serwer != self.ustawienia.serwer_akcji
+
     def wyslij_polecenie(self, serwer: str, tresc: dict[str, Any], czas_s: float) -> dict[str, Any]:
         """Wysyła podpisane polecenie i zwraca odpowiedź drugiego serwera (także jego odmowy) jako słownik."""
         sasiad = self.ustawienia.sasiad(serwer)
         if sasiad is None:
             raise BladAkcji("serwer-nieznany", f"Nie znam serwera {serwer}.")
+        if not self.przyjmuje_polecenia(serwer):
+            raise BladAkcji("zrodlo-niedozwolone", f"Ten serwer nie wysyła poleceń do serwera {serwer}: polecenia wydaje serwer {self.ustawienia.serwer_akcji}.")
         tekst, podpis = self.uwierzytelnianie.podpisz(tresc)
         for adres in sasiad.adresy:
             if not _port_otwarty(adres):
