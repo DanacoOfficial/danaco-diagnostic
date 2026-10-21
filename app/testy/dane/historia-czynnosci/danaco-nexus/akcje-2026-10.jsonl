@@ -1,0 +1,32 @@
+{"czas":"2026-10-21T08:00:01Z","zdarzenie":"logowanie","zrodlo":"203.0.113.9","wynik":"odmowa:zle-haslo","komunikat":"Hasło jest niepoprawne."}
+{"czas":"2026-10-21T08:00:30Z","zdarzenie":"logowanie","zrodlo":"10.77.0.10","wynik":"haslo-ok","komunikat":"Hasło poprawne, czeka na drugi krok."}
+{"czas":"2026-10-21T08:01:10Z","zdarzenie":"logowanie","zrodlo":"10.77.0.10","wynik":"ok","komunikat":"Zalogowano kodem z e-maila."}
+{"czas":"2026-10-21T08:05:00Z","akcja":"restart-uslugi","serwer":"danaco-server","cel":{"jednostka":"danaco-zapis-kontrola.service"},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"przygotuj","komunikat":"Uruchomić ponownie usługę?"}
+{"czas":"2026-10-21T08:05:20Z","akcja":"restart-uslugi","serwer":"danaco-server","cel":{"jednostka":"danaco-zapis-kontrola.service"},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"haslo"}
+{"czas":"2026-10-21T08:05:25Z","akcja":"restart-uslugi","serwer":"danaco-server","cel":{"jednostka":"danaco-zapis-kontrola.service"},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"wykonanie","komunikat":"Usługa uruchomiona ponownie."}
+{"czas":"2026-10-21T08:06:00Z","akcja":"restart-uslugi","serwer":"danaco-nexus","cel":{"jednostka":"danaco-zapis-kontrola.service"},"zrodlo":"10.77.0.10","wynik":"odmowa:zle-haslo","zdarzenie":"haslo","komunikat":"Hasło jest niepoprawne."}
+{"czas":"2026-10-21T08:10:00Z","akcja":"pliki-zapisz","serwer":"danaco-nexus","cel":{"sciezka":"/etc/hosts"},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"wykonanie"}
+{"czas":"2026-10-21T08:12:00Z","akcja":"pliki-zapisz","serwer":"danaco-nexus","cel":{"sciezka":"/danaco-nexus/danaco-config/danaco-official-config/README.md","komunikat":"Opis miejsca","repozytorium":"danaco-config","rodzaj":"zapis","rewizja":"abc1234def5678"},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"wykonanie"}
+{"czas":"2026-10-21T08:15:00Z","akcja":"pliki-usun","serwer":"danaco-nexus","cel":{"sciezka":"/srv/dane/stary.txt"},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"wykonanie"}
+{"czas":"2026-10-21T08:15:30Z","akcja":"pliki-usun","serwer":"danaco-nexus","cel":{"sciezka":"/srv/dane/inny.txt","trwale":true},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"wykonanie"}
+{"czas":"2026-10-21T08:20:00Z","akcja":"kosz-przywroc","serwer":"danaco-nexus","cel":{"liczba":2,"udane":2,"nieudane":0,"elementy":[{"wpis":"/kosz/1","zrodlo":"/srv/dane/a.txt","do":"/srv/dane/a.txt","wynik":"ok"},{"wpis":"/kosz/2","zrodlo":"/srv/dane/b.txt","do":"/srv/dane/b.txt","wynik":"ok"}]},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"wykonanie"}
+{"czas":"2026-10-21T08:25:00Z","akcja":"printer.print","serwer":"danaco-nexus","cel":{"file_id":"/srv/dane/umowa.pdf","preset":"dwustronnie","copies":2,"zadanie":"t1"},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"wykonanie"}
+{"czas":"2026-10-21T08:30:00Z","akcja":"printer.config.apply","serwer":"danaco-nexus","cel":{"path":"/hp/device/Settings","changes":{"Timeout":"90"},"zadanie":"t2"},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"wykonanie"}
+{"czas":"2026-10-21T08:40:00Z","zdarzenie":"polecenie-podpisane","zrodlo":"10.77.0.2","wynik":"odmowa:zly-podpis","komunikat":"Podpis polecenia jest niepoprawny."}
+{"czas":"2026-10-21T08:41:00Z","akcja":"restart-uslugi","serwer":"danaco-nexus","cel":{"jednostka":"danaco-aio.service"},"zrodlo":"10.77.0.2","wynik":"ok","zdarzenie":"wykonanie","komunikat":"Usługa uruchomiona ponownie.","zlecenie":"zlecenie:danaco-server"}
+{"czas":"2026-10-21T08:50:00Z","akcja":"release-run","serwer":"danaco-nexus","cel":{"version":"1.2.3"},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"wykonanie","komunikat":"Wydano wersję 1.2.3."}
+{"czas":"2026-10-21T09:00:00Z","akcja":"zapisz-konfiguracje-miejsca","serwer":"danaco-nexus","cel":{"miejsce":"danaco-official/danaco-official","propozycja":"p-1"},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"wykonanie","komunikat":"Zapisano zmianę."}
+{"czas":"2026-10-21T09:05:00Z","akcja":"asystent-polecenie","serwer":"danaco-nexus","cel":{"polecenie":"systemctl status caddy"},"zrodlo":"asystent","wynik":"ok","zdarzenie":"wykonanie"}
+{"czas":"2026-10-21T09:10:00Z","akcja":"poczta-konto-utworz","cel":{"nazwa":"biuro@danaco-group.pl"},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"wykonanie"}
+{"czas":"2026-10-21T09:15:00Z","akcja":"kosz-usun","serwer":"danaco-nexus","cel":{"liczba":3,"udane":2,"nieudane":1,"elementy":[]},"zrodlo":"10.77.0.10","wynik":"czesciowo","zdarzenie":"wykonanie","komunikat":"Jeden wpis już zniknął z kosza."}
+{"czas":"2026-10-21T09:20:00Z","akcja":"zablokuj-konto","serwer":"danaco-nexus","cel":{"konto":"gosc"},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"wykonanie"}
+{"czas":"2026-10-21T09:30:00Z","akcja":"pliki-zapisz","serwer":"danaco-nexus","cel":{"sciezka":"/etc/fstab"},"zrodlo":"10.77.0.10","wynik":"blad:konflikt-zapisu","zdarzenie":"wykonanie","komunikat":"Plik zmienił się od otwarcia."}
+{"czas":"2026-10-21T09:31:00Z","zdarzenie":"powiadomienia-push","zrodlo":"10.77.0.10","wynik":"dodano","komunikat":"Włączono powiadomienia na urządzeniu „telefon”."}
+{"czas":"2026-10-21T09:35:00Z","akcja":"pomiar-katalogu","serwer":"danaco-nexus","cel":{"sciezka":"/srv"},"zrodlo":"127.0.0.1","wynik":"ok","zdarzenie":"wykonanie"}
+{"czas":"2026-10-21T09:40:00Z","zdarzenie":"pliki","zrodlo":"198.51.100.4","wynik":"odmowa:zrodlo-niedozwolone","komunikat":"To źródło nie może wysyłać żądań."}
+{"czas":"2026-10-21T09:45:00Z","akcja":"uprawnienia-start","serwer":"danaco-nexus","zrodlo":"10.77.0.10","wynik":"start","zdarzenie":"start"}
+{"czas":"2026-10-21T09:50:00Z","zdarzenie":"wylogowanie","zrodlo":"10.77.0.10","wynik":"ok","komunikat":"Właściciel wylogował się ze strony."}
+to nie jest json
+[1, 2, 3]
+{"czas":"nie-czas","akcja":"restart-uslugi","wynik":"ok","zdarzenie":"wykonanie"}
+{"czas":"2026-10-21T09:55:00Z","akcja":"wylacz-zadanie","serwer":"danaco-nexus","cel":{"jednostka":"danaco-kopia.timer","haslo":"tajne-haslo-123"},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"wykonanie"}
