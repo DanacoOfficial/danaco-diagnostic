@@ -36,7 +36,7 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
                 "komponenty/uwierzytelnienia/uwierzytelnienia.js", "komponenty/automatyzacje/automatyzacje.js",
                 "komponenty/zapora/zapora.js", "komponenty/konta/konta.js", "komponenty/agenci-modelu/agenci-modelu.js",
                 # Etap C3a: listy obszarów na wspólnych klockach (usługi, kontenery, procesy, zadania, maszyny, aktualizacje, dyski, pamięć, procesor, sieć, sesje).
-                "komponenty/uslugi/services-view.js", "komponenty/kontenery/containers-view.js"),
+                "komponenty/uslugi/services-view.js", "komponenty/kontenery/containers-view.js", "komponenty/procesy/processes-view.js", "komponenty/procesor/cpu-view.js", "komponenty/pamiec/memory-view.js"),
     # Danaco Config: widoki zakładek, miejsca i edycji ze wszystkimi komponentami `config-*` (ładowane po wejściu na trasę `#/danaco-config…`).
     "config": (
         "komponenty/zakladka-config/zakladka-config.js", "komponenty/config-miejsce/config-miejsce.js", "komponenty/config-edycja/config-edycja.js",

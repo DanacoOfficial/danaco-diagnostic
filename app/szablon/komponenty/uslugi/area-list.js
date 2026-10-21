@@ -117,7 +117,7 @@ export function areaList(options) {
   const state = parseListState(params, { sort: options.defaultSort });
   const sort = parseSort(state.sort);
   const column = options.columns.find((candidate) => candidate.id === sort.key);
-  const base = options.items.slice().sort(areaOrder);
+  const base = options.items.slice().sort(options.order || areaOrder);
   const items = column ? sortRows(base, column, sort.descending) : base;
   return h("div", { klasa: "area-list", klucz: "obszar|" + options.key }, filterList({
     key: options.key, items, step: options.step || 20, label: options.label, emptyText: options.emptyText, text: options.text, dimensions: options.dimensions,

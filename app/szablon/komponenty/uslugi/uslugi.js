@@ -4,7 +4,6 @@ import { h } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { adresObszaru, adresUslugi, zParametrami, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { plakietka } from "../plakietka/plakietka.js";
-import { wartoscWymiaru } from "../filtry/filtry.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { przyciskAkcji } from "../przycisk/przycisk.js";
@@ -31,8 +30,6 @@ export const WAZNOSCI = {
   pozostalosc: { tekst: "Pozostałość", haslo: "Pozostałość — można zakończyć", poziom: "uwaga", opis: "Pozostałość — można zakończyć. Procesy zostały po zakończonej sesji i nikt na nie nie czeka." },
 };
 
-const WAZNOSCI_NA_LISCIE = ["system", "projekt", "narzedzie", "pozostalosc"];
-
 export function nazwaProjektu(idProjektu) {
   return idProjektu ? (NAZWY_PROJEKTOW[idProjektu] || String(idProjektu)) : null;
 }
@@ -45,35 +42,6 @@ export function plakietkaWaznosci(w) {
 export function komorkaProjektu(idProjektu) {
   const nazwa = nazwaProjektu(idProjektu);
   return nazwa ? h("span", { klasa: "plakietka-rola", opis: "Projekt: " + nazwa + "." }, nazwa) : h("span", { klasa: "brak" }, "—");
-}
-
-/* Przyciski filtra „projekt” i „ważność” z liczbą pozycji; pozycja bez projektu albo oceny ma wartość „brak”. */
-export function wymiaryProjektuIWaznosci(lista) {
-  const projekty = new Map();
-  const waznosci = new Map();
-  for (const x of lista) {
-    const p = x.projekt || "brak";
-    projekty.set(p, (projekty.get(p) || 0) + 1);
-    const w = WAZNOSCI[x.waznosc] ? x.waznosc : "brak";
-    waznosci.set(w, (waznosci.get(w) || 0) + 1);
-  }
-  const nazwaDoSortu = (p) => String(nazwaProjektu(p === "brak" ? null : p) || "￿");
-  const opcjeProjektow = [{ wartosc: "wszystkie", tekst: "Wszystkie projekty", liczba: lista.length }]
-    .concat([...projekty.entries()].sort((a, b) => nazwaDoSortu(a[0]).localeCompare(nazwaDoSortu(b[0]))).map(([p, n]) => ({
-      wartosc: p, tekst: nazwaProjektu(p === "brak" ? null : p) || "Bez projektu", liczba: n,
-      opis: "Pokazuje tylko pozycje: " + (nazwaProjektu(p === "brak" ? null : p) || "bez przypisanego projektu") + ".",
-    })));
-  const opcjeWaznosci = [{ wartosc: "wszystkie", tekst: "Każda ważność", liczba: lista.length }]
-    .concat(WAZNOSCI_NA_LISCIE.concat(["brak"]).filter((w) => waznosci.has(w)).map((w) => ({
-      wartosc: w, tekst: w === "brak" ? "Bez oceny" : WAZNOSCI[w].tekst, liczba: waznosci.get(w), opis: w === "brak" ? "Pozycje bez oceny ważności." : WAZNOSCI[w].opis,
-    })));
-  return [{ pole: "projekt", etykieta: "Filtr według projektu", opcje: opcjeProjektow }, { pole: "waznosc", etykieta: "Filtr według ważności", opcje: opcjeWaznosci }];
-}
-
-export function zgodneZWymiarami(x, f) {
-  const projekt = wartoscWymiaru(f, "projekt");
-  const waznosc = wartoscWymiaru(f, "waznosc");
-  return (projekt === "wszystkie" || (x.projekt || "brak") === projekt) && (waznosc === "wszystkie" || (WAZNOSCI[x.waznosc] ? x.waznosc : "brak") === waznosc);
 }
 
 export const STANY_SESJI_CLAUDE = {
