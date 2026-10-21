@@ -3,11 +3,17 @@ import { godzina, ms } from "../../wspolne/formatowanie.js";
 import { h, id } from "../../wspolne/drzewo-dom.js";
 import { uzgodnijZawartosc } from "../../wspolne/uzgadnianie.js";
 import { OPISY } from "../../wspolne/opisy.js";
-import { LABELS } from "../../wspolne/labels.js";
+import { FRESHNESS_STATES } from "../../wspolne/labels.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { asystPobierzStanGdyPotrzebny } from "../asystent/asystent.js";
 
-/* ---------- Stan połączenia i baner ---------- */
+/* ---------- Stan połączenia i baner ----------
+   Nazwy stanów to te same słowa co przy świeżości odczytu strony (`FRESHNESS_STATES`: „bieżący odczyt”, „brak połączenia”), z wielką literą na plakietce; bez określenia „na żywo”. */
+function stateLabel(state) {
+  const text = FRESHNESS_STATES[state];
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function wiekStanuS() {
   const t = app.stan ? ms(app.stan.wygenerowano) : null;
   return t === null ? null : Math.max(0, (Date.now() - t) / 1000);
@@ -24,7 +30,7 @@ export function rysujPolaczenie() {
     plakietkaWezel = plakietka("uwaga", "Dane nieaktualne", OPISY.polaczenie.nieaktualne, "polaczenie|plakietka");
     opis = godz ? "dane z " + godz : null;
   } else if (app.tryb === "na-zywo") {
-    plakietkaWezel = plakietka("ok", LABELS.current, OPISY.polaczenie.zywo, "polaczenie|plakietka");
+    plakietkaWezel = plakietka("ok", stateLabel("current"), OPISY.polaczenie.zywo, "polaczenie|plakietka");
     opis = godz ? "dane z " + godz : null;
   } else if (app.tryb === "ladowanie") {
     plakietkaWezel = h("span", { klasa: "plakietka stan-polaczenia-plakietka plakietka-info", opis: OPISY.polaczenie.ladowanie, klucz: "polaczenie|plakietka" }, h("span", { klasa: "ladowanie-kolko" }), "Łączenie…");
@@ -33,7 +39,7 @@ export function rysujPolaczenie() {
     plakietkaWezel = plakietka("krytyczne", "Błąd usługi", OPISY.polaczenie.blad, "polaczenie|plakietka");
     opis = godz ? "ostatnie dane z " + godz : null;
   } else {
-    plakietkaWezel = plakietka("uwaga", "Bez połączenia", OPISY.polaczenie.brak, "polaczenie|plakietka");
+    plakietkaWezel = plakietka("uwaga", stateLabel("offline"), OPISY.polaczenie.brak, "polaczenie|plakietka");
     opis = godz ? (app.zrodloStanu === "usluga" ? "ostatnie dane z " + godz : "stan zapisany o " + godz) : "brak zapisanych danych";
   }
   plakietkaWezel.setAttribute("tabindex", "0");

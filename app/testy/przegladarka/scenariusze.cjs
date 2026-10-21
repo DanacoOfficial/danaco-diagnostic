@@ -146,7 +146,7 @@ async function przejdz(strona, trasa, czekajNaKosz) {
 async function scenariuszOffline(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("offline.html", "#/serwer/danaco-nexus/uslugi"));
-  await strona.waitForFunction(() => /Bez połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Brak połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   const baner = (await strona.locator("#baner").innerText()).replace(/\s+/g, " ");
   wynik("offline: baner z godziną stanu i informacją o wyłączonych naprawach", /Brak połączenia z usługą diagnostyki/.test(baner) && /stan zapisany o \d\d:\d\d/.test(baner) && /Naprawy są wyłączone/.test(baner), baner);
   const aktywne = await strona.locator('button.przycisk:not([aria-disabled="true"]):text-matches("Zakończ|Uruchom ponownie|Zatrzymaj")').count();
@@ -472,7 +472,7 @@ async function scenariuszDymkowIKlawiatury(przegladarka) {
   await strona.locator("#okno-skrotow").waitFor({ state: "visible", timeout: 5000 });
   wynik("klawiatura: znak zapytania otwiera okno skrótów", /Skróty klawiszowe/.test(await strona.locator("#okno-skrotow").innerText()));
   await strona.locator("#okno-skrotow a", { hasText: "Pełna pomoc" }).click();
-  await czekajNaTytul(strona, /Jak czytać/);
+  await czekajNaTytul(strona, /Pomoc/);
   wynik("klawiatura: z okna skrótów do pełnej pomocy", (await strona.evaluate(() => location.hash)) === "#/pomoc");
   await strona.setViewportSize({ width: 820, height: 900 });
   await strona.locator("#przycisk-panelu").click();
@@ -1338,7 +1338,7 @@ async function scenariuszZadan(przegladarka) {
 
   const offline = await otworz(przegladarka);
   await offline.strona.goto(plik("offline.html", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer"));
-  await offline.strona.waitForFunction(() => /Bez połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await offline.strona.waitForFunction(() => /Brak połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   const tekstOffline = (await offline.strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("zadania, bez połączenia: historia i dziennik wymagają połączenia, a przyciski napraw są wyłączone", /Historia i dziennik są dostępne, gdy strona ma połączenie/.test(tekstOffline)
     && (await offline.strona.locator('.panel-akcji button:not([aria-disabled="true"])').count()) === 0, tekstOffline.slice(0, 200));
@@ -2497,7 +2497,7 @@ async function scenariuszKopiiBezMiejscaIBezPolaczenia(przegladarka) {
 
   const offline = await otworz(przegladarka);
   await offline.strona.goto(plik("offline.html", "#/serwer/danaco-nexus/kopie"));
-  await offline.strona.waitForFunction(() => /Bez połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await offline.strona.waitForFunction(() => /Brak połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   const tekst = (await offline.strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("kopie: bez połączenia z usługą lista punktów jest widoczna, a przeglądanie wyłączone", /Restore points/.test(tekst) && /Dziś dostępny jest 1 punkt/.test(tekst) && (await offline.strona.locator("#widok button", { hasText: "Przeglądaj" }).count()) === 0
     && /dostępne, gdy strona ma połączenie z usługą diagnostyki/.test(tekst), tekst.slice(0, 500));

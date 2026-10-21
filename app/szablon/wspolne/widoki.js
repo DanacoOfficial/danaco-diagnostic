@@ -4,7 +4,7 @@ import { OPISY } from "./opisy.js";
 import { kolejnoscSerwerow } from "./serwery.js";
 import { cyklTeraz } from "./komunikacja.js";
 import { blok } from "../komponenty/blok/blok.js";
-import { widokBrak } from "../komponenty/kosz/kosz.js";
+import { notFoundView } from "../komponenty/not-found/not-found.js";
 import { widokZadanie } from "../komponenty/zadania/zadania.js";
 import { widokCelStrony, widokStrony } from "../komponenty/strony/strony.js";
 import { widokPulpit } from "../komponenty/pulpit/pulpit.js";
@@ -36,7 +36,7 @@ function widokLadowania() {
 
 export function zbudujWidok(t) {
   if (!app.stan) return widokLadowania();
-  if (t.serwer && t.widok !== "brak" && !kolejnoscSerwerow().includes(t.serwer)) return widokBrak(t, "Serwera " + t.serwer + " nie ma w danych.");
+  if (t.serwer && t.widok !== "brak" && !kolejnoscSerwerow().includes(t.serwer)) return notFoundView(t, "Serwera " + t.serwer + " nie ma w danych.");
   // Listy starzeją się nawzajem: kosz po zmianach w eksploratorze, a lista katalogu po przywróceniu z kosza. Wejście do drugiego widoku wczytuje ją od nowa.
   if (t.widok === "obszar" && t.obszar === "kosz") app.pliki.klucz = null;
   else Object.assign(app.kosz, { klucz: null, komunikat: null, oproznianie: null });
@@ -69,6 +69,6 @@ export function zbudujWidok(t) {
     case "dodaj-serwer": return widokDodajSerwer();
     case "pliki": return widokPliki(t);
     case "edycja": return widokEdycji(t);
-    default: return widokBrak(t, t.serwer && !kolejnoscSerwerow().includes(t.serwer) ? "Serwera " + t.serwer + " nie ma w danych." : null);
+    default: return notFoundView(t, t.serwer && !kolejnoscSerwerow().includes(t.serwer) ? "Serwera " + t.serwer + " nie ma w danych." : null);
   }
 }
