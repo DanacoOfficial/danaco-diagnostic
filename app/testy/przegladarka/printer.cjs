@@ -169,7 +169,7 @@ async function scenariuszKonfiguracji(przegladarka) {
   await ustaw({ drukarka: "ok" });
   const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "#/drukarka/konfiguracja");
   await strona.locator(".printer-strona").first().waitFor({ timeout: 15000 });
-  wynik("konfiguracja: grupy i strony ustawień", (await strona.locator(".printer-strony-grupa").count()) === 3 && /tylko odczyt/.test(await tekst(strona.locator(".printer-strona", { hasText: "TCP/IP" }))));
+  wynik("konfiguracja: grupy i strony ustawień", (await strona.locator(".printer-strony-grupa").count()) === 4 && /tylko odczyt/.test(await tekst(strona.locator(".printer-strona", { hasText: "TCP/IP" }))));
   wynik("konfiguracja: historia zmian z jednym wpisem", (await strona.locator("#printer-tabela-historii tbody tr").count()) === 1);
   await strona.getByRole("button", { name: /Opcje druku/ }).click();
   await strona.locator("#printer-pole-Copies").waitFor({ timeout: 10000 });
@@ -178,14 +178,14 @@ async function scenariuszKonfiguracji(przegladarka) {
   await strona.fill("#printer-pole-Copies", "0");
   await strona.locator("#printer-pole-Copies").press("Tab");
   await strona.locator('#printer-pole-Copies[aria-invalid="true"]').waitFor({ timeout: 5000 });
-  wynik("konfiguracja: walidacja liczby z zakresem i opisem błędu", /Wpisz liczbę od 1 do 9999/.test(await tekst(widok(strona))) && (await strona.locator("#printer-pole-Copies").getAttribute("aria-describedby")) === "printer-pole-Copies-blad");
+  wynik("konfiguracja: walidacja liczby z zakresem i opisem błędu", /Wpisz liczbę od 1 do 9999/.test(await tekst(widok(strona))) && (await strona.locator("#printer-pole-Copies").getAttribute("aria-describedby")) === "printer-pole-Copies-opis printer-pole-Copies-blad");
   await strona.getByRole("button", { name: "Zastosuj" }).click();
   wynik("konfiguracja: błędne pole blokuje zapis", !(await strona.locator("#okno-akcji").evaluate((o) => o.open)) && await strona.evaluate(() => document.activeElement.id === "printer-pole-Copies"));
   await strona.fill("#printer-pole-Copies", "2");
   await strona.locator("#printer-pole-Copies").press("Tab");
   await strona.getByLabel("Druk dwustronny").uncheck();
   await strona.selectOption("#printer-pole-PaperSize", "iso_a3_297x420mm");
-  await strona.getByText("Zmienione pola: 3.").waitFor({ timeout: 5000 });
+  await strona.locator(".printer-licznik", { hasText: /^3 zmiany$/ }).waitFor({ timeout: 5000 });
   await otworzOkno(strona, strona.getByRole("button", { name: "Zastosuj" }));
   const okno = await tekst(strona.locator("#okno-akcji"));
   wynik("konfiguracja: okno pokazuje „było → będzie” każdego pola", /Format papieru: A4 → A3\./.test(okno) && /Druk dwustronny: włączone → wyłączone\./.test(okno) && /Liczba kopii: 1 → 2\./.test(okno), okno.slice(0, 500));
@@ -193,7 +193,7 @@ async function scenariuszKonfiguracji(przegladarka) {
   wynik("konfiguracja: printer.config.apply ze ścieżką i tylko zmienionymi polami", p.akcja === "printer.config.apply" && p.cel.path === "/hp/device/DefaultPrintOptions/Index" && JSON.stringify(p.cel.changes) === JSON.stringify({ Copies: "2", Duplex: null, PaperSize: "iso_a3_297x420mm" }), JSON.stringify(p));
   await wykonajWOknie(strona);
   await strona.waitForFunction(() => document.querySelectorAll("#printer-tabela-historii tbody tr").length === 2, null, { timeout: 10000 });
-  await strona.getByText("Brak zmian.").waitFor({ timeout: 10000 });
+  await strona.locator(".printer-licznik", { hasText: /^Brak zmian$/ }).waitFor({ timeout: 10000 });
   wynik("konfiguracja: po zapisie strona odczytana od nowa z nowymi wartościami", (await strona.locator("#printer-pole-PaperSize").inputValue()) === "iso_a3_297x420mm" && !(await strona.getByLabel("Druk dwustronny").isChecked()));
   await otworzOkno(strona, strona.locator("#printer-tabela-historii tbody tr").first().getByRole("button", { name: "Cofnij" }));
   wynik("konfiguracja: cofnięcie pokazuje wartości do przywrócenia", /PaperSize: iso_a3_297x420mm → iso_a4_210x297mm\./.test(await tekst(strona.locator("#okno-akcji"))));
@@ -209,6 +209,67 @@ async function scenariuszKonfiguracji(przegladarka) {
     && (await strona.getByRole("button", { name: "Zastosuj" }).count()) === 0);
   wynik("konfiguracja: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
+}
+
+/* Układ strony „Skanowanie do e-mail”: sekcje, pola „edytowalne przez użytkownika” w wierszu pola, pola techniczne za „Zaawansowane”, akcje. */
+async function sprawdzUkladEmail(strona, nazwa, szerokosc) {
+  const etykieta = "układ e-mail " + nazwa + " px: ";
+  const tytuly = await strona.locator(".printer-sekcja-tytul").allInnerTexts();
+  wynik(etykieta + "sekcje Ogólne, Nadawca, Wiadomość, Plik skanu", tytuly.join("|") === "Ogólne|Nadawca|Wiadomość|Plik skanu", tytuly.join("|"));
+  const szczegoly = strona.locator("details.printer-zaawansowane");
+  wynik(etykieta + "pola techniczne w zwiniętym bloku „Zaawansowane (pola techniczne)”", (await szczegoly.count()) === 1 && !(await szczegoly.evaluate((d) => d.open))
+    && /Zaawansowane \(pola techniczne\)/.test(await szczegoly.locator("summary").innerText()));
+  wynik(etykieta + "nazwy techniczne ukryte, dopóki blok jest zwinięty", !(await strona.getByText("SmtpServerSelectAll").isVisible()) && !(await strona.getByText("SmtpServerContractId").isVisible()));
+  const wiersz = strona.locator(".printer-wiersz", { has: strona.locator("#printer-pole-Subject") });
+  wynik(etykieta + "„Możliwość edytowania przez użytkownika” w wierszu pola Temat, nie jako osobny kafelek",
+    (await wiersz.locator(".printer-wiersz-glowa .printer-flaga input#printer-pole-SubjectEditable").count()) === 1);
+  wynik(etykieta + "pięć pól edytowalnych połączonych z polami (brak osobnych wierszy)", (await strona.locator(".printer-flaga").count()) === 5 && (await strona.locator(".printer-sekcja > .printer-sekcja-pola > .printer-wiersz-przelacznik").count()) === 1);
+  const wymiary = await strona.evaluate(() => {
+    const miary = (selektor) => Array.from(document.querySelectorAll(selektor)).filter((el) => el.offsetParent !== null).map((el) => Math.round(el.getBoundingClientRect().height));
+    const kolumna = document.querySelector(".printer-ustawienia");
+    return { kontrolki: miary("input.printer-kontrolka, select.printer-kontrolka"), szerokosc: kolumna ? Math.round(kolumna.getBoundingClientRect().width) : 0, przyciski: miary(".printer-akcje .przycisk") };
+  });
+  wynik(etykieta + "kontrolki tekstowe i listy mają po 40 px", wymiary.kontrolki.length >= 8 && wymiary.kontrolki.every((w) => w === 40), JSON.stringify(wymiary.kontrolki));
+  wynik(etykieta + "przyciski akcji mają po 40 px", wymiary.przyciski.length === 2 && wymiary.przyciski.every((w) => w === 40), JSON.stringify(wymiary.przyciski));
+  wynik(etykieta + "formularz jednokolumnowy do 720 px", wymiary.szerokosc > 0 && wymiary.szerokosc <= 720, String(wymiary.szerokosc));
+  const kolumny = await strona.evaluate(() => new Set(Array.from(document.querySelectorAll(".printer-sekcja > .printer-sekcja-pola > .printer-wiersz")).filter((el) => el.offsetParent !== null).map((el) => Math.round(el.getBoundingClientRect().left))).size);
+  wynik(etykieta + "wszystkie pola w jednej kolumnie", kolumny === 1, String(kolumny));
+  wynik(etykieta + "„Zastosuj” wyłączony, licznik „Brak zmian”", await strona.getByRole("button", { name: "Zastosuj" }).isDisabled() && /^Brak zmian$/.test(await strona.locator(".printer-licznik").innerText()));
+  wynik(etykieta + "wiersz akcji przyklejony do dołu okna", await strona.locator(".printer-akcje").evaluate((el) => getComputedStyle(el).position === "sticky" && getComputedStyle(el).bottom === "0px"));
+  const sciezka = await strona.locator(".printer-sciezka-techniczna").innerText();
+  wynik(etykieta + "tytuł strony i pod nim ścieżka jako mała etykieta techniczna", sciezka === "/hp/device/BasicSend/Index" && (await strona.locator("#printer-edytor-tytul").innerText()) === "Skanowanie do e-mail");
+  wynik(etykieta + "lista stron: " + (szerokosc < 900 ? "rozwijana lista" : "lista po lewej z zaznaczeniem"), szerokosc < 900
+    ? (await strona.locator("#printer-strony-lista").isVisible()) && !(await strona.locator(".printer-strony").isVisible())
+    : (await strona.locator('.printer-strona[aria-current="true"]').innerText()).includes("Skanowanie do e-mail") && !(await strona.locator("#printer-strony-lista").isVisible()));
+  wynik(etykieta + "bez poziomego przewijania", await bezNadmiaru(strona));
+  await strona.locator("#printer-pole-Subject").fill("Nowy temat");
+  await strona.locator("#printer-pole-SubjectEditable").uncheck();
+  await strona.locator(".printer-licznik", { hasText: /^2 zmiany$/ }).waitFor({ timeout: 5000 });
+  wynik(etykieta + "po zmianie licznik „2 zmiany” i aktywny „Zastosuj”", await strona.getByRole("button", { name: "Zastosuj" }).isEnabled());
+  await strona.getByRole("button", { name: "Przywróć wartości" }).click();
+  await strona.locator(".printer-licznik", { hasText: /^Brak zmian$/ }).waitFor({ timeout: 5000 });
+  wynik(etykieta + "„Przywróć wartości” cofa zmiany i wyłącza „Zastosuj”", (await strona.locator("#printer-pole-Subject").inputValue()) === "Skan z drukarki HP" && await strona.getByRole("button", { name: "Zastosuj" }).isDisabled());
+  await szczegoly.locator("summary").click();
+  wynik(etykieta + "„Zaawansowane” rozwija pola techniczne", (await strona.locator("#printer-pole-SmtpServerContractId").isVisible()) && (await strona.getByText("SmtpServerSelectAll").isVisible()));
+  await dostepnosc(strona, "drukarka konfiguracja e-mail " + nazwa + " px");
+  await szczegoly.locator("summary").click();
+}
+
+/* ---------- Konfiguracja: zrzuty strony „Skanowanie do e-mail” (porównanie przed/po przebudowie) ---------- */
+async function scenariuszZrzutowKonfiguracji(przegladarka) {
+  await ustaw({ drukarka: "ok" });
+  const prefiks = process.env.DANACO_ZRZUT_PREFIKS || "konfiguracja-email";
+  for (const [nazwa, szerokosc, wysokosc] of [["1366", 1366, 900], ["800", 800, 900], ["400", 400, 800]]) {
+    const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "#/drukarka/konfiguracja", { szerokosc, wysokosc });
+    if (szerokosc < 900) await strona.selectOption("#printer-strony-lista", "/hp/device/BasicSend/Index");
+    else await strona.getByRole("button", { name: /Skanowanie do e-mail/ }).click();
+    await strona.locator("#printer-pole-FromAddress").waitFor({ timeout: 10000 });
+    await pauza(300);
+    if (process.env.DANACO_ZRZUT_PREFIKS !== "przed") await sprawdzUkladEmail(strona, nazwa, szerokosc);
+    await zrzut(strona, prefiks + "-" + nazwa);
+    wynik("zrzuty konfiguracji " + nazwa + " px: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+    await kontekst.close();
+  }
 }
 
 /* ---------- Hasło administratora ---------- */
@@ -271,7 +332,7 @@ async function scenariuszTelefonu(przegladarka) {
   for (const trasa of ["#/drukarka", "#/drukarka/kopie", "#/drukarka/drukowanie", "#/drukarka/konfiguracja", "#/drukarka/haslo"]) {
     const { kontekst, strona, bledy } = await otworzKarte(przegladarka, trasa, { szerokosc: 400, wysokosc: 800 });
     if (trasa === "#/drukarka/konfiguracja") {
-      await strona.locator(".printer-strona").first().click();
+      await strona.selectOption("#printer-strony-lista", "/hp/device/DefaultPrintOptions/Index");
       await strona.locator("#printer-pole-Copies").waitFor({ timeout: 10000 });
     }
     await pauza(300);
@@ -303,7 +364,7 @@ async function scenariuszTelefonu(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszStanu, scenariuszKopii, scenariuszDruku, scenariuszKonfiguracji, scenariuszHasla, scenariuszBledow, scenariuszTelefonu };
+    const wszystkie = { scenariuszStanu, scenariuszKopii, scenariuszDruku, scenariuszKonfiguracji, scenariuszZrzutowKonfiguracji, scenariuszHasla, scenariuszBledow, scenariuszTelefonu };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));

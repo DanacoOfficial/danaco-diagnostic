@@ -26,6 +26,10 @@ import {
   printerCopies,
   printerFieldDisplay,
   printerFieldErrors,
+  printerFieldHint,
+  printerFieldLabel,
+  printerFormLayout,
+  printerChangesText,
   printerFieldInitial,
   printerFieldOptions,
   printerFieldType,
@@ -576,46 +580,99 @@ function printerPagesNav() {
   const waiting = printerResourceState(resource, "grupy ustawień", () => printerFetch(resource, () => printerClient.configGroups(), true), "printer|grupy");
   if (waiting) return blok({ klucz: "printer-strony", tytul: "Strony" }, waiting);
   const groups = printerCurrentGroups();
-  return blok({ klucz: "printer-strony", tytul: "Strony" }, h("nav", { klasa: "printer-strony", "aria-label": "Strony ustawień drukarki", klucz: "printer|strony" },
+  const current = printerState.config.path;
+  // Od 900 px lista po lewej (nav); poniżej rozwijana lista nad formularzem (select). Oba widoki wybierają tę samą stronę.
+  const picker = groups.length ? h("div", { klasa: "printer-strony-wybor", klucz: "printer|strony|wybor" },
+    h("label", { for: "printer-strony-lista", klasa: "printer-etykieta" }, "Strona ustawień"),
+    h("select", { id: "printer-strony-lista", klasa: "printer-kontrolka", onchange: (e) => { if (e.target.value) printerSelectPage(e.target.value); } },
+      h("option", { value: "", selected: current ? null : true, klucz: "printer|strony|wybor|brak" }, "Wybierz stronę"),
+      groups.map((g) => h("optgroup", { label: g.label, klucz: "printer|strony|wybor|" + g.id },
+        g.pages.map((page) => h("option", { value: page.path, selected: page.path === current ? true : null, klucz: "printer|strony|wybor|" + page.path }, page.label + (page.locked ? " (tylko odczyt)" : ""))))))) : null;
+  return blok({ klucz: "printer-strony", tytul: "Strony" }, picker, h("nav", { klasa: "printer-strony", "aria-label": "Strony ustawień drukarki", klucz: "printer|strony" },
     groups.length ? groups.map((g) => h("section", { klasa: "printer-strony-grupa", klucz: "printer|strony|" + g.id, "aria-labelledby": "printer-strony-" + g.id },
       h("h3", { klasa: "printer-grupa-tytul", id: "printer-strony-" + g.id }, g.label),
       h("ul", null, g.pages.map((page) => h("li", { klucz: "printer|strona|" + page.path },
-        h("button", { type: "button", klasa: "printer-strona", "aria-current": page.path === printerState.config.path ? "true" : null, opis: page.path, onclick: () => printerSelectPage(page.path) },
+        h("button", { type: "button", klasa: "printer-strona", "aria-current": page.path === current ? "true" : null, opis: page.path, onclick: () => printerSelectPage(page.path) },
           h("span", null, page.label), page.locked ? h("span", { klasa: "k-maly" }, "tylko odczyt") : null))))))
       : pustyKomunikat("Usługa nie podała grup ustawień.", "info")));
 }
 
-function printerFieldControl(field, value, disabled, error, key) {
+function printerFieldId(name) {
+  return "printer-pole-" + name.replace(/[^A-Za-z0-9_-]/g, "-");
+}
+
+/* Pole „Możliwość edytowania przez użytkownika” razem z polem, którego dotyczy: mały checkbox w nagłówku tego samego wiersza, po prawej. */
+function printerFlagControl(flag, ctx) {
+  if (!flag) return null;
+  const id = printerFieldId(flag.name);
+  const disabled = ctx.locked || flag.readonly === true || flag.disabled === true;
+  const checked = !!ctx.values[flag.name];
+  return h("span", { klasa: "printer-flaga", klucz: ctx.key + "|flaga" },
+    h("input", { type: "checkbox", id, checked: checked ? true : null, disabled: disabled ? true : null,
+      onchange: (e) => ctx.set(flag.name, e.target.checked ? printerCheckboxValue(flag) : "") }),
+    h("label", { for: id }, printerFieldLabel(flag)));
+}
+
+function printerFieldRow(row, ctx) {
+  const field = row.field;
   const type = printerFieldType(field);
-  const fieldId = "printer-pole-" + field.name.replace(/[^A-Za-z0-9_-]/g, "-");
-  const label = typeof field.label === "string" && field.label.trim() ? field.label.trim() : field.name;
-  const values = printerState.config.values;
-  const set = (v) => { values[field.name] = v; printerRefresh(); };
+  const fieldId = printerFieldId(field.name);
+  const label = printerFieldLabel(field);
+  const error = ctx.errors[field.name];
   const errorId = fieldId + "-blad";
-  const common = { id: fieldId, disabled: disabled ? true : null, "aria-invalid": error ? "true" : null, "aria-describedby": error ? errorId : null };
-  if (type === "radio") {
-    return h("fieldset", { klasa: "pole-wyboru printer-wybor", klucz: key, "aria-describedby": error ? errorId : null },
-      h("legend", null, label),
-      printerFieldOptions(field).map((o, index) => h("label", { klasa: "printer-opcja", klucz: key + "|" + o.value },
-        h("input", { type: "radio", name: fieldId, id: fieldId + "-" + index, value: o.value, checked: o.value === value ? true : null, disabled: disabled ? true : null, onchange: () => set(o.value) }), o.label)),
-      printerFieldMessage(errorId, error));
-  }
+  const hintId = fieldId + "-opis";
+  const hint = printerFieldHint(field);
+  const disabled = ctx.locked || field.readonly === true || field.disabled === true;
+  const key = ctx.formKey + "|" + field.name;
+  const value = ctx.values[field.name];
+  const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || null;
+  const common = { id: fieldId, disabled: disabled ? true : null, "aria-invalid": error ? "true" : null, "aria-describedby": describedBy };
+  const flag = printerFlagControl(row.flag, Object.assign({}, ctx, { key }));
+  const labelClass = ["printer-etykieta", ctx.technical ? "mono" : null];
+  const hintNode = hint ? h("p", { klasa: "printer-opis", id: hintId, klucz: key + "|opis" }, hint) : null;
   if (type === "checkbox") {
-    return h("div", { klasa: "printer-pole-zaznaczenie", klucz: key },
-      h("input", Object.assign({ type: "checkbox", checked: value ? true : null, onchange: (e) => set(e.target.checked ? printerCheckboxValue(field) : "") }, common)),
-      h("label", { for: fieldId }, label), printerFieldMessage(errorId, error));
+    return h("div", { klasa: "printer-wiersz printer-wiersz-przelacznik", klucz: key },
+      h("div", { klasa: "printer-wiersz-glowa" },
+        h("label", { for: fieldId, klasa: labelClass }, label),
+        h("input", Object.assign({ type: "checkbox", klasa: "printer-przelacznik", checked: value ? true : null, onchange: (e) => ctx.set(field.name, e.target.checked ? printerCheckboxValue(field) : "") }, common))),
+      flag ? h("div", { klasa: "printer-wiersz-flaga" }, flag) : null, printerFieldMessage(errorId, error));
+  }
+  if (type === "radio") {
+    return h("fieldset", { klasa: "printer-wiersz printer-wybor", klucz: key, "aria-describedby": describedBy },
+      h("legend", { klasa: "printer-etykieta" }, label),
+      h("div", { klasa: "printer-opcje" }, printerFieldOptions(field).map((o, index) => h("label", { klasa: "printer-opcja", klucz: key + "|" + o.value },
+        h("input", { type: "radio", name: fieldId, id: fieldId + "-" + index, value: o.value, checked: o.value === value ? true : null, disabled: disabled ? true : null, onchange: () => ctx.set(field.name, o.value) }), o.label))),
+      flag ? h("div", { klasa: "printer-wiersz-flaga" }, flag) : null, hintNode, printerFieldMessage(errorId, error));
   }
   let control;
   if (type === "select") {
-    control = h("select", Object.assign({ onchange: (e) => set(e.target.value) }, common),
+    control = h("select", Object.assign({ klasa: "printer-kontrolka", onchange: (e) => ctx.set(field.name, e.target.value) }, common),
       printerFieldOptions(field).map((o) => h("option", { value: o.value, selected: o.value === value ? true : null, klucz: key + "|" + o.value }, o.label)));
   } else if (type === "textarea") {
-    control = h("textarea", Object.assign({ klasa: "printer-tekst", rows: "4", wartosc: value, spellcheck: "false", oninput: (e) => { values[field.name] = e.target.value; } }, common));
+    control = h("textarea", Object.assign({ klasa: "printer-kontrolka printer-tekst", rows: "4", wartosc: value, spellcheck: "false", oninput: (e) => { printerState.config.values[field.name] = e.target.value; } }, common));
   } else {
-    control = h("input", Object.assign({ type: "text", inputmode: type === "number" ? "decimal" : null, wartosc: value, autocomplete: "off", spellcheck: "false",
-      oninput: (e) => { values[field.name] = e.target.value; }, onchange: () => printerRefresh() }, common));
+    control = h("input", Object.assign({ type: "text", klasa: "printer-kontrolka", inputmode: type === "number" ? "decimal" : null, wartosc: value, autocomplete: "off", spellcheck: "false",
+      oninput: (e) => { printerState.config.values[field.name] = e.target.value; }, onchange: () => printerRefresh() }, common));
   }
-  return h("div", { klasa: "pole", klucz: key }, h("label", { for: fieldId }, label), control, printerFieldMessage(errorId, error));
+  return h("div", { klasa: "printer-wiersz", klucz: key },
+    h("div", { klasa: "printer-wiersz-glowa" }, h("label", { for: fieldId, klasa: labelClass }, label), flag),
+    control, hintNode, printerFieldMessage(errorId, error));
+}
+
+function printerFormSections(layout, ctx) {
+  const sections = layout.sections.map((section) => {
+    const headingId = ctx.formKey.replace(/[^A-Za-z0-9_-]/g, "-") + "-sekcja-" + section.id;
+    return h("section", { klasa: "printer-sekcja", klucz: ctx.formKey + "|sekcja|" + section.id, "aria-labelledby": headingId },
+      h("h3", { klasa: "printer-sekcja-tytul", id: headingId }, section.title),
+      h("div", { klasa: "printer-sekcja-pola" }, section.rows.map((row) => printerFieldRow(row, ctx))));
+  });
+  if (layout.technical.length) {
+    const technicalErrors = layout.technical.some((row) => ctx.errors[row.field.name] || (row.flag && ctx.errors[row.flag.name]));
+    sections.push(h("details", { klasa: "printer-zaawansowane", klucz: ctx.formKey + "|zaawansowane", open: technicalErrors ? true : null },
+      h("summary", null, "Zaawansowane (pola techniczne)", h("span", { klasa: "printer-zaawansowane-liczba" }, String(layout.technical.length))),
+      h("div", { klasa: "printer-sekcja-pola" }, layout.technical.map((row) => printerFieldRow(row, Object.assign({}, ctx, { technical: true }))))));
+  }
+  return sections;
 }
 
 function printerConfigApplyContext(path, fields, changes, label) {
@@ -636,9 +693,13 @@ function printerEditorBlock() {
   if (!path) return blok({ klucz: "printer-edytor", tytul: "Ustawienia" }, pustyKomunikat("Wybierz stronę ustawień z listy.", "info"));
   const info = printerPageInfo(path);
   const label = info ? info.label : path;
+  // Nagłówek strony: tytuł, pod nim ścieżka z urządzenia jako mała szara etykieta techniczna.
+  const header = h("header", { klasa: "printer-edytor-naglowek", klucz: "printer|edytor|naglowek" },
+    h("h2", { klasa: "k-h2", id: "printer-edytor-tytul" }, label), h("p", { klasa: "mono printer-sciezka-techniczna" }, path));
   const resource = printerPage(path);
   const waiting = printerResourceState(resource, "ustawienia strony", () => printerFetch(resource, () => printerClient.configPage(path), true), "printer|strona");
-  if (waiting) return blok({ klucz: "printer-edytor", tytul: label }, waiting);
+  const section = (...content) => h("section", { klasa: "blok printer-edytor", klucz: "blok|printer-edytor", "aria-labelledby": "printer-edytor-tytul" }, header, content);
+  if (waiting) return section(waiting);
   const page = resource.data;
   const locked = (info && info.locked) || page.locked === true || page.read_only === true;
   const fields = printerVisibleFields(page);
@@ -653,22 +714,24 @@ function printerEditorBlock() {
     if (Object.keys(errors).length) {
       printerRefresh();
       const first = fields.find((f) => errors[f.name]);
-      const element = first ? document.getElementById("printer-pole-" + first.name.replace(/[^A-Za-z0-9_-]/g, "-")) : null;
+      const element = first ? document.getElementById(printerFieldId(first.name)) : null;
       if (element) element.focus();
       return;
     }
     printerAction(printerConfigApplyContext(path, fields, changes, label));
   };
   const formKey = "printer|formularz-ustawien|" + printerState.config.formNumber;
-  return blok({ klucz: "printer-edytor", tytul: label, podtytul: path },
+  const ctx = { formKey, values, errors: shownErrors, locked, technical: false, set: (name, value) => { printerState.config.values[name] = value; printerRefresh(); } };
+  return section(
     locked ? komunikat("info", "Ta strona jest chroniona: ustawień sieci, adresu, resetu fabrycznego i oprogramowania nie zmienia się z panelu.") : null,
     resource.error ? komunikat("uwaga", "Nie udało się odświeżyć strony: " + resource.error.text) : null,
     fields.length ? h("form", { klasa: "printer-ustawienia", klucz: formKey, novalidate: true, "aria-label": "Ustawienia: " + label, onsubmit: (e) => { e.preventDefault(); apply(); } },
-      h("div", { klasa: "printer-ustawienia-pola", klucz: formKey + "|pola" }, fields.map((field) => printerFieldControl(field, values[field.name], locked || field.readonly === true, shownErrors[field.name], formKey + "|" + field.name))),
-      locked ? null : h("div", { klasa: "printer-rzad", klucz: formKey + "|przyciski" },
-        h("span", { klasa: "k-maly", rola: "status" }, count ? "Zmienione pola: " + count + "." : "Brak zmian."),
-        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", disabled: count ? null : true, opis: "Przywraca wartości odczytane z drukarki.", onclick: printerResetForm }, "Przywróć wartości"),
-        h("button", { type: "submit", klasa: "przycisk okno-przycisk", disabled: count ? null : true, opis: "Otwiera okno potwierdzenia zapisu w drukarce." }, "Zastosuj")))
+      printerFormSections(printerFormLayout(fields), ctx),
+      locked ? null : h("div", { klasa: "printer-akcje", klucz: formKey + "|przyciski" },
+        h("span", { klasa: ["printer-licznik", count ? "printer-licznik-zmiany" : null], rola: "status" }, printerChangesText(count)),
+        h("div", { klasa: "printer-akcje-przyciski" },
+          h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", disabled: count ? null : true, opis: "Przywraca wartości odczytane z drukarki.", onclick: printerResetForm }, "Przywróć wartości"),
+          h("button", { type: "submit", klasa: "przycisk okno-przycisk", disabled: count ? null : true, opis: "Otwiera okno potwierdzenia zapisu w drukarce." }, "Zastosuj"))))
       : pustyKomunikat("Ta strona nie ma pól do edycji.", "info"));
 }
 

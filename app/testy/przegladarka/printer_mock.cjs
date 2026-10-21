@@ -19,6 +19,31 @@ const PAGES = {
       { name: "CSRFToken", type: "hidden", value: "csrf-probny" },
     ],
   },
+  // Strona „Skanowanie do e-mail” w kształcie z urządzenia: pola techniczne bez etykiety (nazwa zamiast etykiety) i osobne pola
+  // „Możliwość edytowania przez użytkownika” stojące w kolejności HTML za polem, którego dotyczą.
+  "/hp/device/BasicSend/Index": {
+    form_action: "/hp/device/BasicSend/Save",
+    fields: [
+      { name: "EnableScanToEmail", type: "checkbox", value: "on", label: "Włącz skanowanie do wiadomości e-mail" },
+      { name: "SmtpServerSelectAll", type: "checkbox", value: "", label: "SmtpServerSelectAll" },
+      { name: "SmtpServerContractId", type: "checkbox", value: "", label: "SmtpServerContractId" },
+      { name: "FromType", type: "select", value: "default", label: "Od", options: [{ value: "default", label: "Domyślny adres w polu Od:" }, { value: "user", label: "Adres zalogowanego użytkownika" }] },
+      { name: "FromTypeEditable", type: "checkbox", value: "on", label: "Możliwość edytowania przez użytkownika" },
+      { name: "FromAddress", type: "text", value: "hpe87660@danaco-group.pl", label: "Domyślny adres w polu Od" },
+      { name: "FromDisplayName", type: "text", value: "HP Color LaserJet Flow E87660", label: "Domyślna nazwa wyświetlana" },
+      { name: "Subject", type: "text", value: "Skan z drukarki HP", label: "Temat" },
+      { name: "SubjectEditable", type: "checkbox", value: "on", label: "Możliwość edytowania przez użytkownika" },
+      { name: "Message", type: "textarea", value: "", label: "Wiadomość" },
+      { name: "MessageEditable", type: "checkbox", value: "on", label: "Możliwość edytowania przez użytkownika" },
+      { name: "FileName", type: "text", value: "Skan", label: "Nazwa pliku" },
+      { name: "FileNameEditable", type: "checkbox", value: "on", label: "Możliwość edytowania przez użytkownika" },
+      { name: "FileType", type: "select", value: "pdf-ocr", label: "Typ pliku", options: [{ value: "pdf", label: "PDF" }, { value: "pdf-ocr", label: "PDF z wyszuk. (OCR)" }, { value: "jpeg", label: "JPEG" }] },
+      { name: "FileTypeEditable", type: "checkbox", value: "on", label: "Możliwość edytowania przez użytkownika" },
+      { name: "ColorMode", type: "select", value: "color", label: "Kolor/czarny", options: [{ value: "color", label: "Kolor" }, { value: "mono", label: "Czarno-biały" }] },
+      { name: "Quality", type: "select", value: "medium", label: "Jakość a rozmiar pliku", options: [{ value: "high", label: "Wysoka (duży plik)" }, { value: "medium", label: "Średnia (domyślna)" }, { value: "low", label: "Niska (mały plik)" }] },
+      { name: "Resolution", type: "select", value: "300", label: "Rozdzielczość", options: [{ value: "200", label: "200 dpi" }, { value: "300", label: "300 dpi" }, { value: "600", label: "600 dpi" }] },
+    ],
+  },
   "/hp/device/Tcpip/Index": {
     form_action: "/hp/device/Tcpip/Save", locked: true,
     fields: [{ name: "IPv4Address", type: "text", value: "192.168.137.102", label: "Adres IPv4" }],
@@ -89,6 +114,7 @@ const PRESETS = [
 
 const GROUPS = [
   { id: "druk", label: "Druk", pages: [{ path: "/hp/device/DefaultPrintOptions/Index", label: "Opcje druku" }] },
+  { id: "skanowanie", label: "Skanowanie i zestawy", pages: [{ path: "/hp/device/BasicSend/Index", label: "Skanowanie do e-mail" }, { path: "/hp/device/Usb/Index", label: "Skanowanie na USB", locked: true }] },
   { id: "energia", label: "Energia", pages: [{ path: "/hp/device/PowerSettings/Index", label: "Uśpienie" }] },
   { id: "siec", label: "Sieć", pages: [{ path: "/hp/device/Tcpip/Index", label: "TCP/IP", locked: true }] },
 ];

@@ -131,3 +131,44 @@ test("grupy stron, historia zmian, lista kontrolna i historia stanu: kształty z
   assert.deepEqual(series, { times: ["2026-10-21T04:00:00Z", "2026-10-21T05:00:00Z"], levels: [null, 40], offline: [true, false] });
   assert.equal(m.printerBackupSource("scheduled"), "Automatyczna");
 });
+
+/* ---------- Układ formularza ustawień ---------- */
+const polePolskie = (name, label, type = "text", extra = {}) => Object.assign({ name, label, type, value: "", options: [] }, extra);
+const flagaEdycji = (name) => polePolskie(name, "Możliwość edytowania przez użytkownika", "checkbox", { value: "on", options: [{ value: "on", label: "x" }] });
+
+test("układ formularza: pole „edytowalne przez użytkownika” łączy się z poprzednim polem, a gdy nazwa wskazuje pole — z nim", () => {
+  const fields = [polePolskie("Subject", "Temat"), flagaEdycji("SubjectEditable"), polePolskie("Message", "Wiadomość", "textarea"), flagaEdycji("X1")];
+  const pairs = m.printerPairFlags(fields);
+  assert.equal(pairs.claimed.get("Subject").name, "SubjectEditable");
+  assert.equal(pairs.claimed.get("Message").name, "X1");
+  assert.equal(pairs.standalone.size, 0);
+  assert.equal(m.printerPairFlags([flagaEdycji("Orphan")]).standalone.has("Orphan"), true);
+  const byName = m.printerPairFlags([polePolskie("A", "Pole A"), polePolskie("B", "Pole B"), flagaEdycji("AEditable")]);
+  assert.equal(byName.claimed.get("A").name, "AEditable");
+});
+
+test("układ formularza: sekcje Nadawca, Wiadomość, Plik skanu, pola techniczne osobno, kolejność zachowana", () => {
+  const fields = [
+    polePolskie("EnableScanToEmail", "Włącz skanowanie do wiadomości e-mail", "checkbox"), polePolskie("SmtpServerSelectAll", "SmtpServerSelectAll", "checkbox"),
+    polePolskie("FromAddress", "Domyślny adres w polu Od"), polePolskie("Subject", "Temat"), flagaEdycji("SubjectEditable"), polePolskie("FileName", "Nazwa pliku"),
+    polePolskie("Resolution", "Rozdzielczość", "select"), polePolskie("ProfileContractId", "Numer umowy"),
+  ];
+  const layout = m.printerFormLayout(fields);
+  assert.deepEqual(layout.sections.map((s) => s.title), ["Ogólne", "Nadawca", "Wiadomość", "Plik skanu"]);
+  assert.deepEqual(layout.technical.map((r) => r.field.name), ["SmtpServerSelectAll", "ProfileContractId"]);
+  const message = layout.sections.find((s) => s.id === "message");
+  assert.equal(message.rows[0].flag.name, "SubjectEditable");
+  assert.equal(message.rows.length, 1);
+});
+
+test("układ formularza: strona bez rozpoznanych sekcji ma jedną sekcję „Ustawienia”", () => {
+  const layout = m.printerFormLayout([polePolskie("Copies", "Liczba kopii", "number"), polePolskie("PaperSize", "Format papieru", "select")]);
+  assert.deepEqual(layout.sections.map((s) => s.title), ["Ustawienia"]);
+});
+
+test("licznik zmian i linia pomocnicza pola", () => {
+  assert.deepEqual([0, 1, 2, 4, 5, 12, 22].map(m.printerChangesText), ["Brak zmian", "1 zmiana", "2 zmiany", "4 zmiany", "5 zmian", "12 zmian", "22 zmiany"]);
+  assert.equal(m.printerFieldHint({ name: "Copies", type: "number", min: 1, max: 9999 }), "Wartość od 1 do 9999.");
+  assert.equal(m.printerFieldHint({ name: "Note", type: "text", maxlength: 40 }), "Najwyżej 40 znaków.");
+  assert.equal(m.printerFieldHint({ name: "X", type: "text" }), null);
+});
