@@ -112,6 +112,8 @@ test("nowe odczyty (kolejka, harmonogram i porównanie kopii): ścieżki z kontr
   const c2 = printerApiClient(missing);
   assert.ok(PRINTER_OPTIONAL_CODES.includes((await c2.queue()).error.code), "404 bez treści");
   assert.ok(PRINTER_OPTIONAL_CODES.includes((await c2.backupSchedule()).error.code), "501 not_implemented");
+  const unknownRoute = printerApiClient(fakeTransport({ "/api/printer/queue": { network: true, timeout: false, status: 404, data: { ok: false, kod: "nie-ma", komunikat: "Nie ma takiej strony." } } }));
+  assert.ok(PRINTER_OPTIONAL_CODES.includes((await unknownRoute.queue()).error.code), "nieznana trasa usługi odpowiada kodem `nie-ma`");
   assert.equal(PRINTER_OPTIONAL_CODES.includes("printer_unavailable"), false, "brak łączności z drukarką nie jest brakiem funkcji");
 });
 

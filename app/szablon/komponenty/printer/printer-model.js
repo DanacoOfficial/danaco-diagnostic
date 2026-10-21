@@ -509,11 +509,11 @@ export function printerAlertRows(status) {
   return alerts.concat(reasons).sort((a, b) => (PRINTER_TONE_ORDER[a.tone] ?? 3) - (PRINTER_TONE_ORDER[b.tone] ?? 3));
 }
 
-/* Materiały: grupy posortowane tak, żeby te z problemem były pierwsze (potem kolejność z drukarki). */
+/* Materiały: grupy posortowane tak, żeby te z problemem (krytyczne, potem uwaga) były pierwsze, potem kolejność z drukarki; nieznany poziom nie jest problemem. */
 export function printerMarkerGroupsByUrgency(markers) {
-  return printerMarkerGroups(markers).map((g, index) => ({
-    group: g, index, worst: Math.min(...g.markers.map((m) => PRINTER_TONE_ORDER[printerMarkerLevel(m).tone === "neutralne" ? "neutralna" : printerMarkerLevel(m).tone] ?? 3)),
-  })).sort((a, b) => a.worst - b.worst || a.index - b.index).map((e) => e.group);
+  const rank = (tone) => (tone === "krytyczne" ? 0 : (tone === "uwaga" ? 1 : 2));
+  return printerMarkerGroups(markers).map((g, index) => ({ group: g, index, worst: Math.min(...g.markers.map((m) => rank(printerMarkerLevel(m).tone))) }))
+    .sort((a, b) => a.worst - b.worst || a.index - b.index).map((e) => e.group);
 }
 
 /* ---------- Kolejka zleceń IPP i historia wydruków (C1.2, C1.3) ---------- */

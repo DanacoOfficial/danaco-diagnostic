@@ -87,14 +87,13 @@ function printerPagesSection() {
 
 /* Pola zawężone szukaniem: dopasowane pola z ich przełącznikami „edycja przez użytkownika”. */
 function printerVisibleSpecs(fields, query) {
-  const result = printerFilterFields(fields, query);
-  if (!result.filtered) return { ids: null, filtered: false, matched: result.matched };
   const { claimed } = printerPairFlags(fields);
+  const result = printerFilterFields(fields.filter((f) => !printerIsFlagField(f)), query);
+  if (!result.filtered) return { ids: null, filtered: false, matched: result.matched };
   const ids = new Set(result.fields.map((f) => f.name));
   for (const field of result.fields) {
     const flag = claimed.get(field.name);
     if (flag) ids.add(flag.name);
-    if (printerIsFlagField(field)) for (const [main, companion] of claimed) if (companion.name === field.name) ids.add(main);
   }
   return { ids, filtered: true, matched: result.matched };
 }

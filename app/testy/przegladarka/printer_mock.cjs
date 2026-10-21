@@ -1,7 +1,8 @@
 // Mock API karty „Drukarka” w serwerze próbnym (stub-api.cjs): trasy GET/POST `/api/printer/…` w kształcie kontraktu, wysłanie pliku do katalogu
 // druku i akcje `printer.*` (przygotuj → token „printer-…” → wykonaj). Tylko testy i tryb deweloperski: plik nie trafia do strony ani do usługi.
 // Warianty w scenariusz.drukarka: "niedostepna" (503 printer_unavailable), "logowanie" (502 printer_auth na kopiach i konfiguracji),
-// "brak" (501 not_implemented poza stanem), "offline" (stan z online: false), "pusto" (brak kopii, historii i alarmów).
+// "brak" (501 not_implemented poza stanem), "offline" (stan z online: false), "pusto" (brak kopii, historii i alarmów),
+// "bez-nowych" (usługa bez kolejki zleceń, harmonogramu i porównania kopii: 404 na tych odczytach).
 const UPLOAD_DIR = "/danaco-server/danaco-projects/danaco-diagnostic/environments/production/data/printer/uploads";
 const START = Date.UTC(2026, 9, 21, 6, 0, 0);
 const iso = (minutesAgo) => new Date(START - minutesAgo * 60000).toISOString().replace(/\.\d+Z$/, "Z");
@@ -59,11 +60,17 @@ function newState() {
     tokens: new Map(), number: 0, nextJob: 101, jobs: new Map(),
     values: Object.fromEntries(Object.entries(PAGES).map(([path, page]) => [path, Object.fromEntries(page.fields.map((f) => [f.name, f.value]))])),
     backups: [
-      { id: "20261021-052544", name: "config-backup-20261021.backup.zip", created_at: "2026-10-21T05:25:44Z", size: 277760, sha256: "9f2c4b7a1d0e8f3a6b5c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a", source: "manual" },
-      { id: "20261014-030000", name: "config-backup-20261014.backup.zip", created_at: "2026-10-14T03:00:00Z", size: 276120, sha256: "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809", source: "scheduled" },
+      { id: "20261021-052544", name: "config-backup-20261021.backup.zip", created_at: "2026-10-21T05:25:44Z", size: 277760, sha256: "9f2c4b7a1d0e8f3a6b5c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a", source: "manual", matches_current: true },
+      { id: "20261014-030000", name: "config-backup-20261014.backup.zip", created_at: "2026-10-14T03:00:00Z", size: 276120, sha256: "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809", source: "scheduled", matches_current: false },
     ],
     history: [{ id: "h-1", at: "2026-10-21T05:40:00Z", actor: "danaco-official", path: "/hp/device/PowerSettings/Index", before: { SleepAfter: "1" }, after: { SleepAfter: "15" } }],
-    password: { set: true, changed_at: "2026-10-21T05:30:00Z" },
+    password: { set: true, changed_at: "2026-10-21T05:30:00Z", last_login_at: "2026-10-21T05:59:00Z", failed_logins: 0 },
+    queue: [
+      { id: 103, name: "umowa.pdf", user: "jan", state: "processing", pages_done: 3, pages_total: 8, copies: 1, created_at: iso(3) },
+      { id: 104, name: "raport.pdf", user: "ewa", state: "pending", pages_done: 0, pages_total: 12, copies: 2, created_at: iso(2) },
+      { id: 102, name: "faktura.pdf", user: "jan", state: "completed", pages_done: 2, pages_total: 2, copies: 1, created_at: iso(70), finished_at: iso(69) },
+      { id: 100, name: "plan.tiff", user: "ewa", state: "aborted", pages_done: 0, pages_total: 1, copies: 1, created_at: iso(300), finished_at: iso(299) },
+    ],
   };
 }
 
@@ -93,7 +100,8 @@ function status(variant) {
       { id: "tray-5", name: "Podajnik 5", media: "iso_a4_210x297mm", type: "stationery", level_percent: 90 },
     ],
     alerts: empty ? [] : [{ id: "markers-low-cyan", severity: "warning", message: "Toner cyjan poniżej 15% (12%).", since: iso(180) }],
-    counters: { pages_total: 48213 },
+    counters: empty ? { pages_total: 48213 } : { pages_total: 48213, pages_color: 31870, pages_mono: 16343, scans_total: 5120 },
+    printer: { name: "HPE87660", model: "HP Color LaserJet Flow E87660", firmware: "2509089_000321", uptime_s: 12 * 86400 + 4 * 3600 },
   };
 }
 
@@ -140,7 +148,23 @@ function contractError(variant, address) {
   return null;
 }
 
+const NEW_READS = ["/api/printer/queue", "/api/printer/backups/schedule", "/api/printer/backups/compare"];
+
+function queueJobs(variant) {
+  return variant === "pusto" ? [] : state.queue;
+}
+
 function read(address, params, variant) {
+  if (variant === "bez-nowych" && NEW_READS.includes(address)) return undefined;
+  if (address === "/api/printer/queue") return { ok: true, jobs: queueJobs(variant) };
+  if (address === "/api/printer/backups/schedule") return { ok: true, schedule: { enabled: true, interval: "tydzień", next_at: "2026-10-28T03:00:00Z", last_at: "2026-10-14T03:00:00Z" } };
+  if (address === "/api/printer/backups/compare") {
+    const a = state.backups.find((b) => b.id === params.get("a"));
+    const b = state.backups.find((x) => x.id === params.get("b"));
+    if (!a || !b) return undefined;
+    return { ok: true, compare: { a: { id: a.id, name: a.name, created_at: a.created_at }, b: { id: b.id, name: b.name, created_at: b.created_at },
+      changes: [{ page: "/hp/device/PowerSettings/Index", field: "SleepAfter", a: "15", b: "1" }, { page: "/hp/device/DefaultPrintOptions/Index", field: "Copies", a: "1", b: null }] } };
+  }
   if (address === "/api/printer/status") return status(variant);
   if (address === "/api/printer/status/history") return variant === "pusto" ? [] : historySamples();
   if (address === "/api/printer/backups") return variant === "pusto" ? [] : state.backups;
@@ -151,6 +175,8 @@ function read(address, params, variant) {
   if (address === "/api/printer/config/history") return variant === "pusto" ? [] : state.history;
   if (address === "/api/printer/password/status") return { ok: true, password: state.password };
   const job = address === "/api/printer/jobs" ? /^(\d+)$/.exec(params.get("id") || "") : null;
+  const queued = job ? state.queue.find((q) => q.id === Number(job[1]) && !state.jobs.has(q.id)) : null;
+  if (queued) return { ok: true, job: { job_id: queued.id, state: queued.state, state_reasons: ["none"], impressions_completed: queued.pages_done } };
   if (job && state.jobs.has(Number(job[1]))) {
     const entry = state.jobs.get(Number(job[1]));
     entry.checks += 1;
@@ -182,6 +208,7 @@ function execute(entry) {
     case "printer.print": {
       const id = state.nextJob++;
       state.jobs.set(id, { id, copies: cel.copies, checks: 0 });
+      state.queue.unshift({ id, name: String(cel.file_id).split("/").pop(), user: "danaco-official", state: "pending", pages_done: 0, pages_total: 2 * cel.copies, copies: cel.copies, created_at: iso(0) });
       return { ok: true, komunikat: "Zlecenie przyjęte przez drukarkę.", szczegoly: { job_id: id, state: "pending" } };
     }
     case "printer.config.apply": {
@@ -199,8 +226,13 @@ function execute(entry) {
       state.history.unshift({ id: "h-" + (state.history.length + 1), at: "2026-10-21T06:10:00Z", actor: "danaco-official", path: original.path, before: original.after, after: original.before, kind: "revert" });
       return { ok: true, komunikat: "Zmiana cofnięta.", szczegoly: {} };
     }
+    case "printer.job.cancel": {
+      const ids = Array.isArray(cel.job_ids) ? cel.job_ids : [];
+      for (const job of state.queue) if (ids.includes(job.id) && (job.state === "processing" || job.state === "pending")) Object.assign(job, { state: "canceled", finished_at: iso(0) });
+      return { ok: true, komunikat: "Anulowano zlecenia: " + ids.length + ".", szczegoly: { canceled: ids } };
+    }
     case "printer.password.change":
-      state.password = { set: true, changed_at: "2026-10-21T06:15:00Z" };
+      state.password = Object.assign({}, state.password, { set: true, changed_at: "2026-10-21T06:15:00Z" });
       return { ok: true, komunikat: "Hasło administratora zmienione i zapisane w sekretach serwera.", changed_at: state.password.changed_at, szczegoly: {} };
     default:
       return null;

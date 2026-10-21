@@ -9,6 +9,7 @@ import { factList } from "../fact-list/fact-list.js";
 import { filterList } from "../filter-list/filter-list.js";
 import { section } from "../section/section.js";
 import { printerBackupCreateContext, printerBackupDeleteContext, printerBackupRestoreContext, printerConfirm } from "./printer-actions.js";
+import { PRINTER_OPTIONAL_CODES } from "./printer-api.js";
 import { printerClient, printerData, printerEnsure, printerFreshness, printerHandleError, printerRedraw, printerReload } from "./printer-data.js";
 import {
   printerBackupCompare,
@@ -36,7 +37,7 @@ function printerCompareResource(idA, idB) {
       const result = await printerClient.backupCompare(idA, idB);
       if (result.ok) return result.data;
       printerHandleError(result.error);
-      if (result.error.code === "not_found" || result.error.code === "not_implemented") return { unavailable: true };
+      if (PRINTER_OPTIONAL_CODES.includes(result.error.code)) return { unavailable: true };
       throw Object.assign(new Error(result.error.text), { code: result.error.code });
     }, { onChange: printerRedraw });
     printerCompares.set(key, resource);

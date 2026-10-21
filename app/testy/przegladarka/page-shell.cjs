@@ -149,12 +149,12 @@ async function scenariuszKartIAkcji(przegladarka) {
   await naStronie(strona, "#/drukarka/kopie");
   wynik("karty: wybór karty trafia do adresu i oznacza kartę bieżącą", (await strona.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "kopie");
   await strona.keyboard.press("]");
-  await naStronie(strona, "#/drukarka/drukowanie");
+  await naStronie(strona, "#/drukarka/haslo");
   await strona.keyboard.press("[");
   await naStronie(strona, "#/drukarka/kopie");
-  wynik("karty: skróty ] i [ przełączają karty", true);
+  wynik("karty: skróty ] i [ przełączają karty (kolejność kart: Przegląd, Drukowanie, Skanowanie, Konfiguracja, Kopie, Bezpieczeństwo)", true);
   await strona.goBack();
-  await naStronie(strona, "#/drukarka/drukowanie");
+  await naStronie(strona, "#/drukarka/haslo");
   wynik("karty: „wstecz” przeglądarki wraca do poprzedniej karty", true);
   await przejdz(strona, "#/drukarka/konfiguracja");
   const przed = await strona.locator(".printer-strona").count();

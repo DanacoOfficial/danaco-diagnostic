@@ -229,8 +229,8 @@ test("alarmy i grupy materiałów: najpoważniejsze pierwsze, grupy z problemem 
   const rows = m.printerAlertRows({ alerts: [{ id: "a", severity: "warning", message: "Toner cyjan poniżej 15%." }], state_reasons: ["none", "media-jam-error", "toner-low-warning"] });
   assert.deepEqual(rows.map((r) => [r.tone, r.text]), [["krytyczne", "media-jam-error"], ["uwaga", "Toner cyjan poniżej 15%."], ["uwaga", "toner-low-warning"]]);
   assert.deepEqual(m.printerAlertRows({}), []);
-  const groups = m.printerMarkerGroupsByUrgency([{ name: "Bęben", kind: "drum", level: 80 }, { name: "Toner", kind: "toner", level: 10 }, { name: "Pas", kind: "belt", level: 60 }]);
-  assert.deepEqual(groups.map((g) => g.kind), ["toner", "drum", "belt"]);
+  const groups = m.printerMarkerGroupsByUrgency([{ name: "Bęben", kind: "drum", level: 80 }, { name: "Rolki", kind: "rollers", level: -2 }, { name: "Toner", kind: "toner", level: 10 }, { name: "Pas", kind: "belt", level: 0 }]);
+  assert.deepEqual(groups.map((g) => g.kind), ["belt", "toner", "drum", "rollers"], "pusty przed niskim, poziom nieznany nie jest problemem");
 });
 
 test("kolejka zleceń: normalizacja, grupy, postęp i zlecenia do anulowania", () => {

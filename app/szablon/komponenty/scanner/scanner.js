@@ -489,7 +489,7 @@ function scannerStorageSection() {
     { id: "wolne", label: "Wolne na dysku", value: storage.diskFree === null ? null : bajty(storage.diskFree) },
     { id: "katalog", label: "Katalog", value: storage.dir, mono: true, copy: storage.dir ? true : false },
   ];
-  if (trash.known) items.push({ id: "kosz", label: "Kosz serwera", value: trash.available ? "Dostępny" : "Niedostępny", state: { level: trash.available ? "ok" : "uwaga", text: trash.available ? "Dostępny" : "Niedostępny", hint: trash.reason || "Skany usunięte z listy trafiają do kosza serwera." },
+  if (trash.known) items.push({ id: "kosz", label: "Kosz serwera", value: plakietka(trash.available ? "ok" : "uwaga", trash.available ? "Dostępny" : "Niedostępny", trash.reason || "Skany usunięte z listy trafiają do kosza serwera."),
     hint: trash.available ? "Usunięte skany można przywrócić z kosza serwera." : trash.reason });
   return section({ key: "skaner-magazyn", title: "Magazyn skanów", subtitle: "Limit miejsca (scan_quota_bytes) i retencja (scan_retention_days) z ustawień usługi.", collapsible: true, collapsed: false },
     storage.percent === null ? null : h("div", { klasa: "skaner-miernik", klucz: "skaner|miernik" },

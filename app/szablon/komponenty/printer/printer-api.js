@@ -14,8 +14,8 @@ const PRINTER_ERRORS = {
   not_implemented: "Ta funkcja nie jest jeszcze dostępna w usłudze diagnostyki.",
 };
 
-/* Odczyty, których usługa może jeszcze nie mieć (kolejka zleceń, harmonogram i porównanie kopii): 404 i 501 to „funkcja niedostępna”, a nie błąd karty. */
-export const PRINTER_OPTIONAL_CODES = ["not_found", "not_implemented"];
+/* Odczyty, których usługa może jeszcze nie mieć (kolejka zleceń, harmonogram i porównanie kopii): 404 (także `nie-ma` z nieznanej trasy usługi) i 501 to „funkcja niedostępna”, a nie błąd karty. */
+export const PRINTER_OPTIONAL_CODES = ["not_found", "not_implemented", "nie-ma"];
 
 export function printerError(response) {
   if (!response || !response.network) {
