@@ -53,7 +53,7 @@ function polecenia() {
 
 /* Opisy stron w palecie (nazwy z rejestru tras uzupełnione słowami, pod którymi właściciel ich szuka). */
 const PAGE_KEYWORDS = {
-  dashboard: "Stan serwerów", releases: "Przedsionek i produkcja, wydanie z panelu, cofnięcie", costs: "Zużycie kont modelu, limity pracy agentów, alarmy",
+  dashboard: "Stan serwerów", releases: "Staging i produkcja, wydanie z panelu, cofnięcie", costs: "Zużycie kont modelu, limity pracy agentów, alarmy",
   "model-accounts": "Tokeny kont, organizacje, reguły przełączania", access: "Terminal i asystent panelu, konsole, konta techniczne automatów, klucze SSH",
   help: "Jak czytać tę stronę", profile: "Hasło, e-mail i logowanie", sites: "Strony i witryny, cele stron, odwiedziny", "add-server": "Nowy serwer w panelu", orders: "Centrum zleceń, agenci w tle i zespoły",
   printer: "Drukarka biurowa", mail: "Domeny, konta i skrzynki pocztowe", visits: "Odwiedziny, goście, statystyki",

@@ -269,7 +269,7 @@ function blokHistoriiWydan(dane) {
 export function widokWydania() {
   const naglowek = {
     tytul: "Wydania", kicker: "Program", h1: "Wydania",
-    lead: "Przedsionek i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem.",
+    lead: "Staging i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem.",
     // Odświeżanie i świeżość szkieletu strony: odczyt na żądanie przyciskiem ⟳ (stan wydań), bez własnego przycisku w pasmie.
     refresh: () => pobierzStanWydan(true), freshness: { at: stanWydan.pobrano || null, source: "manual", connected: polaczonyWydania() },
   };

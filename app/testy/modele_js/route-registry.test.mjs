@@ -213,7 +213,7 @@ test("opisy pozycji menu mają najwyżej 50 znaków i kończą się kropką; met
     assert.ok(typeof opis === "string" && opis.length > 0, "brak opisu: " + nazwa);
     assert.ok([...opis].length <= 50, "opis dłuższy niż 50 znaków (" + [...opis].length + "): " + nazwa + " — " + opis);
     assert.ok(opis.endsWith("."), "opis bez kropki: " + nazwa);
-    assert.ok(!/na żywo|silnik|strażnik/i.test(opis), "zakazane określenie: " + nazwa);
+    assert.ok(!/na żywo|silnik|strażnik|przedsion/i.test(opis), "zakazane określenie: " + nazwa);
   }
 });
 

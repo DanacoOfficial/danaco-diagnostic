@@ -2,7 +2,7 @@
 // Gdy strona powstaje, dostaje trasę z `menu` o tym samym temacie, grupie i kolejności, a wpis stąd znika (lista w specyfikacji nawigacji, rozdz. 2a).
 export const PLANNED_PAGES = [
   { label: "Tunel SSH", topic: "serwery", group: "connectivity", order: 2, description: "Stan tunelu SSH i ponowne połączenie." },
-  { label: "Przeglądarka", topic: "serwery", group: "connectivity", order: 4, shortcut: "v", description: "Wbudowana przeglądarka: produkcja i przedsionek." },
+  { label: "Przeglądarka", topic: "serwery", group: "connectivity", order: 4, shortcut: "v", description: "Podgląd produkcji i stagingu." },
   { label: "Historia logowań", topic: "serwery", group: "security", order: 5, description: "Kto i skąd logował się na serwer." },
   { label: "Historia czynności", topic: "maintenance", group: null, order: 3, shortcut: "c", description: "Wszystkie czynności i naprawy z wynikiem." },
   { label: "Przywracanie", topic: "maintenance", group: null, order: 6, description: "Przywracanie plików i usług z kopii." },

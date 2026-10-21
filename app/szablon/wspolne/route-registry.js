@@ -194,7 +194,7 @@ for (const definition of DEFINITIONS) {
 
 /* Wprowadzenie widoku ładowanego z pakietu na żądanie: nagłówek strony do czasu, aż pakiet się załaduje (potem nagłówek rysuje sam widok). */
 const INTRODUCTIONS = {
-  releases: { h1: "Wydania", lead: "Przedsionek i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem." },
+  releases: { h1: "Wydania", lead: "Staging i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem." },
   orders: { h1: "Centrum zleceń", lead: "Agenci w tle i zespoły: stan, koszt, wiadomości i sprawy do rozstrzygnięcia." },
   costs: { h1: "Koszty i limity", lead: "Zużycie kont modelu i sesji, limity pracy agentów i alarmy 80 % / 100 %." },
   "model-accounts": { h1: "Konta modelu", lead: "Stan, organizacje i tokeny kont modelu oraz reguły ich przełączania." },
