@@ -168,7 +168,7 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 | `#/zlecenia`, `#/zlecenia?karta=agenci\|decyzje\|nowe` | Centrum zleceń (zakładka Agenci); bieżąca karta jest w adresie po „?” |
 | `#/koszty`, `#/koszty/konta\|zuzycie\|limity`, `#/konta-modelu` | Koszty i limity oraz Konta modelu (zakładka Agenci; Konta modelu pod Kosztami) |
 | `#/dostepy` | Dostępy: terminal, asystent i konta automatów (zakładka Konfiguracja) |
-| `#/drukarka`, `#/drukarka/kopie\|drukowanie\|konfiguracja\|haslo`, `#/drukarka/konfiguracja?strona=<strona ustawień>` | Drukarka (zakładka Biuro); karta w ścieżce, wybrana strona ustawień po „?strona=” |
+| `#/drukarka`, `#/drukarka/kopie\|drukowanie\|konfiguracja\|haslo`, `#/drukarka?karta=skanowanie`, `#/drukarka/konfiguracja?strona=<strona ustawień>&q=<szukanie>`, `#/drukarka/kopie?panel=<kopia>` | Drukarka (zakładka Biuro), sześć kart: Przegląd (`stan`), Drukowanie, Skanowanie (osadzone z pakietu `scanner`), Konfiguracja, Kopie, Bezpieczeństwo (`haslo`); karta w ścieżce (Skanowanie po „?karta=”), stan widoku po „?”; akcje `printer.*` przez okno potwierdzenia, opis w `app/szablon/komponenty/printer/README.md` |
 | `#/danaco-config`, `#/danaco-config/<karta>`, `#/danaco-config/miejsce/<id>[/edycja]` | Danaco Config: osiem kart (uruchomienia, alarmy, raport, wersje, konfiguracja, zasoby, historia, hooki), strona i edycja miejsca (zakładka Konfiguracja) |
 | `#/profil`, `#/dodaj-serwer` | Profil i Dodaj serwer (zakładka Ustawienia) |
 

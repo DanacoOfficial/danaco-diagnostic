@@ -1,7 +1,7 @@
 import { app } from "../../wspolne/stale.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
-import { bindResource, createResource, resourceFreshness } from "../../wspolne/resource-model.js";
+import { bindResource, createResource } from "../../wspolne/resource-model.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
 import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
 import { PRINTER_OPTIONAL_CODES, printerApiClient } from "./printer-api.js";
@@ -110,5 +110,5 @@ export function printerReload(resource) {
 }
 
 export function printerFreshness(resource) {
-  return Object.assign(resourceFreshness(resource), { connected: printerConnected() });
+  return { at: resource.fetchedAt, source: resource.source, connected: printerConnected() && resource.state !== "offline" };
 }

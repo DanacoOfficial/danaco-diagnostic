@@ -1,7 +1,7 @@
 import { app } from "../../wspolne/stale.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
-import { bindResource, createResource, resourceFreshness } from "../../wspolne/resource-model.js";
+import { bindResource, createResource } from "../../wspolne/resource-model.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
 import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
 import { scannerApiClient } from "./scanner-api.js";
@@ -94,5 +94,5 @@ export function scannerReloadResource(resource) {
 }
 
 export function scannerFreshness(resource) {
-  return Object.assign(resourceFreshness(resource), { connected: scannerConnected() });
+  return { at: resource.fetchedAt, source: resource.source, connected: scannerConnected() && resource.state !== "offline" };
 }
