@@ -3929,8 +3929,8 @@ async function scenariuszOdwiedzin(przegladarka) {
   await strona.goto(plik("zywa.html", "#/"));
   await naZywo(strona);
   await strona.locator("#przycisk-panelu").click();
-  wynik("odwiedziny: pozycja „Odwiedziny” w panelu stron", (await strona.locator('#panel-nawigacji a[href="#/odwiedziny"]').count()) === 1);
-  await strona.locator('#panel-nawigacji a[href="#/odwiedziny"]').click();
+  wynik("odwiedziny: pozycja „Odwiedziny” w panelu stron", (await strona.locator('#panel-nawigacji a.panel-nawigacji-link[href="#/odwiedziny"]').count()) === 1);
+  await strona.locator('#panel-nawigacji a.panel-nawigacji-link[href="#/odwiedziny"]').click();
   await czekajNaTytul(strona, /^Analityka$/);
   await strona.locator(".statystyki-statystyka").first().waitFor({ timeout: 8000 });
   await strona.locator("#tabela-odw-teraz").waitFor({ timeout: 8000 });
