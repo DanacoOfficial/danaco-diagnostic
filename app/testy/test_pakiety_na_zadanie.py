@@ -16,8 +16,19 @@ class PakietyNaZadanie(unittest.TestCase):
         cls.pakiety = {n: skladanie_interfejsu.zloz_pakiet(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
         cls.arkusze = {n: skladanie_interfejsu.arkusz_pakietu(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
 
-    def test_sa_dokladnie_piec_pakietow_w_jednym_rejestrze(self) -> None:
-        self.assertEqual(sorted(self.pakiety), ["config", "hooki", "narzedzia", "obszary", "printer"])
+    def test_sa_dokladnie_znane_pakiety_w_jednym_rejestrze(self) -> None:
+        self.assertEqual(sorted(self.pakiety), ["config", "hooki", "narzedzia", "obszary", "platformy", "printer"])
+
+    def test_platformy_i_uslugi_firmy_sa_w_pakiecie_a_trasy_w_stronie(self) -> None:
+        for fragment in ("function widokPlatform(", "function widokPlatformy(", "function widokUslugFirmy(", "function widokSzczegolowPlatformy(", "function filtrujPlatformy("):
+            with self.subTest(fragment=fragment):
+                self.assertNotIn(fragment, self.strona)
+                self.assertIn(fragment, self.pakiety["platformy"])
+        for fragment in ('lazyPackage: "platformy", loader: "widokPlatform"', 'loader: "widokPlatformy"', 'loader: "widokUslugFirmy"'):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, self.strona)
+        self.assertNotIn(".platformy-filtry", self.strona)
+        self.assertIn(".platformy-filtry", self.arkusze["platformy"])
 
     def test_karta_drukarki_jest_w_pakiecie_a_trasa_i_temat_w_stronie(self) -> None:
         for fragment in ("function printerView(", "function printerApiClient(", "function printerMarkerLevel(", "backupRestore: (id) =>"):

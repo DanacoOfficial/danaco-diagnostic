@@ -74,7 +74,9 @@ export function idAlarmu(a) {
 
 /* Parametry adresu widoku (część po „?”): tylko znane nazwy i tylko poprawne wartości. Inne widoki i paczki linkują przez nie do
    konkretnego elementu (np. ?plik= w eksploratorze, ?katalog= w terminalu); widok czyta je z `t.parametry`. */
-const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji", konsola: "konsola", q: "tekst", panel: "panel", strona: "strona" };
+const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji", konsola: "konsola", q: "tekst", panel: "panel", strona: "strona",
+  // Filtry i sortowanie list (Platformy, Usługi firmy): identyfikatory z zamkniętej listy, jak karta.
+  stan: "karta", serwer: "karta", rodzaj: "karta", sortuj: "karta" };
 
 /* ?wstaw= w terminalu: wyłącznie polecenie przejęcia sesji z identyfikatorem albo stałe polecenie odnowienia logowania gh (bez innych znaków
    powłoki). Terminal wstawia je do wiersza poleceń bez Enter, więc odnośnik nie może sam niczego uruchomić. */

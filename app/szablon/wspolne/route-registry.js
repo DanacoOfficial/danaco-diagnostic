@@ -66,6 +66,7 @@ const LAZY_AREAS = ["danaco-too", "centrum-napraw", "polaczenia", "uwierzytelnie
 const DETAIL_VIEWS = { procesy: "proces", uslugi: "usluga", zadania: "zadanie", kontenery: "kontener", maszyny: "maszyna", sesje: "sesja", alarmy: "alarm" };
 
 const PLACE_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const PLATFORM_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ADDRESS_CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const MAX_REGISTRY_PATH_LENGTH = 4096;
 
@@ -134,6 +135,14 @@ DEFINITIONS.push(
     key: (p, tab) => "odwiedziny|" + (tab || "przeglad"), example: {} },
   { id: "visit", pattern: "/odwiedziny/wizyty/:id", title: "Wizyta", parent: "visits", parentTab: "wizyty", topic: "witryny", view: "odwiedziny-wizyta", leaf: "h1", key: (p) => "odwiedziny-wizyta|" + p.id,
     example: { id: "danaco-server:1" } },
+  { id: "platforms", pattern: "/platformy", title: "Platformy", parent: "dashboard", topic: "witryny", view: "platformy", lazyPackage: "platformy", loader: "widokPlatform", shortcut: "v",
+    menu: { description: "Stan platform firmy jako całości.", order: 5 }, key: () => "platformy", example: {} },
+  { id: "platform", pattern: "/platformy/:id", title: (p) => p.id, parent: "platforms", topic: "witryny", view: "platforma", lazyPackage: "platformy", loader: "widokPlatformy", queryTabs: true, shellTabs: false,
+    defaultTab: "przeglad", tabField: "karta", tabs: [{ id: "przeglad", label: "Przegląd", segment: "przeglad" }, { id: "dostepnosc", label: "Dostępność", segment: "dostepnosc" },
+      { id: "skladniki", label: "Usługi i kontenery", segment: "skladniki" }, { id: "bazy", label: "Bazy danych", segment: "bazy" }, { id: "wydania", label: "Wydania", segment: "wydania" }, { id: "alarmy", label: "Alarmy", segment: "alarmy" }],
+    leaf: "h1", check: { id: (v) => PLATFORM_ID_PATTERN.test(v) }, key: (p) => "platforma|" + p.id, example: { id: "e-kancelaria" } },
+  { id: "company-services", pattern: "/uslugi-firmy", title: "Usługi firmy", parent: "dashboard", topic: "witryny", view: "uslugi-firmy", lazyPackage: "platformy", loader: "widokUslugFirmy", shortcut: "q",
+    menu: { description: "MCP, API, poczta i worker firmy.", order: 6 }, key: () => "uslugi-firmy", example: {} },
   { id: "mail", pattern: "/poczta", title: "Poczta", parent: "dashboard", topic: "poczta", view: "poczta", shortcut: "o", menu: { description: "Domeny, konta i skrzynki.", order: 1 }, key: () => "poczta", example: {} },
   { id: "mail-account", pattern: "/poczta/konto/:id", title: (p) => p.id, parent: "mail", topic: "poczta", view: "poczta-konto", leaf: "h1", key: (p) => "poczta-konto|" + p.id, example: { id: "$mail-account" } },
   { id: "mail-domain", pattern: "/poczta/domena/:id", title: (p) => p.id, parent: "mail", topic: "poczta", view: "poczta-domena", leaf: "h1", key: (p) => "poczta-domena|" + p.id, example: { id: "$mail-domain" } },
@@ -199,6 +208,9 @@ const INTRODUCTIONS = {
   "config-place": { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
   "config-place-edit": { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
   printer: { h1: "Drukarka", lead: "Stan, kopie konfiguracji, drukowanie i ustawienia drukarki biurowej.", noConnection: "Drukarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
+  platforms: { h1: "Platformy", lead: "Platformy firmy jako całość: dostępność z zewnątrz, usługi, kontenery, bazy, certyfikaty, wydania i alarmy.", noConnection: "Platformy są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+  platform: { h1: "Platforma", lead: "Jeden widok platformy: dostępność, usługi na obu serwerach, kontenery, bazy, certyfikaty, wersja produkcji i alarmy.", noConnection: "Platformy są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+  "company-services": { h1: "Usługi firmy", lead: "Usługi publiczne firmy (MCP, API, poczta, worker Cloudflare) z dostępnością i certyfikatem.", noConnection: "Usługi firmy są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   visits: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   visit: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
 };
