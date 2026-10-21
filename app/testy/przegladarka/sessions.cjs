@@ -245,7 +245,8 @@ async function scenariuszSzczegolowSesji(przegladarka) {
   const link = (nazwa) => (linki.find((x) => x[0] === nazwa) || [])[1] || "";
   wynik("linki: terminal w katalogu projektu, katalog projektu, katalog sesji, koszty, zlecenia, proces i obszar serwera", /^#\/serwer\/danaco-nexus\/terminal\?katalog=\/danaco-nexus\/danaco-projects\/nexus-ai$/.test(link("Terminal")) && /^#\/serwer\/danaco-nexus\/pliki\//.test(link("Katalog projektu"))
     && /^#\/serwer\/danaco-nexus\/pliki\//.test(link("Katalog sesji")) && link("Koszty") === "#/koszty/zuzycie" && link("Centrum zleceń") === "#/zlecenia?karta=agenci" && /^#\/serwer\/danaco-nexus\/sesje\/7100-/.test(link("Proces sesji")) && link("Obszar serwera") === "#/serwer/danaco-nexus/sesje", JSON.stringify(linki));
-  wynik("linki: Projekt i Git pojawiają się dopiero, gdy strony Projekty i Git są w programie", (await strona.locator(".sessions-linki a", { hasText: /^Projekt$/ }).count()) === 0 && (await strona.locator(".sessions-linki a", { hasText: "Git klonu" }).count()) === 0);
+  // Strony Projekty i Git są w programie, więc sesja z projektem i katalogiem roboczym ma odnośniki do projektu i do Gita klonu (adresy z rejestru tras).
+  wynik("linki: Projekt i Git klonu prowadzą do stron Projekty i Git", link("Projekt") === "#/projekty/nexus-ai?serwer=danaco-nexus" && link("Git klonu") === "#/git/nexus-ai?katalog=/danaco-nexus/danaco-projects/nexus-ai", JSON.stringify(linki));
   const glowna = strona.locator('[data-akcja="terminal"]');
   wynik("szczegóły sesji: akcja główna „Terminal” prowadzi do terminala w katalogu sesji", (await glowna.count()) === 1 && /terminal\?katalog=/.test(decodeURIComponent(await glowna.getAttribute("href"))));
   await strona.locator('[data-akcja="more"]').click();
