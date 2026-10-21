@@ -1,4 +1,4 @@
-"""Terminale Diagnostic i sesje tmux/screen kont serwera: lista (odczyt `lacznosc-terminale`) i zamknięcie terminala (akcja `zamknij-terminal`).
+"""Terminale Diagnostic i sesje tmux/screen kont serwera: lista (odczyt `connectivity-terminals`) i zamknięcie terminala (akcja `close-terminal`).
 
 Terminal w przeglądarce trzyma w pamięci usługi `terminal.Terminale` (jeden `Przebieg` na terminal: proces na PTY, bufor wyjścia, urządzenie
 sesji logowania), a jego proces działa w osobnej jednostce systemd `danaco-diagnostic-terminal-<port>-<id>` (konto terminala z modelu dostępów).
@@ -23,6 +23,7 @@ import pwd
 import re
 import time
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from . import connectivity_tunnel, jednostki, poza_sandbox, terminal
@@ -31,8 +32,8 @@ from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
-ODCZYT = "lacznosc-terminale"
-ZAMKNIJ = "zamknij-terminal"
+ODCZYT = "connectivity-terminals"
+ZAMKNIJ = "close-terminal"
 AKCJE = (ZAMKNIJ,)
 WZOR_ID = re.compile(r"[0-9a-f]{32}")
 WZOR_JEDNOSTKI = re.compile(re.escape(terminal.PREFIKS_JEDNOSTKI) + r"(\d{1,5})-([0-9a-f]{32})\.service")
@@ -48,6 +49,7 @@ LIMIT_ZAMKNIECIA_S = 20.0
 KROK_WERYFIKACJI_S = 0.5
 FORMAT_TMUX = "#{session_name}\t#{session_windows}\t#{session_created}\t#{session_attached}\t#{session_activity}"
 WZOR_SCREEN = re.compile(r"^\s+(\d+)\.(\S+)\s+(?:\(([^)]*)\)\s+)?\(([^)]*)\)\s*$")
+FORMATY_CZASU_SCREEN = ("%m/%d/%Y %I:%M:%S %p", "%m/%d/%y %H:%M:%S", "%m/%d/%y %I:%M:%S %p", "%m/%d/%Y %H:%M:%S", "%d.%m.%Y %H:%M:%S")
 NAZWY_MULTIPLEKSEROW = {"tmux": ("tmux: server", "tmux"), "screen": ("screen", "SCREEN")}
 # Wywołania, które testy podmieniają (zegar i oczekiwanie).
 spij: Callable[[float], None] = time.sleep
@@ -177,6 +179,18 @@ def rozbierz_tmux(tekst: str) -> list[dict[str, Any]]:
     return sesje
 
 
+def czas_screen(tekst: str | None) -> str | None:
+    """Czas utworzenia sesji screen jako „RRRR-MM-DD GG:MM:SS” (czas serwera, bez strefy): screen pisze go w formacie amerykańskim albo 24-godzinnym; nierozpoznany zostaje tekstem."""
+    if not tekst:
+        return None
+    for format_czasu in FORMATY_CZASU_SCREEN:
+        try:
+            return datetime.strptime(tekst.strip(), format_czasu).strftime("%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            continue
+    return tekst[:40]
+
+
 def rozbierz_screen(tekst: str) -> list[dict[str, Any]]:
     sesje = []
     for wiersz in tekst.splitlines():
@@ -184,7 +198,7 @@ def rozbierz_screen(tekst: str) -> list[dict[str, Any]]:
         if dopasowanie is None or len(sesje) >= MAKS_SESJI_NA_KONTO:
             continue
         pid, nazwa, utworzono, stan = dopasowanie.groups()
-        sesje.append({"nazwa": f"{pid}.{nazwa}"[:120], "pid": int(pid), "utworzono": utworzono or None, "podlaczona": stan.lower().startswith(("attached", "multi")), "stan": stan[:40]})
+        sesje.append({"nazwa": f"{pid}.{nazwa}"[:120], "pid": int(pid), "utworzono": czas_screen(utworzono), "podlaczona": stan.lower().startswith(("attached", "multi")), "stan": stan[:40]})
     return sesje
 
 
@@ -221,13 +235,13 @@ def zbierz_multipleksery(k: Kontekst) -> dict[str, Any]:
 
 def odczytaj(k: Kontekst, parametry: dict[str, Any] | None = None) -> dict[str, Any]:
     """Terminale Diagnostic i sesje tmux/screen kont serwera, na którym działa kod."""
-    terminale = bezpiecznie("lacznosc.terminale", "Nie udało się odczytać terminali.", lambda: zbierz_terminale(k), z_lista=True)
+    terminale = bezpiecznie("connectivity.terminale", "Nie udało się odczytać terminali.", lambda: zbierz_terminale(k), z_lista=True)
     return {
         "serwer": k.ustawienia.serwer, "zebrano": iso(teraz_unix()),
         "limity": {"na_sesje": terminal.MAKS_NA_SESJE, "ogolem": terminal.MAKS_OGOLEM, "bezczynnosc_s": terminal.BEZCZYNNOSC_S, "maks_czas_s": terminal.MAKS_CZAS_S},
         "w_pamieci_uslugi": _terminale is not None,
         "terminale": terminale if isinstance(terminale, list) else [], "terminale_blad": None if isinstance(terminale, list) else terminale.get("powod"),
-        "multipleksery": bezpiecznie("lacznosc.multipleksery", "Nie udało się odczytać sesji tmux i screen.", lambda: zbierz_multipleksery(k)),
+        "multipleksery": bezpiecznie("connectivity.multipleksery", "Nie udało się odczytać sesji tmux i screen.", lambda: zbierz_multipleksery(k)),
     }
 
 

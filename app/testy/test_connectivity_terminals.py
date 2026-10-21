@@ -6,7 +6,7 @@ import unittest
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import connectivity_terminals as lacznosc
+from danaco_diagnostic import connectivity_terminals as conn_terminals
 from danaco_diagnostic import terminal
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.terminal import Terminale
@@ -37,22 +37,24 @@ def blok(id_jednostki: str, aktywna: bool = True, **pola: str) -> str:
 
 class TestRozbioruMultipleksera(unittest.TestCase):
     def test_tmux_i_screen(self) -> None:
-        tmux = lacznosc.rozbierz_tmux(TMUX + "zepsuty wiersz\n")
+        tmux = conn_terminals.rozbierz_tmux(TMUX + "zepsuty wiersz\n")
         self.assertEqual([(s["nazwa"], s["okna"], s["podlaczona"], s["klienci"]) for s in tmux], [("ogolny", 3, True, 1), ("praca", 1, False, 0)])
         self.assertEqual(tmux[0]["utworzono"], POCZATEK_ISO)
-        screen = lacznosc.rozbierz_screen(SCREEN)
+        screen = conn_terminals.rozbierz_screen(SCREEN)
         self.assertEqual([(s["nazwa"], s["podlaczona"], s["stan"]) for s in screen], [("4242.zadanie", False, "Detached"), ("4343.stary", True, "Attached"), ("4444.padniety", False, "Dead ???")])
-        self.assertEqual(screen[0]["utworzono"], "10/21/2026 05:50:01 PM")
+        self.assertEqual(screen[0]["utworzono"], "2026-10-21 17:50:01")
+        self.assertIsNone(screen[1]["utworzono"])
+        self.assertEqual([conn_terminals.czas_screen(t) for t in ("10/21/26 17:50:02", "21.10.2026 17:50:02", "kiedyś")], ["2026-10-21 17:50:02", "2026-10-21 17:50:02", "kiedyś"])
 
 
 class PodstawaLacznosciTerminali(PodstawaTerminala):
     def setUp(self) -> None:
         super().setUp()
         self.jednostki: dict[str, str] = {}
-        lacznosc.zarejestruj(self.terminale)
-        self.addCleanup(lacznosc.zarejestruj, None)
-        self.addCleanup(setattr, lacznosc, "spij", lacznosc.spij)
-        lacznosc.spij = lambda _s: None
+        conn_terminals.zarejestruj(self.terminale)
+        self.addCleanup(conn_terminals.zarejestruj, None)
+        self.addCleanup(setattr, conn_terminals, "spij", conn_terminals.spij)
+        conn_terminals.spij = lambda _s: None
 
     def wykonawca(self, argv: list[str], czas_s: float) -> tuple[int, str]:
         if argv[:2] == ["systemctl", "list-units"]:
@@ -61,7 +63,7 @@ class PodstawaLacznosciTerminali(PodstawaTerminala):
             return 0, "\n".join(self.jednostki[n] for n in argv[6:] if n in self.jednostki)
         return 1, ""
 
-    def kontekst_lacznosci(self, **pola: Any) -> Any:
+    def kontekst_conn_terminalsi(self, **pola: Any) -> Any:
         return self.kontekst(self.u, wykonawca=self.wykonawca, **pola)
 
 
@@ -77,7 +79,7 @@ class TestListyTerminali(PodstawaLacznosciTerminali):
         self.assertEqual((t["id"], t["serwer"], t["stan"], t["czas_s"], t["bezczynny_s"], t["polaczony"]), (identyfikator, "danaco-nexus", "dziala", 75, 75, True))
         self.assertEqual(t["jednostka"], "danaco-diagnostic-terminal-" + identyfikator + ".service")
         self.assertNotIn(self.sesja, json.dumps(lista))
-        wpisy = lacznosc.zbierz_terminale(self.kontekst_lacznosci())
+        wpisy = conn_terminals.zbierz_terminale(self.kontekst_conn_terminalsi())
         self.assertEqual([(w["id_krotki"], w["cel"], w["typ"], w["stan"], w["pochodzenie"], w["mozna_zamknac"]) for w in wpisy], [(identyfikator[:8], "danaco-nexus", "lokalny", "dziala", "usluga", True)])
         self.assertEqual(wpisy[0]["czas_s"], 75)
 
@@ -92,17 +94,17 @@ class TestListyTerminali(PodstawaLacznosciTerminali):
             zdalna: blok(zdalna, ExecStart="{ path=/usr/bin/ssh ; argv[]=/usr/bin/ssh -F /etc/x -tt -o ControlPath=none danaco-server-ssh bash -l ; ignore_errors=no }"),
             zatrzymana: blok(zatrzymana, aktywna=False),
         }
-        wpisy = {w["id"]: w for w in lacznosc.zbierz_terminale(self.kontekst_lacznosci())}
+        wpisy = {w["id"]: w for w in conn_terminals.zbierz_terminale(self.kontekst_conn_terminalsi())}
         self.assertEqual(set(wpisy), {ID_DRUGIEGO, ID_INNEGO, ID_ZDALNEGO})
         self.assertEqual((wpisy[ID_DRUGIEGO]["pochodzenie"], wpisy[ID_DRUGIEGO]["konto"], wpisy[ID_DRUGIEGO]["procesy"], wpisy[ID_DRUGIEGO]["od"]), ("osierocona", "danaco-official", 3, POCZATEK_ISO))
         self.assertEqual(wpisy[ID_INNEGO]["pochodzenie"], "inna-usluga")
         self.assertEqual((wpisy[ID_ZDALNEGO]["typ"], wpisy[ID_ZDALNEGO]["cel"]), ("zdalny", "danaco-server-ssh"))
 
     def test_proces_odczytu_bez_uslugi_nie_ma_pamieci_ale_widzi_jednostki(self) -> None:
-        lacznosc.zarejestruj(None)
+        conn_terminals.zarejestruj(None)
         jednostka = f"danaco-diagnostic-terminal-18999-{ID_DRUGIEGO}.service"
         self.jednostki = {jednostka: blok(jednostka)}
-        wynik = lacznosc.odczytaj(self.kontekst_lacznosci())
+        wynik = conn_terminals.odczytaj(self.kontekst_conn_terminalsi())
         self.assertFalse(wynik["w_pamieci_uslugi"])
         self.assertEqual([(t["id"], t["pochodzenie"]) for t in wynik["terminale"]], [(ID_DRUGIEGO, "jednostka")])
         self.assertEqual(wynik["limity"]["ogolem"], 6)
@@ -117,8 +119,8 @@ class TestListyTerminali(PodstawaLacznosciTerminali):
         self.assertIn(["systemctl", "stop", "danaco-diagnostic-terminal-" + identyfikator + ".service"], self.polecenia)
 
     def test_blad_odczytu_jednostek_nie_gasi_reszty_odczytu(self) -> None:
-        with mock.patch.object(lacznosc, "_jednostki_terminali", side_effect=lacznosc.BladZrodla("systemctl nie odpowiada")):
-            wynik = lacznosc.odczytaj(self.kontekst_lacznosci())
+        with mock.patch.object(conn_terminals, "_jednostki_terminali", side_effect=conn_terminals.BladZrodla("systemctl nie odpowiada")):
+            wynik = conn_terminals.odczytaj(self.kontekst_conn_terminalsi())
         self.assertEqual((wynik["terminale"], wynik["terminale_blad"]), ([], "systemctl nie odpowiada"))
         self.assertIn("konta", wynik["multipleksery"])
 
@@ -139,8 +141,8 @@ class TestMultiplekserow(PodstawaLacznosciTerminali):
                 return 1, SCREEN
             return 1, ""
         k = self.kontekst(self.u, proc=proc, wykonawca=wykonawca)
-        with mock.patch.object(lacznosc.pwd, "getpwuid", return_value=KONTO_PROBNE):
-            wynik = lacznosc.zbierz_multipleksery(k)
+        with mock.patch.object(conn_terminals.pwd, "getpwuid", return_value=KONTO_PROBNE):
+            wynik = conn_terminals.zbierz_multipleksery(k)
         self.assertEqual(wynik["konta"][0]["konto"], "anna")
         serwery = {s["rodzaj"]: s for s in wynik["konta"][0]["serwery"]}
         self.assertEqual([s["nazwa"] for s in serwery["tmux"]["sesje"]], ["ogolny", "praca"])
@@ -156,9 +158,9 @@ class TestMultiplekserow(PodstawaLacznosciTerminali):
     def test_bez_serwera_i_odmowa_konta(self) -> None:
         proc = FalszywyProc(self.katalog)
         proc.dodaj(700, "tmux: server")
-        with mock.patch.object(lacznosc.pwd, "getpwuid", return_value=KONTO_PROBNE):
-            nie_dziala = lacznosc.zbierz_multipleksery(self.kontekst(self.u, proc=proc, wykonawca=lambda a, c: (1, "no server running on /tmp/tmux-1500/default\n")))
-            odmowa = lacznosc.zbierz_multipleksery(self.kontekst(self.u, proc=proc, wykonawca=lambda a, c: (1, "setpriv: setresuid failed: Operation not permitted\n")))
+        with mock.patch.object(conn_terminals.pwd, "getpwuid", return_value=KONTO_PROBNE):
+            nie_dziala = conn_terminals.zbierz_multipleksery(self.kontekst(self.u, proc=proc, wykonawca=lambda a, c: (1, "no server running on /tmp/tmux-1500/default\n")))
+            odmowa = conn_terminals.zbierz_multipleksery(self.kontekst(self.u, proc=proc, wykonawca=lambda a, c: (1, "setpriv: setresuid failed: Operation not permitted\n")))
         self.assertEqual([(s["dostep"], s["sesje"]) for s in nie_dziala["konta"][0]["serwery"]], [(True, [])])
         self.assertEqual([(s["dostep"], s["sesje"]) for s in odmowa["konta"][0]["serwery"]], [(False, [])])
         self.assertIn("setresuid", odmowa["konta"][0]["serwery"][0]["powod"])
@@ -168,8 +170,8 @@ class TestMultiplekserow(PodstawaLacznosciTerminali):
         proc.dodaj(700, "tmux: server")
         for wpis in (pwd.struct_passwd(("systemowy", "x", 120, 120, "", "/", "/bin/bash")), pwd.struct_passwd(("usluga", "x", 1600, 1600, "", "/", "/usr/sbin/nologin")),
                      pwd.struct_passwd(("Zle Nazwa", "x", 1700, 1700, "", "/", "/bin/bash"))):
-            with self.subTest(konto=wpis.pw_name), mock.patch.object(lacznosc.pwd, "getpwuid", return_value=wpis):
-                self.assertEqual(lacznosc.konta_z_multiplekserami(self.kontekst(self.u, proc=proc)), {})
+            with self.subTest(konto=wpis.pw_name), mock.patch.object(conn_terminals.pwd, "getpwuid", return_value=wpis):
+                self.assertEqual(conn_terminals.konta_z_multiplekserami(self.kontekst(self.u, proc=proc)), {})
 
 
 class TestAkcjiZamknieciaTerminala(PodstawaZarzadzania):
@@ -189,10 +191,10 @@ class TestAkcjiZamknieciaTerminala(PodstawaZarzadzania):
                                    uruchom_polecenie=lambda argv, limit: (self.polecenia_terminala.append(argv) or (0, "")))
         self.addCleanup(self.terminale.zatrzymaj)
         self.sesja = zaloguj(self.uw)
-        lacznosc.zarejestruj(self.terminale)
-        self.addCleanup(lacznosc.zarejestruj, None)
-        self.addCleanup(setattr, lacznosc, "spij", lacznosc.spij)
-        lacznosc.spij = lambda _s: None
+        conn_terminals.zarejestruj(self.terminale)
+        self.addCleanup(conn_terminals.zarejestruj, None)
+        self.addCleanup(setattr, conn_terminals, "spij", conn_terminals.spij)
+        conn_terminals.spij = lambda _s: None
 
     def symuluj(self, argv: list[str]) -> tuple[int, str] | None:
         if argv[:2] == ["systemctl", "list-units"]:
@@ -212,14 +214,14 @@ class TestAkcjiZamknieciaTerminala(PodstawaZarzadzania):
     def test_walidacja_celu(self) -> None:
         for cel in ({}, None, {"id": "abc"}, {"id": "A" * 32}, {"id": ID_DRUGIEGO, "x": 1}, {"id": 5}, "x"):
             with self.subTest(cel=cel):
-                self.assertEqual(self.kod_bledu(self.przygotuj, "zamknij-terminal", cel), "zle-zadanie")
-        self.assertIn("zamknij-terminal", lacznosc.AKCJE)
+                self.assertEqual(self.kod_bledu(self.przygotuj, "close-terminal", cel), "zle-zadanie")
+        self.assertIn("close-terminal", conn_terminals.AKCJE)
 
     def test_terminal_spoza_pamieci_zatrzymuje_jednostke_i_sprawdza_stan(self) -> None:
         jednostka = f"danaco-diagnostic-terminal-9999-{ID_DRUGIEGO}.service"
         self.jednostki = {jednostka: blok(jednostka)}
         self.aktywne = {jednostka}
-        opis = self.przygotuj("zamknij-terminal", {"id": ID_DRUGIEGO})
+        opis = self.przygotuj("close-terminal", {"id": ID_DRUGIEGO})
         self.assertIn("Zamknąć terminal bbbbbbbb", opis["opis"])
         self.assertEqual((opis["ryzyko"], opis["odwracalne"]), ("niskie", "nie"))
         self.assertTrue(any("nie jest w pamięci tej usługi" in o for o in opis["ostrzezenia"]))
@@ -229,13 +231,13 @@ class TestAkcjiZamknieciaTerminala(PodstawaZarzadzania):
         self.assertIn("nie działa", wynik["komunikat"])
         self.assertFalse(wynik["szczegoly"]["w_pamieci_uslugi"])
         self.assertIn(["systemctl", "stop", jednostka], self.wewnetrzne())
-        self.assertTrue(any("zamknij-terminal" in t and "wykonanie" in t for _, t in self.wpisy), self.wpisy)
+        self.assertTrue(any("close-terminal" in t and "wykonanie" in t for _, t in self.wpisy), self.wpisy)
 
     def test_terminal_z_pamieci_jest_zamykany_przez_usluge(self) -> None:
         identyfikator = self.otworz()
         jednostka = f"danaco-diagnostic-terminal-{identyfikator}.service"
         self.jednostki = {jednostka: blok(jednostka, TasksCurrent="1")}
-        opis = self.przygotuj("zamknij-terminal", {"id": identyfikator})
+        opis = self.przygotuj("close-terminal", {"id": identyfikator})
         self.assertEqual(opis["ryzyko"], "srednie")
         self.assertFalse(any("nie jest w pamięci" in o for o in opis["ostrzezenia"]))
         wynik = self.wykonaj(opis["token"])
@@ -246,10 +248,10 @@ class TestAkcjiZamknieciaTerminala(PodstawaZarzadzania):
     def test_znikniecie_terminala_miedzy_przygotowaniem_a_wykonaniem(self) -> None:
         jednostka = f"danaco-diagnostic-terminal-9999-{ID_DRUGIEGO}.service"
         self.jednostki = {jednostka: blok(jednostka)}
-        opis = self.przygotuj("zamknij-terminal", {"id": ID_DRUGIEGO})
+        opis = self.przygotuj("close-terminal", {"id": ID_DRUGIEGO})
         self.jednostki = {}
         self.assertEqual(self.kod_bledu(self.wykonaj, opis["token"]), "cel-zmienil-sie")
-        self.assertEqual(self.kod_bledu(self.przygotuj, "zamknij-terminal", {"id": ID_INNEGO}), "cel-zmienil-sie")
+        self.assertEqual(self.kod_bledu(self.przygotuj, "close-terminal", {"id": ID_INNEGO}), "cel-zmienil-sie")
 
     def test_jednostka_ktora_dalej_dziala_to_blad_wykonania(self) -> None:
         jednostka = f"danaco-diagnostic-terminal-9999-{ID_DRUGIEGO}.service"
@@ -260,15 +262,15 @@ class TestAkcjiZamknieciaTerminala(PodstawaZarzadzania):
         def uparta(argv: list[str]) -> tuple[int, str] | None:
             return (0, "") if argv[:2] == ["systemctl", "stop"] else stary(argv)
         self.symuluj = uparta  # type: ignore[method-assign]
-        opis = self.przygotuj("zamknij-terminal", {"id": ID_DRUGIEGO})
-        with mock.patch.object(lacznosc, "LIMIT_ZAMKNIECIA_S", 0.0):
+        opis = self.przygotuj("close-terminal", {"id": ID_DRUGIEGO})
+        with mock.patch.object(conn_terminals, "LIMIT_ZAMKNIECIA_S", 0.0):
             self.assertEqual(self.kod_bledu(self.wykonaj, opis["token"]), "blad-wykonania")
 
     def test_drugi_serwer_dostaje_polecenie_podpisane_z_tym_samym_celem(self) -> None:
         self.sasiedzi.odpowiedzi.append({"ok": True, "opis": "Zamknąć terminal?", "skutek": "", "ostrzezenia": [], "ryzyko": "niskie", "ryzyko_opis": "x", "odwracalne": "nie", "cofniecie": "", "szczegoly": []})
-        self.przygotuj("zamknij-terminal", {"id": ID_DRUGIEGO}, serwer="danaco-server")
+        self.przygotuj("close-terminal", {"id": ID_DRUGIEGO}, serwer="danaco-server")
         serwer, tresc, _ = self.sasiedzi.wyslane[0]
-        self.assertEqual((serwer, tresc["akcja"], tresc["cel"], tresc["tryb"]), ("danaco-server", "zamknij-terminal", {"id": ID_DRUGIEGO}, "przygotuj"))
+        self.assertEqual((serwer, tresc["akcja"], tresc["cel"], tresc["tryb"]), ("danaco-server", "close-terminal", {"id": ID_DRUGIEGO}, "przygotuj"))
 
 
 class TestTrasApi(PodstawaSerwera):
@@ -292,9 +294,9 @@ class TestTrasApi(PodstawaSerwera):
     def test_odczyty_wskazanego_serwera(self) -> None:
         status, _, dane = self.json("POST", "/api/connectivity/terminals", {"serwer": "danaco-server"}, self.naglowki)
         self.assertEqual((status, dane["ok"], dane["terminale"]), (200, True, []))
-        self.odczyty.odczytaj.assert_called_with("danaco-server", "lacznosc-terminale", None)
+        self.odczyty.odczytaj.assert_called_with("danaco-server", "connectivity-terminals", None)
         self.json("POST", "/api/connectivity/tunnel", {"serwer": "danaco-nexus"}, self.naglowki)
-        self.odczyty.odczytaj.assert_called_with("danaco-nexus", "lacznosc-tunel", None)
+        self.odczyty.odczytaj.assert_called_with("danaco-nexus", "connectivity-tunnel", None)
 
     def test_brak_serwera_i_blad_drugiego_serwera(self) -> None:
         status, _, dane = self.json("POST", "/api/connectivity/tunnel", {}, self.naglowki)

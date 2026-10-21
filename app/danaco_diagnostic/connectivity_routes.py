@@ -4,7 +4,7 @@
   POST /api/connectivity/terminals  {"serwer"}  terminale Diagnostic (pamięć usługi i jednostki systemd) oraz sesje tmux/screen kont
 
 Odczyt serwera, na którym działa usługa, idzie w jej procesie; drugi serwer odpowiada przez `danaco-diagnostic zarzadzanie-odczyt` (jak inne odczyty
-zarządzania). Zmiany nie przechodzą tymi trasami: restart jednostki tunelu to akcja `restart-uslugi`, zamknięcie terminala — `zamknij-terminal`
+zarządzania). Zmiany nie przechodzą tymi trasami: restart jednostki tunelu to akcja `restart-uslugi`, zamknięcie terminala — `close-terminal`
 (oba przez `akcje/przygotuj` → okno potwierdzenia → `akcje/wykonaj`), test połączeń — istniejące `POST /api/polaczenia/testuj`.
 """
 

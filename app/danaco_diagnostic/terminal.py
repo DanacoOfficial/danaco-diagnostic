@@ -705,7 +705,7 @@ class Terminale:
             return None
 
     def zamknij_po_id(self, identyfikator: str, powod: str = "uzytkownik", limit_s: float = 15.0) -> bool:
-        """Zamyka terminal tej usługi niezależnie od sesji logowania, która go otworzyła (akcja `zamknij-terminal` po potwierdzeniu).
+        """Zamyka terminal tej usługi niezależnie od sesji logowania, która go otworzyła (akcja `close-terminal` po potwierdzeniu).
 
         Czeka na ogłoszenie końca przez wątek przebiegu; zwraca True, gdy terminal jest zakończony, False, gdy nie ma go w tej usłudze."""
         with self._blokada:

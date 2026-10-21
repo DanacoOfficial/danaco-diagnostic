@@ -1,6 +1,6 @@
 """Łączność serwera, tylko odczyt: tunel WireGuard, tunele i przekierowania SSH, klucze SSH połączeń i komputer właściciela za tunelem.
 
-Strona „Tunel SSH” (`#/serwer/<serwer>/tunel`) prosi o te dane odczytem `lacznosc-tunel` (`odczyty_zarzadzania`): na tym serwerze odczyt idzie
+Strona „Tunel SSH” (`#/serwer/<serwer>/tunel`) prosi o te dane odczytem `connectivity-tunnel` (`odczyty_zarzadzania`): na tym serwerze odczyt idzie
 w procesie usługi, na drugim przez `danaco-diagnostic zarzadzanie-odczyt`. Moduł niczego nie zmienia: nie dotyka ustawień sieci, WireGuard
 ani przekierowań portów (portproxy leży na komputerze właściciela, serwer może je tylko sprawdzić połączeniem TCP). Restart jednostki tunelu
 idzie istniejącą akcją `restart-uslugi` (okno potwierdzenia i weryfikacja stanu po restarcie), a test połączeń — modułem `polaczenia`.
@@ -29,7 +29,7 @@ from .kontekst import BladZrodla, Kontekst, bezpiecznie, iso
 from .siec import nazwa_peera
 from .ustawienia import Ustawienia
 
-ODCZYT = "lacznosc-tunel"
+ODCZYT = "connectivity-tunnel"
 WZORCE_JEDNOSTEK = ("*tunnel*", "*autossh*")
 PROGRAMY_SSH = ("ssh", "autossh")
 LIMIT_POLECENIA_S = 10.0
@@ -460,15 +460,15 @@ def zbierz_komputer(k: Kontekst, wireguard_stan: dict[str, Any], port_otwarty: A
 def odczytaj(k: Kontekst, parametry: dict[str, Any] | None = None) -> dict[str, Any]:
     """Pełny odczyt strony „Tunel SSH” dla serwera, na którym działa kod; każda sekcja zawodzi osobno (`dostepne: false` z powodem)."""
     teraz = k.teraz_unix()
-    wg = bezpiecznie("lacznosc.wireguard", "Nie udało się odczytać tunelu WireGuard.", lambda: zbierz_wireguard(k, teraz))
-    jednostki = bezpiecznie("lacznosc.jednostki", "Nie udało się odczytać jednostek tunelu.", lambda: zbierz_jednostki(k), z_lista=True)
-    procesy = bezpiecznie("lacznosc.procesy", "Nie udało się odczytać procesów ssh.", lambda: zbierz_procesy(k), z_lista=True)
+    wg = bezpiecznie("connectivity.wireguard", "Nie udało się odczytać tunelu WireGuard.", lambda: zbierz_wireguard(k, teraz))
+    jednostki = bezpiecznie("connectivity.jednostki", "Nie udało się odczytać jednostek tunelu.", lambda: zbierz_jednostki(k), z_lista=True)
+    procesy = bezpiecznie("connectivity.procesy", "Nie udało się odczytać procesów ssh.", lambda: zbierz_procesy(k), z_lista=True)
     jednostki_lista = jednostki if isinstance(jednostki, list) else []
     procesy_lista = procesy if isinstance(procesy, list) else []
     return {
         "serwer": k.ustawienia.serwer, "zebrano": iso(teraz), "wireguard": wg,
         "jednostki": jednostki_lista, "jednostki_blad": None if isinstance(jednostki, list) else jednostki.get("powod"),
         "procesy": procesy_lista, "procesy_blad": None if isinstance(procesy, list) else procesy.get("powod"),
-        "komputer": bezpiecznie("lacznosc.komputer", "Nie udało się sprawdzić komputera w tunelu.", lambda: zbierz_komputer(k, wg if isinstance(wg, dict) else {})),
-        "klucze": bezpiecznie("lacznosc.klucze", "Nie udało się odczytać kluczy SSH połączeń.", lambda: zbierz_klucze(k, jednostki_lista, procesy_lista)),
+        "komputer": bezpiecznie("connectivity.komputer", "Nie udało się sprawdzić komputera w tunelu.", lambda: zbierz_komputer(k, wg if isinstance(wg, dict) else {})),
+        "klucze": bezpiecznie("connectivity.klucze", "Nie udało się odczytać kluczy SSH połączeń.", lambda: zbierz_klucze(k, jednostki_lista, procesy_lista)),
     }
