@@ -223,7 +223,9 @@ class Usluga:
             if serwer == self.ustawienia.serwer:
                 self.akcje.odswiez_kosz(czekaj)
             elif self.ustawienia.sasiad(serwer) is not None:
-                self.sasiedzi.wyslij_polecenie(serwer, {"akcja": "odswiez-stan-kosza", "cel": {}, "tryb": "wykonaj", "zrodlo_wlasciciela": None}, LIMIT_ODSWIEZENIA_KOSZA_S)
+                # Serwer akcji nie przyjmuje poleceń, a serwer bez akcji ich nie wydaje: wtedy jego kosz mierzy własna próbka, a tu tylko odświeżenie stanu.
+                if self.sasiedzi.przyjmuje_polecenia(serwer):
+                    self.sasiedzi.wyslij_polecenie(serwer, {"akcja": "odswiez-stan-kosza", "cel": {}, "tryb": "wykonaj", "zrodlo_wlasciciela": None}, LIMIT_ODSWIEZENIA_KOSZA_S)
                 self._po_zmianie(serwer)
         except Exception as blad:  # noqa: BLE001 — zmiana kosza już się udała; stan nadrobi próbka w tle
             dziennik.blad_zrodla("odswiezenie-kosza", blad)

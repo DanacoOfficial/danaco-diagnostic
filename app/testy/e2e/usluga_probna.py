@@ -169,6 +169,7 @@ def main() -> int:
     # Pakiet `testy` wycisza dziennik (importuje go moduł hasła); usługa próbna ma pokazywać błędy w dzienniku swojej jednostki, nie pod identyfikatorem produkcji.
     dziennik.ustaw_odbiorce(lambda poziom, tekst: print(f"[{poziom}] {tekst}", file=sys.stderr, flush=True))
     usluga = Usluga(wczytaj(plik_ustawien), plik_ustawien)
+    zablokuj_polecenia_do_serwera_akcji_produkcji(usluga.sasiedzi, ustawienia_wersji()["serwer_akcji"])
     licznik = iter(range(1, 1_000_000))
 
     def zapisz_wiadomosc(wiadomosc: EmailMessage) -> None:
@@ -194,6 +195,14 @@ def main() -> int:
             obiekt.program_zdalny = list(usluga.pliki.program_zdalny)
     zapisz_konto_probne(katalog, usluga.uwierzytelnianie.wydaj_konto_probne())
     return usluga.uruchom()
+
+
+def zablokuj_polecenia_do_serwera_akcji_produkcji(sasiedzi, serwer_akcji_produkcji: str) -> None:
+    """Usługa próbna uznaje siebie za serwer akcji (`przygotuj`), ale jej sąsiad o adresie produkcyjnym jest prawdziwym serwerem akcji: produkcyjna
+    usługa takiego serwera odmawia każdego polecenia podpisanego i wpisuje odmowę do swojego dziennika. Polecenia z próby nie opuszczają więc
+    próby; operacje na plikach drugiego serwera idą kopią testowanej wersji przez SSH, a nie poleceniami podpisanymi."""
+    przyjmuje = sasiedzi.przyjmuje_polecenia
+    sasiedzi.przyjmuje_polecenia = lambda serwer: serwer != serwer_akcji_produkcji and przyjmuje(serwer)
 
 
 def zapisz_konto_probne(katalog: Path, klucz: str) -> None:

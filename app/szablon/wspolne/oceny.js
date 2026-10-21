@@ -23,6 +23,12 @@ export function stopien(wartosc, para, odwrotnie) {
   return "ok";
 }
 
+/* Dyski zajęte co najmniej tak jak w alarmie: od progu ostrzeżenia `progi.dysk_proc` (ustawienia przez stan), jedno źródło progów dla alarmu i Centrum napraw. */
+export function dyskiZajete(st) {
+  const prog = progi().dysk_proc;
+  return (Array.isArray(st && st.dyski) ? st.dyski : []).filter((d) => d && ["uwaga", "krytyczne"].includes(stopien(Number(d.uzycie_proc), prog)));
+}
+
 export function gorszy(a, b) {
   if (a === null || a === undefined) return b === undefined ? null : b;
   if (b === null || b === undefined) return a;

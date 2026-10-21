@@ -193,6 +193,33 @@ class TestPrzekazaniaPolecenia(PodstawaSasiadow):
             self.sasiedzi.wyslij_polecenie("danaco-system", self.tresc(), 30.0)
         self.assertEqual(kontekst.exception.kod, "serwer-nieznany")
 
+    def test_serwer_bez_akcji_nie_wysyla_polecen_do_serwera_akcji(self) -> None:
+        """Serwer akcji odrzuca każde polecenie podpisane (`zweryfikuj_podpis`), więc nadawca nie wysyła mu nic ani HTTP, ani przez SSH."""
+        u = ustawienia_probne(
+            self.katalog, serwer="danaco-nexus", serwer_akcji="danaco-server",
+            sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}],
+        )
+        sasiedzi = Sasiedzi(u, self.uw)
+        self.assertFalse(u.serwer_wydaje_polecenia)
+        self.assertFalse(sasiedzi.przyjmuje_polecenia("danaco-server"))
+        with mock.patch.object(modul, "_port_otwarty", side_effect=AssertionError("żadne połączenie")), \
+                mock.patch.object(modul, "_polacz", side_effect=AssertionError("żadne połączenie")):
+            run = self.patch_run(side_effect=AssertionError("żaden ssh"))
+            with self.assertRaises(BladAkcji) as kontekst:
+                sasiedzi.wyslij_polecenie("danaco-server", self.tresc(), 30.0)
+        self.assertEqual(kontekst.exception.kod, "zrodlo-niedozwolone")
+        run.assert_not_called()
+
+    def test_serwer_akcji_nie_wysyla_polecenia_samemu_sobie_ani_do_innego_serwera_akcji(self) -> None:
+        u = ustawienia_probne(
+            self.katalog, serwer="danaco-server", serwer_akcji="danaco-server",
+            sasiedzi=[{"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:8960"], "ssh": "danaco-nexus", "ssh_konto": "admin"}],
+        )
+        sasiedzi = Sasiedzi(u, self.uw)
+        self.assertTrue(u.serwer_wydaje_polecenia)
+        self.assertTrue(sasiedzi.przyjmuje_polecenia("danaco-nexus"))
+        self.assertFalse(sasiedzi.przyjmuje_polecenia("danaco-server"))
+
 
 class TestPoleceniaPrzezGniazdo(unittest.TestCase):
     def test_polecenie_idzie_kanalem_trwalego_polaczenia(self) -> None:
