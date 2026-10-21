@@ -23,7 +23,7 @@ from . import WERSJA_KONTRAKTU, wersja_programu
 from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
-from . import connectivity_routes, preview_browser_routes
+from . import cloud_routes, connectivity_routes, preview_browser_routes
 from . import activity_log, archiwum_zip, asystent, backup_restore, config_accounts, costs, danaco_too, dostepy_akcje, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, platforms_routes, printer_routes, projects_routes, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
@@ -264,6 +264,13 @@ STATUSY_BLEDOW = {
     "cofniecie-niemozliwe": HTTPStatus.CONFLICT,
     "przywrocenie-nieudane": HTTPStatus.INTERNAL_SERVER_ERROR,
     "dowiazanie": HTTPStatus.CONFLICT,
+    # Strona „Chmura”: dostawcy chmury (OVH, Cloudflare, Hugging Face S3).
+    "chmura-brak-danych": HTTPStatus.SERVICE_UNAVAILABLE,
+    "chmura-odmowa": HTTPStatus.BAD_GATEWAY,
+    "chmura-blad": HTTPStatus.BAD_GATEWAY,
+    "chmura-niedostepny": HTTPStatus.BAD_GATEWAY,
+    "chmura-limit": HTTPStatus.TOO_MANY_REQUESTS,
+    "chmura-nie-ma": HTTPStatus.NOT_FOUND,
 }
 OPERACJE_POCZTY_ODCZYTU = ("przeglad", "domena-dns", "foldery", "wiadomosci", "wiadomosc")
 OPERACJE_ODCZYTU_CUDZEJ_POCZTY = frozenset({"foldery", "wiadomosci", "wiadomosc"})
@@ -1940,6 +1947,7 @@ class Obsluga(BaseHTTPRequestHandler):
             **connectivity_routes.trasy(self),  # Tunel SSH i Terminale: odczyty łączności (tylko odczyt)
             **platforms_routes.trasy(self),  # Platformy: lista, szczegóły platformy i usługi firmy (tylko odczyt)
             **preview_browser_routes.routes(self),  # Przeglądarka: cele podglądu, bilet, sonda i zrzut (ramka: trasa z końcówką w ścieżce)
+            **cloud_routes.trasy(self),  # Chmura: OVH, Cloudflare, Hugging Face S3, magazyny sieciowe (odczyty) i pobranie obiektu
             ("POST", "/api/danaco-config/podglad"): self._config_podglad,
             ("POST", "/api/danaco-config/podglad-zasobu"): self._config_podglad_zasobu,
             ("POST", "/api/terminal/otworz"): self._terminal_otworz,

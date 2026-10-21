@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import git_settings, platforms_settings, printer_settings
+from . import cloud_settings, git_settings, platforms_settings, printer_settings
 from .sales_model import PLATFORMY_DOMYSLNE, Platforma
 from .sales_stripe import WERSJA_API_DOMYSLNA
 
@@ -65,7 +65,7 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_caddy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_caddy", "grupa_caddy", "strony", "odwiedziny", "zarzadzanie_poczta", "asystent",
-    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow", "printer", "platforms", "git_repositories", "edytor_plikow", "pliki_wspolne", "repair_queue", "sales",
+    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow", "printer", "platforms", "git_repositories", "edytor_plikow", "pliki_wspolne", "repair_queue", "sales", "cloud",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
     # Wycofane 11.10.2026 (listy ochrony usług, kontenerów i zadań): nic już nie jest chronione przed zakończeniem, zatrzymaniem ani wyłączeniem,
@@ -584,6 +584,8 @@ class Ustawienia:
     def sales_dir(self) -> Path:
         """Pamięć podręczna sprzedaży (zestaw z Stripe i kursy NBP, bez danych osobowych) leży poza `app/`, które instalator podmienia przy wydaniu."""
         return self.wyjscie / "data" / "sales"
+    # Strona „Chmura” (sekcja `cloud`): wszystkie pola mają wartości domyślne, więc sekcja jest opcjonalna.
+    cloud: cloud_settings.CloudSettings = field(default_factory=cloud_settings.CloudSettings)
 
     @property
     def katalog_danych_config(self) -> Path:
@@ -884,6 +886,11 @@ def _pliki_wspolne(dane: Any) -> PlikiWspolne:
         limit_wysylania_mb=int(_liczba(dane, "limit_wysylania_mb", domyslne.limit_wysylania_mb, 1, 4000)),
         maks_ulubionych=int(_liczba(dane, "maks_ulubionych", domyslne.maks_ulubionych, 1, 2000)),
     )
+def _cloud(dane: Any) -> cloud_settings.CloudSettings:
+    try:
+        return cloud_settings.from_dict(dane)
+    except cloud_settings.CloudSettingsError as blad:
+        raise BladUstawien(f"Ustawienia: {blad}.") from blad
 
 
 def _konfiguracja_git(dane: Any) -> KonfiguracjaGit:
@@ -1552,6 +1559,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         pliki_wspolne=_pliki_wspolne(dane.get("pliki_wspolne")),
         repair_queue=_repair_queue(dane.get("repair_queue")),
         sales=_sales(dane.get("sales")),
+        cloud=_cloud(dane.get("cloud")),
     )
 
 

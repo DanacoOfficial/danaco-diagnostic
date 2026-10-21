@@ -78,6 +78,8 @@ export const NAZWY_AKCJI = {
   "printer.backup.delete": "Usunięcie kopii konfiguracji drukarki", "printer.backup.import": "Dopisanie kopii konfiguracji drukarki",
   "printer.print": "Wydruk", "printer.config.apply": "Zmiana konfiguracji drukarki", "printer.config.revert": "Cofnięcie zmiany konfiguracji drukarki",
   "printer.password.change": "Zmiana hasła administratora drukarki", "printer.scan.start": "Skanowanie na drukarce", "printer.scan.delete": "Skany do kosza serwera",
+  "cloud.object.upload": "Wysłanie pliku do chmury", "cloud.object.delete": "Usunięcie obiektu z chmury", "cloud.object.download": "Pobranie obiektu z chmury",
+  "cloud.dns.create": "Dodanie rekordu DNS", "cloud.dns.update": "Zmiana rekordu DNS", "cloud.dns.delete": "Usunięcie rekordu DNS", "cloud.dns.proxy-toggle": "Przełączenie proxy rekordu DNS",
   "git-commit": "Commit w klonie Git", "git-merge": "Scalenie w klonie Git", "git-push": "Push gałęzi Git", "git-revert": "Cofnięcie commitu Git",
   "git-reset": "Cofnięcie czynności Git", "git-reject": "Odrzucenie gałęzi Git", "git-unreject": "Cofnięcie odrzucenia Git", "git-fetch": "Pobranie zmian Git",
   "usun-kontener": "Usunięcie kontenera", "wstrzymaj-kontener": "Wstrzymanie kontenera", "wznow-kontener": "Wznowienie kontenera", "uruchom-maszyne": "Uruchomienie maszyny", "pobierz-wyniki-maszyny": "Pobranie wyników z maszyny",

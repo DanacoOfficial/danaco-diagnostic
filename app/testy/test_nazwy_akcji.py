@@ -34,6 +34,8 @@ MIEJSCA_NAZW_DYNAMICZNYCH = frozenset({
     ("git_actions.py", "_journal"),
     # Kolejka napraw: zdarzenia dziennika z akcją pozycji, akcja cofająca zapisana w pozycji i przebieg odtworzony z pozycji (nazwy akcji istniejących).
     ("repair_queue.py", "_zdarzenie"), ("repair_queue_actions.py", "_cofnij"), ("repair_queue_actions.py", "porazka"), ("repair_verification.py", "przebieg_z_pozycji"),
+    # Chmura: wpis historii zmian DNS z nazwą akcji z czasu działania i akcja odwrotna zbudowana z wpisu (nazwy są w `cloud_dns.ACTION_*`, a lista w `cloud_dns_actions.AKCJE`).
+    ("cloud_dns_actions.py", "wykonaj"), ("cloud_dns.py", "inverse"),
 })
 
 

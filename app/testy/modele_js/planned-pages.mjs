@@ -1,8 +1,8 @@
 // Strony do zbudowania (jeszcze ich nie ma w programie): NIE trafiają do menu ani do rejestru tras — to tylko lista prac i dane do liczenia układu pełnej mapy.
 // Gdy strona powstaje, dostaje trasę z `menu` o tym samym temacie, grupie i kolejności, a wpis stąd znika (lista w specyfikacji nawigacji, rozdz. 2a).
 export const PLANNED_PAGES = [
-  // Zbudowane i scalone (mają trasy w rejestrze): Tunel SSH, Historia logowań, Historia czynności, Edytor, Repozytorium plików, Platformy, Usługi, Skaner, Projekty, Repozytoria, Git.
-  { label: "Chmura", topic: "files", group: null, order: 5, description: "Pliki w chmurze: przeglądanie i synchronizacja." },
+  // Wszystkie strony z listy A′ są zbudowane i mają trasy w rejestrze (fala 1: Tunel SSH, Przeglądarka, Historia logowań, Historia czynności, Przywracanie, Edytor, Repozytorium plików, Chmura,
+  // Platformy, Usługi, Sprzedaż, Skaner, Projekty, Repozytoria, Git); nowe strony dopisuje się tu, dopóki nie dostaną trasy.
 ];
 
 // Wysokość kolumn pełnej mapy menu w pozycjach (kolumny według `MENU_LAYOUT`, Serwery jako dwie podkolumny grup); `includePlanned` dolicza strony z `PLANNED_PAGES`.

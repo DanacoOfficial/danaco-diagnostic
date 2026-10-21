@@ -15,6 +15,8 @@ export const TOPICS = [
   { id: "settings", label: "Ustawienia", shortcut: "0" },
 ];
 
+const CLOUD = { ovh: "OVH", cloudflare: "Cloudflare", huggingface: "Hugging Face", magazyny: "Magazyny sieciowe" };
+
 /* Grupy zakładki „Serwery”. */
 export const SERVER_GROUPS = [
   { id: "hardware", label: "Sprzęt" },
@@ -166,6 +168,11 @@ DEFINITIONS.push(
     menu: { description: "Stan, kopie i drukowanie.", order: 2 }, key: (p, tab) => "printer|" + (tab || "stan"), example: {} },
   { id: "scanner", pattern: "/skaner", title: "Skaner", parent: "printer", topic: "office", view: "scanner", lazyPackage: "scanner", loader: "scannerView",
     menu: { description: "Skanuj i przeglądaj zeskanowane dokumenty.", order: 3 }, key: () => "skaner", example: {} },
+  { id: "cloud", pattern: "/chmura", title: "Chmura", parent: "dashboard", topic: "files", view: "chmura", lazyPackage: "cloud", loader: "cloudView", defaultTab: "przeglad", tabField: "karta", queryTabs: true,
+    tabs: [{ id: "przeglad", label: "Przegląd" }, { id: "alarmy", label: "Alarmy" }, { id: "koszty", label: "Koszty" }, { id: "limity", label: "Limity" }],
+    menu: { description: "OVH, Cloudflare i magazyny.", order: 5 }, key: () => "chmura", example: {} },
+  { id: "cloud-provider", pattern: "/chmura/:provider", title: (p) => CLOUD[p.provider] || p.provider, parent: "cloud", topic: "files", view: "chmura-dostawca", lazyPackage: "cloud", loader: "cloudProviderView",
+    fields: { provider: "dostawca" }, check: { provider: (v) => Object.hasOwn(CLOUD, v) }, shellTabs: false, key: (p) => "chmura-dostawca|" + p.provider, example: { provider: "ovh" } },
   { id: "backup-restore", pattern: "/przywracanie", title: "Przywracanie", parent: "dashboard", topic: "maintenance", view: "przywracanie", lazyPackage: "backup-restore", loader: "widokPrzywracania",
     menu: { description: "Kopie, przeglądanie i przywracanie plików.", order: 6 }, example: {} },
   { id: "orders", pattern: "/zlecenia", title: "Zlecenia", parent: "dashboard", topic: "agents", view: "zlecenia", lazyPackage: "narzedzia", loader: "widokZlecen", shortcut: "z",
@@ -275,10 +282,12 @@ const INTRODUCTIONS = {
   visits: { h1: "Analityka", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   sales: { h1: "Sprzedaż", lead: "Przychód i subskrypcje platform firmy." },
   analytics: { h1: "Analityka", lead: "Odwiedziny i sprzedaż razem." },
+  cloud: { h1: "Chmura", lead: "OVH, Cloudflare, Hugging Face i magazyny sieciowe.", noConnection: "Chmura wymaga połączenia z usługą diagnostyki." },
   visit: { h1: "Analityka", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
 };
 /* Poczta (pakiet „poczta”) i Repozytorium konfiguracji (pakiet „konfiguracja”): widoki dostępne tylko z połączeniem, więc poza stroną główną. */
 const MAIL_NO_CONNECTION = "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.";
+INTRODUCTIONS["cloud-provider"] = INTRODUCTIONS.cloud;
 Object.assign(INTRODUCTIONS, {
   mail: { h1: "Poczta", lead: null, noConnection: MAIL_NO_CONNECTION },
   "mail-account": { h1: "Konto pocztowe", lead: null, noConnection: MAIL_NO_CONNECTION },
