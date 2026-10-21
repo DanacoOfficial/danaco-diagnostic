@@ -33,7 +33,7 @@ class TestPakietuPlatform(unittest.TestCase):
 
     def test_dopisek_do_programu_glownego_jest_maly(self) -> None:
         """W programie głównym zostają tylko trasy, opisy wprowadzające, przełącznik widoków i parametry adresu platform (wiersze z nazwami platform); reszta idzie z pakietem."""
-        wiersze = [w for w in self.strona.splitlines() if any(s in w for s in ('"platforms"', '"platform"', "company-services", 'stan: "karta", serwer: "karta"'))]
+        wiersze = [w for w in self.strona.splitlines() if any(s in w for s in ('"platforms"', '"platform"', "company-services", "PLATFORMS_OFFLINE", 'stan: "karta", serwer: "karta"'))]
         rozmiar = sum(len(w.encode()) + 1 for w in wiersze)
         self.assertLessEqual(rozmiar, MAKS_DOPISEK_PROGRAMU_B, f"dopisek platform w programie głównym ma {rozmiar} B")
 

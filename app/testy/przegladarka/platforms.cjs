@@ -22,7 +22,7 @@ const normalize = (s) => s.replace(/\s+/g, " ").trim();
 const tx = (locator) => locator.first().evaluate((e) => e.textContent.replace(/\s+/g, " ").trim());
 const texts = (locator) => locator.evaluateAll((els) => els.map((e) => e.textContent.replace(/\s+/g, " ").trim()));
 const rows = (page, table) => page.locator(`#${table} tbody tr:not(.tabela-wiersz-pusty)`);
-const names = (page, table) => texts(page.locator(`#${table} tbody tr:not(.tabela-wiersz-pusty) td:first-child .tabela-nazwa-wiersza`));
+const names = (page, table) => texts(page.locator(`#${table} tbody tr:not(.tabela-wiersz-pusty) td.tabela-komorka-glowna .tabela-nazwa-wiersza`));
 const crumbs = (page) => texts(page.locator(".naglowek-strony-okruszki li"));
 const choose = async (page, label, value) => { await page.locator(`select[aria-label="${label}"]`).selectOption(value); await pauza(250); };
 
@@ -45,7 +45,7 @@ async function scenarioList(browser) {
   wynik("lista: tytuł, okruszki i brak błędów ładowania pakietu", (await tx(page.locator("#tytul-widoku"))) === "Platformy" && (await crumbs(page)).join("|") === "Pulpit|Witryny i ruch|Platformy" && bledy.length === 0, (await crumbs(page)).join("|") + " " + JSON.stringify(bledy));
   const listed = await names(page, "platforms-table");
   wynik("lista: czternaście platform z realnej listy, najgorsze na początku, potem alfabetycznie", listed.length === 14 && listed.slice(0, 3).join("|") === "Danaco Core|Danaco Lex|Danaco Nexus 1.0" && listed.includes("e-kancelaria.app") && listed.includes("Danaco Nexus 2.0") && listed.includes("Danaco Group www"), listed.join("|"));
-  const states = await texts(page.locator("#platforms-table tbody tr td:nth-child(2) .plakietka"));
+  const states = await texts(page.locator('#platforms-table tbody tr td[data-etykieta="Stan"] .plakietka'));
   wynik("lista: stan z reguł — dwie platformy nie działają, jedna wymaga uwagi (certyfikat 9 dni)", states.slice(0, 3).join("|") === "Nie działa|Nie działa|Wymaga uwagi" && states.filter((x) => x === "Działa").length === 11, states.join("|"));
   const stats = await texts(page.locator(".statystyki-statystyka"));
   wynik("lista: liczby platform i stanów w statystykach", /^14\s*Platform/.test(stats[0]) && /^2\s*Nie działa/.test(stats[1]) && /^1\s*Wymaga uwagi/.test(stats[2]) && /^0\s*Brak danych/.test(stats[3]), stats.join(" | "));
@@ -284,7 +284,7 @@ async function scenarioStates(browser) {
   await page.goto(P.plik("offline.html", "#/platformy"));
   await page.waitForFunction(() => !!document.querySelector("#tytul-widoku"), null, { timeout: 10000 });
   await pauza(500);
-  wynik("bez połączenia: komunikat „dostępne, gdy strona ma połączenie” i brak odczytu API", /Platformy są dostępne, gdy strona ma połączenie z usługą diagnostyki/.test(await tx(page.locator("#widok"))) && (await page.locator("#platforms-table").count()) === 0);
+  wynik("bez połączenia: komunikat „dostępne po połączeniu z usługą” i brak odczytu API", /Dostępne po połączeniu z usługą diagnostyki/.test(await tx(page.locator("#widok"))) && (await page.locator("#platforms-table").count()) === 0, await tx(page.locator("#widok")));
   await context.close();
 }
 

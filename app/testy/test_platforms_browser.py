@@ -20,7 +20,7 @@ SCENARIUSZE = Path(__file__).resolve().parent / "przegladarka" / "platforms.cjs"
 
 
 def przygotuj_katalog_scenariuszy(katalog: Path, port: int) -> None:
-    """Stan i strona jak w teście szkieletu strony oraz odpowiedzi API Platform z prawdziwego kodu (`platforms-list.json`, `platforms-services.json`, `platformy-detail-<id>.json`)."""
+    """Stan i strona jak w teście szkieletu strony oraz odpowiedzi API Platform z prawdziwego kodu (`platforms-list.json`, `platforms-services.json`, `platforms-detail-<id>.json`)."""
     teraz = datetime.now(timezone.utc)
     stan = stan_zbiorczy([f"http://127.0.0.1:{port}"], teraz)
     (katalog / "stan.json").write_text(json.dumps(stan, ensure_ascii=False), encoding="utf-8")
@@ -71,7 +71,7 @@ class TestDanychPrzegladarki(unittest.TestCase):
             uslugi = json.loads((katalog / "platforms-services.json").read_text(encoding="utf-8"))
             self.assertEqual(len(uslugi["uslugi"]), 15)
             for platforma in lista["platformy"]:
-                szczegoly = json.loads((katalog / f"platformy-detail-{platforma['id']}.json").read_text(encoding="utf-8"))
+                szczegoly = json.loads((katalog / f"platforms-detail-{platforma['id']}.json").read_text(encoding="utf-8"))
                 self.assertEqual(szczegoly["platforma"]["id"], platforma["id"])
             self.assertTrue((katalog / "offline.html").is_file())
 
