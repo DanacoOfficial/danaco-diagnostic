@@ -450,6 +450,46 @@ class TestPamieciIAwarii(PodstawaHistorii):
         self.assertTrue(any("skrócony" in o and "SSH" in o for o in wynik["ostrzezenia"]))
 
 
+class TestPakietuWidoku(PodstawaHistorii):
+    """Widok jest w pakiecie na żądanie `login-history`, a w stronie głównej zostaje tylko wpis trasy."""
+
+    INDEX = Path(__file__).resolve().parents[1] / "szablon" / "index.html"
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        from danaco_diagnostic import skladanie_interfejsu
+        cls.strona = skladanie_interfejsu.zloz_szablon(cls.INDEX)
+        cls.pakiet = skladanie_interfejsu.zloz_pakiet(cls.INDEX, "login-history")
+        cls.arkusz = skladanie_interfejsu.arkusz_pakietu(cls.INDEX, "login-history")
+
+    def test_widok_i_model_sa_w_pakiecie_poza_strona_glowna(self) -> None:
+        for fragment in ("function loginHistoryView(", "function loginHistoryFilters(", "function loginHistoryBlockButton("):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, self.pakiet)
+                self.assertNotIn(fragment, self.strona)
+        self.assertIn('lazyPackage: "login-history", loader: "loginHistoryView"', self.strona)
+        self.assertIn('case "logowania"', self.strona)
+        self.assertTrue(self.pakiet.rstrip().endswith("return { loginHistoryView };\n};".rstrip()))
+
+    def test_arkusz_idzie_z_pakietem(self) -> None:
+        self.assertIn(".login-history-tresc", self.arkusz)
+        self.assertNotIn(".login-history-tresc", self.strona)
+
+    def test_blokada_adresu_tylko_przez_okno_akcji_zapory(self) -> None:
+        """Komponent nie wywołuje blokady sam: przycisk otwiera okno akcji istniejącego modułu zapory, a zbiorczo działa wykonajNaprawe z jego akcją."""
+        self.assertIn('kontekstZarzadzania("zablokuj-adres-w-zaporze"', self.pakiet)
+        self.assertIn("otworzOknoAkcji(", self.pakiet)
+        self.assertNotIn("/api/akcje/wykonaj", self.pakiet)
+        self.assertNotIn("ufw", self.pakiet)
+
+    def test_strona_glowna_miesci_sie_w_limicie_rozmiaru(self) -> None:
+        self.assertLessEqual(len(self.strona.encode()), 1_750_000)
+
+    def test_parametry_filtrow_sa_na_liscie_adresu(self) -> None:
+        for nazwa in ("usluga:", "wynik:", "okres:", "sort:", "konto:", "adres:"):
+            self.assertIn(nazwa, self.strona)
+
+
 class TestRejestruOdczytow(PodstawaHistorii):
     def test_odczyt_jest_w_rejestrze_i_dziala_dla_obu_serwerow(self) -> None:
         self.assertIs(odczyty_zarzadzania.ODCZYTY["logowania"], lh.odczytaj)

@@ -74,7 +74,8 @@ export function idAlarmu(a) {
 
 /* Parametry adresu widoku (część po „?”): tylko znane nazwy i tylko poprawne wartości. Inne widoki i paczki linkują przez nie do
    konkretnego elementu (np. ?plik= w eksploratorze, ?katalog= w terminalu); widok czyta je z `t.parametry`. */
-const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji", konsola: "konsola", q: "tekst", panel: "panel", strona: "strona" };
+const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji", konsola: "konsola", q: "tekst", panel: "panel", strona: "strona",
+  usluga: "filtr-usluga", wynik: "filtr-wynik", okres: "filtr-okres", sort: "filtr-sort", konto: "filtr-konto", adres: "filtr-adres" };
 
 /* ?wstaw= w terminalu: wyłącznie polecenie przejęcia sesji z identyfikatorem albo stałe polecenie odnowienia logowania gh (bez innych znaków
    powłoki). Terminal wstawia je do wiersza poleceń bez Enter, więc odnośnik nie może sam niczego uruchomić. */
@@ -101,6 +102,13 @@ export function parametrPoprawny(rodzaj, w) {
   if (rodzaj === "tekst") return w.length <= 100;
   if (rodzaj === "panel") return w.length <= 256;
   if (rodzaj === "strona") return /^[A-Za-z0-9_.\/-]{1,200}$/.test(w);
+  // Filtry listy Historii logowań (`#/serwer/<serwer>/logowania`): usługa, wynik, okres, sortowanie (kolumna z „-” dla malejącego), konto i adres.
+  if (rodzaj === "filtr-usluga") return /^(?:dostep|wszystkie|ssh|diagnostic|konsola|sudo|su)$/.test(w);
+  if (rodzaj === "filtr-wynik") return /^(?:ok|failed|info)$/.test(w);
+  if (rodzaj === "filtr-okres") return /^(?:1h|6h|24h|7d|30d)$/.test(w);
+  if (rodzaj === "filtr-sort") return /^-?(?:czas|usluga|konto|metoda|adres|wynik)$/.test(w);
+  if (rodzaj === "filtr-konto") return w.length <= 64;
+  if (rodzaj === "filtr-adres") return /^[0-9A-Fa-f:.\[\]/]{1,50}$/.test(w);
   if (rodzaj === "rewizja") return /^[0-9a-f]{7,40}$/.test(w);
   if (rodzaj === "polecenie-sesji") return WZOR_POLECENIA_SESJI.test(w);
   // Konsola terminala: identyfikator z modelu dostępów (bash, pwsh, node…); usługa sprawdza, czy jest włączona.
