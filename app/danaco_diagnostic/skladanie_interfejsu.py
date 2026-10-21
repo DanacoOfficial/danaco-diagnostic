@@ -60,6 +60,8 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "git": ("komponenty/git/git.js",),
     # Strona „Sesje” (`#/sesje…`): zbiorczy widok sesji Code CLI i podagentów obu serwerów (lista, drzewo, szczegóły, działania zbiorcze).
     "sessions": ("komponenty/sessions/sessions.js",),
+    # Przyciski „Przygotuj naprawę” w karcie alarmu (kopia Veeam, zombie, dysk i kosz, zapis na dysk, pamięć, wdrożenie konfiguracji); ładowane przy pierwszym takim alarmie.
+    "repairs": ("komponenty/repair-actions/repair-actions.js",),
 }
 WZORZEC_IMPORTU_NAZWANEGO = re.compile(r'^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";', re.MULTILINE)
 WZORZEC_NAZWY_EKSPORTU = re.compile(r"^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)", re.MULTILINE)

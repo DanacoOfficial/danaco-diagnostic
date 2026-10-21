@@ -5,7 +5,7 @@ from functools import partial
 from typing import Any
 
 from . import connectivity_terminals
-from . import config_accounts_akcje, config_akcje, dostepy_akcje, git_actions, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, orders_actions, printer_actions, releases_actions, danaco_code_cli_sessions, synchronizacja, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
+from . import config_accounts_akcje, config_akcje, dostepy_akcje, git_actions, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, orders_actions, printer_actions, releases_actions, repair_actions, danaco_code_cli_sessions, synchronizacja, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -40,6 +40,8 @@ MODULY: dict[str, Any] = {
     **dict.fromkeys(connectivity_terminals.AKCJE, connectivity_terminals),
     # Strona „Git”: zatwierdzanie commitów agentów (commit, scalenie fast-forward, push), cofnięcie, odrzucenie i pobranie zmian.
     **dict.fromkeys(git_actions.AKCJE, git_actions),
+    # Nowe naprawy etapu 2 (Veeam, zombie, ograniczenie zapisu, sprzątanie dysku i kosza, wdrożenie obszaru konfiguracji) z cofnięciem i weryfikacją skutku.
+    **dict.fromkeys(repair_actions.AKCJE, repair_actions),
 }
 SEKRETY: dict[str, Callable[[dict[str, Any], Any], str]] = {
     konta_bezpieczenstwo.USTAW_HASLO: konta_bezpieczenstwo.waliduj_sekret, config_accounts_akcje.SET: config_accounts_akcje.waliduj_sekret,

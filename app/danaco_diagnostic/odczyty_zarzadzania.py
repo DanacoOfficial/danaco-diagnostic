@@ -11,7 +11,7 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
-from . import connectivity_terminals, connectivity_tunnel, git_api, login_history, sessions
+from . import connectivity_terminals, connectivity_tunnel, git_api, login_history, repair_actions, sessions
 from . import activity_log, agenci_modelu, aktualizacje, config_hooki_zainstalowane, config_mcp, config_raport, config_zasoby, dyski_szczegoly, dziennik_systemowy, historia_alarmow, konta_serwera, kontenery_akcje, kopie, procesy_lista, projects, repositories, danaco_code_cli_sessions, strony_na_zadanie, synchronizacja, tokeny_github, witryny_caddy, zapora
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
 from .sasiedzi import ssh_do
@@ -59,6 +59,8 @@ ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] 
     # Strona „Sesje”: podagenci i koszt sesji tego serwera oraz ostatnie kroki sesji (same metadane).
     sessions.ODCZYT_DODATKI: sessions.odczytaj_dodatki,
     sessions.ODCZYT_KROKI: sessions.odczytaj_kroki,
+    # Wybór celu napraw przy braku pamięci i przy przeciążeniu dysku (tylko odczyt).
+    **repair_actions.ODCZYTY,
 }
 LIMIT_ZDALNY_S = 90.0
 ARGUMENT_PARAMETROW = "-"

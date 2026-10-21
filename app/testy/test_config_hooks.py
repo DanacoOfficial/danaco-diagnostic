@@ -542,8 +542,8 @@ class AkcjeZHaslem(PodstawaAkcji):
 
     def test_liczba_akcji_panelu_wzrosla_z_59_do_61(self) -> None:
         # 59 wyjściowych + 2 (hooki, F-B2) + 4 (wydania, F-B4) + 7 (Centrum zleceń, F-B3) + 3 (konta modelu) + 2 (logowanie OAuth kont modelu) = 77.
-        self.assertEqual(len(modul_akcji.AKCJE), 104)  # +8: strona Git (git-commit, git-merge, git-push, git-revert, git-reset, git-reject, git-unreject, git-fetch); +1: close-terminal (strona Terminale); +3: testuj-polaczenia, napraw-polaczenia, synchronizuj-konfiguracje; +4: ekran Dostępy (dostepy-klucze, zapisz-dostepy, wdroz-dostepy, zastosuj-dostepy); +1: zastosuj-zmienne-danaco; +10: drukarka (printer.*, w tym printer.scan.start i printer.scan.delete)
-        self.assertEqual(len(set(modul_akcji.AKCJE)), 104)
+        self.assertEqual(len(modul_akcji.AKCJE), 115)  # +11: naprawy etapu 2 (repair_actions.AKCJE); +8: strona Git (git-commit, git-merge, git-push, git-revert, git-reset, git-reject, git-unreject, git-fetch); +1: close-terminal (strona Terminale); +3: testuj-polaczenia, napraw-polaczenia, synchronizuj-konfiguracje; +4: ekran Dostępy (dostepy-klucze, zapisz-dostepy, wdroz-dostepy, zastosuj-dostepy); +1: zastosuj-zmienne-danaco; +10: drukarka (printer.*, w tym printer.scan.start i printer.scan.delete)
+        self.assertEqual(len(set(modul_akcji.AKCJE)), 115)
         self.assertIn("rules-kill-switch", modul_akcji.AKCJE)
         self.assertIn("rule-resume", modul_akcji.AKCJE)
 

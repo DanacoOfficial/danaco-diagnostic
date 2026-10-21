@@ -15,6 +15,7 @@ const maszynyStub = require("./stub-maszyny.cjs");
 const configStub = require("./stub-config.cjs");
 const platformsStub = require("./stub-platforms.cjs");
 const narzedziaStub = require("./stub-narzedzia.cjs");
+const naprawyStub = require("./stub-repairs.cjs");
 const printerMock = require("./printer_mock.cjs");
 const projectsMock = require("./projects_mock.cjs");
 const connectivityStub = require("./stub-connectivity.cjs");
@@ -1095,6 +1096,7 @@ http.createServer((zadanie, wynik) => {
     if (maszynyStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, stan: () => stan })) return;
     if (narzedziaStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (scannerMock.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
+    if (naprawyStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (printerMock.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (projectsMock.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (connectivityStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;

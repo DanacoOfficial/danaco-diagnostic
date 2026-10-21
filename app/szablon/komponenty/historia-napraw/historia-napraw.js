@@ -94,6 +94,9 @@ export const NAZWY_AKCJI = {
   "rules-kill-switch": "Wyłącznik awaryjny reguł hooków", "rule-resume": "Wznowienie reguły hooków", "config-hooki-validate": "Walidacja reguł hooków", "config-hooki-trial": "Próba reguły hooków na zdarzeniu", "config-hooki-trial-24h": "Próba reguły hooków na transkryptach 24 h",
   "wroc-wersje-code-cli": "Powrót do poprzedniej wersji Code CLI", "przypnij-wersje-code-cli": "Przypięcie wersji Code CLI",
   "zapisz-dostepy": "Zapis konfiguracji dostępów (konta, klucze, terminal, asystent)", "wdroz-dostepy": "Wdrożenie dostępów na serwerze", "zastosuj-dostepy": "Zastosowanie dostępów (zapis i wdrożenie na serwerach po kolei)", "dostepy-klucze": "Przygotowanie kluczy SSH dostępów",
+  "veeam-job-start": "Uruchomienie kopii zapasowej", "veeam-difference-storage-create": "Założenie katalogu migawek kopii", "veeam-difference-storage-remove": "Usunięcie katalogu migawek kopii", "zombie-reap": "Odebranie zakończonego procesu",
+  "io-throttle": "Ograniczenie zapisu na dysk", "io-throttle-restore": "Cofnięcie ograniczenia zapisu", "disk-cleanup-run": "Sprzątanie pamięci podręcznych", "disk-cleanup-restore": "Cofnięcie sprzątania", "trash-empty": "Opróżnienie kosza (próg dysku)",
+  "config-deploy-area": "Wdrożenie obszaru konfiguracji", "config-deploy-restore": "Cofnięcie wdrożenia konfiguracji",
 };
 
 const NAPRAWY_SERWERA = [

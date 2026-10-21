@@ -1,0 +1,21 @@
+# repair-actions
+
+## Cel
+Przyciski „Przygotuj naprawę” w karcie alarmu dla napraw etapu 2: kopia Veeam (uruchomienie zadania, katalog pamięci różnicowej), zombie, sprzątanie dysku i opróżnienie kosza, ograniczenie zapisu na dysk, proces zajmujący pamięć i wdrożenie obszaru konfiguracji. Każdy przycisk otwiera zwykłe okno naprawy (`przygotuj → potwierdzenie → wykonaj`); opis, dokładne polecenie, ryzyko i cofnięcie podaje usługa, a po wykonaniu okno proponuje cofnięcie (przebieg z wyniku) i kroki wynikające z wyniku.
+
+## Kto korzysta
+- Moduł programu głównego: `repair-actions-ladowanie.js` (importowany przez `komponenty/alarmy-dzialania/alarmy-dzialania.js`); rozpoznaje rodzaje alarmów i ładuje pakiet na żądanie `repairs` (`GET /api/pakiet?nazwa=repairs`) przy pierwszym takim alarmie.
+- Pakiet na żądanie: `repair-actions.js` (przyciski, odczyty wyboru celu przez `/api/zarzadzanie/odczyt`: `io-throttle-select`, `memory-consumer-select`, `config-deploy-areas`) i `repair-actions-model.js` (model bez DOM: cele akcji, kontekst okna, kroki po naprawie; testy w Node: `testy/modele_js/repair-actions-model.test.mjs`).
+- Publiczny interfejs (eksporty): `przyciskiNaprawyAlarmu` (program główny), `przyciskiNaprawy` (pakiet).
+- Punkty styku: bez własnych klas CSS; używa klas przycisków i okna naprawy.
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `README.md` | ten opis | administrator | tak |
+| `repair-actions-ladowanie.js` | rozpoznanie alarmu i ładowanie pakietu (program główny) | administrator | tak |
+| `repair-actions.js` | przyciski i odczyty wyboru (pakiet na żądanie) | administrator | tak |
+| `repair-actions-model.js` | model napraw bez DOM (pakiet na żądanie) | administrator | tak |
+
+## Sprzątanie
+Nic nie przyrasta.
