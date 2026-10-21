@@ -25,8 +25,17 @@
   .odwiedziny-mono { overflow-wrap: anywhere; }
   /* Legenda wykresu: ikony 22 × 6 px (reguła „.wykres-szeroki svg” nie może rozciągać ich do wysokości wykresu). */
   .wykres-szeroki .wykres-legenda svg { height: 6px; }
-  /* „Najważniejsze w tym okresie” w dwóch kolumnach na szerokich ekranach, żeby przegląd był krótszy. */
-  @media (min-width: 900px) { [data-section="odw-najwazniejsze"] .fact-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; } }
+  /* Przegląd jest krótki: filtry w jednym rzędzie, metryki w jednym rzędzie, wykres z „Najważniejszym” obok siebie, grupy zestawień jako wąskie, zwinięte wiersze. */
+  .odwiedziny-sterowanie .odwiedziny-filtry { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+  .odwiedziny-sterowanie .odwiedziny-filtry > * { flex: 0 1 auto; }
+  @media (min-width: 1100px) { .odwiedziny-metryki .fact-list { grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 16px; } }
+  .odwiedziny-kolumna { display: grid; align-content: start; gap: 0; min-width: 0; }
+  .odwiedziny-kolumna .wykres-szeroki svg { height: 6.5rem; }
+  [data-section^="odw-grupa-"] { margin-top: 0; gap: 4px; padding: 12px 0; border-top: 1px solid var(--linia); }
+  [data-section="odw-grupa-zrodla"] { margin-top: 24px; }
+  [data-section^="odw-grupa-"] .section-title { font-size: 1.125rem; margin: 0; }
+  [data-section^="odw-grupa-"] .section-subtitle { margin: 0; }
+  [data-section^="odw-grupa-"][data-zwinieta="false"] { padding-bottom: 20px; }
   .odwiedziny-nowrap { white-space: nowrap; }
   .odwiedziny-open { margin: 0; padding: 4px 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--tekst-silny); text-align: left; cursor: pointer; white-space: nowrap; }
   .odwiedziny-open:hover { text-decoration: underline; }

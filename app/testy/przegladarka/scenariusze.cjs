@@ -4012,6 +4012,7 @@ async function scenariuszOdwiedzin(przegladarka) {
   wynik("odwiedziny: rozwinięcie „Co liczymy jako ludzi?” pokazuje liczby każdej grupy", (await coLiczymy.locator("li").count()) === 5 && /Ruch własny[^:]*: 40 wizyt/.test(coTekst) && /Niepewne, osobno: 300 wizyt/.test(coTekst) && /Zalogowani w aplikacji, osobno: 7 wizyt/.test(coTekst), coTekst);
   wynik("odwiedziny: na szerokim ekranie filtry nie są zwinięte", (await strona.locator(".odwiedziny-filtry-zwijane").count()) === 0);
   const hosty = strona.locator('[data-table="odw-hosty"]');
+  await strona.locator('[data-filter-list="odw-hosty"] [data-akcja="list-more"]').click();
   const wierszeHostow = (await hosty.locator("tbody tr[data-row]").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
   wynik("odwiedziny: zestawienie hostów pokazuje odwiedziny, gości i odsłony obok siebie", wierszeHostow.length === 8 && /danaco-nexus\.pl.*800.*600.*2.?400/.test(wierszeHostow[0]) && /e-kancelaria\.app.*434.*387/.test(wierszeHostow[1]), wierszeHostow.join(" || "));
   wynik("odwiedziny: host bez dziennika jest w zestawieniu z dopiskiem, bez liczb", wierszeHostow.some((t) => /bez-ruchu\.example\.pl.*brak dziennika/.test(t)), wierszeHostow.join(" || "));
@@ -4320,6 +4321,7 @@ async function scenariuszOdwiedzinHierarchii(przegladarka) {
   await naZywo(strona);
   const hosty = strona.locator('[data-table="odw-hosty"]');
   await hosty.waitFor({ timeout: 8000 });
+  await strona.locator('[data-filter-list="odw-hosty"] [data-akcja="list-more"]').click();
   const wiersze = (await hosty.locator("tbody tr[data-row]").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
   wynik("hierarchia: tabela hostów ma witryny z dziennikiem i domenę usług bez witryny na początku", wiersze.length === 8 && /^danaco-nexus\.pl/.test(wiersze[0]) && /^e-kancelaria\.app/.test(wiersze[1]) && /^example\.org domena bez witryny, tylko usługi/.test(wiersze[2]), wiersze.join(" || "));
   wynik("hierarchia: alias jest doliczony do witryny głównej i nie ma własnego wiersza", /razem z: www\.danaco-nexus\.pl/.test(wiersze[0]) && !wiersze.some((w) => /^www\.danaco-nexus\.pl/.test(w)) && /800/.test(wiersze[0]), wiersze[0]);
