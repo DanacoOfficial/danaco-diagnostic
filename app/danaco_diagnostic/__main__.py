@@ -6,11 +6,12 @@ import json
 import os
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
-from . import aktualizacje, asystent_proces, eksplorator, git_repozytorium, katalog_terminala, kosz_wpisy, odczyty_zarzadzania, punkty_kopii, repozytorium_konfiguracji, uprawnienia, wlasciwosci, zadania_szczegoly, zarzadzanie_poczta
+from . import aktualizacje, asystent_proces, dostep_komputera_plik, eksplorator, git_repozytorium, katalog_terminala, kosz_wpisy, odczyty_zarzadzania, punkty_kopii, repozytorium_konfiguracji, uprawnienia, wlasciwosci, zadania_szczegoly, zarzadzanie_poczta
 from . import adresy_wlasciciela as modul_adresow
 from . import odwiedziny as modul_odwiedzin
 from . import stan as modul_stanu
@@ -19,6 +20,7 @@ from .dziennik import dziennik
 from .kontekst import Kontekst
 from .sasiedzi import Sasiedzi
 from .sprawdzenie import sprawdz_instalacje
+from .dostep_komputera_plik import SCIEZKA_DOSTEPU_KOMPUTERA
 from .stalwart import KlientStalwart
 from .strona import Strona
 from .usluga import Usluga
@@ -28,9 +30,9 @@ from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
 KOD_BLEDU_USTAWIEN = 78
 
 
-def _wczytaj_ustawienia(sciezka: str) -> Ustawienia:
+def _wczytaj_ustawienia(sciezka: str | Path, czytnik: Callable[[Path], Ustawienia] = wczytaj) -> Ustawienia:
     try:
-        return wczytaj(sciezka)
+        return czytnik(Path(sciezka))
     except BladUstawien as blad:
         dziennik.otworz()
         dziennik.blad(f"zrodlo=ustawienia opis={json.dumps(str(blad), ensure_ascii=False)}")
@@ -48,7 +50,7 @@ def _stan_lokalny(ustawienia: Ustawienia) -> dict[str, Any]:
 
 
 def polecenie_usluga(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
-    return Usluga(ustawienia, Path(argumenty.ustawienia)).uruchom()
+    return Usluga(ustawienia, Path(argumenty.ustawienia or SCIEZKA_USTAWIEN), plik_dostepu_komputera=SCIEZKA_DOSTEPU_KOMPUTERA).uruchom()
 
 
 def polecenie_stan(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
@@ -264,7 +266,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
         prog="danaco-diagnostic",
         description=f"danaco-diagnostic: diagnostyka serwera (usługa {NAZWA_USLUGI}, wersja programu {wersja_programu()}, kontrakt {WERSJA_KONTRAKTU}).",
     )
-    parser.add_argument("--ustawienia", default=str(SCIEZKA_USTAWIEN), help="plik ustawień (domyślnie %(default)s)")
+    parser.add_argument("--ustawienia", default=None, help=f"plik ustawień (domyślnie {SCIEZKA_USTAWIEN}; dla dostep-komputera plik pochodny {SCIEZKA_DOSTEPU_KOMPUTERA})")
     polecenia = parser.add_subparsers(dest="polecenie", required=True)
     polecenia.add_parser("usluga", help="uruchamia usługę (zbieranie stanu, API HTTP, generowanie strony)")
     stan = polecenia.add_parser("stan", help="jednorazowo wypisuje stan serwera jako JSON")
@@ -325,7 +327,11 @@ def main(argv: list[str] | None = None) -> int:
     if argumenty.polecenie == "asystent":
         # Proces asystenta nie wczytuje ustawień usługi i nie ma wglądu w katalog z tokenami.
         return asystent_proces.main()
-    ustawienia = _wczytaj_ustawienia(argumenty.ustawienia)
+    if argumenty.polecenie == "dostep-komputera":
+        # Pomocnik połączenia z komputerem działa na kontach bez roota, które nie czytają settings.json (root 0600): dostaje tylko plik pochodny z trzema polami.
+        ustawienia = _wczytaj_ustawienia(argumenty.ustawienia or SCIEZKA_DOSTEPU_KOMPUTERA, dostep_komputera_plik.wczytaj)
+    else:
+        ustawienia = _wczytaj_ustawienia(argumenty.ustawienia or SCIEZKA_USTAWIEN)
     return POLECENIA[argumenty.polecenie](ustawienia, argumenty)
 
 

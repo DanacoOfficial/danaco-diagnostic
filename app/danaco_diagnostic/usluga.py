@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import dyski_szczegoly, orders, orders_supervision, pamiec_procesu, punkty_kopii
+from . import dostep_komputera_plik, dyski_szczegoly, orders, orders_supervision, pamiec_procesu, punkty_kopii
 from . import stan as modul_stanu
 from .akcje import Akcje
 from .aplikacja import Aplikacja
@@ -72,8 +72,10 @@ def powiadom_systemd(tekst: str) -> None:
 
 
 class Usluga:
-    def __init__(self, ustawienia: Ustawienia, plik_ustawien: Path = SCIEZKA_USTAWIEN) -> None:
+    def __init__(self, ustawienia: Ustawienia, plik_ustawien: Path = SCIEZKA_USTAWIEN, plik_dostepu_komputera: Path | None = None) -> None:
         self.ustawienia = ustawienia
+        # Plik pochodny dla pomocnika połączenia z komputerem właściciela; `None` = nie zapisuj (testy i usługa próbna nie dotykają /etc).
+        self.plik_dostepu_komputera = plik_dostepu_komputera
         self.poprzednia: dict[str, Any] = {}
         self.trend = Trend(ustawienia.katalog_stanu)
         self.uwierzytelnianie = Uwierzytelnianie(ustawienia)
@@ -316,11 +318,25 @@ class Usluga:
 
     # --- uruchomienie --------------------------------------------------------------------------
 
+    def _zapisz_plik_dostepu_komputera(self) -> None:
+        """Przy starcie odtwarza niewrażliwy plik pochodny dla pomocnika połączenia z komputerem; błąd zapisu nie zatrzymuje usługi
+        (pomocnik wtedy odmawia połączenia, a powód widać w jego komunikacie i w tym dzienniku)."""
+        if self.plik_dostepu_komputera is None:
+            return
+        try:
+            if dostep_komputera_plik.zapisz(self.ustawienia, self.plik_dostepu_komputera):
+                dziennik.info(f"zapisano plik pochodny pomocnika połączenia z komputerem: {self.plik_dostepu_komputera}")
+        except FileNotFoundError:
+            dziennik.info(f"brak katalogu pliku pochodnego pomocnika połączenia z komputerem ({self.plik_dostepu_komputera.parent}) — pomijam")
+        except OSError as blad:
+            dziennik.blad_zrodla("dostep-komputera-plik", blad)
+
     def start(self) -> None:
         """Otwiera dziennik, wiąże serwery HTTP i uruchamia wątki; wraca po pierwszej próbce stanu (albo po 30 s)."""
         dziennik.otworz()
         dziennik.ustaw_katalog_akcji(self.ustawienia.katalog_logow)
         dziennik.usun_stare_pliki_akcji()
+        self._zapisz_plik_dostepu_komputera()
         if self.ustawienia.serwer_wydaje_polecenia:
             self.push.przygotuj()
             if (pozostalosci := self.terminale.zakoncz_pozostalosci()):

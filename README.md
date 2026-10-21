@@ -569,8 +569,9 @@ Instalator (uruchamiany jako root; z konta `danaco-official` sam wywołuje `sudo
    ustawia właściciela root i prawa 0755/0644,
    a w `app/WERSJA` zapisuje wdrożoną wersję (skrót commita, z dopiskiem `-zmiany` przy niezatwierdzonych zmianach;
    plik powstaje tylko w katalogu wyjścia, nie ma go w repozytorium);
-2. tworzy `<sekrety>/ustawienia.json` (0600) z wartości startowych serwera (istniejącego nie nadpisuje, dopisuje tylko
-   nowe pola, `wyjscie` i `serwer`);
+2. tworzy `<sekrety>/settings.json` (0600) z wartości startowych serwera (istniejącego nie nadpisuje, dopisuje tylko
+   nowe pola, `wyjscie` i `serwer`); instalację sprzed zmiany nazwy (żywy `ustawienia.json`, także w dawnym
+   `/etc/danaco/danaco-diagnostic`) przemianowuje na `settings.json` z tą samą treścią i zostawia dawny plik (do kosza po sprawdzeniu usługi);
 3. na serwerze naprawczym generuje klucz serwerów `<sekrety>/servers-key` (0600), a przy `--zdalnie`
    wysyła ten sam klucz przez SSH na drugi serwer (nie jest nigdzie wypisywany);
 4. instaluje nakładkę `/usr/local/sbin/danaco-diagnostic` i jednostkę `danaco-diagnostic.service` (dawną regułę
@@ -590,7 +591,7 @@ pod wskazany katalog, bez systemd i zapory; nie łączy się z `--zdalnie`, bo i
 Zmiana ścieżki wyjścia: `app/danaco-diagnostic-wydanie wydaj --wyjscie <katalog>` (przez staging; dotyczy
 danaco-nexus, bo drugi serwer zawsze ustala katalog sam pod własnym katalogiem głównym; instalator ma tę samą opcję).
 Instalator wdraża program z repozytorium w nowe miejsce, przenosi tam dotychczasowy katalog wyjścia razem z danami (`data/`)
-i dziennikiem akcji (bez nadpisywania, ponawialnie), zmienia w żywych `ustawienia.json` pola `wyjscie` i `katalog_logow`
+i dziennikiem akcji (bez nadpisywania, ponawialnie), zmienia w żywych `settings.json` pola `wyjscie` i `katalog_logow`
 i odtwarza nakładkę i jednostkę. Jeśli przeniesienie jest niemożliwe (inny system plików), dawny katalog zostaje nietknięty
 z komunikatem, a nowy powstaje pusty.
 
@@ -606,14 +607,26 @@ Kontrakt wersji 1 z uzupełnieniami; trwała wersja tej specyfikacji (katalog se
 | Jednostka, polecenie | `danaco-diagnostic.service` (root, `Type=notify`, watchdog 90 s), `/usr/local/sbin/danaco-diagnostic {usluga,stan,strona,wykonaj-podpisane,sprawdz}` |
 | Interpreter | `/usr/bin/python3`, tylko biblioteka standardowa |
 | Nasłuch | `127.0.0.1:9180` i adres serwera w tunelu danaco-vrack (`10.77.0.2` nexus, `10.77.0.1` server; `IP_FREEBIND`, więc działa przed powstaniem `danaco-vrack`); nigdy adresy publiczne ani vRack |
-| Ustawienia | `<sekrety>/ustawienia.json` (root 0600; `<sekrety>` = `/etc/danaco/secrets/danaco-diagnostic`, na serwerze bez katalogu sekretów `/etc/danaco/danaco-diagnostic`) |
+| Ustawienia | `<sekrety>/settings.json` (root 0600; `<sekrety>` = `/etc/danaco/secrets/danaco-diagnostic`, na serwerze bez katalogu sekretów `/etc/danaco/danaco-diagnostic`) |
+| Plik pochodny dla pomocnika połączenia z komputerem | `/etc/danaco/diagnostic/dostep-komputera.json` (0644, tylko `serwer`, `wyjscie`, `danaco_config.korzen`; usługa zapisuje go przy starcie; opis w „Dostęp do komputera właściciela”) |
 | Klucz serwerów | `<sekrety>/servers-key` (0600, 64 znaki szesnastkowe, ten sam na obu serwerach) |
 | Klucz powiadomień push | `<sekrety>/vapid.key` (0600, klucz prywatny VAPID, tworzony przy pierwszym uruchomieniu usługi na serwerze naprawczym; jego wymiana unieważnia subskrypcje urządzeń). Subskrypcje urządzeń są w profilu `wlasciciel.json` (pole `powiadomienia`) |
 | Stan bieżący | `/run/danaco-diagnostic/stan.json` (stan lokalny), `trend.json`, `nonce`, `ssh-<konto>/<serwer>` (gniazdo trwałego połączenia zapasowej drogi SSH) |
 | Dziennik | `journalctl -t danaco-diagnostic` oraz `<katalog_logow>/akcje-RRRR-MM.jsonl` (`/<serwer>/danaco-services/logs/danaco-diagnostic/production`; bez pola `katalog_logow` `<wyjscie>/logs`) |
 | Rytm | próbka 10 s, `index.html` 60 s, drugi serwer 15 s, kosz 900 s, trend 60 punktów co 60 s |
 
-### Ustawienia (`ustawienia.json`)
+### Dostęp do komputera właściciela (pomocnik `dostep-komputera`)
+`ProxyCommand` z `ssh_config-danaco-official` (`danaco-diagnostic --ustawienia <plik> dostep-komputera %h %p`) uruchamiają konta bez roota, a
+`settings.json` jest `root:root 0600`. Prawa pliku zostają bez zmian: usługa zapisuje przy starcie (`dostep_komputera_plik.zapisz`, atomowo,
+tylko przy zmianie treści) jawny plik pochodny `/etc/danaco/diagnostic/dostep-komputera.json` (0644, katalog `ReadWritePaths` jednostki) z trzema
+polami — `serwer`, `wyjscie` (z niego katalog danych `<wyjscie>/data`) i `danaco_config.korzen` (klon danaco-config z modelem dostępów
+`diagnostic/dostepy.json` i rejestrem `pc-access.tsv`); bez ścieżek sekretów i sekcji `printer`, `poczta`, `asystent`. Pomocnik wczytuje go przez
+`dostep_komputera_plik.wczytaj`: bierze tylko te pola (reszta pliku jest pomijana), wymaga zwykłego pliku roota albo konta usługi,
+niezapisywalnego dla grupy i innych, w katalogu o tych cechach (konto bez roota nie podmieni go na własny rejestr). Błąd odczytu kończy się kodem 78
+z powodem na stderr i odmową połączenia. Plik jest podzbiorem `settings.json`, więc wydania pomocnika sprzed zmiany też go czytają. Pole modelu
+dostępów `asystent.polaczenie_komputera.ustawienia_pomocnika` wskazuje ten plik.
+
+### Ustawienia (`settings.json`)
 Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa nie startuje (powód w dzienniku).
 
 | Pole | Znaczenie |
@@ -847,7 +860,7 @@ Dawny nasłuch `port_caddy` (127.0.0.1:9182) jest wycofany: ustawienia przyjmuj�
 (`StrictHostKeyChecking=accept-new`, sudo bez hasła, systemd, Python 3.10+), instalację
 `danaco-diagnostic-zainstaluj --tylko-zdalnie --zdalnie <nazwa>=<konto>@<adres>` (ustawienia startowe
 `ustawienia-nowy-serwer.json`, interfejs publiczny z trasy domyślnej), pierwszy odczyt stanu przez SSH i dopisanie sąsiada
-do żywego `ustawienia.json` oraz do działającej usługi (bez restartu). Postęp: `GET /api/serwery/dodawanie`
+do żywego `settings.json` oraz do działającej usługi (bez restartu). Postęp: `GET /api/serwery/dodawanie`
 (`etap`: `dostep`, `instalacja`, `polaczenie`, `gotowe`; `wynik`: `trwa`, `ok`, `blad`; przy braku dostępu SSH
 `klucz_publiczny` tego konta do dopisania w `authorized_keys`). `POST /api/serwery/usun {"nazwa", "tylko_lista"}` odinstalowuje
 program z serwera przez SSH (`danaco-diagnostic-zainstaluj --odinstaluj --z-katalogiem`: usługa, pliki systemowe, klucz,
@@ -1702,6 +1715,6 @@ elementy `style` i jedno `setAttribute("style")` biblioteki; budowa przerywa si�
 |---|---|
 | strona pokazuje stan z pliku i wyłączone przyciski | `systemctl status danaco-diagnostic`; z komputera: `http://10.77.0.1:9180/api/zdrowie` (danaco-server, serwer naprawczy; tunel danaco-vrack musi działać) |
 | „Hasło właściciela nie jest ustawione” | ustaw hasło poleceniem `/haslo-ustaw` w sesji Claude |
-| usługa nie startuje | `journalctl -t danaco-diagnostic -n 30` (błąd w `ustawienia.json` wypisuje pole i powód) |
+| usługa nie startuje | `journalctl -t danaco-diagnostic -n 30` (błąd w `settings.json` wypisuje pole i powód) |
 | `index.html` się nie odświeża | `danaco-diagnostic sprawdz`; szablon `app/szablon/index.html` musi mieć miejsce na stan |
 | drugi serwer „nieosiągalny” | `danaco-diagnostic stan --zbiorczy`; zapasowa droga (z serwera naprawczego, dziś danaco-server): `ssh danaco-nexus cat /run/danaco-diagnostic/stan.json` |

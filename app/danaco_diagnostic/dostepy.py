@@ -161,8 +161,9 @@ class PolaczenieKomputera:
     pomocnik: str = ""
     # Nazwa sieci z networks.tsv z adresami serwerów w tunelu (from= kluczy asystenta); bez niej adresy wprost z `adresy_zrodel`.
     siec_zrodel: str = ""
-    # Plik ustawień, który pomocnik czyta jako konto łączące się z komputerem (ProxyCommand nie działa jako usługa panelu, a ustawienia
-    # w katalogu sekretów czyta tylko ona): jawna kopia z danaco-config, np. /etc/danaco/diagnostic/ustawienia.json. Puste = domyślne ustawienia programu.
+    # Plik, który pomocnik czyta jako konto łączące się z komputerem (ProxyCommand nie działa jako usługa panelu, a `settings.json`
+    # w katalogu sekretów czyta tylko ona): niewrażliwy plik pochodny `dostep-komputera.json` z tylko trzema polami (moduł `dostep_komputera_plik`),
+    # np. /etc/danaco/diagnostic/dostep-komputera.json, który usługa zapisuje przy starcie. Puste = domyślne ustawienia programu.
     ustawienia_pomocnika: str = ""
 
     def zrodla_from(self) -> str:

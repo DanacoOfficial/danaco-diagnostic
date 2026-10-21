@@ -78,7 +78,7 @@ def pliki_repozytorium() -> dict[str, str]:
         pliki[f"{P}/accounts/{katalog}/ssh/sshd_config.d/26-danaco-remote.conf"] = (
             "AllowUsers danaco-diagnostic-remote\n\nMatch User danaco-diagnostic-remote\n    ForceCommand /usr/local/sbin/danaco-remote-command\n\n"
             "Match User danaco-ekancelaria-mon-remote\n    ForceCommand /usr/sbin/nologin\n")
-        pliki[f"{P}/diagnostic/{katalog}/ustawienia.json"] = ustawienia_serwera(serwer, inny)
+        pliki[f"{P}/diagnostic/{katalog}/settings.json"] = ustawienia_serwera(serwer, inny)
         pliki[f"{P}/diagnostic/{katalog}/ssh_config"] = f"Host {inny}\n    HostName 10.10.0.9\n    User danaco-agent\n    IdentityFile /etc/danaco/secrets/servers/danaco-agent-{inny}\n"
     return pliki
 
@@ -284,12 +284,13 @@ class TestSkutkow(unittest.TestCase):
                       "    IdentityFile /etc/danaco/secrets/servers/danaco-diagnostic-agent-danaco-server-danaco-nexus\n", tekst)
         self.assertIn("Match host danaco-official-pc,komputer\n    HostName 10.77.0.10\n    HostKeyAlias danaco-official-pc\n    User Użytkownik\n"
                       "    IdentityFile /etc/danaco/secrets/servers/danaco-agent-danaco-official-pc\n", tekst)
-        self.assertIn("    ProxyCommand /usr/local/sbin/danaco-diagnostic --ustawienia /etc/danaco/diagnostic/ustawienia.json dostep-komputera %h %p\n", tekst)
+        self.assertIn("    ProxyCommand /usr/local/sbin/danaco-diagnostic --ustawienia /etc/danaco/diagnostic/dostep-komputera.json dostep-komputera %h %p\n", tekst)
+        self.assertNotIn("settings.json dostep-komputera", tekst, "pomocnik bez roota nie czyta settings.json (root 0600)")
         self.assertNotIn("Host danaco-server\n", tekst)
 
     def test_wpisy_w_ustawieniach_programow(self) -> None:
         s = zbuduj(self.m, self.pliki, wszystkie_klucze(self.m))
-        ustawienia = json.loads(s.pliki[f"{P}/diagnostic/nexus/ustawienia.json"])
+        ustawienia = json.loads(s.pliki[f"{P}/diagnostic/nexus/settings.json"])
         self.assertEqual(ustawienia["sasiedzi"][0]["ssh_konto"], "danaco-diagnostic-remote")
         self.assertNotIn("ssh_konfiguracja", ustawienia["sasiedzi"][0], "panel łączy się sudo -u konta technicznego (~/.ssh/config generuje danaco-ssh-keys-deploy)")
         self.assertEqual(ustawienia["sasiedzi"][1], {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "admin", "wylaczony": True},
@@ -312,7 +313,7 @@ class TestSkutkow(unittest.TestCase):
 
     def test_ustawienia_bez_sekcji_asystenta_sa_pominiete_z_uwaga(self) -> None:
         pliki = dict(self.pliki)
-        sciezka = f"{P}/diagnostic/nexus/ustawienia.json"
+        sciezka = f"{P}/diagnostic/nexus/settings.json"
         dane = json.loads(pliki[sciezka])
         del dane["asystent"]
         pliki[sciezka] = json.dumps(dane)

@@ -45,10 +45,11 @@ BLEDY_SPRAWDZENIA = {
 }
 ETAPY = ("dostep", "instalacja", "polaczenie", "gotowe")
 # Instalator leży w katalogu programu z pola `wyjscie` ustawień serwera: w /etc/danaco/secrets/danaco-diagnostic,
-# a na serwerze bez katalogu sekretów w /etc/danaco/danaco-diagnostic (to samo miejsce wybiera instalator).
+# a na serwerze bez katalogu sekretów w /etc/danaco/danaco-diagnostic (to samo miejsce wybiera instalator). Plik nazywa się `settings.json`;
+# dawna nazwa `ustawienia.json` jest tylko ostatnią deską ratunku dla serwera dodanego przed zmianą nazwy, którego instalator jej jeszcze nie przemianował.
 POLECENIE_ODINSTALOWANIA = (
-    "sudo -n sh -c 'u=/etc/danaco/secrets/danaco-diagnostic/settings.json; "
-    "[ -e \"$u\" ] || u=/etc/danaco/danaco-diagnostic/ustawienia.json; "
+    "sudo -n sh -c 'for u in /etc/danaco/secrets/danaco-diagnostic/settings.json /etc/danaco/danaco-diagnostic/settings.json "
+    "/etc/danaco/secrets/danaco-diagnostic/ustawienia.json /etc/danaco/danaco-diagnostic/ustawienia.json; do [ -e \"$u\" ] && break; done; "
     "w=$(/usr/bin/python3 -I -c \"import json,sys; print(json.load(open(sys.argv[1]))[\\\"wyjscie\\\"])\" \"$u\") || exit 1; "
     "exec \"$w/app/danaco-diagnostic-zainstaluj\" --odinstaluj --z-katalogiem'"
 )

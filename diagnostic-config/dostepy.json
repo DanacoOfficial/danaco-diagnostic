@@ -106,11 +106,11 @@
       "pomocnik": "/usr/local/sbin/danaco-diagnostic",
       "siec_zrodel": "danaco-vrack-serwery",
       "cel_klucza": "danaco-official-pc",
-      "ustawienia_pomocnika": "/etc/danaco/diagnostic/ustawienia.json"
+      "ustawienia_pomocnika": "/etc/danaco/diagnostic/dostep-komputera.json"
     },
     "wpisy": [
       {
-        "plik": "danaco-server-config/diagnostic/{katalog}/ustawienia.json",
+        "plik": "danaco-server-config/diagnostic/{katalog}/settings.json",
         "format": "json",
         "sciezka": "asystent.uzytkownik",
         "wartosc": "konto"
@@ -224,7 +224,7 @@
       "polecenie_wymuszone": "",
       "wpisy": [
         {
-          "plik": "danaco-server-config/diagnostic/{katalog}/ustawienia.json",
+          "plik": "danaco-server-config/diagnostic/{katalog}/settings.json",
           "format": "json",
           "sciezka": "sasiedzi[*].ssh_konto",
           "wartosc": "konto"

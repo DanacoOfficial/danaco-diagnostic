@@ -28,7 +28,8 @@ ProtectSystem=full
 # Ustawienia, profil właściciela i wzorzec dostępu leżą w katalogu sekretów /etc/danaco/secrets/danaco-diagnostic (usługa zapisuje tam
 # stan, więc jest jawnie dopisany do ReadWritePaths), a na serwerze bez katalogu sekretów w /etc/danaco/danaco-diagnostic; skrót hasła
 # (zmiana hasła w profilu) w /etc/danaco/haslo, a ustawienia sshd przywracane ze wzorca w /etc/ssh/sshd_config.d; reszta /etc tylko do odczytu.
-ReadWritePaths=-/etc/danaco/danaco-diagnostic -/etc/danaco/secrets/danaco-diagnostic -/etc/danaco/haslo -/etc/ssh/sshd_config.d
+# Usługa zapisuje przy starcie w /etc/danaco/diagnostic niewrażliwy plik pochodny dostep-komputera.json (pomocnik połączenia z komputerem właściciela).
+ReadWritePaths=-/etc/danaco/diagnostic -/etc/danaco/danaco-diagnostic -/etc/danaco/secrets/danaco-diagnostic -/etc/danaco/haslo -/etc/ssh/sshd_config.d
 PrivateTmp=yes
 ProtectKernelModules=yes
 ProtectClock=yes

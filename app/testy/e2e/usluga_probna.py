@@ -147,7 +147,7 @@ def przygotuj(katalog: Path, port: int) -> Path:
         "profil": str(katalog / "wlasciciel.json"), "email_wlasciciela": "wlasciciel@example.invalid",
         "poczta": {"serwer": "poczta.example.invalid", "port": 587, "nadawca": "noreply@example.invalid", "plik_hasla": str(katalog / "brak")},
     })
-    plik_ustawien = katalog / "ustawienia.json"
+    plik_ustawien = katalog / "settings.json"
     plik_ustawien.write_text(json.dumps(dane, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return plik_ustawien
 
@@ -188,7 +188,7 @@ def main() -> int:
     zdalny = os.environ.get("DANACO_E2E_ZDALNY")
     if zdalny:
         usluga.pliki.program_zdalny = ["/usr/bin/env", f"PYTHONPATH={zdalny}/app", "PYTHONDONTWRITEBYTECODE=1",
-                                       "/usr/bin/python3", "-s", "-m", "danaco_diagnostic", "--ustawienia", f"{zdalny}/ustawienia.json"]
+                                       "/usr/bin/python3", "-s", "-m", "danaco_diagnostic", "--ustawienia", f"{zdalny}/settings.json"]
         # Odwiedziny, poczta, zadania i odczyty zarządzania na drugim serwerze też wykonuje testowany kod, a nie produkcyjna nakładka (E2-14).
         for obiekt in (usluga.odwiedziny, usluga.zarzadzanie_poczta, usluga.zadania_serwerow, usluga.odczyty):
             obiekt.program_zdalny = list(usluga.pliki.program_zdalny)

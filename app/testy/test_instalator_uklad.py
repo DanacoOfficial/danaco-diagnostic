@@ -35,7 +35,7 @@ class TestUkladuDanacoServices(PrzypadekZKatalogiem):
         return wynik
 
     def ustawienia(self) -> dict:
-        zywe = next(self.korzen.rglob("secrets/danaco-diagnostic/ustawienia.json"))
+        zywe = next(self.korzen.rglob("secrets/danaco-diagnostic/settings.json"))
         return json.loads(zywe.read_text(encoding="utf-8"))
 
     def zainstaluj_dawny_uklad(self) -> None:
@@ -160,6 +160,77 @@ class TestUkladuDanacoServices(PrzypadekZKatalogiem):
         self.assertEqual(wynik.returncode, 0, wynik.stdout + wynik.stderr)
         self.assertFalse(self.nowe.exists())
         self.assertFalse(self.logi_nowe.parent.exists())
+
+
+class TestNazwyPlikuUstawien(PrzypadekZKatalogiem):
+    """Żywe ustawienia nazywają się `settings.json` (to, co czyta usługa); dawna nazwa `ustawienia.json` służy tylko do przemianowania istniejącej instalacji."""
+
+    def instalator(self, *dodatkowe: str) -> subprocess.CompletedProcess:
+        korzen = self.katalog / "korzen"
+        return subprocess.run(
+            [str(APLIKACJA / "danaco-diagnostic-zainstaluj"), "--korzen", str(korzen), "--serwer", "nowy-serwer", "--wyjscie", str(korzen / "wyjscie"), "--wersja", "probna", *dodatkowe],
+            capture_output=True, text=True, timeout=180, check=False,
+        )
+
+    def katalog_sekretow(self) -> Path:
+        return next((self.katalog / "korzen").rglob("secrets/danaco-diagnostic"))
+
+    def test_nowa_instalacja_zaklada_tylko_settings_json_z_prawami_0600(self) -> None:
+        wynik = self.instalator()
+        self.assertEqual(wynik.returncode, 0, wynik.stdout + wynik.stderr)
+        sekrety = self.katalog_sekretow()
+        self.assertTrue((sekrety / "settings.json").is_file())
+        self.assertFalse((sekrety / "ustawienia.json").exists())
+        self.assertEqual(oct((sekrety / "settings.json").stat().st_mode & 0o777), "0o600")
+
+    def test_instalacja_sprzed_zmiany_nazwy_dostaje_settings_json_z_ta_sama_trescia_a_dawny_plik_zostaje(self) -> None:
+        self.assertEqual(self.instalator().returncode, 0)
+        sekrety = self.katalog_sekretow()
+        dane = json.loads((sekrety / "settings.json").read_text(encoding="utf-8"))
+        dane["port"] = 19123
+        (sekrety / "settings.json").unlink()
+        (sekrety / "ustawienia.json").write_text(json.dumps(dane), encoding="utf-8")
+        (sekrety / "ustawienia.json").chmod(0o600)
+        wynik = self.instalator()
+        self.assertEqual(wynik.returncode, 0, wynik.stdout + wynik.stderr)
+        self.assertIn("Ustawienia przemianowane", wynik.stdout)
+        zywe = json.loads((sekrety / "settings.json").read_text(encoding="utf-8"))
+        self.assertEqual(zywe["port"], 19123, "treść żywych ustawień przechodzi bez zmian, a nie wraca do wartości startowych")
+        self.assertEqual(oct((sekrety / "settings.json").stat().st_mode & 0o777), "0o600")
+        self.assertTrue((sekrety / "ustawienia.json").is_file(), "instalator nie kasuje dawnego pliku")
+        self.assertEqual(json.loads((sekrety / "ustawienia.json").read_text(encoding="utf-8"))["port"], 19123)
+
+    def test_istniejacy_settings_json_wygrywa_z_dawnym_plikiem_i_nie_jest_nadpisywany(self) -> None:
+        self.assertEqual(self.instalator().returncode, 0)
+        sekrety = self.katalog_sekretow()
+        zywe = json.loads((sekrety / "settings.json").read_text(encoding="utf-8"))
+        zywe["port"] = 19124
+        (sekrety / "settings.json").write_text(json.dumps(zywe), encoding="utf-8")
+        (sekrety / "ustawienia.json").write_text(json.dumps({**zywe, "port": 1}), encoding="utf-8")
+        wynik = self.instalator()
+        self.assertEqual(wynik.returncode, 0, wynik.stdout + wynik.stderr)
+        self.assertNotIn("przemianowane", wynik.stdout)
+        self.assertEqual(json.loads((sekrety / "settings.json").read_text(encoding="utf-8"))["port"], 19124)
+
+    def wynik_polecenia_zdalnego(self, katalog_ustawien: Path) -> str:
+        """Polecenie `ZDALNE_WYJSCIE` z instalatora, uruchomione tu na serwerze bez katalogu usług, z katalogiem ustawień w katalogu testu i bez sudo."""
+        tekst = (APLIKACJA / "danaco-diagnostic-zainstaluj").read_text(encoding="utf-8")
+        blok = re.search(r"^ZDALNE_WYJSCIE=.*?fi'$", tekst, re.S | re.M)
+        self.assertIsNotNone(blok)
+        polecenie = blok.group(0).replace("/etc/danaco/danaco-diagnostic", str(katalog_ustawien)).replace("sudo -n /usr/bin/python3", "/usr/bin/python3")
+        polecenie = polecenie.replace("k=/$(hostname -s);", "k=/serwer-bez-katalogu-uslug;")
+        wynik = subprocess.run(["bash", "-c", polecenie + '\nbash -c "$ZDALNE_WYJSCIE"'], capture_output=True, text=True, timeout=30, check=False)
+        self.assertEqual(wynik.returncode, 0, wynik.stderr)
+        return wynik.stdout.strip()
+
+    def test_wdrozenie_zdalne_czyta_wyjscie_z_settings_json_a_dawna_nazwa_jest_awaryjna(self) -> None:
+        katalog = self.katalog / "etc"
+        katalog.mkdir()
+        self.assertEqual(self.wynik_polecenia_zdalnego(katalog), "/danaco-services/danaco-diagnostic", "bez żadnego pliku obowiązuje domyślne wyjście")
+        (katalog / "ustawienia.json").write_text(json.dumps({"wyjscie": "/dawne/wyjscie"}), encoding="utf-8")
+        self.assertEqual(self.wynik_polecenia_zdalnego(katalog), "/dawne/wyjscie")
+        (katalog / "settings.json").write_text(json.dumps({"wyjscie": "/nowe/wyjscie"}), encoding="utf-8")
+        self.assertEqual(self.wynik_polecenia_zdalnego(katalog), "/nowe/wyjscie", "settings.json ma pierwszeństwo przed dawną nazwą")
 
 
 class TestPlikowStartowychUkladu(unittest.TestCase):

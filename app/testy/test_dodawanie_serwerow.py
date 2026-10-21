@@ -34,7 +34,7 @@ class FalszywePolecenia:
 class TestDodawaniaSerwerow(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
-        self.plik = self.katalog / "ustawienia.json"
+        self.plik = self.katalog / "settings.json"
         dane = {"serwer": "danaco-nexus", "wyjscie": str(self.katalog / "wyjscie"), "serwer_akcji": "danaco-nexus",
                 "sasiedzi": [SASIAD_SERVER], "katalog_stanu": str(self.katalog / "stan"), "siec": {"monitoring_json": None}}
         self.plik.write_text(json.dumps(dane), encoding="utf-8")

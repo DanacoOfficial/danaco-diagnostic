@@ -20,7 +20,7 @@ class TestOpcjiSerwerAkcjiInstalatora(PrzypadekZKatalogiem):
             capture_output=True, text=True, timeout=120, check=False,
         )
         self.assertEqual(wynik.returncode, 0, wynik.stdout + wynik.stderr)
-        zywe = next(korzen.rglob("secrets/danaco-diagnostic/ustawienia.json"))
+        zywe = next(korzen.rglob("secrets/danaco-diagnostic/settings.json"))
         return json.loads(zywe.read_text(encoding="utf-8"))
 
     def test_nowy_serwer_dostaje_serwer_naprawczy_wskazany_przez_wolajacego(self) -> None:
@@ -37,7 +37,7 @@ class TestOpcjiSerwerAkcjiInstalatora(PrzypadekZKatalogiem):
     def test_nowe_pola_sekcji_asystenta_trafiaja_do_istniejacych_ustawien(self) -> None:
         """Żywe ustawienia sprzed wydania mają sekcję `asystent.mowa` bez `mowa_serwer`; samo uzupełnienie najwyższego poziomu go nie dodawało."""
         self.zainstaluj(serwer="danaco-server")
-        zywe = next((self.katalog / "korzen").rglob("secrets/danaco-diagnostic/ustawienia.json"))
+        zywe = next((self.katalog / "korzen").rglob("secrets/danaco-diagnostic/settings.json"))
         dane = json.loads(zywe.read_text(encoding="utf-8"))
         wartosc_startowa = json.loads((KATALOG_KONFIGURACJI / "ustawienia-danaco-server.json").read_text(encoding="utf-8"))["asystent"]["mowa"]["mowa_serwer"]
         self.assertEqual(dane["asystent"]["mowa"]["mowa_serwer"], wartosc_startowa)

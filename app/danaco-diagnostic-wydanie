@@ -95,10 +95,13 @@ PROJEKT, WERSJE = _uklad_projektu(REPOZYTORIUM)
 PRZYWRACANIE = WERSJE / "rollback"
 STAGING = PROJEKT / "environments" / "staging"
 REJESTR = PRZYWRACANIE / "wydania.json"
-# Żywe ustawienia serwera: /etc/danaco/secrets/danaco-diagnostic, a na serwerze bez katalogu sekretów /etc/danaco/danaco-diagnostic.
+# Żywe ustawienia serwera (`settings.json`): /etc/danaco/secrets/danaco-diagnostic, a na serwerze bez katalogu sekretów /etc/danaco/danaco-diagnostic.
+# Ostatni kandydat to dawna nazwa `ustawienia.json`: potrzebna tylko drugiemu serwerowi, którego instalator jeszcze jej nie przemianował
+# (to właśnie to wydanie go aktualizuje).
 # Ścieżkę wybiera powłoka (root) danego serwera; kod Pythona dostaje ją jako sys.argv[1], a dalsze argumenty po niej.
-WYBOR_USTAWIEN = ('u=/etc/danaco/secrets/danaco-diagnostic/settings.json; '
-                  '[ -e "$u" ] || u=/etc/danaco/danaco-diagnostic/ustawienia.json; exec /usr/bin/python3 -I -c "$0" "$u" "$@"')
+WYBOR_USTAWIEN = ('for u in /etc/danaco/secrets/danaco-diagnostic/settings.json /etc/danaco/danaco-diagnostic/settings.json '
+                  '/etc/danaco/secrets/danaco-diagnostic/ustawienia.json /etc/danaco/danaco-diagnostic/ustawienia.json; do [ -e "$u" ] && break; done; '
+                  'exec /usr/bin/python3 -I -c "$0" "$u" "$@"')
 KATALOGI_POZA_WERSJAMI = {"rollback"}
 ZACHOWYWANE_WERSJE = 10
 PYTHON = "/usr/bin/python3"

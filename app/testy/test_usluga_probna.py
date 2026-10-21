@@ -75,7 +75,7 @@ class TestUstawienStaging(unittest.TestCase):
             self.assertEqual(zdalnie["danaco-server"]["ssh"], "danaco-server")
             self.assertEqual(zdalnie["danaco-web"]["ssh_konto"], "danaco-diagnostic-remote")
             self.assertEqual((lokalnie["danaco-server"]["ssh_konto"], lokalnie["danaco-server"]["ssh_konfiguracja"]), ("danaco-diagnostic-remote", "/etc/x/ssh_config"))
-            ustawienia = wczytaj(Path(tmp) / "zdalnie" / "ustawienia.json")
+            ustawienia = wczytaj(Path(tmp) / "zdalnie" / "settings.json")
             # Produkcja bez konta dodawania serwerów (dodawanie wyłączone): próba dodaje serwer kontem testu, żeby sprawdzić przebieg ssh.
             self.assertEqual(ustawienia.konto_dodawania_serwerow, konto_testu)
 

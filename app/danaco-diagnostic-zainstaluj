@@ -107,7 +107,9 @@ if [ -z "$KORZEN" ] && [ "$(id -u)" -ne 0 ]; then
 fi
 
 S() { echo "$KORZEN$1"; }
-USTAWIENIA=$(S "$KATALOG_SEKRETOW/ustawienia.json")
+# Żywe ustawienia nazywają się settings.json; dawna nazwa ustawienia.json jest czytana tylko po to, by przemianować istniejącą instalację (krok_ustawienia).
+USTAWIENIA=$(S "$KATALOG_SEKRETOW/settings.json")
+DAWNE_USTAWIENIA=$(S "$KATALOG_SEKRETOW/ustawienia.json")
 KLUCZ=$(S "$KATALOG_SEKRETOW/servers-key")
 NAKLADKA=$(S /usr/local/sbin/danaco-diagnostic)
 JEDNOSTKA=$(S /etc/systemd/system/danaco-diagnostic.service)
@@ -166,13 +168,16 @@ zainstaluj_plik() {
 	mv -f "$cel.nowy" "$cel"
 }
 
-# Żywe ustawienia tego serwera: w katalogu sekretów, a przed przeniesieniem — plik wskazany dowiązaniem w dawnym miejscu.
+# Żywe ustawienia tego serwera: settings.json w katalogu sekretów, a przed przeniesieniem — plik wskazany dowiązaniem w dawnym miejscu.
+# Kolejne wpisy to dawna nazwa ustawienia.json (instalacja sprzed zmiany nazwy): wskazuje ją tylko do przemianowania w krok_ustawienia.
 zywe_ustawienia() {
-	if [ -e "$USTAWIENIA" ]; then
-		readlink -f "$USTAWIENIA"
-	elif [ -z "$KORZEN" ] && [ -e "$DAWNE_SEKRETY/ustawienia.json" ]; then
-		readlink -f "$DAWNE_SEKRETY/ustawienia.json"
-	fi
+	local kandydat
+	for kandydat in "$USTAWIENIA" "$([ -n "$KORZEN" ] || echo "$DAWNE_SEKRETY/settings.json")" "$DAWNE_USTAWIENIA" "$([ -n "$KORZEN" ] || echo "$DAWNE_SEKRETY/ustawienia.json")"; do
+		if [ -n "$kandydat" ] && [ -e "$kandydat" ]; then
+			readlink -f "$kandydat"
+			return 0
+		fi
+	done
 }
 
 ustal_wyjscie_i_serwer() {
@@ -263,7 +268,7 @@ krok_synchronizacja() {
 		# --delete-excluded: katalog usuniętego modułu z samym __pycache__ też ma zniknąć z wyjścia.
 		rsync -a --delete --delete-excluded --chmod=D0755,F0644 --exclude='__pycache__' --exclude='/WERSJA' --exclude='/diagnostic-config' "$ZRODLO/app/" "$WYJSCIE/app/"
 		install -d -m 0755 "$WYJSCIE/app/diagnostic-config"
-		rsync -a --delete --chmod=D0755,F0644 --exclude='/ustawienia.json' "$szablony/" "$WYJSCIE/app/diagnostic-config/"
+		rsync -a --delete --chmod=D0755,F0644 --exclude='/settings.json' "$szablony/" "$WYJSCIE/app/diagnostic-config/"
 		install -m 0644 "$ZRODLO/logs/README.md" "$LOGI/README.md"
 		install -m 0644 "$ZRODLO/data/README.md" "$WYJSCIE/data/README.md"
 		install -D -m 0644 "$ZRODLO/data/kontrole/README.md" "$WYJSCIE/data/kontrole/README.md"
@@ -327,6 +332,15 @@ krok_ustawienia() {
 		fi
 	fi
 	local serwer_akcji_nowych=""
+	# Instalacja sprzed zmiany nazwy: żywe ustawienia ustawienia.json stają się settings.json (treść bez zmian). Dawnego pliku instalator nie kasuje.
+	if [ ! -e "$ustawienia" ]; then
+		dawne=$(zywe_ustawienia)
+		if [ -n "$dawne" ] && [ -f "$dawne" ]; then
+			install -m 0600 "$dawne" "$ustawienia.nowy"
+			mv -f "$ustawienia.nowy" "$ustawienia"
+			info "Ustawienia przemianowane: $dawne → $ustawienia (dawny plik zostaje; po sprawdzeniu usługi można go przenieść do kosza)."
+		fi
+	fi
 	if [ ! -e "$ustawienia" ]; then
 		install -m 0600 "$szablon" "$ustawienia"
 		serwer_akcji_nowych=$SERWER_AKCJI
@@ -529,7 +543,7 @@ krok_przeniesienie() {
 		for plik in "$DAWNE_SEKRETY"/* "$DAWNE_SEKRETY"/.[!.]*; do
 			[ -e "$plik" ] || [ -L "$plik" ] || continue
 			nazwa=$(basename "$plik")
-			case "$nazwa" in ustawienia.json | README.md) continue ;; esac
+			case "$nazwa" in settings.json | ustawienia.json | README.md) continue ;; esac
 			[ ! -e "$KATALOG_SEKRETOW/$nazwa" ] || blad "W $KATALOG_SEKRETOW już jest $nazwa — przeniesienie sekretów przerwane."
 			mv -n "$plik" "$KATALOG_SEKRETOW/$nazwa"
 			chown root:root "$KATALOG_SEKRETOW/$nazwa"
@@ -670,8 +684,11 @@ krok_sprawdz() {
 
 # Katalog wyjścia na drugim serwerze: pod jego katalogiem głównym, a gdy go nie ma — z jego żywych ustawień.
 # shellcheck disable=SC2016  # polecenie wykonuje powłoka drugiego serwera
+# Drugi serwer bez katalogu usług trzyma ustawienia w /etc/danaco/danaco-diagnostic/settings.json; dawna nazwa ustawienia.json (instalacja, której ten instalator
+# jeszcze nie przemianował) jest ostatnim kandydatem.
 ZDALNE_WYJSCIE='k=/$(hostname -s); if [ -d "$k/danaco-services" ]; then echo "$k/danaco-services/danaco-diagnostic"; else '\
-'w=$(sudo -n /usr/bin/python3 -c "import json; print(json.load(open(\"/etc/danaco/danaco-diagnostic/ustawienia.json\")).get(\"wyjscie\") or \"\")" 2>/dev/null); '\
+'w=$(for u in /etc/danaco/danaco-diagnostic/settings.json /etc/danaco/danaco-diagnostic/ustawienia.json; do [ -e "$u" ] && break; done; '\
+'sudo -n /usr/bin/python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get(\"wyjscie\") or \"\")" "$u" 2>/dev/null); '\
 'echo "${w:-/danaco-services/danaco-diagnostic}"; fi'
 
 # Połączenie SSH idzie z konta $KONTO_SSH (tam jest alias drugiego serwera i klucz), także gdy instalator działa jako root.

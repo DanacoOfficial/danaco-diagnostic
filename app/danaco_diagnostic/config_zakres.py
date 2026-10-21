@@ -79,7 +79,7 @@ DOZWOLONE = {
     # wdrożenia, straże kont, programy i jednostki automatów oraz profil miejsca asystenta. Katalogu secrets/ żaden wzorzec nie obejmuje.
     "dostepy": tuple(re.compile(w) for w in (
         r"^danaco-server-config/diagnostic/dostepy\.json\Z",
-        r"^danaco-server-config/diagnostic/[a-z0-9-]+/(?:ustawienia\.json|ssh_config(?:-[a-z0-9-]+)?)\Z",
+        r"^danaco-server-config/diagnostic/[a-z0-9-]+/(?:settings\.json|ssh_config(?:-[a-z0-9-]+)?)\Z",
         r"^danaco-server-config/accounts/accounts\.tsv\Z",
         # Rejestry kont i kluczy w układzie kont (danaco-users-config, 17.10.2026).
         r"^danaco-users-config/accounts\.tsv\Z",
