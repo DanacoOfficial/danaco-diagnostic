@@ -204,7 +204,7 @@ async function scenariuszWitrynIDyskow(przegladarka) {
   await element(strona, "/etc/caddy/Caddyfile").locator('[data-dzialanie-sciezki="podglad"]').click();
   await strona.locator(".cm-line").first().waitFor({ timeout: 8000 });
   const tresc = await strona.locator(".cm-line").evaluateAll((w) => w.map((x) => x.textContent).join("\n"));
-  wynik("witryny: „Podgląd” otwiera plik konfiguracji w istniejącym podglądzie", decodeURIComponent(await hash(strona)).endsWith("/edycja//etc/caddy/Caddyfile") && /import witryny/.test(tresc), tresc);
+  wynik("witryny: „Podgląd” otwiera plik konfiguracji w istniejącym podglądzie", /\/edycja\/\/etc\/caddy\/Caddyfile(\?karta=[a-z0-9-]+)?$/.test(decodeURIComponent(await hash(strona))) && /import witryny/.test(tresc), tresc);
 
   await przejdz(strona, "#/serwer/danaco-nexus/dyski");
   await strona.waitForFunction(() => document.querySelectorAll("#widok [data-element-sciezki]").length > 0, null, { timeout: 8000 });

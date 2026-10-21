@@ -262,18 +262,19 @@ async function scenariuszKontroliSkladni(przegladarka) {
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("klucz: {{");
   await strona.keyboard.press("Control+s");
-  const okno = strona.locator("#okno-edytora");
-  await okno.locator("#edytor-zapisz-potwierdz").waitFor({ timeout: 8000 });
+  const okno = strona.locator("#file-save-dialog");
+  await okno.locator("#file-save-confirm").waitFor({ timeout: 8000 });
   const t = await okno.innerText();
-  wynik("edytor: błąd składni przed zapisem — okno z wierszem i komunikatem, zapis wstrzymany", /Zapisać plik z błędem składni\?/.test(t) && /wierszu 2/.test(t) && /niezamknięty nawias/.test(t)
+  wynik("edytor: błąd składni przed zapisem — podgląd z wierszem i komunikatem, ryzyko wysokie, zapis wstrzymany", /Kontrola składni \(yaml\) zgłosiła błąd w wierszu 2/.test(t) && /niezamknięty nawias/.test(t) && /Ryzyko wysokie/.test(t)
     && !((await licznik()).zapis), t.replace(/\s+/g, " ").slice(0, 300));
   await zrzut(strona, "edytor-skladnia");
   await okno.getByRole("button", { name: "Anuluj" }).click();
   wynik("edytor: „Anuluj” zostawia zmiany niezapisane", !((await licznik()).zapis) && (await strona.locator(".edytor-niezapisane").count()) === 1);
   await strona.keyboard.press("Control+s");
-  await okno.locator("#edytor-zapisz-potwierdz").click();
+  await okno.locator("#file-save-password").fill("haslo-testowe-1234");
+  await okno.locator("#file-save-confirm").click();
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("edytor: „Zapisz mimo błędu” zapisuje świadomie", /klucz: \{\{/.test((await licznik()).zapis.tresc));
+  wynik("edytor: zapis mimo błędu składni jest świadomy (po podglądzie i potwierdzeniu)", /klucz: \{\{/.test((await licznik()).zapis.tresc));
   wynik("edytor: brak błędów konsoli", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }

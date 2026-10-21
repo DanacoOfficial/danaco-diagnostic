@@ -32,6 +32,13 @@ const PAKIET_EDYTORA = "file-editor";
 const EP = { klucz: null, pobieranieStanu: null, timer: null, timerKlucz: null, sprawdzanie: false, przywracanie: false, zapis: null, okno: null, pytanie: null };
 const ETYKIETY_RYZYKA_ZAPISU = { niskie: "Ryzyko niskie", wysokie: "Ryzyko wysokie" };
 
+/* Ctrl+S w widoku edycji przygotowuje zapis także wtedy, gdy fokus nie jest w polu edytora (np. po kliknięciu przycisku); edytor kodu i pole awaryjne obsługują skrót same. */
+document.addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== "s" || e.defaultPrevented || !edycjaTrwa()) return;
+  e.preventDefault();
+  if (!document.querySelector("dialog[open]")) prepareFileSave(app.trasa);
+});
+
 function magazynKart() {
   try { return window.sessionStorage; } catch (_) { return { getItem: () => null, setItem: () => {} }; }
 }
@@ -151,6 +158,8 @@ function oknoZapisu() {
   const okno = h("dialog", { klasa: "okno wlasciwosci-okno", id: "file-save-dialog", "aria-labelledby": "file-save-title" });
   document.body.appendChild(okno);
   okno.addEventListener("close", () => {
+    // Zdarzenie zamknięcia może dotrzeć dopiero po ponownym otwarciu okna; wtedy nie wolno go wyczyścić.
+    if (okno.open) return;
     EP.zapis = null;
     okno.replaceChildren();
     const przycisk = id("save-file-button");
@@ -404,8 +413,7 @@ function przejdzDoWiersza(numer) {
   const pole = korzen && korzen.querySelector("input[name=line]");
   if (!pole) return;
   pole.value = String(numer);
-  const przycisk = korzen.querySelector("button[name=go]");
-  if (przycisk) przycisk.click();
+  if (pole.form && typeof pole.form.requestSubmit === "function") pole.form.requestSubmit();
   edytor.fokus();
 }
 
@@ -545,7 +553,7 @@ function zaplanujPrzywroceniaSzkicu(t, ed, tryb) {
     }
     return null;
   }
-  return komunikat("info", "Są niezapisane zmiany z poprzedniego otwarcia tego pliku. Plik zmienił się na serwerze od zapisania szkicu.",
+  return komunikat("info", "Są niezapisane zmiany z poprzedniego otwarcia tego pliku." + (ed.szkic.rozni ? " Plik zmienił się na serwerze od zapisania szkicu." : ""),
     h("p", { klasa: "przycisk-rzad" },
       h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-maly", onclick: () => przywrocSzkic(t) }, "Przywróć szkic"),
       h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => odrzucSzkic(t) }, "Odrzuć szkic")));

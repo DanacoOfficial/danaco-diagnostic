@@ -11,7 +11,6 @@ export const TOPICS = [
   { id: "witryny", label: "Witryny i ruch", short: "Witryny", description: "Strony firmy, odwiedziny i Caddy.", shortcut: "3" },
   { id: "poczta", label: "Poczta", description: "Domeny, konta i skrzynki.", shortcut: "4" },
   { id: "devices", label: "Urządzenia", description: "Drukarka biurowa: stan, kopie, drukowanie i ustawienia.", shortcut: "5" },
-  { id: "files", label: "Pliki", description: "Wspólny magazyn plików Danaco: przeglądanie, szukanie, wysyłanie i ulubione.", shortcut: "8" },
   { id: "agents", label: "Agenci i Config", short: "Agenci", description: "Zlecenia, koszty, konta modelu, Danaco Config i dostępy.", shortcut: "6" },
   { id: "program", label: "Program", description: "Wydania, pomoc, profil i dodawanie serwerów.", shortcut: "7" },
 ];
@@ -123,8 +122,9 @@ DEFINITIONS.push(
   { id: "editor", pattern: "/serwer/:server/edycja/:path", title: (p) => p.path, parent: "files", parentParams: (p) => ({ server: p.server, path: parentDirectory(p.path) }), topic: "serwery", group: "pliki",
     view: "edycja", fields: { server: "serwer", path: "sciezka" }, check: { path: absolutePath }, leaf: "h1", key: (p) => "edycja|" + p.server + "|" + p.path,
     lazyPackage: "file-editor", loader: "fileEditorView", example: { server: "$server", path: "/etc/hosts" } },
-  { id: "shared-files", pattern: "/pliki-wspolne", title: "Repozytorium plików", parent: "dashboard", topic: "files", view: "shared-files", lazyPackage: "shared-files", loader: "sharedFilesView",
-    shortcut: "v", menu: { description: "Wspólny magazyn plików Danaco.", order: 1 }, key: () => "shared-files", example: {} },
+  // Docelowy temat to `files` (etap A′ dodaje go do listy tematów); do czasu scalenia trasa leży w istniejącym temacie „Program” (`targetTopic` wskazuje, co zmienić przy scaleniu).
+  { id: "shared-files", pattern: "/pliki-wspolne", title: "Repozytorium plików", parent: "dashboard", topic: "program", targetTopic: "files", view: "shared-files", lazyPackage: "shared-files", loader: "sharedFilesView",
+    shortcut: "v", menu: { description: "Wspólny magazyn plików Danaco.", order: 5 }, key: () => "shared-files", example: {} },
   { id: "terminal", pattern: "/serwer/:server/terminal", title: "Terminal", parent: "server", topic: "serwery", group: "utrzymanie", view: "terminal", fields: { server: "serwer" }, shortcut: "t",
     menu: { description: "Powłoka konta właściciela z samouczkiem poleceń.", order: 6, scope: "server", special: "terminal" }, key: (p) => "terminal|" + p.server, example: { server: "$server" } },
   { id: "sites", pattern: "/strony", title: "Strony", parent: "dashboard", topic: "witryny", view: "strony", shortcut: "y", menu: { description: "Czy strony firmy działają.", order: 1 }, key: () => "strony", example: {} },

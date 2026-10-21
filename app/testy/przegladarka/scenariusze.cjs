@@ -67,6 +67,16 @@ async function wpiszWEdytorze(strona, tekst) {
   await strona.keyboard.press("Control+a");
   await strona.keyboard.insertText(tekst);
 }
+// Zapis pliku jest czynnością z potwierdzeniem: Ctrl+S i „Zapisz” otwierają podgląd różnic, a plik trafia na serwer dopiero po „Zapisz plik” (hasło tylko dla plików chronionych).
+const OKNO_ZAPISU = "#file-save-dialog";
+async function potwierdzZapis(strona, haslo) {
+  await strona.locator(OKNO_ZAPISU + "[open] #file-save-confirm").waitFor({ timeout: 8000 });
+  // Pliki w /etc są chronione hasłem (usługa próbna przyjmuje HASLO z stub-file-editor.cjs).
+  if (haslo !== null && (await strona.locator("#file-save-password").count())) await strona.locator("#file-save-password").fill(haslo || "haslo-testowe-1234");
+  await strona.waitForFunction(() => { const b = document.querySelector("#file-save-confirm"); return !!b && !b.disabled; }, null, { timeout: 8000 });
+  await strona.locator("#file-save-confirm").click();
+  await strona.locator(OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 8000 });
+}
 const stanBazowy = () => JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));
 
 async function otworz(przegladarka, opcje = {}) {
@@ -888,7 +898,7 @@ async function scenariuszEksploratora(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
   await naZywo(strona);
-  await strona.locator("a", { hasText: "Pliki" }).first().click();
+  await strona.locator('a[href="#/serwer/danaco-nexus/pliki"]').first().click();
   await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
   wynik("pliki: katalog główny z katalogami na początku", /danaco/.test(await strona.locator(".tabela-plikow tbody tr").first().innerText()));
   await strona.locator(".tabela-plikow a", { hasText: "etc" }).click();
@@ -899,6 +909,7 @@ async function scenariuszEksploratora(przegladarka) {
   wynik("edycja: treść pliku w edytorze", (await trescEdytora(strona)) === "127.0.0.1 localhost\n");
   await wpiszWEdytorze(strona, "127.0.0.1 localhost\n10.77.0.2 nexus\n");
   await strona.keyboard.press("Control+s");
+  await potwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edycja: Ctrl+S zapisuje z czasem zmiany", (await licznik()).zapis.zmieniono_ns === "1" && /nexus/.test((await licznik()).zapis.tresc));
   await strona.locator("a", { hasText: "Zamknij" }).click();
@@ -3119,7 +3130,17 @@ async function scenariuszEdytora(przegladarka) {
   await strona.locator(".edytor-narzedzia button", { hasText: "Zawijanie wierszy" }).click();
   await poleEdytora(strona).click();
   await strona.keyboard.press("Control+s");
+  await strona.locator(OKNO_ZAPISU + "[open] #file-save-confirm").waitFor({ timeout: 8000 });
+  const podglad =(await strona.locator(OKNO_ZAPISU).innerText()).replace(/\s+/g, " ");
+  wynik("edytor: Ctrl+S pokazuje podgląd różnic, a plik jeszcze nie jest zapisany", /Podgląd zmian przed zapisem/.test(podglad) && /10\.77\.0\.2 nexus-1/.test(podglad) && /\+1/.test(podglad) && !((await licznik()).zapis), podglad.slice(0, 300));
+  wynik("edytor: plik w /etc wymaga hasła w oknie zapisu", (await strona.locator("#file-save-password").count()) === 1 && (await strona.locator("#file-save-confirm").isDisabled()));
+  await strona.locator("#file-save-password").fill("zle-haslo");
+  await strona.locator("#file-save-confirm").click();
+  await strona.locator("#file-save-dialog [role=alert]", { hasText: "Nieprawidłowe hasło" }).waitFor({ timeout: 8000 });
+  wynik("edytor: złe hasło nie zapisuje i zostawia okno z komunikatem", !((await licznik()).zapis) && (await strona.locator(OKNO_ZAPISU + "[open]").count()) === 1);
+  await potwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edytor: po zapisie suma SHA-256 jest zgodna, a poprzednia wersja w koszu", /Suma SHA-256 po zapisie zgodna/.test(await strona.locator("#widok").innerText()) && /poprzednia-20261021/.test(await strona.locator("#widok").innerText()));
   const zapis = (await licznik()).zapis;
   wynik("edytor: Ctrl+S zapisuje z czasem zmiany, plakietka znika", zapis.zmieniono_ns !== null && /nexus-1/.test(zapis.tresc) && (await strona.locator(".edytor-niezapisane").count()) === 0);
 
@@ -3141,8 +3162,9 @@ async function scenariuszEdytora(przegladarka) {
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
   wynik("edytor: przycisk Wstecz też pyta, a adres wraca do edytora", /\/edycja\//.test(decodeURIComponent(await strona.evaluate(() => location.hash))));
   await strona.locator("#okno-edytora button", { hasText: "Zapisz i wyjdź" }).click();
+  await potwierdzZapis(strona);
   await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  wynik("edytor: „Zapisz i wyjdź” zapisuje i opuszcza edytor", /zmiana/.test((await licznik()).zapis.tresc));
+  wynik("edytor: „Zapisz i wyjdź” zapisuje po potwierdzeniu w oknie zapisu i opuszcza edytor", /zmiana/.test((await licznik()).zapis.tresc));
   await otworzPlik(strona, "/etc/hosts");
   await poleEdytora(strona).click();
   await strona.keyboard.type("x");
@@ -3157,13 +3179,16 @@ async function scenariuszEdytora(przegladarka) {
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("moja linia");
   await stub("/_plik", { sciezka: "/etc/hosts", tresc: "zmieniony na serwerze\n" });
+  const zapisPrzedKonfliktem = JSON.stringify((await licznik()).zapis);
   await strona.keyboard.press("Control+s");
-  await strona.locator("button", { hasText: "Nadpisz plik moją wersją" }).waitFor({ timeout: 8000 });
-  wynik("edytor: konflikt wstrzymuje zapis i proponuje dalsze kroki", /zmienił się na serwerze/.test(await strona.locator("#widok").innerText()) && /moja linia/.test(await trescEdytora(strona)) && (await strona.locator("button", { hasText: "Zapisz kopię na komputerze" }).count()) === 1);
+  await strona.locator(OKNO_ZAPISU + " #file-save-compare").waitFor({ timeout: 8000 });
+  const oknoKonfliktu = await strona.locator(OKNO_ZAPISU).innerText();
+  wynik("edytor: konflikt wstrzymuje zapis i proponuje dalsze kroki", /zmienił się na serwerze/.test(oknoKonfliktu) && /moja linia/.test(await trescEdytora(strona)) && (await strona.locator(OKNO_ZAPISU + " button", { hasText: "Zapisz kopię na komputerze" }).count()) === 1
+    && JSON.stringify((await licznik()).zapis) === zapisPrzedKonfliktem, oknoKonfliktu.slice(0, 200));
   const pobranieKopii = strona.waitForEvent("download", { timeout: 8000 });
-  await strona.locator("button", { hasText: "Zapisz kopię na komputerze" }).click();
+  await strona.locator(OKNO_ZAPISU + " button", { hasText: "Zapisz kopię na komputerze" }).click();
   wynik("edytor: kopia własnej wersji na komputer", (await pobranieKopii).suggestedFilename() === "hosts");
-  await strona.locator("button", { hasText: "Wczytaj wersję z serwera" }).click();
+  await strona.locator(OKNO_ZAPISU + " button", { hasText: "Wczytaj wersję z serwera" }).click();
   await strona.waitForFunction(() => /Wczytano wersję z serwera/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: wczytanie wersji z serwera zastępuje treść", (await trescEdytora(strona)) === "zmieniony na serwerze\n" && (await strona.locator(".edytor-niezapisane").count()) === 0);
   await strona.keyboard.press("Control+End");
@@ -3172,7 +3197,11 @@ async function scenariuszEdytora(przegladarka) {
   await strona.keyboard.type("druga");
   await stub("/_plik", { sciezka: "/etc/hosts", tresc: "znowu zmieniony\n" });
   await strona.keyboard.press("Control+s");
-  await strona.locator("button", { hasText: "Nadpisz plik moją wersją" }).click();
+  await strona.locator(OKNO_ZAPISU + " #file-save-compare").click();
+  await strona.locator(OKNO_ZAPISU + " #file-save-confirm").waitFor({ timeout: 8000 });
+  const oknoNadpisania = (await strona.locator(OKNO_ZAPISU).innerText()).replace(/\s+/g, " ");
+  wynik("edytor: nadpisanie po konflikcie pokazuje różnice względem wersji z serwera i ostrzega", /znowu zmieniony/.test(oknoNadpisania) && /druga/.test(oknoNadpisania) && /nadpisze zmiany/.test(oknoNadpisania), oknoNadpisania.slice(0, 400));
+  await potwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: nadpisanie po konflikcie zapisuje własną wersję", (await licznik()).zapis.tresc === "zmieniony na serwerze\ndruga");
 
@@ -3204,6 +3233,7 @@ async function scenariuszEdytora(przegladarka) {
   wynik("edytor: kolorowanie składni Pythona (słowo kluczowe, liczba, komentarz)", kolorDla("def") && kolorDla("def") !== kolorTekstu && kolorDla("42") && kolorDla("42") !== kolorDla("def") && (kolory.find((x) => /odpowiedz/.test(x.t)) || {}).k !== kolorTekstu, JSON.stringify(kolory.slice(0, 6)));
   wynik("edytor: automatyczne wcięcie po dwukropku", /^ {4}return 42/.test((await trescEdytora(strona)).split("\n")[1]));
   await strona.keyboard.press("Control+s");
+  await potwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   const nowyZapis = (await licznik()).zapis;
   wynik("edytor: zapis nowego pliku bez czasu zmiany", nowyZapis.sciezka === "/etc/skrypt.py" && nowyZapis.zmieniono_ns === null);
@@ -3231,6 +3261,7 @@ async function scenariuszEdytoraBezPakietu(przegladarka) {
   wynik("edytor: bez pakietu działa prosty edytor tekstu z komunikatem", /Edytor kodu się nie wczytał/.test(await strona.locator("#widok").innerText()) && (await strona.locator("#edytor-pliku").inputValue()) === "127.0.0.1 localhost\n");
   await strona.locator("#edytor-pliku").fill("a\nb\n");
   await strona.locator("#edytor-pliku").press("Control+s");
+  await potwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: prosty edytor zapisuje", (await licznik()).zapis.tresc === "a\nb\n" && (await strona.locator(".edytor-niezapisane").count()) === 0);
   await stub("/_plik", { sciezka: "/etc/crlf.txt", tresc: "a\r\nb\r\n" });
@@ -3238,6 +3269,7 @@ async function scenariuszEdytoraBezPakietu(przegladarka) {
   await strona.locator("#edytor-pliku").waitFor({ timeout: 8000 });
   await strona.locator("#edytor-pliku").fill("a\nb\nc\n");
   await strona.locator("#edytor-pliku").press("Control+s");
+  await potwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: prosty edytor przywraca CRLF przy zapisie", (await licznik()).zapis.tresc === "a\r\nb\r\nc\r\n", JSON.stringify((await licznik()).zapis.tresc));
   await strona.locator("#edytor-pliku").fill("c\n");
@@ -3289,6 +3321,7 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   await strona.keyboard.press("End");
   await strona.keyboard.type("X");
   await strona.keyboard.press("Control+s");
+  await potwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: plik CRLF po edycji jednego znaku zostaje CRLF bajt w bajt", (await licznik()).zapis.tresc === "aX\r\nb\r\n", JSON.stringify((await licznik()).zapis.tresc));
   await stub("/_plik", { sciezka: "/etc/cr.txt", tresc: "a\rb\r" });
@@ -3297,6 +3330,7 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("Y");
   await strona.keyboard.press("Control+s");
+  await potwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: plik z samymi CR zostaje z CR", (await licznik()).zapis.tresc === "a\rb\rY", JSON.stringify((await licznik()).zapis.tresc));
   await stub("/_plik", { sciezka: "/etc/mieszany.txt", tresc: "a\r\nb\nc\n" });
@@ -3307,10 +3341,13 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   await strona.keyboard.type("d");
   const probyPrzed = (await licznik()).proby;
   await strona.keyboard.press("Control+s");
-  await strona.locator("#okno-edytora[open] button", { hasText: "Anuluj" }).click();
+  await strona.locator(OKNO_ZAPISU + "[open] #file-save-confirm").waitFor({ timeout: 8000 });
+  wynik("edytor: mieszane zakończenia: podgląd zapowiada zmianę zakończeń wierszy", /zmieni zakończenia wierszy/.test(await strona.locator(OKNO_ZAPISU).innerText()));
+  await strona.locator(OKNO_ZAPISU + " button", { hasText: "Anuluj" }).click();
+  await strona.locator(OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
   wynik("edytor: mieszane zakończenia: bez potwierdzenia nic nie jest wysyłane", (await licznik()).proby === probyPrzed);
   await strona.keyboard.press("Control+s");
-  await strona.locator("#okno-edytora[open] button", { hasText: "Zapisz" }).click();
+  await potwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: mieszane zakończenia: po potwierdzeniu zapis z LF", (await licznik()).zapis.tresc === "a\nb\nc\nd");
 
@@ -3322,23 +3359,29 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("# nowy");
   await strona.keyboard.press("Control+s");
-  await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
-  wynik("edytor: zapis pliku krytycznego pyta o potwierdzenie", /Zapisać plik krytyczny/.test(await strona.locator("#okno-edytora").innerText()));
+  await strona.locator(OKNO_ZAPISU + "[open] #file-save-confirm").waitFor({ timeout: 8000 });
+  const oknoKrytyczne = await strona.locator(OKNO_ZAPISU).innerText();
+  wynik("edytor: zapis pliku krytycznego opisuje skutek, ocenia ryzyko jako wysokie i prosi o hasło", /Plik wpływa na działanie serwera/.test(oknoKrytyczne) && /Ryzyko wysokie/.test(oknoKrytyczne) && (await strona.locator("#file-save-password").count()) === 1);
   const przedProba = (await licznik()).proby || 0;
-  await strona.locator("#okno-edytora button", { hasText: "Anuluj" }).click();
-  await strona.locator("#okno-edytora:not([open])").waitFor({ state: "attached", timeout: 4000 });
+  await strona.locator(OKNO_ZAPISU + " button", { hasText: "Anuluj" }).click();
+  await strona.locator(OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
   wynik("edytor: anulowanie potwierdzenia niczego nie wysyła", ((await licznik()).proby || 0) === przedProba);
   await strona.keyboard.press("Control+s");
-  await strona.locator("#okno-edytora[open] button", { hasText: "Zapisz" }).click();
+  await potwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("edytor: zapis pliku krytycznego po zatwierdzeniu w oknie nie niesie dodatkowego parametru potwierdzenia", (await licznik()).zapis.potwierdzam_plik_krytyczny === undefined);
+  wynik("edytor: zapis pliku krytycznego po zatwierdzeniu w oknie nie niesie dodatkowego parametru potwierdzenia", (await licznik()).zapis.potwierdzam_plik_krytyczny === undefined && (await licznik()).zapis.haslo_podane === true);
   await poleEdytora(strona).click();
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("BŁĄD");
   await strona.keyboard.press("Control+s");
-  await strona.locator("#okno-edytora[open] button", { hasText: "Zapisz" }).click();
-  await strona.locator(".edytor-wielowierszowy").waitFor({ timeout: 8000 });
-  wynik("edytor: odmowa walidatora pokazuje jego wynik, a zmiany zostają w edytorze", /visudo/.test(await komunikatStrony()) && /błąd składni/.test(await komunikatStrony()) && /BŁĄD/.test(await trescEdytora(strona)) && (await strona.locator(".edytor-niezapisane").count()) === 1);
+  await strona.locator(OKNO_ZAPISU + "[open] #file-save-password").fill("haslo-testowe-1234");
+  await strona.locator(OKNO_ZAPISU + " #file-save-confirm").click();
+  await strona.locator(OKNO_ZAPISU + " .edytor-wielowierszowy").waitFor({ timeout: 8000 });
+  const oknoOdmowy = await strona.locator(OKNO_ZAPISU).innerText();
+  wynik("edytor: odmowa walidatora pokazuje jego wynik, a zmiany zostają w edytorze", /visudo/.test(oknoOdmowy) && /błąd składni/.test(oknoOdmowy) && /BŁĄD/.test(await trescEdytora(strona)) && (await strona.locator(".edytor-niezapisane").count()) === 1
+    && (await strona.locator(OKNO_ZAPISU + " #file-save-again").count()) === 1 && (await strona.locator(OKNO_ZAPISU + " #file-save-confirm").isDisabled()));
+  await strona.locator(OKNO_ZAPISU + " button", { hasText: "Anuluj" }).click();
+  await strona.locator(OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
   await strona.locator("a", { hasText: "Zamknij" }).click();
   await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
 
@@ -3367,6 +3410,7 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   await strona.evaluate(() => history.back());
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
   await strona.locator("#okno-edytora button", { hasText: "Zapisz i wyjdź" }).click();
+  await potwierdzZapis(strona);
   await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
   wynik("edytor: „Wstecz” i „Zapisz i wyjdź” też nie dodają wpisu, dwukrotne Wstecz i Dalej działają", (await strona.evaluate(() => history.length)) === dlugosc && /z/.test((await licznik()).zapis.tresc));
   await strona.evaluate(() => history.forward());
@@ -3395,9 +3439,9 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   await strona.locator("button", { hasText: "Przywróć szkic" }).click();
   await poleEdytora(strona).click();
   await strona.keyboard.press("Control+s");
-  await strona.locator("button", { hasText: "Nadpisz plik moją wersją" }).waitFor({ timeout: 8000 });
-  wynik("edytor: zapis przywróconego szkicu starszej wersji zgłasza konflikt", true);
-  await strona.locator("button", { hasText: "Wczytaj wersję z serwera" }).click();
+  await strona.locator(OKNO_ZAPISU + " #file-save-compare").waitFor({ timeout: 8000 });
+  wynik("edytor: zapis przywróconego szkicu starszej wersji zgłasza konflikt", /zmienił się na serwerze/.test(await strona.locator(OKNO_ZAPISU).innerText()));
+  await strona.locator(OKNO_ZAPISU + " button", { hasText: "Wczytaj wersję z serwera" }).click();
   await strona.waitForFunction(() => /Wczytano wersję z serwera/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   await przeladujZPamieciaKarty(strona);
   await naZywo(strona);
