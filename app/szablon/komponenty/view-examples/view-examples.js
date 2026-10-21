@@ -5,6 +5,9 @@ import { changeRows } from "../../wspolne/confirm-model.js";
 import { blok } from "../blok/blok.js";
 import { resourceView } from "../resource-state/resource-state.js";
 import { confirmAction, undoableAction } from "../confirm/confirm.js";
+import { section } from "../section/section.js";
+import { factList } from "../fact-list/fact-list.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { ensureForm } from "../../wspolne/form-model.js";
 import { formView } from "../form/form.js";
 import { applyForm, formActions } from "../form-actions/form-actions.js";
@@ -154,7 +157,43 @@ function exampleCardForm() {
   ];
 }
 
-const EXAMPLE_CARDS = { zasob: exampleCardResource, potwierdzenie: exampleCardConfirm, formularz: exampleCardForm };
+/* ----- Karta „Sekcja” (section) ----- */
+const exampleSectionResource = bindResource(createResource({ source: "manual" }), () => examplesPause(600).then(() => EXAMPLE_SERVICES), { onChange: () => odswiezWidok() });
+
+function exampleSectionList(data) {
+  return h("ul", { klasa: "view-examples-list", klucz: "sekcja|lista" }, data.map((item) => h("li", { klucz: "sekcja|" + item.name }, item.name + " — " + item.state)));
+}
+
+function exampleCardSection() {
+  if (exampleSectionResource.state === "idle") exampleSectionResource.reload();
+  return [
+    section({ key: "przyklad-prosta", title: "Sekcja z akcją", subtitle: "Tytuł, podtytuł i akcje po prawej; zastępuje blok i ręczne nagłówki.",
+      actions: examplesButton("Dodaj", () => powiadom("Dodano przykładową pozycję.", "ok"), "sekcja|dodaj", { "data-akcja": "demo-add" }) },
+    examplesNote("Treść sekcji to zwykłe węzły: akapity, tabele, fakty.")),
+    section({ key: "przyklad-zwijana", title: "Sekcja zwijana", subtitle: "Tytuł jest przyciskiem; stan zwinięcia przetrwa odświeżenie widoku.", collapsible: true, collapsed: true },
+    examplesNote("Zawartość widoczna po rozwinięciu.")),
+    section({ key: "przyklad-zasob", title: "Sekcja z własnym zasobem", subtitle: "Własny stan, własna świeżość i własne odświeżenie (⟳) bez dotykania reszty strony.",
+      resource: exampleSectionResource, render: exampleSectionList, resourceOptions: { what: "listę usług", emptyWhat: "usług", height: 120 } }),
+    section({ key: "przyklad-podrzedna", title: "Sekcja podrzędna", level: "h3", subtitle: "Poziom nagłówka h3 dla sekcji zagnieżdżonej." }, examplesNote("Nagłówek h3.")),
+  ];
+}
+
+/* ----- Karta „Fakty” (fact-list) ----- */
+const EXAMPLE_FACTS = [
+  { id: "unit", label: "Usługa", value: "danaco-diagnostic.service", mono: true, copy: true, hint: "Nazwa jednostki systemowej." },
+  { id: "state", label: "Stan", value: "Działa od 3 paź, 12:00", state: { level: "ok", text: "Działa" } },
+  { id: "memory", label: "Pamięć", value: "812 MiB", hint: "Limit usługi to 1 GiB.", state: { level: "uwaga", text: "Blisko limitu" } },
+  { id: "errors", label: "Błędy", value: "3 w ostatniej godzinie", state: { level: "krytyczne", text: "Wymaga reakcji" } },
+  { id: "pid", label: "Proces główny", value: 4711, copy: true },
+  { id: "journal", label: "Dziennik", value: "Ostatnie 100 wpisów", href: "#/serwer/danaco-nexus/dzienniki", linkLabel: "Otwórz dziennik" },
+  { id: "note", label: "Opis", value: null },
+];
+
+function exampleCardFacts() {
+  return [section({ key: "fakty-uzycie", title: "Lista faktów", subtitle: "Etykieta, wartość, podpowiedź, stan (kolor, słowo i kształt), kopiowanie i link do szczegółu." }, factList({ key: "przyklad", label: "Fakty o usłudze", items: EXAMPLE_FACTS }))];
+}
+
+const EXAMPLE_CARDS = { zasob: exampleCardResource, potwierdzenie: exampleCardConfirm, formularz: exampleCardForm, sekcja: exampleCardSection, fakty: exampleCardFacts };
 
 export function viewExamplesView(t) {
   const card = t.karta && EXAMPLE_CARDS[t.karta] ? t.karta : "zasob";

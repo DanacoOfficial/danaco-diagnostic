@@ -205,6 +205,73 @@ async function scenariuszFormularza(przegladarka) {
   await telefon.kontekst.close();
 }
 
+/* ---------- B4: sekcja ---------- */
+const sekcja = (strona, klucz) => strona.locator(`[data-section="${klucz}"]`);
+
+async function scenariuszSekcji(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "sekcja");
+  const klucze = await strona.locator("[data-section]").evaluateAll((el) => el.map((x) => x.getAttribute("data-section")));
+  wynik("sekcja: cztery sekcje w kolejności przykładu", klucze.join() === "przyklad-prosta,przyklad-zwijana,przyklad-zasob,przyklad-podrzedna", klucze.join());
+  const prosta = sekcja(strona, "przyklad-prosta");
+  wynik("sekcja: tytuł (h2), podtytuł i akcja po prawej", (await prosta.locator("h2.section-title").count()) === 1 && /Tytuł, podtytuł i akcje po prawej/.test(await tekst(prosta)) && (await prosta.locator('.section-tools [data-akcja="demo-add"]').count()) === 1);
+  const zwijana = sekcja(strona, "przyklad-zwijana");
+  const przelacznik = zwijana.locator('[data-akcja="section-toggle"]');
+  wynik("sekcja: zwijana startuje zwinięta (aria-expanded=false, treść ukryta)", (await przelacznik.getAttribute("aria-expanded")) === "false" && !(await zwijana.locator(".section-body").isVisible()) && (await zwijana.getAttribute("data-zwinieta")) === "true");
+  await przelacznik.click();
+  wynik("sekcja: kliknięcie tytułu rozwija treść (aria-expanded=true)", (await przelacznik.getAttribute("aria-expanded")) === "true" && (await zwijana.locator(".section-body").isVisible()));
+  await strona.locator('[data-akcja="refresh"]').first().click();
+  await pauza(500);
+  wynik("sekcja: odświeżenie strony nie zmienia stanu zwinięcia i fokusu przełącznika", (await przelacznik.getAttribute("aria-expanded")) === "true");
+  await przelacznik.focus();
+  await strona.keyboard.press("Enter");
+  wynik("sekcja: klawisz Enter zwija sekcję", (await przelacznik.getAttribute("aria-expanded")) === "false");
+  const zasob = sekcja(strona, "przyklad-zasob");
+  await zasob.locator('[data-stan-zasobu="ready"]').waitFor({ timeout: 5000 });
+  wynik("sekcja: własny zasób pokazuje listę usług i własną świeżość", (await zasob.locator("li").count()) === 3 && (await zasob.locator(".freshness").count()) === 1);
+  wynik("sekcja: ⟳ szkieletu strony zostaje jeden (sekcja ma własny przycisk „section-refresh”)", (await strona.locator('#widok [data-akcja="refresh"]').count()) === 1 && (await zasob.locator('[data-akcja="section-refresh"]').count()) === 1);
+  await zasob.locator('[data-akcja="section-refresh"]').click();
+  await zasob.locator('[data-stan-zasobu="refreshing"]').waitFor({ timeout: 3000 });
+  wynik("sekcja: własne odświeżenie zostawia stare dane i pokazuje pasek postępu tylko w tej sekcji", (await zasob.locator("li").count()) === 3 && (await strona.locator('[data-stan-zasobu="refreshing"]').count()) === 1);
+  await zasob.locator('[data-stan-zasobu="ready"]').waitFor({ timeout: 5000 });
+  wynik("sekcja: poziom h3 daje nagłówek h3", (await sekcja(strona, "przyklad-podrzedna").locator("h3.section-title").count()) === 1);
+  await dostepnosc(strona, "sekcja (1366 px)");
+  wynik("sekcja: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  const telefon = await otworzKarte(przegladarka, "sekcja", { szerokosc: 400, wysokosc: 800 });
+  wynik("sekcja (400 px): brak przewijania w poziomie", await bezNadmiaru(telefon.strona));
+  await dostepnosc(telefon.strona, "sekcja (400 px)");
+  await telefon.kontekst.close();
+}
+
+/* ---------- B5: fakty ---------- */
+const fakt = (strona, id) => strona.locator(`[data-fact="${id}"]`);
+
+async function scenariuszFaktow(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "fakty");
+  const ids = await strona.locator("[data-fact]").evaluateAll((el) => el.map((x) => x.getAttribute("data-fact")));
+  wynik("fakty: siedem wierszy w kolejności przykładu", ids.join() === "unit,state,memory,errors,pid,journal,note", ids.join());
+  wynik("fakty: etykieta, wartość pismem stałej szerokości i podpowiedź pod wartością", /^Usługa/.test(await tekst(fakt(strona, "unit").locator("dt"))) && (await fakt(strona, "unit").locator(".fact-mono").count()) === 1 && /Nazwa jednostki systemowej\./.test(await tekst(fakt(strona, "unit").locator(".fact-hint"))));
+  const stany = await Promise.all(["state", "memory", "errors"].map((id) => fakt(strona, id).locator(".plakietka").evaluate((el) => [el.className, el.textContent.trim(), !!el.querySelector("svg")])));
+  wynik("fakty: stan to kolor + słowo + kształt (plakietka z ikoną i tekstem)", stany.every((s) => s[2] && s[1].length > 0) && /ok/.test(stany[0][0]) && /uwaga/.test(stany[1][0]) && /krytyczne/.test(stany[2][0]) && stany[2][1] === "Wymaga reakcji", JSON.stringify(stany));
+  const kopiuj = fakt(strona, "unit").locator("button");
+  wynik("fakty: przycisk „Kopiuj” ma pełną nazwę z etykietą wiersza", (await kopiuj.getAttribute("aria-label")) === "Kopiuj: Usługa");
+  await kopiuj.click();
+  await strona.waitForFunction(() => /Skopiowano/.test(document.querySelector('[data-fact="unit"] button').textContent), null, { timeout: 3000 });
+  const schowek = await strona.evaluate(() => navigator.clipboard.readText());
+  wynik("fakty: kopiowanie wkłada wartość do schowka", schowek === "danaco-diagnostic.service", schowek);
+  wynik("fakty: liczba też da się skopiować, a pusta wartość to „—”", (await fakt(strona, "pid").locator("button").count()) === 1 && (await tekst(fakt(strona, "note").locator(".fact-text"))) === "—");
+  wynik("fakty: link do szczegółu prowadzi na adres z opisu", (await fakt(strona, "journal").locator("a.link-strzalka").getAttribute("href")) === "#/serwer/danaco-nexus/dzienniki" && /otwórz dziennik/i.test(await tekst(fakt(strona, "journal"))));
+  await dostepnosc(strona, "fakty (1366 px)");
+  wynik("fakty: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  const telefon = await otworzKarte(przegladarka, "fakty", { szerokosc: 400, wysokosc: 800 });
+  wynik("fakty (400 px): brak przewijania w poziomie, etykieta nad wartością", (await bezNadmiaru(telefon.strona)) && (await telefon.strona.locator('[data-fact="unit"]').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length)) === 1);
+  await dostepnosc(telefon.strona, "fakty (400 px)");
+  await telefon.kontekst.close();
+}
+
 /* ---------- Zrzuty „po” (DANACO_ZRZUTY): każda karta w 1366 i 400 px ---------- */
 async function scenariuszZrzutow(przegladarka) {
   if (!process.env.DANACO_ZRZUTY) return;
@@ -239,7 +306,7 @@ async function scenariuszZrzutow(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszZrzutow };
+    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszZrzutow };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));

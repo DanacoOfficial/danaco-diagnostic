@@ -20,15 +20,16 @@ function defaultRefresh() {
   cyklTeraz();
 }
 
-/* options: { at (ms), source ("auto" albo "manual"), connected, note (dopisek, np. „dane sprzed 3 min”) }, onRefresh (funkcja albo false — bez przycisku). */
+/* options: { at (ms), source ("auto" albo "manual"), connected, note (dopisek, np. „dane sprzed 3 min”), key (klucz rysowania; domyślnie „swiezosc”), action (wartość `data-akcja` przycisku; domyślnie „refresh” — tylko wskaźnik szkieletu strony,
+   skrót `r` i test szkieletu szukają go po tej wartości, więc wskaźniki sekcji dają inną), onRefresh (funkcja albo false — bez przycisku). */
 export function freshnessIndicator(options, onRefresh) {
   const info = describeFreshness(Object.assign({ now: Date.now() }, options), FRESHNESS_STATES);
   const handler = typeof onRefresh === "function" ? onRefresh : defaultRefresh;
-  return h("div", { klasa: "freshness", klucz: "swiezosc", "data-stan-odczytu": info.state },
+  return h("div", { klasa: "freshness", klucz: options.key || "swiezosc", "data-stan-odczytu": info.state },
     h("span", { klasa: ["freshness-dot", "freshness-dot-" + info.state], "aria-hidden": "true" }),
     h("span", { klasa: "freshness-text" }, h("span", { klasa: "freshness-state" }, info.label + " · "), info.text, options.note ? " · " + options.note : ""),
     onRefresh === false ? null : h("button", {
-      type: "button", klasa: "przycisk-ikona freshness-refresh", "data-akcja": "refresh", etykieta: LABELS.refresh, opis: REFRESH_HINT, klucz: "odswiez",
+      type: "button", klasa: "przycisk-ikona freshness-refresh", "data-akcja": options.action || "refresh", etykieta: LABELS.refresh, opis: REFRESH_HINT, klucz: "odswiez",
       onclick: handler,
     }, ikona("odswiez")));
 }

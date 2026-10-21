@@ -56,6 +56,6 @@ function kopiujZPrzycisku(tekst, przycisk) {
   else wynik("Zaznacz i skopiuj ręcznie");
 }
 
-export function przyciskKopiuj(tekst, klucz, opis) {
-  return h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz, opis: opis || "Kopiuje tekst do schowka.", onclick: (e) => kopiujZPrzycisku(tekst, e.currentTarget) }, "Kopiuj");
+export function przyciskKopiuj(tekst, klucz, opis, etykieta) {
+  return h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz, etykieta: etykieta || null, opis: opis || "Kopiuje tekst do schowka.", onclick: (e) => kopiujZPrzycisku(tekst, e.currentTarget) }, "Kopiuj");
 }
