@@ -24,6 +24,7 @@ from .logowanie import Logowanie
 from .odwiedziny import Odwiedziny
 from .file_editor_service import UslugaEdytora
 from .pliki_serwerow import PlikiSerwerow
+from .shared_files import UslugaPlikowWspolnych
 from .podglady_uprawnien import PodgladyUprawnien
 from .poczta_serwerow import PocztaSerwerow
 from .pliki import zapisz_atomowo
@@ -91,6 +92,7 @@ class Usluga:
         self.strona = Strona(ustawienia)
         self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
         self.edytor_plikow = UslugaEdytora(lambda: self.ustawienia, self.pliki, self.uwierzytelnianie)
+        self.pliki_wspolne = UslugaPlikowWspolnych(lambda: self.ustawienia, self.pliki)
         self.odwiedziny = Odwiedziny(lambda: self.ustawienia)
         self.asystent = Asystent(lambda: self.ustawienia, self.stan_zbiorczy_json)
         self.podglady_uprawnien = PodgladyUprawnien()

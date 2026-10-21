@@ -36,7 +36,7 @@ KOD_ODMOWY = 2
 OPERACJE_DO_ODCZYTU = frozenset({"lista", "tekst", "szukaj", "katalog-terminala", "kosz-lista", "kosz-rozmiar", "uprawnienia-odczyt", "uprawnienia-podglad",
                                  "wlasciwosci-odczyt", "wlasciwosci-rozmiar", "wlasciwosci-suma", "punkt-stan", "punkt-przywroc-podglad", "punkt-porownaj",
                                  "konfig-stan", "konfig-pliki", "konfig-plik", "konfig-historia", "konfig-zmiana", "konfig-roznica", "konfig-sprawdz",
-                                 "edytor-stan", "edytor-przygotuj"})
+                                 "edytor-stan", "edytor-przygotuj", "wspolne-szukaj"})
 MAKS_BLAD_B = 4096
 ZNACZNIK_NIEZNANEJ_OPERACJI = b"invalid choice"
 # Operacje długie i przerywane przez usługę po czasie: zabicie klienta `systemd-run` nie zatrzymuje jednostki, więc na tym serwerze

@@ -731,6 +731,24 @@ class Obsluga(BaseHTTPRequestHandler):
             self.usluga.po_zmianie_kosza(serwer, czekaj=False)
         self._json({"ok": True, **wynik})
 
+    # --- repozytorium plików (katalogi wspólne z ustawień) ----------------------------------------------------
+
+    def _wspolne_zadanie(self, aktywnosc: bool) -> dict[str, Any]:
+        zadanie = self._zadanie_akcji("pliki-wspolne")
+        self._wymagaj_sesji(aktywnosc=aktywnosc)
+        return zadanie
+
+    def _wspolne_przeglad(self) -> None:
+        """Stan katalogów repozytorium plików i ulubione: sam odczyt, więc nie przedłuża sesji."""
+        self._wspolne_zadanie(aktywnosc=False)
+        self._json({"ok": True, **self.usluga.pliki_wspolne.przeglad()})
+
+    def _wspolne_szukaj(self) -> None:
+        self._json({"ok": True, **self.usluga.pliki_wspolne.wyszukaj(self._wspolne_zadanie(aktywnosc=False))})
+
+    def _wspolne_ulubiony(self) -> None:
+        self._json({"ok": True, **self.usluga.pliki_wspolne.ustaw_ulubiony(self._wspolne_zadanie(aktywnosc=True))})
+
     def _edytor_formatuj(self) -> None:
         zadanie, _ = self._edytor_zadanie(MAKS_TRESC_ZAPISU_B, aktywnosc=False)
         self._json({"ok": True, **self.usluga.edytor_plikow.formatuj(zadanie)})
@@ -1076,8 +1094,15 @@ class Obsluga(BaseHTTPRequestHandler):
             raise BladAkcji("zle-zadanie", "Brak długości przesyłanego pliku.")
         serwer, katalog, nazwa = parametr("serwer"), parametr("katalog"), parametr("nazwa")
         parametry = {"katalog": katalog, "nazwa": nazwa}
+        nadpisz = parametr("nadpisz") == "1"
+        wspolne = parametr("wspolne")
         try:
-            wynik = self.usluga.pliki.wyslij(serwer, katalog, nazwa, int(dlugosc), parametr("nadpisz") == "1", self.rfile, LIMIT_WYSYLANIA_S)
+            if wspolne:
+                # Repozytorium plików: tylko do jego katalogów, w limicie rozmiaru i bez nadpisywania istniejącego pliku.
+                parametry["wspolne"] = wspolne
+                nadpisz = False
+                self.usluga.pliki_wspolne.sprawdz_wysylanie(wspolne, serwer, katalog, int(dlugosc))
+            wynik = self.usluga.pliki.wyslij(serwer, katalog, nazwa, int(dlugosc), nadpisz, self.rfile, LIMIT_WYSYLANIA_S)
         except BladAkcji as blad:
             dziennik.akcja("ostrzezenie", akcja="pliki-wyslij", serwer=serwer, cel=parametry, zrodlo=self.zrodlo(),
                            wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
@@ -1760,6 +1785,9 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/file-editor/prepare"): self._edytor_przygotuj,
             ("POST", "/api/file-editor/save"): self._edytor_zapisz,
             ("POST", "/api/file-editor/format"): self._edytor_formatuj,
+            ("POST", "/api/shared-files/overview"): self._wspolne_przeglad,
+            ("POST", "/api/shared-files/search"): self._wspolne_szukaj,
+            ("POST", "/api/shared-files/favorite"): self._wspolne_ulubiony,
             ("POST", "/api/pliki/katalog"): self._pliki_katalog,
             ("POST", "/api/pliki/nazwa"): self._pliki_nazwa,
             ("POST", "/api/pliki/usun"): self._pliki_usun,

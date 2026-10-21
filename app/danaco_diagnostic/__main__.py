@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
-from . import aktualizacje, asystent_proces, danaco_official_access_file, eksplorator, file_editor, git_repozytorium, katalog_terminala, kosz_wpisy, odczyty_zarzadzania, punkty_kopii, repozytorium_konfiguracji, uprawnienia, wlasciwosci, zadania_szczegoly, zarzadzanie_poczta
+from . import aktualizacje, asystent_proces, danaco_official_access_file, eksplorator, file_editor, git_repozytorium, katalog_terminala, kosz_wpisy, odczyty_zarzadzania, punkty_kopii, repozytorium_konfiguracji, shared_files, uprawnienia, wlasciwosci, zadania_szczegoly, zarzadzanie_poczta
 from . import adresy_wlasciciela as modul_adresow
 from . import odwiedziny as modul_odwiedzin
 from . import stan as modul_stanu
@@ -117,9 +117,9 @@ def polecenie_pliki(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> in
     kosz = kosz_wpisy.zasady_serwera(ustawienia.rm_kosz, ustawienia.kosz)
     autor = ustawienia.konfiguracja_git
     konfiguracja = repozytorium_konfiguracji.Konfiguracja(str(ustawienia.repozytorium_konfiguracji), git_repozytorium.Autor(autor.autor_nazwa, autor.autor_email), ustawienia.serwer)
-    wykonawca = file_editor.wykonawca(repozytorium_konfiguracji.wykonawca(katalog_terminala.wykonawca(punkty_kopii.wykonawca(wlasciwosci.wykonawca(
+    wykonawca = shared_files.wykonawca(file_editor.wykonawca(repozytorium_konfiguracji.wykonawca(katalog_terminala.wykonawca(punkty_kopii.wykonawca(wlasciwosci.wykonawca(
         uprawnienia.wykonawca(functools.partial(kosz_wpisy.wykonaj, glowny_kosz=ustawienia.kosz), uprawnienia.Zasady.z_ustawien(ustawienia)),
-        ustawienia.kosz), ustawienia), ustawienia.kosz), konfiguracja), ustawienia.kosz)
+        ustawienia.kosz), ustawienia), ustawienia.kosz), konfiguracja), ustawienia.kosz))
     return eksplorator.main(argumenty.operacja, _parametry_z_wejscia(), kosz, wykonawca)
 
 
@@ -282,7 +282,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     pliki = polecenia.add_parser("pliki", help="operacja eksploratora plików (JSON z parametrami; wynik JSON na stdout)")
     pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij", "szukaj",
                                        "kosz-lista", "kosz-rozmiar", "kosz-przywroc", "kosz-usun", "kosz-oproznij", *uprawnienia.OPERACJE, *wlasciwosci.OPERACJE, *punkty_kopii.OPERACJE,
-                                       katalog_terminala.OPERACJA, *repozytorium_konfiguracji.OPERACJE, *file_editor.OPERACJE))
+                                       katalog_terminala.OPERACJA, *repozytorium_konfiguracji.OPERACJE, *file_editor.OPERACJE, *shared_files.OPERACJE))
     pliki.add_argument("parametry", choices=("-",), help="myślnik: parametry operacji (obiekt JSON) są pierwszym wierszem standardowego wejścia")
     poczta = polecenia.add_parser("poczta", help="operacja zarządzania pocztą na serwerze pocztowym (JSON z parametrami; wynik JSON na stdout)")
     poczta.add_argument("operacja", choices=(*zarzadzanie_poczta.OPERACJE, "zalacznik"))
