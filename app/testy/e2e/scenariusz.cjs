@@ -57,29 +57,47 @@ async function tylkoDoOdczytu(strona) {
 // Zapis pliku jest czynnością z potwierdzeniem: skrót Ctrl+S i przycisk „Zapisz” otwierają podgląd zmian, a plik trafia na serwer dopiero po „Zapisz plik”
 // albo „Utwórz plik” (plik poza /etc bez hasła). Wersja bez okna potwierdzenia zapisuje od razu, więc brak okna nie jest błędem.
 // Zapis nadpisujący istniejący plik w /tmp (serwer nie ma tam kosza) wymaga zaznaczenia „Zapisz bez kopii poprzedniej wersji”.
+// Zapis pliku to okno confirm (#okno-potwierdzenia): zgoda na brak kopii w koszu to osobny, czerwony przycisk „Zapisz bez kopii” (ten sam data-akcja="confirm").
 async function potwierdzZapis(strona) {
-  const okno = strona.locator("#file-save-confirm");
+  const okno = strona.locator("#okno-potwierdzenia[open]");
   if (!(await okno.waitFor({ timeout: 10000 }).then(() => true, () => false))) return;
-  const bezKopii = strona.locator("#file-save-no-copy");
-  if ((await bezKopii.count()) > 0) await bezKopii.check();
-  await strona.locator("#file-save-confirm:not([disabled])").click();
+  await strona.locator('#okno-potwierdzenia [data-akcja="confirm"]').click();
 }
 async function zapiszKlawiszem(strona) {
   await strona.keyboard.press("Control+s");
   await potwierdzZapis(strona);
 }
 
+/* Eksplorator na wspólnych klockach (c4): lista to data-table (wiersz po nazwie wpisu, działania w menu „⋯”), akcje strony w szkielecie („Więcej ▾”),
+   a każda czynność zmieniająca stan przechodzi przez okno potwierdzenia (#okno-potwierdzenia). */
+const LISTA = ".data-table";
+const OKNO = "#okno-potwierdzenia";
+const AKCJE_STRONY = ".naglowek-strony-akcje";
+const WIERSZ = (strona, nazwa) => strona.locator(`.data-table-row[data-row="${nazwa}"]`);
+const NAZWA = (strona, nazwa) => WIERSZ(strona, nazwa).locator('a[data-files="name"]');
+async function zMenuStrony(strona, akcja) {
+  const pozycja = strona.locator(AKCJE_STRONY + ' .action-menu-item[data-akcja="' + akcja + '"]');
+  if (!(await pozycja.isVisible())) await strona.locator(AKCJE_STRONY + ' [data-akcja="more"]').click();
+  await pozycja.click();
+}
+async function zMenuWiersza(strona, nazwa, akcja) {
+  await WIERSZ(strona, nazwa).locator('[data-akcja="more"]').click();
+  await WIERSZ(strona, nazwa).locator('.action-menu-item[data-akcja="' + akcja + '"]').click();
+}
+const potwierdzOkno = async (strona, czas = 30000) => {
+  await strona.locator(OKNO + "[open]").waitFor({ timeout: czas });
+  await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
+};
+const czekajNaListe = (strona) => strona.locator(".data-table-row, .resource-state-blank").first().waitFor({ timeout: 30000 });
+
 async function eksplorator(strona, serwer) {
   await strona.evaluate(([s, p]) => { location.hash = "#/serwer/" + s + "/pliki/" + encodeURIComponent(p); }, [serwer, "/tmp"]);
-  await strona.locator(".tabela-plikow, .komunikat-pusty").first().waitFor({ timeout: 30000 });
-  await strona.locator("button", { hasText: "Nowy katalog" }).click();
-  await strona.locator(".eksplorator-nowy-wpis input").fill(path.basename(PROBA));
-  await strona.locator(".eksplorator-nowy-wpis input").press("Enter");
-  await czekajNaTekst(strona, new RegExp(path.basename(PROBA)), ".tabela-plikow");
+  await czekajNaListe(strona);
+  await nowyKatalog(strona, path.basename(PROBA));
   wynik(serwer + ": nowy katalog w /tmp", true);
-  await strona.locator(".tabela-plikow a", { hasText: path.basename(PROBA) }).click();
-  await czekajNaTekst(strona, /Katalog jest pusty/);
-  await strona.locator("button", { hasText: "Nowy plik" }).click();
+  await NAZWA(strona, path.basename(PROBA)).click();
+  await strona.locator(".resource-state-blank").waitFor({ timeout: 30000 });
+  await zMenuStrony(strona, "new-file");
   await strona.locator(".eksplorator-nowy-wpis input").fill("notatka.txt");
   await strona.locator(".eksplorator-nowy-wpis input").press("Enter");
   await czekajNaEdytor(strona);
@@ -91,82 +109,87 @@ async function eksplorator(strona, serwer) {
   await czekajNaEdytor(strona);
   wynik(serwer + ": treść po ponownym odczycie się zgadza", (await trescEdytora(strona)) === "pierwsza linia\nzażółć gęślą jaźń\n");
   await wpisz(strona, "druga wersja\n");
-  await strona.locator("button", { hasText: "Zapisz" }).click();
+  await strona.locator('.naglowek-strony-akcje [data-akcja="save-file"]').click();
   await potwierdzZapis(strona);
   await czekajNaTekst(strona, /Zapisano/);
-  await strona.locator("a", { hasText: "Zamknij" }).click();
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 30000 });
-  const wiersz = strona.locator(".tabela-plikow tr", { hasText: "notatka.txt" });
-  await wiersz.locator("button", { hasText: "Zmień nazwę" }).click();
-  await strona.locator(".tabela-plikow input.pole-plikow").fill("notatka-2.txt");
-  await strona.locator(".tabela-plikow input.pole-plikow").press("Enter");
-  await czekajNaTekst(strona, /notatka-2\.txt/, ".tabela-plikow");
+  await zMenuStrony(strona, "to-directory");
+  await czekajNaListe(strona);
+  await zMenuWiersza(strona, "notatka.txt", "rename");
+  await strona.locator('input[data-klucz="nowa-nazwa|notatka.txt"]').fill("notatka-2.txt");
+  await strona.locator('input[data-klucz="nowa-nazwa|notatka.txt"]').press("Enter");
+  await potwierdzOkno(strona);
+  await czekajNaTekst(strona, /notatka-2\.txt/, LISTA);
   wynik(serwer + ": zmiana nazwy", true);
-  await strona.locator('input[type="file"][data-klucz^="wyslij-pole"]').setInputFiles({ name: "wyslany.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(3 * 1024 * 1024, 7) });
+  await strona.locator('input[data-files="upload-input"]').setInputFiles({ name: "wyslany.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(3 * 1024 * 1024, 7) });
+  await potwierdzOkno(strona);
   await czekajNaTekst(strona, /Wysłano wyslany\.bin/, "#widok", 120000);
-  const wiersz3 = await strona.locator(".tabela-plikow tr", { hasText: "wyslany.bin" }).innerText();
+  const wiersz3 = await WIERSZ(strona, "wyslany.bin").innerText();
   wynik(serwer + ": wysłanie pliku 3 MiB", /\b3([,.]0+)?\s*MiB/.test(wiersz3), wiersz3.replace(/\s+/g, " "));
   const pobranie = strona.waitForEvent("download", { timeout: 60000 });
-  await strona.locator(".tabela-plikow tr", { hasText: "wyslany.bin" }).locator("button", { hasText: "Pobierz" }).click();
+  await zMenuWiersza(strona, "wyslany.bin", "download");
   const plik = await (await pobranie).path();
   const dane = fs.readFileSync(plik);
   wynik(serwer + ": pobranie zwraca te same bajty", dane.length === 3 * 1024 * 1024 && dane.every((b) => b === 7), "rozmiar " + dane.length);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC", "base64");
-  await strona.locator('input[type="file"][data-klucz^="wyslij-pole"]').setInputFiles({ name: "obrazek.png", mimeType: "image/png", buffer: png });
+  await strona.locator('input[data-files="upload-input"]').setInputFiles({ name: "obrazek.png", mimeType: "image/png", buffer: png });
+  await potwierdzOkno(strona);
   await czekajNaTekst(strona, /Wysłano obrazek\.png/, "#widok", 60000);
-  await strona.locator(".tabela-plikow a", { hasText: "obrazek.png" }).click();
+  await NAZWA(strona, "obrazek.png").click();
   const obraz = await strona.locator("img.eksplorator-podglad-obrazu").waitFor({ timeout: 30000 }).then(() => strona.locator("img.eksplorator-podglad-obrazu").evaluate((i) => i.naturalWidth), () => 0);
   wynik(serwer + ": podgląd obrazu", obraz === 1);
   await strona.locator("a", { hasText: "Wróć do katalogu" }).click();
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 30000 });
-  await strona.locator('.eksplorator-idz-do input[aria-label="Szukaj w tym katalogu"]').fill("NOTATKA");
-  await strona.locator('.eksplorator-idz-do input[aria-label="Szukaj w tym katalogu"]').press("Enter");
-  const znalezione = await czekajNaTekst(strona, /notatka-2\.txt/, "#widok", 60000).then(() => true, () => false);
+  await czekajNaListe(strona);
+  await zMenuStrony(strona, "search-deep");
+  await strona.locator('[data-section="pliki-szukanie"] input').fill("NOTATKA");
+  await strona.locator('[data-section="pliki-szukanie"] input').press("Enter");
+  const znalezione = await czekajNaTekst(strona, /notatka-2\.txt/, '[data-files="search-results"]', 60000).then(() => true, () => false);
   wynik(serwer + ": szukanie pliku", znalezione);
-  await strona.locator("button", { hasText: "Wyczyść wyniki" }).click();
-  for (const nazwa of ["obrazek.png", "notatka-2.txt"]) await strona.locator(".tabela-plikow tr", { hasText: nazwa }).locator("input[type=checkbox]").check();
-  await strona.locator("button", { hasText: "Usuń zaznaczone" }).click();
-  await strona.locator("button", { hasText: "Usuń zaznaczone (2)" }).click();
+  await strona.locator('[data-akcja="files-search-close"]').click();
+  for (const nazwa of ["obrazek.png", "notatka-2.txt"]) await WIERSZ(strona, nazwa).locator('input[data-akcja="table-select"]').check();
+  await strona.locator('[data-akcja="files-bulk-trash"]').click();
   // Katalog próbny leży w /tmp, które na obu serwerach nie ma kosza: zbiorcze usunięcie jest dozwolone po ostrzeżeniu (trwałe), a pliki znikają.
-  const znikly = await strona.waitForFunction(() => !/obrazek\.png/.test(document.querySelector(".tabela-plikow")?.innerText || "x"), null, { timeout: 60000 }).then(() => true, () => false);
+  await potwierdzOkno(strona, 60000);
+  await strona.waitForFunction(() => /Usunąć trwale/.test((document.querySelector("#okno-potwierdzenia") || {}).textContent || ""), null, { timeout: 60000 }).catch(() => null);
+  if (await strona.locator(OKNO + "[open]").count()) await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
+  const znikly = await strona.waitForFunction(() => !/obrazek\.png/.test(document.querySelector(".data-table")?.innerText || "x"), null, { timeout: 60000 }).then(() => true, () => false);
   wynik(serwer + ": usuwanie zaznaczonych poza koszem usuwa trwale po ostrzeżeniu", znikly);
   await strona.locator(".eksplorator-sciezka a", { hasText: "tmp" }).click();
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 30000 });
-  const katalogProby = strona.locator(".tabela-plikow tr", { hasText: path.basename(PROBA) });
-  await katalogProby.locator("button", { hasText: "Usuń" }).click();
-  await katalogProby.locator("button.przycisk-niebezpieczny").click();
-  // Poza koszem pierwszy przycisk już jest „Usuń trwale” (z ostrzeżeniem w wierszu); gdy strona dopiero zapytała, drugi klik potwierdza.
-  const trwale = strona.locator("button", { hasText: "Usuń trwale" });
-  if (await trwale.count()) await trwale.first().click();
+  await czekajNaListe(strona);
+  // Poza koszem usługa odmawia kosza, więc po pierwszym potwierdzeniu strona prosi osobno o trwałe usunięcie.
+  await zMenuWiersza(strona, path.basename(PROBA), "trash");
+  await potwierdzOkno(strona);
+  await strona.waitForFunction(() => /Usunąć trwale/.test((document.querySelector("#okno-potwierdzenia") || {}).textContent || ""), null, { timeout: 30000 }).catch(() => null);
+  if (await strona.locator(OKNO + "[open]").count()) await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
   await czekajNaTekst(strona, /Usunięto na stałe/);
-  const zniknal = await strona.waitForFunction((n) => !(document.querySelector(".tabela-plikow")?.textContent || "").includes(n), path.basename(PROBA), { timeout: 30000 }).then(() => true, () => false);
+  const zniknal = await strona.waitForFunction((n) => !(document.querySelector(".data-table")?.textContent || "").includes(n), path.basename(PROBA), { timeout: 30000 }).then(() => true, () => false);
   wynik(serwer + ": usunięcie katalogu próbnego", zniknal);
   await strona.evaluate(([s]) => { location.hash = "#/serwer/" + s + "/pliki/" + encodeURIComponent("/etc"); }, [serwer]);
-  await strona.locator(".tabela-plikow a", { hasText: "hostname" }).click();
+  await NAZWA(strona, "hostname").click();
   await czekajNaEdytor(strona);
   wynik(serwer + ": odczyt /etc/hostname", (await trescEdytora(strona)).trim().length > 0);
 }
 
 async function wKatalogu(strona, serwer, sciezka) {
   await strona.evaluate(([s, p]) => { location.hash = "#/serwer/" + s + "/pliki/" + encodeURIComponent(p); }, [serwer, sciezka]);
-  await strona.locator(".eksplorator-pasek").waitFor({ timeout: 30000 });
-  await strona.locator(".tabela-plikow, .komunikat-pusty").first().waitFor({ timeout: 30000 });
+  await strona.locator(AKCJE_STRONY + ' [data-akcja="files-upload"]').waitFor({ timeout: 30000 });
+  await czekajNaListe(strona);
 }
 async function nowyKatalog(strona, nazwa) {
-  await strona.locator("button", { hasText: "Nowy katalog" }).click();
+  await zMenuStrony(strona, "new-directory");
   await strona.locator(".eksplorator-nowy-wpis input").fill(nazwa);
   await strona.locator(".eksplorator-nowy-wpis input").press("Enter");
-  await czekajNaTekst(strona, new RegExp(nazwa.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), ".tabela-plikow");
+  await potwierdzOkno(strona);
+  await czekajNaTekst(strona, new RegExp(nazwa.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), LISTA);
 }
 async function doKosza(strona, nazwa) {
-  const wiersze = strona.locator(".tabela-plikow tr", { hasText: nazwa });
+  const wiersze = strona.locator(".data-table-row", { hasText: nazwa });
   const przed = await wiersze.count();
-  const wiersz = wiersze.first();
-  await wiersz.locator("button", { hasText: "Usuń" }).click();
-  await wiersz.locator("button.przycisk-niebezpieczny").click();
+  const nazwaWiersza = await wiersze.first().getAttribute("data-row");
+  await zMenuWiersza(strona, nazwaWiersza, "trash");
+  await potwierdzOkno(strona);
   await czekajNaTekst(strona, /Przeniesiono do kosza/);
   // Komunikat z poprzedniego usunięcia mógł jeszcze wisieć: kolejna czynność rusza dopiero po odświeżeniu listy.
-  await strona.waitForFunction(([n, ile]) => [...document.querySelectorAll(".tabela-plikow tr")].filter((r) => r.textContent.includes(n)).length < ile, [nazwa, przed], { timeout: 30000 });
+  await strona.waitForFunction(([n, ile]) => [...document.querySelectorAll(".data-table-row")].filter((r) => r.textContent.includes(n)).length < ile, [nazwa, przed], { timeout: 30000 });
 }
 async function koszPrzegladarka(strona, serwer) {
   await strona.evaluate(([s]) => { location.hash = "#/serwer/" + s + "/kosz"; }, [serwer]);
@@ -198,9 +221,9 @@ async function kosz(strona, serwer) {
   try {
     await wKatalogu(strona, serwer, rodzic);
     await nowyKatalog(strona, nazwa);
-    await strona.locator(".tabela-plikow a", { hasText: nazwa }).click();
-    await czekajNaTekst(strona, /Katalog jest pusty/);
-    await strona.locator("button", { hasText: "Nowy plik" }).click();
+    await NAZWA(strona, nazwa).click();
+    await strona.locator(".resource-state-blank").waitFor({ timeout: 30000 });
+    await zMenuStrony(strona, "new-file");
     await strona.locator(".eksplorator-nowy-wpis input").fill("do-kosza.txt");
     await strona.locator(".eksplorator-nowy-wpis input").press("Enter");
     await czekajNaEdytor(strona);
@@ -221,9 +244,9 @@ async function kosz(strona, serwer) {
     wynik(serwer + ": kosz pokazuje wpis ze ścieżką źródłową, rozmiarem i terminem zniknięcia", (await wiersz.count()) === 1 && NAZWY_KATALOGU_KOSZA[serwer].some((k) => opis.includes(k)) && /\d\s?(B|KiB)/.test(opis) && /za \d+/.test(opis), opis);
 
     await wiersz.first().locator("a.tabela-plikow-nazwa").click();
-    await strona.locator(".tabela-plikow a", { hasText: "do-kosza.txt" }).waitFor({ timeout: 30000 });
-    const banner = /tylko do odczytu/.test(await strona.locator("#widok").innerText()) && (await strona.locator("button", { hasText: "Nowy plik" }).count()) === 0;
-    await strona.locator(".tabela-plikow a", { hasText: "do-kosza.txt" }).click();
+    await NAZWA(strona, "do-kosza.txt").waitFor({ timeout: 30000 });
+    const banner = /tylko do odczytu/.test(await strona.locator("#widok").innerText()) && (await strona.locator(AKCJE_STRONY + ' .action-menu-item[data-akcja="new-file"]').count()) === 0;
+    await NAZWA(strona, "do-kosza.txt").click();
     await czekajNaEdytor(strona);
     wynik(serwer + ": podgląd zawartości wpisu jest tylko do odczytu", banner && (await tylkoDoOdczytu(strona)) && (await trescEdytora(strona)) === "zawartość próbna kosza\n");
     await strona.locator("#widok a", { hasText: "Wróć do kosza" }).click();
@@ -233,9 +256,9 @@ async function kosz(strona, serwer) {
     await strona.locator("#okno-kosza button", { hasText: "Przywróć pod nową nazwą" }).click();
     await czekajNaTekst(strona, /Przywrócono „danaco-e2e-kosz-/, "#widok", 120000);
     await wKatalogu(strona, serwer, rodzic);
-    const ponownie = strona.locator(".tabela-plikow a", { hasText: nazwa + " (przywrócone" });
+    const ponownie = strona.locator('.data-table a[data-files="name"]', { hasText: nazwa + " (przywrócone" });
     await ponownie.first().click();
-    await strona.locator(".tabela-plikow a", { hasText: "do-kosza.txt" }).click();
+    await NAZWA(strona, "do-kosza.txt").click();
     await czekajNaEdytor(strona);
     wynik(serwer + ": przywrócenie pod nową nazwą, zawartość na miejscu", (await trescEdytora(strona)) === "zawartość próbna kosza\n");
 

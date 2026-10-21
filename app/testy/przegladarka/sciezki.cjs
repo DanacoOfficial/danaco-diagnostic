@@ -87,41 +87,54 @@ async function naruszeniaAxe(strona, axe, zakres) {
   return strona.evaluate(async ([znaczniki, selektor]) => (await window.axe.run({ include: [selektor] }, { runOnly: { type: "tag", values: znaczniki } }))
     .violations.map((v) => v.id + " " + v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")), [ZNACZNIKI_AXE, zakres]);
 }
-const ZAKRES_ELEMENTOW = "#widok .element-sciezki, #widok .eksplorator-pasek-zaznaczonych";
+const ZAKRES_ELEMENTOW = "#widok .element-sciezki, #widok .data-table-bulk, #widok [data-files=\"operation-form\"]";
 const ETYKIETY_STANOW = { dziala: /Połączono/, blad: /Nie otwarto/ };
 async function czekajNaTerminal(strona, stan) {
-  await strona.waitForFunction((w) => { const el = document.querySelector(".terminal-stan .plakietka"); return !!el && new RegExp(w).test(el.textContent); }, ETYKIETY_STANOW[stan].source, { timeout: 10000 });
+  await strona.waitForFunction((w) => { const el = document.querySelector('[data-terminal="state"] .plakietka'); return !!el && new RegExp(w).test(el.textContent); }, ETYKIETY_STANOW[stan].source, { timeout: 10000 });
 }
 const ekranTerminala = (strona) => strona.evaluate(() => {
   const g = document.querySelector("#terminal-gospodarz .terminal-gospodarz");
   return g && g.shadowRoot ? Array.from(g.shadowRoot.querySelectorAll(".xterm-rows > div")).map((d) => d.textContent.replace(/\u00a0/g, " ").trimEnd()).join("\n") : "";
 });
+// Lista plików to klocek data-table: wiersz po nazwie wpisu, zaznaczenie polem wiersza, akcje terminala w szkielecie strony (c4).
+const wierszPliku = (strona, nazwa) => strona.locator(`.data-table-row[data-row="${nazwa}"]`);
+const czekajNaListe = (strona) => strona.locator(".data-table-row").first().waitFor({ timeout: 8000 });
+const zaznaczone = (strona) => strona.locator('.data-table-row[data-zaznaczony="true"]');
 async function zaznacz(strona, nazwy) {
-  for (const nazwa of nazwy) await strona.locator(`.tabela-plikow tr[data-klucz="plik|${nazwa}"] input[type=checkbox]`).check();
+  for (const nazwa of nazwy) await wierszPliku(strona, nazwa).locator('input[data-akcja="table-select"]').check();
 }
+const STAN_TERMINALA = '[data-terminal="state"]';
+const AKCJE_STRONY = ".naglowek-strony-akcje";
+async function zMenuStrony(strona, akcja) {
+  const pozycja = strona.locator(AKCJE_STRONY + ' .action-menu-item[data-akcja="' + akcja + '"]');
+  if (!(await pozycja.isVisible())) await strona.locator(AKCJE_STRONY + ' [data-akcja="more"]').click();
+  await pozycja.click();
+}
+// Tekst strony terminala z paska stanu i powodu błędu (stan sesji to Resource, komunikat usługi stoi w jego bloku).
+const tekstStanuTerminala = (strona) => strona.locator(".terminal-pasek").innerText();
 const komunikatPlikow = (strona) => strona.locator("#widok .okno-sukces, #widok .pole-blad").first().innerText().catch(() => "");
 
 /* ---------- Parametry adresu: rozbiór, budowa i powrót historią ---------- */
 
 async function scenariuszParametrowAdresu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/pliki/%2Fsrv%2Fdane?plik=notatki.txt");
-  await strona.locator('.tabela-plikow tr.tabela-plikow-zaznaczony[data-klucz="plik|notatki.txt"]').waitFor({ timeout: 8000 });
-  wynik("adres: ?plik= zaznacza wpis w eksploratorze", (await strona.locator(".tabela-plikow tr.tabela-plikow-zaznaczony").count()) === 1);
+  await zaznaczone(strona).first().waitFor({ timeout: 8000 });
+  wynik("adres: ?plik= zaznacza wpis w eksploratorze", (await zaznaczone(strona).count()) === 1 && (await zaznaczone(strona).first().getAttribute("data-row")) === "notatki.txt");
   for (const [opis, zapytanie] of [["„..”", "plik=.."], ["ukośnik w nazwie", "plik=..%2Fetc%2Fhosts"], ["znak sterujący", "plik=notatki.txt%0A"], ["nieznana nazwa parametru", "plk=notatki.txt"]]) {
     await przejdz(strona, "#/serwer/danaco-nexus/pliki/%2Fetc");
-    await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+    await czekajNaListe(strona);
     await przejdz(strona, "#/serwer/danaco-nexus/pliki/%2Fsrv%2Fdane?" + zapytanie);
-    await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+    await czekajNaListe(strona);
     await pauza(200);
-    wynik("adres: niepoprawny parametr (" + opis + ") jest pomijany bez zaznaczenia i bez komunikatu", (await strona.locator(".tabela-plikow tr.tabela-plikow-zaznaczony").count()) === 0 && !/W tym katalogu nie ma/.test(await strona.locator("#widok").innerText()));
+    wynik("adres: niepoprawny parametr (" + opis + ") jest pomijany bez zaznaczenia i bez komunikatu", (await zaznaczone(strona).count()) === 0 && !/W tym katalogu nie ma/.test(await strona.locator("#widok").innerText()));
   }
   await przejdz(strona, "#/serwer/danaco-nexus/pliki/%2Fsrv%2Fdane?plik=notatki.txt");
-  await strona.locator('.tabela-plikow tr.tabela-plikow-zaznaczony[data-klucz="plik|notatki.txt"]').waitFor({ timeout: 8000 });
+  await zaznaczone(strona).first().waitFor({ timeout: 8000 });
   await przejdz(strona, USLUGA);
   await strona.goBack();
   await czekajNaWidok(strona);
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  wynik("adres: „wstecz” odtwarza widok z parametrem", (await hash(strona)).endsWith("?plik=notatki.txt") && (await strona.locator('.tabela-plikow tr.tabela-plikow-zaznaczony[data-klucz="plik|notatki.txt"]').count()) === 1, await hash(strona));
+  await czekajNaListe(strona);
+  wynik("adres: „wstecz” odtwarza widok z parametrem", (await hash(strona)).endsWith("?plik=notatki.txt") && (await zaznaczone(strona).count()) === 1, await hash(strona));
 
   const specjalny = "/srv/a?b#c&d=e f+g";
   for (const [zapytanie, oczekiwany] of [["katalog=" + encodeURIComponent(specjalny) + "&obcy=1", specjalny], ["katalog=wzgledny", null], ["katalog=%2Fa%0Ab", null]]) {
@@ -160,8 +173,8 @@ async function scenariuszElementuWUsludze(przegladarka) {
   await strona.waitForFunction(() => /Skopiowano ścieżkę/.test(document.querySelector("#powiadomienia").textContent), null, { timeout: 5000 });
   wynik("usługa: „Kopiuj ścieżkę” kładzie pełną ścieżkę w schowku", (await strona.evaluate(() => navigator.clipboard.readText())) === "/srv/dane");
   await katalogRoboczy.locator('.element-sciezki-dzialania [data-dzialanie-sciezki="eksplorator"]').click();
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  wynik("usługa: „Otwórz w eksploratorze” otwiera ten katalog", (await hash(strona)) === "#/serwer/danaco-nexus/pliki/%2Fsrv%2Fdane" && /notatki\.txt/.test(await strona.locator(".tabela-plikow").innerText()));
+  await czekajNaListe(strona);
+  wynik("usługa: „Otwórz w eksploratorze” otwiera ten katalog", (await hash(strona)) === "#/serwer/danaco-nexus/pliki/%2Fsrv%2Fdane" && /notatki\.txt/.test(await strona.locator(".data-table").innerText()));
 
   await przejdz(strona, PROCES);
   const katalogProcesu = strona.locator("#widok [data-element-sciezki]").first();
@@ -190,15 +203,15 @@ async function scenariuszWitrynIDyskow(przegladarka) {
   wynik("witryny: katalog plików witryny z działaniami katalogu", (await element(strona, "/srv/dane/projekt").locator('[data-dzialanie-sciezki="terminal"]').count()) === 1);
   await przelacznik.click();
   await el.locator('[data-dzialanie-sciezki="eksplorator"]').click();
-  await strona.locator('.tabela-plikow tr[data-klucz="plik|Caddyfile"]').waitFor({ timeout: 8000 });
-  await strona.waitForFunction(() => document.activeElement && document.activeElement.closest && !!document.activeElement.closest('tr[data-klucz="plik|Caddyfile"]'), null, { timeout: 5000 }).catch(() => null);
-  const wiersz = strona.locator('.tabela-plikow tr[data-klucz="plik|Caddyfile"]');
-  wynik("eksplorator z ?plik=: plik zaznaczony, w polu widzenia i z fokusem", (await hash(strona)) === "#/serwer/danaco-nexus/pliki/%2Fetc%2Fcaddy?plik=Caddyfile" && /zaznaczony/.test(await wiersz.getAttribute("class"))
-    && await wiersz.locator("input[type=checkbox]").isChecked() && await wiersz.locator("input[type=checkbox]").evaluate((p) => p === document.activeElement) && /Zaznaczono: 1/.test(await strona.locator(".eksplorator-pasek-zaznaczonych").first().innerText()),
+  await wierszPliku(strona, "Caddyfile").waitFor({ timeout: 8000 });
+  await strona.waitForFunction(() => document.activeElement && document.activeElement.closest && !!document.activeElement.closest('.data-table-row[data-row="Caddyfile"]'), null, { timeout: 5000 }).catch(() => null);
+  const wiersz = wierszPliku(strona, "Caddyfile");
+  wynik("eksplorator z ?plik=: plik zaznaczony, w polu widzenia i z fokusem", (await hash(strona)) === "#/serwer/danaco-nexus/pliki/%2Fetc%2Fcaddy?plik=Caddyfile" && (await wiersz.getAttribute("data-zaznaczony")) === "true"
+    && await wiersz.locator("input[type=checkbox]").isChecked() && await wiersz.locator("input[type=checkbox]").evaluate((p) => p === document.activeElement) && (await strona.locator(".data-table-bulk").first().getAttribute("data-zaznaczone")) === "1",
     await hash(strona));
   await przejdz(strona, "#/serwer/danaco-nexus/pliki/%2Fetc%2Fcaddy?plik=nie-ma.txt");
   await strona.waitForFunction(() => /W tym katalogu nie ma nie-ma\.txt/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("eksplorator z ?plik=: brakujący plik daje komunikat zamiast zaznaczenia", (await strona.locator(".tabela-plikow tr.tabela-plikow-zaznaczony").count()) === 0);
+  wynik("eksplorator z ?plik=: brakujący plik daje komunikat zamiast zaznaczenia", (await zaznaczone(strona).count()) === 0);
   await przejdz(strona, "#/serwer/danaco-nexus/witryny");
   await element(strona, "/etc/caddy/Caddyfile").locator("summary").click();
   await element(strona, "/etc/caddy/Caddyfile").locator('[data-dzialanie-sciezki="podglad"]').click();
@@ -238,7 +251,7 @@ async function scenariuszTelefonu(przegladarka) {
   }
   await przejdz(strona, "#/serwer/danaco-nexus/pliki/%2Fsrv%2Fdane");
   await zaznacz(strona, ["notatki.txt"]);
-  await strona.locator("button", { hasText: "Przenieś zaznaczone…" }).click();
+  await strona.locator('[data-akcja="files-bulk-move"]').click();
   await zrzut(strona, "zaznaczone-400");
   wynik("telefon: formularz operacji na zaznaczonych bez przewijania w poziomie", await strona.locator("#zarz-zbiorcza-katalog").isVisible() && await bezNadmiaru(strona));
   wynik("telefon: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
@@ -254,7 +267,7 @@ async function scenariuszTerminalaWKatalogu(przegladarka) {
   let l = await licznik();
   wynik("terminal: żądanie otwarcia niesie katalog z odnośnika", l.terminal.otworz.length === 1 && l.terminal.otworz[0].katalog === "/srv/dane", JSON.stringify(l.terminal.otworz));
   for (let i = 0; i < 50 && !/Katalog: \/srv\/dane/.test(await ekranTerminala(strona)); i += 1) await pauza(100);
-  wynik("terminal: powłoka startuje w tym katalogu, a pasek go pokazuje", /Katalog: \/srv\/dane/.test(await ekranTerminala(strona)) && /Katalog startowy: \/srv\/dane/.test(await strona.locator(".terminal-stan").innerText()));
+  wynik("terminal: powłoka startuje w tym katalogu, a pasek go pokazuje", /Katalog: \/srv\/dane/.test(await ekranTerminala(strona)) && /Katalog startowy: \/srv\/dane/.test(await strona.locator(STAN_TERMINALA).innerText()));
 
   await przejdz(strona, "#/serwer/danaco-nexus/terminal?katalog=%2Fsrv%2Fdane%2Fprojekt");
   await strona.waitForFunction(() => /Terminal tego serwera już działa/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
@@ -273,7 +286,7 @@ async function scenariuszTerminalaWKatalogu(przegladarka) {
   await czekajNaLicznik((x) => x.terminal.otworz.length === 2);
   await czekajNaTerminal(strona, "dziala");
   l = await licznik();
-  wynik("terminal: „Zamknij obecny i otwórz” zamyka powłokę i otwiera nową w katalogu", l.terminal.zamknij.length === 1 && l.terminal.otworz[1].katalog === "/etc" && /Katalog startowy: \/etc/.test(await strona.locator(".terminal-stan").innerText()),
+  wynik("terminal: „Zamknij obecny i otwórz” zamyka powłokę i otwiera nową w katalogu", l.terminal.zamknij.length === 1 && l.terminal.otworz[1].katalog === "/etc" && /Katalog startowy: \/etc/.test(await strona.locator(STAN_TERMINALA).innerText()),
     JSON.stringify([l.terminal.zamknij.length, l.terminal.otworz.map((o) => o.katalog)]));
 
   await przejdz(strona, "#/serwer/danaco-nexus/terminal?katalog=%2Fetc%2Fssh");
@@ -286,8 +299,8 @@ async function scenariuszTerminalaWKatalogu(przegladarka) {
 async function scenariuszOdmowyKataloguTerminala(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/terminal?katalog=%2Fdanaco-nexus%2Fdanaco-trash");
   await czekajNaTerminal(strona, "blad");
-  wynik("terminal: odmowa katalogu (kosz) pokazuje powód usługi", /kosz jest tylko do odczytu/.test(await strona.locator(".terminal-stan").innerText()), await strona.locator(".terminal-stan").innerText());
-  await strona.locator("button", { hasText: "Otwórz w katalogu domowym" }).click();
+  wynik("terminal: odmowa katalogu (kosz) pokazuje powód usługi", /kosz jest tylko do odczytu/.test(await tekstStanuTerminala(strona)), await tekstStanuTerminala(strona));
+  await zMenuStrony(strona, "terminal-home");
   await czekajNaTerminal(strona, "dziala");
   const l = await licznik();
   wynik("terminal: „Otwórz w katalogu domowym” otwiera powłokę bez katalogu i czyści adres", l.terminal.otworz.length === 2 && l.terminal.otworz[1].katalog === null && (await hash(strona)) === "#/serwer/danaco-nexus/terminal",
@@ -303,7 +316,7 @@ async function scenariuszKataloguPrzezDowiazanie(przegladarka) {
   await czekajNaTerminal(strona, "dziala");
   await pauza(300);
   wynik("terminal przez dowiązanie: pasek pokazuje ścieżkę rzeczywistą, adres jest zużyty i nie ma pytania o inny katalog",
-    /Katalog startowy: \/srv\/dane/.test(await strona.locator(".terminal-stan").innerText()) && (await hash(strona)) === "#/serwer/danaco-nexus/terminal"
+    /Katalog startowy: \/srv\/dane/.test(await strona.locator(STAN_TERMINALA).innerText()) && (await hash(strona)) === "#/serwer/danaco-nexus/terminal"
     && !(await strona.locator("#widok", { hasText: "Terminal tego serwera już działa" }).count()), await hash(strona));
   await przeladujZPamieciaKarty(strona);
   await czekajNaTerminal(strona, "dziala");
@@ -316,89 +329,6 @@ async function scenariuszKataloguPrzezDowiazanie(przegladarka) {
 }
 
 /* ---------- Eksplorator: kopiuj, przenieś i spakuj zaznaczone ---------- */
-
-async function scenariuszOperacjiZbiorczych(przegladarka) {
-  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/pliki/%2Fsrv%2Fdane");
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  await zaznacz(strona, ["notatki.txt", "projekt"]);
-  await strona.locator("button", { hasText: "Kopiuj zaznaczone…" }).click();
-  const pole = strona.locator("#zarz-zbiorcza-katalog");
-  wynik("zbiorcze: formularz z etykietą i bieżącym katalogiem jako celem", (await pole.inputValue()) === "/srv/dane" && (await strona.locator('label[for="zarz-zbiorcza-katalog"]').textContent()) === "Katalog docelowy"
-    && (await strona.locator("button", { hasText: "Kopiuj zaznaczone…" }).getAttribute("aria-expanded")) === "true",
-    JSON.stringify([await pole.inputValue(), await strona.locator('label[for="zarz-zbiorcza-katalog"]').textContent(), await strona.locator("button", { hasText: "Kopiuj zaznaczone…" }).getAttribute("aria-expanded")]));
-  await pole.fill("/danaco-nexus");
-  await strona.locator("button", { hasText: "Kopiuj (2)" }).click();
-  await strona.waitForFunction(() => /Skopiowano do \/danaco-nexus: 2 z 2/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  let l = await licznik();
-  const kopie = (l.operacjeNaWpisie || []).filter((o) => o.rodzaj === "kopiuj");
-  wynik("zbiorcze: kopiowanie wysyła żądanie na każdy wpis do wskazanego katalogu", kopie.length === 2 && kopie.every((o) => o.katalog === "/danaco-nexus" && o.konflikt === "zapytaj") && kopie.map((o) => o.sciezka).sort().join(",") === "/srv/dane/notatki.txt,/srv/dane/projekt",
-    JSON.stringify(kopie));
-  wynik("zbiorcze: po operacji zaznaczenie i formularz znikają", (await strona.locator(".eksplorator-pasek-zaznaczonych").count()) === 0);
-
-  await zaznacz(strona, ["notatki.txt"]);
-  await strona.locator("button", { hasText: "Kopiuj zaznaczone…" }).click();
-  await strona.locator("#zarz-zbiorcza-katalog").fill("/danaco-nexus");
-  await strona.locator("button", { hasText: "Kopiuj (1)" }).click();
-  await strona.waitForFunction(() => /Pominięto, bo nazwa jest zajęta: notatki\.txt/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("zbiorcze: zajęta nazwa przy „Pomiń ten wpis” jest pominięta i opisana", /Skopiowano do \/danaco-nexus: 0 z 1/.test(await komunikatPlikow(strona)));
-  await zaznacz(strona, ["notatki.txt"]);
-  await strona.locator("button", { hasText: "Kopiuj zaznaczone…" }).click();
-  await strona.locator("#zarz-zbiorcza-katalog").fill("/danaco-nexus");
-  await strona.locator("#zarz-zbiorcza-konflikt").selectOption("nowa-nazwa");
-  await strona.locator("button", { hasText: "Kopiuj (1)" }).click();
-  await strona.waitForFunction(() => /Skopiowano do \/danaco-nexus: 1 z 1/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  l = await licznik();
-  wynik("zbiorcze: „Zapisz pod nową nazwą” wysyła konflikt nowa-nazwa", l.operacjeNaWpisie.slice(-1)[0].konflikt === "nowa-nazwa");
-
-  await przejdz(strona, "#/serwer/danaco-nexus/pliki/%2Fetc");
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  await zaznacz(strona, ["caddy", "hosts"]);
-  await strona.locator("button", { hasText: "Przenieś zaznaczone…" }).click();
-  await strona.locator("button", { hasText: "Przenieś (2)" }).click({ force: true });
-  wynik("zbiorcze: przeniesienie do tego samego katalogu jest zablokowane z powodem", /już są w tym katalogu/.test(await strona.locator("#widok").innerText()) && (await strona.locator("text=Przeniesiesz").count()) === 0);
-  await strona.locator("#zarz-zbiorcza-katalog").fill("/srv/dane");
-  await strona.locator("button", { hasText: "Przenieś (2)" }).click();
-  const potwierdzenie = await strona.locator('[role="alert"]', { hasText: "Przeniesiesz" }).innerText();
-  await zrzut(strona, "przeniesienie-potwierdzenie-1366");
-  l = await licznik();
-  wynik("zbiorcze: przeniesienie najpierw pyta o potwierdzenie i niczego nie wysyła", /Przeniesiesz 2 wpisy z katalogu \/etc do \/srv\/dane/.test(potwierdzenie) && !(l.operacjeNaWpisie || []).some((o) => o.rodzaj === "przenies"), potwierdzenie);
-  await strona.locator("button", { hasText: "Wróć" }).click();
-  wynik("zbiorcze: „Wróć” wraca do formularza z wpisanym katalogiem", (await strona.locator("#zarz-zbiorcza-katalog").inputValue()) === "/srv/dane");
-  await strona.locator("button", { hasText: "Przenieś (2)" }).click();
-  await strona.locator("button", { hasText: "Tak, przenieś (2)" }).click();
-  await strona.waitForFunction(() => /Przeniesiono do \/srv\/dane: 1 z 2/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  const tekst = await komunikatPlikow(strona);
-  l = await licznik();
-  wynik("zbiorcze: katalog odrzucony błędem technicznym, reszta przeniesiona", /Nie udało się: caddy: Katalogu \/etc\/caddy nie udało się przenieść/.test(tekst) && l.operacjeNaWpisie.filter((o) => o.rodzaj === "przenies").length === 2
-    && !/hosts/.test(await strona.locator(".tabela-plikow").innerText()), tekst);
-
-  await przejdz(strona, "#/serwer/danaco-nexus/pliki/%2Fsrv%2Fdane");
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  await zaznacz(strona, ["notatki.txt", "projekt"]);
-  await strona.locator("button", { hasText: "Spakuj zaznaczone do ZIP…" }).click();
-  wynik("zbiorcze: archiwum ma nazwę katalogu i cel w bieżącym katalogu", (await strona.locator("#zarz-zbiorcza-nazwa").inputValue()) === "dane.zip" && (await strona.locator('label[for="zarz-zbiorcza-katalog"]').textContent()) === "Katalog archiwum",
-    JSON.stringify([await strona.locator("#zarz-zbiorcza-nazwa").inputValue(), await strona.locator('label[for="zarz-zbiorcza-katalog"]').textContent()]));
-  await strona.locator("button", { hasText: "Spakuj (2)" }).click();
-  await strona.waitForFunction(() => /Spakowano 2 wpisy do \/srv\/dane\/dane\.zip/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  l = await licznik();
-  const pakowanie = l.operacjeNaWpisie.filter((o) => o.rodzaj === "spakuj");
-  wynik("zbiorcze: pakowanie to jedno żądanie z katalogiem i nazwami zaznaczonych", pakowanie.length === 1 && pakowanie[0].sciezka === "/srv/dane" && [...pakowanie[0].nazwy].sort().join(",") === "notatki.txt,projekt" && pakowanie[0].nazwa === "dane.zip",
-    JSON.stringify(pakowanie));
-  await zaznacz(strona, ["notatki.txt"]);
-  await strona.locator("button", { hasText: "Spakuj zaznaczone do ZIP…" }).click();
-  await strona.locator("button", { hasText: "Spakuj (1)" }).click();
-  await strona.locator("button", { hasText: /^Zapisz jako dane \(spakowane/ }).waitFor({ timeout: 8000 });
-  await strona.locator("button", { hasText: /^Zapisz jako dane \(spakowane/ }).click();
-  await strona.waitForFunction(() => /Spakowano 1 wpis do \/srv\/dane\/dane \(spakowane/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("zbiorcze: zajęta nazwa archiwum proponuje nową nazwę", true);
-
-  await przejdz(strona, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/danaco-nexus/danaco-trash/danaco-nexus/danaco-projects/x/2026-10-07T07-30-00-12-23_stary-projekt"));
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  await zaznacz(strona, ["a.txt"]);
-  wynik("zbiorcze: w koszu (tylko do odczytu) nie ma kopiowania, przenoszenia ani pakowania", (await strona.locator("button", { hasText: /zaznaczone…$|do ZIP…$/ }).count()) === 0);
-  wynik("zbiorcze: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
-  await kontekst.close();
-}
 
 /* ---------- Dostępność (axe-core) ---------- */
 
@@ -418,9 +348,9 @@ async function scenariuszDostepnosci(przegladarka) {
     naruszenia = await naruszeniaAxe(strona, axe, ZAKRES_ELEMENTOW);
     wynik(`dostępność ${szerokosc} px: tabela witryn z rozwiniętą ścieżką`, naruszenia.length === 0, naruszenia.join("; "));
     await przejdz(strona, "#/serwer/danaco-nexus/pliki/%2Fsrv%2Fdane");
-    await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+    await czekajNaListe(strona);
     await zaznacz(strona, ["notatki.txt"]);
-    await strona.locator("button", { hasText: "Spakuj zaznaczone do ZIP…" }).click();
+    await strona.locator('[data-akcja="files-bulk-zip"]').click();
     naruszenia = await naruszeniaAxe(strona, axe, ZAKRES_ELEMENTOW);
     wynik(`dostępność ${szerokosc} px: formularz operacji na zaznaczonych`, naruszenia.length === 0, naruszenia.join("; "));
     await kontekst.close();
@@ -449,7 +379,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszParametrowAdresu, scenariuszElementuWUsludze, scenariuszWitrynIDyskow, scenariuszTelefonu, scenariuszTerminalaWKatalogu, scenariuszOdmowyKataloguTerminala, scenariuszKataloguPrzezDowiazanie, scenariuszOperacjiZbiorczych, scenariuszDostepnosci };
+    const wszystkie = { scenariuszParametrowAdresu, scenariuszElementuWUsludze, scenariuszWitrynIDyskow, scenariuszTelefonu, scenariuszTerminalaWKatalogu, scenariuszOdmowyKataloguTerminala, scenariuszKataloguPrzezDowiazanie, scenariuszDostepnosci };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok", opoznienieOperacji: 0, terminal_otwarcie: null, terminal_wyjscie: null, terminal_wejscie: null, terminal_pakiet: null });

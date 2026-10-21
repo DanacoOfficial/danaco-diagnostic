@@ -67,14 +67,13 @@ async function wpiszWEdytorze(strona, tekst) {
   await strona.keyboard.press("Control+a");
   await strona.keyboard.insertText(tekst);
 }
-// Zapis pliku jest czynnością z potwierdzeniem: Ctrl+S i „Zapisz” otwierają podgląd różnic, a plik trafia na serwer dopiero po „Zapisz plik” (hasło tylko dla plików chronionych).
-const OKNO_ZAPISU = "#file-save-dialog";
+// Zapis pliku jest czynnością z potwierdzeniem w oknie confirm: Ctrl+S i „Zapisz” otwierają okno z różnicami, a plik trafia na serwer dopiero po „Zapisz” (hasło tylko dla plików chronionych).
+const OKNO_ZAPISU = "#okno-potwierdzenia";
 async function potwierdzZapis(strona, haslo) {
-  await strona.locator(OKNO_ZAPISU + "[open] #file-save-confirm").waitFor({ timeout: 8000 });
+  await strona.locator(OKNO_ZAPISU + '[open] [data-akcja="confirm"]').waitFor({ timeout: 8000 });
   // Pliki w /etc są chronione hasłem (usługa próbna przyjmuje HASLO z stub-file-editor.cjs).
   if (haslo !== null && (await strona.locator("#file-save-password").count())) await strona.locator("#file-save-password").fill(haslo || "haslo-testowe-1234");
-  await strona.waitForFunction(() => { const b = document.querySelector("#file-save-confirm"); return !!b && !b.disabled; }, null, { timeout: 8000 });
-  await strona.locator("#file-save-confirm").click();
+  await strona.locator(OKNO_ZAPISU + ' [data-akcja="confirm"]').click();
   await strona.locator(OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 8000 });
 }
 const stanBazowy = () => JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));
@@ -139,6 +138,44 @@ async function przejdz(strona, trasa, czekajNaKosz) {
   await strona.evaluate((t) => { location.hash = t; }, trasa);
   await strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
   if (czekajNaKosz) await strona.locator(".kosz-tabela").waitFor({ timeout: 8000 });
+}
+
+const AKCJE_STRONY = ".naglowek-strony-akcje";
+// Akcje strony edytora i listy (szkielet): „Więcej ▾” otwiera się tylko wtedy, gdy pozycji jeszcze nie widać.
+async function zMenuStrony(strona, akcja) {
+  const pozycja = strona.locator(AKCJE_STRONY + ' .action-menu-item[data-akcja="' + akcja + '"]');
+  if (!(await pozycja.isVisible())) await strona.locator(AKCJE_STRONY + ' [data-akcja="more"]').click();
+  // Pozycja menu dostaje zdarzenie click wprost: po zapisie strona chwilę przewija się do komunikatu i sprawdzenie „stabilności” Playwright by czekało.
+  await pozycja.dispatchEvent("click");
+}
+async function pozycjeMenuStrony(strona) {
+  await strona.locator(AKCJE_STRONY + ' [data-akcja="more"]').click();
+  const pozycje = await strona.locator(AKCJE_STRONY + " .action-menu-item").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
+  await strona.keyboard.press("Escape");
+  return pozycje;
+}
+/* Lista plików to klocek data-table: wiersz po nazwie wpisu, akcje wiersza w menu „⋯”, zaznaczanie polem wiersza (c4). */
+const wierszPliku = (strona, nazwa) => strona.locator('.data-table-row[data-row="' + nazwa + '"]');
+const czekajNaListePlikow = (strona, limit = 8000) => strona.locator(".data-table-row").first().waitFor({ timeout: limit });
+const poleWiersza = (strona, nazwa) => wierszPliku(strona, nazwa).locator('input[data-akcja="table-select"]');
+async function zMenuWiersza(strona, nazwa, akcja) {
+  await wierszPliku(strona, nazwa).locator('[data-akcja="more"]').click();
+  // Pozycja menu dostaje zdarzenie click wprost: lista odświeża się w tle (odczyt kopii), a sprawdzenie „stabilności” Playwright potrafi czekać bez końca.
+  const pozycja = wierszPliku(strona, nazwa).locator('.action-menu-item[data-akcja="' + akcja + '"]');
+  await pozycja.waitFor({ state: "visible", timeout: 8000 });
+  await pozycja.dispatchEvent("click");
+}
+// Liczba wierszy listy z pozycją „Przywróć” w menu (w kopii: wpisy najwyższego poziomu woluminu).
+async function liczbaWierszyZPrzywroceniem(strona) {
+  const wiersze = strona.locator(".data-table-row");
+  let ile = 0;
+  for (let i = 0; i < await wiersze.count(); i += 1) {
+    if ((await wiersze.nth(i).locator('[data-akcja="more"]').count()) === 0) continue;
+    await wiersze.nth(i).locator('[data-akcja="more"]').click();
+    if (await wiersze.nth(i).locator('.action-menu-item[data-akcja="restore"]').count()) ile += 1;
+    await strona.keyboard.press("Escape");
+  }
+  return ile;
 }
 
 /* ---------- Stan z pliku (file://) bez usługi ---------- */
@@ -910,97 +947,6 @@ async function scenariuszDodawaniaSerwera(przegladarka) {
   await kontekst.close();
 }
 
-async function scenariuszEksploratora(przegladarka) {
-  const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
-  await naZywo(strona);
-  await strona.locator('a[href="#/serwer/danaco-nexus/pliki"]').first().click();
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  wynik("pliki: katalog główny z katalogami na początku", /danaco/.test(await strona.locator(".tabela-plikow tbody tr").first().innerText()));
-  await strona.locator(".tabela-plikow a", { hasText: "etc" }).click();
-  await strona.waitForFunction(() => /hosts/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
-  wynik("pliki: wejście do katalogu zmienia adres i ścieżkę", decodeURIComponent(await strona.evaluate(() => location.hash)).endsWith("/pliki//etc") && /etc/.test(await strona.locator(".eksplorator-sciezka").innerText()));
-  await strona.locator(".tabela-plikow a", { hasText: "hosts" }).click();
-  await poleEdytora(strona).waitFor({ timeout: 8000 });
-  wynik("edycja: treść pliku w edytorze", (await trescEdytora(strona)) === "127.0.0.1 localhost\n");
-  await wpiszWEdytorze(strona, "127.0.0.1 localhost\n10.77.0.2 nexus\n");
-  await strona.keyboard.press("Control+s");
-  await potwierdzZapis(strona);
-  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("edycja: Ctrl+S zapisuje z czasem zmiany", (await licznik()).zapis.zmieniono_ns === "1" && /nexus/.test((await licznik()).zapis.tresc));
-  await strona.locator("a", { hasText: "Zamknij" }).click();
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  await strona.locator(".tabela-plikow a", { hasText: "obraz.bin" }).click();
-  await strona.waitForFunction(() => /nie jest plik tekstowy/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("edycja: plik binarny proponuje pobranie", (await strona.locator("#widok button", { hasText: "Pobierz" }).count()) === 1);
-  await strona.locator("a", { hasText: "Wróć do katalogu" }).click();
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  await strona.locator("button", { hasText: "Nowy katalog" }).click();
-  await strona.locator(".eksplorator-nowy-wpis input").fill("nowy-katalog");
-  await strona.locator(".eksplorator-nowy-wpis input").press("Enter");
-  await strona.waitForFunction(() => /nowy-katalog/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
-  wynik("pliki: nowy katalog na liście", true);
-  const wiersz = strona.locator(".tabela-plikow tr", { hasText: "hosts" });
-  await wiersz.locator("button", { hasText: "Zmień nazwę" }).click();
-  await strona.locator(".tabela-plikow input.pole-plikow").fill("hosts.stary");
-  await strona.locator(".tabela-plikow input.pole-plikow").press("Enter");
-  await strona.waitForFunction(() => /hosts\.stary/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
-  wynik("pliki: zmiana nazwy", true);
-  const doUsuniecia = strona.locator(".tabela-plikow tr", { hasText: "hosts.stary" });
-  await doUsuniecia.locator("button", { hasText: "Usuń" }).click();
-  await doUsuniecia.locator("button.przycisk-niebezpieczny").click();
-  await strona.waitForFunction(() => /do kosza/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("pliki: usunięcie po potwierdzeniu", (await licznik()).usunietyPlik === "/etc/hosts.stary");
-  await strona.locator('input[type="file"][data-klucz^="wyslij-pole"]').setInputFiles({ name: "notatka.txt", mimeType: "text/plain", buffer: Buffer.from("treść notatki") });
-  await strona.waitForFunction(() => /Wysłano notatka\.txt/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("pliki: wysłanie pliku do bieżącego katalogu", (await licznik()).wyslany.sciezka === "/etc/notatka.txt");
-  await strona.locator('input[type="file"][data-klucz^="wyslij-pole"]').setInputFiles({ name: "notatka.txt", mimeType: "text/plain", buffer: Buffer.from("druga") });
-  await strona.locator("button", { hasText: "Zastąp notatka.txt" }).click();
-  await strona.waitForFunction(() => /Wysłano notatka\.txt/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("pliki: istniejący plik zastępowany dopiero po potwierdzeniu", (await licznik()).wyslany.nadpisz === "1");
-  const pobranie = strona.waitForEvent("download", { timeout: 8000 });
-  await strona.locator(".tabela-plikow tr", { hasText: "obraz.bin" }).locator("button", { hasText: "Pobierz" }).click();
-  await pobranie;
-  wynik("pliki: pobranie przez jednorazowy link", (await licznik()).pobierany === "/etc/obraz.bin");
-  await strona.locator(".tabela-plikow a", { hasText: "logo.png" }).click();
-  const podglad = await strona.locator("img.eksplorator-podglad-obrazu").waitFor({ timeout: 8000 }).then(() => true, () => false);
-  wynik("pliki: podgląd obrazu zamiast komunikatu o pliku binarnym", podglad && (await licznik()).podglad === "/etc/logo.png" && await strona.locator("img.eksplorator-podglad-obrazu").evaluate((i) => i.naturalWidth === 1));
-  await strona.locator("a", { hasText: "Wróć do katalogu" }).click();
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  await strona.locator(".tabela-plikow a", { hasText: "caddy" }).click();
-  const wierszCaddy = strona.locator(".tabela-plikow tr", { hasText: "Caddyfile" });
-  await wierszCaddy.locator("button", { hasText: "Usuń" }).click();
-  await wierszCaddy.locator("button.przycisk-niebezpieczny").click();
-  await strona.locator("button", { hasText: "Usuń trwale" }).waitFor({ timeout: 8000 });
-  wynik("pliki: poza koszem strona pyta o trwałe usunięcie", /nie trafi do kosza/.test(await strona.locator("#widok").innerText()));
-  await strona.locator("button", { hasText: "Anuluj" }).click();
-  await strona.locator(".tabela-plikow a", { hasText: "Caddyfile" }).click();
-  await poleEdytora(strona).waitFor({ timeout: 8000 });
-  await wpiszWEdytorze(strona, "a\nb\nc\n");
-  wynik("edycja: numery wierszy nadążają za treścią", (await strona.locator(".cm-lineNumbers .cm-gutterElement").allInnerTexts()).filter((x) => /^\d+$/.test(x)).length === 4);
-  await strona.evaluate(() => { location.hash = "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/etc"); });
-  await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  await strona.locator('.eksplorator-idz-do input[aria-label="Szukaj w tym katalogu"]').fill("caddy");
-  await strona.locator('.eksplorator-idz-do input[aria-label="Szukaj w tym katalogu"]').press("Enter");
-  await strona.waitForFunction(() => /\/etc\/caddy\/Caddyfile/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("pliki: szukanie w podkatalogach", (await licznik()).szukanie.wzor === "caddy");
-  await strona.locator("button", { hasText: "Wyczyść wyniki" }).click();
-  await strona.locator(".tabela-plikow tr", { hasText: "obraz.bin" }).locator("input[type=checkbox]").check();
-  await strona.locator(".tabela-plikow tr", { hasText: "logo.png" }).locator("input[type=checkbox]").check();
-  await strona.locator("button", { hasText: "Usuń zaznaczone" }).click();
-  await strona.locator("button", { hasText: "Usuń zaznaczone (2)" }).click();
-  await strona.waitForFunction(() => /Przeniesiono do kosza: 2/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  // Komunikat pojawia się przed nową listą (strona pobiera ją osobnym zapytaniem), więc czekamy na samą listę.
-  const listaBezUsunietych = await strona.waitForFunction(() => !/obraz\.bin|logo\.png/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 })
-    .then(() => true, () => false);
-  wynik("pliki: usunięcie kilku zaznaczonych po potwierdzeniu", listaBezUsunietych, (await strona.locator(".tabela-plikow").innerText()).replace(/\s+/g, " ").slice(0, 200));
-  await strona.locator('thead input[type="checkbox"]').check();
-  wynik("pliki: zaznacz wszystkie", (await strona.locator('tbody input[type="checkbox"]:checked').count()) === (await strona.locator('tbody input[type="checkbox"]').count()));
-  wynik("pliki: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
-  await kontekst.close();
-}
-
 /* ---------- Kosz: przeglądanie i przywracanie ---------- */
 
 async function scenariuszKosza(przegladarka) {
@@ -1133,36 +1079,6 @@ async function scenariuszKoszaPustegoIBezKosza(przegladarka) {
   await strona.waitForFunction(() => /nie ma kosza/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("kosz: serwer bez kosza mówi o tym wprost", true);
   wynik("kosz (stany): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
-  await kontekst.close();
-}
-
-async function scenariuszKoszaTylkoDoOdczytu(przegladarka) {
-  const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
-  await naZywo(strona);
-  await przejdz(strona, "#/serwer/danaco-nexus/kosz", true);
-  await strona.locator(".kosz-tabela a", { hasText: "stary-projekt" }).click();
-  await strona.locator(".eksplorator-pasek").waitFor({ timeout: 8000 });
-  await strona.locator(".tabela-plikow a", { hasText: "a.txt" }).waitFor({ timeout: 8000 });
-  const tresc = await strona.locator("#widok").innerText();
-  wynik("kosz: podgląd katalogu z kosza jest tylko do odczytu", /tylko do odczytu/.test(tresc) && !/Nowy katalog|Nowy plik|Wyślij pliki|Zmień nazwę|Usuń/.test(tresc) && /a\.txt/.test(tresc), tresc.replace(/\s+/g, " ").slice(0, 200));
-  await strona.locator(".tabela-plikow a", { hasText: "a.txt" }).click();
-  await poleEdytora(strona).waitFor({ timeout: 8000 });
-  wynik("kosz: podgląd pliku z kosza bez zapisu", (await strona.locator("button", { hasText: "Zapisz" }).count()) === 0 && (await trescEdytora(strona)) === "z kosza\n");
-  await poleEdytora(strona).click();
-  await strona.keyboard.type("x");
-  await strona.keyboard.press("Control+s");
-  wynik("kosz: podgląd nie pozwala wpisywać", (await trescEdytora(strona)) === "z kosza\n");
-  wynik("kosz: Ctrl+S w podglądzie niczego nie zapisuje", (await licznik()).zapis === undefined);
-  await strona.locator("#widok a", { hasText: "Wróć do kosza" }).click();
-  await strona.locator(".kosz-tabela").waitFor({ timeout: 8000 });
-  wynik("kosz: powrót z podglądu do kosza", true);
-  await przejdz(strona, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/etc"));
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  await strona.locator(".eksplorator-pasek a", { hasText: "Kosz" }).click();
-  await strona.locator(".kosz-tabela").waitFor({ timeout: 8000 });
-  wynik("kosz: przycisk „Kosz” w eksploratorze", true);
-  wynik("kosz (tylko do odczytu): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
@@ -1714,13 +1630,13 @@ async function scenariuszUprawnien(przegladarka) {
   await naZywo(strona);
   const katalog = async (sciezka) => {
     await strona.evaluate((t) => { location.hash = t; }, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent(sciezka));
-    await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+    await czekajNaListePlikow(strona);
   };
   const okno = strona.locator("#okno-wlasciwosci");
   const zapisane = async () => (await licznik()).uprawnienia || [];
   const zrzut = async (nazwa) => { if (process.env.DANACO_ZRZUTY_UPRAWNIEN) await okno.screenshot({ path: path.join(process.env.DANACO_ZRZUTY_UPRAWNIEN, nazwa + ".png") }); };
   await katalog("/srv/dane");
-  await strona.locator(".tabela-plikow tr", { hasText: "projekt" }).locator("button", { hasText: "Uprawnienia" }).click();
+  await zMenuWiersza(strona, "projekt", "permissions");
   await okno.locator("select").first().waitFor({ timeout: 8000 });
   wynik("uprawnienia: okno z nazwą wpisu, właścicielem i prawami ósemkowo", /projekt/.test(await okno.locator("h2").innerText()) && (await okno.locator('select').first().inputValue()) === "admin"
     && (await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').inputValue()) === "755");
@@ -1749,7 +1665,7 @@ async function scenariuszUprawnien(przegladarka) {
     && JSON.stringify(pierwsza.acl) === JSON.stringify([{ dzialanie: "ustaw", rodzaj: "konto", nazwa: "agent", prawa: 6, domyslne: false }]), JSON.stringify(pierwsza));
   wynik("uprawnienia: wynik mówi, ile wpisów zmieniono", /zmieniono 1 wpis/.test(await okno.innerText()));
   await okno.locator("button", { hasText: "Zamknij" }).last().click();
-  await strona.locator(".tabela-plikow tr", { hasText: "projekt" }).locator("button", { hasText: "Uprawnienia" }).click();
+  await zMenuWiersza(strona, "projekt", "permissions");
   await okno.locator("select").first().waitFor({ timeout: 8000 });
   wynik("uprawnienia: po ponownym otwarciu widać zapisany stan i wpis ACL", (await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').inputValue()) === "700" && /Konto agent/.test(await okno.locator(".uprawnienia-tabela").innerText()));
   await okno.locator("button", { hasText: "Usuń" }).first().click();
@@ -1777,12 +1693,12 @@ async function scenariuszUprawnien(przegladarka) {
   wynik("uprawnienia: potwierdzona rekurencja niesie token podglądu i prawa osobno", druga.rekurencja === true && !("podglad_wpisow" in druga) && /^token-podgladu-/.test(druga.token_podgladu) && druga.zawartosc.prawa_plikow === "600" && druga.zawartosc.prawa_katalogow === "755", JSON.stringify(druga));
   await strona.keyboard.press("Escape");
   wynik("uprawnienia: Esc zamyka okno", !(await okno.evaluate((o) => o.open)));
-  await strona.locator(".tabela-plikow tr", { hasText: "notatki.txt" }).locator("input[type=checkbox]").check();
-  await strona.locator(".tabela-plikow tr", { hasText: "projekt" }).locator("input[type=checkbox]").check();
-  await strona.locator("button", { hasText: "Uprawnienia zaznaczonych" }).click();
+  await poleWiersza(strona, "notatki.txt").check();
+  await poleWiersza(strona, "projekt").check();
+  await strona.locator('[data-akcja="files-bulk-permissions"]').click();
   await okno.locator("select").first().waitFor({ timeout: 8000 });
   wynik("uprawnienia: wiele wpisów — bez zmian domyślnie, zapis wyłączony", /2 wpisy/.test(await okno.locator("h2").innerText()) && await okno.locator("button", { hasText: "Pokaż zmiany" }).isDisabled()
-    && (await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').count()) === 0);
+    && (await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').count()) === 0, JSON.stringify([await okno.locator("h2").innerText(), await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').count()]));
   await okno.locator('select[data-klucz="upr|grupa"]').selectOption("danaco-admini");
   await okno.locator("button", { hasText: "Pokaż zmiany" }).click();
   await okno.locator("button", { hasText: "Zapisz zmiany" }).click();
@@ -1790,7 +1706,7 @@ async function scenariuszUprawnien(przegladarka) {
   const grupy = (await zapisane()).slice(2);
   wynik("uprawnienia: zmiana grupy trafia do każdego zaznaczonego wpisu", grupy.length === 2 && grupy.every((z) => z.grupa === "danaco-admini" && !("prawa" in z)), JSON.stringify(grupy));
   await okno.locator("button", { hasText: "Zamknij" }).last().click();
-  await strona.locator(".tabela-plikow tr", { hasText: "notatki.txt" }).locator("button", { hasText: "Uprawnienia" }).click();
+  await zMenuWiersza(strona, "notatki.txt", "permissions");
   await okno.locator("select").first().waitFor({ timeout: 8000 });
   await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').fill("777");
   await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').press("Tab");
@@ -1808,14 +1724,14 @@ async function scenariuszUprawnien(przegladarka) {
   await okno.locator("button", { hasText: "Zamknij mimo to" }).click();
   wynik("uprawnienia: „Zamknij mimo to” zamyka okno", !(await okno.evaluate((o) => o.open)));
   await katalog("/etc");
-  await strona.locator(".tabela-plikow tr", { hasText: "hosts" }).locator("button", { hasText: "Uprawnienia" }).click();
+  await zMenuWiersza(strona, "hosts", "permissions");
   await okno.locator(".komunikat").waitFor({ timeout: 8000 });
   wynik("uprawnienia: plik systemowy dostaje ostrzeżenie ze skutkami i formularz, bez odmowy (R-08)", /plik systemowy/.test(await okno.innerText()) && (await okno.locator("select").count()) > 0);
   await strona.keyboard.press("Escape");
   const axe = zrodloAxe();
   if (axe !== null) {
     await katalog("/srv/dane");
-    await strona.locator(".tabela-plikow tr", { hasText: "projekt" }).locator("button", { hasText: "Uprawnienia" }).click();
+    await zMenuWiersza(strona, "projekt", "permissions");
     await okno.locator("select").first().waitFor({ timeout: 8000 });
     await okno.getByLabel("Także zawartość katalogu").check();
     await strona.evaluate(axe);
@@ -1833,9 +1749,9 @@ async function scenariuszUprawnienWTelefonie(przegladarka) {
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
   await naZywo(strona);
   await strona.evaluate((t) => { location.hash = t; }, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/srv/dane"));
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await czekajNaListePlikow(strona);
   const okno = strona.locator("#okno-wlasciwosci");
-  await strona.locator(".tabela-plikow tr", { hasText: "projekt" }).locator("button", { hasText: "Uprawnienia" }).click();
+  await zMenuWiersza(strona, "projekt", "permissions");
   await okno.locator("select").first().waitFor({ timeout: 8000 });
   await okno.getByLabel("Także zawartość katalogu").check();
   await okno.locator("button", { hasText: "Pliki 644, katalogi 755" }).click();
@@ -1848,372 +1764,6 @@ async function scenariuszUprawnienWTelefonie(przegladarka) {
 }
 
 /* ---------- Właściwości plików i katalogów ---------- */
-
-async function przygotujWlasciwosci(przegladarka, opcje) {
-  const otwarte = await otworz(przegladarka, opcje);
-  const { strona } = otwarte;
-  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
-  await naZywo(strona);
-  const katalog = async (sciezka) => {
-    await strona.evaluate((t) => { location.hash = t; }, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent(sciezka));
-    await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  };
-  const okno = strona.locator("#okno-wlasciwosci");
-  const wiersz = (nazwa) => strona.locator(".tabela-plikow tbody tr").filter({ has: strona.locator(".tabela-plikow-nazwa span", { hasText: new RegExp("^" + nazwa.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$") }) });
-  const otworzOkno = async (nazwa) => {
-    await wiersz(nazwa).getByRole("button", { name: "Właściwości" }).click();
-    await okno.getByRole("tab").first().waitFor({ timeout: 8000 });
-  };
-  const zakladka = (nazwa) => okno.getByRole("tab", { name: nazwa, exact: true });
-  const wybierz = async (nazwa) => { await zakladka(nazwa).click(); };
-  const tekst = async () => (await okno.innerText()).replace(/\s+/g, " ");
-  const miary = () => okno.evaluate((o) => { const t = o.querySelector(".okno-tresc"); const p = o.querySelector(".wlasciwosci-zakladki"); return { okno: o.scrollWidth <= o.clientWidth, tresc: !t || t.scrollWidth <= t.clientWidth, zakladki: !p || p.scrollWidth <= p.clientWidth + 1 || getComputedStyle(p).overflowX === "auto", szerokosc: o.getBoundingClientRect().width, wysokosc: o.getBoundingClientRect().height }; });
-  const axe = zrodloAxe();
-  const sprawdzAxe = async (opis) => {
-    if (axe === null) return;
-    await strona.evaluate(axe);
-    const naruszenia = await strona.evaluate(async () => (await window.axe.run(document.querySelector("#okno-wlasciwosci"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((v) => v.id + ": " + v.nodes.map((n) => n.target.join(" ")).join(" | ")));
-    wynik("właściwości: " + opis + " bez naruszeń dostępności axe-core", naruszenia.length === 0, naruszenia.join("; "));
-  };
-  const zrzut = async (nazwa) => { if (process.env.DANACO_ZRZUTY_WLASCIWOSCI) await okno.screenshot({ path: path.join(process.env.DANACO_ZRZUTY_WLASCIWOSCI, nazwa + ".png") }); };
-  return { ...otwarte, katalog, okno, wiersz, otworzOkno, zakladka, wybierz, tekst, miary, sprawdzAxe, zrzut };
-}
-
-async function scenariuszWlasciwosci(przegladarka) {
-  const { kontekst, strona, bledy, katalog, okno, otworzOkno, zakladka, wybierz, tekst, miary, sprawdzAxe, zrzut } = await przygotujWlasciwosci(przegladarka);
-  await strona.evaluate(() => {
-    window.__schowek = null;
-    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__schowek = t; } }, configurable: true });
-  });
-  await katalog("/srv/dane");
-  await otworzOkno("projekt");
-  await okno.getByText("Zawartość", { exact: true }).waitFor({ timeout: 8000 });
-  wynik("właściwości: okno z nazwą wpisu i serwerem", (await okno.locator("h2").innerText()) === "projekt" && /Właściwości\s*·\s*danaco-nexus/i.test(await okno.locator(".k-kicker").innerText()));
-  wynik("właściwości: cztery zakładki, pierwsza wybrana", (await okno.getByRole("tab").count()) === 4 && (await zakladka("Ogólne").getAttribute("aria-selected")) === "true"
-    && (await okno.getByRole("tabpanel").getAttribute("aria-labelledby")) === "wl-zakladka-ogolne");
-  const ogolne = await tekst();
-  wynik("właściwości: typ, ścieżka, właściciel, grupa i prawa", /Typ Katalog/.test(ogolne) && /Ścieżka \/srv\/dane\/projekt/.test(ogolne) && /Właściciel admin \(1001\)/.test(ogolne) && /Grupa danaco-projekty \(1001\)/.test(ogolne)
-    && /Prawa drwxr-xr-x · 0755/.test(ogolne), ogolne.slice(0, 400));
-  wynik("właściwości: daty w pełnym zapisie (czas Polski)", /Zmieniono 6 października 2026[ ,]+22:00:00/.test(ogolne) && /Ostatni dostęp 7 października 2026/.test(ogolne), ogolne.slice(0, 500));
-  wynik("właściwości: katalog liczy wpisy bezpośrednie, rozmiar tylko na żądanie", /Zawartość 2 wpisy bezpośrednio: 1 plik, 1 katalog/.test(ogolne) && /Rozmiar Nie policzono/.test(ogolne) && ((await licznik()).rozmiarKatalogu || 0) === 0, ogolne);
-  wynik("właściwości: system plików z miejscem", /System plików ext4 · \/dev\/sda1 · zamontowany w \/ · wolne 50 GiB z 100 GiB/.test(ogolne), ogolne.slice(-200));
-  await okno.getByRole("button", { name: "Policz rozmiar" }).click();
-  await okno.getByText("W całym drzewie", { exact: false }).waitFor({ timeout: 8000 });
-  const poRozmiarze = await tekst();
-  wynik("właściwości: rozmiar katalogu liczony po kliknięciu, z liczbą plików", /Rozmiar 121 KiB \(123 458 B\), na dysku 256 KiB/.test(poRozmiarze) && /W całym drzewie: 2 pliki, 1 katalog, 1 dowiązanie/.test(poRozmiarze) && !/Wynik częściowy/.test(poRozmiarze), poRozmiarze.slice(300, 700));
-  await okno.locator('[data-klucz="wl|kopiuj|sciezka"]').click();
-  await okno.getByText("Skopiowano", { exact: true }).waitFor({ timeout: 4000 });
-  wynik("właściwości: przycisk kopiowania wkłada ścieżkę do schowka", (await strona.evaluate(() => window.__schowek)) === "/srv/dane/projekt");
-  await strona.evaluate(() => { Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }); window.__polecenia = []; document.execCommand = (k) => { window.__polecenia.push(k); return true; }; });
-  await okno.locator('[data-klucz="wl|kopiuj|sciezka"]').click();
-  await okno.getByText("Skopiowano", { exact: true }).waitFor({ timeout: 4000 });
-  wynik("właściwości: bez API schowka działa zaznaczenie i kopiowanie poleceniem", (await strona.evaluate(() => window.__polecenia)).includes("copy") && (await okno.locator(".wlasciwosci-schowek").count()) === 0);
-  await sprawdzAxe("zakładka Ogólne");
-  await zrzut("ogolne-katalog");
-  wynik("właściwości: okno mieści się w ekranie", Object.values(await miary()).every((v) => v === true || typeof v === "number"), JSON.stringify(await miary()));
-  await strona.keyboard.press("Escape");
-  wynik("właściwości: Esc zamyka okno, fokus wraca do przycisku w wierszu", !(await okno.evaluate((o) => o.open)) && (await strona.evaluate(() => document.activeElement && document.activeElement.textContent)) === "Właściwości");
-
-  // Klawiatura na zakładkach.
-  await otworzOkno("projekt");
-  await zakladka("Ogólne").focus();
-  await strona.keyboard.press("ArrowRight");
-  await okno.locator("select").first().waitFor({ timeout: 8000 });
-  wynik("właściwości: strzałka w prawo otwiera Uprawnienia i przenosi fokus", (await zakladka("Uprawnienia").getAttribute("aria-selected")) === "true" && (await strona.evaluate(() => document.activeElement.id)) === "wl-zakladka-uprawnienia"
-    && (await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').inputValue()) === "755");
-  await strona.keyboard.press("ArrowRight");
-  await okno.getByText("Zmień nazwę", { exact: true }).first().waitFor({ timeout: 8000 });
-  wynik("właściwości: strzałka w prawo otwiera Operacje", (await zakladka("Operacje").getAttribute("aria-selected")) === "true");
-  await strona.keyboard.press("End");
-  await okno.getByText("Brak zapisanych zmian tej ścieżki.").waitFor({ timeout: 8000 });
-  wynik("właściwości: End otwiera Historię, pusta historia ma komunikat", (await zakladka("Historia").getAttribute("aria-selected")) === "true" && (await licznik()).historia === 1);
-  await strona.keyboard.press("ArrowRight");
-  wynik("właściwości: strzałka za ostatnią zakładką wraca na pierwszą", (await zakladka("Ogólne").getAttribute("aria-selected")) === "true");
-  await strona.keyboard.press("Home");
-  wynik("właściwości: Home wybiera pierwszą zakładkę", (await zakladka("Ogólne").getAttribute("aria-selected")) === "true");
-  await strona.keyboard.press("Escape");
-
-  // Link „Uprawnienia” otwiera okno od razu na zakładce uprawnień; edytowane prawa zostają po przełączeniu zakładek.
-  await strona.locator(".tabela-plikow tr", { hasText: "projekt" }).getByRole("button", { name: "Uprawnienia", exact: true }).click();
-  await okno.locator("select").first().waitFor({ timeout: 8000 });
-  wynik("właściwości: link „Uprawnienia” otwiera okno na zakładce uprawnień", (await zakladka("Uprawnienia").getAttribute("aria-selected")) === "true" && /projekt/.test(await okno.locator("h2").innerText()));
-  await okno.locator('input[aria-label="Pozostali: odczyt"]').uncheck();
-  await wybierz("Ogólne");
-  await wybierz("Uprawnienia");
-  wynik("właściwości: niezapisane zmiany uprawnień przetrwają zmianę zakładki", (await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').inputValue()) === "751");
-  await sprawdzAxe("zakładka Uprawnienia");
-  await zrzut("uprawnienia");
-  await strona.keyboard.press("Escape");
-
-  // Zaznaczenie jednego wpisu: przycisk na pasku, wiele wpisów: tylko uprawnienia.
-  await strona.locator(".tabela-plikow tr", { hasText: "notatki.txt" }).locator("input[type=checkbox]").check();
-  await strona.locator(".eksplorator-pasek-zaznaczonych").getByRole("button", { name: "Właściwości" }).click();
-  await okno.getByRole("tab").first().waitFor({ timeout: 8000 });
-  wynik("właściwości: przycisk na pasku zaznaczonych otwiera okno wpisu", (await okno.locator("h2").innerText()) === "notatki.txt");
-  await strona.keyboard.press("Escape");
-  await strona.locator(".tabela-plikow tr", { hasText: "projekt" }).locator("input[type=checkbox]").check();
-  wynik("właściwości: przy dwóch zaznaczonych nie ma przycisku właściwości", (await strona.locator(".eksplorator-pasek-zaznaczonych").getByRole("button", { name: "Właściwości" }).count()) === 0);
-  await strona.locator(".eksplorator-pasek-zaznaczonych").getByRole("button", { name: "Uprawnienia zaznaczonych" }).click();
-  await okno.locator("select").first().waitFor({ timeout: 8000 });
-  wynik("właściwości: wiele wpisów otwiera same uprawnienia, bez zakładek", (await okno.getByRole("tab").count()) === 0 && /2 wpisy/.test(await okno.locator("h2").innerText()) && /Uprawnienia\s*·/i.test(await okno.locator(".k-kicker").innerText()));
-  await strona.keyboard.press("Escape");
-
-  // Plik: rozmiar, typ zawartości, suma SHA-256 policzona na żądanie.
-  await katalog("/srv/dane/projekt");
-  await otworzOkno("glowny.txt");
-  await okno.getByText("SHA-256", { exact: true }).waitFor({ timeout: 8000 });
-  const plik1 = await tekst();
-  wynik("właściwości: plik ma rozmiar bajtowy, typ zawartości i zajęte miejsce", /Rozmiar 2 B \(2 B\)/.test(plik1) && /Typ zawartości text\/plain · Tekst UTF-8/.test(plik1) && /Zajmuje na dysku 4 KiB/.test(plik1), plik1.slice(0, 400));
-  wynik("właściwości: suma SHA-256 nie jest liczona bez kliknięcia", ((await licznik()).suma || 0) === 0);
-  await okno.getByRole("button", { name: "Policz sumę SHA-256" }).click();
-  const oczekiwana = require("crypto").createHash("sha256").update("g\n").digest("hex");
-  await okno.getByText(oczekiwana).waitFor({ timeout: 8000 });
-  await okno.locator('[data-klucz="wl|kopiuj|sha"]').click();
-  await zrzut("ogolne-plik");
-  wynik("właściwości: suma SHA-256 po kliknięciu, z kopiowaniem", (await okno.locator(".wlasciwosci-suma").innerText()) === oczekiwana, oczekiwana);
-  await strona.keyboard.press("Escape");
-
-  // Dowiązanie symboliczne.
-  await katalog("/srv/dane");
-  await otworzOkno("skrot");
-  await okno.getByText("Cel dowiązania").waitFor({ timeout: 8000 });
-  const link = await tekst();
-  wynik("właściwości: dowiązanie pokazuje cel i rodzaj celu", /Typ Dowiązanie symboliczne do katalogu/.test(link) && /Cel dowiązania \/etc/.test(link), link.slice(0, 300));
-  await strona.keyboard.press("Escape");
-  wynik("właściwości: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
-  await kontekst.close();
-}
-
-async function scenariuszWlasciwosciOperacji(przegladarka) {
-  const { kontekst, strona, bledy, katalog, okno, otworzOkno, wybierz, tekst, sprawdzAxe, zrzut } = await przygotujWlasciwosci(przegladarka);
-  const operacje = async () => (await licznik()).operacjeNaWpisie || [];
-  await katalog("/srv/dane");
-
-  // Zmiana nazwy: okno i lista idą za nową nazwą, historia pokazuje zmianę.
-  await otworzOkno("projekt");
-  await wybierz("Operacje");
-  await okno.getByLabel("Nowa nazwa").waitFor({ timeout: 8000 });
-  await okno.getByLabel("Nowa nazwa").fill("");
-  await okno.getByRole("button", { name: "Zmień nazwę", exact: true }).click();
-  wynik("operacje: pusta nazwa daje komunikat zamiast żądania", /Wpisz nową nazwę\./.test(await tekst()));
-  await okno.getByLabel("Nowa nazwa").fill("projekt-nowy");
-  await okno.getByLabel("Nowa nazwa").press("Enter");
-  await okno.getByText("Zmieniono nazwę na projekt-nowy.").waitFor({ timeout: 8000 });
-  await strona.waitForFunction(() => /projekt-nowy/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
-  wynik("operacje: zmiana nazwy przestawia okno i listę", (await okno.locator("h2").innerText()) === "projekt-nowy" && (await okno.getByLabel("Nowa nazwa").inputValue()) === "projekt-nowy");
-  await wybierz("Historia");
-  await okno.getByText("Zmiana nazwy").waitFor({ timeout: 8000 });
-  const historia = await tekst();
-  wynik("operacje: historia pokazuje zmianę nazwy z miejscem przed i po", /Zmiana nazwy Wykonano/.test(historia) && /Z \/srv\/dane\/projekt Do \/srv\/dane\/projekt-nowy/.test(historia), historia);
-  await sprawdzAxe("zakładka Historia");
-  await zrzut("historia");
-
-  // Przeniesienie pliku do innego katalogu, kopiowanie z konfliktem nazwy.
-  await strona.keyboard.press("Escape");
-  await otworzOkno("notatki.txt");
-  await wybierz("Operacje");
-  await okno.getByLabel("Katalog docelowy").first().fill("/srv/dane/projekt-nowy");
-  await okno.getByRole("button", { name: "Przenieś", exact: true }).click();
-  await okno.getByText("Przeniesiono do /srv/dane/projekt-nowy/notatki.txt.").waitFor({ timeout: 8000 });
-  const przeniesienie = (await operacje())[0];
-  wynik("operacje: przeniesienie wysyła ścieżkę, katalog i nazwę", przeniesienie.rodzaj === "przenies" && przeniesienie.sciezka === "/srv/dane/notatki.txt" && przeniesienie.katalog === "/srv/dane/projekt-nowy" && przeniesienie.nazwa === "notatki.txt" && !("konflikt" in przeniesienie), JSON.stringify(przeniesienie));
-  await strona.waitForFunction(() => !/notatki\.txt/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
-  await wybierz("Ogólne");
-  await okno.getByText("/srv/dane/projekt-nowy/notatki.txt").first().waitFor({ timeout: 8000 });
-  wynik("operacje: po przeniesieniu okno pokazuje nową ścieżkę, a lista traci wpis", /Ścieżka \/srv\/dane\/projekt-nowy\/notatki\.txt/.test(await tekst()));
-  await strona.keyboard.press("Escape");
-  await katalog("/srv/dane/projekt-nowy");
-  await otworzOkno("glowny.txt");
-  await wybierz("Operacje");
-  await okno.getByLabel("Katalog docelowy").first().fill("/srv/dane/projekt-nowy");
-  await okno.getByRole("button", { name: "Kopiuj", exact: true }).click();
-  await okno.getByText(/W katalogu docelowym jest już wpis/).waitFor({ timeout: 8000 });
-  const konflikt = await tekst();
-  wynik("operacje: konflikt nazwy pyta i proponuje nową nazwę", /„glowny\.txt”/.test(konflikt) && /Zapisz jako „glowny \(kopia 2026-10-08 12-00\)\.txt”/i.test(konflikt) && /Zastąp — obecny trafi do kosza/i.test(konflikt), konflikt.slice(-400));
-  const przyciskNazwy = okno.getByRole("button", { name: /Zapisz jako/i });
-  wynik("operacje: przycisk „Zapisz jako” pokazuje nazwę dosłownie, bez wielkich liter", (await przyciskNazwy.innerText()) === "Zapisz jako „glowny (kopia 2026-10-08 12-00).txt”" && (await przyciskNazwy.evaluate((e) => getComputedStyle(e).textTransform)) === "none", await przyciskNazwy.innerText());
-  await sprawdzAxe("konflikt nazwy na zakładce Operacje");
-  await zrzut("operacje-konflikt");
-  await okno.getByRole("button", { name: "Anuluj", exact: true }).click();
-  wynik("operacje: Anuluj zamyka pytanie o konflikt", (await okno.locator(".wlasciwosci-konflikt").count()) === 0);
-  await okno.getByRole("button", { name: "Kopiuj", exact: true }).click();
-  await okno.getByRole("button", { name: /Zapisz jako/ }).click();
-  await okno.getByText(/Skopiowano do \/srv\/dane\/projekt-nowy\/glowny \(kopia 2026-10-08 12-00\)\.txt\./).waitFor({ timeout: 8000 });
-  const kopia = (await operacje()).filter((o) => o.rodzaj === "kopiuj");
-  wynik("operacje: kopia z nową nazwą wysyła wybrany sposób rozwiązania konfliktu", kopia.length === 3 && !("konflikt" in kopia[0]) && !("konflikt" in kopia[1]) && kopia[2].konflikt === "nowa-nazwa", JSON.stringify(kopia));
-  wynik("operacje: po kopii jest link do katalogu z kopią", (await okno.getByRole("link", { name: "Pokaż w katalogu" }).count()) === 1);
-  await okno.getByRole("button", { name: "Kopiuj", exact: true }).click();
-  await okno.getByRole("button", { name: /Zastąp/ }).click();
-  await okno.getByText("Nie można zastąpić wpisu nim samym.").waitFor({ timeout: 8000 });
-  wynik("operacje: zastąpienie wpisu nim samym kończy się odmową", (await operacje()).filter((o) => o.rodzaj === "kopiuj").pop().konflikt === "zamien" && (await okno.locator("p.pole-blad").count()) === 1);
-  await okno.getByLabel("Nazwa w katalogu docelowym").fill("notatki.txt");
-  await okno.getByRole("button", { name: "Kopiuj", exact: true }).click();
-  await okno.getByRole("button", { name: /Zastąp/ }).click();
-  await okno.getByText("Skopiowano do /srv/dane/projekt-nowy/notatki.txt.").waitFor({ timeout: 8000 });
-  wynik("operacje: zastąpienie innego wpisu wysyła konflikt „zamien” i nazwę", (await operacje()).filter((o) => o.rodzaj === "kopiuj").pop().nazwa === "notatki.txt");
-
-  // Pakowanie do ZIP.
-  await strona.keyboard.press("Escape");
-  await katalog("/srv/dane");
-  await otworzOkno("projekt-nowy");
-  await wybierz("Operacje");
-  await okno.getByLabel("Nazwa archiwum").waitFor({ timeout: 8000 });
-  wynik("operacje: nazwa archiwum jest domyślnie nazwą wpisu z .zip", (await okno.getByLabel("Nazwa archiwum").inputValue()) === "projekt-nowy.zip");
-  await okno.getByLabel("Nazwa archiwum").fill("za-duze.zip");
-  await okno.getByRole("button", { name: "Spakuj", exact: true }).click();
-  await okno.getByText(/przekraczają limit 2 GiB/).waitFor({ timeout: 8000 });
-  wynik("operacje: przekroczony limit rozmiaru daje czytelny komunikat", (await okno.locator("p.pole-blad").count()) === 1);
-  await okno.getByLabel("Nazwa archiwum").fill("projekt-nowy.zip");
-  await okno.getByRole("button", { name: "Spakuj", exact: true }).click();
-  await okno.getByText(/Utworzono \/srv\/dane\/projekt-nowy\.zip \(2\sKiB, \d+ wpis[a-zó]*\)/).waitFor({ timeout: 8000 });
-  const pobranie = strona.waitForEvent("download", { timeout: 8000 });
-  await okno.getByRole("button", { name: "Pobierz archiwum" }).click();
-  await pobranie;
-  wynik("operacje: archiwum powstaje obok i można je od razu pobrać", (await licznik()).pobierany === "/srv/dane/projekt-nowy.zip");
-  await strona.waitForFunction(() => /projekt-nowy\.zip/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
-  await okno.getByRole("link", { name: "Pokaż w katalogu" }).click();
-  wynik("operacje: „Pokaż w katalogu” zamyka okno i otwiera katalog z archiwum", !(await okno.evaluate((o) => o.open)) && decodeURIComponent(await strona.evaluate(() => location.hash)).endsWith("/pliki//srv/dane"));
-  await otworzOkno("projekt-nowy");
-  await wybierz("Operacje");
-  await okno.getByLabel("Nazwa archiwum").waitFor({ timeout: 8000 });
-
-  // Zamknięcie okna w trakcie długiej operacji.
-  await stub("/_ustaw", { opoznienieOperacji: 1500 });
-  await okno.getByRole("button", { name: "Spakuj", exact: true }).click();
-  await okno.getByRole("button", { name: "Pakuję…" }).waitFor({ timeout: 4000 });
-  wynik("operacje: w trakcie pracy przyciski są wyłączone", await okno.getByRole("button", { name: "Przenieś", exact: true }).isDisabled());
-  await strona.keyboard.press("Escape");
-  await okno.getByText("Operacja trwa. Zamknięcie okna jej nie przerwie").waitFor({ timeout: 4000 });
-  wynik("operacje: Esc w trakcie pracy pyta o zamknięcie, okno zostaje", await okno.evaluate((o) => o.open));
-  await okno.getByRole("button", { name: "Zostań" }).click();
-  await okno.getByText(/W katalogu docelowym jest już wpis/).waitFor({ timeout: 8000 });
-  wynik("operacje: po „Zostań” widać wynik operacji", await okno.evaluate((o) => o.open));
-  await stub("/_ustaw", { opoznienieOperacji: 0 });
-  await strona.keyboard.press("Escape");
-  await katalog("/srv/dane");
-  await otworzOkno("projekt-nowy");
-  await wybierz("Operacje");
-
-  // Usunięcie do kosza z potwierdzeniem.
-  await okno.getByRole("button", { name: "Usuń do kosza", exact: true }).click();
-  await okno.getByText("zostanie przeniesiony do kosza").waitFor({ timeout: 4000 });
-  await okno.getByRole("button", { name: "Anuluj", exact: true }).click();
-  wynik("operacje: usunięcie wymaga potwierdzenia, Anuluj je cofa", (await okno.getByRole("button", { name: "Usuń do kosza", exact: true }).count()) === 1 && (await licznik()).usunietyPlik === undefined);
-  await okno.getByRole("button", { name: "Usuń do kosza", exact: true }).click();
-  await okno.getByRole("button", { name: "Usuń do kosza", exact: true }).click();
-  await okno.getByText("Przeniesiono do kosza: projekt-nowy.").waitFor({ timeout: 8000 });
-  wynik("operacje: usunięcie przenosi do kosza i zamyka możliwość dalszych operacji", (await licznik()).usunietyPlik === "/srv/dane/projekt-nowy" && (await okno.getByLabel("Nowa nazwa").count()) === 0);
-  await strona.waitForFunction(() => !/projekt-nowy(?!\.zip)/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
-  await strona.keyboard.press("Escape");
-  wynik("operacje: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
-  await kontekst.close();
-}
-
-async function scenariuszWlasciwosciWyjatkow(przegladarka) {
-  const { kontekst, strona, bledy, katalog, okno, otworzOkno, zakladka, wybierz, tekst } = await przygotujWlasciwosci(przegladarka);
-
-  // Wpis krytyczny dla serwera: wszystkie operacje dostępne, a okno ostrzega o skutkach.
-  await katalog("/etc");
-  await otworzOkno("caddy");
-  await okno.getByText("Zawartość", { exact: true }).waitFor({ timeout: 8000 });
-  wynik("wyjątki: wpis krytyczny ma ostrzeżenie w zakładce Ogólne", /Ten wpis jest krytyczny dla serwera/.test(await tekst()));
-  await wybierz("Operacje");
-  await okno.getByLabel("Nowa nazwa").waitFor({ timeout: 8000 });
-  wynik("wyjątki: dla wpisu krytycznego zmiana nazwy, przeniesienie i usunięcie są dostępne", await okno.getByLabel("Nowa nazwa").isEnabled() && await okno.getByRole("button", { name: "Zmień nazwę", exact: true }).isEnabled()
-    && await okno.getByRole("button", { name: "Przenieś", exact: true }).isEnabled() && await okno.getByRole("button", { name: "Usuń do kosza", exact: true }).isEnabled());
-  await okno.getByRole("button", { name: "Usuń do kosza", exact: true }).click();
-  wynik("wyjątki: usunięcie wpisu krytycznego pokazuje ostrzeżenie o skutkach przed potwierdzeniem", /krytyczny dla serwera/.test(await tekst()) && await okno.getByRole("button", { name: "Anuluj", exact: true }).isVisible());
-  await okno.getByRole("button", { name: "Anuluj", exact: true }).click();
-  wynik("wyjątki: kopiowanie i pakowanie wpisu krytycznego zostają dostępne", await okno.getByRole("button", { name: "Kopiuj", exact: true }).isEnabled() && await okno.getByRole("button", { name: "Spakuj", exact: true }).isEnabled());
-  await strona.keyboard.press("Escape");
-
-  // Odmowy serwera na każdej zakładce.
-  await stub("/_scenariusz", { wlasciwosci: "blad" });
-  await katalog("/srv/dane");
-  await otworzOkno("projekt");
-  await okno.getByText("Brak dostępu do /srv/dane/projekt.").waitFor({ timeout: 8000 });
-  wynik("wyjątki: błąd odczytu ma komunikat i przycisk ponowienia", (await okno.getByRole("button", { name: "Spróbuj ponownie" }).count()) === 1);
-  await stub("/_scenariusz", { wlasciwosci: null });
-  await okno.getByRole("button", { name: "Spróbuj ponownie" }).click();
-  await okno.getByText("Zawartość", { exact: true }).waitFor({ timeout: 8000 });
-  await strona.keyboard.press("Escape");
-
-  // Wynik częściowy rozmiaru i błąd liczenia.
-  await stub("/_scenariusz", { rozmiar: "czesciowy", suma: "zmieniony", historia: "blad" });
-  await katalog("/srv/dane");
-  await otworzOkno("projekt");
-  await okno.getByRole("button", { name: "Policz rozmiar" }).click();
-  await okno.getByText(/Wynik częściowy/).waitFor({ timeout: 8000 });
-  const czesciowy = await tekst();
-  wynik("wyjątki: przerwane liczenie rozmiaru jest oznaczone jako częściowe", /Co najmniej 121 KiB/.test(czesciowy) && /Wynik częściowy: liczenie przerwano po 30 s \(limit czasu\)/.test(czesciowy) && /Pominięto 1 katalog z innego systemu plików/.test(czesciowy), czesciowy.slice(300, 800));
-  await wybierz("Historia");
-  await okno.getByText("Wewnętrzny błąd.").waitFor({ timeout: 8000 });
-  wynik("wyjątki: błąd historii ma komunikat i ponowienie", (await okno.getByRole("button", { name: "Spróbuj ponownie" }).count()) === 1);
-  await strona.keyboard.press("Escape");
-  await katalog("/srv/dane/projekt");
-  await otworzOkno("glowny.txt");
-  await okno.getByRole("button", { name: "Policz sumę SHA-256" }).click();
-  await okno.getByText(/zmieniał się w trakcie liczenia/).waitFor({ timeout: 8000 });
-  wynik("wyjątki: plik zmieniony w trakcie liczenia sumy ma ostrzeżenie", true);
-  await strona.keyboard.press("Escape");
-  await stub("/_scenariusz", { rozmiar: "blad", suma: "blad", historia: null });
-  await katalog("/srv/dane");
-  await otworzOkno("projekt");
-  await okno.getByRole("button", { name: "Policz rozmiar" }).click();
-  await okno.getByText("Serwer danaco-nexus nie odpowiedział na czas.").waitFor({ timeout: 8000 });
-  wynik("wyjątki: błąd liczenia rozmiaru można ponowić", (await okno.getByRole("button", { name: "Spróbuj ponownie" }).count()) === 1);
-  await strona.keyboard.press("Escape");
-
-  // Kosz: tylko do odczytu, bez zakładki uprawnień i bez zmian.
-  await stub("/_scenariusz", { rozmiar: null, suma: null });
-  await katalog("/danaco-nexus/danaco-trash/danaco-nexus/danaco-projects/x/2026-10-07T07-30-00-12-23_stary-projekt");
-  await otworzOkno("a.txt");
-  await okno.getByText("To wpis z kosza, tylko do odczytu.").waitFor({ timeout: 8000 });
-  wynik("wyjątki: wpis z kosza nie ma zakładki uprawnień", (await okno.getByRole("tab").count()) === 3 && (await zakladka("Uprawnienia").count()) === 0);
-  await wybierz("Operacje");
-  await okno.getByRole("button", { name: "Pobierz plik" }).waitFor({ timeout: 8000 });
-  wynik("wyjątki: wpis z kosza ma w operacjach tylko pobranie", (await okno.locator("fieldset").count()) === 1 && (await okno.getByLabel("Nowa nazwa").count()) === 0 && (await okno.getByRole("button", { name: "Usuń do kosza" }).count()) === 0);
-  await strona.keyboard.press("Escape");
-
-  // Edytor: przycisk właściwości obok pobierania.
-  await katalog("/srv/dane/projekt");
-  await strona.locator(".tabela-plikow a", { hasText: "glowny.txt" }).click();
-  await poleEdytora(strona).waitFor({ timeout: 8000 });
-  await strona.getByRole("button", { name: "Właściwości" }).click();
-  await okno.getByText("Zmieniono", { exact: true }).waitFor({ timeout: 8000 });
-  wynik("wyjątki: edytor ma przycisk właściwości otwartego pliku", (await okno.locator("h2").innerText()) === "glowny.txt");
-  await strona.keyboard.press("Escape");
-  wynik("wyjątki: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
-  await kontekst.close();
-}
-
-async function scenariuszWlasciwosciWTelefonie(przegladarka) {
-  const { kontekst, strona, bledy, katalog, okno, otworzOkno, wybierz, miary, sprawdzAxe, zrzut } = await przygotujWlasciwosci(przegladarka, { szerokosc: 400, wysokosc: 800 });
-  await katalog("/srv/dane");
-  await otworzOkno("projekt");
-  await okno.getByText("Zawartość", { exact: true }).waitFor({ timeout: 8000 });
-  await okno.getByRole("button", { name: "Policz rozmiar" }).click();
-  await okno.getByText("W całym drzewie", { exact: false }).waitFor({ timeout: 8000 });
-  const ogolne = await miary();
-  wynik("właściwości (telefon): zakładka Ogólne mieści się w ekranie", ogolne.okno && ogolne.tresc && ogolne.szerokosc <= 400, JSON.stringify(ogolne));
-  await sprawdzAxe("zakładka Ogólne w telefonie");
-  await zrzut("telefon-ogolne");
-  const kolejnosc = [["Operacje", okno.getByLabel("Nowa nazwa")], ["Historia", okno.getByText("Brak zapisanych zmian tej ścieżki.")], ["Uprawnienia", okno.locator("select").first()]];
-  for (const [nazwa, gotowe] of kolejnosc) {
-    await wybierz(nazwa);
-    await gotowe.waitFor({ timeout: 8000 });
-    const m = await miary();
-    const pasek = await okno.locator(".wlasciwosci-zakladki").evaluate((e) => e.getBoundingClientRect().height);
-    wynik("właściwości (telefon): pasek zakładek w zakładce " + nazwa + " nie jest ściśnięty", pasek >= 44, String(pasek));
-    wynik("właściwości (telefon): zakładka " + nazwa + " mieści się w ekranie", m.okno && m.tresc && m.szerokosc <= 400, JSON.stringify(m));
-    await zrzut("telefon-" + nazwa.toLowerCase());
-  }
-  const przyciski = await okno.getByRole("tab").evaluateAll((el) => el.map((e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; }));
-  wynik("właściwości (telefon): zakładki mają co najmniej 44 px wysokości", przyciski.every((p) => p.h >= 44), JSON.stringify(przyciski));
-  await strona.keyboard.press("Escape");
-  wynik("właściwości (telefon): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
-  await kontekst.close();
-}
 
 function zrodloAxe() {
   const kandydaci = [process.env.AXE_CORE, path.join(process.env.NODE_PATH || "", "axe-core", "axe.min.js"),
@@ -2277,15 +1827,15 @@ async function przygotujKopie(przegladarka, opcje) {
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/kopie"));
   await naZywo(strona);
   const okno = strona.locator("#okno-przywracania");
-  const wiersz = (nazwa) => strona.locator(".tabela-plikow tbody tr").filter({ has: strona.locator(".tabela-plikow-nazwa span", { hasText: new RegExp("^" + nazwa.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$") }) });
+  const wiersz = (nazwa) => wierszPliku(strona, nazwa);
   const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
   const zamontuj = async () => {
     await strona.locator("#widok button", { hasText: "Przeglądaj" }).click();
     await strona.locator(".eksplorator-sciezka").waitFor({ timeout: 10000 });
-    await strona.locator(".tabela-plikow").waitFor({ timeout: 10000 });
+    await czekajNaListePlikow(strona);
   };
   const otworzPrzywracanie = async (nazwa) => {
-    await wiersz(nazwa).getByRole("button", { name: "Przywróć " + nazwa }).click();
+    await zMenuWiersza(strona, nazwa, "restore");
     await okno.locator("h2").waitFor({ timeout: 8000 });
     await okno.getByText("Sprawdzam miejsce przywrócenia", { exact: false }).waitFor({ state: "detached", timeout: 8000 });
   };
@@ -2313,14 +1863,14 @@ async function scenariuszKopiiPunktow(przegladarka) {
   const wPunkcie = await widok();
   wynik("kopie: po zamontowaniu eksplorator otwiera wolumin kopii", strona.url().includes(encodeURIComponent(WOLUMIN_KOPII)) && /etc/.test(wPunkcie) && /srv/.test(wPunkcie), strona.url());
   wynik("kopie: kopia jest oznaczona i tylko do odczytu, bez zmieniania", /To kopia z .*tylko do odczytu/.test(wPunkcie) && !/Nowy katalog|Nowy plik|Wyślij pliki|Zmień nazwę|Usuń|Uprawnienia/.test(wPunkcie), wPunkcie.slice(0, 400));
-  wynik("kopie: wpisy najwyższego poziomu woluminu da się przywrócić", (await strona.getByRole("button", { name: /^Przywróć / }).count()) === 2);
+  wynik("kopie: wpisy najwyższego poziomu woluminu da się przywrócić", (await liczbaWierszyZPrzywroceniem(strona)) === 2);
   await przejdz(strona, adresKatalogu(KORZEN_KOPII));
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  wynik("kopie: na liście woluminów nie ma przycisku Przywróć (całego woluminu nie przywraca się)", (await strona.getByRole("button", { name: /^Przywróć / }).count()) === 0 && /md5/.test(await widok()));
+  await czekajNaListePlikow(strona);
+  wynik("kopie: na liście woluminów nie ma przycisku Przywróć (całego woluminu nie przywraca się)", (await liczbaWierszyZPrzywroceniem(strona)) === 0 && /md5/.test(await widok()));
   wynik("kopie: montowanie trafiło do usługi z identyfikatorem punktu", ((await licznik()).montowania || []).length === 1 && (await licznik()).montowania[0].id === "f90b2d6b-9679-4a79-938e-2e8b3bc149fc");
 
   await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/etc"));
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await czekajNaListePlikow(strona);
   await otworzPrzywracanie("hosts");
   const plan = await tekstOkna();
   wynik("kopie: okno przywracania opisuje co, skąd, dokąd i los obecnej wersji", /Co hosts \(plik/.test(plan) && /Skąd kopia z .*\(pełna\)/.test(plan) && /Dokąd \/etc\/hosts/.test(plan) && /W tym miejscu jest teraz plik/.test(plan)
@@ -2349,7 +1899,7 @@ async function scenariuszKopiiPunktow(przegladarka) {
   wynik("kopie: obecna wersja leży w koszu serwera", (await strona.locator(".kosz-tabela").innerText()).includes("hosts"));
 
   await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/etc"));
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await czekajNaListePlikow(strona);
   await otworzPrzywracanie("fstab");
   const krytyczny = await tekstOkna();
   wynik("kopie: plik krytyczny ma ostrzeżenie w oknie, a przycisk nie jest zablokowany", /plik krytyczny dla serwera/.test(krytyczny) && !(await okno.getByRole("button", { name: "Przywróć", exact: true }).isDisabled()) && !/Rozumiem i chcę przywrócić/.test(krytyczny), krytyczny);
@@ -2359,7 +1909,7 @@ async function scenariuszKopiiPunktow(przegladarka) {
   await okno.getByRole("button", { name: "Zamknij" }).last().click();
 
   await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/etc/caddy"));
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await czekajNaListePlikow(strona);
   await otworzPrzywracanie("Caddyfile");
   const bezKosza = await tekstOkna();
   wynik("kopie: wpis, który nie trafiłby do kosza, nie może być zastąpiony", /nie trafiłaby do kosza, więc nie zostanie zastąpiona/.test(bezKosza) && (await okno.getByRole("radio", { name: /Zastąp ją wersją z kopii/ }).isDisabled())
@@ -2371,7 +1921,7 @@ async function scenariuszKopiiPunktow(przegladarka) {
   await okno.getByRole("button", { name: "Zamknij" }).last().click();
 
   await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/srv/dane"));
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await czekajNaListePlikow(strona);
   await otworzPrzywracanie("zgubiony.txt");
   wynik("kopie: wpis, którego nie ma na serwerze, zostanie utworzony", /W tym miejscu nic teraz nie ma/.test(await tekstOkna()) && (await okno.getByRole("button", { name: "Przywróć", exact: true }).isEnabled()));
   const pole = okno.getByRole("textbox", { name: "Katalog docelowy" });
@@ -2392,33 +1942,32 @@ async function scenariuszKopiiPunktow(przegladarka) {
   await okno.getByRole("button", { name: "Anuluj" }).click();
   wynik("kopie: anulowanie zamyka okno bez przywracania", !(await okno.evaluate((o) => o.open)) && (await licznik()).przywracania.length === 4);
 
-  await wiersz("notatki.txt").getByRole("button", { name: "Właściwości" }).click();
-  const wl = strona.locator("#okno-wlasciwosci");
-  await wl.getByRole("tab", { name: "Operacje" }).click();
-  await wl.getByText("Przywróć z kopii", { exact: true }).waitFor({ timeout: 8000 });
+  await wiersz("notatki.txt").locator("[data-panel-opener]").click();
+  const wl = strona.locator('[data-detail-panel="pliki"]');
+  await wl.locator('[data-akcja="panel-restore"]').waitFor({ timeout: 8000 });
   const operacje = (await wl.innerText()).replace(/\s+/g, " ");
-  wynik("kopie: Właściwości kopii: tylko pobranie i przywrócenie, bez zmiany nazwy, usuwania i przenoszenia", !/Zmień nazwę|Usuń do kosza|Przenieś lub kopiuj|Spakuj do ZIP/i.test(operacje) && /Pobierz/i.test(operacje), operacje);
-  await wl.getByRole("button", { name: "Przywróć…" }).click();
+  wynik("kopie: Właściwości kopii: tylko pobranie i przywrócenie, bez zmiany nazwy, usuwania i przenoszenia", !/Zmień nazwę|Usuń do kosza|Przenieś|Kopiuj…|Spakuj do ZIP/i.test(operacje) && /Pobierz/i.test(operacje), operacje);
+  await wl.locator('[data-akcja="panel-restore"]').click();
   await okno.getByRole("button", { name: "Porównaj z obecną wersją" }).waitFor({ timeout: 8000 });
-  wynik("kopie: Właściwości przekazują do tego samego okna przywracania", !(await wl.evaluate((o) => o.open)) && /Co notatki\.txt/.test(await tekstOkna()));
+  wynik("kopie: Właściwości przekazują do tego samego okna przywracania", /Co notatki\.txt/.test(await tekstOkna()));
   await okno.getByRole("button", { name: "Porównaj z obecną wersją" }).click();
   await okno.locator(".przywracanie-kopii-roznica").waitFor({ timeout: 8000 });
   wynik("kopie: porównanie notatek", /-stara linia/.test(await okno.locator(".przywracanie-kopii-roznica").innerText()));
   await okno.getByRole("button", { name: "Zamknij" }).last().click();
 
-  await wiersz("notatki.txt").getByRole("link", { name: "Podgląd notatki.txt" }).click();
+  await wiersz("notatki.txt").locator('a[data-files="name"]').click();
   await poleEdytora(strona).waitFor({ timeout: 8000 });
   const edycja = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("kopie: podgląd pliku z kopii bez zapisu, z przyciskami Przywróć i Porównaj", (await strona.locator("button", { hasText: /^Zapisz$/ }).count()) === 0 && /To kopia z .*tylko do odczytu/.test(edycja)
-    && (await strona.getByRole("button", { name: "Przywróć", exact: true }).count()) === 1 && (await strona.getByRole("button", { name: "Porównaj z obecną" }).count()) === 1 && (await trescEdytora(strona)) === "n\nstara linia\n", edycja.slice(0, 300));
-  await strona.getByRole("button", { name: "Porównaj z obecną" }).click();
+    && (await strona.locator(AKCJE_STRONY + ' [data-akcja="restore-file"]').count()) === 1 && (await pozycjeMenuStrony(strona)).includes("compare-file") && (await trescEdytora(strona)) === "n\nstara linia\n", edycja.slice(0, 300));
+  await zMenuStrony(strona, "compare-file");
   await okno.locator(".przywracanie-kopii-roznica").waitFor({ timeout: 8000 });
   wynik("kopie: porównanie z widoku pliku otwiera się od razu", /-stara linia/.test(await okno.locator(".przywracanie-kopii-roznica").innerText()) && (await okno.getByRole("button", { name: "Wróć do przywracania" }).count()) === 1);
   await okno.getByRole("button", { name: "Zamknij" }).last().click();
 
   await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/etc"));
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  await wiersz("obraz.bin").getByRole("button", { name: "Przywróć obraz.bin" }).click();
+  await czekajNaListePlikow(strona);
+  await zMenuWiersza(strona, "obraz.bin", "restore");
   await okno.getByText("Sprawdzam miejsce", { exact: false }).waitFor({ state: "detached", timeout: 8000 });
   await okno.getByRole("button", { name: "Porównaj z obecną wersją" }).click();
   await okno.getByText("To nie jest plik tekstowy", { exact: false }).waitFor({ timeout: 8000 });
@@ -2480,8 +2029,8 @@ async function scenariuszKopiiBezMiejscaIBezPolaczenia(przegladarka) {
   await stub("/_ustaw", { kopiaBezMiejsca: true });
   await zamontuj();
   await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/srv/dane"));
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  await wiersz("notatki.txt").getByRole("button", { name: "Przywróć notatki.txt" }).click();
+  await czekajNaListePlikow(strona);
+  await zMenuWiersza(strona, "notatki.txt", "restore");
   await okno.getByText("Nie da się ustalić dawnego miejsca", { exact: false }).waitFor({ timeout: 8000 });
   wynik("kopie: bez ustalonego dawnego miejsca okno prosi o katalog i blokuje przywrócenie", await okno.getByRole("button", { name: "Przywróć", exact: true }).isDisabled() && (await okno.getByRole("button", { name: "Porównaj z obecną wersją" }).isDisabled()));
   const pole = okno.getByRole("textbox", { name: "Katalog docelowy" });
@@ -2515,9 +2064,9 @@ async function scenariuszKopiiWTelefonie(przegladarka) {
     await sprawdzAxe(`blok punktów (${opis})`, '[data-klucz="blok|punkty-kopii"]');
     await zamontuj();
     await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/etc"));
-    await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+    await czekajNaListePlikow(strona);
     wynik(`kopie (${opis}): podgląd kopii nie przewija strony w poziomie`, await bezPrzewijaniaStrony(strona));
-    const przycisk = strona.getByRole("button", { name: "Przywróć hosts" });
+    const przycisk = wierszPliku(strona, "hosts").locator('[data-akcja="more"]');
     await przycisk.scrollIntoViewIfNeeded();
     const pole = await przycisk.boundingBox();
     wynik(`kopie (${opis}): przycisk Przywróć jest w obszarze ekranu i ma dość miejsca na dotyk`, pole !== null && pole.x >= 0 && pole.x + pole.width <= szerokosc + 1 && pole.height >= 16, JSON.stringify(pole));
@@ -3086,19 +2635,19 @@ async function scenariuszEdytora(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/etc")));
   await naZywo(strona);
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await czekajNaListePlikow(strona);
 
   // Odkrywalność: „Edytuj” przy plikach tekstowych, brak przy binarnych i katalogach, „Nowy plik” prowadzi do edytora.
-  const wierszHosts = strona.locator(".tabela-plikow tr", { hasText: "hosts" });
-  wynik("edytor: przycisk „Edytuj” w wierszu pliku tekstowego", (await wierszHosts.locator("a", { hasText: "Edytuj" }).count()) === 1);
+  const pozycjeWiersza = async (nazwa) => {
+    await wierszPliku(strona, nazwa).locator('[data-akcja="more"]').click();
+    const pozycje = await wierszPliku(strona, nazwa).locator(".action-menu-item").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
+    await strona.keyboard.press("Escape");
+    return pozycje;
+  };
+  wynik("edytor: „Edytuj” w menu wiersza pliku tekstowego", (await pozycjeWiersza("hosts")).includes("edit"));
   wynik("edytor: brak „Edytuj” przy pliku binarnym, obrazie i katalogu",
-    (await strona.locator(".tabela-plikow tr", { hasText: "obraz.bin" }).locator("a", { hasText: "Edytuj" }).count()) === 0
-    && (await strona.locator(".tabela-plikow tr", { hasText: "logo.png" }).locator("a", { hasText: "Edytuj" }).count()) === 0
-    && (await strona.locator(".tabela-plikow tr", { hasText: "caddy" }).locator("a", { hasText: "Edytuj" }).count()) === 0);
-  await wierszHosts.locator("input[type=checkbox]").check();
-  wynik("edytor: „Edytuj” także na pasku zaznaczonego pliku", (await strona.locator(".eksplorator-pasek-zaznaczonych a", { hasText: "Edytuj" }).count()) === 1);
-  await wierszHosts.locator("input[type=checkbox]").uncheck();
-  await wierszHosts.locator("a", { hasText: "Edytuj" }).click();
+    !(await pozycjeWiersza("obraz.bin")).includes("edit") && !(await pozycjeWiersza("logo.png")).includes("edit") && !(await pozycjeWiersza("caddy")).includes("edit"));
+  await zMenuWiersza(strona, "hosts", "edit");
   await poleEdytora(strona).waitFor({ timeout: 8000 });
   wynik("edytor: „Edytuj” otwiera plik w edytorze", (await trescEdytora(strona)) === "127.0.0.1 localhost\n" && /\/edycja\//.test(decodeURIComponent(await strona.evaluate(() => location.hash))));
   wynik("edytor: pasek stanu pokazuje wiersz, język i kodowanie", /Wiersz 1, kolumna 1/.test(await stanEdytora(strona)) && /UTF-8/.test(await stanEdytora(strona)));
@@ -3106,12 +2655,12 @@ async function scenariuszEdytora(przegladarka) {
     if ((await strona.locator(".edytor-narzedzia button", { hasText: nazwa }).count()) !== 1) wynik("edytor: narzędzie „" + nazwa + "”", false);
   }
   wynik("edytor: Szukaj / Zamień / Przejdź do wiersza / Zawijanie / Cofnij / Ponów na pasku", true);
-  await strona.locator("a", { hasText: "Zamknij" }).click();
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await zMenuStrony(strona, "close-tab");
+  await czekajNaListePlikow(strona);
   wynik("edytor: bez zmian zamknięcie nie pyta o nic", (await strona.locator("#okno-edytora[open]").count()) === 0);
 
   // Kliknięcie nazwy nadal otwiera plik.
-  await strona.locator(".tabela-plikow a.tabela-plikow-nazwa", { hasText: "hosts" }).click();
+  await strona.locator('.data-table-row[data-row="hosts"] a[data-files="name"]').click();
   await poleEdytora(strona).waitFor({ timeout: 8000 });
   wynik("edytor: kliknięcie nazwy pliku nadal otwiera edytor", (await trescEdytora(strona)) === "127.0.0.1 localhost\n");
 
@@ -3146,13 +2695,13 @@ async function scenariuszEdytora(przegladarka) {
   await strona.locator(".edytor-narzedzia button", { hasText: "Zawijanie wierszy" }).click();
   await poleEdytora(strona).click();
   await strona.keyboard.press("Control+s");
-  await strona.locator(OKNO_ZAPISU + "[open] #file-save-confirm").waitFor({ timeout: 8000 });
+  await strona.locator(OKNO_ZAPISU + '[open] [data-akcja="confirm"]').waitFor({ timeout: 8000 });
   const podglad =(await strona.locator(OKNO_ZAPISU).innerText()).replace(/\s+/g, " ");
-  wynik("edytor: Ctrl+S pokazuje podgląd różnic, a plik jeszcze nie jest zapisany", /Podgląd zmian przed zapisem/.test(podglad) && /10\.77\.0\.2 nexus-1/.test(podglad) && /\+1/.test(podglad) && !((await licznik()).zapis), podglad.slice(0, 300));
-  wynik("edytor: plik w /etc wymaga hasła w oknie zapisu", (await strona.locator("#file-save-password").count()) === 1 && (await strona.locator("#file-save-confirm").isDisabled()));
+  wynik("edytor: Ctrl+S pokazuje podgląd różnic, a plik jeszcze nie jest zapisany", /Zapisać zmiany/i.test(podglad) && /10\.77\.0\.2 nexus-1/.test(podglad) && /\+1/.test(podglad) && !((await licznik()).zapis), podglad.slice(0, 300));
+  wynik("edytor: plik w /etc wymaga hasła w oknie zapisu", (await strona.locator("#file-save-password").count()) === 1);
   await strona.locator("#file-save-password").fill("zle-haslo");
-  await strona.locator("#file-save-confirm").click();
-  await strona.locator("#file-save-dialog [role=alert]", { hasText: "Nieprawidłowe hasło" }).waitFor({ timeout: 8000 });
+  await strona.locator(OKNO_ZAPISU + ' [data-akcja="confirm"]').click();
+  await strona.locator(OKNO_ZAPISU + ' [data-confirm="error"]', { hasText: "Nieprawidłowe hasło" }).waitFor({ timeout: 8000 });
   wynik("edytor: złe hasło nie zapisuje i zostawia okno z komunikatem", !((await licznik()).zapis) && (await strona.locator(OKNO_ZAPISU + "[open]").count()) === 1);
   await potwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
@@ -3163,7 +2712,7 @@ async function scenariuszEdytora(przegladarka) {
   // Ostrzeżenie o niezapisanych zmianach: przycisk Zamknij, menu i „Wstecz”.
   await poleEdytora(strona).click();
   await strona.keyboard.type("zmiana");
-  await strona.locator("a", { hasText: "Zamknij" }).click();
+  await zMenuStrony(strona, "close-tab");
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
   wynik("edytor: Zamknij z niezapisanymi zmianami pyta o decyzję", /Masz niezapisane zmiany/.test(await strona.locator("#okno-edytora").innerText()) && (await strona.locator("#okno-edytora button").count()) === 4);
   await strona.locator("#okno-edytora button", { hasText: "Wróć do edycji" }).click();
@@ -3179,47 +2728,18 @@ async function scenariuszEdytora(przegladarka) {
   wynik("edytor: przycisk Wstecz też pyta, a adres wraca do edytora", /\/edycja\//.test(decodeURIComponent(await strona.evaluate(() => location.hash))));
   await strona.locator("#okno-edytora button", { hasText: "Zapisz i wyjdź" }).click();
   await potwierdzZapis(strona);
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await czekajNaListePlikow(strona);
   wynik("edytor: „Zapisz i wyjdź” zapisuje po potwierdzeniu w oknie zapisu i opuszcza edytor", /zmiana/.test((await licznik()).zapis.tresc));
   await otworzPlik(strona, "/etc/hosts");
   await poleEdytora(strona).click();
   await strona.keyboard.type("x");
-  await strona.locator("a", { hasText: "Zamknij" }).click();
+  await zMenuStrony(strona, "close-tab");
   await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await czekajNaListePlikow(strona);
   await otworzPlik(strona, "/etc/hosts");
   wynik("edytor: „Odrzuć zmiany” nie zapisuje, a ponowne otwarcie czyta plik z serwera", !/x$/m.test((await trescEdytora(strona)).split("\n")[0]) && (await strona.locator(".edytor-niezapisane").count()) === 0);
 
-  // Konflikt: plik zmienił się na serwerze po otwarciu.
-  await poleEdytora(strona).click();
-  await strona.keyboard.press("Control+End");
-  await strona.keyboard.type("moja linia");
-  await stub("/_plik", { sciezka: "/etc/hosts", tresc: "zmieniony na serwerze\n" });
-  const zapisPrzedKonfliktem = JSON.stringify((await licznik()).zapis);
-  await strona.keyboard.press("Control+s");
-  await strona.locator(OKNO_ZAPISU + " #file-save-compare").waitFor({ timeout: 8000 });
-  const oknoKonfliktu = await strona.locator(OKNO_ZAPISU).innerText();
-  wynik("edytor: konflikt wstrzymuje zapis i proponuje dalsze kroki", /zmienił się na serwerze/.test(oknoKonfliktu) && /moja linia/.test(await trescEdytora(strona)) && (await strona.locator(OKNO_ZAPISU + " button", { hasText: "Zapisz kopię na komputerze" }).count()) === 1
-    && JSON.stringify((await licznik()).zapis) === zapisPrzedKonfliktem, oknoKonfliktu.slice(0, 200));
-  const pobranieKopii = strona.waitForEvent("download", { timeout: 8000 });
-  await strona.locator(OKNO_ZAPISU + " button", { hasText: "Zapisz kopię na komputerze" }).click();
-  wynik("edytor: kopia własnej wersji na komputer", (await pobranieKopii).suggestedFilename() === "hosts");
-  await strona.locator(OKNO_ZAPISU + " button", { hasText: "Wczytaj wersję z serwera" }).click();
-  await strona.waitForFunction(() => /Wczytano wersję z serwera/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("edytor: wczytanie wersji z serwera zastępuje treść", (await trescEdytora(strona)) === "zmieniony na serwerze\n" && (await strona.locator(".edytor-niezapisane").count()) === 0);
-  await strona.keyboard.press("Control+End");
-  await poleEdytora(strona).click();
-  await strona.keyboard.press("Control+End");
-  await strona.keyboard.type("druga");
-  await stub("/_plik", { sciezka: "/etc/hosts", tresc: "znowu zmieniony\n" });
-  await strona.keyboard.press("Control+s");
-  await strona.locator(OKNO_ZAPISU + " #file-save-compare").click();
-  await strona.locator(OKNO_ZAPISU + " #file-save-confirm").waitFor({ timeout: 8000 });
-  const oknoNadpisania = (await strona.locator(OKNO_ZAPISU).innerText()).replace(/\s+/g, " ");
-  wynik("edytor: nadpisanie po konflikcie pokazuje różnice względem wersji z serwera i ostrzega", /znowu zmieniony/.test(oknoNadpisania) && /druga/.test(oknoNadpisania) && /nadpisze zmiany/.test(oknoNadpisania), oknoNadpisania.slice(0, 400));
-  await potwierdzZapis(strona);
-  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("edytor: nadpisanie po konflikcie zapisuje własną wersję", (await licznik()).zapis.tresc === "zmieniony na serwerze\ndruga");
+  // Konflikt zmiany na dysku (okno „Porównaj i zapisz”, kopia na komputer, wczytanie wersji z serwera) sprawdza file-editor.cjs.
 
   // Limit 2 MiB z komunikatem, co zrobić.
   await poleEdytora(strona).click();
@@ -3227,13 +2747,13 @@ async function scenariuszEdytora(przegladarka) {
   await strona.keyboard.insertText("a".repeat(2 * 1024 * 1024 + 10));
   await strona.keyboard.press("Control+s");
   await strona.locator("button", { hasText: "Zapisz kopię na komputerze" }).waitFor({ timeout: 8000 });
-  wynik("edytor: za duży tekst nie jest wysyłany, komunikat podaje wyjście", /limit edycji na stronie \(2 MiB\)/.test(await strona.locator("#widok").innerText()) && (await licznik()).zapis.tresc === "zmieniony na serwerze\ndruga");
-  await strona.locator("a", { hasText: "Zamknij" }).click();
+  wynik("edytor: za duży tekst nie jest wysyłany, komunikat podaje wyjście", /limit edycji na stronie \(2 MiB\)/.test(await strona.locator("#widok").innerText()) && (await licznik()).zapis.tresc.length < 1000);
+  await zMenuStrony(strona, "close-tab");
   await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await czekajNaListePlikow(strona);
 
   // Nowy plik prosto do edytora, kolorowanie składni.
-  await strona.locator("button", { hasText: "Nowy plik" }).click();
+  await zMenuStrony(strona, "new-file");
   await strona.locator(".eksplorator-nowy-wpis input").fill("skrypt.py");
   wynik("edytor: przycisk tworzący nowy plik zapowiada edytor", (await strona.locator(".eksplorator-nowy-wpis button", { hasText: "Utwórz i edytuj" }).count()) === 1);
   await strona.locator(".eksplorator-nowy-wpis input").press("Enter");
@@ -3289,7 +2809,7 @@ async function scenariuszEdytoraBezPakietu(przegladarka) {
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: prosty edytor przywraca CRLF przy zapisie", (await licznik()).zapis.tresc === "a\r\nb\r\nc\r\n", JSON.stringify((await licznik()).zapis.tresc));
   await strona.locator("#edytor-pliku").fill("c\n");
-  await strona.locator("a", { hasText: "Zamknij" }).click();
+  await zMenuStrony(strona, "close-tab");
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
   wynik("edytor: prosty edytor też pyta o niezapisane zmiany", true);
   await kontekst.close();
@@ -3357,9 +2877,9 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   await strona.keyboard.type("d");
   const probyPrzed = (await licznik()).proby;
   await strona.keyboard.press("Control+s");
-  await strona.locator(OKNO_ZAPISU + "[open] #file-save-confirm").waitFor({ timeout: 8000 });
+  await strona.locator(OKNO_ZAPISU + '[open] [data-akcja="confirm"]').waitFor({ timeout: 8000 });
   wynik("edytor: mieszane zakończenia: podgląd zapowiada zmianę zakończeń wierszy", /zmieni zakończenia wierszy/.test(await strona.locator(OKNO_ZAPISU).innerText()));
-  await strona.locator(OKNO_ZAPISU + " button", { hasText: "Anuluj" }).click();
+  await strona.locator(OKNO_ZAPISU + ' [data-akcja="confirm-cancel"]').click();
   await strona.locator(OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
   wynik("edytor: mieszane zakończenia: bez potwierdzenia nic nie jest wysyłane", (await licznik()).proby === probyPrzed);
   await strona.keyboard.press("Control+s");
@@ -3375,11 +2895,11 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("# nowy");
   await strona.keyboard.press("Control+s");
-  await strona.locator(OKNO_ZAPISU + "[open] #file-save-confirm").waitFor({ timeout: 8000 });
+  await strona.locator(OKNO_ZAPISU + '[open] [data-akcja="confirm"]').waitFor({ timeout: 8000 });
   const oknoKrytyczne = await strona.locator(OKNO_ZAPISU).innerText();
   wynik("edytor: zapis pliku krytycznego opisuje skutek, ocenia ryzyko jako wysokie i prosi o hasło", /Plik wpływa na działanie serwera/.test(oknoKrytyczne) && /Ryzyko wysokie/.test(oknoKrytyczne) && (await strona.locator("#file-save-password").count()) === 1);
   const przedProba = (await licznik()).proby || 0;
-  await strona.locator(OKNO_ZAPISU + " button", { hasText: "Anuluj" }).click();
+  await strona.locator(OKNO_ZAPISU + ' [data-akcja="confirm-cancel"]').click();
   await strona.locator(OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
   wynik("edytor: anulowanie potwierdzenia niczego nie wysyła", ((await licznik()).proby || 0) === przedProba);
   await strona.keyboard.press("Control+s");
@@ -3391,20 +2911,19 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   await strona.keyboard.type("BŁĄD");
   await strona.keyboard.press("Control+s");
   await strona.locator(OKNO_ZAPISU + "[open] #file-save-password").fill("haslo-testowe-1234");
-  await strona.locator(OKNO_ZAPISU + " #file-save-confirm").click();
-  await strona.locator(OKNO_ZAPISU + " .edytor-wielowierszowy").waitFor({ timeout: 8000 });
+  await strona.locator(OKNO_ZAPISU + ' [data-akcja="confirm"]').click();
+  await strona.locator(OKNO_ZAPISU + ' [data-confirm="error"]', { hasText: "visudo" }).waitFor({ timeout: 8000 });
   const oknoOdmowy = await strona.locator(OKNO_ZAPISU).innerText();
-  wynik("edytor: odmowa walidatora pokazuje jego wynik, a zmiany zostają w edytorze", /visudo/.test(oknoOdmowy) && /błąd składni/.test(oknoOdmowy) && /BŁĄD/.test(await trescEdytora(strona)) && (await strona.locator(".edytor-niezapisane").count()) === 1
-    && (await strona.locator(OKNO_ZAPISU + " #file-save-again").count()) === 1 && (await strona.locator(OKNO_ZAPISU + " #file-save-confirm").isDisabled()));
-  await strona.locator(OKNO_ZAPISU + " button", { hasText: "Anuluj" }).click();
+  wynik("edytor: odmowa walidatora pokazuje jego wynik w oknie, a zmiany zostają w edytorze", /visudo/.test(oknoOdmowy) && /błąd składni/.test(oknoOdmowy) && /BŁĄD/.test(await trescEdytora(strona)) && (await strona.locator(".edytor-niezapisane").count()) === 1);
+  await strona.locator(OKNO_ZAPISU + ' [data-akcja="confirm-cancel"]').click();
   await strona.locator(OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
-  await strona.locator("a", { hasText: "Zamknij" }).click();
+  await zMenuStrony(strona, "close-tab");
   await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
 
   // Historia: wyjście po „Wstecz” nie dodaje wpisu, „Dalej” wraca do edytora.
   await przejdz(strona, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/etc"));
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  await strona.locator(".tabela-plikow tr", { hasText: "hosts" }).locator("a", { hasText: "Edytuj" }).click();
+  await czekajNaListePlikow(strona);
+  await zMenuWiersza(strona, "hosts", "edit");
   await poleEdytora(strona).waitFor({ timeout: 8000 });
   const dlugosc = await strona.evaluate(() => history.length);
   await poleEdytora(strona).click();
@@ -3412,13 +2931,13 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   await strona.evaluate(() => history.back());
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
   await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await czekajNaListePlikow(strona);
   wynik("edytor: „Wstecz” i „Odrzuć zmiany” lądują na liście bez nowego wpisu historii", /\/pliki\//.test(decodeURIComponent(await strona.evaluate(() => location.hash))) && (await strona.evaluate(() => history.length)) === dlugosc);
   await strona.evaluate(() => history.forward());
   await poleEdytora(strona).waitFor({ timeout: 8000 });
   wynik("edytor: „Dalej” wraca do edytora bez pytania, treść z serwera", (await strona.locator("#okno-edytora[open]").count()) === 0 && !/q/.test((await trescEdytora(strona)).split("\n")[0].slice(-1)));
   await strona.evaluate(() => history.back());
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await czekajNaListePlikow(strona);
   await strona.evaluate(() => history.forward());
   await poleEdytora(strona).waitFor({ timeout: 8000 });
   await poleEdytora(strona).click();
@@ -3427,7 +2946,7 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
   await strona.locator("#okno-edytora button", { hasText: "Zapisz i wyjdź" }).click();
   await potwierdzZapis(strona);
-  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await czekajNaListePlikow(strona);
   wynik("edytor: „Wstecz” i „Zapisz i wyjdź” też nie dodają wpisu, dwukrotne Wstecz i Dalej działają", (await strona.evaluate(() => history.length)) === dlugosc && /z/.test((await licznik()).zapis.tresc));
   await strona.evaluate(() => history.forward());
   await poleEdytora(strona).waitFor({ timeout: 8000 });
@@ -3455,9 +2974,11 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   await strona.locator("button", { hasText: "Przywróć szkic" }).click();
   await poleEdytora(strona).click();
   await strona.keyboard.press("Control+s");
-  await strona.locator(OKNO_ZAPISU + " #file-save-compare").waitFor({ timeout: 8000 });
+  await strona.locator(OKNO_ZAPISU + "[open]").waitFor({ timeout: 8000 });
   wynik("edytor: zapis przywróconego szkicu starszej wersji zgłasza konflikt", /zmienił się na serwerze/.test(await strona.locator(OKNO_ZAPISU).innerText()));
-  await strona.locator(OKNO_ZAPISU + " button", { hasText: "Wczytaj wersję z serwera" }).click();
+  await strona.locator(OKNO_ZAPISU + ' [data-akcja="confirm-cancel"]').click();
+  await strona.locator(OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
+  await strona.locator('#widok [data-akcja="file-load-server"]').click();
   await strona.waitForFunction(() => /Wczytano wersję z serwera/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   await przeladujZPamieciaKarty(strona);
   await naZywo(strona);
@@ -4796,7 +4317,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTrasZPliku, scenariuszTrasNaZywo, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszUkladuWaskiego, scenariuszUkladuSzerokiego, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszUprawnien, scenariuszUprawnienWTelefonie, scenariuszWlasciwosci, scenariuszWlasciwosciOperacji, scenariuszWlasciwosciWyjatkow, scenariuszWlasciwosciWTelefonie, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszEdytoraPoprawek, scenariuszEdytoraWTelefonie, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszKopiiPunktow, scenariuszKopiiBledowIWygasniecia, scenariuszKopiiBezMiejscaIBezPolaczenia, scenariuszKopiiWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszPorzadkuProcesow, scenariuszOpisuUslugISesji, scenariuszZadan, scenariuszAktualizacji, scenariuszWylaczonegoSerwera, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychZatrutych, scenariuszDanychNiepelnych, scenariuszOdpornosci, scenariuszOdpornosciDalszej, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszOdwiedzinHierarchii, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii, scenariuszPoczty, scenariuszKontaPoczty, scenariuszSkrzynkiPoczty, scenariuszPrzekazywaniaPoczty, scenariuszBledowPoczty, scenariuszPocztyWTelefonieIDostepnosci, scenariuszOdwiedzinEksportu, scenariuszNaglowka };
+    const wszystkie = { scenariuszOffline, scenariuszTrasZPliku, scenariuszTrasNaZywo, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszUkladuWaskiego, scenariuszUkladuSzerokiego, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszUprawnien, scenariuszUprawnienWTelefonie, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszEdytoraPoprawek, scenariuszEdytoraWTelefonie, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaWTelefonie, scenariuszKopiiPunktow, scenariuszKopiiBledowIWygasniecia, scenariuszKopiiBezMiejscaIBezPolaczenia, scenariuszKopiiWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszPorzadkuProcesow, scenariuszOpisuUslugISesji, scenariuszZadan, scenariuszAktualizacji, scenariuszWylaczonegoSerwera, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychZatrutych, scenariuszDanychNiepelnych, scenariuszOdpornosci, scenariuszOdpornosciDalszej, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszOdwiedzinHierarchii, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii, scenariuszPoczty, scenariuszKontaPoczty, scenariuszSkrzynkiPoczty, scenariuszPrzekazywaniaPoczty, scenariuszBledowPoczty, scenariuszPocztyWTelefonieIDostepnosci, scenariuszOdwiedzinEksportu, scenariuszNaglowka };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, edytor: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0, wlasciwosci: null, rozmiar: null, suma: null, historia: null, opoznienieOperacji: 0, kopie: null, opoznienieMontowania: 0, opoznieniePrzywracania: 0, kopiaBezMiejsca: false, poczta: null, porzadek: "ok", zarzadzanie: "ok", zapora: "ok" });

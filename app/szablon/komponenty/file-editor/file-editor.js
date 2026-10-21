@@ -4,9 +4,12 @@ import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import { adresEdycji, adresObszaru, adresPlikow, zParametrami, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { wierszeRoznic } from "../../wspolne/roznice-model.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
+import { createResource } from "../../wspolne/resource-model.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { ukryjDymek } from "../dymek/dymek.js";
 import { widokRoznic } from "../roznice/roznice.js";
+import { confirmAction } from "../confirm/confirm.js";
+import { resourceView } from "../resource-state/resource-state.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
 import {
   ROZSZERZENIA_OBRAZOW,
@@ -18,7 +21,6 @@ import {
   wczytajPodglad,
   zapytaniePlikow,
 } from "../eksplorator/eksplorator.js";
-import { otworzWlasciwosci } from "../wlasciwosci/wlasciwosci.js";
 import { infoKopia, otworzPrzywracanie } from "../przywracanie-kopii/przywracanie-kopii.js";
 import { odrzucSzkic, przywrocSzkic, zaladujPakietEdytora, zapytajOWyjscieZEdytora } from "../edytor/edytor.js";
 import {
@@ -26,11 +28,12 @@ import {
   podsumowaniePodgladu, rodzajFormatowania, ryzykoPodgladu, skrotSumy, trybOdczytu, usunKarte, wczytajKarty, wymagaHasla, wymagaZgodyBezKopii, zapiszKarty,
 } from "./file-editor-model.js";
 
-/* ---------- Edytor plików w pakiecie na żądanie: karty otwartych plików, podgląd zapisu z różnicami, zapis z potwierdzeniem,
-   wykrycie zmiany pliku na dysku, formatowanie JSON i YAML. Edytor kodu (CodeMirror) i szkic niezapisanych zmian zostają w programie głównym. ---------- */
+/* ---------- Edytor plików w pakiecie na żądanie: szkielet strony (akcja główna „Zapisz”, „Więcej ▾”, karty otwartych plików na `page-tabs`), zapis w oknie `confirm`
+   z różnicami, ryzykiem i sumą, wykrycie zmiany pliku na dysku, formatowanie JSON i YAML. Edytor kodu (CodeMirror) i szkic niezapisanych zmian zostają w programie głównym. ---------- */
 const PAKIET_EDYTORA = "file-editor";
-const EP = { klucz: null, pobieranieStanu: null, timer: null, timerKlucz: null, sprawdzanie: false, przywracanie: false, zapis: null, okno: null, pytanie: null };
-const ETYKIETY_RYZYKA_ZAPISU = { niskie: "Ryzyko niskie", wysokie: "Ryzyko wysokie" };
+const EP = { klucz: null, pobieranieStanu: null, timer: null, timerKlucz: null, sprawdzanie: false, przywracanie: false, zapis: null, haslo: "", fokusHasla: false };
+const FILE_EDITOR_CONFIRM_ID = "okno-potwierdzenia";
+const FILE_EDITOR_SAVE_LABELS = { save: "Zapisz", create: "Utwórz plik", saveWithoutCopy: "Zapisz bez kopii", compareAndSave: "Porównaj i zapisz" };
 
 /* Ctrl+S w widoku edycji przygotowuje zapis także wtedy, gdy fokus nie jest w polu edytora (np. po kliknięciu przycisku); edytor kodu i pole awaryjne obsługują skrót same. */
 document.addEventListener("keydown", (e) => {
@@ -45,6 +48,11 @@ function magazynKart() {
 
 function kartyTrasy(t) {
   return wczytajKarty(magazynKart(), t.serwer);
+}
+
+/* Właściwości pliku to panel szczegółów na liście katalogu (Eksplorator, `?panel=<nazwa>`). */
+function adresWlasciwosci(serwer, katalog, nazwa) {
+  return zParametrami(adresPlikow(serwer, katalog), { panel: nazwa });
 }
 
 function adresKarty(serwer, sciezka) {
@@ -145,6 +153,7 @@ async function wczytajWersjeSerwera(t, cicho) {
   ed.tresc = w.dane.tresc;
   ed.konflikt = false;
   ed.zewn = null;
+  ed.czas = Date.now();
   ed.komunikat = { ok: true, tekst: cicho ? "Plik zmienił się na serwerze, więc wczytano jego nową wersję." : "Wczytano wersję z serwera." };
   if (ed.instancja) ed.instancja.edytor.ustawTresc(w.dane.tresc);
   else ed.zmienione = false;
@@ -152,221 +161,150 @@ async function wczytajWersjeSerwera(t, cicho) {
   if (edycjaTrwa()) odswiezWidok();
 }
 
-/* ---------- Okno zapisu: różnice, kontrola składni, hasło, potwierdzenie ---------- */
-function oknoZapisu() {
-  if (EP.okno) return EP.okno;
-  const okno = h("dialog", { klasa: "okno wlasciwosci-okno", id: "file-save-dialog", "aria-labelledby": "file-save-title" });
-  document.body.appendChild(okno);
-  okno.addEventListener("close", () => {
-    // Zdarzenie zamknięcia może dotrzeć dopiero po ponownym otwarciu okna; wtedy nie wolno go wyczyścić.
-    if (okno.open) return;
-    EP.zapis = null;
-    okno.replaceChildren();
-    const przycisk = id("save-file-button");
-    if (przycisk && edycjaTrwa()) przycisk.focus();
-  });
-  EP.okno = okno;
-  return okno;
+/* ⟳ szkieletu: ponowne wczytanie pliku z serwera; przy niezapisanych zmianach dopiero po potwierdzeniu, bo odrzuca zmiany. */
+async function odswiezPlik(t) {
+  const ed = app.edycja;
+  if (ed.zmienione) {
+    const ok = await confirmAction({
+      verb: "Wczytaj ponownie", title: "Wczytać plik ponownie?", target: t.sciezka, danger: true,
+      risk: { level: "srednie", reason: "Masz niezapisane zmiany: wczytanie wersji z serwera je odrzuci." }, reversible: { value: "no", note: "Niezapisanych zmian nie da się odzyskać." },
+    });
+    if (!ok) return;
+  }
+  await wczytajWersjeSerwera(t, false);
 }
 
-function zamknijOknoZapisu() {
-  const okno = EP.okno;
-  if (okno && okno.open) okno.close();
-  EP.zapis = null;
+/* ---------- Zapis: okno potwierdzenia z różnicami ----------
+   Okno `confirm` pokazuje ryzyko, „Czy da się cofnąć”, fakty i podgląd „było → będzie”. Różnice, wynik kontroli składni, ostrzeżenia i pole hasła (plik chroniony) dokładamy do jego treści
+   (`fileEditorExtras`): klocek nie ma na to osobnego miejsca (zgłoszenie do klocka), a okno rysuje się od nowa przy błędzie i ponowieniu, więc obserwator dokłada je z powrotem. */
+function fileEditorExtras(build) {
+  const dialog = id(FILE_EDITOR_CONFIRM_ID);
+  const place = () => {
+    const body = dialog.querySelector(".okno-tresc");
+    if (!body || body.querySelector('[data-confirm="extras"]')) return;
+    const preview = body.querySelector(".confirm-changes");
+    const wrapper = h("div", { klasa: "file-editor-extras", "data-confirm": "extras", klucz: "confirm|dodatki" }, build());
+    if (preview) preview.before(wrapper); else body.appendChild(wrapper);
+    if (EP.fokusHasla) {
+      EP.fokusHasla = false;
+      const field = wrapper.querySelector('[data-confirm="password"] input');
+      if (field) field.focus();
+    }
+  };
+  place();
+  const observer = new MutationObserver(place);
+  observer.observe(dialog, { childList: true });
+  dialog.classList.add("file-editor-confirm");
+  const stop = () => { observer.disconnect(); dialog.classList.remove("file-editor-confirm"); };
+  dialog.addEventListener("close", stop, { once: true });
+  return stop;
 }
 
-function plakietkaRyzyka(poziom) {
-  return h("span", { klasa: ["okno-naprawy-ryzyko", "okno-naprawy-ryzyko-" + poziom] }, ikona(poziom === "wysokie" ? "krytyczne" : "ok"), ETYKIETY_RYZYKA_ZAPISU[poziom]);
-}
-
-function trescKontroli(p) {
+function fileEditorSyntaxNote(p) {
   const k = p.kontrola;
   if (!k) return null;
   if (k.pominieta) return h("p", { klasa: "przyciszone", klucz: "zapis-kontrola" }, k.pominieta);
   if (k.ok === false) {
     const miejsce = k.wiersz ? " w wierszu " + k.wiersz + (k.kolumna ? ", kolumna " + k.kolumna : "") : "";
-    return h("p", { klasa: "pole-blad", rola: "alert", klucz: "zapis-kontrola" }, ikona("uwaga"), h("span", null, "Kontrola składni (" + (k.rodzaj || "kodowanie") + ") zgłosiła błąd" + miejsce + ": " + (k.komunikat || "niepoprawna treść") + "."));
+    return h("p", { klasa: "pole-blad", rola: "alert", klucz: "zapis-kontrola", "data-confirm": "syntax-error" }, ikona("uwaga"), h("span", null, "Kontrola składni (" + (k.rodzaj || "kodowanie") + ") zgłosiła błąd" + miejsce + ": " + (k.komunikat || "niepoprawna treść") + "."));
   }
   return k.rodzaj ? h("p", { klasa: "przyciszone", klucz: "zapis-kontrola" }, ikona("ok"), " Składnia (" + k.rodzaj + ") jest poprawna.") : null;
 }
 
-function fakty(t, p) {
+function fileEditorDiffNodes(z, nazwa) {
+  const p = z.p;
   const s = podsumowaniePodgladu(p);
-  const wiersze = [
+  const wiersze = wierszeRoznic((p.roznice && p.roznice.tekst ? p.roznice.tekst : "").split("\n"));
+  const uwagi = [];
+  if (p.roznice && p.roznice.separator_przed !== p.roznice.separator_po && p.istnieje) uwagi.push("Zapis zmieni zakończenia wierszy (" + String(p.roznice.separator_przed).toUpperCase() + " → " + String(p.roznice.separator_po).toUpperCase() + ").");
+  if (p.roznice && p.roznice.koniec_wiersza_przed !== p.roznice.koniec_wiersza_po && p.istnieje) uwagi.push(p.roznice.koniec_wiersza_po ? "Na końcu pliku pojawi się znak nowego wiersza." : "Z końca pliku zniknie znak nowego wiersza.");
+  const lista = (klucz, teksty, ikonaNazwa) => (teksty.length ? h("ul", { klasa: "okno-naprawy-lista-ostrzezen", klucz }, teksty.map((u, i) => h("li", { klucz: klucz + "|" + i }, ikona(ikonaNazwa || "uwaga"), h("span", null, u)))) : null);
+  return [
+    p.zapis && p.zapis.mozliwy === false ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "zapis-niemozliwy" }, ikona("uwaga"), h("span", null, p.zapis.opis)) : null,
+    s.bezZmian ? h("p", { klasa: "przyciszone", klucz: "zapis-bez-zmian" }, "Treść jest taka sama jak w pliku na serwerze.") : null,
+    h("div", { klasa: "file-editor-diff", klucz: "zapis-roznice", "data-confirm": "diff" }, widokRoznic({ klucz: "zapis-roznice", etykieta: "Zmiany w pliku " + nazwa, wiersze, pusty: "Bez zmian w treści." })),
+    p.roznice && p.roznice.przyciete ? h("p", { klasa: "roznice-uwaga", klucz: "zapis-przyciete" }, "Różnice są obcięte; zapis obejmie całą treść.") : null,
+    lista("uwagi-roznic", uwagi),
+    fileEditorSyntaxNote(p),
+    z.przejeto ? h("p", { klasa: "okno-naprawy-krytyczne", rola: "alert", klucz: "zapis-przejeto" }, ikona("krytyczne"), h("span", null, "Zapis nadpisze zmiany, które ktoś wprowadził w pliku na serwerze po jego otwarciu. Poprzednia wersja z serwera trafi do kosza.")) : null,
+    lista("ostrzezenia", Array.isArray(p.ostrzezenia) ? p.ostrzezenia : []),
+  ];
+}
+
+function fileEditorPasswordField(z) {
+  return h("div", { klasa: "pole okno-naprawy-haslo", klucz: "file-save-password", "data-confirm": "password" },
+    h("label", { for: "file-save-password" }, "Hasło Danaco Official (plik chroniony)"),
+    h("input", { type: "password", id: "file-save-password", name: "haslo", autocomplete: "current-password", required: "", wartosc: EP.haslo, oninput: (e) => { EP.haslo = e.target.value; z.haslo = e.target.value; } }));
+}
+
+function fileEditorFacts(t, p) {
+  const s = podsumowaniePodgladu(p);
+  return [
     ["Serwer", t.serwer],
-    ["Plik", t.sciezka, "mono"],
     ["Zmiany", "+" + s.dodane + " / −" + s.usuniete + " wierszy"],
     s.rozmiary ? ["Rozmiar", s.rozmiary] : null,
     skrotSumy(p.suma_po) ? ["Suma po zapisie", skrotSumy(p.suma_po) + "… (SHA-256)", "mono"] : null,
     ["Poprzednia wersja", s.nowy ? "brak (nowy plik)" : (p.kopia_mozliwa ? "trafi do kosza" : "nie zostanie zachowana")],
   ].filter(Boolean);
-  return h("dl", { klasa: "okno-fakty" }, wiersze.map((f) => [h("dt", { klucz: "fakt|" + f[0] + "|t" }, f[0]), h("dd", { klasa: f[2] === "mono" ? "mono okno-mono" : null, klucz: "fakt|" + f[0] + "|d" }, f[1])]));
 }
 
-function rysujOknoZapisu() {
-  const okno = oknoZapisu();
-  const z = EP.zapis;
-  if (!z) return;
-  const nazwa = nazwaPlikuEdytora(z.t.sciezka);
-  okno.setAttribute("aria-busy", z.faza === "przygotowanie" || z.faza === "zapis" ? "true" : "false");
-  const naglowek = (tytul) => h("div", { klasa: "okno-naglowek" },
-    h("div", null, h("p", { klasa: "k-kicker" }, "Zapis · " + z.t.serwer), h("h2", { id: "file-save-title" }, tytul)),
-    h("button", { type: "button", klasa: "przycisk-ikona", "aria-label": "Zamknij okno", onclick: anulujZapis }, ikona("zamknij")));
-  const anuluj = h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: anulujZapis }, "Anuluj");
-  if (z.faza === "przygotowanie") {
-    okno.replaceChildren(h("div", { klasa: "okno-wnetrze" }, naglowek("Sprawdzam zmiany…"),
-      h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Porównuję treść z plikiem na serwerze…")),
-      h("div", { klasa: "okno-stopka" }, anuluj)));
-    return;
-  }
-  if (z.faza === "blad") {
-    okno.replaceChildren(h("div", { klasa: "okno-wnetrze" }, naglowek("Nie można przygotować zapisu"),
-      h("div", { klasa: "okno-tresc" }, h("p", { klasa: "pole-blad", rola: "alert" }, ikona("krytyczne"), h("span", null, z.blad))),
-      h("div", { klasa: "okno-stopka" }, anuluj)));
-    return;
-  }
-  const p = z.p;
-  if (p.konflikt) {
-    const usuniety = p.istnieje === false;
-    okno.replaceChildren(h("div", { klasa: "okno-wnetrze", klucz: "zapis-konflikt" }, naglowek("Plik zmienił się na serwerze"),
-      h("div", { klasa: "okno-tresc" },
-        h("p", { klasa: "pole-blad", rola: "alert" }, ikona("uwaga"), h("span", null, usuniety
-          ? "Plik " + nazwa + " został usunięty z serwera po otwarciu w edytorze."
-          : "Plik " + nazwa + " zmienił się na serwerze po otwarciu w edytorze, więc zapis wstrzymano. Twoje zmiany są nadal w edytorze.")),
-        h("p", null, "Możesz wczytać wersję z serwera (Twoje zmiany zostaną odrzucone) albo porównać swoją wersję z tym, co jest teraz na serwerze, i zapisać ją świadomie.")),
-      h("div", { klasa: "okno-stopka" }, anuluj,
-        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", disabled: usuniety ? true : null, onclick: () => { zamknijOknoZapisu(); wczytajWersjeSerwera(z.t, false); } }, "Wczytaj wersję z serwera"),
-        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: () => pobierzLokalnie(nazwaPlikuEdytora(z.t.sciezka), z.tresc) }, "Zapisz kopię na komputerze"),
-        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny", id: "file-save-compare", onclick: () => prepareFileSave(z.t, { wersja: p.zmieniono_ns, przejeto: true }) }, "Porównaj i zapisz"))));
-    const b = id("file-save-compare");
-    if (b) b.focus();
-    return;
-  }
-  const s = podsumowaniePodgladu(p);
-  const poziom = ryzykoPodgladu(p);
-  const haslo = wymagaHasla(p);
-  const bezKopii = wymagaZgodyBezKopii(p);
-  const wiersze = wierszeRoznic((p.roznice && p.roznice.tekst ? p.roznice.tekst : "").split("\n"));
-  const uwagiRoznic = [];
-  if (p.roznice && p.roznice.separator_przed !== p.roznice.separator_po && p.istnieje) uwagiRoznic.push("Zapis zmieni zakończenia wierszy (" + String(p.roznice.separator_przed).toUpperCase() + " → " + String(p.roznice.separator_po).toUpperCase() + ").");
-  if (p.roznice && p.roznice.koniec_wiersza_przed !== p.roznice.koniec_wiersza_po && p.istnieje) uwagiRoznic.push(p.roznice.koniec_wiersza_po ? "Na końcu pliku pojawi się znak nowego wiersza." : "Z końca pliku zniknie znak nowego wiersza.");
-  const przeszkoda = z.zapisuje || (bezKopii && !z.bezKopii) || (haslo && !z.haslo);
-  const formularz = h("form", { id: "file-save-form", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); potwierdzZapis(); } },
-    h("div", { klasa: "okno-tresc" },
-      h("p", { klasa: "okno-pytanie-w-tresci" }, h("strong", null, p.istnieje ? "Zapisać zmiany w pliku " + nazwa + "?" : "Utworzyć plik " + nazwa + "?"), " ", plakietkaRyzyka(poziom)),
-      p.zapis && p.zapis.mozliwy === false ? h("p", { klasa: "pole-blad", rola: "alert" }, ikona("uwaga"), h("span", null, p.zapis.opis)) : null,
-      fakty(z.t, p),
-      s.bezZmian ? h("p", { klasa: "przyciszone" }, "Treść jest taka sama jak w pliku na serwerze.") : null,
-      widokRoznic({ klucz: "zapis-roznice", etykieta: "Zmiany w pliku " + nazwa, wiersze, pusty: "Bez zmian w treści." }),
-      p.roznice && p.roznice.przyciete ? h("p", { klasa: "roznice-uwaga" }, "Różnice są obcięte; zapis obejmie całą treść.") : null,
-      uwagiRoznic.length ? h("ul", { klasa: "okno-naprawy-lista-ostrzezen" }, uwagiRoznic.map((u, i) => h("li", { klucz: "uwaga-roznic|" + i }, ikona("uwaga"), h("span", null, u)))) : null,
-      trescKontroli(p),
-      z.przejeto ? h("p", { klasa: "okno-naprawy-krytyczne", rola: "alert", klucz: "zapis-przejeto" }, ikona("krytyczne"), h("span", null, "Zapis nadpisze zmiany, które ktoś wprowadził w pliku na serwerze po jego otwarciu. Poprzednia wersja z serwera trafi do kosza.")) : null,
-      Array.isArray(p.ostrzezenia) && p.ostrzezenia.length ? h("ul", { klasa: "okno-naprawy-lista-ostrzezen" }, p.ostrzezenia.map((u, i) => h("li", { klucz: "ostrzezenie|" + i }, ikona("uwaga"), h("span", null, u)))) : null,
-      bezKopii ? h("label", { klasa: "pole-wyboru", klucz: "file-save-no-copy" },
-        h("input", { type: "checkbox", id: "file-save-no-copy", checked: z.bezKopii ? true : null, onchange: (e) => { z.bezKopii = e.target.checked; rysujOknoZapisu(); } }),
-        " Zapisz bez kopii poprzedniej wersji (serwer nie ma dla niej kosza)") : null,
-      haslo ? h("div", { klasa: "pole okno-naprawy-haslo", klucz: "file-save-password" },
-        h("label", { for: "file-save-password" }, "Hasło Danaco Official (plik chroniony)"),
-        h("input", { type: "password", id: "file-save-password", name: "haslo", autocomplete: "current-password", required: "", wartosc: z.haslo || "", oninput: (e) => { z.haslo = e.target.value; const b = id("file-save-confirm"); if (b) b.disabled = !!(z.zapisuje || (bezKopii && !z.bezKopii) || !z.haslo); } })) : null,
-      z.blad ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "zapis-blad" }, ikona("krytyczne"), h("span", { klasa: z.blad.includes("\n") ? "edytor-wielowierszowy" : null }, z.blad)) : null),
-    h("div", { klasa: "okno-stopka" },
-      z.zapisuje ? h("span", { klasa: "okno-odliczanie", rola: "status" }, "Zapisuję i sprawdzam sumę…") : null,
-      anuluj,
-      !p.token && z.blad ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", id: "file-save-again", onclick: () => prepareFileSave(z.t, { przejeto: z.przejeto, wersja: z.wersja }) }, "Sprawdź jeszcze raz") : null,
-      h("button", { type: "submit", klasa: ["przycisk okno-przycisk", poziom === "wysokie" || z.przejeto ? "przycisk-niebezpieczny" : null], id: "file-save-confirm", disabled: przeszkoda || !p.token ? true : null,
-        opis: "Zapisuje plik na serwerze, odkłada poprzednią wersję do kosza i sprawdza sumę po zapisie." }, z.zapisuje ? "Zapisuję…" : (p.istnieje ? "Zapisz plik" : "Utwórz plik"))));
-  okno.replaceChildren(h("div", { klasa: "okno-wnetrze" }, naglowek(p.istnieje ? "Podgląd zmian przed zapisem" : "Nowy plik przed zapisem"), formularz));
-  if (z.zapisuje) return;
-  const pole = id(haslo ? "file-save-password" : "file-save-confirm");
-  if (pole && (!z.fokus || z.fokus !== poziom + haslo)) { pole.focus(); z.fokus = poziom + haslo; }
+function fileEditorPreviewRows(p) {
+  const r = p.roznice || {};
+  const rows = [];
+  if (p.istnieje && p.rozmiar_przed !== null && p.rozmiar_przed !== undefined && p.rozmiar_przed !== p.rozmiar_po) rows.push({ id: "rozmiar", label: "Rozmiar", before: p.rozmiar_przed + " B", after: p.rozmiar_po + " B" });
+  if (p.istnieje && r.separator_przed !== r.separator_po) rows.push({ id: "zakonczenia", label: "Zakończenia wierszy", before: String(r.separator_przed).toUpperCase(), after: String(r.separator_po).toUpperCase() });
+  return rows;
 }
 
-function anulujZapis() {
-  if (EP.zapis && EP.zapis.zapisuje) return;
-  zamknijOknoZapisu();
+function fileEditorSaveReasons(z, p, bezKopii) {
+  const powody = [];
+  if (bezKopii) powody.push("Serwer nie odłoży poprzedniej wersji do kosza: zapis jej nie zachowa.");
+  if (z.przejeto) powody.push("Zapis nadpisze zmiany wprowadzone w pliku na serwerze po jego otwarciu.");
+  if (p.ryzyko === "wysokie" && Array.isArray(p.ostrzezenia) && p.ostrzezenia.length) powody.push(p.ostrzezenia[0]);
+  if (!powody.length) powody.push(p.istnieje ? "Zmienia się treść jednego pliku; poprzednia wersja trafia do kosza serwera." : "Powstaje nowy plik.");
+  return powody.join(" ");
 }
 
-/* Skrót Ctrl+S i przycisk „Zapisz”: pierwszy krok zapisu, który niczego nie zmienia. */
-export async function prepareFileSave(t, opcje) {
+/* Zapis po potwierdzeniu: sprawdza hasło i token podglądu, wysyła treść i zapamiętuje wynik w `z` (stan po zapisie ustawia `fileEditorAfterSave`). */
+async function fileEditorSaveRequest(z) {
   const ed = app.edycja;
-  if (EP.zapis && EP.zapis.zapisuje) return false;
-  if (ed.zapisywanie || !ed.dane || ed.dane.kosz || ed.dane.kopia || !t || t.widok !== "edycja") return false;
-  if (trybOdczytu(ed.dane, ed.stanPliku).tylko) return false;
-  const tresc = trescEdytora();
-  ed.tresc = tresc;
-  ed.konflikt = false;
-  if (new Blob([tresc]).size > 2 * 1024 * 1024) {
-    ed.komunikat = { ok: false, tekst: komunikatZapisu("za-duzy"), kopia: true };
-    odswiezWidok();
-    return false;
-  }
-  const o = opcje || {};
-  const okno = oknoZapisu();
-  EP.zapis = { t, tresc, faza: "przygotowanie", p: null, blad: null, haslo: "", bezKopii: false, zapisuje: false, przejeto: !!o.przejeto, fokus: null, poZapisie: o.poZapisie || (EP.zapis && EP.zapis.poZapisie) || null };
-  ukryjDymek();
-  rysujOknoZapisu();
-  if (!okno.open) okno.showModal();
-  const wersja = o.wersja !== undefined ? o.wersja : (ed.dane.zmieniono_ns === undefined ? null : ed.dane.zmieniono_ns);
-  const bie = EP.zapis;
-  const odp = await zapytaniePlikow("/api/file-editor/prepare", { serwer: t.serwer, sciezka: t.sciezka, tresc, zmieniono_ns: wersja }, CZAS.limitStan * 8);
-  if (EP.zapis !== bie) return false;
-  if (!odp.ok) {
-    bie.faza = "blad";
-    bie.blad = komunikatZapisu(odp.kod, odp.blad);
-  } else {
-    bie.faza = "gotowe";
-    bie.p = odp.dane;
-    bie.wersja = wersja;
-  }
-  rysujOknoZapisu();
-  return odp.ok;
-}
-
-async function potwierdzZapis() {
-  const z = EP.zapis;
-  const ed = app.edycja;
-  if (!z || z.zapisuje || !z.p || !z.p.token) return;
   const t = z.t;
-  z.zapisuje = true;
-  z.blad = null;
-  ed.zapisywanie = true;
-  rysujOknoZapisu();
+  const haslo = wymagaHasla(z.p);
+  if (!z.p.token) throw new Error("Podgląd zapisu wygasł. Zamknij okno i zapisz jeszcze raz.");
+  if (haslo && !EP.haslo) { EP.fokusHasla = true; throw new Error("Wpisz hasło Danaco Official do zapisu pliku chronionego."); }
   const cialo = { serwer: t.serwer, sciezka: t.sciezka, tresc: z.tresc, token: z.p.token };
-  if (wymagaHasla(z.p)) cialo.haslo = z.haslo;
-  if (z.bezKopii) cialo.bez_kopii = true;
+  if (haslo) cialo.haslo = EP.haslo;
+  if (wymagaZgodyBezKopii(z.p)) cialo.bez_kopii = true;
+  z.zapisuje = true;
+  ed.zapisywanie = true;
   const odp = await zapytaniePlikow("/api/file-editor/save", cialo, CZAS.limitStan * 12);
   ed.zapisywanie = false;
   z.zapisuje = false;
-  if (EP.zapis !== z) return;
   if (!odp.ok) {
-    if (odp.kod === "plik-zmieniony") {
-      zamknijOknoZapisu();
-      ed.konflikt = true;
-      ed.komunikat = { ok: false, tekst: komunikatZapisu("plik-zmieniony"), kopia: true };
-      odswiezWidok();
-      return;
-    }
-    z.blad = komunikatZapisu(odp.kod, odp.blad);
-    if (bladHasla(odp.kod)) z.haslo = "";
+    if (bladHasla(odp.kod)) { EP.haslo = ""; EP.fokusHasla = true; throw new Error(komunikatZapisu(odp.kod, odp.blad)); }
     // Usługa zużywa podgląd po sprawdzeniu hasła, więc każdy inny błąd wymaga ponownego sprawdzenia zmian.
-    else z.p = Object.assign({}, z.p, { token: null });
-    rysujOknoZapisu();
-    const pole = id("file-save-password");
-    if (pole && bladHasla(odp.kod)) pole.focus();
-    return;
+    z.p = Object.assign({}, z.p, { token: null });
+    if (odp.kod === "plik-zmieniony") z.konflikt = true;
+    throw new Error(komunikatZapisu(odp.kod, odp.blad) + (odp.kod === "plik-zmieniony" ? "" : " Zamknij okno i zapisz jeszcze raz."));
   }
-  const w = odp.dane;
-  zamknijOknoZapisu();
+  z.wynik = odp.dane;
+}
+
+function fileEditorAfterSave(z) {
+  const ed = app.edycja;
+  const t = z.t;
+  const w = z.wynik;
   app.pliki.klucz = null;
   ed.dane = Object.assign({}, ed.dane, { zmieniono_ns: w.zmieniono_ns, rozmiar: w.rozmiar, nowy: false });
   ed.zewn = null;
   ed.tresc = z.tresc;
+  ed.czas = Date.now();
   if (ed.instancja) ed.instancja.edytor.oznaczZapisane(z.tresc);
   else ed.zmienione = trescEdytora() !== z.tresc;
   const sciezkaSzkicu = "danaco-edytor-szkic|" + t.serwer + "|" + t.sciezka;
   try { window.sessionStorage.removeItem(sciezkaSzkicu); } catch (_) { /* szkic jest tylko wygodą */ }
   ed.szkic = null;
+  EP.haslo = "";
   const skrot = skrotSumy(w.suma);
   ed.komunikat = {
     ok: w.suma_zgodna === true,
@@ -378,6 +316,104 @@ async function potwierdzZapis() {
   odswiezStanTlem(t);
   odswiezWidok();
   if (typeof z.poZapisie === "function") z.poZapisie();
+}
+
+/* Plik zmienił się po otwarciu w edytorze: okno ostrzega i prowadzi do porównania; „Wczytaj wersję z serwera” i kopia na komputerze zostają pod ręką na stronie. */
+async function fileEditorConflict(z) {
+  const ed = app.edycja;
+  const t = z.t;
+  const p = z.p;
+  const nazwa = nazwaPlikuEdytora(t.sciezka);
+  const usuniety = p.istnieje === false;
+  ed.konflikt = true;
+  ed.komunikat = { ok: false, tekst: usuniety ? "Plik " + nazwa + " został usunięty z serwera po otwarciu w edytorze." : komunikatZapisu("plik-zmieniony"), kopia: true };
+  const ok = await confirmAction({
+    verb: FILE_EDITOR_SAVE_LABELS.compareAndSave, title: "Plik zmienił się na serwerze", target: t.sciezka, danger: true,
+    risk: { level: "wysokie", reason: usuniety ? "Plik został usunięty po otwarciu w edytorze; zapis utworzy go od nowa." : "Zapis wstrzymano: plik zmienił się po otwarciu. Po porównaniu zapis nadpisze cudze zmiany." },
+    reversible: { value: "partly", note: "Poprzednia wersja z serwera trafia do kosza, ale zmian wprowadzonych w międzyczasie nie scalam." },
+    facts: [["Serwer", t.serwer], ["Twoje zmiany", "zostają w edytorze"]],
+  });
+  EP.zapis = null;
+  if (!ok) { odswiezWidok(); return false; }
+  return prepareFileSave(t, { wersja: p.zmieniono_ns, przejeto: true, poZapisie: z.poZapisie });
+}
+
+async function fileEditorSaveConfirm(z) {
+  const ed = app.edycja;
+  const t = z.t;
+  const p = z.p;
+  if (p.konflikt) return fileEditorConflict(z);
+  const nazwa = nazwaPlikuEdytora(t.sciezka);
+  const poziom = ryzykoPodgladu(p);
+  const bezKopii = wymagaZgodyBezKopii(p);
+  const haslo = wymagaHasla(p);
+  const niebezpieczny = poziom === "wysokie" || z.przejeto || bezKopii;
+  const stop = fileEditorExtras(() => [fileEditorDiffNodes(z, nazwa), haslo ? fileEditorPasswordField(z) : null]);
+  const ok = await confirmAction({
+    verb: bezKopii ? FILE_EDITOR_SAVE_LABELS.saveWithoutCopy : (p.istnieje ? FILE_EDITOR_SAVE_LABELS.save : FILE_EDITOR_SAVE_LABELS.create),
+    title: p.istnieje ? "Zapisać zmiany w pliku " + nazwa + "?" : "Utworzyć plik " + nazwa + "?", target: t.sciezka, danger: niebezpieczny,
+    risk: { level: niebezpieczny ? "wysokie" : "niskie", reason: fileEditorSaveReasons(z, p, bezKopii) },
+    reversible: bezKopii ? { value: "no", note: "Poprzednia wersja nie zostanie zachowana, więc zmiany nie da się cofnąć." }
+      : (p.istnieje ? { value: "yes", note: "Poprzednia wersja trafia do kosza serwera; odzyskasz ją z kosza." } : { value: "yes", note: "Nowy plik usuniesz do kosza." }),
+    facts: fileEditorFacts(t, p), preview: fileEditorPreviewRows(p),
+    onConfirm: () => fileEditorSaveRequest(z),
+  });
+  stop();
+  EP.zapis = null;
+  if (ok) { fileEditorAfterSave(z); return true; }
+  if (z.konflikt) {
+    ed.konflikt = true;
+    ed.komunikat = { ok: false, tekst: komunikatZapisu("plik-zmieniony"), kopia: true };
+  }
+  odswiezWidok();
+  return false;
+}
+
+/* Skrót Ctrl+S i przycisk „Zapisz”: pierwszy krok zapisu, który niczego nie zmienia (usługa sprawdza różnice i kontroluje składnię), potem okno potwierdzenia. */
+export async function prepareFileSave(t, opcje) {
+  const ed = app.edycja;
+  if (EP.zapis) return false;
+  if (ed.zapisywanie || !ed.dane || ed.dane.kosz || ed.dane.kopia || !t || t.widok !== "edycja") return false;
+  if (trybOdczytu(ed.dane, ed.stanPliku).tylko) return false;
+  const tresc = trescEdytora();
+  ed.tresc = tresc;
+  ed.konflikt = false;
+  if (new Blob([tresc]).size > 2 * 1024 * 1024) {
+    ed.komunikat = { ok: false, tekst: komunikatZapisu("za-duzy"), kopia: true };
+    odswiezWidok();
+    return false;
+  }
+  const o = opcje || {};
+  const wersja = o.wersja !== undefined ? o.wersja : (ed.dane.zmieniono_ns === undefined ? null : ed.dane.zmieniono_ns);
+  const z = { t, tresc, p: null, przejeto: !!o.przejeto, wersja, poZapisie: o.poZapisie || null, zapisuje: false, konflikt: false, wynik: null, haslo: EP.haslo };
+  EP.zapis = z;
+  ed.komunikat = null;
+  ukryjDymek();
+  odswiezWidok();
+  const odp = await zapytaniePlikow("/api/file-editor/prepare", { serwer: t.serwer, sciezka: t.sciezka, tresc, zmieniono_ns: wersja }, CZAS.limitStan * 8);
+  if (EP.zapis !== z) return false;
+  if (!odp.ok) {
+    EP.zapis = null;
+    ed.komunikat = { ok: false, tekst: komunikatZapisu(odp.kod, odp.blad), kopia: true };
+    odswiezWidok();
+    return false;
+  }
+  z.p = odp.dane;
+  // Treść identyczna z plikiem: podgląd nie daje tokenu, więc nie ma czego zapisywać (okno potwierdzenia byłoby puste).
+  if (!z.p.konflikt && !z.p.token && podsumowaniePodgladu(z.p).bezZmian) {
+    EP.zapis = null;
+    ed.komunikat = { ok: true, tekst: "Treść jest taka sama jak w pliku na serwerze, więc nie ma czego zapisywać." };
+    odswiezWidok();
+    return false;
+  }
+  if (z.p.zapis && z.p.zapis.mozliwy === false && !z.p.konflikt) {
+    EP.zapis = null;
+    ed.komunikat = { ok: false, tekst: z.p.zapis.opis || "Tego pliku nie można zapisać." };
+    odswiezWidok();
+    return false;
+  }
+  odswiezWidok();
+  return fileEditorSaveConfirm(z);
 }
 
 /* ---------- Formatowanie i walidacja JSON/YAML ---------- */
@@ -417,7 +453,15 @@ function przejdzDoWiersza(numer) {
   edytor.fokus();
 }
 
-/* ---------- Karty otwartych plików ---------- */
+/* ---------- Karty otwartych plików (page-tabs) ---------- */
+function szkicKarty(serwer, sciezka) {
+  try { return !!window.sessionStorage.getItem("danaco-edytor-szkic|" + serwer + "|" + sciezka); } catch (_) { return false; }
+}
+
+function usunSzkicKarty(serwer, sciezka) {
+  try { window.sessionStorage.removeItem("danaco-edytor-szkic|" + serwer + "|" + sciezka); } catch (_) { /* jak wyżej */ }
+}
+
 function zamknijKarte(t, sciezka) {
   const serwer = t.serwer;
   const karty = kartyTrasy(t);
@@ -427,7 +471,7 @@ function zamknijKarte(t, sciezka) {
   const cel = nastepna ? adresKarty(serwer, nastepna) : adresPlikow(serwer, katalogPlikuEdytora(sciezka));
   const poZamknieciu = () => {
     zapiszKarty(magazynKart(), serwer, bez);
-    try { window.sessionStorage.removeItem("danaco-edytor-szkic|" + serwer + "|" + sciezka); } catch (_) { /* jak wyżej */ }
+    usunSzkicKarty(serwer, sciezka);
     if (aktywna) location.hash = cel;
     else odswiezWidok();
   };
@@ -441,43 +485,46 @@ function zamknijKarte(t, sciezka) {
     poZamknieciu();
     return;
   }
-  let szkic = null;
-  try { szkic = window.sessionStorage.getItem("danaco-edytor-szkic|" + serwer + "|" + sciezka); } catch (_) { szkic = null; }
-  if (!szkic) { poZamknieciu(); return; }
-  pytajOdrzuceniaKarty(t, sciezka, poZamknieciu);
+  if (!szkicKarty(serwer, sciezka)) { poZamknieciu(); return; }
+  pytajOdrzuceniaKarty(sciezka, poZamknieciu);
 }
 
-function pytajOdrzuceniaKarty(t, sciezka, dalej) {
-  const okno = oknoZapisu();
-  EP.pytanie = dalej;
+/* „Zamknij pozostałe”: zostaje tylko aktywna karta; karty z niezapisanymi zmianami zamykają się po jednym potwierdzeniu. */
+function zamknijPozostaleKarty(t) {
+  const karty = kartyTrasy(t);
+  const inne = karty.filter((k) => k.sciezka !== t.sciezka);
+  if (!inne.length) return;
+  const zeSzkicem = inne.filter((k) => szkicKarty(t.serwer, k.sciezka));
+  const zamknij = () => {
+    for (const k of inne) usunSzkicKarty(t.serwer, k.sciezka);
+    zapiszKarty(magazynKart(), t.serwer, karty.filter((k) => k.sciezka === t.sciezka));
+    odswiezWidok();
+  };
+  if (!zeSzkicem.length) { zamknij(); return; }
+  confirmAction({
+    verb: "Odrzuć zmiany", title: "Zamknąć pozostałe karty?", target: zeSzkicem.map((k) => nazwaPlikuEdytora(k.sciezka)).join(", "), danger: true,
+    risk: { level: "srednie", reason: "Karty z niezapisanymi zmianami zostaną zamknięte razem z tymi zmianami." }, reversible: { value: "no", note: "Niezapisanych zmian nie da się odzyskać." },
+  }).then((ok) => { if (ok) zamknij(); });
+}
+
+function pytajOdrzuceniaKarty(sciezka, dalej) {
   const nazwa = nazwaPlikuEdytora(sciezka);
-  okno.replaceChildren(h("div", { klasa: "okno-wnetrze" },
-    h("div", { klasa: "okno-naglowek" }, h("div", null, h("p", { klasa: "k-kicker" }, "Edytor"), h("h2", { id: "file-save-title" }, "Odrzucić niezapisane zmiany?")),
-      h("button", { type: "button", klasa: "przycisk-ikona", "aria-label": "Zamknij okno", onclick: () => okno.close() }, ikona("zamknij"))),
-    h("div", { klasa: "okno-tresc" }, h("p", { klasa: "okno-pytanie-w-tresci" }, "Karta pliku " + nazwa + " ma niezapisane zmiany. Zamknięcie ją odrzuci.")),
-    h("div", { klasa: "okno-stopka" },
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: () => okno.close() }, "Zachowaj kartę"),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny", id: "tab-discard", onclick: () => { const f = EP.pytanie; EP.pytanie = null; okno.close(); if (f) f(); } }, "Odrzuć zmiany"))));
-  EP.zapis = null;
-  if (!okno.open) okno.showModal();
-  const b = id("tab-discard");
-  if (b) b.focus();
+  confirmAction({
+    verb: "Odrzuć zmiany", title: "Odrzucić niezapisane zmiany?", target: nazwa, danger: true,
+    risk: { level: "srednie", reason: "Karta pliku " + nazwa + " ma niezapisane zmiany. Zamknięcie ją odrzuci." }, reversible: { value: "no", note: "Niezapisanych zmian nie da się odzyskać." },
+  }).then((ok) => { if (ok) dalej(); });
 }
 
-function pasekKart(t, karty) {
-  return h("nav", { klasa: "file-editor-tabs", "aria-label": "Otwarte pliki", klucz: "file-editor-tabs" },
-    h("ul", { klasa: "file-editor-tab-list" }, karty.map((k) => {
-      const aktywna = k.sciezka === t.sciezka;
+function opisKart(t, karty) {
+  const aktywna = karty.find((k) => k.sciezka === t.sciezka);
+  return {
+    label: "Otwarte pliki", key: "karty-edytora", active: aktywna ? idKarty(aktywna.sciezka) : null,
+    items: karty.map((k) => {
       const nazwa = nazwaPlikuEdytora(k.sciezka);
-      let szkic = false;
-      if (!aktywna) { try { szkic = !!window.sessionStorage.getItem("danaco-edytor-szkic|" + t.serwer + "|" + k.sciezka); } catch (_) { szkic = false; } }
-      const niezapisana = aktywna ? !!app.edycja.zmienione : szkic;
-      return h("li", { klasa: ["file-editor-tab", aktywna ? "file-editor-tab-active" : null], klucz: "karta|" + k.sciezka },
-        h("a", { href: adresKarty(t.serwer, k.sciezka), "aria-current": aktywna ? "page" : null, "data-tab": idKarty(k.sciezka), opis: k.sciezka },
-          h("span", { klasa: "file-editor-tab-name" }, nazwa), niezapisana ? h("span", { klasa: "file-editor-tab-dot", "aria-hidden": "true" }, "●") : null,
-          niezapisana ? h("span", { klasa: "tylko-czytnik" }, " (niezapisane zmiany)") : null),
-        h("button", { type: "button", klasa: "file-editor-tab-close", "aria-label": "Zamknij kartę " + nazwa, opis: "Zamyka kartę " + nazwa + ".", onclick: () => zamknijKarte(t, k.sciezka) }, ikona("zamknij")));
-    })));
+      const niezapisana = k.sciezka === t.sciezka ? !!app.edycja.zmienione : szkicKarty(t.serwer, k.sciezka);
+      return { id: idKarty(k.sciezka), label: nazwa + (niezapisana ? " ●" : ""), address: adresKarty(t.serwer, k.sciezka), opis: k.sciezka + (niezapisana ? " — niezapisane zmiany" : "") };
+    }),
+  };
 }
 
 /* ---------- Widok ---------- */
@@ -508,22 +555,22 @@ function komunikatyEdycji(t, ed, tryb, nazwa) {
   const wynik = [];
   if (ed.komunikat) {
     const k = ed.komunikat;
-    wynik.push(h("div", null,
+    wynik.push(h("div", { "data-files-editor": "message" },
       h("p", { klasa: k.ok ? "okno-sukces" : "pole-blad", rola: k.ok ? "status" : "alert" }, ikona(k.ok ? "ok" : "krytyczne"), h("span", { klasa: k.tekst.includes("\n") ? "edytor-wielowierszowy" : null }, k.tekst)),
       k.zapisano && k.zapisano.kopia ? h("p", { klasa: "przyciszone" }, "Poprzednia wersja jest w koszu jako ", h("code", null, k.zapisano.kopia), ". ", h("a", { href: adresObszaru(t.serwer, "kosz") }, "Otwórz kosz"), ".") : null,
       k.zapisano && k.zapisano.pominieta ? h("p", { klasa: "przyciszone" }, "Zapisano bez kopii poprzedniej wersji (za zgodą).") : null,
-      k.zapisano ? h("p", { klasa: "przycisk-rzad" }, h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => otworzWlasciwosci(t.serwer, katalogPlikuEdytora(t.sciezka), [nazwa], "historia", false) }, "Historia pliku")) : null,
+      k.zapisano ? h("p", { klasa: "przycisk-rzad" }, h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresWlasciwosci(t.serwer, katalogPlikuEdytora(t.sciezka), nazwa), "data-akcja": "file-history" }, "Historia pliku")) : null,
       k.kopia ? h("p", { klasa: "przycisk-rzad" },
         ed.konflikt ? [
-          h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", onclick: () => prepareFileSave(t) }, "Porównaj i nadpisz"),
-          h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => wczytajWersjeSerwera(t, false) }, "Wczytaj wersję z serwera")] : null,
-        h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzLokalnie(nazwa, trescEdytora()) }, "Zapisz kopię na komputerze")) : null));
+          h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", "data-akcja": "file-compare-overwrite", onclick: () => prepareFileSave(t) }, "Porównaj i nadpisz"),
+          h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "file-load-server", onclick: () => wczytajWersjeSerwera(t, false) }, "Wczytaj wersję z serwera")] : null,
+        h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "file-save-copy", onclick: () => pobierzLokalnie(nazwa, trescEdytora()) }, "Zapisz kopię na komputerze")) : null));
   }
   if (ed.zewn && !ed.zewn.odrzucone) {
     const opis = opisZmianyNaDysku({ istnieje: ed.zewn.istnieje }, ed.zmienione);
     wynik.push(komunikat("uwaga", opis.tekst, h("p", { klasa: "przycisk-rzad" },
-      ed.zewn.istnieje ? h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => wczytajWersjeSerwera(t, false) }, "Wczytaj wersję z serwera") : null,
-      h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { ed.zewn.odrzucone = true; odswiezWidok(); } }, "Zachowaj moje zmiany"))));
+      ed.zewn.istnieje ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "file-load-server", onclick: () => wczytajWersjeSerwera(t, false) }, "Wczytaj wersję z serwera") : null,
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "file-keep-mine", onclick: () => { ed.zewn.odrzucone = true; odswiezWidok(); } }, "Zachowaj moje zmiany"))));
   }
   if (tryb.tylko && tryb.opis) wynik.push(komunikat("info", tryb.opis));
   if (!tryb.tylko && ed.stanPliku && ed.stanPliku.ochrona) wynik.push(komunikat("uwaga", "Plik chroniony: zapis wymaga ponownego podania hasła Danaco Official."));
@@ -531,9 +578,9 @@ function komunikatyEdycji(t, ed, tryb, nazwa) {
   if (ed.separator === "mieszane" && !tryb.tylko) wynik.push(komunikat("uwaga", "Plik ma mieszane zakończenia wierszy. Zapis ujednolici je do LF i pokaże to w podglądzie."));
   if (ed.formatowanie && ed.formatowanie.wynik) {
     const f = ed.formatowanie.wynik;
-    wynik.push(h("div", null,
+    wynik.push(h("div", { "data-files-editor": "format-result" },
       h("p", { klasa: f.ok ? "okno-sukces" : "pole-blad", rola: f.ok ? "status" : "alert" }, ikona(f.ok ? "ok" : "krytyczne"), h("span", null, f.tekst)),
-      f.wiersz ? h("p", { klasa: "przycisk-rzad" }, h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => przejdzDoWiersza(f.wiersz) }, "Przejdź do wiersza " + f.wiersz)) : null));
+      f.wiersz ? h("p", { klasa: "przycisk-rzad" }, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "file-goto-line", onclick: () => przejdzDoWiersza(f.wiersz) }, "Przejdź do wiersza " + f.wiersz)) : null));
   }
   return wynik;
 }
@@ -555,8 +602,33 @@ function zaplanujPrzywroceniaSzkicu(t, ed, tryb) {
   }
   return komunikat("info", "Są niezapisane zmiany z poprzedniego otwarcia tego pliku." + (ed.szkic.rozni ? " Plik zmienił się na serwerze od zapisania szkicu." : ""),
     h("p", { klasa: "przycisk-rzad" },
-      h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-maly", onclick: () => przywrocSzkic(t) }, "Przywróć szkic"),
-      h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => odrzucSzkic(t) }, "Odrzuć szkic")));
+      h("button", { type: "button", klasa: "przycisk przycisk-maly", "data-akcja": "draft-restore", onclick: () => przywrocSzkic(t) }, "Przywróć szkic"),
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "draft-discard", onclick: () => odrzucSzkic(t) }, "Odrzuć szkic")));
+}
+
+/* Zasób wczytywanego pliku (stan `app.edycja`): ładowanie, błąd z „Spróbuj ponownie”, dane. */
+function zasobPliku(ed, t, klucz) {
+  const resource = createResource({ source: "manual" });
+  resource.reload = () => { ed.klucz = null; ed.trwa = false; wczytajEdycje(t); odswiezWidok(); };
+  if (ed.klucz === klucz && ed.dane) { resource.data = ed.dane; resource.state = "ready"; resource.fetchedAt = ed.czas || null; }
+  else if (ed.klucz === klucz && ed.blad) { resource.state = "error"; resource.error = { message: ed.blad, code: ed.kodBledu || null }; }
+  else resource.state = "loading";
+  return resource;
+}
+
+function fileEditorShellActions(t, ed, tryb, karty, katalog, nazwa, zapisuje, rodzaj) {
+  const wiecej = [];
+  const main = tryb.tylko
+    ? (ed.dane.kopia ? { id: "restore-file", label: "Przywróć", onclick: () => otworzPrzywracanie(t.serwer, t.sciezka, ed.dane.kopia), opis: "Przywraca ten wpis z kopii na serwer; przed zmianą pokaże dokąd trafi." } : null)
+    : { id: "save-file", label: zapisuje ? "Sprawdzam…" : "Zapisz", disabled: zapisuje, reason: "Trwa sprawdzanie zmian.", onclick: () => prepareFileSave(t), opis: "Pokazuje różnice i prosi o potwierdzenie zapisu na serwerze (Ctrl+S)." };
+  if (!tryb.tylko && rodzaj) wiecej.push({ id: "format-file", label: "Formatuj", disabled: !!(ed.formatowanie && ed.formatowanie.trwa), onclick: () => formatujPlik(t), opis: "Formatuje i sprawdza składnię pliku " + rodzaj.toUpperCase() + "; zmianę można cofnąć." });
+  if (ed.dane.kopia) wiecej.push({ id: "compare-file", label: "Porównaj z obecną", onclick: () => otworzPrzywracanie(t.serwer, t.sciezka, ed.dane.kopia, { porownanie: true }) });
+  if (!ed.dane.nowy) wiecej.push({ id: "download-file", label: "Pobierz", onclick: () => pobierzPlik(t.serwer, t.sciezka) });
+  if (!ed.dane.nowy) wiecej.push({ id: "file-properties", label: "Właściwości", href: adresWlasciwosci(t.serwer, katalog, nazwa) });
+  wiecej.push({ id: "to-directory", label: "Do katalogu", href: adresPlikow(t.serwer, katalog) });
+  wiecej.push({ id: "close-tab", label: "Zamknij kartę", danger: false, onclick: () => zamknijKarte(t, t.sciezka) });
+  if (karty.length > 1) wiecej.push({ id: "close-others", label: "Zamknij pozostałe", onclick: () => zamknijPozostaleKarty(t) });
+  return { main, more: wiecej };
 }
 
 export function fileEditorView(t) {
@@ -564,26 +636,36 @@ export function fileEditorView(t) {
   const klucz = t.serwer + "|" + t.sciezka;
   const katalog = rodzicSciezki(t.sciezka);
   const nazwa = t.sciezka.slice(katalog === "/" ? 1 : katalog.length + 1);
-  const baza = { tytul: nazwa + " · " + t.serwer, kicker: t.serwer + " · " + katalog, h1: nazwa, lead: null };
-  if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Pliki są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
-  if (ed.klucz !== klucz && ed.trwa !== klucz) wczytajEdycje(t);
-  if (ed.klucz !== klucz || (!ed.dane && !ed.blad)) {
-    return Object.assign(baza, { tresc: [h("p", { klasa: "ladowanie", rola: "status", klucz: "ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję plik…")] });
+  const baza = { tytul: nazwa + " · " + t.serwer, kicker: t.serwer + " · " + katalog, h1: nazwa, lead: null, refresh: () => odswiezPlik(t), freshness: { at: ed.czas || null, source: "manual", connected: true } };
+  if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Pliki są dostępne, gdy strona ma połączenie z usługą diagnostyki.")], refresh: false, freshness: false });
+  if (ed.klucz !== klucz && ed.trwa !== klucz) { ed.czas = null; wczytajEdycje(t).then(() => { app.edycja.czas = Date.now(); }); }
+  const zasob = zasobPliku(ed, t, klucz);
+  if (zasob.state !== "ready" && !(ed.klucz === klucz && !ed.dane && ed.blad)) {
+    return Object.assign(baza, { tresc: [h("div", { klasa: "file-editor-stan", klucz: "stan-edytora|" + klucz, "data-files-editor": "state" }, resourceView(zasob, { key: "plik", what: "plik", height: 160, onRetry: () => zasob.reload(), render: () => null }))] });
   }
   if (!ed.dane) {
     const binarny = ed.kodBledu === "plik-binarny" || ed.kodBledu === "za-duzy";
+    if (!binarny) {
+      return Object.assign(baza, {
+        actions: { more: [{ id: "to-directory", label: "Do katalogu", href: adresPlikow(t.serwer, katalog) }] },
+        tresc: [h("div", { klasa: "file-editor-stan", klucz: "stan-edytora|" + klucz, "data-files-editor": "state" }, resourceView(zasob, { key: "plik", what: "plik", height: 160, onRetry: () => zasob.reload(), render: () => null }))],
+      });
+    }
     const obraz = binarny && ROZSZERZENIA_OBRAZOW.test(t.sciezka);
     const pdf = binarny && /\.pdf$/i.test(t.sciezka);
     if (obraz) wczytajPodglad(t);
-    return Object.assign(baza, { tresc: [h("div", { klasa: "blok", klucz: "blad-edycji" },
-      obraz ? null : komunikat(binarny ? "info" : "krytyczne", ed.blad),
-      obraz && ed.podglad && ed.podglad.adres ? h("img", { klasa: "eksplorator-podglad-obrazu", src: ed.podglad.adres, alt: nazwa, klucz: "podglad|" + klucz }) : null,
-      obraz && ed.podglad && ed.podglad.blad ? komunikat("uwaga", "Nie udało się wczytać podglądu. Możesz pobrać plik.") : null,
-      obraz && !(ed.podglad && (ed.podglad.adres || ed.podglad.blad)) ? h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję podgląd…") : null,
-      h("p", { klasa: "przycisk-rzad" },
-        pdf ? h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-maly", onclick: () => otworzPodgladPdf(t) }, "Otwórz podgląd") : null,
-        binarny ? h("button", { type: "button", klasa: ["przycisk edytor-przycisk okno-przycisk", "przycisk-maly", pdf ? "przycisk-obrys" : null], onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
-        h("a", { klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog) }, "Wróć do katalogu")))] });
+    return Object.assign(baza, {
+      actions: { more: [{ id: "to-directory", label: "Do katalogu", href: adresPlikow(t.serwer, katalog) }] },
+      tresc: [h("div", { klasa: "file-editor-binarny", klucz: "blad-edycji", "data-files-editor": "binary" },
+        obraz ? null : komunikat(binarny ? "info" : "krytyczne", ed.blad),
+        obraz && ed.podglad && ed.podglad.adres ? h("img", { klasa: "eksplorator-podglad-obrazu", src: ed.podglad.adres, alt: nazwa, klucz: "podglad|" + klucz }) : null,
+        obraz && ed.podglad && ed.podglad.blad ? komunikat("uwaga", "Nie udało się wczytać podglądu. Możesz pobrać plik.") : null,
+        obraz && !(ed.podglad && (ed.podglad.adres || ed.podglad.blad)) ? h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję podgląd…") : null,
+        h("p", { klasa: "przycisk-rzad" },
+          pdf ? h("button", { type: "button", klasa: "przycisk przycisk-maly", "data-akcja": "file-open-preview", onclick: () => otworzPodgladPdf(t) }, "Otwórz podgląd") : null,
+          binarny ? h("button", { type: "button", klasa: ["przycisk przycisk-maly", pdf ? "przycisk-obrys" : null], "data-akcja": "file-download", onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
+          h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog), "data-akcja": "to-directory" }, "Wróć do katalogu")))],
+    });
   }
   // Karty: otwarty plik dołącza do listy tej sesji; stan pliku (możliwość zapisu, ochrona) jest pobierany raz na plik.
   const karty = dodajKarte(kartyTrasy(t), t.sciezka, t.sciezka);
@@ -598,7 +680,9 @@ export function fileEditorView(t) {
     else if (EP.pobieranieStanu !== ed.klucz) pobierzStanEdytora(t);
   }
   if (ed.stanPliku === undefined) {
-    return Object.assign(baza, { tresc: [pasekKart(t, karty), h("p", { klasa: "ladowanie", rola: "status", klucz: "ladowanie-stanu" }, h("span", { klasa: "ladowanie-kolko" }), "Sprawdzam plik na serwerze…")] });
+    const stan = createResource({ source: "manual" });
+    stan.state = "loading";
+    return Object.assign(baza, { tabs: opisKart(t, karty), tresc: [h("div", { klasa: "file-editor-stan", klucz: "stan-pliku|" + klucz, "data-files-editor": "state" }, resourceView(stan, { key: "stan-pliku", what: "stan pliku", height: 80, render: () => null }))] });
   }
   const tryb = trybOdczytu(ed.dane, ed.stanPliku);
   if (ed.pakiet === null) {
@@ -612,23 +696,13 @@ export function fileEditorView(t) {
   else pole = h("p", { klasa: "ladowanie", rola: "status", klucz: "ladowanie-edytora" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję edytor…");
   const rodzaj = rodzajFormatowania(t.sciezka);
   const chroniony = !!(ed.stanPliku && ed.stanPliku.ochrona);
-  const zapisuje = !!(ed.zapisywanie || (EP.zapis && EP.zapis.faza === "przygotowanie"));
+  const zapisuje = !!(ed.zapisywanie || (EP.zapis && !EP.zapis.p));
   return Object.assign(baza, {
-    tresc: [h("div", { klasa: "blok edycja-pliku", klucz: "edycja|" + klucz },
-      pasekKart(t, karty),
-      h("div", { klasa: "eksplorator-pasek", klucz: "pasek-edycji" },
-        h("span", { klasa: "przyciszone" }, ed.dane.nowy ? "Nowy plik" : bajty(ed.dane.rozmiar), ed.zmienione ? [" · ", h("span", { klasa: "edytor-niezapisane" }, "niezapisane zmiany")] : null,
-          tryb.tylko ? [" · ", plakietkaEdytora("Tylko do odczytu", "file-editor-badge-readonly", tryb.opis)] : null,
-          chroniony && !tryb.tylko ? [" · ", plakietkaEdytora("Chroniony hasłem", "file-editor-badge-protected", "Zapis tego pliku wymaga ponownego podania hasła.")] : null),
-        h("span", { klasa: "przycisk-rzad" },
-          tryb.tylko ? null : h("button", { type: "button", id: "save-file-button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-maly", disabled: zapisuje ? true : null, opis: "Pokazuje różnice i prosi o potwierdzenie zapisu na serwerze (Ctrl+S).", onclick: () => prepareFileSave(t) }, zapisuje ? "Sprawdzam…" : "Zapisz"),
-          !tryb.tylko && rodzaj ? h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", id: "format-file-button", disabled: ed.formatowanie && ed.formatowanie.trwa ? true : null,
-            opis: "Formatuje i sprawdza składnię pliku " + rodzaj.toUpperCase() + "; zmianę można cofnąć.", onclick: () => formatujPlik(t) }, "Formatuj") : null,
-          ed.dane.kopia ? h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-maly", klucz: "przywroc-pliku", onclick: () => otworzPrzywracanie(t.serwer, t.sciezka, ed.dane.kopia) }, "Przywróć") : null,
-          ed.dane.kopia ? h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "porownaj-pliku", onclick: () => otworzPrzywracanie(t.serwer, t.sciezka, ed.dane.kopia, { porownanie: true }) }, "Porównaj z obecną") : null,
-          !ed.dane.nowy ? h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
-          !ed.dane.nowy ? h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "wlasciwosci-pliku", onclick: () => otworzWlasciwosci(t.serwer, katalog, [nazwa], "ogolne", tryb.tylko) }, "Właściwości") : null,
-          h("a", { klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog) }, "Zamknij"))),
+    tabs: opisKart(t, karty), actions: fileEditorShellActions(t, ed, tryb, karty, katalog, nazwa, zapisuje, rodzaj),
+    tresc: [h("div", { klasa: "edycja-pliku", klucz: "edycja|" + klucz, "data-files-editor": "page" },
+      h("p", { klasa: "przyciszone file-editor-stan-pliku", klucz: "stan-pliku-wiersz", "data-files-editor": "status" }, ed.dane.nowy ? "Nowy plik" : bajty(ed.dane.rozmiar), ed.zmienione ? [" · ", h("span", { klasa: "edytor-niezapisane" }, "niezapisane zmiany")] : null,
+        tryb.tylko ? [" · ", plakietkaEdytora("Tylko do odczytu", "file-editor-badge-readonly", tryb.opis)] : null,
+        chroniony && !tryb.tylko ? [" · ", plakietkaEdytora("Chroniony hasłem", "file-editor-badge-protected", "Zapis tego pliku wymaga ponownego podania hasła.")] : null),
       ed.dane.kopia ? infoKopia(t.serwer, ed.dane.kopia) : ed.dane.kosz ? komunikat("info", "To jest kosz, tylko do odczytu. Żeby zmienić plik, najpierw przywróć go.", h("p", null, h("a", { href: adresObszaru(t.serwer, "kosz") }, "Wróć do kosza"))) : null,
       szkic ? h("div", { klucz: "szkic-edycji" }, szkic) : null,
       komunikatyEdycji(t, ed, tryb, nazwa).map((k, i) => h("div", { klucz: "komunikat-edycji|" + i }, k)),

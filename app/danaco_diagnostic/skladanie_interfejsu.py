@@ -65,6 +65,9 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "sessions": ("komponenty/sessions/sessions.js",),
     # Przyciski „Przygotuj naprawę” w karcie alarmu (kopia Veeam, zombie, dysk i kosz, zapis na dysk, pamięć, wdrożenie konfiguracji); ładowane przy pierwszym takim alarmie.
     "repairs": ("komponenty/repair-actions/repair-actions.js",),
+    # Eksplorator plików (trasa `#/serwer/<serwer>/pliki/<ścieżka>`): pasek akcji, tabela z filtrami, Właściwości w panelu szczegółów i czynności w oknach potwierdzeń;
+    # żądania do usługi i lista katalogu zostają w programie głównym (`komponenty/eksplorator/eksplorator.js`).
+    "files": ("komponenty/eksplorator/eksplorator-widok.js",),
     # Edytor plików (trasa `#/serwer/<serwer>/edycja/<ścieżka>`): karty plików, podgląd różnic przed zapisem, zapis z potwierdzeniem, formatowanie.
     "file-editor": ("komponenty/file-editor/file-editor.js",),
     # Repozytorium plików (trasa `#/pliki-wspolne`): katalogi wspólne, szukanie po nazwie i treści, ulubione, wysyłanie z limitem.

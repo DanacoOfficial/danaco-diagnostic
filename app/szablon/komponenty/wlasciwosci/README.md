@@ -1,11 +1,13 @@
 # wlasciwosci
 
 ## Cel
-Okno właściwości pliku lub katalogu: informacje, suma kontrolna, historia i zakładki.
+Właściwości pliku lub katalogu w panelu szczegółów eksploratora (`wlasciwosci-panel.js`, pakiet `files`: fakty z listy, odczyt właściwości w `Resource`, rozmiar katalogu, suma SHA-256 i historia na żądanie)
+oraz okno uprawnień (`wlasciwosci.js`, program główny), w którym działa edytor uprawnień z `komponenty/uprawnienia`.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/edytor/edytor.js`, `komponenty/eksplorator/eksplorator.js`, `komponenty/element-sciezki/element-sciezki.js`, `komponenty/przywracanie-kopii/przywracanie-kopii.js`, `komponenty/uprawnienia/uprawnienia.js`.
-- Publiczny interfejs (eksporty): `CZAS_KOPIOWANIA_MS`, `CZAS_PAKOWANIA_MS`, `wl`, `nowyStanOgolnych`, `nowyStanHistorii`, `otworzWlasciwosci`, `otworzUprawnienia`, `zamknijWlasciwosci`, `rysujWlasciwosci`, `kopiujDoSchowka`, `faktyWl`, `poleWl`.
+- Moduły importujące `wlasciwosci.js`: `komponenty/eksplorator/eksplorator-widok.js` (okno uprawnień), `komponenty/element-sciezki/element-sciezki.js` (schowek), `komponenty/przywracanie-kopii/przywracanie-kopii.js` (pola okna), `komponenty/uprawnienia/uprawnienia.js`.
+- Publiczny interfejs `wlasciwosci.js` (eksporty): `wl`, `nowyStanOgolnych`, `nowyStanHistorii`, `otworzUprawnienia`, `zamknijWlasciwosci`, `rysujWlasciwosci`, `kopiujDoSchowka`, `faktyWl`, `poleWl`.
+- Publiczny interfejs `wlasciwosci-panel.js` (eksport): `filesPropertiesPanel({ key, rows, serwer, katalog, stamp, actions })`.
 - Punkty styku: klasy z przedrostkiem `wlasciwosci-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz
@@ -13,7 +15,8 @@ Okno właściwości pliku lub katalogu: informacje, suma kontrolna, historia i z
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
 | `wlasciwosci.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
-| `wlasciwosci.js` | moduł ES komponentu | administrator | tak |
+| `wlasciwosci.js` | moduł ES w programie głównym: okno uprawnień, schowek, pomocnicze elementy okien plików | administrator | tak |
+| `wlasciwosci-panel.js` | moduł ES pakietu `files`: panel Właściwości na `detail-panel` | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.

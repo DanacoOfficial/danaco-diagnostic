@@ -39,14 +39,17 @@ const rozwinMenuOpisow = async (strona) => {
 };
 
 const otworzWlasciwosci = async (strona) => {
-  await strona.locator(".tabela-plikow tbody tr").first().getByRole("button", { name: "Właściwości" }).click();
-  await strona.locator("#okno-wlasciwosci [role=tab]").first().waitFor({ timeout: 8000 });
+  // Okno „Uprawnienia” (edytor uprawnień) otwiera się z menu wiersza; właściwości pliku to panel szczegółów (?panel=).
+  await strona.locator(".data-table-row").first().locator('[data-akcja="more"]').click();
+  await strona.locator('.data-table-row .action-menu-item[data-akcja="permissions"]').first().click();
+  await strona.locator("#okno-wlasciwosci[open] select").first().waitFor({ timeout: 8000 });
 };
 const zamknijEdytorZeZmianami = async (strona) => {
   await strona.locator(".cm-content").click();
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("zmiana");
-  await strona.locator("a", { hasText: "Zamknij" }).click();
+  await strona.locator('.naglowek-strony-akcje [data-akcja="more"]').click();
+  await strona.locator('.naglowek-strony-akcje .action-menu-item[data-akcja="close-tab"]').click();
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 8000 });
 };
 // Z menu „+” paska asystenta, a gdy pasek jest schowany — z panelu nawigacji, jak w scenariuszach okna ustawień.

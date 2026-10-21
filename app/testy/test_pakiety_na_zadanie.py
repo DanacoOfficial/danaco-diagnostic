@@ -17,7 +17,7 @@ class PakietyNaZadanie(unittest.TestCase):
         cls.arkusze = {n: skladanie_interfejsu.arkusz_pakietu(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
 
     def test_rejestr_pakietow_ma_oczekiwane_pakiety(self) -> None:
-        self.assertEqual(sorted(self.pakiety), ["activity-log", "backup-restore", "cloud", "config", "connectivity", "examples", "file-editor", "git", "hooki", "konfiguracja", "login-history", "narzedzia", "obszary", "platforms", "poczta", "preview-browser", "printer", "projects", "repairs", "sales", "scanner", "sessions", "shared-files", "terminal"])
+        self.assertEqual(sorted(self.pakiety), ["activity-log", "backup-restore", "cloud", "config", "connectivity", "examples", "file-editor", "files", "git", "hooki", "konfiguracja", "login-history", "narzedzia", "obszary", "platforms", "poczta", "preview-browser", "printer", "projects", "repairs", "sales", "scanner", "sessions", "shared-files", "terminal"])
 
     def test_pakiety_bazowe_sa_w_jednym_rejestrze(self) -> None:
         """Pięć pakietów bazowych jest zawsze; nowe strony dopisują własne pakiety do tego samego rejestru (każdy ma osobny test swojej strony)."""
@@ -93,6 +93,19 @@ class PakietyNaZadanie(unittest.TestCase):
         self.assertIn("function printerAddress(", self.strona)
         self.assertNotIn(".printer-tresc", self.strona)
         self.assertIn(".printer-tresc", self.arkusze["printer"])
+
+    def test_widok_eksploratora_jest_w_pakiecie_a_zadania_do_uslugi_w_stronie(self) -> None:
+        """C4: widok katalogu (tabela, filtry, panel Właściwości, okna potwierdzeń) idzie z pakietem „files”; w stronie zostają żądania do usługi, lista katalogu i szkielet widoku."""
+        for fragment in ("function filesView(", "function filesPropertiesPanel(", "function filesTrash(", "function filesOperationConfirm(", "function filesUpload("):
+            with self.subTest(fragment=fragment):
+                self.assertNotIn(fragment, self.strona)
+                self.assertIn(fragment, self.pakiety["files"])
+        for fragment in ("function zapytaniePlikow(", "function pobierzListe(", "function odswiezListe(", "function widokPliki(", "function przewinDoWskazanegoPliku(", "function otworzUprawnienia("):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, self.strona)
+                self.assertNotIn(fragment, self.pakiety["files"])
+        self.assertIn('widokZPakietuNaZadanie(t, "filesView"', self.strona)
+        self.assertRegex(self.pakiety["files"], r"return \{[^}]*filesView[^}]*\};")
 
     def test_arkusze_komponentow_pakietow_sa_poza_strona_glowna(self) -> None:
         """Style komponentów, których moduły są tylko w pakiecie, idą z pakietem (`arkusz` w `GET /api/pakiet`), a strona wstawia je przy jego ładowaniu;

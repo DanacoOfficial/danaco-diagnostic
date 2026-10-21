@@ -55,9 +55,9 @@ nie regułą na cudzej klasie.
 | `dziennik-zadania/` | Blok z wierszami dziennika (wynik zadania, usługi, kontenera) o stałej wysokości z przewijaniem. | administrator | tak |
 | `dzienniki/` | Obszar „Dzienniki”: wpisy dziennika systemowego z filtrami i stronicowaniem. | administrator | tak |
 | `edytor/` | Edytor plików: edytor kodu ładowany przy otwarciu pliku, szkic niezapisanych zmian i pytanie przy opuszczaniu edytora. | administrator | tak |
-| `eksplorator/` | Eksplorator plików serwera: lista katalogu, ścieżka, wysyłanie, operacje na plikach i zbiorcze. | administrator | tak |
-| `file-editor/` | Widok edytora plików w pakiecie na żądanie: karty, podgląd różnic, zapis z potwierdzeniem, wykrycie zmiany pliku, formatowanie JSON i YAML. | danaco-official | tak |
-| `shared-files/` | Repozytorium plików (`#/pliki-wspolne`) w pakiecie na żądanie: katalogi z ustawień, szukanie, ulubione, wysyłanie z limitem. | danaco-official | tak |
+| `eksplorator/` | Eksplorator plików serwera na wspólnych klockach (data-table, filter-list, detail-panel, confirm): pasek akcji w szkielecie, lista katalogu, ścieżka, wysyłanie, operacje na plikach i zbiorcze; widok i czynności w pakiecie na żądanie `files`. | administrator | tak |
+| `file-editor/` | Widok edytora plików w pakiecie na żądanie: karty na page-tabs, zapis w oknie potwierdzenia z różnicami, wykrycie zmiany pliku, formatowanie JSON i YAML. | danaco-official | tak |
+| `shared-files/` | Repozytorium plików (`#/pliki-wspolne`) w pakiecie na żądanie: katalogi, wyniki szukania i ulubione na data-table, wysyłanie z limitem. | danaco-official | tak |
 | `element-sciezki/` | Pełna ścieżka pliku albo katalogu z działaniami (kopiowanie, otwarcie w eksploratorze, edytorze i terminalu). | administrator | tak |
 | `fakty-wiersze/` | Lista faktów w wierszach (nazwa i wartość) na stronach szczegółów. | administrator | tak |
 | `filtry/` | Filtry list: przyciski wyboru wymiaru, pole wyszukiwania i dopasowanie wierszy do filtra. | administrator | tak |
@@ -128,7 +128,7 @@ nie regułą na cudzej klasie.
 | `repozytorium-konfiguracji/` | Widok repozytorium `/<serwer>/danaco-config`: stan, niezatwierdzone zmiany, drzewo i panel pliku. | administrator | tak |
 | `roznice/` | Widok różnic gita: wiersze dodane i usunięte oznaczone znakiem i tekstem dla czytnika, przejście między seriami zmian. | administrator | tak |
 | `rozwijany-blok/` | Blok z nagłówkiem otwieranym i zamykanym przyciskiem, zapamiętujący stan otwarcia. | administrator | tak |
-| `samouczek/` | Samouczek terminala: polecenia ogólne i właściwe dla serwera oraz skróty. | administrator | tak |
+| `samouczek/` | Widok Terminal (akcje w szkielecie strony, stan sesji jako Resource) i samouczek: polecenia ogólne i właściwe dla serwera oraz skróty. | administrator | tak |
 | `serwery-dodawanie/` | Dodawanie i usuwanie serwerów: formularz, postęp kroków i klucz publiczny. | administrator | tak |
 | `sessions/` | Strona „Sesje”: wszystkie sesje Code CLI i podagenci obu serwerów (drzewo, filtry, działania zbiorcze, szczegóły bez treści rozmów); pakiet na żądanie. | administrator | tak |
 | `sesje-claude/` | Sesje Claude: procesy ze stanu, sesje zapisane na dysku, opis i przebieg rozmowy oraz przejęcie. | administrator | tak |
@@ -151,7 +151,7 @@ nie regułą na cudzej klasie.
 | `uslugi/` | Obszar „Usługi”: usługi systemowe, ich projekty, ważność i dziennik usługi. | administrator | tak |
 | `ustawienia-asystenta/` | Okno ustawień asystenta: historia i pamięć rozmów, głos, mikrofon, instrukcja i model. | administrator | tak |
 | `witryny/` | Obszar „Witryny”: witryny i certyfikaty serwera WWW oraz sprawdzenia odnośników. | administrator | tak |
-| `wlasciwosci/` | Okno właściwości pliku lub katalogu: informacje, suma kontrolna, historia i zakładki. | administrator | tak |
+| `wlasciwosci/` | Właściwości pliku lub katalogu: panel szczegółów w eksploratorze (fakty, suma kontrolna, historia, czynności) i okno edytora uprawnień. | administrator | tak |
 | `wstega/` | Wstęga ostatniej godziny: stan w każdej minucie. | administrator | tak |
 | `wykres/` | Wykresy ostatniej godziny: linie, pola, siatka, legenda i oś czasu. | administrator | tak |
 | `zadania/` | Obszar „Zadania”: zadania zaplanowane (timery systemd), przebiegi i dzienniki. | administrator | tak |
