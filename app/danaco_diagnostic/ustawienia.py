@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from . import printer_settings
+
 
 NAZWA_SERWERA = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
 NAZWA_INTERFEJSU = re.compile(r"^[A-Za-z0-9_.:-]{1,15}$")
@@ -60,7 +62,7 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_caddy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_caddy", "grupa_caddy", "strony", "odwiedziny", "zarzadzanie_poczta", "asystent",
-    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow",
+    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow", "printer",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
     # Wycofane 11.10.2026 (listy ochrony usług, kontenerów i zadań): nic już nie jest chronione przed zakończeniem, zatrzymaniem ani wyłączeniem,
@@ -420,6 +422,8 @@ class Ustawienia:
     danaco_config: DanacoConfig = field(default_factory=DanacoConfig)
     # Konto tego serwera, którym panel łączy się z dodawanym serwerem (instalacja zdalna); brak = dodawanie serwerów ze strony wyłączone.
     konto_dodawania_serwerow: str | None = None
+    # Moduł „Drukarka” (sekcja `printer`); brak sekcji = moduł wyłączony na tym serwerze.
+    printer: printer_settings.PrinterSettings | None = None
 
     @property
     def katalog_danych_config(self) -> Path:
@@ -643,6 +647,13 @@ def _zapomniane(dane: Any) -> Zapomniane:
         cpu_maks_proc=_liczba(dane, "cpu_maks_proc", domyslne.cpu_maks_proc, 0, 100),
         wzorce=_wzorce(dane),
     )
+
+
+def _printer(dane: Any, katalog_danych: Path) -> printer_settings.PrinterSettings | None:
+    try:
+        return printer_settings.from_dict(dane, data_dir=katalog_danych)
+    except printer_settings.PrinterSettingsError as blad:
+        raise BladUstawien(f"Ustawienia: {blad}.") from blad
 
 
 def _konfiguracja_git(dane: Any) -> KonfiguracjaGit:
@@ -1149,6 +1160,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         danaco_config=_danaco_config(dane.get("danaco_config")),
         konfiguracja_git=_konfiguracja_git(dane.get("konfiguracja_git")),
         konto_dodawania_serwerow=konto_dodawania,
+        printer=_printer(dane.get("printer"), wyjscie / "data"),
     )
 
 
