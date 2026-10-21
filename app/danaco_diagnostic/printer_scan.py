@@ -55,6 +55,8 @@ MAX_DOCUMENTS = 500
 CHUNK_BYTES = 1024 * 1024
 DISK_MARGIN_BYTES = 256 * 1024 * 1024
 DISK_CHECK_BYTES = 8 * 1024 * 1024
+JOB_AGE_MARGIN_S = 5
+RECOVERABLE_JOB_STATES = ("Pending", "Processing", "Completed")
 DOCUMENT_TIMEOUT_S = 120.0
 RETRY_MIN_S = 1
 RETRY_MAX_S = 10
@@ -166,8 +168,9 @@ def _read(response: http.client.HTTPResponse, limit: int) -> bytes:
         raise PrinterUnavailable(f"Połączenie ze skanerem przerwane w trakcie odpowiedzi ({type(error).__name__}).") from None
 
 
-def _request(settings: PrinterSettings, method: str, path: str, body: bytes | None = None) -> tuple[int, http.client.HTTPMessage, bytes]:
-    with _exchange(settings, method, path, body, "text/xml, application/xml") as response:
+def _request(settings: PrinterSettings, method: str, path: str, body: bytes | None = None,
+             timeout: float | None = None) -> tuple[int, http.client.HTTPMessage, bytes]:
+    with _exchange(settings, method, path, body, "text/xml, application/xml", timeout) as response:
         raw = _read(response, MAX_XML_BYTES)
         status, headers = response.status, response.headers
     if len(raw) > MAX_XML_BYTES:
@@ -817,6 +820,42 @@ def scan(options: Any = None, actor: str = "") -> dict[str, Any]:
         _scan_lock.release()
 
 
+def _recover_job(settings: PrinterSettings, started: float) -> str | None:
+    """Zadanie utworzone mimo braku odpowiedzi na `POST`: z `ScannerStatus` bierze najmłodsze zadanie (Pending, Processing, Completed) nie starsze
+    niż czas od wysłania `POST` (z zapasem `JOB_AGE_MARGIN_S`). Brak odczytu albo brak takiego zadania daje None."""
+    try:
+        code, _, raw = _request(settings, "GET", STATUS_PATH)
+        if not 200 <= code < 300:
+            return None
+        jobs = parse_status(raw)["jobs"]
+        elapsed = _monotonic() - started
+        fresh = [j for j in jobs if j["state"] in RECOVERABLE_JOB_STATES and j["age_s"] is not None and j["age_s"] <= elapsed + JOB_AGE_MARGIN_S]
+        return _job_path(min(fresh, key=lambda j: j["age_s"])["uri"]) if fresh else None
+    except PrinterError:
+        return None
+
+
+def _create_job(settings: PrinterSettings, settings_xml: bytes, started: float) -> str:
+    """`POST /eSCL/ScanJobs` i ścieżka zadania z `Location`. Skaner HP odpowiada 201 dopiero po zeskanowaniu strony z szyby, więc `POST` ma osobny limit
+    `scan_job_accept_timeout_s`. Gdy mimo to nie ma odpowiedzi (przerwanie połączenia, limit), a w `ScannerStatus` jest świeże zadanie, kontynuujemy
+    z jego adresem; brak zadania to błąd."""
+    try:
+        status_code, headers, _ = _request(settings, "POST", JOBS_PATH, settings_xml, settings.scan_job_accept_timeout_s)
+    except ScanUnavailable:
+        raise
+    except PrinterUnavailable as error:
+        recovered = _recover_job(settings, started)
+        if recovered is None:
+            error.message += " Skaner nie pokazuje też nowego zadania."
+            error.args = (error.message,)
+            raise
+        return recovered
+    if status_code not in (200, 201):
+        _check(status_code, "utworzenie zadania skanowania")
+        raise ScanError(f"Skaner odpowiedział nieoczekiwanym kodem HTTP {status_code} przy tworzeniu zadania skanowania.", status=status_code)
+    return _job_path(headers.get("Location"))
+
+
 def _run_scan(settings: PrinterSettings, options: Any, actor: str) -> dict[str, Any]:
     normalized = normalize_options(options)
     directory = _scans_dir(settings)
@@ -825,12 +864,9 @@ def _run_scan(settings: PrinterSettings, options: Any, actor: str) -> dict[str, 
     resolved = resolve_options(normalized, capabilities())
     job_id = _free_job_id(directory, _now())
     _check_disk(directory)
-    status_code, headers, _ = _request(settings, "POST", JOBS_PATH, build_scan_settings(resolved))
-    limits = _Limits(_monotonic() + settings.scan_job_timeout_s, settings.scan_job_timeout_s, settings.scan_quota_bytes)
-    if status_code not in (200, 201):
-        _check(status_code, "utworzenie zadania skanowania")
-        raise ScanError(f"Skaner odpowiedział nieoczekiwanym kodem HTTP {status_code} przy tworzeniu zadania skanowania.", status=status_code)
-    job_path = _job_path(headers.get("Location"))
+    started = _monotonic()
+    limits = _Limits(started + settings.scan_job_timeout_s, settings.scan_job_timeout_s, settings.scan_quota_bytes)
+    job_path = _create_job(settings, build_scan_settings(resolved), started)
     documents: list[dict[str, Any]] = []
     failure: PrinterError | None = None
     try:

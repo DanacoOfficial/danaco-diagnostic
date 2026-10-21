@@ -7,6 +7,8 @@ Jak mocki EWS i IPP z `mock_printer.py` serwer wymaga nagłówka `Host: 192.168.
 
 from __future__ import annotations
 
+import contextlib
+import time
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -20,7 +22,7 @@ JOB_ID = "6f3a1c52-0b7e-4d0e-9a55-3c1f8d2e7b10"
 SCANNER_STATUS = ('<?xml version="1.0" encoding="UTF-8"?><scan:ScannerStatus xmlns:pwg="http://www.pwg.org/schemas/2010/12/sm" '
                   'xmlns:scan="http://schemas.hp.com/imaging/escl/2011/05/03"><pwg:Version>2.9</pwg:Version><pwg:State>{state}</pwg:State>'
                   '<scan:AdfState>ScannerAdfLoaded</scan:AdfState><scan:Jobs>{jobs}</scan:Jobs></scan:ScannerStatus>')
-JOB_INFO = ('<scan:JobInfo><pwg:JobUri>/eSCL/ScanJobs/{job}</pwg:JobUri><pwg:JobUuid>{job}</pwg:JobUuid><scan:Age>3</scan:Age>'
+JOB_INFO = ('<scan:JobInfo><pwg:JobUri>/eSCL/ScanJobs/{job}</pwg:JobUri><pwg:JobUuid>{job}</pwg:JobUuid><scan:Age>{age}</scan:Age>'
             '<pwg:ImagesCompleted>{done}</pwg:ImagesCompleted><pwg:ImagesToTransfer>{left}</pwg:ImagesToTransfer>'
             '<pwg:JobState>{state}</pwg:JobState><pwg:JobStateReasons><pwg:JobStateReason>{reason}</pwg:JobStateReason></pwg:JobStateReasons></scan:JobInfo>')
 
@@ -45,6 +47,9 @@ class EsclState:
     job_state: str = "Completed"
     job_reason: str = "JobCompletedSuccessfully"
     fail_after: int | None = None
+    post_delay_s: float = 0.0
+    post_creates_job: bool = True
+    job_age_s: int = 3
     requests: list[tuple[str, str, str, bytes]] = field(default_factory=list)
     served: int = 0
     canceled: bool = False
@@ -53,7 +58,7 @@ class EsclState:
     def job_xml(self) -> str:
         if not self.created:
             return ""
-        return JOB_INFO.format(job=JOB_ID, done=self.served, left=max(0, len(self.documents) - self.served), state=self.job_state, reason=self.job_reason)
+        return JOB_INFO.format(job=JOB_ID, age=self.job_age_s, done=self.served, left=max(0, len(self.documents) - self.served), state=self.job_state, reason=self.job_reason)
 
 
 class _EsclHandler(BaseHTTPRequestHandler):
@@ -125,8 +130,12 @@ class _EsclHandler(BaseHTTPRequestHandler):
         elif state.create_status != 201:
             self._reply(state.create_status, b"", "text/plain")
         else:
-            state.created, state.served, state.canceled = True, 0, False
-            self._reply(201, b"", "text/plain", {"Location": state.location or f"http://{PRINTER_HOST}/eSCL/ScanJobs/{JOB_ID}"})
+            # Prawdziwa drukarka odpowiada 201 dopiero po zeskanowaniu strony z szyby: zadanie widać w ScannerStatus przed odpowiedzią.
+            if state.post_creates_job:
+                state.created, state.served, state.canceled = True, 0, False
+            time.sleep(state.post_delay_s)
+            with contextlib.suppress(OSError):
+                self._reply(201, b"", "text/plain", {"Location": state.location or f"http://{PRINTER_HOST}/eSCL/ScanJobs/{JOB_ID}"})
 
     def do_DELETE(self) -> None:
         self._record()

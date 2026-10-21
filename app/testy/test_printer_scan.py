@@ -267,6 +267,54 @@ class TestSkanowania(PodstawaSkanowania):
         self.assertEqual(len(os.listdir(self.scans_dir())), 4)
         self.assertEqual(self.index_names()[0], "scan-20261021-080001-002.pdf")
 
+    def test_post_ma_osobny_limit_dluzszy_od_zwyklych_zapytan(self) -> None:
+        """Skaner HP odpowiada 201 dopiero po zeskanowaniu strony: dłużej niż `timeout_s`, ale w granicach `scan_job_accept_timeout_s`."""
+        self.state.post_delay_s = 2.6
+        self.assertEqual(self.settings.timeout_s, 2.0)
+        wynik = printer_scan.scan({}, "x")
+        self.assertEqual(wynik["count"], 2)
+        self.assertNotIn("/eSCL/ScannerStatus", [p for _, p, _, _ in self.state.requests[:3]], "bez odzyskiwania zadania")
+        self.assertEqual(self.settings.scan_job_accept_timeout_s, 120)
+
+    def test_brak_odpowiedzi_na_post_ale_zadanie_widoczne_w_statusie_konczy_sie_sukcesem(self) -> None:
+        self.use(scan_job_accept_timeout_s=1)
+        self.state.post_delay_s = 2.5
+        wynik = printer_scan.scan({}, "x")
+        self.assertEqual((wynik["count"], wynik["job_state"], self.state.canceled), (2, "Completed", False))
+        sciezki = [(m, p) for m, p, _, _ in self.state.requests]
+        self.assertEqual(sciezki[:4], [("GET", "/eSCL/ScannerCapabilities"), ("POST", "/eSCL/ScanJobs"), ("GET", "/eSCL/ScannerStatus"),
+                                       ("GET", f"/eSCL/ScanJobs/{JOB_ID}/NextDocument")])
+        self.assertEqual((self.scans_dir() / FIRST_NAME).read_bytes(), pdf_page(1))
+
+    def test_brak_odpowiedzi_na_post_i_brak_zadania_w_statusie_to_blad(self) -> None:
+        self.use(scan_job_accept_timeout_s=1)
+        self.state.post_delay_s, self.state.post_creates_job = 2.5, False
+        with self.assertRaises(printer_scan.PrinterUnavailable) as blad:
+            printer_scan.scan({}, "x")
+        self.assertIn("nie odpowiada", blad.exception.message)
+        self.assertIn("nie pokazuje też nowego zadania", blad.exception.message)
+        self.assertEqual((os.listdir(self.scans_dir()), self.index_names()), ([], []))
+
+    def test_stare_zadanie_w_statusie_nie_jest_przejmowane(self) -> None:
+        self.use(scan_job_accept_timeout_s=1)
+        self.state.post_delay_s, self.state.job_age_s = 2.5, 300
+        with self.assertRaises(printer_scan.PrinterUnavailable) as blad:
+            printer_scan.scan({}, "x")
+        self.assertIn("nie pokazuje też nowego zadania", blad.exception.message)
+        self.assertEqual(self.index_names(), [])
+
+    def test_zadanie_w_nieodpowiednim_stanie_w_statusie_nie_jest_przejmowane(self) -> None:
+        self.use(scan_job_accept_timeout_s=1)
+        self.state.post_delay_s, self.state.job_state = 2.5, "Aborted"
+        with self.assertRaises(printer_scan.PrinterUnavailable):
+            printer_scan.scan({}, "x")
+
+    def test_odpowiedz_503_na_post_nie_uruchamia_odzyskiwania(self) -> None:
+        self.state.create_status = 503
+        with self.assertRaises(printer_scan.ScanUnavailable):
+            printer_scan.scan({}, "x")
+        self.assertNotIn("/eSCL/ScannerStatus", [p for _, p, _, _ in self.state.requests])
+
     def test_zajety_skaner_409_przy_tworzeniu_zadania(self) -> None:
         self.state.create_status = 409
         with self.assertRaises(printer_scan.ScanBusy) as blad:
@@ -557,9 +605,13 @@ class TestUstawienSekcji(unittest.TestCase):
     def test_wartosci_domyslne_i_walidacja(self) -> None:
         s = printer_settings.from_dict({}, data_dir=Path("/srv/data"))
         self.assertEqual((s.scan_retention_days, s.scan_quota_bytes, s.scans_dir), (90, 2 * 1024 ** 3, Path("/srv/data/printer/scans")))
-        self.assertEqual(s.scan_job_timeout_s, 600)
-        s = printer_settings.from_dict({"scan_retention_days": 7, "scan_quota_bytes": 5_000_000, "scan_job_timeout_s": 120})
-        self.assertEqual((s.scan_retention_days, s.scan_quota_bytes, s.scan_job_timeout_s), (7, 5_000_000, 120))
+        self.assertEqual((s.scan_job_timeout_s, s.scan_job_accept_timeout_s), (600, 120))
+        s = printer_settings.from_dict({"scan_retention_days": 7, "scan_quota_bytes": 5_000_000, "scan_job_timeout_s": 120, "scan_job_accept_timeout_s": 30})
+        self.assertEqual((s.scan_retention_days, s.scan_quota_bytes, s.scan_job_timeout_s, s.scan_job_accept_timeout_s), (7, 5_000_000, 120, 30))
+        for dane in ({"scan_job_accept_timeout_s": 14}, {"scan_job_accept_timeout_s": 601}, {"scan_job_accept_timeout_s": "120"},
+                     {"scan_job_accept_timeout_s": True}, {"scan_job_accept_timeout_s": 15.5}):
+            with self.subTest(dane=dane), self.assertRaises(printer_settings.PrinterSettingsError):
+                printer_settings.from_dict(dane)
         for dane in ({"scan_retention_days": 0}, {"scan_retention_days": 4000}, {"scan_retention_days": "90"}, {"scan_retention_days": True},
                      {"scan_quota_bytes": 1000}, {"scan_quota_bytes": 1024 ** 5}, {"scan_quota_bytes": 1.5},
                      {"scan_job_timeout_s": 59}, {"scan_job_timeout_s": 3601}, {"scan_job_timeout_s": "600"}, {"scan_job_timeout_s": True},
