@@ -772,11 +772,11 @@ async function scenariuszBlokadyHasla(przegladarka) {
 }
 // Formularze Profilu i Dodawania serwera stoją na klockach `form` + `form-actions`: pole to `#form-<formularz>-<pole>`, pasek akcji `[data-form-actions]`, a „Zastosuj” otwiera okno potwierdzenia.
 const poleFormularza = (strona, formularz, pole) => strona.locator("#form-" + formularz + "-" + pole);
-const zastosujFormularz = (strona, formularz) => strona.locator(`[data-form-actions="${formularz}"] [data-akcja="apply"]`);
-const oknoPotwierdzenia = (strona) => strona.locator("#okno-potwierdzenia");
+const przyciskZastosujFormularz = (strona, formularz) => strona.locator(`[data-form-actions="${formularz}"] [data-akcja="apply"]`);
+const lokatorOknaPotwierdzenia = (strona) => strona.locator("#okno-potwierdzenia");
 const potwierdz = async (strona) => {
-  await oknoPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
-  await oknoPotwierdzenia(strona).locator('[data-akcja="confirm"]').click();
+  await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
+  await lokatorOknaPotwierdzenia(strona).locator('[data-akcja="confirm"]').click();
   await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 10000 });
 };
 const toast = (strona, wzor) => strona.locator("#powiadomienia").filter({ hasText: wzor }).first().waitFor({ timeout: 8000 });
@@ -798,12 +798,12 @@ async function scenariuszProfiluIResetu(przegladarka) {
   await strona.keyboard.press("Tab");
   await strona.locator('[data-pole="powtorz"] .form-error').waitFor({ timeout: 5000 });
   wynik("profil: różne powtórzenie to błąd pod polem", /różnią/.test(await strona.locator('[data-pole="powtorz"] .form-error').innerText()));
-  await zastosujFormularz(strona, "profile-password").click();
-  wynik("profil: różne powtórzenie nie otwiera okna i nic nie wysyła", !(await oknoPotwierdzenia(strona).evaluate((d) => d.open)) && !(await licznik()).zmianaHasla);
+  await przyciskZastosujFormularz(strona, "profile-password").click();
+  wynik("profil: różne powtórzenie nie otwiera okna i nic nie wysyła", !(await lokatorOknaPotwierdzenia(strona).evaluate((d) => d.open)) && !(await licznik()).zmianaHasla);
   await poleFormularza(strona, "profile-password", "powtorz").fill("nowe-haslo-1");
-  await zastosujFormularz(strona, "profile-password").click();
-  await oknoPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
-  const podglad = (await oknoPotwierdzenia(strona).innerText()).replace(/\s+/g, " ");
+  await przyciskZastosujFormularz(strona, "profile-password").click();
+  await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
+  const podglad = (await lokatorOknaPotwierdzenia(strona).innerText()).replace(/\s+/g, " ");
   wynik("profil: okno potwierdzenia pokazuje ryzyko, „Czy da się cofnąć” i ukryte hasła", /Zmienić hasło\?/.test(podglad) && /Ryzyko/i.test(podglad) && /Czy da się cofnąć/i.test(podglad) && /••••••••/.test(podglad) && !/nowe-haslo-1/.test(podglad), podglad.slice(0, 400));
   await potwierdz(strona);
   await toast(strona, /Hasło zmienione/);
@@ -814,8 +814,8 @@ async function scenariuszProfiluIResetu(przegladarka) {
   widok = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("profil: karta Urządzenia ma klucze logowania i zalogowane urządzenia z tabel", /Komputer z Windows/.test(widok) && /To urządzenie/.test(widok) && (await strona.locator('[data-table="profil-klucze"]').count()) === 1, widok.slice(0, 300));
   await strona.locator('[data-table="profil-sesje"] tr[data-row="s2"] [data-akcja="table-action"]').click();
-  await oknoPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
-  wynik("profil: wylogowanie innego urządzenia pyta w oknie potwierdzenia", /Wylogować urządzenie\?/.test(await oknoPotwierdzenia(strona).innerText()) && (await licznik()).wylogowanaSesja === undefined);
+  await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
+  wynik("profil: wylogowanie innego urządzenia pyta w oknie potwierdzenia", /Wylogować urządzenie\?/.test(await lokatorOknaPotwierdzenia(strona).innerText()) && (await licznik()).wylogowanaSesja === undefined);
   await potwierdz(strona);
   await toast(strona, /Urządzenie wylogowane/);
   wynik("profil: wylogowanie innego urządzenia", (await licznik()).wylogowanaSesja === "s2");
@@ -870,8 +870,8 @@ async function scenariuszKluczaDostepu(przegladarka) {
   const dodaj = strona.locator('[data-akcja="key-add"]');
   await dodaj.waitFor({ timeout: 10000 });
   await dodaj.click();
-  await oknoPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
-  wynik("klucz dostępu: dodanie urządzenia pyta w oknie potwierdzenia, nic nie trafia do usługi przed zgodą", /Dodać to urządzenie do logowania\?/.test(await oknoPotwierdzenia(strona).innerText()) && !(await licznik()).urzadzenia);
+  await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
+  wynik("klucz dostępu: dodanie urządzenia pyta w oknie potwierdzenia, nic nie trafia do usługi przed zgodą", /Dodać to urządzenie do logowania\?/.test(await lokatorOknaPotwierdzenia(strona).innerText()) && !(await licznik()).urzadzenia);
   await potwierdz(strona);
   await toast(strona, /Urządzenie dodane\./);
   wynik("klucz dostępu: pierwsze dodanie urządzenia trafia do usługi", (await licznik()).urzadzenia === 1);
@@ -900,8 +900,8 @@ async function scenariuszTelefonu(przegladarka) {
   let widok = await widokTekst(strona);
   wynik("telefon: sekcja bez urządzeń i przycisk włączenia", /Powiadomienia nie są włączone na żadnym urządzeniu/.test(widok) && (await strona.locator('[data-akcja="phone-test"]').count()) === 0, widok.slice(0, 400));
   await strona.locator('[data-akcja="phone-enable"]').click();
-  await oknoPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
-  wynik("telefon: włączenie pyta w oknie potwierdzenia (ryzyko, „Czy da się cofnąć”), subskrypcja jeszcze nie idzie do usługi", /Włączyć powiadomienia na tym urządzeniu\?/.test(await oknoPotwierdzenia(strona).innerText()) && !(await licznik()).subskrypcja);
+  await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
+  wynik("telefon: włączenie pyta w oknie potwierdzenia (ryzyko, „Czy da się cofnąć”), subskrypcja jeszcze nie idzie do usługi", /Włączyć powiadomienia na tym urządzeniu\?/.test(await lokatorOknaPotwierdzenia(strona).innerText()) && !(await licznik()).subskrypcja);
   await potwierdz(strona);
   await toast(strona, /Powiadomienia włączone na tym urządzeniu/);
   const zapis = (await licznik()).subskrypcja;
@@ -916,8 +916,8 @@ async function scenariuszTelefonu(przegladarka) {
   await strona.waitForFunction(() => /To urządzenie/.test(document.querySelector('[data-table="telefon-urzadzenia"]')?.textContent || ""), null, { timeout: 10000 });
   wynik("telefon: po odświeżeniu strona rozpoznaje to urządzenie", true);
   await strona.locator('[data-table="telefon-urzadzenia"] [data-akcja="table-action"]').first().click();
-  await oknoPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
-  wynik("telefon: wyłączenie pyta w oknie potwierdzenia", /Wyłączyć powiadomienia na urządzeniu\?/.test(await oknoPotwierdzenia(strona).innerText()) && !(await licznik()).usunietePowiadomienia);
+  await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
+  wynik("telefon: wyłączenie pyta w oknie potwierdzenia", /Wyłączyć powiadomienia na urządzeniu\?/.test(await lokatorOknaPotwierdzenia(strona).innerText()) && !(await licznik()).usunietePowiadomienia);
   await potwierdz(strona);
   await strona.waitForFunction(() => /Powiadomienia nie są włączone na żadnym urządzeniu/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   // Lista urządzeń odświeża się równolegle z wyłączaniem subskrypcji w przeglądarce, więc jej treść nie oznacza końca wyłączania.
@@ -961,12 +961,12 @@ async function scenariuszDodawaniaSerwera(przegladarka) {
   await strona.keyboard.press("Tab");
   await strona.locator('[data-pole="nazwa"] .form-error').waitFor({ timeout: 5000 });
   wynik("dodawanie: błąd nazwy widoczny pod polem, jak w usłudze", /małe litery/.test(await strona.locator('[data-pole="nazwa"] .form-error').innerText()));
-  await zastosujFormularz(strona, "server-add").click();
-  wynik("dodawanie: błędna nazwa nie otwiera okna potwierdzenia", !(await oknoPotwierdzenia(strona).evaluate((d) => d.open)) && !(await licznik()).dodanie);
+  await przyciskZastosujFormularz(strona, "server-add").click();
+  wynik("dodawanie: błędna nazwa nie otwiera okna potwierdzenia", !(await lokatorOknaPotwierdzenia(strona).evaluate((d) => d.open)) && !(await licznik()).dodanie);
   await poleFormularza(strona, "server-add", "nazwa").fill("danaco-backup");
-  await zastosujFormularz(strona, "server-add").click();
-  await oknoPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
-  const okno = (await oknoPotwierdzenia(strona).innerText()).replace(/\s+/g, " ");
+  await przyciskZastosujFormularz(strona, "server-add").click();
+  await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
+  const okno = (await lokatorOknaPotwierdzenia(strona).innerText()).replace(/\s+/g, " ");
   wynik("dodawanie: okno potwierdzenia z ryzykiem, skutkiem i podglądem nazwy", /Dodać serwer\?/.test(okno) && /danaco-backup/.test(okno) && /Ryzyko/i.test(okno) && /Czy da się cofnąć/i.test(okno), okno.slice(0, 400));
   await potwierdz(strona);
   await strona.waitForFunction(() => /dodany/.test(document.querySelector("#widok").textContent), null, { timeout: 15000 });
@@ -977,7 +977,7 @@ async function scenariuszDodawaniaSerwera(przegladarka) {
   await stub("/_scenariusz", { dodawanie: "brak-dostepu" });
   await poleFormularza(strona, "server-add", "nazwa").fill("danaco-backup");
   await poleFormularza(strona, "server-add", "adres").fill("51.68.10.20");
-  await zastosujFormularz(strona, "server-add").click();
+  await przyciskZastosujFormularz(strona, "server-add").click();
   await potwierdz(strona);
   await strona.locator("pre.serwery-dodawanie-klucz").waitFor({ timeout: 10000 });
   wynik("dodawanie: brak dostępu SSH pokazuje klucz publiczny", /ssh-ed25519 AAAA/.test(await strona.locator("pre.serwery-dodawanie-klucz").innerText()));
@@ -988,8 +988,8 @@ async function scenariuszDodawaniaSerwera(przegladarka) {
   // „Usuń serwer” stoi w menu „Więcej ▾” szkieletu strony; potwierdzenie to okno potwierdzenia z ryzykiem.
   await strona.locator('[data-akcja="more"]').click();
   await strona.locator('.action-menu-list [data-akcja="remove-server"]').click();
-  await oknoPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
-  wynik("usuwanie: okno potwierdzenia z wysokim ryzykiem, czerwonym przyciskiem i fokusem na „Anuluj”", /Usunąć serwer: danaco-server\?/.test(await oknoPotwierdzenia(strona).innerText()) && (await oknoPotwierdzenia(strona).locator('[data-akcja="confirm"].przycisk-niebezpieczny').count()) === 1 && !(await licznik()).usuniety);
+  await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
+  wynik("usuwanie: okno potwierdzenia z wysokim ryzykiem, czerwonym przyciskiem i fokusem na „Anuluj”", /Usunąć serwer: danaco-server\?/.test(await lokatorOknaPotwierdzenia(strona).innerText()) && (await lokatorOknaPotwierdzenia(strona).locator('[data-akcja="confirm"].przycisk-niebezpieczny').count()) === 1 && !(await licznik()).usuniety);
   await potwierdz(strona);
   await strona.waitForFunction(() => location.hash === "#/", null, { timeout: 8000 });
   wynik("usuwanie: potwierdzenie, wywołanie usługi i powrót na pulpit", (await licznik()).usuniety === "danaco-server");
