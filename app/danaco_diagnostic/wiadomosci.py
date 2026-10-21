@@ -24,13 +24,15 @@ class Wiadomosc:
 
 
 def zbuduj(temat: str, tytul: str, akapity: list[str], kod: str | None = None, uwaga: str | None = None,
-           przycisk: tuple[str, str] | None = None) -> Wiadomosc:
-    """Wiadomość z tytułem, akapitami, opcjonalnym kodem (duże cyfry), przyciskiem (napis, adres) i wyróżnioną uwagą
-    na końcu."""
+           przycisk: tuple[str, str] | None = None, tabele: list[list[tuple[str, str]]] | None = None) -> Wiadomosc:
+    """Wiadomość z tytułem, akapitami, opcjonalnym kodem (duże cyfry), tabelami (listy par „etykieta, wartość”, po akapitach), przyciskiem (napis, adres)
+    i wyróżnioną uwagą na końcu."""
     linie = [tytul, ""]
     if kod:
         linie += [f"Kod: {kod}", ""]
     linie += [*akapity]
+    for tabela in tabele or []:
+        linie += ["", *(f"{etykieta}: {wartosc}" for etykieta, wartosc in tabela)]
     if przycisk:
         linie += ["", f"{przycisk[0]}: {przycisk[1]}"]
     if uwaga:
@@ -55,6 +57,16 @@ def zbuduj(temat: str, tytul: str, akapity: list[str], kod: str | None = None, u
     akapity_html = "".join(
         f'<p style="margin:0 0 14px;color:{TEKST};font:400 15px/1.6 Arial,sans-serif">{e(a)}</p>' for a in akapity
     )
+    tabele_html = "".join(
+        f'<tr><td style="padding:0 40px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {LINIA};border-radius:10px;border-collapse:separate">'
+        + "".join(
+            f'<tr><td style="padding:8px 12px;border-bottom:1px solid {LINIA};color:{TEKST_SLABY};font:600 12px/1.4 Arial,sans-serif;width:30%;vertical-align:top">{e(etykieta)}</td>'
+            f'<td style="padding:8px 12px;border-bottom:1px solid {LINIA};color:{TEKST};font:400 14px/1.5 Arial,sans-serif">{e(wartosc)}</td></tr>'
+            for etykieta, wartosc in tabela
+        )
+        + "</table></td></tr>"
+        for tabela in tabele or []
+    )
     tresc_html = f"""<!doctype html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(temat)}</title></head>
 <body style="margin:0;padding:0;background:{TLO}">
@@ -67,6 +79,7 @@ def zbuduj(temat: str, tytul: str, akapity: list[str], kod: str | None = None, u
 <h1 style="margin:0 0 18px;color:{GRANAT};font:400 26px/1.25 Arial,sans-serif">{e(tytul)}</h1></td></tr>
 {blok_kodu}
 <tr><td style="padding:0 40px 10px">{akapity_html}</td></tr>
+{tabele_html}
 {blok_przycisku}
 {blok_uwagi}
 <tr><td style="padding:18px 40px 26px;border-top:1px solid {LINIA};color:{TEKST_SLABY};font:400 12px/1.6 Arial,sans-serif">

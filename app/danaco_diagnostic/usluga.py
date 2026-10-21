@@ -30,6 +30,7 @@ from .poczta import Poczta
 from .printer_status import PrinterMonitor
 from .powiadomienia_alarmow import PowiadomieniaAlarmow
 from .powiadomienia_push import KluczeVapid, PowiadomieniaPush
+from .repair_notifications import PowiadomieniaNapraw
 from .profil import Profil
 from .sasiedzi import Sasiedzi
 from .serwer import SerwerHTTP, SerwerHTTPGniazdo
@@ -105,6 +106,8 @@ class Usluga:
                                       po_wygasnieciu=lambda wygasle, zostalo: self.powiadomienia_alarmow.push_wygasl(wygasle, zostalo))
         self.powiadomienia_alarmow = PowiadomieniaAlarmow(ustawienia.profil.parent / "powiadomienia-alarmow.json", self.logowanie.poczta,
                                                           lambda: self.logowanie.profil.email, push=self.push)
+        self.powiadomienia_napraw = PowiadomieniaNapraw(ustawienia.profil.parent / "powiadomienia-napraw.json", self.logowanie.poczta, lambda: self.logowanie.profil.email,
+                                                        lambda: self.ustawienia, push=self.push)
         self.dodawanie = DodawanieSerwerow(lambda: self.ustawienia, self.zmien_ustawienia, plik_ustawien,
                                            ustawienia.katalog_aplikacji / "danaco-diagnostic-zainstaluj", konto_ssh=lambda: self.ustawienia.konto_dodawania_serwerow)
         self._zatrzymaj = threading.Event()
@@ -287,6 +290,10 @@ class Usluga:
             self.strona.zapisz(stan)
             if self.ustawienia.serwer_wydaje_polecenia:
                 self.powiadomienia_alarmow.sprawdz(stan)
+                try:
+                    self.powiadomienia_napraw.sprawdz(stan)
+                except Exception as blad:  # noqa: BLE001 — awaria powiadomień o naprawach nie może wstrzymać strony ani powiadomień o alarmach
+                    dziennik.blad_zrodla("powiadomienia-napraw", blad)
 
     def _petla_strony(self) -> None:
         while not self._zatrzymaj.is_set():
