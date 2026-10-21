@@ -149,6 +149,22 @@ test("każdy znany przygotowawca ma polską nazwę, a każdy stan etykietę, pla
   }
 });
 
+test("„Wymaga decyzji”: wiersze z decyzji sekcji, tylko z niepustym powodem, obszar domyślnie Centrum napraw", () => {
+  const sekcja = { enabled: true, decisions: [
+    { id: "dec-1", problem: "Tunel danaco-vrack nie działa.", reason: "Brak uprawnienia polkit.", area: "polaczenia", name: "Napraw tunel" },
+    { id: "dec-2", name: "Zwolnij pamięć", reason: "Nie ma bezpiecznego procesu.", area: null },
+    { id: "dec-3", problem: "Bez powodu", reason: "   " }, { id: "dec-4", problem: "Brak pola" }, null, "tekst",
+  ] };
+  assert.deepEqual(m.decyzjeSekcji(sekcja), [
+    { id: "dec-1", problem: "Tunel danaco-vrack nie działa.", powod: "Brak uprawnienia polkit.", obszar: "polaczenia" },
+    { id: "dec-2", problem: "Zwolnij pamięć", powod: "Nie ma bezpiecznego procesu.", obszar: "centrum-napraw" },
+  ]);
+  assert.deepEqual(m.decyzjeSekcji({ enabled: false, decisions: sekcja.decisions }), []);
+  assert.deepEqual(m.decyzjeSekcji({ enabled: true }), []);
+  assert.deepEqual(m.decyzjeSekcji(null), []);
+  assert.equal(m.decyzjeSekcji({ enabled: true, decisions: [{ reason: "x" }] })[0].problem, "Problem bez opisu.");
+});
+
 test("wiek pozycji w sekundach", () => {
   assert.equal(m.wiekPozycjiS({ prepared_at: "2026-10-21T06:00:00Z" }, Date.parse("2026-10-21T06:01:30Z")), 90);
   assert.equal(m.wiekPozycjiS({ prepared_at: "nie-data" }, 0), null);

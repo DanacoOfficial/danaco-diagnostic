@@ -434,6 +434,53 @@ class TestCofniecia(PodstawaKolejkiAkcji):
         self.cofnij(p)
         self.assertEqual(kn.pozycja(self.u, p["id"])["state"], "reverted")
 
+    def pozycja_z_celem_cofniecia_z_przebiegu(self) -> dict[str, Any]:
+        """Naprawa, której cofnięcie wskazuje zapis przebiegu (cel znany dopiero po wykonaniu): pole `jednostka` odczytu bazowego zastępuje tu numer przebiegu."""
+        cofniecie = {"action": zu.ZATRZYMAJ, "target": {}, "target_from_baseline": "jednostka", "description": "Zatrzymanie z zapisu przebiegu.", "risk": "niskie", "risk_reason": "r"}
+        return self.pozycja(plan=plan(undo=cofniecie))
+
+    def test_cofniecie_bierze_cel_z_odczytu_bazowego_zapisanego_przy_wykonaniu(self) -> None:
+        with mock.patch.dict(wn.BAZY_WERYFIKACJI, {zu.URUCHOM: lambda k, cel: {"jednostka": JEDNOSTKA}}):
+            p = self.pozycja_z_celem_cofniecia_z_przebiegu()
+            self.zatwierdz(self.przygotuj_z_kolejki(p))
+        po = kn.pozycja(self.u, p["id"])
+        self.assertEqual((po["state"], po["run"]["baseline"]["jednostka"]), ("verified", JEDNOSTKA))
+        self.assertIsNone(kn.mozna_cofnac(po))
+        self.assertEqual(self.cofnij(p)["skutek"], "ok")
+        self.assertEqual(kn.pozycja(self.u, p["id"])["state"], "reverted")
+        self.assertIn(["systemctl", "stop", JEDNOSTKA], self.polecenia)
+
+    def test_cofniecie_bez_zapisu_przebiegu_jest_porazka_z_opisem_i_niczego_nie_wykonuje(self) -> None:
+        p = self.pozycja_z_celem_cofniecia_z_przebiegu()
+        self.zatwierdz(self.przygotuj_z_kolejki(p))
+        self.assertNotIn("jednostka", kn.pozycja(self.u, p["id"])["run"]["baseline"])
+        before = len(self.polecenia)
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.cofnij(p)
+        self.assertEqual(kontekst.exception.kod, "blad-wykonania")
+        self.assertIn("Nie ma zapisu przebiegu", kontekst.exception.komunikat)
+        po = kn.pozycja(self.u, p["id"])
+        self.assertEqual((po["state"], po["undo_run"]["ok"]), ("verified", False))
+        self.assertFalse([c for c in self.polecenia[before:] if c[:2] == ["systemctl", "stop"]])
+
+    def test_odmowa_przygotowania_przy_zatwierdzaniu_wycofuje_pozycje_i_pokazuje_powod_jako_decyzje(self) -> None:
+        p = self.pozycja()
+        with mock.patch.object(self.akcje, "przygotuj_lokalnie", side_effect=BladAkcji("cel-niedozwolony", "Plan sprzątania jest pusty.")):
+            with self.assertRaises(BladAkcji) as kontekst:
+                self.przygotuj_z_kolejki(p)
+        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+        po = kn.pozycja(self.u, p["id"])
+        self.assertEqual((po["state"], po["withdrawn_reason"], po["withdrawn_message"]), ("withdrawn", "cel-niedozwolony", "Plan sprzątania jest pusty."))
+        self.assertEqual([d["reason"] for d in kn.decyzje(self.u)], ["Plan sprzątania jest pusty."])
+
+    def test_blad_odczytu_przy_przygotowaniu_nie_wycofuje_pozycji(self) -> None:
+        p = self.pozycja()
+        with mock.patch.object(self.akcje, "przygotuj_lokalnie", side_effect=BladAkcji("blad-wykonania", "Docker nie odpowiada.")):
+            with self.assertRaises(BladAkcji):
+                self.przygotuj_z_kolejki(p)
+        self.assertEqual(kn.pozycja(self.u, p["id"])["state"], "ready")
+        self.assertEqual(kn.decyzje(self.u), [])
+
     def test_cofniecie_nie_moze_wywolac_akcji_kolejki(self) -> None:
         p = self.zweryfikowana()
         with kn._BLOKADA:

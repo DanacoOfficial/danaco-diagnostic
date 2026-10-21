@@ -34,6 +34,7 @@ export const NAZWY_PRZYGOTOWAWCOW = {
   machine_stop: "Zatrzymanie zawieszonej maszyny", timer_enable: "Włączenie wyłączonego zadania", backup_job_start: "Uruchomienie spóźnionej kopii",
   veeam_agent_restart: "Restart agenta Veeam", disk_cleanup: "Sprzątanie pełnego dysku", cache_cleanup: "Zwolnienie pamięci podręcznej", zombie_reap: "Sprzątanie procesów zombie",
   io_throttle: "Ograniczenie obciążenia dysku", memory_consumer_action: "Obsługa procesu zjadającego pamięć", config_deploy: "Wdrożenie konfiguracji", config_render: "Złożenie konfiguracji",
+  caddy_reload: "Przeładowanie Caddy", process_end: "Zakończenie zbędnego procesu", access_restore: "Przywrócenie dostępu",
 };
 
 export function sekcjaWlaczona(sekcja) {
@@ -160,4 +161,15 @@ export const ETYKIETY_POWODOW_WYCOFANIA = {
 export function powodWycofania(p) {
   const kod = p.withdrawn_reason;
   return kod ? (ETYKIETY_POWODOW_WYCOFANIA[kod] || String(kod)) : null;
+}
+
+/* „Wymaga decyzji”: problemy, dla których nie ma bezpiecznej naprawy do zatwierdzenia (brak uprawnienia, brak procesu, który wolno zakończyć, odmowa przy zatwierdzaniu).
+   Sekcja kolejki serwera niesie je w `decisions`; wiersz ma problem, powód (zawsze niepusty) i obszar, do którego prowadzi link („Centrum napraw”, gdy obszaru brak). */
+export function decyzjeSekcji(sekcja) {
+  if (!sekcjaWlaczona(sekcja)) return [];
+  return listaLub(sekcja.decisions).filter((d) => d && typeof d === "object" && typeof d.reason === "string" && d.reason.trim()).map((d) => ({
+    id: typeof d.id === "string" ? d.id : null,
+    problem: typeof d.problem === "string" && d.problem ? d.problem : (typeof d.name === "string" && d.name ? d.name : "Problem bez opisu."),
+    powod: d.reason, obszar: typeof d.area === "string" && d.area ? d.area : "centrum-napraw",
+  }));
 }

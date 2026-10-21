@@ -246,6 +246,21 @@ class TestPotwierdzonychAlarmowIPowrotu(TestPushPrzyAlarmach):
         self.assertEqual(self.tresci_push()[0]["tytul"], "Alarm krytyczny: danaco-server")
         self.assertEqual(self.tresci_push()[0]["tresc"], "e-kancelaria.app: Proxy analiz nie odpowiada.")
 
+    def test_alarm_nieudanej_naprawy_idzie_od_razu_pushem_i_e_mailem_bez_karencji(self) -> None:
+        naprawa = "naprawa:rep-20261009224905-eeeeeeee:krytyczny"
+        nowe = self.p.sprawdz(self.stan_serwera(self.alarm(naprawa, "Naprawa „Uruchom usługę” na serwerze danaco-server nie powiodła się: kontrola nie przeszła.")))
+        self.assertEqual(nowe, ["danaco-server|" + naprawa])
+        self.assertEqual(len(self.poczta_wyslane), 1)
+        self.assertEqual(self.tresci_push()[0]["tytul"], "Alarm krytyczny: danaco-server")
+        self.assertIn("nie powiodła się", self.tresci_push()[0]["tresc"])
+        # Ten sam alarm nie idzie drugi raz w karencji i nie ma „wraca do normy” (porażka naprawy nie „mija” sama).
+        self.assertEqual(self.p.sprawdz(self.stan_serwera(self.alarm(naprawa, "x"))), [])
+        self.zegar.przesun(600)
+        self.p.sprawdz(self.stan_serwera())
+        self.zegar.przesun(300)
+        self.p.sprawdz(self.stan_serwera())
+        self.assertFalse(any(t["tytul"].startswith("Wraca do normy") for t in self.tresci_push()))
+
     def test_inne_alarmy_nadal_czekaja_trzy_minuty(self) -> None:
         self.assertEqual(self.p.sprawdz(self.stan_serwera(self.alarm())), [])
 

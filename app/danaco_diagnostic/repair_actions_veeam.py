@@ -229,7 +229,8 @@ def verify_start(k: Kontekst, run: Przebieg) -> WynikWeryfikacji:
         return verification([Kontrola("sesja kopii", "Success", "trwa (Running)", False)], running=True)
     check = Kontrola("sesja kopii", "Success", f"{state} ({session.get('zakonczono') or 'bez czasu końca'})", state in GOOD_STATES)
     if state == "failed":
-        return verification([check, Kontrola("przyczyna błędu", "brak błędu", shorten(_session_error(k, session) or "brak opisu w dzienniku sesji", 160), False)])
+        # Kopia zakończona błędem to porażka rozstrzygnięta: kolejka nie czeka z nią do terminu 2 godzin.
+        return verification([check, Kontrola("przyczyna błędu", "brak błędu", shorten(_session_error(k, session) or "brak opisu w dzienniku sesji", 160), False)], final=True)
     return verification([check])
 
 
@@ -290,7 +291,8 @@ def storage_checks(k: Kontekst, path: str) -> list[Kontrola]:
 
 
 def baseline_create_storage(k: Kontekst, target: dict[str, Any]) -> dict[str, Any]:
-    return {}
+    """Numer przebiegu z zapisu naprawy: kolejka napraw bierze z niego cel cofnięcia (`veeam-difference-storage-remove`)."""
+    return {"przebieg": (RunStore(k.ustawienia).latest(CREATE_STORAGE, target) or {}).get("id")}
 
 
 def verify_create_storage(k: Kontekst, run: Przebieg) -> WynikWeryfikacji:
