@@ -513,10 +513,13 @@ class WidokKosztowWPakiecie(unittest.TestCase):
         self.assertNotIn("function widokKoszty(", strona)
         self.assertRegex(pakiet, r"\nreturn \{[^}]*\bwidokKoszty\b[^}]*\bpobierzKoszty\b[^}]*\};\n\};\n$|\nreturn \{[^}]*\bpobierzKoszty\b[^}]*\bwidokKoszty\b[^}]*\};\n\};\n$")
 
-    def test_arkusz_widoku_jest_w_stronie_glownej(self) -> None:
-        strona = skladanie_interfejsu.zloz_szablon(KATALOG_PROGRAMU / "app" / "szablon" / "index.html")
-        self.assertIn(".config-costs-konto", strona)
-        self.assertIn(".config-releases-kroki", strona)
+    def test_arkusz_widoku_jest_w_arkuszu_pakietu_a_nie_w_stronie_glownej(self) -> None:
+        index = KATALOG_PROGRAMU / "app" / "szablon" / "index.html"
+        strona = skladanie_interfejsu.zloz_szablon(index)
+        arkusz = skladanie_interfejsu.arkusz_pakietu(index, "narzedzia")
+        for selektor in (".config-costs-konto", ".config-releases-kroki"):
+            self.assertNotIn(selektor, strona)
+            self.assertIn(selektor, arkusz)
 
 
 class UsterkiPlikow(unittest.TestCase):

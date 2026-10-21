@@ -503,7 +503,9 @@ class Interfejs(unittest.TestCase):
         szablon = Path(__file__).resolve().parents[1] / "szablon" / "index.html"
         strona = skladanie_interfejsu.zloz_szablon(szablon)
         self.assertNotIn("function widokZlecen", strona)
-        self.assertIn("config-orders-statystyki", strona)
+        # Arkusz komponentu pakietu na żądanie idzie z pakietem „narzedzia”, nie ze stroną główną.
+        self.assertNotIn("config-orders-statystyki", strona)
+        self.assertIn("config-orders-statystyki", skladanie_interfejsu.arkusz_pakietu(szablon, "narzedzia"))
 
 
 if __name__ == "__main__":

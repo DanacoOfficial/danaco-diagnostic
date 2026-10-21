@@ -118,6 +118,18 @@ class TestGenerowania(unittest.TestCase):
         self.assertNotIn("unsafe-inline", polityka)
         self.assertNotIn("unsafe-eval", polityka)
 
+    def test_polityka_zna_skroty_arkuszy_pakietow_na_zadanie(self) -> None:
+        """Arkusze komponentów pakietów na żądanie strona wstawia przy ładowaniu pakietu, więc `style-src` ma skrót każdego z nich (i nic poza skrótami)."""
+        from danaco_diagnostic.skladanie_interfejsu import PAKIETY_NA_ZADANIE, arkusz_pakietu
+        szablon = _szablon_z_wersja()
+        styl = re.search(r"<style>(.*?)</style>", szablon, re.S).group(1)
+        polityka = re.search(r'id="polityka-tresci" content="([^"]*)"', wygeneruj(STAN_PROBNY, SZABLON)).group(1)
+        style = re.search(r"style-src ([^;]*)", polityka).group(1).split(" ")
+        oczekiwane = [_skrot(arkusz_pakietu(SZABLON, n)) for n in PAKIETY_NA_ZADANIE if arkusz_pakietu(SZABLON, n)]
+        self.assertEqual(style, [_skrot(styl), *oczekiwane])
+        self.assertIn(_skrot(arkusz_pakietu(SZABLON, "printer")), style)
+        self.assertEqual([s for s in style if not s.startswith("'sha256-")], [])
+
     def test_filtr_odpowiedzi_terminala_usuwa_odpowiedzi_i_zdarzenia_fokusu_a_zostawia_klawisze(self) -> None:
         tekst = zloz_szablon(SZABLON)
         wzorzec = re.search(r"const TERMINAL_ODPOWIEDZI = /(.*)/g;", tekst).group(1)

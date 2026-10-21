@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import wersja_programu
 from .pliki import zapisz_atomowo
-from .skladanie_interfejsu import zloz_szablon
+from .skladanie_interfejsu import PAKIETY_NA_ZADANIE, arkusz_pakietu, zloz_szablon
 
 NAZWA_SZABLONU = Path("szablon") / "index.html"
 NAZWA_PLIKU = "index.html"
@@ -79,9 +79,9 @@ def wstaw_zasoby(tekst: str, katalog: Path) -> str:
     return WZORZEC_ZASOBU.sub(lambda m: _adres_zasobu(katalog, m.group(1), m.group(2)), tekst)
 
 
-def zbuduj_polityke(adresy, skrot_skryptu, skrot_stylu, skrot_edytora=None, skrot_terminala=None):
-    """Składa politykę treści strony: skrypt i styl tylko ze skrótem (skrypty edytora i terminala też, gdy pakiety są w wydaniu),
-    połączenia tylko z adresami usługi.
+def zbuduj_polityke(adresy, skrot_skryptu, skrot_stylu, skrot_edytora=None, skrot_terminala=None, skroty_arkuszy_pakietow=()):
+    """Składa politykę treści strony: skrypt i styl tylko ze skrótem (skrypty edytora i terminala też, gdy pakiety są w wydaniu;
+    arkusze pakietów na żądanie, które strona wstawia przy ładowaniu pakietu, też ze skrótem), połączenia tylko z adresami usługi.
 
     Skrypty z adresu blob: są dopuszczone dla modułu pomiaru mikrofonu w wątku dźwięku (AudioWorklet asystenta): moduł nie może być
     skryptem ze skrótem, a adres blob: tworzy wyłącznie skrypt już działający na stronie z jej pochodzenia, więc wstrzyknięty znacznik
@@ -91,7 +91,7 @@ def zbuduj_polityke(adresy, skrot_skryptu, skrot_stylu, skrot_edytora=None, skro
     return "; ".join([
         "default-src 'none'",
         f"script-src {skrypty}",
-        f"style-src {skrot_stylu}",
+        "style-src " + " ".join((skrot_stylu, *skroty_arkuszy_pakietow)),
         "img-src 'self' data:",
         "font-src data:",
         "media-src blob:",
@@ -129,6 +129,19 @@ def skrot_terminala(katalog_szablonu: Path) -> str | None:
     return skrot_pakietu(katalog_szablonu, NAZWA_PAKIETU_TERMINALA)
 
 
+def skroty_arkuszy_pakietow(sciezka_szablonu: Path) -> tuple[str, ...]:
+    """Skróty SHA-256 arkuszy pakietów na żądanie (źródła `style-src`): tylko pakietów, które mają własny arkusz; szablon bez wpisów montujących nie ma żadnego."""
+    wynik = []
+    for nazwa in PAKIETY_NA_ZADANIE:
+        try:
+            arkusz = arkusz_pakietu(sciezka_szablonu, nazwa)
+        except ValueError:
+            arkusz = ""
+        if arkusz:
+            wynik.append(_skrot_sha256(arkusz))
+    return tuple(wynik)
+
+
 def _jedno_dopasowanie(wzorzec, tekst, opis):
     dopasowania = list(wzorzec.finditer(tekst))
     if len(dopasowania) != 1:
@@ -153,7 +166,8 @@ def wygeneruj(stan, sciezka_szablonu, wersja=None):
     styl = _jedno_dopasowanie(WZORZEC_STYLU, tekst, "arkusz stylów")
     polityka = _jedno_dopasowanie(WZORZEC_POLITYKI, tekst, "polityka treści")
     adresy = stan.get("adresy_strony", []) if isinstance(stan, dict) else []
-    nowa_polityka = zbuduj_polityke(adresy, _skrot_sha256(program.group(1)), _skrot_sha256(styl.group(1)), skrot_edytora(sciezka.parent), skrot_terminala(sciezka.parent))
+    skroty_arkuszy = skroty_arkuszy_pakietow(sciezka)
+    nowa_polityka = zbuduj_polityke(adresy, _skrot_sha256(program.group(1)), _skrot_sha256(styl.group(1)), skrot_edytora(sciezka.parent), skrot_terminala(sciezka.parent), skroty_arkuszy)
     zamiany = sorted([
         (miejsce.start(2), miejsce.end(2), osadz_json(stan)),
         (polityka.start(2), polityka.end(2), nowa_polityka),

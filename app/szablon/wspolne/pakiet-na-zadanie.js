@@ -48,6 +48,16 @@ function uruchomSkrypt(adres, nazwa) {
   });
 }
 
+/* Arkusz stylów pakietu (style komponentów spoza strony głównej): jeden element `<style>` na pakiet, wstawiany przed uruchomieniem jego kodu;
+   polityka treści strony ma skrót arkusza, więc przeglądarka przyjmuje dokładnie tę treść, jaką złożyła usługa. */
+function wstawArkuszPakietu(nazwa, arkusz) {
+  if (typeof arkusz !== "string" || !arkusz || document.getElementById("arkusz-pakietu-" + nazwa)) return;
+  const styl = document.createElement("style");
+  styl.id = "arkusz-pakietu-" + nazwa;
+  styl.textContent = arkusz;
+  document.head.appendChild(styl);
+}
+
 export async function zaladujPakietNaZadanie(nazwa) {
   const wpis = pakietyNaZadanie.get(nazwa);
   // Po błędzie kolejna próba dopiero po 15 s, żeby ponowne rysowanie widoku nie powtarzało pobierania w pętli.
@@ -58,6 +68,7 @@ export async function zaladujPakietNaZadanie(nazwa) {
   if (odp.siec && odp.dane && odp.dane.ok === true && typeof odp.dane.kod === "string") {
     const adres = URL.createObjectURL(new Blob([odp.dane.kod], { type: "text/javascript" }));
     try {
+      wstawArkuszPakietu(nazwa, odp.dane.arkusz);
       await uruchomSkrypt(adres, nazwa);
       nowy.api = globalThis.DanacoPakiety[nazwa](SYMBOLE_PAKIETOW);
     } catch (blad) {

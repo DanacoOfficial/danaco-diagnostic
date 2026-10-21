@@ -14,6 +14,7 @@ class PakietyNaZadanie(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.strona = skladanie_interfejsu.zloz_szablon(INDEX)
         cls.pakiety = {n: skladanie_interfejsu.zloz_pakiet(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
+        cls.arkusze = {n: skladanie_interfejsu.arkusz_pakietu(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
 
     def test_sa_dokladnie_piec_pakietow_w_jednym_rejestrze(self) -> None:
         self.assertEqual(sorted(self.pakiety), ["config", "hooki", "narzedzia", "obszary", "printer"])
@@ -25,7 +26,29 @@ class PakietyNaZadanie(unittest.TestCase):
                 self.assertIn(fragment, self.pakiety["printer"])
         self.assertIn('widokZPakietuNaZadanie(t, "printerView"', self.strona)
         self.assertIn("function printerAddress(", self.strona)
-        self.assertIn(".printer-karta", self.strona)
+        self.assertNotIn(".printer-karta", self.strona)
+        self.assertIn(".printer-karta", self.arkusze["printer"])
+
+    def test_arkusze_komponentow_pakietow_sa_poza_strona_glowna(self) -> None:
+        """Style komponentów, których moduły są tylko w pakiecie, idą z pakietem (`arkusz` w `GET /api/pakiet`), a strona wstawia je przy jego ładowaniu;
+        style komponentów programu głównego i katalogów współdzielonych zostają w stronie."""
+        for nazwa, selektor in (("printer", ".printer-karta"), ("config", ".config-edycja"), ("narzedzia", ".config-releases")):
+            with self.subTest(pakiet=nazwa):
+                self.assertIn(selektor, self.arkusze[nazwa])
+                self.assertNotIn(selektor, self.strona)
+                self.assertNotIn("/*", self.arkusze[nazwa])
+        # Komponent z modułem w programie głównym (np. ocena kafla obszaru w `*-ladowanie.js`) ma arkusz w stronie, a jego pakiet nie ma arkusza.
+        for nazwa, selektor in (("obszary", ".danaco-too"), ("hooki", ".config-hooks")):
+            with self.subTest(pakiet=nazwa):
+                self.assertEqual(self.arkusze[nazwa], "")
+                self.assertIn(selektor, self.strona)
+        for selektor in (".blok", ".komunikat", ".tabela"):
+            self.assertIn(selektor, self.strona)
+        self.assertIn('id = "arkusz-pakietu-" + nazwa', self.strona)
+        self.assertIn('wstawArkuszPakietu(nazwa, odp.dane.arkusz)', self.strona)
+        with self.assertRaises(KeyError):
+            skladanie_interfejsu.arkusz_pakietu(INDEX, "nie-ma")
+        self.assertIs(skladanie_interfejsu.arkusz_pakietu(INDEX, "printer"), skladanie_interfejsu.arkusz_pakietu(INDEX, "printer"))
 
     def test_widoki_danaco_too_i_centrum_napraw_sa_w_pakiecie_a_ocena_kafla_w_stronie(self) -> None:
         for fragment in ("function trescDanacoToo(", "function trescCentrumNapraw(", "function trescPolaczenia(", "function trescUwierzytelnienia(", "function trescAutomatyzacje("):

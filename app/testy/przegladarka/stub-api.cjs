@@ -1139,9 +1139,9 @@ http.createServer((zadanie, wynik) => {
       if (!/^[a-z]+$/.test(nazwa)) return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "zle-zadanie", komunikat: "Nie znam takiego pakietu widoków." });
       if (!PAKIETY_PROBNE[nazwa]) {
         const aplikacja = path.join(__dirname, "..", "..");
-        PAKIETY_PROBNE[nazwa] = require("child_process").execFileSync("python3", ["-B", "-c", "import sys; from danaco_diagnostic.skladanie_interfejsu import zloz_pakiet; sys.stdout.write(zloz_pakiet('szablon/index.html', sys.argv[1]))", nazwa], { cwd: aplikacja, env: Object.assign({}, process.env, { PYTHONPATH: aplikacja }), encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+        PAKIETY_PROBNE[nazwa] = JSON.parse(require("child_process").execFileSync("python3", ["-B", "-c", "import json, sys; from danaco_diagnostic.skladanie_interfejsu import arkusz_pakietu, zloz_pakiet; sys.stdout.write(json.dumps({'kod': zloz_pakiet('szablon/index.html', sys.argv[1]), 'arkusz': arkusz_pakietu('szablon/index.html', sys.argv[1])}))", nazwa], { cwd: aplikacja, env: Object.assign({}, process.env, { PYTHONPATH: aplikacja }), encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }));
       }
-      return odpowiedz(zadanie, wynik, 200, { ok: true, nazwa, wersja: "stub", kod: PAKIETY_PROBNE[nazwa] });
+      return odpowiedz(zadanie, wynik, 200, { ok: true, nazwa, wersja: "stub", kod: PAKIETY_PROBNE[nazwa].kod, arkusz: PAKIETY_PROBNE[nazwa].arkusz });
     }
     if (zadanie.url.split("?")[0] === "/api/akcje/dziennik") {
       licznik.dziennik += 1;

@@ -1381,8 +1381,10 @@ class Obsluga(BaseHTTPRequestHandler):
         nazwa = self._parametry_adresu().get("nazwa", "")
         if nazwa not in skladanie_interfejsu.PAKIETY_NA_ZADANIE:
             raise BladAkcji("zle-zadanie", "Nie znam takiego pakietu widoków.")
-        kod = skladanie_interfejsu.zloz_pakiet(self.usluga.ustawienia.katalog_aplikacji / NAZWA_SZABLONU, nazwa)
-        self._json({"ok": True, "nazwa": nazwa, "wersja": wersja_programu(), "kod": kod})
+        index = self.usluga.ustawienia.katalog_aplikacji / NAZWA_SZABLONU
+        kod = skladanie_interfejsu.zloz_pakiet(index, nazwa)
+        arkusz = skladanie_interfejsu.arkusz_pakietu(index, nazwa)
+        self._json({"ok": True, "nazwa": nazwa, "wersja": wersja_programu(), "kod": kod, "arkusz": arkusz})
 
     def _releases_odczyt(self, odczyt: str) -> None:
         """Odczyty ekranu Wydania (stan, podgląd, zrzut ekranu z testu, postęp zadania): wymagają sesji, ale jej nie przedłużają; projekt leży tylko na danaco-server."""

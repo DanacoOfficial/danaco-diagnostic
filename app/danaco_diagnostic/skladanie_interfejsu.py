@@ -50,6 +50,7 @@ WZORZEC_NAZWY_EKSPORTU = re.compile(r"^export\s+(?:async\s+)?(?:function\*?|cons
 
 _pamiec: dict[Path, tuple[tuple[tuple[str, int, int], ...], str]] = {}
 _pamiec_pakietow: dict[tuple[Path, str], tuple[tuple[tuple[str, int, int], ...], str]] = {}
+_pamiec_arkuszy_pakietow: dict[tuple[Path, str], tuple[tuple[tuple[str, int, int], ...], str]] = {}
 
 
 def _wewnatrz(korzen: Path, sciezka: Path) -> Path:
@@ -164,6 +165,25 @@ def _tekst_pakietu(korzen: Path, nazwa: str, glowne: set[Path]) -> str:
             f'return {{ {", ".join(wyeksportowane)} }};\n}};\n')
 
 
+def _arkusze_pakietow(korzen: Path, arkusze: list[str], glowne: list[Path]) -> dict[str, list[Path]]:
+    """Arkusze komponentów, których moduły są tylko w pakiecie na żądanie: nie wchodzą do strony głównej, strona wstawia je przy ładowaniu pakietu.
+
+    Arkusz `komponenty/<nazwa>/<nazwa>.css` należy do pakietu, gdy katalog komponentu ma moduł w tym pakiecie i żadnego w programie głównym;
+    arkusze katalogów współdzielonych (program główny albo dwa pakiety) zostają w stronie."""
+    katalogi_glowne = {plik.parent for plik in glowne}
+    katalogi_pakietow: dict[Path, set[str]] = {}
+    for nazwa in PAKIETY_NA_ZADANIE:
+        for plik in _symbole_pakietu(korzen, nazwa, set(glowne))[1]:
+            katalogi_pakietow.setdefault(plik.parent, set()).add(nazwa)
+    wynik: dict[str, list[Path]] = {nazwa: [] for nazwa in PAKIETY_NA_ZADANIE}
+    for arkusz in arkusze:
+        katalog = _wewnatrz(korzen, korzen / arkusz).parent
+        pakiety = katalogi_pakietow.get(katalog, set())
+        if katalog.parent == korzen / KATALOG_KOMPONENTOW and len(pakiety) == 1 and katalog not in katalogi_glowne:
+            wynik[next(iter(pakiety))].append(korzen / arkusz)
+    return wynik
+
+
 def _fragment_komponentu(korzen: Path, nazwa: str) -> str | None:
     plik = korzen / KATALOG_KOMPONENTOW / nazwa / f"{nazwa}.html"
     return _czytaj(korzen, plik).rstrip("\n") if plik.is_file() else None
@@ -186,8 +206,11 @@ def _zloz(index: Path) -> str:
     moduly = WZORZEC_MODULU.findall(tekst)
     if not arkusze and not moduly and "data-komponent=" not in tekst:
         return tekst
+    program, wypisane = _zloz_glowny_program(korzen, moduly) if moduly else ("", [])
     if arkusze:
-        css = zwez_css("\n".join(_czytaj(korzen, korzen / a).strip("\n") for a in arkusze))
+        # Arkusze komponentów pakietów na żądanie idą z pakietem (budżet bajtów strony), nie do strony głównej.
+        poza_strona = {a for lista in _arkusze_pakietow(korzen, arkusze, wypisane).values() for a in lista} if moduly else set()
+        css = zwez_css("\n".join(_czytaj(korzen, korzen / a).strip("\n") for a in arkusze if _wewnatrz(korzen, korzen / a) not in poza_strona))
         pierwszy = True
 
         def styl(m: re.Match) -> str:
@@ -198,7 +221,6 @@ def _zloz(index: Path) -> str:
             return f"<style>\n{css}\n</style>\n"
         tekst = WZORZEC_ARKUSZA.sub(styl, tekst)
     if moduly:
-        program, wypisane = _zloz_glowny_program(korzen, moduly)
         if "SYMBOLE_PAKIETOW" in program:
             # Pakiety na żądanie dostają z programu głównego tylko nazwy, których potrzebują (rejestr wypełniany po załadowaniu wszystkich modułów).
             symbole = sorted({n for nazwa in PAKIETY_NA_ZADANIE for n in _symbole_pakietu(korzen, nazwa, set(wypisane))[0]})
@@ -249,6 +271,27 @@ def zloz_pakiet(index: Path | str, nazwa: str) -> str:
     _, wypisane = _zloz_glowny_program(korzen, moduly)
     wynik = _tekst_pakietu(korzen, nazwa, set(wypisane))
     _pamiec_pakietow[(index, nazwa)] = (odciski, wynik)
+    return wynik
+
+
+def arkusz_pakietu(index: Path | str, nazwa: str) -> str:
+    """Arkusz stylów pakietu na żądanie (zwężony): style komponentów, których moduły są tylko w tym pakiecie; pusty tekst, gdy pakiet ich nie ma.
+
+    Strona wstawia go jako element `<style>` przy ładowaniu pakietu; polityka treści strony zawiera jego skrót. Pamiętany jak pakiet."""
+    if nazwa not in PAKIETY_NA_ZADANIE:
+        raise KeyError(nazwa)
+    index = Path(index)
+    korzen = index.parent.resolve()
+    odciski = _odciski(korzen)
+    wpis = _pamiec_arkuszy_pakietow.get((index, nazwa))
+    if wpis is not None and wpis[0] == odciski:
+        return wpis[1]
+    tekst = index.read_text(encoding="utf-8")
+    moduly = WZORZEC_MODULU.findall(tekst)
+    _, wypisane = _zloz_glowny_program(korzen, moduly)
+    arkusze = _arkusze_pakietow(korzen, WZORZEC_ARKUSZA.findall(tekst), wypisane)[nazwa]
+    wynik = zwez_css("\n".join(_czytaj(korzen, a).strip("\n") for a in arkusze)) if arkusze else ""
+    _pamiec_arkuszy_pakietow[(index, nazwa)] = (odciski, wynik)
     return wynik
 
 
