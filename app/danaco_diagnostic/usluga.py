@@ -22,6 +22,7 @@ from .dziennik import dziennik
 from .kontekst import Kontekst
 from .logowanie import Logowanie
 from .odwiedziny import Odwiedziny
+from .file_editor_service import UslugaEdytora
 from .pliki_serwerow import PlikiSerwerow
 from .podglady_uprawnien import PodgladyUprawnien
 from .poczta_serwerow import PocztaSerwerow
@@ -89,6 +90,7 @@ class Usluga:
         self.logowanie = Logowanie(ustawienia, self.uwierzytelnianie, Profil(ustawienia.profil, ustawienia.email_wlasciciela), Poczta(ustawienia.poczta, logo=ustawienia.katalog_aplikacji / "szablon" / "zasoby" / "logo-jasny-motyw.png"))
         self.strona = Strona(ustawienia)
         self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
+        self.edytor_plikow = UslugaEdytora(lambda: self.ustawienia, self.pliki, self.uwierzytelnianie)
         self.odwiedziny = Odwiedziny(lambda: self.ustawienia)
         self.asystent = Asystent(lambda: self.ustawienia, self.stan_zbiorczy_json)
         self.podglady_uprawnien = PodgladyUprawnien()

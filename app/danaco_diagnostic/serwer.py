@@ -701,8 +701,39 @@ class Obsluga(BaseHTTPRequestHandler):
         tresc = zadanie.get("tresc")
         if not isinstance(tresc, str):
             raise BladAkcji("dane-niepoprawne", "Brak treści pliku.")
-        parametry = {"sciezka": zadanie.get("sciezka"), "zmieniono_ns": zadanie.get("zmieniono_ns")}
+        # Pliki chronione hasłem (np. /etc, settings.json) zapisuje tylko edytor plików z potwierdzeniem: serwer docelowy odrzuca je tu kodem `haslo-wymagane`.
+        parametry = {"sciezka": zadanie.get("sciezka"), "zmieniono_ns": zadanie.get("zmieniono_ns"), "chronione": list(self.usluga.ustawienia.edytor_plikow.chronione)}
         self._json({"ok": True, **self._pliki_zmiana("zapisz", parametry, serwer, tresc.encode("utf-8"))})
+
+    # --- edytor plików: stan, podgląd zapisu, zapis z potwierdzeniem, formatowanie -----------------------------
+
+    def _edytor_zadanie(self, maks_b: int, aktywnosc: bool = True) -> tuple[dict[str, Any], str]:
+        zadanie = self._zadanie_akcji("edytor-plikow", maks_b)
+        self._wymagaj_sesji(aktywnosc=aktywnosc)
+        serwer = zadanie.get("serwer")
+        if not isinstance(serwer, str):
+            raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
+        return zadanie, serwer
+
+    def _edytor_stan(self) -> None:
+        """Sprawdzenie pliku na dysku w trakcie edycji (co kilkanaście sekund): sam odczyt, więc nie przedłuża sesji."""
+        zadanie, serwer = self._edytor_zadanie(MAKS_TRESC_B, aktywnosc=False)
+        self._json({"ok": True, **self.usluga.edytor_plikow.stan(serwer, zadanie)})
+
+    def _edytor_przygotuj(self) -> None:
+        zadanie, serwer = self._edytor_zadanie(MAKS_TRESC_ZAPISU_B)
+        self._json({"ok": True, **self.usluga.edytor_plikow.przygotuj(serwer, zadanie, self.zrodlo())})
+
+    def _edytor_zapisz(self) -> None:
+        zadanie, serwer = self._edytor_zadanie(MAKS_TRESC_ZAPISU_B)
+        wynik = self.usluga.edytor_plikow.zapisz(serwer, zadanie, self.zrodlo())
+        if isinstance(wynik.get("kopia"), dict):
+            self.usluga.po_zmianie_kosza(serwer, czekaj=False)
+        self._json({"ok": True, **wynik})
+
+    def _edytor_formatuj(self) -> None:
+        zadanie, _ = self._edytor_zadanie(MAKS_TRESC_ZAPISU_B, aktywnosc=False)
+        self._json({"ok": True, **self.usluga.edytor_plikow.formatuj(zadanie)})
 
     def _pliki_sprawdz(self) -> None:
         """Kontrola składni treści przed zapisem w edytorze plików (JSON, YAML, TOML, Python, bash, sh): sama analiza tekstu, bez zapisu i bez
@@ -1725,6 +1756,10 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/pliki/tekst"): self._pliki_tekst,
             ("POST", "/api/pliki/zapisz"): self._pliki_zapisz,
             ("POST", "/api/pliki/sprawdz"): self._pliki_sprawdz,
+            ("POST", "/api/file-editor/state"): self._edytor_stan,
+            ("POST", "/api/file-editor/prepare"): self._edytor_przygotuj,
+            ("POST", "/api/file-editor/save"): self._edytor_zapisz,
+            ("POST", "/api/file-editor/format"): self._edytor_formatuj,
             ("POST", "/api/pliki/katalog"): self._pliki_katalog,
             ("POST", "/api/pliki/nazwa"): self._pliki_nazwa,
             ("POST", "/api/pliki/usun"): self._pliki_usun,
