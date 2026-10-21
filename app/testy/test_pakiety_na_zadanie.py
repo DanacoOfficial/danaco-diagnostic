@@ -17,7 +17,17 @@ class PakietyNaZadanie(unittest.TestCase):
         cls.arkusze = {n: skladanie_interfejsu.arkusz_pakietu(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
 
     def test_sa_dokladnie_piec_pakietow_w_jednym_rejestrze(self) -> None:
-        self.assertEqual(sorted(self.pakiety), ["config", "hooki", "narzedzia", "obszary", "printer"])
+        self.assertEqual(sorted(self.pakiety), ["config", "git", "hooki", "narzedzia", "obszary", "printer"])
+
+    def test_strona_git_jest_w_pakiecie_a_trasy_w_stronie(self) -> None:
+        for fragment in ("function gitListView(", "function gitRepoView(", "function gitGraph(", "function gitRead(", "function gitIntraline("):
+            with self.subTest(fragment=fragment):
+                self.assertNotIn(fragment, self.strona)
+                self.assertIn(fragment, self.pakiety["git"])
+        self.assertIn('lazyPackage: "git", loader: "gitListView"', self.strona)
+        self.assertIn('lazyPackage: "git", loader: "gitRepoView"', self.strona)
+        self.assertNotIn(".git-diff", self.strona)
+        self.assertIn(".git-diff", self.arkusze["git"])
 
     def test_karta_drukarki_jest_w_pakiecie_a_trasa_i_temat_w_stronie(self) -> None:
         for fragment in ("function printerView(", "function printerApiClient(", "function printerMarkerLevel(", "backupRestore: (id) =>"):
