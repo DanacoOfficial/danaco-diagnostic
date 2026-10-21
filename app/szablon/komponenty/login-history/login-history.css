@@ -3,7 +3,8 @@
   .login-history-tresc .blok { margin-top: 0; }
   .login-history-adres { display: grid; justify-items: start; gap: 2px; min-width: 0; }
   .login-history-ip { overflow-wrap: anywhere; }
-  .login-history-konto, .login-history-konta { overflow-wrap: anywhere; }
+  .login-history-konto, .login-history-konta { overflow-wrap: break-word; }
+  .login-history-konto { display: inline-block; max-width: 14rem; }
   .login-history-filtry { margin-bottom: var(--odstep-3); }
   .login-history-sortuj {
     padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; cursor: pointer;

@@ -2,7 +2,6 @@
 nowe adresy, adresy własne, lokalizacja, filtry, sortowanie, strony oraz odczyt przez rejestr odczytów zarządzania (także dla drugiego serwera)."""
 
 import json
-import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -14,21 +13,10 @@ from danaco_diagnostic.kontekst import BladPolecenia
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from . import mmdb_probny
+from .login_history_pomoc import TERAZ, TERAZ_UNIX, dziennik_probny, wpis_utmp
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
 
-DANE = Path(__file__).resolve().parent / "dane" / "login-history"
-TERAZ = datetime(2026, 10, 21, 12, 0, 0, tzinfo=timezone.utc)
-TERAZ_UNIX = TERAZ.timestamp()
 G, D = 3600, 86400
-PLIKI_PO_IDENTYFIKATORZE = {
-    "sshd": "dziennik-ssh.jsonl", "sshd-session": "dziennik-ssh.jsonl", "sshd-auth": "dziennik-ssh.jsonl", "sudo": "dziennik-sudo.jsonl",
-    "su": "dziennik-su.jsonl", "su-l": "dziennik-su.jsonl", "login": "dziennik-login.jsonl", "danaco-diagnostic": "dziennik-diagnostic.jsonl",
-}
-
-
-def wpis_utmp(typ: int, linia: str, uzytkownik: str, temu_s: float, host: str = "", adres: bytes = b"\0" * 16) -> bytes:
-    """Rekord pliku wtmp/btmp (384 bajty) jak zapisuje go jądro i login."""
-    return lh.RAMKA_UTMP.pack(typ, 100, linia.encode(), b"", uzytkownik.encode(), host.encode(), 0, 0, 0, int(TERAZ_UNIX - temu_s), 0, adres, b"")
 
 
 class PodstawaHistorii(PrzypadekZKatalogiem):
@@ -42,21 +30,12 @@ class PodstawaHistorii(PrzypadekZKatalogiem):
         (self.korzen / "var" / "log").mkdir(parents=True)
 
     def wykonawca(self, argv: list[str], czas_s: float) -> tuple[int, str]:
-        """Zastępuje `journalctl`: wybiera wycinek po identyfikatorach, stosuje okno czasu, wzorzec `-g`, kolejność `-r` i limit `-n`."""
+        """Zastępnik `journalctl` na wycinkach dziennika (zapisuje wywołania; wybrane identyfikatory mogą kończyć się awarią)."""
         self.wywolania.append(argv)
-        identyfikatory = [argv[i + 1] for i, a in enumerate(argv) if a == "-t"]
-        for identyfikator in identyfikatory:
+        for identyfikator in (argv[i + 1] for i, a in enumerate(argv) if a == "-t"):
             if identyfikator in self.awarie:
                 raise self.awarie[identyfikator]
-        plik = PLIKI_PO_IDENTYFIKATORZE[identyfikatory[0]]
-        od = datetime.strptime(argv[argv.index("--since") + 1], "%Y-%m-%d %H:%M:%S UTC").replace(tzinfo=timezone.utc).timestamp()
-        do = datetime.strptime(argv[argv.index("--until") + 1], "%Y-%m-%d %H:%M:%S UTC").replace(tzinfo=timezone.utc).timestamp()
-        wzor = re.compile(argv[argv.index("-g") + 1])
-        wiersze = [json.loads(w) for w in (DANE / plik).read_text(encoding="utf-8").splitlines()]
-        wybrane = [w for w in wiersze if w["SYSLOG_IDENTIFIER"] in identyfikatory and od <= int(w["__REALTIME_TIMESTAMP"]) / 1e6 <= do and wzor.search(w["MESSAGE"])]
-        wybrane.sort(key=lambda w: int(w["__REALTIME_TIMESTAMP"]), reverse=True)
-        wybrane = wybrane[:int(argv[argv.index("-n") + 1])]
-        return (0, "\n".join(json.dumps(w, ensure_ascii=False) for w in wybrane) + "\n") if wybrane else (1, "")
+        return dziennik_probny(argv, czas_s)
 
     def zapisz_utmp(self, nazwa: str, *rekordy: bytes) -> None:
         (self.korzen / "var" / "log" / nazwa).write_bytes(b"".join(rekordy))

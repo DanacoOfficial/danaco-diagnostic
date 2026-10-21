@@ -14,6 +14,7 @@ const maszynyStub = require("./stub-maszyny.cjs");
 const configStub = require("./stub-config.cjs");
 const narzedziaStub = require("./stub-narzedzia.cjs");
 const printerMock = require("./printer_mock.cjs");
+const logowaniaStub = require("./stub-logowania.cjs");
 
 const nasluch = process.argv[2];
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
@@ -1078,6 +1079,7 @@ http.createServer((zadanie, wynik) => {
     if (maszynyStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, stan: () => stan })) return;
     if (narzedziaStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (printerMock.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
+    if (logowaniaStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (configStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (adresBezZapytania === "/api/strony/szczegoly") {
       licznik.szczegoly += 1;
@@ -1136,7 +1138,7 @@ http.createServer((zadanie, wynik) => {
     // Pakiety widoków na żądanie (Danaco Config, Hooki, Wydania i Koszty): kod składa ten sam program, co w usłudze.
     if (zadanie.method === "GET" && zadanie.url.split("?")[0] === "/api/pakiet") {
       const nazwa = decodeURIComponent((zadanie.url.split("?")[1] || "").replace(/^nazwa=/, ""));
-      if (!/^[a-z]+$/.test(nazwa)) return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "zle-zadanie", komunikat: "Nie znam takiego pakietu widoków." });
+      if (!/^[a-z]+(?:-[a-z]+)*$/.test(nazwa)) return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "zle-zadanie", komunikat: "Nie znam takiego pakietu widoków." });
       if (!PAKIETY_PROBNE[nazwa]) {
         const aplikacja = path.join(__dirname, "..", "..");
         PAKIETY_PROBNE[nazwa] = JSON.parse(require("child_process").execFileSync("python3", ["-B", "-c", "import json, sys; from danaco_diagnostic.skladanie_interfejsu import arkusz_pakietu, zloz_pakiet; sys.stdout.write(json.dumps({'kod': zloz_pakiet('szablon/index.html', sys.argv[1]), 'arkusz': arkusz_pakietu('szablon/index.html', sys.argv[1])}))", nazwa], { cwd: aplikacja, env: Object.assign({}, process.env, { PYTHONPATH: aplikacja }), encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }));
