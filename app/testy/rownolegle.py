@@ -26,6 +26,8 @@ KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
 KATALOG_TESTOW = Path(__file__).resolve().parent
 PYTHON = sys.executable or "/usr/bin/python3"
 LIMIT_GRUPY_S = 900
+# Pliki testów przeglądarkowych: dawna końcówka „_przegladarka” i angielska „_browser” (nowe pliki mają nazwy po angielsku).
+SUFIKSY_PRZEGLADARKOWE = ("_przegladarka", "_browser")
 MIN_PROCESOW_PRZEGLADARKI = 4
 WATKI_NA_GRUPE_PRZEGLADARKI = 2
 # Liczba procesów na plik testów przeglądarkowych, dobrana do sumy czasu jego scenariuszy (pliki spoza listy: jeden proces).
@@ -85,7 +87,7 @@ def grupy_jednostkowe() -> list[Grupa]:
         else:
             modul = type(test).__module__
             cel = f"{modul}.{type(test).__qualname__}"
-        if modul.endswith("_przegladarka"):
+        if modul.endswith(SUFIKSY_PRZEGLADARKOWE):
             continue
         if cel not in grupy:
             plik = KATALOG_APLIKACJI / (modul.replace(".", "/") + ".py")
@@ -96,7 +98,7 @@ def grupy_jednostkowe() -> list[Grupa]:
 
 def grupy_przegladarkowe(kolejki: Path) -> list[Grupa]:
     grupy = []
-    for plik in sorted(KATALOG_TESTOW.glob("test_*_przegladarka.py")):
+    for plik in sorted(p for sufiks in SUFIKSY_PRZEGLADARKOWE for p in KATALOG_TESTOW.glob(f"test_*{sufiks}.py")):
         modul = plik.stem
         procesy = PROCESY_PRZEGLADARKI.get(modul, 1)
         kolejka = kolejki / modul

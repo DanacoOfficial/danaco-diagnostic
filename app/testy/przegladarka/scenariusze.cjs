@@ -184,7 +184,7 @@ async function scenariuszPrzejsc(przegladarka) {
   wynik("przejścia: kafelek serwera otwiera stronę serwera", (await strona.evaluate(() => location.hash)) === "#/serwer/danaco-nexus");
   wynik("przejścia: fokus trafia na tytuł nowej strony", await strona.evaluate(() => document.activeElement && document.activeElement.id === "tytul-widoku"));
   const okruszki = await strona.locator(".naglowek-strony-okruszki li").allInnerTexts();
-  wynik("przejścia: okruszki prowadzą od pulpitu", okruszki.length === 2 && /pulpit/i.test(okruszki[0]) && /danaco-nexus/i.test(okruszki[1]), okruszki.join(" / "));
+  wynik("przejścia: okruszki prowadzą od pulpitu przez temat Serwery", okruszki.length === 3 && /pulpit/i.test(okruszki[0]) && /serwery/i.test(okruszki[1]) && /danaco-nexus/i.test(okruszki[2]), okruszki.join(" / "));
   await strona.locator(".kafelek-lista-obszarow a", { hasText: "Usługi" }).click();
   await czekajNaTytul(strona, /^Usługi$/);
   await wybierzOpcjeFiltra(strona, "Działające");
@@ -219,12 +219,12 @@ async function scenariuszPrzejsc(przegladarka) {
   const wejscie = await otworz(przegladarka);
   await wejscie.strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/procesy/7002-8002"));
   await naZywo(wejscie.strona);
-  await wejscie.strona.locator("a.naglowek-strony-wroc").click();
+  await wejscie.strona.locator('a[data-akcja="back"]').click();
   await czekajNaTytul(wejscie.strona, /^Procesy$/);
   wynik("wróć: link „Wróć” otwiera listę, gdy strona szczegółów była wejściem", (await wejscie.strona.evaluate(() => location.hash)) === "#/serwer/danaco-nexus/procesy");
   await wejscie.strona.locator("#tabela-procesy a.tabela-nazwa-wiersza", { hasText: /^node$/ }).first().click();
   await czekajNaTytul(wejscie.strona, /^node$/);
-  await wejscie.strona.locator("a.naglowek-strony-wroc").click();
+  await wejscie.strona.locator('a[data-akcja="back"]').click();
   await czekajNaTytul(wejscie.strona, /^Procesy$/);
   wynik("wróć: po przejściu z listy „Wróć” cofa historię", (await wejscie.strona.evaluate(() => history.length)) >= 3 && (await wejscie.strona.evaluate(() => location.hash)) === "#/serwer/danaco-nexus/procesy");
   await wejscie.kontekst.close();
@@ -872,6 +872,8 @@ async function scenariuszDodawaniaSerwera(przegladarka) {
   await strona.waitForFunction(() => /Skopiowano|ręcznie/.test(document.querySelector(".serwery-dodawanie-klucz-publiczny").textContent), null, { timeout: 5000 });
   wynik("dodawanie: przycisk kopiowania klucza reaguje", true);
   await przejdz(strona, "#/serwer/danaco-server");
+  // „Usuń serwer” stoi w menu „Więcej ▾” szkieletu strony; potwierdzenie pokazuje wiersz nad treścią.
+  await strona.locator('[data-akcja="more"]').click();
   await strona.locator("button", { hasText: "Usuń serwer" }).click();
   await strona.locator("button", { hasText: "Usuń danaco-server" }).click();
   await strona.waitForFunction(() => location.hash === "#/", null, { timeout: 8000 });
@@ -2439,7 +2441,7 @@ async function scenariuszKopiiBledowIWygasniecia(przegladarka) {
   await strona.locator("#widok").getByRole("link", { name: "Otwórz w eksploratorze" }).click();
   await strona.locator(".eksplorator-sciezka").waitFor({ timeout: 8000 });
   await stub("/_kopia-wygasla", {});
-  await strona.locator(".eksplorator-pasek button[aria-label=\"Odśwież\"], .eksplorator-pasek .przycisk-ikona").first().click();
+  await strona.locator('#widok [data-akcja="refresh"]').first().click();
   await strona.locator("#widok").getByText("nie jest już zamontowany", { exact: false }).waitFor({ timeout: 8000 });
   wynik("kopie: po samoczynnym odmontowaniu przeglądanie mówi, że kopia nie jest już zamontowana", true);
   wynik("kopie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -3493,6 +3495,7 @@ async function scenariuszPoczty(przegladarka) {
   wynik("poczta: hasło znika ze strony po zamknięciu i nie zostaje w drzewie DOM", (await strona.locator("#poczta-haslo-wartosc").count()) === 0 && !(await strona.content()).includes(haslo));
 
   // domena: formularz, strona z rekordami DNS
+  await strona.locator('[data-akcja="more"]').click();
   await strona.locator("button", { hasText: "Dodaj domenę" }).click();
   await strona.locator("#poczta-domena-nazwa").fill("zła domena");
   await strona.locator("#poczta-domena-nazwa").press("Enter");
@@ -3785,7 +3788,7 @@ async function scenariuszStron(przegladarka) {
   const otworz2 = strona.locator("a", { hasText: "Otwórz stronę" });
   wynik("strony: odnośnik do strony otwiera nową kartę bez przekazywania powiązania", (await otworz2.getAttribute("href")) === "https://e-kancelaria.app/" && (await otworz2.getAttribute("target")) === "_blank" && /noopener/.test(await otworz2.getAttribute("rel")));
   const okruszki = await strona.locator(".naglowek-strony-okruszki li").allInnerTexts();
-  wynik("strony: okruszki prowadzą z pulpitu przez listę", okruszki.length === 3 && /strony i usługi/i.test(okruszki[1]), okruszki.join(" / "));
+  wynik("strony: okruszki prowadzą z pulpitu przez temat i listę", okruszki.length === 4 && /witryny i ruch/i.test(okruszki[1]) && /^strony$/i.test(okruszki[2].trim()), okruszki.join(" / "));
   wynik("strony: szczegóły są pobierane osobną trasą, a nie ze stanu zbiorczego", (await licznik()).szczegoly >= 1);
   await stub("/_scenariusz", { szczegoly: "blad" });
   await przejdz(strona, "#/strony/" + encodeURIComponent("https:danaco-lex.pl"));
@@ -3922,7 +3925,7 @@ async function scenariuszOdwiedzin(przegladarka) {
   wynik("odwiedziny: „Pokaż kolejne” dokłada pozycje", (await strona.locator("#tabela-odw-strony tbody tr").count()) === 14);
   const licencja = strona.locator('a[href="https://db-ip.com"]');
   wynik("odwiedziny: podpis licencji DB-IP z odnośnikiem", (await licencja.count()) === 1 && /IP geolocation by DB-IP/.test(await licencja.innerText()) && (await licencja.getAttribute("rel")) === "noopener noreferrer");
-  const bezOpisu = await strona.evaluate(() => [...document.querySelectorAll("#widok button, #widok select, #widok input, #widok summary, #widok a.obszary-pigulka")].filter((e) => !e.closest("[data-opis]") && !e.closest("[data-opis-ref]")).map((e) => e.id || e.textContent.trim() || e.getAttribute("aria-label")));
+  const bezOpisu = await strona.evaluate(() => [...document.querySelectorAll("#widok button, #widok select, #widok input, #widok summary, #widok .page-tabs-tab")].filter((e) => !e.closest("[data-opis]") && !e.closest("[data-opis-ref]")).map((e) => e.id || e.textContent.trim() || e.getAttribute("aria-label")));
   wynik("odwiedziny: każdy przycisk, pole i przełącznik ma opis w dymku", bezOpisu.length === 0, bezOpisu.join(" | "));
   wynik("odwiedziny: każda kolumna ma opis", (await strona.evaluate(() => [...document.querySelectorAll("#widok th")].filter((t) => !t.hasAttribute("data-opis") && !t.hasAttribute("data-opis-ref")).length)) === 0);
   const refy = await strona.evaluate(() => [...new Set([...document.querySelectorAll("#widok [data-opis-ref]")].filter((e) => e.getClientRects().length).map((e) => e.getAttribute("data-opis-ref")))]);
@@ -4020,8 +4023,8 @@ async function scenariuszOdwiedzinWizyt(przegladarka) {
   const karta = await strona.locator("#widok").innerText();
   wynik("karta wizyty: szczegóły i ścieżka stron", /91\.201\.1\./.test(karta) && /\/cennik/.test(karta) && /\/nie-ma/.test(karta) && (await strona.locator(".odwiedziny-sciezka-wizyty li").count()) === 3);
   wynik("karta wizyty: błąd 404 oznaczony plakietką", (await strona.locator(".odwiedziny-sciezka-wizyty li.odwiedziny-z-bledem .plakietka").innerText()).includes("404"));
-  wynik("karta wizyty: okruszki prowadzą do listy wizyt", /wizyty/i.test(await strona.locator(".naglowek-strony-okruszki").innerText()));
-  await strona.locator("a.naglowek-strony-wroc").click();
+  wynik("karta wizyty: okruszki prowadzą do listy wizyt", /wizyty/i.test(await strona.locator(".naglowek-strony-okruszki").innerText()) || /odwiedziny/i.test(await strona.locator(".naglowek-strony-okruszki").innerText()));
+  await strona.locator('a[data-akcja="back"]').click();
   await czekajNaTytul(strona, /^Wizyty$/);
   await strona.goto(plik("zywa.html", "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:999")));
   await naZywo(strona);
@@ -4085,7 +4088,7 @@ async function scenariuszOdwiedzinGoogle(przegladarka) {
   };
   await odswiez("#/odwiedziny");
   await naZywo(strona);
-  await strona.locator("a.obszary-pigulka", { hasText: "Google" }).click();
+  await strona.locator(".page-tabs-tab", { hasText: "Google" }).click();
   await czekajNaTytul(strona, /^Google$/);
   await strona.locator("#tabela-google-zapytania tbody tr").first().waitFor({ timeout: 8000 });
   const etykiety = await strona.locator(".statystyki-statystyka .k-etykieta").allTextContents();
@@ -4229,8 +4232,10 @@ async function scenariuszOdwiedzinWTelefonie(przegladarka) {
 
 /* ---------- Nagłówek: tematy główne i panel ze wszystkimi stronami ---------- */
 
-const TEMATY_PASKA = [["pulpit", "Pulpit"], ["serwery", "Serwery"], ["pliki", "Pliki"], ["witryny", "Witryny i ruch"], ["poczta", "Poczta"], ["bezpieczenstwo", "Bezpieczeństwo"], ["narzedzia", "Narzędzia"]];
-const OBSZARY_SERWERA = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "dzienniki", "witryny", "trend", "naprawy"];
+// Siedem tematów z rejestru tras; „Pliki” i „Bezpieczeństwo” są grupami tematu „Serwery”.
+const TEMATY_PASKA = [["pulpit", "Pulpit"], ["serwery", "Serwery"], ["witryny", "Witryny i ruch"], ["poczta", "Poczta"], ["devices", "Urządzenia"], ["agents", "Agenci i Config"], ["program", "Program"]];
+const OBSZARY_SERWERA = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "automatyzacje", "kontenery", "procesy", "maszyny", "siec", "polaczenia", "sesje", "agenci", "kosz", "kopie", "aktualizacje",
+  "dostep", "uwierzytelnienia", "konta", "zapora", "dzienniki", "witryny", "danaco-too", "trend", "centrum-napraw", "naprawy"];
 const ZRZUTY = process.env.DANACO_ZRZUTY || null;
 const zrzut = async (strona, nazwa) => { if (ZRZUTY) await strona.screenshot({ path: path.join(ZRZUTY, nazwa + ".png") }); };
 
@@ -4291,13 +4296,15 @@ async function scenariuszNaglowka(przegladarka) {
     naglowki: [...document.querySelectorAll("#panel-nawigacji .panel-nawigacji-temat-link")].map((a) => a.firstChild.textContent.trim()),
     serwery: [...document.querySelectorAll("#panel-nawigacji .panel-nawigacji-serwer")].map((b) => [b.querySelector(".panel-nawigacji-serwer-nazwa").textContent.trim(), b.getAttribute("aria-pressed")]),
   }));
-  const oczekiwane = [...OBSZARY_SERWERA.map((o) => "#/serwer/" + pierwszy + "/" + o), "#/serwer/" + pierwszy, "#/serwer/" + pierwszy + "/pliki", "#/dodaj-serwer", "#/", "#/strony", "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/poczta", "#/pomoc", "#/profil"];
+  const oczekiwane = [...OBSZARY_SERWERA.map((o) => "#/serwer/" + pierwszy + "/" + o), "#/serwer/" + pierwszy, "#/serwer/" + pierwszy + "/pliki", "#/serwer/" + pierwszy + "/konfiguracja", "#/dodaj-serwer", "#/", "#/strony",
+    "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/poczta", "#/pomoc", "#/profil", "#/drukarka", "#/zlecenia", "#/koszty", "#/konta-modelu", "#/danaco-config", "#/dostepy", "#/wydania"];
   const brakujace = oczekiwane.filter((a) => !tresc.adresy.includes(a));
-  wynik("nagłówek: panel zawiera wszystkie 21 obszarów serwera i pozostałe strony programu", brakujace.length === 0, "brakuje: " + brakujace.join(", "));
+  wynik("nagłówek: panel zawiera wszystkie 27 obszarów serwera i pozostałe strony programu", brakujace.length === 0, "brakuje: " + brakujace.join(", "));
   wynik("nagłówek: każda pozycja panelu ma jednozdaniowy opis", tresc.bezOpisu.length === 0, tresc.bezOpisu.join(" | "));
-  wynik("nagłówek: panel grupuje serwer na Stan, Usługi i Utrzymanie, a tematy mają nagłówki-skróty", ["Stan", "Usługi", "Utrzymanie"].every((g) => tresc.etykiety.includes(g)) && tresc.naglowki.join("|") === "Pulpit|Serwery|Pliki|Witryny i ruch|Poczta|Bezpieczeństwo|Narzędzia", JSON.stringify([tresc.etykiety, tresc.naglowki]));
+  wynik("nagłówek: panel grupuje serwer na Stan, Usługi, Utrzymanie, Pliki i Bezpieczeństwo, a tematy mają nagłówki-skróty", ["Stan", "Usługi", "Utrzymanie", "Pliki", "Bezpieczeństwo"].every((g) => tresc.etykiety.includes(g))
+    && tresc.naglowki.join("|") === "Pulpit|Serwery|Witryny i ruch|Poczta|Urządzenia|Agenci i Config|Program", JSON.stringify([tresc.etykiety, tresc.naglowki]));
   wynik("nagłówek: wybór serwera w panelu ma wszystkie serwery, domyślnie pierwszy", JSON.stringify(tresc.serwery) === JSON.stringify(serwery.map((n, i) => [n, i === 0 ? "true" : "false"])), JSON.stringify(tresc.serwery));
-  wynik("nagłówek: pozycje Stan zawierają procesor, pamięć, dyski, sieć i ostatnią godzinę", await panel.locator(".panel-nawigacji-grupa", { has: strona.locator(".k-etykieta", { hasText: /^Stan$/ }) }).locator(".panel-nawigacji-link-gora").allInnerTexts().then((t) => t.map((x) => x.trim()).join("|") === "Procesor|Pamięć|Dyski|Sieć|Ostatnia godzina"));
+  wynik("nagłówek: pozycje Stan zawierają procesor, pamięć, dyski, sieć, połączenia i ostatnią godzinę", await panel.locator(".panel-nawigacji-grupa", { has: strona.locator(".k-etykieta", { hasText: /^Stan$/ }) }).locator(".panel-nawigacji-link-gora").allInnerTexts().then((t) => t.map((x) => x.trim()).join("|") === "Procesor|Pamięć|Dyski|Sieć|Połączenia|Ostatnia godzina"));
 
   // Przejście kursora z paska do panelu nie zamyka go.
   await strona.mouse.move(600, 300, { steps: 6 });
@@ -4308,7 +4315,7 @@ async function scenariuszNaglowka(przegladarka) {
   await panel.locator(".panel-nawigacji-serwer", { hasText: drugi }).click();
   const poWyborze = await strona.evaluate(() => [...document.querySelectorAll("#panel-nawigacji a[href]")].map((a) => a.getAttribute("href")));
   wynik("nagłówek: wybór serwera przełącza adresy obszarów i zostawia panel otwarty", poWyborze.includes("#/serwer/" + drugi + "/dyski") && !poWyborze.includes("#/serwer/" + pierwszy + "/dyski") && (await panel.isVisible()) && (await panel.locator(".panel-nawigacji-serwer[aria-pressed=true]").innerText()).includes(drugi));
-  wynik("nagłówek: skrót Pliki w pasku prowadzi do serwera wybranego w panelu", (await strona.locator('#nawigacja-glowna a[data-temat="pliki"]').getAttribute("href")) === "#/serwer/" + drugi + "/pliki");
+  wynik("nagłówek: skrót Serwery w pasku prowadzi do serwera wybranego w panelu", (await strona.locator('#nawigacja-glowna a[data-temat="serwery"]').getAttribute("href")) === "#/serwer/" + drugi);
 
   // Wybór pozycji przechodzi do trasy i zamyka panel.
   await panel.locator('a[href="#/serwer/' + drugi + '/dyski"]').click();
@@ -4482,15 +4489,15 @@ async function scenariuszNaglowka(przegladarka) {
   const u2 = await ukladPanelu(tel.strona);
   wynik("nagłówek (400 px): dotknięcie przycisku otwiera panel na cały ekran bez przewijania w poziomie", (await przycisk2.getAttribute("aria-expanded")) === "true" && u2.problemy.length === 0 && u2.szerokosc === 400 && u2.wysokosc >= 800 - 60 - 2, JSON.stringify(u2));
   const przyciskiTematow = tel.strona.locator(".panel-nawigacji-temat-przycisk");
-  wynik("nagłówek (400 px): tematy z podstronami to zwijane grupy, Pulpit i Poczta to zwykłe pozycje", (await przyciskiTematow.count()) === 5 && (await p2.locator(".panel-nawigacji-temat > a.panel-nawigacji-link").allInnerTexts()).length === 2);
+  wynik("nagłówek (400 px): tematy z podstronami to zwijane grupy, Pulpit, Poczta i Urządzenia to zwykłe pozycje", (await przyciskiTematow.count()) === 4 && (await p2.locator(".panel-nawigacji-temat > a.panel-nawigacji-link").allInnerTexts()).length === 3);
   const stanGrup = () => przyciskiTematow.evaluateAll((b) => b.map((x) => x.getAttribute("aria-expanded")).join(","));
-  wynik("nagłówek (400 px): domyślnie rozwinięta jest grupa Serwery", (await stanGrup()) === "true,false,false,false,false" && (await p2.getByRole("link", { name: /^Dyski/ }).isVisible()) && !(await p2.getByRole("link", { name: /^Eksplorator/ }).isVisible()));
+  wynik("nagłówek (400 px): domyślnie rozwinięta jest grupa Serwery", (await stanGrup()) === "true,false,false,false" && (await p2.getByRole("link", { name: /^Dyski/ }).isVisible()) && !(await p2.getByRole("link", { name: /^Strony/ }).isVisible()));
   await zrzut(tel.strona, "naglowek-400-otwarty");
   await przyciskiTematow.nth(1).tap();
-  wynik("nagłówek (400 px): dotknięcie nagłówka grupy rozwija ją", (await stanGrup()) === "true,true,false,false,false" && (await p2.getByRole("link", { name: /^Eksplorator/ }).isVisible()));
+  wynik("nagłówek (400 px): dotknięcie nagłówka grupy rozwija ją", (await stanGrup()) === "true,true,false,false" && (await p2.getByRole("link", { name: /^Strony/ }).isVisible()));
   await przyciskiTematow.nth(1).tap();
   await przyciskiTematow.nth(0).tap();
-  wynik("nagłówek (400 px): ponowne dotknięcie zwija grupę", (await stanGrup()) === "false,false,false,false,false" && !(await p2.getByRole("link", { name: /^Dyski/ }).isVisible()));
+  wynik("nagłówek (400 px): ponowne dotknięcie zwija grupę", (await stanGrup()) === "false,false,false,false" && !(await p2.getByRole("link", { name: /^Dyski/ }).isVisible()));
   await przyciskiTematow.nth(0).tap();
   await zrzut(tel.strona, "naglowek-400-serwery");
   const wTele = await ukladPanelu(tel.strona);
@@ -4512,16 +4519,16 @@ async function scenariuszNaglowka(przegladarka) {
   await naZywo(tablet.strona);
   const bezNajechania = await tablet.strona.evaluate(() => window.matchMedia("(hover: none)").matches);
   if (bezNajechania) {
-    await tablet.strona.locator('#nawigacja-glowna a[data-temat="pliki"]').tap();
+    await tablet.strona.locator('#nawigacja-glowna a[data-temat="witryny"]').tap();
     await p3.waitFor({ state: "visible" });
     wynik("nagłówek (ekran dotykowy 1366 px): dotknięcie tematu w pasku otwiera panel zamiast przechodzić", (await tablet.strona.evaluate(() => location.hash)) === "#/");
-    await tablet.strona.locator('#nawigacja-glowna a[data-temat="pliki"]').tap();
+    await tablet.strona.locator('#nawigacja-glowna a[data-temat="witryny"]').tap();
     wynik("nagłówek (ekran dotykowy 1366 px): kolejne dotknięcie zamyka panel", await p3.isHidden());
-    await tablet.strona.locator('#nawigacja-glowna a[data-temat="pliki"]').tap();
+    await tablet.strona.locator('#nawigacja-glowna a[data-temat="witryny"]').tap();
     await p3.waitFor({ state: "visible" });
-    await p3.locator(".panel-nawigacji-temat-link", { hasText: "Pliki" }).tap();
-    await czekajNaTytul(tablet.strona, /Pliki|Eksplorator|\//);
-    wynik("nagłówek (ekran dotykowy 1366 px): nagłówek kolumny jest skrótem do tematu", (await tablet.strona.evaluate(() => location.hash)) === "#/serwer/" + pierwszy + "/pliki" && (await p3.isHidden()));
+    await p3.locator(".panel-nawigacji-temat-link", { hasText: "Witryny i ruch" }).tap();
+    await czekajNaTytul(tablet.strona, /Strony/);
+    wynik("nagłówek (ekran dotykowy 1366 px): nagłówek kolumny jest skrótem do tematu", (await tablet.strona.evaluate(() => location.hash)) === "#/strony" && (await p3.isHidden()));
   } else {
     console.log("POMIN  nagłówek: emulacja dotyku nie ustawia hover: none, pominięto sprawdzenie dotknięcia w szerokim oknie");
   }

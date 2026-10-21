@@ -51,7 +51,7 @@ function linkPanelu(p) {
     zamknijPanel(false);
     p.akcja();
   });
-  return h("a", { klasa: "panel-nawigacji-link", href: p.adres, "aria-current": p.biezaca ? "page" : null, "aria-describedby": idOpisu, "aria-haspopup": p.akcja ? "dialog" : null, onclick: akcja || null },
+  return h("a", { klasa: "panel-nawigacji-link", href: p.adres, "aria-current": p.biezaca ? "page" : null, "aria-describedby": idOpisu, "aria-haspopup": p.akcja ? "dialog" : null, onclick: akcja || null, opis: p.opis || null },
     h("span", { klasa: "panel-nawigacji-link-gora" }, p.tekst, wezelZnacznika(p.znacznik)),
     h("span", { klasa: "panel-nawigacji-link-opis", id: idOpisu, "aria-hidden": "true" }, p.opis));
 }

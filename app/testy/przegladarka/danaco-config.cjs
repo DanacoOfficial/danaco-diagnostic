@@ -42,9 +42,9 @@ async function scenariuszUruchomien(przegladarka) {
   await strona.locator("#tabela-config-uruchomienia").waitFor({ timeout: 15000 });
   const widok = await tekst(strona.locator("#widok"));
   wynik("uruchomienia: tytuł strony i nagłówek", (await strona.title()).includes("Danaco Config") && (await strona.locator("h1").innerText()) === "Danaco Config");
-  const karty = await strona.locator(".zakladka-config-karta").allInnerTexts();
-  wynik("uruchomienia: osiem zakładek, bieżąca to Uruchomienia", karty.length === 8 && /^Uruchomienia/.test(karty[0]) && (await strona.locator('.zakladka-config-karta[aria-current="page"]').innerText()) === "Uruchomienia", JSON.stringify(karty));
-  wynik("uruchomienia: licznik alarmów na zakładce", (await tekst(strona.locator(".zakladka-config-karta", { hasText: "Alarmy" }))).includes(String(DANE.raport.naruszenia.length)));
+  const karty = await strona.locator(".page-tabs-tab").allInnerTexts();
+  wynik("uruchomienia: osiem zakładek, bieżąca to Uruchomienia", karty.length === 8 && /^Uruchomienia/.test(karty[0]) && (await strona.locator('.page-tabs-tab[aria-current="page"]').innerText()) === "Uruchomienia", JSON.stringify(karty));
+  wynik("uruchomienia: licznik alarmów na zakładce", (await tekst(strona.locator(".page-tabs-tab", { hasText: "Alarmy" }))).includes(String(DANE.raport.naruszenia.length)));
   const p = DANE.raport.podsumowanie;
   const statystyki = await tekst(strona.locator(".statystyki"));
   wynik("uruchomienia: liczby w skrócie", statystyki.includes(p.miejsc + " Miejsca") || (statystyki.includes(String(p.miejsc)) && /Miejsca/i.test(statystyki) && /Działa inaczej/i.test(statystyki)), statystyki);
@@ -100,7 +100,7 @@ async function scenariuszAlarmowIRaportu(przegladarka) {
   wynik("wyjątki: pusty stan z objaśnieniem", /Brak zatwierdzonych wyjątków/.test(await tekst(strona.locator("#tabela-config-wyjatki"))));
   await dostepnosc(strona, "alarmy 1366 px");
   await zrzut(strona, "danaco-config-alarmy");
-  await strona.locator(".zakladka-config-karta", { hasText: "Raport" }).click();
+  await strona.locator(".page-tabs-tab", { hasText: "Raport" }).click();
   await strona.locator("#tabela-config-raport").waitFor({ timeout: 10000 });
   wynik("raport: wszystkie miejsca obu serwerów", (await wiersze(strona, "tabela-config-raport").count()) === DANE.raport.podsumowanie.miejsc);
   const raport = await tekst(strona.locator("#tabela-config-raport"));

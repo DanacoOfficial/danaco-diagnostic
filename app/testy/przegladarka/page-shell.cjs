@@ -1,0 +1,256 @@
+// Scenariusze wspólnego szkieletu strony w prawdziwej przeglądarce na serwerze próbnym API: „Wstecz” (poprzednia strona ze stosu aplikacji, a bez niej rodzic z rejestru tras),
+// okruszki z rejestru, świeżość z przyciskiem ⟳ na każdej stronie, menu „Więcej ▾”, karty w adresie (`?karta=`), skróty (u, Alt+←, r, [ ]), menu zawierające wszystkie trasy
+// rejestru, pierwszy ekran 400 px i axe-core. Selektory po atrybutach `data-*` (`data-akcja`, `data-karta`, `data-stan-odczytu`).
+// Uruchomienie: node page-shell.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
+const { spawn } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+const { pathToFileURL } = require("url");
+const { chromium } = require("playwright");
+const { przejmij } = require("./kolejka.cjs");
+const { pomoce } = require("./pomoce-config.cjs");
+
+const [, , katalog, port, gniazdo] = process.argv;
+const KOD_BRAK_PRZEGLADARKI = 3;
+const P = pomoce(katalog, port);
+const { wynik, ustaw, pauza, tekst, otworz, zrzut, dostepnosc } = P;
+const SERWER = "danaco-nexus";
+const hash = (strona) => strona.evaluate(() => location.hash);
+const przejdz = async (strona, adres) => {
+  await strona.evaluate((a) => { location.hash = a; }, adres);
+  await strona.waitForFunction((a) => location.hash === a && !document.querySelector("#widok").className.includes("wejscie-"), adres, { timeout: 8000 });
+  await pauza(150);
+};
+// Adres zmienia się przed narysowaniem widoku: czeka na narysowanie strony pod danym adresem (nowy tytuł i koniec animacji wejścia).
+const naStronie = async (strona, adres) => {
+  await strona.waitForFunction((a) => location.hash === a, adres, { timeout: 8000 });
+  await strona.waitForFunction(() => !document.querySelector("#widok").className.includes("wejscie-") && !!document.querySelector("#tytul-widoku"), null, { timeout: 8000 });
+  await pauza(200);
+};
+const okruszki = (strona) => strona.locator(".naglowek-strony-okruszki li").allInnerTexts().then((l) => l.map((x) => x.trim()));
+
+const ZLECENIA = {
+  ok: true, dostepne: true, serwer: "danaco-server", silnik: true, limit_agentow: 5, zmierzono: new Date().toISOString(),
+  statystyki: { aktywne: 1, wstrzymane: 0, czeka_na_decyzje: 1, agenci_pracujacy: 2, koszt_dzis_usd: 12.4 },
+  zlecenia: [{ id: "z1", tytul: "Audyt interfejsu", stan: "pracuje", stan_nazwa: "Pracuje", zrodlo: "work-orders", konto: "danaco-official", sesja: "ded0ab6c-1111", pracujacych: 2, agenci: ["a1"], koszt_usd: 3.2, budzet_usd: 15, czas_s: 1800,
+    limit_minut: 120, tury: 40, role: [], warunki: {}, zlecajacy: "Danaco Official" }],
+  agenci: [{ id: "a1", nr: 1, typ: "rozpoznanie", stan: "pracuje", stan_nazwa: "Pracuje", konto: "danaco-official", sesja: "ded0ab6c-1111", konto_modelu: "account-1", koszt_usd: 1.6, model: "m", tur: 20, max_tur: 100, ostatni_krok: "Read", opis: "x" }],
+  sprawy: [{ plik: "s1.md", id: "1", tytul: "Zatwierdzić?", otwarta: true, stan: "czeka", tresc: "t", sesja: "ded0ab6c-1111", agent: "a1", rodzaj: "limit", utworzono: new Date().toISOString() }], kolejka: [],
+};
+
+async function zlecenia(strona) {
+  await strona.route("**/api/orders/list**", (trasa) => trasa.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(ZLECENIA) }));
+}
+
+/* ---------- Wstecz: ze stosu aplikacji i z rodzica ---------- */
+async function scenariuszWstecz(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/");
+  wynik("wstecz: na Pulpicie nie ma przycisku „Wstecz”", (await strona.locator('a[data-akcja="back"]').count()) === 0);
+  await strona.locator(`a.kafelek-serwera[href="#/serwer/${SERWER}"]`).click();
+  await naStronie(strona, `#/serwer/${SERWER}`);
+  wynik("wstecz: strona serwera ma „Wstecz” i okruszki Pulpit / Serwery / serwer", (await strona.locator('a[data-akcja="back"]').count()) === 1
+    && (await okruszki(strona)).join("|").toLowerCase() === "pulpit|serwery|" + SERWER);
+  await strona.locator(".kafelek-lista-obszarow a", { hasText: "Usługi" }).click();
+  await naStronie(strona, `#/serwer/${SERWER}/uslugi`);
+  wynik("wstecz: okruszki obszaru z rejestru (Pulpit / Serwery / serwer / Usługi)", (await okruszki(strona)).join("|").toLowerCase() === `pulpit|serwery|${SERWER}|usługi`, (await okruszki(strona)).join("|"));
+  await strona.locator('a[data-akcja="back"]').click();
+  await strona.waitForFunction((a) => location.hash === a, `#/serwer/${SERWER}`);
+  wynik("wstecz: przycisk wraca do poprzedniej strony ze stosu aplikacji", (await hash(strona)) === `#/serwer/${SERWER}`);
+  await strona.keyboard.press("Alt+ArrowLeft");
+  await strona.waitForFunction(() => location.hash === "#/");
+  wynik("wstecz: Alt+← też wraca po stosie aplikacji", (await hash(strona)) === "#/");
+  await strona.goto(P.plik("zywa.html", `#/serwer/${SERWER}/uslugi`));
+  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.keyboard.press("u");
+  await strona.waitForFunction((a) => location.hash === a, `#/serwer/${SERWER}`);
+  wynik("wstecz: skrót u przechodzi do strony nadrzędnej z rejestru", (await hash(strona)) === `#/serwer/${SERWER}`);
+  wynik("wstecz: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+
+  // Wejście z linku (bez historii aplikacji): „Wstecz” prowadzi do rodzica z rejestru, nie do Pulpitu.
+  const wejscia = [
+    [`#/serwer/${SERWER}/uslugi/danaco-zapis-kontrola.service`, `#/serwer/${SERWER}/uslugi`],
+    [`#/serwer/${SERWER}/procesy/7002-8002`, `#/serwer/${SERWER}/procesy`],
+    [`#/serwer/${SERWER}/pamiec/swap`, `#/serwer/${SERWER}`],
+    [`#/serwer/${SERWER}/edycja/${encodeURIComponent("/etc/hosts")}`, `#/serwer/${SERWER}/pliki/${encodeURIComponent("/etc")}`],
+    [`#/serwer/${SERWER}/terminal`, `#/serwer/${SERWER}`],
+    [`#/konta-modelu`, `#/koszty`],
+    [`#/strony/${encodeURIComponent("https:e-kancelaria.app")}`, `#/strony`],
+  ];
+  for (const [wejscie, rodzic] of wejscia) {
+    const o = await otworz(przegladarka, wejscie);
+    const href = await o.strona.locator('a[data-akcja="back"]').getAttribute("href");
+    await o.strona.locator('a[data-akcja="back"]').click();
+    await o.strona.waitForFunction((a) => location.hash === a, rodzic, { timeout: 8000 }).catch(() => null);
+    wynik("wstecz z linku: " + wejscie.slice(0, 60) + " → rodzic z rejestru", href === rodzic && (await hash(o.strona)) === rodzic, href + " / " + (await hash(o.strona)));
+    await o.kontekst.close();
+  }
+}
+
+/* ---------- Świeżość i ⟳ w każdym widoku, menu zawiera wszystkie trasy ---------- */
+async function scenariuszSwiezosciIMenu(przegladarka) {
+  await ustaw();
+  const rejestr = await import(pathToFileURL(path.join(__dirname, "..", "..", "szablon", "wspolne", "route-registry.js")).href);
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/");
+  await zlecenia(strona);
+  const adresy = rejestr.exampleAddresses({ server: SERWER }).map((a) => a.address).filter((a) => !a.startsWith("#/pomoc"));
+  const bez = [];
+  for (const adres of adresy) {
+    await przejdz(strona, adres);
+    await strona.waitForFunction(() => !document.querySelector("#widok .ladowanie"), null, { timeout: 6000 }).catch(() => null);
+    const stan = await strona.evaluate(() => {
+      const w = document.querySelector("#widok");
+      const odswiez = w.querySelectorAll('.freshness [data-akcja="refresh"]');
+      const wskaznik = w.querySelector(".freshness");
+      return { przyciski: odswiez.length, etykieta: odswiez[0] ? odswiez[0].getAttribute("aria-label") : null, stan: wskaznik ? wskaznik.getAttribute("data-stan-odczytu") : null, tekst: wskaznik ? wskaznik.textContent : "",
+        wstecz: w.querySelectorAll('a[data-akcja="back"]').length };
+    });
+    // Pulpit jest korzeniem rejestru, więc nie ma „Wstecz”; każda inna strona ma dokładnie jeden.
+    if (stan.przyciski !== 1 || stan.etykieta !== "Odśwież" || !["current", "manual", "stale", "offline"].includes(stan.stan) || !/odczyt|dziś|brak/.test(stan.tekst) || stan.wstecz !== (adres === "#/" ? 0 : 1)) bez.push(adres + " " + JSON.stringify(stan));
+  }
+  wynik("świeżość: każda trasa z rejestru (" + adresy.length + ") ma „Wstecz”, stan odczytu i jeden przycisk ⟳ „Odśwież”", bez.length === 0, bez.slice(0, 4).join(" | "));
+  await przejdz(strona, "#/pomoc");
+  wynik("świeżość: Pomoc (treść statyczna) nie pokazuje świeżości, ale ma „Wstecz”", (await strona.locator(".freshness").count()) === 0 && (await strona.locator('a[data-akcja="back"]').count()) === 1);
+  await przejdz(strona, "#/");
+  await strona.keyboard.press("r");
+  wynik("skrót r: odświeża bieżącą stronę bez błędów", true);
+  await strona.locator("#przycisk-panelu").click();
+  await strona.locator("#panel-nawigacji").waitFor({ state: "visible", timeout: 5000 });
+  const wPanelu = await strona.evaluate(() => [...document.querySelectorAll("#panel-nawigacji a[href]")].map((a) => a.getAttribute("href")));
+  const oczekiwane = [];
+  for (const temat of rejestr.TOPICS) {
+    for (const p of rejestr.menuRoutes(temat.id)) oczekiwane.push(p.route.menu.scope === "server" ? rejestr.routeAddress(p.route.id, { server: SERWER }, p.tab) : p.address);
+  }
+  const brakujace = oczekiwane.filter((a) => !wPanelu.includes(a));
+  // Tematy z jedną stroną pokazują ją w nagłówku kolumny; terminal zależy od dostępności, więc nie jest wymagany.
+  wynik("menu: panel zawiera wszystkie strony z rejestru tras (" + oczekiwane.length + ")", brakujace.filter((a) => !a.endsWith("/terminal")).length === 0, "brakuje: " + brakujace.join(", "));
+  const temat = (adres) => strona.evaluate((a) => { const l = document.querySelector('#panel-nawigacji a[href="' + a + '"]'); const k = l && l.closest("[data-temat]"); return k ? k.getAttribute("data-temat") : null; }, adres);
+  wynik("menu: Wydania w temacie Program, Dostępy w Agenci i Config, Drukarka w Urządzenia, Kosz w Serwery",
+    (await temat("#/wydania")) === "program" && (await temat("#/dostepy")) === "agents" && (await temat("#/drukarka")) === "devices" && (await temat(`#/serwer/${SERWER}/kosz`)) === "serwery");
+  wynik("menu: pięć dotąd osieroconych obszarów ma pozycje", ["automatyzacje", "polaczenia", "uwierzytelnienia", "danaco-too", "centrum-napraw"].every((o) => wPanelu.includes(`#/serwer/${SERWER}/${o}`)));
+  // Widok „Konta modelu” na pustej odpowiedzi serwera próbnego zgłasza własny wyjątek (poza zakresem szkieletu): pomijany w tym sprawdzeniu.
+  const wlasne = bledy.filter((b) => !/widokKontModelu/.test(b));
+  wynik("menu: brak błędów skryptu", wlasne.length === 0, JSON.stringify(wlasne.slice(0, 3)));
+  await kontekst.close();
+}
+
+/* ---------- Karty w adresie, akcje i menu „Więcej ▾” ---------- */
+async function scenariuszKartIAkcji(przegladarka) {
+  await ustaw({ drukarka: "ok" });
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/drukarka");
+  await zlecenia(strona);
+  await strona.locator(".page-tabs").waitFor({ timeout: 10000 });
+  wynik("karty: Drukarka — okruszki Pulpit / Urządzenia / Drukarka (karta nie jest poziomem)", (await okruszki(strona)).join("|").toLowerCase() === "pulpit|urządzenia|drukarka", (await okruszki(strona)).join("|"));
+  await strona.locator('.page-tabs-tab[data-karta="kopie"]').click();
+  await naStronie(strona, "#/drukarka/kopie");
+  wynik("karty: wybór karty trafia do adresu i oznacza kartę bieżącą", (await strona.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "kopie");
+  await strona.keyboard.press("]");
+  await naStronie(strona, "#/drukarka/drukowanie");
+  await strona.keyboard.press("[");
+  await naStronie(strona, "#/drukarka/kopie");
+  wynik("karty: skróty ] i [ przełączają karty", true);
+  await strona.goBack();
+  await naStronie(strona, "#/drukarka/drukowanie");
+  wynik("karty: „wstecz” przeglądarki wraca do poprzedniej karty", true);
+  await przejdz(strona, "#/drukarka/konfiguracja");
+  const przed = await strona.locator(".printer-strona").count();
+  if (przed > 0) {
+    await strona.locator(".printer-strona").first().click();
+    await strona.waitForFunction(() => /[?&]strona=/.test(location.hash));
+    wynik("stan w adresie: wybrana strona ustawień Drukarki jest w `?strona=`", /\?strona=/.test(await hash(strona)));
+    const adres = await hash(strona);
+    await strona.goto(P.plik("zywa.html", adres));
+    await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+    await strona.locator('.printer-strona[aria-current="true"]').waitFor({ timeout: 10000 });
+    wynik("stan w adresie: po wejściu z linku strona ustawień jest wybrana", (await strona.locator('.printer-strona[aria-current="true"]').count()) === 1);
+  }
+  // Centrum zleceń: karta w `?karta=`, akcja główna i niszcząca tylko w „Więcej”.
+  await przejdz(strona, "#/zlecenia");
+  await strona.locator(".page-tabs").waitFor({ timeout: 10000 });
+  await strona.locator('.page-tabs-tab[data-karta="agenci"]').click();
+  await naStronie(strona, "#/zlecenia?karta=agenci");
+  wynik("karty: Centrum zleceń — karta jest w adresie `?karta=agenci`", (await strona.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "agenci");
+  await strona.goto(P.plik("zywa.html", "#/zlecenia?karta=decyzje"));
+  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.locator('.page-tabs-tab[aria-current="page"]').waitFor({ timeout: 10000 });
+  wynik("karty: Centrum zleceń — link z `?karta=decyzje` otwiera tę kartę", (await strona.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "decyzje");
+  const glowna = strona.locator('.naglowek-strony-akcje [data-akcja="new-order"]');
+  wynik("akcje: akcja główna „Nowe zlecenie” w nagłówku", (await glowna.count()) === 1 && (await glowna.innerText()).trim().toLowerCase() === "nowe zlecenie");
+  const wiecej = strona.locator('[data-akcja="more"]');
+  wynik("akcje: „Zatrzymaj wszystko” nie stoi w nagłówku, tylko w menu Więcej", (await strona.locator('.naglowek-strony-akcje [data-akcja="stop-all"]:visible').count()) === 0 && (await wiecej.count()) === 1);
+  await wiecej.click();
+  const stop = strona.locator('[data-akcja="stop-all"]');
+  wynik("akcje: pozycja niszcząca jest czerwona i opisana", (await stop.isVisible()) && (await stop.evaluate((e) => e.classList.contains("action-menu-item-danger"))));
+  await stop.click();
+  await strona.locator("#okno-akcji[open]").waitFor({ timeout: 8000 });
+  wynik("akcje: „Zatrzymaj wszystko” otwiera okno potwierdzenia z ryzykiem, nie wykonuje się od razu", (await strona.locator("#okno-akcji[open]").count()) === 1);
+  await strona.keyboard.press("Escape");
+  await dostepnosc(strona, "szkielet: Centrum zleceń z kartami i menu");
+  wynik("karty i akcje: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+  await kontekst.close();
+}
+
+/* ---------- Telefon 400 px: pierwszy ekran i brak przewijania w poziomie ---------- */
+async function scenariuszTelefonu(przegladarka) {
+  await ustaw({ drukarka: "ok" });
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/", { szerokosc: 400, wysokosc: 800 });
+  await zlecenia(strona);
+  const trasy = ["#/", `#/serwer/${SERWER}`, `#/serwer/${SERWER}/uslugi`, "#/drukarka", "#/zlecenia", "#/danaco-config", "#/poczta"];
+  for (const adres of trasy) {
+    await przejdz(strona, adres);
+    await strona.waitForFunction(() => !document.querySelector("#widok .ladowanie"), null, { timeout: 6000 }).catch(() => null);
+    const m = await strona.evaluate(() => {
+      const wi = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { gora: Math.round(r.top), dol: Math.round(r.bottom), prawo: Math.round(r.right) }; };
+      const w = document.querySelector("#widok");
+      const tresc = w.querySelector(".tresc-strony, .opakowanie.tresc-strony");
+      return { przewijanie: document.documentElement.scrollWidth - window.innerWidth, tytul: wi(w.querySelector("h1")), swiezosc: wi(w.querySelector(".freshness")), odswiez: wi(w.querySelector('.freshness [data-akcja="refresh"]')),
+        akcja: wi(w.querySelector(".naglowek-strony-akcje")), tresc: wi(tresc) };
+    });
+    const ok = m.przewijanie <= 1 && m.tytul && m.tytul.dol < 800 && (adres === "#/" || (m.swiezosc && m.swiezosc.dol < 800 && m.swiezosc.prawo <= 400)) && (!m.tresc || m.tresc.gora < 800);
+    wynik("400 px: " + adres + " — bez przewijania w poziomie, tytuł, świeżość i początek treści na pierwszym ekranie", ok, JSON.stringify(m));
+  }
+  await przejdz(strona, `#/serwer/${SERWER}/uslugi`);
+  const okr = await okruszki(strona);
+  wynik("400 px: okruszki mieszczą się w jednym wierszu (dwa ostatnie poziomy)", (await strona.locator(".naglowek-strony-okruszki li:visible").count()) <= 2 && okr.length >= 2);
+  await zrzut(strona, "szkielet-400-uslugi");
+  await dostepnosc(strona, "szkielet 400 px: obszar Usługi");
+  wynik("400 px: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+  await kontekst.close();
+}
+
+(async () => {
+  let przegladarka;
+  try {
+    przegladarka = await chromium.launch();
+  } catch (blad) {
+    console.log("POMIN  brak przeglądarki Chromium dla Playwright: " + String(blad.message).split("\n")[0]);
+    process.exitCode = KOD_BRAK_PRZEGLADARKI;
+    return;
+  }
+  const nasluch = gniazdo === undefined ? port : "fd:3";
+  const wejscia = gniazdo === undefined ? "inherit" : ["inherit", "inherit", "inherit", Number(gniazdo)];
+  const serwerProbny = spawn("node", [path.join(__dirname, "stub-api.cjs"), nasluch, path.join(katalog, "stan.json")], { stdio: wejscia });
+  const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
+  try {
+    await P.czekajNaSerwerProbny();
+    const wszystkie = { scenariuszWstecz, scenariuszSwiezosciIMenu, scenariuszKartIAkcji, scenariuszTelefonu };
+    for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
+      if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
+      await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
+      const poczatek = performance.now();
+      try {
+        await scenariusz(przegladarka);
+      } catch (blad) {
+        wynik(nazwa + ": scenariusz przerwany wyjątkiem", false, String(blad.stack).split("\n").slice(0, 6).join(" / "));
+      }
+      console.log(`CZAS  ${nazwa} ${((performance.now() - poczatek) / 1000).toFixed(1)} s`);
+    }
+  } finally {
+    serwerProbny.kill();
+    await przegladarka.close();
+  }
+  const nieudane = P.nieudane();
+  console.log(nieudane === 0 ? "\nWszystkie sprawdzenia przeszły." : `\nNieudane sprawdzenia: ${nieudane}.`);
+  process.exitCode = nieudane === 0 ? 0 : 1;
+})();

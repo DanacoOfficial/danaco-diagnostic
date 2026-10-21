@@ -62,9 +62,13 @@
     .naglowek-strony .k-kicker { display: none; }
     .naglowek-strony .naglowek-strony-k-lead { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .naglowek-strony-pasek-wnetrze { flex-wrap: nowrap; padding-block: 4px; min-height: 44px; }
-    .naglowek-strony-okruszki { overflow-x: auto; scrollbar-width: none; }
+    /* Okruszki na telefonie: dwa ostatnie poziomy w jednym wierszu (wyższe poziomy są pod „Wstecz” i w menu). */
+    .naglowek-strony-okruszki { overflow: hidden; }
     .naglowek-strony-okruszki ol { flex-wrap: nowrap; }
-    .naglowek-strony-okruszki li { flex: none; }
+    .naglowek-strony-okruszki li { flex: 0 1 auto; min-width: 0; }
+    .naglowek-strony-okruszki li:nth-last-child(n+3) { display: none; }
+    .naglowek-strony-okruszki li:nth-last-child(2)::before { content: none; }
+    .naglowek-strony-okruszki a, .naglowek-strony-okruszki span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .naglowek-strony .naglowek-strony-tytul-wiersz { gap: 4px 12px; }
   }
 }

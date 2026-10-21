@@ -924,7 +924,7 @@ export function widokOdwiedziny(t) {
   const f = t.filtr;
   const nazwy = { przeglad: "Odwiedziny", wizyty: "Wizyty", google: "Google" };
   const naglowek = {
-    tytul: nazwy[t.podwidok], kicker: "Statystyki", h1: "Odwiedziny", tabs: kartyOdwiedzin(t),
+    tytul: nazwy[t.podwidok], kicker: "Statystyki", h1: nazwy[t.podwidok], tabs: kartyOdwiedzin(t),
     akcjePasma: [sterowanieOdwiedzin(t)],
   };
   if (f.okres === "wlasny" && (!f.od || !f.do)) {

@@ -16,7 +16,7 @@ import { plakietka } from "../plakietka/plakietka.js";
 import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 import { drugaLinia, linkWiersza, tabela } from "../tabela/tabela.js";
 import { widokRoznic } from "../roznice/roznice.js";
-import { naglowekConfig, polaczonyZUsluga, przyciskiSkladania } from "../zakladka-config/zakladka-config.js";
+import { composeMenuItems, naglowekConfig, polaczonyZUsluga } from "../zakladka-config/zakladka-config.js";
 
 const ETYKIETA_SPOZA_LISTY = " (spoza listy opcji)";
 
@@ -332,8 +332,8 @@ export function widokEdycjiConfig(t) {
   baza.h1 = "Zmiana: " + nazwa;
   baza.tytul = "Zmiana: " + nazwa;
   baza.lead = "Wybierasz wartości z gotowych list; usługa sprawdza je z katalogiem opcji i składa konfigurację na próbę, zanim cokolwiek zapisze.";
-  baza.akcjePasma.unshift(h("a", { klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresMiejscaConfig(t.id), klucz: "config-edycja|miejsce", opis: "Wraca do strony miejsca ze zgodnością i historią." }, "Strona miejsca"));
-  baza.akcjePasma.push(...przyciskiSkladania(tablica((m.dane.pola || {}).serwery)));
+  baza.actions = { main: { id: "place-page", label: "Strona miejsca", variant: "przycisk-obrys", href: adresMiejscaConfig(t.id), opis: "Wraca do strony miejsca ze zgodnością i historią." },
+    more: composeMenuItems(tablica((m.dane.pola || {}).serwery)) };
   const zmiany = zmianyFormularza(stan.poczatek, stan.biezace, katalog.dane);
   const bledy = bledyFormularza(stan.biezace, katalog.dane);
   return Object.assign(baza, {

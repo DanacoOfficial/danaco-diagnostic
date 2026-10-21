@@ -102,9 +102,15 @@ async function przeladujZPamieciaKarty(strona) {
 }
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 
+/* Terminal stoi w menu „Więcej ▾” szkieletu strony serwera: otwiera menu i wybiera pozycję. */
+async function kliknijTerminal(strona) {
+  await strona.locator('[data-akcja="more"]').click();
+  await strona.locator(`a[href="${ADRES_TERMINALA}"]`).click();
+}
+
 async function wejdzDoTerminala(przegladarka, opcje = {}) {
   const otwarta = await otworz(przegladarka, Object.assign({ trasa: `#/serwer/${SERWER}` }, opcje));
-  await otwarta.strona.locator(`a[href="${ADRES_TERMINALA}"]`).click();
+  await kliknijTerminal(otwarta.strona);
   await czekajNaStan(otwarta.strona, "dziala");
   return otwarta;
 }
@@ -117,8 +123,10 @@ function wpisanoWSzczegolach(l) {
 async function scenariuszPracy(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy, naruszeniaCsp } = await otworz(przegladarka, { trasa: `#/serwer/${SERWER}` });
+  // Terminal stoi w menu „Więcej ▾” szkieletu strony serwera.
+  await strona.locator('[data-akcja="more"]').click();
   const przycisk = strona.locator(`a[href="${ADRES_TERMINALA}"]`);
-  wynik("strona serwera: przycisk Terminal jest widoczny z opisem", await przycisk.isVisible() && /terminal/i.test(await przycisk.innerText()) && (await przycisk.getAttribute("data-opis")).length > 20,
+  wynik("strona serwera: pozycja Terminal w menu Więcej jest widoczna z opisem", await przycisk.isVisible() && /terminal/i.test(await przycisk.innerText()) && (await przycisk.getAttribute("data-opis")).length > 20,
     JSON.stringify([await przycisk.count(), await przycisk.isVisible(), await przycisk.innerText(), await przycisk.getAttribute("data-opis")]));
   await przycisk.click();
   await czekajNaStan(strona, "dziala");
@@ -196,7 +204,9 @@ async function scenariuszPaneluStron(przegladarka) {
   await strona.locator("#panel-nawigacji").waitFor({ state: "visible", timeout: 5000 });
   const wpis = strona.locator(`#panel-nawigacji a.panel-nawigacji-link[href="${ADRES_TERMINALA}"]`);
   await wpis.waitFor({ timeout: 5000 });
-  wynik("panel stron: „Terminal” stoi w temacie Serwery, w kolumnie wyboru serwera, z opisem", /Terminal/.test(await wpis.innerText()) && (await strona.locator("#panel-nawigacji .panel-nawigacji-wybor").locator(`a[href="${ADRES_TERMINALA}"]`).count()) === 1 && (await wpis.locator(".panel-nawigacji-link-opis").innerText()).length > 10);
+  wynik("panel stron: „Terminal” stoi w temacie Serwery, w grupie Utrzymanie, z opisem", /Terminal/.test(await wpis.innerText())
+    && (await strona.locator('#panel-nawigacji .panel-nawigacji-temat[data-temat="serwery"] .panel-nawigacji-grupa[aria-labelledby="panel-serwery-g-utrzymanie"]').locator(`a[href="${ADRES_TERMINALA}"]`).count()) === 1
+    && (await wpis.locator(".panel-nawigacji-link-opis").innerText()).length > 10);
   await wpis.click();
   await czekajNaStan(strona, "dziala");
   wynik("panel stron: kliknięcie otwiera terminal serwera", (await strona.evaluate(() => location.hash)) === ADRES_TERMINALA);
@@ -410,7 +420,8 @@ async function scenariuszWznowienia(przegladarka) {
 
   await strona.locator('a[href="#/serwer/danaco-nexus"]').first().click().catch(async () => { await strona.evaluate(() => { location.hash = "#/serwer/danaco-nexus"; }); });
   await strona.waitForFunction(() => location.hash === "#/serwer/danaco-nexus");
-  wynik("powrót do serwera: przycisk pokazuje otwarty terminal", /terminal \(otwarty\)/i.test(await strona.locator('a[href="' + ADRES_TERMINALA + '"]').innerText()));
+  await strona.locator('[data-akcja="more"]').click();
+  wynik("powrót do serwera: pozycja menu pokazuje otwarty terminal", /terminal \(otwarty\)/i.test(await strona.locator('a[href="' + ADRES_TERMINALA + '"]').innerText()));
   const wczesniej = (await identyfikatory()).pop();
   await strona.locator(`a[href="${ADRES_TERMINALA}"]`).click();
   await czekajNaEkran(strona, /po-zerwaniu\s*\n\$/);
@@ -449,7 +460,7 @@ async function scenariuszWznowienia(przegladarka) {
 async function scenariuszPrzedStartem(przegladarka) {
   await ustaw({ terminal_wyjscie: "opozniony" });
   const { kontekst, strona } = await otworz(przegladarka, { trasa: `#/serwer/${SERWER}` });
-  await strona.locator(`a[href="${ADRES_TERMINALA}"]`).click();
+  await kliknijTerminal(strona);
   await strona.locator("#terminal-gospodarz .terminal-gospodarz").waitFor({ timeout: 10000 });
   await strona.waitForFunction(() => { const g = document.querySelector("#terminal-gospodarz .terminal-gospodarz"); return !!g && !!g.shadowRoot && !!g.shadowRoot.querySelector(".xterm-helper-textarea"); });
   await strona.keyboard.type("echo przed-startem");

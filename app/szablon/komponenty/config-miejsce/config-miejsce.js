@@ -12,7 +12,7 @@ import { tabela } from "../tabela/tabela.js";
 import { faktySzczegolow } from "../szczegoly/szczegoly.js";
 import { listaZmian } from "../config-zmiany/config-zmiany.js";
 import { sekcjaCodeCli } from "../config-code-cli/config-code-cli.js";
-import { naglowekConfig, polaczonyZUsluga, przyciskiSkladania } from "../zakladka-config/zakladka-config.js";
+import { composeMenuItems, naglowekConfig, polaczonyZUsluga } from "../zakladka-config/zakladka-config.js";
 
 function tabelaElementow(wiersz) {
   const elementy = tablica((wiersz.zgodnosc || {}).elementy);
@@ -108,8 +108,9 @@ export function widokMiejscaConfig(t) {
   baza.tytul = nazwa;
   const opisPol = m.dane.pola || {};
   baza.lead = "Miejsce " + t.id + ": " + (opisPol.rodzaj || opisPol.nazwa || "bez opisu") + ", serwery: " + tablica(opisPol.serwery).join(", ") + ".";
-  baza.akcjePasma.unshift(h("a", { klasa: "przycisk okno-przycisk przycisk-maly", href: adresMiejscaConfig(t.id, true), klucz: "config-miejsce|zmien", opis: "Otwiera formularz zmiany konfiguracji tego miejsca z podglądem i zapisem po potwierdzeniu." }, "Zmień konfigurację"));
-  baza.akcjePasma.push(...przyciskiSkladania(tablica(opisPol.serwery)));
+  // Akcja główna „Zmień konfigurację”, a złożenie miejsc na serwerach w menu „Więcej ▾” szkieletu strony.
+  baza.actions = { main: { id: "change-config", label: "Zmień konfigurację", href: adresMiejscaConfig(t.id, true), opis: "Otwiera formularz zmiany konfiguracji tego miejsca z podglądem i zapisem po potwierdzeniu." },
+    more: composeMenuItems(tablica(opisPol.serwery)) };
   return Object.assign(baza, {
     tresc: [
       m.blad ? komunikat("uwaga", m.blad + " Pokazuję dane sprzed chwili.", null) : null,

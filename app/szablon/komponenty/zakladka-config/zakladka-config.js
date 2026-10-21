@@ -35,7 +35,7 @@ export function naglowekConfig(h1, lead) {
 }
 
 /* Karty Danaco Config rysuje szkielet strony (karta w adresie); karta „Alarmy” ma licznik naruszeń. */
-function kartyConfig(biezaca, raport) {
+function configTabs(biezaca, raport) {
   const alarmy = raport ? liczbyNaruszen(raport.naruszenia) : null;
   const razem = alarmy ? alarmy.krytyczny + alarmy.ostrzezenie + alarmy.informacja : 0;
   return {
@@ -45,12 +45,12 @@ function kartyConfig(biezaca, raport) {
 }
 
 /* Menu „Więcej ▾” szkieletu: złożenie miejsc na każdym serwerze (zamiast czterech przycisków powtarzanych na każdej karcie); każda pozycja otwiera okno skutków. */
-function pozycjeSkladania(lista) {
+export function composeMenuItems(lista) {
   const akcyjny = app.stan && app.stan.serwer_akcji;
   const serwery = [...new Set(lista || [])].sort((a, b) => (b === akcyjny) - (a === akcyjny) || a.localeCompare(b));
   return serwery.flatMap((s) => [
-    { id: "compose-" + s, label: "Złóż ponownie na " + s, hint: "Zmienione miejsca", opis: "Wysyła albo pobiera zmiany i składa ponownie nieaktualne miejsca na serwerze " + s + "; najpierw okno skutków.", onclick: () => otworzOknoAkcji(kontekstSkladania(s, false)) },
-    { id: "compose-all-" + s, label: "Złóż wszystkie na " + s, hint: "Także bez wykrytej zmiany", opis: "Składa od nowa wszystkie miejsca serwera " + s + ", także bez wykrytej zmiany; najpierw okno skutków.", onclick: () => otworzOknoAkcji(kontekstSkladania(s, true)) },
+    { id: "compose-" + s, label: "Złóż ponownie na " + s, hint: "Zmienione miejsca", opis: "Wysyła albo pobiera zmiany i składa ponownie nieaktualne miejsca na serwerze " + s + "; najpierw okno skutków.", onclick: () => otworzOknoAkcji(composeContext(s, false)) },
+    { id: "compose-all-" + s, label: "Złóż wszystkie na " + s, hint: "Także bez wykrytej zmiany", opis: "Składa od nowa wszystkie miejsca serwera " + s + ", także bez wykrytej zmiany; najpierw okno skutków.", onclick: () => otworzOknoAkcji(composeContext(s, true)) },
   ]);
 }
 
@@ -81,7 +81,7 @@ function ostrzezeniaSerwerow(raport) {
 
 /* Okno skutków złożenia miejsc: akcja synchronizacji (wysłanie zmian, pobranie na drugim serwerze, złożenie miejsc, których instrukcje, bloki wspólne, zmienne wspólne
    albo ustawienia zmieniły się od ostatniego złożenia; `wszystkie` składa każde miejsce). Serwer zapisu idzie pierwszy, bo wysyła zmiany. */
-function kontekstSkladania(serwer, wszystkie) {
+function composeContext(serwer, wszystkie) {
   return {
     serwer, akcja: "synchronizuj-konfiguracje", cel: wszystkie ? { wszystkie: true } : {}, kicker: "Danaco Config",
     tytul: (wszystkie ? "Złożyć wszystkie miejsca" : "Złożyć ponownie zmienione miejsca") + " na serwerze " + serwer + "?", przycisk: wszystkie ? "Złóż wszystkie" : "Złóż ponownie",
@@ -95,30 +95,18 @@ function kontekstSkladania(serwer, wszystkie) {
   };
 }
 
-/* Przyciski „Złóż ponownie” i „Złóż wszystkie” dla podanych serwerów (serwer zapisu pierwszy); używają ich strona miejsca i formularz zmiany. */
-export function przyciskiSkladania(lista) {
-  const akcyjny = app.stan && app.stan.serwer_akcji;
-  const serwery = [...new Set(lista || [])].sort((a, b) => (b === akcyjny) - (a === akcyjny) || a.localeCompare(b));
-  return serwery.flatMap((s) => [
-    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "config|skladanie|" + s,
-      opis: "Wysyła albo pobiera zmiany i składa ponownie nieaktualne miejsca na serwerze " + s + "; najpierw okno skutków.", onclick: () => otworzOknoAkcji(kontekstSkladania(s, false)) }, "Złóż ponownie na " + s),
-    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "config|skladanie-wszystkie|" + s,
-      opis: "Składa od nowa wszystkie miejsca serwera " + s + ", także bez wykrytej zmiany; najpierw okno skutków.", onclick: () => otworzOknoAkcji(kontekstSkladania(s, true)) }, "Złóż wszystkie na " + s),
-  ]);
-}
-
 export function widokZakladkiConfig(t) {
   const karta = KARTY_CONFIG.find((k) => k.id === t.karta) || KARTY_CONFIG[0];
   const baza = naglowekConfig("Danaco Config", "Czy Claude na serwerach działa tak, jak mówi jego konfiguracja, i zmiana tej konfiguracji z gotowych list wyboru.");
   if (!polaczonyZUsluga()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   const r = raportConfig();
-  const tabs = kartyConfig(karta.id, r.dane);
+  const tabs = configTabs(karta.id, r.dane);
   if (!r.dane) {
     const zawartosc = r.blad ? bladPobierania(r.blad, () => pobierzRaport(true), "config|blad") : ladowanie("Zbieram raport z obu serwerów. Pierwszy raport może potrwać kilkanaście sekund…", "config|ladowanie");
     return Object.assign(baza, { tabs, tresc: [zawartosc] });
   }
   return Object.assign(baza, {
-    tabs, actions: { more: pozycjeSkladania(serweryRaportu(r.dane)) },
+    tabs, actions: { more: composeMenuItems(serweryRaportu(r.dane)) },
     statystyki: karta.id === "konfiguracja" || karta.id === "zasoby" || karta.id === "historia" || karta.id === "hooki" ? null : statystykiRaportu(r.dane),
     skrot: skrotRaportu(r.dane),
     tresc: [

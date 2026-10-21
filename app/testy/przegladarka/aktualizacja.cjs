@@ -238,6 +238,7 @@ async function scenariuszTerminala(przegladarka) {
   await ustaw();
   const adres = `#/serwer/${SERWER}/terminal`;
   const { kontekst, strona, bledy } = await otworz(przegladarka, { trasa: `/#/serwer/${SERWER}` });
+  await strona.locator('[data-akcja="more"]').click();
   await strona.locator(`a[href="${adres}"]`).click();
   await strona.waitForFunction(() => /Połączono/.test((document.querySelector(".terminal-stan .plakietka") || {}).textContent || ""), null, { timeout: 10000 });
   await strona.evaluate(() => { window.__stara = true; });

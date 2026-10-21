@@ -19,7 +19,7 @@ const widok = (strona) => strona.locator("#widok");
 
 async function otworzKarte(przegladarka, trasa, opcje) {
   const o = await otworz(przegladarka, trasa, opcje);
-  await o.strona.locator(".printer-karty").waitFor({ timeout: 15000 });
+  await o.strona.locator(".page-tabs").waitFor({ timeout: 15000 });
   await o.strona.waitForFunction(() => !document.querySelector("#widok .ladowanie"), null, { timeout: 15000 });
   return o;
 }
@@ -46,15 +46,15 @@ async function scenariuszStanu(przegladarka) {
   const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "#/drukarka");
   await strona.locator(".printer-material").first().waitFor({ timeout: 15000 });
   wynik("stan: nagłówek i tytuł karty", (await strona.locator("h1").textContent()).trim() === "Drukarka" && (await strona.title()).includes("Drukarka · Stan"), await strona.title());
-  const karty = await strona.locator(".printer-karta").allInnerTexts();
+  const karty = await strona.locator(".page-tabs-tab").allInnerTexts();
   wynik("stan: pięć kart z polskimi etykietami do trzech słów", karty.join("|") === "Stan|Kopie konfiguracji|Drukowanie|Konfiguracja|Hasło administratora" && karty.every((k) => k.split(/\s+/).length <= 3), karty.join("|"));
-  wynik("stan: bieżąca karta oznaczona aria-current", (await strona.locator('.printer-karta[aria-current="page"]').innerText()) === "Stan");
+  wynik("stan: bieżąca karta oznaczona aria-current", (await strona.locator('.page-tabs-tab[aria-current="page"]').innerText()) === "Stan");
   await strona.locator("#przycisk-panelu").click();
-  const pozycja = strona.locator('#panel-nawigacji a[href="#/drukarka"]');
+  const pozycja = strona.locator('#panel-nawigacji a[href="#/drukarka"]').first();
   await pozycja.waitFor({ timeout: 5000 });
-  wynik("nawigacja: pozycja „Drukarka” w kolumnie Pulpit panelu, oznaczona jako bieżąca", (await pozycja.getAttribute("aria-current")) === "page"
-    && (await strona.locator('.panel-nawigacji-temat[data-temat="pulpit"] a[href="#/drukarka"]').count()) === 1
-    && (await strona.locator('.naglowek-nawigacja-link[data-temat="pulpit"]').getAttribute("aria-current")) === "page");
+  wynik("nawigacja: „Drukarka” w temacie Urządzenia panelu, oznaczona jako bieżąca", (await pozycja.getAttribute("aria-current")) === "page"
+    && (await strona.locator('.panel-nawigacji-temat[data-temat="devices"] a[href="#/drukarka"]').count()) === 1
+    && (await strona.locator('.naglowek-nawigacja-link[data-temat="devices"]').getAttribute("aria-current")) === "page");
   await strona.locator("#przycisk-panelu").click();
   await strona.locator("#panel-nawigacji").waitFor({ state: "hidden", timeout: 5000 });
   const liczby = await tekst(strona.locator(".statystyki"));
@@ -173,6 +173,8 @@ async function scenariuszKonfiguracji(przegladarka) {
   wynik("konfiguracja: historia zmian z jednym wpisem", (await strona.locator("#printer-tabela-historii tbody tr").count()) === 1);
   await strona.getByRole("button", { name: /Opcje druku/ }).click();
   await strona.locator("#printer-pole-Copies").waitFor({ timeout: 10000 });
+  const adresStrony = await strona.evaluate(() => location.hash);
+  wynik("konfiguracja: wybrana strona ustawień jest w adresie (`?strona=`)", /^#\/drukarka\/konfiguracja\?strona=/.test(adresStrony), adresStrony);
   wynik("konfiguracja: pola haseł i ukryte nie są pokazywane", (await strona.locator("#printer-pole-AdminPassword, #printer-pole-CSRFToken").count()) === 0 && !/\*\*\*\*/.test(await tekst(widok(strona))));
   wynik("konfiguracja: bez zmian przycisk „Zastosuj” jest wyłączony", await strona.getByRole("button", { name: "Zastosuj" }).isDisabled());
   await strona.fill("#printer-pole-Copies", "0");
@@ -337,7 +339,7 @@ async function scenariuszTelefonu(przegladarka) {
     }
     await pauza(300);
     wynik("telefon 400 px " + trasa + ": bez poziomego przewijania", await bezNadmiaru(strona));
-    const male = await strona.evaluate(() => Array.from(document.querySelectorAll("#widok .printer-karta, #widok .printer-strona, #widok button")).filter((el) => el.offsetParent !== null)
+    const male = await strona.evaluate(() => Array.from(document.querySelectorAll("#widok .page-tabs-tab, #widok .printer-strona, #widok button")).filter((el) => el.offsetParent !== null)
       .map((el) => el.getBoundingClientRect()).filter((r) => r.height < 24 || r.width < 24).length);
     wynik("telefon 400 px " + trasa + ": cele dotykowe co najmniej 24 px", male === 0, String(male));
     wynik("telefon 400 px " + trasa + ": brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));

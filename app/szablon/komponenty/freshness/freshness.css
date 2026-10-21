@@ -12,8 +12,4 @@
     .freshness { gap: 8px; }
     .freshness-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }
-  @media (prefers-reduced-motion: no-preference) {
-    .freshness-dot-current { animation: freshness-puls 2.4s ease-in-out infinite; }
-  }
-  @keyframes freshness-puls { 50% { opacity: 0.55; } }
 }

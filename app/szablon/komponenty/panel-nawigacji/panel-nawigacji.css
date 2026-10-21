@@ -43,6 +43,10 @@
     .panel-nawigacji-wnetrze { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .panel-nawigacji-temat-serwery { grid-column: span 5; }
     .panel-nawigacji-serwery { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px 24px; }
+    /* Zwarty panel: opis pozycji w jednym wierszu (pełny tekst w dymku), żeby siedem tematów mieściło się w oknie 900 px bez przewijania. */
+    .panel-nawigacji-wnetrze { padding-block: 12px 16px; gap: 12px 24px; }
+    .panel-nawigacji-link { padding: 4px 12px; }
+    .panel-nawigacji-link-opis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   }
   @media (max-width: 767px) {
     .panel-nawigacji { height: calc(100vh - var(--wysokosc-gory)); height: calc(100dvh - var(--wysokosc-gory)); }
