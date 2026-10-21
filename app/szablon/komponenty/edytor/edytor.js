@@ -9,17 +9,17 @@ import { pakietNaZadanieGotowy, widokZPakietuNaZadanie } from "../../wspolne/pak
 /* Widok edytora (karty plików, podgląd różnic, zapis z potwierdzeniem, wykrycie zmiany na dysku, formatowanie) jest w pakiecie na żądanie
    „edytor-plikow”; tu zostaje to, czego potrzebują inne części strony: szkic niezapisanych zmian, pytanie przy opuszczaniu edytora, montowanie
    edytora kodu i skrót Ctrl+S, który zleca pakietowi przygotowanie zapisu. */
-const PAKIET_EDYTORA = "edytor-plikow";
+const PAKIET_EDYTORA = "file-editor";
 
 /* ---------- Szkic niezapisanych zmian (telefon wyrzuca kartę z pamięci przy przełączeniu aplikacji) ---------- */
 const PREFIKS_SZKICU = "danaco-edytor-szkic|";
 
 function kluczSzkicu(t) { return PREFIKS_SZKICU + t.serwer + "|" + t.sciezka; }
 
-function zapiszSzkic() {
+function zapiszSzkic(zKarty) {
   if (!edycjaNiezapisana()) return;
   try {
-    sessionStorage.setItem(kluczSzkicu(app.trasa), JSON.stringify({ tresc: trescEdytora(), wersja: app.edycja.dane.zmieniono_ns }));
+    sessionStorage.setItem(kluczSzkicu(app.trasa), JSON.stringify({ tresc: trescEdytora(), wersja: app.edycja.dane.zmieniono_ns, karta: zKarty === true }));
   } catch (_) { /* brak pamięci karty albo za duży tekst: szkic jest tylko wygodą */ }
 }
 
@@ -34,7 +34,7 @@ export function szkicDoPrzywrocenia(t, dane) {
     if (szkic) usunSzkic(t);
     return null;
   }
-  return { tresc: szkic.tresc, wersja: szkic.wersja === undefined ? null : szkic.wersja, rozni: (szkic.wersja === undefined ? null : szkic.wersja) !== (dane.zmieniono_ns === undefined ? null : dane.zmieniono_ns) };
+  return { tresc: szkic.tresc, karta: szkic.karta === true, wersja: szkic.wersja === undefined ? null : szkic.wersja, rozni: (szkic.wersja === undefined ? null : szkic.wersja) !== (dane.zmieniono_ns === undefined ? null : dane.zmieniono_ns) };
 }
 
 export function przywrocSzkic(t) {
@@ -61,7 +61,7 @@ export function odrzucSzkic(t) {
   odswiezWidok();
 }
 
-window.addEventListener("pagehide", zapiszSzkic);
+window.addEventListener("pagehide", () => zapiszSzkic());
 
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") zapiszSzkic(); });
 
@@ -74,7 +74,7 @@ export function edycjaNiezapisana() {
 export function kartaEdytora(nowa) {
   const t = app.trasa;
   if (!t || t.widok !== "edycja" || !nowa || nowa.widok !== "edycja" || nowa.serwer !== t.serwer) return false;
-  if (nowa.sciezka !== t.sciezka) zapiszSzkic();
+  if (nowa.sciezka !== t.sciezka) zapiszSzkic(true);
   return true;
 }
 
@@ -102,7 +102,7 @@ export function zaladujPakietEdytora() {
 
 function zapisPrzezPakiet(opcje) {
   const api = pakietNaZadanieGotowy(PAKIET_EDYTORA);
-  if (api && app.trasa && app.trasa.widok === "edycja") api.przygotujZapisPliku(app.trasa, opcje);
+  if (api && app.trasa && app.trasa.widok === "edycja") api.prepareFileSave(app.trasa, opcje);
 }
 
 function tylkoDoOdczytu(ed) {
@@ -112,7 +112,7 @@ function tylkoDoOdczytu(ed) {
 export function zamontujEdytor(t) {
   const ed = app.edycja;
   const api = pakietNaZadanieGotowy(PAKIET_EDYTORA);
-  if (api) api.zamontujEdytorPlikow(t);
+  if (api) api.mountFileEditor(t);
   const wEdycji = !!t && t.widok === "edycja";
   const klucz = wEdycji ? t.serwer + "|" + t.sciezka : null;
   if (ed.instancja && ed.instancja.klucz !== klucz) {
@@ -216,5 +216,5 @@ window.addEventListener("beforeunload", (e) => {
 export function widokEdycji(t) {
   const katalog = t.sciezka.slice(0, t.sciezka.lastIndexOf("/")) || "/";
   const nazwa = t.sciezka.slice(katalog === "/" ? 1 : katalog.length + 1);
-  return widokZPakietuNaZadanie(t, "widokEdytoraPlikow", { h1: nazwa, lead: null, noConnection: "Pliki są dostępne, gdy strona ma połączenie z usługą diagnostyki." }, PAKIET_EDYTORA);
+  return widokZPakietuNaZadanie(t, "fileEditorView", { h1: nazwa, lead: null, noConnection: "Pliki są dostępne, gdy strona ma połączenie z usługą diagnostyki." }, PAKIET_EDYTORA);
 }

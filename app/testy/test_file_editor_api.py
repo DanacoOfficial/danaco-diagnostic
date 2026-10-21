@@ -87,12 +87,10 @@ class TestPodgladu(PodstawaUslugi):
         self.assertEqual(wynik["ryzyko"], "wysokie")
         self.assertTrue(any("hasła" in o for o in wynik["ostrzezenia"]))
 
-    def test_ostrzezenie_o_braku_kosza_i_zmianie_zakonczen_wierszy(self) -> None:
-        wynik = self.przygotuj(kopia_mozliwa=False, roznice={"tekst": "x", "dodane": 1, "usuniete": 0, "przyciete": False,
-                                                              "separator_przed": "crlf", "separator_po": "lf", "bez_zmian": False})
-        tekst = " ".join(wynik["ostrzezenia"])
-        self.assertIn("do kosza", tekst)
-        self.assertIn("zakończenia wierszy", tekst)
+    def test_ostrzezenie_o_braku_kosza(self) -> None:
+        wynik = self.przygotuj(kopia_mozliwa=False)
+        self.assertIn("do kosza", " ".join(wynik["ostrzezenia"]))
+        self.assertEqual(wynik["ryzyko"], "niskie")
 
     def test_zle_dane_wejsciowe(self) -> None:
         for zadanie, kod in (({"sciezka": "bez-ukosnika", "tresc": "x"}, "sciezka-niepoprawna"), ({"sciezka": "/a"}, "dane-niepoprawne"),

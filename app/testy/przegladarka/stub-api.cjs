@@ -14,6 +14,7 @@ const maszynyStub = require("./stub-maszyny.cjs");
 const configStub = require("./stub-config.cjs");
 const narzedziaStub = require("./stub-narzedzia.cjs");
 const printerMock = require("./printer_mock.cjs");
+const edytorStub = require("./stub-file-editor.cjs");
 
 const nasluch = process.argv[2];
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
@@ -1079,6 +1080,7 @@ http.createServer((zadanie, wynik) => {
     if (narzedziaStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (printerMock.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (configStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
+    if (edytorStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, pliki: () => pliki, czasPliku })) return;
     if (adresBezZapytania === "/api/strony/szczegoly") {
       licznik.szczegoly += 1;
       if (scenariusz.sesja === "wygasla") return odpowiedz(zadanie, wynik, 401, { ok: false, kod: "sesja-wygasla", komunikat: "Zaloguj się, żeby zobaczyć stan serwerów." });
@@ -1136,7 +1138,7 @@ http.createServer((zadanie, wynik) => {
     // Pakiety widoków na żądanie (Danaco Config, Hooki, Wydania i Koszty): kod składa ten sam program, co w usłudze.
     if (zadanie.method === "GET" && zadanie.url.split("?")[0] === "/api/pakiet") {
       const nazwa = decodeURIComponent((zadanie.url.split("?")[1] || "").replace(/^nazwa=/, ""));
-      if (!/^[a-z]+$/.test(nazwa)) return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "zle-zadanie", komunikat: "Nie znam takiego pakietu widoków." });
+      if (!/^[a-z-]+$/.test(nazwa)) return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "zle-zadanie", komunikat: "Nie znam takiego pakietu widoków." });
       if (!PAKIETY_PROBNE[nazwa]) {
         const aplikacja = path.join(__dirname, "..", "..");
         PAKIETY_PROBNE[nazwa] = JSON.parse(require("child_process").execFileSync("python3", ["-B", "-c", "import json, sys; from danaco_diagnostic.skladanie_interfejsu import arkusz_pakietu, zloz_pakiet; sys.stdout.write(json.dumps({'kod': zloz_pakiet('szablon/index.html', sys.argv[1]), 'arkusz': arkusz_pakietu('szablon/index.html', sys.argv[1])}))", nazwa], { cwd: aplikacja, env: Object.assign({}, process.env, { PYTHONPATH: aplikacja }), encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }));
@@ -1173,6 +1175,7 @@ http.createServer((zadanie, wynik) => {
         poczta = nowyStanPoczty();
         narzedziaStub.zeruj();
         printerMock.zeruj();
+        edytorStub.zeruj();
         licznik = { przygotuj: 0, wykonaj: 0, stan: 0, szczegoly: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_ustaw":

@@ -126,8 +126,6 @@ class UslugaEdytora:
         if wynik["kontrola"].get("ok") is False:
             ostrzezenia.append("Kontrola składni zgłosiła błąd: program, który czyta ten plik, może go nie wczytać.")
         roznice = wynik.get("roznice") or {}
-        if roznice.get("separator_przed") != roznice.get("separator_po") and wynik.get("istnieje"):
-            ostrzezenia.append("Zapis zmieni zakończenia wierszy w pliku.")
         wynik["ostrzezenia"] = ostrzezenia
         wynik["ryzyko"] = "wysokie" if chroniony or wynik.get("krytyczny") or wynik["kontrola"].get("ok") is False else "niskie"
         wynik["token"] = None

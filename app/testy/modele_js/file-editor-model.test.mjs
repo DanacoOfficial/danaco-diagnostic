@@ -1,7 +1,7 @@
 // Edytor plików: logika kart, trybu tylko do odczytu, podsumowania podglądu zapisu i komunikatów (bez DOM).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as m from "../../szablon/komponenty/edytor-plikow/edytor-plikow-model.js";
+import * as m from "../../szablon/komponenty/file-editor/file-editor-model.js";
 
 class Magazyn {
   constructor() { this.dane = new Map(); }

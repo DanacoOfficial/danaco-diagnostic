@@ -45,9 +45,9 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     # Karta „Drukarka” (trasa `#/drukarka…`): widoki, klient API `/api/printer/…` i model danych drukarki.
     "printer": ("komponenty/printer/printer.js",),
     # Edytor plików (trasa `#/serwer/<serwer>/edycja/<ścieżka>`): karty plików, podgląd różnic przed zapisem, zapis z potwierdzeniem, formatowanie.
-    "edytor-plikow": ("komponenty/edytor-plikow/edytor-plikow.js",),
+    "file-editor": ("komponenty/file-editor/file-editor.js",),
     # Repozytorium plików (trasa `#/pliki-wspolne`): katalogi wspólne, szukanie po nazwie i treści, ulubione, wysyłanie z limitem.
-    "pliki-wspolne": ("komponenty/pliki-wspolne/pliki-wspolne.js",),
+    "shared-files": ("komponenty/shared-files/shared-files.js",),
 }
 WZORZEC_IMPORTU_NAZWANEGO = re.compile(r'^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";', re.MULTILINE)
 WZORZEC_NAZWY_EKSPORTU = re.compile(r"^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)", re.MULTILINE)

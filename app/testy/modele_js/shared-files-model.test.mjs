@@ -1,7 +1,7 @@
 // Repozytorium plików: stan katalogów, wyniki szukania, ulubione i sprawdzenie pliku do wysłania (bez DOM).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as m from "../../szablon/komponenty/pliki-wspolne/pliki-wspolne-model.js";
+import * as m from "../../szablon/komponenty/shared-files/shared-files-model.js";
 
 test("stan katalogu: dostępny, brak katalogu i błąd odczytu", () => {
   assert.deepEqual(m.stanKataloguWspolnego({ istnieje: true }), { rodzaj: "ok", tekst: "Dostępny" });
