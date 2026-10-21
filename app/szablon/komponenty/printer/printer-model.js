@@ -256,35 +256,6 @@ export function printerFieldError(field, value) {
   return null;
 }
 
-export function printerFieldErrors(fields, values) {
-  const errors = {};
-  for (const field of fields) {
-    const error = printerFieldError(field, values[field.name]);
-    if (error) errors[field.name] = error;
-  }
-  return errors;
-}
-
-/* Zmiany do akcji `printer.config.apply`: odznaczony checkbox to `null` (backend usuwa klucz z formularza). */
-export function printerConfigChanges(fields, values) {
-  const changes = {};
-  for (const field of fields) {
-    const before = printerFieldInitial(field);
-    const after = values[field.name] === undefined ? before : String(values[field.name]);
-    if (after === before) continue;
-    changes[field.name] = printerFieldType(field) === "checkbox" && after === "" ? null : after;
-  }
-  return changes;
-}
-
-export function printerFieldDisplay(field, value) {
-  const type = printerFieldType(field);
-  if (value === null || value === undefined || value === "") return type === "checkbox" ? "wyłączone" : "puste";
-  if (type === "checkbox") return "włączone";
-  const option = printerFieldOptions(field).find((o) => o.value === String(value));
-  return option ? option.label : String(value);
-}
-
 /* ---------- Układ formularza ustawień: sekcje, powiązanie pól „edytowalne przez użytkownika”, pola techniczne ---------- */
 // Drukarka oddaje płaską listę pól w kolejności HTML. Pole „Możliwość edytowania przez użytkownika” to osobny checkbox stojący za polem,
 // którego dotyczy (nazwa zwykle kończy się na „Editable”); układ łączy je z tym polem zamiast pokazywać jako osobny element.
@@ -360,14 +331,6 @@ export function printerFormLayout(fields) {
   return { sections, technical };
 }
 
-/* Licznik zmian: „1 zmiana”, „2 zmiany”, „5 zmian”; bez zmian: „Brak zmian”. */
-export function printerChangesText(count) {
-  if (!count) return "Brak zmian";
-  const last = count % 10;
-  const form = count === 1 ? "zmiana" : (last >= 2 && last <= 4 && !(count % 100 >= 12 && count % 100 <= 14) ? "zmiany" : "zmian");
-  return count + " " + form;
-}
-
 /* Jedna linia pomocnicza pola: zakres liczby albo limit długości. */
 export function printerFieldHint(field) {
   const type = printerFieldType(field);
@@ -437,3 +400,322 @@ export function printerHistorySeries(data) {
 export function printerBackupSource(source) {
   return source === "scheduled" ? "Automatyczna" : (source === "manual" ? "Ręczna" : "Nieznane");
 }
+
+/* ---------- Karty (C1.1): sześć kart karty Drukarka ---------- */
+// Identyfikatory kart to segmenty adresu z rejestru tras (`#/drukarka/<karta>`), więc „stan” to etykieta „Przegląd”, a „haslo” — „Bezpieczeństwo”;
+// karta „Skanowanie” nie ma segmentu w rejestrze, więc idzie w adresie jako `?karta=skanowanie` (zgłoszenie do rejestru tras: segment `skanowanie`).
+export const PRINTER_CARDS = [
+  { id: "stan", label: "Przegląd" }, { id: "drukowanie", label: "Drukowanie" }, { id: "skanowanie", label: "Skanowanie" },
+  { id: "konfiguracja", label: "Konfiguracja" }, { id: "kopie", label: "Kopie" }, { id: "haslo", label: "Bezpieczeństwo" },
+];
+export const PRINTER_QUERY_CARDS = ["skanowanie"];
+
+/* Karta z trasy: segment adresu (`t.karta`) albo, dla kart bez segmentu, `?karta=` na adresie głównym. */
+export function printerActiveCard(route) {
+  const segment = route && typeof route.karta === "string" ? route.karta : null;
+  const query = route && route.parametry && typeof route.parametry.karta === "string" ? route.parametry.karta : null;
+  if ((segment === null || segment === "stan") && PRINTER_QUERY_CARDS.includes(query)) return query;
+  return PRINTER_CARDS.some((c) => c.id === segment) ? segment : "stan";
+}
+
+export function printerCardLabel(id) {
+  const card = PRINTER_CARDS.find((c) => c.id === id);
+  return card ? card.label : "Przegląd";
+}
+
+/* ---------- Przegląd (C1.2): czas pracy, liczniki, prognoza materiałów ---------- */
+/* Czas pracy z sekund IPP (`printer-up-time`): „12 d 4 godz.”, „3 godz. 05 min”, „5 min”. */
+export function printerUptime(seconds) {
+  const total = printerNumber(seconds);
+  if (total === null || total < 0) return null;
+  const minutes = Math.floor(total / 60);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  if (days > 0) return days + " d " + hours + " godz.";
+  if (hours > 0) return hours + " godz. " + String(minutes % 60).padStart(2, "0") + " min";
+  return Math.max(1, minutes) + " min";
+}
+
+/* Dane drukarki z odczytu stanu: model, nazwa, firmware i czas pracy (pole `printer` odczytu IPP) oraz liczniki (`counters`); pola, których drukarka nie podała, są puste. */
+export function printerDeviceInfo(status) {
+  const d = status && typeof status === "object" && status.printer && typeof status.printer === "object" ? status.printer : {};
+  return { name: printerText(d.name) || null, model: printerText(d.model) || null, firmware: printerText(d.firmware) || null, uptime: printerUptime(d.uptime_s), uptimeSeconds: printerNumber(d.uptime_s) };
+}
+
+const PRINTER_COUNTERS = [
+  ["pages_total", "Strony razem", "Licznik wydrukowanych stron."], ["pages_color", "Strony kolorowe", "Strony wydrukowane w kolorze (Strona wykorzystania)."],
+  ["pages_mono", "Strony czarno-białe", "Strony wydrukowane w czerni (Strona wykorzystania)."], ["scans_total", "Skany", "Liczba zeskanowanych stron (Strona wykorzystania)."],
+  ["copies_total", "Kopie", "Liczba wykonanych kopii (Strona wykorzystania)."],
+];
+
+/* Liczniki do pokazania: „Strony razem” zawsze (puste, gdy brak), pozostałe tylko wtedy, gdy usługa je podała. */
+export function printerCounterRows(status) {
+  const counters = status && typeof status === "object" && status.counters && typeof status.counters === "object" ? status.counters : {};
+  return PRINTER_COUNTERS.map(([key, label, hint]) => ({ key, label, hint, value: printerNumber(counters[key]) }))
+    .filter((row) => row.key === "pages_total" || row.value !== null);
+}
+
+/* Prognoza materiałów z historii doby (`min_marker_level`): spadek na dobę i dni do końca najniższego materiału. Z historii da się ocenić tylko najniższy poziom,
+   więc prognoza dotyczy materiału, który jest teraz najniższy. Za mało próbek (mniej niż 6 albo krócej niż 3 godziny) albo poziom bez spadku: bez liczby dni. */
+export const PRINTER_FORECAST_MIN_SAMPLES = 6;
+export const PRINTER_FORECAST_MIN_HOURS = 3;
+
+export function printerLowestMarker(markers) {
+  let lowest = null;
+  for (const marker of printerList(markers, "markers")) {
+    const level = printerNumber(marker && marker.level);
+    if (level === null || level < 0) continue;
+    if (lowest === null || level < lowest.level) lowest = { name: printerText(marker.name) || "Materiał", level: Math.min(100, Math.round(level)) };
+  }
+  return lowest;
+}
+
+export function printerSupplyForecast(markers, history) {
+  const lowest = printerLowestMarker(markers);
+  if (!lowest) return { state: "unknown", lowest: null, days: null, perDay: null };
+  if (lowest.level <= 0) return { state: "empty", lowest, days: 0, perDay: null };
+  const series = printerHistorySeries(history);
+  const points = [];
+  series.times.forEach((ts, index) => { if (series.levels[index] !== null) points.push([Date.parse(ts) / 3600000, series.levels[index]]); });
+  if (points.length < PRINTER_FORECAST_MIN_SAMPLES || points[points.length - 1][0] - points[0][0] < PRINTER_FORECAST_MIN_HOURS) return { state: "insufficient", lowest, days: null, perDay: null };
+  const n = points.length;
+  const meanX = points.reduce((sum, p) => sum + p[0], 0) / n;
+  const meanY = points.reduce((sum, p) => sum + p[1], 0) / n;
+  const denominator = points.reduce((sum, p) => sum + (p[0] - meanX) ** 2, 0);
+  const slopePerHour = denominator > 0 ? points.reduce((sum, p) => sum + (p[0] - meanX) * (p[1] - meanY), 0) / denominator : 0;
+  const perDay = -slopePerHour * 24;
+  if (perDay < 0.5) return { state: "stable", lowest, days: null, perDay: 0 };
+  return { state: "declining", lowest, days: lowest.level / perDay, perDay };
+}
+
+export function printerForecastText(forecast) {
+  const who = forecast.lowest ? forecast.lowest.name + " (" + forecast.lowest.level + "%)" : null;
+  if (forecast.state === "unknown") return { text: "Drukarka nie podała poziomów materiałów.", tone: "neutralna", hint: null };
+  if (forecast.state === "empty") return { text: who + " jest pusty.", tone: "krytyczne", hint: "Wymień materiał." };
+  if (forecast.state === "insufficient") return { text: "Za mało odczytów, żeby ocenić zużycie (najniższy: " + who + ").", tone: "neutralna", hint: "Prognoza pojawi się po kilku godzinach odczytów." };
+  if (forecast.state === "stable") return { text: "Poziom najniższego materiału (" + who + ") prawie się nie zmienia.", tone: "ok", hint: "Szacunek z ostatniej doby." };
+  const days = forecast.days < 1 ? "mniej niż doba" : "ok. " + Math.round(forecast.days) + " " + (Math.round(forecast.days) === 1 ? "doba" : "dni");
+  return { text: who + " skończy się za " + days + ".", tone: forecast.days < 3 ? "krytyczne" : (forecast.days < 14 ? "uwaga" : "ok"), hint: "Szacunek z ostatniej doby (" + Math.round(forecast.perDay * 10) / 10 + " pp na dobę); nie uwzględnia nagłych zmian." };
+}
+
+/* Alarmy do pokazania: alarmy usługi i powody stanu drukarki w jednej liście, od najpoważniejszych. */
+const PRINTER_TONE_ORDER = { krytyczne: 0, uwaga: 1, info: 2, neutralna: 3, ok: 4 };
+
+export function printerAlertRows(status) {
+  const alerts = printerList(status && status.alerts, "alerts").filter((a) => a && typeof a.message === "string")
+    .map((a, index) => ({ id: "alarm-" + (a.id || index), tone: a.severity === "critical" ? "krytyczne" : "uwaga", label: a.severity === "critical" ? "Krytyczny" : "Ostrzeżenie", text: a.message, since: a.since || null, raw: null }));
+  const reasons = printerActiveReasons(status && status.state_reasons)
+    .map((r) => ({ id: "powod-" + r.raw, tone: PRINTER_TONE_ORDER[r.tone] === undefined ? "neutralna" : r.tone, label: r.text, text: r.raw, since: null, raw: r.raw }));
+  return alerts.concat(reasons).sort((a, b) => (PRINTER_TONE_ORDER[a.tone] ?? 3) - (PRINTER_TONE_ORDER[b.tone] ?? 3));
+}
+
+/* Materiały: grupy posortowane tak, żeby te z problemem (krytyczne, potem uwaga) były pierwsze, potem kolejność z drukarki; nieznany poziom nie jest problemem. */
+export function printerMarkerGroupsByUrgency(markers) {
+  const rank = (tone) => (tone === "krytyczne" ? 0 : (tone === "uwaga" ? 1 : 2));
+  return printerMarkerGroups(markers).map((g, index) => ({ group: g, index, worst: Math.min(...g.markers.map((m) => rank(printerMarkerLevel(m).tone))) }))
+    .sort((a, b) => a.worst - b.worst || a.index - b.index).map((e) => e.group);
+}
+
+/* ---------- Kolejka zleceń IPP i historia wydruków (C1.2, C1.3) ---------- */
+/* `GET /api/printer/queue`: `{ jobs: [{ id, name, user, state, pages_done, pages_total, copies, created_at, finished_at }] }`; odpowiedź `unavailable` oznacza, że usługa nie ma jeszcze tego odczytu. */
+export function printerQueueJobs(data) {
+  if (data && typeof data === "object" && data.unavailable === true) return { unavailable: true, jobs: [] };
+  const jobs = printerList(data, "jobs").filter((j) => j && typeof j === "object" && (printerNumber(j.id) !== null || printerText(j.id))).map((j) => {
+    const state = printerJobState(j.state !== undefined ? j.state : j.job_state);
+    return {
+      id: String(j.id), number: printerNumber(j.id), name: printerText(j.name) || printerText(j.file) || "Zlecenie " + j.id, user: printerText(j.user) || printerText(j.actor) || null,
+      state, active: !state.final, pagesDone: printerNumber(j.pages_done), pagesTotal: printerNumber(j.pages_total), copies: printerNumber(j.copies),
+      createdAt: printerText(j.created_at) || null, finishedAt: printerText(j.finished_at) || null,
+    };
+  });
+  return { unavailable: false, jobs };
+}
+
+export const PRINTER_JOB_GROUPS = [{ value: "active", label: "Bieżące" }, { value: "done", label: "Zakończone" }, { value: "failed", label: "Nieudane" }];
+
+export function printerJobGroup(job) {
+  if (job.active) return "active";
+  return job.state.name === "completed" ? "done" : "failed";
+}
+
+export function printerJobProgress(job) {
+  if (job.pagesDone === null && job.pagesTotal === null) return null;
+  return job.pagesTotal !== null ? (job.pagesDone === null ? 0 : job.pagesDone) + "/" + job.pagesTotal : String(job.pagesDone);
+}
+
+/* Zlecenia, które da się anulować, spośród wybranych: tylko bieżące. */
+export function printerCancellableJobs(jobs) {
+  return jobs.filter((job) => job.active);
+}
+
+/* ---------- Konfiguracja (C1.6): mapa pól znanych stron, indeks do szukania, oś czasu ---------- */
+// Mapa pól znanych stron: układ sekcji znanej z urządzenia zamiast heurystyki po etykietach. Strony spoza mapy układa heurystyka (`printerFormLayout`).
+// Na razie jedna strona potwierdzona na urządzeniu (zrzut z etapu 1): skanowanie do e-mail; kolejne dopisuje się po jednym odczycie strony na urządzeniu.
+export const PRINTER_FIELD_MAP = {
+  "/hp/device/BasicSend/Index": {
+    sections: [
+      { id: "general", title: "Ogólne", fields: ["EnableScanToEmail"] },
+      { id: "sender", title: "Nadawca", fields: ["FromType", "FromAddress", "FromDisplayName"] },
+      { id: "message", title: "Wiadomość", fields: ["Subject", "Message"] },
+      { id: "file", title: "Plik skanu", fields: ["FileName", "FileType", "ColorMode", "Quality", "Resolution"] },
+    ],
+    technical: ["SmtpServerSelectAll", "SmtpServerContractId"],
+  },
+};
+
+/* Układ strony: z mapy, jeśli strona jest znana i ma wszystkie pola z mapy; pola spoza mapy trafiają do „Zaawansowane”. Inaczej heurystyka. */
+export function printerPageLayout(path, fields) {
+  const known = PRINTER_FIELD_MAP[path];
+  if (!known) return Object.assign(printerFormLayout(fields), { mapped: false });
+  const { claimed, flags } = printerPairFlags(fields);
+  const byName = new Map(fields.filter((f) => !flags.has(f.name)).map((f) => [f.name, f]));
+  const used = new Set();
+  const row = (field) => ({ field, flag: claimed.get(field.name) || null });
+  const sections = known.sections.map((s) => ({ id: s.id, title: s.title, rows: s.fields.filter((n) => byName.has(n)).map((n) => { used.add(n); return row(byName.get(n)); }) })).filter((s) => s.rows.length);
+  const technical = known.technical.filter((n) => byName.has(n)).map((n) => { used.add(n); return row(byName.get(n)); });
+  for (const field of byName.values()) if (!used.has(field.name)) technical.push(row(field));
+  if (sections.length === 1 && sections[0].id === "general") sections[0].title = "Ustawienia";
+  return { sections, technical, mapped: true };
+}
+
+/* Indeks do szukania: strony z grup, a dla stron, których pola znamy (z mapy albo z odczytu w tej sesji), także etykiety i nazwy pól. `pageFields`: ścieżka → pola odczytane. */
+export function printerPageIndex(groups, pageFields) {
+  const index = [];
+  for (const group of printerConfigGroups(groups)) {
+    for (const page of group.pages) {
+      const fields = pageFields && pageFields[page.path] ? pageFields[page.path] : [];
+      const mapped = PRINTER_FIELD_MAP[page.path] ? PRINTER_FIELD_MAP[page.path].sections.flatMap((s) => s.fields).concat(PRINTER_FIELD_MAP[page.path].technical) : [];
+      const names = Array.from(new Set(fields.map((f) => f.name).concat(mapped)));
+      index.push({
+        id: page.path, path: page.path, label: page.label, locked: page.locked, group: group.id, groupLabel: group.label,
+        fieldLabels: fields.map((f) => printerFieldLabel(f)), fieldNames: names,
+        text: [page.label, group.label, page.path].concat(fields.map((f) => printerFieldLabel(f)), names).join(" "),
+      });
+    }
+  }
+  return index;
+}
+
+/* Pola strony pasujące do szukanego tekstu (etykieta albo nazwa); gdy żadne nie pasuje, wszystkie zostają (szukanie mogło dotyczyć nazwy strony). */
+export function printerFilterFields(fields, query) {
+  const needle = printerText(query).toLowerCase();
+  if (!needle) return { fields, filtered: false, matched: fields.length };
+  const matched = fields.filter((f) => printerFieldLabel(f).toLowerCase().includes(needle) || String(f.name).toLowerCase().includes(needle));
+  return matched.length ? { fields: matched, filtered: true, matched: matched.length } : { fields, filtered: false, matched: 0 };
+}
+
+/* Opis form-model dla strony EWS: sekcje z polami `form` (przełączniki, listy, liczby, tekst) i konwersje wartości w obie strony.
+   Pole „Możliwość edytowania przez użytkownika” jest osobnym przełącznikiem tuż za polem, którego dotyczy. */
+function printerFormValue(field) {
+  const type = printerFieldType(field);
+  const initial = printerFieldInitial(field);
+  if (type === "checkbox") return initial !== "";
+  if (type === "number") { const n = Number(initial.replace(",", ".")); return initial !== "" && Number.isFinite(n) ? n : initial; }
+  return initial;
+}
+
+function printerFormFieldSpec(field, locked, technical) {
+  const type = printerFieldType(field);
+  const base = { id: field.name, label: printerFieldLabel(field), hint: printerFieldHint(field) || undefined, readOnly: locked || field.readonly === true || field.disabled === true, mono: technical || undefined };
+  if (type === "checkbox") return Object.assign(base, { type: "switch", hint: undefined });
+  if (type === "select" || type === "radio") {
+    const options = printerFieldOptions(field);
+    const current = printerFieldInitial(field);
+    if (current !== "" && !options.some((o) => o.value === current)) options.unshift({ value: current, label: current });
+    else if (current === "" && !options.some((o) => o.value === "")) options.unshift({ value: "", label: "Nie wybrano" });
+    return Object.assign(base, { type: "select", options });
+  }
+  const maxLength = printerNumber(field.maxlength) ?? printerNumber(field.max_length);
+  const common = { required: field.required === true, validate: (value) => printerFieldError(field, value === null || value === undefined ? "" : String(value)) };
+  if (type === "number") return Object.assign(base, common, { type: "number", min: printerNumber(field.min) ?? undefined, max: printerNumber(field.max) ?? undefined });
+  if (type === "textarea") return Object.assign(base, common, { type: "textarea", mono: true, maxLength: maxLength ?? undefined });
+  return Object.assign(base, common, { type: "text", maxLength: maxLength ?? undefined });
+}
+
+export function printerFormSections(path, fields, locked) {
+  const layout = printerPageLayout(path, fields);
+  const specs = (row, technical) => {
+    const list = [printerFormFieldSpec(row.field, locked, technical)];
+    if (row.flag) list.push(Object.assign(printerFormFieldSpec(row.flag, locked, false), { label: printerFieldLabel(row.field) + ": edycja przez użytkownika", type: "switch" }));
+    return list;
+  };
+  const sections = layout.sections.map((s) => ({ id: s.id, title: s.title, fields: s.rows.flatMap((row) => specs(row, false)) }));
+  if (layout.technical.length) sections.push({ id: "advanced", title: "Zaawansowane (pola techniczne)", advanced: true, fields: layout.technical.flatMap((row) => specs(row, true)) });
+  return sections;
+}
+
+export function printerFormValues(fields) {
+  const values = {};
+  for (const field of fields) values[field.name] = printerFormValue(field);
+  return values;
+}
+
+/* Zmienione wartości formularza na zmiany akcji `printer.config.apply`: odznaczony przełącznik to `null` (backend usuwa klucz z formularza), reszta to tekst. */
+export function printerFormChanges(fields, changed) {
+  const byName = new Map(fields.map((f) => [f.name, f]));
+  const changes = {};
+  for (const name of Object.keys(changed || {})) {
+    const field = byName.get(name);
+    if (!field) continue;
+    const value = changed[name];
+    if (printerFieldType(field) === "checkbox") changes[name] = value ? printerCheckboxValue(field) : null;
+    else changes[name] = value === null || value === undefined ? "" : String(value);
+  }
+  return changes;
+}
+
+/* Wiersz osi czasu zmian: krótki opis („3 pola”), strona i autor; szczegóły (było → będzie) w wierszu rozwijanym. */
+export function printerTimelineRows(data, pageLabels) {
+  return printerHistoryEntries(data).map((entry) => {
+    const count = entry.changes.length;
+    const names = entry.changes.map((c) => c.name);
+    return Object.assign({}, entry, {
+      pageLabel: (pageLabels && pageLabels.get(entry.path)) || entry.path || "—",
+      summary: count + " " + (count === 1 ? "pole" : (count % 10 >= 2 && count % 10 <= 4 && !(count % 100 >= 12 && count % 100 <= 14) ? "pola" : "pól")),
+      names, whenMs: entry.at ? Date.parse(entry.at) : null,
+    });
+  }).sort((a, b) => (b.whenMs || 0) - (a.whenMs || 0));
+}
+
+/* ---------- Kopie (C1.6): harmonogram, zgodność z bieżącą konfiguracją, porównanie dwóch kopii ---------- */
+export function printerBackups(data) {
+  return printerList(data, "backups").filter((b) => b && typeof b.id === "string").map((b) => ({
+    id: b.id, name: printerText(b.name) || b.id, createdAt: printerText(b.created_at) || null, size: printerNumber(b.size), sha256: printerText(b.sha256) || null,
+    source: printerText(b.source) || "unknown", matchesCurrent: b.matches_current === true ? true : (b.matches_current === false ? false : null),
+  })).sort((a, b) => (Date.parse(b.createdAt || "") || 0) - (Date.parse(a.createdAt || "") || 0));
+}
+
+/* Harmonogram: `GET /api/printer/backups/schedule` (`enabled`, `interval`, `next_at`, `last_at`); bez odczytu usługi widok pokazuje ostatnie kopie z listy. */
+export function printerScheduleInfo(data, backups) {
+  const available = !!data && typeof data === "object" && data.unavailable !== true;
+  const lastScheduled = backups.find((b) => b.source === "scheduled") || null;
+  const lastManual = backups.find((b) => b.source === "manual") || null;
+  return {
+    available, enabled: available && data.enabled === true ? true : (available && data.enabled === false ? false : null),
+    interval: available ? printerText(data.interval) || null : null, nextAt: available ? printerText(data.next_at) || null : null, lastAt: available ? printerText(data.last_at) || null : null,
+    lastScheduled, lastManual,
+  };
+}
+
+export function printerBackupCompare(data) {
+  if (!data || typeof data !== "object") return null;
+  const side = (s) => (s && typeof s === "object" ? { id: printerText(s.id) || null, name: printerText(s.name) || printerText(s.id) || null, createdAt: printerText(s.created_at) || null } : { id: null, name: null, createdAt: null });
+  const changes = printerList(data.changes, "changes").filter((c) => c && typeof c === "object").map((c) => ({
+    page: printerText(c.page) || printerText(c.path) || "—", field: printerText(c.field) || printerText(c.name) || "—",
+    a: c.a === null || c.a === undefined ? "puste" : String(c.a), b: c.b === null || c.b === undefined ? "puste" : String(c.b),
+  }));
+  return { a: side(data.a), b: side(data.b), changes, identical: data.identical === true || (!changes.length && data.identical !== false) };
+}
+
+/* ---------- Bezpieczeństwo (C1.7) ---------- */
+export function printerLockedPages(groups) {
+  return printerConfigGroups(groups).flatMap((g) => g.pages.filter((p) => p.locked).map((p) => ({ path: p.path, label: p.label, group: g.label })));
+}
+
+// Jak usługa łączy się z drukarką (tylko odczyt): protokół, adres i do czego służy; stan łączności pokazuje Przegląd.
+export const PRINTER_PROTOCOLS = [
+  { id: "ipp", name: "IPP", port: "631", use: "Stan, materiały, podajniki i drukowanie", path: "przez tunel do komputera biurowego" },
+  { id: "ews", name: "EWS (HTTP)", port: "8080", use: "Ustawienia, kopie konfiguracji i hasło administratora", path: "przez tunel do komputera biurowego; jedna sesja naraz" },
+  { id: "escl", name: "eSCL (HTTP)", port: "80", use: "Skanowanie z serwera", path: "przez tunel do komputera biurowego" },
+  { id: "sftp", name: "SFTP", port: "22", use: "Zapis kopii konfiguracji na serwerze", path: "z komputera biurowego na serwer" },
+];

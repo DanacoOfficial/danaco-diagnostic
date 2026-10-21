@@ -5,6 +5,7 @@ export const SCANNER_SERVER = "danaco-server";
 
 const SCANNER_TIMEOUT_MS = 20000;
 const SCANNER_FILE_TIMEOUT_MS = 120000;
+const SCANNER_ACTION_TIMEOUT_MS = 120000;
 
 const SCANNER_ERRORS = {
   printer_unavailable: "Komputer biurowy albo skaner nie odpowiada. Sprawdź, czy komputer jest włączony i połączony z tunelem.",
@@ -49,6 +50,7 @@ function scannerUnwrap(key) {
 export function scannerApiClient(transport) {
   const get = (path, timeoutMs) => transport.request(path, { method: "GET", timeoutMs: timeoutMs || SCANNER_TIMEOUT_MS }).then(scannerResult);
   const query = (params) => "?" + new URLSearchParams(params).toString();
+  const post = (path, body, timeoutMs) => transport.request(path, { method: "POST", body, timeoutMs: timeoutMs || SCANNER_TIMEOUT_MS }).then(scannerResult);
   const file = (path) => transport.binary(path, { timeoutMs: SCANNER_FILE_TIMEOUT_MS }).then((response) => (scannerOk(response) && response.blob ? { ok: true, blob: response.blob } : { ok: false, error: scannerError(response) }));
   return {
     capabilities: () => get("/api/printer/scan/capabilities").then(scannerUnwrap("capabilities")),
@@ -63,6 +65,9 @@ export function scannerApiClient(transport) {
     scans: () => get("/api/printer/scans"),
     preview: (name, page) => file("/api/printer/scans/" + encodeURIComponent(name) + "/preview" + query({ page: String(page || 1) })),
     download: (name) => file("/api/printer/scans/" + encodeURIComponent(name)),
+    /* Akcje serwera: przygotowanie daje token i ocenę usługi, wykonanie zużywa token (to samo, co robi okno napraw); wywołuje je okno potwierdzenia po zgodzie użytkownika. */
+    actionPrepare: (action) => post("/api/akcje/przygotuj", { serwer: SCANNER_SERVER, akcja: action.akcja, cel: action.cel }, SCANNER_FILE_TIMEOUT_MS),
+    actionExecute: (token) => post("/api/akcje/wykonaj", { token }, SCANNER_ACTION_TIMEOUT_MS),
   };
 }
 

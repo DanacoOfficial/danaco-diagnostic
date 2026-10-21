@@ -1,4 +1,4 @@
-// Testy danych strony „Skaner” bez DOM: możliwości skanera, formularz skanu z walidacją według możliwości, filtry, sortowanie i zaznaczanie listy skanów, magazyn i kroki postępu.
+// Testy danych strony „Skaner” bez DOM: możliwości skanera, formularz skanu z walidacją według możliwości, przedziały wieku i tekst do szukania w liście skanów, magazyn i kroki postępu.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -105,50 +105,27 @@ const SAMPLE = m.scannerScans([
   scan("scan-20260901-090000-001.pdf", { size: 70000, created_at: "2026-09-01T09:00:00Z", pages: null, actor: "inny" }),
 ]);
 
-test("filtry: tekst, format, źródło i okres (dziś, 7 dni, 30 dni)", () => {
-  const names = (list) => list.map((s) => s.name.slice(5, 20) + s.name.slice(-4));
-  assert.equal(m.scannerFilterScans(SAMPLE, "", null, NOW).length, 4);
-  assert.deepEqual(names(m.scannerFilterScans(SAMPLE, "20261015", null, NOW)), ["20261015-120000.pdf"], "nazwa i data");
-  assert.deepEqual(names(m.scannerFilterScans(SAMPLE, "", { format: "jpg" }, NOW)), ["20261021-080000.jpg"]);
-  assert.equal(m.scannerFilterScans(SAMPLE, "", { source: "adf" }, NOW).length, 1);
-  assert.equal(m.scannerFilterScans(SAMPLE, "inny", null, NOW).length, 1, "autor skanu");
-  assert.equal(m.scannerFilterScans(SAMPLE, "podajnik", null, NOW).length, 1, "etykieta źródła");
-  assert.equal(m.scannerFilterScans(SAMPLE, "", { period: "dzis" }, NOW).length, 2);
-  assert.equal(m.scannerFilterScans(SAMPLE, "", { period: "7" }, NOW).length, 3);
-  assert.equal(m.scannerFilterScans(SAMPLE, "", { period: "30" }, NOW).length, 3);
-  assert.equal(m.scannerFilterScans(SAMPLE, "PDF", { period: "7" }, NOW).length, 2, "filtry łączą się");
-  assert.equal(m.scannerFilterScans(SAMPLE, "nic", null, NOW).length, 0);
+test("wiek skanu: przedziały rozłączne dziś, ostatnie 7 dni i starsze; dzień „dziś” liczy się w strefie Warszawy", () => {
+  assert.deepEqual(SAMPLE.map((s) => m.scannerAgeBucket(s, NOW)), ["dzis", "dzis", "tydzien", "starsze"]);
+  assert.equal(m.scannerAgeBucket({ createdAt: null }, NOW), "starsze", "skan bez daty trafia do starszych");
+  const lateEvening = m.scannerScans([scan("scan-20261021-215900-001.pdf", { created_at: "2026-10-21T21:59:00Z" })])[0];
+  assert.equal(m.scannerAgeBucket(lateEvening, Date.parse("2026-10-21T22:30:00Z")), "tydzien", "po północy w Warszawie to już nowy dzień");
+  assert.equal(m.scannerAgeBucket(lateEvening, Date.parse("2026-10-21T21:59:30Z")), "dzis");
+  assert.deepEqual(m.SCANNER_AGE_BUCKETS.map((b) => b.value), ["dzis", "tydzien", "starsze"]);
 });
 
-test("filtry: dzień „dziś” liczy się w strefie Warszawy", () => {
-  const lateEvening = m.scannerScans([scan("scan-20261021-215900-001.pdf", { created_at: "2026-10-21T21:59:00Z" })]);
-  assert.equal(m.scannerFilterScans(lateEvening, "", { period: "dzis" }, Date.parse("2026-10-21T22:30:00Z")).length, 0, "po północy w Warszawie to już nowy dzień");
-  assert.equal(m.scannerFilterScans(lateEvening, "", { period: "dzis" }, Date.parse("2026-10-21T21:59:30Z")).length, 1);
-});
-
-test("opcje filtrów: liczniki formatów i źródeł", () => {
-  const options = m.scannerFilterOptions(SAMPLE);
-  assert.deepEqual(options.formats.map((o) => [o.id, o.count]), [["wszystkie", 4], ["pdf", 3], ["jpg", 1]]);
-  assert.deepEqual(options.sources.map((o) => [o.id, o.count]), [["wszystkie", 4], ["platen", 3], ["adf", 1]]);
-});
-
-test("sortowanie: data, nazwa, rozmiar i strony; brak wartości zawsze na końcu", () => {
-  const order = (sort) => m.scannerSortScans(SAMPLE, sort).map((s) => s.name.slice(5, 20) + s.name.slice(-4));
-  assert.deepEqual(order({ key: "created", direction: "desc" }), ["20261021-080000.jpg", "20261021-080000.pdf", "20261015-120000.pdf", "20260901-090000.pdf"]);
-  assert.deepEqual(order({ key: "created", direction: "asc" })[0], "20260901-090000.pdf");
-  assert.deepEqual(order({ key: "size", direction: "desc" }), ["20261021-080000.pdf", "20261015-120000.pdf", "20260901-090000.pdf", "20261021-080000.jpg"]);
-  assert.deepEqual(order({ key: "name", direction: "asc" })[0], "scan-20260901-090000-001.pdf".slice(5, 20) + ".pdf");
-  assert.deepEqual(order({ key: "pages", direction: "desc" }), ["20261015-120000.pdf", "20261021-080000.pdf", "20261021-080000.jpg", "20260901-090000.pdf"]);
-  assert.equal(order({ key: "pages", direction: "asc" }).at(-1), "20260901-090000.pdf", "nieznana liczba stron na końcu także rosnąco");
-  assert.deepEqual(order({ key: "nieznany", direction: "desc" }), order({ key: "created", direction: "desc" }));
-  assert.equal(SAMPLE.length, 4, "sortowanie nie zmienia listy wejściowej");
-});
-
-test("kierunek sortowania po kliknięciu nagłówka", () => {
-  assert.deepEqual(m.scannerNextSort({ key: "created", direction: "desc" }, "created"), { key: "created", direction: "asc" });
-  assert.deepEqual(m.scannerNextSort({ key: "created", direction: "asc" }, "created"), { key: "created", direction: "desc" });
-  assert.deepEqual(m.scannerNextSort({ key: "created", direction: "desc" }, "size"), { key: "size", direction: "desc" });
-  assert.deepEqual(m.scannerNextSort({ key: "created", direction: "desc" }, "name"), { key: "name", direction: "asc" });
+test("tekst do szukania w skanach: nazwa, data, format, źródło, kolor i autor; opcje filtrów formatu i źródła", () => {
+  const needle = (scanItem, text) => m.scannerSearchText(scanItem).toLowerCase().includes(text);
+  assert.ok(needle(SAMPLE[2], "20261015"), "nazwa i data");
+  assert.ok(needle(SAMPLE[3], "inny"), "autor skanu");
+  assert.ok(needle(SAMPLE[1], "podajnik"), "etykieta źródła");
+  assert.ok(needle(SAMPLE[1], "odcienie szarości"), "etykieta koloru");
+  assert.ok(needle(SAMPLE[0], "pdf"));
+  assert.equal(needle(SAMPLE[0], "nic"), false);
+  assert.deepEqual(m.scannerFormatOptions().map((o) => o.value), ["pdf", "jpg", "tiff"]);
+  assert.deepEqual(m.scannerSourceOptions(), [{ value: "platen", label: "Szyba" }, { value: "adf", label: "Podajnik dokumentów" }]);
+  assert.equal(m.scannerSettingsText(SAMPLE[1]), "Odcienie szarości · 300 dpi · Podajnik dokumentów");
+  assert.equal(m.scannerSettingsText({ color: null, dpi: null, source: null }), "");
 });
 
 test("podgląd: rodzaj z rozszerzenia, strony w zakresie i poprawna nazwa z adresu", () => {

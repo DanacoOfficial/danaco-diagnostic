@@ -7,11 +7,8 @@ export const SCANNER_FORMATS = [{ id: "application/pdf", label: "PDF", ext: "pdf
 export const SCANNER_EXTENSIONS = { pdf: "PDF", jpg: "JPEG", tiff: "TIFF" };
 export const SCANNER_DPI_STEPS = [75, 100, 150, 200, 300, 400, 600, 1200];
 export const SCANNER_DEFAULT_FORM = { source: "platen", color_mode: "RGB24", resolution_dpi: 300, document_format: "application/pdf", duplex: false };
-export const SCANNER_PERIODS = [{ id: "wszystkie", label: "Cały czas" }, { id: "dzis", label: "Dziś" }, { id: "7", label: "7 dni" }, { id: "30", label: "30 dni" }];
-export const SCANNER_SORTS = [{ id: "created", label: "Data" }, { id: "name", label: "Nazwa" }, { id: "size", label: "Rozmiar" }, { id: "pages", label: "Strony" }];
 export const SCANNER_STORAGE_WARNING_PERCENT = 70;
 export const SCANNER_STORAGE_CRITICAL_PERCENT = 90;
-export const SCANNER_PAGE_SIZE = 25;
 export const SCANNER_MAX_PREVIEW_PAGES = 100000;
 
 const SCANNER_DAY_MS = 86400000;
@@ -180,62 +177,8 @@ export function scannerScans(raw) {
   }));
 }
 
-export function scannerDefaultFilters() {
-  return { format: "wszystkie", source: "wszystkie", period: "wszystkie" };
-}
-
 function scannerDayOf(ms) {
   return SCANNER_DAY.format(ms);
-}
-
-/* Filtry: tekst (nazwa, data, format, źródło, kolor, autor), rozszerzenie, źródło i okres (dziś — dzień kalendarzowy w Warszawie; 7 i 30 dni — od teraz). */
-export function scannerFilterScans(scans, query, filters, now) {
-  const text = String(query || "").trim().toLowerCase();
-  const f = Object.assign(scannerDefaultFilters(), filters || {});
-  return scans.filter((scan) => {
-    if (f.format !== "wszystkie" && scannerExtension(scan) !== f.format) return false;
-    if (f.source !== "wszystkie" && scan.source !== f.source) return false;
-    if (f.period !== "wszystkie") {
-      const created = scan.createdAt ? Date.parse(scan.createdAt) : NaN;
-      if (!Number.isFinite(created)) return false;
-      if (f.period === "dzis" ? scannerDayOf(created) !== scannerDayOf(now) : now - created > Number(f.period) * SCANNER_DAY_MS) return false;
-    }
-    if (!text) return true;
-    const haystack = [scan.name, scan.createdAt, SCANNER_EXTENSIONS[scannerExtension(scan)], scan.source ? scannerSourceLabel(scan.source) : "", scan.color ? scannerColorLabel(scan.color) : "", scan.actor]
-      .filter(Boolean).join(" ").toLowerCase();
-    return haystack.includes(text);
-  });
-}
-
-/* Liczniki do list rozwijanych filtrów (po pozostałych filtrach nie liczymy: lista pokazuje, ile jest w całości). */
-export function scannerFilterOptions(scans) {
-  const count = (pick) => scans.reduce((acc, s) => { const key = pick(s); if (key) acc[key] = (acc[key] || 0) + 1; return acc; }, {});
-  const formats = count(scannerExtension);
-  const sources = count((s) => s.source);
-  return {
-    formats: [{ id: "wszystkie", label: "Wszystkie", count: scans.length }].concat(Object.keys(SCANNER_EXTENSIONS).filter((e) => formats[e]).map((e) => ({ id: e, label: SCANNER_EXTENSIONS[e], count: formats[e] }))),
-    sources: [{ id: "wszystkie", label: "Wszystkie", count: scans.length }].concat(SCANNER_SOURCES.filter((s) => sources[s.id]).map((s) => ({ id: s.id, label: s.label, count: sources[s.id] }))),
-  };
-}
-
-export function scannerSortScans(scans, sort) {
-  const key = sort && SCANNER_SORTS.some((s) => s.id === sort.key) ? sort.key : "created";
-  const direction = sort && sort.direction === "asc" ? 1 : -1;
-  const value = (s) => (key === "name" ? s.name : (key === "size" ? s.size : (key === "pages" ? s.pages : (s.createdAt || ""))));
-  return scans.slice().sort((a, b) => {
-    const x = value(a);
-    const y = value(b);
-    // Brak wartości (nieznana liczba stron) zawsze na końcu, niezależnie od kierunku.
-    if ((x === null || x === undefined) !== (y === null || y === undefined)) return x === null || x === undefined ? 1 : -1;
-    const order = x < y ? -1 : (x > y ? 1 : 0);
-    return (order || (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0))) * direction;
-  });
-}
-
-/* Kierunek po kliknięciu nagłówka: ta sama kolumna odwraca kierunek, nowa zaczyna od malejącego (data, rozmiar, strony) albo rosnącego (nazwa). */
-export function scannerNextSort(current, key) {
-  if (current && current.key === key) return { key, direction: current.direction === "asc" ? "desc" : "asc" };
-  return { key, direction: key === "name" ? "asc" : "desc" };
 }
 
 /* Podgląd: obraz (JPEG), strona PDF albo brak (np. TIFF). */
@@ -333,4 +276,33 @@ export function scannerDuration(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return null;
   const whole = Math.floor(seconds);
   return whole < 60 ? whole + " s" : Math.floor(whole / 60) + " min " + String(whole % 60).padStart(2, "0") + " s";
+}
+
+/* ---------- Lista skanów na klockach `filter-list` i `data-table` ---------- */
+export const SCANNER_AGE_BUCKETS = [{ value: "dzis", label: "Dziś" }, { value: "tydzien", label: "Ostatnie 7 dni" }, { value: "starsze", label: "Starsze" }];
+
+/* Wiek skanu w trzech przedziałach rozłącznych (chip filtra liczy skany w przedziale): dziś — dzień kalendarzowy w Warszawie, do 7 dni od teraz, starsze albo bez daty. */
+export function scannerAgeBucket(scan, now) {
+  const created = scan && scan.createdAt ? Date.parse(scan.createdAt) : NaN;
+  if (!Number.isFinite(created)) return "starsze";
+  if (scannerDayOf(created) === scannerDayOf(now)) return "dzis";
+  return now - created <= 7 * SCANNER_DAY_MS ? "tydzien" : "starsze";
+}
+
+export function scannerFormatOptions() {
+  return Object.keys(SCANNER_EXTENSIONS).map((ext) => ({ value: ext, label: SCANNER_EXTENSIONS[ext] }));
+}
+
+export function scannerSourceOptions() {
+  return SCANNER_SOURCES.map((s) => ({ value: s.id, label: s.label }));
+}
+
+/* Tekst do szukania w skanach: nazwa, data, format, źródło, kolor i autor. */
+export function scannerSearchText(scan) {
+  return [scan.name, scan.createdAt, SCANNER_EXTENSIONS[scannerExtension(scan)], scan.source ? scannerSourceLabel(scan.source) : "", scan.color ? scannerColorLabel(scan.color) : "", scan.actor].filter(Boolean).join(" ");
+}
+
+export function scannerSettingsText(scan) {
+  const parts = [scan.color ? scannerColorLabel(scan.color) : null, scan.dpi ? scan.dpi + " dpi" : null, scan.source ? scannerSourceLabel(scan.source) + (scan.duplex ? ", dwustronnie" : "") : null];
+  return parts.filter(Boolean).join(" · ");
 }

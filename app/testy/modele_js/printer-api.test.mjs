@@ -1,7 +1,7 @@
 // Testy klienta API karty „Drukarka” z mockiem transportu w pamięci: ścieżki i treści żądań z kontraktu, błędy 503/502/501 i błędy usługi, akcje.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PRINTER_ACTIONS, PRINTER_SERVER, printerActionDetails, printerApiClient, printerError } from "../../szablon/komponenty/printer/printer-api.js";
+import { PRINTER_ACTIONS, PRINTER_OPTIONAL_CODES, PRINTER_SERVER, printerActionDetails, printerApiClient, printerError } from "../../szablon/komponenty/printer/printer-api.js";
 
 function fakeTransport(responses) {
   const calls = [];
@@ -94,4 +94,35 @@ test("akcje: nazwy i parametry z kontraktu; hasło nigdy nie jest parametrem; wy
   assert.deepEqual(PRINTER_ACTIONS.passwordChange(), { akcja: "printer.password.change", cel: {} });
   assert.equal(printerActionDetails({ ok: true, szczegoly: { job_id: 41, state: "pending" } }).job_id, 41);
   assert.equal(printerActionDetails({ ok: true, job_id: 42 }).job_id, 42);
+  assert.deepEqual(PRINTER_ACTIONS.jobCancel([101, 102]), { akcja: "printer.job.cancel", cel: { job_ids: [101, 102] } });
+});
+
+test("nowe odczyty (kolejka, harmonogram i porównanie kopii): ścieżki z kontraktu, obiekty rozpakowane, brak funkcji w usłudze to kod do rozpoznania", async () => {
+  const t = fakeTransport({
+    "/api/printer/queue": ok({ ok: true, jobs: [{ id: 101 }] }),
+    "/api/printer/backups/schedule": ok({ ok: true, schedule: { enabled: true, interval: "tydzień" } }),
+    "/api/printer/backups/compare": ok({ ok: true, compare: { identical: true, changes: [] } }),
+  });
+  const client = printerApiClient(t);
+  assert.deepEqual((await client.queue()).data, { ok: true, jobs: [{ id: 101 }] });
+  assert.deepEqual((await client.backupSchedule()).data, { enabled: true, interval: "tydzień" });
+  assert.deepEqual((await client.backupCompare("20261021-052544", "20261014-030000")).data, { identical: true, changes: [] });
+  assert.deepEqual(t.calls.map((c) => c.path), ["/api/printer/queue", "/api/printer/backups/schedule", "/api/printer/backups/compare?a=20261021-052544&b=20261014-030000"]);
+  const missing = fakeTransport({ "/api/printer/queue": { network: true, timeout: false, status: 404, data: null }, "/api/printer/backups/schedule": { network: true, timeout: false, status: 501, data: { error: "not_implemented" } } });
+  const c2 = printerApiClient(missing);
+  assert.ok(PRINTER_OPTIONAL_CODES.includes((await c2.queue()).error.code), "404 bez treści");
+  assert.ok(PRINTER_OPTIONAL_CODES.includes((await c2.backupSchedule()).error.code), "501 not_implemented");
+  const unknownRoute = printerApiClient(fakeTransport({ "/api/printer/queue": { network: true, timeout: false, status: 404, data: { ok: false, kod: "nie-ma", komunikat: "Nie ma takiej strony." } } }));
+  assert.ok(PRINTER_OPTIONAL_CODES.includes((await unknownRoute.queue()).error.code), "nieznana trasa usługi odpowiada kodem `nie-ma`");
+  assert.equal(PRINTER_OPTIONAL_CODES.includes("printer_unavailable"), false, "brak łączności z drukarką nie jest brakiem funkcji");
+});
+
+test("akcje serwera: przygotowanie wysyła serwer, akcję i cel, wykonanie — sam token", async () => {
+  const t = fakeTransport({ "/api/akcje/przygotuj": ok({ ok: true, token: "printer-1" }), "/api/akcje/wykonaj": ok({ ok: true, komunikat: "Zlecenia anulowane." }) });
+  const client = printerApiClient(t);
+  assert.equal((await client.actionPrepare(PRINTER_ACTIONS.jobCancel([7]))).data.token, "printer-1");
+  assert.equal((await client.actionExecute("printer-1")).data.komunikat, "Zlecenia anulowane.");
+  assert.deepEqual(t.calls.map((c) => [c.method, c.path, c.body]), [
+    ["POST", "/api/akcje/przygotuj", { serwer: PRINTER_SERVER, akcja: "printer.job.cancel", cel: { job_ids: [7] } }], ["POST", "/api/akcje/wykonaj", { token: "printer-1" }],
+  ]);
 });
