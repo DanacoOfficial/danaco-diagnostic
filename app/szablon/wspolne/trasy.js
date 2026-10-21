@@ -74,7 +74,7 @@ export function idAlarmu(a) {
 
 /* Parametry adresu widoku (część po „?”): tylko znane nazwy i tylko poprawne wartości. Inne widoki i paczki linkują przez nie do
    konkretnego elementu (np. ?plik= w eksploratorze, ?katalog= w terminalu); widok czyta je z `t.parametry`. */
-const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji", konsola: "konsola", q: "tekst", panel: "panel", strona: "strona" };
+const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji", konsola: "konsola", q: "tekst", panel: "panel", strona: "strona", serwer: "serwer", filtr: "filtr", sort: "sort" };
 
 /* ?wstaw= w terminalu: wyłącznie polecenie przejęcia sesji z identyfikatorem albo stałe polecenie odnowienia logowania gh (bez innych znaków
    powłoki). Terminal wstawia je do wiersza poleceń bez Enter, więc odnośnik nie może sam niczego uruchomić. */
@@ -101,6 +101,10 @@ export function parametrPoprawny(rodzaj, w) {
   if (rodzaj === "tekst") return w.length <= 100;
   if (rodzaj === "panel") return w.length <= 256;
   if (rodzaj === "strona") return /^[A-Za-z0-9_.\/-]{1,200}$/.test(w);
+  // Projekty i Repozytoria: serwer projektu, filtry listy (`stan:z-kandydatem,serwer:danaco-nexus`) i sortowanie.
+  if (rodzaj === "serwer") return /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/.test(w);
+  if (rodzaj === "filtr") return /^[A-Za-z0-9:,._-]{1,120}$/.test(w);
+  if (rodzaj === "sort") return /^[a-z0-9-]{1,40}$/.test(w);
   if (rodzaj === "rewizja") return /^[0-9a-f]{7,40}$/.test(w);
   if (rodzaj === "polecenie-sesji") return WZOR_POLECENIA_SESJI.test(w);
   // Konsola terminala: identyfikator z modelu dostępów (bash, pwsh, node…); usługa sprawdza, czy jest włączona.

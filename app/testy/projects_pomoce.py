@@ -40,6 +40,7 @@ def zrob_klon(katalog: Path, github: str | None = "DanacoGroup/danaco-app") -> P
     katalog.mkdir(parents=True)
     git(katalog, "init", "-q", "-b", "main")
     zapisz(katalog / "a.txt", "a\n")
+    zapisz(katalog / "README.md", "# Klon probny\n")
     git(katalog, "add", "-A")
     git(katalog, "commit", "-q", "-m", "start")
     if github:

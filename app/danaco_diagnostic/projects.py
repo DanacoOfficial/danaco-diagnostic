@@ -404,7 +404,7 @@ def kandydaci(korzen: Path, produkcja: list[dict[str, Any]], rejestr: list[dict[
             wynik.append({"program": wpis["program"], "release": wpis["release"], "version": wpis["version"], "commit": wpis["commit"], "built": wpis["time"], "status": "failed",
                           "relation": "newer", "source": "registry", "test": None})
     port_testu = _port_przedsionka(korzen)
-    adresy_lokalne = [a for a in adresy_przedsionka if a["scope"] == "local"]
+    adresy_lokalne = [a for a in adresy_przedsionka if a["scope"] == "local" and a["source"] != "readme"]
     uslugi_przedsionka = [u for u in uslugi_etapu if u["stage"] == "staging"]
     for wpis in wynik:
         pasujace = adresy_przedsionka
@@ -504,6 +504,10 @@ def opisz_projekt(k: Kontekst, korzen: Path, kontekst_wspolny: dict[str, Any], s
     porty_przedsionka = sorted({p for u in uslugi if u["stage"] == "staging" for p in u["ports"]})
     tekst_adresow = (tekst_readme or "")[:12000] + "\n" + (_tekst(korzen / "environments" / "production" / "README.md", 8192) or "")
     adresy = projects_runtime.adresy_projektu(nazwa, porty_produkcji, porty_przedsionka, kontekst_wspolny["witryny"], tekst_adresow, serwer)
+    port_testu = _port_przedsionka(korzen)
+    if port_testu and not any(a["url"] == f"http://127.0.0.1:{port_testu}" for a in adresy):
+        # Próbna usługa przedsionka (np. port z opisu przedsionka) działa tylko w czasie testu, ale jej adres należy do adresów projektu.
+        adresy.append({"url": f"http://127.0.0.1:{port_testu}", "stage": "staging", "source": "readme", "scope": "local", "server": serwer})
     wydania = katalogi_wydan(korzen, "production")
     kandydaci_projektu = kandydaci(korzen, produkcja["programs"], rejestr, adresy, uslugi)
     sesje = kontekst_wspolny["sesje"].get(nazwa, {"count": 0, "active": 0, "last_activity": None, "items": []})
