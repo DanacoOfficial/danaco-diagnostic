@@ -54,7 +54,7 @@ function mailDnsContent(data) {
 }
 
 export function mailDomainPage(t) {
-  const base = { tytul: "Domena pocztowa", kicker: "Domena pocztowa", h1: "Domena pocztowa", lead: null };
+  const base = { tytul: "Domena pocztowa", kicker: "Biuro", h1: "Domena pocztowa", lead: null };
   if (!moznaZmieniacSerwery()) return Object.assign(base, { tresc: [komunikat("info", MAIL_OFFLINE)] });
   const overview = mailOverview();
   const row = overview.data ? mailDomainById(overview.data, t.id) : null;

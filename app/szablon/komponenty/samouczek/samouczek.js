@@ -210,7 +210,7 @@ function terminalZamknijZPotwierdzeniem(ts, t) {
 }
 
 export function widokTerminal(t) {
-  const baza = { tytul: "Terminal · " + t.serwer, kicker: t.serwer, h1: "Terminal", lead: null };
+  const baza = { tytul: "Terminal · " + t.serwer, kicker: "Serwery", h1: "Terminal", lead: null };
   if (!terminalDostepny()) return Object.assign(baza, { tresc: [komunikat("info", "Terminal jest dostępny po zalogowaniu, gdy strona ma połączenie z usługą diagnostyki.")], refresh: false, freshness: false });
   const wpis = pobierz(app.stan, "serwery", t.serwer);
   if (t.serwer !== app.stan.serwer_akcji && wylaczony(wpis)) {

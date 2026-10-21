@@ -176,7 +176,7 @@ export function mailMailboxPage(t) {
   const overview = mailOverview();
   const account = overview.data ? mailAccountById(overview.data, t.konto) : null;
   const address = account ? account.address : "Skrzynka";
-  const base = { tytul: "Skrzynka · " + address, kicker: "Podgląd skrzynki", h1: address, h1Dlugi: true, lead: "Tylko do odczytu: wiadomości nie są oznaczane jako przeczytane." };
+  const base = { tytul: "Skrzynka · " + address, kicker: "Biuro", h1: address, h1Dlugi: true, lead: "Tylko do odczytu: wiadomości nie są oznaczane jako przeczytane." };
   if (!moznaZmieniacSerwery()) return Object.assign(base, { tresc: [komunikat("info", MAIL_OFFLINE)] });
   const folders = mailFolders(t.konto);
   let tabs = false;

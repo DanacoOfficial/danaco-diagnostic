@@ -532,7 +532,7 @@ function scannerContent(t) {
 export function scannerView(t) {
   const content = scannerContent(t);
   const more = (content.actions ? content.actions.more : []).concat([{ id: "open-printer", label: "Karta drukarki", href: routeAddress("printer"), opis: "Otwiera kartę Drukarka: przegląd, drukowanie, skanowanie, ustawienia i kopie." }]);
-  return Object.assign({ tytul: "Skaner", kicker: "Biuro · Skaner", h1: "Skaner", lead: "Skanowanie na drukarce biurowej oraz zeskanowane dokumenty." },
+  return Object.assign({ tytul: "Skaner", kicker: "Biuro", h1: "Skaner", lead: "Skanowanie na drukarce biurowej oraz zeskanowane dokumenty." },
     content, { actions: content.actions ? { main: content.actions.main, more } : null });
 }
 

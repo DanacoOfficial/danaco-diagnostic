@@ -57,7 +57,7 @@ function gitAddress(stan) {
 /* Okruszki i ⟳ daje szkielet strony (⟳ wczytuje od nowa stan repozytorium, listę plików i historię; niczego nie zmienia na serwerze). */
 function header(t, entry) {
   return {
-    tytul: (t.sciezka ? t.sciezka + " · " : "") + "Repozytorium konfiguracji", kicker: "Serwer " + t.serwer + " · /" + t.serwer + "/danaco-config", h1: "Repozytorium konfiguracji",
+    tytul: (t.sciezka ? t.sciezka + " · " : "") + "Repozytorium konfiguracji", kicker: "Konfiguracja", h1: "Repozytorium konfiguracji",
     lead: "Pliki konfiguracji i dokumentacji serwera z historią gita. Zmiany widać na czerwono i zielono, a zapis zatwierdza się w historii z opisem.",
     refresh: () => uniewaznijKonfiguracje(t.serwer), freshness: { at: entry && entry.pobrano ? entry.pobrano : null, source: "manual", connected: polaczonyZRepozytorium() },
     back: t.sciezka ? { address: adresKonfiguracji(t.serwer) } : undefined,
