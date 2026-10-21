@@ -174,7 +174,7 @@ async function przebiegObszaru(przegladarka, o) {
     await tabela(strona, klucz).locator(`button[data-akcja="${z.przycisk}"]`).click();
     await okno(strona).waitFor({ state: "visible", timeout: 5000 });
     const trescOkna = await tekst(okno(strona));
-    wynik(n + ": działanie zbiorcze pyta jednym oknem z listą objętych pozycji, ryzykiem i cofnięciem", z.ids.every((id) => trescOkna.includes(id)) && /Ryzyko/i.test(trescOkna) && /Czy da się cofnąć/i.test(trescOkna), trescOkna.slice(0, 160));
+    wynik(n + ": działanie zbiorcze pyta jednym oknem z listą objętych pozycji, ryzykiem i cofnięciem", (z.nazwy || z.ids).every((n) => trescOkna.includes(n)) && /Ryzyko/i.test(trescOkna) && /Czy da się cofnąć/i.test(trescOkna), trescOkna.slice(0, 160));
     await zrzutOkna(strona, o.plik + "-potwierdzenie-1366");
     await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
     wynik(n + ": „Anuluj” niczego nie wykonuje", (await licznik()).przygotuj === przed.przygotuj);
@@ -214,6 +214,93 @@ const scenariuszKontenerow = (przegladarka) => przebiegObszaru(przegladarka, {
   akcjaWiersza: ["nexus-api-1", "restartuj-kontener"],
 });
 
+/* ---------- Procesy: karty „Do przejrzenia”, „Grupy i sesje”, „Wyszukiwanie” ---------- */
+const menuWiersza = async (strona, klucz, id, akcja) => {
+  await wiersz(strona, klucz, id).locator('[data-akcja="more"]').click();
+  await wiersz(strona, klucz, id).locator(`[data-akcja="${akcja}"]`).click();
+};
+const scenariuszProcesow = (przegladarka) => przebiegObszaru(przegladarka, {
+  nazwa: "procesy", obszar: "procesy", klucz: "procesy", plik: "procesy", pierwszy: "sieroty:7001:8001", podsumowanie: "procesy-podsumowanie",
+  chip: ["rodzaj.wiszace", ["wiszace:7003:8003"]], szukaj: ["vim", ["zatrzymane:7004:8004"]], rozwin: ["zatrzymane:7004:8004", '[data-fact="pid"]'],
+  zbiorcze: { ids: ["sieroty:7001:8001", "wiszace:7003:8003"], nazwy: ["node", "tar"], przycisk: "bulk-zakoncz", akcja: "zakoncz-proces" },
+  dodatkowe: async (strona) => {
+    await menuWiersza(strona, "procesy-" + SERWER, "zatrzymane:7004:8004", "prc-end");
+    await oknoNaprawy(strona).locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+    const p = (await licznik()).ostatniePrzygotowanie;
+    wynik("procesy: „Zakończ” z menu „⋯” otwiera okno naprawy z PID procesu", !!p && p.akcja === "zakoncz-proces" && p.cel.pid === 7004, JSON.stringify(p));
+    await strona.keyboard.press("Escape");
+    await pauza(200);
+    wynik("procesy: karty w adresie (?karta=) z liczbą do przejrzenia", (await strona.locator('.page-tabs-tab[data-karta="przeglad"] .page-tabs-count').innerText()) === "5" && (await strona.locator('.page-tabs-tab[data-karta="grupy"]').getAttribute("href")).includes("karta=grupy"));
+  },
+});
+
+const scenariuszGrupProcesow = (przegladarka) => przebiegObszaru(przegladarka, {
+  nazwa: "procesy (grupy)", obszar: "procesy?karta=grupy", klucz: "procesy-grupy", plik: "procesy-grupy", pierwszy: "sieroty:9999",
+  chip: ["typ.pozostalosci", ["sieroty:9999", "przegladarka:4100:1", "przegladarka:4200:1"]], szukaj: ["minio", ["kontener:nexus-minio-1"]], rozwin: ["usluga:danaco-nexus-api.service", '[data-fact="stan"]'],
+  zbiorcze: { ids: ["przegladarka:4100:1", "przegladarka:4200:1"], nazwy: ["Przeglądarka zakończonej sesji Claude"], przycisk: "bulk-zakoncz-pozostalosci", akcja: "zakoncz-pozostalosci" },
+  dodatkowe: async (strona) => {
+    wynik("procesy (grupy): przycisk „Zakończ wszystkie pozostałości” jest w nagłówku sekcji", /\(2\)/.test(await strona.locator('[data-akcja="end-all-remnants"]').innerText()));
+    await strona.locator('[data-akcja="end-all-remnants"]').click();
+    await oknoNaprawy(strona).locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+    const p = (await licznik()).ostatniePrzygotowanie;
+    wynik("procesy (grupy): „Zakończ wszystkie pozostałości” otwiera okno naprawy", !!p && p.akcja === "zakoncz-pozostalosci" && p.cel.wszystkie === true, JSON.stringify(p));
+    await strona.keyboard.press("Escape");
+    await pauza(200);
+  },
+});
+
+async function scenariuszWyszukiwaniaProcesow(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworz(przegladarka, adres("procesy?karta=szukaj"), {});
+  await czekajNaWidok(strona);
+  wynik("procesy (wyszukiwanie): bez kliknięcia nie ma odczytu ani tabeli", (await strona.locator("[data-table]").count()) === 0 && /Lista nie jest jeszcze pobrana/.test(await tekst(strona.locator("#widok"))));
+  await strona.locator("#zarz-procesy-lista-szukaj").fill("node");
+  await strona.locator('[data-klucz="procesy-lista|szukaj"], form[data-klucz="procesy-lista|formularz"] button').first().click();
+  await strona.locator('[data-table^="procesy-lista"]').waitFor({ timeout: 15000 });
+  const klucz = await strona.locator('[data-table^="procesy-lista"]').getAttribute("data-table");
+  const ids = await idWierszy(strona, klucz);
+  wynik("procesy (wyszukiwanie): wynik w tabeli z zaznaczaniem i wierszem rozwijanym", ids.length > 0 && (await tabela(strona, klucz).locator('[data-akcja="table-select"]').count()) === ids.length, ids.join(", "));
+  await zrzutOkna(strona, "procesy-szukaj-1366");
+  await wiersz(strona, klucz, ids[0]).locator('[data-akcja="table-toggle"]').click();
+  await strona.locator(`[data-table="${klucz}"] [data-detail] [data-fact="pid"]`).waitFor({ timeout: 6000 });
+  wynik("procesy (wyszukiwanie): wiersz rozwija się w miejscu (?row=)", /row=/.test(await hash(strona)));
+  await dostepnosc(strona, "procesy wyszukiwanie (1366 px)");
+  wynik("procesy (wyszukiwanie): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+const scenariuszProcesora = (przegladarka) => przebiegObszaru(przegladarka, {
+  nazwa: "procesor", obszar: "procesor", klucz: "procesor", plik: "procesor", podsumowanie: "procesor-podsumowanie", rozwin: ["8001:9001", '[data-fact="pid"]'],
+  szukaj: ["node", ["8002:9002"]],
+});
+
+const scenariuszPamieci = (przegladarka) => przebiegObszaru(przegladarka, {
+  nazwa: "pamięć (grupy)", obszar: "pamiec", klucz: "pamiec-grupy", plik: "pamiec-grupy", podsumowanie: "pamiec-podsumowanie",
+  chip: ["ocena.Do_przejrzenia", ["sesja-session-12_scope__admin_", "kontener-kontener_nexus-minio-1"]], szukaj: ["jądro", ["jadro-Jadro_systemu"]], rozwin: ["usluga-danaco-nexus-api_service", '[data-fact="pamiec"]'],
+});
+
+const scenariuszNajwiekszychProcesow = (przegladarka) => przebiegObszaru(przegladarka, {
+  nazwa: "pamięć (procesy)", obszar: "pamiec/procesy", klucz: "pamiec-najwieksze", plik: "pamiec-procesy", pierwszy: "7100:8100", rozwin: ["7100:8100", '[data-fact="pid"]'],
+  zbiorcze: { ids: ["9000:10000", "9001:10001"], nazwy: ["PID 9000", "PID 9001"], przycisk: "bulk-zakoncz", akcja: "zakoncz-proces" },
+});
+
+const scenariuszSwapu = (przegladarka) => przebiegObszaru(przegladarka, { nazwa: "pamięć (swap)", obszar: "pamiec/swap", klucz: "pamiec-swap", plik: "pamiec-swap", rozwin: ["5260:6260", '[data-fact="pid"]'] });
+
+/* ---------- Pomocnicze rozpoznanie (DANACO_SCENARIUSZE=scenariuszRozpoznania): identyfikatory wierszy i zrzuty widoków ---------- */
+async function scenariuszRozpoznania(przegladarka) {
+  await ustaw();
+  const trasy = (process.env.DANACO_TRASY || "procesy,procesy?karta=grupy,procesy?karta=szukaj,procesor,pamiec,pamiec/procesy,pamiec/swap").split(",");
+  const { kontekst, strona } = await otworz(przegladarka, "#/", {});
+  for (const t of trasy) {
+    await przejdz(strona, adres(t));
+    await pauza(1200);
+    const tabele = await strona.locator("[data-table]").evaluateAll((el) => el.map((x) => x.getAttribute("data-table") + ": " + [...x.querySelectorAll("tbody tr[data-row]")].map((r) => r.getAttribute("data-row")).join(" | ")));
+    console.log("TRASA " + t + " -> " + tabele.join(" ;; "));
+    await zrzutOkna(strona, "rozpoznanie-" + t.replace(/[^a-z]/g, "-"));
+  }
+  await kontekst.close();
+}
+
 (async () => {
   let przegladarka;
   try {
@@ -229,7 +316,7 @@ const scenariuszKontenerow = (przegladarka) => przebiegObszaru(przegladarka, {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszUslug, scenariuszKontenerow };
+    const wszystkie = { scenariuszUslug, scenariuszKontenerow, scenariuszProcesow, scenariuszGrupProcesow, scenariuszWyszukiwaniaProcesow, scenariuszProcesora, scenariuszPamieci, scenariuszNajwiekszychProcesow, scenariuszSwapu, scenariuszRozpoznania };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));

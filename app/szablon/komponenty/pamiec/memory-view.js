@@ -49,7 +49,7 @@ function memFacts(m) {
 
 function memGroupRow(g) {
   const level = g.uwaga ? "uwaga" : "ok";
-  return { id: g.rodzaj + ":" + g.nazwa, name: tekstLub(g.nazwa, "grupa"), g, level, rank: areaRank(level) };
+  return { id: areaToken(g.rodzaj + "-" + g.nazwa), name: tekstLub(g.nazwa, "grupa"), g, level, rank: areaRank(level) };
 }
 
 function memGroupsList(ctx, m) {

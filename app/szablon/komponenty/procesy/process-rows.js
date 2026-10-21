@@ -15,7 +15,6 @@ import { areaBulkButton, areaMaxRisk, areaRank } from "../uslugi/area-list.js";
 /* ---------- Wspólne składniki list procesów (etap C3a): wiersz, kolumny, szczegóły, działania i zakończenie zbiorcze — dla obszarów Procesy, Procesor i Pamięć ----------
    Wiersz: { id: „pid:start”, name, p (pokazywany proces), target (proces do zakończenia), level, rank }. Zakończenie jest czynnością niszczącą, więc w wierszu stoi w menu „⋯”,
    a zbiorczo — jednym oknem potwierdzenia z ryzykiem i pominięciem procesów krytycznych (te kończy się tylko pojedynczo, z pełnym opisem skutku). */
-const PRC_RISK = { niskie: "ok", srednie: "uwaga", wysokie: "krytyczne" };
 
 export function prcRow(p, extra) {
   const level = p.stan === "D" ? "uwaga" : "ok";
@@ -80,7 +79,7 @@ export function prcDetails(ctx, row) {
         { id: "cpu", label: "CPU", value: procent(p.cpu_proc) || null },
         { id: "od", label: "Działa od", value: p.od ? dataGodzina(p.od) + " (" + (wiekOd(p.od) || "krótko") + ")" : null },
         { id: "katalog", label: "Katalog roboczy", value: p.katalog_roboczy ? elementSciezki(ctx.nazwa, p.katalog_roboczy, { zwarty: true, etykieta: "katalog roboczy procesu " + row.name, klucz: "proces-katalog|" + row.id }) : null },
-        { id: "ryzyko", label: "Ryzyko zakończenia", value: risk ? "Ryzyko " + ETYKIETY_RYZYKA[risk.poziom] : null, hint: risk ? risk.powod : null, state: risk ? { level: PRC_RISK[risk.poziom], text: ETYKIETY_RYZYKA[risk.poziom] } : null },
+        { id: "ryzyko", label: "Ryzyko zakończenia", value: risk ? ETYKIETY_RYZYKA[risk.poziom] : null, hint: risk ? risk.powod : null },
       ],
     }),
     p.start !== undefined && p.start !== null ? h("p", { klasa: "area-links", klucz: "proces|linki|" + row.id }, linkStrzalka("Otwórz stronę procesu", adresProcesu(ctx.nazwa, p))) : null,

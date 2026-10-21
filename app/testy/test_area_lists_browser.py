@@ -2,6 +2,7 @@
 Procesor, Sieć, Sesje, Połączenia, Danaco Too, Automatyzacje i Agenci — podsumowanie, lista z filtrami, tabela z wierszem rozwijanym, działania zbiorcze jednym oknem potwierdzenia,
 axe-core, 400 i 1366 px (scenariusze `przegladarka/area-lists.cjs`)."""
 
+import json
 import os
 import shutil
 import socket
@@ -9,6 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from .stan_probny import porzadek_probny
 from .test_page_shell_browser import przygotuj_katalog_scenariuszy
 from .test_strona_przegladarka import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI, ZMIENNA_WLACZAJACA, _uruchom_scenariusze
 
@@ -34,6 +36,7 @@ class TestAreaListsInBrowser(unittest.TestCase):
             port = gniazdo.getsockname()[1]
             katalog = Path(tmp)
             przygotuj_katalog_scenariuszy(katalog, port)
+            (katalog / "porzadek.json").write_text(json.dumps(porzadek_probny(), ensure_ascii=False), encoding="utf-8")
             kod, wyjscie = _uruchom_scenariusze([wezel, str(SCENARIUSZE), str(katalog), str(port)], srodowisko, katalog, gniazdo)
         if kod == KOD_BRAK_PRZEGLADARKI:
             self.skipTest("Brak przeglądarki Chromium dla Playwright (sprawdź PLAYWRIGHT_BROWSERS_PATH).")
