@@ -199,8 +199,10 @@ class SupportTest(PrintTestBase):
         self.assertFalse(presets["a3-simplex"]["supported"])
         self.assertEqual(presets["a3-simplex"]["validate_job"], "rejected")
         self.assertIn("client-error-attributes-or-values-not-supported", presets["a3-simplex"]["reason"])
-        self.assertTrue(presets["a4-duplex"]["supported"])
-        self.assertEqual(presets["a4-duplex"]["note"], "Validate-Job: drukarka ignoruje sides")
+        self.assertFalse(presets["a4-duplex"]["supported"])
+        self.assertEqual(presets["a4-duplex"]["validate_job"], "warning")
+        self.assertIn("z zastrzeżeniem", presets["a4-duplex"]["reason"])
+        self.assertIn("ignoruje sides", presets["a4-duplex"]["reason"])
 
     def test_snapshot_when_printer_unavailable_and_cache(self) -> None:
         self.client.unavailable = True
@@ -240,7 +242,8 @@ class SupportTest(PrintTestBase):
             (VALIDATE_OK, "accepted", []),
             (IGNORED_FINISHING, "ignored", ["finishings-col"]),
             ({**VALIDATE_OK, "status_code": 1, "unsupported": {"finishings": [None], "sides": [None]}}, "ignored", ["finishings", "sides"]),
-            ({**VALIDATE_OK, "status_code": 1, "unsupported": {"orientation-requested": [None]}}, "accepted", ["orientation-requested"]),
+            ({**VALIDATE_OK, "status_code": 1, "unsupported": {"orientation-requested": [None]}}, "warning", ["orientation-requested"]),
+            ({**VALIDATE_OK, "status": "successful-ok-conflicting-attributes", "status_code": 2}, "warning", []),
             ({"ok": False, "status": "client-error-bad-request", "status_code": 0x0400, "message": "", "unsupported": {}}, "rejected", []),
             (None, "accepted", []),
         ]
@@ -287,6 +290,12 @@ class ValidateTest(PrintTestBase):
         self.assertEqual(result["warnings"], ["Drukarka zignoruje atrybuty zlecenia: finishings-col."])
         self.assertEqual(self.last_validation()["finishings-col"], {"finishing-template": "staple-triple-left"})
 
+    def test_preset_with_warning_is_not_printed(self) -> None:
+        self.client.validate_result = {**VALIDATE_OK, "status_code": 1, "unsupported": {"sides": [None]}}
+        with self.assertRaisesRegex(printer_print.PrintRequestError, "z zastrzeżeniem"):
+            printer_print.submit_print(self.file("a.pdf", PDF_A4), "a4-duplex", 1, "jan", **self.kwargs())
+        self.assertNotIn("print_job", self.client.names())
+
     def test_other_ignored_attribute_is_warning(self) -> None:
         self.warm()
         self.client.validate_result = {**VALIDATE_OK, "status_code": 1, "unsupported": {"orientation-requested": [None]}}
@@ -296,9 +305,10 @@ class ValidateTest(PrintTestBase):
 
     def test_printer_substituted_without_details(self) -> None:
         self.warm()
-        self.client.validate_result = {**VALIDATE_OK, "status_code": 1}
+        self.client.validate_result = {**VALIDATE_OK, "status": "successful-ok-ignored-or-substituted-attributes", "status_code": 1}
         result = printer_print.validate_print(self.file("a.pdf", PDF_A4), "a4-simplex", 1, **self.kwargs())
-        self.assertEqual((result["ok"], result["warnings"]), (True, []))
+        self.assertEqual((result["ok"], result["validate_job"]), (True, "warning"))
+        self.assertEqual(result["warnings"], ["Drukarka zgłosiła zastrzeżenie w Validate-Job (successful-ok-ignored-or-substituted-attributes)."])
 
     def test_printer_rejects_request(self) -> None:
         self.warm()

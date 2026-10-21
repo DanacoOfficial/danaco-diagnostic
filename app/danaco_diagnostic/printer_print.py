@@ -1,7 +1,7 @@
 """Drukowanie z presetami przez IPP: lista presetów z oceną wsparcia, Validate-Job bez druku, Print-Job z audytem, stan zlecenia.
 
-O wsparciu presetu rozstrzyga Validate-Job drukarki (decyzja Danaco Official z 2026-10-21): preset jest wspierany, gdy drukarka go
-przyjęła i nie zignorowała atrybutu wykończenia. Baza `finishings-col-database` jest niepełna i daje tylko uwagę. Wyniki są w
+O wsparciu presetu rozstrzyga Validate-Job drukarki (decyzja Danaco Official z 2026-10-21): preset jest wspierany tylko przy
+statusie 0x0000 bez zastrzeżeń. Baza `finishings-col-database` jest niepełna i daje tylko uwagę. Wyniki są w
 pamięci podręcznej 10 minut, a bez łączności obowiązuje migawka z `printer_presets.py`. Plik do druku musi być PDF, JPEG albo TIFF
 (po sygnaturze) i nie większy niż `max_print_bytes`. Każda próba druku trafia do `print-audit.jsonl` w katalogu danych drukarki.
 """
@@ -86,7 +86,8 @@ def capabilities_from_attributes(attrs: dict[str, Any]) -> dict[str, Any]:
 
 
 def classify_validation(result: Any) -> dict[str, Any]:
-    """Wynik Validate-Job: `accepted`, `ignored` (zignorowany atrybut wykończenia) albo `rejected`; lista atrybutów zignorowanych."""
+    """Wynik Validate-Job: `accepted` (0x0000 bez zastrzeżeń), `warning` (zastrzeżenie bez wykończenia), `ignored` (zignorowane
+    wykończenie) albo `rejected`; lista atrybutów zignorowanych."""
     result = result if isinstance(result, dict) else {}
     unsupported = result.get("unsupported") or {}
     ignored = sorted(unsupported) if isinstance(unsupported, dict) else sorted(str(n) for n in _as_list(unsupported))
@@ -95,6 +96,8 @@ def classify_validation(result: Any) -> dict[str, Any]:
         return {"result": "rejected", "ignored": ignored, "detail": str(result.get("message") or result.get("status") or "bez opisu")}
     if FINISHING_ATTRIBUTES.intersection(ignored):
         return {"result": "ignored", "ignored": ignored, "detail": None}
+    if ignored or (isinstance(status, int) and status != 0):
+        return {"result": "warning", "ignored": ignored, "detail": str(result.get("status") or f"0x{status:04x}")}
     return {"result": "accepted", "ignored": ignored, "detail": None}
 
 
@@ -146,10 +149,10 @@ def preset_support(preset: dict[str, Any], capabilities: dict[str, Any], validat
         verdict["reason"] = f"Drukarka odrzuciła preset w Validate-Job ({validation.get('detail')})."
     elif validation["result"] == "ignored":
         verdict["reason"] = f"Drukarka w Validate-Job ignoruje atrybut wykończenia ({ignored})."
-    else:
-        notes = [DATABASE_NOTE] if in_database is False else []
-        notes += [f"Validate-Job: drukarka ignoruje {ignored}"] if ignored else []
-        verdict["note"] = "; ".join(notes) or None
+    elif validation["result"] == "warning":
+        verdict["reason"] = f"Drukarka przyjęła preset w Validate-Job z zastrzeżeniem ({validation.get('detail')}{'; ignoruje ' + ignored if ignored else ''})."
+    elif in_database is False:
+        verdict["note"] = DATABASE_NOTE
     return verdict
 
 
@@ -274,6 +277,8 @@ def validate_print(file_path: str, preset: str, copies: int, *, settings: Any = 
     validation = _validate(client, build_job_attributes(chosen, copies, document_format, _job_name(path), None))
     if validation["ignored"]:
         warnings.append(f"Drukarka zignoruje atrybuty zlecenia: {', '.join(validation['ignored'])}.")
+    elif validation["result"] == "warning":
+        warnings.append(f"Drukarka zgłosiła zastrzeżenie w Validate-Job ({validation['detail']}).")
     errors = []
     if validation["result"] == "rejected":
         errors.append(f"Drukarka odrzuciła zlecenie w Validate-Job ({validation['detail']}).")
