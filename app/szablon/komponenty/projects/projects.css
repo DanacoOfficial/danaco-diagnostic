@@ -1,0 +1,34 @@
+@layer aplikacja {
+  .projects-tresc { display: grid; gap: 32px; min-width: 0; }
+  .projects-tresc .blok { margin-top: 0; }
+  .projects-nazwa, .projects-wersja { display: grid; gap: 2px; min-width: 0; }
+  .projects-wiersz-plakietek { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .projects-kandydat { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .projects-commit { display: block; max-width: 28rem; overflow-wrap: anywhere; }
+  .projects-link-zewnetrzny { display: inline-block; min-height: 24px; line-height: 24px; overflow-wrap: anywhere; color: var(--tekst-silny); text-decoration: underline; text-underline-offset: 3px; }
+  .projects-nazwa .tabela-nazwa-wiersza, .projects-wersja .tabela-nazwa-wiersza { display: inline-block; min-height: 24px; line-height: 24px; }
+  .projects-fakty { display: grid; grid-template-columns: minmax(9rem, max-content) minmax(0, 1fr); gap: 8px 24px; margin: 0; padding: 16px; border: 1px solid var(--linia); background: var(--powierzchnia-chlodna); max-width: 56rem; }
+  .projects-fakty > div { display: contents; }
+  .projects-fakty dt { color: var(--tekst-2); font-size: 0.8125rem; }
+  .projects-fakty dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; color: var(--tekst-silny); font-weight: 600; }
+  .projects-fakty dd.mono { font-weight: 400; }
+  .projects-linki { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 16px 0 0; }
+  .tabela-kol-akcja .projects-linki { margin: 0; flex-wrap: nowrap; justify-content: flex-end; }
+  .projects-nieaktywny { opacity: 0.55; cursor: not-allowed; }
+  .projects-podglad { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .projects-podglad-wiersz { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px; border: 1px solid var(--linia); border-left: 4px solid var(--zloto-linia); background: var(--powierzchnia); }
+  .projects-podglad-brak { border-left-color: var(--linia-mocna); }
+  .projects-podglad-opis { display: grid; gap: 2px; min-width: 0; flex: 1 1 16rem; }
+  .projects-podglad-opis strong { color: var(--tekst-silny); }
+  .projects-adres { overflow-wrap: anywhere; font-size: 0.8125rem; }
+  .projects-powod { color: var(--tekst-2); }
+  .projects-readme { margin: 0; padding: 16px; max-height: 40rem; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-pola); background: var(--powierzchnia-2); color: var(--tekst-silny); font: 400 0.8125rem/1.6 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .projects-szczegoly { margin-top: 4px; font-size: 0.8125rem; }
+  .projects-szczegoly summary { cursor: pointer; color: var(--tekst-2); }
+  .projects-lista-plikow { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+  @media (max-width: 560px) {
+    .projects-fakty { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .projects-fakty > div { display: grid; gap: 2px; padding-bottom: 8px; }
+    .projects-podglad-wiersz { padding: 12px; }
+  }
+}
