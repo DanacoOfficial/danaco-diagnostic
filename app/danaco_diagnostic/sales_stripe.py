@@ -1,10 +1,13 @@
 """Klient Stripe tylko do odczytu dla strony „Sprzedaż”: klucz z pliku, rozpoznanie trybu (live/test) i rodzaju klucza, strony wyników, ponowienia.
 
 Zasady:
-- klucz czyta wyłącznie ten moduł, z pliku o prawach 0600 (domyślnie `<sekrety>/stripe-readonly-key`); wartość nigdy nie trafia do dziennika, wyjątku ani odpowiedzi API
-  (komunikaty błędów Stripe są oczyszczane z kształtu klucza);
-- wysyłane są wyłącznie żądania GET (metodę wymusza `KlientStripe.pobierz`), więc nawet klucz pełny niczego na koncie nie zmieni;
-- domyślnie przyjmowany jest tylko klucz ograniczony (`rk_…`); klucz pełny (`sk_…`) wymaga jawnej zgody w ustawieniach (`stripe.dopusc_klucz_pelny`);
+- klucz czyta wyłącznie ten moduł, z pliku o prawach 0600 (domyślnie istniejący plik Nexus Home `…/nexus-home/production/secrets/stripe-key`); wartość nigdy nie trafia
+  do dziennika, wyjątku ani odpowiedzi API (komunikaty błędów Stripe są oczyszczane z kształtu klucza);
+- decyzja Danaco Official (21.10.2026): używany jest klucz PEŁNY (klucza ograniczonego nie da się utworzyć), więc bezpieczeństwo gwarantuje kod, a nie uprawnienia klucza:
+  TWARDA ZAPORA `sprawdz_zadanie` przed każdym wysłaniem przepuszcza wyłącznie metodę GET, adres https://api.stripe.com i ścieżki z `DOZWOLONE_SCIEZKI`
+  (charges, refunds, customers, subscriptions, invoices, products, prices, balance_transactions, payment_intents, opcjonalnie z jednym identyfikatorem);
+  każde inne żądanie kończy się wyjątkiem `stripe-forbidden` bez kontaktu z siecią; ta sama zapora stoi też w `transport_http`;
+- klucz pełny wymaga zgody w ustawieniach (`sales.stripe.allow_full_key`, domyślnie true);
 - transport jest wymienny (testy używają mocka, nic nie wychodzi do sieci).
 """
 
@@ -25,7 +28,9 @@ LIMIT_CZASU_S = 20.0
 MAKS_ODPOWIEDZ_B = 8 * 1024 * 1024
 MAKS_PONOWIEN = 3
 WZORZEC_KLUCZA = re.compile(r"\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9_*]{4,}")
-WZORZEC_KSZTALTU = re.compile(r"^(sk|rk)_(live|test)_[A-Za-z0-9]{16,}$")
+WZORZEC_KSZTALTU = re.compile(r"^(sk|rk)_(live|test)_[A-Za-z0-9_]{16,}$")
+DOZWOLONE_SCIEZKI = ("charges", "refunds", "customers", "subscriptions", "invoices", "products", "prices", "balance_transactions", "payment_intents")
+WZORZEC_SCIEZKI = re.compile(r"^/v1/(" + "|".join(DOZWOLONE_SCIEZKI) + r")(/[a-z]{2,6}_[A-Za-z0-9]{1,80})?$")
 
 
 class BladStripe(Exception):
@@ -63,36 +68,70 @@ class KluczStripe:
 
 
 def wczytaj_klucz(sciezka: Path, dopusc_klucz_pelny: bool = False) -> KluczStripe:
-    """Klucz z pliku. Błędy: `brak-klucza` (nie ma pliku), `klucz-niepoprawny`, `klucz-pelny` (klucz `sk_…` bez zgody w ustawieniach)."""
+    """Klucz z pliku (pierwszy wiersz w kształcie `sk_…`/`rk_…`). Błędy: `stripe-no-key` (nie ma pliku albo brak dostępu konta usługi), `stripe-bad-key`,
+    `stripe-full-key` (klucz `sk_…` bez zgody w ustawieniach)."""
     try:
         zawartosc = Path(sciezka).read_text(encoding="utf-8")
     except FileNotFoundError as blad:
-        raise BladStripe("stripe-no-key", "Brak klucza Stripe tylko do odczytu na serwerze danaco-nexus (plik nie istnieje).") from blad
+        raise BladStripe("stripe-no-key", "Brak pliku z kluczem Stripe na serwerze danaco-nexus (plik nie istnieje).") from blad
     except OSError as blad:
-        raise BladStripe("stripe-no-key", f"Nie można odczytać pliku z kluczem Stripe ({blad.strerror}).") from blad
-    wartosc = zawartosc.strip().splitlines()[0].strip() if zawartosc.strip() else ""
-    dopasowanie = WZORZEC_KSZTALTU.match(wartosc)
+        raise BladStripe("stripe-no-key", f"Konto usługi nie może odczytać pliku z kluczem Stripe ({blad.strerror}); dostęp nadaje się przez danaco-config.") from blad
+    dopasowanie = None
+    wartosc = ""
+    for wiersz in zawartosc.splitlines():
+        kandydat = wiersz.strip().split("=", 1)[-1].strip().strip("\"'")
+        dopasowanie = WZORZEC_KSZTALTU.match(kandydat)
+        if dopasowanie:
+            wartosc = kandydat
+            break
     if not dopasowanie:
         raise BladStripe("stripe-bad-key", "Plik z kluczem Stripe nie zawiera klucza w znanym kształcie (sk_… albo rk_…).")
     ograniczony = dopasowanie.group(1) == "rk"
     if not ograniczony and not dopusc_klucz_pelny:
-        raise BladStripe("stripe-full-key", "Plik zawiera klucz pełny (sk_…) umożliwiający zapis na koncie Stripe. Strona wymaga klucza ograniczonego tylko do odczytu (rk_…).")
+        raise BladStripe("stripe-full-key", "Plik zawiera klucz pełny (sk_…), a ustawienie sales.stripe.allow_full_key jest wyłączone.")
     return KluczStripe(wartosc, dopasowanie.group(2), ograniczony)
+
+
+def sprawdz_zadanie(metoda: str, adres: str) -> None:
+    """Zapora przed wysłaniem: tylko GET na https://api.stripe.com i tylko ścieżki z `DOZWOLONE_SCIEZKI`; inaczej `BladStripe("stripe-forbidden")`.
+
+    Zapora działa na końcowym adresie (po złożeniu zapytania), więc nie da się jej ominąć ścieżką z „..”, ukośnikami, innym hostem ani metodą."""
+    if metoda != "GET":
+        raise BladStripe("stripe-forbidden", "Zapora Stripe: dozwolona jest wyłącznie metoda GET.")
+    czesci = urllib.parse.urlsplit(adres)
+    if czesci.scheme != "https" or czesci.netloc != "api.stripe.com" or czesci.fragment or czesci.username or czesci.password:
+        raise BladStripe("stripe-forbidden", "Zapora Stripe: dozwolony jest wyłącznie adres https://api.stripe.com.")
+    if not WZORZEC_SCIEZKI.match(czesci.path):
+        raise BladStripe("stripe-forbidden", "Zapora Stripe: ta ścieżka nie jest na liście dozwolonych (tylko odczyt płatności, zwrotów, klientów, subskrypcji, faktur i produktów).")
 
 
 Transport = Callable[[str, dict[str, str], float], tuple[int, bytes]]
 
 
 def transport_http(adres: str, naglowki: dict[str, str], limit_s: float) -> tuple[int, bytes]:
-    """Domyślny transport: GET przez urllib; kody 4xx/5xx wracają jako zwykła odpowiedź."""
+    """Domyślny transport: GET przez urllib (z własną zaporą); kody 4xx/5xx wracają jako zwykła odpowiedź."""
+    sprawdz_zadanie("GET", adres)
+    return _wyslij_get(adres, naglowki, limit_s)
+
+
+class _BezPrzekierowan(urllib.request.HTTPRedirectHandler):
+    """Przekierowanie nie jest wykonywane: ominęłoby zaporę ścieżek i mogłoby wysłać nagłówek z kluczem pod inny adres."""
+
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> None:
+        return None
+
+
+def _wyslij_get(adres: str, naglowki: dict[str, str], limit_s: float) -> tuple[int, bytes]:
+    """Wspólne wykonanie GET (bez przekierowań); zapory sprawdzają adres wcześniej, w wywołującym."""
     zadanie = urllib.request.Request(adres, headers=naglowki, method="GET")
+    otwieracz = urllib.request.build_opener(_BezPrzekierowan)
     try:
-        with urllib.request.urlopen(zadanie, timeout=limit_s) as odpowiedz:
+        with otwieracz.open(zadanie, timeout=limit_s) as odpowiedz:
             return odpowiedz.status, odpowiedz.read(MAKS_ODPOWIEDZ_B)
     except urllib.error.HTTPError as blad:
         return blad.code, blad.read(MAKS_ODPOWIEDZ_B)
     except (urllib.error.URLError, TimeoutError, OSError) as blad:
-        raise BladStripe("stripe-unreachable", "Nie udało się połączyć z api.stripe.com.") from blad
+        raise BladStripe("stripe-unreachable", "Nie udało się połączyć z serwerem źródła.") from blad
 
 
 class KlientStripe:
@@ -114,9 +153,12 @@ class KlientStripe:
     def tryb(self) -> str:
         return self._klucz.tryb
 
-    def pobierz(self, sciezka: str, parametry: dict[str, Any] | None = None) -> dict[str, Any]:
-        """GET `sciezka` z parametrami (listy jako `expand[]=…`); ponawia 429 i błędy serwera, a resztę zamienia na `BladStripe`."""
+    def pobierz(self, sciezka: str, parametry: dict[str, Any] | None = None, metoda: str = "GET") -> dict[str, Any]:
+        """GET `sciezka` z parametrami (listy jako `expand[]=…`); ponawia 429 i błędy serwera, a resztę zamienia na `BladStripe`.
+
+        Parametr `metoda` istnieje tylko po to, by zapora odrzuciła próbę innej metody; zapora sprawdza adres przed każdym wysłaniem."""
         adres = ADRES_API + sciezka + ("?" + _zapytanie(parametry) if parametry else "")
+        sprawdz_zadanie(metoda, adres)
         naglowki = {"Authorization": self._klucz.naglowek(), "Stripe-Version": self._wersja, "Accept": "application/json", "User-Agent": "danaco-diagnostic-sales/1"}
         for proba in range(MAKS_PONOWIEN + 1):
             self.liczba_zapytan += 1

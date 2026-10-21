@@ -12,9 +12,10 @@ from urllib.parse import urlencode
 
 from danaco_diagnostic import __main__ as glowny
 from danaco_diagnostic import sales_nbp
-from danaco_diagnostic.sales import Sales, ocena_swiezosci
+from danaco_diagnostic.sales import Sales, ocena_swiezosci, sprawdz_zadanie_workera, transport_workera
+from danaco_diagnostic.sales_stripe import BladStripe
 from danaco_diagnostic.sales_cache import SalesCache
-from danaco_diagnostic.ustawienia import BladUstawien, z_slownika
+from danaco_diagnostic.ustawienia import STRIPE_KEY_DEFAULT, BladUstawien, SalesEkancelariaSettings, z_slownika
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import ustawienia_probne
@@ -58,9 +59,11 @@ class PodstawaSprzedazy(unittest.TestCase):
 class TestUstawienia(unittest.TestCase):
     def test_domyslne_wartosci_dzialaja_bez_sekcji_w_pliku(self) -> None:
         ust = z_slownika({"wyjscie": "/tmp/x"})
-        self.assertEqual((ust.sales.server, ust.sales.history_days, ust.sales.ttl_s, ust.sales.ekancelaria), ("danaco-nexus", 70, 150, None))
-        self.assertTrue(str(ust.sales.stripe.key_file).endswith("danaco-diagnostic/stripe-readonly-key") or str(ust.sales.stripe.key_file).endswith("stripe-readonly-key"))
-        self.assertFalse(ust.sales.stripe.allow_full_key)
+        self.assertEqual((ust.sales.server, ust.sales.history_days, ust.sales.ttl_s, ust.sales.ekancelaria), ("danaco-nexus", 70, 150, SalesEkancelariaSettings()))
+        self.assertTrue(ust.sales.stripe.allow_full_key)
+        self.assertEqual(ust.sales.stripe.key_file, STRIPE_KEY_DEFAULT)
+        self.assertTrue(str(STRIPE_KEY_DEFAULT).endswith("danaco-nexus-1.0/nexus-home/production/secrets/stripe-key"))
+        self.assertEqual((ust.sales.ekancelaria.server, ust.sales.ekancelaria.enabled, str(ust.sales.ekancelaria.secret_file)), ("danaco-server", True, "/etc/danaco/secrets/e-kancelaria-app/worker-secret"))
         self.assertEqual([p.id for p in ust.sales.platforms], ["e-kancelaria", "lex", "nexus"])
 
     def test_wlasne_platformy_i_ekancelaria(self) -> None:
@@ -171,11 +174,10 @@ class TestOdczyt(PodstawaSprzedazy):
         self.assertEqual(brak.exception.kod, "stripe-no-key")
         zapisz_klucz(self.katalog / "sekrety", KLUCZ_PELNY_PRODUKCYJNY)
         with self.assertRaises(BladAkcji) as pelny:
-            self.usluga().lokalnie("overview", {})
+            self.usluga(self.ustawienia("bez-zgody", stripe={"key_file": str(self.klucz), "allow_full_key": False})).lokalnie("overview", {})
         self.assertEqual(pelny.exception.kod, "stripe-full-key")
         self.assertEqual(len(self.stripe.zapytania), 0)
-        ust = self.ustawienia("zgoda", stripe={"key_file": str(self.klucz), "allow_full_key": True})
-        stan = self.usluga(ust).lokalnie("state", {})
+        stan = self.usluga().lokalnie("state", {})
         self.assertEqual((stan["stan"], stan["klucz_ograniczony"], stan["tryb"]), ("ok", False, "live"))
 
     def test_tryb_produkcyjny_jest_rozpoznany(self) -> None:
@@ -359,7 +361,7 @@ class TestDwaSerwery(PodstawaSprzedazy):
     def test_polecenie_sales_na_serwerze_z_kluczem(self) -> None:
         plik = self.katalog / "ustawienia.json"
         plik.write_text(json.dumps({"serwer": "danaco-nexus", "wyjscie": str(self.katalog / "wyjscie"), "sales": {"stripe": {"key_file": str(self.klucz)}}}), encoding="utf-8")
-        with mock.patch("danaco_diagnostic.sales.transport_http", self.stripe), mock.patch("danaco_diagnostic.sales_nbp.transport_nbp", transport_nbp()):
+        with mock.patch("danaco_diagnostic.sales_nbp.transport_nbp", transport_nbp()):
             with mock.patch("danaco_diagnostic.sales.KlientStripe", wraps=lambda klucz, transport, wersja: __import__("danaco_diagnostic.sales_stripe", fromlist=["x"]).KlientStripe(klucz, self.stripe, wersja)):
                 kod, wynik = self.uruchom_polecenie(plik, "state", "{}")
         self.assertEqual((kod, wynik["ok"], wynik["stan"], wynik["tryb"]), (0, True, "ok", "test"))
@@ -379,8 +381,8 @@ class TestZrodlaIKonwersja(PodstawaSprzedazy):
         zrodla = {z["id"]: z for z in wynik["zrodla"]}
         self.assertEqual(set(zrodla), {"stripe", "ekancelaria-statystyki", "baza-nexus-home", "baza-lex", "ksef"})
         self.assertEqual((zrodla["stripe"]["stan"], zrodla["stripe"]["tryb"], zrodla["stripe"]["klucz_ograniczony"]), ("ok", "test", True))
-        self.assertEqual(zrodla["ekancelaria-statystyki"]["stan"], "unset")
-        for nazwa in ("ekancelaria-statystyki", "baza-nexus-home", "baza-lex", "ksef"):
+        self.assertEqual(zrodla["ekancelaria-statystyki"]["stan"], "server-unavailable")
+        for nazwa in ("baza-nexus-home", "baza-lex", "ksef"):
             self.assertIn("decyzja", zrodla[nazwa])
         self.assertNotIn(KLUCZ_OGRANICZONY_TESTOWY, json.dumps(wynik))
         self.assertEqual({p["id"] for p in wynik["platformy"]}, {"e-kancelaria", "lex", "nexus"})
@@ -389,7 +391,8 @@ class TestZrodlaIKonwersja(PodstawaSprzedazy):
         self.klucz.unlink()
         zrodla = {z["id"]: z for z in self.usluga().wykonaj("sources", {})["zrodla"]}
         self.assertEqual(zrodla["stripe"]["stan"], "stripe-no-key")
-        self.assertIn("Restricted key", zrodla["stripe"]["decyzja"])
+        self.assertIn("danaco-config", zrodla["stripe"]["decyzja"])
+        self.assertIn("klucz jest pełny", zrodla["stripe"]["decyzja"].lower().replace("klucz jest pełny", "klucz jest pełny"))
 
     def test_statystyki_ekancelarii_gdy_ustawione(self) -> None:
         sekret = self.katalog / "sekrety" / "worker-secret"
@@ -400,7 +403,7 @@ class TestZrodlaIKonwersja(PodstawaSprzedazy):
             zadania.append((adres, naglowki))
             return 200, json.dumps({"spraw": 12, "oplaconych": 7, "oczekujacych": 3, "zwroconych": 1, "doWyjasnienia": 0, "porzucone": 4, "ostatnie": [{"id": "abc"}]}).encode()
 
-        ust = self.ustawienia(ekancelaria={"url": "https://api.e-kancelaria.app", "secret_file": str(sekret)})
+        ust = self.ustawienia(ekancelaria={"url": "https://api.e-kancelaria.app", "secret_file": str(sekret), "server": "danaco-nexus"})
         usluga = Sales(lambda: ust, zegar=self.zegar, transport_stripe=self.stripe, transport_nbp=transport_nbp(), transport_ekancelarii=transport)
         zrodla = {z["id"]: z for z in usluga.wykonaj("sources", {})["zrodla"]}
         self.assertEqual(zrodla["ekancelaria-statystyki"]["stan"], "ok")
@@ -410,13 +413,48 @@ class TestZrodlaIKonwersja(PodstawaSprzedazy):
         self.assertNotIn("sekret-testowy", json.dumps(zrodla))
 
     def test_ekancelaria_brak_pliku_i_blad_workera(self) -> None:
-        ust = self.ustawienia(ekancelaria={"secret_file": str(self.katalog / "brak")})
+        ust = self.ustawienia(ekancelaria={"secret_file": str(self.katalog / "brak"), "server": "danaco-nexus"})
         self.assertEqual(self.usluga(ust)._ekancelaria()["stan"], "no-access")
         sekret = self.katalog / "sekrety" / "worker-secret"
         sekret.write_text("x", encoding="utf-8")
-        ust = self.ustawienia(ekancelaria={"secret_file": str(sekret)})
+        ust = self.ustawienia(ekancelaria={"secret_file": str(sekret), "server": "danaco-nexus"})
         usluga = Sales(lambda: ust, zegar=self.zegar, transport_ekancelarii=lambda a, n, limit: (503, b""))
         self.assertEqual(usluga._ekancelaria()["stan"], "error")
+
+    def test_wylaczone_ekancelaria_i_brak_sekcji(self) -> None:
+        for ekancelaria in ({"enabled": False, "server": "danaco-nexus"}, None):
+            ust = self.ustawienia(ekancelaria=ekancelaria)
+            self.assertEqual(self.usluga(ust)._ekancelaria()["stan"], "unset")
+
+    def test_ekancelaria_na_innym_serwerze_idzie_przez_ssh_bez_sekretu(self) -> None:
+        ust = ustawienia_probne(self.katalog / "web3", serwer="danaco-nexus", sales={"stripe": {"key_file": str(self.klucz)}, "ekancelaria": {"server": "danaco-server"}},
+                                sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "admin"}])
+        odpowiedz = subprocess.CompletedProcess([], 0, stdout=json.dumps({"ok": True, "serwer": "danaco-server", "id": "ekancelaria-statystyki", "stan": "ok", "liczby": {"spraw": 3}}).encode(), stderr=b"")
+        with mock.patch("danaco_diagnostic.sales.subprocess.run", return_value=odpowiedz) as uruchom:
+            wynik = self.usluga(ust)._ekancelaria()
+        self.assertEqual((wynik["stan"], wynik["liczby"], "ok" in wynik), ("ok", {"spraw": 3}, False))
+        self.assertEqual(uruchom.call_args.args[0][-1], "sudo -n /usr/local/sbin/danaco-diagnostic sales ekancelaria -")
+        self.assertEqual(self.stripe.zapytania, [])
+
+    def test_zapora_workera_przepuszcza_tylko_jedno_get(self) -> None:
+        dobre = "https://api.e-kancelaria.app/internal/statystyki"
+        sprawdz_zadanie_workera("GET", dobre)
+        sprawdz_zadanie_workera("GET", "http://127.0.0.1:8787/internal/statystyki")
+        zle = [("POST", dobre), ("DELETE", dobre), ("PUT", dobre), ("GET", dobre + "?x=1"), ("GET", dobre + "/"), ("GET", "https://api.e-kancelaria.app/internal/checkout/verify-case"),
+               ("GET", "https://api.e-kancelaria.app/api/cases"), ("GET", "http://api.e-kancelaria.app/internal/statystyki"), ("GET", "https://u:p@api.e-kancelaria.app/internal/statystyki"),
+               ("GET", "https://api.e-kancelaria.app/internal/statystyki#x"), ("GET", "https://api.e-kancelaria.app/internal/../internal/statystyki/x")]
+        for metoda, adres in zle:
+            with self.subTest(metoda=metoda, adres=adres), self.assertRaises(BladStripe) as w:
+                sprawdz_zadanie_workera(metoda, adres)
+            self.assertEqual(w.exception.kod, "stripe-forbidden")
+
+    def test_domyslny_transport_workera_nie_wysyla_zakazanych_zadan(self) -> None:
+        with mock.patch("danaco_diagnostic.sales._wyslij_get") as wysylka:
+            with self.assertRaises(BladStripe):
+                transport_workera("https://api.e-kancelaria.app/internal/checkout/verify-case", {"X-Worker-Secret": "x"}, 5.0)
+            wysylka.return_value = (200, b"{}")
+            transport_workera("https://api.e-kancelaria.app/internal/statystyki", {"X-Worker-Secret": "x"}, 5.0)
+        self.assertEqual(wysylka.call_count, 1)
 
     def test_konwersja_odwiedziny_do_platnosci(self) -> None:
         odwiedziny = {"hierarchia": [
@@ -508,9 +546,18 @@ class TestApiHttp(PodstawaSerwera):
 
     def test_klucz_pelny_to_409(self) -> None:
         zapisz_klucz(self.katalog_s / "sekrety", KLUCZ_PELNY_PRODUKCYJNY)
+        self.ust = ustawienia_probne(self.katalog_s / "u", sales={"stripe": {"key_file": str(self.katalog_s / "sekrety" / "stripe-readonly-key"), "allow_full_key": False}})
         status, dane = self.api("overview", {})
         self.assertEqual((status, dane["kod"]), (409, "stripe-full-key"))
         self.assertNotIn("sk_live", json.dumps(dane))
+
+    def test_klucz_pelny_domyslnie_dziala_a_zapora_trzyma(self) -> None:
+        zapisz_klucz(self.katalog_s / "sekrety", KLUCZ_PELNY_PRODUKCYJNY)
+        status, dane = self.api("overview", {"okres": "30"})
+        self.assertEqual((status, dane["ok"], dane["tryb"]), (200, True, "mieszany"))  # klucz live, obiekty mocka z livemode=false
+        self.assertNotIn("sk_live", json.dumps(dane))
+        self.assertTrue(self.stripe.zapytania)
+        self.assertTrue(all(sciezka in ("/v1/charges", "/v1/refunds", "/v1/subscriptions", "/v1/products") for sciezka, _, _ in self.stripe.zapytania))
 
     def test_odmowa_stripe_to_502_bez_klucza_w_tresci(self) -> None:
         self.stripe.odmowa_dla = {"/v1/charges"}

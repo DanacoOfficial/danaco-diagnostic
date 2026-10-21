@@ -41,9 +41,15 @@ def dodatkowe_oplaty() -> list[dict[str, Any]]:
 def zbuduj_dane(katalog: Path) -> dict[str, Any]:
     """Odpowiedzi usługi dla mocka: przegląd, subskrypcje i konwersja dla czterech okresów, pełna lista transakcji, źródła i okna czasu."""
     klucz = zapisz_klucz(katalog / "sekrety", KLUCZ_OGRANICZONY_TESTOWY)
-    ustawienia = ustawienia_probne(katalog / "u", sales={"stripe": {"key_file": str(klucz)}})
+    sekret = katalog / "sekrety" / "worker-secret"
+    sekret.write_text("sekret-probny\n", encoding="utf-8")
+    ustawienia = ustawienia_probne(katalog / "u", sales={"stripe": {"key_file": str(klucz)}, "ekancelaria": {"server": "danaco-nexus", "secret_file": str(sekret)}})
+
+    def worker(adres: str, naglowki: dict[str, str], limit: float) -> tuple[int, bytes]:
+        return 200, json.dumps({"spraw": 42, "oplaconych": 30, "oczekujacych": 5, "zwroconych": 2, "doWyjasnienia": 1, "porzucone": 9}).encode()
+
     oplaty = sorted(oplaty_probne() + dodatkowe_oplaty(), key=lambda o: -o["created"])
-    usluga = Sales(lambda: ustawienia, odwiedziny=lambda nazwa, parametry: ODWIEDZINY_PROBNE, zegar=lambda: TERAZ, transport_stripe=MockStripe(oplaty=oplaty), transport_nbp=transport_nbp())
+    usluga = Sales(lambda: ustawienia, odwiedziny=lambda nazwa, parametry: ODWIEDZINY_PROBNE, zegar=lambda: TERAZ, transport_stripe=MockStripe(oplaty=oplaty), transport_nbp=transport_nbp(), transport_ekancelarii=worker)
     wszystkie = usluga.lokalnie("transactions", {"okres": "wszystko", "na_stronie": 500})
     okna = model.okna(TERAZ)
     return {

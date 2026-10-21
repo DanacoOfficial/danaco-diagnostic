@@ -12,6 +12,7 @@ import shlex
 import subprocess
 import threading
 import time
+import urllib.parse
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
@@ -21,7 +22,7 @@ from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN
 from .sales_cache import SalesCache
 from .sales_nbp import KursyNBP, TransportNBP
-from .sales_stripe import BladStripe, KlientStripe, Transport, pobierz_dane, transport_http, wczytaj_klucz
+from .sales_stripe import BladStripe, KlientStripe, Transport, _wyslij_get, pobierz_dane, wczytaj_klucz
 from .sasiedzi import ssh_do
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -34,14 +35,25 @@ WAZNOSC_ZAPASOWA_S = 24 * 3600
 MIN_ODSTEP_WYMUSZEN_S = 20.0
 NAZWY_ZAPYTAN = ("overview", "transactions", "subscriptions", "sources", "conversion")
 ZAPYTANIA_STRIPE = ("overview", "transactions", "subscriptions", "state")
+SCIEZKA_WORKERA = "/internal/statystyki"
 KODY_KLUCZA = ("stripe-no-key", "stripe-full-key", "stripe-bad-key")
 KODY_ZRODLA = {*KODY_KLUCZA, "stripe-denied", "stripe-unreachable", "stripe-error", "stripe-rate-limit", "sales-disabled", "visits-unavailable"}
 PROG_ODWIEDZIN_NA_KONWERSJE = 30
 
 DECYZJE_STRIPE = (
-    "Wystaw w panelu Stripe klucz ograniczony (Restricted key) z uprawnieniami wyłącznie do odczytu: Charges i Refunds, Customers, Subscriptions, Invoices, Products. "
-    "Zapisz go na serwerze danaco-nexus w pliku /etc/danaco/secrets/danaco-diagnostic/stripe-readonly-key (właściciel usługi, prawa 0600).",
+    "Konto usługi diagnostyki na serwerze danaco-nexus musi móc odczytać plik z kluczem Stripe (domyślnie sekrety Nexus Home, stripe-key); dostęp nadaje się przez danaco-config. "
+    "Klucz jest pełny (decyzja Danaco Official: klucza ograniczonego nie da się utworzyć), a odczyt chroni zapora w kodzie: tylko GET i lista ścieżek.",
 )
+
+
+def sprawdz_zadanie_workera(metoda: str, adres: str) -> None:
+    """Zapora żądań do Workera e-kancelaria.app: wyłącznie `GET <adres Workera>/internal/statystyki` bez zapytania, po https (http tylko dla pętli zwrotnej); inaczej `BladStripe`."""
+    if metoda != "GET":
+        raise BladStripe("stripe-forbidden", "Zapora Workera: dozwolona jest wyłącznie metoda GET.")
+    czesci = urllib.parse.urlsplit(adres)
+    lokalny = czesci.hostname in ("127.0.0.1", "localhost", "::1")
+    if czesci.scheme not in ("https", "http") or (czesci.scheme == "http" and not lokalny) or czesci.path != SCIEZKA_WORKERA or czesci.query or czesci.fragment or czesci.username or czesci.password:
+        raise BladStripe("stripe-forbidden", "Zapora Workera: dozwolone jest wyłącznie GET /internal/statystyki.")
 
 
 def _kwota_zero(w: dict[str, Any], pole: str) -> int:
@@ -56,6 +68,12 @@ def ocena_swiezosci(pobrano: float | None, teraz: float, waznosc_s: int, z_pamie
     return {"pobrano": pobrano, "wiek_s": None if wiek is None else int(wiek), "waznosc_s": waznosc_s, "stan": stan, "z_pamieci": z_pamieci}
 
 
+def transport_workera(adres: str, naglowki: dict[str, str], limit_s: float) -> tuple[int, bytes]:
+    """Transport żądań do Workera: zapora przed wysłaniem, potem ten sam GET przez `transport_http`-podobną ścieżkę (bez przekierowań poza zaporę)."""
+    sprawdz_zadanie_workera("GET", adres)
+    return _wyslij_get(adres, naglowki, limit_s)
+
+
 class Sales:
     def __init__(
         self, ustawienia: Callable[[], Ustawienia], odwiedziny: Callable[[str, dict[str, Any]], dict[str, Any]] | None = None, zegar: Callable[[], float] = time.time,
@@ -66,7 +84,7 @@ class Sales:
         self._zegar = zegar
         self._transport_stripe = transport_stripe
         self._transport_nbp = transport_nbp
-        self._transport_ekancelarii = transport_ekancelarii or transport_http
+        self._transport_ekancelarii = transport_ekancelarii or transport_workera
         self._pamiec: SalesCache | None = None
         self._blokada = threading.Lock()
         self._blokada_odczytu = threading.Lock()
@@ -152,7 +170,9 @@ class Sales:
             raise BladAkcji("sales-disabled", "Strona „Sprzedaż” jest wyłączona w ustawieniach tego serwera.")
         if nazwa == "state":
             return self._stan_stripe()
-        if nazwa not in ZAPYTANIA_STRIPE:
+        if nazwa == "ekancelaria":
+            return {"ok": True, **self._ekancelaria_lokalnie()}
+        if nazwa not in (*ZAPYTANIA_STRIPE, "ekancelaria"):
             raise BladAkcji("nie-ma", "Nie ma takiego zestawienia.")
         wymus = str(parametry.get("wymus") or "") == "1"
         try:
@@ -197,12 +217,12 @@ class Sales:
 
     # --- zapytania z dowolnego serwera ----------------------------------------------------------------
 
-    def _zdalnie(self, nazwa: str, parametry: dict[str, Any]) -> dict[str, Any]:
+    def _zdalnie(self, nazwa: str, parametry: dict[str, Any], serwer: str | None = None) -> dict[str, Any]:
         ustawienia = self._ustawienia()
-        serwer = ustawienia.sales.server
+        serwer = serwer or ustawienia.sales.server
         sasiad = ustawienia.sasiad(serwer)
         if sasiad is None or not sasiad.ssh or sasiad.wylaczony:
-            raise BladAkcji("serwer-nieznany", f"Serwera {serwer}, na którym leży klucz Stripe, nie ma na liście połączonych serwerów.")
+            raise BladAkcji("serwer-nieznany", f"Serwera {serwer}, na którym leży sekret źródła sprzedaży, nie ma na liście połączonych serwerów.")
         # Parametry idą pierwszym wierszem standardowego wejścia: nie widać ich w dzienniku sudo ani na liście procesów.
         polecenie = ssh_do(sasiad, "sudo -n " + shlex.join([*self.program_zdalny, "sales", nazwa, "-"]))
         wejscie = (json.dumps(parametry, ensure_ascii=False) + "\n").encode("utf-8")
@@ -269,22 +289,35 @@ class Sales:
     # --- źródła ---------------------------------------------------------------------------------------
 
     def _ekancelaria(self) -> dict[str, Any]:
-        """Zbiorcze statystyki Workera e-kancelaria.app (bez danych osobowych); źródło nieustawione albo niedostępne jest opisane stanem, a nie błędem."""
+        """Statystyki Workera e-kancelaria.app: na serwerze z sekretem wprost, na innym przez SSH (`danaco-diagnostic sales ekancelaria`)."""
+        ust = self._ustawienia().sales.ekancelaria
+        if ust is None or not ust.enabled:
+            return self._ekancelaria_lokalnie()
+        if self._ustawienia().serwer == ust.server:
+            return self._ekancelaria_lokalnie()
+        zrodlo = {"id": "ekancelaria-statystyki", "nazwa": "e-kancelaria.app: statystyki sprzedaży", "rodzaj": "baza platformy"}
+        try:
+            wynik = self._zdalnie("ekancelaria", {}, ust.server)
+        except BladAkcji as blad:
+            return {**zrodlo, "stan": "server-unavailable", "opis": blad.komunikat}
+        return {k: v for k, v in wynik.items() if k not in ("ok", "serwer")}
+
+    def _ekancelaria_lokalnie(self) -> dict[str, Any]:
+        """Zbiorcze statystyki Workera e-kancelaria.app (bez danych osobowych) pod wspólnym sekretem Workera; wyłącznie `GET /internal/statystyki` (zapora w `sprawdz_zadanie_workera`)."""
         ust = self._ustawienia().sales.ekancelaria
         zrodlo = {"id": "ekancelaria-statystyki", "nazwa": "e-kancelaria.app: statystyki sprzedaży", "rodzaj": "baza platformy"}
-        if ust is None:
-            return {**zrodlo, "stan": "unset", "opis": "Wyłączone. Worker e-kancelaria.app ma punkt zbiorczy (liczby spraw, opłaconych i zwróconych, bez danych osobowych), ale wymaga wspólnego sekretu Workera.",
-                    "decyzja": "Czy Diagnostic ma używać wspólnego sekretu Workera (nie jest ograniczony do odczytu) do zbiorczych liczb? Do czasu decyzji sprzedaż e-kancelaria.app pochodzi wyłącznie ze Stripe."}
+        if ust is None or not ust.enabled:
+            return {**zrodlo, "stan": "unset", "opis": "Wyłączone w ustawieniach (sales.ekancelaria). Sprzedaż e-kancelaria.app pochodzi wyłącznie ze Stripe."}
         try:
             sekret = ust.secret_file.read_text(encoding="utf-8").strip()
         except OSError:
-            return {**zrodlo, "stan": "no-access", "opis": "Plik z sekretem Workera nie jest czytelny dla usługi na tym serwerze."}
+            return {**zrodlo, "stan": "no-access", "opis": "Plik z sekretem Workera nie jest czytelny dla usługi na tym serwerze (sekret leży na serwerze " + ust.server + "); dostęp nadaje się przez danaco-config."}
         if not sekret:
             return {**zrodlo, "stan": "no-access", "opis": "Plik z sekretem Workera jest pusty."}
         try:
-            status, tresc = self._transport_ekancelarii(ust.url + "/internal/statystyki", {"X-Worker-Secret": sekret, "Accept": "application/json"}, 10.0)
+            status, tresc = self._transport_ekancelarii(ust.url + SCIEZKA_WORKERA, {"X-Worker-Secret": sekret, "Accept": "application/json"}, 10.0)
         except BladStripe:
-            return {**zrodlo, "stan": "error", "opis": "Worker e-kancelaria.app nie odpowiada."}
+            return {**zrodlo, "stan": "error", "opis": "Worker e-kancelaria.app nie odpowiada albo zapora odrzuciła żądanie."}
         if status != 200:
             return {**zrodlo, "stan": "error", "opis": f"Worker e-kancelaria.app odpowiedział kodem HTTP {status}."}
         try:
@@ -292,7 +325,7 @@ class Sales:
         except ValueError:
             return {**zrodlo, "stan": "error", "opis": "Odpowiedź Workera jest nieczytelna."}
         return {
-            **zrodlo, "stan": "ok", "opis": "Zbiorcze liczby spraw (wszystkie okresy), bez danych osobowych.",
+            **zrodlo, "stan": "ok", "opis": "Zbiorcze liczby spraw (wszystkie okresy), bez danych osobowych; odczyt wspólnym sekretem Workera wyłącznie z GET /internal/statystyki.",
             "liczby": {k: _kwota_zero(dane, k) for k in ("spraw", "oplaconych", "oczekujacych", "zwroconych", "doWyjasnienia", "porzucone")},
         }
 
@@ -307,7 +340,7 @@ class Sales:
         if stan.get("stan") == "ok":
             opis = "Odczyt tylko do odczytu: płatności, zwroty i subskrypcje wszystkich platform; platformę rozpoznają metadane i nazwy produktów."
             if stan.get("klucz_ograniczony") is False:
-                opis += " Uwaga: plik zawiera klucz pełny (zgoda w ustawieniach); zalecany klucz ograniczony tylko do odczytu."
+                opis += " Klucz jest pełny (decyzja Danaco Official), więc zapytania chroni zapora w kodzie: wyłącznie GET i lista ścieżek (charges, refunds, customers, subscriptions, invoices, products, prices, balance_transactions, payment_intents)."
         else:
             opis = str(stan.get("komunikat") or "Brak odczytu.")
         stripe.update({k: stan.get(k) for k in ("stan", "tryb", "serwer", "plik_klucza", "klucz_ograniczony", "swiezosc", "oplat", "zwrotow", "subskrypcji", "okno_dni")}, opis=opis)
@@ -330,7 +363,7 @@ class Sales:
         return {
             "ok": True, "zrodla": zrodla, "serwer_stripe": ustawienia.sales.server,
             "platformy": [{"id": p.id, "nazwa": p.nazwa, "hosty": list(p.hosty), "znaczniki": [list(z) for z in p.znaczniki], "slowa": list(p.slowa)} for p in platformy],
-            "zasady": ["Odczyt tylko GET; klucz ograniczony tylko do odczytu.", "Kwoty w złotych po kursie średnim NBP z ostatniego dnia z notowaniem przed datą płatności.",
+            "zasady": ["Odczyt tylko GET i tylko z listy ścieżek Stripe (zapora w kodzie); do Workera e-kancelaria tylko GET /internal/statystyki.", "Kwoty w złotych po kursie średnim NBP z ostatniego dnia z notowaniem przed datą płatności.",
                        "Klient jest maskowany (bez nazwiska i pełnego adresu e-mail).", "Kwoty ze Stripe są kwotami brutto (z VAT)."],
         }
 

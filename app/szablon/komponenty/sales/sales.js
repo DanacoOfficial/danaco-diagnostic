@@ -502,7 +502,7 @@ function salesSourceCard(source) {
   const facts = [];
   if (source.id === "stripe") {
     facts.push(["Serwer z kluczem", source.serwer || "—"], ["Plik klucza", source.plik_klucza || "—"]);
-    facts.push(["Klucz", source.klucz_ograniczony === true ? "ograniczony, tylko do odczytu" : (source.klucz_ograniczony === false ? "pełny (zgoda w ustawieniach)" : "brak")]);
+    facts.push(["Klucz", source.klucz_ograniczony === true ? "ograniczony, tylko do odczytu" : (source.klucz_ograniczony === false ? "pełny; kod wysyła tylko GET z listy ścieżek" : "brak")]);
     facts.push(["Tryb", source.tryb ? salesModeLabel(source.tryb) : "—"]);
     if (source.swiezosc && source.swiezosc.pobrano) facts.push(["Ostatni odczyt", salesWhenFull(source.swiezosc.pobrano)]);
     if (source.oplat !== undefined && source.oplat !== null) facts.push(["W pamięci", salesCount(source.oplat) + " płatności, " + salesCount(source.subskrypcji) + " subskrypcji, " + salesCount(source.okno_dni) + " dni wstecz"]);

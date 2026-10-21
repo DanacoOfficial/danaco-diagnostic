@@ -315,7 +315,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     odwiedziny.add_argument("zestawienie", choices=("witryny", "przeglad", "wizyty", "wizyta", "teraz"))
     odwiedziny.add_argument("parametry", choices=("-",), help="myślnik: parametry zestawienia (obiekt JSON) są pierwszym wierszem standardowego wejścia")
     sales = polecenia.add_parser("sales", help="zestawienie sprzedaży ze Stripe na serwerze z kluczem (JSON z parametrami; wynik JSON na stdout)")
-    sales.add_argument("zestawienie", choices=("overview", "transactions", "subscriptions", "state"))
+    sales.add_argument("zestawienie", choices=("overview", "transactions", "subscriptions", "state", "ekancelaria"))
     sales.add_argument("parametry", choices=("-",), help="myślnik: parametry zestawienia (obiekt JSON) są pierwszym wierszem standardowego wejścia")
     komputer = polecenia.add_parser("danaco-official-access", help="ProxyCommand połączenia z komputerem właściciela: sprawdza pc-access.tsv, potem uruchamia trasę z modelu dostępów")
     komputer.add_argument("host")

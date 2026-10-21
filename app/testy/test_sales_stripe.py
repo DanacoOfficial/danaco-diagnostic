@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from danaco_diagnostic import sales_stripe as stripe
 from danaco_diagnostic.sales_stripe import BladStripe, KlientStripe, pobierz_dane, wczytaj_klucz
@@ -59,6 +60,96 @@ class TestKlucz(unittest.TestCase):
         czysty = stripe.oczysc_tekst(tekst)
         self.assertNotIn("sk_live_", czysty)
         self.assertNotIn("rk_test_", czysty)
+
+
+class TestZapora(unittest.TestCase):
+    """Twarda zapora: klucz jest pełny, więc do sieci nie może wyjść nic poza GET z listy ścieżek."""
+
+    def setUp(self) -> None:
+        katalog = Path(tempfile.mkdtemp(prefix="sales-zapora-"))
+        self.klucz = wczytaj_klucz(zapisz_klucz(katalog, KLUCZ_PELNY_PRODUKCYJNY), dopusc_klucz_pelny=True)
+        self.mock = MockStripe()
+        self.klient = KlientStripe(self.klucz, self.mock, uspij=lambda _: None)
+
+    def test_inne_metody_nigdy_nie_wychodza(self) -> None:
+        for metoda in ("POST", "DELETE", "PUT", "PATCH", "get", "HEAD", ""):
+            with self.subTest(metoda=metoda), self.assertRaises(BladStripe) as w:
+                self.klient.pobierz("/v1/charges", None, metoda)
+            self.assertEqual(w.exception.kod, "stripe-forbidden")
+        self.assertEqual(self.mock.zapytania, [])
+        self.assertEqual(self.klient.liczba_zapytan, 0)
+
+    def test_sciezki_spoza_listy_nigdy_nie_wychodza(self) -> None:
+        zle = ["/v1/charges/ch_1/capture", "/v1/charges/ch_1/refund", "/v1/refunds/re_1/cancel", "/v1/customers/cus_1/sources", "/v1/payouts", "/v1/transfers", "/v1/accounts",
+               "/v1/account", "/v1/balance", "/v1/checkout/sessions", "/v1/webhook_endpoints", "/v1/api_keys", "/v1/files", "/v1/charges/search", "/v1/charges/../payouts",
+               "/v1/charges/..%2fpayouts", "/v1/chargesX", "/v1", "/", "", "v1/charges", "//v1/charges", "/v1/charges#x", "/v1/charges/", "/v1/charges/ch 1",
+               "/V1/charges", "/v2/charges", "@evil.example/v1/charges", ".evil.example/v1/charges", "/v1/charges\n/v1/payouts"]
+        for sciezka in zle:
+            with self.subTest(sciezka=sciezka), self.assertRaises(BladStripe) as w:
+                self.klient.pobierz(sciezka)
+            self.assertEqual(w.exception.kod, "stripe-forbidden")
+        self.assertEqual(self.mock.zapytania, [])
+
+    def test_wszystkie_dozwolone_sciezki_przechodza_jako_get(self) -> None:
+        for nazwa in stripe.DOZWOLONE_SCIEZKI:
+            self.mock.tabele["/v1/" + nazwa] = []
+            self.klient.pobierz("/v1/" + nazwa)
+            self.mock.tabele["/v1/" + nazwa + "/obj_123"] = []
+            self.klient.pobierz("/v1/" + nazwa + "/obj_123")
+        self.assertEqual(len(self.mock.zapytania), 2 * len(stripe.DOZWOLONE_SCIEZKI))
+        self.assertEqual(stripe.DOZWOLONE_SCIEZKI, ("charges", "refunds", "customers", "subscriptions", "invoices", "products", "prices", "balance_transactions", "payment_intents"))
+
+    def test_zapora_sprawdza_koncowy_adres(self) -> None:
+        for adres in ("https://api.stripe.com/v1/charges", "https://api.stripe.com/v1/charges/ch_1"):
+            stripe.sprawdz_zadanie("GET", adres)
+        zle = ["http://api.stripe.com/v1/charges", "https://api.stripe.com.evil.example/v1/charges", "https://evil.example/v1/charges", "https://user@api.stripe.com/v1/charges",
+               "https://api.stripe.com:444/v1/charges", "https://api.stripe.com/v1/charges#x", "https://api.stripe.com/v1/payouts", "ftp://api.stripe.com/v1/charges"]
+        for adres in zle:
+            with self.subTest(adres=adres), self.assertRaises(BladStripe):
+                stripe.sprawdz_zadanie("GET", adres)
+
+    def test_domyslny_transport_ma_wlasna_zapore(self) -> None:
+        with mock.patch("danaco_diagnostic.sales_stripe._wyslij_get") as wysylka:
+            for metoda_adres in ("https://api.stripe.com/v1/payouts", "https://evil.example/v1/charges", "http://api.stripe.com/v1/charges"):
+                with self.subTest(adres=metoda_adres), self.assertRaises(BladStripe):
+                    stripe.transport_http(metoda_adres, {"Authorization": "Bearer x"}, 5.0)
+            wysylka.assert_not_called()
+            wysylka.return_value = (200, b"{}")
+            stripe.transport_http("https://api.stripe.com/v1/charges", {"Authorization": "Bearer x"}, 5.0)
+            wysylka.assert_called_once()
+
+    def test_przekierowania_nie_sa_wykonywane(self) -> None:
+        przekierowanie = stripe._BezPrzekierowan()
+        self.assertIsNone(przekierowanie.redirect_request(mock.Mock(), None, 302, "Found", {}, "https://evil.example/"))
+
+    def test_klucz_nie_wycieka_do_bledow_ani_dziennika(self) -> None:
+        for proba in (lambda: self.klient.pobierz("/v1/payouts"), lambda: self.klient.pobierz("/v1/charges", None, "POST")):
+            with self.assertRaises(BladStripe) as w:
+                proba()
+            self.assertNotIn("sk_live", w.exception.komunikat)
+            self.assertNotIn(KLUCZ_PELNY_PRODUKCYJNY, str(w.exception) + repr(w.exception.dodatkowe))
+        dziennik_tekst = "\n".join(str(r) for r in (repr(self.klucz), str(self.klucz), repr(self.klient.__dict__.get("_klucz"))))
+        self.assertNotIn(KLUCZ_PELNY_PRODUKCYJNY, dziennik_tekst)
+
+    def test_zly_plik_klucza_nie_cytuje_zawartosci(self) -> None:
+        katalog = Path(tempfile.mkdtemp(prefix="sales-zly-"))
+        sciezka = zapisz_klucz(katalog, "sk_live_krotki! " + KLUCZ_PELNY_PRODUKCYJNY + " cos", "inny")
+        with self.assertRaises(BladStripe) as w:
+            wczytaj_klucz(sciezka, dopusc_klucz_pelny=True)
+        self.assertEqual(w.exception.kod, "stripe-bad-key")
+        self.assertNotIn("sk_live", w.exception.komunikat)
+
+    def test_plik_z_kluczem_i_innymi_wierszami(self) -> None:
+        katalog = Path(tempfile.mkdtemp(prefix="sales-wiersze-"))
+        sciezka = zapisz_klucz(katalog, "# komentarz\nSTRIPE_KEY=" + KLUCZ_PELNY_PRODUKCYJNY + "\nwhsec_cokolwiek", "env")
+        klucz = wczytaj_klucz(sciezka, dopusc_klucz_pelny=True)
+        self.assertEqual((klucz.tryb, klucz.ograniczony), ("live", False))
+
+    def test_brak_dostepu_do_pliku_daje_komunikat_o_danaco_config(self) -> None:
+        with mock.patch("pathlib.Path.read_text", side_effect=PermissionError(13, "Permission denied")), self.assertRaises(BladStripe) as w:
+            wczytaj_klucz(Path("/etc/danaco/secrets/x/stripe-key"), dopusc_klucz_pelny=True)
+        self.assertEqual(w.exception.kod, "stripe-no-key")
+        self.assertIn("danaco-config", w.exception.komunikat)
 
 
 class TestKlient(unittest.TestCase):

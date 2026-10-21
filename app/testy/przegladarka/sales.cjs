@@ -187,7 +187,8 @@ async function scenariuszZrodel(przegladarka) {
   wynik("źródła: Stripe z kluczem tylko do odczytu, trybem i ostatnim odczytem", /Działa/.test(stripe) && /ograniczony, tylko do odczytu/.test(stripe) && /Produkcja/.test(stripe) && /Serwer z kluczem/.test(stripe), stripe.slice(0, 300));
   wynik("źródła: wykaz ma Stripe, e-kancelaria, bazy platform i KSeF", (await strona.locator('section[data-klucz^="blok|zrodlo-"]').count()) === 5);
   const decyzje = await strona.locator(".komunikat", { hasText: "Decyzja do podjęcia" }).allInnerTexts();
-  wynik("źródła: decyzje do podjęcia przy źródłach bez dostępu", decyzje.length === 4 && decyzje.some((d) => /sekretu Workera/.test(d)) && decyzje.some((d) => /rolę PostgreSQL/.test(d)) && decyzje.some((d) => /token produkcyjny KSeF/.test(d)), String(decyzje.length));
+  wynik("źródła: e-kancelaria ze zbiorczymi liczbami Workera", /Działa/.test(await tekst(strona.locator('section[data-klucz="blok|zrodlo-ekancelaria-statystyki"]'))) && /spraw: 42/.test(await tekst(widok(strona))));
+  wynik("źródła: decyzje do podjęcia przy źródłach bez dostępu", decyzje.length === 3 && decyzje.some((d) => /rolę PostgreSQL/.test(d)) && decyzje.some((d) => /token produkcyjny KSeF/.test(d)), String(decyzje.length));
   const reguly = await strona.locator("#tabela-sprzedaz-reguly tbody tr").allInnerTexts();
   wynik("źródła: reguły rozpoznania platform", reguly.length === 3 && reguly.some((r) => /danaco-lex\.pl/.test(r)), reguly.join(" | ").slice(0, 200));
   wynik("źródła: zasady (tylko GET, kursy NBP, maskowanie)", /tylko GET/.test(await tekst(widok(strona))) && /NBP/.test(await tekst(widok(strona))) && /maskowany/.test(await tekst(widok(strona))));
@@ -210,7 +211,7 @@ async function scenariuszWariantow(przegladarka) {
   await o.strona.getByRole("link", { name: "Zobacz, co trzeba ustawić" }).click();
   await czekajNaWiersze(o.strona, 'section[data-klucz="blok|zrodlo-stripe"]');
   const zrodlo = await tekst(o.strona.locator('section[data-klucz="blok|zrodlo-stripe"]'));
-  wynik("brak klucza: karta Źródła opisuje klucz ograniczony do utworzenia", /Brak klucza/.test(zrodlo) && /Restricted key/.test(zrodlo) && /stripe-readonly-key/.test(zrodlo), zrodlo.slice(0, 300));
+  wynik("brak klucza: karta Źródła opisuje dostęp konta usługi do pliku klucza", /Brak klucza/.test(zrodlo) && /danaco-config/.test(zrodlo) && /pełny/.test(zrodlo), zrodlo.slice(0, 300));
   wynik("brak klucza: brak błędów skryptu", o.bledy.length === 0, JSON.stringify(o.bledy));
   await o.kontekst.close();
 

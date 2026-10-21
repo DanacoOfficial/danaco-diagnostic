@@ -387,28 +387,33 @@ class Odwiedziny:
 
 SALES_FIELDS = {"enabled", "server", "stripe", "history_days", "ttl_s", "ekancelaria", "platforms"}
 SALES_STRIPE_FIELDS = {"key_file", "api_version", "allow_full_key"}
-SALES_EKANCELARIA_FIELDS = {"url", "secret_file"}
+SALES_EKANCELARIA_FIELDS = {"url", "secret_file", "server", "enabled"}
 SALES_PLATFORM_FIELDS = {"id", "name", "hosts", "markers", "words"}
 SALES_PLATFORM_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
 EKANCELARIA_URL_DEFAULT = "https://api.e-kancelaria.app"
 EKANCELARIA_SECRET_DEFAULT = Path("/etc/danaco/secrets/e-kancelaria-app/worker-secret")
+STRIPE_KEY_DEFAULT = Path("/etc/danaco/secrets/danaco-nexus-1.0/nexus-home/production/secrets/stripe-key")
 
 
 @dataclass(frozen=True)
 class SalesStripeSettings:
-    """Klucz Stripe tylko do odczytu (plik 0600 na serwerze zapytań) i wersja API zapytań. Klucz pełny (sk_…) jest przyjmowany tylko po jawnej zgodzie."""
+    """Klucz Stripe z pliku (0600 na serwerze zapytań; domyślnie istniejący klucz Nexus Home) i wersja API. Decyzja Danaco Official: klucz pełny jest dozwolony,
+    a odczyt gwarantuje zapora w `sales_stripe` (tylko GET i lista ścieżek)."""
 
-    key_file: Path = KATALOG_SEKRETOW / "stripe-readonly-key"
+    key_file: Path = STRIPE_KEY_DEFAULT
     api_version: str = WERSJA_API_DOMYSLNA
-    allow_full_key: bool = False
+    allow_full_key: bool = True
 
 
 @dataclass(frozen=True)
 class SalesEkancelariaSettings:
-    """Zbiorcze statystyki Workera e-kancelaria.app (`GET /internal/statystyki`, bez danych osobowych); wyłączone, dopóki ustawienia tego nie włączą."""
+    """Zbiorcze statystyki Workera e-kancelaria.app (`GET /internal/statystyki`, bez danych osobowych) pod wspólnym sekretem Workera; zgoda Danaco Official z 21.10.2026
+    wyłącznie na tę jedną ścieżkę i metodę GET. Sekret leży tylko na serwerze `server` (domyślnie danaco-server), inne instancje pytają go przez SSH."""
 
     url: str = EKANCELARIA_URL_DEFAULT
     secret_file: Path = EKANCELARIA_SECRET_DEFAULT
+    server: str = "danaco-server"
+    enabled: bool = True
 
 
 @dataclass(frozen=True)
@@ -420,7 +425,7 @@ class SalesSettings:
     stripe: SalesStripeSettings = field(default_factory=SalesStripeSettings)
     history_days: int = 70
     ttl_s: int = 150
-    ekancelaria: SalesEkancelariaSettings | None = None
+    ekancelaria: SalesEkancelariaSettings | None = field(default_factory=SalesEkancelariaSettings)
     platforms: tuple[Platforma, ...] = PLATFORMY_DOMYSLNE
 
 
@@ -1064,17 +1069,25 @@ def _sales(dane: Any) -> SalesSettings:
     if not NAZWA_SERWERA.match(serwer):
         raise _blad("sales.server", "musi być nazwą małymi literami, cyframi i myślnikami")
     stripe_dane = _slownik_pol(dane.get("stripe", {}), "sales.stripe", SALES_STRIPE_FIELDS)
-    if not isinstance(stripe_dane.get("allow_full_key", False), bool):
+    if not isinstance(stripe_dane.get("allow_full_key", True), bool):
         raise _blad("sales.stripe.allow_full_key", "musi być wartością true albo false")
     stripe = SalesStripeSettings(
         key_file=_sciezka(stripe_dane, "key_file", domyslne.stripe.key_file), api_version=_tekst(stripe_dane, "api_version", domyslne.stripe.api_version),
-        allow_full_key=stripe_dane.get("allow_full_key", False),
+        allow_full_key=stripe_dane.get("allow_full_key", True),
     )
-    ekancelaria = None
-    if dane.get("ekancelaria") is not None:
-        e = _slownik_pol(dane["ekancelaria"], "sales.ekancelaria", SALES_EKANCELARIA_FIELDS)
-        ekancelaria = SalesEkancelariaSettings(url=_adres_url("sales.ekancelaria.url", e.get("url", EKANCELARIA_URL_DEFAULT)),
-                                               secret_file=_sciezka(e, "secret_file", EKANCELARIA_SECRET_DEFAULT))
+    ekancelaria: SalesEkancelariaSettings | None = SalesEkancelariaSettings()
+    if "ekancelaria" in dane:
+        if dane["ekancelaria"] is None:
+            ekancelaria = None
+        else:
+            e = _slownik_pol(dane["ekancelaria"], "sales.ekancelaria", SALES_EKANCELARIA_FIELDS)
+            if not isinstance(e.get("enabled", True), bool):
+                raise _blad("sales.ekancelaria.enabled", "musi być wartością true albo false")
+            e_serwer = _tekst(e, "server", "danaco-server")
+            if not NAZWA_SERWERA.match(e_serwer):
+                raise _blad("sales.ekancelaria.server", "musi być nazwą małymi literami, cyframi i myślnikami")
+            adres = _adres_url("sales.ekancelaria.url", e.get("url", EKANCELARIA_URL_DEFAULT))
+            ekancelaria = SalesEkancelariaSettings(url=adres, secret_file=_sciezka(e, "secret_file", EKANCELARIA_SECRET_DEFAULT), server=e_serwer, enabled=e.get("enabled", True))
     platformy = domyslne.platforms
     if "platforms" in dane:
         if not isinstance(dane["platforms"], list) or not dane["platforms"]:
