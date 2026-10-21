@@ -167,6 +167,9 @@ test("komunikaty z ramki: tylko znane typy, wartości w granicach", () => {
   assert.deepEqual(previewFrameMessage({ danacoPreviewBrowser: 1, type: "ready", path: "/a/b?x=1", title: "T" }), { type: "ready", path: "/a/b?x=1", title: "T" });
   assert.equal(previewFrameMessage({ danacoPreviewBrowser: 1, type: "ready", path: "//obcy.example.org/", title: 5 }).path, "//obcy.example.org/");
   assert.equal(previewFrameMessage({ danacoPreviewBrowser: 1, type: "ready", path: "javascript:1" }).path, null);
+  assert.equal(previewFrameMessage({ danacoPreviewBrowser: 1, type: "ready", path: "/?_dpb=3" }).path, "/");
+  assert.equal(previewFrameMessage({ danacoPreviewBrowser: 1, type: "ready", path: "/a?x=1&_dpb=3" }).path, "/a?x=1");
+  assert.equal(previewFrameMessage({ danacoPreviewBrowser: 1, type: "ready", path: "/a?_dpb=3&x=1" }).path, "/a?x=1");
   for (const bad of [null, 5, "x", {}, { type: "scroll", fraction: 1 }, { danacoPreviewBrowser: 2, type: "scroll", fraction: 1 }, { danacoPreviewBrowser: 1, type: "inny" }]) assert.equal(previewFrameMessage(bad), null);
 });
 

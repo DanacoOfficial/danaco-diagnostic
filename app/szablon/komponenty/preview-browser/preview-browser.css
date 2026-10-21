@@ -3,7 +3,7 @@
   .preview-browser { display: grid; grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr); gap: 24px 32px; align-items: start; }
   .preview-browser-list { display: grid; gap: 12px; min-width: 0; align-content: start; }
   .preview-browser-list-toggle { display: none; justify-self: start; }
-  .preview-browser-list-body { display: grid; gap: 20px; min-width: 0; max-height: calc(100vh - 8rem); overflow: auto; padding-right: 4px; }
+  .preview-browser-list-body { display: grid; gap: 20px; min-width: 0; position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow: auto; padding-right: 4px; }
   .preview-browser-search { margin: 0; }
   .preview-browser-group { display: grid; gap: 8px; min-width: 0; }
   .preview-browser-group-title { margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--linia-mocna); font: 600 0.9375rem/1.3 var(--kroj-naglowka); color: var(--naglowek); overflow-wrap: anywhere; }
@@ -25,10 +25,10 @@
   .preview-browser-short-field { margin: 0; min-width: 11rem; }
   .preview-browser-mode { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
   .preview-browser-mode legend { padding: 0 8px 0 0; float: left; }
-  .preview-browser-mode .przycisk[aria-pressed="true"] { background: var(--info-tlo); border-color: var(--zloto-linia); font-weight: 700; }
+  .preview-browser-mode .przycisk[aria-pressed="true"], .preview-browser-mode .przycisk[aria-pressed="true"]:hover { background: var(--info-tlo); border-color: var(--zloto-linia); color: var(--tekst-silny); font-weight: 700; }
   .preview-browser-sync { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--tekst-silny); font-weight: 600; }
   .preview-browser-sync input { width: 20px; height: 20px; margin: 0; accent-color: var(--tekst-silny); }
-  .preview-browser-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+  .preview-browser-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; }
   .preview-browser-panes-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .preview-browser-pane { display: grid; gap: 8px; align-content: start; min-width: 0; padding: 12px; border: 1px solid var(--linia); background: var(--powierzchnia); }
   .preview-browser-pane-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }

@@ -170,7 +170,7 @@ def main() -> None:
     targets = build_targets(directory)
     state = routes.State(lambda: targets, {"previews": directory / "password"}, resolver=resolve, connect=lambda host, ip, limit: LocalConnection(host, 80, timeout=limit))
     routes._state = state
-    routes.dziennik = SimpleNamespace(akcja=lambda level, **fields: None)
+    routes.dziennik = SimpleNamespace(info=lambda text: None)
     settings = SimpleNamespace(serwer="danaco-server", adresy_strony=(), adres_publiczny=None, nasluch=("127.0.0.1",), port=0, strony=SimpleNamespace(pliki_caddy=()),
                                sasiad=lambda name: Sasiad("danaco-nexus", (), "danaco-nexus", "danaco-diagnostic-remote"))
     service = SimpleNamespace(ustawienia=settings, uwierzytelnianie=SimpleNamespace(rola_sesji=lambda key: "wlasciciel"))

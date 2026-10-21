@@ -205,12 +205,14 @@ def sync_script(prefix: str) -> str:
     return (
         "(function(){var p=window.parent;if(!p||p===window)return;var P=" + json.dumps(prefix) + ",ign=false;"
         "function max(){var d=document.documentElement,b=document.body;return Math.max(d.scrollHeight,b?b.scrollHeight:0)-window.innerHeight;}"
-        "function ad(){var s=location.pathname;if(s.indexOf(P)===0)s=s.slice(P.length-1);return s+location.search;}"
+        "function ad(){var s=location.pathname;if(s.indexOf(P)===0)s=s.slice(P.length-1);"
+        "return s+location.search.replace(/([?&])_dpb=[^&]*&?/g,'$1').replace(/[?&]$/,'');}"
         "function wy(t,x){x.danacoPreviewBrowser=1;x.type=t;try{p.postMessage(x,'*');}catch(e){}}"
         "window.addEventListener('scroll',function(){if(ign)return;var m=max();wy('scroll',{fraction:m>0?window.scrollY/m:0});},{passive:true});"
         "window.addEventListener('message',function(e){var d=e.data;if(e.source!==p||!d||d.danacoPreviewBrowser!==1||d.type!=='set')return;"
         "ign=true;window.scrollTo(0,Math.round(max()*Math.min(1,Math.max(0,Number(d.fraction)||0))));setTimeout(function(){ign=false;},80);});"
-        "wy('ready',{path:ad(),title:String(document.title||'').slice(0,200)});})();\n"
+        "function hello(){wy('ready',{path:ad(),title:String(document.title||'').slice(0,200)});}"
+        "hello();if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hello);})();\n"
     )
 
 

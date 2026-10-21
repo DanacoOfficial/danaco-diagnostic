@@ -46,9 +46,33 @@ async function frameOf(page, id) {
   return element.contentFrame();
 }
 
+/* Oczekiwanie na stan strony z opisem i treścią widoku w komunikacie błędu (diagnoza scenariusza bez zgadywania). */
+async function until(page, label, predicate, argument, timeout) {
+  try {
+    await page.waitForFunction(predicate, argument, { timeout: timeout || 15000 });
+  } catch (error) {
+    const dump = await page.locator(".preview-browser-view").innerText().catch(() => "?");
+    const frames = await page.evaluate(() => Array.from(document.querySelectorAll("iframe")).map((f) => f.dataset.previewPane + ":" + (f.getAttribute("src") || "").slice(0, 90) + ":" + f.style.width)).catch(() => []);
+    const messages = await page.evaluate(() => (window.__komunikaty || []).join(" ; ") + " | obrazy: " + Array.from(document.querySelectorAll("img.preview-browser-shot")).map((i) => i.naturalWidth + "x" + i.naturalHeight).join(",")).catch(() => "?");
+    throw new Error(label + ": " + String(error.message).split("\n")[0] + " | podgląd: " + dump.replace(/\s+/g, " ").slice(0, 900) + " | ramki: " + frames.join(" ; ") + " | komunikaty: " + messages.slice(0, 600));
+  }
+}
+
 async function openPage(browser, route, options) {
-  const opened = await otworz(browser, route || "#/przegladarka", options);
-  await opened.strona.locator(".preview-browser-list").waitFor({ timeout: 20000 });
+  const own = Object.assign({}, options);
+  const before = own.przedWejsciem;
+  // Rejestr komunikatów z ramek (diagnoza scenariuszy): zapisywany w oknie strony przed jej skryptami.
+  own.przedWejsciem = async (context) => {
+    await context.addInitScript(() => { window.__komunikaty = []; window.addEventListener("message", (e) => { try { window.__komunikaty.push(JSON.stringify(e.data)); } catch (_) { /* nieserializowalny */ } }); });
+    if (before) await before(context);
+  };
+  const opened = await otworz(browser, route || "#/przegladarka", own);
+  try {
+    await opened.strona.locator(".preview-browser-list").waitFor({ timeout: 20000 });
+  } catch (error) {
+    const content = await opened.strona.locator("#widok").innerText().catch(() => "?");
+    throw new Error(String(error.message).split("\n")[0] + " | błędy: " + JSON.stringify(opened.bledy) + " | widok: " + content.replace(/\s+/g, " ").slice(0, 400));
+  }
   return opened;
 }
 
@@ -61,7 +85,7 @@ async function show(page, key, id) {
 
 /* ---------- Lista ---------- */
 async function scenarioList(browser) {
-  await ustaw({});
+  await ustaw({ preview_browser: "ok" });
   const { kontekst, strona, bledy } = await openPage(browser);
   wynik("lista: nagłówek i tytuł strony", (await strona.locator("h1").textContent()).trim() === "Przeglądarka" && (await strona.title()).includes("Przeglądarka"), await strona.title());
   const production = await tekst(item(strona, PROD));
@@ -94,7 +118,7 @@ async function scenarioList(browser) {
 
 /* ---------- Ramka, nawigacja, historia ---------- */
 async function scenarioFrame(browser) {
-  await ustaw({});
+  await ustaw({ preview_browser: "ok" });
   const answers = [];
   const { kontekst, strona, bledy } = await openPage(browser, "#/przegladarka", {
     przedWejsciem: async (context) => { context.on("response", (r) => { if (r.url().includes("/api/preview-browser/frame/")) answers.push({ url: r.url(), headers: r.headers(), status: r.status() }); }); },
@@ -133,8 +157,9 @@ async function scenarioFrame(browser) {
   wynik("historia: następny aktywny po cofnięciu", (await strona.locator('button[data-klucz="preview|next"]').getAttribute("aria-disabled")) !== "true");
   const before = (await harness.requests()).length;
   await strona.locator('button[data-klucz="preview|reload"]').click();
-  await strona.waitForFunction(async (n) => (await (await fetch(n.address + "/_requests")).json()).requests.length > n.before, { address: harness.address, before }, { timeout: 15000 });
-  wynik("przeładowanie: strona pobrana od nowa", true);
+  let after = before;
+  for (let i = 0; i < 100 && after <= before; i += 1) { await pauza(100); after = (await harness.requests()).length; }
+  wynik("przeładowanie: strona pobrana od nowa", after > before, `żądań przed: ${before}, po: ${after}`);
   const requests = await harness.requests();
   wynik("proxy: do serwera docelowego nie idą ciasteczka ani Authorization (poza hostem za hasłem)", requests.every((z) => !z.cookie && !z.auth), JSON.stringify(requests.filter((z) => z.cookie || z.auth)));
   wynik("proxy: do serwera docelowego idzie agent proxy, nie przeglądarki", requests.every((z) => /DanacoDiagnostic-PreviewBrowser/.test(z.agent)), requests[0] && requests[0].agent);
@@ -145,7 +170,7 @@ async function scenarioFrame(browser) {
 
 /* ---------- Porównanie ---------- */
 async function scenarioCompare(browser) {
-  await ustaw({});
+  await ustaw({ preview_browser: "ok" });
   const { kontekst, strona, bledy } = await openPage(browser);
   await button(strona, "compare", CANDIDATE).click();
   const left = await frameOf(strona, "left");
@@ -155,8 +180,8 @@ async function scenarioCompare(browser) {
   wynik("porównanie: produkcja po lewej, kandydat po prawej", (await left.locator("#heading").textContent()) === "Produkcja danaco-test" && (await right.locator("#heading").textContent()) === "Kandydat bbbb2222");
   wynik("porównanie: adres strony niesie projekt i kandydata", /projekt=danaco-test/.test(strona.url()) && /kandydat=2026-10-05-bbbb2222/.test(strona.url()), strona.url());
   wynik("porównanie: dwa panele z własnym kodem odpowiedzi", (await strona.locator(".preview-browser-pane").count()) === 2);
-  await strona.waitForFunction(() => { const s = document.querySelectorAll(".preview-browser-status"); return s.length === 2 && /HTTP 200/.test(s[0].textContent) && /HTTP 200/.test(s[1].textContent); }, null, { timeout: 15000 });
-  await strona.waitForFunction(() => /Tytuł strony/.test(document.querySelectorAll(".preview-browser-pane")[1].textContent), null, { timeout: 15000 });
+  await until(strona, "porównanie: kody odpowiedzi obu paneli", () => { const s = document.querySelectorAll(".preview-browser-status"); return s.length === 2 && /HTTP 200/.test(s[0].textContent) && /HTTP 200/.test(s[1].textContent); });
+  await until(strona, "porównanie: tytuł strony od skryptu synchronizacji", () => /Tytuł strony/.test(document.querySelectorAll(".preview-browser-pane")[1].textContent));
   const fraction = (frame) => frame.evaluate(() => { const max = document.documentElement.scrollHeight - innerHeight; return max > 0 ? window.scrollY / max : -1; });
   await left.evaluate(() => window.scrollTo(0, Math.round((document.documentElement.scrollHeight - innerHeight) / 2)));
   await pauza(600);
@@ -176,13 +201,13 @@ async function scenarioCompare(browser) {
 
 /* ---------- Szerokości urządzeń ---------- */
 async function scenarioDevices(browser) {
-  await ustaw({});
+  await ustaw({ preview_browser: "ok" });
   const { kontekst, strona, bledy } = await openPage(browser);
   await show(strona, PROD);
   const measure = () => strona.locator('iframe[data-preview-pane="left"]').evaluate((el) => ({ w: parseInt(el.style.width, 10), h: parseInt(el.style.height, 10), box: el.parentElement.getBoundingClientRect().width }));
   for (const [id, w, h] of [["phone", 400, 800], ["tablet", 820, 1000], ["laptop", 1366, 900]]) {
     await strona.locator("#preview-width").selectOption(id);
-    await strona.waitForFunction((expected) => parseInt(document.querySelector('iframe[data-preview-pane="left"]').style.width, 10) === expected, w);
+    await until(strona, `urządzenie ${id}`, (expected) => { const f = document.querySelector('iframe[data-preview-pane="left"]'); return !!f && parseInt(f.style.width, 10) === expected; }, w);
     const size = await measure();
     wynik(`urządzenie ${id}: ramka ${w}×${h} px, pudełko mieści się w widoku`, size.w === w && size.h === h && size.box <= 1366, JSON.stringify(size));
   }
@@ -197,12 +222,12 @@ async function scenarioDevices(browser) {
 
 /* ---------- Zrzut z Chrome ---------- */
 async function scenarioShot(browser) {
-  await ustaw({});
+  await ustaw({ preview_browser: "ok" });
   const { kontekst, strona, bledy } = await openPage(browser);
   await show(strona, PROD);
   await strona.locator('button[data-klucz="preview|mode|shot"]').click();
   const image = strona.locator("img.preview-browser-shot");
-  await image.waitFor({ timeout: 90000 });
+  await until(strona, "zrzut: obraz", () => !!document.querySelector("img.preview-browser-shot"), null, 90000);
   const size = () => image.evaluate((el) => ({ w: el.naturalWidth, h: el.naturalHeight, data: el.src.slice(0, 22) }));
   let measured = await size();
   wynik("zrzut: obraz PNG 1366×900 z przeglądarki bezgłowej (laptop)", measured.w === 1366 && measured.h === 900 && measured.data === "data:image/png;base64,", JSON.stringify(measured));
@@ -210,7 +235,7 @@ async function scenarioShot(browser) {
   wynik("zrzut: kod odpowiedzi i czas zrzutu", /HTTP 200/.test(line) && /Zrzut: .* · 1366×900 px/.test(line), line);
   wynik("zrzut: tryb Zrzut zaznaczony, Ramka nie", (await strona.locator('button[data-klucz="preview|mode|shot"]').getAttribute("aria-pressed")) === "true" && (await strona.locator('button[data-klucz="preview|mode|frame"]').getAttribute("aria-pressed")) === "false");
   await strona.locator("#preview-width").selectOption("phone");
-  await strona.waitForFunction(() => { const i = document.querySelector("img.preview-browser-shot"); return i && i.naturalWidth === 400; }, null, { timeout: 90000 });
+  await until(strona, "zrzut: telefon", () => { const i = document.querySelector("img.preview-browser-shot"); return !!i && i.naturalWidth === 400; }, null, 40000);
   measured = await size();
   wynik("zrzut: telefon daje obraz 400×800", measured.w === 400 && measured.h === 800, JSON.stringify(measured));
   await zrzut(strona, "preview-browser-shot");
@@ -224,7 +249,7 @@ async function scenarioShot(browser) {
 
 /* ---------- Basic-auth bez ujawnienia ---------- */
 async function scenarioPassword(browser) {
-  await ustaw({});
+  await ustaw({ preview_browser: "ok" });
   const collected = [];
   const { kontekst, strona } = await openPage(browser, "#/przegladarka", {
     przedWejsciem: async (context) => {
@@ -247,7 +272,7 @@ async function scenarioPassword(browser) {
 
 /* ---------- Odmowy ---------- */
 async function scenarioRefusals(browser) {
-  await ustaw({});
+  await ustaw({ preview_browser: "ok" });
   const { kontekst, strona, bledy } = await openPage(browser);
   const type = async (address) => { await addressField(strona).fill(address); await addressField(strona).press("Enter"); };
   await type("ftp://x.example.pl/");
@@ -283,7 +308,7 @@ async function scenarioRefusals(browser) {
 
 /* ---------- Ramka zablokowana przed usługą ---------- */
 async function scenarioBlockedFrame(browser) {
-  await ustaw({});
+  await ustaw({ preview_browser: "ok" });
   await harness.setXfo(true);
   try {
     const { kontekst, strona, bledy } = await openPage(browser);
@@ -307,7 +332,7 @@ async function scenarioBlockedFrame(browser) {
 
 /* ---------- Parametry adresu ---------- */
 async function scenarioAddress(browser) {
-  await ustaw({});
+  await ustaw({ preview_browser: "ok" });
   let opened = await openPage(browser, "#/przegladarka?url=" + encodeURIComponent("https://test.example.pl/o-nas"));
   let frame = await frameOf(opened.strona, "left");
   await frame.waitForSelector("#heading", { timeout: 20000 });
@@ -325,6 +350,7 @@ async function scenarioAddress(browser) {
   await opened.kontekst.close();
   opened = await openPage(browser, "#/przegladarka?projekt=danaco-test&kandydat=2026-10-06-cccc3333");
   await opened.strona.waitForFunction(() => /nie jest teraz na stagingu/.test(document.querySelector("#widok").textContent), null, { timeout: 15000 });
+  await until(opened.strona, "adres: produkcja obok komunikatu o kandydacie", () => document.querySelectorAll("iframe").length === 1);
   wynik("adres: kandydat bez adresu daje komunikat z powodem, a produkcja zostaje", (await opened.strona.locator("iframe").count()) === 1);
   await opened.kontekst.close();
   opened = await openPage(browser, "#/przegladarka?projekt=nie-ma-takiego");
@@ -343,9 +369,9 @@ async function scenarioErrors(browser) {
   await context.addInitScript(() => { try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak */ } });
   const page = await context.newPage();
   await page.goto(P.plik("zywa.html", "#/przegladarka"));
-  await page.waitForFunction(() => /niedostępna/.test(document.querySelector("#widok").textContent), null, { timeout: 20000 });
+  await page.waitForFunction(() => /Nie udało się połączyć z serwerem strony/.test(document.querySelector("#widok").textContent), null, { timeout: 20000 });
   wynik("błąd: usługa niedostępna daje komunikat z ponowieniem", (await page.getByRole("button", { name: "Spróbuj ponownie" }).count()) === 1);
-  await ustaw({});
+  await ustaw({ preview_browser: "ok" });
   await page.getByRole("button", { name: "Spróbuj ponownie" }).click();
   await page.locator(".preview-browser-list").waitFor({ timeout: 20000 });
   wynik("błąd: ponowienie wczytuje listę", true);
@@ -354,7 +380,7 @@ async function scenarioErrors(browser) {
 
 /* ---------- Telefon 400 px ---------- */
 async function scenarioPhone(browser) {
-  await ustaw({});
+  await ustaw({ preview_browser: "ok" });
   const { kontekst, strona, bledy } = await openPage(browser, "#/przegladarka", { szerokosc: 400, wysokosc: 800 });
   wynik("telefon: lista zwinięta, przełącznik widoczny", !(await strona.locator(".preview-browser-list-body").isVisible()) && (await strona.locator(".preview-browser-list-toggle").isVisible()));
   await strona.locator(".preview-browser-list-toggle").click();
@@ -372,6 +398,12 @@ async function scenarioPhone(browser) {
   await pauza(400);
   wynik("telefon: laptop pomniejszony do szerokości panelu", await bezNadmiaru(strona));
   await dostepnosc(strona, "przeglądarka 400 px");
+  // Zrzut całej strony nie maluje ramek poza kadrem: przewiń do ramki, wróć na górę i dopiero wtedy zrób zrzut.
+  await strona.locator("iframe").scrollIntoViewIfNeeded();
+  await pauza(500);
+  if (process.env.DANACO_ZRZUTY) await strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, "preview-browser-phone-frame.png") });
+  await strona.evaluate(() => window.scrollTo(0, 0));
+  await pauza(300);
   await zrzut(strona, "preview-browser-phone");
   wynik("telefon: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -379,7 +411,7 @@ async function scenarioPhone(browser) {
 
 /* ---------- Dostępność z porównaniem ---------- */
 async function scenarioAccessibility(browser) {
-  await ustaw({});
+  await ustaw({ preview_browser: "ok" });
   const { kontekst, strona, bledy } = await openPage(browser);
   await button(strona, "compare", CANDIDATE).click();
   const frame = await frameOf(strona, "right");

@@ -68,6 +68,16 @@ pobierz.example.pl {
 	}
 	file_server
 }
+formularz.example.pl {
+	log {
+		output file /srv/logs/danaco-panel/staging/caddy/formularz.access.log
+	}
+	handle {
+		respond <<HTML
+			<form method="get"><input name="haslo"></form>
+			HTML 401
+	}
+}
 :80 {
 	respond "domyslna"
 }
@@ -138,6 +148,7 @@ class TestSites(TargetsBase):
         self.assertEqual((self.site("previews.example.pl").auth, self.site("previews.example.pl").credential), ("basic", "previews"))
         self.assertEqual(self.site("test.panel.example.pl").auth, "partial")
         self.assertEqual(self.site("pobierz.example.pl").auth, "partial")
+        self.assertEqual((self.site("formularz.example.pl").auth, self.site("formularz.example.pl").credential), ("partial", None), "strona z hasłem w formularzu (odpowiedź 401)")
         self.assertEqual(self.site("grupa.example.pl").auth, "none")
 
     def test_allowed_hosts_come_only_from_caddy_configuration(self) -> None:

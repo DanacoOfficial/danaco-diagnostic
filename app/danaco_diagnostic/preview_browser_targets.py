@@ -115,6 +115,9 @@ def _auth(directives: list[caddy_odczyt.Dyrektywa]) -> tuple[str, str | None]:
             if full:
                 return "basic", known
             best, credential = "partial", known or credential
+        elif d.nazwa == "respond" and d.argumenty and d.argumenty[-1] == "401" and best == "none":
+            # Strona z hasłem w adresie i ciasteczkiem (np. test.danaco-lex.pl): odpowiedź 401 z formularzem; poświadczenia proxy tu nie pasują.
+            best = "partial"
         elif d.nazwa in ("handle", "handle_path", "route") and d.podrzedne:
             inner, known = _auth(d.podrzedne)
             if inner != "none" and best == "none":

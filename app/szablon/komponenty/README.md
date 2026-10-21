@@ -103,6 +103,7 @@ nie regułą na cudzej klasie.
 | `pomin-do-tresci/` | Odnośnik pomijający nawigację dla czytników ekranu i klawiatury. | administrator | tak |
 | `pomoc/` | Widok pomocy: rozdziały, słowniczek i strona „brak strony”. | administrator | tak |
 | `powiadomienie/` | Powiadomienia przemijające i ogłoszenia dla czytników ekranu. | administrator | tak |
+| `preview-browser/` | Strona „Przeglądarka”: lista projektów z produkcją, stagingiem i kandydatami, podgląd w ramce przez proxy Diagnostic albo zrzut z Chrome na nexusie, porównanie obok siebie, pasek adresu z historią i szerokości urządzeń (pakiet na żądanie). | administrator | tak |
 | `procesor/` | Obszar „Procesor”: obciążenie, oczekiwanie i zdania oceny. | administrator | tak |
 | `procesy/` | Obszar „Procesy”: procesy wymagające uwagi, porządek procesów i sesji, pełna lista na żądanie. | administrator | tak |
 | `profil/` | Profil właściciela: dane, zmiana hasła, urządzenia i powiadomienia. | administrator | tak |

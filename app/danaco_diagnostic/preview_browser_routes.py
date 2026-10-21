@@ -108,7 +108,8 @@ def _address_from_request(request: dict[str, Any]) -> tuple[str, str, str]:
 
 
 def _log(handler: Any, action: str, host: str, result: str) -> None:
-    dziennik.akcja("info", akcja=action, zrodlo=handler.zrodlo(), wynik=result, host=host)
+    """Wiersz dziennika usługi (nie dziennika napraw: odczyt podglądu niczego nie zmienia): operacja, źródło, host i wynik — bez biletu, ścieżki i poświadczeń."""
+    dziennik.info(f"{action} zrodlo={handler.zrodlo()} host={host} wynik={result}")
 
 
 def _targets(handler: Any) -> None:

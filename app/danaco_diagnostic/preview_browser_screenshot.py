@@ -4,7 +4,7 @@ Na danaco-server nic się nie instaluje, więc Chrome for Testing uruchamia się
 polecenie zdalne jest stałe, a zmienia się w nim tylko szerokość z dwóch dozwolonych wartości (400 i 1366 px) i adres. Adres wskazuje
 proxy Diagnostic z krótkotrwałym biletem (`/api/preview-browser/frame/<bilet>/…`), więc: (1) hasła basic-auth dokłada po stronie serwera proxy
 i nigdy nie trafiają na nexus, (2) przekierowania i cele przechodzą tę samą kontrolę listy dozwolonych adresów i SSRF co ramka.
-Zrzuty są serializowane blokadą `flock` na nexusie (jeden profil Chrome, bez narastania katalogów).
+Zrzuty są serializowane blokadą `flock` na nexusie (jeden plik wynikowy na szerokość, bez narastania katalogów).
 """
 
 from __future__ import annotations
@@ -76,10 +76,10 @@ def remote_command(url: str, width: int) -> str:
     if not SCREENSHOT_URL.match(url):
         raise ScreenshotError("adres-niepoprawny", "Adres zrzutu musi wskazywać proxy podglądu Diagnostic.")
     file = f"{REMOTE_WORK_DIR}/danaco-diagnostic-preview-browser-{width}.png"
+    # Bez własnego katalogu profilu: Chrome zakłada tymczasowy profil w krótkim TMPDIR i sam go usuwa po zrzucie (stały profil w /dev/shm kończył zrzut bez pliku).
     chrome = shlex.join([
-        "env", "-u", "DISPLAY", "timeout", "-k", "3", str(CHROME_TIMEOUT_S), REMOTE_CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
-        "--disk-cache-size=1", "--lang=pl-PL", f"--user-data-dir={REMOTE_WORK_DIR}/danaco-diagnostic-preview-browser-profile",
-        f"--window-size={width},{WIDTHS[width]}", "--virtual-time-budget=6000", f"--screenshot={file}", url,
+        "env", "-u", "DISPLAY", "TMPDIR=/tmp", "timeout", "-k", "3", str(CHROME_TIMEOUT_S), REMOTE_CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
+        "--disk-cache-size=1", "--lang=pl-PL", f"--window-size={width},{WIDTHS[width]}", "--virtual-time-budget=6000", f"--screenshot={file}", url,
     ])
     script = f": > {shlex.quote(file)}; {chrome} >/dev/null 2>&1; cat {shlex.quote(file)}"
     return shlex.join(["flock", "-w", str(LOCK_WAIT_S), f"{REMOTE_WORK_DIR}/danaco-diagnostic-preview-browser.lock", "sh", "-c", script])

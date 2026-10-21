@@ -307,6 +307,7 @@ function previewAfterRender() {
   if (select && select.value !== previewState.device) select.value = previewState.device;
   const search = document.getElementById("preview-search");
   if (search && document.activeElement !== search && search.value !== previewState.query) search.value = previewState.query;
+  previewApplySizes();
   previewMeasure();
 }
 
@@ -424,16 +425,27 @@ function previewFrameBox(pane, device) {
   const available = Math.max(200, (previewState.panelWidth || 900) / (previewState.selection && previewState.selection.right ? 2 : 1) - 24);
   const width = device.width || Math.floor(available);
   const scale = previewScale(available, device.width);
-  const box = h("div", { klasa: "preview-browser-box", klucz: "preview|box|" + pane.id });
-  box.style.width = Math.floor(width * scale) + "px";
-  box.style.height = Math.floor(device.height * scale) + "px";
-  const frame = h("iframe", { klasa: "preview-browser-frame", klucz: "preview|frame|" + pane.id, "data-preview-pane": pane.id, src: pane.src, title: "Podgląd: " + (pane.label || pane.url),
-    sandbox: "allow-scripts allow-forms allow-popups", referrerpolicy: "no-referrer", loading: "eager", onload: () => previewFrameLoaded(pane) });
-  frame.style.width = width + "px";
-  frame.style.height = device.height + "px";
-  frame.style.transform = "scale(" + scale + ")";
+  // Wymiary idą w atrybutach danych, a style ustawia `previewAfterRender` przez CSSOM: uzgadnianie widoku kopiuje atrybuty przez setAttribute, a polityka treści
+  // strony nie dopuszcza stylów w atrybucie `style`.
+  const box = h("div", { klasa: "preview-browser-box", klucz: "preview|box|" + pane.id, "data-box": Math.floor(width * scale) + "x" + Math.floor(device.height * scale) });
+  const frame = h("iframe", { klasa: "preview-browser-frame", klucz: "preview|frame|" + pane.id, "data-preview-pane": pane.id, "data-frame": width + "x" + device.height + "x" + scale, src: pane.src,
+    title: "Podgląd: " + (pane.label || pane.url), sandbox: "allow-scripts allow-forms allow-popups", referrerpolicy: "no-referrer", loading: "eager", onload: () => previewFrameLoaded(pane) });
   box.appendChild(frame);
   return box;
+}
+
+function previewApplySizes() {
+  for (const box of document.querySelectorAll(".preview-browser-box[data-box]")) {
+    const [width, height] = box.getAttribute("data-box").split("x");
+    box.style.width = width + "px";
+    box.style.height = height + "px";
+  }
+  for (const frame of document.querySelectorAll(".preview-browser-frame[data-frame]")) {
+    const [width, height, scale] = frame.getAttribute("data-frame").split("x");
+    frame.style.width = width + "px";
+    frame.style.height = height + "px";
+    frame.style.transform = "scale(" + scale + ")";
+  }
 }
 
 function previewFrameLoaded(pane) {

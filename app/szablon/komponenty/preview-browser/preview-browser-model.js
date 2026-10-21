@@ -215,7 +215,9 @@ export function previewFrameMessage(data) {
   if (!data || typeof data !== "object" || data.danacoPreviewBrowser !== 1) return null;
   if (data.type === "scroll") return Number.isFinite(data.fraction) ? { type: "scroll", fraction: Math.min(1, Math.max(0, data.fraction)) } : null;
   if (data.type === "ready") {
-    const path = typeof data.path === "string" && data.path.startsWith("/") && data.path.length <= PREVIEW_MAX_ADDRESS && !/[\u0000- \u007f]/.test(data.path) ? data.path : null;
+    // Parametr `_dpb` (odświeżanie ramki) nie należy do adresu strony.
+    const clean = typeof data.path === "string" ? data.path.replace(/([?&])_dpb=[^&]*&?/g, "$1").replace(/[?&]$/, "") : null;
+    const path = clean && clean.startsWith("/") && clean.length <= PREVIEW_MAX_ADDRESS && !/[\u0000- \u007f]/.test(clean) ? clean : null;
     return { type: "ready", path, title: typeof data.title === "string" ? data.title.slice(0, 200) : "" };
   }
   return null;

@@ -55,7 +55,7 @@ class PreviewBrowserBase(PodstawaSerwera):
         directory = Path(self.tmp.name)
         (directory / "Caddyfile").write_text(CADDY, encoding="utf-8")
         (directory / "password").write_text("danaco-official:" + PASSWORD + "\n", encoding="utf-8")
-        journal = mock.patch("danaco_diagnostic.preview_browser_routes.dziennik", mock.Mock(akcja=lambda level, **fields: self.wpisy.append((0, " ".join(f"{k}={v}" for k, v in fields.items())))))
+        journal = mock.patch("danaco_diagnostic.preview_browser_routes.dziennik", mock.Mock(info=lambda text: self.wpisy.append((0, text))))
         journal.start()
         self.addCleanup(journal.stop)
         self.dns = {"test.example.pl": ["93.184.216.10"], "www.example.pl": ["93.184.216.11"], "previews.example.pl": ["93.184.216.12"]}
