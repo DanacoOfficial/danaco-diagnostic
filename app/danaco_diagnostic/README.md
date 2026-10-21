@@ -124,6 +124,9 @@ w `README.md` katalogu diagnostyki.
 | `podglady_uprawnien.py` | jednorazowe tokeny podglądu zmiany uprawnień (HMAC, 5 minut, zużywane raz) | danaco-official | tak |
 | `acl_posix.py` | listy ACL POSIX jako atrybuty rozszerzone na deskryptorze (odczyt, zapis, serializacja w kolejności wymaganej przez jądro) | danaco-official | tak |
 | `pliki_serwerow.py` | eksplorator po stronie serwera naprawczego: `systemd-run` na tym serwerze, SSH na pozostałych, tokeny pobrań | danaco-official | tak |
+| `file_editor.py` | edytor plików na serwerze docelowym: operacje `edytor-stan`, `edytor-przygotuj`, `edytor-zapisz` (różnice, konflikt, kopia poprzedniej wersji w koszu, suma SHA-256 po zapisie), ochrona hasłem, możliwość zapisu, formatowanie JSON i YAML | danaco-official | tak |
+| `file_editor_service.py` | edytor plików po stronie usługi: stan pliku, podgląd zapisu z jednorazowym tokenem, hasło dla plików chronionych, wpis w historii bez treści i haseł | danaco-official | tak |
+| `shared_files.py` | repozytorium plików (`#/pliki-wspolne`): operacja `wspolne-szukaj` (nazwa i treść), stan katalogów z ustawień, ulubione, zasady wysyłania | danaco-official | tak |
 | `stalwart.py` | klient API zarządzania serwera pocztowego Stalwart (JMAP, logowanie kontem administratora z pliku 0600) | danaco-official | tak |
 | `zarzadzanie_poczta.py` | operacje poczty na serwerze pocztowym (`danaco-diagnostic poczta …`): domeny, konta, aliasy, limity, hasła, rekordy DNS, podgląd skrzynek | danaco-official | tak |
 | `poczta_serwerow.py` | poczta po stronie serwera naprawczego: zlecanie operacji serwerowi pocztowemu (`systemd-run` albo SSH), tokeny pobrań załączników, Cloudflare | danaco-official | tak |
