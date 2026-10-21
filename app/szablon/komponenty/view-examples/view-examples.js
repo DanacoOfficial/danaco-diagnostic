@@ -5,6 +5,9 @@ import { changeRows } from "../../wspolne/confirm-model.js";
 import { blok } from "../blok/blok.js";
 import { resourceView } from "../resource-state/resource-state.js";
 import { confirmAction, undoableAction } from "../confirm/confirm.js";
+import { ensureForm } from "../../wspolne/form-model.js";
+import { formView } from "../form/form.js";
+import { applyForm, formActions } from "../form-actions/form-actions.js";
 
 /* ---------- Widok przykładowy klocków widoków (etap B): jedna karta na klocek, w pakiecie na żądanie „examples” ----------
    Strona nie jest w menu: otwiera się z adresu #/wzorce (karty #/wzorce/<karta>) i służy do przeglądu klocków oraz do testów przeglądarkowych (selektory po `data-*`).
@@ -122,7 +125,36 @@ function exampleCardConfirm() {
   ];
 }
 
-const EXAMPLE_CARDS = { zasob: exampleCardResource, potwierdzenie: exampleCardConfirm };
+/* ----- Karta „Formularz” (form + form-actions) ----- */
+const EXAMPLE_FORM_VALUES = { enabled: true, from: "domyslny", subject: "Skan z drukarki HP", editable: true, host: "smtp.danaco-group.pl", port: 587, reply: "" };
+const EXAMPLE_FORM_SECTIONS = [
+  { id: "general", title: "Ogólne", fields: [{ id: "enabled", type: "switch", label: "Włącz skanowanie do e-mail" }] },
+  { id: "sender", title: "Nadawca", fields: [
+    { id: "from", type: "select", label: "Od", options: [{ value: "domyslny", label: "Domyślny adres w polu Od" }, { value: "skaner", label: "skaner@danaco-group.pl" }, { value: "biuro", label: "biuro@danaco-group.pl" }] },
+    { id: "subject", type: "text", label: "Temat", required: true, maxLength: 60, hint: "Wiadomość ze skanem dostanie ten temat." },
+    { id: "editable", type: "switch", label: "Użytkownik może zmienić temat" },
+  ] },
+  { id: "advanced", title: "Zaawansowane", advanced: true, fields: [
+    { id: "host", type: "text", label: "Serwer poczty", required: true, mono: true },
+    { id: "port", type: "number", label: "Port", required: true, min: 1, max: 65535 },
+    { id: "reply", type: "email", label: "Adres odpowiedzi", hint: "Zostaw puste, aby odpowiedzi trafiały do nadawcy." },
+  ] },
+];
+const EXAMPLE_FORM_OPTIONS = {
+  target: "Skanowanie do e-mail", successMessage: "Ustawienia skanowania zapisane.",
+  onApply: (changed) => examplesPause(400).then(() => Object.assign(EXAMPLE_FORM_VALUES, changed)),
+};
+
+function exampleCardForm() {
+  const form = ensureForm("example-scan", EXAMPLE_FORM_SECTIONS, EXAMPLE_FORM_VALUES);
+  return [
+    blok({ klucz: "form-uzycie", tytul: "Skanowanie do e-mail", klasaTytulu: "k-tytul-karty", podtytul: "Walidacja przy opuszczeniu pola, licznik zmian, przyklejony pasek akcji, Ctrl+Enter = „Zastosuj” i ochrona przed utratą zmian (przejście do innej karty pyta o zgodę)." },
+      formView(form, { label: "Skanowanie do e-mail", onApply: () => applyForm(form, EXAMPLE_FORM_OPTIONS) }),
+      formActions(form, EXAMPLE_FORM_OPTIONS)),
+  ];
+}
+
+const EXAMPLE_CARDS = { zasob: exampleCardResource, potwierdzenie: exampleCardConfirm, formularz: exampleCardForm };
 
 export function viewExamplesView(t) {
   const card = t.karta && EXAMPLE_CARDS[t.karta] ? t.karta : "zasob";

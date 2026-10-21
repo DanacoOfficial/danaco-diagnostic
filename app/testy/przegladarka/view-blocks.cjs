@@ -131,6 +131,80 @@ async function scenariuszPotwierdzenia(przegladarka) {
   await telefon.kontekst.close();
 }
 
+/* ---------- B3: formularz i pasek akcji ---------- */
+const pole = (strona, nazwa) => strona.locator(`[data-pole="${nazwa}"]`);
+const licznik = (strona) => strona.locator('[data-form-actions] [data-zmiany]');
+const czekajZamkniete = (strona) => strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 4000 });
+
+async function scenariuszFormularza(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "formularz");
+  const sekcje = await strona.locator("[data-sekcja]").evaluateAll((el) => el.map((x) => x.getAttribute("data-sekcja")));
+  wynik("formularz: trzy sekcje, a „Zaawansowane” jest zwinięte", sekcje.join() === "general,sender,advanced" && (await strona.locator('details[data-sekcja="advanced"]').evaluate((d) => d.open)) === false, sekcje.join());
+  wynik("formularz: licznik pokazuje „Brak zmian”, a „Zastosuj” jest nieaktywny z opisem", (await tekst(licznik(strona))) === "Brak zmian" && (await strona.locator('[data-akcja="apply"]').getAttribute("aria-disabled")) === "true");
+  const temat = strona.locator("#form-example-scan-subject");
+  await temat.fill("");
+  wynik("formularz: przed opuszczeniem pola nie ma błędu", (await pole(strona, "subject").locator(".form-error").count()) === 0);
+  await strona.keyboard.press("Tab");
+  await pole(strona, "subject").locator(".form-error").waitFor({ timeout: 3000 });
+  wynik("formularz: po opuszczeniu pola jest błąd „To pole jest wymagane.” i aria-invalid", /To pole jest wymagane\./.test(await tekst(pole(strona, "subject"))) && (await temat.getAttribute("aria-invalid")) === "true");
+  wynik("formularz: pole bez wpisu jest oznaczone jako zmienione, a licznik pokazuje „1 zmiana”", (await pole(strona, "subject").getAttribute("data-zmienione")) === "true" && (await tekst(licznik(strona))).startsWith("1 zmiana"));
+  await temat.fill("Nowy temat");
+  await strona.waitForFunction(() => !document.querySelector('[data-pole="subject"] .form-error'), null, { timeout: 3000 });
+  wynik("formularz: poprawny wpis zdejmuje błąd od razu, a fokus zostaje w polu", (await temat.evaluate((el) => document.activeElement === el)) && (await tekst(licznik(strona))) === "1 zmiana");
+  await pole(strona, "editable").locator("input").click();
+  wynik("formularz: przełącznik zwiększa licznik do „2 zmiany”", (await tekst(licznik(strona))) === "2 zmiany");
+  await strona.locator('details[data-sekcja="advanced"] summary').click();
+  const port = strona.locator("#form-example-scan-port");
+  await port.fill("70000");
+  await strona.keyboard.press("Tab");
+  await pole(strona, "port").locator(".form-error").waitFor({ timeout: 3000 });
+  wynik("formularz: błąd w „Zaawansowane” — sekcja zostaje otwarta po odświeżeniu", /Wartość nie może być większa niż 65535\./.test(await tekst(pole(strona, "port"))) && (await strona.locator('details[data-sekcja="advanced"]').evaluate((d) => d.open)));
+  await strona.locator('[data-akcja="apply"]').click();
+  await pauza(300);
+  wynik("formularz: „Zastosuj” z błędem nie otwiera okna, daje fokus błędnemu polu i pokazuje liczbę błędów", !(await okno(strona).evaluate((d) => d.open)) && (await port.evaluate((el) => document.activeElement === el)) && /1 błąd/.test(await tekst(licznik(strona).locator("xpath=.."))));
+  await port.fill("2525");
+  await strona.keyboard.press("Control+Enter");
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  const wiersze = await okno(strona).locator(".confirm-change dt").allInnerTexts();
+  wynik("formularz: Ctrl+Enter otwiera okno „Zastosuj” z podglądem trzech zmian", wiersze.join("|") === "Temat|Użytkownik może zmienić temat|Port", wiersze.join("|"));
+  await dostepnosc(strona, "formularz: okno zastosowania (1366 px)");
+  await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
+  await czekajZamkniete(strona);
+  wynik("formularz: „Anuluj” zostawia wpisane zmiany", (await tekst(licznik(strona))) === "3 zmiany");
+  await strona.locator('[data-akcja="restore"]').click();
+  await strona.waitForFunction(() => document.querySelector("[data-form-actions] [data-zmiany]").getAttribute("data-zmiany") === "0", null, { timeout: 3000 });
+  wynik("formularz: „Przywróć wartości” cofa pola i licznik", (await strona.locator("#form-example-scan-subject").inputValue()) === "Skan z drukarki HP" && (await strona.locator("#form-example-scan-port").inputValue()) === "587");
+  await strona.locator("#form-example-scan-subject").fill("Inny temat");
+  await strona.locator('.page-tabs-tab[data-karta="fakty"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  wynik("formularz: zmiana karty z niezapisanymi zmianami pyta o zgodę i zostaje na stronie", /Opuścić stronę bez zapisu\?/.test(await tekst(okno(strona))) && (await strona.evaluate(() => location.hash)) === "#/wzorce/formularz");
+  await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
+  await czekajZamkniete(strona);
+  wynik("formularz: po „Anuluj” wpis jest zachowany", (await strona.locator("#form-example-scan-subject").inputValue()) === "Inny temat" && (await tekst(licznik(strona))) === "1 zmiana");
+  await strona.locator("#form-example-scan-subject").press("Control+Enter");
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  await okno(strona).locator('[data-akcja="confirm"]').click();
+  await czekajZamkniete(strona);
+  await strona.locator("#powiadomienia", { hasText: "Ustawienia skanowania zapisane." }).waitFor({ timeout: 3000 });
+  wynik("formularz: zastosowanie zapisuje wartości i zeruje licznik", (await tekst(licznik(strona))) === "Brak zmian");
+  await strona.locator("#form-example-scan-subject").fill("Jeszcze inny");
+  await strona.locator('.page-tabs-tab[data-karta="fakty"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  await okno(strona).locator('[data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => location.hash === "#/wzorce/fakty", null, { timeout: 4000 });
+  wynik("formularz: zgoda na opuszczenie strony przechodzi na wybraną kartę", (await strona.evaluate(() => location.hash)) === "#/wzorce/fakty");
+  wynik("formularz: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  const telefon = await otworzKarte(przegladarka, "formularz", { szerokosc: 400, wysokosc: 800 });
+  wynik("formularz (400 px): brak przewijania w poziomie", await bezNadmiaru(telefon.strona));
+  await telefon.strona.locator("#form-example-scan-subject").fill("Telefon");
+  const pasek = await telefon.strona.locator("[data-form-actions]").boundingBox();
+  wynik("formularz (400 px): pasek akcji jest przyklejony do dołu ekranu", pasek && pasek.y + pasek.height <= 801 && pasek.y >= 0, JSON.stringify(pasek));
+  await dostepnosc(telefon.strona, "formularz (400 px)");
+  await telefon.kontekst.close();
+}
+
 /* ---------- Zrzuty „po” (DANACO_ZRZUTY): każda karta w 1366 i 400 px ---------- */
 async function scenariuszZrzutow(przegladarka) {
   if (!process.env.DANACO_ZRZUTY) return;
@@ -165,7 +239,7 @@ async function scenariuszZrzutow(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszZrzutow };
+    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszZrzutow };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));

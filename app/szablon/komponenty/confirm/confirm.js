@@ -36,8 +36,9 @@ function confirmAssessment(spec) {
 function confirmFinish(result) {
   CONFIRM.result = result;
   const dialog = confirmDialog();
-  if (dialog.open) dialog.close();
-  else confirmClosed();
+  // Zamknięcie wywołane tutaj kończy się od razu; jego zdarzenie „close” przyjdzie później (po ewentualnym otwarciu nowego okna), więc jest pomijane.
+  if (dialog.open) { CONFIRM.ignoreClose += 1; dialog.close(); }
+  confirmClosed();
 }
 
 function confirmCancel() {
@@ -93,6 +94,7 @@ function confirmClosed() {
   Object.assign(CONFIRM, { spec: null, resolve: null, opener: null, busy: false, error: null, result: false });
   confirmDialog().replaceChildren();
   confirmDialog().removeAttribute("data-confirm-state");
+  confirmDialog().removeAttribute("aria-busy");
   if (opener && opener.isConnected && opener !== document.body) opener.focus();
   if (resolve) resolve(result);
 }
