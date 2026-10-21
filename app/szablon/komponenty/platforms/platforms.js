@@ -124,7 +124,7 @@ function platformsLead(d, wszystkie) {
 export function platformsView(t) {
   const wpis = platformStore.lista;
   const naglowek = {
-    tytul: "Platformy", kicker: "Witryny i ruch", h1: "Platformy", lead: "Platformy firmy jako całość: dostępność z zewnątrz, usługi, kontenery, bazy, certyfikaty, wersje i alarmy.",
+    tytul: "Platformy", kicker: "Witryny", h1: "Platformy", lead: "Platformy firmy jako całość: dostępność z zewnątrz, usługi, kontenery, bazy, certyfikaty, wersje i alarmy.",
     refresh: () => fetchPlatformResource(wpis, platformsListPath(), true), freshness: { at: wpis.pobrano || null, source: "manual", connected: platformsConnected() },
     akcjePasma: [linkStrzalka("Usługi firmy", companyServicesAddress()), linkStrzalka("Strony i usługi", "#/strony")],
   };
@@ -206,7 +206,7 @@ function serviceRow(u) {
 export function companyServicesView(t) {
   const wpis = platformStore.uslugi;
   const naglowek = {
-    tytul: "Usługi firmy", kicker: "Witryny i ruch", h1: "Usługi firmy", lead: "Usługi publiczne firmy (MCP, API, poczta, worker Cloudflare) z dostępnością i certyfikatem.",
+    tytul: "Usługi firmy", kicker: "Witryny", h1: "Usługi firmy", lead: "Usługi publiczne firmy (MCP, API, poczta, worker Cloudflare) z dostępnością i certyfikatem.",
     refresh: () => fetchPlatformResource(wpis, companyServicesPath(), true), freshness: { at: wpis.pobrano || null, source: "manual", connected: platformsConnected() },
     akcjePasma: [linkStrzalka("Platformy", listAddress()), linkStrzalka("Strony i usługi", "#/strony")],
   };
