@@ -54,8 +54,19 @@ async function tylkoDoOdczytu(strona) {
   if (await awaryjny(strona)) return (await strona.locator("#edytor-pliku").getAttribute("readonly")) !== null;
   return (await strona.locator(".cm-content").getAttribute("contenteditable")) === "false";
 }
+// Zapis pliku jest czynnością z potwierdzeniem: skrót Ctrl+S i przycisk „Zapisz” otwierają podgląd zmian, a plik trafia na serwer dopiero po „Zapisz plik”
+// albo „Utwórz plik” (plik poza /etc bez hasła). Wersja bez okna potwierdzenia zapisuje od razu, więc brak okna nie jest błędem.
+// Zapis nadpisujący istniejący plik w /tmp (serwer nie ma tam kosza) wymaga zaznaczenia „Zapisz bez kopii poprzedniej wersji”.
+async function potwierdzZapis(strona) {
+  const okno = strona.locator("#file-save-confirm");
+  if (!(await okno.waitFor({ timeout: 10000 }).then(() => true, () => false))) return;
+  const bezKopii = strona.locator("#file-save-no-copy");
+  if ((await bezKopii.count()) > 0) await bezKopii.check();
+  await strona.locator("#file-save-confirm:not([disabled])").click();
+}
 async function zapiszKlawiszem(strona) {
   await strona.keyboard.press("Control+s");
+  await potwierdzZapis(strona);
 }
 
 async function eksplorator(strona, serwer) {
@@ -81,6 +92,7 @@ async function eksplorator(strona, serwer) {
   wynik(serwer + ": treść po ponownym odczycie się zgadza", (await trescEdytora(strona)) === "pierwsza linia\nzażółć gęślą jaźń\n");
   await wpisz(strona, "druga wersja\n");
   await strona.locator("button", { hasText: "Zapisz" }).click();
+  await potwierdzZapis(strona);
   await czekajNaTekst(strona, /Zapisano/);
   await strona.locator("a", { hasText: "Zamknij" }).click();
   await strona.locator(".tabela-plikow").waitFor({ timeout: 30000 });
