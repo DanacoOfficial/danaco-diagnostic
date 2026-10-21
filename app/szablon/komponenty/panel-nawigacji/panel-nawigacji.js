@@ -3,6 +3,7 @@ import { pobierz } from "../../wspolne/formatowanie.js";
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import { uzgodnijZawartosc } from "../../wspolne/uzgadnianie.js";
 import { OPISY } from "../../wspolne/opisy.js";
+import { MENU_LAYOUT, SERVER_GROUP_COLUMNS } from "../../wspolne/route-registry.js";
 import { kolejnoscSerwerow, wylaczony } from "../../wspolne/serwery.js";
 import { adresTerminala, terminalDostepny } from "../terminal/terminal.js";
 import { modelNawigacji, rysujNawigacje, wezelZnacznika } from "../naglowek/naglowek.js";
@@ -26,7 +27,7 @@ export function serwerPanelu() {
   return t.serwer && lista.includes(t.serwer) ? t.serwer : (lista[0] || null);
 }
 
-/* Terminal działa na wybranym w panelu serwerze, więc stoi w temacie „Serwery” w kolumnie wyboru serwera (pod przeglądem, nie wydłuża najwyższej kolumny); nie ma go przy serwerach wyłączonych. */
+/* Terminal działa na wybranym w panelu serwerze (grupa Łączność); nie ma go przy serwerach wyłączonych. */
 export function terminalDlaPanelu(serwer, poz, biezacy) {
   const wpis = pobierz(app.stan, "serwery", serwer);
   if (!terminalDostepny() || (serwer !== app.stan.serwer_akcji && wylaczony(wpis))) return null;
@@ -45,7 +46,7 @@ function linkPanelu(p) {
   const idOpisu = "panel-opis-" + licznikOpisowPanelu;
   const akcja = p.akcja && ((e) => {
     if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-    // Bez przejścia do adresu nie ma czego pilnować w edytorze plików (obsługa kliknięć w dokumencie pyta o niezapisane zmiany przy zmianie strony).
+    // Bez przejścia do adresu edytor plików nie pyta o niezapisane zmiany (pyta przy zmianie strony).
     e.preventDefault();
     e.stopPropagation();
     zamknijPanel(false);
@@ -58,37 +59,33 @@ function linkPanelu(p) {
 
 function grupaPanelu(g, klucz) {
   const idg = idPanelu(klucz);
-  return h("div", { klasa: "panel-nawigacji-grupa", klucz, role: g.tytul ? "group" : null, "aria-labelledby": g.tytul ? idg : null },
+  return h("div", { klasa: "panel-nawigacji-grupa", klucz, "data-grupa": g.id || null, role: g.tytul ? "group" : null, "aria-labelledby": g.tytul ? idg : null },
     g.tytul ? h("h3", { klasa: "k-etykieta", id: idg }, g.tytul) : null,
     h("ul", { klasa: "panel-nawigacji-lista" }, g.pozycje.map((p) => h("li", { klucz: klucz + "|" + p.adres }, linkPanelu(p)))));
 }
 
-function trescSerwerowPanelu(tm) {
-  const wybor = h("div", { klasa: "panel-nawigacji-wybor", klucz: "serwery|wybor", role: "group", "aria-labelledby": "panel-serwer-etykieta" },
+/* Wybór serwera dla pozycji serwera w całym menu: kafelki z nazwą w jednym wierszu i plakietką alarmów. */
+function wyborSerwera(tm) {
+  return h("div", { klasa: "panel-nawigacji-wybor", klucz: "serwery|wybor", role: "group", "aria-labelledby": "panel-serwer-etykieta" },
     h("h3", { klasa: "k-etykieta", id: "panel-serwer-etykieta" }, "Serwer"),
-    tm.wybor.length ? tm.wybor.map((s0) => h("button", {
+    h("div", { klasa: "panel-nawigacji-wybor-kafelki", klucz: "serwery|kafelki" }, tm.wybor.length ? tm.wybor.map((s0) => h("button", {
       type: "button", klasa: "panel-nawigacji-serwer", klucz: "serwery|s|" + s0.nazwa, "aria-pressed": s0.wybrany ? "true" : "false",
       onclick: () => { app.ui.panelSerwer = s0.nazwa; rysujNawigacje(); },
     }, h("span", { klasa: "panel-nawigacji-serwer-nazwa" }, ikona("serwer"), s0.nazwa), wezelZnacznika(s0.znacznik)))
-      : h("p", { klasa: "panel-nawigacji-podpis", klucz: "serwery|brak" }, "Lista serwerów jeszcze się nie wczytała."),
-    tm.przeglad ? h("ul", { klasa: "panel-nawigacji-lista", klucz: "serwery|przeglad" }, h("li", null, linkPanelu(tm.przeglad))) : null,
-    tm.terminal ? h("ul", { klasa: "panel-nawigacji-lista", klucz: "serwery|terminal" }, h("li", null, linkPanelu(tm.terminal))) : null,
-    tm.dodaj ? h("ul", { klasa: "panel-nawigacji-lista", klucz: "serwery|dodaj" }, h("li", null, linkPanelu(tm.dodaj))) : null);
-  return h("div", { klasa: "panel-nawigacji-serwery", klucz: "serwery|siatka" }, wybor, tm.grupy.map((g) => grupaPanelu(g, "serwery|g|" + g.tytul)));
+      : h("p", { klasa: "panel-nawigacji-podpis", klucz: "serwery|brak" }, "Lista serwerów jeszcze się nie wczytała.")));
 }
 
-/* Temat z samym opisem może mieć dodatkowe pozycje (`pozycje`): lista linków pod opisem. */
-function listaPozycjiTematu(tm) {
-  return tm.pozycje && tm.pozycje.length ? h("ul", { klasa: "panel-nawigacji-lista", klucz: tm.id + "|pozycje" }, tm.pozycje.map((p) => h("li", { klucz: tm.id + "|p|" + p.adres }, linkPanelu(p)))) : null;
+/* Grupy Serwerów w dwóch podkolumnach według `MENU_LAYOUT`. */
+function trescSerwerowPanelu(tm) {
+  return [wyborSerwera(tm), h("div", { klasa: "panel-nawigacji-serwery", klucz: "serwery|siatka" }, SERVER_GROUP_COLUMNS.map((ids, i) => h("div", { klasa: "panel-nawigacji-podkolumna", klucz: "serwery|k|" + i },
+    tm.grupy.filter((g) => ids.includes(g.id)).map((g) => grupaPanelu(g, "serwery|g|" + g.tytul)))))];
 }
 
+/* Zakładka z jedną pozycją (Pulpit): sam opis pod nagłówkiem-odnośnikiem. */
 function trescTematuPanelu(tm) {
   if (tm.id === "serwery") return trescSerwerowPanelu(tm);
-  if (tm.opis) return [h("p", { klasa: "panel-nawigacji-podpis", klucz: tm.id + "|opis" }, tm.opis), listaPozycjiTematu(tm)];
-  if (!tm.grupy.length) return h("p", { klasa: "panel-nawigacji-podpis", klucz: tm.id + "|brak" }, "Lista serwerów jeszcze się nie wczytała.");
-  return h("div", { klasa: "panel-temat-grupy", klucz: tm.id + "|grupy" },
-    tm.podpis ? h("p", { klasa: "panel-nawigacji-podpis" }, tm.podpis) : null,
-    tm.grupy.map((g) => grupaPanelu(g, tm.id + "|g|" + (g.tytul || ""))));
+  if (tm.opis) return h("p", { klasa: "panel-nawigacji-podpis", klucz: tm.id + "|opis" }, tm.opis);
+  return tm.grupy.map((g) => grupaPanelu(g, tm.id + "|g|" + (g.tytul || "")));
 }
 
 function rozwinieteTematyPanelu(model) {
@@ -102,24 +99,36 @@ function przelaczTematPanelu(idTematu) {
   rysujNawigacje();
 }
 
+/* Nagłówek zakładki: odnośnik, plakietka i (zakładki z pozycjami serwera) nazwa serwera. */
+function naglowekTematu(tm, telefon, otwarty) {
+  const idNaglowka = "panel-temat-" + tm.id;
+  const zawartosc = telefon
+    ? h("button", { type: "button", klasa: "panel-nawigacji-temat-przycisk", "aria-expanded": otwarty ? "true" : "false", "aria-controls": "panel-tresc-" + tm.id, onclick: () => przelaczTematPanelu(tm.id) },
+      h("span", { klasa: "panel-nawigacji-link-gora" }, tm.tekst, wezelZnacznika(tm.znacznik)), ikona("szewron"))
+    : h("a", { klasa: "panel-nawigacji-temat-link", href: tm.adres, "aria-current": tm.biezaca ? "page" : null }, tm.tekst, wezelZnacznika(tm.znacznik));
+  return h("h2", { klasa: "panel-nawigacji-temat-gora", id: idNaglowka }, zawartosc,
+    tm.serwerPodpis && !telefon ? h("span", { klasa: "panel-nawigacji-temat-serwer", title: "Pozycje tej zakładki dotyczą serwera wybranego w zakładce Serwery" }, tm.serwerPodpis) : null);
+}
+
+function temat(tm, telefon, rozwiniete) {
+  const otwarty = rozwiniete.has(tm.id);
+  return h("div", { klasa: ["panel-nawigacji-temat", tm.id === "serwery" && "panel-nawigacji-temat-serwery"], klucz: "temat|" + tm.id, "data-temat": tm.id },
+    naglowekTematu(tm, telefon, otwarty),
+    h("div", { klasa: "panel-nawigacji-temat-tresc", id: "panel-tresc-" + tm.id, klucz: "tresc|" + tm.id, hidden: telefon && !otwarty ? true : null }, trescTematuPanelu(tm)));
+}
+
+/* Telefon: zakładki jak w pasku, rozwijane (akordeon). Komputer: kolumny według `MENU_LAYOUT`. */
 export function rysujPanel(model) {
   const telefon = PANEL_TELEFON.matches;
   const rozwiniete = rozwinieteTematyPanelu(model);
   licznikOpisowPanelu = 0;
-  uzgodnijZawartosc(id("panel-nawigacji"), [h("nav", { klasa: "opakowanie panel-nawigacji-wnetrze", "aria-label": "Wszystkie strony", klucz: "panel" }, model.map((tm) => {
-    if (telefon && tm.opis) {
-      return h("div", { klasa: "panel-nawigacji-temat", klucz: "temat|" + tm.id, "data-temat": tm.id }, linkPanelu({ tekst: tm.tekst, opis: tm.opis, adres: tm.adres, biezaca: tm.biezaca }), listaPozycjiTematu(tm));
-    }
-    const otwarty = rozwiniete.has(tm.id);
-    const idNaglowka = "panel-temat-" + tm.id;
-    const zawartosc = telefon
-      ? h("button", { type: "button", klasa: "panel-nawigacji-temat-przycisk", "aria-expanded": otwarty ? "true" : "false", "aria-controls": "panel-tresc-" + tm.id, onclick: () => przelaczTematPanelu(tm.id) },
-        h("span", { klasa: "panel-nawigacji-link-gora" }, tm.tekst, wezelZnacznika(tm.znacznik)), ikona("szewron"))
-      : h("a", { klasa: "panel-nawigacji-temat-link", href: tm.adres, "aria-current": tm.biezaca ? "page" : null }, tm.tekst, wezelZnacznika(tm.znacznik));
-    return h("div", { klasa: ["panel-nawigacji-temat", tm.id === "serwery" && "panel-nawigacji-temat-serwery"], klucz: "temat|" + tm.id, "data-temat": tm.id },
-      h("h2", { klasa: "panel-nawigacji-temat-gora", id: idNaglowka }, zawartosc),
-      h("div", { klasa: "panel-nawigacji-temat-tresc", id: "panel-tresc-" + tm.id, klucz: "tresc|" + tm.id, hidden: telefon && !otwarty ? true : null }, trescTematuPanelu(tm)));
-  }))]);
+  const zakladki = telefon
+    ? model.map((tm) => (tm.opis
+      ? h("div", { klasa: "panel-nawigacji-temat", klucz: "temat|" + tm.id, "data-temat": tm.id }, linkPanelu({ tekst: tm.tekst, opis: tm.opis, adres: tm.adres, biezaca: tm.biezaca }))
+      : temat(tm, true, rozwiniete)))
+    : MENU_LAYOUT.map((kolumna) => h("div", { klasa: ["panel-nawigacji-kolumna", kolumna[0] === "serwery" && "panel-nawigacji-kolumna-szeroka"], klucz: "kolumna|" + kolumna[0] },
+      kolumna.map((idTematu) => temat(model.find((tm) => tm.id === idTematu), false, rozwiniete))));
+  uzgodnijZawartosc(id("panel-nawigacji"), [h("nav", { klasa: "opakowanie panel-nawigacji-wnetrze", "aria-label": "Wszystkie strony", klucz: "panel" }, zakladki)]);
 }
 
 export function panelOtwarty() {
@@ -186,8 +195,7 @@ export function przygotujPanelNawigacji() {
   przycisk.setAttribute("aria-label", "Wszystkie strony");
   przycisk.setAttribute("data-opis", OPISY.przyciski.panel);
   przycisk.onclick = () => { if (panelOtwarty()) zamknijPanel(true); else otworzPanel({ przypiety: true, fokus: true, zrodlo: przycisk }); };
-  // Panel otwiera dopiero ruch kursora nad logo albo paskiem tematów (nie nad przyciskami po prawej): przeglądarka zgłasza wejście także bez ruchu,
-  // np. po wczytaniu strony pod spoczywającym kursorem.
+  // Panel otwiera dopiero ruch kursora nad logo albo paskiem zakładek (przeglądarka zgłasza wejście także bez ruchu).
   let czekaNaRuch = false;
   gora.addEventListener("pointerenter", (e) => {
     if (e.pointerType !== "mouse") return;
@@ -219,7 +227,7 @@ export function przygotujPanelNawigacji() {
     e.preventDefault();
     otworzPanel({ przypiety: true, fokus: true, temat: a.getAttribute("data-temat"), zrodlo: a });
   });
-  // Pierwsze w kolejności (przed obsługą odejścia od edytora), żeby dotknięcie tematu na ekranie bez najeżdżania tylko otwierało panel.
+  // Pierwsze w kolejności: dotknięcie zakładki na ekranie bez najeżdżania tylko otwiera panel.
   document.addEventListener("click", (e) => {
     const cel = e.target;
     const temat = cel.closest ? cel.closest("#nawigacja-glowna a.naglowek-nawigacja-link") : null;

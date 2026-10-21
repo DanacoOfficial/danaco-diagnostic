@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as r from "../../szablon/wspolne/route-registry.js";
+import { PLANNED_PAGES, menuColumnHeights } from "./planned-pages.mjs";
 
 const SERWER = "danaco-nexus";
 
@@ -197,11 +198,10 @@ test("menu: strony z menu mają temat zakładki, a scalone strony mają jedną p
 test("opisy pozycji menu mają najwyżej 50 znaków i kończą się kropką; metafor i zakazanych określeń nie ma", () => {
   const opisy = [];
   for (const t of r.TOPICS) {
-    opisy.push(["zakładka " + t.id, t.description]);
+    if (t.description) opisy.push(["zakładka " + t.id, t.description]);
     for (const p of r.menuRoutes(t.id)) opisy.push([p.route.id + (p.tab ? ":" + p.tab : ""), p.description]);
   }
-  for (const p of r.PLANNED_PAGES) opisy.push(["planowana " + p.label, p.description]);
-  for (const a of r.MENU_ACTIONS) opisy.push(["pozycja okna " + a.id, a.description]);
+  for (const p of PLANNED_PAGES) opisy.push(["planowana " + p.label, p.description]);
   for (const [nazwa, opis] of opisy) {
     assert.ok(typeof opis === "string" && opis.length > 0, "brak opisu: " + nazwa);
     assert.ok([...opis].length <= 50, "opis dłuższy niż 50 znaków (" + [...opis].length + "): " + nazwa + " — " + opis);
@@ -211,29 +211,29 @@ test("opisy pozycji menu mają najwyżej 50 znaków i kończą się kropką; met
 });
 
 test("układ pełnej mapy menu: każda zakładka w jednej kolumnie, 5 kolumn, różnica wysokości najwyżej 2 pozycje", () => {
-  const wszystkie = r.MENU_LAYOUT.flatMap((k) => k.topics);
+  const wszystkie = r.MENU_LAYOUT.flat();
   assert.deepEqual([...wszystkie].sort(), r.TOPICS.map((t) => t.id).sort());
   assert.equal(new Set(wszystkie).size, wszystkie.length);
-  const szerokosc = r.MENU_LAYOUT.reduce((suma, k) => suma + (k.span || 1), 0);
-  assert.equal(szerokosc, 5);
-  const serwery = r.MENU_LAYOUT.find((k) => k.topics.includes("serwery"));
-  assert.equal(serwery.span, 2);
-  assert.deepEqual(serwery.groupColumns.flat().sort(), r.SERVER_GROUPS.map((g) => g.id).sort());
-  const wysokosci = r.menuColumnHeights(false);
+  // Serwery zajmują dwie kolumny i stoją same; pozostałe kolumny po jednej (razem 5).
+  const serwery = r.MENU_LAYOUT.find((k) => k.includes("serwery"));
+  assert.deepEqual(serwery, ["serwery"]);
+  assert.equal(r.MENU_LAYOUT.length - 1 + 2, 5);
+  assert.deepEqual(r.SERVER_GROUP_COLUMNS.flat().sort(), r.SERVER_GROUPS.map((g) => g.id).sort());
+  const wysokosci = menuColumnHeights(r, false);
   assert.equal(wysokosci.length, 5);
   assert.ok(Math.max(...wysokosci) - Math.min(...wysokosci) <= 2, "wysokości kolumn (działające strony): " + wysokosci.join(","));
   // Po dobudowaniu stron z listy układ trzeba przeliczyć; tu tylko granica, żeby nie rozjechał się niezauważenie.
-  const docelowe = r.menuColumnHeights(true);
+  const docelowe = menuColumnHeights(r, true);
   assert.ok(Math.max(...docelowe) - Math.min(...docelowe) <= 5, "wysokości kolumn (z planowanymi stronami): " + docelowe.join(","));
 });
 
 test("strony do zbudowania nie są w menu (bez stron pozornych) i mają zakładkę oraz grupę", () => {
   const wMenu = new Set(r.TOPICS.flatMap((t) => r.menuRoutes(t.id).map((p) => t.id + "/" + p.label)));
-  const nazwy = r.PLANNED_PAGES.map((p) => p.topic + "/" + p.label);
+  const nazwy = PLANNED_PAGES.map((p) => p.topic + "/" + p.label);
   assert.equal(nazwy.length, 15);
   assert.equal(new Set(nazwy).size, nazwy.length);
   const tematy = new Set(r.TOPICS.map((t) => t.id));
-  for (const p of r.PLANNED_PAGES) {
+  for (const p of PLANNED_PAGES) {
     assert.ok(tematy.has(p.topic), p.label);
     assert.ok(p.topic === "serwery" ? r.SERVER_GROUPS.some((g) => g.id === p.group) : p.group === null, "grupa planowanej strony " + p.label);
     assert.ok(!wMenu.has(p.topic + "/" + p.label), "planowana strona jest już w menu: " + p.label);

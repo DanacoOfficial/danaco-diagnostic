@@ -1,24 +1,21 @@
-/* ---------- Rejestr tras jako dane (czysta logika bez DOM i bez importów; testy w node) ----------
-   Jedno źródło prawdy o stronach programu: adres (`pattern`), tytuł, rodzic (okruszki i „Wstecz”), temat menu, karty, widok, skrót `g`, pakiet na żądanie.
-   Z rejestru powstają: rozbiór adresu (`matchSegments`), menu główne i panel stron, okruszki, rodzic dla „Wstecz”, głębokość, tytuł dokumentu,
-   paleta Ctrl+K, okno skrótów, lista tras testu dostępności i zrzutów ekranu. Adresy istniejące są niezmienne; nowy stan widoku idzie tylko po „?”.
-   Wzorzec: segmenty literalne, `:nazwa` (jeden segment), `:nazwa?` (opcjonalny, ostatni). Karty (`tabs`) dopisują własny segment po wzorcu.
-   Trasa w dotychczasowym kształcie (`app.trasa`: widok, serwer, obszar, karta, klucz…) to „stan trasy” (state). */
+/* Rejestr tras jako dane (bez DOM i importów; testy w node): adres, tytuł, rodzic (okruszki, „Wstecz”), zakładka i grupa menu, karty, widok, skrót `g`, pakiet na żądanie.
+   Adresy istniejących stron są niezmienne; stan widoku idzie tylko po „?”. Wzorzec: segmenty literalne, `:nazwa`, `:nazwa?` (opcjonalny, ostatni); karty dopisują segment po wzorcu.
+   „Stan trasy” to dotychczasowy kształt `app.trasa` (widok, serwer, obszar, karta, klucz…). */
 
 export const TOPICS = [
-  { id: "pulpit", label: "Pulpit", description: "Stan wszystkich serwerów.", shortcut: "1" },
-  { id: "serwery", label: "Serwery", description: "Sprzęt, system, łączność i bezpieczeństwo serwera.", shortcut: "2" },
-  { id: "maintenance", label: "Utrzymanie", description: "Alarmy, naprawy, dzienniki i kopie zapasowe.", shortcut: "3" },
-  { id: "files", label: "Pliki", description: "Eksplorator i kosz serwera.", shortcut: "4" },
-  { id: "witryny", label: "Witryny", description: "Strony firmy i witryny Caddy.", shortcut: "5" },
-  { id: "statistics", label: "Statystyka", description: "Odwiedziny, wizyty i wyniki w Google.", shortcut: "6" },
-  { id: "office", label: "Biuro", description: "Poczta i drukarka biurowa.", shortcut: "7" },
-  { id: "agents", label: "Agenci", description: "Zlecenia, sesje, koszty i konta modelu.", shortcut: "8" },
-  { id: "configuration", label: "Konfiguracja", description: "Pełna konfiguracja, dostępy i repozytorium.", shortcut: "9" },
-  { id: "settings", label: "Ustawienia", description: "Profil, asystent, wydania, nowy serwer i pomoc.", shortcut: "0" },
+  { id: "pulpit", label: "Pulpit", shortcut: "1" },
+  { id: "serwery", label: "Serwery", shortcut: "2" },
+  { id: "maintenance", label: "Utrzymanie", shortcut: "3" },
+  { id: "files", label: "Pliki", shortcut: "4" },
+  { id: "witryny", label: "Witryny", shortcut: "5" },
+  { id: "statistics", label: "Statystyka", shortcut: "6" },
+  { id: "office", label: "Biuro", shortcut: "7" },
+  { id: "agents", label: "Agenci", shortcut: "8" },
+  { id: "configuration", label: "Konfiguracja", shortcut: "9" },
+  { id: "settings", label: "Ustawienia", shortcut: "0" },
 ];
 
-/* Grupy tematu „Serwery”: Sprzęt, System, Łączność i Bezpieczeństwo. „Pliki” i „Utrzymanie” są osobnymi zakładkami, ale ich strony też dotyczą wybranego serwera. */
+/* Grupy zakładki „Serwery”. */
 export const SERVER_GROUPS = [
   { id: "hardware", label: "Sprzęt" },
   { id: "system", label: "System" },
@@ -26,46 +23,13 @@ export const SERVER_GROUPS = [
   { id: "security", label: "Bezpieczeństwo" },
 ];
 
-/* Układ pełnej mapy menu: kolumny panelu (5 równych kolumn, Serwery na dwie), w kolumnie zakładki jedna pod drugą. Dobór pozycji: różnica wysokości kolumn
-   (liczba pozycji) najwyżej 2 przy stronach działających dziś; po dobudowaniu stron z `PLANNED_PAGES` układ przeliczyć (`menuColumnHeights`).
-   Grupy Serwerów układają się w dwóch podkolumnach tej samej wysokości (Sprzęt + Bezpieczeństwo, System + Łączność). */
-export const MENU_LAYOUT = [
-  { topics: ["pulpit", "maintenance", "files", "office"] },
-  { topics: ["serwery"], span: 2, groupColumns: [["hardware", "security"], ["system", "connectivity"]] },
-  { topics: ["witryny", "statistics", "configuration"] },
-  { topics: ["agents", "settings"] },
-];
+/* Pełna mapa: 5 kolumn (Serwery na dwie), zakładki jedna pod drugą; kolumny różnią się najwyżej o 2 pozycje (test). */
+export const MENU_LAYOUT = [["pulpit", "maintenance", "files", "office"], ["serwery"], ["witryny", "statistics", "configuration"], ["agents", "settings"]];
+export const SERVER_GROUP_COLUMNS = [["hardware", "security"], ["system", "connectivity"]];
 
-/* Pozycje menu bez własnej trasy: otwierają okno (nie stronę), więc nie mają adresu `#/…`; działanie podaje panel menu (`akcja` po `id`). */
-export const MENU_ACTIONS = [
-  { id: "assistant-settings", topic: "settings", order: 2, label: "Asystent", description: "Historia rozmów, głos i instrukcja." },
-];
-
-/* Strony do zbudowania (jeszcze ich nie ma): NIE trafiają do menu — rejestr trzyma je tylko jako dane do liczenia układu i listę prac.
-   Gdy strona powstaje, dostaje trasę z `menu` o tym samym temacie, grupie i kolejności, a wpis stąd znika. */
-export const PLANNED_PAGES = [
-  { label: "Tunel SSH", topic: "serwery", group: "connectivity", order: 2, description: "Stan tunelu SSH i ponowne połączenie." },
-  { label: "Przeglądarka", topic: "serwery", group: "connectivity", order: 4, description: "Wbudowana przeglądarka: produkcja i przedsionek." },
-  { label: "Historia logowań", topic: "serwery", group: "security", order: 5, description: "Kto i skąd logował się na serwer." },
-  { label: "Historia czynności", topic: "maintenance", group: null, order: 3, description: "Wszystkie czynności i naprawy z wynikiem." },
-  { label: "Przywracanie", topic: "maintenance", group: null, order: 6, description: "Przywracanie plików i usług z kopii." },
-  { label: "Edytor", topic: "files", group: null, order: 2, description: "Edytor plików serwera z podglądem zmian." },
-  { label: "Repozytorium plików", topic: "files", group: null, order: 4, description: "Pliki firmy w jednym repozytorium." },
-  { label: "Chmura", topic: "files", group: null, order: 5, description: "Pliki w chmurze: przeglądanie i synchronizacja." },
-  { label: "Platformy", topic: "witryny", group: null, order: 2, description: "E-kancelaria, Lex, Nexus i inne platformy firmy." },
-  { label: "Usługi", topic: "witryny", group: null, order: 3, description: "Usługi publiczne firmy i ich dostępność." },
-  { label: "Sprzedaż", topic: "statistics", group: null, order: 4, description: "Zamówienia i przychody." },
-  { label: "Skaner", topic: "office", group: null, order: 3, description: "Skanowanie z drukarki biurowej (eSCL)." },
-  { label: "Projekty", topic: "agents", group: null, order: 3, description: "Projekty agentów: katalogi, stan i zlecenia." },
-  { label: "Repozytoria", topic: "agents", group: null, order: 4, description: "Repozytoria projektów i ich gałęzie." },
-  { label: "Git", topic: "agents", group: null, order: 5, description: "Zmiany i zatwierdzanie commitów." },
-];
-
-/* Obszary serwera w kolejności wiążącej (adres #/serwer/<serwer>/<id>); `order` to kolejność w grupie menu. */
-/* Pola przypisania do menu: `topic` (domyślnie „serwery”), `group` (grupa Serwerów albo null), `menuLabel` (nazwa pozycji menu, gdy inna niż tytuł strony), `order` (kolejność w grupie lub zakładce),
-   `menuInto` (strona bez własnej pozycji: scalona z pozycją innej strony — adres zostaje, menu ma jedną pozycję), `covers` (strony, które ta pozycja podświetla jako bieżące). */
+/* Obszary serwera (#/serwer/<serwer>/<id>). Menu: topic, group, order, menuLabel; menuInto — scalona z pozycją innej strony, covers — strony podświetlane przez pozycję. */
 const AREAS = [
-  { id: "alarmy", title: "Alarmy", topic: "maintenance", group: null, order: 1, description: "Co na serwerze wymaga uwagi." },
+  { id: "alarmy", title: "Alarmy", topic: "maintenance", order: 1, description: "Co na serwerze wymaga uwagi." },
   { id: "procesor", title: "Procesor", group: "hardware", order: 1, description: "Obciążenie i najcięższe procesy." },
   { id: "pamiec", title: "Pamięć", group: "hardware", order: 2, description: "Pamięć, swap i grupy procesów.",
     tabs: [{ id: "grupy", label: "Grupy", segment: "grupy" }, { id: "procesy", label: "Największe procesy", segment: "procesy" }, { id: "swap", label: "Swap", segment: "swap" }] },
@@ -78,21 +42,21 @@ const AREAS = [
   { id: "maszyny", title: "Maszyny wirtualne", group: "system", order: 5, description: "Działające maszyny wirtualne." },
   { id: "siec", title: "Sieć", group: "hardware", order: 4, description: "Interfejsy i ruch sieciowy." },
   { id: "polaczenia", title: "Połączenia", group: "connectivity", order: 1, description: "Test SSH, tunelu, DNS, GitHub i Danaco Too." },
-  { id: "sesje", title: "Sesje Claude", topic: "agents", group: null, order: 2, menuLabel: "Sesje", description: "Sesje Claude, agenci i konta modelu.", covers: ["area:agenci"] },
-  { id: "agenci", title: "Agenci i konta modelu", topic: "agents", group: null, order: 2, description: "Podagenci, konta modelu i sesje miejsc.", menuInto: "sesje" },
-  { id: "kosz", title: "Kosz", topic: "files", group: null, order: 3, description: "Usunięte pliki i ich przywracanie." },
-  { id: "kopie", title: "Kopie zapasowe", topic: "maintenance", group: null, order: 5, description: "Ostatnie przebiegi i zadania kopii." },
+  { id: "sesje", title: "Sesje Claude", topic: "agents", order: 2, menuLabel: "Sesje", description: "Sesje Claude, agenci i konta modelu.", covers: ["area:agenci"] },
+  { id: "agenci", title: "Agenci i konta modelu", topic: "agents", menuInto: "sesje" },
+  { id: "kosz", title: "Kosz", topic: "files", order: 3, description: "Usunięte pliki i ich przywracanie." },
+  { id: "kopie", title: "Kopie zapasowe", topic: "maintenance", order: 5, description: "Ostatnie przebiegi i zadania kopii." },
   { id: "aktualizacje", title: "Aktualizacje", group: "system", order: 7, description: "Poprawki systemu i instalacja." },
   { id: "dostep", title: "Dostęp", group: "security", order: 1, description: "Prawa dostępu i wzorzec do przywrócenia." },
   { id: "uwierzytelnienia", title: "Uwierzytelnienia", group: "security", order: 4, description: "Tokeny GitHub i ich ważność." },
   { id: "konta", title: "Konta", group: "security", order: 2, description: "Konta systemowe i grupy." },
   { id: "zapora", title: "Zapora", group: "security", order: 3, description: "Stan zapory i jej reguły." },
-  { id: "dzienniki", title: "Dzienniki", topic: "maintenance", group: null, order: 4, description: "Dziennik systemowy z filtrami." },
-  { id: "witryny", title: "Witryny", topic: "witryny", group: null, order: 4, description: "Caddy i witryny serwera.", menuLabel: "Witryny Caddy" },
+  { id: "dzienniki", title: "Dzienniki", topic: "maintenance", order: 4, description: "Dziennik systemowy z filtrami." },
+  { id: "witryny", title: "Witryny", topic: "witryny", order: 4, description: "Caddy i witryny serwera.", menuLabel: "Witryny Caddy" },
   { id: "danaco-too", title: "Danaco Too", group: "system", order: 8, description: "Stan, wydania i dziennik Danaco Too." },
   { id: "trend", title: "Ostatnia godzina", group: "hardware", order: 5, description: "Procesor i pamięć co minutę." },
-  { id: "centrum-napraw", title: "Centrum napraw", topic: "maintenance", group: null, order: 2, menuLabel: "Naprawy", description: "Gotowe naprawy i historia wykonanych.", covers: ["area:naprawy"] },
-  { id: "naprawy", title: "Naprawy", topic: "maintenance", group: null, order: 2, description: "Bezpieczne naprawy i ich historia.", menuInto: "centrum-napraw" },
+  { id: "centrum-napraw", title: "Centrum napraw", topic: "maintenance", order: 2, menuLabel: "Naprawy", description: "Gotowe naprawy i historia wykonanych.", covers: ["area:naprawy"] },
+  { id: "naprawy", title: "Naprawy", topic: "maintenance", menuInto: "centrum-napraw" },
 ];
 
 /* Skróty „g” + litera (stare zostają bez zmian); tematy mają cyfry 1–9 i 0. */
@@ -123,9 +87,8 @@ function parentDirectory(path) {
   return index <= 0 ? "/" : path.slice(0, index);
 }
 
-/* Definicje tras. Pola: id, pattern, title (tekst albo funkcja parametrów), parent (id), topic, group (grupa „Serwery”), tabs, view (nazwa widoku w `app.trasa.widok`),
-   lazyPackage + loader (widok w pakiecie na żądanie), shortcut (litera po „g”), menu ({ description, order, label, scope: "server" }), fields (parametr → pole stanu trasy),
-   fixed (stałe pola stanu), key (klucz rysowania), check (walidacja parametrów), leaf ("h1": ostatni okruszek bierze tytuł widoku), example (parametry próbne). */
+/* Definicje tras. Pola: id, pattern, title, parent, topic, group, tabs, view, lazyPackage + loader (pakiet na żądanie), shortcut (litera po „g”), menu ({ description, order, label, scope }),
+   fields (parametr → pole stanu), fixed, key (klucz rysowania), check, leaf ("h1": ostatni okruszek z tytułu widoku), example (parametry próbne). */
 const DEFINITIONS = [
   { id: "dashboard", pattern: "/", title: "Pulpit", parent: null, topic: "pulpit", view: "pulpit", shortcut: "p", menu: { description: "Stan wszystkich serwerów.", order: 1 }, example: {} },
   { id: "server", pattern: "/serwer/:server", title: (p) => p.server, parent: "dashboard", topic: "serwery", view: "serwer", fields: { server: "serwer" },
@@ -134,10 +97,10 @@ const DEFINITIONS = [
 
 for (const area of AREAS) {
   DEFINITIONS.push({
-    id: "area:" + area.id, pattern: "/serwer/:server/" + area.id, title: area.title, parent: "server", topic: area.topic || "serwery", group: area.group, view: "obszar", fields: { server: "serwer" },
+    id: "area:" + area.id, pattern: "/serwer/:server/" + area.id, title: area.title, parent: "server", topic: area.topic || "serwery", group: area.group || null, view: "obszar", fields: { server: "serwer" },
     fixed: { obszar: area.id, podwidok: null }, tabs: area.tabs ? area.tabs.map((tab) => Object.assign({}, tab)) : null, defaultTab: area.tabs ? "grupy" : null, tabField: "podwidok",
     menu: area.menuInto ? null : { description: area.description, order: area.order, label: area.menuLabel || null, scope: "server", covers: area.covers || [] },
-    menuInto: area.menuInto ? "area:" + area.menuInto : null, description: area.description, shortcut: AREA_SHORTCUTS[area.id] || null,
+    menuInto: area.menuInto ? "area:" + area.menuInto : null, shortcut: AREA_SHORTCUTS[area.id] || null,
     lazyPackage: LAZY_AREAS.includes(area.id) ? "obszary" : null, areaId: area.id,
     key: (p, tab) => "obszar|" + p.server + "|" + area.id + (area.tabs ? "|" + (tab || "grupy") : ""), example: { server: "$server" },
   });
@@ -149,8 +112,9 @@ DEFINITIONS.push(
 );
 
 for (const [areaId, view] of Object.entries(DETAIL_VIEWS)) {
+  const owner = AREAS.find((a) => a.id === areaId);
   DEFINITIONS.push({
-    id: "detail:" + view, pattern: "/serwer/:server/" + areaId + "/:id", title: (p) => p.id, parent: "area:" + areaId, topic: AREAS.find((a) => a.id === areaId).topic || "serwery", group: AREAS.find((a) => a.id === areaId).group, view,
+    id: "detail:" + view, pattern: "/serwer/:server/" + areaId + "/:id", title: (p) => p.id, parent: "area:" + areaId, topic: owner.topic || "serwery", group: owner.group || null, view,
     fields: { server: "serwer" }, fixed: { obszar: areaId }, leaf: "h1", key: (p) => view + "|" + p.server + "|" + p.id, example: { server: "$server", id: "$" + view },
   });
 }
@@ -167,7 +131,7 @@ DEFINITIONS.push(
   { id: "sites", pattern: "/strony", title: "Strony", parent: "dashboard", topic: "witryny", view: "strony", shortcut: "y", menu: { description: "Czy strony firmy działają.", order: 1 }, key: () => "strony", example: {} },
   { id: "site", pattern: "/strony/:id", title: (p) => p.id, parent: "sites", topic: "witryny", view: "cel-strony", leaf: "h1", key: (p) => "cel-strony|" + p.id, example: { id: "danaco-group-pl" } },
   { id: "visits", pattern: "/odwiedziny", title: "Analityka", parent: "dashboard", topic: "statistics", view: "odwiedziny", shortcut: "i", defaultTab: "przeglad", tabField: "podwidok",
-    menu: { order: 1, description: "Odwiedziny, goście i źródła ruchu." },
+    menu: { order: 1 },
     tabs: [{ id: "przeglad", label: "Przegląd", segment: "", explicit: false, menu: { label: "Analityka", description: "Odwiedziny, goście i źródła ruchu.", order: 1 } },
       { id: "wizyty", label: "Wizyty", segment: "wizyty", menu: { label: "Wizyty", description: "Pojedyncze wizyty i eksport.", order: 2 } },
       { id: "google", label: "Google", segment: "google", menu: { label: "Google", description: "Wyniki wyszukiwania Google.", order: 3 } }],
@@ -225,7 +189,7 @@ function patternSegments(pattern) {
 export const routes = {};
 for (const definition of DEFINITIONS) {
   routes[definition.id] = Object.assign({ shortcut: null, menu: null, tabs: null, defaultTab: null, tabField: null, fields: {}, fixed: {}, check: {}, defaults: {}, lazyPackage: null, loader: null,
-    leaf: null, group: null, example: null, shellTabs: true, queryTabs: false, key: null, parentParams: null, parentTab: null, areaId: null, intro: null, menuInto: null, description: null }, definition, { segments: patternSegments(definition.pattern) });
+    leaf: null, group: null, example: null, shellTabs: true, queryTabs: false, key: null, parentParams: null, parentTab: null, areaId: null, intro: null, menuInto: null }, definition, { segments: patternSegments(definition.pattern) });
 }
 
 /* Wprowadzenie widoku ładowanego z pakietu na żądanie: nagłówek strony do czasu, aż pakiet się załaduje (potem nagłówek rysuje sam widok). */
@@ -405,7 +369,7 @@ export function topicOfState(state) {
   return routeOfState(state).topic;
 }
 
-/* Adres główny tematu: pierwsza pozycja menu tematu (Serwery: strona wybranego serwera). Pozycje serwera (Utrzymanie, Pliki) dostają podany serwer; bez serwera zakładka prowadzi do pierwszej pozycji bez serwera albo na Pulpit. */
+/* Adres główny zakładki: jej pierwsza pozycja (pozycje serwera dostają podany serwer; bez serwera — pierwsza pozycja bez serwera albo Pulpit). */
 export function topicHome(topicId, server) {
   if (topicId === "pulpit") return "#/";
   if (topicId === "serwery") return server ? routeAddress("server", { server }) : "#/";
@@ -461,19 +425,6 @@ export function menuRoutes(topicId, group) {
     }
   }
   return result.sort((a, b) => a.order - b.order);
-}
-
-/* Wysokość kolumn pełnej mapy menu w pozycjach (dobór `MENU_LAYOUT` i test równości): kolumny według `MENU_LAYOUT`, Serwery jako dwie podkolumny grup;
-   `includePlanned` dolicza strony z `PLANNED_PAGES`. */
-export function menuColumnHeights(includePlanned) {
-  const count = (topicId, group) => menuRoutes(topicId, group).length + MENU_ACTIONS.filter((action) => action.topic === topicId).length
-    + (includePlanned ? PLANNED_PAGES.filter((page) => page.topic === topicId && (group === undefined || page.group === group)).length : 0);
-  const result = [];
-  for (const column of MENU_LAYOUT) {
-    if (column.groupColumns) for (const groups of column.groupColumns) result.push(groups.reduce((sum, group) => sum + count("serwery", group), 0));
-    else result.push(column.topics.reduce((sum, topicId) => sum + count(topicId), 0));
-  }
-  return result;
 }
 
 /* ---------- Skróty „g” + litera i okno skrótów ---------- */
