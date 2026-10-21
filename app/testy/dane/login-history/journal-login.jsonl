@@ -1,0 +1,3 @@
+{"__REALTIME_TIMESTAMP": "1792558799000000", "SYSLOG_IDENTIFIER": "login", "MESSAGE": "pam_unix(login:auth): authentication failure; logname=LOGIN uid=0 euid=0 tty=/dev/tty1 ruser= rhost=  user=pi"}
+{"__REALTIME_TIMESTAMP": "1792558800000000", "SYSLOG_IDENTIFIER": "login", "MESSAGE": "FAILED LOGIN 1 FROM tty1 FOR pi, Authentication failure"}
+{"__REALTIME_TIMESTAMP": "1792576800000000", "SYSLOG_IDENTIFIER": "login", "MESSAGE": "pam_unix(login:session): session opened for user pi(uid=1001) by LOGIN(uid=0)"}

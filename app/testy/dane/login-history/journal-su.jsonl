@@ -1,0 +1,3 @@
+{"__REALTIME_TIMESTAMP": "1792573200000000", "SYSLOG_IDENTIFIER": "su", "MESSAGE": "FAILED SU (to root) guest on pts/1"}
+{"__REALTIME_TIMESTAMP": "1792576800000000", "SYSLOG_IDENTIFIER": "su", "MESSAGE": "(to root) admin on pts/0"}
+{"__REALTIME_TIMESTAMP": "1792576801000000", "SYSLOG_IDENTIFIER": "su", "MESSAGE": "pam_unix(su:session): session opened for user root(uid=0) by admin(uid=1000)"}

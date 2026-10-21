@@ -1,0 +1,28 @@
+{"__REALTIME_TIMESTAMP": "1791547200000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Failed password for root from 198.51.100.7 port 1234 ssh2"}
+{"__REALTIME_TIMESTAMP": "1792065600000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Invalid user ubuntu from 198.51.100.9 port 44000"}
+{"__REALTIME_TIMESTAMP": "1792065601000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Connection closed by invalid user ubuntu 198.51.100.9 port 44000 [preauth]"}
+{"__REALTIME_TIMESTAMP": "1792152000000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Accepted publickey for admin from 203.0.113.10 port 50100 ssh2: ED25519 SHA256:Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56Qr78St90Uv12"}
+{"__REALTIME_TIMESTAMP": "1792324800000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Accepted publickey for admin from 203.0.113.99 port 52000 ssh2: ED25519 SHA256:Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56Qr78St90Uv12"}
+{"__REALTIME_TIMESTAMP": "1792512000000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Accepted publickey for admin from 203.0.113.10 port 50777 ssh2: ED25519 SHA256:Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56Qr78St90Uv12"}
+{"__REALTIME_TIMESTAMP": "1792548000000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Accepted publickey for deploy from 203.0.113.77 port 51000 ssh2: ED25519 SHA256:Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56Qr78St90Uv12"}
+{"__REALTIME_TIMESTAMP": "1792555200000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Connection closed by 203.0.113.200 port 33333"}
+{"__REALTIME_TIMESTAMP": "1792558800000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Invalid user ro\u0007ot from 2001:db8::5 port 45000"}
+{"__REALTIME_TIMESTAMP": "1792562399000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "User backup from 192.0.2.60 not allowed because not listed in AllowUsers"}
+{"__REALTIME_TIMESTAMP": "1792562400000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Connection closed by authenticating user backup 192.0.2.60 port 60100 [preauth]"}
+{"__REALTIME_TIMESTAMP": "1792566000000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Connection closed by authenticating user root 192.0.2.50 port 60000 [preauth]"}
+{"__REALTIME_TIMESTAMP": "1792569597000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Failed password for admin from 198.51.100.8 port 42000 ssh2"}
+{"__REALTIME_TIMESTAMP": "1792569598000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Failed password for admin from 198.51.100.8 port 42000 ssh2"}
+{"__REALTIME_TIMESTAMP": "1792569599000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Failed password for admin from 198.51.100.8 port 42000 ssh2"}
+{"__REALTIME_TIMESTAMP": "1792569600000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "error: maximum authentication attempts exceeded for admin from 198.51.100.8 port 42000 ssh2 [preauth]"}
+{"__REALTIME_TIMESTAMP": "1792569601000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Disconnecting authenticating user admin 198.51.100.8 port 42000: Too many authentication failures [preauth]"}
+{"__REALTIME_TIMESTAMP": "1792573198000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Invalid user admin from 198.51.100.7 port 41010"}
+{"__REALTIME_TIMESTAMP": "1792573200000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Connection closed by invalid user admin 198.51.100.7 port 41010 [preauth]"}
+{"__REALTIME_TIMESTAMP": "1792576800000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Accepted publickey for deploy from 10.77.0.2 port 50002 ssh2: ED25519 SHA256:Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56Qr78St90Uv12"}
+{"__REALTIME_TIMESTAMP": "1792580370000000", "SYSLOG_IDENTIFIER": "sshd", "MESSAGE": "Accepted password for legacy from 203.0.113.10 port 50003 ssh2"}
+{"__REALTIME_TIMESTAMP": "1792580400000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Accepted publickey for admin from 203.0.113.10 port 50001 ssh2: ED25519 SHA256:Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56Qr78St90Uv12"}
+{"__REALTIME_TIMESTAMP": "1792580405000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "pam_unix(sshd:session): session opened for user admin(uid=1000) by admin(uid=0)"}
+{"__REALTIME_TIMESTAMP": "1792580409000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Received disconnect from 203.0.113.10 port 50001:11: disconnected by user"}
+{"__REALTIME_TIMESTAMP": "1792580410000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Disconnected from user admin 203.0.113.10 port 50001"}
+{"__REALTIME_TIMESTAMP": "1792582198000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Invalid user oracle from 198.51.100.7 port 41000"}
+{"__REALTIME_TIMESTAMP": "1792582199000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Failed password for invalid user oracle from 198.51.100.7 port 41000 ssh2"}
+{"__REALTIME_TIMESTAMP": "1792582200000000", "SYSLOG_IDENTIFIER": "sshd-session", "MESSAGE": "Connection closed by invalid user oracle 198.51.100.7 port 41000 [preauth]"}

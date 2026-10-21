@@ -17,7 +17,11 @@ class PakietyNaZadanie(unittest.TestCase):
         cls.arkusze = {n: skladanie_interfejsu.arkusz_pakietu(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
 
     def test_rejestr_pakietow_ma_oczekiwane_pakiety(self) -> None:
-        self.assertEqual(sorted(self.pakiety), ["activity-log", "config", "connectivity", "hooki", "narzedzia", "obszary", "platforms", "printer", "projects", "scanner"])
+        self.assertEqual(sorted(self.pakiety), ["activity-log", "config", "connectivity", "hooki", "login-history", "narzedzia", "obszary", "platforms", "printer", "projects", "scanner"])
+
+    def test_pakiety_bazowe_sa_w_jednym_rejestrze(self) -> None:
+        """Pięć pakietów bazowych jest zawsze; nowe strony dopisują własne pakiety do tego samego rejestru (każdy ma osobny test swojej strony)."""
+        self.assertLessEqual({"config", "hooki", "narzedzia", "obszary", "printer"}, set(self.pakiety))
 
     def test_karta_drukarki_jest_w_pakiecie_a_trasa_i_temat_w_stronie(self) -> None:
         for fragment in ("function printerView(", "function printerApiClient(", "function printerMarkerLevel(", "backupRestore: (id) =>"):

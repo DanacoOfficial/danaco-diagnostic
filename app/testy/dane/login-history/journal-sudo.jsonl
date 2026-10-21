@@ -1,0 +1,8 @@
+{"__REALTIME_TIMESTAMP": "1792411200000000", "SYSLOG_IDENTIFIER": "sudo", "MESSAGE": "admin : TTY=pts/0 ; PWD=/ ; USER=postgres ; COMMAND=/usr/bin/psql -c 'select 1'"}
+{"__REALTIME_TIMESTAMP": "1792566000000000", "SYSLOG_IDENTIFIER": "sudo", "MESSAGE": "guest : user NOT in sudoers ; TTY=pts/2 ; PWD=/ ; USER=root ; COMMAND=/bin/cat /etc/shadow"}
+{"__REALTIME_TIMESTAMP": "1792569600000000", "SYSLOG_IDENTIFIER": "sudo", "MESSAGE": "web : a password is required ; TTY=unknown ; PWD=/ ; USER=root ; COMMAND=/bin/true"}
+{"__REALTIME_TIMESTAMP": "1792573200000000", "SYSLOG_IDENTIFIER": "sudo", "MESSAGE": "admin : 3 incorrect password attempts ; TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/bin/ls"}
+{"__REALTIME_TIMESTAMP": "1792576800000000", "SYSLOG_IDENTIFIER": "sudo", "MESSAGE": "danaco-diagnostic-service :  PWD=/ ; USER=admin ; COMMAND=/usr/bin/ssh -o BatchMode=yes danaco-nexus sudo -n /usr/local/sbin/danaco-diagnostic zarzadzanie-odczyt -"}
+{"__REALTIME_TIMESTAMP": "1792580340000000", "SYSLOG_IDENTIFIER": "sudo", "MESSAGE": "deploy : TTY=pts/1 ; PWD=/srv ; USER=root ; COMMAND=/usr/bin/mysql -u root -pSEKRET-HASLO-123 -e 'select 1'"}
+{"__REALTIME_TIMESTAMP": "1792580400000000", "SYSLOG_IDENTIFIER": "sudo", "MESSAGE": "admin : TTY=pts/0 ; PWD=/home/admin ; USER=root ; COMMAND=/usr/bin/apt update"}
+{"__REALTIME_TIMESTAMP": "1792580400000000", "SYSLOG_IDENTIFIER": "sudo", "MESSAGE": "pam_unix(sudo:session): session opened for user root(uid=0) by admin(uid=1000)"}
