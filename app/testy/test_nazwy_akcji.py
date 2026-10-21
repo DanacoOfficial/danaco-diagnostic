@@ -30,6 +30,8 @@ MIEJSCA_NAZW_DYNAMICZNYCH = frozenset({
     ("dostepy_akcje.py", "_zastosuj"), ("dostepy_akcje.py", "praca"),
     # Drukarka: wpis o końcu zadania w tle (kopia, przywrócenie) z nazwą akcji, która je uruchomiła (`printer_actions.AKCJE`).
     ("printer_actions.py", "_audit_task"),
+    # Kolejka napraw: zdarzenia dziennika z akcją pozycji, akcja cofająca zapisana w pozycji i przebieg odtworzony z pozycji (nazwy akcji istniejących).
+    ("repair_queue.py", "_zdarzenie"), ("repair_queue_actions.py", "_cofnij"), ("repair_queue_actions.py", "porazka"), ("repair_verification.py", "przebieg_z_pozycji"),
 })
 
 

@@ -115,6 +115,8 @@ class Token:
     zrodlo: str
     wygasa: float
     sekret: str | None = field(default=None, repr=False)
+    # Pozycja kolejki napraw, którą to potwierdzenie zatwierdza (`queue_id` w przygotowaniu); wykonanie zmienia jej stan.
+    kolejka: str | None = None
 
 
 def kanoniczny_json(dane: Any) -> str:
@@ -336,7 +338,7 @@ class Uwierzytelnianie:
 
     # --- tokeny akcji --------------------------------------------------------------------------
 
-    def wydaj_token(self, serwer: str, akcja: str, cel: dict[str, Any], zrodlo: str, sekret: str | None = None) -> str:
+    def wydaj_token(self, serwer: str, akcja: str, cel: dict[str, Any], zrodlo: str, sekret: str | None = None, kolejka: str | None = None) -> str:
         token = secrets.token_urlsafe(32)
         with self._blokada:
             teraz = self._zegar()
@@ -344,7 +346,7 @@ class Uwierzytelnianie:
                 del self._tokeny[stary]
             while len(self._tokeny) >= MAKS_TOKENOW:
                 self._tokeny.popitem(last=False)
-            self._tokeny[token] = Token(serwer, akcja, kanoniczny_json(cel), zrodlo, teraz + WAZNOSC_TOKENU_S, sekret)
+            self._tokeny[token] = Token(serwer, akcja, kanoniczny_json(cel), zrodlo, teraz + WAZNOSC_TOKENU_S, sekret, kolejka)
         return token
 
     def zuzyj_token(self, token: str, zrodlo: str) -> Token:

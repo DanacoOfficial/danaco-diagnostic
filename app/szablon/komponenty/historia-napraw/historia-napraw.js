@@ -79,6 +79,7 @@ const NAZWY_AKCJI = {
   "printer.password.change": "Zmiana hasła administratora drukarki", "printer.scan.start": "Skanowanie na drukarce", "printer.scan.delete": "Usunięcie skanu z serwera",
   "usun-kontener": "Usunięcie kontenera", "wstrzymaj-kontener": "Wstrzymanie kontenera", "wznow-kontener": "Wznowienie kontenera", "uruchom-maszyne": "Uruchomienie maszyny", "pobierz-wyniki-maszyny": "Pobranie wyników z maszyny",
   "wycisz-alarm": "Wyciszenie alarmu", "zdejmij-wyciszenie-alarmu": "Zdjęcie wyciszenia alarmu",
+  "repair-dismiss": "Odrzucenie naprawy z kolejki", "repair-undo": "Cofnięcie naprawy z kolejki", "repair-preparer-toggle": "Przygotowywanie napraw (włącznik)",
   "run-order": "Zlecenie w kolejce silnika", "pause-order": "Wstrzymanie zlecenia", "resume-order": "Wznowienie zlecenia", "stop-order": "Zatrzymanie zlecenia", "takeover-order": "Przejęcie zlecenia",
   "message-agent": "Wiadomość do agenta", "stop-all-agents": "Zatrzymanie agentów",
   "release-prepare": "Przygotowanie wersji do wydania", "release-run": "Wydanie wersji na produkcję", "release-rollback": "Cofnięcie produkcji do poprzedniej wersji", "push-main": "Push main do GitHuba", "releases-check": "Kontrola gotowości wydania",

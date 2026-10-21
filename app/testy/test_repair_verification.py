@@ -1,6 +1,6 @@
 import unittest
 
-from danaco_diagnostic import weryfikacja_napraw as wn
+from danaco_diagnostic import repair_verification as wn
 
 
 class TestKontraktuSkutku(unittest.TestCase):

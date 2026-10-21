@@ -4,7 +4,7 @@ import unittest
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import historia_napraw, polaczenia, weryfikacja_napraw
+from danaco_diagnostic import historia_napraw, polaczenia, repair_verification
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
@@ -214,8 +214,8 @@ class TestNaprawyPolaczen(PodstawaAkcji):
         self.assertIn("Naprawiono 1 z 2", wynik["komunikat"])
 
     def test_skutek_z_liczb(self) -> None:
-        self.assertEqual([weryfikacja_napraw.skutek_z_liczb(2, n) for n in (2, 1, 0)], ["ok", "czesciowo", "brak"])
-        self.assertEqual(weryfikacja_napraw.skutek_z_liczb(0, 0), "ok")
+        self.assertEqual([repair_verification.skutek_z_liczb(2, n) for n in (2, 1, 0)], ["ok", "czesciowo", "brak"])
+        self.assertEqual(repair_verification.skutek_z_liczb(0, 0), "ok")
 
     def test_test_polaczen_to_odczyt_bez_tokenu(self) -> None:
         self.assertEqual(self.kod_bledu(self.przygotuj, "testuj-polaczenia"), "zle-zadanie")

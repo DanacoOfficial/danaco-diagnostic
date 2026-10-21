@@ -10,7 +10,7 @@ from typing import Any, ClassVar
 from unittest import mock
 
 from danaco_diagnostic import akcje as modul_akcji
-from danaco_diagnostic import historia_napraw, maszyny, weryfikacja_napraw
+from danaco_diagnostic import historia_napraw, maszyny, repair_verification
 from danaco_diagnostic.akcje import Akcje
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.maszyny import BladMaszyn
@@ -264,9 +264,9 @@ class TestUslug(PodstawaAkcji):
         self.assertEqual(self.wpis_wykonania()["wynik"], "odmowa:cel-niedozwolony")
 
     def test_wynik_odmowy_rozroznia_blad_wykonania_od_odmowy(self) -> None:
-        self.assertEqual(weryfikacja_napraw.wynik_odmowy("blad-wykonania"), "blad:blad-wykonania")
+        self.assertEqual(repair_verification.wynik_odmowy("blad-wykonania"), "blad:blad-wykonania")
         for kod in ("cel-zmienil-sie", "cel-niedozwolony", "zle-zadanie", "token-niewazny"):
-            self.assertEqual(weryfikacja_napraw.wynik_odmowy(kod), f"odmowa:{kod}")
+            self.assertEqual(repair_verification.wynik_odmowy(kod), f"odmowa:{kod}")
 
     def test_wpis_wykonania_bez_skutku_nie_dostaje_pola_skutek(self) -> None:
         # Format wpisów dziennika się nie zmienia: pole `skutek` pojawia się tylko, gdy akcja je zgłosiła.
@@ -276,7 +276,7 @@ class TestUslug(PodstawaAkcji):
         self.assertNotIn("skutek", wpis)
 
     def test_wynik_zapisu_wedlug_skutku(self) -> None:
-        zapis = weryfikacja_napraw.wynik_zapisu
+        zapis = repair_verification.wynik_zapisu
         self.assertEqual([zapis({"skutek": s}) for s in ("ok", "czesciowo", "brak")], ["ok", "czesciowo", "blad:brak-skutku"])
         self.assertEqual([zapis({}), zapis({"skutek": "cokolwiek"}), zapis(None)], ["ok", "ok", "ok"])
 

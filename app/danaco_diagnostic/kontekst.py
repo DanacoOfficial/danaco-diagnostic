@@ -88,6 +88,8 @@ class Kontekst:
     sekret_zadania: str | None = field(default=None, repr=False)
     # Polecenie podpisane do drugiego serwera w trakcie akcji (`Sasiedzi.wyslij_polecenie`): serwer, treść, limit czasu → odpowiedź; brak poza akcjami.
     polecenie_sasiada: Callable[[str, dict[str, Any], float], dict[str, Any]] | None = None
+    # Wykonanie innej akcji tego serwera w trakcie akcji (cofnięcie naprawy z kolejki wykonuje akcję cofającą): akcja, cel → wynik; brak poza akcjami.
+    wykonaj_akcje: Callable[[str, dict[str, Any]], dict[str, Any]] | None = None
 
     def pamiec[T](self, klucz: str, fabryka: Callable[[], T]) -> T:
         if klucz not in self.poprzednia:
