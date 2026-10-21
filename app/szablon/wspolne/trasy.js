@@ -162,8 +162,11 @@ export function zParametrami(adres, parametry) {
 export function zmienParametryAdresu(zmiana) {
   const t = app.trasa;
   if (!t) return;
-  const baza = location.hash.split("?")[0];
-  history.replaceState(history.state, "", zParametrami(baza, Object.assign({}, t.parametry, zmiana)));
+  const [baza, zapytanie] = location.hash.split("?");
+  const adres = zParametrami(baza, Object.assign({}, t.parametry, zmiana));
+  // Parametry własne widoku (filtry Odwiedzin i Sprzedaży: okres, grupa, witryna, kto…) nie są na liście znanych i zostają w adresie, gdy lista zmienia swój stan (?q, ?sort, ?row, ?panel).
+  const wlasne = new URLSearchParams(Array.from(new URLSearchParams(zapytanie || "")).filter(([nazwa]) => !(nazwa in zmiana) && !(nazwa in t.parametry)));
+  history.replaceState(history.state, "", wlasne.size ? adres + (adres.includes("?") ? "&" : "?") + wlasne.toString() : adres);
   zapamietajAdresStrony();
   t.parametry = parametryAdresu(location.hash.split("?")[1]);
   zapiszTraseWStosie();

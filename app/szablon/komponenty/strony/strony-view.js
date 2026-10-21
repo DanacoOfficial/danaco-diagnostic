@@ -132,11 +132,12 @@ function sitesCheckNowFact(e) {
   if (w.trwa) return { id: "check-now", label: "Sprawdzenie teraz", value: "Sprawdzam teraz…" };
   if (w.blad && !w.dane) return { id: "check-now", label: "Sprawdzenie teraz", value: "Nie udało się sprawdzić: " + zKropka(w.blad), state: { level: "uwaga", text: "Błąd" } };
   const d = w.dane;
+  const wczesniej = w.blad ? "Nie udało się sprawdzić: " + zKropka(w.blad) + " Poprzedni wynik: " : "";
   const stan = WAGA_STANU_STRONY[d.stan] !== undefined ? d.stan : "nieznany";
   const [level, text] = stanCeluStrony({ stan, krytyczny: stan === "blad" && e.cel.poziom_maks !== "informacja" });
   const parts = [Number.isFinite(d.kod) ? "kod " + d.kod : null, czasOdpowiedziTekst(d), certyfikatTekst(d) ? "certyfikat: " + certyfikatTekst(d) : null,
     sitesRoute({ droga: d.droga, sprawdzajacy: d.sprawdzajacy }), "sprawdzono " + tekstLub(dataGodzina(d.sprawdzono), "przed chwilą")].filter(Boolean);
-  return { id: "check-now", label: "Sprawdzenie teraz", value: parts.join(" · ") + (tablica(d.powody).length ? ". " + tablica(d.powody).map(zKropka).join(" ") : ""), state: { level, text }, hint };
+  return { id: "check-now", label: "Sprawdzenie teraz", value: wczesniej + parts.join(" · ") + (tablica(d.powody).length ? ". " + tablica(d.powody).map(zKropka).join(" ") : ""), state: { level, text }, hint };
 }
 
 function sitesStateFacts(e, details) {
