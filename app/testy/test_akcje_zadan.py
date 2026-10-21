@@ -3,6 +3,7 @@ import unittest
 from typing import Any
 from unittest import mock
 
+from danaco_diagnostic import akcje as akcje_modul
 from danaco_diagnostic import akcje_zadan
 from danaco_diagnostic.akcje import Akcje
 from danaco_diagnostic.uwierzytelnianie import Uwierzytelnianie
@@ -168,6 +169,15 @@ class TestUruchomieniaTeraz(PodstawaAkcjiZadan):
         # Wpis wykonania nie udaje sukcesu: bez pola `skutek`, a wynik końcowy dopisze wątek weryfikacji.
         self.assertEqual((wpis["wynik"], "skutek" in wpis), ("ok", False))
         self.assertEqual(self.wpisy_weryfikacji(), [])
+
+    def test_zadanie_wykonywane_dla_pozycji_kolejki_nie_dostaje_osobnego_watku_weryfikacji(self) -> None:
+        # Wynik końcowy takiego zadania ocenia weryfikacja pozycji kolejki; osobny wpis „weryfikacja” bez pola `kolejka` dublowałby ją w historii.
+        znacznik = akcje_modul.KOLEJKA_WYKONANIA.set("rep-20260921141320-deadbeef")
+        try:
+            self.trwajace_zadanie()
+        finally:
+            akcje_modul.KOLEJKA_WYKONANIA.reset(znacznik)
+        self.assertEqual(self.w_tle, [])
 
     def test_koniec_dlugiego_zadania_bez_bledu_zapisuje_weryfikacje_ok(self) -> None:
         self.trwajace_zadanie()

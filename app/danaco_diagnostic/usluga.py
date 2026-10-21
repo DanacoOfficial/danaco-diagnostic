@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import danaco_official_access_file, dyski_szczegoly, repair_queue, orders, orders_supervision, pamiec_procesu, punkty_kopii
+from . import danaco_official_access_file, dyski_szczegoly, orders, orders_supervision, pamiec_procesu, punkty_kopii, repair_queue, repair_verification
 from . import stan as modul_stanu
 from .akcje import Akcje
 from .aplikacja import Aplikacja
@@ -108,6 +108,7 @@ class Usluga:
         self.dodawanie = DodawanieSerwerow(lambda: self.ustawienia, self.zmien_ustawienia, plik_ustawien,
                                            ustawienia.katalog_aplikacji / "danaco-diagnostic-zainstaluj", konto_ssh=lambda: self.ustawienia.konto_dodawania_serwerow)
         self._zatrzymaj = threading.Event()
+        self.weryfikacja_napraw = repair_verification.WatekWeryfikacji(lambda: self.ustawienia, self.akcje._kontekst, self._zatrzymaj)
         self.monitor_stron = MonitorStron(lambda: self.ustawienia, self._sekcje_stron_sasiadow, self._zatrzymaj)
         self.printer = PrinterMonitor(lambda: self.ustawienia.printer, self._zatrzymaj)
         self._blokada = threading.Lock()
@@ -387,6 +388,7 @@ class Usluga:
         self._uruchom_watek(self._petla_sasiadow, "sasiedzi")
         self._uruchom_watek(self._petla_punktow_kopii, "punkty-kopii")
         self._uruchom_watek(self._petla_nadzoru_zlecen, "zlecenia-nadzor")
+        self._uruchom_watek(self.weryfikacja_napraw.petla, "weryfikacja-napraw")
         self._uruchom_watek(self.monitor_stron.petla, "strony-sprawdzanie")
         if self.printer.enabled():
             self._uruchom_watek(self.printer.loop, "printer-status")

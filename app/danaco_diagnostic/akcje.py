@@ -42,6 +42,8 @@ AKCJE_ODCZYTU = ("sprawdz-dostep", "porzadek-procesow", "odswiez-stan-kosza", po
 AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel", "zakoncz-pozostalosci", "przeladuj-caddy", polaczenia.AKCJA_NAPRAWY)
 ZRODLO_ZADANIA: ContextVar[str | None] = ContextVar("zrodlo_zadania", default=None)
 SEKRET_ZADANIA: ContextVar[str | None] = ContextVar("sekret_zadania", default=None)
+# Pozycja kolejki napraw, której akcja jest teraz wykonywana: koniec długiego zadania ocenia wtedy weryfikacja pozycji, a nie osobny wpis „weryfikacja” zadania.
+KOLEJKA_WYKONANIA: ContextVar[str | None] = ContextVar("kolejka_wykonania", default=None)
 JEDNOSTKA_RESTARTU = "danaco-diagnostic-restart"
 OPOZNIENIE_RESTARTU_S = 15
 CZAS_PROSBY_O_KONIEC_S = 10.0
@@ -415,6 +417,7 @@ class Akcje:
         if akcja not in repair_verification.REJESTR_WERYFIKATOROW:
             raise BladAkcji("cel-niedozwolony", "Ta akcja nie ma weryfikatora skutku, więc nie można jej zatwierdzić z kolejki napraw.")
         repair_queue.zatwierdz(self.ustawienia, kolejka_id, self.ustawienia.serwer, akcja, cel, zatwierdzil, tryb, self.zegar_unix(), ZRODLO_ZADANIA.get() or "kolejka")
+        znacznik = KOLEJKA_WYKONANIA.set(kolejka_id)
         try:
             return self.wykonaj_lokalnie(akcja, cel)
         except BladAkcji as blad:
@@ -426,6 +429,8 @@ class Akcje:
         except Exception as blad:
             repair_queue.niepowodzenie(self.ustawienia, kolejka_id, "wyjatek", f"Nieoczekiwany błąd wykonania: {type(blad).__name__}", self.zegar_unix())
             raise
+        finally:
+            KOLEJKA_WYKONANIA.reset(znacznik)
 
     def _po_wykonaniu_zatwierdzonej(self, kolejka_id: str, wynik: dict[str, Any]) -> None:
         """Po zapisaniu `wykonanie`: pozycja przechodzi w `running` z odczytami bazowymi i dostaje pierwszą ocenę skutku. Akcja, która sama zgłosiła brak skutku,
@@ -1070,7 +1075,7 @@ class Akcje:
 
     def _wykonaj_zadanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         wynik = akcje_zadan.wykonaj(self._kontekst(), akcja, cel)
-        if wynik.get("weryfikacja") == "odroczona":
+        if wynik.get("weryfikacja") == "odroczona" and KOLEJKA_WYKONANIA.get() is None:
             self.uruchom_w_tle(partial(self._zapisz_koniec_zadania, akcja, cel, ZRODLO_ZADANIA.get()), "weryfikacja-zadania")
         return wynik
 
