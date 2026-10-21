@@ -1,6 +1,5 @@
 """Trasy API wyników maszyn: przygotowanie archiwum (sesja, dziennik akcji) i jednorazowe pobranie pliku."""
 
-import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -8,6 +7,7 @@ from unittest import mock
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 from danaco_diagnostic.wyniki_maszyn import Wynik
 
+from .podstawa import czekaj_az
 from .test_serwer import PodstawaSerwera
 
 
@@ -69,9 +69,7 @@ class TestWynikowMaszynWApi(PodstawaSerwera):
         self.assertEqual(naglowki["content-disposition"], 'attachment; filename="linux-gniazdo-2-wyniki.tar.gz"')
         self.assertEqual(naglowki["x-content-type-options"], "nosniff")
         # Usługa kasuje plik po wysłaniu ostatniego bajtu, więc klient może odczytać odpowiedź chwilę wcześniej.
-        koniec = time.monotonic() + 5
-        while plik.exists() and time.monotonic() < koniec:
-            time.sleep(0.01)
+        czekaj_az(lambda: not plik.exists(), krok_s=0.01)
         self.assertFalse(plik.exists())
         self.usluga.wyniki_maszyn.odbierz.assert_called_once_with("tok", "127.0.0.1")
 

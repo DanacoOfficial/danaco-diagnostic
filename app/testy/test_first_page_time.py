@@ -14,7 +14,7 @@ from unittest import mock
 from danaco_diagnostic import skladanie_interfejsu, strona
 from danaco_diagnostic.usluga import Usluga
 
-from .podstawa import ustawienia_probne
+from .podstawa import LIMIT_AWARYJNY_S, ustawienia_probne
 from .test_usluga import PodstawaUslugi, wolny_port
 
 KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
@@ -33,6 +33,9 @@ def wyczysc_pamiec_skladania() -> None:
 
 
 class TestZimnegoSkladaniaStrony(unittest.TestCase):
+    # Kontraktem testów jest czas ścienny, więc `testy.rownolegle` uruchamia klasę po części równoległej, kolejno.
+    SEKWENCYJNA = True
+
     def setUp(self) -> None:
         wyczysc_pamiec_skladania()
 
@@ -81,6 +84,8 @@ class TestZimnegoSkladaniaStrony(unittest.TestCase):
 
 
 class TestPierwszejStronyUslugi(PodstawaUslugi):
+    SEKWENCYJNA = True  # patrz TestZimnegoSkladaniaStrony
+
     def test_rownolegle_zadania_strony_generuja_ja_raz(self) -> None:
         usluga = self.nowa("rownolegle", wolny_port())
         usluga._lokalny = {"serwer": "danaco-nexus"}
@@ -103,7 +108,7 @@ class TestPierwszejStronyUslugi(PodstawaUslugi):
             for watek in watki:
                 watek.start()
             for watek in watki:
-                watek.join(15)
+                watek.join(LIMIT_AWARYJNY_S)
         self.assertEqual(len(wywolania), 1)
         self.assertEqual(wyniki, [b"<!doctype html><p>strona</p>"] * 8)
 

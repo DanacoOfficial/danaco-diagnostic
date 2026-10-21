@@ -17,6 +17,7 @@ from danaco_diagnostic.printer_ews import PrinterAuthError, PrinterUnavailable
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .mock_printer import printer_settings_for
+from .podstawa import LIMIT_AWARYJNY_S, czekaj_az
 from .test_printer_routes import PodstawaTrasDrukarki
 
 
@@ -117,7 +118,7 @@ class TestAkcji(PodstawaDrukarki):
 
         def kopia(actor: str) -> dict[str, Any]:
             self.assertEqual(actor, "danaco-official@10.77.0.2")
-            start.wait(5)
+            start.wait(LIMIT_AWARYJNY_S)
             return {"id": "20261021-060000"}
 
         with mock.patch.object(printer_backup, "create_backup", kopia):
@@ -128,16 +129,10 @@ class TestAkcji(PodstawaDrukarki):
                 printer_actions.przygotuj(Kontekst(), Ustawienia(), printer_actions.BACKUP_RESTORE, {"id": "20261021-060000"})
             self.assertEqual(zajete.exception.kod, "cel-niedozwolony")
             start.set()
-            for _ in range(500):
-                if printer_tasks.get(self.settings, zadanie["id"])["state"] != "running":
-                    break
-                threading.Event().wait(0.01)
+            czekaj_az(lambda: printer_tasks.get(self.settings, zadanie["id"])["state"] != "running", krok_s=0.01)
         stan = printer_tasks.get(self.settings, zadanie["id"])
         self.assertEqual((stan["state"], stan["result"]), ("succeeded", {"id": "20261021-060000"}))
-        for _ in range(500):
-            if any("zdarzenie=zadanie-w-tle" in t for _, t in self.wpisy):
-                break
-            threading.Event().wait(0.01)
+        czekaj_az(lambda: any("zdarzenie=zadanie-w-tle" in t for _, t in self.wpisy), krok_s=0.01)
         self.assertTrue(any(f"akcja={printer_actions.BACKUP_CREATE}" in t and "wynik=ok" in t for _, t in self.wpisy))
         zapisane = json.loads(printer_settings.printer_data_path(self.settings, printer_tasks.TASKS_FILE).read_text(encoding="utf-8"))
         self.assertEqual(zapisane["tasks"][0]["state"], "succeeded")

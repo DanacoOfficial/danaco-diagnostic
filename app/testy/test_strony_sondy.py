@@ -18,7 +18,7 @@ from danaco_diagnostic.strony_cele import Cel
 from danaco_diagnostic.strony_sondy import Wynik
 from danaco_diagnostic.ustawienia import Strony
 
-from .podstawa import PrzypadekZKatalogiem
+from .podstawa import LIMIT_AWARYJNY_S, PrzypadekZKatalogiem
 
 HOST = "strona.test"
 
@@ -58,6 +58,10 @@ class PrzypadekZSerwerami(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
         self.ust = Strony(wlaczone=True, limit_czasu_s=2.0, odstep_poczty_s=0.0)
+        # Gniazdo „milczące” trzyma połączenie bez odpowiedzi do końca testu (a nie przez stałe 1,5 s), więc opóźnienia planisty
+        # przy obciążonym serwerze nie dają odpowiedzi ani zerwania połączenia przed limitem czasu sondy.
+        self.cisza = threading.Event()
+        self.addCleanup(self.cisza.set)
 
     def kontekst_serwera(self, nazwa: str, dni: float) -> tuple[ssl.SSLContext, bytes]:
         pem, klucz = certyfikat(nazwa, dni)
@@ -194,7 +198,7 @@ class TestStronyHttps(PrzypadekZSerwerami):
             wolne.bind(("127.0.0.1", 0))
             port_zamkniety = wolne.getsockname()[1]
         self.assertEqual(strony_sondy.sprawdz(self.cel(port_zamkniety), FalszywyResolwer(), self.ust, "x.test").blad, "odmowa")
-        port_milczacy = self.nasluch(lambda p: threading.Event().wait(1.5))
+        port_milczacy = self.nasluch(lambda p: self.cisza.wait(LIMIT_AWARYJNY_S))
         ust = Strony(wlaczone=True, limit_czasu_s=0.3)
         self.assertEqual(strony_sondy.sprawdz(self.cel(port_milczacy), FalszywyResolwer(), ust, "x.test").blad, "limit-czasu")
         self.assertEqual(strony_sondy.sprawdz(self.cel(1), FalszywyResolwer([]), self.ust, "x.test").blad, "dns-brak")
@@ -329,7 +333,7 @@ class TestPoczty(PrzypadekZSerwerami):
             wolne.bind(("127.0.0.1", 0))
             zamkniety = wolne.getsockname()[1]
         self.assertEqual(strony_sondy.sprawdz(self.cel(zamkniety, "imaps"), FalszywyResolwer(), self.ust, "x.test").blad, "odmowa")
-        milczacy = self.nasluch(lambda p: threading.Event().wait(1.5))
+        milczacy = self.nasluch(lambda p: self.cisza.wait(LIMIT_AWARYJNY_S))
         ust = Strony(wlaczone=True, limit_czasu_s=0.3, odstep_poczty_s=0.0)
         self.assertEqual(strony_sondy.sprawdz(self.cel(milczacy, "smtp"), FalszywyResolwer(), ust, "x.test").blad, "limit-czasu")
 

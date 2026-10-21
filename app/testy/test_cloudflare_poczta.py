@@ -7,6 +7,8 @@ from typing import Any
 from danaco_diagnostic.cloudflare_poczta import CloudflarePoczta
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
+from .podstawa import LIMIT_AWARYJNY_S
+
 STREFA = "a" * 32
 KONTO = "b" * 32
 REGULA = "c" * 32
@@ -135,6 +137,7 @@ class TestCloudflarePoczta(unittest.TestCase):
         stref = [{"id": f"{i:032x}", "name": f"d{i}.pl", "account": {"id": KONTO}} for i in range(12)]
         wspolbieznie = {"teraz": 0, "max": 0}
         blokada = threading.Lock()
+        dwa_naraz = threading.Event()
 
         def transport(metoda: str, sciezka: str, tresc: bytes | None, token: str) -> tuple[int, Any]:
             if sciezka.startswith("/zones?"):
@@ -143,7 +146,10 @@ class TestCloudflarePoczta(unittest.TestCase):
                 with blokada:
                     wspolbieznie["teraz"] += 1
                     wspolbieznie["max"] = max(wspolbieznie["max"], wspolbieznie["teraz"])
-                threading.Event().wait(0.02)
+                    if wspolbieznie["max"] > 1:
+                        dwa_naraz.set()
+                # Wywołanie czeka na drugie równoległe (a nie stałe 0,02 s, w którym opóźniony wątek mógłby się nie nałożyć); wywołania szeregowe nie doczekają się go.
+                dwa_naraz.wait(2.0)
                 with blokada:
                     wspolbieznie["teraz"] -= 1
             if sciezka.startswith("/accounts/"):
@@ -159,11 +165,16 @@ class TestCloudflarePoczta(unittest.TestCase):
         self.assertEqual(len(wynik["strefy"]), 12)
         self.assertGreater(wspolbieznie["max"], 1)
         self.assertLessEqual(wspolbieznie["max"], 6)
+        # Wolna strefa nie odpowiada do końca testu (a nie przez stałe 0,4 s), więc opóźnienia planisty nie dają odpowiedzi przed limitem przeglądu.
+        zwolnij = threading.Event()
+        self.addCleanup(zwolnij.set)
         with mock.patch("danaco_diagnostic.cloudflare_poczta.LIMIT_PRZEGLADU_S", 0.05):
             def wolny(metoda: str, sciezka: str, tresc: bytes | None, token: str) -> tuple[int, Any]:
                 if sciezka.startswith("/zones?"):
                     return 200, {"success": True, "result": stref[:2], "result_info": {"total_pages": 1}}
-                threading.Event().wait(0.4)
+                if sciezka.startswith("/accounts/"):
+                    return 200, {"success": True, "result": [], "result_info": {"total_pages": 1}}
+                zwolnij.wait(LIMIT_AWARYJNY_S)
                 return 200, {"success": True, "result": {}, "result_info": {"total_pages": 1}}
             wynik = CloudflarePoczta(self.plik, wolny).przeglad()
         self.assertTrue(all("na czas" in s["blad"] for s in wynik["strefy"]))

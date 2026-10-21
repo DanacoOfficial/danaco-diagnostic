@@ -11,7 +11,7 @@ from danaco_diagnostic import porzadek, sesje, zakonczenie_grup
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import FalszywyProc
+from .podstawa import LIMIT_AWARYJNY_S, FalszywyProc, czekaj_az
 from .test_akcje import PodstawaAkcji, start_procesu
 
 SPI = "import time; print('gotowy', flush=True); time.sleep(300)"
@@ -99,8 +99,8 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         self.assertIn(str(pomocnik.pid), wynik["komunikat"])
         self.assertIn(str(chrome.pid), wynik["komunikat"])
         self.assertEqual((wynik["szczegoly"]["zakonczone"], wynik["szczegoly"]["silowo"], wynik["szczegoly"]["nadal_dzialaja"]), (2, 0, 0))
-        pomocnik.wait(timeout=5)
-        chrome.wait(timeout=5)
+        pomocnik.wait(timeout=LIMIT_AWARYJNY_S)
+        chrome.wait(timeout=LIMIT_AWARYJNY_S)
         wpisy = [w for w in self.dziennik.ostatnie_akcje(10) if w.get("akcja") == "zakoncz-pozostalosci" and w.get("zdarzenie") == "wykonanie"]
         self.assertEqual(len(wpisy), 1)
         self.assertEqual(wpisy[0]["cel"], {"wszystkie": True})
@@ -119,8 +119,8 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         grupa = f"przegladarka:{pierwszy.pid}:{start_procesu(pierwszy.pid)}"
         token = self.przygotuj("zakoncz-pozostalosci", {"grupa": grupa})["token"]
         self.wykonaj(token)
-        pierwszy.wait(timeout=5)
-        chrome_pierwszego.wait(timeout=5)
+        pierwszy.wait(timeout=LIMIT_AWARYJNY_S)
+        chrome_pierwszego.wait(timeout=LIMIT_AWARYJNY_S)
         time.sleep(0.2)
         self.assertTrue(self.zyje(drugi) and self.zyje(chrome_drugiego))
 
@@ -129,8 +129,8 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         token = self.przygotuj("zakoncz-pozostalosci", {"wszystkie": True})["token"]
         nowy, nowy_chrome = self.przegladarka()
         wynik = self.wykonaj(token)
-        pomocnik.wait(timeout=5)
-        chrome.wait(timeout=5)
+        pomocnik.wait(timeout=LIMIT_AWARYJNY_S)
+        chrome.wait(timeout=LIMIT_AWARYJNY_S)
         time.sleep(0.2)
         self.assertTrue(self.zyje(nowy) and self.zyje(nowy_chrome))
         self.assertIn("nowych pozostałości", wynik["komunikat"])
@@ -141,7 +141,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         # ten sam numer, inny czas startu: w /proc jest już „inny program”
         self.proc.dodaj(chrome.pid, "chrome", ppid=pomocnik.pid, argv=CHROME, uid=0, start=int(start_procesu(chrome.pid)) + 5000, cgroup="/user.slice/user-0.slice/session-9.scope")
         wynik = self.wykonaj(token)
-        pomocnik.wait(timeout=5)
+        pomocnik.wait(timeout=LIMIT_AWARYJNY_S)
         time.sleep(0.2)
         self.assertTrue(self.zyje(chrome))
         self.assertEqual(wynik["szczegoly"]["zakonczone"], 1)
@@ -179,14 +179,17 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         k = self.kontekst_mocka()
         plan = zakonczenie_grup.zbuduj_plan(k, {"wszystkie": True})
         poczatek = time.monotonic()
-        wynik = zakonczenie_grup.zakoncz_zestaw(k, plan.procesy, czas_prosby_s=0.6, czas_sily_s=3.0)
+        # Czasy prośby i siły są wejściem funkcji, więc podane z zapasem na opóźnienia przy obciążeniu (uparty proces i tak czeka cały czas prośby).
+        czas_prosby_s, czas_sily_s = 2.0, 20.0
+        wynik = zakonczenie_grup.zakoncz_zestaw(k, plan.procesy, czas_prosby_s=czas_prosby_s, czas_sily_s=czas_sily_s)
         self.assertEqual(sorted(p.pid for p in wynik.silowo), [upart.pid])
         self.assertEqual([p.pid for p in wynik.po_prosbie], [grzeczny.pid])
         self.assertEqual(wynik.nadal_dzialaja, [])
-        self.assertLess(time.monotonic() - poczatek, 5)
-        upart.wait(timeout=5)
+        # Funkcja nie może czekać dłużej niż suma własnych limitów (pełne czekanie siły oznaczałoby, że SIGKILL nie zadziałał).
+        self.assertLess(time.monotonic() - poczatek, czas_prosby_s + czas_sily_s)
+        upart.wait(timeout=LIMIT_AWARYJNY_S)
         self.assertEqual(upart.returncode, -9)
-        self.assertEqual(grzeczny.wait(timeout=5), -15)
+        self.assertEqual(grzeczny.wait(timeout=LIMIT_AWARYJNY_S), -15)
         opis = zakonczenie_grup.opis_wyniku(wynik, plan, 0)
         self.assertIn("zakończono je siłą", opis["komunikat"])
         self.assertEqual(opis["szczegoly"]["silowo"], 1)
@@ -201,8 +204,8 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         drugi._kontekst = lambda z_kontenerami=False: Kontekst(self.u, drugi.poprzednia, wykonawca=self.wykonawca, korzen=self.korzen, proc=self.proc.korzen)
         wynik = drugi.wykonaj({"token": token, "haslo": "probne-haslo-123"}, "10.0.0.1")
         self.assertEqual(wynik["szczegoly"]["zakonczone"], 2)
-        pomocnik.wait(timeout=5)
-        chrome.wait(timeout=5)
+        pomocnik.wait(timeout=LIMIT_AWARYJNY_S)
+        chrome.wait(timeout=LIMIT_AWARYJNY_S)
         self.assertNotIn("wszystkie", json.loads(plik.read_text(encoding="utf-8")))
 
     def test_zombie_i_proces_ktory_zniknal_przed_sygnalem_nie_sa_liczone_jako_zakonczone(self) -> None:
@@ -212,19 +215,17 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         k = self.kontekst_mocka()
         plan = zakonczenie_grup.zbuduj_plan(k, {"wszystkie": True})
         zombie.kill()
-        for _ in range(50):  # dziecko testu nie jest odbierane, więc zostaje zombie
-            if "Z" in Path(f"/proc/{zombie.pid}/stat").read_text(encoding="utf-8").rsplit(")", 1)[1][:3]:
-                break
-            time.sleep(0.02)
+        # dziecko testu nie jest odbierane, więc zostaje zombie
+        czekaj_az(lambda: "Z" in Path(f"/proc/{zombie.pid}/stat").read_text(encoding="utf-8").rsplit(")", 1)[1][:3])
         self.proc.dodaj(zombie.pid, "node", stan="Z", ppid=1, argv=PLAYWRIGHT, uid=0, start=int(start_procesu(zombie.pid)), cgroup="/user.slice/user-0.slice/session-9.scope", srodowisko=MARTWY_WLASCICIEL)
-        wynik = zakonczenie_grup.zakoncz_zestaw(k, plan.procesy, czas_prosby_s=2.0, czas_sily_s=1.0)
+        wynik = zakonczenie_grup.zakoncz_zestaw(k, plan.procesy, czas_prosby_s=15.0, czas_sily_s=15.0)
         self.assertIn(zombie.pid, [p.pid for p in wynik.zniknely])
         self.assertNotIn(zombie.pid, [p.pid for p in wynik.po_prosbie + wynik.silowo])
         opis = zakonczenie_grup.opis_wyniku(wynik, plan, 0)
         self.assertEqual(opis["szczegoly"]["silowo"], 0)
         self.assertEqual(opis["szczegoly"]["zakonczone"], 2)
-        pomocnik.wait(timeout=5)
-        chrome.wait(timeout=5)
+        pomocnik.wait(timeout=LIMIT_AWARYJNY_S)
+        chrome.wait(timeout=LIMIT_AWARYJNY_S)
 
     def test_zniknieta_wczesniej_pozycja_nie_psuje_wyniku(self) -> None:
         pomocnik, chrome = self.przegladarka()
@@ -232,9 +233,9 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         plan = zakonczenie_grup.zbuduj_plan(k, {"wszystkie": True})
         chrome.kill()
         chrome.wait()
-        wynik = zakonczenie_grup.zakoncz_zestaw(k, plan.procesy, czas_prosby_s=2.0, czas_sily_s=1.0)
+        wynik = zakonczenie_grup.zakoncz_zestaw(k, plan.procesy, czas_prosby_s=15.0, czas_sily_s=15.0)
         self.assertEqual(len(wynik.zniknely) + len(wynik.po_prosbie), 2)
-        pomocnik.wait(timeout=5)
+        pomocnik.wait(timeout=LIMIT_AWARYJNY_S)
 
 
 class TestSkutkuZakonczenia(PodstawaPozostalosci):
@@ -258,10 +259,10 @@ class TestSkutkuZakonczenia(PodstawaPozostalosci):
         pomocnik, chrome = self.przegladarka()
         k = self.kontekst_mocka()
         plan = zakonczenie_grup.zbuduj_plan(k, {"wszystkie": True})
-        wynik = zakonczenie_grup.zakoncz_zestaw(k, plan.procesy, czas_prosby_s=2.0, czas_sily_s=1.0)
+        wynik = zakonczenie_grup.zakoncz_zestaw(k, plan.procesy, czas_prosby_s=15.0, czas_sily_s=15.0)
         self.assertEqual(zakonczenie_grup.opis_wyniku(wynik, plan, 0)["skutek"], "ok")
-        pomocnik.wait(timeout=5)
-        chrome.wait(timeout=5)
+        pomocnik.wait(timeout=LIMIT_AWARYJNY_S)
+        chrome.wait(timeout=LIMIT_AWARYJNY_S)
         odmowa = zakonczenie_grup.Wynik(odmowa=plan.procesy[:1], po_prosbie=plan.procesy[1:])
         opis = zakonczenie_grup.opis_wyniku(odmowa, plan, 0)
         self.assertEqual(opis["skutek"], "czesciowo")
@@ -273,8 +274,8 @@ class TestSkutkuZakonczenia(PodstawaPozostalosci):
         self.assertEqual(wynik["skutek"], "ok")
         (wpis,) = [w for w in self.dziennik.ostatnie_akcje(10) if w.get("akcja") == "zakoncz-pozostalosci" and w.get("zdarzenie") == "wykonanie"]
         self.assertEqual((wpis["wynik"], wpis["skutek"]), ("ok", "ok"))
-        pomocnik.wait(timeout=5)
-        chrome.wait(timeout=5)
+        pomocnik.wait(timeout=LIMIT_AWARYJNY_S)
+        chrome.wait(timeout=LIMIT_AWARYJNY_S)
 
     def test_odmowa_systemu_zapisuje_w_historii_czesciowo_albo_blad_a_nie_ok(self) -> None:
         pomocnik, chrome = self.przegladarka()

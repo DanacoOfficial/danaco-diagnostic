@@ -8,7 +8,7 @@ from unittest import mock
 from danaco_diagnostic import asystent, maszyny
 from danaco_diagnostic.akcje import AKCJE
 
-from .podstawa import ustawienia_probne
+from .podstawa import LIMIT_AWARYJNY_S, ustawienia_probne
 from .test_akcje import PodstawaAkcji
 
 SESJA_CUDZA = {"konto": "admin", "zadanie": "admin-cli", "rola": "admin", "tryb": "praca", "gniazdo": 1, "gotowa": True, "trwa_s": 600, "bezczynna_s": 120, "operacji_w_toku": 0}
@@ -31,7 +31,7 @@ class PodstawaMaszyn(PodstawaAkcji):
         self.blad_startu: Exception | None = None
 
         def uruchom(k: Any, strefa: str) -> dict[str, Any]:
-            self.blokada_startu.wait(5)
+            self.blokada_startu.wait(LIMIT_AWARYJNY_S)
             if self.blad_startu is not None:
                 raise self.blad_startu
             self.uruchomienia.append(strefa)
@@ -45,7 +45,7 @@ class PodstawaMaszyn(PodstawaAkcji):
     def poczekaj_na_start(self, strefa: str = "linux") -> None:
         watek = self.akcje.starty_maszyn._watki.get(strefa)
         if watek is not None:
-            watek.join(5)
+            watek.join(LIMIT_AWARYJNY_S)
 
     def wpisy_akcji(self, akcja: str) -> list[dict[str, Any]]:
         return [w for w in self.dziennik.ostatnie_akcje(50) if w.get("akcja") == akcja]

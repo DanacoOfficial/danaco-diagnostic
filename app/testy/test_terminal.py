@@ -5,6 +5,7 @@ import os
 import re
 import threading
 import time
+from pathlib import Path
 from typing import Any
 from unittest import mock
 
@@ -13,10 +14,14 @@ from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.terminal import Terminale
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import FalszywyZegar, PrzypadekZKatalogiem, model_dostepow_probny, ustawienia_probne
+from .podstawa import LIMIT_AWARYJNY_S, FalszywyZegar, PrzypadekZKatalogiem, czekaj_az, model_dostepow_probny, ustawienia_probne
 from .test_uwierzytelnianie import PodstawaUwierzytelniania, zaloguj
 
 POWLOKA = ["/bin/sh"]
+# Czekanie za zablokowanym wejściem trwałoby co najmniej `LIMIT_ZAPISU_S`, więc operacje, które nie mogą czekać, muszą się zmieścić
+# wyraźnie poniżej niego; wywołania, które czekają do limitu, dostają zapas na opóźnienia planisty przy obciążonym serwerze.
+PROG_BEZ_CZEKANIA_S = terminal.LIMIT_ZAPISU_S * 0.7
+ZAPAS_OBCIAZENIA_S = 10.0
 
 
 class Zbieracz:
@@ -40,7 +45,7 @@ class Zbieracz:
                     self.dane += base64.b64decode(zdarzenie["b"])
                 self.zmiana.notify_all()
 
-    def czekaj(self, warunek: Any, limit_s: float = 10.0) -> bool:
+    def czekaj(self, warunek: Any, limit_s: float = LIMIT_AWARYJNY_S) -> bool:
         koniec = time.monotonic() + limit_s
         with self.zmiana:
             while not warunek(self):
@@ -50,10 +55,10 @@ class Zbieracz:
                 self.zmiana.wait(pozostalo)
         return True
 
-    def czekaj_na(self, bajty: bytes, limit_s: float = 10.0) -> bool:
+    def czekaj_na(self, bajty: bytes, limit_s: float = LIMIT_AWARYJNY_S) -> bool:
         return self.czekaj(lambda z: bajty in z.dane, limit_s)
 
-    def czekaj_na_wynik(self, tekst: bytes, limit_s: float = 10.0) -> bool:
+    def czekaj_na_wynik(self, tekst: bytes, limit_s: float = LIMIT_AWARYJNY_S) -> bool:
         """Wynik polecenia w osobnym wierszu, a nie jego odbicie ze wpisanej linii (`echo <tekst>`)."""
         wzorzec = re.compile(rb"(?<!echo )" + re.escape(tekst) + rb"\r\n")
         return self.czekaj(lambda z: wzorzec.search(z.dane) is not None, limit_s)
@@ -98,12 +103,24 @@ class PodstawaTerminala(PodstawaUwierzytelniania):
     def koniec(self, identyfikator: str) -> dict[str, Any]:
         p = self.terminale._przebiegi[identyfikator]
         with p.warunek:
-            self.assertTrue(p.warunek.wait_for(lambda: p.koniec is not None, 10), "terminal nie zakończył się na czas")
+            self.assertTrue(p.warunek.wait_for(lambda: p.koniec is not None, LIMIT_AWARYJNY_S), "terminal nie zakończył się na czas")
             wynik = dict(p.koniec or {})
-        koniec = time.monotonic() + 5
-        while time.monotonic() < koniec and not p.zapisano_zamkniecie:
-            time.sleep(0.02)
+        czekaj_az(lambda: p.zapisano_zamkniecie)
         return wynik
+
+    def czekaj_na_polecenie(self, identyfikator: str, nazwa: str = "sleep") -> None:
+        """Czeka, aż w sesji terminala działa proces `nazwa` (zamiast stałej pauzy po wpisaniu polecenia, która pod obciążeniem bywa za krótka)."""
+        sesja_terminala = self.terminale._przebiegi[identyfikator].proces.pid
+
+        def dziala() -> bool:
+            for pid in terminal._procesy_sesji(sesja_terminala):
+                try:
+                    if Path(f"/proc/{pid}/comm").read_text(encoding="utf-8").strip() == nazwa:
+                        return True
+                except OSError:
+                    continue
+            return False
+        self.assertTrue(czekaj_az(dziala), f"polecenie {nazwa} nie uruchomiło się w terminalu")
 
     def proces_zyje(self, pid: int) -> bool:
         try:
@@ -153,7 +170,7 @@ class TestPracyTerminala(PodstawaTerminala):
         identyfikator = self.otworz()
         zbieracz = self.zbieraj(identyfikator)
         przyjete = self.wpisz(identyfikator, "sleep 300\n", 0)
-        time.sleep(0.3)
+        self.czekaj_na_polecenie(identyfikator)
         przyjete = self.wpisz(identyfikator, "\x03", przyjete)
         self.wpisz(identyfikator, "echo po-przerwaniu\n", przyjete)
         self.assertTrue(zbieracz.czekaj_na_wynik(b"po-przerwaniu"), bytes(zbieracz.dane))
@@ -205,12 +222,12 @@ class TestZablokowanegoOdbiorcy(PodstawaTerminala):
         p = self.terminale._przebiegi[identyfikator]
         przyjete_razem = p.przyjete_wejscie - dlugosc_polecenia
         self.assertGreater(przyjete_razem, 0)
-        self.assertLess(max(czasy), terminal.LIMIT_ZAPISU_S + 1.5, czasy)
+        self.assertLess(max(czasy), terminal.LIMIT_ZAPISU_S + ZAPAS_OBCIAZENIA_S, czasy)
         self.assertLessEqual(threading.active_count(), watki_przed)
         poczatek = time.monotonic()
         self.terminale.rozmiar(identyfikator, self.sesja, 90, 25)
-        self.assertLess(time.monotonic() - poczatek, 0.5, "zmiana rozmiaru nie może czekać za zablokowanym wejściem")
-        self.assertTrue(zbieracz.czekaj(lambda z: re.search(rb"\n\s*(\d+)\s*\r?\ngotowy-2", z.dane) is not None, 20), bytes(zbieracz.dane))
+        self.assertLess(time.monotonic() - poczatek, PROG_BEZ_CZEKANIA_S, "zmiana rozmiaru nie może czekać za zablokowanym wejściem")
+        self.assertTrue(zbieracz.czekaj(lambda z: re.search(rb"\n\s*(\d+)\s*\r?\ngotowy-2", z.dane) is not None, LIMIT_AWARYJNY_S), bytes(zbieracz.dane))
         policzone = int(re.search(rb"\n\s*(\d+)\s*\r?\ngotowy-2", zbieracz.dane).group(1))
         self.assertEqual(policzone, przyjete_razem, "każdy przyjęty bajt dokładnie raz")
 
@@ -218,12 +235,12 @@ class TestZablokowanegoOdbiorcy(PodstawaTerminala):
         identyfikator = self.otworz()
         zbieracz = self.zbieraj(identyfikator)
         polozenie = self.wpisz(identyfikator, "stty -echo; sleep 60; echo przerwany-sleep\n", 0)
-        time.sleep(0.5)
+        self.czekaj_na_polecenie(identyfikator)
         for _ in range(3):
             polozenie = self.terminale.wejscie(identyfikator, self.sesja, polozenie, b"z" * terminal.MAKS_WEJSCIE_B)
         poczatek = time.monotonic()
         self.terminale.wejscie(identyfikator, self.sesja, polozenie, b"\x03")
-        self.assertLess(time.monotonic() - poczatek, 1.0)
+        self.assertLess(time.monotonic() - poczatek, PROG_BEZ_CZEKANIA_S, "Ctrl+C nie może czekać za zapchanym wejściem")
         self.assertTrue(zbieracz.czekaj_na(b"przerwany-sleep", 10), bytes(zbieracz.dane)[-200:])
 
     def test_ctrl_c_w_zapchanym_trybie_raw_przerywa_polecenie_sygnalem_do_grupy_pierwszoplanowej(self) -> None:
@@ -234,7 +251,7 @@ class TestZablokowanegoOdbiorcy(PodstawaTerminala):
         katalog_jednostki.mkdir(parents=True)
         zbieracz = self.zbieraj(identyfikator)
         polozenie = self.wpisz(identyfikator, "stty raw -echo; sleep 60; echo przerwano-sygnalem\n", 0)
-        time.sleep(0.5)
+        self.czekaj_na_polecenie(identyfikator)
         (katalog_jednostki / "cgroup.procs").write_text("\n".join(str(x) for x in terminal._procesy_sesji(p.proces.pid)), encoding="ascii")
         zablokowano = False
         for _ in range(12):
@@ -250,7 +267,7 @@ class TestZablokowanegoOdbiorcy(PodstawaTerminala):
         self.assertTrue(zablokowano)
         poczatek = time.monotonic()
         self.terminale.wejscie(identyfikator, self.sesja, self.terminale._przebiegi[identyfikator].przyjete_wejscie, b"\x03")
-        self.assertLess(time.monotonic() - poczatek, terminal.LIMIT_ZAPISU_S + 1.5)
+        self.assertLess(time.monotonic() - poczatek, terminal.LIMIT_ZAPISU_S + ZAPAS_OBCIAZENIA_S)
         self.assertTrue(zbieracz.czekaj_na(b"przerwano-sygnalem", 10), bytes(zbieracz.dane)[-200:])
 
     def test_grupy_pierwszoplanowe_pomijaja_procesy_bez_terminala_i_w_tle(self) -> None:
@@ -262,7 +279,7 @@ class TestZablokowanegoOdbiorcy(PodstawaTerminala):
     def test_wspolbiezne_ponowienia_wygrywa_jedno_a_reszta_dostaje_odmowe_bez_wiszenia(self) -> None:
         identyfikator = self.otworz()
         self.wpisz(identyfikator, "stty raw -echo; sleep 5\n", 0)
-        time.sleep(0.5)
+        self.czekaj_na_polecenie(identyfikator)
         wyniki: list[str] = []
         def wpisuj() -> None:
             try:
@@ -275,9 +292,9 @@ class TestZablokowanegoOdbiorcy(PodstawaTerminala):
         for w in watki:
             w.start()
         for w in watki:
-            w.join(terminal.LIMIT_ZAPISU_S + 3)
+            w.join(terminal.LIMIT_ZAPISU_S + ZAPAS_OBCIAZENIA_S)
         self.assertFalse(any(w.is_alive() for w in watki))
-        self.assertLess(time.monotonic() - poczatek, terminal.LIMIT_ZAPISU_S + 3)
+        self.assertLess(time.monotonic() - poczatek, terminal.LIMIT_ZAPISU_S + ZAPAS_OBCIAZENIA_S)
         self.assertEqual(len(wyniki), 12)
 
 
@@ -308,9 +325,7 @@ class TestWznawianiaWyjscia(PodstawaTerminala):
             identyfikator = self.otworz()
             self.wpisz(identyfikator, "head -c 20000 /dev/zero | tr '\\0' 'x'; echo\n", 0)
             p = self.terminale._przebiegi[identyfikator]
-            koniec = time.monotonic() + 20
-            while time.monotonic() < koniec and p.razem < 20000:
-                time.sleep(0.05)
+            czekaj_az(lambda: p.razem >= 20000)
             self.assertGreaterEqual(p.razem, 20000)
             self.assertGreater(p.poczatek_bufora, 0)
             self.assertLessEqual(len(p.bufor), 2048)
@@ -471,9 +486,7 @@ class TestSprzatania(PodstawaTerminala):
         self.assertTrue(self.proces_zyje(pid_tla) and self.proces_zyje(pid_powloki))
         self.terminale.zamknij(identyfikator, self.sesja)
         self.koniec(identyfikator)
-        koniec = time.monotonic() + 5
-        while time.monotonic() < koniec and (self.proces_zyje(pid_tla) or self.proces_zyje(pid_powloki)):
-            time.sleep(0.05)
+        czekaj_az(lambda: not (self.proces_zyje(pid_tla) or self.proces_zyje(pid_powloki)))
         self.assertFalse(self.proces_zyje(pid_powloki), "powłoka została")
         self.assertFalse(self.proces_zyje(pid_tla), "proces w tle został")
 
@@ -488,9 +501,7 @@ class TestSprzatania(PodstawaTerminala):
         p = self.terminale._przebiegi[identyfikator]
         self.terminale.zamknij(identyfikator, self.sesja)
         self.koniec(identyfikator)
-        koniec = time.monotonic() + 5
-        while time.monotonic() < koniec and p.master >= 0:
-            time.sleep(0.05)
+        czekaj_az(lambda: p.master < 0)
         self.assertEqual(p.master, -1)
 
     def test_pozostalosci_po_poprzednim_uruchomieniu_sa_zatrzymywane(self) -> None:

@@ -26,7 +26,7 @@ from danaco_diagnostic.skladanie_interfejsu import zloz_szablon
 from danaco_diagnostic.ustawienia import Sasiad
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import polecenie_miejsca_probne, sesja_cli, ustawienia_probne, wznowienie, zapisz_mock_code_cli
+from .podstawa import LIMIT_AWARYJNY_S, polecenie_miejsca_probne, sesja_cli, ustawienia_probne, wznowienie, zapisz_mock_code_cli
 
 TAJNE_PYTANIE = "pytanie-z-unikalna-trescia-8841"
 TOKEN_PROBNY_1 = "sk-ant-oat01-" + "A" * 70
@@ -72,7 +72,7 @@ class ProcesProbny:
         for linia in self._wiersze:
             yield linia
         if self._blokuj is not None:
-            self._blokuj.wait(5)
+            self._blokuj.wait(LIMIT_AWARYJNY_S)
 
     def poll(self) -> int | None:
         return None if not self.zabity and self._blokuj is not None and not self._blokuj.is_set() else self.returncode
