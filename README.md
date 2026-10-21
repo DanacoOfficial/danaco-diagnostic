@@ -181,7 +181,7 @@ Tabela poniżej to rejestr tras w kolejności menu; litera po „g” to skrót 
 | Pulpit (`g 1`) | Pulpit `#/` (`g p`) |
 | Serwery (`g 2`) | wybór serwera (kafelki). **Sprzęt:** Procesor, Pamięć, Dyski (`g d`), Sieć, Ostatnia godzina · **System:** Usługi (`g u`), Procesy (`g r`), Zadania, Kontenery, Maszyny wirtualne, Automatyzacje, Aktualizacje, Danaco Too · **Łączność:** Połączenia, Tunel SSH, Terminal (`g t`), Przeglądarka `#/przegladarka` (`g v`), Terminale `#/terminale` · **Bezpieczeństwo:** Dostęp, Konta, Zapora, Uwierzytelnienia, Historia logowań — adresy `#/serwer/<serwer>/<obszar>` |
 | Utrzymanie (`g 3`) | Alarmy (`g a`), Naprawy (`g n`; jedna pozycja: Centrum napraw z linkiem do historii — adres `…/naprawy` zostaje), Historia czynności `#/historia-czynnosci` (`g c`), Dzienniki, Kopie zapasowe, Przywracanie `#/przywracanie` |
-| Pliki (`g 4`) | Eksplorator (`g l`), Kosz, Repozytorium plików `#/pliki-wspolne`; edytor `…/edycja/<ścieżka>` otwiera się z Eksploratora |
+| Pliki (`g 4`) | Eksplorator (`g l`), Kosz, Repozytorium plików `#/pliki-wspolne`, Chmura `#/chmura` (OVH, Cloudflare, Hugging Face, magazyny sieciowe); edytor `…/edycja/<ścieżka>` otwiera się z Eksploratora |
 | Witryny (`g 5`) | Strony `#/strony`, Platformy `#/platformy`, Usługi firmy `#/uslugi-firmy`, Witryny Caddy (`…/witryny` wybranego serwera) |
 | Statystyka (`g 6`) | Analityka `#/odwiedziny`, Wizyty, Google, Sprzedaż `#/sprzedaz`, Odwiedziny i sprzedaż `#/analityka` |
 | Biuro (`g 7`) | Poczta `#/poczta` (`g o`), Drukarka `#/drukarka` (`g b`), Skaner `#/skaner` |
@@ -189,7 +189,7 @@ Tabela poniżej to rejestr tras w kolejności menu; litera po „g” to skrót 
 | Konfiguracja (`g 9`) | Danaco Config `#/danaco-config`, Dostępy, Repozytorium konfiguracji (wybranego serwera) |
 | Ustawienia (`g 0`) | Profil (`g f`), Asystent (okno ustawień asystenta), Wydania (`g w`), Dodaj serwer, Pomoc (`g h`) |
 
-Pozostałe strony otwiera paleta `Ctrl+K` albo lista w oknie `?` (z rejestru tras). Strony do zbudowania (nie ma ich jeszcze, więc nie ma pozycji w menu): Chmura (Pliki).
+Pozostałe strony otwiera paleta `Ctrl+K` albo lista w oknie `?` (z rejestru tras). Wszystkie strony z listy A′ są zbudowane (lista stron do zbudowania `PLANNED_PAGES` jest pusta).
 Układ pełnej mapy to `MENU_LAYOUT` w rejestrze (kolumny różnią się najwyżej o 3 pozycje — grupy Serwerów dają kolumny 10 i 13; przeliczono 21.10.2026, po kolejnych stronach przeliczyć).
 
 Parametry widoku po `?` (rozbiór w `parametryAdresu`, budowa w `zParametrami`; nieznane nazwy i niepoprawne wartości są pomijane, a adres z
