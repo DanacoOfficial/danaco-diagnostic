@@ -23,7 +23,15 @@
   .odwiedziny-wiecej, .odwiedziny-strony { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
   .odwiedziny-wiecej-stan, .odwiedziny-strony-stan { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; }
   .odwiedziny-mono { overflow-wrap: anywhere; }
+  /* Legenda wykresu: ikony 22 × 6 px (reguła „.wykres-szeroki svg” nie może rozciągać ich do wysokości wykresu). */
+  .wykres-szeroki .wykres-legenda svg { height: 6px; }
+  /* „Najważniejsze w tym okresie” w dwóch kolumnach na szerokich ekranach, żeby przegląd był krótszy. */
+  @media (min-width: 900px) { [data-section="odw-najwazniejsze"] .fact-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; } }
   .odwiedziny-nowrap { white-space: nowrap; }
+  .odwiedziny-open { margin: 0; padding: 4px 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--tekst-silny); text-align: left; cursor: pointer; white-space: nowrap; }
+  .odwiedziny-open:hover { text-decoration: underline; }
+  .odwiedziny-open:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  @media (pointer: coarse) { .odwiedziny-open { min-height: 44px; } }
   .odwiedziny-segment { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); overflow: hidden; background: var(--powierzchnia); }
   .odwiedziny-segment button {
     min-height: 40px; padding: 0 16px; border: 0; border-right: 1px solid var(--linia-mocna); background: transparent; color: var(--tekst-silny);

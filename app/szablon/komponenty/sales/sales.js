@@ -212,21 +212,30 @@ function salesChartFigure(series, o) {
 }
 
 /* ---------- Przegląd ---------- */
+/* Pozycje bez przychodu w okresie są domyślnie ukryte pod przyciskiem „Pokaż jeszcze N”. */
+const salesShowEmpty = {};
+
 function salesBreakdownTable(id, title, rows, nameHeader, periodFilter, linkField) {
-  const list = rows.map((w) => ({ id: String(w.id), w }));
+  const empty = rows.filter((w) => !w.przychod);
+  const shown = salesShowEmpty[id] || !empty.length || empty.length === rows.length ? rows : rows.filter((w) => w.przychod);
+  const list = shown.map((w) => ({ id: String(w.id), w }));
+  const more = empty.length && empty.length < rows.length
+    ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly sales-wiecej", "data-akcja": "sales-bez-przychodu", klucz: "sprzedaz|bez-przychodu|" + id,
+      onclick: () => { salesShowEmpty[id] = !salesShowEmpty[id]; odswiezWidok(); } }, salesShowEmpty[id] ? "Ukryj bez przychodu" : "Pokaż jeszcze " + empty.length)
+    : null;
   return section({ key: "sprzedaz-" + id, title },
     dataTable({
       key: "sprzedaz-" + id, label: title, rows: list, rowLabel: (r) => r.w.nazwa, emptyText: "Brak sprzedaży w tym okresie.",
       columns: [
-        { id: id + "-nazwa", label: nameHeader, priority: 1, main: true, sortable: true, value: (r) => r.w.nazwa },
+        { id: id + "-nazwa", label: nameHeader, priority: 1, main: true, sortable: true, value: (r) => r.w.nazwa,
+          render: (r) => (linkField ? h("a", { href: salesAddress(Object.assign({}, periodFilter, { [linkField]: r.w.id }), SALES_TAB_FIELDS.transakcje, "transakcje"), klasa: "sales-open", "data-akcja": "table-action", etykieta: "Transakcje: " + r.w.nazwa }, r.w.nazwa) : r.w.nazwa) },
         { id: id + "-przychod", label: "Przychód", priority: 1, numeric: true, sortable: true, value: (r) => r.w.przychod, render: (r) => salesPln(r.w.przychod) },
         { id: id + "-udzial", label: "Udział", priority: 2, numeric: true, sortable: true, value: (r) => r.w.udzial,
           render: (r) => h("span", { klasa: "sales-udzial" }, salesShareText(r.w.udzial), miernik({ wartosc: r.w.udzial, maks: 100, poziom: "info", etykieta: "Udział " + salesShareText(r.w.udzial) })) },
         { id: id + "-transakcje", label: "Transakcje", priority: 2, numeric: true, sortable: true, value: (r) => r.w.transakcje, render: (r) => salesCount(r.w.transakcje) },
         { id: id + "-nieudane", label: "Nieudane", priority: 3, numeric: true, sortable: true, value: (r) => r.w.nieudane, render: (r) => salesCount(r.w.nieudane) },
       ],
-      actions: linkField ? (r) => ({ main: { label: "Transakcje", icon: "strzalka", href: salesAddress(Object.assign({}, periodFilter, { [linkField]: r.w.id }), SALES_TAB_FIELDS.transakcje, "transakcje") } }) : undefined,
-    }));
+    }), more);
 }
 
 function salesOverviewContent(data) {
@@ -269,6 +278,11 @@ function salesOverviewView(filter) {
 }
 
 /* ---------- Transakcje ---------- */
+/* Czas transakcji jako przycisk otwierający panel boczny (zamiast osobnego przycisku „Szczegóły” w wierszu). */
+function salesPanelOpener(id, text) {
+  return h("button", { type: "button", klasa: "sales-open", "data-akcja": "table-action", "data-panel-opener": id, etykieta: "Szczegóły: " + text, onclick: () => openDetailPanel(id) }, text);
+}
+
 function salesAmountCell(t) {
   const foreign = t.waluta !== "PLN";
   return h("span", { klasa: "sales-kwota" }, t.kwota_pln === null ? salesMoney(t.kwota, t.waluta) : salesPln(t.kwota_pln),
@@ -294,14 +308,13 @@ function salesTransactionTable(list) {
   const table = dataTable({
     key: "sprzedaz-transakcje", label: "Transakcje", rows, rowLabel: (r) => r.t.produkt + ", " + salesWhen(r.t.ts), emptyText: "Brak transakcji dla tych filtrów.",
     columns: [
-      { id: "time", label: "Czas", priority: 1, main: true, value: (r) => r.t.ts, render: (r) => salesWhen(r.t.ts) },
+      { id: "time", label: "Czas", priority: 1, main: true, value: (r) => r.t.ts, render: (r) => salesPanelOpener(r.id, salesWhen(r.t.ts)) },
       { id: "product", label: "Produkt", priority: 1, value: (r) => r.t.produkt, render: (r) => h("span", { klasa: "sales-kwota sales-lewo" }, r.t.produkt, h("span", { klasa: "sales-sub" }, r.t.rodzaj === "subskrypcja" ? "subskrypcja" : "jednorazowa")) },
       { id: "platform", label: "Platforma", priority: 2, value: (r) => r.t.platforma_nazwa },
       { id: "customer", label: "Klient", priority: 3, value: (r) => r.t.klient, render: (r) => h("span", { klasa: "mono" }, r.t.klient) },
       { id: "status", label: "Status", priority: 1, value: (r) => r.t.status_nazwa, render: (r) => h("span", { klasa: "sales-kwota sales-lewo" }, plakietka(SALES_STATUS_LEVELS[r.t.status] || "neutralna", r.t.status_nazwa), r.t.blad ? h("span", { klasa: "sales-sub" }, r.t.blad) : null) },
       { id: "amount", label: "Kwota", priority: 1, numeric: true, value: (r) => r.t.kwota_pln, render: (r) => salesAmountCell(r.t) },
     ],
-    actions: (r) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": r.id }, onclick: () => openDetailPanel(r.id) } }),
     expand: { what: "szczegółów transakcji", height: 120, load: (r) => Promise.resolve(r), render: (r) => factList({ key: "sprzedaz-transakcja-" + r.id, label: "Szczegóły transakcji " + r.id, items: salesTransactionFacts(r.t) }) },
   });
   const panel = detailPanel({
@@ -385,7 +398,7 @@ function salesTransactionsContent(list, filter) {
     ...salesNotes(list),
     salesFilterBar(filter, list),
     section({ key: "sprzedaz-lista", title: "Lista transakcji", actions: exportButton,
-      subtitle: list.razem ? "W filtrze: " + salesCount(list.razem) + ", udanych " + salesCount(list.udane) + " na " + salesPln(list.suma_pln) + (list.bez_kursu ? " (bez " + salesCount(list.bez_kursu) + " płatności bez kursu NBP)" : "") + ". „Szczegóły” otwierają panel obok listy." : null },
+      subtitle: list.razem ? "W filtrze: " + salesCount(list.razem) + ", udanych " + salesCount(list.udane) + " na " + salesPln(list.suma_pln) + (list.bez_kursu ? " (bez " + salesCount(list.bez_kursu) + " płatności bez kursu NBP)" : "") + ". Czas transakcji otwiera panel obok listy." : null },
     csv.error ? komunikat("uwaga", csv.error) : null,
     csv.message ? h("p", { klasa: "k-maly", rola: "status", klucz: "sprzedaz|csv|wynik" }, csv.message) : null,
     salesTransactionTable(list),
@@ -518,7 +531,7 @@ export function salesView(t) {
   const tab = salesTabFromState(t);
   const filter = salesCurrentFilter();
   const base = {
-    tytul: "Sprzedaż · " + SALES_TAB_LABELS[tab], kicker: "Statystyki", h1: "Sprzedaż",
+    tytul: "Sprzedaż · " + SALES_TAB_LABELS[tab], kicker: "Statystyka", h1: "Sprzedaż",
     lead: "Przychód, transakcje i subskrypcje wszystkich platform firmy ze Stripe: kwoty brutto w złotych, klient zamaskowany.",
   };
   const content = SALES_TAB_VIEWS[tab](filter);
@@ -570,7 +583,7 @@ export function analyticsView() {
   const filter = salesCurrentFilter();
   const period = salesOverviewPeriod(filter);
   const base = {
-    tytul: "Analityka", kicker: "Statystyki", h1: "Analityka", lead: "Odwiedziny, wizyty i wyniki w Google razem ze sprzedażą: ile odwiedzin kończy się płatnością na każdej platformie.",
+    tytul: "Analityka", kicker: "Statystyka", h1: "Analityka", lead: "Odwiedziny, wizyty i wyniki w Google razem ze sprzedażą: ile odwiedzin kończy się płatnością na każdej platformie.",
     tabs: salesAnalyticsTabs(),
   };
   const resource = salesResource("conversion", period, (force) => salesClient.conversion(period, force));

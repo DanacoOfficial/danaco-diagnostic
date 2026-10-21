@@ -1,6 +1,13 @@
 import { ilosc } from "../../wspolne/formatowanie.js";
 import { plakietka } from "../plakietka/plakietka.js";
+import { h } from "../../wspolne/drzewo-dom.js";
+import { openDetailPanel } from "../detail-panel/detail-panel.js";
 import { COMPONENT_BADGE_LEVELS } from "./platforms-model.js";
+
+/* Nazwa pozycji jako przycisk otwierający panel boczny (zamiast osobnego przycisku „Szczegóły” w wierszu). */
+export function platformsPanelOpener(id, text) {
+  return h("button", { type: "button", klasa: "platforms-open", "data-akcja": "table-action", "data-panel-opener": id, etykieta: "Szczegóły: " + text, onclick: () => openDetailPanel(id) }, text);
+}
 
 /* ---------- Platformy: drobne elementy wspólne dla listy, szczegółów i usług firmy ---------- */
 /* Listy faktów składa klocek `fact-list`; tu zostają nazwy stanów i plakietki oceny. */
