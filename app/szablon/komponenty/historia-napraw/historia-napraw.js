@@ -29,7 +29,7 @@ import { dataKopii } from "../przywracanie-kopii/przywracanie-kopii.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
-import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
+import { obszarZPakietuLubBrak } from "../alarmy/area-load.js";
 
 /* ---------- Nazwy akcji, cel z przejściem do elementu i pobieranie historii napraw, przedrostek klas „historia-napraw-” ----------
    Historię daje /api/akcje/dziennik: usługa wybiera wpisy napraw dla serwera (albo wszystkich serwerów), a serie operacji kosza łączy w jeden wpis z listą elementów.
@@ -383,7 +383,7 @@ export function ocenaObszaruNaprawy(ctx) {
   return { poziom: "neutralna", fakt: "Zwolnienie pamięci podręcznej, ponowne uruchomienie serwera" };
 }
 
-export function trescNaprawy(ctx) { return trescObszaruZPakietu(ctx, "repairHistoryAreaContent", "Naprawy", "naprawy"); }
+export function trescNaprawy(ctx) { return obszarZPakietuLubBrak(ctx, "repairHistoryAreaContent", "Naprawy", "naprawy", "Historia napraw jest dostępna, gdy strona ma połączenie z usługą diagnostyki."); }
 
 /* ---------- Historia napraw z dziennika usługi ---------- */
 export function pobierzDziennikGdyPotrzebny(t) {

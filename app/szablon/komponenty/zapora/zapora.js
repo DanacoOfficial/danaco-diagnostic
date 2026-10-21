@@ -240,7 +240,7 @@ function firewallBansSection(ctx, d) {
     ],
     actions: (row) => {
       const a = firewallBanActions(ctx, row);
-      return { main: { label: "Zdejmij blokadę", attrs: { "data-akcja": "firewall-unban" }, onclick: a.unban }, more: [{ id: "block", label: "Zablokuj w zaporze", danger: true, onclick: a.block }, { id: "details", label: "Szczegóły", onclick: () => openDetailPanel(row.id) }] };
+      return { main: { label: "Zdejmij blokadę", icon: "blokada", attrs: { "data-akcja": "firewall-unban" }, onclick: a.unban }, more: [{ id: "block", label: "Zablokuj w zaporze", danger: true, onclick: a.block }, { id: "details", label: "Szczegóły", onclick: () => openDetailPanel(row.id) }] };
     },
     bulk: (chosen) => firewallBansBulk(ctx, chosen),
   });
@@ -303,7 +303,7 @@ function firewallDockerSection(ctx, d) {
   const table = (visible) => dataTable({
     key: "zapora-docker", label: "Porty opublikowane przez Docker", rows: visible, rowLabel: (row) => "port " + row.p.port_hosta + " kontenera " + row.p.kontener, emptyText: "Żaden działający kontener nie publikuje portów na tym serwerze.",
     columns: [
-      { id: "kontener", label: "Kontener", priority: 1, main: true, sortable: true, value: (row) => row.p.kontener, render: (row) => [row.p.kontener, row.p.projekt ? h("span", { klasa: "area-kit-note" }, " projekt " + row.p.projekt) : null] },
+      { id: "kontener", label: "Kontener", priority: 1, main: true, sortable: true, value: (row) => row.p.kontener, render: (row) => [h("a", { klasa: "tabela-nazwa-wiersza", href: adresKontenera(ctx.nazwa, row.p.kontener), opis: "Otwiera stronę tego kontenera." }, row.p.kontener), row.p.projekt ? h("span", { klasa: "area-kit-note" }, " projekt " + row.p.projekt) : null] },
       { id: "port", label: "Port", priority: 1, sortable: true, numeric: true, value: (row) => row.p.port_hosta, render: (row) => h("span", { klasa: "mono" }, row.p.port_hosta + "/" + row.p.protokol + " → " + row.p.port_kontenera) },
       { id: "zasieg", label: "Kto się połączy", priority: 2, sortable: true, value: (row) => row.scope[1], render: (row) => plakietka(row.scope[0], row.scope[1], row.scope[2]) },
       { id: "zapora", label: "Zapora", priority: 3, sortable: true, value: (row) => (row.p.omija_zapore ? 1 : 0), render: (row) => firewallDockerPortBadge(row.p) },

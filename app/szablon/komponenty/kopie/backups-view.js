@@ -139,7 +139,7 @@ function backupsSessionsSection(ctx, k) {
     actions: (row) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
   });
   const list = filterList({
-    key: "kopie", items: rows, step: 25, label: "Filtry kopii", text: (row) => (dataGodzina(row.s.rozpoczeto) || "") + " " + (row.s.stan || ""), emptyText: empty,
+    key: "kopie", items: rows, step: 200, label: "Filtry kopii", text: (row) => (dataGodzina(row.s.rozpoczeto) || "") + " " + (row.s.stan || ""), emptyText: empty,
     dimensions: [{ id: "wynik", label: "Wynik", value: (row) => row.state, options: Object.keys(BACKUPS_STATES).filter((s) => rows.some((row) => row.state === s)).map((s) => ({ value: s, label: BACKUPS_STATES[s][1] })) }],
     render: table,
   });

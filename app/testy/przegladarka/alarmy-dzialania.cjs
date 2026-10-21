@@ -73,10 +73,23 @@ async function przejdz(strona, trasa) {
 }
 const hash = (strona) => strona.evaluate(() => location.hash);
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-const karta = (strona, fragment) => strona.locator("#widok li.alarm", { hasText: fragment });
+// Alarmy w tabelach `data-table` (grupy po obszarze): wiersz alarmu, jego rozwinięcie (jedno naraz, `?row=`) i menu „⋯” z czasami wyciszenia.
+const wiersz = (strona, fragment) => strona.locator("#widok [data-table] tr[data-row]", { hasText: fragment });
 const przyciski = (lokalizator) => lokalizator.locator("button").evaluateAll((p) => p.map((x) => x.textContent.trim()));
 const przyciskCzasu = (lokalizator, tekst) => lokalizator.locator("button", { hasText: new RegExp("^" + tekst.replace(/\./g, "\\.") + "$") });
 const sekcja = (strona, idBloku) => strona.locator(`#widok section[aria-labelledby="${idBloku}"]`);
+async function rozwin(strona, fragment) {
+  const w = wiersz(strona, fragment);
+  await w.waitFor({ timeout: 8000 });
+  if ((await w.getAttribute("data-rozwiniety")) !== "true") await w.locator('[data-akcja="table-toggle"]').click();
+  const szczegoly = strona.locator("#widok tr[data-detail]");
+  await szczegoly.locator(".fact-list").waitFor({ timeout: 8000 });
+  return szczegoly;
+}
+async function wybierzZMenu(strona, wierszAlarmu, etykieta) {
+  await wierszAlarmu.locator('[data-akcja="more"]').click();
+  await strona.locator('.action-menu-open [role="menuitem"]', { hasText: etykieta }).click();
+}
 
 /* Stan próbny zmieniany „po stronie serwera”: wyciszenie dokłada do alarmu pole `wyciszony`, jak robi to alarmy.py. */
 async function zmienStan(zmiana) {
@@ -101,17 +114,21 @@ async function potwierdzOkno(strona, tytulSukcesu) {
 
 async function scenariuszSzybkichDzialan(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, ALARMY);
-  await karta(strona, "danaco-zapis-kontrola.service").waitFor({ timeout: 8000 });
-  const usluga = karta(strona, "danaco-zapis-kontrola.service");
-  const zadanie = karta(strona, "Kopia zapasowa nie została wykonana");
-  const dysk = karta(strona, "Programy stoją, bo dysk");
-  wynik("karta usługi, która nie działa, ma „Uruchom usługę”", (await przyciski(usluga)).includes("Uruchom usługę"), (await przyciski(usluga)).join("|"));
-  wynik("karta zadania ma „Uruchom teraz”", (await przyciski(zadanie)).includes("Uruchom teraz"), (await przyciski(zadanie)).join("|"));
-  wynik("karta dysku nie ma działań naprawczych, tylko wyciszenie", !(await przyciski(dysk)).some((t) => /Uruchom/.test(t)) && (await dysk.locator("summary").count()) === 1);
-  wynik("ostrzeżenie nie ma wyciszenia, bo nie wysyła wiadomości", (await karta(strona, "zapełniony w 91%").locator("summary").count()) === 0);
+  await wiersz(strona, "danaco-zapis-kontrola.service").waitFor({ timeout: 8000 });
+  let usluga = await rozwin(strona, "danaco-zapis-kontrola.service");
+  wynik("rozwinięty alarm usługi, która nie działa, ma „Uruchom usługę”", (await przyciski(usluga)).includes("Uruchom usługę"), (await przyciski(usluga)).join("|"));
+  let zadanie = await rozwin(strona, "Kopia zapasowa nie została wykonana");
+  wynik("rozwinięty alarm zadania ma „Uruchom teraz”", (await przyciski(zadanie)).includes("Uruchom teraz"), (await przyciski(zadanie)).join("|"));
+  const dysk = await rozwin(strona, "Programy stoją, bo dysk");
+  wynik("rozwinięty alarm dysku nie ma działań naprawczych, tylko wyciszenie", !(await przyciski(dysk)).some((t) => /Uruchom/.test(t)) && (await dysk.locator("summary").count()) === 1);
+  wynik("w rozwinięciu jest „Co zrobić” z radą alarmu", /Co zrobić/.test(await dysk.innerText()));
+  const ostrzezenie = await rozwin(strona, "zapełniony w 91%");
+  wynik("ostrzeżenie nie ma wyciszenia, bo nie wysyła wiadomości", (await ostrzezenie.locator("summary").count()) === 0);
+  zadanie = await rozwin(strona, "Kopia zapasowa nie została wykonana");
   wynik("alarm krytyczny zadania ma wyciszenie obok „Uruchom teraz”", (await zadanie.locator("summary").count()) === 1);
 
   const okno = strona.locator("#okno-akcji");
+  usluga = await rozwin(strona, "danaco-zapis-kontrola.service");
   await usluga.locator("button", { hasText: "Uruchom usługę" }).click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   let przygotowanie = (await licznik()).ostatniePrzygotowanie;
@@ -119,6 +136,7 @@ async function scenariuszSzybkichDzialan(przegladarka) {
     && przygotowanie.serwer === SERWER && (await okno.locator("h2").innerText()).trim() === "Uruchomić usługę?", JSON.stringify(przygotowanie));
   wynik("„Uruchom usługę”: wykonanie kończy się wynikiem w oknie", await potwierdzOkno(strona, "Naprawa wykonana"));
 
+  zadanie = await rozwin(strona, "Kopia zapasowa nie została wykonana");
   await zadanie.locator("button", { hasText: "Uruchom teraz" }).click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   przygotowanie = (await licznik()).ostatniePrzygotowanie;
@@ -130,16 +148,15 @@ async function scenariuszSzybkichDzialan(przegladarka) {
     const sekcjaUslug = stan.serwery[SERWER].uslugi;
     for (const u of Array.isArray(sekcjaUslug) ? sekcjaUslug : sekcjaUslug.lista) if (u.jednostka === "danaco-zapis-kontrola.service") { u.stan = "dziala"; u.pod_stan = "running"; }
   });
-  await strona.waitForFunction(() => ![...document.querySelectorAll("#widok li.alarm")].find((li) => /danaco-zapis-kontrola/.test(li.textContent) && /Uruchom usługę/.test(li.textContent)), null, { timeout: 10000 });
-  wynik("usługa już działa: „Uruchom usługę” znika z karty", true);
+  await strona.waitForFunction(() => ![...document.querySelectorAll("#widok tr[data-detail]")].find((tr) => /Uruchom usługę/.test(tr.textContent)), null, { timeout: 10000 });
+  wynik("usługa już działa: „Uruchom usługę” znika z rozwinięcia alarmu", true);
   wynik("szybkie działania: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
 
 async function scenariuszWyciszaniaAlarmu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, ALARMY);
-  const dysk = karta(strona, "Programy stoją, bo dysk");
-  await dysk.waitFor({ timeout: 8000 });
+  const dysk = await rozwin(strona, "Programy stoją, bo dysk");
   const przelacznik = dysk.locator("summary");
   wynik("karta alarmu ma przełącznik „Wycisz”, a czasy są schowane", (await przelacznik.textContent()).trim() === "Wycisz" && (await przyciskCzasu(dysk, "4 godz.").isVisible()) === false);
   const styl = await przelacznik.evaluate((el) => { const c = getComputedStyle(el); return [c.display, c.borderTopWidth, c.listStyleType]; });
@@ -162,41 +179,47 @@ async function scenariuszWyciszaniaAlarmu(przegladarka) {
   wynik("wyciszenie: wykonanie kończy się wynikiem w oknie", await potwierdzOkno(strona, "Alarm wyciszony"));
 
   await wycisz(ID_DYSKU, Date.now() + 4 * 3600 * 1000);
-  await dysk.locator(".plakietka", { hasText: "Wyciszony do" }).waitFor({ timeout: 10000 });
-  wynik("wyciszony alarm jest widoczny z czasem końca", /Wyciszony do/.test(await dysk.innerText()));
+  const wierszDysku = wiersz(strona, "Programy stoją, bo dysk");
+  await wierszDysku.locator(".plakietka", { hasText: "Wyciszony do" }).waitFor({ timeout: 10000 });
+  wynik("wyciszony alarm jest widoczny z czasem końca", /Wyciszony do/.test(await wierszDysku.innerText()));
   wynik("wyciszony alarm ma przycisk „Zdejmij wyciszenie” zamiast wyboru czasu", (await przyciski(dysk)).includes("Zdejmij wyciszenie") && (await dysk.locator("summary").count()) === 0);
   wynik("filtr „Wyciszone” pokazuje licznik i tylko wyciszone alarmy", await (async () => {
-    const filtr = opcjaFiltra(strona, "Wyciszone (1)");
-    await filtr.click();
+    await strona.locator('[data-filter="wyciszone.tak"]').click();
     await pauza(200);
-    return (await strona.locator("#widok li.alarm").count()) === 1 && /Programy stoją/.test(await strona.locator("#widok li.alarm").innerText());
+    return (await strona.locator("#widok tr[data-row]").count()) === 1 && /Programy stoją/.test(await strona.locator("#widok tr[data-row]").innerText()) && /Wyciszone \(1\)/.test(await strona.locator('[data-filter="wyciszone.tak"]').innerText());
   })());
   wynik("statystyka „Wyciszone” pokazuje 1", /1/.test(await strona.locator(".statystyki-statystyka", { hasText: "Wyciszone" }).innerText()), await strona.locator(".statystyki-statystyka", { hasText: "Wyciszone" }).innerText());
   await zrzut(strona, "wyciszony-1366");
 
-  await dysk.locator("button", { hasText: "Zdejmij wyciszenie" }).click();
+  await (await rozwin(strona, "Programy stoją, bo dysk")).locator("button", { hasText: "Zdejmij wyciszenie" }).click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const zdjecie = (await licznik()).ostatniePrzygotowanie;
   wynik("zdjęcie wyciszenia idzie przez okno z identyfikatorem alarmu", zdjecie.akcja === "zdejmij-wyciszenie-alarmu" && zdjecie.cel.alarm === ID_DYSKU && Object.keys(zdjecie.cel).length === 1
     && (await okno.locator("h2").innerText()).trim() === "Zdjąć wyciszenie alarmu?", JSON.stringify(zdjecie));
   wynik("zdjęcie wyciszenia: wykonanie kończy się wynikiem w oknie", await potwierdzOkno(strona, "Wyciszenie zdjęte"));
   await zdejmij(ID_DYSKU);
-  await strona.waitForFunction(() => !document.querySelector("#widok li.alarm .plakietka-neutralna"), null, { timeout: 12000 });
-  await opcjaFiltra(strona, /^Wszystkie/).click();
-  await dysk.waitFor({ timeout: 5000 });
-  wynik("po zdjęciu wyciszenia alarm wraca do zwykłego widoku", (await dysk.locator("summary").count()) === 1);
+  await strona.waitForFunction(() => !document.querySelector("#widok tr[data-row] .plakietka-neutralna"), null, { timeout: 12000 });
+  await strona.locator('[data-akcja="list-clear"]').first().click();
+  await wiersz(strona, "Programy stoją, bo dysk").waitFor({ timeout: 5000 });
+  wynik("po zdjęciu wyciszenia alarm wraca do zwykłego widoku", (await (await rozwin(strona, "Programy stoją, bo dysk")).locator("summary").count()) === 1);
 
   await wycisz(ID_DYSKU, Date.now() - 60000);
   await pauza(6500);
-  wynik("wyciszenie, którego czas minął, nie jest pokazywane", (await dysk.locator(".plakietka", { hasText: "Wyciszony do" }).count()) === 0 && (await dysk.locator("summary").count()) === 1);
+  wynik("wyciszenie, którego czas minął, nie jest pokazywane", (await wiersz(strona, "Programy stoją, bo dysk").locator(".plakietka", { hasText: "Wyciszony do" }).count()) === 0 && (await (await rozwin(strona, "Programy stoją, bo dysk")).locator("summary").count()) === 1);
+
+  // Wyciszenie z menu „⋯” wiersza: ta sama akcja przez okno potwierdzenia.
+  await wybierzZMenu(strona, wiersz(strona, "Programy stoją, bo dysk"), "Wycisz: 1 godz.");
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  const zMenu = (await licznik()).ostatniePrzygotowanie;
+  wynik("wyciszenie z menu wiersza idzie tą samą akcją z identyfikatorem alarmu i czasem", zMenu.akcja === "wycisz-alarm" && zMenu.cel.alarm === ID_DYSKU && zMenu.cel.na === "1h", JSON.stringify(zMenu));
+  await strona.keyboard.press("Escape");
   wynik("wyciszanie: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
 
 async function scenariuszBlokadyNaprawIBledu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, ALARMY);
-  const dysk = karta(strona, "Programy stoją, bo dysk");
-  await dysk.waitFor({ timeout: 8000 });
+  const dysk = await rozwin(strona, "Programy stoją, bo dysk");
   await stub("/_scenariusz", { przygotuj: "cel-zmienil-sie", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok" });
   await dysk.locator("summary").click();
   await przyciskCzasu(dysk, "1 godz.").click();
@@ -204,8 +227,42 @@ async function scenariuszBlokadyNaprawIBledu(przegladarka) {
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   wynik("odmowa serwera przy wyciszaniu pokazuje tytuł i komunikat usługi", /Nie wyciszono alarmu/i.test(await okno.innerText()) && /Komunikat usługi dla kodu cel-zmienil-sie/.test(await okno.innerText()), (await okno.innerText()).replace(/\s+/g, " ").slice(0, 160));
   await strona.keyboard.press("Escape");
-  wynik("po odmowie alarm nie jest wyciszony", (await dysk.locator(".plakietka", { hasText: "Wyciszony do" }).count()) === 0);
+  wynik("po odmowie alarm nie jest wyciszony", (await wiersz(strona, "Programy stoją, bo dysk").locator(".plakietka", { hasText: "Wyciszony do" }).count()) === 0);
   wynik("blokada napraw: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
+  await kontekst.close();
+}
+
+/* ---------- Zaznaczanie: działania zbiorcze w jednym oknie, grupowanie i filtry ---------- */
+
+async function scenariuszDzialanZbiorczych(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, ALARMY + "?rodzaj=brak");
+  await wiersz(strona, "Programy stoją, bo dysk").waitFor({ timeout: 8000 });
+  wynik("bez grup: jedna tabela alarmów", (await strona.locator('#widok [data-table^="alarmy"]').count()) === 1);
+  await wiersz(strona, "Programy stoją, bo dysk").locator('[data-akcja="table-select"]').check();
+  await wiersz(strona, "Kopia zapasowa nie została wykonana").locator('[data-akcja="table-select"]').check();
+  const pasek = strona.locator("#widok .data-table-bulk");
+  wynik("pasek zbiorczy liczy zaznaczone alarmy", (await pasek.getAttribute("data-zaznaczone")) === "2", await pasek.innerText());
+  wynik("pasek ma „Wycisz zaznaczone” i „Przygotuj naprawy”", /wycisz zaznaczone/i.test(await pasek.innerText()) && /przygotuj naprawy/i.test(await pasek.innerText()));
+  await pasek.locator('[data-akcja="more"]').click();
+  await strona.locator('.action-menu-open [data-akcja="bulk-mute-4h"]').click();
+  const potwierdzenie = strona.locator("#okno-potwierdzenia");
+  await potwierdzenie.locator('[data-akcja="confirm"]').waitFor({ timeout: 5000 });
+  const tresc = (await potwierdzenie.innerText()).replace(/\s+/g, " ");
+  wynik("jedno okno potwierdzenia wymienia oba alarmy, ryzyko i cofnięcie", /Wyciszyć zaznaczone alarmy\?/.test(tresc) && /Programy stoją/.test(tresc) && /Kopia zapasowa/.test(tresc) && /Ryzyko/.test(tresc) && /Czy da się cofnąć/i.test(tresc), tresc.slice(0, 260));
+  wynik("samo otwarcie okna niczego nie wykonuje", (await licznik()).wykonaj === 0);
+  await potwierdzenie.locator('[data-akcja="confirm"]').click();
+  await czekajNaLicznik((l) => l.wykonaj >= 2);
+  const l = await licznik();
+  wynik("potwierdzenie wykonuje wyciszenie obu alarmów istniejącą akcją", l.wykonaj === 2 && l.ostatniePrzygotowanie.akcja === "wycisz-alarm", JSON.stringify(l.ostatniePrzygotowanie));
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 8000 });
+  await strona.locator('[data-akcja="table-select-all"]').first().check();
+  await pasek.locator('[data-akcja="alarm-bulk-repairs"]').click();
+  await pauza(300);
+  wynik("„Przygotuj naprawy” bez przygotowanych napraw nie otwiera okna", !(await potwierdzenie.evaluate((el) => el.open)));
+  await strona.locator('[data-wybor="rodzaj"] [data-wartosc="serwer"]').click();
+  await pauza(300);
+  wynik("grupowanie po serwerze ma jedną grupę z licznikiem", (await strona.locator('#widok [data-section^="alarmy-grupa-"]').count()) === 1 && /danaco-nexus · 6/.test(await strona.locator('#widok [data-section^="alarmy-grupa-"]').innerText()));
+  wynik("brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
 
@@ -213,7 +270,7 @@ async function scenariuszBlokadyNaprawIBledu(przegladarka) {
 
 async function scenariuszSzczegolowAlarmu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, ALARMY);
-  const adres = await karta(strona, "Kopia zapasowa nie została wykonana").locator("a", { hasText: "Szczegóły" }).getAttribute("href");
+  const adres = await wiersz(strona, "Kopia zapasowa nie została wykonana").locator('a[data-akcja="table-action"]').getAttribute("href");
   await przejdz(strona, adres);
   const sekcjaDzialan = sekcja(strona, "blok-alarm-dzialania");
   await sekcjaDzialan.waitFor({ timeout: 8000 });
@@ -239,41 +296,40 @@ async function scenariuszSzczegolowAlarmu(przegladarka) {
 
 /* ---------- Historia minionych alarmów: oba serwery, filtry, stany ---------- */
 
-const wiersze = (strona) => strona.locator("#tabela-historia-alarmow tbody tr:not(.tabela-wiersz-pusty)");
+const HISTORIA = ALARMY + "?karta=historia";
+const wiersze = (strona) => strona.locator('#widok [data-table="alarmy-historia"] tr[data-row]');
 const tekstWiersza = (lokalizator) => lokalizator.evaluate((x) => x.textContent.replace(/\s+/g, " "));
-// Kolumna wyboru (zaznaczanie hurtowe) nie ma tekstu nagłówka, więc kolumny liczy się od pierwszej z nazwą.
-const kolumny = (strona) => strona.locator("#tabela-historia-alarmow thead th").evaluateAll((l) => l.map((x) => x.textContent.trim()).filter(Boolean));
+const kolumny = (strona) => strona.locator('#widok [data-table="alarmy-historia"] thead th').evaluateAll((l) => l.map((x) => x.textContent.trim()).filter(Boolean));
 async function czekajNaHistorie(strona) {
-  await strona.locator("#tabela-historia-alarmow").waitFor({ timeout: 10000 });
+  await strona.locator('#widok [data-table="alarmy-historia"], #widok [data-stan-zasobu="empty"], #widok [data-stan-zasobu="error"]').first().waitFor({ timeout: 10000 });
 }
 
 async function scenariuszHistoriiAlarmow(przegladarka) {
-  const { kontekst, strona, bledy } = await otworz(przegladarka, ALARMY);
+  const { kontekst, strona, bledy } = await otworz(przegladarka, HISTORIA);
   await czekajNaHistorie(strona);
   const l = await czekajNaLicznik((x) => (x.historiaAlarmow || []).length >= 2);
   wynik("historia: odczyt idzie do obu serwerów", [...(l.historiaAlarmow || [])].sort().join(",") === "danaco-nexus,danaco-server", (l.historiaAlarmow || []).join(","));
   wynik("historia: domyślnie minione alarmy bieżącego serwera, od najnowszego", await wiersze(strona).count() === 3
     && /Dysk/.test(await tekstWiersza(wiersze(strona).nth(0))) && /Usługa/.test(await tekstWiersza(wiersze(strona).nth(1))) && /Zadanie/.test(await tekstWiersza(wiersze(strona).nth(2))));
-  wynik("historia: kolumny od kiedy do kiedy i czas trwania", JSON.stringify((await kolumny(strona)).slice(0, 3)) === JSON.stringify(["Początek", "Koniec", "Czas trwania"]) && /1 godz\. 40 min/.test(await tekstWiersza(wiersze(strona).nth(0))), await tekstWiersza(wiersze(strona).nth(0)));
+  wynik("historia: kolumny od kiedy do kiedy i czas trwania", JSON.stringify((await kolumny(strona)).slice(0, 3)) === JSON.stringify(["Początek", "Koniec", "Czas"]) && /1 godz\. 40 min/.test(await tekstWiersza(wiersze(strona).nth(0))), await tekstWiersza(wiersze(strona).nth(0)));
   wynik("historia: bez kolumny serwera przy jednym serwerze", !(await kolumny(strona)).includes("Serwer"));
-  await sekcja(strona, "blok-historia-alarmow").scrollIntoViewIfNeeded();
   await zrzut(strona, "historia-1366");
 
-  await strona.locator("#zarz-alarmy-historia-serwer").selectOption("wszystkie");
-  await strona.waitForFunction(() => document.querySelectorAll("#tabela-historia-alarmow tbody tr:not(.tabela-wiersz-pusty)").length === 4, null, { timeout: 5000 });
-  wynik("historia: „Wszystkie serwery” łączy wpisy i pokazuje kolumnę serwera", (await kolumny(strona)).includes("Serwer") && /danaco-server/.test(await sekcja(strona, "blok-historia-alarmow").innerText()));
-  await strona.locator("#zarz-alarmy-historia-rodzaj").selectOption("kopie");
+  await strona.locator('[data-wybor="serwer"] [data-wartosc="wszystkie"]').click();
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="alarmy-historia"] tr[data-row]').length === 4, null, { timeout: 5000 });
+  wynik("historia: „Wszystkie” łączy wpisy i pokazuje kolumnę serwera", (await kolumny(strona)).includes("Serwer") && /danaco-server/.test(await strona.locator("#widok").innerText()));
+  await strona.locator('[data-filter="obszar.kopie"]').click();
   await pauza(200);
   wynik("historia: filtr rodzaju zawęża do wybranego rodzaju", await wiersze(strona).count() === 1 && /Kopie zapasowe/.test(await tekstWiersza(wiersze(strona).first())));
-  await strona.locator("#zarz-alarmy-historia-serwer").selectOption(SERWER);
+  await strona.locator('[data-filter="serwer.danaco-nexus"]').click();
   await pauza(200);
-  wynik("historia: filtr bez pasujących wpisów pokazuje komunikat z „Wyczyść filtry”", /Brak minionych alarmów pasujących do filtra/.test(await sekcja(strona, "blok-historia-alarmow").innerText())
-    && (await sekcja(strona, "blok-historia-alarmow").locator("button", { hasText: "Wyczyść filtry" }).count()) >= 1);
-  await sekcja(strona, "blok-historia-alarmow").locator("button", { hasText: "Wyczyść filtry" }).first().click();
+  wynik("historia: filtr bez pasujących wpisów pokazuje komunikat z „Wyczyść”", /Nic nie pasuje do filtrów/.test(await strona.locator("#widok").innerText())
+    && (await strona.locator('#widok [data-akcja="list-clear"]').count()) >= 1);
+  await strona.locator('#widok [data-akcja="list-clear"]').first().click();
   await pauza(200);
-  wynik("historia: „Wyczyść filtry” wraca do bieżącego serwera i wszystkich rodzajów", await wiersze(strona).count() === 3 && (await strona.locator("#zarz-alarmy-historia-rodzaj").inputValue()) === "wszystkie");
+  wynik("historia: „Wyczyść” przywraca wszystkie wpisy zakresu", await wiersze(strona).count() === 4 && /4 z 4/.test(await strona.locator('[data-licznik]').first().innerText()));
 
-  await przejdz(strona, `#/serwer/danaco-server/alarmy`);
+  await przejdz(strona, `#/serwer/danaco-server/alarmy?karta=historia`);
   await czekajNaHistorie(strona);
   wynik("historia: na stronie drugiego serwera domyślnie jego wpisy", await wiersze(strona).count() === 1 && /Kopie zapasowe/.test(await tekstWiersza(wiersze(strona).first())));
   wynik("historia: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
@@ -282,21 +338,22 @@ async function scenariuszHistoriiAlarmow(przegladarka) {
 
 async function scenariuszStanowHistorii(przegladarka) {
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok", alarmyHistoria: "pusta" });
-  const pusta = await otworz(przegladarka, ALARMY);
+  const pusta = await otworz(przegladarka, HISTORIA);
   await czekajNaHistorie(pusta.strona);
-  wynik("historia: pusta lista z komunikatem", /Brak minionych alarmów\./.test(await sekcja(pusta.strona, "blok-historia-alarmow").innerText()) && await wiersze(pusta.strona).count() === 0);
+  wynik("historia: pusta lista z komunikatem", /Brak minionych alarmów/.test(await pusta.strona.locator("#widok").innerText()) && await wiersze(pusta.strona).count() === 0);
   wynik("historia: pusta, brak błędów skryptu", pusta.bledy.length === 0, pusta.bledy.join(" | "));
   await pusta.kontekst.close();
 
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "blad", alarmyHistoria: "ok" });
-  const { kontekst, strona, bledy } = await otworz(przegladarka, ALARMY);
-  const blok = sekcja(strona, "blok-historia-alarmow");
-  await blok.locator(".komunikat").waitFor({ timeout: 10000 });
-  wynik("historia: błąd pobierania z komunikatem i „Spróbuj ponownie”", /Nie udało się pobrać historii alarmów/.test(await blok.innerText()) && (await blok.locator("button", { hasText: "Spróbuj ponownie" }).count()) === 1);
+  const { kontekst, strona, bledy } = await otworz(przegladarka, HISTORIA);
+  const blok = strona.locator('#widok [data-stan-zasobu="error"]');
+  await blok.waitFor({ timeout: 10000 });
+  wynik("historia: błąd pobierania z komunikatem i „Spróbuj ponownie”", /Nie udało się pobrać historię alarmów|Nie udało się pobrać historii alarmów/.test(await blok.innerText()) && (await blok.locator('[data-akcja="retry"]').count()) === 1, (await blok.innerText()).slice(0, 120));
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok", alarmyHistoria: "ok" });
-  await blok.locator("button", { hasText: "Spróbuj ponownie" }).click();
+  await blok.locator('[data-akcja="retry"]').click();
   await czekajNaHistorie(strona);
-  wynik("historia: ponowienie po błędzie pokazuje listę", (await blok.locator(".komunikat").count()) === 0 && await wiersze(strona).count() === 3);
+  await strona.locator('#widok [data-table="alarmy-historia"]').waitFor({ timeout: 10000 });
+  wynik("historia: ponowienie po błędzie pokazuje listę", (await strona.locator('#widok [data-stan-zasobu="error"]').count()) === 0 && await wiersze(strona).count() === 3);
   wynik("historia: błąd, brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
@@ -352,8 +409,8 @@ async function scenariuszPulpituBezPowaznychProblemow(przegladarka) {
 async function scenariuszNazwDziennika(przegladarka) {
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok", alarmyHistoria: "ok", dziennikAlarmy: true });
   const { kontekst, strona, bledy } = await otworz(przegladarka, `#/serwer/${SERWER}/naprawy`);
-  await strona.locator("#tabela-naprawy tbody tr").first().waitFor({ timeout: 10000 });
-  const tekst = (await strona.locator("#tabela-naprawy").innerText()).replace(/\s+/g, " ");
+  await strona.locator('[data-table="naprawy"] tr[data-row]').first().waitFor({ timeout: 10000 });
+  const tekst = (await strona.locator('[data-table="naprawy"]').innerText()).replace(/\s+/g, " ");
   wynik("dziennik napraw: nazwy akcji wyciszenia po polsku", /Wyciszenie alarmu/.test(tekst) && /Zdjęcie wyciszenia alarmu/.test(tekst), tekst.slice(0, 200));
   wynik("dziennik napraw: cel pokazuje rodzaj, element i czas, bez identyfikatora technicznego", /Zadanie zaplanowane danaco-aio-kopia, na do najbliższej godziny 8:00 rano/.test(tekst) && /Dysk \/danaco-nexus, na 4 godziny/.test(tekst) && !/zadanie:danaco-aio-kopia/.test(tekst), tekst.slice(0, 300));
   wynik("dziennik napraw: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
@@ -366,13 +423,12 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
   const axe = zrodloAxe();
   for (const szerokosc of [400, 1366]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, ALARMY, { szerokosc });
-    await czekajNaHistorie(strona);
     await wycisz(ID_ZADANIA, Date.now() + 3600 * 1000);
     await strona.locator(".plakietka", { hasText: "Wyciszony do" }).first().waitFor({ timeout: 10000 });
-    await karta(strona, "Programy stoją, bo dysk").locator("summary").click();
+    await (await rozwin(strona, "Programy stoją, bo dysk")).locator("summary").click();
     await strona.evaluate(() => document.activeElement.blur());
     if (szerokosc === 400) await zrzut(strona, "alarmy-400");
-    wynik(`${szerokosc} px: alarmy z menu wyciszenia i historią bez przewijania w poziomie`, await bezNadmiaru(strona));
+    wynik(`${szerokosc} px: alarmy z menu wyciszenia bez przewijania w poziomie`, await bezNadmiaru(strona));
     const male = await strona.locator("#widok .alarmy-dzialania-wiersz button, #widok .alarmy-dzialania-przelacznik").evaluateAll((p) => p.filter((x) => x.getBoundingClientRect().height < 24).length);
     wynik(`${szerokosc} px: przyciski działań mają co najmniej 24 px`, male === 0, String(male));
     if (axe) {
@@ -387,7 +443,7 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
       const naruszenia = await naruszeniaAxe(strona, axe);
       wynik(`dostępność ${szerokosc} px: Pulpit z informacjami i wyciszonymi`, naruszenia.length === 0, naruszenia.join("; "));
     }
-    const adres = await (async () => { await przejdz(strona, ALARMY); return karta(strona, "Kopia zapasowa nie została wykonana").locator("a", { hasText: "Szczegóły" }).getAttribute("href"); })();
+    const adres = await (async () => { await przejdz(strona, ALARMY); return wiersz(strona, "Kopia zapasowa nie została wykonana").locator('a[data-akcja="table-action"]').getAttribute("href"); })();
     await przejdz(strona, adres);
     await sekcja(strona, "blok-alarm-dzialania").waitFor({ timeout: 8000 });
     wynik(`${szerokosc} px: szczegóły alarmu bez przewijania w poziomie`, await bezNadmiaru(strona));
@@ -424,7 +480,7 @@ async function czekajNaSerwerProbny() {
   try {
     await czekajNaSerwerProbny();
     const wszystkie = {
-      scenariuszSzybkichDzialan, scenariuszWyciszaniaAlarmu, scenariuszBlokadyNaprawIBledu, scenariuszSzczegolowAlarmu, scenariuszHistoriiAlarmow,
+      scenariuszSzybkichDzialan, scenariuszWyciszaniaAlarmu, scenariuszBlokadyNaprawIBledu, scenariuszDzialanZbiorczych, scenariuszSzczegolowAlarmu, scenariuszHistoriiAlarmow,
       scenariuszStanowHistorii, scenariuszPulpitu, scenariuszPulpituBezPowaznychProblemow, scenariuszNazwDziennika, scenariuszTelefonuIDostepnosci,
     };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {

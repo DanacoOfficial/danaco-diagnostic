@@ -15,7 +15,7 @@ const KOD_BRAK_PRZEGLADARKI = 3;
 const LISTA = "#/serwer/danaco-nexus/uslugi";
 const SSH = "#/serwer/danaco-nexus/uslugi/ssh.service";
 const ZNACZNIKI_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const ZAKRES_PACZKI = "#widok [data-lista=\"tabela-uslugi-niewczytane\"], #widok section[aria-labelledby=\"blok-dziennik-uslugi\"], #widok section[aria-labelledby=\"blok-niewczytana\"], #widok .dzienniki-formularz, #widok #tabela-dziennik";
+const ZAKRES_PACZKI = "#widok [data-lista=\"tabela-uslugi-niewczytane\"], #widok section[aria-labelledby=\"blok-dziennik-uslugi\"], #widok section[aria-labelledby=\"blok-niewczytana\"], #widok .dzienniki-formularz, #widok [data-table='dzienniki']";
 let nieudane = 0;
 
 function wynik(nazwa, ok, szczegoly) {
@@ -198,14 +198,14 @@ async function scenariuszFiltraDziennikow(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/dzienniki?jednostka=danaco-diagnostic.service");
   const pole = strona.locator("#zarz-jednostka-dziennika");
   let l = await czekajNaLicznik((x) => odczytDziennika(x, "danaco-nexus", "danaco-diagnostic.service"));
-  await strona.locator("#tabela-dziennik tbody tr").first().waitFor({ timeout: 8000 });
+  await strona.locator("[data-table='dzienniki'] tr[data-row]").first().waitFor({ timeout: 8000 });
   wynik("Dzienniki: pierwsze wejście z ?jednostka= ustawia pole i pobiera wpisy tej jednostki", (await pole.inputValue()) === "danaco-diagnostic.service" && odczytDziennika(l, "danaco-nexus", "danaco-diagnostic.service"));
 
   await przejdz(strona, "#/serwer/danaco-nexus/dzienniki?jednostka=ssh.service");
   l = await czekajNaLicznik((x) => odczytDziennika(x, "danaco-nexus", "ssh.service"));
-  await strona.waitForFunction(() => Array.from(document.querySelectorAll("#tabela-dziennik tbody tr")).every((w) => /ssh\.service/.test(w.textContent)), null, { timeout: 8000 });
+  await strona.waitForFunction(() => Array.from(document.querySelectorAll("[data-table='dzienniki'] tr[data-row]")).every((w) => /ssh\.service/.test(w.textContent)), null, { timeout: 8000 });
   wynik("Dzienniki: kolejne wejście z innym ?jednostka= pobiera ponownie", (await pole.inputValue()) === "ssh.service" && odczytDziennika(l, "danaco-nexus", "ssh.service"));
-  const linkiZrodla = await strona.locator("#tabela-dziennik tbody a").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
+  const linkiZrodla = await strona.locator("[data-table='dzienniki'] tr[data-row] a[href*='/uslugi/']").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
   wynik("Dzienniki: źródło wpisu prowadzi do strony usługi", linkiZrodla.length > 0 && linkiZrodla.every((h) => h === "#/serwer/danaco-nexus/uslugi/ssh.service"), linkiZrodla.slice(0, 2).join(", "));
   await zrzut(strona, "dzienniki-1366");
 
@@ -291,7 +291,7 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
       wynik(`dostępność ${szerokosc} px: karta usługi niewczytanej`, naruszenia.length === 0, naruszenia.join("; "));
     }
     await przejdz(strona, "#/serwer/danaco-nexus/dzienniki?jednostka=ssh.service");
-    await strona.locator("#tabela-dziennik tbody tr").first().waitFor({ timeout: 8000 });
+    await strona.locator("[data-table='dzienniki'] tr[data-row]").first().waitFor({ timeout: 8000 });
     wynik(`${szerokosc} px: Dzienniki z filtrem bez przewijania w poziomie`, await bezNadmiaru(strona));
     if (axe) {
       const naruszenia = await naruszeniaAxe(strona, axe);

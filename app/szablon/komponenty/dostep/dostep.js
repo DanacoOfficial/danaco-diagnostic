@@ -1,7 +1,7 @@
 import { app } from "../../wspolne/stale.js";
 import { pobierz, tablica } from "../../wspolne/formatowanie.js";
 import { wylaczony } from "../../wspolne/serwery.js";
-import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
+import { obszarZPakietuLubBrak } from "../alarmy/area-load.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi, zadanieUslugi } from "../okno-naprawy/okno-naprawy.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
@@ -90,4 +90,4 @@ export function ocenaObszaruDostep(ctx) {
   return { poziom: zle.some((x) => x.poziom === "krytyczne") ? "krytyczne" : "uwaga", fakt: zle.map((x) => x.nazwa + ": " + x.tekst).join("; ") };
 }
 
-export function trescDostep(ctx) { return trescObszaruZPakietu(ctx, "accessAreaContent", "Dostęp", "dostep"); }
+export function trescDostep(ctx) { return obszarZPakietuLubBrak(ctx, "accessAreaContent", "Dostęp", "dostep", "Dostęp jest sprawdzany, gdy strona ma połączenie z usługą diagnostyki."); }

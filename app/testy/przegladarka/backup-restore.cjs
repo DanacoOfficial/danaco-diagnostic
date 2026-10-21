@@ -248,7 +248,7 @@ async function scenariuszObszaruKopie(przegladarka) {
   await czekajBezLadowania(strona).catch(() => null);
   const tresc = await tekst(widok(strona));
   wynik("obszar Kopie: bloki z pakietu (zadania, źródła, oś czasu, wejście do Przywracania)", /Zadania kopii/.test(tresc) && /Gdzie leżą kopie/.test(tresc) && /Oś czasu kopii/.test(tresc) && /Przywracanie plików/.test(tresc));
-  wynik("obszar Kopie: dotychczasowe bloki zostają (ostatnie kopie Veeam i restore points)", (await strona.locator('section[data-klucz="blok|sesje-kopii"]').count()) === 1 && (await strona.locator('section[data-klucz="blok|punkty-kopii"]').count()) === 1);
+  wynik("obszar Kopie: dotychczasowe bloki zostają (ostatnie kopie Veeam i restore points)", (await strona.locator('[data-section="sesje-kopii"]').count()) === 1 && (await strona.locator('section[data-klucz="blok|punkty-kopii"]').count()) === 1);
   wynik("obszar Kopie: „Uruchom kopię teraz” przy zadaniu kopii", (await strona.locator('button[data-klucz="br|zadanie|danaco-aio-kopia.timer|uruchom"]').count()) === 1);
   wynik("obszar Kopie: informacja, że obraz maszyny prowadzi harmonogram agenta", /Obraz maszyny uruchamia harmonogram agenta Veeam/.test(tresc));
   await strona.locator('a[data-klucz="br|wejscie|link"]').click();

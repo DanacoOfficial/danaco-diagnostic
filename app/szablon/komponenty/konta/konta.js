@@ -66,7 +66,7 @@ function accountsConfirmContext(ctx, k, action) {
 function accountsPickPassword(ctx, k) {
   formularzZarzadzania("haslo-konta|" + ctx.nazwa, ACCOUNTS_PASSWORD_FORM).konto = k.nazwa;
   areaSetParam("karta", "haslo");
-  setTimeout(() => { const field = id("zarz-nowe-haslo"); if (field) field.focus(); }, 80);
+  for (const delay of [80, 300, 800]) setTimeout(() => { const field = id("zarz-nowe-haslo"); if (field && document.activeElement !== field) field.focus(); }, delay);
 }
 
 function accountsRowActions(ctx, row) {

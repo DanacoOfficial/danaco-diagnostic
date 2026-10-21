@@ -137,8 +137,11 @@ function accessKeysCard(ctx, d) {
     ],
     render: table,
   });
+  const files = konta.filter((konto) => sciezkaPoprawna(konto.plik)).map((konto) => h("div", { klasa: "formularz-zarzadzania-sciezka-pliku", klucz: "dostep|sciezki|" + konto.konto },
+    h("span", { klasa: "k-maly formularz-zarzadzania-k-maly" }, "Plik kluczy konta " + konto.konto + ":"),
+    elementSciezki(ctx.nazwa, konto.plik, { rodzaj: "plik", zwarty: true, etykieta: "plik kluczy konta " + konto.konto, klucz: "dostep-klucze-" + konto.konto })));
   return section({ key: "dostep-klucze", title: "Kto może się zalogować", subtitle: "Klucze z plików authorized_keys kont root, danaco-official i danaco-agent, porównane ze wzorcem. Obce klucze usuniesz zbiorczo w jednym oknie." },
-    notes, detailLayout(list, accessKeysPanel(ctx, rows)));
+    notes, files, detailLayout(list, accessKeysPanel(ctx, rows)));
 }
 
 /* ---------- Karty „SSH” i „Tunel” (tylko odczyt, tunel ma jedno działanie) ---------- */

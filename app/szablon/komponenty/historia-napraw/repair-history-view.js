@@ -75,7 +75,7 @@ function repairServerSection(ctx) {
         { id: "cofniecie", label: "Czy da się cofnąć", priority: 3, render: (row) => row.cofniecie },
       ],
       actions: (row) => ({
-        main: { label: row.tytul, attrs: { "data-akcja": "repair-server-" + row.akcja, opis: OPISY.naprawyRodzaje[row.akcja] || null }, onclick: areaGuard(ctx, () => otworzOknoAkcji(kontekstAkcjiSerwera(row.akcja, ctx.nazwa))) },
+        main: { label: row.tytul, icon: "odswiez", attrs: { "data-akcja": "repair-server-" + row.akcja, opis: OPISY.naprawyRodzaje[row.akcja] || null }, onclick: areaGuard(ctx, () => otworzOknoAkcji(kontekstAkcjiSerwera(row.akcja, ctx.nazwa))) },
       }),
     }));
 }

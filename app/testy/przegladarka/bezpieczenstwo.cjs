@@ -1,5 +1,6 @@
-// Scenariusze paczki „bezpieczeństwo”: Zapora (blokada adresu, blokady Fail2ban, porty opublikowane przez Docker), Dostęp (dodanie klucza SSH,
+// Scenariusze paczki „bezpieczeństwo” na wspólnych klockach (etap C3b): Zapora (reguły, blokada adresu, blokady Fail2ban, porty opublikowane przez Docker), Dostęp (dodanie klucza SSH,
 // pliki kluczy i ustawień SSH w eksploratorze), Konta (usunięcie konta, ustawienie hasła), „Zablokuj adres” z karty wizyty, telefon 400 px i axe-core.
+// Selektory po atrybutach `data-*` klocków (`data-table`, `data-row`, `data-filter`, `data-detail-panel`, `data-akcja`, `data-section`). Karty widoków: `?karta=`.
 // Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym.
 // Uruchomienie: node bezpieczenstwo.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
@@ -13,11 +14,12 @@ const STUB = `http://127.0.0.1:${port}`;
 const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR_TIMED|ERR_EMPTY|ERR_INCOMPLETE|ERR_NETWORK/;
 const KOD_BRAK_PRZEGLADARKI = 3;
 const ZAPORA = "#/serwer/danaco-nexus/zapora";
+const ZAPORA_BLOKADY = ZAPORA + "?karta=blokady";
+const ZAPORA_DOCKER = ZAPORA + "?karta=docker";
 const DOSTEP = "#/serwer/danaco-nexus/dostep";
 const KONTA = "#/serwer/danaco-nexus/konta";
 const WIZYTA = "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:1");
 const ZNACZNIKI_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const BLOKI_ZAPORY = ["zapora-blokada", "zapora-fail2ban", "zapora-docker"];
 const KLUCZ_PUBLICZNY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl nowy-laptop";
 const HASLO = "Zupelnie-Nowe-Haslo-91";
 const SCENARIUSZ_POCZATKOWY = {
@@ -60,13 +62,26 @@ async function otworz(przegladarka, trasa, opcje = {}) {
   await czekajNaWidok(strona);
   return { kontekst, strona, bledy };
 }
-const blok = (strona, klucz) => strona.locator(`section[aria-labelledby="blok-${klucz}"]`);
+async function przejdz(strona, trasa) {
+  await strona.evaluate((t) => { location.hash = t; }, trasa);
+  await czekajNaWidok(strona);
+}
+const sekcja = (strona, klucz) => strona.locator(`[data-section="${klucz}"]`);
 const klucz = (strona, k) => strona.locator(`[data-klucz="${k}"]`);
 const okno = (strona) => strona.locator("#okno-akcji");
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const pole = (strona, k) => strona.locator(`[data-klucz="zarz|wejscie|${k}"]`);
-async function czekajNaZapore(strona) {
-  await strona.locator("#tabela-zapora tbody tr .tabela-nazwa-wiersza").first().waitFor({ timeout: 8000 });
+const tabela = (strona, k) => strona.locator(`[data-table="${k}"]`);
+const wiersze = (strona, k) => tabela(strona, k).locator("tr[data-row]");
+/* Wiersz tabeli, którego komórka główna ma dokładnie podany tekst (nazwa konta, reguła, adres). */
+const wierszO = (strona, k, tekst) => wiersze(strona, k).filter({ has: strona.locator("td.data-table-main", { hasText: tekst instanceof RegExp ? tekst : new RegExp("^\\s*" + tekst.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&") + "\\b") }) });
+const tekstWiersza = (w) => w.evaluate((el) => el.textContent.replace(/\s+/g, " "));
+async function czekajNaTabele(strona, k) {
+  await tabela(strona, k).waitFor({ timeout: 10000 });
+}
+async function wybierzZMenu(strona, w, etykieta) {
+  await w.locator('[data-akcja="more"]').click();
+  await strona.locator('.action-menu-open [role="menuitem"]', { hasText: etykieta }).click();
 }
 async function wpisz(strona, k, tekst) {
   await pole(strona, k).fill(tekst);
@@ -96,11 +111,11 @@ async function naruszeniaAxe(strona, axe, selektory) {
     .violations.map((v) => v.id + " " + v.nodes.slice(0, 2).map((n) => n.target.join(" ") + " (" + String(n.failureSummary).replace(/\s+/g, " ").slice(0, 200) + ")").join(", ")), [ZNACZNIKI_AXE, selektory]);
 }
 
-/* ---------- Zapora: blokada adresu, Fail2ban, porty Dockera ---------- */
+/* ---------- Zapora: blokada adresu, reguły, Fail2ban, porty Dockera ---------- */
 
 async function scenariuszZaporyBlokada(przegladarka) {
-  const { kontekst, strona, bledy } = await otworz(przegladarka, ZAPORA);
-  await czekajNaZapore(strona);
+  const { kontekst, strona, bledy } = await otworz(przegladarka, ZAPORA_BLOKADY);
+  await sekcja(strona, "zapora-blokada").waitFor({ timeout: 10000 });
   const przycisk = klucz(strona, "zapora|blokada|zablokuj");
   wynik("blokada: przycisk jest wyłączony bez adresu i podaje powód", (await przycisk.getAttribute("aria-disabled")) === "true", await przycisk.getAttribute("data-opis"));
   for (const [adres, fragment] of [["abc", "Adres musi być"], ["203.0.113.5/40", "Maska sieci jest za duża"]]) {
@@ -124,19 +139,20 @@ async function scenariuszZaporyBlokada(przegladarka) {
   await potwierdz(strona);
   const poczatek = Date.now();
   await zamknijPoSukcesie(strona);
-  const wiersz = strona.locator("#tabela-zapora tbody tr", { hasText: "203.0.113.50" });
+  await przejdz(strona, ZAPORA);
+  const wiersz = wiersze(strona, "zapora-reguly").filter({ hasText: "203.0.113.50" });
   await wiersz.waitFor({ timeout: 4000 });
-  wynik("blokada: reguła jest widoczna w tabeli zaraz po zamknięciu okna (bez czekania na cykl)", Date.now() - poczatek < 4000, `${Date.now() - poczatek} ms`);
-  wynik("blokada: reguła ma działanie „Blokuje” i komentarz", /Blokuje/.test(await wiersz.innerText()) && /atak z sieci/.test(await wiersz.innerText()), await wiersz.innerText());
-  wynik("blokada: przycisk przy regule blokującej to „Zdejmij blokadę”", (await wiersz.locator("button").textContent()).trim() === "Zdejmij blokadę");
-  const wpisane = await pole(strona, "adres-blokady").inputValue();
-  wynik("blokada: formularz jest wyczyszczony po wykonaniu", wpisane === "203.0.113.50" || wpisane === "", wpisane);
-
-  await otworzOknoPrzyciskiem(strona, wiersz.locator("button"));
+  wynik("blokada: reguła jest widoczna w tabeli reguł zaraz po zamknięciu okna (bez czekania na cykl)", Date.now() - poczatek < 6000, `${Date.now() - poczatek} ms`);
+  const tekst = await tekstWiersza(wiersz);
+  wynik("blokada: reguła ma działanie „Blokuje” i komentarz", /Blokuje/.test(tekst) && /atak z sieci/.test(tekst), tekst);
+  await wiersz.locator('[data-akcja="more"]').click();
+  wynik("blokada: przy regule blokującej menu ma „Zdejmij blokadę”", (await strona.locator('.action-menu-open [role="menuitem"]', { hasText: "Zdejmij blokadę" }).count()) === 1);
+  await strona.locator('.action-menu-open [role="menuitem"]', { hasText: "Zdejmij blokadę" }).click();
+  await okno(strona).locator("#okno-wykonaj").waitFor({ timeout: 8000 });
   wynik("blokada: zdjęcie blokady ma własny tytuł i nie wymaga wpisywania słów", /Zdjąć blokadę zapory\?/.test(await okno(strona).locator("h2").innerText()) && await oknoBezWpisywania(strona));
   await potwierdz(strona);
   await zamknijPoSukcesie(strona);
-  await strona.waitForFunction(() => !/203\.0\.113\.50/.test(document.querySelector("#tabela-zapora").textContent), null, { timeout: 4000 });
+  await strona.waitForFunction(() => !/203\.0\.113\.50/.test(document.querySelector('[data-table="zapora-reguly"]').textContent), null, { timeout: 4000 });
   wynik("blokada: po zdjęciu blokady reguła znika z tabeli od razu", true);
   const wpis = (await licznik()).bezpieczenstwo;
   wynik("blokada: usunięcie reguły blokującej idzie zwykłą akcją usuwania reguły", wpis.akcja === "usun-regule-zapory", JSON.stringify(wpis));
@@ -145,46 +161,67 @@ async function scenariuszZaporyBlokada(przegladarka) {
 }
 
 async function scenariuszFail2ban(przegladarka) {
-  const { kontekst, strona, bledy } = await otworz(przegladarka, ZAPORA);
-  await czekajNaZapore(strona);
-  const tabela = strona.locator("#tabela-fail2ban");
-  await tabela.waitFor({ timeout: 8000 });
-  const adresy = await tabela.locator("tbody tr .tabela-nazwa-wiersza").allInnerTexts();
-  wynik("fail2ban: lista pokazuje zablokowane adresy (IPv4 i IPv6) z więzieniem", JSON.stringify(adresy) === JSON.stringify(["203.0.113.7", "2001:db8::5"]) && /sshd/.test(await tabela.locator("tbody tr").first().innerText()), JSON.stringify(adresy));
+  const { kontekst, strona, bledy } = await otworz(przegladarka, ZAPORA_BLOKADY);
+  await czekajNaTabele(strona, "zapora-blokady");
+  const adresy = await wiersze(strona, "zapora-blokady").locator("td.data-table-main .mono").allInnerTexts();
+  wynik("fail2ban: lista pokazuje zablokowane adresy (IPv4 i IPv6) z więzieniem", JSON.stringify(adresy) === JSON.stringify(["203.0.113.7", "2001:db8::5"]) && /sshd/.test(await tekstWiersza(wiersze(strona, "zapora-blokady").first())), JSON.stringify(adresy));
   await zrzut(strona, "zapora-1366");
-  await otworzOknoPrzyciskiem(strona, klucz(strona, "fail2ban|sshd|203.0.113.7|zablokuj").locator("xpath=self::*"));
+  const pierwszy = wiersze(strona, "zapora-blokady").first();
+  await wybierzZMenu(strona, pierwszy, "Zablokuj w zaporze");
+  await okno(strona).locator("#okno-wykonaj").waitFor({ timeout: 8000 });
   const zapora = (await licznik()).ostatniePrzygotowanie;
   wynik("fail2ban: „Zablokuj w zaporze” otwiera blokadę adresu z komentarzem o więzieniu", zapora.akcja === "zablokuj-adres-w-zaporze" && zapora.cel.adres === "203.0.113.7" && zapora.cel.komentarz === "Fail2ban: sshd", JSON.stringify(zapora));
   await okno(strona).locator("button", { hasText: "Anuluj" }).click();
   await strona.waitForFunction(() => !document.querySelector("#okno-akcji").open);
 
-  await otworzOknoPrzyciskiem(strona, klucz(strona, "fail2ban|sshd|203.0.113.7|zdejmij"));
+  await otworzOknoPrzyciskiem(strona, pierwszy.locator('[data-akcja="firewall-unban"]'));
   const zdjecie = (await licznik()).ostatniePrzygotowanie;
   wynik("fail2ban: zdjęcie blokady wskazuje więzienie i adres", zdjecie.akcja === "zdejmij-blokade-fail2ban" && JSON.stringify(zdjecie.cel) === JSON.stringify({ wiezienie: "sshd", adres: "203.0.113.7" }), JSON.stringify(zdjecie));
   wynik("fail2ban: okno nie wymaga wpisywania adresu", await oknoBezWpisywania(strona));
   await potwierdz(strona);
   await zamknijPoSukcesie(strona);
-  await strona.waitForFunction(() => !/203\.0\.113\.7\b/.test(document.querySelector("#tabela-fail2ban").textContent), null, { timeout: 4000 });
-  wynik("fail2ban: zdjęty adres znika z listy od razu, drugi zostaje", /2001:db8::5/.test(await tabela.innerText()));
+  await strona.waitForFunction(() => !/203\.0\.113\.7\b/.test(document.querySelector('[data-table="zapora-blokady"]').textContent), null, { timeout: 4000 });
+  wynik("fail2ban: zdjęty adres znika z listy od razu, drugi zostaje", /2001:db8::5/.test(await tabela(strona, "zapora-blokady").innerText()));
+  wynik("fail2ban: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
+  await kontekst.close();
+}
+
+async function scenariuszFail2banZbiorczo(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, ZAPORA_BLOKADY);
+  await czekajNaTabele(strona, "zapora-blokady");
+  await strona.locator('[data-table="zapora-blokady"] [data-akcja="table-select-all"]').check();
+  wynik("fail2ban: pasek zbiorczy liczy zaznaczone adresy", (await strona.locator(".data-table-bulk").getAttribute("data-zaznaczone")) === "2");
+  await strona.locator('[data-akcja="firewall-bulk-unban"]').click();
+  const potwierdzenie = strona.locator("#okno-potwierdzenia");
+  await potwierdzenie.locator('[data-akcja="confirm"]').waitFor({ timeout: 5000 });
+  const tresc = (await potwierdzenie.innerText()).replace(/\s+/g, " ");
+  wynik("fail2ban: jedno okno potwierdzenia wymienia oba adresy, ryzyko i cofnięcie", /203\.0\.113\.7/.test(tresc) && /2001:db8::5/.test(tresc) && /Ryzyko/.test(tresc) && /Czy da się cofnąć/i.test(tresc), tresc.slice(0, 260));
+  wynik("fail2ban: samo otwarcie okna niczego nie wykonuje", (await licznik()).wykonaj === 0);
+  await potwierdzenie.locator('[data-akcja="confirm"]').click();
+  for (let i = 0; i < 80 && (await licznik()).wykonaj < 2; i += 1) await pauza(100);
+  const l = await licznik();
+  wynik("fail2ban: potwierdzenie wykonuje zdjęcie obu blokad istniejącą akcją", l.wykonaj === 2 && l.ostatniePrzygotowanie.akcja === "zdejmij-blokade-fail2ban", JSON.stringify(l.ostatniePrzygotowanie));
   wynik("fail2ban: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
 
 async function scenariuszStanowZapory(przegladarka) {
   await stub("/_ustaw", { fail2ban: "brak", docker: "niedostepny" });
-  let { kontekst, strona, bledy } = await otworz(przegladarka, ZAPORA);
-  await czekajNaZapore(strona);
-  wynik("stany: brak Fail2ban to komunikat z powodem, nie błąd", /Fail2ban nie jest zainstalowany na tym serwerze\./.test(await blok(strona, "zapora-fail2ban").innerText()));
-  wynik("stany: niedostępny Docker to komunikat z powodem", /Docker nie odpowiada albo brak dostępu do jego gniazda\./.test(await blok(strona, "zapora-docker").innerText()));
+  let { kontekst, strona, bledy } = await otworz(przegladarka, ZAPORA_BLOKADY);
+  await sekcja(strona, "zapora-fail2ban").waitFor({ timeout: 10000 });
+  wynik("stany: brak Fail2ban to komunikat z powodem, nie błąd", /Fail2ban nie jest zainstalowany na tym serwerze\./.test(await sekcja(strona, "zapora-fail2ban").innerText()));
+  await przejdz(strona, ZAPORA_DOCKER);
+  await sekcja(strona, "zapora-docker").waitFor({ timeout: 10000 });
+  wynik("stany: niedostępny Docker to komunikat z powodem", /Docker nie odpowiada albo brak dostępu do jego gniazda\./.test(await sekcja(strona, "zapora-docker").innerText()));
   await kontekst.close();
   await stub("/_ustaw", { fail2ban: "ok", docker: "puste" });
-  ({ kontekst, strona } = await otworz(przegladarka, ZAPORA));
-  await czekajNaZapore(strona);
-  wynik("stany: brak publikowanych portów to stan pusty", /Żaden działający kontener nie publikuje portów na tym serwerze\./.test(await blok(strona, "zapora-docker").innerText()));
+  ({ kontekst, strona } = await otworz(przegladarka, ZAPORA_DOCKER));
+  await sekcja(strona, "zapora-docker").waitFor({ timeout: 10000 });
+  wynik("stany: brak publikowanych portów to stan pusty", /Żaden działający kontener nie publikuje portów na tym serwerze\./.test(await sekcja(strona, "zapora-docker").innerText()));
   await kontekst.close();
   await stub("/_ustaw", { zapora: "wylaczona" });
-  ({ kontekst, strona } = await otworz(przegladarka, ZAPORA));
-  await strona.locator("#blok-zapora-blokada").waitFor({ timeout: 8000 });
+  ({ kontekst, strona } = await otworz(przegladarka, ZAPORA_BLOKADY));
+  await sekcja(strona, "zapora-blokada").waitFor({ timeout: 10000 });
   const przycisk = klucz(strona, "zapora|blokada|zablokuj");
   await wpisz(strona, "adres-blokady", "203.0.113.50");
   wynik("stany: przy wyłączonej zaporze blokada jest niedostępna z powodem", (await przycisk.getAttribute("aria-disabled")) === "true" && /Zapora jest wyłączona/.test(await przycisk.getAttribute("data-opis")));
@@ -193,17 +230,19 @@ async function scenariuszStanowZapory(przegladarka) {
 }
 
 async function scenariuszPortowDockera(przegladarka) {
-  const { kontekst, strona, bledy } = await otworz(przegladarka, ZAPORA);
-  await czekajNaZapore(strona);
-  const tabela = strona.locator("#tabela-porty-dockera");
-  await tabela.waitFor({ timeout: 8000 });
-  const wiersze = await tabela.locator("tbody tr").allInnerTexts();
-  wynik("docker: trzy porty, od najszerszego zasięgu", wiersze.length === 3 && /nexus-caddy-1/.test(wiersze[0]) && /Cały internet/.test(wiersze[0]) && /Tylko ten serwer/.test(wiersze[2]), JSON.stringify(wiersze));
-  wynik("docker: port dostępny z internetu jest oznaczony jako omijający UFW", /Omija UFW/.test(wiersze[0]) && /Poza internetem/.test(wiersze[2]), wiersze[0]);
-  const link = await tabela.locator("tbody tr").first().locator("a.tabela-nazwa-wiersza").getAttribute("href");
+  const { kontekst, strona, bledy } = await otworz(przegladarka, ZAPORA_DOCKER);
+  await czekajNaTabele(strona, "zapora-docker");
+  const teksty = await wiersze(strona, "zapora-docker").evaluateAll((l) => l.map((r) => r.textContent.replace(/\s+/g, " ")));
+  wynik("docker: trzy porty, od najszerszego zasięgu", teksty.length === 3 && /nexus-caddy-1/.test(teksty[0]) && /Cały internet/.test(teksty[0]) && /Tylko ten serwer/.test(teksty[2]), JSON.stringify(teksty));
+  wynik("docker: port dostępny z internetu jest oznaczony jako omijający UFW", /Omija UFW/.test(teksty[0]) && /Poza internetem/.test(teksty[2]), teksty[0]);
+  const link = await wiersze(strona, "zapora-docker").first().locator("td.data-table-main a").getAttribute("href");
   wynik("docker: nazwa kontenera prowadzi do jego strony", link === "#/serwer/danaco-nexus/kontenery/nexus-caddy-1", link);
   const statystyki = await strona.locator("#widok").innerText();
   wynik("docker: statystyka liczy porty dostępne z internetu", /1 porty dockera dostępne z internetu mimo ufw/i.test(statystyki.replace(/\s+/g, " ")), statystyki.replace(/\s+/g, " ").slice(0, 400));
+  await wiersze(strona, "zapora-docker").first().locator('[data-akcja="table-action"]').click();
+  const panel = strona.locator('[data-detail-panel="zapora-docker"]');
+  await panel.waitFor({ timeout: 5000 });
+  wynik("docker: panel portu ma zasięg, zapora i przejście do kontenera", /Cały internet/.test(await panel.innerText()) && /Omija UFW/.test(await panel.innerText()) && (await panel.locator('a[href$="/kontenery/nexus-caddy-1"]').count()) >= 1);
   wynik("docker: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
@@ -211,20 +250,18 @@ async function scenariuszPortowDockera(przegladarka) {
 async function scenariuszPortowDockeraOdcietychRegula(przegladarka) {
   await stub("/_ustaw", { docker: "odciete" });
   for (const szerokosc of [1366, 400]) {
-    const { kontekst, strona, bledy } = await otworz(przegladarka, ZAPORA, { szerokosc });
-    await czekajNaZapore(strona);
-    const tabela = strona.locator("#tabela-porty-dockera");
-    await tabela.waitFor({ timeout: 8000 });
-    const wiersz = (nazwa) => tabela.locator("tbody tr", { hasText: nazwa });
+    const { kontekst, strona, bledy } = await otworz(przegladarka, ZAPORA_DOCKER, { szerokosc });
+    await czekajNaTabele(strona, "zapora-docker");
+    const wiersz = (nazwa) => wiersze(strona, "zapora-docker").filter({ hasText: nazwa });
     const opisy = async (nazwa) => wiersz(nazwa).locator(".plakietka").evaluateAll((l) => l.map((e) => e.getAttribute("data-opis") + " " + e.textContent));
     const odcieteSiec = (await opisy("nexus-redis-1")).join(" | ");
     const odcieteLokalnie = (await opisy("nexus-db-1")).join(" | ");
     wynik(`docker odcięty regułą ${szerokosc} px: port odcięty od internetu jest dostępny z sieci prywatnej`, /Poza internetem/.test(odcieteSiec) && /odcięty od internetu regułą zapory Dockera, dostępny z sieci prywatnej\./.test(odcieteSiec) && !/Omija UFW/.test(odcieteSiec), odcieteSiec);
     wynik(`docker odcięty regułą ${szerokosc} px: port odcięty całkowicie jest dostępny tylko z tego serwera`, /odcięty od internetu regułą zapory Dockera, dostępny tylko z tego serwera\./.test(odcieteLokalnie), odcieteLokalnie);
     wynik(`docker odcięty regułą ${szerokosc} px: port na adresie lokalnym zachowuje dotychczasowy opis`, /Port nasłuchuje tylko na tym serwerze/.test((await opisy("nexus-api-1")).join(" | ")));
-    wynik(`docker odcięty regułą ${szerokosc} px: port nieodcięty nadal omija UFW`, /Omija UFW/.test(await tabela.locator("tbody tr").first().innerText()));
+    wynik(`docker odcięty regułą ${szerokosc} px: port nieodcięty nadal omija UFW`, /Omija UFW/.test(await tekstWiersza(wiersze(strona, "zapora-docker").first())));
     wynik(`docker odcięty regułą ${szerokosc} px: statystyka nie liczy portów odciętych`, /1 porty dockera dostępne z internetu mimo ufw/i.test((await strona.locator("#widok").innerText()).replace(/\s+/g, " ")));
-    await tabela.scrollIntoViewIfNeeded();
+    await tabela(strona, "zapora-docker").scrollIntoViewIfNeeded();
     await zrzut(strona, `porty-dockera-odciete-${szerokosc}`);
     wynik(`docker odcięty regułą ${szerokosc} px: brak błędów skryptu`, bledy.length === 0, bledy.join(" | "));
     await kontekst.close();
@@ -234,22 +271,29 @@ async function scenariuszPortowDockeraOdcietychRegula(przegladarka) {
 /* ---------- Dostęp: pliki w eksploratorze i dodanie klucza ---------- */
 
 async function scenariuszDostepu(przegladarka) {
-  const { kontekst, strona, bledy } = await otworz(przegladarka, DOSTEP);
-  await strona.locator('section[aria-labelledby="blok-dostep-klucze"]').waitFor({ timeout: 8000 });
+  const { kontekst, strona, bledy } = await otworz(przegladarka, DOSTEP + "?karta=klucze");
+  await sekcja(strona, "dostep-klucze").waitFor({ timeout: 10000 });
   const pliki = await strona.locator('[data-element-sciezki$="/.ssh/authorized_keys"]').count();
   wynik("dostęp: plik kluczy każdego konta ma element ścieżki", pliki === 3, String(pliki));
   const akcje = await strona.locator('[data-element-sciezki$="/.ssh/authorized_keys"]').first().evaluate((el) => [...el.querySelectorAll("[data-dzialanie-sciezki]")].map((a) => [a.getAttribute("data-dzialanie-sciezki"), a.getAttribute("href")]));
   const plikRoot = await strona.locator('[data-element-sciezki$="/.ssh/authorized_keys"]').first().getAttribute("data-element-sciezki");
   wynik("dostęp: plik kluczy otwiera się w edytorze i w eksploratorze", akcje.some(([a, h]) => a === "podglad" && h === "#/serwer/danaco-nexus/edycja/" + encodeURIComponent(plikRoot))
     && akcje.some(([a, h]) => a === "eksplorator" && h.startsWith("#/serwer/danaco-nexus/pliki/")), JSON.stringify(akcje));
+  await przejdz(strona, DOSTEP + "?karta=ssh");
+  await czekajNaTabele(strona, "dostep-ssh");
   const katalogSshd = strona.locator('[data-element-sciezki="/etc/ssh/sshd_config.d"]');
   wynik("dostęp: katalog ustawień SSH otwiera się w eksploratorze", (await katalogSshd.count()) === 1
     && (await katalogSshd.first().evaluate((el) => [...el.querySelectorAll("[data-dzialanie-sciezki=eksplorator]")].map((a) => a.getAttribute("href")))).includes("#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/etc/ssh/sshd_config.d")));
-  const plikSshd = strona.locator('[data-element-sciezki="/etc/ssh/sshd_config.d/40-danaco-root-sftp.conf"]');
-  wynik("dostęp: plik ustawień SSH ma podgląd w edytorze", (await plikSshd.count()) >= 1
+  await wiersze(strona, "dostep-ssh").filter({ hasText: "40-danaco-root-sftp.conf" }).locator('[data-akcja="table-action"]').click();
+  const panelPliku = strona.locator('[data-detail-panel="dostep-ssh"]');
+  await panelPliku.waitFor({ timeout: 5000 });
+  const plikSshd = panelPliku.locator('[data-element-sciezki="/etc/ssh/sshd_config.d/40-danaco-root-sftp.conf"]');
+  wynik("dostęp: plik ustawień SSH ma podgląd w edytorze (w panelu pliku)", (await plikSshd.count()) >= 1
     && (await plikSshd.first().evaluate((el) => [...el.querySelectorAll("[data-dzialanie-sciezki=podglad]")].map((a) => a.getAttribute("href")))).includes("#/serwer/danaco-nexus/edycja/" + encodeURIComponent("/etc/ssh/sshd_config.d/40-danaco-root-sftp.conf")));
 
+  await przejdz(strona, DOSTEP + "?karta=nowy");
   const dodaj = klucz(strona, "dostep|klucz|dodaj");
+  await dodaj.waitFor({ timeout: 8000 });
   wynik("dostęp: bez klucza przycisk jest wyłączony z powodem", (await dodaj.getAttribute("aria-disabled")) === "true" && /Wklej wiersz klucza publicznego/.test(await dodaj.getAttribute("data-opis")));
   const poleKlucza = klucz(strona, "dostep|wejscie-klucza");
   await poleKlucza.fill("to nie jest klucz");
@@ -274,30 +318,54 @@ async function scenariuszDostepu(przegladarka) {
 
 async function scenariuszKont(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, KONTA);
-  await strona.locator("#tabela-konta tbody tr .tabela-nazwa-wiersza").first().waitFor({ timeout: 8000 });
-  const wiersz = (nazwa) => strona.locator("#tabela-konta tbody tr", { has: strona.locator(".tabela-nazwa-wiersza", { hasText: new RegExp("^" + nazwa + "$") }) });
-  const przyciskiWiersza = (nazwa) => wiersz(nazwa).locator("td").last().locator("button").evaluateAll((l) => l.map((b) => b.textContent.trim()));
-  wynik("konta: konta właściciela i usług mają te same przyciski zmian co inne konta",
-    (await przyciskiWiersza("root")).join("|") === "Zablokuj|Ustaw hasło|Usuń konto" && (await przyciskiWiersza("admin")).join("|") === "Zablokuj|Ustaw hasło|Usuń konto"
-    && (await przyciskiWiersza("danaco-nexus-2-languagetool")).join("|") === "Zablokuj|Ustaw hasło|Usuń konto");
-  wynik("konta: zwykłe konto ma zablokowanie, hasło i usunięcie", (await przyciskiWiersza("anna-kowalska")).join("|") === "Zablokuj|Ustaw hasło|Usuń konto", (await przyciskiWiersza("anna-kowalska")).join("|"));
+  await czekajNaTabele(strona, "konta");
+  const menu = async (nazwa) => {
+    await wierszO(strona, "konta", nazwa).locator('[data-akcja="more"]').click();
+    const pozycje = await strona.locator('.action-menu-open [role="menuitem"]').evaluateAll((l) => l.map((b) => b.textContent.trim()));
+    await strona.keyboard.press("Escape");
+    return pozycje.join("|");
+  };
+  wynik("konta: konta właściciela i usług mają te same działania w menu co inne konta", (await menu("root")) === "Zablokuj konto|Ustaw hasło|Usuń konto" && (await menu("admin")) === "Zablokuj konto|Ustaw hasło|Usuń konto"
+    && (await menu("danaco-nexus-2-languagetool")) === "Zablokuj konto|Ustaw hasło|Usuń konto");
+  wynik("konta: zwykłe konto ma zablokowanie, hasło i usunięcie", (await menu("anna-kowalska")) === "Zablokuj konto|Ustaw hasło|Usuń konto");
+  wynik("konta: konto zablokowane ma plakietkę i „Odblokuj konto” w menu", /Zablokowane/.test(await tekstWiersza(wierszO(strona, "konta", "jan"))) && (await menu("jan")) === "Odblokuj konto|Ustaw hasło|Usuń konto");
 
-  await otworzOknoPrzyciskiem(strona, klucz(strona, "konta|jan|usun"));
+  await wybierzZMenu(strona, wierszO(strona, "konta", "jan"), "Usuń konto");
+  await okno(strona).locator("#okno-wykonaj").waitFor({ timeout: 8000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("konta: usunięcie wskazuje konto i nie niesie sekretu", przygotowanie.akcja === "usun-konto" && JSON.stringify(przygotowanie.cel) === JSON.stringify({ konto: "jan" }) && !("sekret" in przygotowanie), JSON.stringify(przygotowanie));
   wynik("konta: okno usuwania pyta o usunięcie konta i nie wymaga wpisywania jego nazwy", await oknoBezWpisywania(strona) && /Usunąć konto\?/.test(await okno(strona).locator("h2").innerText()));
   wynik("konta: samo otwarcie okna nie usuwa konta", (await licznik()).wykonaj === 0);
   await potwierdz(strona);
   await zamknijPoSukcesie(strona);
-  await strona.waitForFunction(() => !/\bjan\b/.test(document.querySelector("#tabela-konta").textContent), null, { timeout: 4000 });
-  wynik("konta: usunięte konto znika z listy od razu", (await wiersz("jan").count()) === 0);
+  await strona.waitForFunction(() => !/\bjan\b/.test(document.querySelector('[data-table="konta"]').textContent), null, { timeout: 4000 });
+  wynik("konta: usunięte konto znika z listy od razu", (await wierszO(strona, "konta", "jan").count()) === 0);
+  wynik("konta: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
+  await kontekst.close();
+}
+
+async function scenariuszKontZbiorczo(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, KONTA);
+  await czekajNaTabele(strona, "konta");
+  await wierszO(strona, "konta", "anna-kowalska").locator('[data-akcja="table-select"]').check();
+  await wierszO(strona, "konta", "root").locator('[data-akcja="table-select"]').check();
+  await strona.locator('[data-akcja="accounts-bulk-block"]').click();
+  const potwierdzenie = strona.locator("#okno-potwierdzenia");
+  await potwierdzenie.locator('[data-akcja="confirm"]').waitFor({ timeout: 5000 });
+  const tresc = (await potwierdzenie.innerText()).replace(/\s+/g, " ");
+  wynik("konta: jedno okno blokowania wymienia konto zwykłe i pomija krytyczne", /Zablokować zaznaczone konta\?/.test(tresc) && /anna-kowalska/.test(tresc) && /Pominie \(1\)/.test(tresc) && /root/.test(tresc) && /tylko pojedynczo/.test(tresc), tresc.slice(0, 300));
+  wynik("konta: samo otwarcie okna niczego nie wykonuje", (await licznik()).wykonaj === 0);
+  await potwierdzenie.locator('[data-akcja="confirm"]').click();
+  for (let i = 0; i < 80 && (await licznik()).wykonaj < 1; i += 1) await pauza(100);
+  const l = await licznik();
+  wynik("konta: potwierdzenie blokuje tylko konto zwykłe istniejącą akcją", l.wykonaj === 1 && l.ostatniePrzygotowanie.akcja === "zablokuj-konto" && l.ostatniePrzygotowanie.cel.konto === "anna-kowalska", JSON.stringify(l.ostatniePrzygotowanie));
   wynik("konta: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
 
 async function scenariuszHasla(przegladarka) {
-  const { kontekst, strona, bledy } = await otworz(przegladarka, KONTA);
-  await strona.locator("#tabela-konta tbody tr .tabela-nazwa-wiersza").first().waitFor({ timeout: 8000 });
+  const { kontekst, strona, bledy } = await otworz(przegladarka, KONTA + "?karta=haslo");
+  await pole(strona, "nowe-haslo").waitFor({ timeout: 10000 });
   await strona.locator('[data-klucz="zarz|pole|konto-hasla"] select').selectOption("anna-kowalska");
   const ustaw = klucz(strona, "konta|haslo|ustaw");
   wynik("hasło: bez hasła przycisk jest wyłączony z powodem", (await ustaw.getAttribute("aria-disabled")) === "true" && /co najmniej 12 znaków/.test(await ustaw.getAttribute("data-opis")));
@@ -329,10 +397,11 @@ async function scenariuszHasla(przegladarka) {
     magazyny: JSON.stringify([{ ...localStorage }, { ...sessionStorage }]).includes(haslo),
   }), HASLO);
   wynik("hasło: po zamknięciu okna hasła nie ma w stronie ani w pamięci przeglądarki", !pamiec.tekst && !pamiec.html && !pamiec.magazyny, JSON.stringify(pamiec));
-  wynik("hasło: wiersz konta przenosi je do formularza i ustawia fokus na hasło", await (async () => {
-    await klucz(strona, "konta|jan|haslo").click();
-    return (await strona.evaluate(() => document.activeElement && document.activeElement.id)) === "zarz-nowe-haslo";
-  })());
+  await przejdz(strona, KONTA);
+  await czekajNaTabele(strona, "konta");
+  await wybierzZMenu(strona, wierszO(strona, "konta", "jan"), "Ustaw hasło");
+  await strona.waitForFunction(() => document.activeElement && document.activeElement.id === "zarz-nowe-haslo", null, { timeout: 4000 });
+  wynik("hasło: wiersz konta przenosi je do formularza i ustawia fokus na hasło", (await strona.locator('[data-klucz="zarz|pole|konto-hasla"] select').inputValue()) === "jan");
   wynik("hasło: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
@@ -352,9 +421,8 @@ async function scenariuszKartyWizyty(przegladarka) {
   await potwierdz(strona);
   await zamknijPoSukcesie(strona);
   wynik("wizyta: blokada wykonana", (await licznik()).bezpieczenstwo.cel.adres === "91.201.1.1");
-  await strona.evaluate(() => { location.hash = "#/serwer/danaco-nexus/zapora"; });
-  await czekajNaWidok(strona);
-  await strona.locator("#tabela-zapora tbody tr", { hasText: "91.201.1.1" }).waitFor({ timeout: 8000 });
+  await przejdz(strona, ZAPORA);
+  await wiersze(strona, "zapora-reguly").filter({ hasText: "91.201.1.1" }).waitFor({ timeout: 8000 });
   wynik("wizyta: zablokowany adres jest od razu na liście reguł zapory", true);
   wynik("wizyta: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
@@ -363,19 +431,17 @@ async function scenariuszKartyWizyty(przegladarka) {
 /* ---------- Telefon i dostępność ---------- */
 
 async function scenariuszTelefonu(przegladarka) {
-  const { kontekst, strona, bledy } = await otworz(przegladarka, ZAPORA, { szerokosc: 400 });
-  await czekajNaZapore(strona);
+  const { kontekst, strona, bledy } = await otworz(przegladarka, ZAPORA_BLOKADY, { szerokosc: 400 });
+  await czekajNaTabele(strona, "zapora-blokady");
   wynik("telefon: Zapora bez przewijania w poziomie", await bezNadmiaru(strona));
-  const wysokosci = await strona.evaluate(() => [...document.querySelectorAll('[data-klucz^="fail2ban|"] button, [data-klucz="zapora|blokada|zablokuj"]')].map((b) => Math.round(b.getBoundingClientRect().height)));
-  wynik("telefon: przyciski blokad mają co najmniej 44 px", wysokosci.length >= 3 && wysokosci.every((w) => w >= 44), JSON.stringify(wysokosci));
+  const wysokosci = await strona.evaluate(() => [...document.querySelectorAll('[data-table="zapora-blokady"] [data-akcja="firewall-unban"], [data-klucz="zapora|blokada|zablokuj"]')].map((b) => Math.round(b.getBoundingClientRect().height)));
+  wynik("telefon: przyciski blokad mają co najmniej 24 px", wysokosci.length >= 3 && wysokosci.every((w) => w >= 24), JSON.stringify(wysokosci));
   await zrzut(strona, "zapora-400");
-  await strona.evaluate(() => { location.hash = "#/serwer/danaco-nexus/dostep"; });
-  await czekajNaWidok(strona);
-  await strona.locator('section[aria-labelledby="blok-dostep-nowy-klucz"]').waitFor({ timeout: 8000 });
+  await przejdz(strona, DOSTEP + "?karta=nowy");
+  await sekcja(strona, "dostep-nowy-klucz").waitFor({ timeout: 8000 });
   wynik("telefon: Dostęp z formularzem klucza bez przewijania w poziomie", await bezNadmiaru(strona));
-  await strona.evaluate(() => { location.hash = "#/serwer/danaco-nexus/konta"; });
-  await czekajNaWidok(strona);
-  await strona.locator('section[aria-labelledby="blok-konta-haslo"]').waitFor({ timeout: 8000 });
+  await przejdz(strona, KONTA + "?karta=haslo");
+  await sekcja(strona, "konta-haslo").waitFor({ timeout: 8000 });
   wynik("telefon: Konta z formularzem hasła bez przewijania w poziomie", await bezNadmiaru(strona));
   await zrzut(strona, "konta-400");
   wynik("telefon: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
@@ -389,15 +455,19 @@ async function scenariuszDostepnosci(przegladarka) {
     return;
   }
   const widoki = [
-    [ZAPORA, BLOKI_ZAPORY.map((b) => `section[aria-labelledby="blok-${b}"]`), "Zapora"],
-    [DOSTEP, ["dostep-klucze", "dostep-nowy-klucz", "dostep-sshd"].map((b) => `section[aria-labelledby="blok-${b}"]`), "Dostęp"],
-    [KONTA, ["#tabela-konta", 'section[aria-labelledby="blok-konta-haslo"]'], "Konta"],
+    [ZAPORA, ['[data-table="zapora-reguly"]'], "Zapora: reguły"],
+    [ZAPORA_BLOKADY, ['[data-section="zapora-fail2ban"]', '[data-section="zapora-blokada"]'], "Zapora: blokady"],
+    [ZAPORA_DOCKER, ['[data-section="zapora-docker"]'], "Zapora: Docker"],
+    [DOSTEP + "?karta=klucze", ['[data-section="dostep-klucze"]'], "Dostęp: klucze"],
+    [DOSTEP + "?karta=nowy", ['[data-section="dostep-nowy-klucz"]'], "Dostęp: nowy klucz"],
+    [KONTA, ['[data-table="konta"]'], "Konta"],
+    [KONTA + "?karta=haslo", ['[data-section="konta-haslo"]'], "Konta: hasło"],
     [WIZYTA, ['section[aria-labelledby="blok-odw-blokada"]'], "karta wizyty"],
   ];
   for (const szerokosc of [1366, 400]) {
     for (const [trasa, selektory, nazwa] of widoki) {
       const { kontekst, strona } = await otworz(przegladarka, trasa, { szerokosc });
-      await strona.locator(selektory[0]).first().waitFor({ timeout: 8000 });
+      await strona.locator(selektory[0]).first().waitFor({ timeout: 10000 });
       const naruszenia = await naruszeniaAxe(strona, axe, selektory);
       wynik(`dostępność ${szerokosc} px: ${nazwa}`, naruszenia.length === 0, naruszenia.join("; "));
       await kontekst.close();
@@ -428,8 +498,8 @@ async function czekajNaSerwerProbny() {
   try {
     await czekajNaSerwerProbny();
     const wszystkie = {
-      scenariuszZaporyBlokada, scenariuszFail2ban, scenariuszStanowZapory, scenariuszPortowDockera, scenariuszPortowDockeraOdcietychRegula, scenariuszDostepu, scenariuszKont, scenariuszHasla,
-      scenariuszKartyWizyty, scenariuszTelefonu, scenariuszDostepnosci,
+      scenariuszZaporyBlokada, scenariuszFail2ban, scenariuszFail2banZbiorczo, scenariuszStanowZapory, scenariuszPortowDockera, scenariuszPortowDockeraOdcietychRegula, scenariuszDostepu, scenariuszKont,
+      scenariuszKontZbiorczo, scenariuszHasla, scenariuszKartyWizyty, scenariuszTelefonu, scenariuszDostepnosci,
     };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;

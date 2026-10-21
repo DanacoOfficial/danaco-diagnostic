@@ -1,6 +1,8 @@
 import { app } from "../../wspolne/stale.js";
 import { dataGodzina, liczbaLub, tablica } from "../../wspolne/formatowanie.js";
-import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
+import { obszarPolaczony, obszarZPakietuLubBrak } from "../alarmy/area-load.js";
+import { pustyKomunikat } from "../komunikat/komunikat.js";
+import { blokPunktowKopii } from "../przywracanie-kopii/przywracanie-kopii.js";
 import { alarmyPosortowane } from "../alarm/alarm.js";
 import { LIMIT_ZARZADZANIA_MS, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { zapytaniePlikow } from "../eksplorator/eksplorator.js";
@@ -45,4 +47,8 @@ export async function pobierzStroneOdczytu(serwer, odczyt, strona, parametry, op
   odswiezWidok();
 }
 
-export function trescKopie(ctx) { return trescObszaruZPakietu(ctx, "backupsAreaContent", "Kopie zapasowe", "kopie"); }
+/* Bez połączenia z usługą (strona z pliku) pakietu nie da się pobrać: lista punktów kopii z zapisanego stanu zostaje, przeglądanie i sesje wymagają połączenia. */
+export function trescKopie(ctx) {
+  if (obszarPolaczony()) return obszarZPakietuLubBrak(ctx, "backupsAreaContent", "Kopie zapasowe", "kopie");
+  return { statystyki: [], tresc: [pustyKomunikat("Sesje kopii i dzienniki są dostępne, gdy strona ma połączenie z usługą diagnostyki. Poniżej punkty kopii z ostatniego zapisanego stanu.", "info"), blokPunktowKopii(ctx)] };
+}

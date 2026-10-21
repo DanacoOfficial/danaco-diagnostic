@@ -1,6 +1,6 @@
 import { formularzZarzadzania, pobierzOdczytZarzadzania, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { ODCZYTY_PIERWSZE } from "../../wspolne/rejestry-zarzadzania.js";
-import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
+import { obszarZPakietuLubBrak } from "../alarmy/area-load.js";
 
 /* ---------- Dzienniki systemowe: pobieranie wpisów i ocena kafla (program główny); widok (tabela z filtrami i panelem wpisu) jest w pakiecie „obszary” (`logs-view.js`) ---------- */
 export const POZIOMY_DZIENNIKA = [[7, "Wszystkie wpisy"], [6, "Informacje i ważniejsze"], [5, "Uwagi i ważniejsze"], [4, "Ostrzeżenia i ważniejsze"], [3, "Błędy i ważniejsze"], [2, "Tylko krytyczne"]];
@@ -50,4 +50,4 @@ export function ocenaObszaruDzienniki() {
   return { poziom: "neutralna", fakt: "Dziennik systemowy: wpisy, filtry, szukanie" };
 }
 
-export function trescDzienniki(ctx) { return trescObszaruZPakietu(ctx, "logsAreaContent", "Dzienniki", "dzienniki"); }
+export function trescDzienniki(ctx) { return obszarZPakietuLubBrak(ctx, "logsAreaContent", "Dzienniki", "dzienniki", "Dzienniki są dostępne, gdy strona ma połączenie z usługą diagnostyki."); }

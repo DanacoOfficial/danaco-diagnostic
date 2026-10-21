@@ -108,9 +108,9 @@ function logsEntries(ctx, w, d) {
     actions: (row) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
   });
   const list = filterList({
-    key: "dzienniki", items: rows, step: 50, label: "Filtry wpisów dziennika", text: (row) => tekstLub(row.x.tekst, "") + " " + row.source, emptyText: "Brak wpisów w tym przedziale dla wybranych filtrów.",
+    key: "dzienniki", items: rows, step: 200, label: "Filtry wpisów dziennika", text: (row) => tekstLub(row.x.tekst, "") + " " + row.source, emptyText: "Brak wpisów w tym przedziale dla wybranych filtrów.",
     dimensions: [
-      { id: "poziom", label: "Poziom", value: (row) => row.level, options: ["blad", "uwaga", "info"].filter((k) => rows.some((row) => row.level === k)).map((k) => ({ value: k, label: LOGS_LEVELS[k][1] })) },
+      { id: "poziom", label: "Ważność", value: (row) => row.level, options: ["blad", "uwaga", "info"].filter((k) => rows.some((row) => row.level === k)).map((k) => ({ value: k, label: LOGS_LEVELS[k][1] })) },
       { id: "zrodlo", label: "Źródło", value: (row) => areaSlug(row.source), options: sources.map(([name]) => ({ value: areaSlug(name), label: name })) },
     ],
     render: table,

@@ -229,7 +229,7 @@ async function scenariuszTelefonu(przegladarka) {
   const wysokosci = await el.locator(".element-sciezki-lista [data-dzialanie-sciezki]").evaluateAll((l) => l.map((e) => e.getBoundingClientRect().height));
   wynik("telefon: działania w menu mają co najmniej 44 px wysokości", wysokosci.every((x) => x >= 44), JSON.stringify(wysokosci));
   wynik("telefon: szczegóły usługi bez przewijania w poziomie", await bezNadmiaru(strona));
-  for (const trasa of ["#/serwer/danaco-nexus/witryny", "#/serwer/danaco-nexus/dyski", "#/serwer/danaco-nexus/konta", PROCES]) {
+  for (const trasa of ["#/serwer/danaco-nexus/witryny", "#/serwer/danaco-nexus/dyski", "#/serwer/danaco-nexus/dostep?karta=ssh", PROCES]) {
     await przejdz(strona, trasa);
     await strona.waitForFunction(() => document.querySelectorAll("#widok [data-element-sciezki]").length > 0, null, { timeout: 8000 });
     const zwarty = strona.locator("#widok .element-sciezki-zwarty summary").first();

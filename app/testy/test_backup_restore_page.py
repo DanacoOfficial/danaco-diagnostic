@@ -25,7 +25,8 @@ class TestStronyPrzywracania(unittest.TestCase):
         self.assertIn('lazyPackage: "backup-restore", loader: "widokPrzywracania"', self.strona)
         self.assertIn('pattern: "/przywracanie"', self.strona)
         self.assertIn('topic: "maintenance"', self.strona)
-        self.assertIn('pakietNaZadanieGotowy("backup-restore")', self.strona)
+        # Bloki obszaru Kopie ładuje widok kopii w pakiecie „obszary” (etap C3b).
+        self.assertIn('pakietNaZadanieGotowy("backup-restore")', skladanie_interfejsu.zloz_pakiet(INDEX, "obszary"))
         self.assertIn('case "przywracanie":', self.strona)
 
     def test_pakiet_zwraca_widok_i_bloki(self) -> None:
