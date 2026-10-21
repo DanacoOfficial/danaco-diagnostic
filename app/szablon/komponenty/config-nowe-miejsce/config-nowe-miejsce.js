@@ -3,7 +3,8 @@ import { tablica } from "../../wspolne/formatowanie.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
-import { blokPodgladuZasobu, stanOdczytu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { stanOdczytu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { blokPodgladuZasobu } from "../config-preview/config-preview.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
 

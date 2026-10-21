@@ -5,6 +5,8 @@ Wspólny podgląd zmiany spoza katalogu miejsca w edytorach Danaco Config (instr
 tabela „było → będzie”, uwagi usługi, różnice złożonych plików każdego dotkniętego miejsca, instrukcja po złożeniu oraz przycisk „Zapisz zmianę…”, który otwiera okno
 potwierdzenia (`okno-naprawy`, akcja `zapisz-zasob-konfiguracji`). Okno ma tylko przycisk, bez wpisywania potwierdzeń (D-48).
 
+Etap C2: moduł jest też mostem do klocków — `zasobZWpisu`/`stanOdczytu` (wpis pamięci odczytów → `Resource` dla `resource-state`), `potwierdzAkcje`/`wykonajCzynnosc`/`potwierdzSerie` (akcje usługi dwufazowo przez `confirm`; akcje z hasłem przechodzą do dawnego okna akcji), kontroler podglądu liczonego samym (`stanPodgladu`, `synchronizujPodglad`, `pewnyPodglad`) i `blokPodgladuZasobu`. Jest w programie głównym, bo używają go oba pakiety (narzędzia i config).
+
 ## Kto korzysta
 - Moduły importujące: `komponenty/config-instrukcja`, `config-mcp`, `config-polityka`, `config-nowe-miejsce`.
 - Publiczny interfejs (eksporty): `blokPodgladuZasobu(stan, opcje)`; `stan` = `{podglad, trwa, blad, wygasaO}`, `opcje` = `{serwerZapisu, poSukcesie, tytul, klucz}`.

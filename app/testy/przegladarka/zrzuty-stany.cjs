@@ -69,21 +69,20 @@ const KONFIGURACJA = SERWER + "/konfiguracja";
 const PLIK_KRYTYCZNY = encodeURIComponent("danaco-server-config/accounts/sudoers.d/admin");
 
 const przygotujPodgladConfig = async (strona) => {
-  await strona.locator("#config-edycja-model").selectOption("claude-sonnet-5-5");
-  await strona.locator("#config-edycja-uprawnienia-tryb").selectOption("plan");
-  await strona.locator("summary", { hasText: "Styl" }).click();
-  await strona.locator("#config-edycja-tresc-styl").fill("Krótko i rzeczowo.");
-  await strona.locator('button[data-klucz="edycja|podglad"]').click();
-  await strona.locator('section[data-klucz="blok|config-edycja-podglad"]').waitFor({ timeout: 15000 });
+  await strona.locator("#form-config-edycja-diagnostic-asystent-model").selectOption("claude-sonnet-5-5");
+  await strona.locator("#form-config-edycja-diagnostic-asystent-uprawnienia-tryb").selectOption("plan");
+  await strona.locator("summary", { hasText: "Treść sekcji" }).click();
+  await strona.locator("#form-config-edycja-diagnostic-asystent-tresc-styl").fill("Krótko i rzeczowo.");
+  await strona.locator('[data-section="config-edycja-podglad"] [data-stan-zasobu="ready"]').waitFor({ timeout: 15000 });
 };
 const otworzOknoZapisuConfig = async (strona) => {
   await przygotujPodgladConfig(strona);
-  await strona.locator('[data-klucz="edycja|zapisz|przycisk"]').click();
-  await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
+  await strona.locator('[data-form-actions] [data-akcja="apply"]').click();
+  await strona.locator('#okno-potwierdzenia[open] [data-akcja="confirm"]').waitFor({ timeout: 10000 });
 };
 const otworzOknoCofnieciaWersji = async (strona) => {
-  await strona.locator('section[data-klucz="blok|config-wersje-danaco-server"] button', { hasText: "Wróć do" }).click();
-  await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
+  await strona.locator('[data-section="config-wersje-danaco-server"] [data-akcja="rollback"]').click();
+  await strona.locator('#okno-potwierdzenia[open] [data-akcja="confirm"]').waitFor({ timeout: 10000 });
 };
 const sprawdzKrytyczny = async (strona) => {
   await strona.locator("#konfiguracja-edytor").waitFor({ timeout: 15000 });

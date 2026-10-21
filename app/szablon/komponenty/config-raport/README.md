@@ -3,6 +3,8 @@
 ## Cel
 Zakładka „Raport” w Danaco Config: wszystkie miejsca obu serwerów (projekt, funkcja, serwer, konto, binarka i wersja, model, wysiłek, konta Claude, wypełnienie treści, ostatnie użycie, liczba uruchomień, zgodność), rotacja kont Claude i wersje Code CLI na serwerach.
 
+Klocki (etap C2): `data-table` + `filter-list` (miejsca, filtr zgodności), `section`, `fact-list`.
+
 ## Kto korzysta
 - Moduły importujące: `komponenty/zakladka-config`.
 - Publiczny interfejs (eksporty): `trescRaportu(raport)`.

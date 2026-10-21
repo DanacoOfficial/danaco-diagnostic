@@ -3,6 +3,8 @@
 ## Cel
 Widok „Wydania” (`#/wydania`): wydanie panelu z panelu w pięciu krokach — Kontrola, Przygotowanie, Podgląd (commity od produkcji, różnice, ryzyko, zrzuty ekranu i wynik staging), Wydanie (z postępem zadania) i Po wydaniu (kontrola produkcji i pamięci obu usług, powrót automatyczny). „Cofnij” przywraca poprzednią wersję jednym przyciskiem, a „Wypchnij main” wysyła commity na GitHub osobno i tylko po potwierdzeniu. Historia wydań ma przycisk „Cofnij tu”. Wydania działają tylko na danaco-server (projekt leży tylko tam); na nexusie widok jest informacją.
 
+Klocki (etap C2): `resource-state`, `section` + `fact-list` (kroki: Kontrola, Podgląd, Po wydaniu), `data-table` + `filter-list` (historia wydań z „Cofnij tu”), `confirm` (wydanie, cofnięcie, wypchnięcie); akcja główna i „Więcej ▾” w szkielecie strony.
+
 ## Kto korzysta
 - Moduły importujące: żaden — komponent jest w pakiecie na żądanie `narzedzia` (`skladanie_interfejsu.PAKIETY_NA_ZADANIE`), poza stroną główną (budżet bajtów); `wspolne/widoki.js` i `wspolne/rysowanie-widoku.js` wołają go przez `wspolne/pakiet-na-zadanie.js`. Arkusz stylów idzie z pakietem (`arkusz` w `GET /api/pakiet`), nie ze stroną główną. Nazwy najwyższego poziomu muszą być unikalne w całej stronie i w pakiecie (stąd przyrostki „Wydan”).
 - Publiczny interfejs (eksporty): `widokWydania()`, `pobierzWydania(t)`.

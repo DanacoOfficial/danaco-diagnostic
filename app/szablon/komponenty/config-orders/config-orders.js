@@ -2,7 +2,7 @@ import { app } from "../../wspolne/stale.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
 import { adresKosztow, adresZlecen, zmienParametryAdresu } from "../../wspolne/trasy.js";
-import { zadanieJson } from "../../wspolne/komunikacja.js";
+import { cyklTeraz, zadanieJson } from "../../wspolne/komunikacja.js";
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { TEAM_LABELS } from "../../wspolne/labels.js";
@@ -15,7 +15,9 @@ import { filterList } from "../filter-list/filter-list.js";
 import { formView } from "../form/form.js";
 import { applyForm, formActions } from "../form-actions/form-actions.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
-import { potwierdzAkcje, potwierdzSerie, wykonajCzynnosc } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { przygotujCzynnosc, potwierdzAkcje, wykonajCzynnosc, wykonajPrzygotowana } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { confirmAction } from "../confirm/confirm.js";
+import { powodBlokadyNapraw } from "../przycisk/przycisk.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { miernik } from "../miernik/miernik.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi } from "../okno-naprawy/okno-naprawy.js";
@@ -154,6 +156,34 @@ function agentSladuZlec(t, d) {
   const zespol = tablica(d.zlecenia).find((z) => z.id === wiersz);
   if (!zespol) return null;
   return tablica(zespol.agenci).find((id) => pracujacyZlec(agentPoIdZlec(id))) || tablica(zespol.agenci)[0] || null;
+}
+
+/* Działanie zbiorcze jednym oknem: `opis` = { verb, title, target, risk, reversible, facts, danger, konteksty, podsumowanie (liczba → tekst), poSukcesie }.
+   Pierwszy błąd zatrzymuje serię; ponowienie kontynuuje od nieudanej czynności. */
+async function potwierdzSerieZlec(opis) {
+  const blokada = powodBlokadyNapraw(opis.konteksty[0].serwer);
+  if (blokada) { powiadom(blokada, "info"); return false; }
+  let wykonane = 0;
+  const potwierdzono = await confirmAction({
+    verb: opis.verb, title: opis.title, target: opis.target, risk: opis.risk, reversible: opis.reversible, facts: opis.facts, danger: opis.danger,
+    onConfirm: async () => {
+      while (wykonane < opis.konteksty.length) {
+        const k = opis.konteksty[wykonane];
+        const przygotowana = await przygotujCzynnosc(k);
+        if (!przygotowana.ok) throw new Error(przygotowana.blad.tekst);
+        if (przygotowana.dane.wymaga_hasla === true) throw new Error("Ta czynność wymaga hasła, więc nie da się jej wykonać zbiorczo.");
+        await wykonajPrzygotowana(k, przygotowana);
+        wykonane += 1;
+      }
+    },
+  });
+  if (wykonane > 0) {
+    app.dziennik.pobrano = 0;
+    powiadom(opis.podsumowanie ? opis.podsumowanie(wykonane) : "Wykonano czynności: " + wykonane + ".", wykonane === opis.konteksty.length ? "ok" : "info");
+    if (typeof opis.poSukcesie === "function") opis.poSukcesie();
+    cyklTeraz();
+  }
+  return potwierdzono;
 }
 
 export function pobierzZlecenia(t) {
@@ -298,7 +328,7 @@ function przyciskZbiorczyZlec(rodzaj, tekst, wybrane, d) {
     const ruchy = wybrane.map((z) => ({ z, ruch: opisRuchuZlec(rodzaj, z, d) })).filter((x) => x.ruch.dostepna);
     if (!ruchy.length) { powiadom("W zaznaczonych zleceniach ten ruch nie jest możliwy.", "info"); return; }
     const pierwszy = ruchy[0].ruch.kontekst();
-    potwierdzSerie({
+    potwierdzSerieZlec({
       verb: pierwszy.przycisk, title: pierwszy.przycisk + " (" + ruchy.length + ")?", target: ruchy.map((x) => x.z.tytul).join(", "), danger: ruchy[0].ruch.danger === true,
       risk: { level: pierwszy.ryzyko.poziom, reason: pierwszy.ryzyko.powod }, reversible: { value: pierwszy.odwracalne, note: pierwszy.cofniecie },
       facts: [["Zlecenia", ilosc(ruchy.length, "zlecenie", "zlecenia", "zleceń") + (ruchy.length < wybrane.length ? " z " + wybrane.length + " zaznaczonych" : "")]],
@@ -497,7 +527,7 @@ function tabelaAgentowZlec(d) {
       bulk: (wybrani) => h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "bulk-stop-agents", onclick: () => {
         const kandydaci = wybrani.filter(pracujacyZlec);
         if (!d.silnik || !kandydaci.length) { powiadom(d.silnik ? "Żaden z zaznaczonych agentów nie pracuje." : BRAK_KOLEJKI_ZLEC, "info"); return; }
-        potwierdzSerie({
+        potwierdzSerieZlec({
           verb: "Zatrzymaj", title: "Zatrzymać agentów (" + kandydaci.length + ")?", target: kandydaci.map((a) => "#" + a.nr + " " + a.typ).join(", "), danger: true,
           risk: { level: "srednie", reason: "przerwana praca może być niepełna." }, reversible: { value: "partly", note: "Zatrzymanego agenta wznawia wiadomość." },
           facts: [["Agenci", ilosc(kandydaci.length, "agent", "agenci", "agentów")], ["Czas zatrzymania", "do 20 s"]],

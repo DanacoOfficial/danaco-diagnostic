@@ -154,7 +154,7 @@ function kontekstZastosowaniaDostepow(d, p) {
   };
 }
 
-function dostepyPilnujZadania(d) {
+function dostepySledzZadanie(d) {
   const z = d.zadanie;
   const trwa = !!z && z.stan === "trwa";
   if (trwa && !stanDostepow.odpytywanie) {
@@ -394,7 +394,7 @@ function dostepyPasek(d) {
 
 function dostepyTresc(d) {
   dostepyPrzygotuj(d);
-  dostepyPilnujZadania(d);
+  dostepySledzZadanie(d);
   return [
     d.zrodlo === "wartosci-startowe" ? komunikat("info", "W danaco-config nie ma jeszcze modelu dostępów (" + d.plik + "). Ekran pokazuje wartości startowe programu; pierwsze „Zastosuj” utworzy model.", null) : null,
     dostepyPostep(d),

@@ -192,7 +192,9 @@ async function scenariuszKonfiguracji(przegladarka) {
   wynik("podgląd: do usługi poszły tylko zmienione pola, treść, autor i znacznik wersji", poslany.miejsce === ID && Object.keys(poslany.pola).sort().join() === "model,uprawnienia.tryb" && poslany.tresc.styl === "Krótko i rzeczowo." && poslany.autor === "wlasciciel" && /^[0-9a-f]{40}$/.test(poslany.baza), JSON.stringify(poslany));
   await zrzut(strona, "danaco-config-edycja-podglad");
   await strona.locator('[data-form-actions] [data-akcja="apply"]').click();
-  await potwierdzenie(strona).waitFor({ timeout: 10000 });
+  await potwierdzenie(strona).waitFor({ timeout: 10000 }).catch(async (blad) => {
+    throw new Error("okno zapisu się nie otworzyło: " + (await tekst(strona.locator("[data-form-actions]"))) + " | błędy pól: " + (await strona.locator(".form-error").allInnerTexts()).join(";") + " | błędy strony: " + JSON.stringify(bledy) + " | " + String(blad.message).split("\n")[0]);
+  });
   const oknoZapisu = await tekst(potwierdzenie(strona));
   wynik("okno zapisu: jedno okno confirm z „było → będzie” i ryzykiem z podglądu usługi", /Zapisać zmianę konfiguracji miejsca\?/.test(oknoZapisu) && /claude-opus-5-5/.test(oknoZapisu) && /claude-sonnet-5-5/.test(oknoZapisu) && /Ryzyko/i.test(oknoZapisu), oknoZapisu.slice(0, 400));
   await strona.locator('#okno-potwierdzenia [data-akcja="confirm"]').click();

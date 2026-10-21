@@ -3,6 +3,8 @@
 ## Cel
 Powłoka zakładki Danaco Config w temacie „Narzędzia”: nagłówek strony, zakładki (uruchomienia, alarmy, raport, wersje Code CLI, konfiguracja, historia zmian), stany ładowania i błędu raportu oraz liczby w skrócie. Treść każdej zakładki buduje osobny komponent.
 
+Klocki (etap C2): karty jako `page-tabs` w szkielecie strony, stan odczytu raportu przez `resource-state`, akcje przez `confirm`.
+
 ## Kto korzysta
 - Moduły importujące: `komponenty/kosz/kosz.js` (rozdzielnik widoków), komponenty zakładek (`naglowekConfig`, `polaczonyZUsluga`).
 - Publiczny interfejs (eksporty): `widokZakladkiConfig`, `naglowekConfig`, `okruszkiConfig`, `polaczonyZUsluga`, `statystykiRaportu`.

@@ -180,14 +180,14 @@ async function scenariuszKartIAkcji(przegladarka) {
   wynik("karty: Centrum zleceń — link z `?karta=decyzje` otwiera tę kartę", (await strona.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "decyzje");
   const glowna = strona.locator('.naglowek-strony-akcje [data-akcja="new-order"]');
   wynik("akcje: akcja główna „Nowe zlecenie” w nagłówku", (await glowna.count()) === 1 && (await glowna.innerText()).trim().toLowerCase() === "nowe zlecenie");
-  const wiecej = strona.locator('[data-akcja="more"]');
+  const wiecej = strona.locator('.naglowek-strony-akcje [data-akcja="more"]');
   wynik("akcje: „Zatrzymaj wszystko” nie stoi w nagłówku, tylko w menu Więcej", (await strona.locator('.naglowek-strony-akcje [data-akcja="stop-all"]:visible').count()) === 0 && (await wiecej.count()) === 1);
   await wiecej.click();
   const stop = strona.locator('[data-akcja="stop-all"]');
   wynik("akcje: pozycja niszcząca jest czerwona i opisana", (await stop.isVisible()) && (await stop.evaluate((e) => e.classList.contains("action-menu-item-danger"))));
   await stop.click();
-  await strona.locator("#okno-akcji[open]").waitFor({ timeout: 8000 });
-  wynik("akcje: „Zatrzymaj wszystko” otwiera okno potwierdzenia z ryzykiem, nie wykonuje się od razu", (await strona.locator("#okno-akcji[open]").count()) === 1);
+  await strona.locator("#okno-potwierdzenia[open]").waitFor({ timeout: 8000 });
+  wynik("akcje: „Zatrzymaj wszystko” otwiera okno potwierdzenia z ryzykiem, nie wykonuje się od razu", (await strona.locator("#okno-potwierdzenia[open]").count()) === 1 && /Ryzyko/i.test(await strona.locator("#okno-potwierdzenia[open]").innerText()));
   await strona.keyboard.press("Escape");
   await dostepnosc(strona, "szkielet: Centrum zleceń z kartami i menu");
   wynik("karty i akcje: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
@@ -369,7 +369,7 @@ async function scenariuszZrzutow(przegladarka) {
     // Menu „Więcej ▾” otwarte (jeśli strona je ma).
     await przejdz(strona, "#/zlecenia?karta=zlecenia");
     await pauza(400);
-    const wiecej = strona.locator('[data-akcja="more"]');
+    const wiecej = strona.locator('.naglowek-strony-akcje [data-akcja="more"]');
     if (await wiecej.count()) { await wiecej.click(); await pauza(200); await strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, `zlecenia-menu-wiecej--${szerokosc}.png`) }); }
     await kontekst.close();
   }
