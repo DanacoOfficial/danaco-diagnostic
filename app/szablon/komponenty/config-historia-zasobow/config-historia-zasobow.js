@@ -6,7 +6,7 @@ import { pobierzZasob, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { kontekstCofnieciaZasobu } from "../../wspolne/config-zasoby-akcje.js";
 import { dataTable } from "../data-table/data-table.js";
 import { filterList } from "../filter-list/filter-list.js";
-import { potwierdzAkcje, stanOdczytu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { potwierdzAkcje, stanOdczytu } from "../confirm-adapter/confirm-adapter.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";

@@ -36,9 +36,8 @@ nie regułą na cudzej klasie.
 | `config-wersje/` | Zakładka „Wersje Code CLI” w Danaco Config: produkcja, staging, przypięcie i powrót do wersji. | administrator | tak |
 | `config-zmiany/` | Zakładka „Historia zmian” w Danaco Config: autorzy, różnice zatwierdzeń, cofnięcie i wypchnięcie. | administrator | tak |
 | `config-zasoby/` | Karta „Instrukcje i polityka” w Danaco Config: powłoka z podkartami edytorów spoza katalogu miejsca. | administrator | tak |
-| `config-podglad-zasobu/` | Most widoków Danaco Config i narzędzi do klocków: stan odczytu jako `Resource` i akcje usługi przez okno potwierdzenia `confirm` (przygotuj → potwierdź → wykonaj); w programie głównym. | administrator | tak |
-| `config-preview/` | Podgląd zmiany w pakiecie Danaco Config: ryzyko, różnice, złożone pliki, kontroler podglądu liczonego samego i blok z „Zapisz zmianę…”. | administrator | tak |
-| `config-tools-preview/` | Ten sam podgląd zmiany dla pakietu narzędzi (Koszty i limity, Konta modelu), nazwy z przyrostkiem „Narz”. | administrator | tak |
+| `confirm-adapter/` | Adapter potwierdzeń widoków Danaco Config i narzędzi do klocków: stan odczytu jako `Resource` i akcje usługi przez okno potwierdzenia `confirm` (przygotuj → potwierdź → wykonaj); w programie głównym. | administrator | tak |
+| `config-podglad-zasobu/` | Wspólny podgląd zmiany (Danaco Config i narzędzia): ryzyko, różnice, złożone pliki miejsc, kontroler podglądu liczonego samego i blok z „Zapisz zmianę…” przez okno potwierdzenia. | administrator | tak |
 | `config-instrukcja/` | Okno „Instrukcja”: treść podstawy, dopisek i bloki miejsca oraz edycja bloków wspólnych. | administrator | tak |
 | `config-mcp/` | Okno „Narzędzia MCP i programy”: wybór serwerów, narzędzi, dziedzin i programów miejsca. | administrator | tak |
 | `config-podagenci/` | Okno „Podagenci w tle”: modele i limity podagentów (`agenci.json`) z podglądem i zapisem; konta i miejsca tylko do odczytu. | administrator | tak |

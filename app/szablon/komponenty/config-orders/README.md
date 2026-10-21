@@ -7,7 +7,7 @@ Użyte klocki: `resource-state` (stan odczytu), `data-table` + `filter-list` (li
 ## Kto korzysta
 - Moduły importujące: żaden — komponent jest w pakiecie na żądanie `narzedzia` (`skladanie_interfejsu.PAKIETY_NA_ZADANIE`), poza stroną główną (budżet bajtów); `wspolne/widoki.js` i `wspolne/rysowanie-widoku.js` wołają go przez `wspolne/pakiet-na-zadanie.js`. Arkusz stylów idzie z pakietem (`arkusz` w `GET /api/pakiet`), nie ze stroną główną. Nazwy najwyższego poziomu muszą być unikalne w całej stronie i w pakiecie (stąd przyrostki „Zlec”).
 - Publiczny interfejs (eksporty): `widokZlecen()`, `pobierzZlecenia(t)`.
-- Dane: `GET /api/orders/list`, `/details?id=`, `/agents`, `/decisions`, `/trace?id=<konto:sesja>&nr=&since=`; akcje `run-order`, `pause-order`, `resume-order`, `stop-order`, `takeover-order`, `message-agent`, `stop-all-agents` przez okno `confirm` (most `potwierdzAkcje` z `config-podglad-zasobu`: przygotowanie → potwierdzenie → wykonanie).
+- Dane: `GET /api/orders/list`, `/details?id=`, `/agents`, `/decisions`, `/trace?id=<konto:sesja>&nr=&since=`; akcje `run-order`, `pause-order`, `resume-order`, `stop-order`, `takeover-order`, `message-agent`, `stop-all-agents` przez okno `confirm` (`potwierdzAkcje` z `confirm-adapter`: przygotowanie → potwierdzenie → wykonanie).
 - Punkty styku: klasy z przedrostkiem `config-orders-` należą wyłącznie do tego komponentu.
 
 ## Wykaz

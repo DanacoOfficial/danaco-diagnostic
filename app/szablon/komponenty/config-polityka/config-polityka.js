@@ -4,8 +4,8 @@ import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-za
 import { kontekstWdrozeniaPolityki } from "../../wspolne/config-zasoby-akcje.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
-import { potwierdzAkcje, stanOdczytu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
-import { blokPodgladuZasobu } from "../config-preview/config-preview.js";
+import { potwierdzAkcje, stanOdczytu } from "../confirm-adapter/confirm-adapter.js";
+import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
 

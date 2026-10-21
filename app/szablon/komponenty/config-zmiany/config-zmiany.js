@@ -7,7 +7,7 @@ import { rozbierzRozniceZunifikowane } from "../../wspolne/roznice-model.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { historiaConfig, pobierzDalejHistorii, pobierzHistorie } from "../../wspolne/config-dane.js";
 import { kontekstCofniecia, kontekstPublikacji } from "../../wspolne/config-akcje.js";
-import { zasobZWpisu, potwierdzAkcje } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { zasobZWpisu, potwierdzAkcje } from "../confirm-adapter/confirm-adapter.js";
 import { dataTable } from "../data-table/data-table.js";
 import { filterList } from "../filter-list/filter-list.js";
 import { komunikat } from "../komunikat/komunikat.js";

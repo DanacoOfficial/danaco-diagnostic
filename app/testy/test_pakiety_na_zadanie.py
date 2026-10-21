@@ -189,7 +189,7 @@ class PakietyNaZadanie(unittest.TestCase):
         for fragment in ("function indeksSzukania", "function szukaj(", 'id="przycisk-szukaj"', 'id="okno-szukaj"', "laczDalej"):
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, self.strona)
-        # Zapis formularza miejsca łączy się z wdrożeniem na drugim serwerze przez most potwierdzeń (`kontekstyDalej` w programie głównym), a nie przez osobny przycisk.
+        # Zapis formularza miejsca łączy się z wdrożeniem na drugim serwerze przez adapter potwierdzeń (`kontekstyDalej` w programie głównym), a nie przez osobny przycisk.
         self.assertIn("function kontekstyDalej(", self.strona)
         self.assertIn("wykonajCzynnosc", self.pakiety["config"])
 

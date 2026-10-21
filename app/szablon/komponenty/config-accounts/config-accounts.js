@@ -7,8 +7,8 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { dataTable } from "../data-table/data-table.js";
 import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
 import { filterList } from "../filter-list/filter-list.js";
-import { potwierdzAkcje, zasobZWpisu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
-import { blokPodgladuNarz } from "../config-tools-preview/config-tools-preview.js";
+import { potwierdzAkcje, zasobZWpisu } from "../confirm-adapter/confirm-adapter.js";
+import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { miernik } from "../miernik/miernik.js";
@@ -253,7 +253,7 @@ function polaEtykiety(baza) {
       h("span", { klasa: "przyciszone k-maly", "aria-live": "polite" }, bladEtykiety || (bezZmian ? "Bieżąca etykieta: " + (nowyToken.etykietaBazowa || "brak") + ". Zmień ją, jeśli to konto ma inny adres." : "Zmiana z „" + (nowyToken.etykietaBazowa || "brak") + "” na „" + (etykieta || "brak") + "”."))),
     h("div", { klasa: "config-accounts-przyciski" },
       h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", disabled: bladEtykiety || bezZmian || stanEtykiety.trwa ? true : null, opis: "Pokazuje różnice w labels.json; zapis wymaga potwierdzenia z hasłem.", onclick: () => podgladEtykiety(baza) }, "Podgląd etykiety")),
-    blokPodgladuNarz(stanEtykiety, { serwerZapisu: SERWER_ZAPISU_KONT, klucz: "konta-modelu-etykieta", tytul: "Podgląd zmiany etykiety konta",
+    blokPodgladuZasobu(stanEtykiety, { serwerZapisu: SERWER_ZAPISU_KONT, klucz: "konta-modelu-etykieta", tytul: "Podgląd zmiany etykiety konta",
       poSukcesie: () => { nowyToken.etykietaBazowa = nowyToken.etykieta.trim(); Object.assign(stanEtykiety, { podglad: null }); stanRegul.poczatek = null; odswiez(); } }));
 }
 
@@ -448,7 +448,7 @@ function formularzRegul(r) {
       h("button", { type: "button", klasa: "przycisk", "data-akcja": "rules-preview", disabled: stanRegul.trwa ? true : null, opis: "Sprawdza wartości schematem i pokazuje różnice „było → będzie”; niczego nie zapisuje.", onclick: () => podgladRegul(r) },
         stanRegul.trwa ? "Przygotowuję podgląd…" : "Podgląd zmian"),
       h("button", { type: "button", klasa: "przycisk przycisk-obrys", "data-akcja": "rules-discard", disabled: liczbaZmian ? null : true, opis: "Przywraca wartości z odczytu.", onclick: () => { stanRegul.poczatek = null; zmieniono(); } }, "Odrzuć zmiany")),
-    blokPodgladuNarz(stanRegul, { serwerZapisu: SERWER_ZAPISU_KONT, klucz: "konta-modelu", tytul: "Podgląd zmiany reguł kont", poSukcesie: () => { stanRegul.poczatek = null; odswiez(); } }));
+    blokPodgladuZasobu(stanRegul, { serwerZapisu: SERWER_ZAPISU_KONT, klucz: "konta-modelu", tytul: "Podgląd zmiany reguł kont", poSukcesie: () => { stanRegul.poczatek = null; odswiez(); } }));
 }
 
 /* ---------- widok ---------- */

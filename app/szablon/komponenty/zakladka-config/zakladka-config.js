@@ -7,7 +7,7 @@ import { pobierzRaport, raportConfig } from "../../wspolne/config-dane.js";
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
 import { komunikat } from "../komunikat/komunikat.js";
-import { potwierdzAkcje, zasobZWpisu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { potwierdzAkcje, zasobZWpisu } from "../confirm-adapter/confirm-adapter.js";
 import { resourceView } from "../resource-state/resource-state.js";
 import { trescUruchomien } from "../config-uruchomienia/config-uruchomienia.js";
 import { trescAlarmow } from "../config-alarmy/config-alarmy.js";

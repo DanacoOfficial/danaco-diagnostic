@@ -9,7 +9,7 @@ import { dataTable } from "../data-table/data-table.js";
 import { factList } from "../fact-list/fact-list.js";
 import { filterList } from "../filter-list/filter-list.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
-import { potwierdzAkcje } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { potwierdzAkcje } from "../confirm-adapter/confirm-adapter.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { miernik } from "../miernik/miernik.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi } from "../okno-naprawy/okno-naprawy.js";

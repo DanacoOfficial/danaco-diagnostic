@@ -15,7 +15,7 @@ import { filterList } from "../filter-list/filter-list.js";
 import { formView } from "../form/form.js";
 import { applyForm, formActions } from "../form-actions/form-actions.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
-import { przygotujCzynnosc, potwierdzAkcje, wykonajCzynnosc, wykonajPrzygotowana } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { przygotujCzynnosc, potwierdzAkcje, wykonajCzynnosc, wykonajPrzygotowana } from "../confirm-adapter/confirm-adapter.js";
 import { confirmAction } from "../confirm/confirm.js";
 import { powodBlokadyNapraw } from "../przycisk/przycisk.js";
 import { komunikat } from "../komunikat/komunikat.js";

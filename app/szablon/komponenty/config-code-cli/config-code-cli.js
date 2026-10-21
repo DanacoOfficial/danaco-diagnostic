@@ -10,7 +10,7 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
 import { filtrListy, filtry, pasujeDoTekstu } from "../filtry/filtry.js";
 import { komunikat } from "../komunikat/komunikat.js";
-import { potwierdzAkcje } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { potwierdzAkcje } from "../confirm-adapter/confirm-adapter.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 import { widokRoznic } from "../roznice/roznice.js";

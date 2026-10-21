@@ -4,7 +4,7 @@ import { serweryRaportu, poziomOcenyWersji, wynikTestuStaging } from "../../wspo
 import { uniewaznijDaneConfig } from "../../wspolne/config-dane.js";
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
 import { factList } from "../fact-list/fact-list.js";
-import { potwierdzAkcje } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { potwierdzAkcje } from "../confirm-adapter/confirm-adapter.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";

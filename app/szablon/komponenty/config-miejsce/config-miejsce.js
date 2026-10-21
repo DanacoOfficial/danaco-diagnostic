@@ -9,7 +9,7 @@ import { factList } from "../fact-list/fact-list.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { pageTabs } from "../page-tabs/page-tabs.js";
-import { stanOdczytu, zasobZWpisu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { stanOdczytu, zasobZWpisu } from "../confirm-adapter/confirm-adapter.js";
 import { resourceView } from "../resource-state/resource-state.js";
 import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 import { section } from "../section/section.js";

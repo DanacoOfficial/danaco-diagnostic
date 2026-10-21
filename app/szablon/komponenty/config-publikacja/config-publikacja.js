@@ -5,7 +5,7 @@ import { kontekstPublikacji } from "../../wspolne/config-akcje.js";
 import { factList } from "../fact-list/fact-list.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
-import { potwierdzAkcje, stanOdczytu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { potwierdzAkcje, stanOdczytu } from "../confirm-adapter/confirm-adapter.js";
 import { section } from "../section/section.js";
 
 /* ---------- Wysyłanie zmian na drugi serwer: czy publikacja jest włączona, czy klony konfiguracji są zgodne z repozytorium zdalnym i co blokuje wysłanie (sekcja na serwer, fact-list, confirm) ---------- */

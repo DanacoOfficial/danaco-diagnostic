@@ -13,7 +13,7 @@ import {
 } from "../../wspolne/config-hooks-data.js";
 import { blok } from "../blok/blok.js";
 import { komunikat } from "../komunikat/komunikat.js";
-import { potwierdzAkcje, stanOdczytu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { potwierdzAkcje, stanOdczytu } from "../confirm-adapter/confirm-adapter.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { HOOK_LABELS } from "../../wspolne/labels.js";
 import { widokRoznic } from "../roznice/roznice.js";

@@ -6,7 +6,7 @@ import { pokazWartosc } from "../../wspolne/config-model.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { dataTable } from "../data-table/data-table.js";
 import { filterList } from "../filter-list/filter-list.js";
-import { potwierdzAkcje, zasobZWpisu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { potwierdzAkcje, zasobZWpisu } from "../confirm-adapter/confirm-adapter.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
