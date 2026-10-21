@@ -58,10 +58,13 @@ function pomoce(katalog, port) {
     const axe = zrodloAxe();
     if (!axe) { console.log("POMIN  " + nazwa + ": brak biblioteki axe-core (ustaw AXE_CORE)"); return; }
     await strona.waitForFunction(() => !/wejscie-/.test(document.querySelector("#widok").className));
-    await strona.evaluate(() => window.scrollTo(0, 0));
+    // Na obciążonym serwerze strona dosuwa widok jeszcze po pierwszym przewinięciu (np. do właśnie narysowanej sekcji): przy przewiniętej stronie nagłówek programu
+    // zasłania okruszki i menu akcji, a axe-core zgłasza rozmiar celów. Przewijamy do skutku (najwyżej 5 s), dopiero potem mierzymy.
+    await strona.waitForFunction(() => { if (window.scrollY === 0) return true; window.scrollTo(0, 0); return false; }, null, { timeout: 5000, polling: 100 }).catch(() => null);
     await strona.mouse.move(1, 1);
     await strona.waitForFunction(() => document.querySelector("#dymek").hidden, null, { timeout: 5000 }).catch(() => null);
     await pauza(400);
+    await strona.waitForFunction(() => { if (window.scrollY === 0) return true; window.scrollTo(0, 0); return false; }, null, { timeout: 5000, polling: 100 }).catch(() => null);
     await strona.evaluate(axe);
     const naruszenia = await strona.evaluate(async () => (await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((v) => v.id + " " + v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")));
     wynik(nazwa + ": dostępność (axe-core)", naruszenia.length === 0, naruszenia.join("; "));
