@@ -519,7 +519,8 @@ class TestZbierania(unittest.TestCase):
         self.assertEqual([b["nazwa"] for b in sekcja["bazy"]], ["qdrant"])
         self.assertGreaterEqual(sekcja["bazy"][0]["rozmiar_b"], 20000)
         self.assertEqual(sekcja["bazy"][0]["sciezka"], str(baza))
-        self.assertNotIn("nexus", json.dumps(sekcja))
+        # katalog tymczasowy testu może leżeć pod /danaco-nexus (testy wydania na nexusie) — sprawdzamy dane bez tej ścieżki
+        self.assertNotIn("nexus", json.dumps(sekcja).replace(str(self.korzen), ""))
 
     def test_sekcja_jest_buforowana_a_wylaczony_modul_zwraca_powod(self) -> None:
         k = self.kontekst()
