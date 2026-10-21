@@ -29,7 +29,13 @@ Moduły komponentów (`../komponenty/*`) przez importy; `uruchomienie.js` jest o
 | `route-history.js` | własny stos 20 ostatnich tras aplikacji (numer wpisu historii przeglądarki, adres, tytuł, przewinięcie): „Wstecz” szkieletu wraca do poprzedniej trasy ze stosu, a bez niej do rodzica z rejestru; „Ostatnio” w palecie | administrator | tak |
 | `freshness-model.js` | świeżość odczytu bez DOM: format „odczyt sprzed 8 s” / „dziś 11:57” i stany kropki (bieżący, ręczny, nieaktualny, brak połączenia) | administrator | tak |
 | `resource-model.js` | zasób z danymi bez DOM (etap B1): `Resource { state: idle / loading / refreshing / ready / empty / error / offline, data, error, fetchedAt, source }`, przejścia stanów (`beginLoad`, `resolveLoad`, `rejectLoad`, `goOffline`, `goOnline`), odrzucanie spóźnionych odpowiedzi, `loadResource` i `bindResource`, wiek danych („dane sprzed 3 min”); render stanów: `komponenty/resource-state` | administrator | tak |
-| `labels.js` | słownik wspólnych etykiet czasowników (Wstecz, Odśwież, Spróbuj ponownie, Zastosuj, Przywróć wartości, Anuluj, Zamknij, Usuń) i nazw stanów odczytu; w etapie A używa go szkielet strony | administrator | tak |
+| `confirm-model.js` | opis okna potwierdzenia bez DOM (etap B2): normalizacja (czasownik, ryzyko, „Czy da się cofnąć”), podgląd „było → będzie” (`changeRows`), opis toastu „Cofnij” | administrator | tak |
+| `form-model.js` | formularz bez DOM (etap B3): opis pól i sekcji, stan, walidacja przy opuszczeniu pola, licznik zmian, reset, zapis, podgląd zmian | administrator | tak |
+| `leave-guard.js` | ochrona przed utratą zmian: rejestr niezapisanych formularzy; zmiana strony pyta w oknie potwierdzenia (`historia-przegladarki.js`), zamknięcie karty — `beforeunload` | administrator | tak |
+| `list-state.js` | stan listy w adresie po „?” (`q`, `f`, `sort`, `view`, `more`, `row`, `panel`), filtrowanie listy, liczby przy chipach, porcje „Pokaż kolejne” (etap B8) | administrator | tak |
+| `tile-group-model.js` | kafelki pogrupowane bez DOM (etap B10): kolejność stanów, ukrywanie „w normie”, filtry, sortowanie, zaznaczanie grupowe | administrator | tak |
+| `data-table-model.js` | tabela danych bez DOM (etap B7): sortowanie (polskie, naturalne, puste na końcu), cykl nagłówka, zaznaczanie, ruch fokusu | administrator | tak |
+| `labels.js` | słownik wspólnych etykiet czasowników (Wstecz, Odśwież, Spróbuj ponownie, Zastosuj, Przywróć wartości, Anuluj, Zamknij, Usuń, Cofnij, Bieżący…), nazw stanów odczytu i stanów oceny (`STATE_LABELS`), komunikatów klocków (`MESSAGES`: zasób, formularz, liczniki), nazw zespołu agentów i oceny reguł (`TEAM_LABELS`, `HOOK_LABELS`) oraz `pluralPl`; używają go szkielet strony i klocki widoków | administrator | tak |
 | `trasy.js` | adresy w części # (budowniczowie adresów), parametry po „?” (`karta`, `q`, `panel`, `strona`, `katalog`, `plik`…) i rozbiór tras na podstawie rejestru | administrator | tak |
 | `uruchomienie.js` | uruchomienie programu: przygotowanie strony i pierwszy cykl | administrator | tak |
 | `widoki.js` | router widoków: adres w części # na widok strony (`zbudujWidok`); widoki z pakietów na żądanie wskazuje rejestr tras (`lazyPackage`, `loader`, `intro`) | administrator | tak |
@@ -53,6 +59,22 @@ Szkielet strony (`rysowanie-widoku.js` + `komponenty/naglowek-strony`, `freshnes
 `[← Wstecz]` (poprzednia trasa ze stosu aplikacji, a bez niej rodzic z rejestru), okruszki z rejestru, tytuł dokumentu, świeżość odczytu z przyciskiem ⟳ „Odśwież”, jedno miejsce akcji (główna + „Więcej ▾”, akcje niszczące tylko tam,
 czerwone) i karty w adresie. Stan widoku trafia do adresu wyłącznie po „?” (`?karta=`, `?q=`, `?panel=`, `?strona=`); istniejące adresy (`#/serwer/…`, `#/drukarka/…`, linki z e-maili i powiadomień) są niezmienne.
 Skróty (nie działają w polach tekstowych): `u` w górę, `Alt+←` Wstecz, `r` odśwież, `[` i `]` karty, `g` + cyfra 1–7 (tematy) albo litera (strony), `?` lista z rejestru. Progi responsywne: tokeny `--prog-*` w `style/motyw.css` i `PROGI_RESPONSYWNE` w `stale.js`.
+
+## Klocki widoków (etap B)
+Wspólne klocki leżą w programie głównym (`komponenty/<klocek>/`), a ich logika bez DOM w tym katalogu (testy w `testy/modele_js`). Jeden widok przykładowy `#/wzorce` (pakiet „examples”, bez menu) pokazuje każdy klocek w użyciu:
+| Klocek | Zastępuje | Interfejs | Stan w adresie / skróty |
+|---|---|---|---|
+| `resource-state` + `resource-model.js` | `ladowanie`, `bladPobierania`, `pustyKomunikat`, 4 implementacje zasobu | `createResource`, `loadResource`, `bindResource`, `resourceView(resource, { what, emptyWhat, height, render, nextStep })` | stany idle, loading, refreshing, ready, empty, error, offline |
+| `confirm` + `confirm-model.js` | `okno-naprawy` i 5 okien | `confirmAction({ verb, title, risk, reversible, preview, onConfirm })`, `undoableAction` | Esc anuluje; fokus wraca na element |
+| `form` + `form-actions` + `form-model.js`, `leave-guard.js` | `pole`, formularze Config/Poczty/Drukarki | `ensureForm`, `formView`, `formActions`, `applyForm` | `Ctrl+Enter` = „Zastosuj”; niezapisane zmiany: okno przy zmianie strony |
+| `section` | `blok`, nagłówki ręczne | `section({ key, title, subtitle, actions, collapsible, resource, render })` | zwijanie (`aria-expanded`) |
+| `fact-list` | `fakty-wiersze`, `kartaSkrotu`, `dl` ręczne | `factRow`, `factList` | — |
+| `page-tabs` („tabs”) | 8 stylów kart | `pageTabs`, `queryTabs` | `?karta=`, `[` i `]` |
+| `data-table` + `data-table-model.js` | `tabela` i 11 własnych | `dataTable({ columns, rows, select, actions, expand })` | `?sort=`, `?row=`; ↑ ↓ j k → ← x |
+| `filter-list` + `list-state.js` | `filtry`, pasek zaznaczania, `lista-stopniowa` | `filterList({ items, text, dimensions, render })` | `?q=`, `?f=` |
+| `detail-panel` | strony szczegółów, okna Właściwości | `detailPanel`, `detailLayout`, `openDetailPanel` | `?panel=`, Esc |
+| `tile-group` + `tile-group-model.js` | kafelki obszarów | `tileGroup({ key, tiles, groups, repair })` | `?q=`, `?f=`, `?sort=`, `?view=`, `?more=` |
+Stan list (`list-state.js`) idzie wyłącznie po „?”, a adresy tras w części „#/…” są niezmienne. Klocki w nowych widokach i w pakietach na żądanie importują się z programu głównego; nazwy najwyższego poziomu są unikalne w całej stronie.
 
 ## Sprzątanie
 Nic nie przyrasta.
