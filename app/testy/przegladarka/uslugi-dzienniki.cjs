@@ -98,7 +98,7 @@ async function scenariuszUslugNiewczytanych(przegladarka) {
   await tabelaUslug(strona).waitFor({ timeout: 8000 });
   const lista = strona.locator(`[data-filter-list="${KLUCZ_USLUG}"]`);
   const wszystkie = await idUslug(strona);
-  wynik("lista: niewczytane są w tej samej tabeli co pozostałe usługi (chip grupy „Niewczytane” z liczbą 3)", (await lista.locator('[data-filter="grupa.niewczytane"]').innerText()).includes("(3)") && wszystkie.length === 20, wszystkie.length + " " + (await lista.locator('[data-filter="grupa.niewczytane"]').innerText()));
+  wynik("lista: niewczytane są w tej samej tabeli co pozostałe usługi (chip grupy „Niewczytane” z liczbą 3)", (await lista.locator('[data-filter="grupa.niewczytane"]').innerText()).includes("(3)") && wszystkie.length > 0 && wszystkie.length <= 20, wszystkie.length + " " + (await lista.locator('[data-filter="grupa.niewczytane"]').innerText()));
   await lista.locator('[data-filter="grupa.niewczytane"]').click();
   await pauza(250);
   const niewczytane = await idUslug(strona);

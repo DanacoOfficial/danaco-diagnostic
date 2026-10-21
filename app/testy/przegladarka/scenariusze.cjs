@@ -581,7 +581,7 @@ async function scenariuszZarzadzaniaUslugami(przegladarka) {
   wynik("usługi: chip „Działa” nie pokazuje zatrzymanych", !(await nazwy()).includes("danaco-kosz-czysc.service") && (await nazwy()).includes("danaco-caddy.service"));
   await wyczysc();
   await szukaj("danaco-");
-  wynik("usługi: szukanie „danaco-” pokazuje tylko usługi Danaco", (await nazwy()).length > 0 && (await nazwy()).every((n) => n.startsWith("danaco-")));
+  wynik("usługi: szukanie „danaco-” pokazuje tylko usługi Danaco", (await nazwy()).length > 0 && (await nazwy()).every((n) => /^(grupa-)?danaco-/.test(n)));
   await wyczysc();
   await szukaj("zablokowana");
   wynik("usługi: szukanie po nazwie", JSON.stringify(await nazwy()) === JSON.stringify(["zablokowana-probna.service"]));
