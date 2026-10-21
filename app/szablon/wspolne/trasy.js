@@ -1,5 +1,5 @@
 import { app } from "./stale.js";
-import { zapamietajAdresStrony } from "./historia-przegladarki.js";
+import { zapamietajAdresStrony, zapiszTraseWStosie } from "./historia-przegladarki.js";
 import { filtrZAdresu } from "../komponenty/odwiedziny/odwiedziny-adresy.js";
 import { KARTY_PLIKU } from "./konfiguracja-model.js";
 import { matchSegments, routeAddress, routeOfState, routes, tabIds, routeStateFromMatch } from "./route-registry.js";
@@ -131,6 +131,7 @@ export function zmienParametryAdresu(zmiana) {
   history.replaceState(history.state, "", zParametrami(baza, Object.assign({}, t.parametry, zmiana)));
   zapamietajAdresStrony();
   t.parametry = parametryAdresu(location.hash.split("?")[1]);
+  zapiszTraseWStosie();
 }
 
 export function rozbierzAdres(hash) {

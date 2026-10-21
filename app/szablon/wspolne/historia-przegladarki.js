@@ -2,7 +2,8 @@ import { app } from "./stale.js";
 import { liczbaLub } from "./formatowanie.js";
 import { ukryjDymek } from "../komponenty/dymek/dymek.js";
 import { glebokosc, rozbierzAdres } from "./trasy.js";
-import { parentAddress } from "./route-registry.js";
+import { parentAddress, titleOfState } from "./route-registry.js";
+import { backTarget, recordScroll, recordVisit } from "./route-history.js";
 import { edycjaNiezapisana, zapytajOWyjscieZEdytora } from "../komponenty/edytor/edytor.js";
 import { rysujWidok } from "./rysowanie-widoku.js";
 import { zamknijPanel } from "../komponenty/panel-nawigacji/panel-nawigacji.js";
@@ -22,7 +23,14 @@ export function kopia(x) {
   return x && typeof x === "object" ? JSON.parse(JSON.stringify(x)) : {};
 }
 
+/* Wpis własnego stosu historii tras (20 ostatnich tras: adres, tytuł, przewinięcie) dla bieżącego numeru historii przeglądarki. */
+export function zapiszTraseWStosie() {
+  if (!app.trasa) return;
+  recordVisit(app.historiaTras, { nr: app.nr, address: location.hash || "#/", title: titleOfState(app.trasa) });
+}
+
 export function zapiszMiejsce() {
+  recordScroll(app.historiaTras, window.scrollY);
   try {
     history.replaceState({ nr: app.nr, odwiedzony: true, przewiniecie: Math.round(window.scrollY), listy: app.ui.listy, filtry: app.ui.filtry }, "");
   } catch (_) { /* przeglądarka może odrzucić zbyt częste zapisy; miejsce zapisze następne przewinięcie */ }
@@ -72,7 +80,24 @@ export function poZmianieAdresu() {
   ukryjDymek();
   app.ui.obszaryRozwiniete = false;
   app.trasa = nowa;
+  zapiszTraseWStosie();
   rysujWidok({ nowaStrona: true, kierunek, przewinDo, fokus: true });
+}
+
+/* „Wstecz” szkieletu strony: poprzednia trasa ze stosu aplikacji (jak „wstecz” przeglądarki, z przewinięciem), a bez niej rodzic z rejestru tras (nie Pulpit). */
+export function wstecz() {
+  const cel = backTarget(app.historiaTras, adresRodzica(app.trasa));
+  if (cel.fromHistory) {
+    zapiszMiejsce();
+    history.back();
+  } else {
+    nawiguj(cel.address);
+  }
+}
+
+/* „W górę” (skrót `u`): rodzic z rejestru tras. */
+export function wGore() {
+  nawiguj(adresRodzica(app.trasa));
 }
 
 /* Rodzic z rejestru tras (nie zawsze Pulpit): dokąd prowadzi „Wstecz” przy wejściu z linku. */

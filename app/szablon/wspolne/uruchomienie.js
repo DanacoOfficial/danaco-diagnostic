@@ -3,7 +3,7 @@ import { liczbaLub } from "./formatowanie.js";
 import { id } from "./drzewo-dom.js";
 import { zaplanujDopasowanieTabel } from "../komponenty/tabela/tabela.js";
 import { rozbierzAdres } from "./trasy.js";
-import { kopia, poZmianieAdresu, stanHistorii, zapiszMiejsce, zapiszMiejscePozniej } from "./historia-przegladarki.js";
+import { kopia, poZmianieAdresu, stanHistorii, zapiszMiejsce, zapiszMiejscePozniej, zapiszTraseWStosie } from "./historia-przegladarki.js";
 import { przygotujSprawdzanieWersji } from "../komponenty/nowa-wersja/nowa-wersja.js";
 import { przygotujPropozycjePowiadomien } from "../komponenty/propozycja-powiadomien/propozycja-powiadomien.js";
 import { przygotujInstalacjeAplikacji, zarejestrujSkryptPowiadomien } from "../komponenty/telefon/telefon.js";
@@ -57,6 +57,7 @@ function uruchom() {
     asystZacznijZAdresuGdyGotowy();
   }
   app.trasa = rozbierzAdres(location.hash);
+  zapiszTraseWStosie();
   rysujWidok({ nowaStrona: true, przewinDo: st && st.odwiedzony ? liczbaLub(st.przewiniecie, 0) : 0 });
   pokazLogowanie();
   window.addEventListener("hashchange", poZmianieAdresu);

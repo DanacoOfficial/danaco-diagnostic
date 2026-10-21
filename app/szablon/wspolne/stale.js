@@ -1,3 +1,5 @@
+import { createRouteHistory } from "./route-history.js";
+
 /* ---------- Stałe ---------- */
 export const WERSJA_KONTRAKTU = 1;
 
@@ -40,6 +42,7 @@ export const app = {
   trasa: null,
   narysowanaTrasa: null,
   nr: 0,
+  historiaTras: createRouteHistory(),
   dziennik: { wpisy: null, pobrano: 0, blad: null, trwa: false },
   stronySzczegoly: { id: null, dane: null, pobrano: 0, blad: null, trwa: false },
   dostep: {},

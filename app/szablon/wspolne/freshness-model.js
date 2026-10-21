@@ -1,6 +1,6 @@
 /* ---------- Świeżość odczytu: jeden format i jeden zestaw stanów (czysta logika bez DOM; testy w node) ----------
    Format: „odczyt sprzed 8 s”, „odczyt sprzed 3 min”, „dziś 11:57” (odczyt starszy niż godzina z dzisiejszego dnia), „21 paź, 07:59” (starszy).
-   Stany kropki: live (na żywo), manual (ręcznie), stale (nieaktualne), offline (brak połączenia). */
+   Stany kropki: current (bieżący odczyt), manual (odczyt ręczny), stale (nieaktualny odczyt), offline (brak połączenia). */
 export const STALE_AFTER_SECONDS = 180;
 
 const WARSAW_TIME = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -17,13 +17,13 @@ export function describeReadAge(at, now) {
   return sameDay ? "dziś " + WARSAW_TIME.format(new Date(at)) : WARSAW_LONG.format(new Date(at)).replace(/\s*(?:o\s+)?(\d{2}:\d{2})$/, ", $1");
 }
 
-/* Stan kropki. `source`: "live" (odczyt odświeżany samoczynnie), "manual" (odczyt na żądanie przyciskiem); `connected` — czy strona ma połączenie z usługą. */
+/* Stan kropki. `source`: "auto" (odczyt odświeżany samoczynnie przez stronę) albo "manual" (odczyt na żądanie przyciskiem); `connected` — czy strona ma połączenie z usługą. */
 export function freshnessState(options) {
   const { at, now, source, connected } = options;
   if (connected === false) return "offline";
   if (at === null || at === undefined) return source === "manual" ? "manual" : "offline";
   if (source === "manual") return "manual";
-  return (now - at) / 1000 > STALE_AFTER_SECONDS ? "stale" : "live";
+  return (now - at) / 1000 > STALE_AFTER_SECONDS ? "stale" : "current";
 }
 
 /* Opis do wyświetlenia przy tytule: tekst wieku, stan kropki i nazwa stanu. */

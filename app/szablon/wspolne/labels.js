@@ -16,10 +16,10 @@ export const LABELS = {
   recentPages: "Ostatnio odwiedzone",
 };
 
-/* Opisy ostatniego odczytu: jeden format świeżości w całym programie. */
+/* Nazwy stanów odczytu przy tytule strony: jeden zestaw w całym programie (bieżący, ręczny, nieaktualny, brak połączenia). */
 export const FRESHNESS_STATES = {
-  live: "na żywo",
-  manual: "ręcznie",
-  stale: "nieaktualne",
+  current: "bieżący odczyt",
+  manual: "odczyt ręczny",
+  stale: "nieaktualny odczyt",
   offline: "brak połączenia",
 };

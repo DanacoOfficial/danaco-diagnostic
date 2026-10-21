@@ -56,16 +56,16 @@ test("świeżość: format wieku, stany kropki i opis", () => {
   assert.equal(fresh.describeReadAge(now - 3 * 3600000, now), "dziś 09:00");
   assert.match(fresh.describeReadAge(now - 30 * 3600000, now), /^\d{1,2} \S+, \d{2}:\d{2}$/);
   assert.equal(fresh.describeReadAge(null, now), "brak odczytu");
-  assert.equal(fresh.freshnessState({ at: now - 5000, now, source: "live", connected: true }), "live");
-  assert.equal(fresh.freshnessState({ at: now - 400000, now, source: "live", connected: true }), "stale");
+  assert.equal(fresh.freshnessState({ at: now - 5000, now, source: "auto", connected: true }), "current");
+  assert.equal(fresh.freshnessState({ at: now - 400000, now, source: "auto", connected: true }), "stale");
   assert.equal(fresh.freshnessState({ at: now - 400000, now, source: "manual", connected: true }), "manual");
-  assert.equal(fresh.freshnessState({ at: now - 5000, now, source: "live", connected: false }), "offline");
-  assert.equal(fresh.freshnessState({ at: null, now, source: "live", connected: true }), "offline");
-  assert.deepEqual(fresh.describeFreshness({ at: now - 8000, now, source: "live", connected: true }, FRESHNESS_STATES), { state: "live", label: "na żywo", text: "odczyt sprzed 8 s" });
+  assert.equal(fresh.freshnessState({ at: now - 5000, now, source: "auto", connected: false }), "offline");
+  assert.equal(fresh.freshnessState({ at: null, now, source: "auto", connected: true }), "offline");
+  assert.deepEqual(fresh.describeFreshness({ at: now - 8000, now, source: "auto", connected: true }, FRESHNESS_STATES), { state: "current", label: "bieżący odczyt", text: "odczyt sprzed 8 s" });
 });
 
 test("słownik etykiet: wspólne czasowniki jednym brzmieniem", () => {
   assert.deepEqual([LABELS.back, LABELS.refresh, LABELS.retry, LABELS.apply, LABELS.restoreValues, LABELS.cancel, LABELS.close, LABELS.delete],
     ["Wstecz", "Odśwież", "Spróbuj ponownie", "Zastosuj", "Przywróć wartości", "Anuluj", "Zamknij", "Usuń"]);
-  assert.deepEqual(Object.values(FRESHNESS_STATES), ["na żywo", "ręcznie", "nieaktualne", "brak połączenia"]);
+  assert.deepEqual(Object.values(FRESHNESS_STATES), ["bieżący odczyt", "odczyt ręczny", "nieaktualny odczyt", "brak połączenia"]);
 });

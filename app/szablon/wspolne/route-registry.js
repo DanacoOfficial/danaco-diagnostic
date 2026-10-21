@@ -336,6 +336,16 @@ function routeTitle(route, params) {
   return typeof route.title === "function" ? String(route.title(params)) : route.title;
 }
 
+/* Tytuł strony z rejestru: nazwa trasy, karta spoza domyślnej („Drukarka · Kopie”) i serwer („Usługi · danaco-nexus”); tytuł dokumentu i wpis historii tras. */
+export function titleOfState(state) {
+  const route = routeOfState(state);
+  const params = paramsOfState(route, state);
+  const tab = tabOfState(route, state);
+  const tabInfo = route.tabs && tab && tab !== route.defaultTab ? route.tabs.find((x) => x.id === tab) : null;
+  const base = routeTitle(route, params) + (tabInfo ? " · " + tabInfo.label : "");
+  return params.server && route.id !== "server" ? base + " · " + params.server : base;
+}
+
 /* Rodzic z rejestru: adres, do którego prowadzi „Wstecz” bez historii, i poprzedni okruszek. */
 export function parentRoute(state) {
   const route = routeOfState(state);
