@@ -17,6 +17,10 @@ Moduły komponentów (`../komponenty/*`) przez importy; `uruchomienie.js` jest o
 | `formatowanie.js` | formatowanie liczb, bajtów, czasu i dat w strefie Europe/Warsaw | administrator | tak |
 | `historia-przegladarki.js` | historia przeglądarki: przewinięcie, listy i filtry każdego wpisu; stos tras aplikacji, `wstecz()` i `wGore()` (skróty Alt+← i `u`) | administrator | tak |
 | `komunikacja.js` | komunikacja z usługą diagnostyki: pobieranie stanu i cykl odświeżania | administrator | tak |
+| `service-connection.js` | wspólny predykat połączenia strony z usługą (`serviceConnected()`, `isServiceConnected(state)`); zastępuje lokalne `printerConnected`, `cloudConnected`, `viewConnected` i ich kopie | administrator | tak |
+| `service-error.js` | wspólny opis błędu odpowiedzi usługi (`describeServiceError(response, options)` z tablicą komunikatów kodów); zastępuje `cloudError`, `printerError`, `scannerError`, `previewError`, `projectsError`, `salesError` | administrator | tak |
+| `server-action.js` | czynność serwera bez DOM: pętla przygotuj → wykonaj (`runServerAction`), fakty okna, tekst sukcesu, przejście ze starego kontekstu Drukarki i Skanera (`serverActionFromContext`) | administrator | tak |
+| `confirm-server-action.js` | `confirmServerAction(spec)`: okno klocka `confirm`, a po zgodzie czynność serwera i komunikat wyniku (K14); zastępuje `printerConfirm` i `scannerConfirm` | administrator | tak |
 | `oceny.js` | stopnie oceny, progi i ikony poziomów | administrator | tak |
 | `opisy.js` | katalog opisów dymków, okien potwierdzeń i pomocy | administrator | tak |
 | `pakiet-na-zadanie.js` | ładowanie pakietów widoków na żądanie (narzedzia: Wydania, Zlecenia, Koszty, Konta modelu, Dostępy, Odwiedziny; config, hooki, obszary, printer, poczta, konfiguracja, examples, terminal [samouczek i terminal przeglądarkowy]): pobranie z `GET /api/pakiet` (pola `kod` i `arkusz`), wstawienie arkusza pakietu jako `<style id="arkusz-pakietu-<nazwa>">` (skrót arkusza jest w polityce treści strony), uruchomienie kodu z adresu blob:, rejestr nazw z programu głównego | administrator | tak |
@@ -77,6 +81,47 @@ Wspólne klocki leżą w programie głównym (`komponenty/<klocek>/`), a ich log
 | `detail-panel` | strony szczegółów, okna Właściwości | `detailPanel`, `detailLayout`, `openDetailPanel` | `?panel=`, Esc |
 | `tile-group` + `tile-group-model.js` | kafelki obszarów | `tileGroup({ key, tiles, groups, repair })` | `?q=`, `?f=`, `?sort=`, `?view=`, `?more=` |
 Stan list (`list-state.js`) idzie wyłącznie po „?”, a adresy tras w części „#/…” są niezmienne. Klocki w nowych widokach i w pakietach na żądanie importują się z programu głównego; nazwy najwyższego poziomu są unikalne w całej stronie.
+
+## Wspólne narzędzia usługi (etap D-1.0)
+Trzy zestawy zastępują kopie w komponentach (zamiana należy do części, która jest właścicielem komponentu). Nazwy najwyższego poziomu są unikalne w całej stronie; moduły są zwykłymi modułami ES.
+
+### Połączenie z usługą (`service-connection.js`)
+- `serviceConnected()` → `boolean`: tryb „na żywo”, sesja i adres usługi (`app.tryb === "na-zywo" && !!app.sesja && !!app.adres`), czytane przy każdym wywołaniu.
+- `isServiceConnected(state)` → `boolean`: ta sama reguła dla podanego obiektu (testy w Node).
+- Zamiana: `function printerConnected() { return app.tryb === … }` → `import { serviceConnected } from "../../wspolne/service-connection.js";` i `serviceConnected()` w miejscu wywołań (albo `export const printerConnected = serviceConnected;`, gdy inny moduł importuje starą nazwę).
+
+### Opis błędu odpowiedzi (`service-error.js`)
+- `describeServiceError(response, options)` → `{ code, text }`. `response` ma kształt klienta API `{ network, timeout, status, data }` (kształt `{ siec, przerwane, status, dane }` z `zadanieJson` też jest przyjmowany).
+- Kolejność: brak sieci (`code: "network"`, tekst „na czas” przy limicie czasu) → komunikat usługi i tablica kodów → dodatkowe pola tekstu → status z `statusCodes` → HTTP 404 (`not_found`) → odpowiedź nierozumiana (`unexpected`, „… (HTTP n).”).
+- `options.codes`: `{ kod: "tekst" }`; `options.tableFirst`: tablica wygrywa z `komunikat` usługi (domyślnie wygrywa `komunikat`); `options.codeKeys` (domyślnie `["kod"]`); `options.extraMessageKeys` (np. `["message"]`);
+  `options.statusCodes` (`{ 503: "kod" }`, tekst z `codes`); `options.notFound`: tekst dla HTTP 404.
+- Stałe teksty: `SERVICE_ERROR_TEXTS` (`noTime`, `noConnection`, `notFound`, `unexpected`).
+- Ustawienia zgodne z dawnymi funkcjami (sprawdza je `testy/modele_js/service-error.test.mjs` na tej samej macierzy odpowiedzi):
+
+| Dawna funkcja | `options` |
+|---|---|
+| `printerError` | `{ codes: PRINTER_ERRORS, tableFirst: true, codeKeys: ["error", "kod"], extraMessageKeys: ["message"], statusCodes: { 503: "printer_unavailable", 501: "not_implemented" }, notFound: "…modułu drukarki." }` |
+| `scannerError` | `{ codes: SCANNER_ERRORS, codeKeys: ["error", "kod"], extraMessageKeys: ["message"], statusCodes: { 503: "printer_unavailable", 501: "not_implemented" }, notFound: "…modułu skanera." }` |
+| `cloudError` | `{ codes: CLOUD_ERRORS, notFound: "…strony Chmura." }` |
+| `previewError` | `{ codes: PREVIEW_ERRORS, tableFirst: true, notFound: "…modułu Przeglądarka." }` |
+| `projectsError` | `{ codes: PROJECTS_ERRORS, notFound: "…tej strony (starsza wersja programu)." }` |
+| `salesError` | `{ notFound: "…strony „Sprzedaż”…" }`; pole `keyProblem` widok dodaje sam z wyniku (`Object.assign(opis, { keyProblem: KODY.includes(opis.code) })`) |
+
+Wzór użycia w kliencie API (zamiast własnej funkcji): `const PRINTER_ERROR_OPTIONS = { codes: PRINTER_ERRORS, … }; export const printerError = (response) => describeServiceError(response, PRINTER_ERROR_OPTIONS);`.
+`connectivityError` (kody `siec`, `limit-czasu`) i `bladZOdpowiedzi` z `okno-naprawy` (kształt `{ komunikat, pomoc, kod, dziennik }`) mają inny wynik i zostają osobno.
+
+### Czynność serwera z potwierdzeniem (`server-action.js`, `confirm-server-action.js`)
+- `confirmServerAction(spec)` → obietnica: `true` po wykonaniu, `false` po „Anuluj”. Otwiera okno klocka `confirm`; dopiero po zgodzie woła usługę (`actionPrepare` → `actionExecute`), po sukcesie pokazuje powiadomienie,
+  woła `onSuccess` i unieważnia odczyt dziennika czynności (`app.dziennik.pobrano = 0`). Kilka czynności w `actions` to jedno okno; po błędzie ten sam przycisk ponawia tylko niewykonane.
+- `spec`: `client` (obowiązkowy: `{ actionPrepare(action), actionExecute(token) }` zwracające `{ ok, data }` / `{ ok: false, error: { code, text } }`, jak `printerApiClient` i `scannerApiClient`);
+  `action` `{ akcja, cel }` albo `actions` (lista); `verb` (przycisk), `title`, `target`, `facts` (`[[etykieta, wartość, "mono"?]]`), `effects` (zdania → fakt „Co się stanie”), `warnings` (zdania → fakt „Uwaga”),
+  `risk` `{ level, reason }`, `reversible` `{ value: "yes" | "partly" | "no", note }`, `preview` (`[{ label, before, after }]`), `danger`; `server` (dodaje `serwer` do czynności), `errorTexts` (kod → tekst, np. `KOMUNIKATY_BLEDOW`),
+  `onError(error)` (przed rzuceniem błędu usługi, np. `printerHandleError`), `successMessage` (tekst powiadomienia, gdy usługa nie podała `komunikat`), `onSuccess(wynik)` (jedna czynność — odpowiedź usługi, kilka — tablica).
+- Bez DOM (`server-action.js`): `runServerAction(client, action, options)` (odpowiednik `printerRunAction`/`scannerRunAction`), `serverActionDetails(data)` (zamiast `printerActionDetails`/`scannerActionDetails`), `serverActionFacts`, `serverActionNotice`,
+  `serverActionList`, `serverActionError`, `serverActionFromContext(context)` — opis ze starego kontekstu (`tytul`, `przycisk`, `fakty`, `coSieStanie`, `ostrzezenia`, `ryzyko`, `odwracalne`, `cofniecie`, `podglad`, `akcje`, `poSukcesie`) na `spec`.
+- Zamiana w `printer-actions.js` i `scanner-actions.js`: `printerConfirm(context)` → `confirmServerAction(Object.assign({ client: printerClient, errorTexts: KOMUNIKATY_BLEDOW, onError: printerHandleError }, serverActionFromContext(context)))`.
+  Różnica: tekst powiadomienia przy jednej czynności bez `komunikat` usługi to `successMessage` (tytuł sukcesu), jak w skanerze; Drukarka dawała tu tekst domyślny.
+- Moduły są wspólne dla pakietów `printer` i `scanner`, więc składanie strony umieści je w programie głównym (moduł z dwóch pakietów).
 
 ## Sprzątanie
 Nic nie przyrasta.
