@@ -176,9 +176,14 @@ class CloudService:
         self._ovh = OvhClient(settings.ovh_file, gated(transport, self.gate, "ovh"), clock, timeout, settings.ovh_item_limit, settings.renewal_warn_days)
         self._cloudflare = CloudflareClient(settings.cloudflare_file, gated(transport, self.gate, "cloudflare"), clock, timeout, settings.cloudflare_zone_limit, settings.renewal_warn_days)
         self._s3 = S3Client(settings.huggingface_s3_file, gated(transport, self.gate, "huggingface"), clock, timeout, settings.max_objects_counted, settings.s3_buckets)
+        self._s3_actions = S3Client(settings.huggingface_s3_file, gated(transport, self.gate, "huggingface-akcje"), clock, 60.0, settings.max_objects_counted, settings.s3_buckets)
 
     def s3(self) -> S3Client:
         return self._s3
+
+    def s3_actions(self) -> S3Client:
+        """Klient akcji z potwierdzeniem: osobny limit zapytań (`huggingface-akcje`), żeby odczyty strony nie blokowały wysłania ani usunięcia."""
+        return self._s3_actions
 
     def bind_state(self, state_source: Callable[[], dict[str, Any] | None]) -> None:
         self._state_source = state_source

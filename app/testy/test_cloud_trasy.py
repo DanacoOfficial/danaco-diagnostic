@@ -175,7 +175,7 @@ class TestAkcji(PodstawaTras):
         self.assertEqual(self.api.s3_auth and [m for m, _ in self.api.calls if m == "PUT"], [])
 
     def test_usuniecie_pokazuje_ostrzezenie_o_braku_kosza_i_wymaga_hasla(self) -> None:
-        cel = {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucz": "readme.txt"}
+        cel = {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucze": ["readme.txt"]}
         status, opis = self.przygotuj(cloud_actions.DELETE, cel)
         self.assertEqual((status, opis.get("wymaga_hasla"), opis.get("ryzyko"), opis.get("odwracalne")), (200, True, "wysokie", "nie"), opis)
         self.assertIn("nie ma kosza", " ".join(opis["ostrzezenia"]))
@@ -187,7 +187,7 @@ class TestAkcji(PodstawaTras):
         self.assertIn("readme.txt", self.api.objects["danaco-modele"])
 
     def test_usuniecie_ze_zlym_haslem_nic_nie_kasuje_a_z_dobrym_kasuje_i_weryfikuje(self) -> None:
-        cel = {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucz": "readme.txt"}
+        cel = {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucze": ["readme.txt"]}
         _, opis = self.przygotuj(cloud_actions.DELETE, cel)
         status, odmowa = self.wykonaj(opis["token"], "zle-haslo-xyz")
         self.assertEqual((status, odmowa["kod"]), (403, "zle-haslo"))
@@ -202,14 +202,47 @@ class TestAkcji(PodstawaTras):
         status, odmowa = self.przygotuj(cloud_actions.DELETE, cel)
         self.assertEqual((status, odmowa["kod"]), (404, "chmura-nie-ma"))
 
+    def test_usuniecie_partii_z_jednym_oknem_i_czesciowym_niepowodzeniem(self) -> None:
+        klucze = ["modele/bielik.gguf", "modele/pllum.gguf", "readme.txt"]
+        status, opis = self.przygotuj(cloud_actions.DELETE, {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucze": klucze})
+        self.assertEqual((status, opis["wymaga_hasla"]), (200, True), opis)
+        self.assertIn("Usunąć 3 obiektów z zasobnika danaco-modele?", opis["opis"])
+        self.assertEqual({s["etykieta"]: s["wartosc"] for s in opis["szczegoly"]}["Liczba obiektów"], "3")
+        self.api.objects["danaco-modele"].pop("readme.txt")  # zniknął między oknem a wykonaniem
+        status, wynik = self.wykonaj(opis["token"], HASLO_PROBNE)
+        self.assertEqual((status, wynik["ok"], wynik["szczegoly"]["usunieto"], wynik["szczegoly"]["nieudane"]), (200, True, 2, 1), wynik)
+        self.assertEqual(wynik["komunikat"], "Usunięto 2 z 3 obiektów z zasobnika danaco-modele.")
+        self.assertIn("readme.txt: obiektu nie ma już w zasobniku", wynik["wiersze"][0])
+        self.assertEqual(set(self.api.objects["danaco-modele"]), set())
+
+    def test_partia_bez_zadnego_usunietego_obiektu_to_blad(self) -> None:
+        _, opis = self.przygotuj(cloud_actions.DELETE, {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucze": ["readme.txt"]})
+        self.api.objects["danaco-modele"].pop("readme.txt")
+        status, wynik = self.wykonaj(opis["token"], HASLO_PROBNE)
+        self.assertEqual((status, wynik["kod"]), (500, "blad-wykonania"))
+        self.assertIn("Nie usunięto żadnego obiektu", wynik["komunikat"])
+
+    def test_akcje_maja_osobny_limit_zapytan_od_odczytow(self) -> None:
+        self.usluga_chmury.gate.per_minute = 3
+        status, _, dane = self.json("GET", "/api/cloud/huggingface", naglowki=self.naglowki)  # lista zasobników i statystyki dwóch zasobników: 3 zapytania
+        self.assertEqual((status, dane["limity"]["zostalo"]), (200, 0))
+        status, opis = self.przygotuj(cloud_actions.DELETE, {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucze": ["readme.txt"]})
+        self.assertEqual(status, 200, opis)
+        self.assertEqual(self.usluga_chmury.gate.status("huggingface-akcje")["lacznie"], 1)
+        status, _, dane = self.json("GET", "/api/cloud/huggingface?odswiez=1", naglowki=self.naglowki)
+        self.assertEqual((status, dane["nieaktualne"], dane["blad"]["kod"]), (200, True, "chmura-limit"))
+
     def test_walidacja_celu_i_zadne_haslo_ani_sekret_w_dzienniku(self) -> None:
-        zle = ({}, {"dostawca": "ovh", "zasobnik": "danaco-modele", "klucz": "k"}, {"dostawca": "huggingface", "zasobnik": "ZLY", "klucz": "k"},
-               {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucz": ""}, {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucz": "k", "dodatek": 1})
+        zle = ({}, {"dostawca": "ovh", "zasobnik": "danaco-modele", "klucze": ["k"]}, {"dostawca": "huggingface", "zasobnik": "ZLY", "klucze": ["k"]},
+               {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucze": [""]}, {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucze": []},
+               {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucze": ["a", "a"]}, {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucze": [f"k{i}" for i in range(11)]},
+               {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucze": "k"}, {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucz": "k"},
+               {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucze": ["k"], "dodatek": 1})
         for cel in zle:
             with self.subTest(cel=cel):
                 status, odmowa = self.przygotuj(cloud_actions.DELETE, cel)
                 self.assertIn(status, (400,), odmowa)
-        _, opis = self.przygotuj(cloud_actions.DELETE, {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucz": "readme.txt"})
+        _, opis = self.przygotuj(cloud_actions.DELETE, {"dostawca": "huggingface", "zasobnik": "danaco-modele", "klucze": ["readme.txt"]})
         self.wykonaj(opis["token"], "haslo-ktore-nie-moze-trafic-do-dziennika")
         dziennik = json.dumps(self.wpisy) + json.dumps(self.wpisy_chmury)
         self.assertNotIn("haslo-ktore-nie-moze-trafic-do-dziennika", dziennik)
