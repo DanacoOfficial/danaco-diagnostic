@@ -4,7 +4,7 @@ import { OPISY } from "./opisy.js";
 import { kolejnoscSerwerow } from "./serwery.js";
 import { cyklTeraz } from "./komunikacja.js";
 import { blok } from "../komponenty/blok/blok.js";
-import { widokBrak } from "../komponenty/kosz/kosz.js";
+import { notFoundView } from "../komponenty/not-found/not-found.js";
 import { widokZadanie } from "../komponenty/zadania/zadania.js";
 import { widokCelStrony, widokStrony } from "../komponenty/strony/strony.js";
 import { widokPulpit } from "../komponenty/pulpit/pulpit.js";
@@ -14,8 +14,6 @@ import { widokSerwer } from "../komponenty/strona-serwera/strona-serwera.js";
 import { widokObszar } from "../komponenty/strona-obszaru/strona-obszaru.js";
 import { widokAlarm, widokGrupa, widokKontener, widokMaszyna, widokProces, widokSesja, widokUsluga } from "../komponenty/szczegoly/szczegoly.js";
 import { widokPomoc } from "../komponenty/pomoc/pomoc.js";
-import { widokProfil } from "../komponenty/profil/profil.js";
-import { widokDodajSerwer } from "../komponenty/serwery-dodawanie/serwery-dodawanie.js";
 import { widokPliki } from "../komponenty/eksplorator/eksplorator.js";
 import { widokEdycji } from "../komponenty/edytor/edytor.js";
 
@@ -36,7 +34,7 @@ function widokLadowania() {
 
 export function zbudujWidok(t) {
   if (!app.stan) return widokLadowania();
-  if (t.serwer && t.widok !== "brak" && !kolejnoscSerwerow().includes(t.serwer)) return widokBrak(t, "Serwera " + t.serwer + " nie ma w danych.");
+  if (t.serwer && t.widok !== "brak" && !kolejnoscSerwerow().includes(t.serwer)) return notFoundView(t, "Serwera " + t.serwer + " nie ma w danych.");
   // Listy starzeją się nawzajem: kosz po zmianach w eksploratorze, a lista katalogu po przywróceniu z kosza. Wejście do drugiego widoku wczytuje ją od nowa.
   if (t.widok === "obszar" && t.obszar === "kosz") app.pliki.klucz = null;
   else Object.assign(app.kosz, { klucz: null, komunikat: null, oproznianie: null });
@@ -58,17 +56,15 @@ export function zbudujWidok(t) {
     case "printer": case "scanner": case "odwiedziny": case "odwiedziny-wizyta": case "projekty": case "projekt": case "repozytoria": case "repozytorium": case "activity-log":
     case "ssh-tunnel": case "terminals": case "logowania": case "git": case "git-repo": case "sessions": case "session": case "shared-files":
     case "poczta": case "poczta-konto": case "poczta-domena": case "poczta-skrzynka": case "konfiguracja": case "examples": case "terminal":
-    case "platforms": case "platform": case "company-services": case "przywracanie": case "przegladarka": case "sprzedaz": case "analityka": case "chmura": case "chmura-dostawca": {
+    case "dodaj-serwer": case "profil": case "platforms": case "platform": case "company-services": case "przywracanie": case "przegladarka": case "sprzedaz": case "analityka": case "chmura": case "chmura-dostawca": {
       const r = routeOfState(t);
       return widokZPakietuNaZadanie(t, r.loader, r.intro, r.lazyPackage);
     }
     case "pomoc": return widokPomoc(t);
-    case "profil": return widokProfil();
     case "strony": return widokStrony();
     case "cel-strony": return widokCelStrony(t);
-    case "dodaj-serwer": return widokDodajSerwer();
     case "pliki": return widokPliki(t);
     case "edycja": return widokEdycji(t);
-    default: return widokBrak(t, t.serwer && !kolejnoscSerwerow().includes(t.serwer) ? "Serwera " + t.serwer + " nie ma w danych." : null);
+    default: return notFoundView(t, t.serwer && !kolejnoscSerwerow().includes(t.serwer) ? "Serwera " + t.serwer + " nie ma w danych." : null);
   }
 }

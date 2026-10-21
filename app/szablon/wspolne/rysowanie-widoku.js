@@ -16,7 +16,7 @@ import { stanSerwera } from "./dla-obszarow.js";
 import { odswiezZywotnoscProcesow, pobierzPorzadekGdyPotrzebny } from "../komponenty/procesy/procesy.js";
 import { pobierzDziennikiUslugGdyPotrzebne } from "../komponenty/uslugi/uslugi.js";
 import { pobierzSesjeClaude } from "../komponenty/sesje-claude/sesje-claude.js";
-import { widokBrak } from "../komponenty/kosz/kosz.js";
+import { notFoundView } from "../komponenty/not-found/not-found.js";
 import { zbudujWidok } from "./widoki.js";
 import { pobierzDostepGdyPotrzebny } from "../komponenty/dostep/dostep.js";
 import { pobierzSzczegolyZadania } from "../komponenty/zadania/zadania.js";
@@ -106,7 +106,7 @@ export function rysujWidok(o) {
   rysujNawigacje();
   const t = app.trasa || rozbierzAdres(location.hash);
   app.trasa = t;
-  const w = bezpiecznie("widok", () => zbudujWidok(t), Object.assign(widokBrak(t), { h1: "Nie udało się pokazać tej strony", lead: "Odśwież stronę. Jeśli problem wraca, zgłoś go administratorowi." }));
+  const w = bezpiecznie("widok", () => zbudujWidok(t), Object.assign(notFoundView(t), { h1: "Nie udało się pokazać tej strony", lead: "Odśwież stronę. Jeśli problem wraca, zgłoś go administratorowi." }));
   const kontener = id("widok");
   const klucz = t.klucz + (app.stan ? "" : "|bez-stanu|" + app.tryb);
   const wezly = zlozWidok(w);

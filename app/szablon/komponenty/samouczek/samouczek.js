@@ -4,6 +4,8 @@ import { h } from "../../wspolne/drzewo-dom.js";
 import { adresSerwera, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { createResource } from "../../wspolne/resource-model.js";
 import { plakietka } from "../plakietka/plakietka.js";
+import { section } from "../section/section.js";
+import { factList } from "../fact-list/fact-list.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { confirmAction } from "../confirm/confirm.js";
 import { resourceView } from "../resource-state/resource-state.js";
@@ -79,7 +81,7 @@ function terminalGrupySamouczka(st) {
     { etykieta: "Katalog wyżej", polecenie: "cd .." }, { etykieta: "Poprzedni katalog", polecenie: "cd -" }, { etykieta: "Szukaj pliku po nazwie", polecenie: "find . -iname '*nazwa*'" },
     { etykieta: "Wyczyść ekran", polecenie: "clear" }] });
   grupy.push({ id: "pliki", tytul: "Pliki", pozycje: [
-    { etykieta: "Początek pliku", polecenie: "head -n 30 plik" }, { etykieta: "Koniec pliku", polecenie: "tail -n 50 plik" }, { etykieta: "Śledź plik na żywo", polecenie: "tail -f plik" },
+    { etykieta: "Początek pliku", polecenie: "head -n 30 plik" }, { etykieta: "Koniec pliku", polecenie: "tail -n 50 plik" }, { etykieta: "Śledź plik na bieżąco", polecenie: "tail -f plik" },
     { etykieta: "Przeglądaj plik", polecenie: "less plik" }, { etykieta: "Szukaj tekstu w plikach", polecenie: "grep -rn 'tekst' ." }, { etykieta: "Rozmiary w katalogu", polecenie: "du -sh * | sort -h" },
     { etykieta: "Szczegóły pliku", polecenie: "stat plik" }, { etykieta: "Kopiuj", polecenie: "cp -a źródło cel", zmienia: true }, { etykieta: "Przenieś lub zmień nazwę", polecenie: "mv źródło cel", zmienia: true },
     { etykieta: "Edytuj plik", polecenie: "nano plik", zmienia: true },
@@ -96,7 +98,7 @@ function terminalGrupySamouczka(st) {
   }
   grupy.push({ id: "procesy", tytul: "Procesy", pozycje: [
     { etykieta: "Największe procesy (pamięć)", polecenie: "ps aux --sort=-%mem | head -15" }, { etykieta: "Największe procesy (procesor)", polecenie: "ps aux --sort=-%cpu | head -15" },
-    { etykieta: "Podgląd na żywo", polecenie: "htop" }, { etykieta: "Obciążenie serwera", polecenie: "uptime" }, { etykieta: "Znajdź proces po nazwie", polecenie: "pgrep -a nazwa" },
+    { etykieta: "Podgląd bieżący", polecenie: "htop" }, { etykieta: "Obciążenie serwera", polecenie: "uptime" }, { etykieta: "Znajdź proces po nazwie", polecenie: "pgrep -a nazwa" },
     { etykieta: "Zakończ proces", polecenie: "kill PID", zmienia: true }, { etykieta: "Zakończ proces siłą", polecenie: "kill -9 PID", zmienia: true }] });
   grupy.push({ id: "uslugi", tytul: "Usługi systemd", pozycje: [
     { etykieta: "Usługi z błędem", polecenie: "systemctl --failed" }, { etykieta: "Stan usługi", polecenie: "systemctl status nazwa.service --no-pager" }, { etykieta: "Plik jednostki", polecenie: "systemctl cat nazwa.service" },
@@ -132,23 +134,23 @@ function terminalGrupaOtwarta(idGrupy, domyslnie) {
   return idGrupy in TERMINALE.otwarte ? TERMINALE.otwarte[idGrupy] : !!domyslnie;
 }
 
+/* Samouczek (etap C8) na klockach: każda grupa poleceń to zwijana `section` (pierwsza rozwinięta; stan zwinięcia pamięta klocek), polecenie to przycisk wstawiający tekst do terminala
+   bez uruchamiania, a skróty klawiszowe to `fact-list`. Klasy `samouczek-polecenie`, `samouczek-etykieta` i `samouczek-znacznik` zostają dla przycisków poleceń. */
+const SAMOUCZEK_ETYKIETY = { title: "Samouczek poleceń", shortcuts: "Skróty klawiszowe", changes: "zmienia", insertHint: "Wstawia polecenie do terminala bez uruchamiania. Uruchomisz je klawiszem Enter, po sprawdzeniu i poprawieniu nazw." };
+
 function terminalSamouczek(ts, st) {
   const gotowy = terminalDziala(ts);
-  const grupy = terminalGrupySamouczka(st).map((g) => h("details", {
-    klasa: "samouczek-grupa", klucz: "samouczek|" + g.id, open: terminalGrupaOtwarta(g.id, g.otwarta) ? true : null, ontoggle: (e) => { TERMINALE.otwarte[g.id] = e.target.open; },
-  },
-    h("summary", null, g.tytul),
-    h("div", { klasa: "samouczek-pozycje" }, g.pozycje.map((p, i) => h("button", {
+  const grupy = terminalGrupySamouczka(st).map((g) => section({ key: "samouczek-" + g.id, level: "h3", title: g.tytul, collapsible: true, collapsed: !terminalGrupaOtwarta(g.id, g.otwarta) },
+    h("div", { klasa: "samouczek-pozycje", klucz: "pozycje|" + g.id }, g.pozycje.map((p, i) => h("button", {
       type: "button", klasa: "samouczek-polecenie", klucz: "samouczek|" + g.id + "|" + i, "aria-disabled": gotowy ? null : "true", disabled: gotowy ? null : true,
-      opis: "Wstawia polecenie do terminala bez uruchamiania. Uruchomisz je klawiszem Enter, po sprawdzeniu i poprawieniu nazw.",
+      opis: SAMOUCZEK_ETYKIETY.insertHint,
       onclick: () => terminalWstaw(ts, p.polecenie),
-    }, h("span", { klasa: "samouczek-etykieta" }, p.etykieta, p.zmienia ? h("span", { klasa: "samouczek-znacznik" }, "zmienia") : null), h("code", null, p.polecenie))))));
-  grupy.push(h("details", { klasa: "samouczek-grupa", klucz: "samouczek|skroty", open: terminalGrupaOtwarta("skroty", false) ? true : null, ontoggle: (e) => { TERMINALE.otwarte.skroty = e.target.open; } },
-    h("summary", null, "Skróty klawiszowe"),
-    h("dl", { klasa: "samouczek-skroty" }, TERMINAL_SKROTY.map(([klawisze, opis]) => [h("dt", { klucz: "skrot|" + klawisze }, h("kbd", null, klawisze)), h("dd", { klucz: "skrot-opis|" + klawisze }, opis)]))));
-  return h("section", { klasa: "samouczek", klucz: "samouczek", "aria-labelledby": "samouczek-naglowek" },
-    h("h2", { klasa: "k-h3", id: "samouczek-naglowek" }, "Samouczek poleceń"),
-    h("div", { klasa: "samouczek-lista" }, grupy));
+    }, h("span", { klasa: "samouczek-etykieta" }, p.etykieta, p.zmienia ? h("span", { klasa: "samouczek-znacznik" }, SAMOUCZEK_ETYKIETY.changes) : null), h("code", null, p.polecenie))))));
+  grupy.push(section({ key: "samouczek-skroty", level: "h3", title: SAMOUCZEK_ETYKIETY.shortcuts, collapsible: true, collapsed: true },
+    factList({ key: "samouczek-skroty", label: SAMOUCZEK_ETYKIETY.shortcuts, items: TERMINAL_SKROTY.map(([klawisze, opis], i) => ({ id: "skrot-" + i, label: h("kbd", null, klawisze), value: opis })) })));
+  return h("section", { klasa: "samouczek", klucz: "samouczek", "data-widok": "samouczek", "aria-labelledby": "samouczek-naglowek" },
+    h("h2", { klasa: "k-h3", id: "samouczek-naglowek" }, SAMOUCZEK_ETYKIETY.title),
+    h("div", { klasa: "samouczek-lista", klucz: "samouczek|lista" }, grupy));
 }
 
 /* Wybór konsoli dla nowego terminala: włączone konsole z modelu dostępów (GET /api/dostepy); wybór trafia do adresu (?konsola=) i do otwarcia terminala. */

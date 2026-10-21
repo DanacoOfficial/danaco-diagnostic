@@ -86,6 +86,11 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "terminal": ("komponenty/samouczek/samouczek.js",),
     # Strona Przywracanie (`#/przywracanie`) i bloki obszaru Kopie zapasowe: oś czasu, przeglądanie, szukanie, przywracanie.
     "backup-restore": ("komponenty/backup-restore/backup-restore.js",),
+    # Profil właściciela (trasa `#/profil`): konto (wygląd, hasło, adres e-mail), urządzenia do logowania i sesje, sekcja „Telefon i powiadomienia”; wielkość tekstu (`appearance.js`)
+    # i logika powiadomień przeglądarki (`telefon.js`) zostają w programie głównym.
+    "profile": ("komponenty/profil/profil.js",),
+    # Dodawanie serwera (trasa `#/dodaj-serwer`): formularz, postęp kroków i klucz publiczny; warunek zmian i akcje strony serwera zostają w programie głównym (`serwery-dodawanie.js`).
+    "server-add": ("komponenty/serwery-dodawanie/server-add.js",),
     # Strona „Przeglądarka” (trasa `#/przegladarka…`): lista projektów i kandydatów, podgląd w ramce przez proxy, zrzut, porównanie; klient API `/api/przegladarka/…`.
     "preview-browser": ("komponenty/preview-browser/preview-browser.js",),
     # Strony „Sprzedaż” (`#/sprzedaz…`) i „Analityka” (`#/analityka`): widoki, klient API `/api/sprzedaz/…` i model danych sprzedaży.

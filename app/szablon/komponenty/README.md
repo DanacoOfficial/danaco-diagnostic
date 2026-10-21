@@ -114,12 +114,13 @@ nie regułą na cudzej klasie.
 | `polaczenia/` | Obszar „Połączenia”: test na żywo połączeń serwera (SSH, sieć prywatna, tunel, usługi sieciowe, Danaco Too z WebSocket) i naprawa jednym kliknięciem z dziennikiem kroków. | administrator | tak |
 | `pole/` | Pola formularzy: etykieta, pole tekstowe, lista wyboru, wyszukiwanie i podpowiedzi. | administrator | tak |
 | `pomin-do-tresci/` | Odnośnik pomijający nawigację dla czytników ekranu i klawiatury. | administrator | tak |
-| `pomoc/` | Widok pomocy: rozdziały, słowniczek i strona „brak strony”. | administrator | tak |
+| `pomoc/` | Widok pomocy (etap C8): rozdziały jako karty strony, sekcje, fakty (skróty z rejestru tras), tabela napraw. | administrator | tak |
+| `not-found/` | Widok „Nie ma takiej strony” (etap C8): Wstecz, okruszki, fakty z wpisanym adresem, podobne strony z rejestru tras; ekran awaryjny błędu rysowania. | administrator | tak |
 | `powiadomienie/` | Powiadomienia przemijające i ogłoszenia dla czytników ekranu. | administrator | tak |
 | `preview-browser/` | Strona „Przeglądarka”: lista projektów z produkcją, stagingiem i kandydatami, podgląd w ramce przez proxy Diagnostic albo zrzut z Chrome na nexusie, porównanie obok siebie, pasek adresu z historią i szerokości urządzeń (pakiet na żądanie). | administrator | tak |
 | `procesor/` | Obszar „Procesor”: obciążenie, oczekiwanie i zdania oceny. | administrator | tak |
 | `procesy/` | Obszar „Procesy”: procesy wymagające uwagi, porządek procesów i sesji, pełna lista na żądanie. | administrator | tak |
-| `profil/` | Profil właściciela: dane, zmiana hasła, urządzenia i powiadomienia. | administrator | tak |
+| `profil/` | Profil właściciela (etap C8; pakiet „profile”): karty Konto, Urządzenia, Powiadomienia na `form`, `data-table` i `confirm`; wielkość tekstu w programie głównym. | administrator | tak |
 | `propozycja-powiadomien/` | Propozycja włączenia powiadomień po instalacji aplikacji. | administrator | tak |
 | `przegladanie-opisow/` | Przeglądanie opisów strzałkami w statystykach i legendach. | administrator | tak |
 | `przycisk/` | Przyciski akcji i ikon, grupy przycisków i powód blokady przycisku. | administrator | tak |
@@ -128,13 +129,13 @@ nie regułą na cudzej klasie.
 | `repozytorium-konfiguracji/` | Widok repozytorium `/<serwer>/danaco-config`: stan, niezatwierdzone zmiany, drzewo i panel pliku. | administrator | tak |
 | `roznice/` | Widok różnic gita: wiersze dodane i usunięte oznaczone znakiem i tekstem dla czytnika, przejście między seriami zmian. | administrator | tak |
 | `rozwijany-blok/` | Blok z nagłówkiem otwieranym i zamykanym przyciskiem, zapamiętujący stan otwarcia. | administrator | tak |
-| `samouczek/` | Widok Terminal (akcje w szkielecie strony, stan sesji jako Resource) i samouczek: polecenia ogólne i właściwe dla serwera oraz skróty. | administrator | tak |
-| `serwery-dodawanie/` | Dodawanie i usuwanie serwerów: formularz, postęp kroków i klucz publiczny. | administrator | tak |
+| `samouczek/` | Widok Terminal (akcje w szkielecie strony, stan sesji jako Resource) i samouczek (etap C8): grupy poleceń ogólnych i właściwych dla serwera jako zwijane sekcje, skróty jako fakty. | administrator | tak |
+| `serwery-dodawanie/` | Dodawanie i usuwanie serwerów (etap C8): widok w pakiecie „server-add” (formularz, postęp kroków, klucz publiczny), akcje strony serwera przez `confirm` w programie głównym. | administrator | tak |
 | `sessions/` | Strona „Sesje”: wszystkie sesje Code CLI i podagenci obu serwerów (drzewo, filtry, działania zbiorcze, szczegóły bez treści rozmów); pakiet na żądanie. | administrator | tak |
 | `sesje-claude/` | Sesje Claude: procesy ze stanu, sesje zapisane na dysku, opis i przebieg rozmowy oraz przejęcie. | administrator | tak |
 | `agenci-modelu/` | Agenci i konta modelu (P5.c): podagenci w tle, zapas kont modelu, znaczniki sesji miejsc, zakresy systemd i historia uruchomień. | administrator | tak |
 | `siec/` | Obszar „Sieć”: interfejsy, drogi i role. | administrator | tak |
-| `stan-polaczenia/` | Plakietka stanu połączenia w nagłówku. | administrator | tak |
+| `stan-polaczenia/` | Plakietka stanu połączenia w nagłówku („Bieżący odczyt”, „Brak połączenia”). | administrator | tak |
 | `statystyki/` | Pasmo statystyk na stronie: liczby z podpisami i odnośnikami. | administrator | tak |
 | `stopka/` | Stopka programu: logo, teksty o stanie i odnośniki. | administrator | tak |
 | `strona-obszaru/` | Widok strony obszaru serwera. | administrator | tak |
@@ -144,12 +145,12 @@ nie regułą na cudzej klasie.
 | `szczegoly/` | Strony szczegółów (proces, usługa, kontener, maszyna, sesja, alarm, grupa) i panel szczegółów obok list (`?panel=`, „Otwórz jako stronę”); widoki w pakiecie „szczegoly”, pomoce wspólne w programie głównym. | administrator | tak |
 | `tabela/` | Tabela danych z priorytetami kolumn, trybem kart na wąskim ekranie i nawigacją strzałkami. | administrator | tak |
 | `tabela-plikow/` | Tabela plików i wpisów z kolumnami nazwy, daty, uprawnień, liczby i działań. | administrator | tak |
-| `telefon/` | Instalacja aplikacji na telefonie i powiadomienia z przeglądarki. | administrator | tak |
+| `telefon/` | Instalacja aplikacji na telefonie i powiadomienia z przeglądarki; sekcja widoku (`phone-view.js`) w pakiecie „profile”. | administrator | tak |
 | `terminal/` | Terminal w przeglądarce: połączenie, klawisze dodatkowe i wznawianie sesji. | administrator | tak |
 | `tresc/` | Obszar treści strony, w którym rysowany jest widok. | administrator | tak |
 | `uprawnienia/` | Karta uprawnień pliku i katalogu: bity, właściciel, grupa i zmiana rekurencyjna. | administrator | tak |
 | `uslugi/` | Obszar „Usługi”: usługi systemowe, ich projekty, ważność i dziennik usługi. | administrator | tak |
-| `ustawienia-asystenta/` | Okno ustawień asystenta: historia i pamięć rozmów, głos, mikrofon, instrukcja i model. | administrator | tak |
+| `ustawienia-asystenta/` | Okno ustawień asystenta (etap C8): zakładki w oknie, treść na `form`, `section`, `fact-list`, `data-table`, `confirm` i `Resource`. | administrator | tak |
 | `witryny/` | Obszar „Witryny”: witryny i certyfikaty serwera WWW oraz sprawdzenia odnośników. | administrator | tak |
 | `wlasciwosci/` | Właściwości pliku lub katalogu: panel szczegółów w eksploratorze (fakty, suma kontrolna, historia, czynności) i okno edytora uprawnień. | administrator | tak |
 | `wstega/` | Wstęga ostatniej godziny: stan w każdej minucie. | administrator | tak |

@@ -1,7 +1,7 @@
 # logowanie
 
 ## Cel
-Logowanie do programu: karta logowania, sesja, wylogowanie i wygaśnięcie sesji.
+Logowanie do programu: karta logowania, sesja, wylogowanie i wygaśnięcie sesji. Etap C8: pola i formularze karty używają klas klocka `form` (`form`, `form-field`, `form-label`, `form-control`, `form-error`); ekran logowania zostaje poza szkieletem strony (działa przed zalogowaniem), więc nie używa `confirm` ani `Resource`.
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/asystent/asystent.js`, `komponenty/dostep/dostep.js`, `komponenty/eksplorator/eksplorator.js`, `komponenty/odwiedziny/odwiedziny.js`, `komponenty/okno-naprawy/okno-naprawy.js`, `komponenty/profil/profil.js`, `komponenty/serwery-dodawanie/serwery-dodawanie.js`, `komponenty/strony/strony.js`, `komponenty/telefon/telefon.js`, `komponenty/terminal/terminal.js`, `wspolne/komunikacja.js`, `wspolne/uruchomienie.js`.

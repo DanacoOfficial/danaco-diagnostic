@@ -244,12 +244,12 @@ async function scenariuszPaneluStron(przegladarka) {
 async function scenariuszSamouczka(przegladarka) {
   await ustaw();
   const { kontekst, strona, naruszeniaCsp, bledy } = await wejdzDoTerminala(przegladarka);
-  const grupy = await strona.locator(".samouczek-grupa > summary").allInnerTexts();
+  const grupy = await strona.locator(".samouczek-lista h3.section-title").allInnerTexts();
   wynik("samouczek: grupy poleceń i skróty klawiszowe", ["Poruszanie się", "Pliki", "Procesy", "Usługi systemd", "Dzienniki (journalctl)", "Dyski", "Sieć", "Skróty klawiszowe"].every((g) => grupy.includes(g)), grupy.join(", "));
-  wynik("samouczek: pierwsza grupa jest rozwinięta, reszta zwinięta", await strona.evaluate(() => { const g = Array.from(document.querySelectorAll(".samouczek-grupa")); return g.filter((x) => x.open).length >= 1 && g.some((x) => !x.open); }));
-  await strona.locator(".samouczek-grupa > summary", { hasText: "Poruszanie się" }).click().catch(() => {});
-  const otwarta = await strona.evaluate(() => Array.from(document.querySelectorAll(".samouczek-grupa")).find((x) => /Poruszanie/.test(x.textContent)).open);
-  if (!otwarta) await strona.locator(".samouczek-grupa > summary", { hasText: "Poruszanie się" }).click();
+  wynik("samouczek: pierwsza grupa jest rozwinięta, reszta zwinięta", await strona.evaluate(() => { const g = Array.from(document.querySelectorAll(".samouczek-lista > [data-section]")); return g.filter((x) => x.getAttribute("data-zwinieta") === "false").length >= 1 && g.some((x) => x.getAttribute("data-zwinieta") === "true"); }));
+  const przelacznik = strona.locator(".samouczek-lista [data-section] .section-toggle", { hasText: "Poruszanie się" });
+  const otwarta = await strona.evaluate(() => Array.from(document.querySelectorAll(".samouczek-lista > [data-section]")).find((x) => /Poruszanie/.test(x.textContent)).getAttribute("data-zwinieta") === "false");
+  if (!otwarta) await przelacznik.click();
   await strona.locator(".samouczek-polecenie", { hasText: "Zawartość katalogu" }).click();
   await czekajNaEkran(strona, /\$ ls -lah/);
   let l = await licznik();
@@ -360,7 +360,7 @@ async function scenariuszRozmiaru(przegladarka) {
   wynik("400 px: bez przewijania poziomego", await bezNadmiaru(strona));
   const telefon = await strona.evaluate(() => {
     const g = document.querySelector("#terminal-gospodarz").getBoundingClientRect();
-    const przyciski = Array.from(document.querySelectorAll(".terminal-pasek button, .terminal-klawisze button, .samouczek-grupa > summary")).map((b) => b.getBoundingClientRect());
+    const przyciski = Array.from(document.querySelectorAll(".terminal-pasek button, .terminal-klawisze button, .samouczek-lista .section-toggle")).map((b) => b.getBoundingClientRect());
     return { szerokosc: g.width, lewa: g.left, kolumny: getComputedStyle(document.querySelector(".terminal-uklad")).gridTemplateColumns.split(" ").length, wysokosc: Math.min(...przyciski.map((b) => b.height)), wystaje: przyciski.some((b) => b.right > window.innerWidth + 1) };
   });
   wynik("400 px: terminal na całą szerokość z marginesem, samouczek pod spodem", telefon.kolumny === 1 && telefon.lewa >= 8 && telefon.szerokosc > 300 && telefon.szerokosc <= 400 && !telefon.wystaje, JSON.stringify(telefon));

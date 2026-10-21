@@ -1,7 +1,7 @@
 # nowa-wersja
 
 ## Cel
-Wykrywanie nowej wersji programu i przeładowanie strony.
+Wykrywanie nowej wersji programu i przeładowanie strony. Etap C8: przycisk „Odśwież teraz” przeładowuje od razu, gdy nic nie trwa; gdy przeładowanie zniszczyłoby niezapisaną pracę (formularz klocka `form`, plik, terminal, rozmowa), pyta w oknie `confirm` (ryzyko średnie, „Czy da się cofnąć: Nie”).
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/pasek-wierzch/pasek-wierzch.js`, `komponenty/telefon/telefon.js`, `wspolne/komunikacja.js`, `wspolne/uruchomienie.js`.

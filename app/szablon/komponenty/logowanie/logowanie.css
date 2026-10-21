@@ -5,7 +5,8 @@
     width: 100%; max-width: 440px; display: grid; gap: 20px; padding: clamp(24px, 4vw, 40px);
     background: var(--powierzchnia); border: 1px solid var(--linia); border-radius: var(--promien-karty); box-shadow: var(--cien-karty);
   }
-  #formularz-logowania { display: grid; gap: 20px; }
+  #formularz-logowania { display: grid; gap: 20px; max-width: none; }
+  .logowanie-karta .form-field { padding-left: 0; border-left: 0; }
   .logowanie-karta .logowanie-przycisk { width: 100%; justify-content: center; }
   .logowanie-stan { display: flex; gap: 10px; align-items: flex-start; color: var(--tekst-2); font-size: 0.875rem; }
   .logowanie-stan svg { margin-top: 3px; flex: none; }

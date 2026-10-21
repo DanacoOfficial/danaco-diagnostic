@@ -405,18 +405,18 @@ async function scenariuszDiagnozyGlosuZUrzadzeniemProbnym() {
     await strona.locator("#panel-nawigacji a", { hasText: /^Asystent/ }).click();
     await strona.locator("#ustawienia-asystenta").waitFor({ state: "visible" });
     await strona.locator('#ustawienia-asystenta [role="tab"][data-zakladka="diagnoza"]').click();
-    await strona.locator('#ustawienia-asystenta [data-klucz="ua|diag|katalog"]').waitFor({ timeout: 8000 });
-    const start = strona.locator('#ustawienia-asystenta [data-klucz="ua|diag|katalog"]');
+    await strona.locator('#ustawienia-asystenta [data-fact="diag-katalog"]').waitFor({ timeout: 8000 });
+    const start = strona.locator('#ustawienia-asystenta [data-fact="diag-katalog"]');
     wynik("diagnoza: start procesu asystenta „Nie działa” z kodem 200 i radą, że to nie mikrofon",
-      (await start.getAttribute("data-stan")) === "blad" && /kod 200/.test(await start.innerText()) && /nie mikrofonu/.test(await start.innerText()), await start.innerText());
+      (await start.locator(".plakietka-krytyczne").count()) === 1 && /kod 200/.test(await start.innerText()) && /nie mikrofonu/.test(await start.innerText()), await start.innerText());
     wynik("diagnoza: przeglądarka — HTTPS (pochodzenie zaufane), dostęp do mikrofonu i zgoda działają",
-      (await strona.locator('#ustawienia-asystenta [data-klucz="ua|diag|https"]').getAttribute("data-stan")) === "ok"
-      && (await strona.locator('#ustawienia-asystenta [data-klucz="ua|diag|api"]').getAttribute("data-stan")) === "ok"
-      && (await strona.locator('#ustawienia-asystenta [data-klucz="ua|diag|zgoda"]').getAttribute("data-stan")) === "ok");
-    await strona.locator('#ustawienia-asystenta [data-klucz="ua|diag-mikrofon"]').click();
-    await strona.locator('#ustawienia-asystenta [data-klucz="ua|diag|proba"]').waitFor({ timeout: 10000 });
-    const proba = strona.locator('#ustawienia-asystenta [data-klucz="ua|diag|proba"]');
-    wynik("diagnoza: próbne nagranie z urządzenia próbnego Chromium mierzy dźwięk", (await proba.getAttribute("data-stan")) === "ok" && /Mikrofon nagrywa/.test(await proba.innerText()), await proba.innerText());
+      (await strona.locator('#ustawienia-asystenta [data-fact="diag-https"]').locator(".plakietka-ok").count()) === 1
+      && (await strona.locator('#ustawienia-asystenta [data-fact="diag-api"]').locator(".plakietka-ok").count()) === 1
+      && (await strona.locator('#ustawienia-asystenta [data-fact="diag-zgoda"]').locator(".plakietka-ok").count()) === 1);
+    await strona.locator('#ustawienia-asystenta [data-akcja="diagnosis-mic"]').click();
+    await strona.locator('#ustawienia-asystenta [data-fact="diag-proba"]').waitFor({ timeout: 10000 });
+    const proba = strona.locator('#ustawienia-asystenta [data-fact="diag-proba"]');
+    wynik("diagnoza: próbne nagranie z urządzenia próbnego Chromium mierzy dźwięk", (await proba.locator(".plakietka-ok").count()) === 1 && /Mikrofon nagrywa/.test(await proba.innerText()), await proba.innerText());
     await zrzut(strona, "asystent-diagnoza-glosu");
     await strona.keyboard.press("Escape");
     const pole = strona.locator("#asystent-pole-pasek");
