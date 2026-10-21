@@ -1,27 +1,15 @@
 import { app } from "./stale.js";
 import { zapamietajAdresStrony } from "./historia-przegladarki.js";
-import { rozbierzOdwiedziny } from "../komponenty/odwiedziny/odwiedziny-adresy.js";
-import { rozbierzTraseConfig } from "./config-model.js";
-import { KARTY_PLIKU, rozbierzTraseKonfiguracji } from "./konfiguracja-model.js";
+import { filtrZAdresu } from "../komponenty/odwiedziny/odwiedziny-adresy.js";
+import { KARTY_PLIKU } from "./konfiguracja-model.js";
+import { matchSegments, routeAddress, routeOfTrasa, routes, tabIds, trasaZDopasowania } from "./route-registry.js";
 
-/* ---------- Trasy: adresy w części # ---------- */
-const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "automatyzacje", "kontenery", "procesy", "maszyny", "siec", "polaczenia", "sesje", "agenci", "kosz", "kopie", "aktualizacje", "dostep", "uwierzytelnienia", "konta", "zapora", "dzienniki", "witryny", "danaco-too", "trend", "centrum-napraw", "naprawy"];
+/* ---------- Trasy: adresy w części # (tablica tras: wspolne/route-registry.js) ---------- */
+export const PODWIDOKI_PAMIECI = tabIds("area:pamiec");
 
-export const PODWIDOKI_PAMIECI = ["grupy", "procesy", "swap"];
+export const ROZDZIALY_POMOCY = routes.help.tabs.map((k) => ({ id: k.id, tytul: k.label }));
 
-export const ROZDZIALY_POMOCY = [
-  { id: "czytanie", tytul: "Jak czytać tę stronę" },
-  { id: "kolory", tytul: "Kolory i znaczki" },
-  { id: "naprawy", tytul: "Naprawy i ryzyko" },
-  { id: "slowniczek", tytul: "Słowniczek" },
-  { id: "klawiatura", tytul: "Klawiatura" },
-];
-
-const SZCZEGOLY_OBSZARU = { procesy: "proces", uslugi: "usluga", zadania: "zadanie", kontenery: "kontener", maszyny: "maszyna", sesje: "sesja", alarmy: "alarm" };
-
-export const KARTY_KOSZTOW = ["konta", "zuzycie", "limity"];
-
-const GLEBOKOSC = { pulpit: 0, wydania: 1, koszty: 1, "konta-modelu": 2, dostepy: 1, zlecenia: 1, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, printer: 1, "danaco-config": 1, brak: 1, obszar: 2, "cel-strony": 2, pliki: 2, konfiguracja: 2, "danaco-config-miejsce": 2, "danaco-config-edycja": 3, "odwiedziny-wizyta": 2, terminal: 2, "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3 };
+export const KARTY_KOSZTOW = tabIds("costs");
 
 export function segment(t) {
   return encodeURIComponent(String(t));
@@ -29,9 +17,9 @@ export function segment(t) {
 
 export function adresPulpitu() { return "#/"; }
 
-export function adresSerwera(n) { return "#/serwer/" + segment(n); }
+export function adresSerwera(n) { return routeAddress("server", { server: n }); }
 
-export function adresObszaru(n, o, pod) { return adresSerwera(n) + "/" + o + (pod ? "/" + pod : ""); }
+export function adresObszaru(n, o, pod) { return routes["area:" + o] ? routeAddress("area:" + o, { server: n }, pod) : adresSerwera(n) + "/" + o + (pod ? "/" + pod : ""); }
 
 export function adresProcesu(n, p) { return adresObszaru(n, "procesy") + "/" + segment(p.pid + "-" + p.start); }
 
@@ -47,22 +35,22 @@ export function adresAlarmu(n, a) { return adresObszaru(n, "alarmy") + "/" + seg
 
 export function adresGrupy(n, g) { return adresObszaru(n, "pamiec", "grupy") + "/" + segment(g.rodzaj + ":" + g.nazwa); }
 
-export function adresDanacoConfig(karta) { return "#/danaco-config" + (karta && karta !== "uruchomienia" ? "/" + karta : ""); }
+export function adresDanacoConfig(karta) { return routeAddress("config", {}, karta); }
 
-export function adresWydan() { return "#/wydania"; }
+export function adresWydan() { return routeAddress("releases"); }
 
-export function adresZlecen() { return "#/zlecenia"; }
+export function adresZlecen() { return routeAddress("orders"); }
 
-export function adresKosztow(karta) { return "#/koszty" + (karta && karta !== "konta" ? "/" + karta : ""); }
+export function adresKosztow(karta) { return routeAddress("costs", {}, karta); }
 
-export function adresKontModelu() { return "#/konta-modelu"; }
+export function adresKontModelu() { return routeAddress("model-accounts"); }
 
-export const PRINTER_TABS = ["stan", "kopie", "drukowanie", "konfiguracja", "haslo"];
+export const PRINTER_TABS = tabIds("printer");
 
-export function printerAddress(tab) { return "#/drukarka" + (tab && tab !== "stan" ? "/" + tab : ""); }
-export function adresDostepow() { return "#/dostepy"; }
+export function printerAddress(tab) { return routeAddress("printer", {}, tab); }
+export function adresDostepow() { return routeAddress("access"); }
 
-export function adresMiejscaConfig(identyfikator, edycja) { return "#/danaco-config/miejsce/" + segment(identyfikator) + (edycja ? "/edycja" : ""); }
+export function adresMiejscaConfig(identyfikator, edycja) { return routeAddress(edycja ? "config-place-edit" : "config-place", { id: identyfikator }); }
 
 export function adresKonfiguracji(n, sciezka, parametry) { return zParametrami(adresSerwera(n) + "/konfiguracja" + (sciezka ? "/" + segment(sciezka) : ""), parametry); }
 
@@ -153,7 +141,7 @@ export function rozbierzAdres(hash) {
 
 function rozbierzTrase(hash) {
   const [surowy, zapytanieAdresu] = String(hash || "").replace(/^#/, "").split("?", 2);
-  if (surowy === "" || surowy === "/") return { widok: "pulpit", klucz: "pulpit" };
+  if (surowy === "" || surowy === "/") return trasaZDopasowania(matchSegments([]));
   let cz;
   try {
     cz = surowy.replace(/^\//, "").split("/").map((x) => decodeURIComponent(x));
@@ -163,62 +151,14 @@ function rozbierzTrase(hash) {
   while (cz.length && cz[cz.length - 1] === "") cz.pop();
   const brak = { widok: "brak", klucz: "brak|" + surowy };
   if (!surowy.startsWith("/")) return brak;
-  if (cz[0] === "odwiedziny") return rozbierzOdwiedziny(cz, zapytanieAdresu, brak);
-  if (cz[0] === "wydania" && cz.length === 1) return { widok: "wydania", klucz: "wydania" };
-  if (cz[0] === "zlecenia" && cz.length === 1) return { widok: "zlecenia", klucz: "zlecenia" };
-  if (cz[0] === "konta-modelu" && cz.length === 1) return { widok: "konta-modelu", klucz: "konta-modelu" };
-  if (cz[0] === "dostepy" && cz.length === 1) return { widok: "dostepy", klucz: "dostepy" };
-  if (cz[0] === "koszty" && cz.length <= 2) {
-    const karta = cz[1] || "konta";
-    return KARTY_KOSZTOW.includes(karta) ? { widok: "koszty", karta, klucz: "koszty|" + karta } : brak;
-  }
-  if (cz[0] === "profil" && cz.length === 1) return { widok: "profil", klucz: "profil" };
-  if (cz[0] === "strony" && cz.length === 1) return { widok: "strony", klucz: "strony" };
-  if (cz[0] === "strony" && cz.length === 2) return { widok: "cel-strony", id: cz[1], klucz: "cel-strony|" + cz[1] };
-  if (cz[0] === "dodaj-serwer" && cz.length === 1) return { widok: "dodaj-serwer", klucz: "dodaj-serwer" };
-  if (cz[0] === "poczta") {
-    if (cz.length === 1) return { widok: "poczta", klucz: "poczta" };
-    if (cz[1] === "konto" && cz.length === 3) return { widok: "poczta-konto", id: cz[2], klucz: "poczta-konto|" + cz[2] };
-    if (cz[1] === "domena" && cz.length === 3) return { widok: "poczta-domena", id: cz[2], klucz: "poczta-domena|" + cz[2] };
-    if (cz[1] === "skrzynka" && cz.length >= 3 && cz.length <= 5) return { widok: "poczta-skrzynka", konto: cz[2], folder: cz[3] || null, wiadomosc: cz[4] || null, klucz: "poczta-skrzynka|" + cz.slice(2).join("|") };
-    return brak;
-  }
-  if (cz[0] === "drukarka" && cz.length <= 2) {
-    const karta = cz[1] || "stan";
-    return PRINTER_TABS.includes(karta) ? { widok: "printer", karta, klucz: "printer|" + karta } : brak;
-  }
-  if (cz[0] === "danaco-config") return rozbierzTraseConfig(cz, brak);
-  if (cz[0] === "pomoc" && cz.length <= 2) {
-    const rozdzial = cz[1] && ROZDZIALY_POMOCY.some((r) => r.id === cz[1]) ? cz[1] : null;
-    if (cz[1] && !rozdzial) return brak;
-    return { widok: "pomoc", rozdzial, klucz: "pomoc" };
-  }
-  if (cz[0] !== "serwer" || !cz[1]) return brak;
-  const serwer = cz[1];
-  if (cz.length === 2) return { widok: "serwer", serwer, klucz: "serwer|" + serwer };
-  if (cz[2] === "pliki" && cz.length <= 4) {
-    const sciezka = cz.length === 4 ? cz[3] : "/";
-    if (!sciezka.startsWith("/")) return Object.assign(brak, { serwer });
-    return { widok: "pliki", serwer, sciezka, klucz: "pliki|" + serwer };
-  }
-  if (cz[2] === "edycja" && cz.length === 4 && cz[3].startsWith("/")) return { widok: "edycja", serwer, sciezka: cz[3], klucz: "edycja|" + serwer + "|" + cz[3] };
-  if (cz[2] === "konfiguracja") return rozbierzTraseKonfiguracji(cz, serwer, brak);
-  if (cz[2] === "terminal" && cz.length === 3) return { widok: "terminal", serwer, klucz: "terminal|" + serwer };
-  const obszar = cz[2];
-  if (!ID_OBSZAROW.includes(obszar)) return Object.assign(brak, { serwer });
-  if (cz.length === 3) return { widok: "obszar", serwer, obszar, podwidok: obszar === "pamiec" ? "grupy" : null, klucz: "obszar|" + serwer + "|" + obszar + (obszar === "pamiec" ? "|grupy" : "") };
-  if (obszar === "pamiec") {
-    if (!PODWIDOKI_PAMIECI.includes(cz[3])) return Object.assign(brak, { serwer });
-    if (cz.length === 4) return { widok: "obszar", serwer, obszar, podwidok: cz[3], klucz: "obszar|" + serwer + "|pamiec|" + cz[3] };
-    if (cz[3] === "grupy" && cz.length === 5) return { widok: "grupa", serwer, obszar, id: cz[4], klucz: "grupa|" + serwer + "|" + cz[4] };
-    return Object.assign(brak, { serwer });
-  }
-  if (cz.length === 4 && SZCZEGOLY_OBSZARU[obszar]) {
-    return { widok: SZCZEGOLY_OBSZARU[obszar], serwer, obszar, id: cz[3], klucz: SZCZEGOLY_OBSZARU[obszar] + "|" + serwer + "|" + cz[3] };
-  }
-  return Object.assign(brak, { serwer });
+  const dopasowanie = matchSegments(cz);
+  if (!dopasowanie) return cz[0] === "serwer" && cz[1] ? Object.assign(brak, { serwer: cz[1] }) : brak;
+  const t = trasaZDopasowania(dopasowanie);
+  if (t.widok === "odwiedziny" || t.widok === "odwiedziny-wizyta") t.filtr = filtrZAdresu(zapytanieAdresu);
+  return t;
 }
 
+/* Głębokość strony z rejestru (długość łańcucha rodziców); steruje kierunkiem animacji przejścia. */
 export function glebokosc(t) {
-  return t ? (GLEBOKOSC[t.widok] === undefined ? 3 : GLEBOKOSC[t.widok]) : 0;
+  return t ? routeOfTrasa(t).depth : 0;
 }

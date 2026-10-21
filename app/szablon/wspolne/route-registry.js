@@ -62,8 +62,8 @@ const AREA_SHORTCUTS = { "centrum-napraw": "n", polaczenia: "c", automatyzacje: 
 const DETAIL_VIEWS = { procesy: "proces", uslugi: "usluga", zadania: "zadanie", kontenery: "kontener", maszyny: "maszyna", sesje: "sesja", alarmy: "alarm" };
 
 const ID_MIEJSCA = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const ZNAKI_STERUJACE = /[\u0000-\u001f\u007f]/;
-const MAKS_DLUGOSC_SCIEZKI_PLIKU = 4096;
+const ZNAKI_STERUJACE_ADRESU = /[\u0000-\u001f\u007f]/;
+const MAKS_DLUGOSC_SCIEZKI_REJESTRU = 4096;
 
 function sciezkaBezwzgledna(s) {
   return typeof s === "string" && s.startsWith("/");
@@ -71,7 +71,7 @@ function sciezkaBezwzgledna(s) {
 
 /* Ścieżka pliku w repozytorium konfiguracji jest względna, bez „.” i „..”, bez pustych członów i znaków sterujących. */
 function sciezkaRepozytorium(s) {
-  if (typeof s !== "string" || !s || s.length > MAKS_DLUGOSC_SCIEZKI_PLIKU || s.startsWith("/") || ZNAKI_STERUJACE.test(s)) return false;
+  if (typeof s !== "string" || !s || s.length > MAKS_DLUGOSC_SCIEZKI_REJESTRU || s.startsWith("/") || ZNAKI_STERUJACE_ADRESU.test(s)) return false;
   return s.split("/").every((czlon) => czlon !== "" && czlon !== "." && czlon !== "..");
 }
 
@@ -190,6 +190,13 @@ for (const r of Object.values(routes)) {
 
 export const ROUTE_LIST = Object.values(routes);
 
+/* Identyfikatory obszarów serwera w kolejności wiążącej i identyfikatory kart trasy (adresy #/serwer/<serwer>/<obszar>, #/drukarka/<karta>). */
+export const AREA_IDS = AREAS.map((a) => a.id);
+
+export function tabIds(idTrasy) {
+  return routes[idTrasy].tabs.map((k) => k.id);
+}
+
 /* ---------- Rozbiór adresu ---------- */
 function dopasujSegmenty(r, czesci, tabSegment) {
   const wzorzec = r.segments;
@@ -204,7 +211,7 @@ function dopasujSegmenty(r, czesci, tabSegment) {
     } else if (c === undefined) {
       params[s.param] = r.defaults[s.param] === undefined ? null : r.defaults[s.param];
     } else {
-      if (c === "" || ZNAKI_STERUJACE.test(c)) return null;
+      if (c === "" || ZNAKI_STERUJACE_ADRESU.test(c)) return null;
       if (r.check[s.param] && !r.check[s.param](c)) return null;
       params[s.param] = c;
     }
@@ -226,23 +233,14 @@ const POSORTOWANE = ROUTE_LIST.filter((r) => r.pattern !== null).sort((a, b) => 
 export function matchSegments(czesci) {
   for (const r of POSORTOWANE) {
     const maks = r.segments.length;
-    // Trasa z kartą: segment karty leży po wzorcu (do jednego segmentu).
-    const wariantyDlugosci = r.tabs ? [maks, maks + 1] : [maks, maks - 1, maks - 2].filter((n) => n >= 0 && n >= r.segments.filter((s) => !s.optional).length);
-    for (const n of wariantyDlugosci) {
-      if (n > czesci.length) continue;
-      const wlasne = czesci.slice(0, n);
-      const params = dopasujSegmenty(r, wlasne.slice(0, Math.min(n, maks)), null);
-      if (!params) continue;
-      const reszta = czesci.slice(Math.min(n, maks));
-      const karta = dopasujKarte(r, n > maks ? czesci.slice(maks, n) : []);
-      if (!karta || (n === maks && czesci.length !== maks && !r.tabs) || (n !== czesci.length && !(r.tabs && n === czesci.length))) {
-        if (n !== czesci.length) continue;
-      }
-      if (n !== czesci.length) continue;
-      void reszta;
-      if (!karta) continue;
-      return { route: r, params, tab: karta.tab };
-    }
+    const wymagane = r.segments.filter((s) => !s.optional).length;
+    // Trasa z kartą: segment karty leży po wzorcu (jeden segment).
+    const ileTrasy = czesci.length - (r.tabs && czesci.length > maks ? 1 : 0);
+    if (ileTrasy < wymagane || ileTrasy > maks) continue;
+    const params = dopasujSegmenty(r, czesci.slice(0, ileTrasy), null);
+    if (!params) continue;
+    const karta = dopasujKarte(r, czesci.slice(ileTrasy));
+    if (karta) return { route: r, params, tab: karta.tab };
   }
   return null;
 }
@@ -255,9 +253,7 @@ export function trasaZDopasowania(m) {
   for (const [param, wartosc] of Object.entries(m.params)) if (!(param in r.fields) && param !== "server") t[param] = wartosc;
   Object.assign(t, r.fixed);
   if (r.tabField) t[r.tabField] = m.tab;
-  if (r.id === "help") t.rozdzial = m.tab;
   t.klucz = r.key ? r.key(m.params, m.tab) : r.view;
-  t.trasa = r.id;
   return t;
 }
 
@@ -288,7 +284,6 @@ export function routeAddress(idTrasy, params, tab) {
 /* Trasa z rejestru dla trasy w kształcie `app.trasa`. */
 export function routeOfTrasa(t) {
   if (!t) return routes["not-found"];
-  if (t.trasa && routes[t.trasa]) return routes[t.trasa];
   if (t.widok === "pulpit") return routes.dashboard;
   if (t.widok === "obszar") return routes["area:" + t.obszar] || routes["not-found"];
   return ROUTE_LIST.find((r) => r.view === t.widok) || routes["not-found"];
@@ -340,25 +335,25 @@ export function topicHome(idTematu, serwer) {
   return pierwsza ? pierwsza.adres : "#/";
 }
 
+/* Łańcuch od Pulpitu do bieżącej strony: [{ route, params, tab }]; rodzic dostaje parametry dziecka (albo z `parentParams`) i kartę z `parentTab`. */
+export function routeChain(t) {
+  let bierzacy = routeOfTrasa(t);
+  let params = paramsOfTrasa(bierzacy, t);
+  const wpisy = [{ route: bierzacy, params, tab: tabOfTrasa(bierzacy, t) }];
+  while (bierzacy.parent) {
+    params = bierzacy.parentParams ? bierzacy.parentParams(params) : params;
+    const rodzic = routes[bierzacy.parent];
+    wpisy.unshift({ route: rodzic, params, tab: bierzacy.parentTab });
+    bierzacy = rodzic;
+  }
+  return wpisy;
+}
+
 /* Okruszki z rejestru: Pulpit, temat (gdy inny niż Pulpit), łańcuch rodziców; ostatni okruszek to bieżąca strona (`etykietaLiscia` z widoku dla tras z `leaf`).
    Karta nie jest poziomem okruszków: wpisuje się w tytuł („Drukarka · Kopie”). */
 export function breadcrumbs(t, etykietaLiscia, serwer) {
   const r = routeOfTrasa(t);
-  const params = paramsOfTrasa(r, t);
-  const lancuch = [];
-  let bierzacy = r;
-  let bieznaceParams = params;
-  let bieznacaKarta = tabOfTrasa(r, t);
-  const wpisy = [{ route: r, params, tab: bieznacaKarta }];
-  while (bierzacy.parent) {
-    const doRodzica = bierzacy.parentParams ? bierzacy.parentParams(bieznaceParams) : bieznaceParams;
-    const rodzic = routes[bierzacy.parent];
-    wpisy.unshift({ route: rodzic, params: doRodzica, tab: bierzacy.parentTab });
-    bierzacy = rodzic;
-    bieznaceParams = doRodzica;
-  }
-  void lancuch;
-  void bieznacaKarta;
+  const wpisy = routeChain(t);
   const wynik = [];
   const temat = r.topic ? TOPICS.find((x) => x.id === r.topic) : null;
   wpisy.forEach((w, i) => {

@@ -1,7 +1,8 @@
 import { app } from "./stale.js";
 import { liczbaLub } from "./formatowanie.js";
 import { ukryjDymek } from "../komponenty/dymek/dymek.js";
-import { adresObszaru, adresPulpitu, adresSerwera, adresStron, glebokosc, rozbierzAdres } from "./trasy.js";
+import { glebokosc, rozbierzAdres } from "./trasy.js";
+import { parentAddress } from "./route-registry.js";
 import { edycjaNiezapisana, zapytajOWyjscieZEdytora } from "../komponenty/edytor/edytor.js";
 import { rysujWidok } from "./rysowanie-widoku.js";
 import { zamknijPanel } from "../komponenty/panel-nawigacji/panel-nawigacji.js";
@@ -74,12 +75,7 @@ export function poZmianieAdresu() {
   rysujWidok({ nowaStrona: true, kierunek, przewinDo, fokus: true });
 }
 
+/* Rodzic z rejestru tras (nie zawsze Pulpit): dokąd prowadzi „Wstecz” przy wejściu z linku. */
 export function adresRodzica(t) {
-  if (t && t.widok === "cel-strony") return adresStron();
-  if (!t || !t.serwer) return adresPulpitu();
-  if (t.widok === "obszar") return adresSerwera(t.serwer);
-  if (t.widok === "grupa") return adresObszaru(t.serwer, "pamiec", "grupy");
-  if (t.widok === "terminal") return adresSerwera(t.serwer);
-  if (t.obszar) return adresObszaru(t.serwer, t.obszar);
-  return adresPulpitu();
+  return parentAddress(t);
 }

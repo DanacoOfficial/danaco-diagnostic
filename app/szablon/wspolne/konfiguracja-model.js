@@ -1,3 +1,5 @@
+import { matchSegments, trasaZDopasowania } from "./route-registry.js";
+
 /* ---------- Repozytorium konfiguracji: model widoków (czysta logika bez DOM; testy w node) ---------- */
 export const KARTY_PLIKU = ["tresc", "roznice", "historia", "edycja"];
 
@@ -17,9 +19,8 @@ export function sciezkaWzgledna(s) {
 }
 
 export function rozbierzTraseKonfiguracji(cz, serwer, brak) {
-  if (cz.length === 3) return { widok: "konfiguracja", serwer, sciezka: null, klucz: "konfiguracja|" + serwer };
-  if (cz.length === 4 && sciezkaWzgledna(cz[3])) return { widok: "konfiguracja", serwer, sciezka: cz[3], klucz: "konfiguracja|" + serwer + "|" + cz[3] };
-  return Object.assign(brak, { serwer });
+  const dopasowanie = matchSegments(cz);
+  return dopasowanie && dopasowanie.route.view === "konfiguracja" ? trasaZDopasowania(dopasowanie) : Object.assign(brak, { serwer });
 }
 
 export function nazwaPliku(sciezka) {

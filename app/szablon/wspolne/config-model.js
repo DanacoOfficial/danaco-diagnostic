@@ -1,3 +1,5 @@
+import { matchSegments, trasaZDopasowania } from "./route-registry.js";
+
 /* ---------- Danaco Config: model widoków (czysta logika bez DOM; testy w node) ---------- */
 export const KARTY_CONFIG = [
   { id: "uruchomienia", tekst: "Uruchomienia", opis: "Co naprawdę uruchomiono: każde użycie Claude na serwerach, także krótkie." },
@@ -45,13 +47,8 @@ export const ETYKIETY_RODZAJOW_BINARKI = { "code-cli": "Code CLI", "aplikacja-cl
 
 /* ---------- Adresy widoków: część po „danaco-config” ---------- */
 export function rozbierzTraseConfig(cz, brak) {
-  if (cz.length === 1) return { widok: "danaco-config", karta: "uruchomienia", klucz: "danaco-config|uruchomienia" };
-  if (cz.length === 2 && KARTY_CONFIG.some((k) => k.id === cz[1])) return { widok: "danaco-config", karta: cz[1], klucz: "danaco-config|" + cz[1] };
-  if (cz[1] === "miejsce" && /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cz[2] || "")) {
-    if (cz.length === 3) return { widok: "danaco-config-miejsce", id: cz[2], klucz: "danaco-config-miejsce|" + cz[2] };
-    if (cz.length === 4 && cz[3] === "edycja") return { widok: "danaco-config-edycja", id: cz[2], klucz: "danaco-config-edycja|" + cz[2] };
-  }
-  return brak;
+  const dopasowanie = matchSegments(cz);
+  return dopasowanie && dopasowanie.route.view.startsWith("danaco-config") ? trasaZDopasowania(dopasowanie) : brak;
 }
 
 /* ---------- Zgodność i uruchomienia ---------- */
