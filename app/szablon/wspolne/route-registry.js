@@ -7,56 +7,95 @@
 
 export const TOPICS = [
   { id: "pulpit", label: "Pulpit", description: "Stan wszystkich serwerów.", shortcut: "1" },
-  { id: "serwery", label: "Serwery", description: "Stan, usługi, utrzymanie, pliki i bezpieczeństwo wybranego serwera.", shortcut: "2" },
-  { id: "witryny", label: "Witryny i ruch", short: "Witryny", description: "Strony firmy, odwiedziny i Caddy.", shortcut: "3" },
-  { id: "poczta", label: "Poczta", description: "Domeny, konta i skrzynki.", shortcut: "4" },
-  { id: "devices", label: "Urządzenia", description: "Drukarka biurowa: stan, kopie, drukowanie i ustawienia.", shortcut: "5" },
-  { id: "agents", label: "Agenci i Config", short: "Agenci", description: "Zlecenia, koszty, konta modelu, Danaco Config i dostępy.", shortcut: "6" },
-  { id: "program", label: "Program", description: "Wydania, pomoc, profil i dodawanie serwerów.", shortcut: "7" },
+  { id: "serwery", label: "Serwery", description: "Sprzęt, system, łączność i bezpieczeństwo serwera.", shortcut: "2" },
+  { id: "maintenance", label: "Utrzymanie", description: "Alarmy, naprawy, dzienniki i kopie zapasowe.", shortcut: "3" },
+  { id: "files", label: "Pliki", description: "Eksplorator i kosz serwera.", shortcut: "4" },
+  { id: "witryny", label: "Witryny", description: "Strony firmy i witryny Caddy.", shortcut: "5" },
+  { id: "statistics", label: "Statystyka", description: "Odwiedziny, wizyty i wyniki w Google.", shortcut: "6" },
+  { id: "office", label: "Biuro", description: "Poczta i drukarka biurowa.", shortcut: "7" },
+  { id: "agents", label: "Agenci", description: "Zlecenia, sesje, koszty i konta modelu.", shortcut: "8" },
+  { id: "configuration", label: "Konfiguracja", description: "Pełna konfiguracja, dostępy i repozytorium.", shortcut: "9" },
+  { id: "settings", label: "Ustawienia", description: "Profil, asystent, wydania, nowy serwer i pomoc.", shortcut: "0" },
 ];
 
-/* Grupy tematu „Serwery”: „Pliki” i „Bezpieczeństwo” są jego grupami, nie osobnymi tematami. */
+/* Grupy tematu „Serwery”: Sprzęt, System, Łączność i Bezpieczeństwo. „Pliki” i „Utrzymanie” są osobnymi zakładkami, ale ich strony też dotyczą wybranego serwera. */
 export const SERVER_GROUPS = [
-  { id: "stan", label: "Stan" },
-  { id: "uslugi", label: "Usługi" },
-  { id: "utrzymanie", label: "Utrzymanie" },
-  { id: "pliki", label: "Pliki" },
-  { id: "bezpieczenstwo", label: "Bezpieczeństwo" },
+  { id: "hardware", label: "Sprzęt" },
+  { id: "system", label: "System" },
+  { id: "connectivity", label: "Łączność" },
+  { id: "security", label: "Bezpieczeństwo" },
+];
+
+/* Układ pełnej mapy menu: kolumny panelu (5 równych kolumn, Serwery na dwie), w kolumnie zakładki jedna pod drugą. Dobór pozycji: różnica wysokości kolumn
+   (liczba pozycji) najwyżej 2 przy stronach działających dziś; po dobudowaniu stron z `PLANNED_PAGES` układ przeliczyć (`menuColumnHeights`).
+   Grupy Serwerów układają się w dwóch podkolumnach tej samej wysokości (Sprzęt + Bezpieczeństwo, System + Łączność). */
+export const MENU_LAYOUT = [
+  { topics: ["pulpit", "maintenance", "files", "office"] },
+  { topics: ["serwery"], span: 2, groupColumns: [["hardware", "security"], ["system", "connectivity"]] },
+  { topics: ["witryny", "statistics", "configuration"] },
+  { topics: ["agents", "settings"] },
+];
+
+/* Pozycje menu bez własnej trasy: otwierają okno (nie stronę), więc nie mają adresu `#/…`; działanie podaje panel menu (`akcja` po `id`). */
+export const MENU_ACTIONS = [
+  { id: "assistant-settings", topic: "settings", order: 2, label: "Asystent", description: "Historia rozmów, głos i instrukcja." },
+];
+
+/* Strony do zbudowania (jeszcze ich nie ma): NIE trafiają do menu — rejestr trzyma je tylko jako dane do liczenia układu i listę prac.
+   Gdy strona powstaje, dostaje trasę z `menu` o tym samym temacie, grupie i kolejności, a wpis stąd znika. */
+export const PLANNED_PAGES = [
+  { label: "Tunel SSH", topic: "serwery", group: "connectivity", order: 2, description: "Stan tunelu SSH i ponowne połączenie." },
+  { label: "Przeglądarka", topic: "serwery", group: "connectivity", order: 4, description: "Wbudowana przeglądarka: produkcja i przedsionek." },
+  { label: "Historia logowań", topic: "serwery", group: "security", order: 5, description: "Kto i skąd logował się na serwer." },
+  { label: "Historia czynności", topic: "maintenance", group: null, order: 3, description: "Wszystkie czynności i naprawy z wynikiem." },
+  { label: "Przywracanie", topic: "maintenance", group: null, order: 6, description: "Przywracanie plików i usług z kopii." },
+  { label: "Edytor", topic: "files", group: null, order: 2, description: "Edytor plików serwera z podglądem zmian." },
+  { label: "Repozytorium plików", topic: "files", group: null, order: 4, description: "Pliki firmy w jednym repozytorium." },
+  { label: "Chmura", topic: "files", group: null, order: 5, description: "Pliki w chmurze: przeglądanie i synchronizacja." },
+  { label: "Platformy", topic: "witryny", group: null, order: 2, description: "E-kancelaria, Lex, Nexus i inne platformy firmy." },
+  { label: "Usługi", topic: "witryny", group: null, order: 3, description: "Usługi publiczne firmy i ich dostępność." },
+  { label: "Sprzedaż", topic: "statistics", group: null, order: 4, description: "Zamówienia i przychody." },
+  { label: "Skaner", topic: "office", group: null, order: 3, description: "Skanowanie z drukarki biurowej (eSCL)." },
+  { label: "Projekty", topic: "agents", group: null, order: 3, description: "Projekty agentów: katalogi, stan i zlecenia." },
+  { label: "Repozytoria", topic: "agents", group: null, order: 4, description: "Repozytoria projektów i ich gałęzie." },
+  { label: "Git", topic: "agents", group: null, order: 5, description: "Zmiany i zatwierdzanie commitów." },
 ];
 
 /* Obszary serwera w kolejności wiążącej (adres #/serwer/<serwer>/<id>); `order` to kolejność w grupie menu. */
+/* Pola przypisania do menu: `topic` (domyślnie „serwery”), `group` (grupa Serwerów albo null), `menuLabel` (nazwa pozycji menu, gdy inna niż tytuł strony), `order` (kolejność w grupie lub zakładce),
+   `menuInto` (strona bez własnej pozycji: scalona z pozycją innej strony — adres zostaje, menu ma jedną pozycję), `covers` (strony, które ta pozycja podświetla jako bieżące). */
 const AREAS = [
-  { id: "alarmy", title: "Alarmy", group: "utrzymanie", order: 4, description: "Co na serwerze wymaga uwagi." },
-  { id: "procesor", title: "Procesor", group: "stan", order: 1, description: "Obciążenie i najcięższe procesy." },
-  { id: "pamiec", title: "Pamięć", group: "stan", order: 2, description: "Pamięć, swap i grupy procesów.",
+  { id: "alarmy", title: "Alarmy", topic: "maintenance", group: null, order: 1, description: "Co na serwerze wymaga uwagi." },
+  { id: "procesor", title: "Procesor", group: "hardware", order: 1, description: "Obciążenie i najcięższe procesy." },
+  { id: "pamiec", title: "Pamięć", group: "hardware", order: 2, description: "Pamięć, swap i grupy procesów.",
     tabs: [{ id: "grupy", label: "Grupy", segment: "grupy" }, { id: "procesy", label: "Największe procesy", segment: "procesy" }, { id: "swap", label: "Swap", segment: "swap" }] },
-  { id: "dyski", title: "Dyski", group: "stan", order: 3, description: "Miejsce, montowania i stan dysków." },
-  { id: "uslugi", title: "Usługi", group: "uslugi", order: 1, description: "Stan, start i restart usług." },
-  { id: "zadania", title: "Zadania", group: "uslugi", order: 2, description: "Harmonogram i historia zadań." },
-  { id: "automatyzacje", title: "Automatyzacje", group: "uslugi", order: 7, description: "Synchronizacja konfiguracji i naprawy według harmonogramu." },
-  { id: "kontenery", title: "Kontenery", group: "uslugi", order: 3, description: "Stan i kontrola kontenerów." },
-  { id: "procesy", title: "Procesy", group: "uslugi", order: 5, description: "Procesy, procesor i pamięć." },
-  { id: "maszyny", title: "Maszyny wirtualne", group: "uslugi", order: 4, description: "Działające maszyny wirtualne." },
-  { id: "siec", title: "Sieć", group: "stan", order: 4, description: "Interfejsy i ruch sieciowy." },
-  { id: "polaczenia", title: "Połączenia", group: "stan", order: 5, description: "Test połączeń: SSH, tunel, DNS, GitHub i Danaco Too." },
-  { id: "sesje", title: "Sesje Claude", group: "uslugi", order: 6, description: "Sesje Claude na serwerze." },
-  { id: "agenci", title: "Agenci i konta modelu", group: "utrzymanie", order: 5, description: "Podagenci, konta modelu i sesje miejsc." },
-  { id: "kosz", title: "Kosz", group: "pliki", order: 2, description: "Usunięte pliki i ich przywracanie." },
-  { id: "kopie", title: "Kopie zapasowe", group: "pliki", order: 3, description: "Ostatnie przebiegi i zadania kopii." },
-  { id: "aktualizacje", title: "Aktualizacje", group: "utrzymanie", order: 1, description: "Poprawki systemu i instalacja." },
-  { id: "dostep", title: "Dostęp", group: "bezpieczenstwo", order: 1, description: "Prawa dostępu i wzorzec do przywrócenia." },
-  { id: "uwierzytelnienia", title: "Uwierzytelnienia", group: "bezpieczenstwo", order: 5, description: "Tokeny GitHub i ich ważność." },
-  { id: "konta", title: "Konta", group: "bezpieczenstwo", order: 2, description: "Konta systemowe i grupy." },
-  { id: "zapora", title: "Zapora", group: "bezpieczenstwo", order: 3, description: "Stan zapory i jej reguły." },
-  { id: "dzienniki", title: "Dzienniki", group: "bezpieczenstwo", order: 4, description: "Dziennik systemowy z filtrami." },
-  { id: "witryny", title: "Witryny", topic: "witryny", group: null, order: 5, description: "Caddy i witryny serwera.", menuLabel: "Witryny Caddy" },
-  { id: "danaco-too", title: "Danaco Too", group: "uslugi", order: 8, description: "Rdzeń Danaco Too: stan, wydania i dziennik." },
-  { id: "trend", title: "Ostatnia godzina", group: "stan", order: 6, description: "Procesor i pamięć co minutę." },
-  { id: "centrum-napraw", title: "Centrum napraw", group: "utrzymanie", order: 3, description: "Problemy z gotową naprawą: pojedynczo albo hurtem." },
-  { id: "naprawy", title: "Naprawy", group: "utrzymanie", order: 2, description: "Bezpieczne naprawy i ich historia." },
+  { id: "dyski", title: "Dyski", group: "hardware", order: 3, description: "Miejsce, montowania i stan dysków." },
+  { id: "uslugi", title: "Usługi", group: "system", order: 1, description: "Stan, start i restart usług." },
+  { id: "zadania", title: "Zadania", group: "system", order: 3, description: "Harmonogram i historia zadań." },
+  { id: "automatyzacje", title: "Automatyzacje", group: "system", order: 6, description: "Synchronizacja i naprawy według harmonogramu." },
+  { id: "kontenery", title: "Kontenery", group: "system", order: 4, description: "Stan i kontrola kontenerów." },
+  { id: "procesy", title: "Procesy", group: "system", order: 2, description: "Procesy, procesor i pamięć." },
+  { id: "maszyny", title: "Maszyny wirtualne", group: "system", order: 5, description: "Działające maszyny wirtualne." },
+  { id: "siec", title: "Sieć", group: "hardware", order: 4, description: "Interfejsy i ruch sieciowy." },
+  { id: "polaczenia", title: "Połączenia", group: "connectivity", order: 1, description: "Test SSH, tunelu, DNS, GitHub i Danaco Too." },
+  { id: "sesje", title: "Sesje Claude", topic: "agents", group: null, order: 2, menuLabel: "Sesje", description: "Sesje Claude, agenci i konta modelu.", covers: ["area:agenci"] },
+  { id: "agenci", title: "Agenci i konta modelu", topic: "agents", group: null, order: 2, description: "Podagenci, konta modelu i sesje miejsc.", menuInto: "sesje" },
+  { id: "kosz", title: "Kosz", topic: "files", group: null, order: 3, description: "Usunięte pliki i ich przywracanie." },
+  { id: "kopie", title: "Kopie zapasowe", topic: "maintenance", group: null, order: 5, description: "Ostatnie przebiegi i zadania kopii." },
+  { id: "aktualizacje", title: "Aktualizacje", group: "system", order: 7, description: "Poprawki systemu i instalacja." },
+  { id: "dostep", title: "Dostęp", group: "security", order: 1, description: "Prawa dostępu i wzorzec do przywrócenia." },
+  { id: "uwierzytelnienia", title: "Uwierzytelnienia", group: "security", order: 4, description: "Tokeny GitHub i ich ważność." },
+  { id: "konta", title: "Konta", group: "security", order: 2, description: "Konta systemowe i grupy." },
+  { id: "zapora", title: "Zapora", group: "security", order: 3, description: "Stan zapory i jej reguły." },
+  { id: "dzienniki", title: "Dzienniki", topic: "maintenance", group: null, order: 4, description: "Dziennik systemowy z filtrami." },
+  { id: "witryny", title: "Witryny", topic: "witryny", group: null, order: 4, description: "Caddy i witryny serwera.", menuLabel: "Witryny Caddy" },
+  { id: "danaco-too", title: "Danaco Too", group: "system", order: 8, description: "Stan, wydania i dziennik Danaco Too." },
+  { id: "trend", title: "Ostatnia godzina", group: "hardware", order: 5, description: "Procesor i pamięć co minutę." },
+  { id: "centrum-napraw", title: "Centrum napraw", topic: "maintenance", group: null, order: 2, menuLabel: "Naprawy", description: "Gotowe naprawy i historia wykonanych.", covers: ["area:naprawy"] },
+  { id: "naprawy", title: "Naprawy", topic: "maintenance", group: null, order: 2, description: "Bezpieczne naprawy i ich historia.", menuInto: "centrum-napraw" },
 ];
 
-/* Skróty „g” + litera (stare zostają bez zmian); tematy mają cyfry 1–7. */
+/* Skróty „g” + litera (stare zostają bez zmian); tematy mają cyfry 1–9 i 0. */
 const AREA_SHORTCUTS = { "centrum-napraw": "n", polaczenia: "c", automatyzacje: "a", uwierzytelnienia: "u", sesje: "s", naprawy: "r" };
 
 /* Obszary ładowane z pakietu na żądanie „obszary” (ocena kafla zostaje w programie głównym). */
@@ -88,7 +127,7 @@ function parentDirectory(path) {
    lazyPackage + loader (widok w pakiecie na żądanie), shortcut (litera po „g”), menu ({ description, order, label, scope: "server" }), fields (parametr → pole stanu trasy),
    fixed (stałe pola stanu), key (klucz rysowania), check (walidacja parametrów), leaf ("h1": ostatni okruszek bierze tytuł widoku), example (parametry próbne). */
 const DEFINITIONS = [
-  { id: "dashboard", pattern: "/", title: "Pulpit", parent: null, topic: "pulpit", view: "pulpit", shortcut: "p", example: {} },
+  { id: "dashboard", pattern: "/", title: "Pulpit", parent: null, topic: "pulpit", view: "pulpit", shortcut: "p", menu: { description: "Stan wszystkich serwerów.", order: 1 }, example: {} },
   { id: "server", pattern: "/serwer/:server", title: (p) => p.server, parent: "dashboard", topic: "serwery", view: "serwer", fields: { server: "serwer" },
     key: (p) => "serwer|" + p.server, example: { server: "$server" } },
 ];
@@ -97,83 +136,84 @@ for (const area of AREAS) {
   DEFINITIONS.push({
     id: "area:" + area.id, pattern: "/serwer/:server/" + area.id, title: area.title, parent: "server", topic: area.topic || "serwery", group: area.group, view: "obszar", fields: { server: "serwer" },
     fixed: { obszar: area.id, podwidok: null }, tabs: area.tabs ? area.tabs.map((tab) => Object.assign({}, tab)) : null, defaultTab: area.tabs ? "grupy" : null, tabField: "podwidok",
-    menu: { description: area.description, order: area.order, label: area.menuLabel || null, scope: "server" }, shortcut: AREA_SHORTCUTS[area.id] || null,
+    menu: area.menuInto ? null : { description: area.description, order: area.order, label: area.menuLabel || null, scope: "server", covers: area.covers || [] },
+    menuInto: area.menuInto ? "area:" + area.menuInto : null, description: area.description, shortcut: AREA_SHORTCUTS[area.id] || null,
     lazyPackage: LAZY_AREAS.includes(area.id) ? "obszary" : null, areaId: area.id,
     key: (p, tab) => "obszar|" + p.server + "|" + area.id + (area.tabs ? "|" + (tab || "grupy") : ""), example: { server: "$server" },
   });
 }
 
 DEFINITIONS.push(
-  { id: "group", pattern: "/serwer/:server/pamiec/grupy/:id", title: (p) => p.id, parent: "area:pamiec", parentTab: "grupy", topic: "serwery", group: "stan", view: "grupa", fields: { server: "serwer" },
+  { id: "group", pattern: "/serwer/:server/pamiec/grupy/:id", title: (p) => p.id, parent: "area:pamiec", parentTab: "grupy", topic: "serwery", group: "hardware", view: "grupa", fields: { server: "serwer" },
     fixed: { obszar: "pamiec" }, leaf: "h1", key: (p) => "grupa|" + p.server + "|" + p.id, example: { server: "$server", id: "systemd:ssh.service" } },
 );
 
 for (const [areaId, view] of Object.entries(DETAIL_VIEWS)) {
   DEFINITIONS.push({
-    id: "detail:" + view, pattern: "/serwer/:server/" + areaId + "/:id", title: (p) => p.id, parent: "area:" + areaId, topic: "serwery", group: AREAS.find((a) => a.id === areaId).group, view,
+    id: "detail:" + view, pattern: "/serwer/:server/" + areaId + "/:id", title: (p) => p.id, parent: "area:" + areaId, topic: AREAS.find((a) => a.id === areaId).topic || "serwery", group: AREAS.find((a) => a.id === areaId).group, view,
     fields: { server: "serwer" }, fixed: { obszar: areaId }, leaf: "h1", key: (p) => view + "|" + p.server + "|" + p.id, example: { server: "$server", id: "$" + view },
   });
 }
 
 DEFINITIONS.push(
-  { id: "files", pattern: "/serwer/:server/pliki/:path?", title: "Pliki", parent: "server", topic: "serwery", group: "pliki", view: "pliki", fields: { server: "serwer", path: "sciezka" },
+  { id: "files", pattern: "/serwer/:server/pliki/:path?", title: "Pliki", parent: "server", topic: "files", group: null, view: "pliki", fields: { server: "serwer", path: "sciezka" },
     check: { path: absolutePath }, defaults: { path: "/" }, shortcut: "l", menu: { description: "Przeglądanie i edycja plików.", order: 1, label: "Eksplorator", scope: "server" },
     key: (p) => "pliki|" + p.server, example: { server: "$server", path: "/srv/dane" } },
-  { id: "editor", pattern: "/serwer/:server/edycja/:path", title: (p) => p.path, parent: "files", parentParams: (p) => ({ server: p.server, path: parentDirectory(p.path) }), topic: "serwery", group: "pliki",
+  { id: "editor", pattern: "/serwer/:server/edycja/:path", title: (p) => p.path, parent: "files", parentParams: (p) => ({ server: p.server, path: parentDirectory(p.path) }), topic: "files", group: null,
     view: "edycja", fields: { server: "serwer", path: "sciezka" }, check: { path: absolutePath }, leaf: "h1", key: (p) => "edycja|" + p.server + "|" + p.path,
     example: { server: "$server", path: "/etc/hosts" } },
-  { id: "terminal", pattern: "/serwer/:server/terminal", title: "Terminal", parent: "server", topic: "serwery", group: "utrzymanie", view: "terminal", fields: { server: "serwer" }, shortcut: "t",
-    menu: { description: "Powłoka konta właściciela z samouczkiem poleceń.", order: 6, scope: "server", special: "terminal" }, key: (p) => "terminal|" + p.server, example: { server: "$server" } },
+  { id: "terminal", pattern: "/serwer/:server/terminal", title: "Terminal", parent: "server", topic: "serwery", group: "connectivity", view: "terminal", fields: { server: "serwer" }, shortcut: "t",
+    menu: { description: "Powłoka konta właściciela z samouczkiem poleceń.", order: 3, scope: "server", special: "terminal" }, key: (p) => "terminal|" + p.server, example: { server: "$server" } },
   { id: "sites", pattern: "/strony", title: "Strony", parent: "dashboard", topic: "witryny", view: "strony", shortcut: "y", menu: { description: "Czy strony firmy działają.", order: 1 }, key: () => "strony", example: {} },
   { id: "site", pattern: "/strony/:id", title: (p) => p.id, parent: "sites", topic: "witryny", view: "cel-strony", leaf: "h1", key: (p) => "cel-strony|" + p.id, example: { id: "danaco-group-pl" } },
-  { id: "visits", pattern: "/odwiedziny", title: "Odwiedziny", parent: "dashboard", topic: "witryny", view: "odwiedziny", shortcut: "i", defaultTab: "przeglad", tabField: "podwidok",
-    menu: { order: 2, description: "Statystyki odwiedzin." },
-    tabs: [{ id: "przeglad", label: "Przegląd", segment: "", explicit: false, menu: { label: "Odwiedziny", description: "Ilu gości i skąd przychodzą.", order: 2 } },
-      { id: "wizyty", label: "Wizyty", segment: "wizyty", menu: { label: "Wizyty", description: "Pojedyncze wizyty i eksport.", order: 3 } },
-      { id: "google", label: "Google", segment: "google", menu: { label: "Google", description: "Wyniki wyszukiwania Google.", order: 4 } }],
+  { id: "visits", pattern: "/odwiedziny", title: "Analityka", parent: "dashboard", topic: "statistics", view: "odwiedziny", shortcut: "i", defaultTab: "przeglad", tabField: "podwidok",
+    menu: { order: 1, description: "Odwiedziny, goście i źródła ruchu." },
+    tabs: [{ id: "przeglad", label: "Przegląd", segment: "", explicit: false, menu: { label: "Analityka", description: "Odwiedziny, goście i źródła ruchu.", order: 1 } },
+      { id: "wizyty", label: "Wizyty", segment: "wizyty", menu: { label: "Wizyty", description: "Pojedyncze wizyty i eksport.", order: 2 } },
+      { id: "google", label: "Google", segment: "google", menu: { label: "Google", description: "Wyniki wyszukiwania Google.", order: 3 } }],
     key: (p, tab) => "odwiedziny|" + (tab || "przeglad"), example: {} },
-  { id: "visit", pattern: "/odwiedziny/wizyty/:id", title: "Wizyta", parent: "visits", parentTab: "wizyty", topic: "witryny", view: "odwiedziny-wizyta", leaf: "h1", key: (p) => "odwiedziny-wizyta|" + p.id,
+  { id: "visit", pattern: "/odwiedziny/wizyty/:id", title: "Wizyta", parent: "visits", parentTab: "wizyty", topic: "statistics", view: "odwiedziny-wizyta", leaf: "h1", key: (p) => "odwiedziny-wizyta|" + p.id,
     example: { id: "danaco-server:1" } },
-  { id: "mail", pattern: "/poczta", title: "Poczta", parent: "dashboard", topic: "poczta", view: "poczta", shortcut: "o", menu: { description: "Domeny, konta i skrzynki.", order: 1 }, key: () => "poczta", example: {} },
-  { id: "mail-account", pattern: "/poczta/konto/:id", title: (p) => p.id, parent: "mail", topic: "poczta", view: "poczta-konto", leaf: "h1", key: (p) => "poczta-konto|" + p.id, example: { id: "$mail-account" } },
-  { id: "mail-domain", pattern: "/poczta/domena/:id", title: (p) => p.id, parent: "mail", topic: "poczta", view: "poczta-domena", leaf: "h1", key: (p) => "poczta-domena|" + p.id, example: { id: "$mail-domain" } },
-  { id: "mailbox", pattern: "/poczta/skrzynka/:account/:folder?/:message?", title: (p) => p.account, parent: "mail", topic: "poczta", view: "poczta-skrzynka", fields: { account: "konto", folder: "folder", message: "wiadomosc" },
+  { id: "mail", pattern: "/poczta", title: "Poczta", parent: "dashboard", topic: "office", view: "poczta", shortcut: "o", menu: { description: "Domeny, konta i skrzynki.", order: 1 }, key: () => "poczta", example: {} },
+  { id: "mail-account", pattern: "/poczta/konto/:id", title: (p) => p.id, parent: "mail", topic: "office", view: "poczta-konto", leaf: "h1", key: (p) => "poczta-konto|" + p.id, example: { id: "$mail-account" } },
+  { id: "mail-domain", pattern: "/poczta/domena/:id", title: (p) => p.id, parent: "mail", topic: "office", view: "poczta-domena", leaf: "h1", key: (p) => "poczta-domena|" + p.id, example: { id: "$mail-domain" } },
+  { id: "mailbox", pattern: "/poczta/skrzynka/:account/:folder?/:message?", title: (p) => p.account, parent: "mail", topic: "office", view: "poczta-skrzynka", fields: { account: "konto", folder: "folder", message: "wiadomosc" },
     leaf: "h1", key: (p) => "poczta-skrzynka|" + [p.account, p.folder, p.message].filter((x) => x !== null && x !== undefined).join("|"), example: { account: "$mail-account" } },
-  { id: "printer", pattern: "/drukarka", title: "Drukarka", parent: "dashboard", topic: "devices", view: "printer", lazyPackage: "printer", loader: "printerView", shortcut: "b", defaultTab: "stan", tabField: "karta",
+  { id: "printer", pattern: "/drukarka", title: "Drukarka", parent: "dashboard", topic: "office", view: "printer", lazyPackage: "printer", loader: "printerView", shortcut: "b", defaultTab: "stan", tabField: "karta",
     tabs: [{ id: "stan", label: "Stan", segment: "stan" }, { id: "kopie", label: "Kopie konfiguracji", segment: "kopie" }, { id: "drukowanie", label: "Drukowanie", segment: "drukowanie" },
       { id: "konfiguracja", label: "Konfiguracja", segment: "konfiguracja" }, { id: "haslo", label: "Hasło administratora", segment: "haslo" }],
-    menu: { description: "Stan, kopie i drukowanie.", order: 1 }, key: (p, tab) => "printer|" + (tab || "stan"), example: {} },
+    menu: { description: "Stan, kopie i drukowanie.", order: 2 }, key: (p, tab) => "printer|" + (tab || "stan"), example: {} },
   { id: "orders", pattern: "/zlecenia", title: "Zlecenia", parent: "dashboard", topic: "agents", view: "zlecenia", lazyPackage: "narzedzia", loader: "widokZlecen", shortcut: "z",
     tabField: "karta", defaultTab: "zlecenia", shellTabs: true, queryTabs: true,
     tabs: [{ id: "zlecenia", label: "Zlecenia", segment: "zlecenia" }, { id: "agenci", label: "Agenci", segment: "agenci" }, { id: "decyzje", label: "Decyzje", segment: "decyzje" }],
     menu: { description: "Agenci w tle i zespoły.", order: 1 }, key: () => "zlecenia", example: {} },
   { id: "costs", pattern: "/koszty", title: "Koszty i limity", parent: "dashboard", topic: "agents", view: "koszty", lazyPackage: "narzedzia", loader: "widokKoszty", shortcut: "k", defaultTab: "konta", tabField: "karta",
     tabs: [{ id: "konta", label: "Konta", segment: "konta" }, { id: "zuzycie", label: "Zużycie", segment: "zuzycie" }, { id: "limity", label: "Limity", segment: "limity" }],
-    menu: { description: "Konta modelu i limity.", order: 2, label: "Koszty" }, key: (p, tab) => "koszty|" + (tab || "konta"), example: {} },
+    menu: { description: "Zużycie kont modelu i limity.", order: 6, label: "Koszty" }, key: (p, tab) => "koszty|" + (tab || "konta"), example: {} },
   { id: "model-accounts", pattern: "/konta-modelu", title: "Konta modelu", parent: "costs", topic: "agents", view: "konta-modelu", lazyPackage: "narzedzia", loader: "widokKontModelu", shortcut: "m",
-    menu: { description: "Tokeny kont modelu i reguły przełączania.", order: 3 }, key: () => "konta-modelu", example: {} },
-  { id: "config", pattern: "/danaco-config", title: "Danaco Config", parent: "dashboard", topic: "agents", view: "danaco-config", lazyPackage: "config", loader: "widokZakladkiConfig", shortcut: "d", defaultTab: "uruchomienia",
+    menu: { description: "Tokeny kont modelu i reguły przełączania.", order: 7 }, key: () => "konta-modelu", example: {} },
+  { id: "config", pattern: "/danaco-config", title: "Danaco Config", parent: "dashboard", topic: "configuration", view: "danaco-config", lazyPackage: "config", loader: "widokZakladkiConfig", shortcut: "d", defaultTab: "uruchomienia",
     tabField: "karta", tabs: [{ id: "uruchomienia", label: "Uruchomienia", segment: "uruchomienia" }, { id: "alarmy", label: "Alarmy", segment: "alarmy" }, { id: "raport", label: "Raport", segment: "raport" },
       { id: "wersje", label: "Wersje Code CLI", segment: "wersje" }, { id: "konfiguracja", label: "Konfiguracja", segment: "konfiguracja" }, { id: "zasoby", label: "Instrukcje i polityka", segment: "zasoby" },
       { id: "historia", label: "Historia zmian", segment: "historia" }, { id: "hooki", label: "Hooki", segment: "hooki" }],
-    menu: { description: "Konfiguracja Code CLI, uruchomienia i wersje.", order: 4 }, key: (p, tab) => "danaco-config|" + (tab || "uruchomienia"), example: {} },
-  { id: "config-place", pattern: "/danaco-config/miejsce/:id", title: (p) => p.id, parent: "config", topic: "agents", view: "danaco-config-miejsce", lazyPackage: "config", loader: "widokMiejscaConfig",
+    menu: { description: "Konfiguracja Code CLI, uruchomienia i wersje.", order: 1 }, key: (p, tab) => "danaco-config|" + (tab || "uruchomienia"), example: {} },
+  { id: "config-place", pattern: "/danaco-config/miejsce/:id", title: (p) => p.id, parent: "config", topic: "configuration", view: "danaco-config-miejsce", lazyPackage: "config", loader: "widokMiejscaConfig",
     check: { id: (v) => PLACE_ID_PATTERN.test(v) }, leaf: "h1", key: (p) => "danaco-config-miejsce|" + p.id, example: { id: "danaco-official/danaco-official" } },
-  { id: "config-place-edit", pattern: "/danaco-config/miejsce/:id/edycja", title: "Zmiana konfiguracji", parent: "config-place", topic: "agents", view: "danaco-config-edycja", lazyPackage: "config", loader: "widokEdycjiConfig",
+  { id: "config-place-edit", pattern: "/danaco-config/miejsce/:id/edycja", title: "Zmiana konfiguracji", parent: "config-place", topic: "configuration", view: "danaco-config-edycja", lazyPackage: "config", loader: "widokEdycjiConfig",
     check: { id: (v) => PLACE_ID_PATTERN.test(v) }, key: (p) => "danaco-config-edycja|" + p.id, example: { id: "danaco-official/danaco-official" } },
-  { id: "access", pattern: "/dostepy", title: "Dostępy", parent: "dashboard", topic: "agents", view: "dostepy", lazyPackage: "narzedzia", loader: "widokDostepow", shortcut: "e",
-    menu: { description: "Terminal, asystent i konta automatów.", order: 5 }, key: () => "dostepy", example: {} },
-  { id: "config-repository", pattern: "/serwer/:server/konfiguracja/:file?", title: "Repozytorium konfiguracji", parent: "config", topic: "agents", view: "konfiguracja", fields: { server: "serwer", file: "sciezka" },
-    check: { file: repositoryPath }, defaults: { file: null }, shortcut: "x", menu: { description: "Pliki, historia i zmiany w danaco-config.", order: 6, scope: "server" },
+  { id: "access", pattern: "/dostepy", title: "Dostępy", parent: "dashboard", topic: "configuration", view: "dostepy", lazyPackage: "narzedzia", loader: "widokDostepow", shortcut: "e",
+    menu: { description: "Terminal, asystent i konta automatów.", order: 2 }, key: () => "dostepy", example: {} },
+  { id: "config-repository", pattern: "/serwer/:server/konfiguracja/:file?", title: "Repozytorium konfiguracji", parent: "config", topic: "configuration", view: "konfiguracja", fields: { server: "serwer", file: "sciezka" },
+    check: { file: repositoryPath }, defaults: { file: null }, shortcut: "x", menu: { description: "Pliki, historia i zmiany w danaco-config.", order: 3, scope: "server" },
     key: (p) => "konfiguracja|" + p.server + (p.file ? "|" + p.file : ""), example: { server: "$server" } },
-  { id: "releases", pattern: "/wydania", title: "Wydania", parent: "dashboard", topic: "program", view: "wydania", lazyPackage: "narzedzia", loader: "widokWydania", shortcut: "w",
-    menu: { description: "Wydanie, cofnięcie i push.", order: 1 }, key: () => "wydania", example: {} },
-  { id: "help", pattern: "/pomoc", title: "Pomoc", parent: "dashboard", topic: "program", view: "pomoc", shortcut: "h", defaultTab: null, tabField: "rozdzial", shellTabs: false,
+  { id: "releases", pattern: "/wydania", title: "Wydania", parent: "dashboard", topic: "settings", view: "wydania", lazyPackage: "narzedzia", loader: "widokWydania", shortcut: "w",
+    menu: { description: "Wydanie, cofnięcie i push.", order: 3 }, key: () => "wydania", example: {} },
+  { id: "help", pattern: "/pomoc", title: "Pomoc", parent: "dashboard", topic: "settings", view: "pomoc", shortcut: "h", defaultTab: null, tabField: "rozdzial", shellTabs: false,
     tabs: [{ id: "czytanie", label: "Jak czytać tę stronę", segment: "czytanie" }, { id: "kolory", label: "Kolory i znaczki", segment: "kolory" }, { id: "naprawy", label: "Naprawy i ryzyko", segment: "naprawy" },
       { id: "slowniczek", label: "Słowniczek", segment: "slowniczek" }, { id: "klawiatura", label: "Klawiatura", segment: "klawiatura" }],
-    menu: { description: "Jak czytać tę stronę.", order: 2 }, key: () => "pomoc", example: {} },
-  { id: "profile", pattern: "/profil", title: "Profil", parent: "dashboard", topic: "program", view: "profil", shortcut: "f", menu: { description: "Hasło, e-mail i logowanie.", order: 3 }, key: () => "profil", example: {} },
-  { id: "add-server", pattern: "/dodaj-serwer", title: "Dodaj serwer", parent: "dashboard", topic: "program", view: "dodaj-serwer", shortcut: "j",
+    menu: { description: "Jak czytać tę stronę.", order: 5 }, key: () => "pomoc", example: {} },
+  { id: "profile", pattern: "/profil", title: "Profil", parent: "dashboard", topic: "settings", view: "profil", shortcut: "f", menu: { description: "Hasło, e-mail i logowanie.", order: 1 }, key: () => "profil", example: {} },
+  { id: "add-server", pattern: "/dodaj-serwer", title: "Dodaj serwer", parent: "dashboard", topic: "settings", view: "dodaj-serwer", shortcut: "j",
     menu: { description: "Podłącz kolejny serwer.", order: 4, special: "add-server" }, key: () => "dodaj-serwer", example: {} },
   { id: "not-found", pattern: null, title: "Nie ma takiej strony", parent: "dashboard", topic: null, view: "brak", example: null },
 );
@@ -185,7 +225,7 @@ function patternSegments(pattern) {
 export const routes = {};
 for (const definition of DEFINITIONS) {
   routes[definition.id] = Object.assign({ shortcut: null, menu: null, tabs: null, defaultTab: null, tabField: null, fields: {}, fixed: {}, check: {}, defaults: {}, lazyPackage: null, loader: null,
-    leaf: null, group: null, example: null, shellTabs: true, queryTabs: false, key: null, parentParams: null, parentTab: null, areaId: null, intro: null }, definition, { segments: patternSegments(definition.pattern) });
+    leaf: null, group: null, example: null, shellTabs: true, queryTabs: false, key: null, parentParams: null, parentTab: null, areaId: null, intro: null, menuInto: null, description: null }, definition, { segments: patternSegments(definition.pattern) });
 }
 
 /* Wprowadzenie widoku ładowanego z pakietu na żądanie: nagłówek strony do czasu, aż pakiet się załaduje (potem nagłówek rysuje sam widok). */
@@ -199,8 +239,8 @@ const INTRODUCTIONS = {
   "config-place": { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
   "config-place-edit": { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
   printer: { h1: "Drukarka", lead: "Stan, kopie konfiguracji, drukowanie i ustawienia drukarki biurowej.", noConnection: "Drukarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
-  visits: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
-  visit: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+  visits: { h1: "Analityka", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+  visit: { h1: "Analityka", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
 };
 /* Odwiedziny: widoki w pakiecie „narzedzia” (pakiet i funkcja widoku). */
 const VIEW_PACKAGES = { visits: ["narzedzia", "widokOdwiedziny"], visit: ["narzedzia", "widokWizytyOdwiedzin"] };
@@ -365,12 +405,13 @@ export function topicOfState(state) {
   return routeOfState(state).topic;
 }
 
-/* Adres główny tematu: pierwsza pozycja menu tematu bez parametru serwera (Serwery: strona wybranego serwera, gdy podano serwer). */
+/* Adres główny tematu: pierwsza pozycja menu tematu (Serwery: strona wybranego serwera). Pozycje serwera (Utrzymanie, Pliki) dostają podany serwer; bez serwera zakładka prowadzi do pierwszej pozycji bez serwera albo na Pulpit. */
 export function topicHome(topicId, server) {
   if (topicId === "pulpit") return "#/";
   if (topicId === "serwery") return server ? routeAddress("server", { server }) : "#/";
-  const first = menuRoutes(topicId).find((x) => x.route.menu.scope !== "server");
-  return first ? first.address : "#/";
+  const first = menuRoutes(topicId).find((x) => x.route.menu.scope !== "server" || server);
+  if (!first) return "#/";
+  return first.route.menu.scope === "server" ? routeAddress(first.route.id, { server }, first.tab) : first.address;
 }
 
 /* Łańcuch od Pulpitu do bieżącej strony: [{ route, params, tab }]; rodzic dostaje parametry dziecka (albo z `parentParams`) i kartę z `parentTab`. */
@@ -420,6 +461,19 @@ export function menuRoutes(topicId, group) {
     }
   }
   return result.sort((a, b) => a.order - b.order);
+}
+
+/* Wysokość kolumn pełnej mapy menu w pozycjach (dobór `MENU_LAYOUT` i test równości): kolumny według `MENU_LAYOUT`, Serwery jako dwie podkolumny grup;
+   `includePlanned` dolicza strony z `PLANNED_PAGES`. */
+export function menuColumnHeights(includePlanned) {
+  const count = (topicId, group) => menuRoutes(topicId, group).length + MENU_ACTIONS.filter((action) => action.topic === topicId).length
+    + (includePlanned ? PLANNED_PAGES.filter((page) => page.topic === topicId && (group === undefined || page.group === group)).length : 0);
+  const result = [];
+  for (const column of MENU_LAYOUT) {
+    if (column.groupColumns) for (const groups of column.groupColumns) result.push(groups.reduce((sum, group) => sum + count("serwery", group), 0));
+    else result.push(column.topics.reduce((sum, topicId) => sum + count(topicId), 0));
+  }
+  return result;
 }
 
 /* ---------- Skróty „g” + litera i okno skrótów ---------- */

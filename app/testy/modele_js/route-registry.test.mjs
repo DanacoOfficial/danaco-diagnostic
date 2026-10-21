@@ -96,12 +96,15 @@ test("okruszki: Pulpit, temat, łańcuch rodziców; karta nie jest poziomem; li�
   assert.deepEqual(r.breadcrumbs(t("#/")).map((o) => o.label), ["Pulpit"]);
   assert.deepEqual(r.breadcrumbs(t("#/serwer/n/uslugi"), null, "n").map((o) => o.label), ["Pulpit", "Serwery", "n", "Usługi"]);
   assert.deepEqual(r.breadcrumbs(t("#/serwer/n/uslugi/x.service"), "x.service").map((o) => o.label), ["Pulpit", "Serwery", "n", "Usługi", "x.service"]);
-  assert.deepEqual(r.breadcrumbs(t("#/drukarka/kopie")).map((o) => o.label), ["Pulpit", "Urządzenia", "Drukarka"]);
-  assert.deepEqual(r.breadcrumbs(t("#/poczta")).map((o) => o.label), ["Pulpit", "Poczta"]);
-  assert.deepEqual(r.breadcrumbs(t("#/dostepy")).map((o) => o.label), ["Pulpit", "Agenci i Config", "Dostępy"]);
-  assert.deepEqual(r.breadcrumbs(t("#/konta-modelu")).map((o) => o.label), ["Pulpit", "Agenci i Config", "Koszty i limity", "Konta modelu"]);
-  assert.deepEqual(r.breadcrumbs(t("#/danaco-config/raport")).map((o) => o.label), ["Pulpit", "Agenci i Config", "Danaco Config"]);
-  assert.deepEqual(r.breadcrumbs(t("#/odwiedziny/wizyty/s:3")).map((o) => o.label), ["Pulpit", "Witryny i ruch", "Odwiedziny", "Wizyta"]);
+  assert.deepEqual(r.breadcrumbs(t("#/drukarka/kopie")).map((o) => o.label), ["Pulpit", "Biuro", "Drukarka"]);
+  assert.deepEqual(r.breadcrumbs(t("#/poczta")).map((o) => o.label), ["Pulpit", "Biuro", "Poczta"]);
+  assert.deepEqual(r.breadcrumbs(t("#/dostepy")).map((o) => o.label), ["Pulpit", "Konfiguracja", "Dostępy"]);
+  assert.deepEqual(r.breadcrumbs(t("#/konta-modelu")).map((o) => o.label), ["Pulpit", "Agenci", "Koszty i limity", "Konta modelu"]);
+  assert.deepEqual(r.breadcrumbs(t("#/danaco-config/raport")).map((o) => o.label), ["Pulpit", "Konfiguracja", "Danaco Config"]);
+  assert.deepEqual(r.breadcrumbs(t("#/odwiedziny/wizyty/s:3")).map((o) => o.label), ["Pulpit", "Statystyka", "Analityka", "Wizyta"]);
+  assert.deepEqual(r.breadcrumbs(t("#/serwer/n/alarmy"), null, "n").map((o) => o.label), ["Pulpit", "Utrzymanie", "n", "Alarmy"]);
+  assert.deepEqual(r.breadcrumbs(t("#/serwer/n/kosz"), null, "n").map((o) => o.label), ["Pulpit", "Pliki", "n", "Kosz"]);
+  assert.equal(r.breadcrumbs(t("#/serwer/n/alarmy"), null, "n")[1].address, "#/serwer/n/alarmy");
   const okr = r.breadcrumbs(t("#/serwer/n/uslugi"), null, "n");
   assert.equal(okr[okr.length - 1].address, null);
   assert.equal(okr[2].address, "#/serwer/n");
@@ -122,38 +125,175 @@ test("rodzic dla „Wstecz”: z rejestru, nie zawsze Pulpit", () => {
   assert.equal(r.parentAddress(rozbierz("#/dostepy")), "#/");
 });
 
-test("menu: każda trasa ma temat, a strony bez parametrów lub z serwerem są w menu swojego tematu", () => {
+test("menu: 10 zakładek jednowyrazowych, grupy Serwerów, każda trasa w temacie, brak pustych zakładek", () => {
+  assert.deepEqual(r.TOPICS.map((t) => t.id), ["pulpit", "serwery", "maintenance", "files", "witryny", "statistics", "office", "agents", "configuration", "settings"]);
+  assert.deepEqual(r.TOPICS.map((t) => t.label), ["Pulpit", "Serwery", "Utrzymanie", "Pliki", "Witryny", "Statystyka", "Biuro", "Agenci", "Konfiguracja", "Ustawienia"]);
+  for (const t of r.TOPICS) assert.ok(/^\S+$/u.test(t.label), "etykieta zakładki jest jednym słowem: " + t.label);
+  assert.deepEqual(r.SERVER_GROUPS.map((g) => g.id), ["hardware", "system", "connectivity", "security"]);
+  assert.deepEqual(r.SERVER_GROUPS.map((g) => g.label), ["Sprzęt", "System", "Łączność", "Bezpieczeństwo"]);
+  const tematy = new Set(r.TOPICS.map((t) => t.id));
+  const grupy = new Set(r.SERVER_GROUPS.map((g) => g.id));
+  for (const t of r.ROUTE_LIST) {
+    if (t.id === "not-found") continue;
+    assert.ok(tematy.has(t.topic), "temat trasy " + t.id);
+    // Grupa Serwerów tylko w zakładce Serwery; trasa z grupą nie wisi poza nią.
+    if (t.group !== null) { assert.equal(t.topic, "serwery", "grupa poza zakładką Serwery: " + t.id); assert.ok(grupy.has(t.group), "grupa trasy " + t.id); }
+    if (t.topic === "serwery" && t.menu) assert.ok(t.group !== null, "pozycja menu Serwerów bez grupy: " + t.id);
+  }
+  for (const t of r.TOPICS) assert.ok(r.menuRoutes(t.id).length > 0, "pusta zakładka " + t.id);
+  for (const g of r.SERVER_GROUPS) assert.ok(r.menuRoutes("serwery", g.id).length > 0, "pusta grupa " + g.id);
+});
+
+test("menu: strony z menu mają temat zakładki, a scalone strony mają jedną pozycję i zachowują adres", () => {
   const wMenu = new Set();
   for (const t of r.TOPICS) for (const p of r.menuRoutes(t.id)) {
     assert.equal(p.route.topic, t.id);
     wMenu.add(p.route.id);
   }
-  // Pięć dotąd osieroconych obszarów jest w menu.
-  for (const o of ["automatyzacje", "polaczenia", "uwierzytelnienia", "danaco-too", "centrum-napraw"]) assert.ok(wMenu.has("area:" + o), o);
-  for (const o of r.AREA_IDS) assert.ok(wMenu.has("area:" + o), "obszar poza menu: " + o);
-  // Strony bez rodzica-strony pośredniej (nie szczegóły) są w menu.
-  for (const id of ["dashboard", "server"]) assert.ok(!wMenu.has(id) || true);
-  for (const id of ["sites", "mail", "printer", "orders", "costs", "model-accounts", "config", "access", "config-repository", "releases", "help", "profile", "add-server", "files", "terminal", "visits"]) {
+  // Każdy obszar ma pozycję w menu albo jest scalony z inną (menuInto): Naprawy ← Centrum napraw, Sesje ← Agenci i konta modelu.
+  const scalone = r.ROUTE_LIST.filter((t) => t.menuInto);
+  assert.deepEqual(scalone.map((t) => t.id + ">" + t.menuInto), ["area:agenci>area:sesje", "area:naprawy>area:centrum-napraw"]);
+  for (const o of r.AREA_IDS) {
+    const trasa = r.routes["area:" + o];
+    assert.ok(wMenu.has(trasa.id) || (trasa.menuInto && wMenu.has(trasa.menuInto)), "obszar poza menu: " + o);
+    if (trasa.menuInto) assert.ok(r.routes[trasa.menuInto].menu.covers.includes(trasa.id), "pozycja nie podświetla scalonej strony: " + o);
+  }
+  assert.equal(r.menuRoutes("maintenance").find((p) => p.route.id === "area:centrum-napraw").label, "Naprawy");
+  assert.equal(r.menuRoutes("agents").find((p) => p.route.id === "area:sesje").label, "Sesje");
+  assert.ok(!r.menuRoutes("maintenance").some((p) => p.route.id === "area:naprawy"));
+  assert.ok(!r.menuRoutes("agents").some((p) => p.route.id === "area:agenci"));
+  for (const id of ["dashboard", "sites", "mail", "printer", "orders", "costs", "model-accounts", "config", "access", "config-repository", "releases", "help", "profile", "add-server", "files", "terminal", "visits"]) {
     assert.ok(wMenu.has(id), "poza menu: " + id);
   }
-  // „Pliki” i „Bezpieczeństwo” to grupy tematu „Serwery”, nie osobne tematy.
-  assert.ok(!r.TOPICS.some((t) => ["pliki", "bezpieczenstwo"].includes(t.id)));
-  assert.deepEqual(r.SERVER_GROUPS.map((g) => g.id), ["stan", "uslugi", "utrzymanie", "pliki", "bezpieczenstwo"]);
-  assert.equal(r.routes["area:kosz"].group, "pliki");
-  assert.equal(r.routes["area:zapora"].group, "bezpieczenstwo");
-  assert.equal(r.routes["area:witryny"].topic, "witryny");
+  // Przypisanie istniejących stron do zakładek i grup według specyfikacji (rozdz. 2a).
+  const gdzie = (id) => r.routes[id].topic + "/" + (r.routes[id].group || "");
+  for (const o of ["procesor", "pamiec", "dyski", "siec", "trend"]) assert.equal(gdzie("area:" + o), "serwery/hardware", o);
+  for (const o of ["uslugi", "procesy", "zadania", "kontenery", "maszyny", "automatyzacje", "aktualizacje", "danaco-too"]) assert.equal(gdzie("area:" + o), "serwery/system", o);
+  assert.equal(gdzie("area:polaczenia"), "serwery/connectivity");
+  assert.equal(gdzie("terminal"), "serwery/connectivity");
+  for (const o of ["dostep", "konta", "zapora", "uwierzytelnienia"]) assert.equal(gdzie("area:" + o), "serwery/security", o);
+  for (const o of ["alarmy", "centrum-napraw", "naprawy", "dzienniki", "kopie"]) assert.equal(gdzie("area:" + o), "maintenance/", o);
+  assert.equal(gdzie("area:kosz"), "files/");
+  assert.equal(gdzie("files"), "files/");
+  assert.equal(gdzie("area:witryny"), "witryny/");
+  assert.equal(gdzie("sites"), "witryny/");
+  assert.equal(gdzie("visits"), "statistics/");
+  assert.equal(gdzie("mail"), "office/");
+  assert.equal(gdzie("printer"), "office/");
+  for (const id of ["orders", "costs", "model-accounts", "area:sesje", "area:agenci"]) assert.equal(gdzie(id), "agents/", id);
+  for (const id of ["config", "access", "config-repository"]) assert.equal(gdzie(id), "configuration/", id);
+  for (const id of ["profile", "releases", "add-server", "help"]) assert.equal(gdzie(id), "settings/", id);
+  // Kolejność w grupach Serwerów.
+  const kolejnosc = (g) => r.menuRoutes("serwery", g).map((p) => p.label).join("|");
+  assert.equal(kolejnosc("hardware"), "Procesor|Pamięć|Dyski|Sieć|Ostatnia godzina");
+  assert.equal(kolejnosc("system"), "Usługi|Procesy|Zadania|Kontenery|Maszyny wirtualne|Automatyzacje|Aktualizacje|Danaco Too");
+  assert.equal(kolejnosc("connectivity"), "Połączenia|Terminal");
+  assert.equal(kolejnosc("security"), "Dostęp|Konta|Zapora|Uwierzytelnienia");
+  assert.equal(r.menuRoutes("maintenance").map((p) => p.label).join("|"), "Alarmy|Naprawy|Dzienniki|Kopie zapasowe");
+  assert.equal(r.menuRoutes("statistics").map((p) => p.label).join("|"), "Analityka|Wizyty|Google");
+  assert.equal(r.menuRoutes("agents").map((p) => p.label).join("|"), "Zlecenia|Sesje|Koszty|Konta modelu");
 });
 
-test("temat bieżącej strony: Dostępy, Konta modelu, Wydania i Drukarka mają własne tematy zgodne z menu", () => {
+test("opisy pozycji menu mają najwyżej 50 znaków i kończą się kropką; metafor i zakazanych określeń nie ma", () => {
+  const opisy = [];
+  for (const t of r.TOPICS) {
+    opisy.push(["zakładka " + t.id, t.description]);
+    for (const p of r.menuRoutes(t.id)) opisy.push([p.route.id + (p.tab ? ":" + p.tab : ""), p.description]);
+  }
+  for (const p of r.PLANNED_PAGES) opisy.push(["planowana " + p.label, p.description]);
+  for (const a of r.MENU_ACTIONS) opisy.push(["pozycja okna " + a.id, a.description]);
+  for (const [nazwa, opis] of opisy) {
+    assert.ok(typeof opis === "string" && opis.length > 0, "brak opisu: " + nazwa);
+    assert.ok([...opis].length <= 50, "opis dłuższy niż 50 znaków (" + [...opis].length + "): " + nazwa + " — " + opis);
+    assert.ok(opis.endsWith("."), "opis bez kropki: " + nazwa);
+    assert.ok(!/na żywo|silnik|strażnik/i.test(opis), "zakazane określenie: " + nazwa);
+  }
+});
+
+test("układ pełnej mapy menu: każda zakładka w jednej kolumnie, 5 kolumn, różnica wysokości najwyżej 2 pozycje", () => {
+  const wszystkie = r.MENU_LAYOUT.flatMap((k) => k.topics);
+  assert.deepEqual([...wszystkie].sort(), r.TOPICS.map((t) => t.id).sort());
+  assert.equal(new Set(wszystkie).size, wszystkie.length);
+  const szerokosc = r.MENU_LAYOUT.reduce((suma, k) => suma + (k.span || 1), 0);
+  assert.equal(szerokosc, 5);
+  const serwery = r.MENU_LAYOUT.find((k) => k.topics.includes("serwery"));
+  assert.equal(serwery.span, 2);
+  assert.deepEqual(serwery.groupColumns.flat().sort(), r.SERVER_GROUPS.map((g) => g.id).sort());
+  const wysokosci = r.menuColumnHeights(false);
+  assert.equal(wysokosci.length, 5);
+  assert.ok(Math.max(...wysokosci) - Math.min(...wysokosci) <= 2, "wysokości kolumn (działające strony): " + wysokosci.join(","));
+  // Po dobudowaniu stron z listy układ trzeba przeliczyć; tu tylko granica, żeby nie rozjechał się niezauważenie.
+  const docelowe = r.menuColumnHeights(true);
+  assert.ok(Math.max(...docelowe) - Math.min(...docelowe) <= 5, "wysokości kolumn (z planowanymi stronami): " + docelowe.join(","));
+});
+
+test("strony do zbudowania nie są w menu (bez stron pozornych) i mają zakładkę oraz grupę", () => {
+  const wMenu = new Set(r.TOPICS.flatMap((t) => r.menuRoutes(t.id).map((p) => t.id + "/" + p.label)));
+  const nazwy = r.PLANNED_PAGES.map((p) => p.topic + "/" + p.label);
+  assert.equal(nazwy.length, 15);
+  assert.equal(new Set(nazwy).size, nazwy.length);
+  const tematy = new Set(r.TOPICS.map((t) => t.id));
+  for (const p of r.PLANNED_PAGES) {
+    assert.ok(tematy.has(p.topic), p.label);
+    assert.ok(p.topic === "serwery" ? r.SERVER_GROUPS.some((g) => g.id === p.group) : p.group === null, "grupa planowanej strony " + p.label);
+    assert.ok(!wMenu.has(p.topic + "/" + p.label), "planowana strona jest już w menu: " + p.label);
+  }
+});
+
+test("adresy istniejących stron są niezmienne względem wydania fac5fe72", () => {
+  const oczekiwane = ["dashboard=/", "server=/serwer/:server", "area:alarmy=/serwer/:server/alarmy", "area:procesor=/serwer/:server/procesor", "area:pamiec=/serwer/:server/pamiec", "area:dyski=/serwer/:server/dyski",
+    "area:uslugi=/serwer/:server/uslugi", "area:zadania=/serwer/:server/zadania", "area:automatyzacje=/serwer/:server/automatyzacje", "area:kontenery=/serwer/:server/kontenery", "area:procesy=/serwer/:server/procesy",
+    "area:maszyny=/serwer/:server/maszyny", "area:siec=/serwer/:server/siec", "area:polaczenia=/serwer/:server/polaczenia", "area:sesje=/serwer/:server/sesje", "area:agenci=/serwer/:server/agenci", "area:kosz=/serwer/:server/kosz",
+    "area:kopie=/serwer/:server/kopie", "area:aktualizacje=/serwer/:server/aktualizacje", "area:dostep=/serwer/:server/dostep", "area:uwierzytelnienia=/serwer/:server/uwierzytelnienia", "area:konta=/serwer/:server/konta",
+    "area:zapora=/serwer/:server/zapora", "area:dzienniki=/serwer/:server/dzienniki", "area:witryny=/serwer/:server/witryny", "area:danaco-too=/serwer/:server/danaco-too", "area:trend=/serwer/:server/trend",
+    "area:centrum-napraw=/serwer/:server/centrum-napraw", "area:naprawy=/serwer/:server/naprawy", "group=/serwer/:server/pamiec/grupy/:id", "detail:proces=/serwer/:server/procesy/:id", "detail:usluga=/serwer/:server/uslugi/:id",
+    "detail:zadanie=/serwer/:server/zadania/:id", "detail:kontener=/serwer/:server/kontenery/:id", "detail:maszyna=/serwer/:server/maszyny/:id", "detail:sesja=/serwer/:server/sesje/:id", "detail:alarm=/serwer/:server/alarmy/:id",
+    "files=/serwer/:server/pliki/:path?", "editor=/serwer/:server/edycja/:path", "terminal=/serwer/:server/terminal", "sites=/strony", "site=/strony/:id", "visits=/odwiedziny", "visit=/odwiedziny/wizyty/:id", "mail=/poczta",
+    "mail-account=/poczta/konto/:id", "mail-domain=/poczta/domena/:id", "mailbox=/poczta/skrzynka/:account/:folder?/:message?", "printer=/drukarka", "orders=/zlecenia", "costs=/koszty", "model-accounts=/konta-modelu",
+    "config=/danaco-config", "config-place=/danaco-config/miejsce/:id", "config-place-edit=/danaco-config/miejsce/:id/edycja", "access=/dostepy", "config-repository=/serwer/:server/konfiguracja/:file?", "releases=/wydania",
+    "help=/pomoc", "profile=/profil", "add-server=/dodaj-serwer"];
+  assert.deepEqual(r.ROUTE_LIST.filter((t) => t.pattern !== null).map((t) => t.id + "=" + t.pattern), oczekiwane);
+});
+
+test("temat bieżącej strony: zakładka podświetlana w pasku zgadza się z menu", () => {
   const temat = (adres) => r.topicOfState(rozbierz(adres));
-  assert.equal(temat("#/dostepy"), "agents");
+  assert.equal(temat("#/dostepy"), "configuration");
+  assert.equal(temat("#/danaco-config/raport"), "configuration");
+  assert.equal(temat("#/serwer/n/konfiguracja"), "configuration");
   assert.equal(temat("#/konta-modelu"), "agents");
-  assert.equal(temat("#/wydania"), "program");
-  assert.equal(temat("#/drukarka"), "devices");
-  assert.equal(temat("#/serwer/n/kosz"), "serwery");
+  assert.equal(temat("#/zlecenia"), "agents");
+  assert.equal(temat("#/serwer/n/sesje"), "agents");
+  assert.equal(temat("#/serwer/n/sesje/7101-8101"), "agents");
+  assert.equal(temat("#/wydania"), "settings");
+  assert.equal(temat("#/pomoc"), "settings");
+  assert.equal(temat("#/drukarka"), "office");
+  assert.equal(temat("#/poczta/skrzynka/a%40b"), "office");
+  assert.equal(temat("#/odwiedziny/google"), "statistics");
+  assert.equal(temat("#/strony"), "witryny");
+  assert.equal(temat("#/serwer/n/kosz"), "files");
+  assert.equal(temat("#/serwer/n/pliki"), "files");
+  assert.equal(temat("#/serwer/n/edycja/%2Fetc%2Fhosts"), "files");
+  assert.equal(temat("#/serwer/n/alarmy"), "maintenance");
+  assert.equal(temat("#/serwer/n/naprawy"), "maintenance");
+  assert.equal(temat("#/serwer/n/kopie"), "maintenance");
   assert.equal(temat("#/serwer/n/witryny"), "witryny");
-  assert.equal(temat("#/serwer/n/pliki"), "serwery");
+  assert.equal(temat("#/serwer/n/uslugi"), "serwery");
+  assert.equal(temat("#/serwer/n/terminal"), "serwery");
   assert.equal(temat("#/"), "pulpit");
+});
+
+test("adres główny zakładki: pierwsza pozycja, a pozycje serwera dostają wybrany serwer", () => {
+  assert.equal(r.topicHome("pulpit"), "#/");
+  assert.equal(r.topicHome("serwery", "n"), "#/serwer/n");
+  assert.equal(r.topicHome("maintenance", "n"), "#/serwer/n/alarmy");
+  assert.equal(r.topicHome("maintenance"), "#/");
+  assert.equal(r.topicHome("files", "n"), "#/serwer/n/pliki");
+  assert.equal(r.topicHome("witryny", "n"), "#/strony");
+  assert.equal(r.topicHome("statistics"), "#/odwiedziny");
+  assert.equal(r.topicHome("office"), "#/poczta");
+  assert.equal(r.topicHome("agents"), "#/zlecenia");
+  assert.equal(r.topicHome("configuration"), "#/danaco-config");
+  assert.equal(r.topicHome("settings"), "#/profil");
 });
 
 test("budowa adresów: karta domyślna pomijana, parametry kodowane jak dotąd", () => {

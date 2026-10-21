@@ -922,7 +922,7 @@ function parametryFiltru(f, pola) {
 
 export function widokOdwiedziny(t) {
   const f = t.filtr;
-  const nazwy = { przeglad: "Odwiedziny", wizyty: "Wizyty", google: "Google" };
+  const nazwy = { przeglad: "Analityka", wizyty: "Wizyty", google: "Google" };
   const naglowek = {
     tytul: nazwy[t.podwidok], kicker: "Statystyki", h1: nazwy[t.podwidok], tabs: kartyOdwiedzin(t),
     akcjePasma: [sterowanieOdwiedzin(t)],
