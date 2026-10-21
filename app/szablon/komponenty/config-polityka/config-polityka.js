@@ -2,12 +2,10 @@ import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, tablica } from "../../wspolne/formatowanie.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { kontekstWdrozeniaPolityki } from "../../wspolne/config-zasoby-akcje.js";
-import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
-import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { blokPodgladuZasobu, potwierdzAkcje, stanOdczytu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
-import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 
 /* ---------- Okno „Polityka serwera”: zmienne, język, wykluczenia i hooki zarządzanej polityki Code CLI serwera, z blokadami pozycji zabronionych i chronionych hooków ---------- */
@@ -129,7 +127,7 @@ function blokHookow(dane) {
 function blokWdrozenia(dane) {
   return blok({ klucz: "config-polityka-wdrozenie", tytul: "Wdrożenie do /etc/claude-code", klasaTytulu: "k-tytul-karty", podtytul: "Zapisana zmiana działa w sesjach dopiero po wdrożeniu. Usługa najpierw sprawdza politykę, potem ją zapisuje i porównuje z repozytorium." },
     h("p", { klasa: "przyciszone" }, "Miejsca przejmujące politykę tego serwera: " + (tablica(dane.miejsca).join(", ") || "brak") + "."),
-    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", klucz: "polityka|wdroz", opis: "Otwiera okno potwierdzenia wdrożenia polityki zatwierdzonej w repozytorium konfiguracji.", onclick: () => otworzOknoAkcji(kontekstWdrozeniaPolityki(dane.serwer)) },
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", klucz: "polityka|wdroz", opis: "Otwiera okno potwierdzenia wdrożenia polityki zatwierdzonej w repozytorium konfiguracji.", onclick: () => potwierdzAkcje(kontekstWdrozeniaPolityki(dane.serwer)) },
       "Wdróż politykę serwera " + dane.serwer + "…"));
 }
 
@@ -159,6 +157,6 @@ export function trescPolityki(raport) {
   const sciezka = "/api/danaco-config/polityka-serwera?serwer=" + encodeURIComponent(stanPolityki.serwer);
   const wpis = wpisZasobu(sciezka);
   pobierzZasob(sciezka, false);
-  if (!wpis.dane) return [wybor, wpis.blad ? bladPobierania(wpis.blad, () => pobierzZasob(sciezka, true), "polityka|blad") : ladowanie("Wczytuję politykę serwera…", "polityka|ladowanie")];
+  if (!wpis.dane) return [wybor, stanOdczytu(wpis, () => pobierzZasob(sciezka, true), "politykę serwera", "polityka")];
   return [wybor, ...formularzPolityki(wpis.dane, serwerZapisu), h("p", { klasa: "k-maly", klucz: "polityka|licznik" }, ilosc(tablica(wpis.dane.hooki).length, "hook", "hooki", "hooków") + " w polityce.")];
 }

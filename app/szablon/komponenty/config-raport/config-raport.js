@@ -1,73 +1,57 @@
 import { h } from "../../wspolne/drzewo-dom.js";
 import { dataGodzina, ilosc, liczba, ms, odniesienie, tablica, wiekOd } from "../../wspolne/formatowanie.js";
 import { adresDanacoConfig, adresMiejscaConfig } from "../../wspolne/trasy.js";
-import { ETYKIETY_KATEGORII, STATUSY_ZGODNOSCI, binarkaWiersza, filtrujMiejsca, kluczWiersza, liczbyStatusow, serweryRaportu, sortujMiejsca } from "../../wspolne/config-model.js";
+import { ETYKIETY_KATEGORII, STATUSY_ZGODNOSCI, binarkaWiersza, kluczWiersza, liczbyStatusow, serweryRaportu, sortujMiejsca } from "../../wspolne/config-model.js";
 import { czasZWiekiem, plakietkaStatusu } from "../../wspolne/elementy-config.js";
-import { blok } from "../blok/blok.js";
-import { filtry, filtrListy, pustyPoFiltrze } from "../filtry/filtry.js";
+import { dataTable } from "../data-table/data-table.js";
+import { filterList } from "../filter-list/filter-list.js";
 import { plakietka } from "../plakietka/plakietka.js";
-import { tabelaStopniowa } from "../lista-stopniowa/lista-stopniowa.js";
-import { drugaLinia, linkWiersza, tabela } from "../tabela/tabela.js";
+import { section } from "../section/section.js";
 
-const KLUCZ_FILTRU_RAPORTU = "config-raport";
-
-const ID_TABELI_RAPORTU = "tabela-config-raport";
-
-function komorkaSekcji(m) {
-  const sekcje = Object.entries(m.sekcje || {});
-  if (!sekcje.length) return null;
-  const wypelnione = sekcje.filter(([, s]) => s.wypelniona).length;
-  return { tresc: wypelnione + " z " + sekcje.length, opis: sekcje.map(([nazwa, s]) => nazwa + ": " + (s.wypelniona ? s.znaki + " znaków" : "pusta")).join("; ") };
+/* ---------- Karta „Raport”: miejsca i ich zgodność (filter-list + data-table), konta Claude i wersje Code CLI (data-table) ---------- */
+function drugaLiniaRap(tekst) {
+  return tekst ? h("span", { klasa: "przyciszone k-maly" }, tekst) : null;
 }
 
-function komorkaBinarki(m) {
+function sekcjeMiejsca(m) {
+  const sekcje = Object.entries(m.sekcje || {});
+  if (!sekcje.length) return null;
+  return sekcje.filter(([, s]) => s.wypelniona).length + " z " + sekcje.length;
+}
+
+function binarkaRaportu(m) {
   const bin = binarkaWiersza(m);
   if (!bin.rodzaj) return null;
   const b = m.binarka || {};
-  const drugaLiniaTekst = m.zrodlo === "rejestr" && b.wersja_przypieta && b.wersja_zlozona && b.wersja_przypieta !== b.wersja_zlozona
-    ? "przypięta " + b.wersja_przypieta + ", złożona z " + b.wersja_zlozona : bin.wersja;
-  return { tresc: [bin.rodzaj, drugaLinia(drugaLiniaTekst, true)], opis: bin.etap ? "Etap wersji miejsca: " + bin.etap + "." : null };
+  const druga = m.zrodlo === "rejestr" && b.wersja_przypieta && b.wersja_zlozona && b.wersja_przypieta !== b.wersja_zlozona ? "przypięta " + b.wersja_przypieta + ", złożona z " + b.wersja_zlozona : bin.wersja;
+  return [bin.rodzaj, h("br", null), drugaLiniaRap(druga)];
 }
 
-function wierszRaportu(m) {
-  const nazwa = m.id ? linkWiersza(m.funkcja, adresMiejscaConfig(m.id)) : h("span", { klasa: "tabela-nazwa-wiersza" }, m.funkcja);
-  return {
-    klucz: kluczWiersza(m),
-    komorki: {
-      miejsce: { tresc: [nazwa, drugaLinia(m.id || ETYKIETY_KATEGORII[m.rodzaj] || m.rodzaj, !!m.id)] },
-      serwer: { tresc: [m.serwer, drugaLinia(m.konto, true)] },
-      binarka: komorkaBinarki(m),
-      model: m.model ? { tresc: [m.model, drugaLinia(m.wysilek ? "wysiłek: " + m.wysilek : null, false)] } : null,
-      konta: tablica(m.konta_claude).length ? { tresc: tablica(m.konta_claude).join(" › "), opis: "Konta Claude w kolejności użycia; po limicie uruchomienie przechodzi na następne." } : null,
-      tresc: komorkaSekcji(m),
-      ostatnie: { tresc: m.ostatnie_uzycie ? wiekOd(m.ostatnie_uzycie) + " temu" : null, opis: m.ostatnie_uzycie ? "Ostatnie użycie: " + dataGodzina(m.ostatnie_uzycie) + "." : null },
-      uruchomienia: { tresc: [liczba(m.uruchomienia.razem, 0), drugaLinia(m.uruchomienia.doba + " w dobie", false)] },
-      status: { tresc: plakietkaStatusu((m.zgodnosc || {}).status), opis: ((m.zgodnosc || {}).powody || []).slice(0, 3).join("; ") || null },
-    },
-  };
-}
-
-function blokMiejsc(raport) {
-  const f = filtrListy(KLUCZ_FILTRU_RAPORTU);
-  const wszystkie = raport.miejsca || [];
-  const liczby = liczbyStatusow(wszystkie);
-  const grupy = [{ wartosc: "wszystkie", tekst: "Wszystkie", liczba: liczby.wszystkie }].concat(Object.keys(STATUSY_ZGODNOSCI).filter((s) => liczby[s]).map((s) => ({ wartosc: s, tekst: STATUSY_ZGODNOSCI[s].tekst, liczba: liczby[s], opis: STATUSY_ZGODNOSCI[s].opis })));
+function sekcjaMiejsc(raport) {
+  const wszystkie = sortujMiejsca(raport.miejsca || []).map((m) => Object.assign({}, m, { miejsce: m.id, id: kluczWiersza(m).replace(/[^A-Za-z0-9_.:@/+-]/g, "_"), status: (m.zgodnosc || {}).status || "nieoceniane" }));
+  const liczby = liczbyStatusow(raport.miejsca || []);
   const serwery = serweryRaportu(raport);
-  const wiersze = sortujMiejsca(filtrujMiejsca(wszystkie, { grupa: f.grupa, serwer: f.serwer, tekst: f.tekst })).map(wierszRaportu);
-  return blok({ klucz: "config-raport-miejsca", tytul: "Miejsca i ich zgodność", klasaTytulu: "k-tytul-karty", podtytul: "Nazwa miejsca prowadzi do porównania piętnastu elementów profilu z faktycznym uruchomieniem, z powodem przy każdym." },
-    filtry({
-      klucz: KLUCZ_FILTRU_RAPORTU, etykieta: "Zgodność miejsc", grupy, listy: [ID_TABELI_RAPORTU], szukaj: "Szukaj miejsca, konta albo modelu",
-      wymiary: serwery.length > 1 ? [{ pole: "serwer", etykieta: "Serwer", opcje: [{ wartosc: "wszystkie", tekst: "Oba serwery" }].concat(serwery.map((s) => ({ wartosc: s, tekst: s }))) }] : [],
-    }),
-    tabelaStopniowa({
-      id: ID_TABELI_RAPORTU, rejestr: "configRaport", etykieta: "Raport miejsc Code CLI",
-      kolumny: [
-        { id: "miejsce", naglowek: "Miejsce", glowna: true }, { id: "serwer", naglowek: "Serwer i konto", priorytet: 2 }, { id: "binarka", naglowek: "Binarka", priorytet: 3 }, { id: "model", naglowek: "Model", priorytet: 2, klasa: "tabela-wasko" },
-        { id: "konta", naglowek: "Konta Claude", priorytet: 3 }, { id: "tresc", naglowek: "Treść", priorytet: 4 }, { id: "ostatnie", naglowek: "Ostatnie użycie", priorytet: 3 },
-        { id: "uruchomienia", naglowek: "Uruchomienia", liczba: true, priorytet: 2 }, { id: "status", naglowek: "Zgodność" },
-      ],
-      wiersze, start: 15, krok: 15,
-      pusty: wszystkie.length ? pustyPoFiltrze(KLUCZ_FILTRU_RAPORTU, [ID_TABELI_RAPORTU], "Żadna pozycja nie pasuje do filtra.") : "Rejestr miejsc jest pusty.",
+  const wymiary = [{ id: "zgodnosc", label: "Zgodność miejsc", value: (m) => m.status, options: Object.keys(STATUSY_ZGODNOSCI).filter((s) => liczby[s]).map((value) => ({ value, label: STATUSY_ZGODNOSCI[value].tekst })) }];
+  if (serwery.length > 1) wymiary.push({ id: "serwer", label: "Serwer", value: (m) => m.serwer, options: serwery.map((value) => ({ value, label: value })) });
+  return section({ key: "config-raport-miejsca", title: "Miejsca i ich zgodność", subtitle: "Nazwa miejsca prowadzi do porównania piętnastu elementów profilu z faktycznym uruchomieniem, z powodem przy każdym." },
+    filterList({
+      key: "config-raport", items: wszystkie, label: "Filtry miejsc", step: 15, text: (m) => [m.funkcja, m.miejsce, m.konto, m.serwer, m.model].join(" "), dimensions: wymiary,
+      emptyText: wszystkie.length ? "Żadna pozycja nie pasuje do filtra." : "Rejestr miejsc jest pusty.",
+      render: (widoczne) => dataTable({
+        key: "config-raport-tabela", label: "Raport miejsc Code CLI", rows: widoczne, rowLabel: (m) => m.funkcja + " na " + m.serwer, emptyText: "Rejestr miejsc jest pusty.",
+        columns: [
+          { id: "miejsce", label: "Miejsce", priority: 1, main: true, sortable: true, value: (m) => m.funkcja,
+            render: (m) => [m.miejsce ? h("a", { href: adresMiejscaConfig(m.miejsce) }, m.funkcja) : h("span", null, m.funkcja), h("br", null), drugaLiniaRap(m.miejsce || ETYKIETY_KATEGORII[m.rodzaj] || m.rodzaj)] },
+          { id: "serwer", label: "Serwer i konto", priority: 2, sortable: true, value: (m) => m.serwer, render: (m) => [m.serwer, h("br", null), drugaLiniaRap(m.konto)] },
+          { id: "binarka", label: "Binarka", priority: 3, value: (m) => binarkaWiersza(m).rodzaj || "", render: binarkaRaportu },
+          { id: "model", label: "Model", priority: 2, sortable: true, value: (m) => m.model || "", render: (m) => (m.model ? [m.model, h("br", null), drugaLiniaRap(m.wysilek ? "wysiłek: " + m.wysilek : null)] : null) },
+          { id: "konta", label: "Konta Claude", priority: 3, value: (m) => tablica(m.konta_claude).join(" › "), render: (m) => (tablica(m.konta_claude).length ? tablica(m.konta_claude).join(" › ") : null) },
+          { id: "tresc", label: "Treść", priority: 4, value: (m) => sekcjeMiejsca(m) || "", render: sekcjeMiejsca },
+          { id: "ostatnie", label: "Ostatnie użycie", priority: 3, sortable: true, value: (m) => m.ostatnie_uzycie || "", render: (m) => (m.ostatnie_uzycie ? wiekOd(m.ostatnie_uzycie) + " temu" : null) },
+          { id: "uruchomienia", label: "Uruchomienia", priority: 2, sortable: true, numeric: true, value: (m) => m.uruchomienia.razem, render: (m) => [liczba(m.uruchomienia.razem, 0), h("br", null), drugaLiniaRap(m.uruchomienia.doba + " w dobie")] },
+          { id: "status", label: "Zgodność", priority: 1, sortable: true, value: (m) => m.status, render: (m) => plakietkaStatusu((m.zgodnosc || {}).status) },
+        ],
+      }),
     }));
 }
 
@@ -87,39 +71,30 @@ function opisLimitu(limit) {
   return zuzycie ? okno + ": " + zuzycie : okno;
 }
 
-function blokKont(raport) {
-  const konta = tablica(raport.konta_claude);
-  return blok({ klucz: "config-konta-claude", tytul: "Konta Claude właściciela", klasaTytulu: "k-tytul-karty", podtytul: "Rotacja konta płatnika: uruchomienie przechodzi na następne konto, gdy poprzednie osiągnie limit." },
-    tabela({
-      id: "tabela-config-konta", rejestr: "configKonta", etykieta: "Konta Claude w rotacji",
-      kolumny: [{ id: "konto", naglowek: "Konto", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "limit", naglowek: "Limit", priorytet: 2 }],
-      wiersze: konta.map((k) => ({ klucz: k.nazwa, komorki: { konto: { tresc: h("span", { klasa: "tabela-nazwa-wiersza" }, k.nazwa) }, stan: { tresc: opisOdpoczynku(k) }, limit: opisLimitu(k.limit) } })),
-      pusty: "Strona nie zna żadnego konta Claude w rotacji.",
+function sekcjaKont(raport) {
+  const konta = tablica(raport.konta_claude).map((k) => Object.assign({ id: k.nazwa }, k));
+  return section({ key: "config-konta-claude", title: "Konta Claude właściciela", subtitle: "Rotacja konta płatnika: uruchomienie przechodzi na następne konto, gdy poprzednie osiągnie limit." },
+    dataTable({
+      key: "config-konta", label: "Konta Claude w rotacji", rows: konta, rowLabel: (k) => "Konto " + k.nazwa, emptyText: "Strona nie zna żadnego konta Claude w rotacji.",
+      columns: [{ id: "konto", label: "Konto", priority: 1, main: true, value: (k) => k.nazwa }, { id: "stan", label: "Stan", priority: 1, value: (k) => k.odpoczywa_do || "", render: opisOdpoczynku }, { id: "limit", label: "Limit", priority: 2, value: (k) => opisLimitu(k.limit) || "", render: (k) => opisLimitu(k.limit) }],
     }));
 }
 
-function blokWersji(raport) {
-  const serwery = serweryRaportu(raport);
-  return blok({ klucz: "config-raport-wersje", tytul: "Wersje Code CLI na serwerach", klasaTytulu: "k-tytul-karty", link: { tekst: "Wersje Code CLI", adres: adresDanacoConfig("wersje") } },
-    tabela({
-      id: "tabela-config-raport-wersje", rejestr: "configRaportWersje", etykieta: "Wersje Code CLI na serwerach",
-      kolumny: [{ id: "serwer", naglowek: "Serwer", glowna: true }, { id: "produkcja", naglowek: "Produkcja" }, { id: "staging", naglowek: "Staging", priorytet: 2 }, { id: "stan", naglowek: "Aktualizacja" }],
-      wiersze: serwery.map((s) => {
-        const w = (raport.wersje || {})[s] || {};
-        return {
-          klucz: s,
-          komorki: {
-            serwer: { tresc: h("span", { klasa: "tabela-nazwa-wiersza" }, s) },
-            produkcja: w.dostepne ? ((w.produkcja || {}).wersja || null) : null,
-            staging: w.dostepne ? ((w.staging || {}).wersja || null) : null,
-            stan: { tresc: w.dostepne === false ? plakietka("neutralna", "Brak danych", w.powod || "Automat wersji nie zapisał stanu.") : (w.aktualizacja || {}).tekst || null, opis: w.zapisano ? "Stan automatu z " + czasZWiekiem(w.zapisano) + "." : null },
-          },
-        };
-      }),
-      pusty: "Raport nie zawiera wersji Code CLI.",
+function sekcjaWersji(raport) {
+  const serwery = serweryRaportu(raport).map((s) => Object.assign({ id: s, serwer: s, w: (raport.wersje || {})[s] || {} }));
+  return section({ key: "config-raport-wersje", title: "Wersje Code CLI na serwerach", subtitle: null, actions: h("a", { klasa: "link-strzalka", href: adresDanacoConfig("wersje") }, "Wersje Code CLI") },
+    dataTable({
+      key: "config-raport-wersje", label: "Wersje Code CLI na serwerach", rows: serwery, rowLabel: (s) => "Serwer " + s.serwer, emptyText: "Raport nie zawiera wersji Code CLI.",
+      columns: [
+        { id: "serwer", label: "Serwer", priority: 1, main: true, value: (s) => s.serwer },
+        { id: "produkcja", label: "Produkcja", priority: 1, value: (s) => (s.w.dostepne ? (s.w.produkcja || {}).wersja || "" : ""), render: (s) => (s.w.dostepne ? (s.w.produkcja || {}).wersja || null : null) },
+        { id: "staging", label: "Staging", priority: 2, value: (s) => (s.w.dostepne ? (s.w.staging || {}).wersja || "" : ""), render: (s) => (s.w.dostepne ? (s.w.staging || {}).wersja || null : null) },
+        { id: "stan", label: "Aktualizacja", priority: 1, value: (s) => (s.w.aktualizacja || {}).tekst || "",
+          render: (s) => [s.w.dostepne === false ? plakietka("neutralna", "Brak danych", s.w.powod || "Automat wersji nie zapisał stanu.") : (s.w.aktualizacja || {}).tekst || null, s.w.zapisano ? drugaLiniaRap("Stan automatu z " + czasZWiekiem(s.w.zapisano) + ".") : null] },
+      ],
     }));
 }
 
 export function trescRaportu(raport) {
-  return [blokMiejsc(raport), blokKont(raport), blokWersji(raport), h("p", { klasa: "k-maly", klucz: "config-raport-liczba" }, "Razem " + ilosc((raport.miejsca || []).length, "pozycja", "pozycje", "pozycji") + " z obu serwerów.")];
+  return [sekcjaMiejsc(raport), sekcjaKont(raport), sekcjaWersji(raport), h("p", { klasa: "k-maly", klucz: "config-raport-liczba" }, "Razem " + ilosc((raport.miejsca || []).length, "pozycja", "pozycje", "pozycji") + " z obu serwerów.")];
 }

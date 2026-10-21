@@ -37,6 +37,11 @@ export function zasobZWpisu(wpis, ponow) {
   return { state: stan, data: dane, error: wpis.blad ? { message: errorReason(wpis.blad), code: wpis.kod || null } : null, fetchedAt: wpis.pobrano || null, source: "manual", reload: ponow || null };
 }
 
+/* Stan odczytu bez danych (ładowanie albo błąd z „Spróbuj ponownie”) jednym klockiem `resource-state`; `co` to rzecz po „pobrać”. */
+export function stanOdczytu(wpis, ponow, co, klucz) {
+  return resourceView(zasobZWpisu(wpis, ponow), { key: klucz, what: co, height: 160 });
+}
+
 /* ----- potwierdzenie czynności usługi ----- */
 function odwracalnosc(odp, k) {
   const tekst = (odp && typeof odp.cofniecie === "string" && odp.cofniecie) || k.cofniecie || "";
@@ -61,14 +66,16 @@ function faktyPotwierdzenia(odp, k) {
 }
 
 /* Kroki wskazane przez usługę po udanym zapisie (wdrożenie miejsca na drugim serwerze, polityki, zmiennych): każdy przechodzi to samo potwierdzenie. */
-function kontekstyDalej(dane) {
+function kontekstyDalej(k, dane) {
   const lista = dane && dane.szczegoly && Array.isArray(dane.szczegoly.nastepne) ? dane.szczegoly.nastepne : [];
-  return lista.filter((n) => n && typeof n.serwer === "string" && n.cel).map((n) => {
+  const zUslugi = lista.filter((n) => n && typeof n.serwer === "string" && n.cel).map((n) => {
     if (n.akcja === "wdroz-polityke-serwera") return kontekstWdrozeniaPolityki(n.serwer);
     if (n.akcja === "zastosuj-zmienne-danaco") return kontekstZastosowaniaZmiennych(n.serwer, n.przez);
     if (n.akcja === "wdroz-konfiguracje-miejsca" && typeof n.cel.miejsce === "string") return kontekstWdrozenia(n.serwer, n.cel.miejsce);
     return null;
   }).filter(Boolean);
+  // Kontekst może podać własne kroki (`dalej(dane)` → konteksty), np. ten sam przełącznik na drugim serwerze.
+  return (typeof k.dalej === "function" ? tablica(k.dalej(dane)) : []).concat(zUslugi);
 }
 
 function trescPrzygotowaniaCzynnosci(k) {
@@ -138,7 +145,7 @@ export async function potwierdzAkcje(kontekst) {
   });
   if (!potwierdzono) return false;
   poWykonaniu(k, wynik);
-  for (const dalej of kontekstyDalej(wynik)) {
+  for (const dalej of kontekstyDalej(k, wynik)) {
     if (!(await potwierdzAkcje(dalej))) break;
   }
   return true;
@@ -152,7 +159,7 @@ export async function wykonajCzynnosc(kontekst) {
   const dane = await wykonajPrzygotowana(kontekst, przygotowana);
   poWykonaniu(kontekst, dane);
   // Okno potwierdzenia formularza zamyka się dopiero po tej czynności, więc kolejne kroki (np. wdrożenie na drugim serwerze) ruszają zaraz po jego zamknięciu.
-  setTimeout(async () => { for (const dalej of kontekstyDalej(dane)) { if (!(await potwierdzAkcje(dalej))) break; } }, 0);
+  setTimeout(async () => { for (const dalej of kontekstyDalej(kontekst, dane)) { if (!(await potwierdzAkcje(dalej))) break; } }, 0);
   return dane;
 }
 

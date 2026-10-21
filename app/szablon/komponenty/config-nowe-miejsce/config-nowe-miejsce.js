@@ -1,10 +1,9 @@
 import { h } from "../../wspolne/drzewo-dom.js";
 import { tablica } from "../../wspolne/formatowanie.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
-import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
-import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
+import { blokPodgladuZasobu, stanOdczytu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
 
@@ -98,6 +97,6 @@ export function trescNowegoMiejsca(raport) {
   const serwerZapisu = raport.serwer_zapisu;
   const wpis = wpisZasobu(SZCZEGOLY_POLA);
   pobierzZasob(SZCZEGOLY_POLA, false);
-  if (!wpis.dane) return [wpis.blad ? bladPobierania(wpis.blad, () => pobierzZasob(SZCZEGOLY_POLA, true), "nowe|blad") : ladowanie("Wczytuję szablony miejsc…", "nowe|ladowanie")];
+  if (!wpis.dane) return [stanOdczytu(wpis, () => pobierzZasob(SZCZEGOLY_POLA, true), "szablony miejsc", "nowe")];
   return formularzNowegoMiejsca(wpis.dane, serwerZapisu);
 }

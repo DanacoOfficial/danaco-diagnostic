@@ -10,7 +10,7 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
 import { filtrListy, filtry, pasujeDoTekstu } from "../filtry/filtry.js";
 import { komunikat } from "../komunikat/komunikat.js";
-import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
+import { potwierdzAkcje } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 import { widokRoznic } from "../roznice/roznice.js";
@@ -468,7 +468,7 @@ function blokPodgladuCodeCli(podglad, serwerZapisu) {
     h("div", { klasa: "config-code-cli-przyciski" }, h("button", {
       type: "button", klasa: "przycisk okno-przycisk", klucz: "code-cli|zapisz", disabled: wygaslo || !serwerZapisu ? true : null,
       opis: "Otwiera okno potwierdzenia zapisu. Zmiana zostanie zatwierdzona w historii konfiguracji i złożona z próbą Code CLI.",
-      onclick: () => otworzOknoAkcji(Object.assign(kontekstZapisu(serwerZapisu, podglad), { poSukcesie: () => { wyczyscZmiany(); uniewaznijDaneConfig(); } })),
+      onclick: () => potwierdzAkcje(Object.assign(kontekstZapisu(serwerZapisu, podglad), { poSukcesie: () => { wyczyscZmiany(); uniewaznijDaneConfig(); } })),
     }, "Zapisz zmianę…")));
 }
 
