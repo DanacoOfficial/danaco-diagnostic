@@ -84,28 +84,48 @@ async function scenariuszUslug(przegladarka) {
   await wiersz(strona, USLUGI, "danaco-zapis-kontrola.service").locator('[data-akcja="table-toggle"]').click();
   await pauza(200);
 
-  await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-search"]`).fill("danaco-praca-1");
+  // Grupa jednostek o tym samym wzorcu nazwy: jeden wiersz „danaco-praca-*”, najgorszy stan instancji, rozwijany do tabeli instancji, czynności na grupie jednym oknem potwierdzenia.
+  await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-search"]`).fill("danaco-praca");
   await pauza(300);
   const praca = await idWierszy(strona, USLUGI);
-  await wiersz(strona, USLUGI, praca[0]).locator('[data-akcja="table-select"]').check();
-  await wiersz(strona, USLUGI, praca[1]).locator('[data-akcja="table-select"]').check();
+  const GRUPA = "grupa-danaco-praca-_";
+  wynik("usługi: osiemnaście jednostek danaco-praca-N to jeden wiersz grupy z liczbą usług i działających", praca.join() === GRUPA && /danaco-praca-\*/.test(await tekst(wiersz(strona, USLUGI, GRUPA))) && /18 usług · 18 działa/.test(await tekst(wiersz(strona, USLUGI, GRUPA))), praca.join() + " " + await tekst(wiersz(strona, USLUGI, GRUPA)));
+  await zrzutOkna(strona, "uslugi-grupa-1366");
+  await wiersz(strona, USLUGI, GRUPA).locator('[data-akcja="table-toggle"]').click();
+  await strona.locator(`[data-table="${USLUGI}"] [data-detail] [data-table^="uslugi-grupa"] tbody tr[data-row]`).first().waitFor({ timeout: 5000 });
+  wynik("usługi: wiersz grupy rozwija się do tabeli instancji (18) z czynnościami przy każdej", (await strona.locator(`[data-table="${USLUGI}"] [data-detail] [data-table^="uslugi-grupa"] tbody tr[data-row]`).count()) === 18
+    && (await strona.locator(`[data-table="${USLUGI}"] [data-detail] [data-table^="uslugi-grupa"] [data-akcja="table-action"]`).count()) === 18);
+  await zrzutOkna(strona, "uslugi-grupa-rozwinieta-1366");
+  await wiersz(strona, USLUGI, GRUPA).locator('[data-akcja="table-toggle"]').click();
+  await pauza(200);
+  await wiersz(strona, USLUGI, GRUPA).locator('[data-akcja="table-select"]').check();
   const zbiorcze = await przyciskiZbiorcze(strona, USLUGI);
-  wynik("usługi: zaznaczenie pokazuje pasek działań zbiorczych z istniejącymi czynnościami", /Zaznaczone: 2/.test(await tekst(tabela(strona, USLUGI).locator("[data-zaznaczone]"))) && zbiorcze.some((t) => /^Uruchom ponownie/i.test(t)) && zbiorcze.some((t) => /^Zatrzymaj/i.test(t)), zbiorcze.join("|"));
+  wynik("usługi: zaznaczenie grupy pokazuje pasek działań zbiorczych z istniejącymi czynnościami", /Zaznaczone: 1/.test(await tekst(tabela(strona, USLUGI).locator("[data-zaznaczone]"))) && zbiorcze.some((t) => /^Uruchom ponownie/i.test(t)) && zbiorcze.some((t) => /^Zatrzymaj/i.test(t)), zbiorcze.join("|"));
   await zrzutOkna(strona, "uslugi-zaznaczone-1366");
   const przed = await licznik();
   await tabela(strona, USLUGI).locator('button[data-akcja="bulk-restart-uslugi"]').click();
   await okno(strona).waitFor({ state: "visible", timeout: 5000 });
   const trescOkna = await tekst(okno(strona));
-  wynik("usługi: działanie zbiorcze pyta jednym oknem potwierdzenia z listą objętych usług, ryzykiem i cofnięciem", /Uruchom ponownie/i.test(trescOkna) && trescOkna.includes(praca[0]) && trescOkna.includes(praca[1]) && /Ryzyko/i.test(trescOkna) && /Czy da się cofnąć/i.test(trescOkna), trescOkna.slice(0, 200));
+  wynik("usługi: działanie na grupie pyta jednym oknem z listą wszystkich 18 instancji, ryzykiem i cofnięciem", /Uruchom ponownie: 18 usług/i.test(trescOkna) && trescOkna.includes("danaco-praca-0.service") && /Ryzyko/i.test(trescOkna) && /Czy da się cofnąć/i.test(trescOkna), trescOkna.slice(0, 200));
   await zrzutOkna(strona, "uslugi-potwierdzenie-1366");
   await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
   wynik("usługi: „Anuluj” niczego nie wykonuje", (await licznik()).przygotuj === przed.przygotuj);
   await tabela(strona, USLUGI).locator('button[data-akcja="bulk-restart-uslugi"]').click();
   await okno(strona).waitFor({ state: "visible", timeout: 5000 });
   await okno(strona).locator('[data-akcja="confirm"]').click();
-  await okno(strona).waitFor({ state: "hidden", timeout: 10000 });
+  await okno(strona).waitFor({ state: "hidden", timeout: 20000 });
   const po = await licznik();
-  wynik("usługi: potwierdzenie wykonuje czynność dla każdej zaznaczonej usługi (przygotuj → wykonaj)", po.przygotuj - przed.przygotuj === 2 && po.wykonaj - przed.wykonaj === 2, JSON.stringify([po.przygotuj - przed.przygotuj, po.wykonaj - przed.wykonaj]));
+  wynik("usługi: potwierdzenie wykonuje czynność dla każdej instancji grupy (przygotuj → wykonaj)", po.przygotuj - przed.przygotuj === 18 && po.wykonaj - przed.wykonaj === 18, JSON.stringify([po.przygotuj - przed.przygotuj, po.wykonaj - przed.wykonaj]));
+  await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-clear"]`).first().click();
+  await pauza(200);
+  await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-search"]`).fill("danaco-praca");
+  await pauza(300);
+  const przed2 = await licznik();
+  await wiersz(strona, USLUGI, GRUPA).locator('[data-akcja="table-action"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  wynik("usługi: przycisk „Restart” przy wierszu grupy otwiera to samo jedno okno potwierdzenia z 18 instancjami", /Uruchom ponownie: 18 usług/i.test(await tekst(okno(strona))) && (await licznik()).przygotuj === przed2.przygotuj);
+  await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
+  wynik("usługi: menu „⋯” grupy ma nazwane pozycje dla wszystkich instancji", (await wiersz(strona, USLUGI, GRUPA).locator('[role="menuitem"]').allTextContents()).some((t) => /Zatrzymaj — wszystkie \(18\)/.test(t.trim())));
   await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-clear"]`).first().click();
   await pauza(200);
 

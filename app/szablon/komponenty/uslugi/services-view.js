@@ -8,7 +8,8 @@ import { kontekstAkcjiUslugi, otworzOknoAkcji } from "../okno-naprawy/okno-napra
 import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 import { factList } from "../fact-list/fact-list.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
-import { areaBadge, areaBulkButton, areaExpand, areaKey, areaList, areaMaxRisk, areaOptions, areaRank, areaResource, areaSection, areaStateOptions, areaSummary, areaToken, areaUnavailable } from "./area-list.js";
+import { dataTable } from "../data-table/data-table.js";
+import { areaBadge, areaBulkButton, areaConfirmRows, areaSplit, areaExpand, areaKey, areaList, areaMaxRisk, areaOptions, areaRank, areaResource, areaSection, areaStateOptions, areaSummary, areaToken, areaUnavailable } from "./area-list.js";
 
 /* ---------- Obszar „Usługi” (etap C3a): podsumowanie, lista z filtrami i tabelą (problemy najpierw), wiersz rozwijany, działania zbiorcze jednym oknem ----------
    Widok jest w pakiecie „obszary”; w programie głównym zostają ocena kafla, opisy i konteksty napraw (`uslugi.js`). Usługi niewczytane i dodatkowe są w tej samej liście
@@ -39,17 +40,64 @@ function svcRow(unit) {
   };
 }
 
+/* Jednostki z tym samym wzorcem nazwy (`<prefiks>-<liczba>.service`, `<prefiks>@<instancja>.service`) w tej samej grupie listy (co najmniej SVC_GROUP_MIN) tworzą jeden wiersz grupy:
+   najgorszy stan instancji (problemy zostają na wierzchu), sumy pamięci i restartów, rozwijany do tabeli instancji; czynności na grupie idą jednym oknem potwierdzenia. */
+const SVC_GROUP_MIN = 3;
+
+function svcPattern(name) {
+  const numbered = /^(.+)-\d+\.service$/.exec(name);
+  if (numbered) return numbered[1] + "-*";
+  const instance = /^(.+@)[^.]+\.service$/.exec(name);
+  return instance ? instance[1] + "*" : null;
+}
+
+function svcGroupRow(pattern, members) {
+  const worst = members.slice().sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, "pl", { numeric: true }))[0];
+  const running = members.filter((m) => m.unit.stan === "dziala").length;
+  return { id: "grupa-" + areaToken(pattern), name: pattern, members, groupRow: true, unit: worst.unit, level: worst.level, stateText: worst.stateText, group: worst.group, rank: worst.rank, weightRank: Math.min(...members.map((m) => m.weightRank)), running };
+}
+
+function svcGroupRows(rows) {
+  const buckets = new Map();
+  for (const row of rows) {
+    const pattern = svcPattern(row.name);
+    if (!pattern) continue;
+    const key = row.group + "|" + pattern;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(row);
+  }
+  const grouped = new Set();
+  const groups = [];
+  for (const [key, members] of buckets) {
+    if (members.length < SVC_GROUP_MIN) continue;
+    members.forEach((m) => grouped.add(m));
+    groups.push(svcGroupRow(key.slice(key.indexOf("|") + 1), members));
+  }
+  return rows.filter((r) => !grouped.has(r)).concat(groups);
+}
+
+const svcMembers = (row) => (row.groupRow ? row.members : [row]);
+const svcSum = (row, pick) => svcMembers(row).reduce((a, m) => a + liczbaLub(pick(m.unit), 0), 0);
+
 function svcDescription(unit) {
   return tekstLub(unit.opis_prosty || unit.opis, null);
 }
 
 function svcName(ctx, row) {
+  if (row.groupRow) {
+    return [h("span", { klasa: "tabela-nazwa-wiersza", opis: "Jednostki z tym samym wzorcem nazwy w jednym wierszu; rozwiń, żeby zobaczyć instancje." }, row.name),
+      h("span", { klasa: "tabela-druga-linia" }, ilosc(row.members.length, "usługa", "usługi", "usług") + " · " + row.running + " działa")];
+  }
   const description = svcDescription(row.unit);
   return [h("a", { klasa: "tabela-nazwa-wiersza", href: adresUslugi(ctx.nazwa, row.unit.jednostka) }, row.unit.jednostka),
     description ? h("span", { klasa: "tabela-druga-linia", opis: description }, description) : null];
 }
 
 function svcState(row) {
+  if (row.groupRow) {
+    return [areaBadge(row.level, row.stateText, "Najgorszy stan spośród " + ilosc(row.members.length, "instancji", "instancji", "instancji") + " grupy."),
+      h("span", { klasa: "tabela-pod-wartoscia" }, row.running + " z " + row.members.length + " działa")];
+  }
   const unit = row.unit;
   const hint = unit.niewczytana ? "System nie trzyma tej usługi w pamięci, bo od uruchomienia serwera nic jej nie uruchomiło." : (OPISY.stany.usluga[unit.stan] || null);
   return [areaBadge(row.level, row.stateText, hint), unit.uwaga ? h("span", { klasa: "tylko-czytnik" }, " " + unit.uwaga) : null];
@@ -59,7 +107,52 @@ function svcOpen(ctx, unit, action) {
   otworzOknoAkcji(kontekstAkcjiUslugi(action, unit, ctx.nazwa));
 }
 
+/* Czynności na wierszu grupy: każda dotyczy wszystkich instancji, przez to samo jedno okno potwierdzenia co działania zbiorcze (instancje, których czynność nie dotyczy, okno pomija z powodem). */
+function svcGroupActions(ctx, row) {
+  const key = areaKey(ctx, "uslugi");
+  const entries = SVC_ROW_ACTIONS.map((action) => {
+    const spec = svcSpec(ctx, key, action);
+    return { action, spec, count: areaSplit(row.members, spec.eligible).picked.length };
+  });
+  const primary = entries.find((e) => e.action === "restart-uslugi" && e.count) || entries.find((e) => e.action === "uruchom-usluge" && e.count) || null;
+  const items = entries.filter((e) => e !== primary).map((e) => ({
+    id: "svc-grp-" + e.action, label: DZIALANIA_USLUG[e.action].tekst + " — wszystkie (" + e.count + ")", danger: e.action === "zatrzymaj-usluge", disabled: !e.count || !!ctx.blokada,
+    reason: ctx.blokada || "Ta czynność nie dotyczy żadnej instancji grupy w jej obecnym stanie.", opis: "Dla każdej instancji grupy; jedno okno potwierdzenia z listą objętych usług.", onclick: () => areaConfirmRows(e.spec, row.members),
+  }));
+  return {
+    main: primary ? { label: SVC_SHORT[primary.action], icon: SVC_ACTION_ICONS[primary.action], opis: DZIALANIA_USLUG[primary.action].tekst + " wszystkie instancje grupy (" + primary.count + "). Pyta o potwierdzenie.", onclick: () => areaConfirmRows(primary.spec, row.members), attrs: { "aria-disabled": ctx.blokada ? "true" : null } } : null,
+    more: items,
+  };
+}
+
+function svcGroupDetails(ctx, row) {
+  const members = row.members;
+  return [
+    factList({
+      key: "grupa-" + row.id, label: "Szczegóły grupy " + row.name,
+      items: [
+        { id: "instancje", label: "Instancje", value: members.length },
+        { id: "dziala", label: "Działa", value: row.running + " z " + members.length },
+        { id: "stan", label: "Najgorszy stan", value: row.stateText, state: { level: row.level, text: row.stateText } },
+        { id: "pamiec", label: "Pamięć razem", value: bajty(svcSum(row, (u) => u.pamiec_b)) },
+        { id: "restarty", label: "Samoczynne restarty razem", value: svcSum(row, (u) => u.restarty) },
+      ],
+    }),
+    dataTable({
+      key: areaKey(ctx, "uslugi-" + row.id), label: "Instancje grupy " + row.name, rows: members, rowLabel: (m) => m.name, defaultSort: "istan", emptyText: "Grupa nie ma instancji.",
+      columns: [
+        { id: "iusluga", label: "Usługa", priority: 1, main: true, value: (m) => m.name, render: (m) => svcName(ctx, m) },
+        { id: "istan", label: "Stan", priority: 1, value: (m) => m.rank, render: svcState },
+        { id: "iod", label: "Od kiedy", priority: 3, value: (m) => ms(m.unit.od), render: (m) => wiekOd(m.unit.od) || "—" },
+        { id: "ipamiec", label: "Pamięć", priority: 4, numeric: true, value: (m) => m.unit.pamiec_b, render: (m) => bajty(m.unit.pamiec_b) },
+      ],
+      actions: (m) => svcActions(ctx, m),
+    }),
+  ];
+}
+
 function svcActions(ctx, row) {
+  if (row.groupRow) return svcGroupActions(ctx, row);
   const unit = row.unit;
   const allowed = akcjeUslugi(unit);
   const primary = allowed.includes("restart-uslugi") && unit.stan === "dziala" ? "restart-uslugi" : (allowed.includes("uruchom-usluge") ? "uruchom-usluge" : null);
@@ -77,6 +170,7 @@ function svcActions(ctx, row) {
 }
 
 function svcDetails(ctx, row) {
+  if (row.groupRow) return svcGroupDetails(ctx, row);
   const unit = row.unit;
   const levelOfWeight = WAZNOSCI[unit.waznosc];
   const triggers = Array.isArray(unit.wyzwalacze) ? unit.wyzwalacze.filter((x) => typeof x === "string") : [];
@@ -111,21 +205,26 @@ function svcBulkEligible(row, action) {
   return true;
 }
 
-function svcBulkButton(ctx, key, action, chosen) {
+function svcSpec(ctx, key, action) {
   const copy = SVC_BULK_COPY[action];
   const label = DZIALANIA_USLUG[action].tekst;
-  return areaBulkButton({
+  return {
     id: action, label, verb: label, what: "usług", ctx, tableKey: key, danger: action === "zatrzymaj-usluge" || action === "wylacz-usluge-przy-starcie", parallel: 3,
     title: (n) => label + ": " + ilosc(n, "usługa", "usługi", "usług") + "?", name: (row) => row.unit.jednostka, effects: copy.effects, reversible: copy.reversible,
     risk: (picked) => ({ level: areaMaxRisk(picked.map((row) => ryzykoUslugi(row.unit, action).poziom)), reason: "Usługi krytyczne są pomijane przy zatrzymaniu, restarcie i wyłączeniu przy starcie." }),
     eligible: (row) => svcBulkEligible(row, action),
     run: (row) => wykonajNaprawe(ctx.nazwa, action, { jednostka: row.unit.jednostka }),
     doneText: (n) => label + ": " + ilosc(n, "usługa", "usługi", "usług"),
-  }, chosen);
+  };
+}
+
+function svcBulkButton(ctx, key, action, chosen) {
+  return areaBulkButton(svcSpec(ctx, key, action), chosen);
 }
 
 function svcBulk(ctx, key, chosen) {
-  return KOLEJNOSC_DZIALAN_USLUG.map((action) => svcBulkButton(ctx, key, action, chosen));
+  const flat = chosen.flatMap(svcMembers);
+  return KOLEJNOSC_DZIALAN_USLUG.map((action) => svcBulkButton(ctx, key, action, flat));
 }
 
 function svcSummary(units) {
@@ -157,17 +256,17 @@ export function trescUslugiWidok(ctx) {
   const key = areaKey(ctx, "uslugi");
   const problem = areaUnavailable(ctx.st.uslugi);
   const units = problem ? [] : uslugi(ctx.st);
-  const rows = units.map(svcRow);
+  const rows = svcGroupRows(units.map(svcRow));
   const resource = areaResource(ctx, rows, problem ? "Nie udało się odczytać usług: " + problem : null);
   const groupOptions = Object.keys(SVC_GROUPS).filter((id) => rows.some((r) => r.group === id)).map((id) => ({ value: id, label: SVC_GROUPS[id] }));
   const columns = [
     { id: "usluga", label: "Usługa", priority: 1, sortable: true, main: true, value: (r) => r.name, render: (r) => svcName(ctx, r) },
     { id: "stan", label: "Stan", priority: 1, sortable: true, value: (r) => r.rank, render: svcState },
     { id: "waznosc", label: "Ważność", priority: 2, sortable: true, value: (r) => r.weightRank, render: (r) => plakietkaWaznosci(r.unit.waznosc) },
-    { id: "od", label: "Od kiedy", priority: 3, sortable: true, value: (r) => ms(r.unit.od), render: (r) => wiekOd(r.unit.od) || "—" },
+    { id: "od", label: "Od kiedy", priority: 3, sortable: true, value: (r) => (r.groupRow ? 0 : ms(r.unit.od)), render: (r) => (r.groupRow ? "—" : (wiekOd(r.unit.od) || "—")) },
     { id: "projekt", label: "Projekt", priority: 4, sortable: true, value: (r) => nazwaProjektu(r.unit.projekt) || "", render: (r) => komorkaProjektu(r.unit.projekt) },
-    { id: "pamiec", label: "Pamięć", priority: 4, sortable: true, numeric: true, value: (r) => r.unit.pamiec_b, render: (r) => bajty(r.unit.pamiec_b) },
-    { id: "restarty", label: "Restarty", priority: 4, sortable: true, numeric: true, value: (r) => liczbaLub(r.unit.restarty, 0), render: (r) => (liczbaLub(r.unit.restarty, 0) > 0 ? h("span", { klasa: "tekst-uwaga" }, String(r.unit.restarty)) : "0") },
+    { id: "pamiec", label: "Pamięć", priority: 4, sortable: true, numeric: true, value: (r) => (r.groupRow ? svcSum(r, (u) => u.pamiec_b) : r.unit.pamiec_b), render: (r) => bajty(r.groupRow ? svcSum(r, (u) => u.pamiec_b) : r.unit.pamiec_b) },
+    { id: "restarty", label: "Restarty", priority: 4, sortable: true, numeric: true, value: (r) => svcSum(r, (u) => u.restarty), render: (r) => (svcSum(r, (u) => u.restarty) > 0 ? h("span", { klasa: "tekst-uwaga" }, String(svcSum(r, (u) => u.restarty))) : "0") },
   ];
   const dimensions = [
     { id: "stan", label: "Stan", value: (r) => areaToken(r.stateText), options: areaStateOptions(rows, (r) => r.level, (r) => r.stateText) },
@@ -177,7 +276,7 @@ export function trescUslugiWidok(ctx) {
   ];
   const list = () => areaList({
     key, ctx, items: rows, label: "Usługi serwera " + ctx.nazwa, defaultSort: "stan", columns, dimensions, emptyText: "Brak usług.", step: 20,
-    text: (r) => r.name + " " + (svcDescription(r.unit) || "") + " " + (nazwaProjektu(r.unit.projekt) || "") + " " + r.stateText,
+    text: (r) => r.name + " " + (r.groupRow ? r.members.map((m) => m.name).join(" ") : "") + " " + (svcDescription(r.unit) || "") + " " + (nazwaProjektu(r.unit.projekt) || "") + " " + r.stateText,
     rowLabel: (r) => r.name, select: true, bulk: (chosen) => svcBulk(ctx, key, chosen), actions: (r) => svcActions(ctx, r),
     expand: areaExpand("szczegóły usługi", (r) => svcDetails(ctx, r), 240),
   });

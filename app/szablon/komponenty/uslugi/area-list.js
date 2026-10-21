@@ -187,6 +187,14 @@ export function areaBulkButton(spec, chosen) {
   }, label);
 }
 
+/* Czynność na wskazanych pozycjach (np. wszystkie instancje grupy z wiersza) przez to samo jedno okno potwierdzenia co przycisk zbiorczy; spec jak w `areaBulkButton`. */
+export function areaConfirmRows(spec, rows) {
+  const { picked, skipped } = areaSplit(rows, spec.eligible);
+  if (!picked.length) { powiadom("Żadna z pozycji nie pozwala na: " + spec.label.toLowerCase() + ".", "info"); return; }
+  if (spec.ctx && spec.ctx.blokada) { powiadom(spec.ctx.blokada, "info"); return; }
+  areaBulkConfirm(spec, picked, skipped, rows.length);
+}
+
 function areaBulkConfirm(spec, picked, skipped, total) {
   let remaining = picked.slice();
   const nameOf = spec.name || ((row) => row.name);
