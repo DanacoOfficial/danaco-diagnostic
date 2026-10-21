@@ -55,8 +55,9 @@ const TEMAT_OBSZARU = { kosz: "pliki", kopie: "pliki", witryny: "witryny", doste
 
 const PODGRUPY_SERWERA = [
   { tytul: "Stan", obszary: ["procesor", "pamiec", "dyski", "siec", "trend"] },
-  { tytul: "Usługi", obszary: ["uslugi", "zadania", "kontenery", "maszyny", "procesy", "sesje", "agenci"] },
-  { tytul: "Utrzymanie", obszary: ["aktualizacje", "kopie", "naprawy", "alarmy"] },
+  { tytul: "Usługi", obszary: ["uslugi", "zadania", "kontenery", "maszyny", "procesy", "sesje"] },
+  // „Agenci i konta modelu” (P5.c) w Utrzymaniu: siódma pozycja w Usługach wydłużała panel ponad okno 900 px.
+  { tytul: "Utrzymanie", obszary: ["aktualizacje", "kopie", "naprawy", "alarmy", "agenci"] },
 ];
 
 function tematTrasy(t) {
