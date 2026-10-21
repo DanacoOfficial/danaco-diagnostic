@@ -3,18 +3,26 @@ import { bajty, dataGodzina } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { adresEdycji, adresPlikow, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
-import { blok } from "../blok/blok.js";
+import { LABELS } from "../../wspolne/labels.js";
+import { createResource } from "../../wspolne/resource-model.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { plakietka } from "../plakietka/plakietka.js";
+import { resourceView } from "../resource-state/resource-state.js";
+import { section } from "../section/section.js";
+import { dataTable } from "../data-table/data-table.js";
+import { factList } from "../fact-list/fact-list.js";
+import { confirmAction, undoableAction } from "../confirm/confirm.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
 import { pobierzPlik, zapytaniePlikow } from "../eksplorator/eksplorator.js";
 import {
   TRYBY_SZUKANIA, czyUlubiony, katalogPlikuWspolnego, komunikatWynikow, nazwaPlikuWspolnego, opisZawartosci, sprawdzPlikDoWyslania, stanKataloguWspolnego, stanZAdresu, trybPoprawny, zbiorUlubionych,
 } from "./shared-files-model.js";
 
-/* ---------- Repozytorium plików: wspólny magazyn plików Danaco (katalogi z ustawień usługi) ----------
-   Przeglądanie robi eksplorator plików (linki), a ta strona dokłada stan katalogów, szukanie po nazwie i treści, ulubione i wysyłanie z limitem. */
+/* ---------- Repozytorium plików: wspólny magazyn plików Danaco (katalogi z ustawień usługi) na wspólnych klockach widoków ----------
+   Szkielet strony (akcja główna „Szukaj”, „Więcej ▾” z wysyłaniem do katalogu), katalogi, wyniki szukania i ulubione na `data-table` (wiersz rozwijany pokazuje fragmenty pasujące do zapytania),
+   przegląd jako `Resource`, wysyłanie w oknie potwierdzenia, ulubione jednym kliknięciem z „Cofnij”. Przeglądanie robi eksplorator plików (linki). Szukanie: `?q=` (tekst) i `?panel=` (katalog). */
 const PW = {
-  przeglad: null, trwa: false, blad: null, pobrano: false, komunikat: null, wysylanie: null, ulubione: null,
+  przeglad: null, trwa: false, blad: null, pobrano: false, czas: null, komunikat: null, wysylanie: null, ulubione: null, cel: null,
   szukaj: { tekst: "", tryb: "oba", katalog: "", wykonane: null, trwa: false, wynik: null, blad: null },
 };
 
@@ -30,6 +38,7 @@ async function pobierzPrzeglad() {
   const odp = await zapytaniePlikow("/api/shared-files/overview", {}, CZAS.limitStan * 8);
   PW.trwa = false;
   PW.pobrano = true;
+  PW.czas = Date.now();
   PW.przeglad = odp.ok ? odp.dane : PW.przeglad;
   PW.blad = odp.ok ? null : odp.blad || "Nie udało się odczytać repozytorium plików.";
   if (trasaTrwa()) odswiezWidok();
@@ -69,18 +78,30 @@ function wyczyscSzukanie() {
   odswiezWidok();
 }
 
-async function przelaczUlubiony(serwer, sciezka, ulubiony) {
+/* Ulubione: wywołanie usługi i odświeżenie przeglądu; błąd rzuca wyjątek (wywołujący pokazuje go na stronie). */
+async function zmienUlubiony(serwer, sciezka, ulubiony) {
   PW.ulubione = serwer + "|" + sciezka;
   odswiezWidok();
   const odp = await zapytaniePlikow("/api/shared-files/favorite", { serwer, sciezka, ulubiony });
   PW.ulubione = null;
-  if (!odp.ok) PW.komunikat = { ok: false, tekst: odp.blad || "Nie udało się zmienić ulubionych." };
-  else {
-    const przeglad = await zapytaniePlikow("/api/shared-files/overview", {}, CZAS.limitStan * 8);
-    if (przeglad.ok) PW.przeglad = przeglad.dane;
-    PW.komunikat = { ok: true, tekst: ulubiony ? "Dodano do ulubionych: " + nazwaPlikuWspolnego(sciezka) + "." : "Usunięto z ulubionych: " + nazwaPlikuWspolnego(sciezka) + "." };
-  }
+  if (!odp.ok) { odswiezWidok(); throw new Error(odp.blad || "Nie udało się zmienić ulubionych."); }
+  const przeglad = await zapytaniePlikow("/api/shared-files/overview", {}, CZAS.limitStan * 8);
+  if (przeglad.ok) { PW.przeglad = przeglad.dane; PW.czas = Date.now(); }
   if (trasaTrwa()) odswiezWidok();
+}
+
+async function przelaczUlubiony(serwer, sciezka, ulubiony) {
+  const nazwa = nazwaPlikuWspolnego(sciezka);
+  try {
+    await undoableAction({
+      message: (ulubiony ? "Dodano do ulubionych: " : "Usunięto z ulubionych: ") + nazwa, undoneMessage: ulubiony ? "Usunięto z ulubionych: " + nazwa : "Dodano do ulubionych: " + nazwa,
+      run: () => zmienUlubiony(serwer, sciezka, ulubiony), undo: () => zmienUlubiony(serwer, sciezka, !ulubiony),
+    });
+    PW.komunikat = { ok: true, tekst: ulubiony ? "Dodano do ulubionych: " + nazwa + "." : "Usunięto z ulubionych: " + nazwa + "." };
+  } catch (blad) {
+    PW.komunikat = { ok: false, tekst: blad && blad.message ? blad.message : "Nie udało się zmienić ulubionych." };
+  }
+  odswiezWidok();
 }
 
 function wyslijDoMagazynu(serwer, katalog, idKatalogu, plik) {
@@ -105,6 +126,7 @@ function wyslijDoMagazynu(serwer, katalog, idKatalogu, plik) {
   });
 }
 
+/* Wysyłanie: sprawdzenie pliku, okno potwierdzenia z katalogiem i rozmiarem, dopiero potem wysłanie z postępem na stronie. */
 async function wyslijPlik(k, plik) {
   if (PW.wysylanie) return;
   const limit = PW.przeglad ? PW.przeglad.limit_wysylania_b : null;
@@ -114,6 +136,12 @@ async function wyslijPlik(k, plik) {
     odswiezWidok();
     return;
   }
+  const ok = await confirmAction({
+    verb: "Wyślij", title: "Wysłać plik " + plik.name + "?", target: k.nazwa + " · " + k.serwer,
+    facts: [["Serwer", k.serwer], ["Katalog", k.sciezka, "mono"], ["Rozmiar", bajty(plik.size)], ["Limit pliku", limit ? bajty(limit) : null]],
+    risk: { level: "niskie", reason: "Plik trafia do katalogu repozytorium; istniejących plików wysyłanie nie nadpisuje." }, reversible: { value: "yes", note: "Wysłany plik usuniesz w eksploratorze (do kosza)." },
+  });
+  if (!ok) return;
   PW.komunikat = null;
   PW.wysylanie = { katalog: k.id, nazwa: plik.name, procent: 0 };
   odswiezWidok();
@@ -134,63 +162,96 @@ async function wyslijPlik(k, plik) {
 }
 
 /* ---------- Widok ---------- */
-function plakietkaStanu(stan) {
-  return h("span", { klasa: ["shared-files-stan", "shared-files-stan-" + stan.rodzaj] }, ikona(stan.rodzaj === "ok" ? "ok" : "uwaga"), stan.rodzaj === "ok" ? "Dostępny" : (stan.rodzaj === "brak" ? "Brak katalogu" : "Błąd odczytu"));
+const SHARED_STATE_LABELS = { ok: "Dostępny", brak: "Brak katalogu", blad: "Błąd odczytu" };
+const SHARED_STATE_LEVELS = { ok: "ok", brak: "uwaga", blad: "krytyczne" };
+
+function zasobPrzegladu() {
+  const resource = createResource({ source: "manual" });
+  resource.reload = () => odswiezPrzeglad();
+  if (PW.przeglad) { resource.data = PW.przeglad; resource.state = "ready"; resource.fetchedAt = PW.czas; }
+  else if (PW.blad) { resource.state = "error"; resource.error = { message: PW.blad, code: null }; }
+  else resource.state = "loading";
+  return resource;
 }
 
-function kartaKatalogu(k) {
-  const stan = stanKataloguWspolnego(k);
-  const zawartosc = opisZawartosci(k);
-  const wysyla = PW.wysylanie && PW.wysylanie.katalog === k.id;
-  return h("li", { klasa: "shared-files-katalog", klucz: "katalog|" + k.id },
-    h("div", { klasa: "shared-files-katalog-naglowek" }, h("h3", { klasa: "k-h3" }, k.nazwa), plakietkaStanu(stan)),
-    h("p", { klasa: "shared-files-sciezka" }, k.serwer + " · ", h("code", null, k.sciezka)),
-    stan.rodzaj !== "ok" ? h("p", { klasa: "przyciszone" }, stan.tekst) : null,
-    zawartosc ? h("dl", { klasa: "shared-files-fakty" },
-      h("div", null, h("dt", null, "Pliki"), h("dd", null, String(zawartosc.pliki))),
-      h("div", null, h("dt", null, "Katalogi"), h("dd", null, String(zawartosc.katalogi))),
-      h("div", null, h("dt", null, "Rozmiar plików"), h("dd", null, bajty(k.rozmiar))),
-      k.zmieniono ? h("div", null, h("dt", null, "Ostatnia zmiana"), h("dd", null, dataGodzina(k.zmieniono))) : null) : null,
-    h("p", { klasa: "przycisk-rzad" },
-      stan.rodzaj === "ok" ? h("a", { klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresPlikow(k.serwer, k.sciezka) }, "Przeglądaj") : null,
-      stan.rodzaj === "ok" ? h("label", { klasa: ["przycisk okno-przycisk przycisk-maly", wysyla ? "shared-files-nieaktywny" : null], tabindex: "0", onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.querySelector("input").click(); } } },
-        wysyla ? "Wysyłam " + PW.wysylanie.procent + " %…" : "Wyślij plik",
-        h("input", { type: "file", hidden: true, disabled: PW.wysylanie ? true : null, "aria-label": "Wybierz plik do wysłania do katalogu " + k.nazwa,
-          onchange: (e) => { const plik = (e.target.files || [])[0]; e.target.value = ""; if (plik) wyslijPlik(k, plik); } })) : null),
-    wysyla ? h("progress", { max: "100", value: String(PW.wysylanie.procent), "aria-label": "Postęp wysyłania pliku " + PW.wysylanie.nazwa }) : null);
+function wejscieWysylania() {
+  return h("input", {
+    type: "file", hidden: true, klucz: "shared-files-wejscie", "data-shared": "upload-input", "aria-label": "Wybierz plik do wysłania do repozytorium plików",
+    onchange: (e) => { const plik = (e.target.files || [])[0]; const cel = PW.cel; e.target.value = ""; PW.cel = null; if (plik && cel) wyslijPlik(cel, plik); },
+  });
 }
 
-function przyciskUlubionego(serwer, sciezka, ulubiony, nazwa) {
-  const trwa = PW.ulubione === serwer + "|" + sciezka;
-  return h("button", {
-    type: "button", klasa: ["przycisk okno-przycisk przycisk-obrys przycisk-maly", ulubiony ? "shared-files-ulubiony" : null], "aria-pressed": ulubiony ? "true" : "false", disabled: trwa ? true : null,
-    opis: ulubiony ? "Usuwa " + nazwa + " z ulubionych." : "Dodaje " + nazwa + " do ulubionych.", onclick: () => przelaczUlubiony(serwer, sciezka, !ulubiony),
-  }, ulubiony ? "★ Ulubiony" : "☆ Do ulubionych");
+function wybierzPlikDoWyslania(k) {
+  PW.cel = k;
+  const pole = document.querySelector('[data-shared="upload-input"]');
+  if (pole) pole.click();
 }
 
-function wynikSzukania(w, ulubione) {
+function katalogiTabela(przeglad) {
+  const rows = przeglad.katalogi.map((k) => Object.assign({ id: k.id }, k, { stan: stanKataloguWspolnego(k), zawartosc: opisZawartosci(k) }));
+  return dataTable({
+    key: "shared-katalogi", label: "Katalogi repozytorium plików", rows, defaultSort: "nazwa", rowLabel: (row) => row.nazwa, emptyText: "Brak katalogów.",
+    rowState: (row) => (PW.wysylanie && PW.wysylanie.katalog === row.id ? "busy" : null),
+    columns: [
+      { id: "nazwa", label: "Katalog", priority: 1, sortable: true, main: true, value: (row) => row.nazwa },
+      { id: "stan", label: "Stan", priority: 1, sortable: true, value: (row) => row.stan.rodzaj, render: (row) => plakietka(SHARED_STATE_LEVELS[row.stan.rodzaj] || "neutralna", SHARED_STATE_LABELS[row.stan.rodzaj] || "Bez oceny", row.stan.rodzaj === "ok" ? null : row.stan.tekst) },
+      { id: "sciezka", label: "Ścieżka", priority: 2, sortable: true, value: (row) => row.serwer + row.sciezka, render: (row) => h("span", { klasa: "shared-files-sciezka" }, row.serwer + " · ", h("code", null, row.sciezka)) },
+      { id: "pliki", label: "Pliki", priority: 3, sortable: true, numeric: true, value: (row) => (row.zawartosc ? row.zawartosc.pliki : null), render: (row) => (row.zawartosc ? String(row.zawartosc.pliki) : "—") },
+      { id: "katalogi", label: "Katalogi", priority: 3, numeric: true, value: (row) => (row.zawartosc ? row.zawartosc.katalogi : null), render: (row) => (row.zawartosc ? String(row.zawartosc.katalogi) : "—") },
+      { id: "rozmiar", label: "Rozmiar plików", priority: 4, sortable: true, numeric: true, value: (row) => (row.zawartosc ? row.rozmiar : null), render: (row) => (row.zawartosc ? bajty(row.rozmiar) : "—") },
+      { id: "zmieniono", label: "Ostatnia zmiana", priority: 4, sortable: true, value: (row) => row.zmieniono || null, render: (row) => (row.zmieniono ? dataGodzina(row.zmieniono) : "—") },
+    ],
+    actions: (row) => ({
+      main: row.stan.rodzaj === "ok" ? { label: "Przeglądaj", icon: "strzalka", href: adresPlikow(row.serwer, row.sciezka), attrs: { "data-shared": "browse" } } : null,
+      more: row.stan.rodzaj === "ok" ? [{ id: "upload", label: "Wyślij plik…", onclick: () => wybierzPlikDoWyslania(row) }] : [],
+    }),
+  });
+}
+
+function fragmentyFakty(w) {
+  const fragmenty = Array.isArray(w.fragmenty) ? w.fragmenty : [];
+  if (!fragmenty.length) return h("p", { klasa: "przyciszone" }, "Dopasowanie po nazwie — bez fragmentów treści.");
+  return factList({ key: "fragmenty-" + w.serwer + w.sciezka, label: "Fragmenty pasujące do zapytania", items: fragmenty.map((f, i) => ({ id: "f" + i, label: "wiersz " + f.wiersz, value: f.tekst, mono: true })) });
+}
+
+function odnosnikWyniku(w) {
   const katalog = w.typ === "katalog" ? w.sciezka : katalogPlikuWspolnego(w.sciezka);
-  const otworz = w.typ === "katalog" ? adresPlikow(w.serwer, w.sciezka) : adresPlikow(w.serwer, katalog, { plik: w.nazwa });
-  return h("li", { klasa: "shared-files-wynik", klucz: "wynik|" + w.serwer + "|" + w.sciezka },
-    h("div", { klasa: "shared-files-wynik-glowa" },
-      h("a", { href: otworz, klasa: "shared-files-wynik-nazwa" }, w.typ === "katalog" ? w.nazwa + "/" : w.nazwa),
-      h("span", { klasa: "przyciszone" }, w.typ === "katalog" ? "katalog" : bajty(w.rozmiar), " · ", dataGodzina(w.zmieniono) || "", " · dopasowanie: ", w.dopasowanie.map((d) => (d === "nazwa" ? "nazwa" : "treść")).join(" i "))),
-    h("p", { klasa: "shared-files-sciezka" }, w.serwer + " · ", h("code", null, w.sciezka)),
-    Array.isArray(w.fragmenty) && w.fragmenty.length ? h("ul", { klasa: "shared-files-fragmenty", "aria-label": "Fragmenty pasujące do zapytania" },
-      w.fragmenty.map((f, i) => h("li", { klucz: "fragment|" + w.sciezka + "|" + i }, h("span", { klasa: "shared-files-wiersz" }, "wiersz " + f.wiersz), " ", h("code", null, f.tekst)))) : null,
-    h("p", { klasa: "przycisk-rzad" },
-      w.typ === "plik" ? h("a", { klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresEdycji(w.serwer, w.sciezka) }, "Otwórz w edytorze") : null,
-      w.typ === "plik" ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzPlik(w.serwer, w.sciezka) }, "Pobierz") : null,
-      przyciskUlubionego(w.serwer, w.sciezka, czyUlubiony(ulubione, w.serwer, w.sciezka), w.nazwa)));
+  return w.typ === "katalog" ? adresPlikow(w.serwer, w.sciezka) : adresPlikow(w.serwer, katalog, { plik: w.nazwa });
 }
 
-function blokSzukania(przeglad) {
+function pozycjeMenuPliku(w, ulubione, nazwaId) {
+  const items = [];
+  if (w.typ === "plik") items.push({ id: "download", label: "Pobierz", onclick: () => pobierzPlik(w.serwer, w.sciezka) });
+  items.push({ id: nazwaId, label: ulubione ? "Usuń z ulubionych" : "Do ulubionych", onclick: () => przelaczUlubiony(w.serwer, w.sciezka, !ulubione) });
+  return items;
+}
+
+function wynikiTabela(wynik, ulubione) {
+  const rows = wynik.wyniki.map((w) => Object.assign({ id: w.serwer + ":" + w.sciezka }, w));
+  return dataTable({
+    key: "shared-wyniki", label: "Wyniki szukania", rows, rowLabel: (row) => row.sciezka, emptyText: "Brak wyników.",
+    columns: [
+      { id: "nazwa", label: "Nazwa", priority: 1, sortable: true, main: true, value: (row) => row.nazwa, render: (row) => h("a", { href: odnosnikWyniku(row), klasa: "shared-files-wynik-nazwa", "data-shared": "result-name" }, row.typ === "katalog" ? row.nazwa + "/" : row.nazwa) },
+      { id: "sciezka", label: "Ścieżka", priority: 2, sortable: true, value: (row) => row.serwer + row.sciezka, render: (row) => h("span", { klasa: "shared-files-sciezka" }, row.serwer + " · ", h("code", null, row.sciezka)) },
+      { id: "dopasowanie", label: "Dopasowanie", priority: 2, value: (row) => row.dopasowanie.join(","), render: (row) => row.dopasowanie.map((d) => (d === "nazwa" ? "nazwa" : "treść")).join(" i ") },
+      { id: "rozmiar", label: "Rozmiar", priority: 3, sortable: true, numeric: true, value: (row) => (row.typ === "plik" ? row.rozmiar : null), render: (row) => (row.typ === "katalog" ? "katalog" : bajty(row.rozmiar)) },
+      { id: "zmieniono", label: "Zmieniono", priority: 4, sortable: true, value: (row) => row.zmieniono || null, render: (row) => dataGodzina(row.zmieniono) || "—" },
+    ],
+    actions: (row) => ({
+      main: row.typ === "plik" ? { label: "Edytuj", icon: "strzalka", href: adresEdycji(row.serwer, row.sciezka) } : { label: "Otwórz", icon: "strzalka", href: adresPlikow(row.serwer, row.sciezka) },
+      more: pozycjeMenuPliku(row, czyUlubiony(ulubione, row.serwer, row.sciezka), "favorite"),
+    }),
+    expand: { what: "fragmenty", height: 80, load: (row) => Promise.resolve(row), render: (row) => fragmentyFakty(row) },
+  });
+}
+
+function szukanie(przeglad) {
   const s = PW.szukaj;
   const katalogi = przeglad.katalogi;
   const ulubione = zbiorUlubionych(przeglad.ulubione);
   const opis = komunikatWynikow(s.wynik);
-  return blok({ klucz: "shared-files-szukaj", tytul: "Szukaj w repozytorium", podtytul: "Po nazwie pliku i po treści plików tekstowych (do 1 MiB każdy)." },
-    h("form", { klasa: "shared-files-formularz", novalidate: true, onsubmit: (e) => { e.preventDefault(); szukajWMagazynie(); } },
+  return section({ key: "shared-szukanie", title: "Szukaj w repozytorium", subtitle: "Po nazwie pliku i po treści plików tekstowych (do 1 MiB każdy)." },
+    h("form", { klasa: "shared-files-formularz", novalidate: true, "data-shared": "search-form", onsubmit: (e) => { e.preventDefault(); szukajWMagazynie(); } },
       h("div", { klasa: "pole" }, h("label", { for: "shared-files-search-tekst" }, "Szukany tekst"),
         h("input", { type: "search", id: "shared-files-search-tekst", name: "q", maxlength: "100", autocomplete: "off", wartosc: s.tekst, oninput: (e) => { s.tekst = e.target.value; } })),
       h("div", { klasa: "pole" }, h("label", { for: "shared-files-search-tryb" }, "Gdzie szukać"),
@@ -201,36 +262,50 @@ function blokSzukania(przeglad) {
           h("option", { value: "", selected: s.katalog === "" ? true : null }, "Wszystkie katalogi"),
           katalogi.map((k) => h("option", { value: k.id, selected: s.katalog === k.id ? true : null }, k.nazwa)))) : null,
       h("p", { klasa: "przycisk-rzad shared-files-formularz-akcje" },
-        h("button", { type: "submit", klasa: "przycisk okno-przycisk", id: "shared-files-search-przycisk", disabled: s.trwa ? true : null }, ikona("lupa"), s.trwa ? "Szukam…" : "Szukaj"),
-        s.wynik || s.blad || s.wykonane ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: wyczyscSzukanie }, "Wyczyść wyniki") : null)),
+        h("button", { type: "submit", klasa: "przycisk", id: "shared-files-search-przycisk", "data-akcja": "shared-search", disabled: s.trwa ? true : null }, ikona("lupa"), s.trwa ? "Szukam…" : LABELS.search),
+        s.wynik || s.blad || s.wykonane ? h("button", { type: "button", klasa: "przycisk przycisk-obrys", "data-akcja": "shared-search-clear", onclick: wyczyscSzukanie }, "Wyczyść wyniki") : null)),
     s.blad ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "shared-files-search-blad" }, ikona("krytyczne"), h("span", null, s.blad)) : null,
     s.trwa ? h("p", { klasa: "ladowanie", rola: "status", klucz: "shared-files-search-trwa" }, h("span", { klasa: "ladowanie-kolko" }), "Przeszukuję katalogi…") : null,
     opis ? h("p", { klasa: "shared-files-opis-wynikow", rola: "status", klucz: "shared-files-search-opis" }, opis) : null,
-    s.wynik && s.wynik.wyniki.length ? h("ul", { klasa: "shared-files-wyniki", "aria-label": "Wyniki szukania" }, s.wynik.wyniki.map((w) => wynikSzukania(w, ulubione))) : null);
+    s.wynik && s.wynik.wyniki.length ? h("div", { klasa: "shared-files-wyniki", klucz: "shared-wyniki", "data-shared": "results" }, wynikiTabela(s.wynik, ulubione)) : null);
 }
 
-function blokUlubionych(przeglad) {
+function ulubioneTabela(przeglad) {
   const lista = przeglad.ulubione || [];
-  return blok({ klucz: "shared-files-ulubione", tytul: "Ulubione", podtytul: "Pliki i katalogi oznaczone gwiazdką; lista jest wspólna dla wszystkich urządzeń." },
-    lista.length === 0 ? h("p", { klasa: "przyciszone", klucz: "shared-files-ulubione-pusto" }, "Nie masz jeszcze ulubionych. Znajdź plik wyszukiwarką i dodaj go do ulubionych.")
-      : h("ul", { klasa: "shared-files-wyniki", "aria-label": "Ulubione pliki" }, lista.map((u) => h("li", { klasa: "shared-files-wynik", klucz: "ulubiony|" + u.serwer + "|" + u.sciezka },
-        h("div", { klasa: "shared-files-wynik-glowa" },
-          u.istnieje === false ? h("span", { klasa: "shared-files-wynik-nazwa shared-files-brak" }, u.nazwa) : h("a", { klasa: "shared-files-wynik-nazwa", href: u.typ === "katalog" ? adresPlikow(u.serwer, u.sciezka) : adresPlikow(u.serwer, katalogPlikuWspolnego(u.sciezka), { plik: u.nazwa }) }, u.typ === "katalog" ? u.nazwa + "/" : u.nazwa),
-          h("span", { klasa: "przyciszone" }, u.istnieje === false ? "nie ma już na serwerze" : (u.istnieje === null ? "stan nieznany (serwer nie odpowiada)" : [u.typ === "katalog" ? "katalog" : bajty(u.rozmiar), " · ", dataGodzina(u.zmieniono) || ""]))),
-        h("p", { klasa: "shared-files-sciezka" }, u.serwer + " · ", h("code", null, u.sciezka)),
-        h("p", { klasa: "przycisk-rzad" },
-          u.istnieje !== false && u.typ === "plik" ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzPlik(u.serwer, u.sciezka) }, "Pobierz") : null,
-          przyciskUlubionego(u.serwer, u.sciezka, true, u.nazwa))))));
+  const rows = lista.map((u) => Object.assign({ id: u.serwer + ":" + u.sciezka }, u));
+  return section({ key: "shared-ulubione", title: "Ulubione", subtitle: "Pliki i katalogi oznaczone gwiazdką; lista jest wspólna dla wszystkich urządzeń." },
+    lista.length === 0 ? h("p", { klasa: "przyciszone", klucz: "shared-files-ulubione-pusto", "data-shared": "favorites-empty" }, "Nie masz jeszcze ulubionych. Znajdź plik wyszukiwarką i dodaj go do ulubionych.")
+      : h("div", { klucz: "shared-ulubione-tabela", "data-shared": "favorites" }, dataTable({
+        key: "shared-ulubione", label: "Ulubione pliki", rows, rowLabel: (row) => row.nazwa, emptyText: "Brak ulubionych.",
+        rowState: (row) => (PW.ulubione === row.serwer + "|" + row.sciezka ? "busy" : null),
+        columns: [
+          { id: "nazwa", label: "Nazwa", priority: 1, sortable: true, main: true, value: (row) => row.nazwa, render: (row) => (row.istnieje === false ? h("span", { klasa: "shared-files-wynik-nazwa shared-files-brak" }, row.nazwa)
+            : h("a", { klasa: "shared-files-wynik-nazwa", href: row.typ === "katalog" ? adresPlikow(row.serwer, row.sciezka) : adresPlikow(row.serwer, katalogPlikuWspolnego(row.sciezka), { plik: row.nazwa }) }, row.typ === "katalog" ? row.nazwa + "/" : row.nazwa)) },
+          { id: "sciezka", label: "Ścieżka", priority: 2, sortable: true, value: (row) => row.serwer + row.sciezka, render: (row) => h("span", { klasa: "shared-files-sciezka" }, row.serwer + " · ", h("code", null, row.sciezka)) },
+          { id: "stan", label: "Stan", priority: 2, render: (row) => (row.istnieje === false ? "nie ma już na serwerze" : (row.istnieje === null ? "stan nieznany (serwer nie odpowiada)" : (row.typ === "katalog" ? "katalog" : bajty(row.rozmiar)))) },
+          { id: "zmieniono", label: "Zmieniono", priority: 4, sortable: true, value: (row) => row.zmieniono || null, render: (row) => dataGodzina(row.zmieniono) || "—" },
+        ],
+        actions: (row) => ({ main: { label: "Usuń z ulubionych", icon: "zamknij", onclick: () => przelaczUlubiony(row.serwer, row.sciezka, false), attrs: { "data-shared": "unfavorite" } },
+          more: row.istnieje !== false && row.typ === "plik" ? [{ id: "download", label: "Pobierz", onclick: () => pobierzPlik(row.serwer, row.sciezka) }] : [] }),
+      })));
+}
+
+function akcjeSzkieletu(przeglad) {
+  const wysylanie = przeglad ? przeglad.katalogi.filter((k) => stanKataloguWspolnego(k).rodzaj === "ok").map((k) => ({ id: "upload-" + k.id, label: "Wyślij do: " + k.nazwa, onclick: () => wybierzPlikDoWyslania(k) })) : [];
+  return {
+    main: przeglad && przeglad.katalogi.length ? { id: "shared-focus-search", label: LABELS.search, ikona: "lupa", onclick: () => { const pole = document.getElementById("shared-files-search-tekst"); if (pole) { pole.scrollIntoView({ block: "center" }); pole.focus(); } } } : null,
+    more: wysylanie,
+  };
 }
 
 export function sharedFilesView(t) {
   const baza = Object.assign({ tytul: INTRO.h1, kicker: "Pliki" }, INTRO, { refresh: () => odswiezPrzeglad() });
-  if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Repozytorium plików jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Repozytorium plików jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")], refresh: false, freshness: false });
   if (!PW.pobrano && !PW.trwa) pobierzPrzeglad();
-  if (!PW.przeglad) {
-    return Object.assign(baza, { tresc: [PW.blad
-      ? h("div", { klucz: "shared-files-blad" }, komunikat("krytyczne", PW.blad, h("p", { klasa: "przycisk-rzad" }, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", onclick: () => odswiezPrzeglad() }, "Spróbuj ponownie"))))
-      : h("p", { klasa: "ladowanie", rola: "status", klucz: "shared-files-ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję repozytorium plików…")] });
+  Object.assign(baza, { freshness: { at: PW.czas, source: "manual", connected: true } });
+  const resource = zasobPrzegladu();
+  if (resource.state !== "ready") {
+    return Object.assign(baza, { tresc: [h("div", { klasa: "shared-files", klucz: "shared-files-stan", "data-shared": "state" }, resourceView(resource, { key: "shared", what: "repozytorium plików", height: 240, onRetry: () => odswiezPrzeglad(), render: () => null }))] });
   }
   const przeglad = PW.przeglad;
   // Zapytanie z adresu (`?q=` i `?panel=`) jest wykonywane raz po wejściu na stronę albo po zmianie adresu.
@@ -240,16 +315,17 @@ export function sharedFilesView(t) {
     queueMicrotask(() => wykonajSzukanie(zAdresu.tekst, zAdresu.katalog, trybPoprawny(PW.szukaj.tryb)));
     PW.szukaj.wykonane = zAdresu.tekst + "|" + zAdresu.katalog + "|" + trybPoprawny(PW.szukaj.tryb);
   }
-  const komunikatStrony = PW.komunikat ? h("p", { klasa: PW.komunikat.ok ? "okno-sukces" : "pole-blad", rola: PW.komunikat.ok ? "status" : "alert", klucz: "shared-files-komunikat" },
+  const komunikatStrony = PW.komunikat ? h("p", { klasa: PW.komunikat.ok ? "okno-sukces" : "pole-blad", rola: PW.komunikat.ok ? "status" : "alert", klucz: "shared-files-komunikat", "data-shared": "message" },
     ikona(PW.komunikat.ok ? "ok" : "krytyczne"), h("span", null, PW.komunikat.tekst)) : null;
+  const wysyla = PW.wysylanie ? h("div", { klasa: "eksplorator-wysylanie", rola: "status", klucz: "shared-wysylanie", "data-shared": "upload-progress" },
+    h("span", null, "Wysyłanie " + PW.wysylanie.nazwa + " · " + PW.wysylanie.procent + "%"), h("progress", { max: "100", value: String(PW.wysylanie.procent), "aria-label": "Postęp wysyłania pliku " + PW.wysylanie.nazwa })) : null;
   return Object.assign(baza, {
-    tresc: [
-      komunikatStrony,
-      blok({ klucz: "shared-files-katalogi", tytul: "Katalogi", podtytul: "Limit wysyłanego pliku: " + bajty(przeglad.limit_wysylania_b) + ". Wysyłanie nie nadpisuje istniejących plików." },
-        przeglad.katalogi.length ? h("ul", { klasa: "shared-files-katalogi", "aria-label": "Katalogi repozytorium plików" }, przeglad.katalogi.map(kartaKatalogu))
-          : h("p", { klasa: "przyciszone" }, "W ustawieniach nie ma żadnego katalogu repozytorium plików (pole pliki_wspolne.katalogi).")),
-      przeglad.katalogi.length ? blokSzukania(przeglad) : null,
-      blokUlubionych(przeglad),
-    ],
+    actions: akcjeSzkieletu(przeglad),
+    tresc: [h("div", { klasa: "shared-files", klucz: "shared-files", "data-shared": "page" },
+      komunikatStrony, wysyla, wejscieWysylania(),
+      section({ key: "shared-katalogi", title: "Katalogi", subtitle: "Limit wysyłanego pliku: " + bajty(przeglad.limit_wysylania_b) + ". Wysyłanie nie nadpisuje istniejących plików." },
+        przeglad.katalogi.length ? katalogiTabela(przeglad) : h("p", { klasa: "przyciszone" }, "W ustawieniach nie ma żadnego katalogu repozytorium plików (pole pliki_wspolne.katalogi).")),
+      przeglad.katalogi.length ? szukanie(przeglad) : null,
+      ulubioneTabela(przeglad))],
   });
 }
