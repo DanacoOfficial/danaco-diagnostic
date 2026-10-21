@@ -23,7 +23,7 @@ from . import WERSJA_KONTRAKTU, wersja_programu
 from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
-from . import archiwum_zip, asystent, config_accounts, costs, danaco_too, dostepy_akcje, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, printer_routes, projects_routes, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
+from . import activity_log, archiwum_zip, asystent, config_accounts, costs, danaco_too, dostepy_akcje, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, printer_routes, projects_routes, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
@@ -262,7 +262,7 @@ NAGLOWKI_PROXY = ("X-Forwarded-For", "X-Forwarded-Host", "X-Real-IP", "Forwarded
 # napraw, zapisów, terminala, plików, asystenta i zarządzania. Lista dozwolonych tras — nowa trasa jest dla tej roli zamknięta, dopóki jej tu nie dopisać.
 TRASY_DOWODOW = frozenset({
     ("GET", "/"), ("GET", "/api/zdrowie"), ("GET", "/api/stan"), ("GET", "/api/akcje/dziennik"), ("GET", "/api/strony/szczegoly"),
-    ("GET", "/api/pakiet"), ("GET", "/api/profil"), ("GET", "/api/profil/powiadomienia"), ("GET", "/api/asystent/stan"),
+    ("GET", "/api/pakiet"), ("GET", "/api/profil"), ("GET", "/api/profil/powiadomienia"), ("GET", "/api/asystent/stan"), ("GET", "/api/activity-log"),
     ("POST", "/api/sesja/aktywnosc"), ("POST", "/api/sesja/wyloguj"), ("POST", "/api/akcje/przygotuj"), ("POST", "/api/releases/check"),
     ("POST", "/api/danaco-config/podglad"), ("POST", "/api/danaco-config/podglad-zasobu"), ("POST", "/api/danaco-config/hooki/validate"), ("POST", "/api/polaczenia/testuj"),
 })
@@ -551,6 +551,14 @@ class Obsluga(BaseHTTPRequestHandler):
         akcje = dziennik.ostatnie_akcje(historia_napraw.MAKS_PRZEGLADANYCH_WPISOW)
         self._json({"ok": True, **historia_napraw.historia(akcje, akcja=akcja, serwer=serwer, wynik=wynik, limit=int(limit or historia_napraw.DOMYSLNY_LIMIT),
                                                             niepelna=len(akcje) >= historia_napraw.MAKS_PRZEGLADANYCH_WPISOW)})
+
+    def _activity_log(self) -> None:
+        """Historia czynności obu serwerów (naprawy, pliki, kosz, Danaco Config, drukarka, polecenia podpisane, logowania, wydania) w jednym formacie, z filtrami
+        (`serwer`, `rodzaj`, `wynik`, `osoba`, `od`, `do`, `q`), sortowaniem (`sortuj`, `kierunek`) i stronicowaniem (`strona`, `na_stronie`); `eksport=1` daje do 5000 wpisów.
+        Sam odczyt, więc nie przedłuża sesji."""
+        self._wymagaj_sesji(aktywnosc=False)
+        parametry = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
+        self._json({"ok": True, **activity_log.zbierz(self.usluga.ustawienia, self.usluga.odczyty, parametry)})
 
     def _zadanie_akcji(self, zdarzenie: str, maks_b: int = MAKS_TRESC_B) -> dict[str, Any]:
         """Treść żądania akcji ze strony; odmowa już tutaj (obce źródło, zły format) też trafia do dziennika akcji."""
@@ -1689,6 +1697,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/stan"): lambda: self._stan(lokalny=False),
             ("GET", "/api/stan/lokalny"): lambda: self._stan(lokalny=True),
             ("GET", "/api/akcje/dziennik"): self._dziennik_akcji,
+            ("GET", "/api/activity-log"): self._activity_log,
             ("GET", "/api/strony/szczegoly"): self._strony_szczegoly,
             ("GET", "/api/strony/szczegoly/lokalne"): self._strony_szczegoly_lokalne,
             ("GET", "/"): self._strona,

@@ -31,6 +31,15 @@ const celeTokenow = {};
 // Porządek procesów: odpowiedź trasy /api/procesy/porzadek zapisana przez test obok stanu (porzadek.json), z kształtem z kodu usługi.
 const PLIK_PORZADKU = path.join(path.dirname(process.argv[3]), "porzadek.json");
 const porzadekProbny = fs.existsSync(PLIK_PORZADKU) ? JSON.parse(fs.readFileSync(PLIK_PORZADKU, "utf8")) : null;
+// Historia czynności: odpowiedzi trasy /api/activity-log zapisane przez test obok stanu (activity-log.json) z prawdziwego kodu usługi; kluczem jest zapytanie
+// jako posortowany obiekt JSON (ten sam zapis ma test Pythona). Zapytanie bez zapisanej odpowiedzi kończy się błędem 400, który ujawnia test.
+const PLIK_HISTORII_CZYNNOSCI = path.join(path.dirname(process.argv[3]), "activity-log.json");
+const historiaCzynnosciProbna = fs.existsSync(PLIK_HISTORII_CZYNNOSCI) ? JSON.parse(fs.readFileSync(PLIK_HISTORII_CZYNNOSCI, "utf8")) : {};
+function odpowiedzHistoriiCzynnosci(zapytanie, wariant) {
+  const pola = Object.fromEntries([...new URLSearchParams(zapytanie)].sort(([a], [b]) => (a < b ? -1 : 1)));
+  const odpowiedz = wariant === "pusty" ? historiaCzynnosciProbna.pusty : historiaCzynnosciProbna[JSON.stringify(pola)];
+  return odpowiedz ? [200, Object.assign({ ok: true }, odpowiedz)] : [400, { ok: false, kod: "dane-niepoprawne", komunikat: "Brak zapisanej odpowiedzi próbnej dla: " + JSON.stringify(pola) }];
+}
 // Dodawanie serwera: każde odpytanie przesuwa etap; scenariusz.dodawanie "ok" kończy sukcesem, "brak-dostepu" błędem SSH.
 let dodawanie = null;
 const ETAPY_DODAWANIA = ["dostep", "instalacja", "polaczenie"];
@@ -1138,12 +1147,19 @@ http.createServer((zadanie, wynik) => {
     // Pakiety widoków na żądanie (Danaco Config, Hooki, Wydania i Koszty): kod składa ten sam program, co w usłudze.
     if (zadanie.method === "GET" && zadanie.url.split("?")[0] === "/api/pakiet") {
       const nazwa = decodeURIComponent((zadanie.url.split("?")[1] || "").replace(/^nazwa=/, ""));
-      if (!/^[a-z]+$/.test(nazwa)) return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "zle-zadanie", komunikat: "Nie znam takiego pakietu widoków." });
+      if (!/^[a-z]+(?:-[a-z]+)*$/.test(nazwa)) return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "zle-zadanie", komunikat: "Nie znam takiego pakietu widoków." });
       if (!PAKIETY_PROBNE[nazwa]) {
         const aplikacja = path.join(__dirname, "..", "..");
         PAKIETY_PROBNE[nazwa] = JSON.parse(require("child_process").execFileSync("python3", ["-B", "-c", "import json, sys; from danaco_diagnostic.skladanie_interfejsu import arkusz_pakietu, zloz_pakiet; sys.stdout.write(json.dumps({'kod': zloz_pakiet('szablon/index.html', sys.argv[1]), 'arkusz': arkusz_pakietu('szablon/index.html', sys.argv[1])}))", nazwa], { cwd: aplikacja, env: Object.assign({}, process.env, { PYTHONPATH: aplikacja }), encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }));
       }
       return odpowiedz(zadanie, wynik, 200, { ok: true, nazwa, wersja: "stub", kod: PAKIETY_PROBNE[nazwa].kod, arkusz: PAKIETY_PROBNE[nazwa].arkusz });
+    }
+    if (zadanie.url.split("?")[0] === "/api/activity-log") {
+      const zapytanie = zadanie.url.split("?")[1] || "";
+      licznik.zapytaniaHistoriiCzynnosci = (licznik.zapytaniaHistoriiCzynnosci || []).concat([zapytanie]);
+      if (scenariusz.activity_log === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Wewnętrzny błąd." });
+      const [kod, tresc] = odpowiedzHistoriiCzynnosci(zapytanie, scenariusz.activity_log);
+      return odpowiedz(zadanie, wynik, kod, tresc);
     }
     if (zadanie.url.split("?")[0] === "/api/akcje/dziennik") {
       licznik.dziennik += 1;

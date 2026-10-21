@@ -1,0 +1,4 @@
+{"czas":"2026-10-21T08:05:26Z","akcja":"restart-uslugi","serwer":"danaco-server","cel":{"jednostka":"danaco-zapis-kontrola.service"},"zrodlo":"10.77.0.1","wynik":"ok","zdarzenie":"wykonanie","komunikat":"Usługa uruchomiona ponownie.","zlecenie":"zlecenie:danaco-nexus"}
+{"czas":"2026-10-21T08:20:00Z","akcja":"pliki-zapisz","serwer":"danaco-server","cel":{"sciezka":"/etc/caddy/Caddyfile"},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"wykonanie"}
+{"czas":"2026-10-21T08:45:00Z","zdarzenie":"logowanie","zrodlo":"10.77.0.10","wynik":"ok","komunikat":"Zalogowano kodem z e-maila."}
+{"czas":"2026-10-21T09:12:00Z","akcja":"wylaczenie-serwera","serwer":"danaco-nexus","zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"wykonanie","komunikat":"Serwer oznaczony jako wyłączony."}

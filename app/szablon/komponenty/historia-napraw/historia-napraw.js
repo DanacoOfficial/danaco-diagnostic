@@ -37,12 +37,13 @@ import { przyciskCsv, zapiszPlikCsv } from "../odwiedziny/odwiedziny-adresy.js";
 import { odswiezWidok, rysujWidok } from "../../wspolne/rysowanie-widoku.js";
 import { KOMUNIKATY_BLEDOW, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
+import { routeAddress } from "../../wspolne/route-registry.js";
 
 /* ---------- Naprawy całego serwera i historia napraw, przedrostek klas „historia-napraw-” ----------
    Historię daje /api/akcje/dziennik: usługa wybiera wpisy napraw, filtruje je po akcji, serwerze i wyniku, a serie operacji kosza łączy
    w jeden wpis z listą elementów. Strona pokazuje czytelną nazwę każdej akcji (identyfikator techniczny nie trafia na stronę), cel
    z przejściem do elementu (element ścieżki, eksplorator, strona usługi, zadania, kontenera, maszyny albo obszaru) i eksport listy do CSV. */
-const NAZWY_AKCJI = {
+export const NAZWY_AKCJI = {
   "zakoncz-proces": "Zakończenie procesu", "restart-uslugi": "Ponowne uruchomienie usługi", "zwolnij-pamiec-podreczna": "Zwolnienie pamięci podręcznej",
   "zatrzymaj-maszyne": "Zatrzymanie maszyny", "restart-serwera": "Ponowne uruchomienie serwera",
   "sprawdz-aktualizacje": "Sprawdzenie aktualizacji", "aktualizuj-bezpieczenstwa": "Instalacja poprawek bezpieczeństwa", "aktualizuj-wszystkie": "Instalacja wszystkich aktualizacji",
@@ -497,7 +498,7 @@ export function trescNaprawy(ctx) {
     tresc: [
       notatkaNapraw(ctx),
       blok({ klucz: "naprawy-serwera", kicker: "Cały serwer", tytul: "Naprawy serwera", podtytul: "Pojedyncze procesy, usługi i maszyny naprawiasz na ich stronach. Każda naprawa wymaga potwierdzenia, a wynik trafia do dziennika." }, karty),
-      blok({ klucz: "historia-napraw", kicker: "Dziennik", tytul: "Historia napraw", opis: "Naprawy zapisane w dzienniku usługi diagnostyki, od najnowszej. Seria usunięć albo przywróceń z kosza jest jednym wpisem z listą elementów." }, historiaNapraw(ctx)),
+      blok({ klucz: "historia-napraw", kicker: "Dziennik", tytul: "Historia napraw", link: { tekst: "Historia czynności", adres: routeAddress("activity-log") }, opis: "Naprawy zapisane w dzienniku usługi diagnostyki, od najnowszej. Seria usunięć albo przywróceń z kosza jest jednym wpisem z listą elementów." }, historiaNapraw(ctx)),
     ],
   };
 }
