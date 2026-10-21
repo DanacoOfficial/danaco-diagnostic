@@ -34,6 +34,7 @@ export const NAZWY_PRZYGOTOWAWCOW = {
   machine_stop: "Zatrzymanie zawieszonej maszyny", timer_enable: "Włączenie wyłączonego zadania", backup_job_start: "Uruchomienie spóźnionej kopii",
   veeam_agent_restart: "Restart agenta Veeam", disk_cleanup: "Sprzątanie pełnego dysku", cache_cleanup: "Zwolnienie pamięci podręcznej", zombie_reap: "Sprzątanie procesów zombie",
   io_throttle: "Ograniczenie obciążenia dysku", memory_consumer_action: "Obsługa procesu zjadającego pamięć", config_deploy: "Wdrożenie konfiguracji", config_render: "Złożenie konfiguracji",
+  caddy_reload: "Przeładowanie Caddy", process_end: "Zakończenie zbędnego procesu", access_restore: "Przywrócenie dostępu",
 };
 
 export function sekcjaWlaczona(sekcja) {

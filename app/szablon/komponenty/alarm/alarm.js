@@ -62,6 +62,7 @@ export function adresElementuAlarmu(nazwa, a, st) {
     case "siec": return { adres: adresObszaru(nazwa, "siec"), tekst: "Sieć" };
     case "kosz": return { adres: adresObszaru(nazwa, "kosz"), tekst: "Kosz" };
     case "kopie": return { adres: adresObszaru(nazwa, "kopie"), tekst: "Kopie zapasowe" };
+    case "naprawa": return { adres: adresObszaru(nazwa, "centrum-napraw"), tekst: "Centrum napraw" };
     case "strony": return typeof cel === "string" && cel.includes(":") ? { adres: adresCelu(cel), tekst: "Strona lub usługa" } : { adres: adresStron(), tekst: "Strony i usługi" };
     case "zadanie":
       return typeof cel === "string" && cel ? { adres: adresZadania(nazwa, cel), tekst: "Zadanie " + cel.replace(/\.timer$/, "") } : null;

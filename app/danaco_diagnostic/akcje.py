@@ -20,7 +20,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from . import akcje_zadan, akcje_zarzadzania, aktualizacje, backup_restore_actions, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, repair_queue, repair_queue_actions, repair_verification, sesje, system, zakonczenie_grup, zarzadzanie_uslugami
+from . import akcje_zadan, akcje_zarzadzania, aktualizacje, backup_restore_actions, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, repair_preflight, repair_queue, repair_queue_actions, repair_verification, sesje, system, zakonczenie_grup, zarzadzanie_uslugami
 from .dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, Dostep, etykieta_klucza
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
@@ -267,10 +267,15 @@ class Akcje:
                 raise BladAkcji("cel-niedozwolony", f"Tę akcję wykonuje się w panelu serwera {serwer} (wymaga tam ponownego hasła).")
             pozycja = self._sprawdz_pozycje_do_zatwierdzenia(kolejka_id, serwer, akcja, cel) if lokalnie else None
             with dane_zadania(zrodlo):
-                opis = self.przygotuj_lokalnie(akcja, cel) if lokalnie else self._przygotuj_zdalnie(serwer, akcja, cel, kolejka_id)
+                opis = self._przygotuj_dla_pozycji(akcja, cel, kolejka_id) if lokalnie else self._przygotuj_zdalnie(serwer, akcja, cel, kolejka_id)
             if pozycja is not None:
                 opis = _opis_z_pozycji(opis, pozycja)
-            token = self.uwierzytelnianie.wydaj_token(serwer, akcja, cel, zrodlo, sekret, kolejka_id)
+            # Akcja na drugim serwerze: czy wymaga ponownego hasła, ustala serwer docelowy (zna swój stan i ustawienia), a token niesie to do wykonania. Wcześniej
+            # hasło liczyło się tylko dla celu na serwerze akcji, więc np. wdrożenie konfiguracji na drugim serwerze przechodziło bez hasła.
+            haslo_zdalne = False if lokalnie else self._haslo_zdalne(opis, akcja, cel)
+            if not lokalnie:
+                opis = {**opis, "wymaga_hasla": haslo_zdalne}
+            token = self.uwierzytelnianie.wydaj_token(serwer, akcja, cel, zrodlo, sekret, kolejka_id, haslo_zdalne)
         except BladAkcji as blad:
             self._zapisz("ostrzezenie", "przygotuj", akcja, serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat, **({"kolejka": kolejka_id} if kolejka_id else {}))
             raise
@@ -288,6 +293,30 @@ class Akcje:
         if akcja in AKCJE_ODCZYTU or akcja in repair_queue_actions.AKCJE:
             raise _zle_zadanie("Tej akcji nie zatwierdza się pozycją kolejki napraw.")
         return wartosc
+
+    def _haslo_zdalne(self, opis: dict[str, Any], akcja: str, cel: dict[str, Any]) -> bool:
+        """Czy akcja na drugim serwerze wymaga ponownego hasła: odpowiedź serwera docelowego (`wymaga_hasla`); gdy jej nie ma (serwer ze starszą wersją), ten sam
+        warunek liczony tu. Niepewność oznacza hasło, nie jego brak."""
+        zgloszone = opis.get("wymaga_hasla")
+        if isinstance(zgloszone, bool):
+            return zgloszone
+        try:
+            return akcje_zarzadzania.wymaga_hasla(self.ustawienia, akcja, cel)
+        except Exception:  # noqa: BLE001 — nie da się ustalić: bezpieczniej zapytać o hasło
+            return True
+
+    def _przygotuj_dla_pozycji(self, akcja: str, cel: dict[str, Any], kolejka_id: str | None) -> dict[str, Any]:
+        """Przygotowanie lokalne. Odmowa przy zatwierdzaniu pozycji kolejki (`cel-niedozwolony`, `cel-zmienil-sie`: plan sprzątania pusty, brak uprawnienia, zmieniony cel)
+        wycofuje tę pozycję z powodem odmowy, który widać w „Wymaga decyzji”: gotowa naprawa, której nie da się zatwierdzić, nie ma po co wisieć na liście."""
+        try:
+            return self.przygotuj_lokalnie(akcja, cel)
+        except BladAkcji as blad:
+            if kolejka_id and blad.kod in ("cel-niedozwolony", "cel-zmienil-sie"):
+                try:
+                    repair_queue.wycofaj_po_odmowie(self.ustawienia, kolejka_id, blad.kod, blad.komunikat, self.zegar_unix())
+                except BladAkcji:
+                    pass  # pozycji już nie ma albo zmieniła stan: odmowa dla właściciela zostaje taka sama
+            raise
 
     def _sprawdz_pozycje_do_zatwierdzenia(self, kolejka_id: str | None, serwer: str, akcja: str, cel: dict[str, Any]) -> dict[str, Any] | None:
         """Pozycja kolejki na tym serwerze musi być gotowa i dotyczyć dokładnie tej akcji i tego celu, a akcja musi mieć weryfikator skutku
@@ -326,7 +355,8 @@ class Akcje:
         dodatkowe_wpisu = {"kolejka": kolejka_id} if kolejka_id else {}
         try:
             # Straże krytyczne (edytor hooków) wymagają ponownego hasła także w zalogowanej sesji; hasło sprawdza ten sam pomocnik z limitem prób.
-            wymagane = token.serwer == self.ustawienia.serwer and akcje_zarzadzania.wymaga_hasla(self.ustawienia, token.akcja, cel)
+            # Dla celu na drugim serwerze wymaganie hasła zgłosił on sam przy przygotowaniu (token), bo tylko on zna stan, od którego ono zależy.
+            wymagane = akcje_zarzadzania.wymaga_hasla(self.ustawienia, token.akcja, cel) if token.serwer == self.ustawienia.serwer else token.wymaga_hasla
             if not zalogowany or wymagane:
                 try:
                     if not isinstance(haslo, str):
@@ -387,7 +417,9 @@ class Akcje:
         zlecenie = f"zlecenie:{dane['zlecil']}"
         if tryb == "przygotuj":
             with dane_zadania(zrodlo_wlasciciela):
-                opis = self.przygotuj_lokalnie(akcja, cel)
+                opis = self._przygotuj_dla_pozycji(akcja, cel, kolejka_id)
+            # Serwer akcji nie zna stanu tego serwera, więc to tu ustala się, czy akcja wymaga ponownego hasła (patrz `_haslo_zdalne`).
+            opis = {**opis, "wymaga_hasla": bool(opis.get("wymaga_hasla")) or akcje_zarzadzania.wymaga_hasla(self.ustawienia, akcja, cel)}
             if kolejka_id is not None:
                 opis = _opis_z_pozycji(opis, repair_queue.pozycja(self.ustawienia, kolejka_id) or {})
             return {"ok": True, **opis}
@@ -712,7 +744,7 @@ class Akcje:
         if kolejka_id:
             tresc["kolejka"] = kolejka_id
         odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, tresc, LIMIT_PRZYGOTOWANIA_ZDALNEGO_S)
-        return _wynik_zdalny(odpowiedz, ("opis", "skutek", "ostrzezenia", "ryzyko", "ryzyko_opis", "odwracalne", "cofniecie", "szczegoly"), ("krytyczne", "pozycja"))
+        return _wynik_zdalny(odpowiedz, ("opis", "skutek", "ostrzezenia", "ryzyko", "ryzyko_opis", "odwracalne", "cofniecie", "szczegoly"), ("krytyczne", "pozycja", "wymaga_hasla"))
 
     def _wykonaj_zdalnie(self, serwer: str, akcja: str, cel: dict[str, Any], kolejka_id: str | None = None, zatwierdzil: str = "", tryb: str = "single") -> dict[str, Any]:
         tresc: dict[str, Any] = {"akcja": akcja, "cel": cel, "tryb": "wykonaj", "zrodlo_wlasciciela": ZRODLO_ZADANIA.get()}
@@ -901,6 +933,10 @@ class Akcje:
     def _przygotuj_pamiec(self, _: dict[str, Any]) -> dict[str, Any]:
         if self._w_toku["zwolnij-pamiec-podreczna"].locked():
             raise BladAkcji("cel-niedozwolony", "Zwalnianie pamięci już trwa.")
+        # Kontrola uprawnień przed przygotowaniem (audyt napraw 3.3): na danaco-server jądro odmówiło tej czynności, więc nie pokazujemy naprawy, która się nie uda.
+        kontrola = repair_preflight.zrzut_pamieci_podrecznej(self.sciezka_zrzutu_pamieci)
+        if not kontrola.ok:
+            raise BladAkcji("cel-niedozwolony", str(kontrola.powod))
         liczniki = system.meminfo(self._kontekst())
         podreczna = liczniki.get("Buffers", 0) + liczniki.get("Cached", 0) + liczniki.get("SReclaimable", 0)
         return _opis_przygotowania(
@@ -1273,12 +1309,16 @@ class Akcje:
         plan = self._plan_dostepu(None)
         zmienia_klucze = bool(plan["klucze"] or plan["sshd"])
         etykiety = {"klucze": "Klucze logowania", "sshd": "Ustawienia SSH", "tunel": "Tunel"}
+        brak_uprawnien_tunelu = repair_preflight.przeladowanie_sieci(self._kontekst()) if plan["tunel"] else None
+        if brak_uprawnien_tunelu is not None and not brak_uprawnien_tunelu.ok and not zmienia_klucze:
+            raise BladAkcji("cel-niedozwolony", str(brak_uprawnien_tunelu.powod))
         return _opis_przygotowania(
             f"Przywrócić dostęp serwera {self.ustawienia.serwer} do zapamiętanego wzorca?",
             [
                 "Zostaną naprawione tylko różnice ze wzorcem. Obcych kluczy to nie usuwa.",
                 "Nowe ustawienia SSH wchodzą w życie dopiero po sprawdzeniu ich składni; przy błędzie wracają poprzednie pliki.",
                 *(["Tunel zostanie uruchomiony ponownie: połączenia przez tunel (m.in. z komputerem właściciela) na chwilę się przerwą."] if plan["tunel"] else []),
+                *([f"Uwaga: część „tunel” się nie powiedzie. {brak_uprawnien_tunelu.powod}"] if brak_uprawnien_tunelu is not None and not brak_uprawnien_tunelu.ok else []),
             ],
             "srednie" if zmienia_klucze else "niskie",
             "zmienia pliki kluczy logowania lub ustawień SSH, ale tylko do stanu uznanego wcześniej za poprawny." if zmienia_klucze
@@ -1298,6 +1338,10 @@ class Akcje:
         )
 
     def _przygotuj_tunel(self, _: dict[str, Any]) -> dict[str, Any]:
+        # Kontrola uprawnień przed przygotowaniem (audyt napraw 3.3): `networkctl reload` wymaga polkit, którego konto usługi na danaco-server nie miało.
+        kontrola = repair_preflight.przeladowanie_sieci(self._kontekst())
+        if not kontrola.ok:
+            raise BladAkcji("cel-niedozwolony", str(kontrola.powod))
         stan = self.dostep.tunel.stan()
         dziala = stan["poziom"] == "ok"
         szczegoly = [("Tunel", stan["problemy"][0] if stan["problemy"] else "działa")]

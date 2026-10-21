@@ -86,12 +86,35 @@ class Propozycja:
 
 
 @dataclass
+class Decyzja:
+    """Problem, dla którego nie ma bezpiecznej naprawy do przygotowania: pozycja „Wymaga decyzji” z powodem i bez przycisku zatwierdzenia.
+
+    Przygotowawca zwraca ją zamiast pozornej naprawy (np. brak uprawnień do przeładowania sieci, brak procesu, który wolno zakończyć). Decyzja nie jest pozycją
+    kolejki: nie ma stanów, zatwierdzenia ani wykonania; trwa tak długo, jak przygotowawca ją zgłasza, a jej powód widać w Centrum napraw. `cause` to odcisk
+    przyczyny (stały między krokami), z którego powstaje klucz."""
+
+    preparer: str
+    server: str
+    problem: str
+    reason: str
+    name: str = "Wymaga decyzji"
+    kind: str = ""
+    area: str | None = None
+    alarm_id: str | None = None
+    cause: str = ""
+
+    def klucz(self) -> str:
+        return f"{self.server}|decyzja|{self.preparer}|{self.cause or self.alarm_id or self.problem}"
+
+
+@dataclass
 class Uzgodnienie:
     """Co zmieniło jedno uzgodnienie propozycji z pozycjami: nowe i wycofane pozycje (do powiadomień i dziennika)."""
 
     nowe: list[dict[str, Any]] = field(default_factory=list)
     wycofane: list[dict[str, Any]] = field(default_factory=list)
     nieudane: list[dict[str, Any]] = field(default_factory=list)
+    decyzje: list[dict[str, Any]] = field(default_factory=list)
 
 
 def kanoniczny(dane: Any) -> str:
@@ -115,7 +138,7 @@ def _plik(ustawienia: Ustawienia):
 
 
 def _pusty() -> dict[str, Any]:
-    return {"wersja": WERSJA_PLIKU, "pozycje": {}, "wstrzymane": {}, "przygotowawcy": {}}
+    return {"wersja": WERSJA_PLIKU, "pozycje": {}, "wstrzymane": {}, "przygotowawcy": {}, "decyzje": {}}
 
 
 def _pozycja_poprawna(identyfikator: Any, p: Any) -> bool:
@@ -146,6 +169,9 @@ def _wczytaj(ustawienia: Ustawienia) -> dict[str, Any]:
     przygotowawcy = dane.get("przygotowawcy")
     if isinstance(przygotowawcy, dict):
         wynik["przygotowawcy"] = {k: v for k, v in przygotowawcy.items() if isinstance(k, str) and WZOR_PRZYGOTOWAWCY.fullmatch(k) and isinstance(v, bool)}
+    decyzje = dane.get("decyzje")
+    if isinstance(decyzje, dict):
+        wynik["decyzje"] = {k: d for k, d in decyzje.items() if isinstance(k, str) and isinstance(d, dict) and isinstance(d.get("id"), str) and isinstance(d.get("preparer"), str)}
     return wynik
 
 
@@ -190,6 +216,8 @@ def _utrzymaj(ustawienia: Ustawienia, magazyn: dict[str, Any], teraz_unix: float
     for p in koncowe[: max(0, len(koncowe) - kolejka.history_limit)]:
         del magazyn["pozycje"][p["id"]]
     magazyn["wstrzymane"] = {k: w for k, w in magazyn["wstrzymane"].items() if (unix_z_iso(w.get("od")) or 0.0) >= granica}
+    # Decyzja, której przygotowawca od doby jej nie potwierdził (np. przestał działać), nie wisi w widoku.
+    magazyn["decyzje"] = {k: d for k, d in magazyn["decyzje"].items() if (unix_z_iso(d.get("seen_at")) or 0.0) >= teraz_unix - kolejka.expire_after_s}
 
 
 # --- zdarzenia dziennika (rozdz. 5.5) --------------------------------------------------------------
@@ -242,19 +270,45 @@ def _ostatnia_nieudana(magazyn: dict[str, Any], klucz: str) -> dict[str, Any] | 
     return max(nieudane, key=lambda p: p.get("updated_at") or "", default=None)
 
 
+def _identyfikator_decyzji(klucz: str) -> str:
+    return "dec-" + hashlib.sha1(klucz.encode("utf-8")).hexdigest()[:12]
+
+
+def _uzgodnij_decyzje(magazyn: dict[str, Any], decyzje: list[Decyzja], uruchomione: set[str], wylaczone: set[str], teraz_unix: float, wynik: Uzgodnienie) -> None:
+    """Decyzje przygotowawców, którzy działali w tym kroku, zastępują ich poprzednie decyzje; decyzje przygotowawców, którzy nie działali, zostają, a wyłączonych znikają."""
+    aktualne: dict[str, Decyzja] = {}
+    for d in decyzje:
+        if d.preparer in uruchomione:
+            aktualne.setdefault(d.klucz(), d)
+    for klucz, wpis in list(magazyn["decyzje"].items()):
+        if klucz not in aktualne and (wpis["preparer"] in uruchomione or wpis["preparer"] in wylaczone):
+            del magazyn["decyzje"][klucz]
+    for klucz, d in aktualne.items():
+        poprzednia = magazyn["decyzje"].get(klucz)
+        magazyn["decyzje"][klucz] = {
+            "id": _identyfikator_decyzji(klucz), "preparer": d.preparer, "server": d.server, "name": d.name, "problem": d.problem, "reason": d.reason, "kind": d.kind,
+            "area": d.area, "alarm_id": d.alarm_id, "since": poprzednia["since"] if poprzednia and poprzednia.get("since") else iso(teraz_unix), "seen_at": iso(teraz_unix),
+        }
+        if poprzednia is None:
+            wynik.decyzje.append(magazyn["decyzje"][klucz])
+
+
 def uzgodnij(
     ustawienia: Ustawienia, propozycje: list[Propozycja], uruchomione: set[str], teraz_unix: float, wylaczone: set[str] | None = None,
+    decyzje: list[Decyzja] | None = None,
 ) -> Uzgodnienie:
     """Zamienia propozycje przygotowawców, którzy działali w tym kroku (`uruchomione`), w pozycje kolejki.
 
     Jedna aktywna pozycja na cel (deduplikacja); pozycja `ready`, której problem zniknął, jest wycofywana; pozycja `ready` po `expires_at` wygasa;
     po nieudanej naprawie nowa pozycja dla tego celu powstaje dopiero po zmianie przyczyny albo po `reprepare_after_failure_s` (z numerem próby),
-    a odrzucona albo cofnięta — dopiero gdy problem choć raz zniknie (inaczej odrzucona naprawa wracałaby przy każdym kroku)."""
+    a odrzucona albo cofnięta — dopiero gdy problem choć raz zniknie (inaczej odrzucona naprawa wracałaby przy każdym kroku).
+    `decyzje` to problemy bez bezpiecznej naprawy („Wymaga decyzji”): zapisywane obok pozycji, bez stanów i bez wykonania."""
     kolejka = ustawienia.repair_queue
     wylaczone = wylaczone or set()
     wynik = Uzgodnienie()
 
     def zmiana(magazyn: dict[str, Any]) -> None:
+        _uzgodnij_decyzje(magazyn, decyzje or [], uruchomione, wylaczone, teraz_unix, wynik)
         wedlug_klucza: dict[str, Propozycja] = {}
         for propozycja in propozycje:
             if propozycja.preparer in uruchomione:
@@ -324,6 +378,26 @@ def pozycje(ustawienia: Ustawienia) -> list[dict[str, Any]]:
         return sorted(_wczytaj(ustawienia)["pozycje"].values(), key=lambda p: p.get("prepared_at") or "", reverse=True)
 
 
+def nieudane_do_alarmu(ustawienia: Ustawienia, teraz_unix: float) -> list[dict[str, Any]]:
+    """Naprawy nieudane (stan `failed`) z ostatniej doby (`expire_after_s`), których porażka nie została rozwiązana: alarm krytyczny `naprawa-nieudana`.
+
+    Porażka przestaje być alarmem, gdy naprawa została cofnięta (stan `reverted`), gdy późniejsza pozycja tego samego celu została zweryfikowana albo cofnięta, albo gdy minęła doba.
+    Wynik od najnowszej; przy wyłączonej kolejce pusty."""
+    kolejka = ustawienia.repair_queue
+    if not kolejka.enabled:
+        return []
+    wszystkie = pozycje(ustawienia)
+    rozwiazane = {p["key"]: p["prepared_at"] for p in wszystkie if p["state"] in (VERIFIED, REVERTED)}
+    wynik = []
+    for p in wszystkie:
+        if p["state"] != FAILED or teraz_unix - (unix_z_iso(p.get("updated_at")) or 0.0) >= kolejka.expire_after_s:
+            continue
+        if rozwiazane.get(p["key"], "") > p["prepared_at"]:
+            continue
+        wynik.append(p)
+    return sorted(wynik, key=lambda p: p.get("updated_at") or "", reverse=True)
+
+
 def pozycja(ustawienia: Ustawienia, identyfikator: str) -> dict[str, Any] | None:
     with _BLOKADA:
         return _wczytaj(ustawienia)["pozycje"].get(identyfikator)
@@ -358,6 +432,26 @@ def _skrot(p: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in p.items() if k not in ("key",)}
 
 
+POWODY_BEZ_DECYZJI = ("odrzucona", "cofnieta")
+
+
+def decyzje(ustawienia: Ustawienia) -> list[dict[str, Any]]:
+    """„Wymaga decyzji”: problemy bez bezpiecznej naprawy zgłoszone przez przygotowawców oraz naprawy wycofane po odmowie przy zatwierdzaniu (z powodem odmowy).
+
+    Pozycja odrzucona albo cofnięta przez właściciela nie jest decyzją: to jego wybór. Wynik od najstarszej."""
+    with _BLOKADA:
+        magazyn = _wczytaj(ustawienia)
+    wynik = [{k: v for k, v in d.items() if k != "seen_at"} for d in magazyn["decyzje"].values()]
+    for klucz, w in magazyn["wstrzymane"].items():
+        if w.get("powod") in POWODY_BEZ_DECYZJI or not w.get("reason"):
+            continue
+        wynik.append({
+            "id": _identyfikator_decyzji(klucz), "preparer": w.get("preparer"), "server": w.get("server"), "name": w.get("name") or "Wymaga decyzji", "problem": w.get("problem") or "",
+            "reason": w["reason"], "kind": w.get("kind") or "", "area": w.get("area"), "alarm_id": w.get("alarm_id"), "since": w.get("od"),
+        })
+    return sorted(wynik, key=lambda d: d.get("since") or "")
+
+
 def sekcja_stanu(ustawienia: Ustawienia, teraz_unix: float, wlaczona: bool | None = None) -> dict[str, Any]:
     """Sekcja `repair_queue` stanu serwera: pozycje aktywne (`ready`, `approved`, `running`) i ostatnie zakończone (do `LIMIT_POZYCJI_W_STANIE`), liczniki i przygotowawcy.
 
@@ -365,7 +459,7 @@ def sekcja_stanu(ustawienia: Ustawienia, teraz_unix: float, wlaczona: bool | Non
     kolejka = ustawienia.repair_queue
     wlaczona = kolejka.enabled if wlaczona is None else wlaczona
     if not wlaczona:
-        return {"dostepne": True, "enabled": False, "ready": [], "running": [], "recent": [], "counts": dict.fromkeys(STANY, 0), "preparers": przygotowawcy(ustawienia),
+        return {"dostepne": True, "enabled": False, "ready": [], "running": [], "recent": [], "decisions": [], "counts": dict.fromkeys(STANY, 0), "preparers": przygotowawcy(ustawienia),
                 "generated": iso(teraz_unix)}
     wszystkie = pozycje(ustawienia)
     aktywne = [p for p in wszystkie if p["state"] in (READY, APPROVED, RUNNING)]
@@ -375,6 +469,7 @@ def sekcja_stanu(ustawienia: Ustawienia, teraz_unix: float, wlaczona: bool | Non
         "ready": [_skrot(p) for p in sorted((p for p in aktywne if p["state"] == READY), key=lambda p: p["prepared_at"])],
         "running": [_skrot(p) for p in aktywne if p["state"] in (APPROVED, RUNNING)],
         "recent": [_skrot(p) for p in koncowe[:LIMIT_POZYCJI_W_STANIE]],
+        "decisions": decyzje(ustawienia),
         "counts": {stan: sum(1 for p in wszystkie if p["state"] == stan) for stan in STANY},
         "preparers": przygotowawcy(ustawienia),
         "check_interval_s": kolejka.check_interval_s, "expire_after_s": kolejka.expire_after_s, "generated": iso(teraz_unix),
@@ -502,6 +597,21 @@ def wycofaj(ustawienia: Ustawienia, identyfikator: str, powod: str, komunikat: s
     return _zmien(ustawienia, teraz_unix, zmiana)
 
 
+def wycofaj_po_odmowie(ustawienia: Ustawienia, identyfikator: str, kod: str, komunikat: str, teraz_unix: float) -> dict[str, Any]:
+    """Przygotowanie naprawy przy zatwierdzaniu odmówiło (`cel-niedozwolony`, `cel-zmienil-sie`): pozycja `ready` jest wycofywana z powodem odmowy i
+    nie wraca, dopóki problem nie zniknie (inaczej ta sama odmowa powtarzałaby się co krok). Powód widać w „Wymaga decyzji”."""
+    def zmiana(magazyn: dict[str, Any]) -> dict[str, Any]:
+        p = _wymagaj(ustawienia, magazyn, identyfikator)
+        _wycofaj_w_magazynie(p, kod, teraz_unix, komunikat)
+        magazyn["wstrzymane"][p["key"]] = {
+            "od": iso(teraz_unix), "powod": kod, "preparer": p["preparer"], "reason": komunikat, "problem": p["problem"], "name": p["name"], "kind": p.get("kind"),
+            "area": p.get("area"), "alarm_id": p.get("alarm_id"), "server": p["server"],
+        }
+        return dict(p)
+
+    return _zmien(ustawienia, teraz_unix, zmiana)
+
+
 def odrzuc(ustawienia: Ustawienia, identyfikator: str, teraz_unix: float, zrodlo: str = "kolejka") -> dict[str, Any]:
     """Odrzucenie przez właściciela: `ready` → `withdrawn` z powodem „odrzucona”; naprawa nie wraca, dopóki problem nie zniknie i nie pojawi się ponownie."""
     def zmiana(magazyn: dict[str, Any]) -> dict[str, Any]:
@@ -611,12 +721,12 @@ class PrzygotowanieNapraw:
     `condition_min_age_s`, zanim powstanie pozycja (usługa po chwili wstaje sama dzięki `Restart=always`, więc kolejka nie wyprzedza systemd). Błąd jednego
     przygotowawcy zostaje w dzienniku, nie zatrzymuje pozostałych i nie wycofuje jego pozycji."""
 
-    def __init__(self, przygotowawcy: dict[str, Callable[[Any, dict[str, Any], dict[str, Any]], list[Propozycja]]] | None = None) -> None:
+    def __init__(self, przygotowawcy: dict[str, Callable[[Any, dict[str, Any], dict[str, Any]], list[Propozycja | Decyzja]]] | None = None) -> None:
         self._przygotowawcy = przygotowawcy
         self._widziane: dict[str, float] = {}
         self._ostatni_krok = 0.0
 
-    def przygotowawcy(self) -> dict[str, Callable[[Any, dict[str, Any], dict[str, Any]], list[Propozycja]]]:
+    def przygotowawcy(self) -> dict[str, Callable[[Any, dict[str, Any], dict[str, Any]], list[Propozycja | Decyzja]]]:
         if self._przygotowawcy is not None:
             return self._przygotowawcy
         from . import repair_preparers  # noqa: PLC0415 — rejestr przygotowawców importuje moduły stanu, a te nie mogą importować kolejki w drugą stronę
@@ -632,7 +742,7 @@ class PrzygotowanieNapraw:
         self._ostatni_krok = teraz
         uruchomione: set[str] = set()
         wylaczone: set[str] = set()
-        surowe: list[Propozycja] = []
+        surowe: list[Propozycja | Decyzja] = []
         for identyfikator, przygotuj in self.przygotowawcy().items():
             if not przygotowawca_wlaczony(ustawienia, identyfikator):
                 wylaczone.add(identyfikator)
@@ -643,19 +753,22 @@ class PrzygotowanieNapraw:
                 dziennik.blad_zrodla(f"przygotowawca-{identyfikator}", blad)
                 continue
             uruchomione.add(identyfikator)
-        istniejace = {p["key"] for p in pozycje(ustawienia) if p["state"] in STANY_AKTYWNE}
+        with _BLOKADA:
+            magazyn = _wczytaj(ustawienia)
+        istniejace = {p["key"] for p in magazyn["pozycje"].values() if p["state"] in STANY_AKTYWNE} | set(magazyn["decyzje"])
         propozycje: list[Propozycja] = []
+        decyzje_widoczne: list[Decyzja] = []
         aktualne: set[str] = set()
-        for propozycja in surowe:
-            klucz = propozycja.klucz()
+        for wpis in surowe:
+            klucz = wpis.klucz()
             aktualne.add(klucz)
             pierwszy = self._widziane.setdefault(klucz, teraz)
             if klucz in istniejace or teraz - pierwszy >= kolejka.condition_min_age_s:
-                propozycje.append(propozycja)
+                (decyzje_widoczne if isinstance(wpis, Decyzja) else propozycje).append(wpis)  # type: ignore[arg-type]
         # Problem, którego przy tym kroku nie ma, zaczyna odliczanie od nowa, gdy wróci; wpisy przygotowawców, którzy nie działali, zostają.
         for klucz in [k_ for k_ in self._widziane if k_ not in aktualne]:
             del self._widziane[klucz]
-        return uzgodnij(ustawienia, propozycje, uruchomione, teraz, wylaczone)
+        return uzgodnij(ustawienia, propozycje, uruchomione, teraz, wylaczone, decyzje_widoczne)
 
 
 def zapisz_kontrole(ustawienia: Ustawienia, identyfikator: str, kontrole: list[dict[str, Any]], teraz_unix: float) -> None:

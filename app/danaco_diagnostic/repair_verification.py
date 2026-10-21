@@ -101,6 +101,10 @@ class Okno:
 Weryfikator = Callable[[Any, Przebieg], WynikWeryfikacji]
 REJESTR_WERYFIKATOROW: dict[str, Weryfikator] = {}
 OKNA_WERYFIKACJI: dict[str, Okno] = {}
+# Dodatkowe kontrole wskazane w planie pozycji (`plan.verify_extra`: lista `{id, params}`): dopisują się do wyniku weryfikatora akcji, np. wzrost pamięci dostępnej
+# po zakończeniu procesu albo odpowiedź agenta kopii po jego restarcie. Rejestr wypełniają moduły z kontrolami (`repair_verification_system`).
+KontrolaDodatkowa = Callable[[Any, "Przebieg", dict[str, Any]], list[Kontrola]]
+DODATKOWE_KONTROLE: dict[str, KontrolaDodatkowa] = {}
 
 
 def okno_pozycji(akcja: str, plan: dict[str, Any], domyslne: Okno) -> Okno:
@@ -110,6 +114,26 @@ def okno_pozycji(akcja: str, plan: dict[str, Any], domyslne: Okno) -> Okno:
     settle = max([float(k.get("settle_s") or 0) for k in kontrole], default=bazowe.settle_s)
     deadline = max([float(k.get("deadline_s") or 0) for k in kontrole], default=bazowe.deadline_s)
     return Okno(settle, max(deadline, settle))
+
+
+def kontrole_dodatkowe(k: Any, przebieg: Przebieg) -> list[Kontrola]:
+    """Kontrole z `plan.verify_extra` pozycji (w `przebieg.baza["verify_extra"]`); nieznana kontrola albo błąd odczytu to kontrola niezaliczona, nie pominięta."""
+    from .kontekst import BladZrodla  # noqa: PLC0415
+    from .uwierzytelnianie import BladAkcji  # noqa: PLC0415
+
+    wynik: list[Kontrola] = []
+    for wpis in przebieg.baza.get("verify_extra") or []:
+        if not isinstance(wpis, dict) or not isinstance(wpis.get("id"), str):
+            continue
+        kontrola = DODATKOWE_KONTROLE.get(wpis["id"])
+        if kontrola is None:
+            wynik.append(Kontrola(wpis["id"], "kontrola istnieje", "brak kontroli o tym identyfikatorze", False))
+            continue
+        try:
+            wynik += kontrola(k, przebieg, dict(wpis.get("params") or {}))
+        except (BladZrodla, BladAkcji, OSError, ValueError) as blad:
+            wynik.append(Kontrola(wpis["id"], "odczyt powiódł się", str(getattr(blad, "komunikat", blad))[:200], False))
+    return wynik
 
 
 def uruchom(k: Any, przebieg: Przebieg, okno: Okno, teraz_unix: float | None = None) -> WynikWeryfikacji:
@@ -129,6 +153,9 @@ def uruchom(k: Any, przebieg: Przebieg, okno: Okno, teraz_unix: float | None = N
         wynik = weryfikator(k, przebieg)
     except (BladZrodla, BladAkcji, OSError, ValueError) as blad:
         wynik = WynikWeryfikacji(False, [Kontrola("odczyt stanu", "odczyt powiódł się", str(getattr(blad, "komunikat", blad))[:200], False)])
+    dodatkowe = kontrole_dodatkowe(k, przebieg)
+    if dodatkowe:
+        wynik = WynikWeryfikacji(wynik.passed and all(c.ok for c in dodatkowe), [*wynik.checks, *dodatkowe], getattr(wynik, "trwa", False))
     wszystkie_ok = bool(wynik.checks) and all(c.ok for c in wynik.checks)
     if wszystkie_ok and uplynelo >= okno.settle_s:
         return WynikWeryfikacji(True, wynik.checks)
@@ -142,10 +169,14 @@ def przebieg_z_pozycji(p: dict[str, Any]) -> Przebieg:
     from .kontekst import unix_z_iso  # noqa: PLC0415
 
     run = p.get("run") or {}
+    plan = p.get("plan") or {}
+    # Odczyty bazowe z planu (wartości sprzed naprawy, np. pamięć dostępna) są pod odczytami z końca akcji; kontrole dodatkowe planu idą do weryfikatora w `verify_extra`.
+    baza = {**(plan.get("baseline") or {}), **(run.get("baseline") or {}), "alarm_id": p.get("alarm_id")}
+    if plan.get("verify_extra"):
+        baza["verify_extra"] = plan["verify_extra"]
     return Przebieg(
         akcja=p["action"], serwer=p["server"], cel=p["target"], start_unix=unix_z_iso(run.get("action_finished_at")) or unix_z_iso(p.get("updated_at")) or 0.0,
-        wynik={"komunikat": run.get("message"), "skutek": run.get("effect")}, kolejka=p["id"], baza={**(run.get("baseline") or {}), "alarm_id": p.get("alarm_id")},
-        rozpoczeto_unix=unix_z_iso(run.get("started_at")) or 0.0,
+        wynik={"komunikat": run.get("message"), "skutek": run.get("effect")}, kolejka=p["id"], baza=baza, rozpoczeto_unix=unix_z_iso(run.get("started_at")) or 0.0,
     )
 
 
@@ -471,6 +502,13 @@ BAZY_WERYFIKACJI.update({
     "uruchom-kontener": _baza_kontenera, "restartuj-kontener": _baza_kontenera, "zatrzymaj-kontener": _baza_kontenera,
     "aktualizuj-bezpieczenstwa": _baza_aktualizacji,
 })
+
+
+# Etap 2: weryfikatory nowych napraw (`repair_actions`: Veeam, zombie, I/O, dysk, konfiguracja) z odczytami bazowymi i oknami oraz weryfikatory Caddy, procesu i dostępu.
+# Importy na końcu modułu, bo oba moduły korzystają z definicji powyżej.
+from . import repair_actions, repair_verification_system  # noqa: E402, F401, PLC0415
+
+repair_actions.register_verifiers(REJESTR_WERYFIKATOROW, OKNA_WERYFIKACJI, Okno, BAZY_WERYFIKACJI)
 
 
 # --- wątek weryfikacji odroczonej ---------------------------------------------------------------------------------------------------

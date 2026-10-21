@@ -5,6 +5,7 @@ from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import repair_preparers as rp
+from danaco_diagnostic import repair_preparers_stage2 as rps2
 from danaco_diagnostic import repair_queue as rq
 from danaco_diagnostic import repair_verification as rv
 from danaco_diagnostic import wyciszenia_alarmow
@@ -43,10 +44,10 @@ class TestKontraktuSkutku(unittest.TestCase):
 
 class TestRejestruWeryfikatorow(unittest.TestCase):
     def test_lista_akcji_kolejki_jest_rowna_liscie_weryfikatorow(self) -> None:
-        self.assertEqual(set(rv.REJESTR_WERYFIKATOROW), set(rp.AKCJE_KOLEJKI))
+        self.assertEqual(set(rv.REJESTR_WERYFIKATOROW), set(rp.AKCJE_KOLEJKI) | set(rps2.AKCJE_KOLEJKI))
 
     def test_kazda_akcja_i_cofniecie_przygotowawcow_ma_weryfikator_a_okno(self) -> None:
-        for akcja in rp.AKCJE_KOLEJKI:
+        for akcja in set(rp.AKCJE_KOLEJKI) | set(rps2.AKCJE_KOLEJKI):
             with self.subTest(akcja=akcja):
                 self.assertIn(akcja, rv.REJESTR_WERYFIKATOROW)
                 self.assertIn(akcja, rv.OKNA_WERYFIKACJI)

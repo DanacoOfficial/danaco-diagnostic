@@ -290,7 +290,8 @@ def storage_checks(k: Kontekst, path: str) -> list[Kontrola]:
 
 
 def baseline_create_storage(k: Kontekst, target: dict[str, Any]) -> dict[str, Any]:
-    return {}
+    """Numer przebiegu z zapisu naprawy: kolejka napraw bierze z niego cel cofnięcia (`veeam-difference-storage-remove`)."""
+    return {"przebieg": (RunStore(k.ustawienia).latest(CREATE_STORAGE, target) or {}).get("id")}
 
 
 def verify_create_storage(k: Kontekst, run: Przebieg) -> WynikWeryfikacji:
