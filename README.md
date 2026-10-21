@@ -179,19 +179,18 @@ Tabela poniżej to rejestr tras w kolejności menu; litera po „g” to skrót 
 | Zakładka (`g`+cyfra) | Grupy i strony w menu (adres) |
 |---|---|
 | Pulpit (`g 1`) | Pulpit `#/` (`g p`) |
-| Serwery (`g 2`) | wybór serwera (kafelki). **Sprzęt:** Procesor, Pamięć, Dyski (`g d`), Sieć, Ostatnia godzina · **System:** Usługi (`g u`), Procesy (`g r`), Zadania, Kontenery, Maszyny wirtualne, Automatyzacje, Aktualizacje, Danaco Too · **Łączność:** Połączenia, Terminal (`g t`) · **Bezpieczeństwo:** Dostęp, Konta, Zapora, Uwierzytelnienia — adresy `#/serwer/<serwer>/<obszar>` |
-| Utrzymanie (`g 3`) | Alarmy (`g a`), Naprawy (`g n`; jedna pozycja: Centrum napraw z linkiem do historii — adres `…/naprawy` zostaje), Dzienniki, Kopie zapasowe — strony wybranego serwera |
-| Pliki (`g 4`) | Eksplorator (`g l`), Kosz — strony wybranego serwera |
-| Witryny (`g 5`) | Strony `#/strony`, Witryny Caddy (`…/witryny` wybranego serwera) |
+| Serwery (`g 2`) | wybór serwera (kafelki). **Sprzęt:** Procesor, Pamięć, Dyski (`g d`), Sieć, Ostatnia godzina · **System:** Usługi (`g u`), Procesy (`g r`), Zadania, Kontenery, Maszyny wirtualne, Automatyzacje, Aktualizacje, Danaco Too · **Łączność:** Połączenia, Tunel SSH, Terminal (`g t`), Terminale `#/terminale` · **Bezpieczeństwo:** Dostęp, Konta, Zapora, Uwierzytelnienia, Historia logowań — adresy `#/serwer/<serwer>/<obszar>` |
+| Utrzymanie (`g 3`) | Alarmy (`g a`), Naprawy (`g n`; jedna pozycja: Centrum napraw z linkiem do historii — adres `…/naprawy` zostaje), Historia czynności `#/historia-czynnosci` (`g c`), Dzienniki, Kopie zapasowe, Przywracanie `#/przywracanie` |
+| Pliki (`g 4`) | Eksplorator (`g l`), Kosz, Repozytorium plików `#/pliki-wspolne`; edytor `…/edycja/<ścieżka>` otwiera się z Eksploratora |
+| Witryny (`g 5`) | Strony `#/strony`, Platformy `#/platformy`, Usługi firmy `#/uslugi-firmy`, Witryny Caddy (`…/witryny` wybranego serwera) |
 | Statystyka (`g 6`) | Analityka `#/odwiedziny`, Wizyty, Google |
-| Biuro (`g 7`) | Poczta `#/poczta` (`g o`), Drukarka `#/drukarka` (`g b`) |
-| Agenci (`g 8`) | Zlecenia `#/zlecenia` (`g z`), Sesje (Sesje Claude; adres `…/sesje`, strona „Agenci i konta modelu” `…/agenci` zostaje), Koszty, Konta modelu |
+| Biuro (`g 7`) | Poczta `#/poczta` (`g o`), Drukarka `#/drukarka` (`g b`), Skaner `#/skaner` |
+| Agenci (`g 8`) | Zlecenia `#/zlecenia` (`g z`), Sesje (Sesje Claude; adres `…/sesje`, strona „Agenci i konta modelu” `…/agenci` zostaje), Sesje i podagenci `#/sesje`, Projekty `#/projekty` (`g j`), Repozytoria `#/repozytoria`, Git `#/git` (`g i`), Koszty, Konta modelu |
 | Konfiguracja (`g 9`) | Danaco Config `#/danaco-config`, Dostępy, Repozytorium konfiguracji (wybranego serwera) |
 | Ustawienia (`g 0`) | Profil (`g f`), Asystent (okno ustawień asystenta), Wydania (`g w`), Dodaj serwer, Pomoc (`g h`) |
 
-Pozostałe strony otwiera paleta `Ctrl+K` albo lista w oknie `?` (z rejestru tras). Strony do zbudowania (nie ma ich jeszcze, więc nie ma pozycji w menu): Tunel SSH, Przeglądarka (`g v`), Historia logowań (Serwery);
-Historia czynności (`g c`), Przywracanie (Utrzymanie); Edytor, Repozytorium plików, Chmura (Pliki); Platformy, Usługi (Witryny); Sprzedaż (Statystyka); Skaner (Biuro); Projekty (`g j`), Repozytoria, Git (`g i`) (Agenci).
-Układ pełnej mapy to `MENU_LAYOUT` w rejestrze (kolumny różnią się najwyżej o 2 pozycje; po dobudowaniu stron przeliczyć).
+Pozostałe strony otwiera paleta `Ctrl+K` albo lista w oknie `?` (z rejestru tras). Strony do zbudowania (nie ma ich jeszcze, więc nie ma pozycji w menu): Przeglądarka (`g v`, Serwery/Łączność), Chmura (Pliki), Sprzedaż (Statystyka).
+Układ pełnej mapy to `MENU_LAYOUT` w rejestrze (kolumny różnią się najwyżej o 2 pozycje; po dobudowaniu stron przeliczono 21.10.2026, po kolejnych stronach przeliczyć).
 
 Parametry widoku po `?` (rozbiór w `parametryAdresu`, budowa w `zParametrami`; nieznane nazwy i niepoprawne wartości są pomijane, a adres z
 parametrem wraca przyciskiem „wstecz”; nowy stan widoku trafia do adresu wyłącznie po „?”, istniejące adresy ścieżkowe są niezmienne;
