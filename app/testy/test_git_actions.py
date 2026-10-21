@@ -10,7 +10,7 @@ from danaco_diagnostic.git_actions import COMMIT, FETCH, MERGE, PUSH, REJECT, RE
 from danaco_diagnostic.git_services import services
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .git_probne import ENV, PrzypadekGit, git, zapisz, zatwierdz
+from .git_helpers import ENV, PrzypadekGit, git, zapisz, zatwierdz
 from .podstawa import ustawienia_probne
 
 REPO = "jawne-funkcja-repo-r"

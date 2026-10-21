@@ -65,8 +65,6 @@ const LAZY_AREAS = ["danaco-too", "centrum-napraw", "polaczenia", "uwierzytelnie
 /* Szczegóły elementu obszaru: widok w adresie #/serwer/<serwer>/<obszar>/<id>. */
 const DETAIL_VIEWS = { procesy: "proces", uslugi: "usluga", zadania: "zadanie", kontenery: "kontener", maszyny: "maszyna", sesje: "sesja", alarmy: "alarm" };
 
-/* Klon git w adresie: `<serwer>.<identyfikator klonu>`. */
-const GIT_REPO_PATTERN = /^[a-z][a-z0-9-]{1,40}\.[a-z0-9][a-z0-9-]{0,99}$/;
 const PLACE_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ADDRESS_CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const MAX_REGISTRY_PATH_LENGTH = 4096;
@@ -171,7 +169,7 @@ DEFINITIONS.push(
   { id: "git", pattern: "/git", title: "Git", parent: "dashboard", topic: "agents", view: "git", lazyPackage: "git", loader: "gitListView", shortcut: "v",
     menu: { description: "Klony, zmiany i zatwierdzanie commitów.", order: 7 }, key: () => "git", example: {} },
   { id: "git-repo", pattern: "/git/:repo", title: (p) => p.repo, parent: "git", topic: "agents", view: "git-repo", lazyPackage: "git", loader: "gitRepoView", defaultTab: "kolejka", tabField: "karta",
-    shellTabs: false, queryTabs: true, check: { repo: (v) => GIT_REPO_PATTERN.test(v) }, leaf: "h1", key: (p) => "git-repo|" + p.repo, example: { repo: "danaco-server.projekt-danaco-diagnostic" } },
+    shellTabs: false, queryTabs: true, check: { repo: (v) => /^[A-Za-z0-9][A-Za-z0-9._-]{0,140}$/.test(v) }, leaf: "h1", key: (p) => "git-repo|" + p.repo, example: { repo: "danaco-server.projekt-danaco-diagnostic" } },
   { id: "releases", pattern: "/wydania", title: "Wydania", parent: "dashboard", topic: "program", view: "wydania", lazyPackage: "narzedzia", loader: "widokWydania", shortcut: "w",
     menu: { description: "Wydanie, cofnięcie i push.", order: 1 }, key: () => "wydania", example: {} },
   { id: "help", pattern: "/pomoc", title: "Pomoc", parent: "dashboard", topic: "program", view: "pomoc", shortcut: "h", defaultTab: null, tabField: "rozdzial", shellTabs: false,
@@ -204,8 +202,8 @@ const INTRODUCTIONS = {
   config: { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
   "config-place": { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
   "config-place-edit": { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
-  git: { h1: "Git", lead: "Klony projektów i agentów na obu serwerach: zmiany, historia i zatwierdzanie commitów.", noConnection: "Git jest dostępny, gdy strona ma połączenie z usługą diagnostyki." },
-  "git-repo": { h1: "Git", lead: "Zmiany, historia i kolejka zatwierdzania klonu git.", noConnection: "Git jest dostępny, gdy strona ma połączenie z usługą diagnostyki." },
+  git: { h1: "Git", lead: "Klony projektów i agentów: zmiany, historia i zatwierdzanie commitów." },
+  "git-repo": { h1: "Git", lead: "Zmiany, historia i kolejka zatwierdzania klonu." },
   printer: { h1: "Drukarka", lead: "Stan, kopie konfiguracji, drukowanie i ustawienia drukarki biurowej.", noConnection: "Drukarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
   visits: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   visit: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },

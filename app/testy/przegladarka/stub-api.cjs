@@ -8,6 +8,7 @@ const path = require("path");
 const crypto = require("crypto");
 const asystentStub = require("./stub-asystent.cjs");
 const terminalStub = require("./stub-terminal.cjs");
+const gitStub = require("./stub-git.cjs");
 const sesjeStub = require("./stub-sesje.cjs");
 const utrzymanieStub = require("./stub-kosz-kopie-aktualizacje.cjs");
 const maszynyStub = require("./stub-maszyny.cjs");
@@ -1073,6 +1074,7 @@ http.createServer((zadanie, wynik) => {
     const [adresBezZapytania, zapytanie] = zadanie.url.split("?");
     if (asystentStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (terminalStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
+    if (gitStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz })) return;
     if (sesjeStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (utrzymanieStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (maszynyStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, stan: () => stan })) return;

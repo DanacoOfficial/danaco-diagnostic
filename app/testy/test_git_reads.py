@@ -12,7 +12,7 @@ from danaco_diagnostic.git_runner import GitError, Runner, repo_name_from_url
 from danaco_diagnostic.git_services import services
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .git_probne import ENV, PrzypadekGit, git, konto_biezace, zapisz, zatwierdz
+from .git_helpers import ENV, PrzypadekGit, git, konto_biezace, zapisz, zatwierdz
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
 
 

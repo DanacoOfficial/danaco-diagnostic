@@ -676,16 +676,36 @@ function gitTabsFor(server, repo, tab, state) {
   };
 }
 
-function gitInvalidRepo(t) {
-  return {
-    tytul: "Git", kicker: "Agenci i Config", h1: "Nie ma takiego klonu", lead: "Adres klonu jest niepoprawny. Wybierz klon z listy.",
-    tresc: [komunikat("krytyczne", "Adres „" + (t && t.repo) + "” nie wskazuje klonu git. Poprawny ma postać <serwer>.<klon>.", h("a", { klasa: "link-strzalka", href: routeAddress("git", {}) }, "Wróć do listy klonów"))],
-  };
+function gitInvalidRepo(t, waiting, path) {
+  const base = { tytul: "Git", kicker: "Agenci i Config", h1: waiting ? "Git" : "Nie ma takiego klonu", lead: "Klon git na obu serwerach." };
+  if (waiting) return Object.assign(base, { tresc: [ladowanie("Szukam klonu…", "git|szukaj-klonu")] });
+  return Object.assign(base, {
+    tresc: [komunikat("krytyczne", path ? "Nie znaleziono klonu git w katalogu " + path + "." : "Adres „" + (t && t.repo) + "” nie wskazuje klonu git. Poprawny ma postać <serwer>.<klon>.",
+      h("a", { klasa: "link-strzalka", href: routeAddress("git", {}) }, "Wróć do listy klonów"))],
+  });
+}
+
+/* Adres z innych stron (Projekty): `#/git/<nazwa>?katalog=<ścieżka klonu>` — klon jest szukany na obu serwerach po ścieżce (albo po nazwie) i adres zastępowany kanonicznym. */
+function gitResolveRepo(t) {
+  const parsed = gitParseRepoKey(t && t.repo);
+  if (parsed) return { parsed };
+  const path = t && t.parametry && t.parametry.katalog ? t.parametry.katalog.replace(/\/+$/, "") : null;
+  if (!gitConnected()) return { waiting: true, path };
+  gitEnsureLists(false);
+  const rows = gitListRows();
+  const candidates = path ? rows.filter((r) => String(r.sciezka).replace(/\/+$/, "") === path) : rows.filter((r) => r.nazwa === t.repo || r.id === t.repo);
+  if (candidates.length === 1) {
+    location.replace(gitRepoAddress(candidates[0].serwer, candidates[0].id, t.parametry && t.parametry.karta));
+    return { waiting: true, path };
+  }
+  const loading = gitServers().some((name) => !gitState.lists.get(name) || (gitState.lists.get(name).data === null && !gitState.lists.get(name).error));
+  return { waiting: loading, path };
 }
 
 export function gitRepoView(t) {
-  const parsed = gitParseRepoKey(t && t.repo);
-  if (!parsed) return gitInvalidRepo(t);
+  const resolved = gitResolveRepo(t);
+  if (!resolved.parsed) return gitInvalidRepo(t, resolved.waiting, resolved.path);
+  const parsed = resolved.parsed;
   const { server, id: repo } = parsed;
   const key = gitRepoKey(server, repo);
   const state = gitRepoState(key);
