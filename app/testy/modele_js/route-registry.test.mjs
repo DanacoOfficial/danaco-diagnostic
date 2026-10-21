@@ -97,6 +97,7 @@ test("okruszki: Pulpit, temat, łańcuch rodziców; karta nie jest poziomem; li�
   assert.deepEqual(r.breadcrumbs(t("#/serwer/n/uslugi"), null, "n").map((o) => o.label), ["Pulpit", "Serwery", "n", "Usługi"]);
   assert.deepEqual(r.breadcrumbs(t("#/serwer/n/uslugi/x.service"), "x.service").map((o) => o.label), ["Pulpit", "Serwery", "n", "Usługi", "x.service"]);
   assert.deepEqual(r.breadcrumbs(t("#/drukarka/kopie")).map((o) => o.label), ["Pulpit", "Urządzenia", "Drukarka"]);
+  assert.deepEqual(r.breadcrumbs(t("#/poczta")).map((o) => o.label), ["Pulpit", "Poczta"]);
   assert.deepEqual(r.breadcrumbs(t("#/dostepy")).map((o) => o.label), ["Pulpit", "Agenci i Config", "Dostępy"]);
   assert.deepEqual(r.breadcrumbs(t("#/konta-modelu")).map((o) => o.label), ["Pulpit", "Agenci i Config", "Koszty i limity", "Konta modelu"]);
   assert.deepEqual(r.breadcrumbs(t("#/danaco-config/raport")).map((o) => o.label), ["Pulpit", "Agenci i Config", "Danaco Config"]);

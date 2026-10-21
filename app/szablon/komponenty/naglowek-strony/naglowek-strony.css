@@ -1,5 +1,7 @@
 @layer aplikacja {
-  .naglowek-strony { position: relative; overflow: hidden; background: var(--tlo-pasma); border-bottom: 1px solid var(--linia); }
+  /* Pasmo nie przycina zawartości (menu „Więcej ▾” wystaje poza dolną krawędź); znak wodny przycina tylko pasmo ze znakiem. */
+  .naglowek-strony { position: relative; background: var(--tlo-pasma); border-bottom: 1px solid var(--linia); }
+  .naglowek-strony-ze-znakiem { overflow: hidden; }
   .naglowek-strony-wnetrze {
     position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px;
     padding-block: clamp(12px, 2vw, 24px) clamp(20px, 3vw, 36px);
@@ -14,7 +16,7 @@
   .naglowek-strony-akcje { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; }
   .naglowek-strony-akcje-pasma { display: flex; flex-wrap: wrap; gap: 12px 32px; margin-top: 4px; }
   .naglowek-strony-akcje > .naglowek-strony-akcje-pasma { margin-top: 0; }
-  .naglowek-strony-karty { width: 100%; margin-top: 6px; }
+  .naglowek-strony-karty { width: 100%; min-width: 0; margin-top: -6px; grid-column: 1 / -1; }
   .naglowek-strony.naglowek-strony-ze-znakiem::before {
     content: ""; position: absolute; right: 4%; top: -20%; height: 140%; aspect-ratio: 209 / 338; pointer-events: none; z-index: 0;
     background: url("zasob:motyw-szewron.png") no-repeat center / contain;

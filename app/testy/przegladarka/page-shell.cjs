@@ -219,6 +219,41 @@ async function scenariuszTelefonu(przegladarka) {
   await kontekst.close();
 }
 
+/* ---------- Zrzuty ekranu szkieletu (tylko z DANACO_ZRZUTY): siedem widoków przy 1366 i 400 px, także sam pierwszy ekran telefonu ---------- */
+async function scenariuszZrzutow(przegladarka) {
+  if (!process.env.DANACO_ZRZUTY) return;
+  fs.mkdirSync(process.env.DANACO_ZRZUTY, { recursive: true });
+  await ustaw({ drukarka: "ok" });
+  const widoki = [["pulpit", "#/"], ["serwer", `#/serwer/${SERWER}`], ["obszar-uslugi", `#/serwer/${SERWER}/uslugi`], ["drukarka-konfiguracja", "#/drukarka/konfiguracja"],
+    ["danaco-config", "#/danaco-config"], ["zlecenia", "#/zlecenia"], ["poczta", "#/poczta"]];
+  for (const [szerokosc, wysokosc] of [[1366, 900], [400, 800]]) {
+    const { kontekst, strona } = await otworz(przegladarka, "#/", { szerokosc, wysokosc });
+    await zlecenia(strona);
+    for (const [nazwa, adres] of widoki) {
+      await przejdz(strona, adres);
+      await strona.waitForFunction(() => !document.querySelector("#widok .ladowanie"), null, { timeout: 15000 }).catch(() => null);
+      if (nazwa === "drukarka-konfiguracja") {
+        await strona.locator(".printer-strona, #printer-strony-lista").first().waitFor({ timeout: 15000 }).catch(() => null);
+        // Od 900 px lista stron po lewej, poniżej lista rozwijana nad formularzem.
+        const pozycja = strona.locator(".printer-strona", { hasText: "Skanowanie do e-mail" }).first();
+        if (await pozycja.isVisible()) await pozycja.click();
+        else if (await strona.locator("#printer-strony-lista").isVisible()) await strona.selectOption("#printer-strony-lista", { index: 1 }).catch(() => null);
+        await pauza(800);
+      }
+      await pauza(500);
+      await strona.mouse.move(1, 1);
+      await zrzut(strona, `${nazwa}--${szerokosc}`);
+      if (szerokosc === 400) await strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, `${nazwa}--400-pierwszy-ekran.png`) });
+    }
+    // Menu „Więcej ▾” otwarte (jeśli strona je ma).
+    await przejdz(strona, "#/zlecenia?karta=zlecenia");
+    await pauza(400);
+    const wiecej = strona.locator('[data-akcja="more"]');
+    if (await wiecej.count()) { await wiecej.click(); await pauza(200); await strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, `zlecenia-menu-wiecej--${szerokosc}.png`) }); }
+    await kontekst.close();
+  }
+}
+
 (async () => {
   let przegladarka;
   try {
@@ -234,7 +269,7 @@ async function scenariuszTelefonu(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszWstecz, scenariuszSwiezosciIMenu, scenariuszKartIAkcji, scenariuszTelefonu };
+    const wszystkie = { scenariuszWstecz, scenariuszSwiezosciIMenu, scenariuszKartIAkcji, scenariuszTelefonu, scenariuszZrzutow };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));

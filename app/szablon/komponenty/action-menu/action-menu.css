@@ -15,9 +15,6 @@
   .action-menu-item[aria-disabled="true"] { color: var(--tekst-3); cursor: not-allowed; }
   .action-menu-item-danger { color: var(--niebezpieczny); }
   .action-menu-hint { font-weight: 400; font-size: 0.8125rem; color: var(--tekst-2); }
-  @media (max-width: 599px) {
-    .action-menu-list { right: auto; left: 0; }
-  }
   @media (forced-colors: active) {
     .action-menu-list { border: 1px solid CanvasText; }
     .action-menu-item-danger { color: LinkText; }

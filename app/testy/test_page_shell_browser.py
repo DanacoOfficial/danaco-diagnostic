@@ -12,6 +12,7 @@ from pathlib import Path
 
 from danaco_diagnostic.strona import wygeneruj
 
+from . import dane_config
 from .stan_probny import stan_zbiorczy, szczegoly_stron
 from .test_strona_przegladarka import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI, SZABLON, ZMIENNA_WLACZAJACA, _uruchom_scenariusze
 
@@ -24,6 +25,9 @@ def przygotuj_katalog_scenariuszy(katalog: Path, port: int) -> None:
     (katalog / "stan.json").write_text(json.dumps(stan, ensure_ascii=False), encoding="utf-8")
     (katalog / "szczegoly-stron.json").write_text(json.dumps(szczegoly_stron(teraz), ensure_ascii=False), encoding="utf-8")
     (katalog / "zywa.html").write_text(wygeneruj(stan, SZABLON), encoding="utf-8")
+    if os.environ.get("DANACO_ZRZUTY"):
+        # Zrzuty widoku Danaco Config potrzebują odpowiedzi z prawdziwego kodu zaplecza (jak test Danaco Config).
+        dane_config.zapisz_dane(katalog, teraz.timestamp(), katalog / "budowa")
 
 
 class TestPageShellInBrowser(unittest.TestCase):

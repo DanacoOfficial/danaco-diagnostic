@@ -11,7 +11,8 @@ import { pageTabs } from "../page-tabs/page-tabs.js";
    `shell.refresh` (funkcja albo false), `shell.tabs` (opis kart albo null), `w.actions` ({ main, more }); `main` to opis ({ id, label, onclick albo href, disabled, reason, opis, ikona })
    albo gotowy węzeł, `more` to pozycje menu „Więcej ▾” (akcje niszczące tylko tam, czerwone, przez okno potwierdzenia). */
 function crumbs(list) {
-  if (!list || !list.length) return null;
+  // Pulpit (jedyny poziom) nie potrzebuje okruszków: nie ma dokąd wracać.
+  if (!list || list.length < 2) return null;
   return h("nav", { klasa: "naglowek-strony-okruszki", "aria-label": LABELS.breadcrumbs, klucz: "okruszki" },
     h("ol", null, list.map((o, i) => h("li", { klucz: "okruszek|" + i },
       i === list.length - 1 ? h("span", { "aria-current": "page" }, o.label) : h("a", { href: o.address }, o.label)))));
@@ -70,8 +71,9 @@ export function naglowekStrony(w, shell) {
       h("div", { klasa: "naglowek-strony-tytul-blok", klucz: "tytul-blok" }, h("h1", { id: "tytul-widoku", klasa: tytulKlasa, tabindex: "-1" }, w.h1), w.plakietka || null),
       freshness),
     w.lead ? h("p", { klasa: "k-lead naglowek-strony-k-lead", klucz: "lead" }, w.lead) : null,
-    actionsRow(w),
-    sh.tabs ? h("div", { klasa: "naglowek-strony-karty", klucz: "karty" }, pageTabs(sh.tabs)) : null);
+    actionsRow(w));
+  // Karty na całą szerokość pasma (pod kartą „w skrócie”), żeby osiem kart Danaco Config mieściło się bez przewijania.
   return h("div", { klasa: ["naglowek-strony", w.znakWodny && "naglowek-strony-ze-znakiem"], klucz: "pasmo" },
-    h("div", { klasa: ["opakowanie", "naglowek-strony-wnetrze", w.skrot && "naglowek-strony-z-karta"], klucz: "pasmo|wnetrze" }, lewa, w.skrot || null));
+    h("div", { klasa: ["opakowanie", "naglowek-strony-wnetrze", w.skrot && "naglowek-strony-z-karta"], klucz: "pasmo|wnetrze" }, lewa, w.skrot || null,
+      sh.tabs ? h("div", { klasa: "naglowek-strony-karty", klucz: "karty" }, pageTabs(sh.tabs)) : null));
 }

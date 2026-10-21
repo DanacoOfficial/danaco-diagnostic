@@ -11,7 +11,7 @@ export const TOPICS = [
   { id: "witryny", label: "Witryny i ruch", short: "Witryny", description: "Strony firmy, odwiedziny i Caddy.", shortcut: "3" },
   { id: "poczta", label: "Poczta", description: "Domeny, konta i skrzynki.", shortcut: "4" },
   { id: "devices", label: "Urządzenia", description: "Drukarka biurowa: stan, kopie, drukowanie i ustawienia.", shortcut: "5" },
-  { id: "agents", label: "Agenci i Config", description: "Zlecenia, koszty, konta modelu, Danaco Config i dostępy.", shortcut: "6" },
+  { id: "agents", label: "Agenci i Config", short: "Agenci", description: "Zlecenia, koszty, konta modelu, Danaco Config i dostępy.", shortcut: "6" },
   { id: "program", label: "Program", description: "Wydania, pomoc, profil i dodawanie serwerów.", shortcut: "7" },
 ];
 
@@ -397,7 +397,8 @@ export function breadcrumbs(state, leafLabel, server) {
   chain.forEach((entry, index) => {
     const last = index === chain.length - 1;
     const label = last && leafLabel && route.leaf === "h1" ? leafLabel : routeTitle(entry.route, entry.params);
-    if (index === 1 && topic && topic.id !== "pulpit") result.push({ label: topic.label, address: topicHome(topic.id, server || entry.params.server), topic: topic.id });
+    // Temat o tej samej nazwie co następna strona („Poczta / Poczta”) nie dubluje okruszka.
+    if (index === 1 && topic && topic.id !== "pulpit" && topic.label !== label) result.push({ label: topic.label, address: topicHome(topic.id, server || entry.params.server), topic: topic.id });
     result.push({ label, address: last ? null : routeAddress(entry.route.id, entry.params, entry.tab) });
   });
   return result;

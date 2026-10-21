@@ -119,7 +119,7 @@ async function scenariuszCodeCli(przegladarka) {
   await podlaczDaneCodeCli(kontekst, kontekst0.podglady);
   await strona.evaluate((a) => { location.hash = a; }, adresMiejsca(ID));
   const sekcja = strona.locator('section[data-klucz="blok|config-code-cli"]');
-  try { await sekcja.waitFor({ timeout: 15000 }); } catch (blad) { console.log("DIAG", JSON.stringify(bledy), (await strona.locator("#widok").innerText()).slice(0, 700), strona.url()); throw blad; }
+  await sekcja.waitFor({ timeout: 15000 });
   wynik("code-cli: sekcja na stronie miejsca z tytułem", /Code CLI/.test(await tekst(sekcja.locator("h2, h3").first())));
   const menu = strona.locator('nav[aria-label="Grupy ustawień Code CLI"]');
   wynik("code-cli: podsumowanie podaje liczbę pozycji miejsca", new RegExp("Pozycji Code CLI w tym miejscu: " + POZYCJE.length).test(await tekst(strona.locator(".config-code-cli-podsumowanie"))));
