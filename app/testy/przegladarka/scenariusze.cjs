@@ -2547,7 +2547,7 @@ async function scenariuszKopiiWTelefonie(przegladarka) {
 /* ---------- Zarządzanie serwerem: konta, zapora, dzienniki, kontenery, witryny, dyski ---------- */
 
 // Sterowanie klocków wspólnych (tabela, lista z filtrami, nagłówek sekcji) nie niesie opisów (dymków); sprawdzane są elementy widoków.
-const KLOCKI_BEZ_OPISU = ".data-table, .filter-list, .section-heading, .action-menu";
+const uslugiKlockiBezOpisu = ".data-table, .filter-list, .section-heading, .action-menu";
 const bezOpisuWWidoku = (strona) => strona.locator("#widok").evaluate((w) => [...w.querySelectorAll("button, select, input")]
   .filter((b) => !b.closest("[data-opis],[data-opis-ref]") && !b.closest("label") && !b.closest(".data-table, .filter-list, .section-heading, .action-menu")).map((b) => (b.textContent.trim() || b.getAttribute("aria-label") || b.id)));
 
