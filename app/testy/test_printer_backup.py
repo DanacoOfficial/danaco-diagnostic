@@ -17,6 +17,8 @@ from unittest import mock
 from danaco_diagnostic import printer_backup, printer_settings, printer_sftp
 from danaco_diagnostic.printer_ews import PrinterAuthError, PrinterFormError, PrinterUnavailable
 
+from .podstawa import LIMIT_AWARYJNY_S
+
 ENCRYPTION_KEY = "klucz-szyfrowania-proba"
 ACCOUNT_PASSWORD = "haslo-konta-proba"
 PRINTER_FILE = "AdminBackup_E87660_20261021.backup.zip"
@@ -350,19 +352,19 @@ class LockTest(BackupTestBase):
 
         def slow_submit(changes: dict[str, Any]) -> None:
             started.set()
-            release.wait(5)
+            release.wait(LIMIT_AWARYJNY_S)
             self.sftp.pending[PRINTER_FILE] = zip_bytes()
         self.ews.on_submit = slow_submit
         errors: list[Exception] = []
         worker = threading.Thread(target=lambda: printer_backup.create_backup("pierwszy"))
         worker.start()
-        started.wait(5)
+        started.wait(LIMIT_AWARYJNY_S)
         try:
             printer_backup.create_backup("drugi")
         except printer_backup.BackupBusy as error:
             errors.append(error)
         release.set()
-        worker.join(5)
+        worker.join(LIMIT_AWARYJNY_S)
         self.assertEqual(len(errors), 1)
         self.assertEqual(len(self.ews.submits), 1)
 

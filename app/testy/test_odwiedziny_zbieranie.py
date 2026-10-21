@@ -12,7 +12,7 @@ from danaco_diagnostic.odwiedziny_zbieranie import czy_dokument, czy_zasob_stron
 from danaco_diagnostic.odwiedziny import Odwiedziny
 from danaco_diagnostic.ustawienia import Odwiedziny as UstawieniaOdwiedzin
 
-from .podstawa import ustawienia_probne
+from .podstawa import LIMIT_AWARYJNY_S, ustawienia_probne
 from .odwiedziny_pomoc import CHROME_TELEFON, GOOGLEBOT, POCZATEK, PodstawaOdwiedzin, czlowiek, dopisz, linia, spakuj
 
 
@@ -611,7 +611,7 @@ class TestWatku(PodstawaOdwiedzin):
         })
 
     def czekaj(self, warunek, opis: str) -> None:
-        koniec = time.monotonic() + 15
+        koniec = time.monotonic() + LIMIT_AWARYJNY_S
         while time.monotonic() < koniec:
             if warunek():
                 return
@@ -642,7 +642,7 @@ class TestWatku(PodstawaOdwiedzin):
 
         def dlugie_pobieranie() -> bool:
             pobieranie_trwa.set()
-            koniec_pobierania.wait(15)
+            koniec_pobierania.wait(LIMIT_AWARYJNY_S)
             return False
 
         with mock.patch("danaco_diagnostic.odwiedziny.AktualizacjaGeolokalizacji.aktualizuj", side_effect=dlugie_pobieranie):
@@ -651,7 +651,7 @@ class TestWatku(PodstawaOdwiedzin):
             try:
                 self.assertIsNotNone(watek_geolokalizacji)
                 self.assertIsNot(watek_zbierania, watek_geolokalizacji)
-                self.assertTrue(pobieranie_trwa.wait(15))
+                self.assertTrue(pobieranie_trwa.wait(LIMIT_AWARYJNY_S))
                 self.czekaj_na_dane(odwiedziny)
                 self.assertTrue(watek_geolokalizacji.is_alive())
             finally:
