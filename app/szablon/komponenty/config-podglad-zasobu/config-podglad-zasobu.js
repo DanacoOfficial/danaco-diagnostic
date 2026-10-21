@@ -34,7 +34,7 @@ function odwracalnosc(odp, k) {
   return { value: wartosc, note: tekst };
 }
 
-function opisRyzyka(odp, k) {
+function ryzykoCzynnosci(odp, k) {
   const poziom = odp && ["niskie", "srednie", "wysokie"].includes(odp.ryzyko) ? odp.ryzyko : k.ryzyko.poziom;
   const opis = odp && typeof odp.ryzyko_opis === "string" && odp.ryzyko_opis.includes("—") ? odp.ryzyko_opis.replace(/^[^—]*—\s*/, "") : null;
   return { level: poziom, reason: opis ? opis.charAt(0).toUpperCase() + opis.slice(1) : (odp && odp.ryzyko === poziom ? "Ocena usługi diagnostyki." : k.ryzyko.powod) };
@@ -117,7 +117,7 @@ export async function potwierdzAkcje(kontekst) {
   }
   const odp = przygotowana.dane;
   if (odp.wymaga_hasla === true) { otworzOknoAkcji(k); return false; }
-  const ryzyko = opisRyzyka(odp, k);
+  const ryzyko = ryzykoCzynnosci(odp, k);
   let wynik = null;
   const potwierdzono = await confirmAction({
     verb: k.przycisk, title: k.tytul, risk: ryzyko, reversible: odwracalnosc(odp, k), facts: faktyPotwierdzenia(odp, k), danger: k.danger === true || ryzyko.level === "wysokie",

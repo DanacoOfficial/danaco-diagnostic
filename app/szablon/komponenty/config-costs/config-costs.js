@@ -12,7 +12,7 @@ import { filterList } from "../filter-list/filter-list.js";
 import { formView } from "../form/form.js";
 import { applyForm, formActions } from "../form-actions/form-actions.js";
 import { wykonajCzynnosc, zasobZWpisu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
-import { blokPodgladuZasobu, pewnyPodglad, stanPodgladu, synchronizujPodglad, wyczyscPodglad } from "../config-tools-preview/config-tools-preview.js";
+import { blokPodgladuNarz, pewnyPodgladNarz, stanPodgladuNarz, synchronizujPodgladNarz, wyczyscPodgladNarz } from "../config-tools-preview/config-tools-preview.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { miernik } from "../miernik/miernik.js";
@@ -27,7 +27,7 @@ const GRUPY_ZUZYCIA = [["session", "Sesje"], ["day", "Dni"], ["agent", "Agenci w
 const ZAKRESY_ZUZYCIA = [["1", "Dziś"], ["7", "7 dni"], ["30", "30 dni"]];
 const ETYKIETY_POZIOMOW_LIMITU = { ok: "W normie", uwaga: "Od 80 %", krytyczne: "Limit przekroczony" };
 const filtrKosztow = { grupa: "session", dni: "7" };
-const podgladLimitow = stanPodgladu("koszty-limity");
+const podgladLimitow = stanPodgladuNarz("koszty-limity");
 
 function polaczonyKoszty() {
   return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
@@ -180,20 +180,20 @@ function formularzLimitow(konf) {
   for (const p of tablica(konf.pola)) wartosci[p.pole] = p.wartosc;
   const form = ensureForm("koszty-limity", sekcje, wartosci);
   const pobierz = (zmienione) => podgladZasobu(Object.assign({ rodzaj: "limits", baza: konf.baza, autor: "wlasciciel" }, zmienione));
-  synchronizujPodglad(podgladLimitow, changedValues(form), pobierz);
+  synchronizujPodgladNarz(podgladLimitow, changedValues(form), pobierz);
   const ryzyko = podgladLimitow.podglad ? podgladLimitow.podglad.ryzyko : null;
   const opcje = {
     target: "Limity pracy", confirmTitle: "Zapisać zmiany limitów?", successMessage: "Limity zapisane.",
     risk: ryzyko ? { level: ryzyko.poziom, reason: ryzyko.powod } : { level: "srednie", reason: "Nowe wartości limitów dostanie następna sesja." }, reversible: { value: "yes", note: "Zmianę cofniesz w Danaco Config › Historia zmian albo wpisując poprzednie wartości." },
     onApply: async (zmienioneWartosci) => {
-      const podglad = await pewnyPodglad(podgladLimitow, zmienioneWartosci, pobierz);
-      await wykonajCzynnosc(kontekstZapisuZasobu(SERWER_ZAPISU_LIMITOW, podglad, () => wyczyscPodglad(podgladLimitow)));
+      const podglad = await pewnyPodgladNarz(podgladLimitow, zmienioneWartosci, pobierz);
+      await wykonajCzynnosc(kontekstZapisuZasobu(SERWER_ZAPISU_LIMITOW, podglad, () => wyczyscPodgladNarz(podgladLimitow)));
     },
   };
   return section({ key: "koszty-limity-formularz", title: "Limity pracy", subtitle: "Schemat pól i granice pochodzą z części A (" + (konf.schemat === "danaco-config" ? "danaco-config" : "kopia robocza do czasu dostarczenia schematu") + ")." },
     komunikat("info", "Panel nie egzekwuje limitów. Po przekroczeniu zespół agentów zatrzymuje pracę, zapisuje limit-raport.md i zgłasza sprawę l1; odczyt dalej jest dozwolony. Nowe wartości dostanie następna sesja.", null),
     formView(form, { label: "Limity pracy", onApply: () => applyForm(form, opcje) }),
-    blokPodgladuZasobu(podgladLimitow, { serwerZapisu: SERWER_ZAPISU_LIMITOW, klucz: "limity", tytul: "Podgląd zmiany limitów", bezZapisu: true }),
+    blokPodgladuNarz(podgladLimitow, { serwerZapisu: SERWER_ZAPISU_LIMITOW, klucz: "limity", tytul: "Podgląd zmiany limitów", bezZapisu: true }),
     formActions(form, opcje));
 }
 

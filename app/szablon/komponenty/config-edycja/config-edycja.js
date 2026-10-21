@@ -167,7 +167,7 @@ function tabelaZmianPol(podglad) {
   });
 }
 
-function trescPodgladu(podglad) {
+function trescPodgladuMiejsca(podglad) {
   const pliki = plikiRoznicZlozonych(podglad.roznice_zlozone);
   const zlozone = Object.entries(podglad.zlozone || {});
   const elementy = Object.entries(podglad.elementy || {});
@@ -185,13 +185,13 @@ function trescPodgladu(podglad) {
   ];
 }
 
-function sekcjaPodgladu(sp) {
+function sekcjaPodgladuMiejsca(sp) {
   if (!sp.trwa && !sp.blad && !sp.podglad) return null;
   const wygaslo = !!(sp.wygasaO && Date.now() > sp.wygasaO);
   const zasob = { state: sp.trwa ? "loading" : (sp.blad ? "error" : "ready"), data: sp.podglad || null, error: sp.blad ? { message: errorReason(sp.blad.blad), code: sp.blad.kod || null } : null, fetchedAt: null, source: "manual", reload: null };
   return section({ key: "config-edycja-podglad", title: "Podgląd zmiany", subtitle: "Tak będzie wyglądać konfiguracja po zapisie. Nic nie zostało jeszcze zapisane; podgląd liczy się sam po zmianie pola i jest ważny 30 minut." },
     wygaslo ? komunikat("uwaga", "Podgląd wygasł po 30 minutach. Zmień pole albo wybierz „Zastosuj”, a policzy się od nowa.", null) : null,
-    resourceView(zasob, { key: "edycja-podglad", what: "podgląd zmiany", height: 160, render: (p) => trescPodgladu(p) }));
+    resourceView(zasob, { key: "edycja-podglad", what: "podgląd zmiany", height: 160, render: (p) => trescPodgladuMiejsca(p) }));
 }
 
 /* ---------- widok ---------- */
@@ -264,7 +264,7 @@ export function widokEdycjiConfig(t) {
         h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresMiejscaConfig(t.id), klucz: "config-edycja|do-code-cli", "data-akcja": "to-code-cli", opis: "Otwiera stronę miejsca z sekcją Code CLI." }, "Przejdź do sekcji Code CLI")) : null,
       section({ key: "config-edycja-pola", title: "Pola miejsca" }, formView(form, { label: "Zmiana konfiguracji miejsca " + nazwa, onApply: () => applyForm(form, opcje) })),
       sekcjaTylkoDoOdczytu(tylkoDoOdczytu),
-      sekcjaPodgladu(sp),
+      sekcjaPodgladuMiejsca(sp),
       formActions(form, opcje),
     ],
   });
