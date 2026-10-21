@@ -2,29 +2,41 @@
   .naglowek-strony { position: relative; overflow: hidden; background: var(--tlo-pasma); border-bottom: 1px solid var(--linia); }
   .naglowek-strony-wnetrze {
     position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px;
-    padding-block: clamp(24px, 3.5vw, 48px) clamp(24px, 3vw, 40px);
+    padding-block: clamp(12px, 2vw, 24px) clamp(20px, 3vw, 36px);
   }
   .naglowek-strony-lewa { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: start; align-content: start; min-width: 0; }
   .naglowek-strony-lewa > * { max-width: 100%; }
   .naglowek-strony h1 { outline: none; overflow-wrap: anywhere; }
   .naglowek-strony .naglowek-strony-k-lead { overflow-wrap: anywhere; }
-  .naglowek-strony .naglowek-strony-tytul-wiersz { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+  /* Tytuł z plakietką po lewej, świeżość odczytu i odświeżanie w prawym górnym rogu; na wąskim ekranie świeżość schodzi pod tytuł. */
+  .naglowek-strony .naglowek-strony-tytul-wiersz { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; width: 100%; }
+  .naglowek-strony-tytul-blok { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; min-width: 0; }
+  .naglowek-strony-akcje { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; }
   .naglowek-strony-akcje-pasma { display: flex; flex-wrap: wrap; gap: 12px 32px; margin-top: 4px; }
+  .naglowek-strony-akcje > .naglowek-strony-akcje-pasma { margin-top: 0; }
+  .naglowek-strony-karty { width: 100%; margin-top: 6px; }
   .naglowek-strony.naglowek-strony-ze-znakiem::before {
     content: ""; position: absolute; right: 4%; top: -20%; height: 140%; aspect-ratio: 209 / 338; pointer-events: none; z-index: 0;
     background: url("zasob:motyw-szewron.png") no-repeat center / contain;
     filter: grayscale(1) brightness(1.5) contrast(0.55); opacity: 0.25;
   }
+  /* Pasek nawigacji nad pasmem: [← Wstecz] i okruszki z rejestru tras. */
+  .naglowek-strony-pasek { background: var(--tlo-pasma); }
+  .naglowek-strony-pasek-wnetrze { display: flex; align-items: center; gap: 4px 20px; min-height: 48px; padding-block: 6px 0; }
+  .naglowek-strony-okruszki { min-width: 0; }
   .naglowek-strony-okruszki ol { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; }
   .naglowek-strony-okruszki li { display: inline-flex; align-items: center; min-width: 0; }
   .naglowek-strony-okruszki li + li::before { content: "/"; padding: 0 10px; color: var(--tekst-3); }
   .naglowek-strony-okruszki a, .naglowek-strony-okruszki span { font: 600 0.6875rem/1.6 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-2); text-decoration: none; overflow-wrap: anywhere; }
   .naglowek-strony-okruszki a:hover { color: var(--zloto); }
   .naglowek-strony-okruszki [aria-current="page"] { color: var(--tekst-silny); }
-  .naglowek-strony-wroc { display: inline-flex; align-items: center; gap: 8px; font: 600 0.75rem/1.2 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); text-decoration: none; min-height: 32px; }
-  .naglowek-strony-wroc svg { width: 16px; height: 16px; transition: transform var(--czas-zwykly) var(--ruch-sprezyna); }
-  .naglowek-strony-wroc:hover { color: var(--zloto); }
-  .naglowek-strony-wroc:hover svg { transform: translateX(-4px); }
+  .naglowek-strony-wstecz {
+    display: inline-flex; align-items: center; flex: none; gap: 8px; min-height: 40px; padding: 0 14px 0 10px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola);
+    font: 600 0.75rem/1.2 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); text-decoration: none; background: var(--powierzchnia);
+  }
+  .naglowek-strony-wstecz svg { width: 16px; height: 16px; transition: transform var(--czas-zwykly) var(--ruch-sprezyna); }
+  .naglowek-strony-wstecz:hover { color: var(--zloto); border-color: var(--zloto-linia); }
+  .naglowek-strony-wstecz:hover svg { transform: translateX(-4px); }
   .naglowek-strony-skrot {
     align-self: end; border: 1px solid var(--linia); border-radius: var(--promien-karty);
     background: color-mix(in srgb, var(--powierzchnia) 70%, transparent); box-shadow: var(--cien-skrotu);
@@ -40,5 +52,19 @@
   }
   @media (max-width: 819px) {
     .naglowek-strony.naglowek-strony-ze-znakiem::before { display: none; }
+    /* Pasek Wstecz i okruszki zostaje pod ręką po przewinięciu strony (przykleja się pod nagłówkiem programu). */
+    .naglowek-strony-pasek { position: sticky; top: var(--wysokosc-gory); z-index: 20; border-bottom: 1px solid var(--linia); }
+  }
+  @media (max-width: 599px) {
+    /* Pierwszy ekran telefonu: tytuł, świeżość, akcja główna i pierwszy element treści; nadtytuł znika, opis ma najwyżej dwa wiersze, okruszki są jednym przewijanym wierszem. */
+    .naglowek-strony-wnetrze { gap: 12px; padding-block: 10px 14px; }
+    .naglowek-strony-lewa { gap: 8px; }
+    .naglowek-strony .k-kicker { display: none; }
+    .naglowek-strony .naglowek-strony-k-lead { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .naglowek-strony-pasek-wnetrze { flex-wrap: nowrap; padding-block: 4px; min-height: 44px; }
+    .naglowek-strony-okruszki { overflow-x: auto; scrollbar-width: none; }
+    .naglowek-strony-okruszki ol { flex-wrap: nowrap; }
+    .naglowek-strony-okruszki li { flex: none; }
+    .naglowek-strony .naglowek-strony-tytul-wiersz { gap: 4px 12px; }
   }
 }

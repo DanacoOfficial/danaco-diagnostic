@@ -5,7 +5,10 @@ import { odswiezDymek, ukryjDymek } from "../komponenty/dymek/dymek.js";
 import { dopasujTabele, normalizujSiatki } from "../komponenty/tabela/tabela.js";
 import { rozbierzAdres } from "./trasy.js";
 import { ustawFokusPoLiscie } from "../komponenty/lista-stopniowa/lista-stopniowa.js";
-import { naglowekStrony } from "../komponenty/naglowek-strony/naglowek-strony.js";
+import { naglowekStrony, navigationBar } from "../komponenty/naglowek-strony/naglowek-strony.js";
+import { breadcrumbs, paramsOfState, parentAddress, routeAddress, routeOfState, tabOfState, titleOfState } from "./route-registry.js";
+import { sharedStateFreshness } from "../komponenty/freshness/freshness.js";
+import { revealActiveTab } from "../komponenty/page-tabs/page-tabs.js";
 import { statystyki } from "../komponenty/statystyki/statystyki.js";
 import { oglos } from "../komponenty/powiadomienie/powiadomienie.js";
 import { liczbaAlarmow } from "../komponenty/alarm/alarm.js";
@@ -34,9 +37,35 @@ import { normalizujPrzegladanie } from "../komponenty/przegladanie-opisow/przegl
 import { rysujPolaczenie } from "../komponenty/stan-polaczenia/stan-polaczenia.js";
 import { rysujBaner } from "../komponenty/baner/baner.js";
 
+/* ---------- Szkielet strony: adapter z rejestru tras ----------
+   Każdy widok dostaje Wstecz (poprzednia trasa ze stosu aplikacji, a bez niej rodzic z rejestru), okruszki i tytuł z rejestru, świeżość z ⟳ oraz karty trasy
+   bez przepisywania treści. Widok może to rozszerzyć opisem (`back`, `freshness`, `refresh`, `actions`, `tabs`; `false` wyłącza element). */
+function tabsFromRegistry(route, state) {
+  if (!route.tabs || !route.shellTabs) return null;
+  const params = paramsOfState(route, state);
+  const base = routeAddress(route.id, params, null);
+  return {
+    label: "Karty strony " + route.title, active: tabOfState(route, state) || route.defaultTab,
+    items: route.tabs.map((tab) => ({ id: tab.id, label: tab.label, address: route.queryTabs ? base + (tab.id === route.defaultTab ? "" : "?karta=" + tab.id) : routeAddress(route.id, params, tab.id) })),
+  };
+}
+
+function pageShell(w, state) {
+  const route = routeOfState(state);
+  return {
+    crumbs: breadcrumbs(state, w.h1 || null, state.serwer),
+    back: w.back === false || !route.parent ? false : Object.assign({ address: parentAddress(state) }, w.back || {}),
+    freshness: w.freshness === false ? false : Object.assign(sharedStateFreshness(), w.freshness || {}),
+    refresh: w.refresh,
+    tabs: w.tabs === false ? null : (w.tabs || tabsFromRegistry(route, state)),
+  };
+}
+
 /* ---------- Rysowanie widoku ---------- */
 function zlozWidok(w) {
-  const pasmo = naglowekStrony(w);
+  const shell = pageShell(w, app.trasa || { widok: "brak" });
+  const pasek = navigationBar(shell);
+  const pasmo = naglowekStrony(w, shell);
   const stat = statystyki(w.statystyki);
   const tresc = [w.przedLiczbami || null, stat].concat(w.tresc || []);
   let cialo;
@@ -46,7 +75,7 @@ function zlozWidok(w) {
   } else {
     cialo = h("div", { klasa: "opakowanie tresc-strony", klucz: "tresc" }, tresc);
   }
-  return [pasmo, cialo];
+  return [pasek, pasmo, cialo].filter(Boolean);
 }
 
 function aktualizujTytul(w) {
@@ -58,7 +87,9 @@ function aktualizujTytul(w) {
       krytyczne += liczbaAlarmow(stanSerwera(wpis), "krytyczny");
     }
   }
-  document.title = (krytyczne ? "(" + krytyczne + ") " : "") + (w && w.tytul ? w.tytul + " · " : "") + TYTUL_APLIKACJI;
+  // Tytuł dokumentu: tytuł widoku (gdy ma własny, np. nazwa elementu), inaczej tytuł z rejestru tras.
+  const tytulStrony = w && w.tytul ? w.tytul : (app.trasa && app.trasa.widok !== "brak" ? titleOfState(app.trasa) : null);
+  document.title = (krytyczne ? "(" + krytyczne + ") " : "") + (tytulStrony ? tytulStrony + " · " : "") + TYTUL_APLIKACJI;
 }
 
 const RUCH_OGRANICZONY = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -95,6 +126,7 @@ export function rysujWidok(o) {
   dopasujTabele(kontener);
   normalizujSiatki(kontener);
   normalizujPrzegladanie(kontener);
+  revealActiveTab(kontener);
   aktualizujTytul(w);
   if (nowa && opcje.nowaStrona) {
     window.scrollTo(0, opcje.przewinDo || 0);
