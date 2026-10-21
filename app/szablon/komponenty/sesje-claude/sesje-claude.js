@@ -400,7 +400,7 @@ function sekcjaPrzebieguSesji(r) {
 
 export function widokSesjiZapisanej(t, ctx) {
   const zapisane = listaSesjiZapisanych(t.serwer);
-  const kicker = "Sesja Claude";
+  const kicker = "Agenci";
   if (!zapisane) {
     const w = app.zarzadzanie[kluczListySesjiClaude(t.serwer)];
     const uwaga = app.tryb !== "na-zywo" || !app.sesja ? komunikat("info", "Szczegóły sesji zapisanej są dostępne, gdy strona ma połączenie z usługą diagnostyki i jesteś zalogowany.")

@@ -213,7 +213,6 @@ function sekcjaTylkoDoOdczytu(tylko) {
 
 export function widokEdycjiConfig(t) {
   const baza = naglowekConfig("Zmiana konfiguracji", null);
-  baza.kicker = "Miejsce Code CLI";
   if (!polaczonyZUsluga()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   const m = miejsceConfig(t.id);
   const katalogCalosci = katalogConfig();

@@ -359,7 +359,7 @@ export function gitListView() {
   const servers = gitServers();
   const loaded = servers.map((name) => gitState.lists.get(name)).filter(Boolean);
   const base = {
-    tytul: "Git", kicker: "Agenci i Config", h1: "Git", lead: "Klony projektów i agentów na obu serwerach: zmiany, historia i zatwierdzanie commitów.",
+    tytul: "Git", kicker: "Agenci", h1: "Git", lead: "Klony projektów i agentów na obu serwerach: zmiany, historia i zatwierdzanie commitów.",
     refresh: () => gitEnsureLists(true), freshness: { at: loaded.length ? Math.min(...loaded.map((r) => r.fetchedAt || Date.now())) : null, source: "manual", connected },
   };
   if (!connected) return Object.assign(base, { tresc: [komunikat("info", "Git jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
@@ -681,7 +681,7 @@ function gitTabsFor(server, repo, tab, state) {
 }
 
 function gitInvalidRepo(t, waiting, path) {
-  const base = { tytul: "Git", kicker: "Agenci i Config", h1: waiting ? "Git" : "Nie ma takiego klonu", lead: "Klon git na obu serwerach." };
+  const base = { tytul: "Git", kicker: "Agenci", h1: waiting ? "Git" : "Nie ma takiego klonu", lead: "Klon git na obu serwerach." };
   if (waiting) return Object.assign(base, { tresc: [ladowanie("Szukam klonu…", "git|szukaj-klonu")] });
   return Object.assign(base, {
     tresc: [komunikat("krytyczne", path ? "Nie znaleziono klonu git w katalogu " + path + "." : "Adres „" + (t && t.repo) + "” nie wskazuje klonu git. Poprawny ma postać <serwer>.<klon>.",
@@ -719,7 +719,7 @@ export function gitRepoView(t) {
   const resources = { kolejka: state.queue, zmiany: state.status, historia: state.history.values().next().value || state.branches, galezie: state.branches, porownanie: state.branches, czynnosci: state.journal };
   const info = (state.queue.data && state.queue.data.klon) || (state.status.data && state.status.data.klon) || null;
   const base = {
-    tytul: "Git · " + (info ? info.nazwa : repo) + " · " + GIT_TAB_LABELS[tab], kicker: "Git · " + server, h1: info ? info.nazwa : repo, okruszek: info ? info.nazwa : repo,
+    tytul: "Git · " + (info ? info.nazwa : repo) + " · " + GIT_TAB_LABELS[tab], kicker: "Agenci", h1: info ? info.nazwa : repo, okruszek: info ? info.nazwa : repo,
     lead: info ? info.rodzaj_opis + " na serwerze " + server + ": " + info.sciezka : "Klon git na serwerze " + server + ".",
     refresh: () => gitInvalidate(key),
     freshness: { at: resources[tab].fetchedAt || null, source: "manual", connected }, tabs: false,

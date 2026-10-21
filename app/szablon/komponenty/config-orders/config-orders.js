@@ -623,7 +623,7 @@ export function widokZlecen(t) {
   const zadana = t && t.parametry ? t.parametry.karta : null;
   stanZlec.karta = KARTY_ZLEC.some(([id]) => id === zadana) ? zadana : "zlecenia";
   const naglowek = {
-    tytul: "Centrum zleceń", kicker: "Agenci i Config", h1: "Centrum zleceń",
+    tytul: "Centrum zleceń", kicker: "Agenci", h1: "Centrum zleceń",
     lead: "Agenci w tle i zespoły: stan, koszt bieżący, wiadomości, zatrzymanie i sprawy czekające na Danaco Official.",
     refresh: odswiezZlec, freshness: Object.assign(resourceFreshness(zasobZlec), { source: "auto", connected: polaczonyZlec() }), tabs: false,
   };

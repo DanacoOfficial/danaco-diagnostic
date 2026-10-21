@@ -30,7 +30,7 @@ export function polaczonyZUsluga() {
 /* Nagłówek widoków Danaco Config: okruszki, ⟳ i świeżość raportu daje szkielet strony (odczyt raportu na żądanie przyciskiem ⟳ z obu serwerów). */
 export function naglowekConfig(h1, lead) {
   return {
-    tytul: h1, kicker: "Konfiguracja · Code CLI", h1, lead,
+    tytul: h1, kicker: "Konfiguracja", h1, lead,
     refresh: () => pobierzRaport(true), freshness: { at: raportConfig().pobrano || null, source: "manual", connected: polaczonyZUsluga() },
   };
 }

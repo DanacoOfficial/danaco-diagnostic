@@ -85,7 +85,7 @@ function reposNotes(data) {
 export function repositoriesView(t) {
   const resource = reposState.list;
   const base = {
-    tytul: "Repozytoria", kicker: "Agenci · Repozytoria", h1: "Repozytoria", lead: "Repozytoria DanacoGroup z GitHuba i ich lokalne klony na serwerach: gałąź, commit, PR, CI i rozjazd z originem.",
+    tytul: "Repozytoria", kicker: "Agenci", h1: "Repozytoria", lead: "Repozytoria DanacoGroup z GitHuba i ich lokalne klony na serwerach: gałąź, commit, PR, CI i rozjazd z originem.",
     refresh: () => reposLoadList(true), freshness: { at: resource.fetchedAt || null, source: "manual", connected: projectsConnected() },
   };
   if (!projectsConnected()) return Object.assign(base, { tresc: [komunikat("info", "Repozytoria są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
@@ -229,7 +229,7 @@ function reposCi(item) {
 
 export function repositoryView(t) {
   const id = t.id;
-  const base = { tytul: id, okruszek: id, kicker: "Agenci · Repozytorium", h1: id, lead: "Stan repozytorium na GitHubie i w lokalnych klonach.", refresh: () => reposLoadDetail(id, true) };
+  const base = { tytul: id, okruszek: id, kicker: "Agenci", h1: id, lead: "Stan repozytorium na GitHubie i w lokalnych klonach.", refresh: () => reposLoadDetail(id, true) };
   if (!projectsConnected()) return Object.assign(base, { tresc: [komunikat("info", "Repozytorium jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const resource = reposDetailResource(id);
   reposLoadDetail(id, false);

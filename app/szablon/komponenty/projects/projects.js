@@ -88,7 +88,7 @@ function projectsServerNotes(data) {
 export function projectsView(t) {
   const resource = projectsState.list;
   const base = {
-    tytul: "Projekty", kicker: "Agenci · Projekty", h1: "Projekty", lead: "Wersja produkcji, kandydaci ze stagingu, adresy, usługi i sesje projektów obu serwerów.",
+    tytul: "Projekty", kicker: "Agenci", h1: "Projekty", lead: "Wersja produkcji, kandydaci ze stagingu, adresy, usługi i sesje projektów obu serwerów.",
     refresh: () => projectsLoadList(true), freshness: { at: resource.fetchedAt || null, source: "manual", connected: projectsConnected() },
   };
   if (!projectsConnected()) return Object.assign(base, { tresc: [komunikat("info", "Projekty są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
@@ -279,7 +279,7 @@ function projectsResolveServer(t, id) {
 
 export function projectView(t) {
   const id = t.id;
-  const base = { tytul: id, okruszek: id, kicker: "Agenci · Projekt", h1: id, lead: "Wersja produkcji, wydania, kandydaci, usługi i sesje projektu.", refresh: () => null };
+  const base = { tytul: id, okruszek: id, kicker: "Agenci", h1: id, lead: "Wersja produkcji, wydania, kandydaci, usługi i sesje projektu.", refresh: () => null };
   if (!projectsConnected()) return Object.assign(base, { tresc: [komunikat("info", "Projekt jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   const resolved = projectsResolveServer(t, id);
   if (resolved.server === null) {
