@@ -13,6 +13,7 @@ const utrzymanieStub = require("./stub-kosz-kopie-aktualizacje.cjs");
 const maszynyStub = require("./stub-maszyny.cjs");
 const configStub = require("./stub-config.cjs");
 const narzedziaStub = require("./stub-narzedzia.cjs");
+const printerMock = require("./printer_mock.cjs");
 
 const nasluch = process.argv[2];
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
@@ -1076,6 +1077,7 @@ http.createServer((zadanie, wynik) => {
     if (utrzymanieStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (maszynyStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, stan: () => stan })) return;
     if (narzedziaStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
+    if (printerMock.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (configStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (adresBezZapytania === "/api/strony/szczegoly") {
       licznik.szczegoly += 1;
@@ -1170,6 +1172,7 @@ http.createServer((zadanie, wynik) => {
         zakonczoneProcesy = new Set();
         poczta = nowyStanPoczty();
         narzedziaStub.zeruj();
+        printerMock.zeruj();
         licznik = { przygotuj: 0, wykonaj: 0, stan: 0, szczegoly: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_ustaw":

@@ -23,6 +23,8 @@ import { widokTerminal } from "../komponenty/samouczek/samouczek.js";
 
 const OPIS_PAKIETU_ODWIEDZIN = { h1: "Odwiedziny", kicker: "Statystyki", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.",
   bezPolaczenia: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." };
+const OPIS_PAKIETU_DRUKARKI = { h1: "Drukarka", kicker: "Urządzenia · Biuro", lead: "Stan, kopie konfiguracji, drukowanie i ustawienia drukarki biurowej.",
+  bezPolaczenia: "Drukarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." };
 const OPIS_PAKIETU_CONFIG = { h1: "Danaco Config", kicker: "Narzędzia · Code CLI", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." };
 
 /* ---------- Router widoków: adres w części # na widok strony ---------- */
@@ -77,6 +79,8 @@ export function zbudujWidok(t) {
     case "poczta-konto": return widokKontaPoczty(t);
     case "poczta-domena": return widokDomenyPoczty(t);
     case "poczta-skrzynka": return widokSkrzynki(t);
+    // Karta „Drukarka” jest pakietem na żądanie „printer”: kod widoków drukarki nie jest częścią strony głównej.
+    case "printer": return widokZPakietuNaZadanie(t, "printerView", OPIS_PAKIETU_DRUKARKI, "printer");
     case "odwiedziny": return widokZPakietuNaZadanie(t, "widokOdwiedziny", OPIS_PAKIETU_ODWIEDZIN);
     case "odwiedziny-wizyta": return widokZPakietuNaZadanie(t, "widokWizytyOdwiedzin", OPIS_PAKIETU_ODWIEDZIN);
     case "pliki": return widokPliki(t);

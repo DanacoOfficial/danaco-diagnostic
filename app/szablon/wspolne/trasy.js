@@ -21,7 +21,7 @@ const SZCZEGOLY_OBSZARU = { procesy: "proces", uslugi: "usluga", zadania: "zadan
 
 export const KARTY_KOSZTOW = ["konta", "zuzycie", "limity"];
 
-const GLEBOKOSC = { pulpit: 0, wydania: 1, koszty: 1, "konta-modelu": 2, dostepy: 1, zlecenia: 1, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, "danaco-config": 1, brak: 1, obszar: 2, "cel-strony": 2, pliki: 2, konfiguracja: 2, "danaco-config-miejsce": 2, "danaco-config-edycja": 3, "odwiedziny-wizyta": 2, terminal: 2, "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3 };
+const GLEBOKOSC = { pulpit: 0, wydania: 1, koszty: 1, "konta-modelu": 2, dostepy: 1, zlecenia: 1, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, printer: 1, "danaco-config": 1, brak: 1, obszar: 2, "cel-strony": 2, pliki: 2, konfiguracja: 2, "danaco-config-miejsce": 2, "danaco-config-edycja": 3, "odwiedziny-wizyta": 2, terminal: 2, "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3 };
 
 export function segment(t) {
   return encodeURIComponent(String(t));
@@ -56,6 +56,10 @@ export function adresZlecen() { return "#/zlecenia"; }
 export function adresKosztow(karta) { return "#/koszty" + (karta && karta !== "konta" ? "/" + karta : ""); }
 
 export function adresKontModelu() { return "#/konta-modelu"; }
+
+export const PRINTER_TABS = ["stan", "kopie", "drukowanie", "konfiguracja", "haslo"];
+
+export function printerAddress(tab) { return "#/drukarka" + (tab && tab !== "stan" ? "/" + tab : ""); }
 export function adresDostepow() { return "#/dostepy"; }
 
 export function adresMiejscaConfig(identyfikator, edycja) { return "#/danaco-config/miejsce/" + segment(identyfikator) + (edycja ? "/edycja" : ""); }
@@ -178,6 +182,10 @@ function rozbierzTrase(hash) {
     if (cz[1] === "domena" && cz.length === 3) return { widok: "poczta-domena", id: cz[2], klucz: "poczta-domena|" + cz[2] };
     if (cz[1] === "skrzynka" && cz.length >= 3 && cz.length <= 5) return { widok: "poczta-skrzynka", konto: cz[2], folder: cz[3] || null, wiadomosc: cz[4] || null, klucz: "poczta-skrzynka|" + cz.slice(2).join("|") };
     return brak;
+  }
+  if (cz[0] === "drukarka" && cz.length <= 2) {
+    const karta = cz[1] || "stan";
+    return PRINTER_TABS.includes(karta) ? { widok: "printer", karta, klucz: "printer|" + karta } : brak;
   }
   if (cz[0] === "danaco-config") return rozbierzTraseConfig(cz, brak);
   if (cz[0] === "pomoc" && cz.length <= 2) {

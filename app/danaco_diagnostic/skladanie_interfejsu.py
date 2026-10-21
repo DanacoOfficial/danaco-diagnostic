@@ -42,6 +42,8 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
         "komponenty/config-podagenci/config-podagenci.js", "komponenty/config-zmienne-danaco/config-zmienne-danaco.js", "komponenty/config-polityka/config-polityka.js", "komponenty/config-nowe-miejsce/config-nowe-miejsce.js",
         "komponenty/config-historia-zasobow/config-historia-zasobow.js", "komponenty/config-publikacja/config-publikacja.js", "komponenty/config-zasoby/config-zasoby.js",
     ),
+    # Karta „Drukarka” (trasa `#/drukarka…`): widoki, klient API `/api/printer/…` i model danych drukarki.
+    "printer": ("komponenty/printer/printer.js",),
 }
 WZORZEC_IMPORTU_NAZWANEGO = re.compile(r'^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";', re.MULTILINE)
 WZORZEC_NAZWY_EKSPORTU = re.compile(r"^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)", re.MULTILINE)
