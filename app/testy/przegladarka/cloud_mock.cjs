@@ -290,6 +290,8 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
   const isAction = (adres === "/api/akcje/przygotuj" && cialo && typeof cialo.akcja === "string" && cialo.akcja.startsWith("cloud."))
     || (adres === "/api/akcje/wykonaj" && cialo && typeof cialo.token === "string" && cialo.token.startsWith("cloud-"));
   if (!isAction && !adres.startsWith("/api/cloud/")) return false;
+  // Bez pliku z danymi (serwer próbny innego testu niż Chmura) mock niczego nie obsługuje, jak pozostałe mocki stron fali 1.
+  if (!fs.existsSync(path.join(katalog, "cloud-fixtures.json"))) return false;
   load(katalog);
   const log = licznik.cloud = licznik.cloud || { requests: [], prepared: [], executed: [], downloads: [], odswiezenia: 0 };
   const variant = scenariusz.chmura || "ok";

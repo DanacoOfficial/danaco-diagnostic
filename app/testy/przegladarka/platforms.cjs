@@ -42,7 +42,7 @@ async function scenarioList(browser) {
   await ustaw();
   const { kontekst, strona: page, bledy } = await otworz(browser, "#/platformy");
   await waitForView(page, "#platforms-table");
-  wynik("lista: tytuł, okruszki i brak błędów ładowania pakietu", (await tx(page.locator("#tytul-widoku"))) === "Platformy" && (await crumbs(page)).join("|") === "Pulpit|Witryny i ruch|Platformy" && bledy.length === 0, (await crumbs(page)).join("|") + " " + JSON.stringify(bledy));
+  wynik("lista: tytuł, okruszki i brak błędów ładowania pakietu", (await tx(page.locator("#tytul-widoku"))) === "Platformy" && (await crumbs(page)).join("|") === "Pulpit|Witryny|Platformy" && bledy.length === 0, (await crumbs(page)).join("|") + " " + JSON.stringify(bledy));
   const listed = await names(page, "platforms-table");
   wynik("lista: czternaście platform z realnej listy, najgorsze na początku, potem alfabetycznie", listed.length === 14 && listed.slice(0, 3).join("|") === "Danaco Core|Danaco Lex|Danaco Nexus 1.0" && listed.includes("e-kancelaria.app") && listed.includes("Danaco Nexus 2.0") && listed.includes("Danaco Group www"), listed.join("|"));
   const states = await texts(page.locator('#platforms-table tbody tr td[data-etykieta="Stan"] .plakietka'));
@@ -61,7 +61,9 @@ async function scenarioList(browser) {
   await choose(page, "Stan", "critical");
   wynik("filtr stanu: adres z ?stan=critical, dwie platformy, znacznik „Wyczyść”", (await hash(page)) === "#/platformy?stan=critical" && (await rows(page, "platforms-table").count()) === 2 && (await page.locator(".platforms-clear").count()) === 1, await hash(page));
   await choose(page, "Serwer", "danaco-server");
-  wynik("filtr serwera łączy się ze stanem w adresie", (await hash(page)) === "#/platformy?stan=critical&serwer=danaco-server" && (await rows(page, "platforms-table").count()) === 2, await hash(page));
+  // Kolejność parametrów w adresie wynika z rejestru parametrów (`trasy.js`), więc test porównuje zbiór parametrów, nie ich kolejność.
+  const parametryAdresu = async () => (await hash(page)).split("?").slice(1).join("?").split("&").sort().join("&");
+  wynik("filtr serwera łączy się ze stanem w adresie", (await hash(page)).startsWith("#/platformy?") && (await parametryAdresu()) === "serwer=danaco-server&stan=critical" && (await rows(page, "platforms-table").count()) === 2, await hash(page));
   await page.goto(P.plik("zywa.html", "#/platformy?stan=critical&serwer=danaco-server"));
   await waitForView(page, "#platforms-table");
   wynik("odświeżenie strony zachowuje filtry z adresu", (await rows(page, "platforms-table").count()) === 2 && (await page.locator('select[aria-label="Stan"]').inputValue()) === "critical" && (await page.locator('select[aria-label="Serwer"]').inputValue()) === "danaco-server");
@@ -109,7 +111,7 @@ async function scenarioPlatform(browser) {
   const { kontekst, strona: page, bledy } = await otworz(browser, "#/platformy/lex");
   await waitForView(page, "#blok-platform-rating");
   wynik("platforma: tytuł, plakietka „Nie działa”, okruszki i „Wstecz” do listy", (await tx(page.locator("#tytul-widoku"))) === "Danaco Lex" && /Nie działa/.test(await tx(page.locator(".naglowek-strony-tytul-blok")))
-    && (await crumbs(page)).join("|") === "Pulpit|Witryny i ruch|Platformy|Danaco Lex" && (await page.locator('a[data-akcja="back"]').count()) === 1, (await crumbs(page)).join("|"));
+    && (await crumbs(page)).join("|") === "Pulpit|Witryny|Platformy|Danaco Lex" && (await page.locator('a[data-akcja="back"]').count()) === 1, (await crumbs(page)).join("|"));
   const tabs = await texts(page.locator(".page-tabs-tab"));
   wynik("platforma: sześć kart w adresie (przegląd, dostępność, usługi i kontenery, bazy, wydania, alarmy) z licznikami", tabs.length === 6 && /^Dostępność3$/.test(tabs[1]) && /^Usługi i kontenery8$/.test(tabs[2]) && /^Bazy danych2$/.test(tabs[3]) && /^Alarmy1$/.test(tabs[5]), tabs.join("|"));
   const stats = await texts(page.locator(".statystyki-statystyka"));
@@ -197,7 +199,7 @@ async function scenarioOtherPlatforms(browser) {
   await goTo(page, "#/platformy/core", "#blok-platform-rating");
   wynik("Danaco Core: adres MCP odpowiada 502 zamiast 401 — stan „Nie działa” z powodem", /Nie działa/.test(await tx(page.locator(".naglowek-strony-tytul-blok"))) && /mcp\.danaco-core\.pl/.test(await tx(page.locator(".platforms-tab-content .komunikat"))));
   await goTo(page, "#/platformy/lynx", "#blok-platform-rating");
-  wynik("Lynx: platforma bez adresów — składnik „Adresy” nie dotyczy, a odnośnik do odwiedzin nie jest pokazywany", /Nie dotyczy tej platformy/.test(await tx(page.locator("#platform-rating-table"))) && (await page.locator('a[href^="#/odwiedziny"]').count()) === 0);
+  wynik("Lynx: platforma bez adresów — składnik „Adresy” nie dotyczy, a odnośnik do odwiedzin nie jest pokazywany", /Nie dotyczy tej platformy/.test(await tx(page.locator("#platform-rating-table"))) && (await page.locator('#widok a[href^="#/odwiedziny"]').count()) === 0);
   await goTo(page, "#/platformy/diagnostic?karta=wydania", "#platform-releases-table");
   wynik("Diagnostic: wersja z pliku wersji (fac5fe72)", /fac5fe72/.test(await tx(page.locator("#platform-releases-table"))) && /z pliku wersji/.test(await tx(page.locator("#platform-releases-table"))));
   await page.evaluate(() => { location.hash = "#/platformy/nie-ma-takiej"; });
@@ -212,7 +214,7 @@ async function scenarioCompanyServices(browser) {
   await ustaw();
   const { kontekst, strona: page, bledy } = await otworz(browser, "#/uslugi-firmy");
   await waitForView(page, "#company-services-table");
-  wynik("usługi firmy: tytuł i okruszki", (await tx(page.locator("#tytul-widoku"))) === "Usługi firmy" && (await crumbs(page)).join("|") === "Pulpit|Witryny i ruch|Usługi firmy", (await crumbs(page)).join("|"));
+  wynik("usługi firmy: tytuł i okruszki", (await tx(page.locator("#tytul-widoku"))) === "Usługi firmy" && (await crumbs(page)).join("|") === "Pulpit|Witryny|Usługi firmy", (await crumbs(page)).join("|"));
   const listed = await names(page, "company-services-table");
   wynik("usługi firmy: MCP, API, poczta i worker Cloudflare w katalogu; najgorsze stany na początku", listed.length === 15 && listed[0] === "MCP LexAI Pro" && listed.includes("Worker Cloudflare e-kancelaria") && listed.includes("Poczta danaco-group.pl") && listed.includes("API Danaco Nexus"), listed.join("|"));
   const mcp = await tx(page.locator("#company-services-table tr", { hasText: "MCP LexAI Pro" }));
