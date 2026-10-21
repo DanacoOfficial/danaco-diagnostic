@@ -104,3 +104,33 @@ test("sortowanie w adresie: minus to malejąco", () => {
   assert.equal(s.formatSort("nazwa", true), "-nazwa");
   assert.equal(s.formatSort(null, true), null);
 });
+
+// Filtrowanie listy (etap B8): szukanie, wymiary „albo / i”, liczby przy chipach, porcje „Pokaż kolejne”.
+const ITEMS = [
+  { id: 1, name: "ssh.service", group: "system", state: "ok" }, { id: 2, name: "poczta-smtp.service", group: "poczta", state: "krytyczne" },
+  { id: 3, name: "poczta-imap.service", group: "poczta", state: "ok" }, { id: 4, name: "caddy.service", group: "witryny", state: "uwaga" },
+];
+const CONFIG = { text: (i) => i.name, dimensions: [{ id: "stan", value: (i) => i.state }, { id: "grupa", value: (i) => i.group }] };
+
+test("filtrowanie listy: szukanie bez rozróżniania wielkości liter, wartości jednego wymiaru to „albo”, wymiary to „i”", () => {
+  const ids = (state) => s.filterItems(ITEMS, stan(state), CONFIG).map((i) => i.id);
+  assert.deepEqual(ids({}), [1, 2, 3, 4]);
+  assert.deepEqual(ids({ q: "POCZTA" }), [2, 3]);
+  assert.deepEqual(ids({ f: "stan.ok,stan.uwaga" }), [1, 3, 4]);
+  assert.deepEqual(ids({ f: "stan.ok,stan.uwaga,grupa.poczta" }), [3]);
+  assert.deepEqual(ids({ q: "imap", f: "stan.krytyczne" }), []);
+});
+
+test("liczby przy chipach uwzględniają szukanie i inne wymiary, ale nie własny wymiar", () => {
+  assert.deepEqual(s.optionCounts(ITEMS, stan({}), CONFIG, "stan"), { ok: 2, krytyczne: 1, uwaga: 1 });
+  assert.deepEqual(s.optionCounts(ITEMS, stan({ f: "grupa.poczta" }), CONFIG, "stan"), { krytyczne: 1, ok: 1 });
+  assert.deepEqual(s.optionCounts(ITEMS, stan({ f: "stan.ok" }), CONFIG, "stan"), { ok: 2, krytyczne: 1, uwaga: 1 }, "wybrany chip pokazuje liczby bez własnego filtra");
+  assert.deepEqual(s.optionCounts(ITEMS, stan({ q: "caddy" }), CONFIG, "grupa"), { witryny: 1 });
+});
+
+test("porcje „Pokaż kolejne”: pierwsza porcja to krok, potem dokładane kroki aż do końca listy", () => {
+  assert.equal(s.nextShown(0, 10, 25), 10);
+  assert.equal(s.nextShown(10, 10, 25), 20);
+  assert.equal(s.nextShown(20, 10, 25), 25);
+  assert.equal(s.nextShown(0, 10, 4), 4);
+});

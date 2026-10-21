@@ -2,6 +2,8 @@
   .action-menu { position: relative; display: inline-flex; }
   .action-menu-toggle svg { transition: transform var(--czas-krotki) var(--ruch-standard); }
   .action-menu-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .action-menu-toggle-compact { min-width: 40px; min-height: 40px; padding: 0 10px; }
+  .action-menu-dots { font-size: 1.25rem; line-height: 1; letter-spacing: 0.05em; }
   .action-menu-list {
     position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 240px; max-width: min(360px, calc(100vw - 32px)); padding: 6px 0;
     background: var(--powierzchnia); border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); box-shadow: var(--cien-okna);

@@ -6,8 +6,12 @@ import { blok } from "../blok/blok.js";
 import { resourceView } from "../resource-state/resource-state.js";
 import { confirmAction, undoableAction } from "../confirm/confirm.js";
 import { section } from "../section/section.js";
+import { queryTabs } from "../page-tabs/page-tabs.js";
 import { factList } from "../fact-list/fact-list.js";
 import { tileGroup } from "../tile-group/tile-group.js";
+import { dataTable } from "../data-table/data-table.js";
+import { filterList } from "../filter-list/filter-list.js";
+import { plakietka } from "../plakietka/plakietka.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { ensureForm } from "../../wspolne/form-model.js";
 import { formView } from "../form/form.js";
@@ -218,13 +222,100 @@ function exampleCardTiles() {
     h("p", { klasa: "view-examples-note", klucz: "kafelki|wynik", "data-demo": "tile-log" }, exampleTileLog[0] || "Naprawy nie uruchomiono."))];
 }
 
-const EXAMPLE_CARDS = { zasob: exampleCardResource, potwierdzenie: exampleCardConfirm, formularz: exampleCardForm, sekcja: exampleCardSection, fakty: exampleCardFacts, kafelki: exampleCardTiles };
+/* ----- Karta „Karty” (tabs = page-tabs) ----- */
+const EXAMPLE_TABS = ["Przegląd", "Dziennik", "Ustawienia", "Alarmy", "Zadania", "Kopie", "Pliki", "Kosz", "Konta", "Zapora", "Sieć", "Dyski"]
+  .map((label, i) => ({ id: i === 0 ? "przeglad" : label.toLowerCase().replace(/ń/g, "n").replace(/[^a-z]/g, ""), label, count: label === "Dziennik" ? 12 : (label === "Alarmy" ? 3 : null) }));
+
+function exampleCardTabs(t) {
+  const tabs = queryTabs({ base: "#/wzorce/karty", tabs: EXAMPLE_TABS, defaultId: "przeglad", params: t.parametry, label: "Karty przykładowe", key: "karty-przyklad" });
+  const current = EXAMPLE_TABS.find((tab) => tab.id === tabs.active);
+  return [section({ key: "karty-uzycie", title: "Karty w adresie", subtitle: "Podkreślenie bieżącej karty, karta w adresie po „?” (?karta=), przewijanie poziome na wąskim ekranie; skróty [ i ] działają na kartach szkieletu strony." },
+    tabs.node, h("p", { klasa: "view-examples-note", klucz: "karty|tresc", "data-demo": "tabs-content", "data-karta-biezaca": tabs.active }, "Zawartość karty „" + current.label + "”."))];
+}
+
+/* ----- Karta „Tabela” (data-table) ----- */
+const EXAMPLE_SERVICE_ROWS = [
+  { id: "danaco-diagnostic", name: "danaco-diagnostic.service", state: "ok", stateText: "Działa", memory: 812, since: "3 paź, 12:00", user: "danaco-diagnostic" },
+  { id: "danaco-caddy", name: "danaco-caddy.service", state: "ok", stateText: "Działa", memory: 148, since: "3 paź, 12:00", user: "caddy" },
+  { id: "nexus-api", name: "nexus-api.service", state: "krytyczne", stateText: "Błąd", memory: null, since: "21 paź, 07:59", user: "nexus" },
+  { id: "danaco-mail", name: "danaco-mail.service", state: "uwaga", stateText: "Zatrzymana", memory: 0, since: "20 paź, 22:10", user: "mail" },
+  { id: "danaco-lex", name: "danaco-lex.service", state: "ok", stateText: "Działa", memory: 2210, since: "1 paź, 09:30", user: "lex" },
+  { id: "danaco-pilot", name: "danaco-pilot.service", state: "ok", stateText: "Działa", memory: 96, since: "2 paź, 14:05", user: "pilot" },
+];
+let exampleDetailFailures = 1;
+const exampleTableLog = [];
+
+function exampleDetailLoad(row) {
+  return examplesPause(400).then(() => {
+    if (row.id === "nexus-api" && exampleDetailFailures > 0) { exampleDetailFailures -= 1; throw new Error("usługa nie odpowiada"); }
+    return { command: "/usr/bin/" + row.id.replace("danaco-", "") + " --config /etc/danaco/" + row.id + ".conf", pid: 4000 + row.name.length, file: "/etc/systemd/system/" + row.name };
+  });
+}
+
+function exampleCardTable() {
+  const table = dataTable({
+    key: "uslugi-przyklad", label: "Usługi", defaultSort: "name", rows: EXAMPLE_SERVICE_ROWS, select: true, rowLabel: (row) => row.name, emptyText: "Brak usług.",
+    columns: [
+      { id: "name", label: "Usługa", priority: 1, sortable: true, main: true, value: (row) => row.name },
+      { id: "state", label: "Stan", priority: 1, sortable: true, value: (row) => row.stateText, render: (row) => plakietka(row.state, row.stateText) },
+      { id: "memory", label: "Pamięć", priority: 2, sortable: true, numeric: true, value: (row) => row.memory, render: (row) => (row.memory === null ? "—" : row.memory + " MiB") },
+      { id: "since", label: "Od", priority: 3, value: (row) => row.since },
+      { id: "user", label: "Użytkownik", priority: 4, sortable: true, value: (row) => row.user },
+    ],
+    actions: (row) => ({ main: { label: "Dziennik", icon: "strzalka", href: "#/serwer/danaco-nexus/dzienniki?jednostka=" + encodeURIComponent(row.name) },
+      more: [{ id: "restart", label: "Uruchom ponownie", onclick: () => exampleLogLineTable("Restart: " + row.name) }, { id: "stop", label: "Zatrzymaj", danger: true, onclick: () => exampleLogLineTable("Zatrzymanie: " + row.name) }] }),
+    bulk: (chosen) => examplesButton("Uruchom ponownie zaznaczone", () => exampleLogLineTable("Restart zaznaczonych: " + chosen.map((row) => row.name).join(", ")), "tabela|restart-zaznaczonych", { "data-akcja": "demo-bulk" }),
+    expand: {
+      what: "szczegóły usługi", height: 120, load: exampleDetailLoad,
+      render: (row, data) => factList({ key: "szczegoly-" + row.id, label: "Szczegóły " + row.name, items: [{ id: "cmd", label: "Polecenie", value: data.command, mono: true, copy: true }, { id: "pid", label: "Proces główny", value: data.pid }, { id: "file", label: "Plik jednostki", value: data.file, mono: true }] }),
+    },
+  });
+  return [section({ key: "tabela-uzycie", title: "Usługi", subtitle: "Sortowanie po nagłówku (?sort=), zaznaczanie z paskiem zbiorczym, kolumna „Działania” i wiersz rozwijany (?row=; Enter albo →)." }, table,
+    h("p", { klasa: "view-examples-note", klucz: "tabela|wynik", "data-demo": "table-log" }, exampleTableLog[0] || "Żadnej akcji nie wykonano."))];
+}
+
+function exampleLogLineTable(line) {
+  exampleTableLog.unshift(line);
+  odswiezWidok();
+}
+
+/* ----- Karta „Lista z filtrem” (filter-list + data-table + confirm) ----- */
+const EXAMPLE_LIST_GROUPS = [["system", "System"], ["poczta", "Poczta"], ["witryny", "Witryny"]];
+const EXAMPLE_LIST_ITEMS = Array.from({ length: 25 }, (_, i) => {
+  const group = EXAMPLE_LIST_GROUPS[i % 3];
+  return { id: "usluga-" + String(i + 1).padStart(2, "0"), name: group[0] + "-" + String(i + 1).padStart(2, "0") + ".service", group: group[0], groupLabel: group[1], state: i % 7 === 0 ? "krytyczne" : (i % 4 === 0 ? "uwaga" : "ok") };
+});
+const EXAMPLE_LIST_STATES = [["ok", "W normie"], ["uwaga", "Wymaga uwagi"], ["krytyczne", "Wymaga reakcji"]];
+const exampleListLog = [];
+
+function exampleCardList() {
+  return [section({ key: "lista-uzycie", title: "Usługi", subtitle: "Szukanie, filtry stanu i grupy w adresie (?q, ?f), licznik „N z M”, „Pokaż kolejne” i zaznaczanie zbiorcze z jednym oknem potwierdzenia." },
+    filterList({
+      key: "usluga-lista", items: EXAMPLE_LIST_ITEMS, step: 10, label: "Filtry usług", text: (item) => item.name + " " + item.groupLabel,
+      dimensions: [
+        { id: "stan", label: "Stan", value: (item) => item.state, options: EXAMPLE_LIST_STATES.map(([value, label]) => ({ value, label })) },
+        { id: "grupa", label: "Grupa", value: (item) => item.group, options: EXAMPLE_LIST_GROUPS.map(([value, label]) => ({ value, label })) },
+      ],
+      render: (visible) => dataTable({
+        key: "lista-przyklad", label: "Usługi", rows: visible, select: true, rowLabel: (row) => row.name,
+        columns: [{ id: "name", label: "Usługa", priority: 1, main: true, value: (row) => row.name }, { id: "state", label: "Stan", priority: 1, value: (row) => row.state, render: (row) => plakietka(row.state, EXAMPLE_LIST_STATES.find((s) => s[0] === row.state)[1]) },
+          { id: "group", label: "Grupa", priority: 2, value: (row) => row.groupLabel }],
+        bulk: (chosen) => examplesButton("Uruchom ponownie…", () => {
+          confirmAction({ verb: "Uruchom ponownie", title: "Uruchomić ponownie (" + chosen.length + ")?", target: chosen.map((row) => row.name).join(", "), risk: { level: "srednie", reason: "Usługi będą chwilę niedostępne." }, reversible: { value: "yes" },
+            onConfirm: () => examplesPause(300) }).then((ok) => { if (ok) { exampleListLog.unshift("Uruchomiono ponownie: " + chosen.length); odswiezWidok(); } });
+        }, "lista|restart", { "data-akcja": "demo-list-restart" }),
+      }),
+    }),
+    h("p", { klasa: "view-examples-note", klucz: "lista|wynik", "data-demo": "list-log" }, exampleListLog[0] || "Żadnej akcji nie wykonano."))];
+}
+
+const EXAMPLE_CARDS = { zasob: exampleCardResource, potwierdzenie: exampleCardConfirm, formularz: exampleCardForm, sekcja: exampleCardSection, fakty: exampleCardFacts, kafelki: exampleCardTiles, karty: exampleCardTabs, tabela: exampleCardTable, lista: exampleCardList };
 
 export function viewExamplesView(t) {
   const card = t.karta && EXAMPLE_CARDS[t.karta] ? t.karta : "zasob";
   return {
     tytul: "Klocki widoków", kicker: "Wspólne klocki", h1: "Klocki widoków",
     lead: "Przykłady użycia wspólnych klocków widoków: jedna karta na klocek.",
-    tresc: [h("div", { klasa: "view-examples", klucz: "wzorce|" + card, "data-example-card": card }, EXAMPLE_CARDS[card]())],
+    tresc: [h("div", { klasa: "view-examples", klucz: "wzorce|" + card, "data-example-card": card }, EXAMPLE_CARDS[card](t))],
   };
 }

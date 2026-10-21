@@ -73,3 +73,32 @@ export function toggleFilter(filters, dimension, item) {
 export function hasActiveFilters(state) {
   return state.q.trim() !== "" || Object.keys(state.filters).length > 0;
 }
+
+/* ---------- Filtrowanie listy: szukanie w tekście elementu i filtry „wymiar → wartości” (wartości jednego wymiaru to „albo”, wymiary łączą się „i”) ----------
+   config: { text (element → tekst do szukania), dimensions: [{ id, value (element → wartość tekstowa) }] }. */
+export function filterItems(items, state, config, skipDimension) {
+  const needle = state.q.trim().toLowerCase();
+  return items.filter((item) => {
+    if (needle && !String(config.text(item)).toLowerCase().includes(needle)) return false;
+    return config.dimensions.every((dimension) => {
+      const chosen = state.filters[dimension.id] || [];
+      return dimension.id === skipDimension || !chosen.length || chosen.includes(String(dimension.value(item)));
+    });
+  });
+}
+
+/* Liczby elementów przy opcjach jednego wymiaru z uwzględnieniem szukania i pozostałych wymiarów (nie własnego), żeby chip pokazywał, ile zostanie po jego wybraniu. */
+export function optionCounts(items, state, config, dimensionId) {
+  const dimension = config.dimensions.find((candidate) => candidate.id === dimensionId);
+  const counts = {};
+  for (const item of filterItems(items, state, config, dimensionId)) {
+    const value = String(dimension.value(item));
+    counts[value] = (counts[value] || 0) + 1;
+  }
+  return counts;
+}
+
+/* Ile elementów pokazać po „Pokaż kolejne”: bieżąca liczba powiększona o krok, nie więcej niż wszystkich; zaczyna od kroku. */
+export function nextShown(current, step, total) {
+  return Math.min(total, Math.max(current || 0, step) + (current ? step : 0));
+}

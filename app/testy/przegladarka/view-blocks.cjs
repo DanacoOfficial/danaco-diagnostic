@@ -332,6 +332,174 @@ async function scenariuszKafelkow(przegladarka) {
   await telefon.kontekst.close();
 }
 
+/* ---------- B6: karty ---------- */
+async function scenariuszKart(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "karty");
+  const lokalne = strona.locator('[data-example-card="karty"] .page-tabs');
+  const nazwy = await lokalne.locator(".page-tabs-tab").allInnerTexts();
+  wynik("karty: dwanaście kart przykładowych z licznikami przy Dzienniku i Alarmach", nazwy.length === 12 && /Dziennik\s*12/.test(nazwy[1]) && /Alarmy\s*3/.test(nazwy[3]), nazwy.join("|"));
+  wynik("karty: bieżąca karta ma aria-current i podkreślenie, pozostałe nie", (await lokalne.locator('.page-tabs-tab[aria-current="page"]').count()) === 1 && (await lokalne.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "przeglad");
+  await lokalne.locator('.page-tabs-tab[data-karta="dziennik"]').click();
+  await strona.waitForFunction(() => /karta=dziennik/.test(location.hash), null, { timeout: 4000 });
+  await strona.locator('[data-demo="tabs-content"][data-karta-biezaca="dziennik"]').waitFor({ timeout: 4000 });
+  wynik("karty: karta jest w adresie po „?” (#/wzorce/karty?karta=dziennik) i zmienia treść", /^#\/wzorce\/karty\?karta=dziennik$/.test(await strona.evaluate(() => location.hash)) && /Zawartość karty „Dziennik”\./.test(await tekst(strona.locator('[data-demo="tabs-content"]'))));
+  const podkreslenie = await strona.locator('.page-tabs-tab[data-karta="dziennik"]').evaluate((el) => getComputedStyle(el).borderBottomWidth + "|" + getComputedStyle(el).borderBottomStyle);
+  wynik("karty: bieżąca karta jest podkreślona (3 px)", podkreslenie === "3px|solid", podkreslenie);
+  await strona.goBack();
+  await strona.waitForFunction(() => !/karta=/.test(location.hash), null, { timeout: 4000 });
+  wynik("karty: „wstecz” przeglądarki wraca do poprzedniej karty", (await strona.locator('[data-demo="tabs-content"]').getAttribute("data-karta-biezaca")) === "przeglad");
+  await strona.goto(P.plik("zywa.html", "#/wzorce/karty?karta=konta"));
+  await strona.locator('[data-demo="tabs-content"][data-karta-biezaca="konta"]').waitFor({ timeout: 15000 });
+  wynik("karty: wejście z adresu z ?karta= otwiera wskazaną kartę, a nieznana karta daje domyślną", (await lokalne.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "konta");
+  await strona.keyboard.press("]");
+  await strona.waitForFunction(() => /^#\/wzorce\/tabela/.test(location.hash), null, { timeout: 4000 });
+  wynik("karty: skrót ] przechodzi do następnej karty szkieletu strony (poza polami tekstowymi)", /^#\/wzorce\/tabela/.test(await strona.evaluate(() => location.hash)));
+  await strona.locator('[data-example-card="tabela"]').waitFor({ timeout: 8000 });
+  await strona.keyboard.press("[");
+  await strona.waitForFunction(() => /^#\/wzorce\/karty/.test(location.hash), null, { timeout: 4000 });
+  wynik("karty: skrót [ wraca do poprzedniej karty", /^#\/wzorce\/karty/.test(await strona.evaluate(() => location.hash)));
+  await dostepnosc(strona, "karty (1366 px)");
+  wynik("karty: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  const telefon = await otworzKarte(przegladarka, "karty", { szerokosc: 400, wysokosc: 800 });
+  const pasek = await telefon.strona.locator('[data-example-card="karty"] .page-tabs-list').evaluate((el) => ({ przewija: el.scrollWidth > el.clientWidth, overflowX: getComputedStyle(el).overflowX }));
+  wynik("karty (400 px): pasek kart przewija się poziomo, a strona nie ma poziomego przewijania", pasek.przewija && pasek.overflowX === "auto" && (await bezNadmiaru(telefon.strona)), JSON.stringify(pasek));
+  await telefon.strona.goto(P.plik("zywa.html", "#/wzorce/karty?karta=dyski"));
+  await telefon.strona.locator('[data-demo="tabs-content"][data-karta-biezaca="dyski"]').waitFor({ timeout: 15000 });
+  await pauza(300);
+  const widoczna = await telefon.strona.locator('[data-example-card="karty"] .page-tabs-tab[aria-current="page"]').evaluate((el) => { const lista = el.closest(".page-tabs-list").getBoundingClientRect(); const r = el.getBoundingClientRect(); return r.left >= lista.left - 1 && r.right <= lista.right + 1; });
+  wynik("karty (400 px): bieżąca karta z końca paska jest przewinięta do widoku", widoczna);
+  await dostepnosc(telefon.strona, "karty (400 px)");
+  await telefon.kontekst.close();
+}
+
+/* ---------- B7: tabela danych ---------- */
+const wierszeTabeli = (strona) => strona.locator('[data-table="uslugi-przyklad"] tbody tr[data-row]').evaluateAll((el) => el.map((x) => x.getAttribute("data-row")));
+const wiersz = (strona, id) => strona.locator(`tr[data-row="${id}"]`);
+const naglowek = (strona, kolumna) => strona.locator(`th:has([data-kolumna="${kolumna}"])`);
+
+async function scenariuszTabeli(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "tabela");
+  wynik("tabela: domyślnie posortowana po nazwie rosnąco (aria-sort)", (await wierszeTabeli(strona)).join() === "danaco-caddy,danaco-diagnostic,danaco-lex,danaco-mail,danaco-pilot,nexus-api" && (await naglowek(strona, "name").getAttribute("aria-sort")) === "ascending", (await wierszeTabeli(strona)).join());
+  await strona.locator('[data-akcja="table-sort"][data-kolumna="memory"]').click();
+  wynik("tabela: kliknięcie nagłówka sortuje rosnąco, ?sort= w adresie, puste na końcu", /sort=memory/.test(await strona.evaluate(() => location.hash)) && (await wierszeTabeli(strona)).join() === "danaco-mail,danaco-pilot,danaco-caddy,danaco-diagnostic,danaco-lex,nexus-api", (await wierszeTabeli(strona)).join());
+  await strona.locator('[data-akcja="table-sort"][data-kolumna="memory"]').click();
+  wynik("tabela: drugie kliknięcie sortuje malejąco (-memory), puste nadal na końcu", /sort=-memory/.test(await strona.evaluate(() => location.hash)) && (await wierszeTabeli(strona)).join() === "danaco-lex,danaco-diagnostic,danaco-caddy,danaco-pilot,danaco-mail,nexus-api" && (await naglowek(strona, "memory").getAttribute("aria-sort")) === "descending");
+  await strona.locator('[data-akcja="table-sort"][data-kolumna="memory"]').click();
+  wynik("tabela: trzecie kliknięcie wraca do sortowania domyślnego", (await naglowek(strona, "name").getAttribute("aria-sort")) === "ascending" && !/sort=/.test(await strona.evaluate(() => location.hash)));
+  await wiersz(strona, "danaco-lex").locator('[data-akcja="table-select"]').check();
+  wynik("tabela: zaznaczenie wiersza pokazuje pasek zbiorczy „Zaznaczone: 1” i stan wiersza", /Zaznaczone: 1/.test(await tekst(strona.locator(".data-table-bulk"))) && (await wiersz(strona, "danaco-lex").getAttribute("data-zaznaczony")) === "true");
+  await strona.locator('[data-akcja="table-select-all"]').check();
+  wynik("tabela: pole w nagłówku zaznacza wszystkie wiersze", /Zaznaczone: 6/.test(await tekst(strona.locator(".data-table-bulk"))));
+  await strona.locator('[data-akcja="table-clear-selection"]').click();
+  wynik("tabela: „Odznacz” czyści zaznaczenie i chowa pasek", (await strona.locator(".data-table-bulk").count()) === 0);
+  const glowna = wiersz(strona, "danaco-caddy").locator('[data-akcja="table-action"]');
+  wynik("tabela: kolumna „Działania” — przycisk główny z nazwą wiersza dla czytnika i menu „⋯”", (await glowna.getAttribute("aria-label")) === "Dziennik: danaco-caddy.service" && /dzienniki\?jednostka=danaco-caddy\.service/.test(await glowna.getAttribute("href")) && (await wiersz(strona, "danaco-caddy").locator(".action-menu-toggle-compact").getAttribute("aria-label")) === "Więcej: danaco-caddy.service");
+  await wiersz(strona, "danaco-caddy").locator(".action-menu-toggle-compact").click();
+  await wiersz(strona, "danaco-caddy").locator('[data-akcja="stop"]').click();
+  await strona.locator('[data-demo="table-log"]', { hasText: "Zatrzymanie: danaco-caddy.service" }).waitFor({ timeout: 3000 });
+  wynik("tabela: pozycja menu „⋯” wykonuje akcję wiersza", true);
+  const przelacznik = wiersz(strona, "danaco-diagnostic").locator('[data-akcja="table-toggle"]');
+  wynik("tabela: przycisk rozwijania ma aria-expanded=false i nazwę z wierszem", (await przelacznik.getAttribute("aria-expanded")) === "false" && (await przelacznik.getAttribute("aria-label")) === "Rozwiń: danaco-diagnostic.service");
+  await przelacznik.click();
+  await strona.locator('[data-detail="danaco-diagnostic"] [data-stan-zasobu="loading"]').waitFor({ timeout: 2000 });
+  wynik("tabela: pierwsze rozwinięcie ładuje szczegół (szkielet), a ?row= trafia do adresu", /row=danaco-diagnostic/.test(await strona.evaluate(() => location.hash)));
+  await strona.locator('[data-detail="danaco-diagnostic"] [data-stan-zasobu="ready"]').waitFor({ timeout: 4000 });
+  wynik("tabela: szczegół pokazuje polecenie, proces i plik jednostki; wiersz ma aria-expanded=true", /--config \/etc\/danaco\/danaco-diagnostic\.conf/.test(await tekst(strona.locator('[data-detail="danaco-diagnostic"]'))) && (await przelacznik.getAttribute("aria-expanded")) === "true" && (await wiersz(strona, "danaco-diagnostic").getAttribute("data-rozwiniety")) === "true");
+  await przelacznik.focus();
+  await strona.keyboard.press("ArrowLeft");
+  await strona.waitForFunction(() => !document.querySelector("[data-detail]"), null, { timeout: 3000 });
+  wynik("tabela: ← zwija wiersz, a fokus zostaje na przycisku", (await przelacznik.evaluate((el) => document.activeElement === el)) && !/row=/.test(await strona.evaluate(() => location.hash)));
+  await strona.keyboard.press("ArrowRight");
+  await strona.locator('[data-detail="danaco-diagnostic"] [data-stan-zasobu="ready"]').waitFor({ timeout: 4000 });
+  wynik("tabela: → rozwija wiersz ze szczegółem już wczytanym (bez ponownego szkieletu)", true);
+  await strona.keyboard.press("ArrowDown");
+  wynik("tabela: ↓ przenosi fokus na przycisk następnego wiersza", await strona.evaluate(() => { const el = document.activeElement; return !!el && el.closest("tr") && el.closest("tr").getAttribute("data-row") === "danaco-lex"; }));
+  await strona.keyboard.press("x");
+  wynik("tabela: x zaznacza wiersz z fokusem", (await wiersz(strona, "danaco-lex").getAttribute("data-zaznaczony")) === "true");
+  await strona.keyboard.press("j");
+  await strona.keyboard.press("ArrowRight");
+  await strona.locator('[data-detail="danaco-mail"]').waitFor({ timeout: 3000 });
+  wynik("tabela: rozwinięcie innego wiersza zwija poprzedni (jeden naraz)", (await strona.locator("[data-detail]").count()) === 1);
+  await wiersz(strona, "nexus-api").locator('[data-akcja="table-toggle"]').click();
+  await strona.locator('[data-detail="nexus-api"] [role="alert"]').waitFor({ timeout: 4000 });
+  wynik("tabela: błąd ładowania szczegółu pokazuje powód i „Spróbuj ponownie”", /Nie udało się pobrać szczegóły usługi: usługa nie odpowiada\./.test(await tekst(strona.locator('[data-detail="nexus-api"]'))));
+  await strona.locator('[data-detail="nexus-api"] [data-akcja="retry"]').click();
+  await strona.locator('[data-detail="nexus-api"] [data-stan-zasobu="ready"]').waitFor({ timeout: 4000 });
+  wynik("tabela: ponowna próba wczytuje szczegół", /nexus-api --config/.test(await tekst(strona.locator('[data-detail="nexus-api"]'))));
+  await strona.reload();
+  await strona.locator('[data-detail="nexus-api"]').waitFor({ timeout: 15000 });
+  wynik("tabela: po odświeżeniu strony wiersz z ?row= jest rozwinięty", (await strona.locator("[data-detail]").count()) === 1);
+  await dostepnosc(strona, "tabela (1366 px)");
+  wynik("tabela: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  const sredni = await otworzKarte(przegladarka, "tabela", { szerokosc: 1000, wysokosc: 800 });
+  const widoczne = async (strona, kol) => strona.locator(`th:has([data-kolumna="${kol}"]), th.data-table-${kol}`).first().isVisible().catch(() => false);
+  wynik("tabela (1000 px): kolumna p4 „Użytkownik” jest schowana, p3 „Od” widoczna", !(await sredni.strona.locator('th:has-text("Użytkownik")').isVisible()) && (await sredni.strona.locator('th:has-text("Od")').first().isVisible()));
+  await sredni.kontekst.close();
+  const waski = await otworzKarte(przegladarka, "tabela", { szerokosc: 700, wysokosc: 800 });
+  wynik("tabela (700 px): schowane p4, p3 i p2, zostaje nazwa, stan i działania", !(await waski.strona.locator('th:has-text("Pamięć")').isVisible()) && (await waski.strona.locator('th:has-text("Stan")').first().isVisible()) && (await waski.strona.locator('th:has-text("Działania")').isVisible()));
+  await waski.kontekst.close();
+  const telefon = await otworzKarte(przegladarka, "tabela", { szerokosc: 400, wysokosc: 800 });
+  const karta = await telefon.strona.locator('tr[data-row="danaco-lex"]').evaluate((el) => ({ display: getComputedStyle(el).display, etykieta: getComputedStyle(el.querySelector('td[data-etykieta="Stan"]'), "::before").content }));
+  wynik("tabela (400 px): wiersz jest kartą z etykietami kolumn, bez przewijania w poziomie", karta.display === "grid" && /Stan/.test(karta.etykieta) && (await bezNadmiaru(telefon.strona)), JSON.stringify(karta));
+  await telefon.strona.locator('tr[data-row="danaco-lex"] [data-akcja="table-toggle"]').click();
+  await telefon.strona.locator('[data-detail="danaco-lex"] [data-stan-zasobu="ready"]').waitFor({ timeout: 4000 });
+  wynik("tabela (400 px): szczegół rozwija się pod kartą i też mieści się w ekranie", await bezNadmiaru(telefon.strona));
+  await dostepnosc(telefon.strona, "tabela (400 px)");
+  await telefon.kontekst.close();
+}
+
+/* ---------- B8: lista z filtrem ---------- */
+const licznikListy = (strona) => strona.locator('[data-filter-list] [data-licznik]').getAttribute("data-licznik");
+const wierszeListy = (strona) => strona.locator('[data-table="lista-przyklad"] tbody tr[data-row]').count();
+
+async function scenariuszListy(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "lista");
+  wynik("lista: domyślnie pierwsza porcja 10 z 25, licznik „25 z 25” i „Pokaż kolejne 10”", (await wierszeListy(strona)) === 10 && (await licznikListy(strona)) === "25/25" && /Pokaż kolejne 10/i.test(await tekst(strona.locator('[data-akcja="list-more"]'))) && /Widoczne 10 z 25/.test(await tekst(strona.locator(".filter-list-shown"))));
+  await strona.locator('[data-akcja="list-more"]').click();
+  wynik("lista: „Pokaż kolejne” dokłada 10 wierszy (20 z 25)", (await wierszeListy(strona)) === 20 && /Pokaż kolejne 5/i.test(await tekst(strona.locator('[data-akcja="list-more"]'))));
+  await strona.locator('[data-akcja="list-more"]').click();
+  wynik("lista: po ostatniej porcji przycisku już nie ma", (await wierszeListy(strona)) === 25 && (await strona.locator('[data-akcja="list-more"]').count()) === 0);
+  const chipKrytyczne = strona.locator('[data-filter="stan.krytyczne"]');
+  wynik("lista: chip stanu pokazuje, ile elementów zostanie (4 w stanie „Wymaga reakcji”)", /\(4\)/.test(await tekst(chipKrytyczne)), await tekst(chipKrytyczne));
+  await chipKrytyczne.click();
+  wynik("lista: filtr stanu zawęża listę, ustawia ?f= i licznik „4 z 25”, aria-pressed", (await wierszeListy(strona)) === 4 && (await licznikListy(strona)) === "4/25" && /f=stan\.krytyczne/.test(await strona.evaluate(() => location.hash)) && (await chipKrytyczne.getAttribute("aria-pressed")) === "true");
+  await strona.locator('[data-filter="grupa.poczta"]').click();
+  const licznikPoczta = await licznikListy(strona);
+  wynik("lista: wymiary łączą się „i” (stan krytyczny i grupa Poczta)", /^[0-9]+\/25$/.test(licznikPoczta) && Number(licznikPoczta.split("/")[0]) < 4, licznikPoczta);
+  await strona.locator('[data-akcja="list-clear"]').first().click();
+  wynik("lista: „Wyczyść” zeruje filtry i wraca pierwsza porcja", (await licznikListy(strona)) === "25/25" && (await wierszeListy(strona)) === 10 && !/f=/.test(await strona.evaluate(() => location.hash)));
+  await strona.locator('[data-akcja="list-search"]').fill("poczta-05");
+  wynik("lista: szukanie po nazwie zawęża listę i zapisuje ?q=", (await wierszeListy(strona)) === 1 && /q=poczta-05/.test(await strona.evaluate(() => location.hash)));
+  await strona.locator('[data-akcja="list-search"]').fill("brak-takiej");
+  wynik("lista: brak wyników pokazuje komunikat i „Wyczyść filtr”", /Nic nie pasuje do filtrów\./.test(await tekst(strona.locator(".filter-list-empty"))) && (await strona.locator(".filter-list-empty [data-akcja=\"list-clear\"]").count()) === 1);
+  await strona.locator('.filter-list-empty [data-akcja="list-clear"]').click();
+  wynik("lista: „Wyczyść filtr” czyści też pole szukania", (await strona.locator('[data-akcja="list-search"]').inputValue()) === "" && (await wierszeListy(strona)) === 10);
+  await strona.locator('[data-filter="stan.krytyczne"]').click();
+  await strona.locator('[data-table="lista-przyklad"] [data-akcja="table-select-all"]').check();
+  wynik("lista: zaznaczenie wszystkich widocznych daje pasek „Zaznaczone: 4”", /Zaznaczone: 4/.test(await tekst(strona.locator(".data-table-bulk"))));
+  await strona.locator('[data-akcja="demo-list-restart"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  wynik("lista: działanie zbiorcze otwiera jedno okno z liczbą i nazwami", /Uruchomić ponownie \(4\)\?/.test(await tekst(okno(strona))));
+  await okno(strona).locator('[data-akcja="confirm"]').click();
+  await strona.locator('[data-demo="list-log"]', { hasText: "Uruchomiono ponownie: 4" }).waitFor({ timeout: 4000 });
+  wynik("lista: po potwierdzeniu wynik trafia do dziennika przykładu", true);
+  await strona.reload();
+  await strona.locator('[data-filter-list]').waitFor({ timeout: 15000 });
+  wynik("lista: po odświeżeniu strony filtr z adresu jest nadal aktywny", (await licznikListy(strona)) === "4/25" && (await strona.locator('[data-filter="stan.krytyczne"]').getAttribute("aria-pressed")) === "true");
+  await dostepnosc(strona, "lista (1366 px)");
+  wynik("lista: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  const telefon = await otworzKarte(przegladarka, "lista", { szerokosc: 400, wysokosc: 800 });
+  wynik("lista (400 px): brak przewijania w poziomie, wiersze jako karty", (await bezNadmiaru(telefon.strona)) && (await telefon.strona.locator('[data-table="lista-przyklad"] tr[data-row]').first().evaluate((el) => getComputedStyle(el).display)) === "grid");
+  await dostepnosc(telefon.strona, "lista (400 px)");
+  await telefon.kontekst.close();
+}
+
 /* ---------- Zrzuty „po” (DANACO_ZRZUTY): każda karta w 1366 i 400 px ---------- */
 async function scenariuszZrzutow(przegladarka) {
   if (!process.env.DANACO_ZRZUTY) return;
@@ -366,7 +534,7 @@ async function scenariuszZrzutow(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszZrzutow };
+    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszKart, scenariuszTabeli, scenariuszListy, scenariuszZrzutow };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));

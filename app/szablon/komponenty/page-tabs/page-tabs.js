@@ -1,4 +1,5 @@
 import { h } from "../../wspolne/drzewo-dom.js";
+import { zParametrami } from "../../wspolne/trasy.js";
 
 /* ---------- Karty strony: jeden komponent (podkreślenie, karta w adresie, przewijany poziomo na telefonie) ----------
    Karta to odnośnik do adresu ze stanem w „?” albo w ścieżce (`aria-current="page"` na bieżącej), więc „wstecz” przeglądarki i udostępnienie linku działają tak samo
@@ -10,6 +11,16 @@ export function pageTabs(options) {
     h("ul", { klasa: "page-tabs-list" }, items.map((item) => h("li", { klucz: "karta|" + item.id },
       h("a", { klasa: "page-tabs-tab", href: item.address, "data-karta": item.id, "aria-current": item.id === options.active ? "page" : null, opis: item.opis || null },
         item.label, item.count === null || item.count === undefined ? null : h("span", { klasa: "page-tabs-count" }, String(item.count)))))));
+}
+
+/* Karty wewnątrz strony (poza szkieletem): karta w adresie po „?” (`?karta=`), domyślna karta bez parametru, więc „wstecz” przeglądarki i udostępnienie linku działają jak przy kartach szkieletu.
+   options: { base (adres strony bez parametrów), tabs ([{ id, label, count }]), defaultId, params (`t.parametry`), label, key }; aktywna karta to `params.karta` albo domyślna. */
+export function queryTabs(options) {
+  const params = options.params || {};
+  const known = options.tabs.some((tab) => tab.id === params.karta);
+  const active = known ? params.karta : options.defaultId;
+  const items = options.tabs.map((tab) => Object.assign({}, tab, { address: zParametrami(options.base, Object.assign({}, params, { karta: tab.id === options.defaultId ? null : tab.id })) }));
+  return { active, node: pageTabs({ label: options.label, key: options.key, active, items }) };
 }
 
 /* Bieżąca karta ma być widać w przewijanym pasku (telefon): przewija tylko pasek, nie stronę. */
