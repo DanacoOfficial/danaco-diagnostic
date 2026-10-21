@@ -51,6 +51,7 @@ export function cloudApiClient(transport) {
     objects: (bucket, prefix, token, force) => get("/api/cloud/obiekty", Object.assign({ zasobnik: bucket, prefiks: prefix, token }, refresh(force))),
     storage: (force) => get("/api/cloud/magazyny", refresh(force)),
     limits: () => get("/api/cloud/limity"),
+    dnsHistory: (zoneId) => get("/api/cloud/dns/historia", { strefa: zoneId }),
     downloadToken: (bucket, key) => post("/api/cloud/obiekt/pobierz", { zasobnik: bucket, klucz: key }),
   };
 }
@@ -64,4 +65,11 @@ export function cloudDownloadUrl(base, token) {
 export const CLOUD_ACTIONS = {
   upload: (path, bucket, key, overwrite) => ({ akcja: "cloud.object.upload", cel: { dostawca: "huggingface", zasobnik: bucket, klucz: key, sciezka: path, nadpisz: !!overwrite } }),
   remove: (bucket, keys) => ({ akcja: "cloud.object.delete", cel: { dostawca: "huggingface", zasobnik: bucket, klucze: keys } }),
+  /* Edycja DNS: `fields` z `cloudDnsFields` (nazwa, wartosc, ttl, proxy, priorytet, komentarz); `check` = sprawdzenie w publicznym DNS po zmianie. Każda zmiana wymaga hasła w oknie. */
+  dnsCreate: (zoneId, type, fields, check) => ({ akcja: "cloud.dns.create", cel: Object.assign({ strefa_id: zoneId, typ: type, sprawdz_dns: !!check }, fields) }),
+  dnsUpdate: (zoneId, recordId, fields, check) => ({ akcja: "cloud.dns.update", cel: Object.assign({ strefa_id: zoneId, rekord_id: recordId, sprawdz_dns: !!check }, fields) }),
+  dnsDelete: (zoneId, recordId, check) => ({ akcja: "cloud.dns.delete", cel: { strefa_id: zoneId, rekord_id: recordId, sprawdz_dns: !!check } }),
+  dnsProxy: (zoneId, recordId, proxy, check) => ({ akcja: "cloud.dns.proxy-toggle", cel: { strefa_id: zoneId, rekord_id: recordId, proxy: !!proxy, sprawdz_dns: !!check } }),
+  /* Cofnięcie wpisu historii: akcja odwrotna gotowa z usługi (`wpis.cofnij`), to samo okno i hasło. */
+  dnsUndo: (undo) => ({ akcja: undo.akcja, cel: undo.cel }),
 };

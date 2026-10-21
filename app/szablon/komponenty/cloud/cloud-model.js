@@ -268,3 +268,96 @@ export const CLOUD_NO_TRASH = "W chmurze nie ma kosza ani wersji obiektów: usun
 export function cloudDeleteLabel(count) {
   return count <= 1 ? "Usuń z chmury" : "Usuń zaznaczone (" + count + ")";
 }
+
+/* ---------- Edycja DNS w Cloudflare (akcje `cloud.dns.*`: okno potwierdzenia, hasło, historia z cofnięciem) ---------- */
+export const CLOUD_DNS_TYPES = ["A", "AAAA", "CNAME", "TXT", "MX", "NS"];
+export const CLOUD_DNS_TTLS = [[1, "Automatyczny"], [60, "1 minuta"], [300, "5 minut"], [600, "10 minut"], [1800, "30 minut"], [3600, "1 godzina"], [14400, "4 godziny"], [86400, "1 doba"]];
+const CLOUD_DNS_PROXIABLE = ["A", "AAAA", "CNAME"];
+const CLOUD_DNS_ACTION_LABELS = { "cloud.dns.create": "Dodanie", "cloud.dns.update": "Zmiana", "cloud.dns.delete": "Usunięcie", "cloud.dns.proxy-toggle": "Proxy" };
+export const CLOUD_DNS_TOKEN_HELP = "Danaco Official tworzy w panelu Cloudflare token API z uprawnieniem „Zone → DNS → Edit” dla stref firmy (i „Zone → Zone → Read”) i wpisuje go w pliku kluczy Cloudflare jako zmienną z „TOKEN” w nazwie.";
+
+/* Prawo edycji DNS z odczytu tokenu: czy przyciski działają, jaki powód pokazać przy wyłączonych i co zrobić. */
+export function cloudDnsCapabilityView(capability) {
+  const c = capability && typeof capability === "object" ? capability : null;
+  if (!c) return { state: "brak", canEdit: false, tone: "neutralna", text: "Brak informacji", reason: "Brak informacji o prawie edycji DNS (odśwież stronę).", help: null };
+  if (c.stan === "tak") return { state: "tak", canEdit: true, tone: "ok", text: "Edycja DNS dostępna", reason: null, help: null, expires: c.wygasa || null, days: Number.isFinite(c.dni_do_wygasniecia) ? c.dni_do_wygasniecia : null };
+  if (c.stan === "nieznane") return { state: "nieznane", canEdit: true, tone: "info", text: "Prawo edycji niesprawdzone", reason: null, help: c.powod || null, expires: c.wygasa || null, days: Number.isFinite(c.dni_do_wygasniecia) ? c.dni_do_wygasniecia : null };
+  if (c.stan === "wylaczone") return { state: "wylaczone", canEdit: false, tone: "neutralna", text: "Edycja DNS wyłączona", reason: c.powod || "Edycja DNS jest wyłączona w ustawieniach usługi.", help: null };
+  return { state: "nie", canEdit: false, tone: "uwaga", text: "Token bez prawa edycji DNS", reason: "Token bez prawa edycji DNS.", help: CLOUD_DNS_TOKEN_HELP, detail: c.powod || null };
+}
+
+/* Wartości formularza: nowy rekord (typ A) albo rekord do edycji (pola z widoku rekordu). */
+export function cloudDnsFormValues(record) {
+  if (!record) return { typ: "A", nazwa: "", wartosc: "", ttl: 1, proxy: false, priorytet: "", komentarz: "", sprawdz: true };
+  return { typ: record.typ, nazwa: record.nazwa, wartosc: record.wartosc, ttl: record.ttl === "auto" ? 1 : Number(record.ttl), proxy: record.proxy === true,
+    priorytet: record.priorytet === null || record.priorytet === undefined ? "" : String(record.priorytet), komentarz: record.komentarz || "", sprawdz: true };
+}
+
+export function cloudDnsProxiable(type) {
+  return CLOUD_DNS_PROXIABLE.includes(type);
+}
+
+/* Błędy pól formularza (po polsku, przy polach); usługa sprawdza to samo jeszcze raz przy przygotowaniu zmiany. */
+export function cloudDnsErrors(values) {
+  const errors = {};
+  const name = String(values.nazwa || "").trim();
+  const value = String(values.wartosc || "");
+  if (!name) errors.nazwa = "Podaj nazwę rekordu („@” oznacza wierzchołek strefy).";
+  else if (!/^(?:@|\*?\.?[A-Za-z0-9_]([A-Za-z0-9_.*-]{0,251}[A-Za-z0-9_.])?)$/.test(name) || /\s/.test(name)) errors.nazwa = "Nazwa rekordu ma niedozwolone znaki.";
+  if (!value.trim()) errors.wartosc = "Podaj wartość rekordu.";
+  else if (value.length > 2048 || /[\u0000-\u001f\u007f]/.test(value)) errors.wartosc = "Wartość ma najwyżej 2048 znaków i nie może mieć znaków sterujących.";
+  else if (values.typ === "A" && !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(value.trim())) errors.wartosc = "Rekord A wymaga adresu IPv4.";
+  else if (values.typ === "AAAA" && !/^[0-9a-fA-F:.]+$/.test(value.trim())) errors.wartosc = "Rekord AAAA wymaga adresu IPv6.";
+  else if (["CNAME", "MX", "NS"].includes(values.typ) && !/^[A-Za-z0-9_.-]+\.?$/.test(value.trim())) errors.wartosc = "Wpisz nazwę hosta (bez adresu URL i ukośników).";
+  if (values.typ === "MX") {
+    const p = String(values.priorytet).trim();
+    if (!/^\d{1,5}$/.test(p) || Number(p) > 65535) errors.priorytet = "Rekord MX wymaga priorytetu (liczba 0–65535).";
+  }
+  if (String(values.komentarz || "").length > 100) errors.komentarz = "Komentarz ma najwyżej 100 znaków.";
+  return errors;
+}
+
+/* Pola zmiany dla usługi (`cel` akcji): typ i identyfikatory dodaje wołający; TTL liczbą, priorytet liczbą albo null. */
+export function cloudDnsFields(values) {
+  const proxiable = cloudDnsProxiable(values.typ);
+  return {
+    nazwa: String(values.nazwa).trim(), wartosc: String(values.wartosc).trim(), ttl: proxiable && values.proxy ? 1 : Number(values.ttl) || 1, proxy: proxiable ? !!values.proxy : null,
+    priorytet: values.typ === "MX" ? Number(String(values.priorytet).trim()) : null, komentarz: String(values.komentarz || "").trim() || null,
+  };
+}
+
+export function cloudDnsProxyLabel(record) {
+  return record.proxy ? "Wyłącz proxy" : "Włącz proxy";
+}
+
+const CLOUD_DNS_FIELD_LABELS = { nazwa: "nazwa", wartosc: "wartość", ttl: "TTL", proxy: "proxy", priorytet: "priorytet", komentarz: "komentarz" };
+
+function cloudDnsShow(key, value) {
+  if (value === null || value === undefined || value === "") return "—";
+  if (key === "ttl") return value === 1 ? "automatyczny" : value + " s";
+  if (key === "proxy") return value ? "włączone" : "wyłączone";
+  return String(value);
+}
+
+/* Wiersz historii: czas, czynność, rekord, opis zmiany („wartość: a → b”), wynik sprawdzenia i akcja odwrotna. */
+export function cloudDnsHistoryRow(entry) {
+  const before = entry.przed || null;
+  const after = entry.po || null;
+  const record = after || before || {};
+  let change = "";
+  if (!before && after) change = "nowy rekord: " + cloudDnsShow("wartosc", after.wartosc);
+  else if (before && !after) change = "usunięty rekord: " + cloudDnsShow("wartosc", before.wartosc);
+  else if (before && after) {
+    const parts = Object.keys(CLOUD_DNS_FIELD_LABELS).filter((k) => before[k] !== after[k]).map((k) => CLOUD_DNS_FIELD_LABELS[k] + ": " + cloudDnsShow(k, before[k]) + " → " + cloudDnsShow(k, after[k]));
+    change = parts.join("; ") || "bez zmian";
+  }
+  const verification = entry.weryfikacja || {};
+  const dns = verification.dns || null;
+  const apiText = verification.api === false ? "API: niezgodne" : "API: zgodne";
+  const dnsText = dns && dns.sprawdzono ? (dns.zgodne ? "DNS: zgodne" : "DNS: jeszcze niezgodne") : "DNS: pominięte";
+  return {
+    id: entry.id, when: entry.czas, action: CLOUD_DNS_ACTION_LABELS[entry.akcja] || entry.akcja, record: [record.typ, record.nazwa].filter(Boolean).join(" "), change,
+    check: apiText + " · " + dnsText, checkTone: verification.api === false ? "krytyczne" : (dns && dns.sprawdzono && !dns.zgodne ? "uwaga" : "ok"),
+    undo: entry.cofnij || null, reverted: !!entry.cofnieto_w, isUndo: !!entry.cofniecie_wpisu,
+  };
+}

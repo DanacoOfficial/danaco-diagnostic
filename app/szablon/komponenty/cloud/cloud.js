@@ -17,6 +17,8 @@ import { KOMUNIKATY_BLEDOW, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
 import { CLOUD_ACTIONS, cloudApiClient, cloudDownloadUrl } from "./cloud-api.js";
 import {
+  CLOUD_DNS_TTLS,
+  CLOUD_DNS_TYPES,
   CLOUD_MAX_DELETE_BATCH,
   CLOUD_NO_TRASH,
   CLOUD_OVERVIEW_TABS,
@@ -29,6 +31,13 @@ import {
   cloudCertView,
   cloudCostRows,
   cloudCount,
+  cloudDnsCapabilityView,
+  cloudDnsErrors,
+  cloudDnsFields,
+  cloudDnsFormValues,
+  cloudDnsHistoryRow,
+  cloudDnsProxiable,
+  cloudDnsProxyLabel,
   cloudDeleteLabel,
   cloudFilterRows,
   cloudFreshness,
@@ -68,6 +77,7 @@ function cloudResource() {
 const cloudState = {
   ovh: cloudResource(), cloudflare: cloudResource(), huggingface: cloudResource(), magazyny: cloudResource(), limits: cloudResource(),
   zones: new Map(), objects: new Map(), pages: new Map(), selected: new Set(), uploadOpen: false,
+  dns: { selected: null, form: null, history: new Map() },
   upload: { path: "", key: "", overwrite: false, attempted: false },
 };
 
@@ -217,8 +227,8 @@ function cloudOverviewTab(t) {
     statystyki: cloudOverviewStats(),
     tresc: [
       h("div", { klasa: "cloud-siatka", klucz: "cloud|siatka" }, CLOUD_PROVIDERS.map((p) => cloudTile(p, t))),
-      blok({ klucz: "cloud-decyzja-dns", tytul: "Zmiany DNS", podtytul: "Decyzja do podjęcia." },
-        komunikat("info", "Strefy i rekordy Cloudflare są tu tylko do odczytu. Zapis DNS (dodawanie, zmiana i usuwanie rekordów) wymaga osobnej decyzji i okna potwierdzenia z historią zmian — w tej wersji go nie ma.")),
+      blok({ klucz: "cloud-decyzja-dns", tytul: "Zmiany DNS", podtytul: "Tylko za zgodą." },
+        komunikat("info", "Rekordy Cloudflare (dodanie, zmiana, usunięcie, proxy) zmienia się na stronie Cloudflare, w szczegółach strefy: okno pokazuje porównanie przed i po oraz ryzyko, a zmianę zatwierdza hasło Danaco Official. Każda zmiana trafia do historii z możliwością cofnięcia.")),
     ],
   };
 }
@@ -409,6 +419,120 @@ function cloudZoneResource(zone) {
   return cloudState.zones.get(zone.id);
 }
 
+/* ---------- Edycja DNS: każda zmiana tylko oknem potwierdzenia (porównanie przed/po, ryzyko, hasło), historia z cofnięciem ---------- */
+function cloudDnsCapability() {
+  const env = cloudState.cloudflare.env;
+  return cloudDnsCapabilityView(env && env.dane ? env.dane.dns_edycja : null);
+}
+
+function cloudDnsButton(capability, text, label, description, onClick) {
+  return h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", "aria-label": label, disabled: capability.canEdit ? null : true,
+    opis: capability.canEdit ? description : capability.reason, onclick: onClick }, text);
+}
+
+function cloudDnsBanner(capability) {
+  if (capability.state === "tak") return null;
+  const tone = capability.state === "nie" ? "uwaga" : "info";
+  const details = [capability.state === "nie" ? capability.detail : capability.help, capability.state === "nie" ? capability.help : null].filter(Boolean);
+  return h("div", { klucz: "cloud|dns|baner|" + capability.state },
+    komunikat(tone, capability.state === "nieznane" ? capability.text + "." : capability.reason, details.length ? h("p", { klasa: "k-maly" }, details.join(" ")) : null));
+}
+
+function cloudDnsHistoryResource(zoneId) {
+  if (!cloudState.dns.history.has(zoneId)) cloudState.dns.history.set(zoneId, cloudResource());
+  return cloudState.dns.history.get(zoneId);
+}
+
+function cloudDnsAfterChange(zoneId) {
+  Object.assign(cloudState.dns, { selected: null, form: null });
+  cloudState.zones.delete(zoneId);
+  cloudDnsHistoryResource(zoneId).fetchedAt = 0;
+  cloudState.cloudflare.fetchedAt = 0;
+  cloudLoad("cloudflare", true);
+  cloudRefresh();
+}
+
+function cloudDnsConfirm(zone, action, title, button) {
+  otworzOknoAkcji(Object.assign({
+    serwer: cloudServer(), kicker: "Chmura · DNS", tytul: title, przycisk: button, tytulSukcesu: "Zmiana DNS wykonana", tytulBledu: "Nie zmieniono DNS", poSukcesie: () => cloudDnsAfterChange(zone.id),
+    fakty: [["Strefa", zone.nazwa]], coSieStanie: ["Usługa pokaże porównanie przed i po, sprawdzi rekord w API Cloudflare po zapisie i zapisze poprzedni stan w historii zmian DNS."], ostrzezenia: [],
+    ryzyko: { poziom: "srednie", powod: "zmiana DNS działa na użytkowników domeny po wygaśnięciu pamięci resolwerów." }, cofniecie: "Tak: z historii zmian DNS (to samo okno i hasło).",
+  }, action));
+}
+
+function cloudDnsOpenForm(zone, record) {
+  cloudState.dns.form = { zoneId: zone.id, mode: record ? "edit" : "create", record, values: cloudDnsFormValues(record), attempted: false };
+  odswiezWidok();
+}
+
+function cloudDnsSubmit(zone, form) {
+  form.attempted = true;
+  const errors = cloudDnsErrors(form.values);
+  if (Object.keys(errors).length) {
+    odswiezWidok();
+    const first = Object.keys(errors)[0];
+    const element = document.getElementById("cloud-dns-" + first);
+    if (element) element.focus();
+    return;
+  }
+  const fields = cloudDnsFields(form.values);
+  if (form.mode === "edit") cloudDnsConfirm(zone, CLOUD_ACTIONS.dnsUpdate(zone.id, form.record.id, fields, form.values.sprawdz), "Zmienić rekord DNS?", "Zapisz zmianę");
+  else cloudDnsConfirm(zone, CLOUD_ACTIONS.dnsCreate(zone.id, form.values.typ, fields, form.values.sprawdz), "Dodać rekord DNS?", "Dodaj rekord");
+}
+
+function cloudDnsForm(zone, form) {
+  const v = form.values;
+  const errors = form.attempted ? cloudDnsErrors(v) : {};
+  const edit = form.mode === "edit";
+  const message = (name) => (errors[name] ? h("span", { klasa: "pole-blad cloud-pole-blad", id: "cloud-dns-" + name + "-blad", klucz: "cloud|dns|blad|" + name, rola: "alert" }, ikona("krytyczne"), errors[name]) : null);
+  const describedBy = (name, extra) => [extra, errors[name] ? "cloud-dns-" + name + "-blad" : null].filter(Boolean).join(" ") || null;
+  const text = (name, label, hint, options) => h("div", { klasa: "pole", klucz: "cloud|dns|pole|" + name },
+    h("label", { for: "cloud-dns-" + name }, label),
+    h("input", Object.assign({ type: "text", id: "cloud-dns-" + name, wartosc: v[name], autocomplete: "off", spellcheck: "false", "aria-invalid": errors[name] ? "true" : null, "aria-describedby": describedBy(name, hint ? "cloud-dns-" + name + "-podpowiedz" : null),
+      oninput: (e) => { v[name] = e.target.value; } }, options || {})),
+    hint ? h("span", { klasa: "pole-podpowiedz", id: "cloud-dns-" + name + "-podpowiedz" }, hint) : null, message(name));
+  return h("form", { klasa: "cloud-formularz cloud-formularz-dns", klucz: "cloud|dns|formularz", novalidate: true, "aria-label": edit ? "Zmiana rekordu DNS" : "Nowy rekord DNS",
+    onsubmit: (e) => { e.preventDefault(); cloudDnsSubmit(zone, form); } },
+  h("h3", { klasa: "cloud-podtytul cloud-formularz-tytul" }, edit ? "Zmiana rekordu " + form.record.typ + " " + form.record.nazwa : "Nowy rekord DNS"),
+  h("div", { klasa: "pole", klucz: "cloud|dns|pole|typ" }, h("label", { for: "cloud-dns-typ" }, "Typ"),
+    h("select", { id: "cloud-dns-typ", disabled: edit ? true : null, onchange: (e) => { v.typ = e.target.value; if (!cloudDnsProxiable(v.typ)) v.proxy = false; odswiezWidok(); } },
+      CLOUD_DNS_TYPES.map((x) => h("option", { value: x, selected: x === v.typ ? true : null, klucz: "cloud|dns|typ|" + x }, x)))),
+  text("nazwa", "Nazwa", "„@” oznacza wierzchołek strefy " + zone.nazwa + "; nazwa względna dostaje jej przyrostek."),
+  text("wartosc", v.typ === "A" ? "Adres IPv4" : (v.typ === "AAAA" ? "Adres IPv6" : (["CNAME", "MX", "NS"].includes(v.typ) ? "Nazwa hosta" : "Wartość")), null),
+  v.typ === "MX" ? text("priorytet", "Priorytet", "Mniejsza liczba oznacza wyższy priorytet.", { inputmode: "numeric" }) : null,
+  h("div", { klasa: "pole", klucz: "cloud|dns|pole|ttl" }, h("label", { for: "cloud-dns-ttl" }, "TTL"),
+    h("select", { id: "cloud-dns-ttl", disabled: cloudDnsProxiable(v.typ) && v.proxy ? true : null, onchange: (e) => { v.ttl = Number(e.target.value); } },
+      CLOUD_DNS_TTLS.concat(CLOUD_DNS_TTLS.some(([n]) => n === v.ttl) ? [] : [[v.ttl, v.ttl + " s"]]).map(([n, label]) => h("option", { value: String(n), selected: n === v.ttl ? true : null, klucz: "cloud|dns|ttl|" + n }, label)))),
+  cloudDnsProxiable(v.typ) ? h("label", { klasa: "cloud-zaznacz", klucz: "cloud|dns|pole|proxy" }, h("input", { type: "checkbox", id: "cloud-dns-proxy", checked: v.proxy ? true : null,
+    onchange: (e) => { v.proxy = e.target.checked; odswiezWidok(); } }), " Proxy Cloudflare (ruch HTTP i HTTPS przechodzi przez Cloudflare; TTL jest wtedy automatyczny)") : null,
+  text("komentarz", "Komentarz", null),
+  h("label", { klasa: "cloud-zaznacz", klucz: "cloud|dns|pole|sprawdz" }, h("input", { type: "checkbox", id: "cloud-dns-sprawdz", checked: v.sprawdz ? true : null, onchange: (e) => { v.sprawdz = e.target.checked; } }),
+    " Sprawdź rekord w publicznym DNS (1.1.1.1) po zmianie — dotyczy typów A, AAAA i MX bez proxy"),
+  h("div", { klasa: "cloud-rzad", klucz: "cloud|dns|formularz|przyciski" },
+    h("button", { type: "submit", klasa: "przycisk okno-przycisk", opis: "Pokazuje okno z porównaniem przed i po; zmianę zatwierdza dopiero hasło." }, "Dalej…"),
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: () => { cloudState.dns.form = null; odswiezWidok(); } }, "Anuluj")));
+}
+
+function cloudDnsHistoryBlock(zone, capability) {
+  const resource = cloudDnsHistoryResource(zone.id);
+  cloudFetch(resource, () => cloudClient.dnsHistory(zone.id), false);
+  const waiting = cloudWaiting(resource, "historię zmian DNS", "dns-historia|" + zone.id);
+  const rows = resource.env ? resource.env.wpisy.map(cloudDnsHistoryRow) : [];
+  return [h("h3", { klasa: "cloud-podtytul" }, "Historia zmian DNS"),
+    waiting || tabela({
+      id: "cloud-tabela-historii-dns", rejestr: "cloudDnsHistoria", etykieta: "Historia zmian DNS strefy " + zone.nazwa, zaznaczanie: false,
+      kolumny: [{ id: "czas", naglowek: "Czas" }, { id: "czynnosc", naglowek: "Czynność" }, { id: "rekord", naglowek: "Rekord", glowna: true }, { id: "zmiana", naglowek: "Zmiana", szeroka: true }, { id: "sprawdzenie", naglowek: "Sprawdzenie", priorytet: 2 },
+        { id: "akcja", naglowek: "Działanie", akcja: true }],
+      wiersze: rows.map((r) => ({ klucz: r.id, komorki: {
+        czas: dataGodzina(r.when) || r.when, czynnosc: r.action + (r.isUndo ? " (cofnięcie)" : ""), rekord: r.record, zmiana: { tresc: h("span", { klasa: "cloud-wartosc" }, r.change) },
+        sprawdzenie: plakietka(r.checkTone, r.check, "Wynik sprawdzenia po zmianie: odczyt rekordu z API Cloudflare i (opcjonalnie) zapytanie do publicznego DNS."),
+        akcja: r.reverted ? plakietka("neutralna", "Cofnięto", "Ta zmiana została już cofnięta późniejszym wpisem.")
+          : (r.undo ? cloudDnsButton(capability, "Cofnij", "Cofnij zmianę " + r.action + " " + r.record, "Otwiera to samo okno z akcją odwrotną; zmianę zatwierdza hasło.",
+            () => cloudDnsConfirm(zone, CLOUD_ACTIONS.dnsUndo(r.undo), "Cofnąć zmianę DNS?", "Cofnij zmianę")) : "—") } })),
+      pusty: "Nie było jeszcze zmian DNS z tej strony.",
+    })];
+}
+
 function cloudZoneDetail(zone, t) {
   const resource = cloudZoneResource(zone);
   cloudFetch(resource, (force) => cloudClient.cloudflareZone(zone.id, force), false);
@@ -424,19 +548,32 @@ function cloudZoneDetail(zone, t) {
   const settings = detail.ustawienia.dane || {};
   const routes = detail.trasy.dane || [];
   const dns = detail.dns.dane || {};
+  const capability = cloudDnsCapability();
+  const form = cloudState.dns.form && cloudState.dns.form.zoneId === zone.id ? cloudState.dns.form : null;
+  const selected = cloudState.dns.selected;
+  const tableRows = filtered.map((r) => ({ klucz: r.id || (r.typ + "|" + r.nazwa + "|" + r.wartosc.slice(0, 40)), komorki: {
+    wybor: r.id ? h("input", { type: "checkbox", klasa: "cloud-pole-wyboru", "aria-label": "Zaznacz rekord " + r.typ + " " + r.nazwa, checked: selected === r.id ? true : null,
+      onchange: (e) => { cloudState.dns.selected = e.target.checked ? r.id : null; odswiezWidok(); } }) : "",
+    typ: r.typ, nazwa: { tresc: r.nazwa }, wartosc: { tresc: h("span", { klasa: "mono cloud-wartosc" }, r.wartosc + (r.priorytet !== null && r.priorytet !== undefined ? " (priorytet " + r.priorytet + ")" : "")) },
+    proxy: r.proxy === null ? "—" : plakietka(r.proxy ? "ok" : "info", r.proxy ? "Włączone" : "Wyłączone", r.proxy ? "Ruch przechodzi przez Cloudflare." : "Ruch idzie bezpośrednio do serwera."), ttl: String(r.ttl),
+    akcja: r.id ? h("span", { klasa: "cloud-rzad cloud-rzad-wiersza" },
+      cloudDnsButton(capability, "Edytuj", "Edytuj rekord " + r.typ + " " + r.nazwa, "Otwiera formularz zmiany rekordu; zmianę trzeba potwierdzić w oknie z hasłem.", () => cloudDnsOpenForm(zone, r)),
+      cloudDnsProxiable(r.typ) ? cloudDnsButton(capability, cloudDnsProxyLabel(r), cloudDnsProxyLabel(r) + " dla " + r.nazwa, "Przełącza proxy Cloudflare dla rekordu; zmianę trzeba potwierdzić w oknie z hasłem.",
+        () => cloudDnsConfirm(zone, CLOUD_ACTIONS.dnsProxy(zone.id, r.id, !r.proxy, true), "Przełączyć proxy?", "Przełącz proxy")) : null) : "" } }));
   return blok({ klucz: "cloud-strefa", tytul: zone.nazwa, kicker: "Szczegóły strefy", akcja: close },
     cloudSectionNotes(parts, "strefa"),
-    komunikat("info", "Rekordy DNS są tylko do odczytu. Zmiany DNS to osobna decyzja — w tej wersji ich nie ma."),
+    cloudDnsBanner(capability),
+    form ? cloudDnsForm(zone, form) : null,
     h("h3", { klasa: "cloud-podtytul" }, "Rekordy DNS" + (Number.isFinite(dns.liczba) ? " (" + dns.liczba + ")" : "")),
     h("div", { klasa: "cloud-pasek", klucz: "cloud|dns|pasek" }, cloudSearch(t, "Szukaj rekordu", "dns"), dns.obciete ? h("span", { klasa: "k-maly" }, "Pokazuję pierwsze " + dns.wczytano + " z " + dns.liczba + " rekordów.") : null),
     tabela({
-      id: "cloud-tabela-dns", rejestr: "cloudDns", etykieta: "Rekordy DNS strefy " + zone.nazwa,
-      kolumny: [{ id: "typ", naglowek: "Typ" }, { id: "nazwa", naglowek: "Nazwa", glowna: true }, { id: "wartosc", naglowek: "Wartość", szeroka: true }, { id: "proxy", naglowek: "Proxy" }, { id: "ttl", naglowek: "TTL", priorytet: 3 }],
-      wiersze: filtered.map((r, i) => ({ klucz: i + "|" + r.typ + "|" + r.nazwa + "|" + r.wartosc.slice(0, 40), komorki: {
-        typ: r.typ, nazwa: { tresc: r.nazwa }, wartosc: { tresc: h("span", { klasa: "mono cloud-wartosc" }, r.wartosc + (r.priorytet !== null && r.priorytet !== undefined ? " (priorytet " + r.priorytet + ")" : "")) },
-        proxy: r.proxy === null ? "—" : plakietka(r.proxy ? "ok" : "info", r.proxy ? "Włączone" : "Wyłączone", r.proxy ? "Ruch przechodzi przez Cloudflare." : "Ruch idzie bezpośrednio do serwera."), ttl: String(r.ttl) } })),
+      id: "cloud-tabela-dns", rejestr: "cloudDns", etykieta: "Rekordy DNS strefy " + zone.nazwa, zaznaczanie: false,
+      kolumny: [{ id: "wybor", naglowek: "Wybór", akcja: true }, { id: "typ", naglowek: "Typ" }, { id: "nazwa", naglowek: "Nazwa", glowna: true }, { id: "wartosc", naglowek: "Wartość", szeroka: true }, { id: "proxy", naglowek: "Proxy" },
+        { id: "ttl", naglowek: "TTL", priorytet: 3 }, { id: "akcja", naglowek: "Działanie", akcja: true }],
+      wiersze: tableRows,
       pusty: query ? "Żaden rekord nie pasuje do wyszukiwania." : "Strefa nie ma rekordów DNS.",
     }),
+    cloudDnsHistoryBlock(zone, capability),
     h("h3", { klasa: "cloud-podtytul" }, "Certyfikaty"),
     tabela({
       id: "cloud-tabela-certyfikatow", rejestr: "cloudCertyfikaty", etykieta: "Certyfikaty strefy " + zone.nazwa, zaznaczanie: false,
@@ -461,7 +598,8 @@ function cloudCloudflareZones(env, t) {
   const open = panel ? zones.find((z) => z.nazwa === panel) : null;
   const base = cloudProviderAddress("cloudflare", {});
   return [
-    blok({ klucz: "cloud-cf-strefy", tytul: "Strefy DNS", podtytul: "Rekordy tylko do odczytu. Wybierz strefę, żeby zobaczyć rekordy, certyfikaty i trasy workerów.", akcja: cloudSearch(t, "Szukaj strefy", "cf-strefy") },
+    open ? null : cloudDnsBanner(cloudDnsCapability()),
+    blok({ klucz: "cloud-cf-strefy", tytul: "Strefy DNS", podtytul: "Wybierz strefę, żeby zobaczyć rekordy, certyfikaty i trasy workerów. Rekordy zmienia się tylko z potwierdzeniem i hasłem; każda zmiana trafia do historii z cofnięciem.", akcja: cloudSearch(t, "Szukaj strefy", "cf-strefy") },
       tabela({
         id: "cloud-tabela-stref", rejestr: "cloudStrefy", etykieta: "Strefy Cloudflare",
         kolumny: [{ id: "nazwa", naglowek: "Strefa", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "plan", naglowek: "Plan", priorytet: 2 }, { id: "rekordy", naglowek: "Rekordy", liczba: true, priorytet: 2 },
@@ -544,6 +682,8 @@ function cloudCloudflareView(t, tab) {
   return {
     statystyki: [{ etykieta: "Strefy", wartosc: zones.length }, { etykieta: "Workery", wartosc: ((env.dane.workery && env.dane.workery.elementy) || []).length },
       { etykieta: "Zablokowane (24 h)", wartosc: blocked === null ? "—" : cloudCount(blocked), opis: "Żądania zablokowane albo zakwestionowane przez zaporę Cloudflare w ostatniej dobie." },
+      { etykieta: "Edycja DNS", wartosc: cloudDnsCapability().text, slowna: true, opis: "Czy token z pliku kluczy ma prawo zmieniać rekordy DNS. Zmiany zawsze przechodzą przez okno potwierdzenia z hasłem.",
+        plakietka: plakietka(cloudDnsCapability().tone, cloudDnsCapability().canEdit ? "Z potwierdzeniem" : "Wyłączona", cloudDnsCapability().reason) },
       { etykieta: "Alarmy", wartosc: env.alarmy.length, plakietka: env.alarmy.length ? plakietka("uwaga", "Do przejrzenia", null) : plakietka("ok", "Brak", null) }],
     tresc: [cloudStaleNote(cloudState.cloudflare, "cloudflare"), env.alarmy.length ? h("ul", { klasa: "cloud-lista", klucz: "cloud|cf|alarmy" }, env.alarmy.map(cloudAlertRowPlain)) : null, body],
   };
@@ -822,6 +962,19 @@ export function cloudProviderView(t) {
     const count = cloudState.selected.size;
     more.push({ id: "usun-obiekty", label: cloudDeleteLabel(count || 0), danger: true, disabled: !count, reason: "Najpierw zaznacz obiekty na liście (najwyżej " + CLOUD_MAX_DELETE_BATCH + " naraz).", hint: "Bez kosza, z hasłem",
       onclick: () => cloudDeleteSelected(bucket) });
+  }
+  if (provider.id === "cloudflare" && tab === "strefy") {
+    const panel = t.parametry && t.parametry.panel;
+    const zone = panel && resource.env ? (resource.env.dane.strefy || []).find((z) => z.nazwa === panel) : null;
+    if (zone) {
+      const capability = cloudDnsCapability();
+      actions.main = { id: "dodaj-rekord", label: "Dodaj rekord…", opis: capability.canEdit ? "Otwiera formularz nowego rekordu DNS; zmianę zatwierdza dopiero hasło w oknie." : capability.reason, disabled: !capability.canEdit, reason: capability.reason, onclick: () => cloudDnsOpenForm(zone, null) };
+      const detail = cloudState.zones.get(zone.id);
+      const records = detail && detail.env && detail.env.dane.dns.dane ? detail.env.dane.dns.dane.rekordy || [] : [];
+      const picked = records.find((r) => r.id === cloudState.dns.selected) || null;
+      more.push({ id: "usun-rekord", label: "Usuń rekord…", danger: true, disabled: !capability.canEdit || !picked, reason: !capability.canEdit ? capability.reason : "Najpierw zaznacz rekord na liście.",
+        hint: "Z hasłem; można cofnąć z historii", onclick: () => cloudDnsConfirm(zone, CLOUD_ACTIONS.dnsDelete(zone.id, picked.id, true), "Usunąć rekord DNS?", "Usuń rekord") });
+    }
   }
   const base = {
     tytul: provider.label + (tab === tabs[0].id ? "" : " · " + tabs.find((x) => x.id === tab).label), kicker: "Pliki i chmura", h1: provider.label, lead: provider.lead,
