@@ -39,9 +39,10 @@
     .panel-nawigacji-lista { margin-inline: -14px; }
   }
   @media (min-width: 1100px) {
-    .panel-nawigacji-wnetrze { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-    .panel-nawigacji-temat-serwery { grid-column: span 4; }
-    .panel-nawigacji-serwery { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    /* Siedem tematów: Pulpit i Serwery (wybór serwera i pięć grup: Stan, Usługi, Utrzymanie, Pliki, Bezpieczeństwo) w pierwszym rzędzie, pozostałe pięć w drugim. */
+    .panel-nawigacji-wnetrze { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .panel-nawigacji-temat-serwery { grid-column: span 5; }
+    .panel-nawigacji-serwery { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px 24px; }
   }
   @media (max-width: 767px) {
     .panel-nawigacji { height: calc(100vh - var(--wysokosc-gory)); height: calc(100dvh - var(--wysokosc-gory)); }

@@ -7,31 +7,6 @@ import { kolejnoscSerwerow, wylaczony } from "../../wspolne/serwery.js";
 import { adresTerminala, terminalDostepny } from "../terminal/terminal.js";
 import { modelNawigacji, rysujNawigacje, wezelZnacznika } from "../naglowek/naglowek.js";
 
-export const OPISY_OBSZAROW_PANELU = {
-  procesor: "Obciążenie i najcięższe procesy.",
-  pamiec: "Pamięć, swap i grupy procesów.",
-  dyski: "Miejsce, montowania i stan dysków.",
-  siec: "Interfejsy i ruch sieciowy.",
-  trend: "Procesor i pamięć co minutę.",
-  uslugi: "Stan, start i restart usług.",
-  zadania: "Harmonogram i historia zadań.",
-  kontenery: "Stan i kontrola kontenerów.",
-  maszyny: "Działające maszyny wirtualne.",
-  procesy: "Procesy, procesor i pamięć.",
-  sesje: "Sesje Claude na serwerze.",
-  agenci: "Podagenci, konta modelu i sesje miejsc.",
-  aktualizacje: "Poprawki systemu i instalacja.",
-  kopie: "Ostatnie przebiegi i zadania kopii.",
-  naprawy: "Bezpieczne naprawy i ich historia.",
-  alarmy: "Co na serwerze wymaga uwagi.",
-  kosz: "Usunięte pliki i ich przywracanie.",
-  dostep: "Prawa dostępu i wzorzec do przywrócenia.",
-  konta: "Konta systemowe i grupy.",
-  zapora: "Stan zapory i jej reguły.",
-  dzienniki: "Dziennik systemowy z filtrami.",
-  witryny: "Caddy i witryny serwera.",
-};
-
 const PANEL_TELEFON = window.matchMedia("(max-width: 767px)");
 
 const BRAK_NAJECHANIA = window.matchMedia("(hover: none)");

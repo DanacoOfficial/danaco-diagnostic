@@ -1,11 +1,9 @@
 import { app } from "../../wspolne/stale.js";
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
-import {
-  adresDanacoConfig, adresDodawaniaSerwera, adresDostepow, adresKontModelu, adresKosztow, adresMiejscaConfig, adresObszaru, adresPomocy, adresProfilu, adresPulpitu, adresStron, adresWydan,
-} from "../../wspolne/trasy.js";
-import { KARTY_CONFIG, miejscaRejestru } from "../../wspolne/config-model.js";
+import { adresMiejscaConfig, adresObszaru, adresPomocy, adresSerwera } from "../../wspolne/trasy.js";
+import { ROUTE_LIST, TOPICS, gotoShortcuts, routeAddress, topicHome } from "../../wspolne/route-registry.js";
+import { miejscaRejestru } from "../../wspolne/config-model.js";
 import { raportConfig } from "../../wspolne/config-dane.js";
-import { OBSZARY } from "../../wspolne/rejestr-obszarow.js";
 import { kolejnoscSerwerow } from "../../wspolne/serwery.js";
 import { nawiguj } from "../../wspolne/historia-przegladarki.js";
 import { cyklTeraz } from "../../wspolne/komunikacja.js";
@@ -51,21 +49,37 @@ function polecenia() {
   return wynik;
 }
 
+/* Opisy stron w palecie (nazwy z rejestru tras uzupełnione słowami, pod którymi właściciel ich szuka). */
+const PAGE_KEYWORDS = {
+  dashboard: "Stan serwerów", releases: "Przedsionek i produkcja, wydanie z panelu, cofnięcie", costs: "Zużycie kont modelu, limity pracy agentów, alarmy",
+  "model-accounts": "Tokeny kont, organizacje, reguły przełączania", access: "Terminal i asystent panelu, konsole, konta techniczne automatów, klucze SSH",
+  help: "Jak czytać tę stronę", profile: "Hasło, e-mail i logowanie", sites: "Strony i witryny, cele stron, odwiedziny", "add-server": "Nowy serwer w panelu", orders: "Centrum zleceń, agenci w tle i zespoły",
+  printer: "Drukarka biurowa", mail: "Domeny, konta i skrzynki pocztowe", visits: "Statystyki odwiedzin",
+};
+
+function pageDescription(route, topic) {
+  return (PAGE_KEYWORDS[route.id] || (route.menu && route.menu.description) || "") + (topic ? " · " + topic.label : "");
+}
+
 export function indeksSzukania() {
-  const wynik = [
-    wpis("Pulpit", "Stan serwerów", adresPulpitu()),
-    wpis("Wydania", "Przedsionek i produkcja, wydanie z panelu, cofnięcie", adresWydan()),
-    wpis("Koszty i limity", "Zużycie kont modelu, limity pracy agentów, alarmy", adresKosztow()),
-    wpis("Konta modelu", "Tokeny kont, organizacje, reguły przełączania", adresKontModelu()),
-    wpis("Dostępy", "Terminal i asystent panelu, konsole, konta techniczne automatów, klucze SSH", adresDostepow()),
-    wpis("Pomoc", "Jak czytać tę stronę", adresPomocy()),
-    wpis("Profil", "Hasło, e-mail i logowanie", adresProfilu()),
-    wpis("Strony i witryny", "Cele stron, odwiedziny", adresStron()),
-    wpis("Dodaj serwer", "Nowy serwer w panelu", adresDodawaniaSerwera()),
-  ];
-  for (const k of KARTY_CONFIG) wynik.push(wpis("Danaco Config: " + k.tekst, k.opis, adresDanacoConfig(k.id)));
+  const wynik = [];
+  for (const route of ROUTE_LIST) {
+    if (route.pattern === null || route.pattern.includes(":")) continue;
+    const topic = TOPICS.find((x) => x.id === route.topic);
+    // Strona z kartami: osobny wpis na każdą kartę („Danaco Config: Raport”, „Drukarka: Kopie”); karty Pomocy to rozdziały, więc mają jeden wpis.
+    if (route.tabs && route.id !== "help") {
+      for (const tab of route.tabs) wynik.push(wpis((route.id === "visits" ? "Odwiedziny: " : route.title + ": ") + tab.label, pageDescription(route, topic), routeAddress(route.id, {}, tab.id)));
+      if (route.id !== "config") wynik.push(wpis(route.title, pageDescription(route, topic), routeAddress(route.id)));
+    } else {
+      wynik.push(wpis(route.id === "sites" ? "Strony i witryny" : route.title, pageDescription(route, topic), routeAddress(route.id)));
+    }
+  }
   for (const serwer of kolejnoscSerwerow()) {
-    for (const o of OBSZARY) wynik.push(wpis(o.tytul + " — " + serwer, "Obszar serwera " + serwer, adresObszaru(serwer, o.id)));
+    wynik.push(wpis("Serwer " + serwer, "Strona serwera: stan, alarmy i obszary", adresSerwera(serwer)));
+    for (const route of ROUTE_LIST) {
+      if (!route.menu || route.menu.scope !== "server") continue;
+      wynik.push(wpis(route.title + " — " + serwer, (route.areaId ? "Obszar serwera " : "Serwer ") + serwer, routeAddress(route.id, { server: serwer })));
+    }
   }
   const raport = raportConfig().dane;
   if (raport) {
@@ -150,13 +164,15 @@ function zbudujOkno() {
     h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => o.close() }, "Zamknij"));
 }
 
-/* Skróty: „/” i Ctrl+K (Cmd+K) — paleta, „?” — okno skrótów, „g” i litera — przejście (w obszarach: bieżący serwer). */
-const SKROTY_G = {
-  p: ["Pulpit", () => adresPulpitu()], d: ["Danaco Config", () => adresDanacoConfig()], w: ["Wydania", () => adresWydan()], k: ["Koszty i limity", () => adresKosztow()],
-  m: ["Konta modelu", () => adresKontModelu()], h: ["Pomoc", () => adresPomocy()], n: ["Centrum napraw", (s) => adresObszaru(s, "centrum-napraw")],
-  c: ["Połączenia", (s) => adresObszaru(s, "polaczenia")], a: ["Automatyzacje", (s) => adresObszaru(s, "automatyzacje")], u: ["Uwierzytelnienia", (s) => adresObszaru(s, "uwierzytelnienia")],
-  s: ["Sesje Claude", (s) => adresObszaru(s, "sesje")], r: ["Naprawy (historia)", (s) => adresObszaru(s, "naprawy")],
-};
+/* Skróty: „/” i Ctrl+K (Cmd+K) — paleta, „?” — okno skrótów, „g” i litera albo cyfra — przejście do tematu albo strony najwyższego poziomu (w obszarach: bieżący serwer).
+   Lista pochodzi z rejestru tras. */
+const SKROTY_G = {};
+for (const shortcut of gotoShortcuts()) {
+  SKROTY_G[shortcut.key] = [shortcut.label, (serwer) => {
+    if (shortcut.kind === "topic") return topicHome(shortcut.id, serwer);
+    return routeAddress(shortcut.id, shortcut.scope === "server" ? { server: serwer } : {}, null);
+  }, shortcut];
+}
 const SKROTY_OGOLNE = [["Ctrl+K albo /", "Szukaj i polecenia (paleta)"], ["?", "To okno: skróty klawiszowe"], ["Esc", "Zamknij okno albo panel"],
   ["↑ ↓, Enter", "Wybór w palecie i w tabelach"], ["Spacja, Shift+klik", "Zaznaczanie w tabelach (zakres z Shift)"]];
 let czasG = 0;

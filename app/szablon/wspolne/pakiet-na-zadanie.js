@@ -1,6 +1,5 @@
 import { app } from "./stale.js";
 import { zadanieJson } from "./komunikacja.js";
-import { adresPulpitu } from "./trasy.js";
 import { ladowanie } from "./elementy-config.js";
 import { odswiezWidok } from "./rysowanie-widoku.js";
 import { komunikat } from "../komponenty/komunikat/komunikat.js";
@@ -91,8 +90,8 @@ export function widokZPakietuNaZadanie(t, funkcja, opis, pakiet = PAKIET_NARZEDZ
   if (polaczonyPakiety()) zaladujPakietNaZadanie(pakiet);
   const wpis = pakietyNaZadanie.get(pakiet);
   return {
-    tytul: opis.h1, okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: opis.h1 }], kicker: opis.kicker || "Narzędzia · Program", h1: opis.h1, lead: opis.lead,
-    tresc: [!polaczonyPakiety() ? komunikat("info", opis.bezPolaczenia || opis.h1 + " jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", null)
+    tytul: opis.h1, h1: opis.h1, lead: opis.lead,
+    tresc: [!polaczonyPakiety() ? komunikat("info", opis.noConnection || opis.h1 + " jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", null)
       : (wpis && wpis.blad ? komunikat("krytyczne", wpis.blad, null) : ladowanie("Wczytuję widok…", "pakiet|ladowanie|" + funkcja))],
   };
 }

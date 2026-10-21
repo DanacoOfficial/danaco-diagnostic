@@ -24,7 +24,9 @@ class PakietyNaZadanie(unittest.TestCase):
             with self.subTest(fragment=fragment):
                 self.assertNotIn(fragment, self.strona)
                 self.assertIn(fragment, self.pakiety["printer"])
-        self.assertIn('widokZPakietuNaZadanie(t, "printerView"', self.strona)
+        # Widok z pakietu wskazuje rejestr tras (pakiet i funkcja widoku), a router woła go przez `widokZPakietuNaZadanie`.
+        self.assertIn('lazyPackage: "printer", loader: "printerView"', self.strona)
+        self.assertIn("widokZPakietuNaZadanie(t, r.loader, r.intro, r.lazyPackage)", self.strona)
         self.assertIn("function printerAddress(", self.strona)
         self.assertNotIn(".printer-karta", self.strona)
         self.assertIn(".printer-karta", self.arkusze["printer"])
@@ -65,7 +67,7 @@ class PakietyNaZadanie(unittest.TestCase):
             with self.subTest(fragment=fragment):
                 self.assertNotIn(fragment, self.strona)
                 self.assertIn(fragment, self.pakiety["config"])
-        self.assertIn("widokZPakietuNaZadanie(t, \"widokZakladkiConfig\"", self.strona)
+        self.assertIn('lazyPackage: "config", loader: "widokZakladkiConfig"', self.strona)
 
     def test_kazda_funkcja_najwyzszego_poziomu_ma_jedna_kopie_w_programie_i_pakietach(self) -> None:
         nazwy: dict[str, int] = {}

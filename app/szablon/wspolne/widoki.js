@@ -9,6 +9,7 @@ import { widokZadanie } from "../komponenty/zadania/zadania.js";
 import { widokCelStrony, widokStrony } from "../komponenty/strony/strony.js";
 import { widokPulpit } from "../komponenty/pulpit/pulpit.js";
 import { widokZPakietuNaZadanie } from "./pakiet-na-zadanie.js";
+import { routeOfState } from "./route-registry.js";
 import { widokKonfiguracji } from "../komponenty/repozytorium-konfiguracji/repozytorium-konfiguracji.js";
 import { widokSerwer } from "../komponenty/strona-serwera/strona-serwera.js";
 import { widokObszar } from "../komponenty/strona-obszaru/strona-obszaru.js";
@@ -20,12 +21,6 @@ import { widokDomenyPoczty, widokKontaPoczty, widokPoczta, widokSkrzynki } from 
 import { widokPliki } from "../komponenty/eksplorator/eksplorator.js";
 import { widokEdycji } from "../komponenty/edytor/edytor.js";
 import { widokTerminal } from "../komponenty/samouczek/samouczek.js";
-
-const OPIS_PAKIETU_ODWIEDZIN = { h1: "Odwiedziny", kicker: "Statystyki", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.",
-  bezPolaczenia: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." };
-const OPIS_PAKIETU_DRUKARKI = { h1: "Drukarka", kicker: "Urządzenia · Biuro", lead: "Stan, kopie konfiguracji, drukowanie i ustawienia drukarki biurowej.",
-  bezPolaczenia: "Drukarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." };
-const OPIS_PAKIETU_CONFIG = { h1: "Danaco Config", kicker: "Narzędzia · Code CLI", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." };
 
 /* ---------- Router widoków: adres w części # na widok strony ---------- */
 function widokLadowania() {
@@ -60,16 +55,13 @@ export function zbudujWidok(t) {
     case "sesja": return widokSesja(t);
     case "alarm": return widokAlarm(t);
     case "grupa": return widokGrupa(t);
-    // Widoki „Wydania” i „Koszty” są w pakiecie na żądanie (poza stroną główną): pobiera go pierwsze wejście na ich trasę.
-    case "wydania": return widokZPakietuNaZadanie(t, "widokWydania", { h1: "Wydania", lead: "Przedsionek i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem." });
-    case "zlecenia": return widokZPakietuNaZadanie(t, "widokZlecen", { h1: "Centrum zleceń", lead: "Agenci w tle i zespoły: stan, koszt, wiadomości i sprawy do rozstrzygnięcia." });
-    case "koszty": return widokZPakietuNaZadanie(t, "widokKoszty", { h1: "Koszty i limity", lead: "Zużycie kont modelu i sesji, limity pracy agentów i alarmy 80 % / 100 %." });
-    case "konta-modelu": return widokZPakietuNaZadanie(t, "widokKontModelu", { h1: "Konta modelu", lead: "Stan, organizacje i tokeny kont modelu oraz reguły ich przełączania." });
-    case "dostepy": return widokZPakietuNaZadanie(t, "widokDostepow", { h1: "Dostępy", lead: "Terminal i asystent panelu oraz konta techniczne automatów — polami wyboru, ze skutkami w danaco-config." });
-    // Danaco Config jest pakietem na żądanie „config”: kod zakładek, miejsca i edycji nie jest częścią strony głównej.
-    case "danaco-config": return widokZPakietuNaZadanie(t, "widokZakladkiConfig", OPIS_PAKIETU_CONFIG, "config");
-    case "danaco-config-miejsce": return widokZPakietuNaZadanie(t, "widokMiejscaConfig", OPIS_PAKIETU_CONFIG, "config");
-    case "danaco-config-edycja": return widokZPakietuNaZadanie(t, "widokEdycjiConfig", OPIS_PAKIETU_CONFIG, "config");
+    // Widoki z pakietów na żądanie (Wydania, Zlecenia, Koszty, Konta modelu, Dostępy, Danaco Config, Drukarka, Odwiedziny) wskazuje rejestr tras:
+    // `lazyPackage` (pakiet), `loader` (funkcja widoku w pakiecie) i `intro` (nagłówek do czasu załadowania pakietu).
+    case "wydania": case "zlecenia": case "koszty": case "konta-modelu": case "dostepy": case "danaco-config": case "danaco-config-miejsce": case "danaco-config-edycja":
+    case "printer": case "odwiedziny": case "odwiedziny-wizyta": {
+      const r = routeOfState(t);
+      return widokZPakietuNaZadanie(t, r.loader, r.intro, r.lazyPackage);
+    }
     case "pomoc": return widokPomoc(t);
     case "profil": return widokProfil();
     case "strony": return widokStrony();
@@ -79,10 +71,6 @@ export function zbudujWidok(t) {
     case "poczta-konto": return widokKontaPoczty(t);
     case "poczta-domena": return widokDomenyPoczty(t);
     case "poczta-skrzynka": return widokSkrzynki(t);
-    // Karta „Drukarka” jest pakietem na żądanie „printer”: kod widoków drukarki nie jest częścią strony głównej.
-    case "printer": return widokZPakietuNaZadanie(t, "printerView", OPIS_PAKIETU_DRUKARKI, "printer");
-    case "odwiedziny": return widokZPakietuNaZadanie(t, "widokOdwiedziny", OPIS_PAKIETU_ODWIEDZIN);
-    case "odwiedziny-wizyta": return widokZPakietuNaZadanie(t, "widokWizytyOdwiedzin", OPIS_PAKIETU_ODWIEDZIN);
     case "pliki": return widokPliki(t);
     case "edycja": return widokEdycji(t);
     case "konfiguracja": return widokKonfiguracji(t);
