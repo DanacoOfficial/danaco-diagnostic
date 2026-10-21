@@ -13,7 +13,10 @@ export const TOPICS = [
   { id: "devices", label: "Urządzenia", description: "Drukarka biurowa: stan, kopie, drukowanie i ustawienia.", shortcut: "5" },
   { id: "agents", label: "Agenci i Config", short: "Agenci", description: "Zlecenia, koszty, konta modelu, Danaco Config i dostępy.", shortcut: "6" },
   { id: "program", label: "Program", description: "Wydania, pomoc, profil i dodawanie serwerów.", shortcut: "7" },
+  { id: "files", label: "Pliki i chmura", short: "Chmura", description: "Chmura firmy i magazyny.", shortcut: "8" },
 ];
+
+const CLOUD = { ovh: "OVH", cloudflare: "Cloudflare", huggingface: "Hugging Face", magazyny: "Magazyny sieciowe" };
 
 /* Grupy tematu „Serwery”: „Pliki” i „Bezpieczeństwo” są jego grupami, nie osobnymi tematami. */
 export const SERVER_GROUPS = [
@@ -143,6 +146,11 @@ DEFINITIONS.push(
     tabs: [{ id: "stan", label: "Stan", segment: "stan" }, { id: "kopie", label: "Kopie konfiguracji", segment: "kopie" }, { id: "drukowanie", label: "Drukowanie", segment: "drukowanie" },
       { id: "konfiguracja", label: "Konfiguracja", segment: "konfiguracja" }, { id: "haslo", label: "Hasło administratora", segment: "haslo" }],
     menu: { description: "Stan, kopie i drukowanie.", order: 1 }, key: (p, tab) => "printer|" + (tab || "stan"), example: {} },
+  { id: "cloud", pattern: "/chmura", title: "Chmura", parent: "dashboard", topic: "files", view: "chmura", lazyPackage: "cloud", loader: "cloudView", shortcut: "q", defaultTab: "przeglad", tabField: "karta", queryTabs: true,
+    tabs: [{ id: "przeglad", label: "Przegląd" }, { id: "alarmy", label: "Alarmy" }, { id: "koszty", label: "Koszty" }, { id: "limity", label: "Limity" }],
+    menu: { description: "OVH, Cloudflare i magazyny.", order: 1 }, key: () => "chmura", example: {} },
+  { id: "cloud-provider", pattern: "/chmura/:provider", title: (p) => CLOUD[p.provider] || p.provider, parent: "cloud", topic: "files", view: "chmura-dostawca", lazyPackage: "cloud", loader: "cloudProviderView",
+    fields: { provider: "dostawca" }, check: { provider: (v) => Object.hasOwn(CLOUD, v) }, shellTabs: false, key: (p) => "chmura-dostawca|" + p.provider, example: { provider: "ovh" } },
   { id: "orders", pattern: "/zlecenia", title: "Zlecenia", parent: "dashboard", topic: "agents", view: "zlecenia", lazyPackage: "narzedzia", loader: "widokZlecen", shortcut: "z",
     tabField: "karta", defaultTab: "zlecenia", shellTabs: true, queryTabs: true,
     tabs: [{ id: "zlecenia", label: "Zlecenia", segment: "zlecenia" }, { id: "agenci", label: "Agenci", segment: "agenci" }, { id: "decyzje", label: "Decyzje", segment: "decyzje" }],
@@ -199,9 +207,11 @@ const INTRODUCTIONS = {
   "config-place": { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
   "config-place-edit": { h1: "Danaco Config", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." },
   printer: { h1: "Drukarka", lead: "Stan, kopie konfiguracji, drukowanie i ustawienia drukarki biurowej.", noConnection: "Drukarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
+  cloud: { h1: "Chmura", lead: "OVH, Cloudflare, Hugging Face i magazyny sieciowe.", noConnection: "Chmura wymaga połączenia z usługą diagnostyki." },
   visits: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   visit: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
 };
+INTRODUCTIONS["cloud-provider"] = INTRODUCTIONS.cloud;
 /* Odwiedziny: widoki w pakiecie „narzedzia” (pakiet i funkcja widoku). */
 const VIEW_PACKAGES = { visits: ["narzedzia", "widokOdwiedziny"], visit: ["narzedzia", "widokWizytyOdwiedzin"] };
 for (const [routeId, introduction] of Object.entries(INTRODUCTIONS)) {

@@ -13,7 +13,7 @@ from danaco_diagnostic.dziennik import Dziennik
 from .mock_cloud import NOW, SECRET_VALUES, MockCloud, write_env_files
 from .podstawa import HASLO_PROBNE
 from .stan_probny import stan_zbiorczy
-from .test_cloud_magazyny import MOUNTS, statvfs
+from .test_cloud_storage import MOUNTS, statvfs
 from .test_serwer import PodstawaSerwera
 
 ODCZYTY = ("/api/cloud/ovh", "/api/cloud/cloudflare", "/api/cloud/cloudflare/strefa?id=" + "a" * 32, "/api/cloud/huggingface", "/api/cloud/obiekty?zasobnik=danaco-modele",

@@ -14,7 +14,7 @@ from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .mock_cloud import NOW, SECRET_VALUES, MockCloud, write_env_files
 from .stan_probny import stan_zbiorczy
-from .test_cloud_magazyny import MOUNTS, statvfs
+from .test_cloud_storage import MOUNTS, statvfs
 
 
 class Zegar:
