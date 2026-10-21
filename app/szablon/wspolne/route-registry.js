@@ -26,7 +26,7 @@ export const SERVER_GROUPS = [
 ];
 
 /* Pełna mapa: 5 kolumn (Serwery na dwie), zakładki jedna pod drugą; kolumny różnią się najwyżej o 2 pozycje (test); Sieć stoi w grupie Łączność, bo przy czterech grupach (4, 8, 6, 5) tylko tak Serwery dają kolumny 12 i 11. */
-export const MENU_LAYOUT = [["pulpit", "files", "statistics", "configuration"], ["serwery"], ["maintenance", "witryny", "office"], ["agents", "settings"]];
+export const MENU_LAYOUT = [["pulpit", "files", "witryny", "office"], ["serwery"], ["maintenance", "agents"], ["statistics", "configuration", "settings"]];
 export const SERVER_GROUP_COLUMNS = [["hardware", "system"], ["connectivity", "security"]];
 
 /* Obszary serwera (#/serwer/<serwer>/<id>). Menu: topic, group, order, menuLabel; menuInto — scalona z pozycją innej strony (id obszaru albo trasy, np. „sessions”), covers — strony podświetlane przez pozycję. */

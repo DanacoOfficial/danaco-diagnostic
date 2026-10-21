@@ -5,7 +5,7 @@
     overflow-y: auto; overscroll-behavior: contain; animation: panel-wejscie var(--czas-zwykly) var(--ruch-wyjscie);
   }
   /* Pełna mapa: 5 równych kolumn, zakładka pod nagłówkiem w kolumnie, Serwery na dwie kolumny; wymiary w wielokrotnościach 8 px. */
-  .panel-nawigacji-wnetrze { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 24px; padding-block: 24px 32px; padding-inline: clamp(16px, 4cqi, 72px); }
+  .panel-nawigacji-wnetrze { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 24px; padding-block: 16px 24px; padding-inline: clamp(16px, 4cqi, 72px); }
   .panel-nawigacji-kolumna, .panel-nawigacji-podkolumna { display: grid; align-content: start; gap: 24px; min-width: 0; }
   .panel-nawigacji-kolumna-szeroka { grid-column: span 2; }
   .panel-nawigacji-temat { display: grid; align-content: start; gap: 8px; min-width: 0; }

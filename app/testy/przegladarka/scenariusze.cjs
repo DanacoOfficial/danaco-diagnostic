@@ -3929,8 +3929,8 @@ async function scenariuszOdwiedzin(przegladarka) {
   await strona.goto(plik("zywa.html", "#/"));
   await naZywo(strona);
   await strona.locator("#przycisk-panelu").click();
-  wynik("odwiedziny: pozycja „Analityka” w panelu stron", (await strona.locator("#panel-nawigacji a", { hasText: /^Analityka/ }).count()) === 1);
-  await strona.locator("#panel-nawigacji a", { hasText: /^Analityka/ }).click();
+  wynik("odwiedziny: pozycja „Odwiedziny” w panelu stron", (await strona.locator('#panel-nawigacji a[href="#/odwiedziny"]').count()) === 1);
+  await strona.locator('#panel-nawigacji a[href="#/odwiedziny"]').click();
   await czekajNaTytul(strona, /^Analityka$/);
   await strona.locator(".statystyki-statystyka").first().waitFor({ timeout: 8000 });
   await strona.locator("#tabela-odw-teraz").waitFor({ timeout: 8000 });
@@ -3942,7 +3942,7 @@ async function scenariuszOdwiedzin(przegladarka) {
   wynik("odwiedziny: liczby pokazują zmianę względem poprzedniego okresu", zmiany.length === 7 && zmiany[0] === "+23% wobec poprzedniego okresu" && zmiany[1] === "+20% wobec poprzedniego okresu" && zmiany[3] === "+15% wobec poprzedniego okresu"
     && zmiany[4] === "+56% wobec poprzedniego okresu" && zmiany[5] === "−8 p.p. wobec poprzedniego okresu" && zmiany[6] === "+23% wobec poprzedniego okresu", zmiany.join(" | "));
   await strona.locator("#przycisk-panelu").click();
-  wynik("odwiedziny: nawigacja zaznacza bieżącą zakładkę i pozycję panelu", (await strona.locator('#nawigacja-glowna a[aria-current="page"]').innerText()).trim().toLowerCase().startsWith("statystyka") && (await strona.locator('#panel-nawigacji .panel-nawigacji-link[aria-current="page"]').innerText()).trim().toLowerCase().startsWith("analityka"));
+  wynik("odwiedziny: nawigacja zaznacza bieżącą zakładkę i pozycję panelu", (await strona.locator('#nawigacja-glowna a[aria-current="page"]').innerText()).trim().toLowerCase().startsWith("statystyka") && (await strona.locator('#panel-nawigacji .panel-nawigacji-link[aria-current="page"]').getAttribute("href")) === "#/odwiedziny");
   await strona.keyboard.press("Escape");
   const teraz = await strona.locator("#blok-odw-teraz").locator("xpath=ancestor::section[1]").innerText();
   wynik("odwiedziny: „Teraz na stronach” pokazuje wizyty z ostatnich 30 minut", /W ostatnich 30 minutach: wizyt 2, gości 2\./.test(teraz) && (await strona.locator("#tabela-odw-teraz tbody tr").count()) === 2 && /Warszawa, Polska/.test(teraz) && /\/cennik/.test(teraz), teraz.replace(/\s+/g, " "));
@@ -4348,7 +4348,7 @@ async function scenariuszNaglowka(przegladarka) {
   wynik("nagłówek: otwarty panel ustawia aria-expanded na true", (await przycisk.getAttribute("aria-expanded")) === "true");
   const uklad = await ukladPanelu(strona);
   wynik("nagłówek: panel zajmuje całą szerokość okna, ma pełne tło i nie wywołuje przewijania w poziomie", uklad.lewy === 0 && uklad.szerokosc === uklad.okno && !/rgba\(0, 0, 0, 0\)/.test(uklad.tlo) && uklad.problemy.length === 0, JSON.stringify(uklad));
-  wynik("nagłówek: pełna mapa ma najwyżej 900 px wysokości (mieści się w oknie 1080 px bez własnego przewijania)", uklad.wysokosc <= 900 && await panel.evaluate((el) => el.scrollHeight <= el.clientHeight), uklad.wysokosc + " px");
+  wynik("nagłówek: pełna mapa mieści się w oknie 1080 px bez własnego przewijania (najwyżej 1008 px pod nagłówkiem)", uklad.wysokosc <= 1008 && await panel.evaluate((el) => el.scrollHeight <= el.clientHeight), uklad.wysokosc + " px");
   await zrzut(strona, "naglowek-1366-otwarty");
 
   const tresc = await strona.evaluate(() => ({
@@ -4358,16 +4358,19 @@ async function scenariuszNaglowka(przegladarka) {
     naglowki: [...document.querySelectorAll("#panel-nawigacji .panel-nawigacji-temat-link")].map((a) => a.firstChild.textContent.trim()),
     serwery: [...document.querySelectorAll("#panel-nawigacji .panel-nawigacji-serwer")].map((b) => [b.querySelector(".panel-nawigacji-serwer-nazwa").textContent.trim(), b.getAttribute("aria-pressed")]),
   }));
-  // „Naprawy” i „Agenci i konta modelu” nie mają własnych pozycji: są scalone z „Naprawy” (Centrum napraw) i „Sesje”; adresy obu działają.
-  const oczekiwane = [...OBSZARY_SERWERA.filter((o) => !["agenci", "naprawy"].includes(o)).map((o) => "#/serwer/" + pierwszy + "/" + o), "#/serwer/" + pierwszy, "#/serwer/" + pierwszy + "/pliki", "#/serwer/" + pierwszy + "/konfiguracja", "#/dodaj-serwer", "#/", "#/strony",
+  // „Naprawy”, „Sesje Claude” i „Agenci i konta modelu” nie mają własnych pozycji: są scalone z „Naprawy” (Centrum napraw) i „Sesje” (strona #/sesje); adresy obszarów działają.
+  const oczekiwane = [...OBSZARY_SERWERA.filter((o) => !["agenci", "naprawy", "sesje"].includes(o)).map((o) => "#/serwer/" + pierwszy + "/" + o), "#/sesje", "#/serwer/" + pierwszy, "#/serwer/" + pierwszy + "/pliki", "#/serwer/" + pierwszy + "/konfiguracja", "#/dodaj-serwer", "#/", "#/strony",
     "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/poczta", "#/pomoc", "#/profil", "#/drukarka", "#/zlecenia", "#/koszty", "#/konta-modelu", "#/danaco-config", "#/dostepy", "#/wydania"];
   const brakujace = oczekiwane.filter((a) => !tresc.adresy.includes(a));
   wynik("nagłówek: panel zawiera wszystkie obszary serwera (poza dwoma scalonymi) i pozostałe strony programu", brakujace.length === 0, "brakuje: " + brakujace.join(", "));
   wynik("nagłówek: każda pozycja panelu ma jednozdaniowy opis", tresc.bezOpisu.length === 0, tresc.bezOpisu.join(" | "));
+  // Kolejność nagłówków kolumn wynika z układu pełnej mapy w rejestrze tras (`MENU_LAYOUT`), a nie ze stałej listy w teście.
+  const rejestr = await import(require("url").pathToFileURL(path.join(__dirname, "..", "..", "szablon", "wspolne", "route-registry.js")).href);
+  const naglowkiMapy = rejestr.MENU_LAYOUT.flat().map((tematId) => rejestr.TOPICS.find((x) => x.id === tematId).label);
   wynik("nagłówek: panel grupuje serwer na Sprzęt, System, Łączność i Bezpieczeństwo, a zakładki mają nagłówki-skróty", ["Sprzęt", "System", "Łączność", "Bezpieczeństwo"].every((g) => tresc.etykiety.includes(g))
-    && tresc.naglowki.join("|") === "Pulpit|Utrzymanie|Pliki|Biuro|Serwery|Witryny|Statystyka|Konfiguracja|Agenci|Ustawienia", JSON.stringify([tresc.etykiety, tresc.naglowki]));
+    && tresc.naglowki.join("|") === naglowkiMapy.join("|"), JSON.stringify([tresc.etykiety, tresc.naglowki, naglowkiMapy]));
   wynik("nagłówek: wybór serwera w panelu ma wszystkie serwery, domyślnie pierwszy", JSON.stringify(tresc.serwery) === JSON.stringify(serwery.map((n, i) => [n, i === 0 ? "true" : "false"])), JSON.stringify(tresc.serwery));
-  wynik("nagłówek: pozycje Sprzętu to procesor, pamięć, dyski, sieć i ostatnia godzina", await panel.locator(".panel-nawigacji-grupa", { has: strona.locator(".k-etykieta", { hasText: /^Sprzęt$/ }) }).locator(".panel-nawigacji-link-gora").allInnerTexts().then((t) => t.map((x) => x.trim()).join("|") === "Procesor|Pamięć|Dyski|Sieć|Ostatnia godzina"));
+  wynik("nagłówek: pozycje Sprzętu to procesor, pamięć, dyski i ostatnia godzina", await panel.locator(".panel-nawigacji-grupa", { has: strona.locator(".k-etykieta", { hasText: /^Sprzęt$/ }) }).locator(".panel-nawigacji-link-gora").allInnerTexts().then((t) => t.map((x) => x.trim()).join("|") === "Procesor|Pamięć|Dyski|Ostatnia godzina"));
 
   // Przejście kursora z paska do panelu nie zamyka go.
   await strona.mouse.move(600, 300, { steps: 6 });
