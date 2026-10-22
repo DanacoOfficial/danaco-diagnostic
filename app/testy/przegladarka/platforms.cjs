@@ -5,6 +5,7 @@
 // zamieniają część nagłówków na wielkie litery.
 // Uruchomienie: node platforms.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
@@ -93,7 +94,7 @@ async function scenarioList(browser) {
   const ocena = await table(page, "platformy").locator("tr[data-detail]").waitFor({ timeout: 6000 }).then(() => tx(table(page, "platformy").locator("tr[data-detail]")));
   wynik("wiersz rozwija ocenę składników platformy i zapisuje się w adresie jako ?row=", /Usługi/.test(ocena) && /Alarmy/.test(ocena) && /row=lex/.test(await hash(page)), ocena);
   await table(page, "platformy").locator('tr[data-row="lex"] [data-akcja="table-toggle"]').click();
-  await table(page, "platformy").locator('tr[data-row="lex"] [data-akcja="table-action"]').click();
+  await dtKlikAkcje(table(page, "platformy").locator('tr[data-row="lex"] [data-akcja="table-action"]'));
   const panel = page.locator('[data-detail-panel="platformy"]');
   await panel.waitFor({ timeout: 4000 });
   const panelText = await tx(panel);

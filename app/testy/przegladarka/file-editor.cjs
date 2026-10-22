@@ -8,6 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -462,7 +463,7 @@ async function scenariuszWspolnych(przegladarka) {
   await wczytajOdNowa(strona, wspolneTrasa);
   await strona.locator('[data-shared="favorites"]').waitFor({ timeout: 10000 });
   wynik("wspólne: ulubione przetrwały ponowne wczytanie strony (zapis w usłudze)", /umowa-najmu\.txt/.test(await strona.locator('[data-shared="favorites"]').innerText()));
-  await strona.locator('[data-shared="favorites"] [data-shared="unfavorite"]').click();
+  await dtKlikAkcje(strona.locator('[data-shared="favorites"] [data-shared="unfavorite"]'));
   await strona.waitForFunction(() => /Nie masz jeszcze ulubionych/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("wspólne: usunięcie z ulubionych opróżnia listę", true);
   // Wysyłanie z limitem: okno potwierdzenia, potem postęp i wynik.
