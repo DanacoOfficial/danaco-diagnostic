@@ -1,40 +1,48 @@
 import { app } from "../../wspolne/stale.js";
 import { h, s } from "../../wspolne/drzewo-dom.js";
 import { ilosc, liczba, pobierz, tablica } from "../../wspolne/formatowanie.js";
+import { cyklTeraz } from "../../wspolne/komunikacja.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
-import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
+import { czasZWiekiem } from "../../wspolne/elementy-config.js";
+import { createResource, hasData, loadResource, resourceFreshness } from "../../wspolne/resource-model.js";
 import { routeAddress } from "../../wspolne/route-registry.js";
 import { zParametrami, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { kolejnoscSerwerow, wylaczony } from "../../wspolne/serwery.js";
 import { serviceConnected } from "../../wspolne/service-connection.js";
-import { blok } from "../blok/blok.js";
+import { confirmAction } from "../confirm/confirm.js";
+import { potwierdzAkcje, przygotujCzynnosc, wykonajPrzygotowana } from "../confirm-adapter/confirm-adapter.js";
+import { dataTable } from "../data-table/data-table.js";
+import { factList } from "../fact-list/fact-list.js";
+import { filterList } from "../filter-list/filter-list.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
+import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { plakietka } from "../plakietka/plakietka.js";
-import { filtry, filtrListy } from "../filtry/filtry.js";
-import { tabela } from "../tabela/tabela.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
-import { przyciskAkcji } from "../przycisk/przycisk.js";
-import { KOMUNIKATY_BLEDOW, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
+import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
+import { resourceView } from "../resource-state/resource-state.js";
+import { section } from "../section/section.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
-import { wykonajNaprawe, zaznaczanie } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 import { GIT_ACTIONS, GIT_READS, gitRead } from "./git-api.js";
 import {
   GIT_ACTION_LABELS, GIT_KIND_LABELS, GIT_KIND_TONES, GIT_LANE_COLORS, GIT_QUEUE_STATES, GIT_QUEUE_TONES, GIT_TABS, GIT_TRAILER,
-  gitCanUndo, gitCountsText, gitFilterOptions, gitFilterRepos, gitGraph, gitHighlight, gitIsProtected, gitJournalText, gitLanguage, gitParseRepoKey, gitQueueSteps, gitQueueTitle,
+  gitCanUndo, gitCloneDimensions, gitCloneText, gitCountsText, gitGraph, gitHighlight, gitIsProtected, gitJournalText, gitLanguage, gitParseRepoKey, gitQueueSteps, gitQueueTitle,
   gitRepoKey, gitShort, gitSideBySide, gitSortRepos, gitSuggestSubject, gitUnified, gitWithTrailer,
 } from "./git-model.js";
 
 /* ---------- Git: strona #/git (lista klonów obu serwerów) i #/git/<serwer>.<klon> (szczegóły, kolejka zatwierdzania) ----------
-   Pakiet na żądanie „git”: moduły są sklejane w jeden skrypt, więc każda nazwa najwyższego poziomu ma przedrostek „git”. Odczyty idą przez
-   `gitRead` (odczyty `git-*` zarządzania serwerem), zmiany wyłącznie przez okno potwierdzenia (`otworzOknoAkcji`) z akcjami `git-*`. */
+   Pakiet na żądanie „git”: moduły są sklejane w jeden skrypt, więc każda nazwa najwyższego poziomu ma przedrostek „git”. Odczyty idą przez `gitRead` (odczyty `git-*` zarządzania
+   serwerem) do zasobów `Resource` (stany ładowania i błędu rysuje `resource-state`), zmiany wyłącznie przez okno potwierdzenia `confirm` z akcjami `git-*` (czynność z hasłem, np. push do
+   main, przechodzi przez adapter do dawnego okna akcji). Listy to `filter-list` z `data-table`, sekcje to `section`, fakty to `fact-list`. */
 const GIT_LIST_MAX_AGE_MS = 60000;
 const GIT_TAB_LABELS = { kolejka: "Do zatwierdzenia", zmiany: "Zmiany", historia: "Historia", galezie: "Gałęzie", porownanie: "Porównanie", czynnosci: "Czynności" };
 const GIT_DIFF_ROWS = 600;
 const GIT_HISTORY_PAGE = 60;
-const GIT_LIST_FILTER = "git|lista";
 
 function gitResource() {
-  return { data: null, error: null, loading: false, fetchedAt: 0 };
+  const resource = createResource({ source: "manual" });
+  resource.triedAt = 0;
+  return resource;
 }
 
 const gitState = {
@@ -49,19 +57,21 @@ function gitHandleError(error) {
   if (error && error.code === "sesja-wygasla") wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]);
 }
 
-async function gitLoad(resource, server, read, parameters, force, maxAge) {
-  if (resource.loading || !serviceConnected()) return;
-  if (!force && resource.fetchedAt && (maxAge === undefined || Date.now() - resource.fetchedAt < maxAge)) return;
-  resource.loading = true;
-  const result = await gitRead(server, read, parameters);
-  resource.loading = false;
-  resource.fetchedAt = Date.now();
-  if (result.ok) Object.assign(resource, { data: result.data, error: null });
-  else {
-    resource.error = result.error;
+/* Odczyt do zasobu: bez ponownego pobierania w trakcie pobierania i dopóki ostatnia próba jest świeża (`maxAge`; bez `maxAge` — po jednej próbie, także nieudanej, do wymuszenia). */
+function gitLoad(resource, server, read, parameters, force, maxAge) {
+  if (!serviceConnected()) return Promise.resolve(resource);
+  const busy = resource.state === "loading" || resource.state === "refreshing";
+  if (busy && !force) return resource.pending || Promise.resolve(resource);
+  if (!force && resource.triedAt && (maxAge === undefined || Date.now() - resource.triedAt < maxAge)) return Promise.resolve(resource);
+  resource.triedAt = Date.now();
+  return loadResource(resource, async () => {
+    const result = await gitRead(server, read, parameters);
+    if (result.ok) return result.data;
     gitHandleError(result.error);
-  }
-  gitRedraw();
+    const error = new Error(result.error.text);
+    error.code = result.error.code;
+    throw error;
+  }, { onChange: () => gitRedraw(), force: true });
 }
 
 function gitKeyed(map, key) {
@@ -81,19 +91,19 @@ function gitRepoState(key) {
 function gitInvalidate(key) {
   const repo = gitState.repos.get(key);
   if (repo) {
-    for (const name of ["status", "queue", "branches", "journal"]) repo[name].fetchedAt = 0;
+    for (const name of ["status", "queue", "branches", "journal"]) repo[name].triedAt = 0;
     repo.history.clear();
     repo.commits.clear();
     repo.diffs.clear();
     repo.compares.clear();
   }
-  for (const list of gitState.lists.values()) list.fetchedAt = 0;
+  for (const list of gitState.lists.values()) list.triedAt = 0;
   gitRedraw();
 }
 
 function gitInvalidateAll() {
   for (const key of gitState.repos.keys()) gitInvalidate(key);
-  for (const list of gitState.lists.values()) list.fetchedAt = 0;
+  for (const list of gitState.lists.values()) list.triedAt = 0;
   gitRedraw();
 }
 
@@ -113,82 +123,112 @@ function gitTone(tone) {
 function gitContext(server, action, target, options) {
   return Object.assign({
     serwer: server, akcja: GIT_ACTIONS[action], cel: target, kicker: "Git", ostrzezenia: [], coSieStanie: [], fakty: [], ryzyko: { poziom: "niskie", powod: "ocena usługi diagnostyki." },
-    cofniecie: "Opis cofnięcia poda usługa diagnostyki.", poSukcesie: () => gitInvalidate(gitRepoKey(server, target.repo)),
-    nastepne: (data) => gitNextSteps(server, target.repo, action, data),
+    cofniecie: "Opis cofnięcia poda usługa diagnostyki.", poSukcesie: (data) => gitAfterSuccess(server, target.repo, data),
   }, options);
 }
 
-/* Po udanym commicie, scaleniu albo cofnięciu okno proponuje cofnięcie tej czynności (przycisk w historii czynności robi to samo później). */
-function gitNextSteps(server, repo, action, data) {
-  const entry = data && data.szczegoly && data.szczegoly.czynnosc;
-  if (!entry || !["commit", "merge", "revert"].includes(action)) return [];
-  return [{ tekst: "Cofnij tę czynność", opis: "Otwiera okno potwierdzenia cofnięcia: lokalna gałąź wraca do rewizji sprzed tej czynności.", dziala: () => gitUndoWindow(server, repo, entry) }];
+/* Po udanej czynności: odczyty klonu są nieaktualne, a wynik weryfikacji skutku (rev-parse, ls-remote…) zostaje w powiadomieniu. */
+function gitAfterSuccess(server, repo, data) {
+  gitInvalidate(gitRepoKey(server, repo));
+  const check = data && data.szczegoly && typeof data.szczegoly.weryfikacja === "string" ? data.szczegoly.weryfikacja : null;
+  if (check) powiadom("Skutek sprawdzony: " + check + ".", "info");
 }
 
 function gitUndoWindow(server, repo, entryId) {
-  otworzOknoAkcji(gitContext(server, "reset", { repo, czynnosc: entryId }, {
+  potwierdzAkcje(gitContext(server, "reset", { repo, czynnosc: entryId }, {
     tytul: "Cofnąć czynność?", przycisk: "Cofnij czynność", tytulSukcesu: "Czynność cofnięta", tytulBledu: "Nie cofnięto czynności", ryzyko: { poziom: "srednie", powod: "przesuwa lokalną gałąź wstecz." },
-    coSieStanie: ["Lokalna gałąź wróci do rewizji sprzed tej czynności."], nastepne: () => [],
+    coSieStanie: ["Lokalna gałąź wróci do rewizji sprzed tej czynności."],
   }));
 }
 
 function gitFetchWindow(server, repo) {
-  otworzOknoAkcji(gitContext(server, "fetch", { repo }, {
+  potwierdzAkcje(gitContext(server, "fetch", { repo }, {
     tytul: "Pobrać zmiany z GitHuba?", przycisk: "Pobierz", tytulSukcesu: "Zmiany pobrane", tytulBledu: "Nie pobrano zmian", coSieStanie: ["Git pobierze nowe commity i gałęzie z origin."],
-    cofniecie: "Pobranie dopisuje tylko odnośniki zdalne w klonie.", nastepne: () => [],
+    cofniecie: "Pobranie dopisuje tylko odnośniki zdalne w klonie.",
   }));
 }
 
 function gitCommitWindow(server, repo, files, message) {
-  otworzOknoAkcji(gitContext(server, "commit", { repo, pliki: files, wiadomosc: message }, {
-    tytul: "Zatwierdzić zaznaczone pliki?", przycisk: "Zatwierdź", tytulSukcesu: "Zatwierdzono", tytulBledu: "Nie zatwierdzono",
+  potwierdzAkcje(gitContext(server, "commit", { repo, pliki: files, wiadomosc: message }, {
+    tytul: "Zatwierdzić zaznaczone pliki?", przycisk: "Zatwierdź", tytulSukcesu: "Zatwierdzono. Cofniesz to w karcie „Czynności”", tytulBledu: "Nie zatwierdzono",
     coSieStanie: ["Zaznaczone pliki zostaną zatwierdzone jednym commitem z podaną wiadomością (" + GIT_TRAILER + ")."],
     fakty: [["Serwer", server], ["Pliki", String(files.length)]], cofniecie: "Przycisk „Cofnij” w historii czynności przywraca gałąź, dopóki commit nie został wypchnięty.",
   }));
 }
 
 function gitMergeWindow(server, repo, branch) {
-  otworzOknoAkcji(gitContext(server, "merge", { repo, galaz: branch }, {
-    tytul: "Scalić " + branch + " do głównej?", przycisk: "Scal", tytulSukcesu: "Gałąź scalona", tytulBledu: "Nie scalono gałęzi", ryzyko: { poziom: "srednie", powod: "zmienia lokalną gałąź główną." },
+  potwierdzAkcje(gitContext(server, "merge", { repo, galaz: branch }, {
+    tytul: "Scalić " + branch + " do głównej?", przycisk: "Scal", tytulSukcesu: "Gałąź scalona. Cofniesz to w karcie „Czynności”", tytulBledu: "Nie scalono gałęzi", ryzyko: { poziom: "srednie", powod: "zmienia lokalną gałąź główną." },
     coSieStanie: ["Lokalna gałąź główna przesunie się do końca gałęzi " + branch + " (fast-forward)."], cofniecie: "Przycisk „Cofnij” w historii czynności przywraca gałąź główną.",
   }));
 }
 
 function gitPushWindow(server, repo, branch) {
   const protectedBranch = gitIsProtected(branch);
-  otworzOknoAkcji(gitContext(server, "push", { repo, galaz: branch }, {
+  potwierdzAkcje(gitContext(server, "push", { repo, galaz: branch }, {
     tytul: "Wypchnąć " + branch + " do GitHuba?", przycisk: "Wypchnij", tytulSukcesu: "Gałąź wypchnięta", tytulBledu: "Nie wypchnięto gałęzi",
     ryzyko: { poziom: protectedBranch ? "wysokie" : "niskie", powod: protectedBranch ? "gałąź chroniona, z której powstają wydania." : "push tylko dodaje commity." },
-    coSieStanie: ["Commity gałęzi trafią na GitHub bez nadpisywania historii (bez --force)."], cofniecie: "Nie przez panel: błąd poprawia się commitem odwracającym.", nastepne: () => [],
+    coSieStanie: ["Commity gałęzi trafią na GitHub bez nadpisywania historii (bez --force)."], cofniecie: "Nie przez panel: błąd poprawia się commitem odwracającym.",
   }));
 }
 
 function gitRevertWindow(server, repo, revision) {
-  otworzOknoAkcji(gitContext(server, "revert", { repo, rewizja: revision }, {
-    tytul: "Cofnąć commit nowym commitem?", przycisk: "Cofnij commit", tytulSukcesu: "Commit cofnięty", tytulBledu: "Nie cofnięto commitu",
+  potwierdzAkcje(gitContext(server, "revert", { repo, rewizja: revision }, {
+    tytul: "Cofnąć commit nowym commitem?", przycisk: "Cofnij commit", tytulSukcesu: "Commit cofnięty. Cofniesz to w karcie „Czynności”", tytulBledu: "Nie cofnięto commitu",
     coSieStanie: ["Na bieżącej gałęzi powstanie commit odwracający zmiany wskazanego commitu."], cofniecie: "Przycisk „Cofnij” w historii czynności przywraca gałąź sprzed cofnięcia.",
   }));
 }
 
 function gitRejectWindow(server, repo, item, comment) {
-  otworzOknoAkcji(gitContext(server, "reject", { repo, galaz: item.galaz, rewizja: item.rewizja, komentarz: comment }, {
+  potwierdzAkcje(gitContext(server, "reject", { repo, galaz: item.galaz, rewizja: item.rewizja, komentarz: comment }, {
     tytul: "Odrzucić gałąź " + item.galaz + "?", przycisk: "Odrzuć", tytulSukcesu: "Gałąź odrzucona", tytulBledu: "Nie odrzucono gałęzi",
-    coSieStanie: ["Gałąź dostanie oznaczenie „odrzucona” z komentarzem dla agenta."], cofniecie: "Oznaczenie można zdjąć przyciskiem „Cofnij odrzucenie”.", nastepne: () => [],
+    coSieStanie: ["Gałąź dostanie oznaczenie „odrzucona” z komentarzem dla agenta."], cofniecie: "Oznaczenie można zdjąć przyciskiem „Cofnij odrzucenie”.",
   }));
 }
 
 function gitUnrejectWindow(server, repo, branch) {
-  otworzOknoAkcji(gitContext(server, "unreject", { repo, galaz: branch }, {
+  potwierdzAkcje(gitContext(server, "unreject", { repo, galaz: branch }, {
     tytul: "Cofnąć odrzucenie gałęzi?", przycisk: "Cofnij odrzucenie", tytulSukcesu: "Odrzucenie cofnięte", tytulBledu: "Nie cofnięto odrzucenia",
-    coSieStanie: ["Oznaczenie i komentarz dla agenta zostaną usunięte."], cofniecie: "Gałąź można odrzucić ponownie.", nastepne: () => [],
+    coSieStanie: ["Oznaczenie i komentarz dla agenta zostaną usunięte."], cofniecie: "Gałąź można odrzucić ponownie.",
   }));
 }
 
+/* Pobranie zmian do zaznaczonych klonów jedną czynnością: jedno okno, po błędach zostaje otwarte, a ponowienie dotyczy tylko nieudanych. */
+function gitFetchSeries(rows) {
+  let remaining = rows.slice();
+  const names = (list, limit) => list.slice(0, limit).join(", ") + (list.length > limit ? " … i " + (list.length - limit) + " kolejnych" : "");
+  confirmAction({
+    verb: "Pobierz", title: "Pobrać zmiany z GitHuba do klonów (" + rows.length + ")?", target: ilosc(rows.length, "klon", "klony", "klonów"), facts: [["Obejmie (" + rows.length + ")", names(rows.map((r) => r.nazwa + " · " + r.serwer), 12)]],
+    risk: { level: "niskie", reason: "Git pobierze nowe commity i gałęzie z origin do każdego zaznaczonego klonu. Pobranie dopisuje tylko odnośniki zdalne; lokalne gałęzie zostają bez zmian." }, reversible: { value: "yes", note: "Pobranie dopisuje tylko odnośniki zdalne; lokalne gałęzie zostają bez zmian." },
+    onConfirm: async () => {
+      const failures = [];
+      for (const row of remaining.slice()) {
+        const context = { serwer: row.serwer, akcja: GIT_ACTIONS.fetch, cel: { repo: row.id } };
+        try {
+          const prepared = await przygotujCzynnosc(context);
+          if (!prepared.ok) throw new Error(prepared.blad.tekst);
+          await wykonajPrzygotowana(context, prepared);
+        } catch (error) {
+          failures.push({ row, message: String(error && error.message ? error.message : error) });
+        }
+      }
+      remaining = failures.map((f) => f.row);
+      gitInvalidateAll();
+      cyklTeraz();
+      if (failures.length) throw new Error(names(failures.map((f) => f.row.nazwa + ": " + f.message), 4) + ". Ponowienie obejmie tylko nieudane (" + failures.length + ")");
+    },
+  }).then((ok) => {
+    if (!ok) return;
+    powiadom("Pobrano zmiany do klonów: " + rows.length + ".", "ok");
+    const clear = document.querySelector('[data-table="git-klony"] [data-akcja="table-clear-selection"]');
+    if (clear) clear.click();
+  });
+}
+
 /* ---------- Wspólne elementy ---------- */
-function gitPlaceholder(resource, label, retry, key) {
-  if (resource.data !== null) return null;
-  if (resource.error) return bladPobierania(resource.error.text, retry, key + "|blad");
-  return ladowanie("Wczytuję " + label + "…", key + "|ladowanie");
+function gitPlaceholder(resource, what, retry, key) {
+  if (hasData(resource)) return null;
+  return resourceView(resource, { key, what, height: 160, onRetry: retry });
 }
 
 function gitKindBadge(kind, key) {
@@ -211,13 +251,24 @@ function gitCommitLine(commit) {
   return h("span", { klasa: "git-commit-wiersz" }, h("code", { klasa: "git-skrot" }, gitShort(commit.rewizja)), " ", commit.temat);
 }
 
-function gitButton(key, text, description, onClick, variant) {
-  return h("button", { type: "button", klasa: ["przycisk przycisk-maly", variant || "przycisk-obrys"], klucz: key, opis: description, onclick: onClick }, text);
+/* Przycisk czynności: nieaktywny (aria-disabled) z powodem w powiadomieniu po kliknięciu; `id` trafia do `data-akcja`, po którym szukają go testy. */
+function gitButton(id, text, description, onClick, options) {
+  const o = options || {};
+  const enabled = o.enabled !== false;
+  return h("button", {
+    type: "button", klasa: ["przycisk", o.small === false ? null : "przycisk-maly", o.variant || (o.small === false ? null : "przycisk-obrys")], klucz: "przycisk|" + id, "data-akcja": id, opis: description || null,
+    "aria-disabled": enabled ? null : "true", "aria-pressed": o.pressed === undefined ? null : (o.pressed ? "true" : "false"),
+    onclick: () => { if (enabled) onClick(); else powiadom(o.reason || "Ta czynność jest teraz niedostępna.", "info"); },
+  }, text);
+}
+
+function gitFactItems(rows) {
+  return rows.filter(Boolean).map((r) => ({ id: r[0], label: r[0], value: r[1] }));
 }
 
 /* ---------- Różnice plików ---------- */
 function gitCodeCell(text, language, parts) {
-  if (parts) return h("span", { klasa: "git-kod" }, parts.map((p) => (p.zm ? h("mark", { klasa: "git-zm" }, p.x) : p.x)));
+  if (parts) return h("span", { klasa: "git-kod" }, parts.map((p) => (p.zm ? h("mark", { klasa: "git-zm", "data-git": "zm" }, p.x) : p.x)));
   return h("span", { klasa: "git-kod" }, gitHighlight(text, language).map((p) => (p.typ ? h("span", { klasa: "git-sk-" + p.typ }, p.x) : p.x)));
 }
 
@@ -228,22 +279,22 @@ function gitNumber(value) {
 function gitDiffRowsSide(lines, language, limit) {
   const rows = gitSideBySide(lines);
   return rows.slice(0, limit).map((w, i) => {
-    if (w.typ === "pominiete") return h("div", { klasa: "git-diff-wiersz git-diff-pominiete", klucz: "d|" + i }, h("span", { klasa: "git-diff-pominiete-tekst" }, "… " + ilosc(w.ukryte, "niezmieniony wiersz", "niezmienione wiersze", "niezmienionych wierszy") + " …"));
+    if (w.typ === "pominiete") return h("div", { klasa: "git-diff-wiersz git-diff-pominiete", klucz: "d|" + i, "data-wiersz": "pominiete" }, h("span", { klasa: "git-diff-pominiete-tekst" }, "… " + ilosc(w.ukryte, "niezmieniony wiersz", "niezmienione wiersze", "niezmienionych wierszy") + " …"));
     const left = w.lewy;
     const right = w.prawy;
-    return h("div", { klasa: ["git-diff-wiersz", "git-diff-" + w.typ], klucz: "d|" + i },
-      h("div", { klasa: ["git-diff-polowa", left && w.typ !== "bez-zmian" && "git-diff-stara"] }, gitNumber(left && left.s), left ? gitCodeCell(left.x, language, w.para && w.para.stary) : null),
-      h("div", { klasa: ["git-diff-polowa", right && w.typ !== "bez-zmian" && "git-diff-nowa"] }, gitNumber(right && right.n), right ? gitCodeCell(right.x, language, w.para && w.para.nowy) : null));
+    return h("div", { klasa: ["git-diff-wiersz", "git-diff-" + w.typ], klucz: "d|" + i, "data-wiersz": w.typ },
+      h("div", { klasa: ["git-diff-polowa", left && w.typ !== "bez-zmian" && "git-diff-stara"], "data-strona": left && w.typ !== "bez-zmian" ? "stara" : null }, gitNumber(left && left.s), left ? gitCodeCell(left.x, language, w.para && w.para.stary) : null),
+      h("div", { klasa: ["git-diff-polowa", right && w.typ !== "bez-zmian" && "git-diff-nowa"], "data-strona": right && w.typ !== "bez-zmian" ? "nowa" : null }, gitNumber(right && right.n), right ? gitCodeCell(right.x, language, w.para && w.para.nowy) : null));
   });
 }
 
 function gitDiffRowsUnified(lines, language, limit) {
   const rows = gitUnified(lines);
   return rows.slice(0, limit).map((w, i) => {
-    if (w.typ === "pominiete") return h("div", { klasa: "git-diff-wiersz git-diff-pominiete", klucz: "u|" + i }, h("span", { klasa: "git-diff-pominiete-tekst" }, "… " + ilosc(w.ukryte, "niezmieniony wiersz", "niezmienione wiersze", "niezmienionych wierszy") + " …"));
+    if (w.typ === "pominiete") return h("div", { klasa: "git-diff-wiersz git-diff-pominiete", klucz: "u|" + i, "data-wiersz": "pominiete" }, h("span", { klasa: "git-diff-pominiete-tekst" }, "… " + ilosc(w.ukryte, "niezmieniony wiersz", "niezmienione wiersze", "niezmienionych wierszy") + " …"));
     const mark = w.typ === "dodanie" ? "+" : w.typ === "usuniecie" ? "−" : " ";
-    return h("div", { klasa: ["git-diff-wiersz git-diff-scalony", "git-diff-" + w.typ], klucz: "u|" + i },
-      gitNumber(w.linia.s), gitNumber(w.linia.n), h("span", { klasa: "git-znak", "aria-hidden": "true" }, mark), gitCodeCell(w.linia.x, language, w.para));
+    return h("div", { klasa: ["git-diff-wiersz git-diff-scalony", "git-diff-" + w.typ], klucz: "u|" + i, "data-wiersz": w.typ },
+      gitNumber(w.linia.s), gitNumber(w.linia.n), h("span", { klasa: "git-znak", "aria-hidden": "true", "data-git": "znak" }, mark), gitCodeCell(w.linia.x, language, w.para));
   });
 }
 
@@ -259,21 +310,20 @@ function gitDiffBlock(key, repoState, resource, path, retry, extra) {
   const head = (d) => h("div", { klasa: "git-diff-naglowek", klucz: "dn|" + path },
     h("code", { klasa: "git-sciezka" }, path), d ? [plakietka("ok", "+" + liczba(d.dodane, 0), "Dodane wiersze."), plakietka("krytyczne", "−" + liczba(d.usuniete, 0), "Usunięte wiersze.")] : null, extra || null,
     d && d.rodzaj !== "binarny" && d.rodzaj !== "bez-zmian" ? h("span", { klasa: "git-diff-przelaczniki", klucz: "dp|" + path },
-      ["obok", "scalony"].map((m) => h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", klucz: "dt|" + m, "aria-pressed": mode === m ? "true" : "false",
-        opis: m === "obok" ? "Stary i nowy tekst w dwóch kolumnach." : "Jeden strumień wierszy ze znakami + i −.", onclick: () => { repoState.diffMode = m; odswiezWidok(); } }, m === "obok" ? "Obok siebie" : "Scalony")),
-      h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", klucz: "dc", "aria-pressed": repoState.diffFull ? "true" : "false",
-        opis: "Pokazuje cały plik zamiast samych zmian z trzema wierszami kontekstu.", onclick: () => { repoState.diffFull = !repoState.diffFull; repoState.diffs.clear(); odswiezWidok(); } }, "Cały plik")) : null);
-  if (state) return h("div", { klasa: "git-diff-opakowanie", klucz: "do|" + path }, head(null), state);
+      ["obok", "scalony"].map((m) => gitButton("diff-" + m, m === "obok" ? "Obok siebie" : "Scalony", m === "obok" ? "Stary i nowy tekst w dwóch kolumnach." : "Jeden strumień wierszy ze znakami + i −.",
+        () => { repoState.diffMode = m; odswiezWidok(); }, { pressed: mode === m })),
+      gitButton("diff-caly", "Cały plik", "Pokazuje cały plik zamiast samych zmian z trzema wierszami kontekstu.", () => { repoState.diffFull = !repoState.diffFull; repoState.diffs.clear(); odswiezWidok(); }, { pressed: repoState.diffFull })) : null);
+  if (state) return h("div", { klasa: "git-diff-opakowanie", klucz: "do|" + path, "data-git": "roznica" }, head(null), state);
   const d = resource.data;
-  if (d.rodzaj === "binarny") return h("div", { klasa: "git-diff-opakowanie", klucz: "do|" + path }, head(d), komunikat("info", "Plik binarny — różnicy nie pokazuję.", null));
-  if (d.rodzaj === "bez-zmian" || !d.wiersze.length) return h("div", { klasa: "git-diff-opakowanie", klucz: "do|" + path }, head(d), pustyKomunikat("Brak zmian w tym pliku."));
+  if (d.rodzaj === "binarny") return h("div", { klasa: "git-diff-opakowanie", klucz: "do|" + path, "data-git": "roznica" }, head(d), komunikat("info", "Plik binarny — różnicy nie pokazuję.", null));
+  if (d.rodzaj === "bez-zmian" || !d.wiersze.length) return h("div", { klasa: "git-diff-opakowanie", klucz: "do|" + path, "data-git": "roznica" }, head(d), pustyKomunikat("Brak zmian w tym pliku."));
   const language = gitLanguage(path);
   const rows = mode === "obok" ? gitDiffRowsSide(d.wiersze, language, repoState.diffRows) : gitDiffRowsUnified(d.wiersze, language, repoState.diffRows);
   const total = (mode === "obok" ? gitSideBySide(d.wiersze) : gitUnified(d.wiersze)).length;
-  return h("div", { klasa: "git-diff-opakowanie", klucz: "do|" + path },
+  return h("div", { klasa: "git-diff-opakowanie", klucz: "do|" + path, "data-git": "roznica" },
     head(d),
-    h("div", { klasa: ["git-diff", "git-diff-" + mode], klucz: "dr|" + path + "|" + mode, tabindex: "0", rola: "region", "aria-label": "Różnica pliku " + path }, rows),
-    total > rows.length ? gitButton("dw|" + path, "Pokaż kolejne", "Pokazuje następne wiersze różnicy (" + (total - rows.length) + " ukrytych).", () => { repoState.diffRows += GIT_DIFF_ROWS; odswiezWidok(); }) : null);
+    h("div", { klasa: ["git-diff", "git-diff-" + mode], klucz: "dr|" + path + "|" + mode, tabindex: "0", rola: "region", "aria-label": "Różnica pliku " + path, "data-git": "diff", "data-tryb": mode }, rows),
+    total > rows.length ? gitButton("diff-wiecej", "Pokaż kolejne", "Pokazuje następne wiersze różnicy (" + (total - rows.length) + " ukrytych).", () => { repoState.diffRows += GIT_DIFF_ROWS; odswiezWidok(); }) : null);
 }
 
 function gitLoadDiff(server, repo, repoState, path, source, extra) {
@@ -301,54 +351,50 @@ function gitListRows() {
   return rows;
 }
 
-function gitQueueBlock(rows) {
+function gitQueueSection(rows) {
   const pending = rows.filter((r) => r.oczekuje > 0);
-  if (!pending.length) return blok({ klucz: "git|oczekuje", tytul: "Oczekuje na zatwierdzenie", klasaTytulu: "k-tytul-karty", podtytul: "Nic nie czeka na zatwierdzenie." },
+  if (!pending.length) return section({ key: "git-oczekuje", title: "Oczekuje na zatwierdzenie", subtitle: "Nic nie czeka na zatwierdzenie." },
     pustyKomunikat("Wszystkie commity i gałęzie agentów są zatwierdzone albo nie ma ich w klonach."));
-  return blok({ klucz: "git|oczekuje", tytul: "Oczekuje na zatwierdzenie", klasaTytulu: "k-tytul-karty", podtytul: ilosc(pending.reduce((n, r) => n + r.oczekuje, 0), "pozycja", "pozycje", "pozycji") + " w " + ilosc(pending.length, "klonie", "klonach", "klonach") + "." },
-    h("ul", { klasa: "git-oczekuje", klucz: "git|oczekuje|lista" }, pending.map((r) => h("li", { klucz: "oczekuje|" + r.serwer + "|" + r.id },
+  return section({ key: "git-oczekuje", title: "Oczekuje na zatwierdzenie", subtitle: ilosc(pending.reduce((n, r) => n + r.oczekuje, 0), "pozycja", "pozycje", "pozycji") + " w " + ilosc(pending.length, "klonie", "klonach", "klonach") + "." },
+    h("ul", { klasa: "git-oczekuje", klucz: "git|oczekuje|lista" }, pending.map((r) => h("li", { klucz: "oczekuje|" + r.serwer + "|" + r.id, "data-klon": r.serwer + "." + r.id },
       h("a", { klasa: "git-oczekuje-nazwa", href: gitRepoAddress(r.serwer, r.id, "kolejka") }, r.nazwa), h("span", { klasa: "przyciszone" }, r.serwer + " · " + (r.galaz || "—")),
       plakietka("uwaga", ilosc(r.oczekuje, "pozycja", "pozycje", "pozycji"), null),
       h("a", { klasa: "przycisk przycisk-maly przycisk-obrys", href: gitRepoAddress(r.serwer, r.id, "kolejka"), opis: "Otwiera kolejkę zatwierdzania tego klonu." }, "Otwórz")))));
 }
 
-function gitReposTable(rows) {
-  const filter = filtrListy(GIT_LIST_FILTER);
-  const options = gitFilterOptions(rows);
-  const visible = gitSortRepos(gitFilterRepos(rows, { tekst: filter.tekst, stan: filter.grupa, serwer: filter.serwer || "wszystkie" }));
-  const elements = visible.map((r) => ({ id: r.serwer + "." + r.id, etykieta: r.nazwa + " (" + r.serwer + ")", dane: { serwer: r.serwer, id: r.id, nazwa: r.nazwa } }));
-  const byId = new Map(elements.map((e) => [e.id, e]));
-  const z = zaznaczanie(GIT_LIST_FILTER, {
-    etykieta: "klony", elementy: elements, nazwaPliku: "klony-git", kolumnyCsv: ["Klon", "Serwer", "Gałąź", "Zmiany", "Oczekuje"],
-    akcje: [{
-      id: "fetch", tekst: "Pobierz zmiany", opis: "Pobiera zmiany z GitHuba do zaznaczonych klonów (po jednym oknie potwierdzenia dla wszystkich).", tytul: "Pobrać zmiany z GitHuba?", pytanie: "Pobrać zmiany z GitHuba do klonów",
-      przycisk: "Pobierz", ryzyko: "niskie", coSieStanie: ["Git pobierze nowe commity i gałęzie z origin do każdego zaznaczonego klonu."], cofniecie: "Pobranie dopisuje tylko odnośniki zdalne; lokalne gałęzie zostają bez zmian.",
-      wykonaj: (el) => wykonajNaprawe(el.dane.serwer, GIT_ACTIONS.fetch, { repo: el.dane.id }), poZakonczeniu: () => gitInvalidateAll(),
-    }],
-  });
-  const filterBar = filtry({
-    klucz: GIT_LIST_FILTER, etykieta: "Filtr klonów", szukaj: "Szukaj klonu lub gałęzi", listy: [], etykietaKrotka: "Pokaż",
-    grupy: options.stan, wymiary: [{ pole: "serwer", etykieta: "Serwer", krotka: "Serwer", opcje: options.serwer }],
-  });
-  const columns = [
-    { id: "klon", naglowek: "Klon", glowna: true, priorytet: 1 }, { id: "serwer", naglowek: "Serwer", priorytet: 2 }, { id: "galaz", naglowek: "Gałąź", priorytet: 2 },
-    { id: "zmiany", naglowek: "Zmiany", priorytet: 1 }, { id: "rozjazd", naglowek: "Rozjazd", priorytet: 3, liczba: true }, { id: "oczekuje", naglowek: "Oczekuje", priorytet: 1, liczba: true },
-    { id: "commit", naglowek: "Ostatni commit", priorytet: 3, szeroka: true },
+/* Wiersze tabeli klonów to { id: „<serwer>.<klon>”, r: wiersz listy }: pole `id` wiersza tabeli nie może zasłonić identyfikatora klonu. */
+function gitCloneColumns() {
+  return [
+    { id: "klon", label: "Klon", priority: 1, main: true, sortable: true, value: (w) => w.r.nazwa,
+      render: ({ r }) => h("span", { klasa: "git-komorka" }, h("a", { klasa: "git-link", href: gitRepoAddress(r.serwer, r.id, r.oczekuje ? "kolejka" : "zmiany"), "data-akcja": "clone-open" }, r.nazwa),
+        h("span", { klasa: "git-podpis", opis: r.sciezka }, r.rodzaj_opis + (r.konto ? " · " + r.konto : ""))) },
+    { id: "serwer", label: "Serwer", priority: 2, sortable: true, value: (w) => w.r.serwer, render: ({ r }) => r.serwer },
+    { id: "galaz", label: "Gałąź", priority: 2, value: (w) => w.r.galaz, render: ({ r }) => (r.blad ? plakietka("krytyczne", "Błąd odczytu", r.blad) : (r.galaz ? h("code", null, r.galaz) : plakietka("uwaga", "Głowa odłączona", "Klon nie jest na żadnej gałęzi."))) },
+    { id: "zmiany", label: "Zmiany", priority: 1, sortable: true, numeric: true, value: (w) => (w.r.zmiany ? w.r.zmiany.razem : null), render: ({ r }) => (r.blad ? null : gitChangesCell(r.zmiany)) },
+    { id: "rozjazd", label: "Rozjazd", priority: 3, numeric: true, render: ({ r }) => gitDivergence(r) },
+    { id: "oczekuje", label: "Oczekuje", priority: 1, sortable: true, numeric: true, value: (w) => w.r.oczekuje, render: ({ r }) => (r.oczekuje ? plakietka("uwaga", String(r.oczekuje), "Pozycje czekające na zatwierdzenie.") : "0") },
+    { id: "commit", label: "Ostatni commit", priority: 3, render: ({ r }) => (r.glowa ? h("span", { klasa: "git-komorka" }, r.glowa.temat, h("span", { klasa: "git-podpis" }, r.glowa.autor + " · " + (czasZWiekiem(r.glowa.czas) || ""))) : null) },
   ];
-  const tableRows = visible.map((r) => ({
-    klucz: r.serwer + "." + r.id, dane: { serwer: r.serwer, id: r.id, nazwa: r.nazwa },
-    komorki: {
-      klon: h("span", null, h("a", { klasa: "tabela-nazwa-wiersza", href: gitRepoAddress(r.serwer, r.id, r.oczekuje ? "kolejka" : "zmiany"), tabindex: "-1" }, r.nazwa),
-        h("span", { klasa: "tabela-druga-linia", opis: r.sciezka }, r.rodzaj_opis + (r.konto ? " · " + r.konto : ""))),
-      serwer: r.serwer, galaz: r.blad ? plakietka("krytyczne", "Błąd odczytu", r.blad) : (r.galaz ? h("code", null, r.galaz) : plakietka("uwaga", "Głowa odłączona", "Klon nie jest na żadnej gałęzi.")),
-      zmiany: r.blad ? null : gitChangesCell(r.zmiany), rozjazd: gitDivergence(r), oczekuje: r.oczekuje ? plakietka("uwaga", String(r.oczekuje), "Pozycje czekające na zatwierdzenie.") : "0",
-      commit: r.glowa ? h("span", null, r.glowa.temat, h("span", { klasa: "tabela-druga-linia" }, r.glowa.autor + " · " + (czasZWiekiem(r.glowa.czas) || ""))) : null,
-    },
-  }));
-  return blok({ klucz: "git|klony", tytul: "Klony", klasaTytulu: "k-tytul-karty", podtytul: ilosc(visible.length, "klon", "klony", "klonów") + " z " + rows.length + "." },
-    filterBar, z.pasek(),
-    tabela({ id: "git-klony", etykieta: "Klony git", rejestr: "git", kolumny: [z.kolumna].concat(columns), wiersze: tableRows.map((w) => Object.assign({}, w, { komorki: Object.assign({}, w.komorki, { wybor: z.komorka(byId.get(w.klucz)) }) })),
-      pusty: rows.length ? "Żaden klon nie pasuje do filtrów." : "Nie znaleziono klonów git na tych serwerach.", zaznaczanie: false }));
+}
+
+function gitClonesSection(rows) {
+  const items = gitSortRepos(rows);
+  return section({ key: "git-klony", title: "Klony", subtitle: ilosc(rows.length, "klon", "klony", "klonów") + " na obu serwerach." },
+    filterList({
+      key: "git-lista", items, label: "Filtry klonów", step: 25, text: gitCloneText, dimensions: gitCloneDimensions(rows), emptyText: "Nie znaleziono klonów git na tych serwerach.",
+      render: (visible) => dataTable({
+        key: "git-klony", label: "Klony git", rows: visible.map((r) => ({ id: r.serwer + "." + r.id, r })), columns: gitCloneColumns(), rowLabel: (w) => w.r.nazwa, select: true, emptyText: "Żaden klon nie pasuje do filtrów.",
+        bulk: (chosen) => gitButton("bulk-fetch", "Pobierz zmiany", "Pobiera zmiany z GitHuba do zaznaczonych klonów (jedno okno potwierdzenia dla wszystkich).", () => gitFetchSeries(chosen.map((w) => w.r))),
+        actions: ({ r }) => ({ main: { label: "Otwórz", icon: "szewron", href: gitRepoAddress(r.serwer, r.id, r.oczekuje ? "kolejka" : "zmiany"), opis: "Otwiera stronę klonu." },
+          more: [{ id: "clone-fetch", label: "Pobierz zmiany", opis: "Pobiera zmiany z GitHuba do tego klonu, po potwierdzeniu.", onclick: () => gitFetchWindow(r.serwer, r.id) }] }),
+      }),
+    }));
+}
+
+function gitWaiting(key) {
+  const resource = gitResource();
+  resource.state = "loading";
+  return resourceView(resource, { key, what: "klony", height: 160 });
 }
 
 export function gitListView() {
@@ -362,23 +408,23 @@ export function gitListView() {
   if (!connected) return Object.assign(base, { tresc: [komunikat("info", "Git jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   gitEnsureLists(false);
   const rows = gitListRows();
-  const failed = servers.filter((name) => gitState.lists.get(name) && gitState.lists.get(name).error);
-  const waiting = servers.some((name) => !gitState.lists.get(name) || (gitState.lists.get(name).data === null && !gitState.lists.get(name).error));
-  const notices = failed.map((name) => komunikat("uwaga", "Serwer " + name + ": " + gitState.lists.get(name).error.text, null));
+  const failed = servers.filter((name) => gitState.lists.get(name) && gitState.lists.get(name).state === "error");
+  const waiting = servers.some((name) => !gitState.lists.get(name) || !hasData(gitState.lists.get(name)) && gitState.lists.get(name).state !== "error");
+  const notices = failed.map((name) => komunikat("uwaga", "Serwer " + name + ": " + gitState.lists.get(name).error.message, null));
   const pendingTotal = rows.reduce((n, r) => n + (r.oczekuje || 0), 0);
   const dirty = rows.filter((r) => r.czysto === false).length;
   return Object.assign(base, {
     skrot: kartaSkrotu([["Klony", String(rows.length)], ["Ze zmianami", String(dirty)], ["Oczekuje", String(pendingTotal)], ["Serwery", servers.join(", ")]], "W skrócie"),
     tresc: [
       notices,
-      waiting && !rows.length ? ladowanie("Wczytuję klony…", "git|lista|ladowanie") : null,
-      rows.length || !waiting ? [gitQueueBlock(rows), gitReposTable(rows)] : null,
+      waiting && !rows.length ? gitWaiting("git|lista|ladowanie") : null,
+      rows.length || !waiting ? [gitQueueSection(rows), gitClonesSection(rows)] : null,
     ],
   });
 }
 
 /* ---------- Klon: #/git/<serwer>.<klon> ---------- */
-function gitQueueItemBlock(server, repo, item, queue) {
+function gitQueueItemSection(server, repo, item, queue) {
   const view = gitState.openQueue;
   const keyOpen = server + "." + repo + "|" + item.id;
   const open = view.get(keyOpen) === true;
@@ -393,33 +439,28 @@ function gitQueueItemBlock(server, repo, item, queue) {
     };
     const descriptions = { commit: "Przechodzi do listy zmian, gdzie wybierasz pliki i wiadomość commitu.", merge: "Przesuwa lokalną gałąź główną do końca tej gałęzi (fast-forward) po potwierdzeniu.",
       push: "Wysyła gałąź na GitHub po potwierdzeniu; push do gałęzi chronionej wymaga hasła.", reject: "Oznacza gałąź jako odrzuconą z komentarzem dla agenta.", unreject: "Zdejmuje oznaczenie „odrzucona”." };
-    return przyciskAkcji({ klucz: "git|q|" + item.id + "|" + step.id, tekst: step.tekst, dostepna: true, maly: true, wariant: step.id === "merge" || step.id === "commit" ? "przycisk" : "przycisk-obrys", opis: descriptions[step.id], dziala: run });
+    return gitButton("queue-" + step.id, step.tekst, descriptions[step.id], run, { variant: step.id === "merge" || step.id === "commit" ? "przycisk" : "przycisk-obrys" });
   });
   const facts = item.typ === "zmiany" ? [] : [
     ["Koniec gałęzi", gitShort(item.rewizja)], ["Commity", ilosc(item.commity, "commit", "commity", "commitów") + " przed " + queue.baza], item.za_baza ? ["Za gałęzią główną", ilosc(item.za_baza, "commit", "commity", "commitów")] : null,
     ["GitHub", item.typ === "glowna" ? "niewypchnięta" : (item.wypchnieta ? "wypchnięta" : (item.lokalna ? "tylko lokalnie (" + ilosc(item.przed_zdalna, "commit", "commity", "commitów") + " do wysłania)" : "tylko zdalnie"))],
     item.autor ? ["Ostatni autor", item.autor + " · " + (czasZWiekiem(item.czas) || "")] : null,
   ].filter(Boolean);
-  return blok({ klucz: "git|q|" + item.id, tytul: gitQueueTitle(item), klasaTytulu: "k-tytul-karty", podtytul: item.temat || null },
+  return section({ key: "git-q-" + item.id, title: gitQueueTitle(item), subtitle: item.temat || null },
     h("div", { klasa: "git-pozycja-pasek", klucz: "git|q|pasek|" + item.id },
       plakietka(gitTone(GIT_QUEUE_TONES[item.stan] || "neutralna"), GIT_QUEUE_STATES[item.stan] || item.stan, item.stan === "wymaga-rebase" ? "Gałąź nie zawiera najnowszej gałęzi głównej; agent musi ją zaktualizować (rebase)." : null),
       item.typ === "zmiany" ? gitChangesCell(item.liczby) : null, steps),
     item.komentarz ? komunikat("uwaga", "Komentarz dla agenta: " + item.komentarz, null) : null,
-    facts.length ? h("dl", { klasa: "git-fakty", klucz: "git|q|fakty|" + item.id }, facts.map((f) => h("div", { klucz: "f|" + f[0] }, h("dt", null, f[0]), h("dd", null, f[1])))) : null,
+    facts.length ? factList({ key: "git-q-" + item.id, label: "Fakty: " + gitQueueTitle(item), items: gitFactItems(facts) }) : null,
     item.typ === "zmiany" ? null : h("div", { klasa: "git-podglad-przelacznik", klucz: "git|q|podglad|" + item.id },
-      gitButton("git|q|pokaz|" + item.id, open ? "Ukryj zmiany" : "Podgląd zmian", "Pokazuje commity i pliki tej gałęzi względem gałęzi głównej.", () => { view.set(keyOpen, !open); odswiezWidok(); })),
+      gitButton("queue-podglad", open ? "Ukryj zmiany" : "Podgląd zmian", "Pokazuje commity i pliki tej gałęzi względem gałęzi głównej.", () => { view.set(keyOpen, !open); odswiezWidok(); }, { pressed: open })),
     open && state ? gitComparePanel(server, repo, state, queue.baza, item.ref, "q|" + item.id) : null);
 }
 
 function gitRejectPrompt(server, repo, item) {
   const key = server + "." + repo + "|" + item.id;
-  const current = gitState.rejects.get(key);
-  if (current === undefined) {
-    gitState.rejects.set(key, "");
-    odswiezWidok();
-    return;
-  }
-  gitState.rejects.delete(key);
+  if (gitState.rejects.get(key) === undefined) gitState.rejects.set(key, "");
+  else gitState.rejects.delete(key);
   odswiezWidok();
 }
 
@@ -429,17 +470,17 @@ function gitRejectForms(server, repo, queue) {
     const key = server + "." + repo + "|" + item.id;
     if (!gitState.rejects.has(key)) continue;
     const text = gitState.rejects.get(key);
-    forms.push(blok({ klucz: "git|odrzuc|" + item.id, tytul: "Odrzucić gałąź " + item.galaz + "?", klasaTytulu: "k-tytul-karty", podtytul: "Komentarz zobaczy agent, który pracuje na tej gałęzi." },
+    forms.push(section({ key: "git-odrzuc-" + item.id, title: "Odrzucić gałąź " + item.galaz + "?", subtitle: "Komentarz zobaczy agent, który pracuje na tej gałęzi." },
       h("div", { klasa: "pole", klucz: "git|odrzuc|pole|" + item.id },
         h("label", { for: "git-odrzuc-" + item.id }, "Komentarz dla agenta"),
         h("textarea", { id: "git-odrzuc-" + item.id, klasa: "git-pole-tekst", rows: "3", wartosc: text, maxlength: "2000", oninput: (e) => { gitState.rejects.set(key, e.target.value); } })),
       h("div", { klasa: "git-pozycja-pasek", klucz: "git|odrzuc|pasek|" + item.id },
-        gitButton("git|odrzuc|dalej|" + item.id, "Dalej…", "Otwiera okno potwierdzenia odrzucenia.", () => {
+        gitButton("reject-next", "Dalej…", "Otwiera okno potwierdzenia odrzucenia.", () => {
           const comment = String(gitState.rejects.get(key) || "").trim();
           if (!comment) return;
           gitRejectWindow(server, repo, item, comment);
-        }, "przycisk"),
-        gitButton("git|odrzuc|anuluj|" + item.id, "Anuluj", "Zamyka formularz bez odrzucania.", () => { gitState.rejects.delete(key); odswiezWidok(); }))));
+        }, { variant: "przycisk" }),
+        gitButton("reject-cancel", "Anuluj", "Zamyka formularz bez odrzucania.", () => { gitState.rejects.delete(key); odswiezWidok(); }))));
   }
   return forms;
 }
@@ -451,12 +492,31 @@ function gitQueueTab(server, repo, state) {
   const parts = [];
   if (queue.operacja) parts.push(komunikat("uwaga", "W klonie trwa operacja git (" + queue.operacja + "), więc zatwierdzanie jest wstrzymane do jej zakończenia.", null));
   if (!queue.baza) parts.push(komunikat("info", "Klon nie ma gałęzi głównej ani origin/main — liczby commitów nie da się policzyć.", null));
-  if (!queue.pozycje.length) parts.push(blok({ klucz: "git|kolejka|pusta", tytul: "Oczekuje na zatwierdzenie", klasaTytulu: "k-tytul-karty" },
+  if (!queue.pozycje.length) parts.push(section({ key: "git-kolejka-pusta", title: "Oczekuje na zatwierdzenie" },
     pustyKomunikat("Nic nie czeka na zatwierdzenie w tym klonie" + (queue.baza ? " (względem " + queue.baza + ")" : "") + ".")));
-  return parts.concat(gitRejectForms(server, repo, queue), queue.pozycje.map((item) => gitQueueItemBlock(server, repo, item, queue)));
+  return parts.concat(gitRejectForms(server, repo, queue), queue.pozycje.map((item) => gitQueueItemSection(server, repo, item, queue)));
 }
 
-/* Zmiany: lista plików z zaznaczaniem, wiadomość commitu i różnica wybranego pliku. */
+/* Formularz commitu w pasku działań zbiorczych tabeli zmian: wiadomość, podpowiedź stopki i przycisk „Zatwierdź zaznaczone…”. */
+function gitCommitForm(server, repo, status, message, selected) {
+  // Uzgadnianie widoku nie zmienia wartości istniejącego pola, więc zmiana podpowiedzi tworzy pole od nowa (inny klucz); wpisany przez użytkownika tekst nigdy nie jest nadpisywany.
+  if (!message.touched) {
+    const suggestion = gitSuggestSubject(selected);
+    if (suggestion !== message.text) { message.text = suggestion; message.version += 1; }
+  }
+  const conflict = selected.find((c) => c.rodzaj === "konflikt");
+  const blocked = status.operacja ? "W klonie trwa operacja git (" + status.operacja + ")." : (!status.galaz ? "Klon nie jest na żadnej gałęzi."
+    : (conflict ? "Plik " + conflict.sciezka + " ma nierozwiązany konflikt." : (!message.text.trim() ? "Wpisz wiadomość commitu." : null)));
+  return h("div", { klasa: "git-formularz", klucz: "git|commit|formularz" },
+    h("div", { klasa: "pole", klucz: "git|commit|pole" },
+      h("label", { for: "git-wiadomosc" }, "Wiadomość commitu"),
+      h("textarea", { id: "git-wiadomosc", klucz: "git|msg|" + message.version, klasa: "git-pole-tekst", rows: "4", wartosc: message.text, maxlength: "3000", oninput: (e) => { message.text = e.target.value; message.touched = true; } }),
+      h("p", { klasa: "pole-podpowiedz" }, "Usługa dopisze na końcu wiersz: " + GIT_TRAILER)),
+    gitButton("commit", "Zatwierdź zaznaczone…", "Otwiera okno potwierdzenia z listą plików, wiadomością i gałęzią. Commit powstaje dopiero po potwierdzeniu.",
+      () => gitCommitWindow(server, repo, selected.map((c) => c.sciezka), gitWithTrailer(message.text)), { variant: "przycisk", small: false, enabled: !blocked, reason: blocked || "" }));
+}
+
+/* Zmiany: lista plików z zaznaczaniem (formularz commitu w pasku zbiorczym) i różnica wybranego pliku. */
 function gitChangesTab(server, repo, state, t) {
   const note = gitPlaceholder(state.status, "zmiany", () => gitLoad(state.status, server, GIT_READS.status, { repo }, true), "git|zmiany");
   if (note) return [note];
@@ -464,45 +524,25 @@ function gitChangesTab(server, repo, state, t) {
   const key = gitRepoKey(server, repo);
   if (!gitState.messages.has(key)) gitState.messages.set(key, { text: "", touched: false, version: 0 });
   const message = gitState.messages.get(key);
-  const elements = status.zmiany.map((c) => ({ id: c.sciezka, etykieta: c.sciezka, dostepny: c.rodzaj !== "konflikt" ? true : false, powod: c.rodzaj === "konflikt" ? "Plik ma nierozwiązany konflikt." : null, dane: c }));
-  const byId = new Map(elements.map((e) => [e.id, e]));
-  const z = zaznaczanie("git-zmiany|" + key, { etykieta: "pliki", elementy: elements, nazwaPliku: "zmiany-" + repo, kolumnyCsv: ["Plik", "Rodzaj", "Dodane", "Usunięte"] });
-  const selected = z.wybrane().map((e) => e.dane);
-  // Uzgadnianie widoku nie zmienia wartości istniejącego pola, więc zmiana podpowiedzi tworzy pole od nowa (inny klucz); wpisany przez użytkownika tekst nigdy nie jest nadpisywany.
-  if (!message.touched) {
-    const suggestion = gitSuggestSubject(selected);
-    if (suggestion !== message.text) { message.text = suggestion; message.version += 1; }
-  }
   const wanted = t.parametry && t.parametry.panel ? t.parametry.panel : null;
-  const rows = status.zmiany.map((c) => ({
-    klucz: c.sciezka,
-    komorki: {
-      plik: h("span", null, h("a", { klasa: "tabela-nazwa-wiersza", href: gitRepoAddress(server, repo, "zmiany", { panel: c.sciezka }), tabindex: "-1", opis: "Pokazuje różnicę tego pliku pod listą." }, c.sciezka),
-        c.poprzednia ? h("span", { klasa: "tabela-druga-linia" }, "z " + c.poprzednia) : null),
-      rodzaj: gitKindBadge(c.rodzaj), indeks: c.w_indeksie ? plakietka("info", "W indeksie", "Zmiana jest już dodana do indeksu git.") : "—",
-      zmiany: c.dodane === null || c.dodane === undefined ? "—" : h("span", null, h("span", { klasa: "git-dodane" }, "+" + c.dodane), " ", h("span", { klasa: "git-usuniete" }, "−" + c.usuniete)),
-    },
-  }));
-  const blocked = status.operacja ? "W klonie trwa operacja git (" + status.operacja + ")." : (!status.galaz ? "Klon nie jest na żadnej gałęzi." : (!selected.length ? "Zaznacz pliki do zatwierdzenia." : (!message.text.trim() ? "Wpisz wiadomość commitu." : null)));
-  const form = h("div", { klasa: "git-formularz", klucz: "git|commit|formularz" },
-    h("div", { klasa: "pole", klucz: "git|commit|pole" },
-      h("label", { for: "git-wiadomosc" }, "Wiadomość commitu"),
-      h("textarea", { id: "git-wiadomosc", klucz: "git|msg|" + message.version, klasa: "git-pole-tekst", rows: "4", wartosc: message.text, maxlength: "3000", oninput: (e) => { message.text = e.target.value; message.touched = true; } }),
-      h("p", { klasa: "pole-podpowiedz" }, "Usługa dopisze na końcu wiersz: " + GIT_TRAILER)),
-    przyciskAkcji({ klucz: "git|commit|zatwierdz", tekst: "Zatwierdź zaznaczone…", dostepna: !blocked, powodBlokady: blocked || "", wariant: "przycisk", maly: false,
-      opis: "Otwiera okno potwierdzenia z listą plików, wiadomością i gałęzią. Commit powstaje dopiero po potwierdzeniu.",
-      dziala: () => gitCommitWindow(server, repo, selected.map((c) => c.sciezka), gitWithTrailer(message.text)) }));
-  const list = blok({ klucz: "git|zmiany", tytul: "Zmiany w klonie", klasaTytulu: "k-tytul-karty", podtytul: status.galaz ? "Gałąź " + status.galaz + " · " + gitCountsText(status.liczby) : "Głowa odłączona" },
+  const rows = status.zmiany.map((c) => ({ id: c.sciezka, c }));
+  const list = section({ key: "git-zmiany", title: "Zmiany w klonie", subtitle: status.galaz ? "Gałąź " + status.galaz + " · " + gitCountsText(status.liczby) : "Głowa odłączona" },
     status.obcieto ? komunikat("uwaga", "Lista jest obcięta: klon ma bardzo dużo zmian.", null) : null,
-    status.zmiany.length ? [z.pasek(), tabela({
-      id: "git-zmiany", etykieta: "Zmienione pliki", rejestr: "git", zaznaczanie: false, pusty: "Brak zmian.",
-      kolumny: [z.kolumna, { id: "plik", naglowek: "Plik", glowna: true, priorytet: 1 }, { id: "rodzaj", naglowek: "Rodzaj", priorytet: 1 }, { id: "indeks", naglowek: "Indeks", priorytet: 3 }, { id: "zmiany", naglowek: "Wiersze", priorytet: 2, liczba: true }],
-      wiersze: rows.map((w) => Object.assign({}, w, { komorki: Object.assign({}, w.komorki, { wybor: z.komorka(byId.get(w.klucz)) }) })),
-    }), form] : pustyKomunikat("Klon nie ma niezatwierdzonych zmian."));
+    status.zmiany.length ? [dataTable({
+      key: "git-zmiany", label: "Zmienione pliki", rows, rowLabel: (r) => r.c.sciezka, select: true, emptyText: "Brak zmian.",
+      columns: [
+        { id: "plik", label: "Plik", priority: 1, main: true, render: (r) => h("span", { klasa: "git-komorka" }, h("a", { klasa: "git-link", href: gitRepoAddress(server, repo, "zmiany", { panel: r.c.sciezka }), "data-akcja": "plik-roznicy", opis: "Pokazuje różnicę tego pliku pod listą." }, r.c.sciezka),
+          r.c.poprzednia ? h("span", { klasa: "git-podpis" }, "z " + r.c.poprzednia) : null) },
+        { id: "rodzaj", label: "Rodzaj", priority: 1, render: (r) => gitKindBadge(r.c.rodzaj) },
+        { id: "indeks", label: "Indeks", priority: 3, render: (r) => (r.c.w_indeksie ? plakietka("info", "W indeksie", "Zmiana jest już dodana do indeksu git.") : "—") },
+        { id: "zmiany", label: "Wiersze", priority: 2, numeric: true, render: (r) => (r.c.dodane === null || r.c.dodane === undefined ? "—" : h("span", null, h("span", { klasa: "git-dodane" }, "+" + r.c.dodane), " ", h("span", { klasa: "git-usuniete" }, "−" + r.c.usuniete))) },
+      ],
+      bulk: (chosen) => gitCommitForm(server, repo, status, message, chosen.map((r) => r.c)),
+    }), h("p", { klasa: "przyciszone k-maly", klucz: "git|zmiany|podpowiedz" }, "Zaznacz pliki, aby wpisać wiadomość i zatwierdzić je jednym commitem.")] : pustyKomunikat("Klon nie ma niezatwierdzonych zmian."));
   const parts = [list];
   if (wanted && status.zmiany.some((c) => c.sciezka === wanted)) {
     const diff = gitLoadDiff(server, repo, state, wanted, "robocze", {});
-    parts.push(blok({ klucz: "git|roznica", tytul: "Różnica pliku", klasaTytulu: "k-tytul-karty" }, gitDiffBlock(key, state, diff.resource, wanted, diff.retry)));
+    parts.push(section({ key: "git-roznica", title: "Różnica pliku" }, gitDiffBlock(key, state, diff.resource, wanted, diff.retry)));
   } else if (wanted) parts.push(komunikat("info", "Plik " + wanted + " nie ma już niezatwierdzonych zmian.", null));
   return parts;
 }
@@ -514,7 +554,7 @@ function gitGraphCell(row, width) {
   const mid = height / 2;
   const x = (i) => i * lane + lane / 2;
   const color = (i) => GIT_LANE_COLORS[i % GIT_LANE_COLORS.length];
-  const svg = s("svg", { class: "git-wykres", width: String(width * lane), height: String(height), viewBox: "0 0 " + width * lane + " " + height, "aria-hidden": "true", focusable: "false" });
+  const svg = s("svg", { class: "git-wykres", "data-git": "wykres", width: String(width * lane), height: String(height), viewBox: "0 0 " + width * lane + " " + height, "aria-hidden": "true", focusable: "false" });
   const line = (x1, y1, x2, y2, c) => svg.appendChild(s("line", { x1: String(x1), y1: String(y1), x2: String(x2), y2: String(y2), stroke: c, "stroke-width": "2", "stroke-linecap": "round" }));
   row.przed.forEach((on, i) => {
     if (!on || i === row.kolumna || row.zbiegaja.includes(i)) return;
@@ -529,7 +569,7 @@ function gitGraphCell(row, width) {
 }
 
 function gitRefBadges(commit) {
-  return tablica(commit.odnosniki).filter((o) => o.rodzaj !== "head").map((o) => h("span", { klasa: ["git-odnosnik", "git-odnosnik-" + o.rodzaj], klucz: "o|" + o.nazwa },
+  return tablica(commit.odnosniki).filter((o) => o.rodzaj !== "head").map((o) => h("span", { klasa: ["git-odnosnik", "git-odnosnik-" + o.rodzaj], klucz: "o|" + o.nazwa, "data-git": "odnosnik" },
     o.rodzaj === "tag" ? "tag " + o.nazwa : o.nazwa));
 }
 
@@ -537,21 +577,21 @@ function gitCommitDetails(server, repo, state, revision) {
   const resource = gitKeyed(state.commits, revision);
   gitLoad(resource, server, GIT_READS.commit, { repo, rewizja: revision }, false);
   const note = gitPlaceholder(resource, "commit", () => gitLoad(resource, server, GIT_READS.commit, { repo, rewizja: revision }, true), "git|commit|" + revision);
-  if (note) return blok({ klucz: "git|commit", tytul: "Commit " + gitShort(revision), klasaTytulu: "k-tytul-karty" }, note);
+  if (note) return section({ key: "git-commit", title: "Commit " + gitShort(revision) }, note);
   const c = resource.data;
   const key = gitRepoKey(server, repo);
   const fileList = h("ul", { klasa: "git-pliki", klucz: "git|commit|pliki" }, tablica(c.pliki).map((f) => h("li", { klucz: "pc|" + f.sciezka },
     gitKindBadge(f.zmiana === "dodany" ? "nowy" : f.zmiana === "usuniety" ? "usuniety" : f.zmiana === "przeniesiony" ? "przeniesiony" : "zmieniony"),
-    h("a", { href: gitRepoAddress(server, repo, "historia", { rewizja: c.rewizja, panel: f.sciezka }), opis: "Pokazuje różnicę tego pliku w commicie." }, f.sciezka),
+    h("a", { href: gitRepoAddress(server, repo, "historia", { rewizja: c.rewizja, panel: f.sciezka }), opis: "Pokazuje różnicę tego pliku w commicie.", "data-akcja": "commit-plik" }, f.sciezka),
     f.dodane === null ? null : h("span", { klasa: "git-dodane" }, "+" + f.dodane), f.dodane === null ? null : h("span", { klasa: "git-usuniete" }, "−" + f.usuniete))));
   const panel = app.trasa && app.trasa.parametry ? app.trasa.parametry.panel : null;
   const diff = panel && tablica(c.pliki).some((f) => f.sciezka === panel) ? gitLoadDiff(server, repo, state, panel, "commit", { rewizja: c.rewizja }) : null;
-  return blok({ klucz: "git|commit", tytul: "Commit " + gitShort(c.rewizja), klasaTytulu: "k-tytul-karty", podtytul: c.autor + " · " + (czasZWiekiem(c.czas) || "") },
-    h("pre", { klasa: "git-komunikat-commitu", klucz: "git|commit|tresc" }, c.komunikat),
+  return section({ key: "git-commit", title: "Commit " + gitShort(c.rewizja), subtitle: c.autor + " · " + (czasZWiekiem(c.czas) || "") },
+    h("pre", { klasa: "git-komunikat-commitu", klucz: "git|commit|tresc", "data-git": "komunikat" }, c.komunikat),
     h("p", { klasa: "k-maly" }, "Zmienione pliki: " + tablica(c.pliki).length + "."), fileList,
     h("div", { klasa: "git-pozycja-pasek", klucz: "git|commit|akcje" },
-      przyciskAkcji({ klucz: "git|commit|cofnij", tekst: "Cofnij commit…", dostepna: c.rodzice.length === 1, powodBlokady: c.rodzice.length > 1 ? "Scalenia nie da się cofnąć jednym krokiem." : "To pierwszy commit repozytorium.", maly: true, wariant: "przycisk-obrys",
-        opis: "Dodaje na bieżącej gałęzi commit odwracający zmiany tego commitu, po potwierdzeniu.", dziala: () => gitRevertWindow(server, repo, c.rewizja) })),
+      gitButton("commit-revert", "Cofnij commit…", "Dodaje na bieżącej gałęzi commit odwracający zmiany tego commitu, po potwierdzeniu.", () => gitRevertWindow(server, repo, c.rewizja),
+        { enabled: c.rodzice.length === 1, reason: c.rodzice.length > 1 ? "Scalenia nie da się cofnąć jednym krokiem." : "To pierwszy commit repozytorium." })),
     diff ? gitDiffBlock(key, state, diff.resource, panel, diff.retry) : null);
 }
 
@@ -565,20 +605,20 @@ function gitHistoryTab(server, repo, state, t) {
   const note = gitPlaceholder(resource, "historię", () => gitLoad(resource, server, GIT_READS.history, parameters, true), "git|historia");
   const branches = state.branches.data ? state.branches.data.galezie.filter((b) => b.lokalna).map((b) => b.galaz) : [];
   const select = h("label", { klasa: "filtry-pole", klucz: "git|hist|zakres" }, h("span", { klasa: "filtry-etykieta" }, "Zakres"),
-    h("select", { klasa: "filtry-lista", "aria-label": "Zakres historii", onchange: (e) => { location.hash = gitRepoAddress(server, repo, "historia", { strona: e.target.value === "wszystkie" ? null : e.target.value }); } },
+    h("select", { klasa: "filtry-lista", "aria-label": "Zakres historii", "data-akcja": "zakres-historii", onchange: (e) => { location.hash = gitRepoAddress(server, repo, "historia", { strona: e.target.value === "wszystkie" ? null : e.target.value }); } },
       [h("option", { value: "wszystkie", selected: scope === "wszystkie" ? true : null }, "Wszystkie gałęzie")].concat(branches.map((b) => h("option", { value: b, selected: scope === b ? true : null }, b)))));
   const parts = [];
   const revision = t.parametry && t.parametry.rewizja ? t.parametry.rewizja : null;
   if (revision) parts.push(gitCommitDetails(server, repo, state, revision));
-  if (note) return parts.concat(blok({ klucz: "git|historia", tytul: "Historia", klasaTytulu: "k-tytul-karty", akcja: select }, note));
+  if (note) return parts.concat(section({ key: "git-historia", title: "Historia", actions: select }, note));
   const history = resource.data;
   const graph = gitGraph(history.wpisy);
-  const list = h("ol", { klasa: "git-historia", klucz: "git|historia|lista" }, history.wpisy.map((c, i) => h("li", { klasa: ["git-historia-wiersz", revision && c.rewizja.startsWith(revision) && "git-historia-wybrany"], klucz: "h|" + c.rewizja },
+  const list = h("ol", { klasa: "git-historia", klucz: "git|historia|lista", "data-git": "historia" }, history.wpisy.map((c, i) => h("li", { klasa: ["git-historia-wiersz", revision && c.rewizja.startsWith(revision) && "git-historia-wybrany"], klucz: "h|" + c.rewizja, "data-git": "commit", "data-rewizja": c.rewizja },
     gitGraphCell(graph.wiersze[i], graph.szerokosc),
-    h("div", { klasa: "git-historia-tresc" }, h("div", { klasa: "git-historia-temat" }, h("a", { href: gitRepoAddress(server, repo, "historia", { rewizja: c.rewizja, strona: scope === "wszystkie" ? null : scope }), opis: "Pokazuje szczegóły commitu." }, c.temat), gitRefBadges(c)),
+    h("div", { klasa: "git-historia-tresc" }, h("div", { klasa: "git-historia-temat" }, h("a", { href: gitRepoAddress(server, repo, "historia", { rewizja: c.rewizja, strona: scope === "wszystkie" ? null : scope }), opis: "Pokazuje szczegóły commitu.", "data-akcja": "commit-open" }, c.temat), gitRefBadges(c)),
       h("div", { klasa: "git-historia-meta" }, h("code", { klasa: "git-skrot" }, gitShort(c.rewizja)), " · " + c.autor + " · " + (czasZWiekiem(c.czas) || ""))))));
-  parts.push(blok({ klucz: "git|historia", tytul: "Historia i wykres gałęzi", klasaTytulu: "k-tytul-karty", podtytul: scope === "wszystkie" ? "Wszystkie gałęzie, od najnowszego commitu." : "Gałąź " + scope + ".", akcja: select },
-    list, history.wiecej ? gitButton("git|hist|wiecej", "Pokaż kolejne", "Wczytuje starsze commity.", () => { state.historyLimit += GIT_HISTORY_PAGE; odswiezWidok(); }) : null));
+  parts.push(section({ key: "git-historia", title: "Historia i wykres gałęzi", subtitle: scope === "wszystkie" ? "Wszystkie gałęzie, od najnowszego commitu." : "Gałąź " + scope + ".", actions: select },
+    list, history.wiecej ? gitButton("historia-wiecej", "Pokaż kolejne", "Wczytuje starsze commity.", () => { state.historyLimit += GIT_HISTORY_PAGE; odswiezWidok(); }) : null));
   return parts;
 }
 
@@ -587,21 +627,19 @@ function gitBranchesTab(server, repo, state) {
   const note = gitPlaceholder(state.branches, "gałęzie", () => gitLoad(state.branches, server, GIT_READS.branches, { repo }, true), "git|galezie");
   if (note) return [note];
   const data = state.branches.data;
-  const rows = data.galezie.map((b) => ({
-    klucz: b.galaz,
-    komorki: {
-      galaz: h("span", null, h("a", { klasa: "tabela-nazwa-wiersza", href: gitRepoAddress(server, repo, "historia", { strona: b.lokalna ? b.galaz : null }), tabindex: "-1", opis: "Pokazuje historię tej gałęzi." }, b.galaz),
-        h("span", { klasa: "tabela-druga-linia" }, (b.lokalna ? "lokalna" : "zdalna") + (b.biezaca ? " · bieżąca" : "") + (b.upstream ? " · śledzi " + b.upstream : ""))),
-      commit: h("span", null, b.temat, h("span", { klasa: "tabela-druga-linia" }, b.autor + " · " + (czasZWiekiem(b.czas) || ""))),
-      rozjazd: b.przed === null || b.glowna ? "—" : h("span", { klasa: "git-rozjazd", opis: "Commity przed gałęzią główną (↑) i za nią (↓)." }, "↑" + b.przed + " ↓" + b.za),
-      stan: b.glowna ? plakietka("neutralna", "Główna", null) : (b.przed === 0 ? plakietka("ok", "Zawarta w głównej", null) : (b.za > 0 ? plakietka("uwaga", "Wymaga aktualizacji", null) : plakietka("info", "Oczekuje", null))),
-      porownaj: b.glowna ? null : h("a", { klasa: "przycisk przycisk-maly przycisk-obrys", href: gitRepoAddress(server, repo, "porownanie", { strona: b.galaz }), opis: "Porównuje tę gałąź z gałęzią główną." }, "Porównaj"),
-    },
-  }));
-  return [blok({ klucz: "git|galezie", tytul: "Gałęzie", klasaTytulu: "k-tytul-karty", podtytul: (data.baza ? "Liczby względem " + data.baza + ". " : "") + ilosc(rows.length, "gałąź", "gałęzie", "gałęzi") + "." },
-    tabela({ id: "git-galezie", etykieta: "Gałęzie klonu", rejestr: "git", zaznaczanie: false, pusty: "Klon nie ma gałęzi.",
-      kolumny: [{ id: "galaz", naglowek: "Gałąź", glowna: true, priorytet: 1 }, { id: "commit", naglowek: "Ostatni commit", priorytet: 2, szeroka: true }, { id: "rozjazd", naglowek: "Rozjazd", priorytet: 2, liczba: true },
-        { id: "stan", naglowek: "Stan", priorytet: 1 }, { id: "porownaj", naglowek: "", priorytet: 1, akcja: true }], wiersze: rows }))];
+  const rows = data.galezie.map((b) => ({ id: b.galaz, b }));
+  return [section({ key: "git-galezie", title: "Gałęzie", subtitle: (data.baza ? "Liczby względem " + data.baza + ". " : "") + ilosc(rows.length, "gałąź", "gałęzie", "gałęzi") + "." },
+    dataTable({
+      key: "git-galezie", label: "Gałęzie klonu", rows, rowLabel: (r) => r.b.galaz, emptyText: "Klon nie ma gałęzi.",
+      columns: [
+        { id: "galaz", label: "Gałąź", priority: 1, main: true, render: (r) => h("span", { klasa: "git-komorka" }, h("a", { klasa: "git-link", href: gitRepoAddress(server, repo, "historia", { strona: r.b.lokalna ? r.b.galaz : null }), opis: "Pokazuje historię tej gałęzi.", "data-akcja": "historia-galezi" }, r.b.galaz),
+          h("span", { klasa: "git-podpis" }, (r.b.lokalna ? "lokalna" : "zdalna") + (r.b.biezaca ? " · bieżąca" : "") + (r.b.upstream ? " · śledzi " + r.b.upstream : ""))) },
+        { id: "commit", label: "Ostatni commit", priority: 2, render: (r) => h("span", { klasa: "git-komorka" }, r.b.temat, h("span", { klasa: "git-podpis" }, r.b.autor + " · " + (czasZWiekiem(r.b.czas) || ""))) },
+        { id: "rozjazd", label: "Rozjazd", priority: 2, numeric: true, render: (r) => (r.b.przed === null || r.b.glowna ? "—" : h("span", { klasa: "git-rozjazd", opis: "Commity przed gałęzią główną (↑) i za nią (↓)." }, "↑" + r.b.przed + " ↓" + r.b.za)) },
+        { id: "stan", label: "Stan", priority: 1, render: (r) => (r.b.glowna ? plakietka("neutralna", "Główna", null) : (r.b.przed === 0 ? plakietka("ok", "Zawarta w głównej", null) : (r.b.za > 0 ? plakietka("uwaga", "Wymaga aktualizacji", null) : plakietka("info", "Oczekuje", null)))) },
+      ],
+      actions: (r) => ({ main: r.b.glowna ? null : { label: "Porównaj", icon: "strzalka", href: gitRepoAddress(server, repo, "porownanie", { strona: r.b.galaz }), opis: "Porównuje tę gałąź z gałęzią główną.", attrs: { "data-akcja": "table-action", "data-porownaj": r.b.galaz } } }),
+    }))];
 }
 
 /* Porównanie dwóch gałęzi: commity, pliki i różnica wybranego pliku (źródło „zakres”: od wspólnego przodka). */
@@ -611,16 +649,16 @@ function gitComparePanel(server, repo, state, base, head, scopeKey) {
   const parameters = { repo, baza: base, glowa: head };
   gitLoad(resource, server, GIT_READS.compare, parameters, false);
   const note = gitPlaceholder(resource, "porównanie", () => gitLoad(resource, server, GIT_READS.compare, parameters, true), "git|porownanie|" + scopeKey);
-  if (note) return h("div", { klasa: "git-porownanie", klucz: "git|porownanie|" + scopeKey }, note);
+  if (note) return h("div", { klasa: "git-porownanie", klucz: "git|porownanie|" + scopeKey, "data-git": "porownanie" }, note);
   const c = resource.data;
   const selectedKey = "git|plik|" + scopeKey;
   const selectedPath = gitState.openQueue.get(selectedKey) || null;
   const files = h("ul", { klasa: "git-pliki", klucz: "git|pliki|" + scopeKey }, c.pliki.map((f) => h("li", { klucz: "pp|" + f.sciezka },
     gitKindBadge(f.zmiana === "dodany" ? "nowy" : f.zmiana === "usuniety" ? "usuniety" : f.zmiana === "przeniesiony" ? "przeniesiony" : "zmieniony"),
-    h("button", { type: "button", klasa: "git-link-plik", "aria-pressed": selectedPath === f.sciezka ? "true" : "false", onclick: () => { gitState.openQueue.set(selectedKey, selectedPath === f.sciezka ? null : f.sciezka); odswiezWidok(); } }, f.sciezka),
+    h("button", { type: "button", klasa: "git-link-plik", "data-akcja": "plik-porownania", "aria-pressed": selectedPath === f.sciezka ? "true" : "false", onclick: () => { gitState.openQueue.set(selectedKey, selectedPath === f.sciezka ? null : f.sciezka); odswiezWidok(); } }, f.sciezka),
     f.dodane === null ? null : h("span", { klasa: "git-dodane" }, "+" + f.dodane), f.dodane === null ? null : h("span", { klasa: "git-usuniete" }, "−" + f.usuniete))));
   const diff = selectedPath ? gitLoadDiff(server, repo, state, selectedPath, "zakres", { baza: base, glowa: head }) : null;
-  return h("div", { klasa: "git-porownanie", klucz: "git|porownanie|" + scopeKey },
+  return h("div", { klasa: "git-porownanie", klucz: "git|porownanie|" + scopeKey, "data-git": "porownanie" },
     h("div", { klasa: "git-pozycja-pasek", klucz: "git|por|podsumowanie|" + scopeKey },
       plakietka("info", ilosc(c.przed, "commit", "commity", "commitów") + " przed", head + " ma commity, których nie ma w " + base + "."), plakietka(c.za ? "uwaga" : "neutralna", ilosc(c.za, "commit", "commity", "commitów") + " za", base + " ma commity, których nie ma w " + head + "."),
       plakietka("neutralna", ilosc(c.pliki.length, "plik", "pliki", "plików"), null), h("span", { klasa: "git-dodane" }, "+" + c.dodane), h("span", { klasa: "git-usuniete" }, "−" + c.usuniete),
@@ -641,12 +679,13 @@ function gitCompareTab(server, repo, state, t) {
   const base = gitState.compareBase.get(key) || data.baza || names[0];
   const head = t.parametry && t.parametry.strona && names.includes(t.parametry.strona) ? t.parametry.strona : (data.galezie.find((b) => b.lokalna && b.biezaca && !b.glowna) || data.galezie.find((b) => b.lokalna && !b.glowna) || data.galezie[0] || {}).galaz;
   const select = (label, value, onChange, keyName) => h("label", { klasa: "filtry-pole", klucz: "git|por|" + keyName }, h("span", { klasa: "filtry-etykieta" }, label),
-    h("select", { klasa: "filtry-lista", "aria-label": label, onchange: (e) => onChange(e.target.value) }, names.map((n) => h("option", { value: n, selected: n === value ? true : null }, n))));
+    h("select", { klasa: "filtry-lista", "aria-label": label, "data-akcja": "wybor-" + keyName, onchange: (e) => onChange(e.target.value) }, names.map((n) => h("option", { value: n, selected: n === value ? true : null }, n))));
   const controls = h("div", { klasa: "git-porownanie-wybor", klucz: "git|por|wybor" },
     select("Baza", base, (v) => { gitState.compareBase.set(key, v); odswiezWidok(); }, "baza"),
     select("Gałąź", head, (v) => { zmienParametryAdresu({ strona: v }); odswiezWidok(); }, "glowa"));
-  if (!head || !base) return [blok({ klucz: "git|porownanie", tytul: "Porównanie gałęzi", klasaTytulu: "k-tytul-karty" }, pustyKomunikat("Klon nie ma gałęzi do porównania."))];
-  return [blok({ klucz: "git|porownanie", tytul: "Porównanie gałęzi", klasaTytulu: "k-tytul-karty", podtytul: head + " względem " + base + "." }, controls, base === head ? komunikat("info", "Wybrano tę samą gałąź jako bazę i do porównania.", null) : gitComparePanel(server, repo, state, base, head, "tab"))];
+  if (!head || !base) return [section({ key: "git-porownanie", title: "Porównanie gałęzi" }, pustyKomunikat("Klon nie ma gałęzi do porównania."))];
+  return [section({ key: "git-porownanie", title: "Porównanie gałęzi", subtitle: head + " względem " + base + "." }, controls,
+    base === head ? komunikat("info", "Wybrano tę samą gałąź jako bazę i do porównania.", null) : gitComparePanel(server, repo, state, base, head, "tab"))];
 }
 
 function gitJournalTab(server, repo, state) {
@@ -654,19 +693,18 @@ function gitJournalTab(server, repo, state) {
   const note = gitPlaceholder(state.journal, "czynności", () => gitLoad(state.journal, server, GIT_READS.journal, { repo }, true), "git|czynnosci");
   if (note) return [note];
   const entries = state.journal.data.wpisy;
-  const rows = entries.map((e) => ({
-    klucz: e.id,
-    komorki: {
-      czas: czasZWiekiem(e.czas), czynnosc: h("span", null, GIT_ACTION_LABELS[e.akcja] || e.akcja, h("span", { klasa: "tabela-druga-linia" }, gitJournalText(e))), kto: e.kto || "—",
-      opis: e.komunikat || (e.pliki ? ilosc(e.pliki.length, "plik", "pliki", "plików") : "—"),
-      cofniecie: e.cofniete_przez ? plakietka("neutralna", "Cofnięta", null) : (gitCanUndo(e) ? przyciskAkcji({ klucz: "git|cofnij|" + e.id, tekst: "Cofnij…", dostepna: true, maly: true, wariant: "przycisk-obrys",
-        opis: "Przywraca lokalną gałąź do rewizji sprzed tej czynności (dopóki nie została wypchnięta), po potwierdzeniu.", dziala: () => gitUndoWindow(server, repo, e.id) }) : null),
-    },
-  }));
-  return [blok({ klucz: "git|czynnosci", tytul: "Historia czynności", klasaTytulu: "k-tytul-karty", podtytul: "Commity, scalenia, pushe i cofnięcia wykonane z tej strony." },
-    tabela({ id: "git-czynnosci", etykieta: "Historia czynności Git", rejestr: "git", zaznaczanie: false, pusty: "Ze strony nie wykonano jeszcze żadnej czynności w tym klonie.",
-      kolumny: [{ id: "czas", naglowek: "Kiedy", priorytet: 1 }, { id: "czynnosc", naglowek: "Czynność", glowna: true, priorytet: 1 }, { id: "kto", naglowek: "Wykonał", priorytet: 3 },
-        { id: "opis", naglowek: "Opis", priorytet: 2, szeroka: true }, { id: "cofniecie", naglowek: "", priorytet: 1, akcja: true }], wiersze: rows }))];
+  return [section({ key: "git-czynnosci", title: "Historia czynności", subtitle: "Commity, scalenia, pushe i cofnięcia wykonane z tej strony." },
+    dataTable({
+      key: "git-czynnosci", label: "Historia czynności Git", rows: entries.map((e) => Object.assign({ id: e.id }, e)), rowLabel: (e) => GIT_ACTION_LABELS[e.akcja] || e.akcja, emptyText: "Ze strony nie wykonano jeszcze żadnej czynności w tym klonie.",
+      columns: [
+        { id: "czas", label: "Kiedy", priority: 1, render: (e) => czasZWiekiem(e.czas) },
+        { id: "czynnosc", label: "Czynność", priority: 1, main: true, render: (e) => h("span", { klasa: "git-komorka" }, GIT_ACTION_LABELS[e.akcja] || e.akcja, h("span", { klasa: "git-podpis" }, gitJournalText(e))) },
+        { id: "kto", label: "Wykonał", priority: 3, render: (e) => e.kto || "—" },
+        { id: "opis", label: "Opis", priority: 2, render: (e) => e.komunikat || (e.pliki ? ilosc(e.pliki.length, "plik", "pliki", "plików") : "—") },
+        { id: "stan", label: "Stan", priority: 1, render: (e) => (e.cofniete_przez ? plakietka("neutralna", "Cofnięta", null) : null) },
+      ],
+      actions: (e) => ({ main: !e.cofniete_przez && gitCanUndo(e) ? { label: "Cofnij…", opis: "Przywraca lokalną gałąź do rewizji sprzed tej czynności (dopóki nie została wypchnięta), po potwierdzeniu.", onclick: () => gitUndoWindow(server, repo, e.id), attrs: { "data-akcja": "table-action", "data-cofnij": e.id } } : null }),
+    }))];
 }
 
 function gitTabsFor(server, repo, tab, state) {
@@ -679,10 +717,10 @@ function gitTabsFor(server, repo, tab, state) {
 
 function gitInvalidRepo(t, waiting, path) {
   const base = { tytul: "Git", kicker: "Agenci", h1: waiting ? "Git" : "Nie ma takiego klonu", lead: "Klon git na obu serwerach." };
-  if (waiting) return Object.assign(base, { tresc: [ladowanie("Szukam klonu…", "git|szukaj-klonu")] });
+  if (waiting) return Object.assign(base, { tresc: [gitWaiting("git|szukaj-klonu")] });
   return Object.assign(base, {
     tresc: [komunikat("krytyczne", path ? "Nie znaleziono klonu git w katalogu " + path + "." : "Adres „" + (t && t.repo) + "” nie wskazuje klonu git. Poprawny ma postać <serwer>.<klon>.",
-      h("a", { klasa: "link-strzalka", href: routeAddress("git", {}) }, "Wróć do listy klonów"))],
+      linkStrzalka("Wróć do listy klonów", routeAddress("git", {}), "lista-klonow"))],
   });
 }
 
@@ -699,7 +737,7 @@ function gitResolveRepo(t) {
     location.replace(gitRepoAddress(candidates[0].serwer, candidates[0].id, t.parametry && t.parametry.karta));
     return { waiting: true, path };
   }
-  const loading = gitServers().some((name) => !gitState.lists.get(name) || (gitState.lists.get(name).data === null && !gitState.lists.get(name).error));
+  const loading = gitServers().some((name) => !gitState.lists.get(name) || (!hasData(gitState.lists.get(name)) && gitState.lists.get(name).state !== "error"));
   return { waiting: loading, path };
 }
 
@@ -719,7 +757,7 @@ export function gitRepoView(t) {
     tytul: "Git · " + (info ? info.nazwa : repo) + " · " + GIT_TAB_LABELS[tab], kicker: "Agenci", h1: info ? info.nazwa : repo, okruszek: info ? info.nazwa : repo,
     lead: info ? info.rodzaj_opis + " na serwerze " + server + ": " + info.sciezka : "Klon git na serwerze " + server + ".",
     refresh: () => gitInvalidate(key),
-    freshness: { at: resources[tab].fetchedAt || null, source: "manual", connected }, tabs: false,
+    freshness: Object.assign(resourceFreshness(resources[tab]), { connected }), tabs: false,
   };
   if (!connected) return Object.assign(base, { tresc: [komunikat("info", "Git jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   gitLoad(state.queue, server, GIT_READS.queue, { repo }, false, GIT_LIST_MAX_AGE_MS);
