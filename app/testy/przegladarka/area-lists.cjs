@@ -8,6 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 const { pomoce } = require("./pomoce-config.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
@@ -121,7 +122,7 @@ async function scenariuszUslug(przegladarka) {
   await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-search"]`).fill("danaco-praca");
   await pauza(300);
   const przed2 = await licznik();
-  await wiersz(strona, USLUGI, GRUPA).locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wiersz(strona, USLUGI, GRUPA).locator('[data-akcja="table-action"]'));
   await okno(strona).waitFor({ state: "visible", timeout: 5000 });
   wynik("usługi: przycisk „Restart” przy wierszu grupy otwiera to samo jedno okno potwierdzenia z 20 instancjami", /Uruchom ponownie: 20 usług/i.test(await tekst(okno(strona))) && (await licznik()).przygotuj === przed2.przygotuj);
   await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
@@ -130,7 +131,7 @@ async function scenariuszUslug(przegladarka) {
   await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-clear"]`).first().click();
   await pauza(200);
 
-  await wiersz(strona, USLUGI, "danaco-nexus-api.service").locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wiersz(strona, USLUGI, "danaco-nexus-api.service").locator('[data-akcja="table-action"]'));
   await oknoNaprawy(strona).locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("usługi: czynność z wiersza otwiera okno naprawy z nazwą usługi", !!przygotowanie && przygotowanie.akcja === "restart-uslugi" && przygotowanie.cel.jednostka === "danaco-nexus-api.service", JSON.stringify(przygotowanie));
@@ -209,7 +210,7 @@ async function przebiegObszaru(przegladarka, o) {
     if (z.akcja) wynik(n + ": wykonana akcja to " + z.akcja, ostatnia.akcja === z.akcja, JSON.stringify(ostatnia));
   }
   if (o.akcjaWiersza) {
-    await wiersz(strona, klucz, o.akcjaWiersza[0]).locator('[data-akcja="table-action"]').click();
+    await dtKlikAkcje(wiersz(strona, klucz, o.akcjaWiersza[0]).locator('[data-akcja="table-action"]'));
     await oknoNaprawy(strona).locator("#okno-wykonaj").waitFor({ timeout: 10000 });
     const p = (await licznik()).ostatniePrzygotowanie;
     wynik(n + ": czynność z wiersza otwiera okno naprawy z nazwą pozycji", !!p && p.akcja === o.akcjaWiersza[1], JSON.stringify(p));

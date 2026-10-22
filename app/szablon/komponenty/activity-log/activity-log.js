@@ -272,7 +272,7 @@ function czynnosciTabela(wiersze) {
       { id: "osoba", label: "Osoba", priority: 2, render: (x) => czynnosciEtykietaOsoby(x.w.actor) },
       { id: "cofniecie", label: "Cofnięcie", priority: 4, render: (x) => czynnosciCofniecie(x.w) },
     ],
-    actions: (x) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": x.id, opis: OPISY.historiaCzynnosci.szczegoly }, onclick: () => openDetailPanel(x.id) } }),
+    actions: (x) => ({ main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-panel-opener": x.id, opis: OPISY.historiaCzynnosci.szczegoly }, onclick: () => openDetailPanel(x.id) } }),
   });
 }
 

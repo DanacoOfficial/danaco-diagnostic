@@ -61,6 +61,8 @@ import {
 const LOGIN_HISTORY_MAX_AGE_MS = 60000;
 const LOGIN_HISTORY_DEBOUNCE_MS = 450;
 const LOGIN_HISTORY_MAX_RESOURCES = 12;
+const LOGIN_HISTORY_VISIBLE_ROWS = 20;
+const loginHistoryShownRows = new Map();
 const loginHistoryResources = new Map();
 const loginHistoryLastData = new Map();
 const loginHistoryLastFetch = new Map();
@@ -331,8 +333,17 @@ function loginHistoryListSection(server, filters, data) {
   const list = data.lista || {};
   const used = new Set();
   const rows = tablica(list.wiersze).map((w) => Object.assign({ id: safeEntryId(w.id, used) }, { w }));
+  /* Strona usługi ma do 50 zdarzeń; strona pokazuje pierwsze 20, „Pokaż kolejne” doczytuje z pobranej strony (porcje z usługi dojdą z #79). */
+  const shownKey = server + "|" + JSON.stringify(filters);
+  const shown = Math.min(rows.length, loginHistoryShownRows.get(shownKey) || LOGIN_HISTORY_VISIBLE_ROWS);
+  const more = shown < rows.length
+    ? h("div", { klasa: "filter-list-more", klucz: "lh|wiecej" },
+      h("p", { klasa: "filter-list-shown", rola: "status" }, "Widoczne " + shown + " z " + rows.length),
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "list-more", onclick: () => { loginHistoryShownRows.set(shownKey, shown + LOGIN_HISTORY_VISIBLE_ROWS); odswiezWidok(); } },
+        "Pokaż kolejne " + Math.min(LOGIN_HISTORY_VISIBLE_ROWS, rows.length - shown)))
+    : null;
   const table = dataTable({
-    key: "lh-lista", label: "Zdarzenia logowania", rows, rowLabel: (x) => x.w.konto + ", " + (x.w.adres || loginHistoryServiceName(x.w.usluga)),
+    key: "lh-lista", label: "Zdarzenia logowania", rows: rows.slice(0, shown), rowLabel: (x) => x.w.konto + ", " + (x.w.adres || loginHistoryServiceName(x.w.usluga)),
     emptyText: loginHistoryActiveFilters(filters).length ? "Żadne zdarzenie nie pasuje do filtrów." : "W tym okresie nie ma zdarzeń tego rodzaju.",
     columns: [
       { id: "time", label: "Czas", priority: 1, main: true, render: (x) => loginHistoryTime(x.w.czas) },
@@ -343,11 +354,11 @@ function loginHistoryListSection(server, filters, data) {
       { id: "result", label: "Wynik", priority: 1, render: (x) => loginHistoryResultBadge(x.w.wynik, "lh|wynik|" + x.w.id) },
       { id: "reason", label: "Powód", priority: 2, render: (x) => x.w.powod || "—" },
     ],
-    actions: (x) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": x.id, opis: "Pokazuje wszystkie dane zdarzenia obok listy." }, onclick: () => openDetailPanel(x.id) } }),
+    actions: (x) => ({ main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-panel-opener": x.id, opis: "Pokazuje wszystkie dane zdarzenia obok listy." }, onclick: () => openDetailPanel(x.id) } }),
   });
   const panel = detailPanel({ key: "lh-lista", items: rows, getId: (x) => x.id, render: (x) => loginHistoryPanel(server, filters, x.w) });
   return section({ key: "lh-lista", title: "Zdarzenia", subtitle: "Najnowsze na górze. „Szczegóły” pokazują wszystkie dane zdarzenia; kolejność i filtry ustawia pasek nad listą." },
-    loginHistoryFilterBar(server, filters), detailLayout([table, rows.length || list.razem ? loginHistoryPager(filters, list) : null], panel));
+    loginHistoryFilterBar(server, filters), detailLayout([table, more, rows.length || list.razem ? loginHistoryPager(filters, list) : null], panel));
 }
 
 function loginHistoryLicense(data) {

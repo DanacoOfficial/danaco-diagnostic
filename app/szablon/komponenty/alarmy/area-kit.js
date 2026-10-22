@@ -4,7 +4,7 @@ import { zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { entryView, safeEntryId } from "./area-entry.js";
-import { bulkConfirm, bulkNamesList } from "./area-bulk.js";
+import { bulkAfter, bulkConfirm, bulkNamesList } from "./area-bulk.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 
@@ -21,18 +21,6 @@ export const areaSafeId = safeEntryId;
 /* Wartość filtra dozwolona w adresie (`?f=wymiar.wartość`): małe litery, cyfry i myślniki, do 40 znaków. */
 export function areaSlug(text) {
   return String(text).toLowerCase().normalize("NFD").replace(AREA_DIACRITICS, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "inne";
-}
-
-/* Grupy wierszy: [{ id, label, rows }] w kolejności pierwszego wystąpienia; `order` (opcjonalnie) sortuje grupy. */
-export function areaGroups(rows, keyOf, labelOf, order) {
-  const map = new Map();
-  for (const row of rows) {
-    const key = String(keyOf(row));
-    if (!map.has(key)) map.set(key, { id: areaSafeId(key), label: labelOf(row), rows: [] });
-    map.get(key).rows.push(row);
-  }
-  const groups = Array.from(map.values());
-  return order ? groups.sort(order) : groups;
 }
 
 /* Stan widoku w adresie (po „?”): odczyt i zmiana jednego parametru bez zmiany trasy. */
@@ -65,6 +53,7 @@ export function areaGuard(ctx, action) {
 /* Działanie zbiorcze w jednym oknie `confirm` i lista nazw do okna: `area-bulk.js` (osobny moduł, bo używają go też pakiety poza „obszarami”). */
 export const areaNamesList = bulkNamesList;
 export const areaBulkConfirm = bulkConfirm;
+export const areaAfterAction = bulkAfter;
 
 /* Wykonanie akcji usługi dla jednej pozycji (przygotuj → wykonaj): to samo co przy pojedynczym oknie naprawy, hasło niepotrzebne (strona jest zalogowana). */
 export function areaRunAction(server, action, target) {

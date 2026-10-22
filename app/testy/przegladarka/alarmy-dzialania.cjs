@@ -265,7 +265,7 @@ async function scenariuszDzialanZbiorczych(przegladarka) {
   wynik("„Przygotuj naprawy” bez przygotowanych napraw nie otwiera okna", !(await potwierdzenie.evaluate((el) => el.open)));
   await strona.locator('[data-wybor="rodzaj"] [data-wartosc="serwer"]').click();
   await pauza(300);
-  wynik("grupowanie po serwerze ma jedną grupę z licznikiem", (await strona.locator('#widok [data-section^="alarmy-grupa-"]').count()) === 1 && /danaco-nexus · 6/.test(await strona.locator('#widok [data-section^="alarmy-grupa-"]').innerText()));
+  wynik("grupowanie po serwerze: jeden nagłówek kolumn, jedna grupa z licznikiem i najgorszym stanem", (await strona.locator('#widok [data-table="alarmy"] thead').count()) === 1 && (await strona.locator('#widok [data-table="alarmy"] tr[data-group]').count()) === 1 && (await strona.locator('#widok tr[data-group] [data-akcja="table-group-count"]').innerText()) === "6" && /danaco-nexus/.test(await strona.locator('#widok tr[data-group]').innerText()));
   wynik("brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }

@@ -480,7 +480,7 @@ function terminalsTable(rows) {
       if (connectivityTerminalCloseable(x.t) && !kontekstSerwera(x.t.serwer).blokada) {
         return { main: { label: "Zamknij", icon: "zamknij", attrs: { "data-akcja": "connectivity-zamknij", opis: "Zamyka ten terminal po potwierdzeniu." }, onclick: () => otworzOknoAkcji(terminalsCloseContext(x.t)) }, more: items };
       }
-      return { main: { label: "Szczegóły", icon: "szewron", attrs: { "data-akcja": "connectivity-szczegoly", "data-panel-opener": x.id }, onclick: () => openDetailPanel(x.id) } };
+      return { main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-akcja": "connectivity-szczegoly", "data-panel-opener": x.id }, onclick: () => openDetailPanel(x.id) } };
     },
     bulk: (wybrane) => [h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-niebezpieczny", klucz: "connectivity|zamknij-zaznaczone", "data-akcja": "connectivity-zamknij-zaznaczone",
       opis: "Zamyka zaznaczone terminale po jednym potwierdzeniu.", onclick: () => terminalsCloseMany(wybrane) }, "Zamknij zaznaczone")],

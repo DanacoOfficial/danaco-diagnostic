@@ -6,6 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -70,7 +71,7 @@ async function scenariuszPolaczen(przegladarka) {
   const wiersze = tabela.locator("tr[data-row]");
   wynik("połączenia: test na żywo przy wejściu, 8 połączeń w tabeli", (await wiersze.count()) === 8 && (await licznik()).narzedzia.testy === 1, String(await wiersze.count()));
   const tunel = wiersze.filter({ hasText: "Tunel danaco-vrack" });
-  wynik("połączenia: niedziałający tunel ma stan, wynik i przycisk Napraw", /Nie działa/.test(await tunel.innerText()) && (await tunel.getByRole("button", { name: /Napraw: Tunel/ }).count()) === 1, await tunel.innerText());
+  wynik("połączenia: niedziałający tunel ma stan, wynik i przycisk Napraw", /Nie działa/.test(await tunel.innerText()) && (await tunel.locator('button[aria-label^="Napraw: Tunel"]').count()) === 1, await tunel.innerText());
   const komputer = wiersze.filter({ hasText: "Komputer właściciela" });
   wynik("połączenia: połączenie bez automatu ma radę zamiast przycisku", /WireGuard/.test(await komputer.innerText()) && (await komputer.locator('[data-akcja="table-action"]').count()) === 0);
   await zrzut(strona, "polaczenia-przed");
@@ -117,7 +118,7 @@ async function scenariuszUwierzytelnien(przegladarka) {
   await strona.waitForFunction(() => /Nieważny/.test(document.querySelector('[data-table="uwierzytelnienia-github"]').innerText), null, { timeout: 8000 });
   const t = await tabela.innerText();
   wynik("uwierzytelnienia: test ważności — ważne i nieważne poświadczenia", /Ważny/.test(t) && /danaco-bot/.test(t), t.replace(/\s+/g, " ").slice(0, 400));
-  await tabela.locator("tr[data-row]", { hasText: "Nieważny" }).locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(tabela.locator("tr[data-row]", { hasText: "Nieważny" }).locator('[data-akcja="table-action"]'));
   const panel = strona.locator('[data-detail-panel="uwierzytelnienia-github"]');
   await panel.waitFor({ timeout: 5000 });
   wynik("uwierzytelnienia: panel nieważnego gh ma odnowienie w terminalu", (await panel.locator('a:has-text("Odnów w terminalu")').count()) === 1, (await panel.innerText()).replace(/\s+/g, " ").slice(0, 300));
@@ -205,7 +206,7 @@ async function scenariuszAutomatyzacji(przegladarka) {
   await strona.getByRole("button", { name: "Sprawdź GitHub" }).click();
   await pauza(300);
   wynik("automatyzacje: „Sprawdź GitHub” odświeża stan zdalny na każdym serwerze", (await licznik()).narzedzia.synchronizacje.filter((s) => s.pobierz).length === 2);
-  await tabela.locator("tr[data-row]", { hasText: "danaco-nexus" }).getByRole("button", { name: /Synchronizuj/ }).click();
+  await dtKlikAkcje(tabela.locator("tr[data-row]", { hasText: "danaco-nexus" }).locator('button[aria-label^="Synchronizuj"]'));
   const okno = strona.locator("#okno-akcji");
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 8000 });
   wynik("synchronizacja: okno skutków z planem i punktem powrotu", /Pobierz 2 nowych/.test(await okno.innerText()) && /abc1234/.test(await okno.innerText()));

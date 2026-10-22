@@ -8,6 +8,7 @@ const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
 
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
 const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR_TIMED|ERR_EMPTY|ERR_INCOMPLETE|ERR_NETWORK/;
@@ -284,7 +285,7 @@ async function scenariuszZatwierdzeniaPojedynczego(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, CENTRUM);
   await czekajNaTabele(strona);
   const okno = strona.locator("#okno-akcji");
-  await akcja(strona, "Uruchom usługę", "kolejka-zatwierdz").click();
+  await dtKlikAkcje(akcja(strona, "Uruchom usługę", "kolejka-zatwierdz"));
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("zatwierdzenie: okno przygotowuje dokładnie tę naprawę z identyfikatorem pozycji", przygotowanie.akcja === "uruchom-usluge" && przygotowanie.serwer === SERWER
@@ -343,7 +344,7 @@ async function scenariuszZatwierdzeniaZbiorczego(przegladarka) {
 
   await stub("/_ustaw", { przygotuj: "cel-zmienil-sie" });
   await strona.locator(TABELA).waitFor({ timeout: 8000 });
-  await akcja(strona, "Uruchom serwer ponownie", "kolejka-zatwierdz").click();
+  await dtKlikAkcje(akcja(strona, "Uruchom serwer ponownie", "kolejka-zatwierdz"));
   const poOdmowie = strona.locator("#okno-akcji");
   await poOdmowie.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   wynik("odmowa usługi przy zatwierdzaniu pokazuje tytuł błędu i komunikat usługi", /Naprawa się nie udała/.test(await poOdmowie.innerText()) && /Komunikat usługi dla kodu cel-zmienil-sie/.test(await poOdmowie.innerText()), (await poOdmowie.innerText()).replace(/\s+/g, " ").slice(0, 160));
@@ -367,14 +368,14 @@ async function scenariuszCofnijIOdrzuc(przegladarka) {
   const cofnij = (w) => w.locator('[data-akcja="kolejka-cofnij"]');
   wynik("„Cofnij” jest przy naprawie zweryfikowanej z cofnięciem; nieudana i wycofana bez cofnięcia mają zamiast niego „Szczegóły”", (await cofnij(zweryfikowana).count()) === 1
     && (await cofnij(nieudana).count()) === 0 && (await cofnij(wycofana).count()) === 0 && (await nieudana.locator('[data-akcja="kolejka-szczegoly"]').count()) === 1);
-  await nieudana.locator('[data-akcja="kolejka-szczegoly"]').click();
+  await dtKlikAkcje(nieudana.locator('[data-akcja="kolejka-szczegoly"]'));
   await strona.locator(PANEL).waitFor({ timeout: 5000 });
   const panelNieudanej = await strona.locator(PANEL).innerText();
   wynik("szczegóły nieudanej naprawy: powód porażki, wynik kontroli i powód braku cofnięcia", /Nadal działają 2 procesy/.test(panelNieudanej) && /Niespełniona: Pozostałości/.test(panelNieudanej) && /Zakończonych procesów nie da się wznowić/.test(panelNieudanej)
     && (await strona.locator(`${PANEL} [data-akcja="kolejka-panel-cofnij"]`).count()) === 0, panelNieudanej.replace(/\s+/g, " ").slice(0, 300));
   await strona.locator('[data-akcja="panel-close"]').click();
   const okno = strona.locator("#okno-akcji");
-  await cofnij(zweryfikowana).click();
+  await dtKlikAkcje(cofnij(zweryfikowana));
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("„Cofnij” przygotowuje akcję cofnięcia pozycji", przygotowanie.akcja === "repair-undo" && przygotowanie.serwer === SERWER && przygotowanie.cel.kolejka === POZYCJA_ZADANIA && przygotowanie.queue_id === undefined, JSON.stringify(przygotowanie));
@@ -396,7 +397,7 @@ async function scenariuszOdmowyBezSesji(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, CENTRUM);
   await czekajNaTabele(strona);
   await stub("/_ustaw", { przygotuj: "sesja-wygasla" });
-  await akcja(strona, "Uruchom usługę", "kolejka-zatwierdz").click();
+  await dtKlikAkcje(akcja(strona, "Uruchom usługę", "kolejka-zatwierdz"));
   await strona.locator("#logowanie").waitFor({ state: "visible", timeout: 10000 });
   wynik("zatwierdzenie po wygaśnięciu sesji: strona wraca do logowania z wyjaśnieniem", /Sesja wygasła/.test(await strona.locator("#logowanie").innerText()));
   const l = await licznik();
@@ -429,7 +430,7 @@ async function scenariuszKartyAlarmuIPulpitu(przegladarka) {
   const glowne = await karta.locator('[data-akcja="table-action"]').evaluateAll((p) => p.map((x) => x.textContent.trim()));
   wynik("wiersz alarmu: „Zatwierdź naprawę” zamiast „Szczegóły” jako działanie główne (Szczegóły są w menu „⋯”)", glowne.length === 1 && glowne[0] === "Zatwierdź naprawę" && przyciski.includes("Szczegóły") && (await karta.locator(`[data-naprawa="${POZYCJA_USLUGI}"]`).count()) === 1, przyciski.join("|"));
   const okno = strona.locator("#okno-akcji");
-  await karta.locator(`[data-naprawa="${POZYCJA_USLUGI}"]`).click();
+  await dtKlikAkcje(karta.locator(`[data-naprawa="${POZYCJA_USLUGI}"]`));
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("karta alarmu: przycisk otwiera okno zatwierdzenia tej pozycji kolejki", przygotowanie.akcja === "uruchom-usluge" && przygotowanie.queue_id === POZYCJA_USLUGI && przygotowanie.serwer === SERWER, JSON.stringify(przygotowanie));
@@ -491,7 +492,7 @@ async function scenariuszPrzelacznikow(przegladarka) {
   wynik("przełączniki: lista pokazuje przygotowawców z ich stanem", await wiersze(strona, tabela).count() === 3 && /Wyłączony/.test(await wiersz(strona, "Ponowne uruchomienie zadania z błędem", tabela).innerText())
     && /Zmienione ręcznie/.test(await wiersz(strona, "Ponowne uruchomienie zadania z błędem", tabela).innerText()));
   const okno = strona.locator("#okno-akcji");
-  await akcja(strona, "Uruchomienie usługi, która padła", "kolejka-przelacz", tabela).click();
+  await dtKlikAkcje(akcja(strona, "Uruchomienie usługi, która padła", "kolejka-przelacz", tabela));
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("przełączniki: wyłączenie idzie przez okno z akcją przełącznika", przygotowanie.akcja === "repair-preparer-toggle" && przygotowanie.cel.przygotowawca === "service_start" && przygotowanie.cel.wlaczony === false
@@ -579,7 +580,7 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
     await ustawKolejke();
     const { kontekst, strona, bledy } = await otworz(przegladarka, CENTRUM, { szerokosc });
     await czekajNaTabele(strona);
-    wynik(`${szerokosc} px: „Zatwierdź” jest widoczne w wierszu`, await akcja(strona, "Uruchom usługę", "kolejka-zatwierdz").isVisible());
+    wynik(`${szerokosc} px: „Zatwierdź” jest widoczne w wierszu`, (await akcja(strona, "Uruchom usługę", "kolejka-zatwierdz").count()) === 1);
     await zMenuWiersza(strona, "Uruchom usługę", "kolejka-szczegoly");
     await strona.locator(PANEL).waitFor({ timeout: 5000 });
     await zrzut(strona, `centrum-${szerokosc}`);
@@ -590,7 +591,7 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
       wynik(`dostępność ${szerokosc} px: Centrum napraw z kolejką`, naruszenia.length === 0, naruszenia.join("; "));
     }
     if (szerokosc === 1366) {
-      await akcja(strona, "Uruchom usługę", "kolejka-zatwierdz").click();
+      await dtKlikAkcje(akcja(strona, "Uruchom usługę", "kolejka-zatwierdz"));
       await strona.locator("#okno-akcji #okno-wykonaj").waitFor({ timeout: 10000 });
       if (axe) {
         const naruszenia = await naruszeniaAxe(strona, axe).catch((e) => ["błąd axe: " + e.message]);

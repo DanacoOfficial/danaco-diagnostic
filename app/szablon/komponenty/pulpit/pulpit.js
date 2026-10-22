@@ -162,7 +162,7 @@ function pulpitTabelaGrupy(grupa, st) {
       { id: "od", label: "Od kiedy", priority: 2, sortable: true, value: (w) => w.od, render: (w) => (w.alarm && w.alarm.od ? "od " + (wiekOd(w.alarm.od) || "chwili") : "—") },
     ],
     rows: grupa.wiersze,
-    actions: (w) => ({ main: { label: "Szczegóły", icon: "strzalka", onclick: () => openDetailPanel(w.id), attrs: { "data-panel-opener": w.id } } }),
+    actions: (w) => ({ main: { label: "Szczegóły", rowClick: true, icon: "strzalka", onclick: () => openDetailPanel(w.id), attrs: { "data-panel-opener": w.id } } }),
     bulk: pulpitPrzyciskiZbiorcze(grupa.id),
   });
 }

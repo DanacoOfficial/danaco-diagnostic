@@ -7,6 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -64,7 +65,7 @@ const wiersz = (strona, tabela, id) => strona.locator(`[data-table="${tabela}"] 
 const tekstyKolumny = (strona, tabela, kolumna) => strona.locator(`[data-table="${tabela}"] td[data-klucz="komorka|${kolumna}"]`).evaluateAll((komorki) => komorki.map((k) => k.innerText.replace(/\s+/g, " ").trim()));
 const hash = (strona) => strona.evaluate(() => location.hash);
 const parametryAdresu = async (strona) => Object.fromEntries(new URLSearchParams((await hash(strona)).split("?")[1] || ""));
-const otworzPanel = (strona, tabela, id) => (id ? wiersz(strona, tabela, id) : wiersze(strona, tabela).first()).locator('[data-akcja="table-action"]').click();
+const otworzPanel = (strona, tabela, id) => dtKlikAkcje((id ? wiersz(strona, tabela, id) : wiersze(strona, tabela).first()).locator('[data-akcja="table-action"]'));
 async function czekajNaListe(strona) {
   await strona.locator('[data-table="lh-lista"] tr[data-row], [data-table="lh-lista"] .data-table-empty').first().waitFor({ timeout: 10000 });
 }
@@ -135,7 +136,7 @@ async function scenariuszZrodelIBlokady(przegladarka) {
   wynik("źródła: brak przygotowanej akcji bez klikania", !(await licznik()).ostatniePrzygotowanie && !(await okno(strona).evaluate((o) => o.open)));
   const przycisk = wiersz(strona, "lh-zrodla", "192.0.2.60").locator('[data-akcja="lh-zablokuj"]');
   wynik("źródła: przycisk „Zablokuj adres” jest dostępny dla wolnego adresu zewnętrznego", (await przycisk.count()) === 1);
-  await przycisk.click();
+  await dtKlikAkcje(przycisk);
   await okno(strona).locator("#okno-wykonaj").waitFor({ timeout: 8000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("źródła: przycisk tylko przygotowuje akcję zapory z adresem i opisem", przygotowanie.akcja === "zablokuj-adres-w-zaporze" && przygotowanie.serwer === "danaco-nexus"
@@ -145,7 +146,7 @@ async function scenariuszZrodelIBlokady(przegladarka) {
   await okno(strona).getByRole("button", { name: "Anuluj" }).click();
   await strona.waitForFunction(() => !document.querySelector("#okno-akcji").open, null, { timeout: 5000 });
   wynik("źródła: anulowanie niczego nie blokuje", (await licznik()).bezpieczenstwo === undefined || (await licznik()).bezpieczenstwo.cel === undefined || (await licznik()).bezpieczenstwo.cel === null);
-  await przycisk.click();
+  await dtKlikAkcje(przycisk);
   await okno(strona).locator("#okno-wykonaj").waitFor({ timeout: 8000 });
   await okno(strona).locator("#okno-wykonaj").click();
   await okno(strona).locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
@@ -184,6 +185,13 @@ async function scenariuszListyIFiltrow(przegladarka) {
   wynik("lista: domyślnie logowania dostępu (SSH, Diagnostic, Konsola), bez sudo i su", uslugi.has("SSH") && uslugi.has("Diagnostic") && uslugi.has("Konsola") && !uslugi.has("sudo") && !uslugi.has("su"), [...uslugi].join(","));
   const czasy = await tekstyKolumny(strona, "lh-lista", "time");
   wynik("lista: podsumowanie strony i pierwsza kolumna z czasem", /Zdarzenia 1–\d+ z \d+/.test(await klucz(strona, "lh|strony").innerText()) && czasy.length > 10, (await klucz(strona, "lh|strony").innerText()));
+  const wysokoscLogowan = await strona.evaluate(() => document.documentElement.scrollHeight);
+  wynik("lista: strona przy 1366 px nie wyższa niż 3500 px (pierwsze 20 zdarzeń z pobranej strony)", wysokoscLogowan <= 3500 && czasy.length <= 20, wysokoscLogowan + " px, " + czasy.length + " wierszy");
+  if (czasy.length === 20 && (await strona.locator('[data-akcja="list-more"]').count()) === 1) {
+    await strona.locator('[data-akcja="list-more"]').click();
+    await strona.waitForFunction(() => document.querySelectorAll("[data-table='lh-lista'] tbody tr[data-row]").length > 20, null, { timeout: 5000 });
+    wynik("lista: „Pokaż kolejne” doczytuje zdarzenia z pobranej strony bez nowego odczytu", true);
+  }
   await strona.locator('[data-klucz="lh|wybor|usluga"]').selectOption("sudo");
   await strona.waitForFunction(() => (location.hash.split("?")[1] || "").includes("usluga=sudo"));
   await strona.waitForFunction(() => [...document.querySelectorAll("[data-table='lh-lista'] td[data-klucz='komorka|service']")].every((k) => k.innerText.trim() === "sudo"));
@@ -279,7 +287,7 @@ async function scenariuszNazwyKonta(przegladarka) {
   wynik("nazwa konta: szczegóły też pokazują opis, a „Zdarzenia tego konta” nie ma", /Konto\s+\(nieprawidłowa nazwa, 5 znaków\)/.test(await strona.locator(PANEL).innerText()) && (await strona.locator('[data-akcja="lh-to-konto"]').count()) === 0);
   const przycisk = strona.locator('[data-akcja="lh-nazwa-konta"]');
   wynik("nazwa konta: w szczegółach jest przycisk „Pokaż nazwę”", (await przycisk.innerText()).toLowerCase().includes("pokaż nazwę"));
-  await przycisk.click();
+  await dtKlikAkcje(przycisk);
   await strona.waitForFunction(() => document.querySelector("[data-detail-panel]").textContent.includes("ro?ot"));
   wynik("nazwa konta: po kliknięciu szczegóły pokazują nazwę, lista nadal opis", /Konto\s+ro\?ot/.test(await strona.locator(PANEL).innerText()) && (await tekstyKolumny(strona, "lh-lista", "account"))[0] === "(nieprawidłowa nazwa, 5 znaków)");
   wynik("nazwa konta: nazwa nie trafia do adresu strony", !/ro(\?|%3F)ot/i.test(await hash(strona)));
@@ -337,7 +345,7 @@ async function scenariuszTelefonu(przegladarka) {
   await czekajNaListe(strona);
   wynik("telefon: strona bez przewijania w poziomie", await bezNadmiaru(strona));
   // Przyciski wierszy `data-table` mają 36 px (klocek D-1; konwencja strony na telefonie to 44 px — zgłoszenie w wyniku D-4).
-  const wysokosci = await strona.evaluate(() => [...document.querySelectorAll('[data-akcja="lh-zablokuj"], [data-akcja="table-action"]')].filter((b) => b.tagName === "BUTTON").map((b) => Math.round(b.getBoundingClientRect().height)));
+  const wysokosci = await strona.evaluate(() => [...document.querySelectorAll('[data-akcja="lh-zablokuj"], [data-akcja="table-action"], .data-table-actions .action-menu-toggle')].filter((b) => b.tagName === "BUTTON" && b.getBoundingClientRect().height > 0).map((b) => Math.round(b.getBoundingClientRect().height)));
   wynik("telefon: przyciski w tabelach mają co najmniej 36 px", wysokosci.length >= 6 && wysokosci.every((w) => w >= 36), JSON.stringify(wysokosci));
   const kafelki = await strona.locator(".statystyki-statystyka").count();
   wynik("telefon: pięć kafelków podsumowania", kafelki === 5);

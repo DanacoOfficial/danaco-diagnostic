@@ -87,7 +87,7 @@ function tabelaAlarmow(serwer, st, wiersze) {
       { id: "od", label: "Od kiedy", priority: 2, render: (w) => (w.od ? "od " + (wiekOd(w.od) || "chwili") : "—") },
     ],
     rows: wiersze,
-    actions: (w) => ({ main: { label: "Szczegóły", icon: "strzalka", onclick: () => openDetailPanel(w.panel), attrs: { "data-panel-opener": w.panel } } }),
+    actions: (w) => ({ main: { label: "Szczegóły", rowClick: true, icon: "strzalka", onclick: () => openDetailPanel(w.panel), attrs: { "data-panel-opener": w.panel } } }),
     expand: { what: "szczegóły alarmu", height: 96, load: (w) => Promise.resolve(w), render: (w) => rozwinieteAlarmu(serwer, st, w) },
   });
 }

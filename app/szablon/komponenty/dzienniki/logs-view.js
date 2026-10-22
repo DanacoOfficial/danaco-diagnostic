@@ -105,10 +105,10 @@ function logsEntries(ctx, w, d) {
       { id: "zrodlo", label: "Źródło", priority: 3, sortable: true, value: (row) => row.source, render: (row) => zrodloWpisuDziennika(ctx.nazwa, ctx.st, row.x) },
       { id: "tresc", label: "Treść", priority: 1, main: true, value: (row) => tekstLub(row.x.tekst, ""), render: (row) => h("span", { klasa: "dzienniki-tresc" }, tekstLub(row.x.tekst, "—")) },
     ],
-    actions: (row) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
+    actions: (row) => ({ main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
   });
   const list = filterList({
-    key: "dzienniki", items: rows, step: 200, label: "Filtry wpisów dziennika", text: (row) => tekstLub(row.x.tekst, "") + " " + row.source, emptyText: "Brak wpisów w tym przedziale dla wybranych filtrów.",
+    key: "dzienniki", items: rows, step: 25, label: "Filtry wpisów dziennika", text: (row) => tekstLub(row.x.tekst, "") + " " + row.source, emptyText: "Brak wpisów w tym przedziale dla wybranych filtrów.",
     dimensions: [
       { id: "poziom", label: "Ważność", value: (row) => row.level, options: ["blad", "uwaga", "info"].filter((k) => rows.some((row) => row.level === k)).map((k) => ({ value: k, label: LOGS_LEVELS[k][1] })) },
       { id: "zrodlo", label: "Źródło", value: (row) => areaSlug(row.source), options: sources.map(([name]) => ({ value: areaSlug(name), label: name })) },

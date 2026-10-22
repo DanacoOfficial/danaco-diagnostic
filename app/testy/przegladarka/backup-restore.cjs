@@ -9,6 +9,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 const { pomoce } = require("./pomoce-config.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
@@ -106,7 +107,7 @@ async function scenariuszKopii(przegladarka) {
   await strona.locator('a[data-klucz="br|filtr|wyczysc"]').click();
   await strona.waitForFunction((n) => document.querySelectorAll('[data-table="br-punkty"] tr[data-row]').length === n, wszystkie, { timeout: 10000 }).catch(() => null);
   wynik("filtry: „Wyczyść filtry” przywraca pełną oś czasu", (await wierszePunktow(strona).count()) === wszystkie && !url(strona).includes("zrodlo="), url(strona));
-  await uruchom.click();
+  await dtKlikAkcje(uruchom);
   await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("uruchom kopię teraz: istniejąca akcja zadania z oknem potwierdzenia", przygotowanie && przygotowanie.akcja === "uruchom-zadanie-teraz" && przygotowanie.cel.jednostka === "danaco-aio-kopia.timer" && /Uruchomić zadanie teraz/.test(await tekst(strona.locator("#okno-akcji"))), JSON.stringify(przygotowanie));
@@ -306,8 +307,8 @@ async function scenariuszTelefonu(przegladarka) {
   let o = await otworzStrone(przegladarka, adres("kopie", { serwer: SERWER }), { szerokosc: 400, wysokosc: 800 });
   await wierszePunktow(o.strona).first().waitFor({ timeout: 15000 });
   wynik("telefon: karta Kopie bez przewijania strony w poziomie", await bezNadmiaru(o.strona));
-  const przycisk = await o.strona.locator('[data-akcja="br-uruchom"]').first().boundingBox();
-  wynik("telefon: przycisk uruchomienia kopii ma wysokość do dotyku", przycisk && przycisk.height >= 28, JSON.stringify(przycisk));
+  const przycisk = await o.strona.locator('[data-section="br-zadania"] .data-table-actions .action-menu-toggle').first().boundingBox();
+  wynik("telefon: przycisk menu działań zadania kopii ma wysokość do dotyku", przycisk && przycisk.height >= 28, JSON.stringify(przycisk));
   await dostepnosc(o.strona, "przywracanie: kopie 400 px");
   await zrzut(o.strona, "przywracanie-kopie-telefon");
   await o.kontekst.close();

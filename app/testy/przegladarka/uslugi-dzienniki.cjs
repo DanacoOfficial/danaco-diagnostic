@@ -7,6 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -86,7 +87,7 @@ const tabelaUslug = (strona, klucz) => strona.locator(`[data-table="${klucz || K
 const idUslug = (strona, klucz) => tabelaUslug(strona, klucz).locator("tbody tr[data-row]").evaluateAll((el) => el.map((x) => x.getAttribute("data-row")));
 const wierszUslugi = (strona, id, klucz) => tabelaUslug(strona, klucz).locator(`tbody tr[data-row="${id}"]`);
 const glownaUslugi = (wiersz) => wiersz.locator('[data-akcja="table-action"]').allTextContents().then((l) => l.map((t) => t.trim()));
-const menuUslugi = (wiersz) => wiersz.locator('[role="menuitem"]').evaluateAll((el) => el.map((x) => x.getAttribute("data-akcja")).filter((a) => a && a !== "svc-journal"));
+const menuUslugi = (wiersz) => wiersz.locator('[role="menuitem"]').evaluateAll((el) => el.map((x) => x.getAttribute("data-akcja")).filter((a) => a && a !== "svc-journal" && a !== "table-action"));
 const zMenuUslugi = async (wiersz, akcja) => {
   await wiersz.locator('[data-akcja="more"]').click();
   await wiersz.locator(`[role="menuitem"][data-akcja="${akcja}"]`).click();
@@ -144,7 +145,7 @@ async function scenariuszUslugNiewczytanych(przegladarka) {
   await tabelaUslug(strona, "uslugi-danaco-server").waitFor({ timeout: 8000 });
   await strona.locator('[data-filter-list="uslugi-danaco-server"] [data-akcja="list-search"]').fill("maria");
   await pauza(300);
-  await wierszUslugi(strona, "mariadb.service", "uslugi-danaco-server").locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wierszUslugi(strona, "mariadb.service", "uslugi-danaco-server").locator('[data-akcja="table-action"]'));
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const zdalne = (await licznik()).ostatniePrzygotowanie;
   wynik("danaco-server: niewczytane i „Start” przez mechanizm zdalny (serwer w akcji)", zdalne && zdalne.akcja === "uruchom-usluge" && zdalne.serwer === "danaco-server" && zdalne.cel.jednostka === "mariadb.service", JSON.stringify(zdalne));

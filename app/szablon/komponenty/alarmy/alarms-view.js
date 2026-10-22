@@ -1,5 +1,5 @@
 import { app } from "../../wspolne/stale.js";
-import { dataGodzina, ilosc, ms, tablica, tekstLub, wiek, wiekOd } from "../../wspolne/formatowanie.js";
+import { dataGodzina, ms, tablica, tekstLub, wiek, wiekOd } from "../../wspolne/formatowanie.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { adresAlarmu, adresObszaru, idAlarmu } from "../../wspolne/trasy.js";
@@ -24,7 +24,7 @@ import {
 } from "../alarmy-dzialania/alarmy-dzialania.js";
 import { kontekstPozycjiKolejki, sekcjaKolejki } from "../centrum-napraw/centrum-napraw-ladowanie.js";
 import { najwyzszeRyzyko, opisCofniecia, powodBlokadyZatwierdzeniaZbiorczego } from "../repair-queue/repair-queue-model.js";
-import { areaApproveQueueItem, areaBulkConfirm, areaChoice, areaEntryView, areaGroups, areaGuard, areaParam, areaRunAction, areaSafeId } from "./area-kit.js";
+import { areaApproveQueueItem, areaBulkConfirm, areaChoice, areaEntryView, areaGuard, areaParam, areaRunAction, areaSafeId } from "./area-kit.js";
 
 /* ---------- Alarmy (pakiet „obszary”, etap C3b): tabela z grupowaniem po obszarze albo serwerze, filtry, zaznaczanie i działania zbiorcze w jednym oknie, historia ----------
    Dane trwających alarmów pochodzą ze stanu serwera (bez osobnego pobierania), historia z odczytu „alarmy-historia” (Resource). Zakres: bieżący serwer albo wszystkie (`?serwer=wszystkie`),
@@ -177,9 +177,9 @@ function alarmsExpandedBody(row) {
   return [factList({ key: "alarm-" + row.id, label: "Szczegóły alarmu", items }), alarmyDzialaniaKarty(a, row.server, row.ctx.st)];
 }
 
-function alarmsTable(key, rows, withServer, label) {
+function alarmsTable(key, rows, withServer, label, groupBy) {
   return dataTable({
-    key, label, rows, select: true, rowLabel: (row) => "alarm " + alarmsRowName(row, withServer), emptyText: "Brak alarmów.",
+    key, label, rows, groupBy, select: true, rowLabel: (row) => "alarm " + alarmsRowName(row, withServer), emptyText: "Brak alarmów.",
     columns: [
       { id: "poziom", label: "Poziom", priority: 1, sortable: true, value: (row) => row.rank, render: (row) => plakietka(POZIOM_PLAKIETKI[row.level] || "neutralna", ETYKIETY_ALARMOW[row.level] || "Alarm", OPISY.stany.alarm[row.level] || null) },
       { id: "alarm", label: "Alarm", priority: 1, main: true, sortable: true, value: (row) => row.text,
@@ -197,12 +197,11 @@ function alarmsTable(key, rows, withServer, label) {
 function alarmsGrouped(visible, group, withServer) {
   if (group === "brak") return alarmsTable("alarmy", visible, withServer, "Alarmy");
   const byServer = group === "serwer";
-  const groups = areaGroups(visible, (row) => (byServer ? row.server : row.area), (row) => (byServer ? row.server : row.areaLabel),
-    (x, y) => Math.min(...x.rows.map((r) => r.rank)) - Math.min(...y.rows.map((r) => r.rank)) || x.label.localeCompare(y.label, "pl"));
-  return groups.map((g) => section({
-    key: "alarmy-grupa-" + g.id, level: "h3", collapsible: true, title: g.label + " · " + g.rows.length,
-    subtitle: ilosc(g.rows.filter((r) => r.rank === 0).length, "krytyczny", "krytyczne", "krytycznych") + (g.rows.some((r) => r.repair) ? ", z przygotowaną naprawą: " + g.rows.filter((r) => r.repair).length : ""),
-  }, alarmsTable("alarmy-" + g.id, g.rows, withServer && !byServer, "Alarmy: " + g.label)));
+  /* Jedna tabela z jednym nagłówkiem kolumn; grupy to wiersze-separatory (najgorszy stan, licznik), rozwinięte domyślnie, także te z jednym alarmem. */
+  return alarmsTable("alarmy", visible, withServer, "Alarmy", {
+    key: (row) => (byServer ? row.server : row.area), label: (key, rows) => (byServer ? key : rows[0].areaLabel), state: (row) => ["critical", "warning", "info"][row.rank] || "unknown",
+    minSize: 1, column: byServer ? "serwer" : "obszar", defaultOpen: true,
+  });
 }
 
 function alarmsOptions(rows, valueOf, labelOf, order) {

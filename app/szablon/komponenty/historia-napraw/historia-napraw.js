@@ -350,11 +350,10 @@ export function stanHistoriiNapraw() {
   });
 }
 
-/* Najnowsze naprawy (Pulpit): `data-table` bez zaznaczania; kolumna „Weryfikacja” tylko wtedy, gdy któryś wpis ma wynik kontroli skutku (naprawy spoza kolejki jej nie mają). */
+/* Najnowsze naprawy (Pulpit): `data-table` bez zaznaczania; pustą kolumnę „Weryfikacja” (naprawy spoza kolejki nie mają wyniku kontroli) ukrywa klocek. */
 export function tabelaNapraw(o) {
   const wpisy = tablica(wpisyHistoriiNapraw()).filter((w) => w && typeof w === "object");
   const wiersze = wpisy.map((w, i) => ({ id: "n" + i, w, czas: ms(w.czas) }));
-  const zWeryfikacja = wiersze.some((x) => x.w.przebieg && x.w.przebieg.podsumowanie);
   const kolumny = [
     { id: "czas", label: "Czas", priority: 1, main: true, render: (x) => {
       const n = o.zSerwerem ? serwerHistorii(x.w.serwer) : null;
@@ -364,7 +363,7 @@ export function tabelaNapraw(o) {
     { id: "akcja", label: "Naprawa", priority: 1, render: (x) => nazwaAkcji(x.w) },
     { id: "wynik", label: "Wynik", priority: 1, render: (x) => wynikNaprawy(x.w) },
   ];
-  if (zWeryfikacja) kolumny.push({ id: "weryfikacja", label: "Weryfikacja", priority: 2, render: (x) => (x.w.przebieg && x.w.przebieg.podsumowanie ? plakietka(x.w.przebieg.podsumowanie.poziom, x.w.przebieg.podsumowanie.tekst, x.w.przebieg.podsumowanie.opis) : "—") });
+  kolumny.push({ id: "weryfikacja", label: "Weryfikacja", priority: 2, render: (x) => (x.w.przebieg && x.w.przebieg.podsumowanie ? plakietka(x.w.przebieg.podsumowanie.poziom, x.w.przebieg.podsumowanie.tekst, x.w.przebieg.podsumowanie.opis) : "—") });
   kolumny.push({ id: "cel", label: "Cel", priority: 2, render: (x) => celNaprawy(x.w) || "—" });
   kolumny.push({ id: "zrodlo", label: "Źródło", priority: 4, render: (x) => h("span", { klasa: x.w.zrodlo === "asystent" ? null : "mono" }, zrodloNaprawy(x.w)) });
   return dataTable({

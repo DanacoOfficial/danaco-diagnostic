@@ -7,6 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -66,7 +67,7 @@ async function otworz(przegladarka, trasa, opcje = {}) {
 const czekajNaWidok = (strona) => strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
 const czekajNaTabele = (strona) => strona.locator(TABELA).waitFor({ timeout: 15000 });
 const wiersze = (strona) => strona.locator(TABELA + " tr[data-row]");
-const otworzSzczegoly = (wiersz) => wiersz.locator('[data-akcja="table-action"]').click();
+const otworzSzczegoly = (wiersz) => dtKlikAkcje(wiersz.locator('[data-akcja="table-action"]'));
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const numerStrony = (strona) => strona.locator('[data-klucz="czynnosci|numer"]').innerText();
 const tekstTabeli = (strona) => strona.locator(TABELA).evaluate((el) => el.textContent.replace(/\s+/g, " "));
@@ -303,9 +304,9 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
     wynik(`telefon ${szerokosc} px: bez przewijania w poziomie po otwarciu panelu`, await bezNadmiaru(strona));
     if (szerokosc === 400) {
       await strona.locator('[data-akcja="panel-close"]').click();
-      const wysokosc = await wiersze(strona).first().locator('[data-akcja="table-action"]').evaluate((el) => el.getBoundingClientRect().height);
+      const wysokosc = await wiersze(strona).first().locator('.data-table-actions .action-menu-toggle').evaluate((el) => el.getBoundingClientRect().height);
       // Przycisk wiersza `data-table` ma 36 px (klocek D-1; konwencja strony na telefonie to 44 px — zgłoszenie w wyniku D-4).
-      wynik("telefon 400 px: przycisk szczegółów ma co najmniej 36 px", wysokosc >= 36, String(wysokosc));
+      wynik("telefon 400 px: przycisk menu działań ma co najmniej 36 px", wysokosc >= 36, String(wysokosc));
       const kolumny = await strona.locator('[data-klucz="czynnosci|filtry"]').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
       wynik("telefon 400 px: filtry jeden pod drugim", kolumny === 1, String(kolumny));
       await zrzut(strona, "telefon");

@@ -14,7 +14,9 @@ export function bulkNamesList(names) {
   return names.slice(0, 12).join(", ") + (names.length > 12 ? " … i " + (names.length - 12) + " kolejnych" : "");
 }
 
-function bulkAfter() {
+/* Po czynności na serwerze: unieważnia odczyty obszaru i pobiera je od razu (to samo robi dawne okno naprawy), potem odświeża widok. */
+export function bulkAfter() {
+  for (const wpis of Object.values(app.zarzadzanie)) wpis.pobrano = 0;
   cyklTeraz();
   setTimeout(() => cyklTeraz(), 2000);
   try { pobierzObszarZarzadzania(app.trasa, true); } catch (_) { /* odczyt obszaru odświeży się przy następnym rysowaniu */ }

@@ -185,7 +185,7 @@ function tabelaDoZatwierdzenia(rows) {
       const blokada = kontekstSerwera(p.server).blokada;
       const szczegoly = { id: "kolejka-szczegoly", label: "Szczegóły", onclick: () => openDetailPanel(p.id) };
       const odrzuc = { id: "kolejka-odrzuc", label: "Odrzuć", onclick: () => odrzucPozycje(p), disabled: !!blokada, reason: blokada || null };
-      if (blokada) return { main: { label: "Szczegóły", icon: "szewron", attrs: { "data-akcja": "kolejka-szczegoly", "data-panel-opener": p.id }, onclick: szczegoly.onclick }, more: [odrzuc] };
+      if (blokada) return { main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-akcja": "kolejka-szczegoly", "data-panel-opener": p.id }, onclick: szczegoly.onclick }, more: [odrzuc] };
       return {
         main: { label: "Zatwierdź", icon: "ok", attrs: { "data-akcja": "kolejka-zatwierdz", opis: "Otwiera okno z poleceniem, kontrolami skutku, cofnięciem i ryzykiem; nic nie dzieje się bez potwierdzenia." }, onclick: () => otworzOknoAkcji(kontekstPozycjiKolejki(p)) },
         more: [szczegoly, odrzuc],
@@ -217,7 +217,7 @@ function tabelaPrzebiegow(rows) {
           more: [szczegoly],
         };
       }
-      return { main: { label: "Szczegóły", icon: "szewron", attrs: { "data-akcja": "kolejka-szczegoly", "data-panel-opener": p.id }, onclick: szczegoly.onclick } };
+      return { main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-akcja": "kolejka-szczegoly", "data-panel-opener": p.id }, onclick: szczegoly.onclick } };
     },
   });
 }

@@ -79,18 +79,45 @@ async function zmienStan(zmiana) {
 const dodajAlarmy = (alarmy) => zmienStan((stan) => { stan.serwery[SERWER].alarmy.push(...alarmy); });
 const alarm = (id, poziom, obszar, tekst, cel) => ({ id, poziom, obszar, tekst, od: iso(Date.now() - 600000), cel: cel === undefined ? null : cel, rada: "Rada próbna." });
 
+/* Naprawy bez hasła idą przez okno klocka `confirm` (`#okno-potwierdzenia`); po wykonaniu kolejne kroki (cofnięcie, uruchomienie kopii) otwierają się jedno po drugim w takim samym oknie.
+   Czynność z hasłem Danaco Official adapter przekazuje dawnemu oknu naprawy (`#okno-akcji`), dopóki adapter nie zbiera hasła w `confirm`. */
 async function otworzOkno(strona, przycisk) {
+  const okno = strona.locator("#okno-potwierdzenia");
+  await przycisk.click();
+  await okno.waitFor({ state: "visible", timeout: 10000 });
+  return okno;
+}
+/* Wykonuje naprawę w oknie `confirm` i czeka na zapis wykonania w usłudze; zwraca liczbę przygotowań sprzed wykonania (dla `kolejneOkno`). */
+async function wykonajWOknie(strona, okno) {
+  const przed = await licznik();
+  await okno.locator('[data-akcja="confirm"]').click();
+  for (const koniec = Date.now() + 10000; Date.now() < koniec && (await licznik()).wykonaj === przed.wykonaj;) await pauza(100);
+  return przed.przygotuj;
+}
+/* Okno kolejnego kroku po naprawie: otwiera się po nowym przygotowaniu (licznik większy niż `przedPrzygotowaniami`). */
+async function kolejneOkno(strona, przedPrzygotowaniami) {
+  const okno = strona.locator("#okno-potwierdzenia");
+  for (const koniec = Date.now() + 10000; Date.now() < koniec && (await licznik()).przygotuj <= przedPrzygotowaniami;) await pauza(100);
+  await okno.waitFor({ state: "visible", timeout: 10000 });
+  return okno;
+}
+async function zamknijOkno(strona) {
+  await strona.keyboard.press("Escape");
+  await strona.locator("#okno-potwierdzenia").waitFor({ state: "hidden", timeout: 5000 });
+}
+/* Dawne okno naprawy (czynność z hasłem). */
+async function otworzOknoZHaslem(strona, przycisk) {
   const okno = strona.locator("#okno-akcji");
   await przycisk.click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   return okno;
 }
-async function wykonajWOknie(strona, okno, haslo) {
+async function wykonajWOknieZHaslem(strona, okno, haslo) {
   if (haslo) await okno.locator("#okno-haslo").fill(haslo);
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
 }
-async function zamknijOkno(strona) {
+async function zamknijOknoZHaslem(strona) {
   await strona.keyboard.press("Escape");
   await strona.locator("#okno-akcji").waitFor({ state: "hidden", timeout: 5000 });
 }
@@ -109,13 +136,10 @@ async function scenariuszZombieIZapisu(przegladarka) {
   const p = await ostatniePrzygotowanie();
   wynik("zombie: przygotowanie niesie numer zombie, numer i czas startu rodzica", p.akcja === "zombie-reap" && p.serwer === SERWER && p.cel.pid === 544240 && p.cel.rodzic_pid === rodzic.pid && p.cel.rodzic_start === rodzic.start, JSON.stringify(p));
   wynik("zombie: okno pokazuje tytuł i dokładne polecenie z usługi", /Poprosić program nadrzędny/.test(await okno.locator("h2").innerText()) && /zombie-reap/.test(await okno.innerText()));
-  await wykonajWOknie(strona, okno);
-  const kroki = await przyciski(okno.locator(".okno-naprawy-nastepne"));
-  wynik("brak skutku: okno proponuje zakończenie programu nadrzędnego", kroki.includes("Przygotuj zakończenie programu nadrzędnego"), kroki.join("|"));
-  await okno.locator(".okno-naprawy-nastepne button", { hasText: "Przygotuj zakończenie programu nadrzędnego" }).click();
-  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  const przedZombie = await wykonajWOknie(strona, okno);
+  await kolejneOkno(strona, przedZombie);
   const dalej = await ostatniePrzygotowanie();
-  wynik("kolejny krok otwiera zakoncz-proces z rodzicem zombie", dalej.akcja === "zakoncz-proces" && dalej.cel.pid === rodzic.pid && dalej.cel.start === rodzic.start, JSON.stringify(dalej));
+  wynik("brak skutku: po naprawie otwiera się okno zakończenia programu nadrzędnego (zakoncz-proces z rodzicem zombie)", dalej.akcja === "zakoncz-proces" && dalej.cel.pid === rodzic.pid && dalej.cel.start === rodzic.start, JSON.stringify(dalej));
   await zamknijOkno(strona);
 
   const dysk = await karta(strona, "Programy stoją, bo dysk");
@@ -125,9 +149,8 @@ async function scenariuszZombieIZapisu(przegladarka) {
   const oknoZapisu = await otworzOkno(strona, dysk.locator("button", { hasText: "Przygotuj naprawę: ogranicz zapis" }));
   const zapis = await ostatniePrzygotowanie();
   wynik("zapis: cel z propozycji odczytu (proces, start, limit, urządzenie)", zapis.akcja === "io-throttle" && zapis.cel.pid === 300 && zapis.cel.limit_mib === 50 && zapis.cel.urzadzenie === "/dev/md5", JSON.stringify(zapis));
-  await wykonajWOknie(strona, oknoZapisu);
-  await oknoZapisu.locator(".okno-naprawy-nastepne button", { hasText: "Przygotuj cofnięcie" }).click();
-  await oknoZapisu.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  const przedZapisem = await wykonajWOknie(strona, oknoZapisu);
+  await kolejneOkno(strona, przedZapisem);
   const cofniecie = await ostatniePrzygotowanie();
   wynik("po zapisie okno proponuje cofnięcie z identyfikatorem przebiegu", cofniecie.akcja === "io-throttle-restore" && cofniecie.cel.przebieg === PRZEBIEG && Object.keys(cofniecie.cel).length === 1, JSON.stringify(cofniecie));
   await zamknijOkno(strona);
@@ -153,12 +176,13 @@ async function scenariuszDyskuKopiiIKonfiguracji(przegladarka) {
   let okno = await otworzOkno(strona, dysk.locator("button", { hasText: "Przygotuj sprzątanie" }));
   let p = await ostatniePrzygotowanie();
   wynik("sprzątanie: obszar „wszystkie” i punkt dysku z alarmu", p.akcja === "disk-cleanup-run" && p.cel.obszar === "wszystkie" && p.cel.punkt === "/danaco-nexus", JSON.stringify(p));
-  await wykonajWOknie(strona, okno);
-  wynik("po sprzątaniu okno proponuje cofnięcie z kosza", (await przyciski(okno.locator(".okno-naprawy-nastepne"))).includes("Przygotuj cofnięcie"));
+  const przedSprzataniem = await wykonajWOknie(strona, okno);
+  await kolejneOkno(strona, przedSprzataniem);
+  wynik("po sprzątaniu otwiera się okno cofnięcia z kosza", (await ostatniePrzygotowanie()).akcja === "disk-cleanup-restore");
   await zamknijOkno(strona);
   okno = await otworzOkno(strona, dysk.locator("button", { hasText: "Przygotuj opróżnienie kosza" }));
   p = await ostatniePrzygotowanie();
-  wynik("opróżnienie kosza: akcja trash-empty bez parametrów, ryzyko wysokie w oknie", p.akcja === "trash-empty" && Object.keys(p.cel).length === 0 && /wysokie/i.test(await okno.locator(".okno-naprawy-ocena-akcji").innerText()), JSON.stringify(p));
+  wynik("opróżnienie kosza: akcja trash-empty bez parametrów, ryzyko wysokie w oknie", p.akcja === "trash-empty" && Object.keys(p.cel).length === 0 && /wysokie/i.test(await okno.locator('[data-confirm="risk"]').innerText()), JSON.stringify(p));
   await zamknijOkno(strona);
 
   const pamiecPodreczna = await karta(strona, "ponad limit 12 GB");
@@ -172,11 +196,8 @@ async function scenariuszDyskuKopiiIKonfiguracji(przegladarka) {
   okno = await otworzOkno(strona, kopia.locator("button", { hasText: "Przygotuj naprawę: katalog migawek" }));
   p = await ostatniePrzygotowanie();
   wynik("kopia: katalog migawek z komunikatu alarmu", p.akcja === "veeam-difference-storage-create" && p.cel.katalog === "/danaco-nexus/danaco-cache/system/backup-snapshots", JSON.stringify(p));
-  await wykonajWOknie(strona, okno);
-  const krokiKopii = await przyciski(okno.locator(".okno-naprawy-nastepne"));
-  wynik("po założeniu katalogu: uruchomienie kopii i cofnięcie", krokiKopii.includes("Przygotuj uruchomienie kopii") && krokiKopii.includes("Przygotuj cofnięcie"), krokiKopii.join("|"));
-  await okno.locator(".okno-naprawy-nastepne button", { hasText: "Przygotuj uruchomienie kopii" }).click();
-  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  const przedKopia = await wykonajWOknie(strona, okno);
+  await kolejneOkno(strona, przedKopia);
   p = await ostatniePrzygotowanie();
   wynik("uruchomienie kopii niesie nazwę zadania ze stanu", p.akcja === "veeam-job-start" && p.cel.zadanie === "vspc-danaco-nexus-14d_retention", JSON.stringify(p));
   await zamknijOkno(strona);
@@ -191,15 +212,15 @@ async function scenariuszDyskuKopiiIKonfiguracji(przegladarka) {
   const konfiguracja = await karta(strona, "Zgodność konfiguracji serwerów");
   await konfiguracja.locator("button", { hasText: "Przygotuj naprawę: services/code-cli" }).waitFor({ timeout: 15000 });
   wynik("konfiguracja: przycisk na każdy obszar z odczytu", JSON.stringify(await przyciski(konfiguracja)).includes("Przygotuj naprawę: layout/server"), (await przyciski(konfiguracja)).join("|"));
-  okno = await otworzOkno(strona, konfiguracja.locator("button", { hasText: "Przygotuj naprawę: layout/server" }));
+  const oknoHasla = await otworzOknoZHaslem(strona, konfiguracja.locator("button", { hasText: "Przygotuj naprawę: layout/server" }));
   p = await ostatniePrzygotowanie();
   wynik("konfiguracja: obszar i serwer z klucza alarmu", p.akcja === "config-deploy-area" && p.cel.obszar === "layout/server" && p.serwer === SERWER, JSON.stringify(p));
-  wynik("konfiguracja: okno wymaga hasła", await okno.locator("#okno-haslo").isVisible());
-  await wykonajWOknie(strona, okno, "haslo-probne");
+  wynik("konfiguracja: czynność z hasłem Danaco Official idzie dawnym oknem z polem hasła", await oknoHasla.locator("#okno-haslo").isVisible());
+  await wykonajWOknieZHaslem(strona, oknoHasla, "haslo-probne");
   const wykonania = (await licznik()).naprawyWykonania;
   wynik("konfiguracja: wykonanie niesie hasło, a okno proponuje cofnięcie", wykonania[wykonania.length - 1].akcja === "config-deploy-area" && wykonania[wykonania.length - 1].haslo === true
-    && (await przyciski(okno.locator(".okno-naprawy-nastepne"))).includes("Przygotuj cofnięcie"));
-  await zamknijOkno(strona);
+    && (await przyciski(oknoHasla.locator(".okno-naprawy-nastepne"))).includes("Przygotuj cofnięcie"));
+  await zamknijOknoZHaslem(strona);
   wynik("dysk, kopia i konfiguracja: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }

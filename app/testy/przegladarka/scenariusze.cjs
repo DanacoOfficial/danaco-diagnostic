@@ -615,7 +615,7 @@ async function scenariuszZarzadzaniaUslugami(przegladarka) {
   const wybierzChip = async (wzorzec) => { await lista.locator("[data-filter]").filter({ hasText: wzorzec }).first().click(); await strona.waitForTimeout(250); };
   const nazwy = () => tabela.locator("tbody tr[data-row]").evaluateAll((el) => el.map((x) => x.getAttribute("data-row")));
   const szukaj = async (tekst) => { await lista.locator('[data-akcja="list-search"]').fill(tekst); await strona.waitForTimeout(300); };
-  const menuWiersza = (nazwa) => wiersz(nazwa).locator('[role="menuitem"]').evaluateAll((el) => el.map((x) => x.getAttribute("data-akcja")).filter((a) => a && a !== "svc-journal"));
+  const menuWiersza = (nazwa) => wiersz(nazwa).locator('[role="menuitem"]').evaluateAll((el) => el.map((x) => x.getAttribute("data-akcja")).filter((a) => a && a !== "svc-journal" && a !== "table-action"));
   const glowna = (nazwa) => wiersz(nazwa).locator('[data-akcja="table-action"]').allTextContents().then((l) => l.map((t) => t.trim()));
   const przyciskiWiersza = async (nazwa) => JSON.stringify([await glowna(nazwa), await menuWiersza(nazwa)]);
 
@@ -641,11 +641,11 @@ async function scenariuszZarzadzaniaUslugami(przegladarka) {
   await wyczysc();
 
   await szukaj("danaco-nexus-api");
-  wynik("usługi: działająca zwykła usługa ma „Restart” i „Zatrzymaj” w menu", await przyciskiWiersza("danaco-nexus-api.service") === JSON.stringify([["Restart"], ["svc-zatrzymaj-usluge", "svc-wylacz-usluge-przy-starcie"]]), await przyciskiWiersza("danaco-nexus-api.service"));
+  wynik("usługi: działająca zwykła usługa ma „Restart” i „Zatrzymaj” w menu", await przyciskiWiersza("danaco-nexus-api.service") === JSON.stringify([["Restart"], ["svc-wylacz-usluge-przy-starcie", "svc-zatrzymaj-usluge"]]), await przyciskiWiersza("danaco-nexus-api.service"));
   await szukaj("ssh");
-  wynik("usługi: SSH (usługa krytyczna) ma „Restart” i „Zatrzymaj”, bez etykiety „Chroniona”", !/Chroniona/.test(await wiersz("ssh.service").innerText()) && await przyciskiWiersza("ssh.service") === JSON.stringify([["Restart"], ["svc-zatrzymaj-usluge", "svc-wylacz-usluge-przy-starcie"]]), await przyciskiWiersza("ssh.service"));
+  wynik("usługi: SSH (usługa krytyczna) ma „Restart” i „Zatrzymaj”, bez etykiety „Chroniona”", !/Chroniona/.test(await wiersz("ssh.service").innerText()) && await przyciskiWiersza("ssh.service") === JSON.stringify([["Restart"], ["svc-wylacz-usluge-przy-starcie", "svc-zatrzymaj-usluge"]]), await przyciskiWiersza("ssh.service"));
   await szukaj("caddy");
-  wynik("usługi: Caddy ma „Restart” i „Zatrzymaj”", await przyciskiWiersza("danaco-caddy.service") === JSON.stringify([["Restart"], ["svc-zatrzymaj-usluge", "svc-wylacz-usluge-przy-starcie"]]), await przyciskiWiersza("danaco-caddy.service"));
+  wynik("usługi: Caddy ma „Restart” i „Zatrzymaj”", await przyciskiWiersza("danaco-caddy.service") === JSON.stringify([["Restart"], ["svc-wylacz-usluge-przy-starcie", "svc-zatrzymaj-usluge"]]), await przyciskiWiersza("danaco-caddy.service"));
   await wyczysc();
 
   const okno = strona.locator("#okno-akcji");
@@ -1213,8 +1213,8 @@ async function scenariuszOkienKazdejNaprawy(przegladarka) {
       await wierszMenu.locator('[data-akcja="more"]').click();
       przycisk = wierszMenu.locator(selektor.pozycja);
     }
-    await przycisk.scrollIntoViewIfNeeded();
-    await przycisk.click();
+    await przycisk.scrollIntoViewIfNeeded().catch(() => null);
+    await dtKlikAkcje(przycisk);
     await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
     const t = (await okno.innerText()).replace(/\s+/g, " ");
     const tlo = await okno.locator(".okno-naprawy-ocena-akcji .okno-naprawy-ryzyko").first().evaluate((e) => getComputedStyle(e).backgroundColor);
@@ -1279,7 +1279,7 @@ async function scenariuszZadan(przegladarka) {
   await wyczyscZadania();
 
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok" });
-  await wierszZadania("danaco-kosz-czysc.timer").locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wierszZadania("danaco-kosz-czysc.timer").locator('[data-akcja="table-action"]'));
   const okno = strona.locator("#okno-akcji");
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
@@ -1419,7 +1419,7 @@ async function scenariuszDostepu(przegladarka) {
   const pozycjeObcego = await strona.locator('.action-menu-open [role="menuitem"]').allInnerTexts();
   await strona.keyboard.press("Escape");
   const brakujacy = wierszeKluczy.filter({ hasText: "Brakuje" });
-  wynik("dostęp: tabela kluczy pokazuje brakujący i obcy klucz oraz usunięcie tylko dla obcego", /Brakuje/.test(kluczeTekst) && /Obcy/.test(kluczeTekst) && pozycjeObcego.some((p) => /Usuń obcy klucz/.test(p)) && (await brakujacy.locator('[data-akcja="more"]').count()) === 0, pozycjeObcego.join("|"));
+  wynik("dostęp: tabela kluczy pokazuje brakujący i obcy klucz oraz usunięcie tylko dla obcego", /Brakuje/.test(kluczeTekst) && /Obcy/.test(kluczeTekst) && pozycjeObcego.some((p) => /Usuń obcy klucz/.test(p)) && (await brakujacy.locator('[data-akcja="dostep-usun-klucz"], [role="menuitem"]', { hasText: "Usuń obcy klucz" }).count()) === 0, pozycjeObcego.join("|"));
   wynik("dostęp: odcisk jest skrócony, a treści klucza nie ma na stronie", !/ssh-ed25519 AAAA/.test(kluczeTekst) && /SHA256:[A-Za-z0-9+/]{4,}…/.test(kluczeTekst), kluczeTekst.slice(0, 300));
   await przejdz(strona, "#/serwer/danaco-nexus/dostep");
 
@@ -2228,7 +2228,7 @@ async function scenariuszKont(przegladarka) {
   wynik("konta: konto zablokowane ma plakietkę i „Odblokuj konto” w menu", (await wiersz("jan").innerText()).includes("Zablokowane") && (await koszMenuWiersza("jan")).includes("Odblokuj konto"));
   await strona.keyboard.press("Escape");
   wynik("konta: grupy o szerokich uprawnieniach są wyróżnione", (await wiersz("admin").locator(".konta-grupa.konta-grupa-wrazliwa").count()) === 2);
-  await wiersz("admin").locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wiersz("admin").locator('[data-akcja="table-action"]'));
   const panelKonta = strona.locator('[data-detail-panel="konta"]');
   await panelKonta.waitFor({ timeout: 5000 });
   wynik("konta: panel konta ma przejście do obszaru Dostęp (klucze SSH)", (await panelKonta.locator('a[href$="/dostep"]').count()) >= 1, (await panelKonta.innerText()).replace(/\s+/g, " ").slice(0, 200));
@@ -2410,7 +2410,12 @@ async function scenariuszDziennikow(przegladarka) {
   const czyscPowiadomienia = () => strona.evaluate(() => document.querySelector("#powiadomienia").replaceChildren());
   const wiersze = () => strona.locator('[data-table="dzienniki"] tr[data-row]').count();
   await strona.waitForFunction(() => /wpis próbny numer 1/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
-  wynik("dzienniki: po wejściu pierwsza strona wpisów z ostatniej godziny", (await wiersze()) === 100 && /Strona 1/.test(await widok()));
+  wynik("dzienniki: po wejściu pierwsza strona wpisów z ostatniej godziny, na liście 25 z 100 wierszy i „Pokaż kolejne 25”", (await wiersze()) === 25 && /Strona 1/.test(await widok()) && /Widoczne 25 z 100/.test(await widok()) && (await strona.locator('[data-akcja="list-more"]').count()) === 1);
+  const wysokoscDzienniki = await strona.evaluate(() => document.documentElement.scrollHeight);
+  wynik("dzienniki: strona przy 1366 px nie wyższa niż 3500 px", wysokoscDzienniki <= 3500, String(wysokoscDzienniki));
+  await strona.locator('[data-akcja="list-more"]').click();
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="dzienniki"] tr[data-row]').length === 50, null, { timeout: 5000 });
+  wynik("dzienniki: „Pokaż kolejne” doczytuje z pobranej strony bez nowego żądania do usługi", (await licznik()).ostatniOdczytZarzadzania.parametry.strona === 1);
   const pierwsze = (await licznik()).ostatniOdczytZarzadzania;
   wynik("dzienniki: żądanie niesie domyślne filtry", pierwsze.odczyt === "dziennik" && pierwsze.parametry.przedzial === "1h" && pierwsze.parametry.poziom === 7 && pierwsze.parametry.strona === 1, JSON.stringify(pierwsze));
   wynik("dzienniki: kod HTML we wpisie jest tekstem, nie elementem", (await strona.locator('[data-table="dzienniki"] img').count()) === 0 && /<img src=x onerror=window.__xss=1>/.test(await widok()) && (await strona.evaluate(() => window.__xss)) === undefined);
@@ -2420,7 +2425,7 @@ async function scenariuszDziennikow(przegladarka) {
   await strona.waitForFunction(() => /Strona 2/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   const druga = (await licznik()).ostatniOdczytZarzadzania;
   wynik("dzienniki: druga strona powtarza kotwicę czasu pierwszej", druga.parametry.strona === 2 && typeof druga.parametry.kotwica === "string", JSON.stringify(druga));
-  wynik("dzienniki: na drugiej stronie są wpisy i wolno wrócić", (await wiersze()) === 100 && (await strona.locator('button:text-is("Nowsze"), button[data-tekst="Nowsze"]').getAttribute("aria-disabled")) === null);
+  wynik("dzienniki: na drugiej stronie są wpisy (rozwinięte porcje zostają) i wolno wrócić", (await wiersze()) === 50 && (await strona.locator('button:text-is("Nowsze"), button[data-tekst="Nowsze"]').getAttribute("aria-disabled")) === null);
   await strona.locator('button:text-is("Starsze"), button[data-tekst="Starsze"]').click();
   await strona.waitForFunction(() => /Strona 3/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   wynik("dzienniki: ostatnia strona nie ma „Starsze”", (await wiersze()) === 30 && (await strona.locator('button:text-is("Starsze"), button[data-tekst="Starsze"]').getAttribute("aria-disabled")) === "true");
@@ -2438,7 +2443,7 @@ async function scenariuszDziennikow(przegladarka) {
   await strona.waitForTimeout(200);
   wynik("dzienniki: filtr listy „Błąd” zawęża wpisy bez nowego żądania do usługi i zapisuje się w adresie", (await wiersze()) > 0 && (await strona.locator('[data-table="dzienniki"] tr[data-row] .plakietka:not(.plakietka-krytyczne)').count()) === 0 && (await strona.evaluate(() => location.hash)).includes("f=poziom.blad"));
   await strona.locator('#widok [data-akcja="list-clear"]').first().click();
-  await strona.locator('[data-table="dzienniki"] tr[data-row] [data-akcja="table-action"]').first().click();
+  await dtKlikAkcje(strona.locator('[data-table="dzienniki"] tr[data-row] [data-akcja="table-action"]').first());
   await strona.locator('[data-detail-panel="dzienniki"]').waitFor({ timeout: 5000 });
   wynik("dzienniki: panel wpisu pokazuje pełną treść, źródło i czas", /Treść/.test(await strona.locator('[data-detail-panel="dzienniki"]').innerText()) && /Źródło/.test(await strona.locator('[data-detail-panel="dzienniki"]').innerText()));
   await strona.locator('[data-detail-panel="dzienniki"] [data-akcja="panel-close"]').click();
@@ -2488,7 +2493,7 @@ async function scenariuszKontenerow(przegladarka) {
   const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
   const KLUCZ = "kontenery-danaco-nexus";
   const wiersz = (nazwa) => strona.locator(`[data-table="${KLUCZ}"] tbody tr[data-row="${nazwa}"]`);
-  const przyciskiWiersza = async (nazwa) => JSON.stringify([await wiersz(nazwa).locator('[data-akcja="table-action"]').allTextContents().then((l) => l.map((t) => t.trim())), await wiersz(nazwa).locator('[role="menuitem"]').evaluateAll((el) => el.map((x) => x.getAttribute("data-akcja")).filter((a) => a && a !== "cnt-page"))]);
+  const przyciskiWiersza = async (nazwa) => JSON.stringify([await wiersz(nazwa).locator('[data-akcja="table-action"]').allTextContents().then((l) => l.map((t) => t.trim())), await wiersz(nazwa).locator('[role="menuitem"]').evaluateAll((el) => el.map((x) => x.getAttribute("data-akcja")).filter((a) => a && a !== "cnt-page" && a !== "table-action"))]);
   await strona.waitForFunction(() => /nexus-minio-1/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   wynik("kontenery: działający kontener ma „Restart” i „Zatrzymaj” w menu", await przyciskiWiersza("nexus-minio-1") === JSON.stringify([["Restart"], ["cnt-wstrzymaj-kontener", "cnt-zatrzymaj-kontener", "cnt-usun-kontener"]]), await przyciskiWiersza("nexus-minio-1"));
   wynik("kontenery: zatrzymany kontener ma „Start” i „Usuń”", await przyciskiWiersza("nexus-migracja-1") === JSON.stringify([["Start"], ["cnt-usun-kontener"]]), await przyciskiWiersza("nexus-migracja-1"));
@@ -2750,7 +2755,7 @@ async function scenariuszPorzadkuProcesow(przegladarka) {
   await bezUslugi.strona.waitForFunction(() => /Brak połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await bezUslugi.strona.locator("[data-table]").first().waitFor({ timeout: 20000 }).catch(() => null);
   const tekstOffline = (await bezUslugi.strona.locator("#widok").innerText()).replace(/\s+/g, " ");
-  wynik("procesy bez połączenia: lista nie jest pusta (karty albo wyjaśnienie)", /Do przejrzenia|Wyszukiwanie|Wczytuję obszar Procesy|dostępna, gdy strona ma połączenie|Lista nie jest jeszcze pobrana/.test(tekstOffline), tekstOffline.slice(430, 900) + " " + JSON.stringify(bezUslugi.bledy));
+  wynik("procesy bez połączenia: lista nie jest pusta (karty albo wyjaśnienie)", /Do przejrzenia|Wyszukiwanie|Wczytuję obszar Procesy|wczyta się, gdy strona połączy|dostępna, gdy strona ma połączenie|Lista nie jest jeszcze pobrana/.test(tekstOffline), tekstOffline.slice(430, 900) + " " + JSON.stringify(bezUslugi.bledy));
   await bezUslugi.kontekst.close();
 }
 

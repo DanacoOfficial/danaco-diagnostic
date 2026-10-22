@@ -14,9 +14,9 @@ import { filterList } from "../filter-list/filter-list.js";
 import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
 import { section } from "../section/section.js";
 import { queryTabs } from "../page-tabs/page-tabs.js";
-import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
+import { potwierdzAkcje } from "../confirm-adapter/confirm-adapter.js";
 import { daneKont } from "./konta-ladowanie.js";
-import { areaBulkConfirm, areaEntryView, areaGuard, areaRunAction, areaSafeId, areaSetParam } from "../alarmy/area-kit.js";
+import { areaAfterAction, areaBulkConfirm, areaEntryView, areaGuard, areaRunAction, areaSafeId, areaSetParam } from "../alarmy/area-kit.js";
 
 /* ---------- Konta użytkowników serwera (widok w pakiecie „obszary”, etap C3b; odczyt i ocena kafla w `konta-ladowanie.js`) ----------
    Karty w `?karta=`: Konta (tabela z filtrami, zaznaczaniem, panelem szczegółów `?panel=` i działaniami zbiorczymi w jednym oknie), Grupy, Hasło, Nowe konto (formularze jak dotąd). */
@@ -59,6 +59,11 @@ function accountsRows(konta, sensitiveGroups) {
   }));
 }
 
+/* Czynność na koncie przez okno `confirm`; po sukcesie odczyty obszaru są pobierane od razu (jak w dawnym oknie naprawy). */
+function accountsConfirm(context) {
+  return potwierdzAkcje(Object.assign(context, { poSukcesie: areaAfterAction }));
+}
+
 function accountsConfirmContext(ctx, k, action) {
   return kontekstZarzadzania(action, ctx.nazwa, { konto: k.nazwa }, "Konta", [["Serwer", ctx.nazwa], ["Konto", k.nazwa]]);
 }
@@ -72,12 +77,12 @@ function accountsPickPassword(ctx, k) {
 function accountsRowActions(ctx, row) {
   const k = row.k;
   return {
-    main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) },
+    main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) },
     more: [
-      k.zablokowane ? { id: "unblock", label: "Odblokuj konto", onclick: areaGuard(ctx, () => otworzOknoAkcji(accountsConfirmContext(ctx, k, "odblokuj-konto"))) }
-        : { id: "block", label: "Zablokuj konto", onclick: areaGuard(ctx, () => otworzOknoAkcji(accountsConfirmContext(ctx, k, "zablokuj-konto"))) },
+      k.zablokowane ? { id: "unblock", label: "Odblokuj konto", onclick: areaGuard(ctx, () => accountsConfirm(accountsConfirmContext(ctx, k, "odblokuj-konto"))) }
+        : { id: "block", label: "Zablokuj konto", onclick: areaGuard(ctx, () => accountsConfirm(accountsConfirmContext(ctx, k, "zablokuj-konto"))) },
       { id: "password", label: "Ustaw hasło", onclick: areaGuard(ctx, () => accountsPickPassword(ctx, k)) },
-      { id: "delete", label: "Usuń konto", danger: true, onclick: areaGuard(ctx, () => otworzOknoAkcji(accountsConfirmContext(ctx, k, "usun-konto"))) },
+      { id: "delete", label: "Usuń konto", danger: true, onclick: areaGuard(ctx, () => accountsConfirm(accountsConfirmContext(ctx, k, "usun-konto"))) },
     ],
   };
 }
@@ -123,10 +128,10 @@ function accountsPanel(ctx, rows, sensitiveGroups) {
       return {
         title: row.name, kicker: "Konto",
         actions: [
-          k.zablokowane ? { id: "panel-unblock", label: "Odblokuj konto", onclick: areaGuard(ctx, () => otworzOknoAkcji(accountsConfirmContext(ctx, k, "odblokuj-konto"))) }
-            : { id: "panel-block", label: "Zablokuj konto", onclick: areaGuard(ctx, () => otworzOknoAkcji(accountsConfirmContext(ctx, k, "zablokuj-konto"))) },
+          k.zablokowane ? { id: "panel-unblock", label: "Odblokuj konto", onclick: areaGuard(ctx, () => accountsConfirm(accountsConfirmContext(ctx, k, "odblokuj-konto"))) }
+            : { id: "panel-block", label: "Zablokuj konto", onclick: areaGuard(ctx, () => accountsConfirm(accountsConfirmContext(ctx, k, "zablokuj-konto"))) },
           { id: "panel-password", label: "Ustaw hasło", onclick: areaGuard(ctx, () => accountsPickPassword(ctx, k)) },
-          { id: "panel-delete", label: "Usuń konto", danger: true, onclick: areaGuard(ctx, () => otworzOknoAkcji(accountsConfirmContext(ctx, k, "usun-konto"))) },
+          { id: "panel-delete", label: "Usuń konto", danger: true, onclick: areaGuard(ctx, () => accountsConfirm(accountsConfirmContext(ctx, k, "usun-konto"))) },
         ],
         facts: [
           { id: "stan", label: "Stan", value: k.zablokowane ? "Konto ma datę wygaśnięcia w przeszłości." : "Konto może się zalogować.", state: k.zablokowane ? { level: "uwaga", text: "Zablokowane" } : { level: "ok", text: "Aktywne" } },
@@ -197,7 +202,7 @@ function accountsNewCard(ctx, d) {
       przyciskAkcji({
         klucz: "konta|nowe|zaloz", tekst: "Załóż konto", maly: false, wariant: "przycisk-obrys", dostepna: !powod, powodBlokady: powod,
         etykietaDostepna: "Załóż konto na serwerze " + ctx.nazwa, opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski.zalozKonto,
-        dziala: () => otworzOknoAkcji(kontekstZarzadzania("utworz-konto", ctx.nazwa, { konto: nazwa, powloka: f.powloka }, "Konta", [["Serwer", ctx.nazwa], ["Konto", nazwa], ["Powłoka", f.powloka]])),
+        dziala: () => accountsConfirm(kontekstZarzadzania("utworz-konto", ctx.nazwa, { konto: nazwa, powloka: f.powloka }, "Konta", [["Serwer", ctx.nazwa], ["Konto", nazwa], ["Powłoka", f.powloka]])),
       })));
 }
 
@@ -219,7 +224,7 @@ function accountsGroupsCard(ctx, d, konta) {
   const akcja = (nazwaAkcji, tekst, powod, opisRef) => przyciskAkcji({
     klucz: "konta|grupy|" + nazwaAkcji, tekst, maly: false, wariant: "przycisk-obrys", dostepna: !powod, powodBlokady: powod, etykietaDostepna: tekst + ": konto " + f.konto + ", grupa " + f.grupa,
     opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski[opisRef],
-    dziala: () => otworzOknoAkcji(kontekstZarzadzania(nazwaAkcji, ctx.nazwa, { konto: konto.nazwa, grupa: grupa.nazwa }, "Konta", [["Serwer", ctx.nazwa], ["Konto", konto.nazwa], ["Grupa", grupa.nazwa]])),
+    dziala: () => accountsConfirm(kontekstZarzadzania(nazwaAkcji, ctx.nazwa, { konto: konto.nazwa, grupa: grupa.nazwa }, "Konta", [["Serwer", ctx.nazwa], ["Konto", konto.nazwa], ["Grupa", grupa.nazwa]])),
   });
   return section({ key: "konta-grupy", title: "Członkostwo w grupach", subtitle: "Dodaj konto do grupy albo usuń je z grupy dodatkowej." },
     h("div", { klasa: "formularz-zarzadzania", klucz: "konta|formularz-grupy" },
@@ -260,7 +265,7 @@ function accountsPasswordCard(ctx, konta) {
             if (wejscie) wejscie.value = "";
           }
           odswiezWidok();
-          otworzOknoAkcji(kontekst);
+          accountsConfirm(kontekst);
         },
       })));
 }

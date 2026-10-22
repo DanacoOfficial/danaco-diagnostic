@@ -9,6 +9,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 const { pomoce } = require("./pomoce-config.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
@@ -31,7 +32,7 @@ async function otworzStrone(przegladarka, trasa, opcje, gotowa) {
 }
 
 async function otworzOkno(strona, przycisk) {
-  await przycisk.click();
+  await dtKlikAkcje(przycisk);
   await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
 }
 

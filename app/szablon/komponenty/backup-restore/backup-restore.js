@@ -206,7 +206,7 @@ function brSourcesSection(ctx, server) {
           const timeline = { id: "br-os", label: "Pokaż na osi czasu", href: brAddress({ karta: "kopie", serwer: server, zrodlo: x.s.id }) };
           const run = x.s.task && !x.s.task.dziala_teraz && !brRunBlock(x.s.task, ctx) ? brRunItem(x.s.task, ctx) : null;
           if (x.last) {
-            return { main: { label: "Przeglądaj ostatnią", icon: "szewron", href: brAddress({ karta: "przegladanie", serwer: server, panel: x.last.id }), attrs: { "data-akcja": "br-przegladaj-ostatnia" } },
+            return { main: { label: "Przeglądaj ostatnią", rowClick: true, icon: "szewron", href: brAddress({ karta: "przegladanie", serwer: server, panel: x.last.id }), attrs: { "data-akcja": "br-przegladaj-ostatnia" } },
               more: [timeline].concat(run ? [run] : []) };
           }
           return { main: { label: timeline.label, icon: "szewron", href: timeline.href, attrs: { "data-akcja": "br-os" } }, more: run ? [run] : [] };
@@ -258,7 +258,7 @@ function brPointsTable(visible, server, sources, emptyText) {
         return { main: { label: brState.mounting === x.p.id ? "Otwieram…" : "Otwórz", icon: "szewron", onclick: () => brMount(server, x.p),
           attrs: { "data-akcja": "br-otworz", disabled: brState.mounting ? true : null, opis: "Otwiera obraz maszyny tylko do odczytu; łączenie z chmurą trwa kilka minut." } } };
       }
-      return { main: { label: "Przeglądaj", icon: "szewron", href: brAddress({ karta: "przegladanie", serwer: server, panel: x.p.id }), attrs: { "data-akcja": "br-przegladaj" } } };
+      return { main: { label: "Przeglądaj", rowClick: true, icon: "szewron", href: brAddress({ karta: "przegladanie", serwer: server, panel: x.p.id }), attrs: { "data-akcja": "br-przegladaj" } } };
     },
   });
 }

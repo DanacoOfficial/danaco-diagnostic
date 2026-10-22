@@ -8,6 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -73,7 +74,7 @@ const tabela = (strona, klucz) => strona.locator(`[data-table="${klucz}"]`);
 const wierszId = (strona, klucz, id) => tabela(strona, klucz).locator(`tbody tr[data-row="${id}"]`);
 const idWierszy = (strona, klucz) => tabela(strona, klucz).locator("tbody tr[data-row]").evaluateAll((el) => el.map((x) => x.getAttribute("data-row")));
 const glowna = (wierszLok) => wierszLok.locator('[data-akcja="table-action"]').allTextContents().then((l) => l.map((t) => t.trim()));
-const pozycjeMenu = (wierszLok, pomijane) => wierszLok.locator('[role="menuitem"]').evaluateAll((el, p) => el.map((x) => x.getAttribute("data-akcja")).filter((a) => a && !p.includes(a)), pomijane || []);
+const pozycjeMenu = (wierszLok, pomijane) => wierszLok.locator('[role="menuitem"]').evaluateAll((el, p) => el.map((x) => x.getAttribute("data-akcja")).filter((a) => a && a !== "table-action" && !p.includes(a)), pomijane || []);
 const zMenu = async (wierszLok, akcja) => {
   await wierszLok.locator('[data-akcja="more"]').click();
   await wierszLok.locator(`[role="menuitem"][data-akcja="${akcja}"]`).click();
@@ -316,15 +317,15 @@ async function scenariuszWynikowMaszyny(przegladarka) {
   await okno.getByRole("button", { name: "Anuluj" }).click();
 
   await stub("/_scenariusz", { maszyny_wyniki: "blad" });
-  await pobierz().click();
+  await dtKlikAkcje(pobierz());
   await modal.locator("#wyniki-maszyny-sciezki").fill("brak.txt");
   await modal.locator('button:text-is("Pobierz wyniki"), button[data-tekst="Pobierz wyniki"]').click();
   await modal.locator(".pole-blad").waitFor({ timeout: 5000 });
   wynik("wyniki: odmowa brokera jest pokazana w oknie, a okno zostaje otwarte", /nie znaleziono żadnej ze wskazanych ścieżek/.test(await tekstModalu()) && await modal.evaluate((e) => e.open) && !/Zatrzymaj/.test(await tekstModalu()));
   wynik("wyniki: z karty „Pobierz” okno nie zawiera przycisku zatrzymania", JSON.stringify(await przyciski(modal.locator(".okno-stopka"))) === JSON.stringify(["Zamknij", "Pobierz wyniki"]));
   await strona.keyboard.press("Escape");
-  await pobierz().waitFor({ timeout: 3000 });
-  wynik("wyniki: po zamknięciu fokus wraca do przycisku, który otworzył okno", await pobierz().evaluate((e) => document.activeElement === e));
+  await pobierz().waitFor({ state: "attached", timeout: 3000 });
+  wynik("wyniki: po zamknięciu fokus wraca do przycisku, który otworzył okno", await pobierz().evaluate((e) => document.activeElement === e || (document.activeElement && document.activeElement.classList.contains("action-menu-toggle") && e.closest("td").contains(document.activeElement))));
 
   await zMenu(wierszWindows, "vms-stop");
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });

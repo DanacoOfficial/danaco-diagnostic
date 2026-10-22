@@ -124,7 +124,7 @@ function accessKeysCard(ctx, d) {
       { id: "stan", label: "Stan", priority: 1, sortable: true, value: (row) => row.state, render: (row) => plakietka(ACCESS_KEY_STATES[row.state][0], ACCESS_KEY_STATES[row.state][1]) },
     ],
     actions: (row) => ({
-      main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) },
+      main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) },
       more: row.state === "obcy" ? [{ id: "remove", label: "Usuń obcy klucz", danger: true, onclick: areaGuard(ctx, () => otworzOknoAkcji(accessRemoveContext(ctx, row))) }] : [],
     }),
     bulk: (chosen) => accessKeysBulk(ctx, chosen),
@@ -156,7 +156,7 @@ function accessSshCard(ctx, d) {
       { id: "plik", label: "Plik ustawień", priority: 1, main: true, sortable: true, value: (row) => row.p.nazwa, render: (row) => h("span", { klasa: "mono" }, row.p.nazwa) },
       { id: "stan", label: "Stan", priority: 1, sortable: true, value: (row) => row.state, render: (row) => plakietka(ACCESS_FILE_STATES[row.state][0], ACCESS_FILE_STATES[row.state][1]) },
     ],
-    actions: (row) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
+    actions: (row) => ({ main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
   });
   const panel = detailPanel({
     key: "dostep-ssh", items: rows, getId: (row) => row.id,
