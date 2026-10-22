@@ -1,4 +1,4 @@
-import { app } from "../../wspolne/stale.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { dataGodzina, ms, tekstLub } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
@@ -178,7 +178,7 @@ export function alarmyDzialaniaKluczOdczytu(serwer) {
 }
 
 export function pobierzHistorieAlarmowGdyPotrzebna(t) {
-  if (!t || t.widok !== "obszar" || t.obszar !== "alarmy" || !app.sesja || app.tryb !== "na-zywo" || !app.adres) return;
+  if (!t || t.widok !== "obszar" || t.obszar !== "alarmy" || !serviceConnected()) return;
   for (const n of alarmyDzialaniaSerweryHistorii()) {
     const klucz = alarmyDzialaniaKluczOdczytu(n);
     const w = wpisZarzadzania(klucz);

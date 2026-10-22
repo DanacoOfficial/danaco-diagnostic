@@ -1,4 +1,5 @@
 import { app } from "../../wspolne/stale.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { dataGodzina, godzina, ilosc, liczbaLub, tablica, tekstLub, wiek } from "../../wspolne/formatowanie.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
@@ -254,7 +255,7 @@ function pobierzDziennikUslugiGdyPotrzebny(t) {
     DZIENNIK_USLUGI.karta = null;
     return;
   }
-  if (!app.sesja || app.tryb !== "na-zywo" || !app.adres) return;
+  if (!serviceConnected()) return;
   const karta = t.serwer + "|" + t.id;
   if (DZIENNIK_USLUGI.karta === karta || dziennikUslugi(t.serwer, t.id).w.trwa) return;
   DZIENNIK_USLUGI.karta = karta;
@@ -295,7 +296,7 @@ export function zapamietajJednostkeDziennika(serwer, f) {
 }
 
 function pobierzDziennikZAdresuGdyPotrzebny(t) {
-  if (!t || t.widok !== "obszar" || t.obszar !== "dzienniki" || !app.sesja || app.tryb !== "na-zywo" || !app.adres) return;
+  if (!t || t.widok !== "obszar" || t.obszar !== "dzienniki" || !serviceConnected()) return;
   const w = wpisZarzadzania(t.serwer + "|dzienniki");
   if (!w.doPobrania || w.trwa) return;
   w.doPobrania = false;

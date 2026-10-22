@@ -1,4 +1,5 @@
 import { CZAS, app } from "../../wspolne/stale.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
 import { ilosc, liczbaLub, pobierz, tablica, tekstLub } from "../../wspolne/formatowanie.js";
 import { h, id } from "../../wspolne/drzewo-dom.js";
@@ -125,7 +126,7 @@ const OBSZARY_Z_PROCESAMI = ["procesy", "procesor", "pamiec"];
 const zywotnosc = { serwer: null, pobrano: 0, trwa: false };
 
 export function odswiezZywotnoscProcesow(t, wymus) {
-  if (!t || t.widok !== "obszar" || !OBSZARY_Z_PROCESAMI.includes(t.obszar) || app.tryb !== "na-zywo" || !app.adres || !app.sesja) return;
+  if (!t || t.widok !== "obszar" || !OBSZARY_Z_PROCESAMI.includes(t.obszar) || !serviceConnected()) return;
   if (zywotnosc.trwa || (!wymus && zywotnosc.serwer === t.serwer && Date.now() - zywotnosc.pobrano < ODSWIEZANIE_ZYWOTNOSCI_MS)) return;
   const serwer = t.serwer;
   zywotnosc.trwa = true;
@@ -138,7 +139,7 @@ export function odswiezZywotnoscProcesow(t, wymus) {
 }
 
 export function pobierzPorzadekGdyPotrzebny(t) {
-  if (t.widok !== "obszar" || t.obszar !== "procesy" || app.tryb !== "na-zywo" || !app.adres || !app.sesja) return;
+  if (t.widok !== "obszar" || t.obszar !== "procesy" || !serviceConnected()) return;
   const po = app.porzadek;
   if (po.klucz !== t.serwer) Object.assign(po, { klucz: t.serwer, dane: null, blad: null, pobrano: 0, trwa: false });
   if (po.trwa || Date.now() - po.pobrano < ODSWIEZANIE_PORZADKU_MS) return;

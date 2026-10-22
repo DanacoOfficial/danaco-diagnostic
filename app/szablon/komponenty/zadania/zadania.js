@@ -1,4 +1,5 @@
 import { CZAS, app } from "../../wspolne/stale.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
 import { dataGodzina, godzina, ilosc, pierwszaWielka, pobierz, tablica, tekstLub, wiek, wiekOd, zKropka } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
@@ -146,7 +147,7 @@ export function kontekstZmianyZadania(z, serwer, akcja) {
 }
 
 export function pobierzSzczegolyZadania(t) {
-  if (t.widok !== "zadanie" || app.tryb !== "na-zywo" || !app.adres || !app.sesja) return;
+  if (t.widok !== "zadanie" || !serviceConnected()) return;
   const zd = app.zadania;
   const klucz = t.serwer + "|" + t.id;
   if (zd.klucz !== klucz) Object.assign(zd, { klucz, dane: null, blad: null, pobrano: 0, trwa: false });
