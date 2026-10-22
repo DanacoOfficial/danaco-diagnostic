@@ -1027,7 +1027,9 @@ async function scenariuszKosza(przegladarka) {
   // Wpis mocka usunięto 3 godziny temu, więc tuż po północy czasu polskiego strona słusznie mówi „wczoraj”.
   const dzienPolski = (ms) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" }).format(ms);
   const kiedyUsuniety = dzienPolski(Date.now() - 3 * 3600 * 1000) === dzienPolski(Date.now()) ? /dziś/ : /wczoraj/;
-  wynik("kosz: skąd, kiedy, ile zajmuje i za ile zniknie", /\/etc\/caddy/.test(pierwszy) && kiedyUsuniety.test(pierwszy) && /4\sKiB/.test(pierwszy) && /za \d+ godz/.test(pierwszy), pierwszy.replace(/\s+/g, " "));
+  // Kolumna „Skąd” ma niższy priorytet w data-table i przy 1366 px jest schowana (nie wchodzi do innerText), ale zostaje w DOM.
+  const pelnyWiersz = await wiersze.first().textContent();
+  wynik("kosz: skąd, kiedy, ile zajmuje i za ile zniknie", /\/etc\/caddy/.test(pelnyWiersz) && kiedyUsuniety.test(pierwszy) && /4\sKiB/.test(pierwszy) && /za \d+ godz/.test(pierwszy), pierwszy.replace(/\s+/g, " "));
   await strona.waitForFunction(() => /1\sMiB/.test(document.querySelector('[data-table="kosz"]')?.textContent || ""), null, { timeout: 8000 });
   wynik("kosz: rozmiar katalogu liczony osobno po wczytaniu listy", (await licznik()).rozmiaryKosza.length === 1);
   wynik("kosz: wpis tuż przed opróżnieniem wyróżniony", (await wiersze.filter({ hasText: "raport.txt" }).locator(BEZ_DATA.plakietkaUwaga).count()) === 1);
@@ -1534,6 +1536,8 @@ async function scenariuszAktualizacji(przegladarka) {
   await naZywo(strona);
   const widok = strona.locator("#widok");
   const tresc = async () => (await widok.innerText()).replace(/\s+/g, " ").toLowerCase();
+  // Dziennik automatycznych aktualizacji przychodzi osobnym odczytem po narysowaniu widoku: test czeka na jego treść, zamiast czytać widok od razu.
+  await strona.waitForFunction(() => /zainstalowano poprawki/i.test(document.querySelector("#widok").textContent), null, { timeout: 8000 }).catch(() => {});
   const t = await tresc();
   const pelna = (await widok.textContent()).replace(/\s+/g, " ").toLowerCase();
   const fakt = async (id) => (await strona.locator(`[data-section="aktualizacje-podsumowanie"] [data-fact="${id}"] ${BEZ_DATA.faktTekst}`).textContent()).replace(/\s+/g, " ").trim().toLowerCase();
