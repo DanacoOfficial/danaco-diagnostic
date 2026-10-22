@@ -7,6 +7,7 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -234,7 +235,7 @@ async function scenariuszCommitu(przegladarka) {
   // Cofnięcie z karty „Czynności”.
   await strona.goto(plik("zywa.html", adresRepo(SERWER, "projekt-demo-app", "czynnosci")));
   await wiersze(strona, "git-czynnosci").first().waitFor({ timeout: 15000 });
-  await strona.locator(tabela("git-czynnosci") + ' [data-akcja="table-action"]').first().click();
+  await dtKlikAkcje(strona.locator(tabela("git-czynnosci") + ' [data-akcja="table-action"]').first());
   const opisCofniecia = await oknoGotowe(strona);
   wynik("commit: cofnięcie z karty „Czynności” pokazuje pytanie i commit do odłączenia", /Cofnąć czynność/.test(opisCofniecia) && /Dodaj koniec i nowy moduł/.test(opisCofniecia), opisCofniecia.slice(0, 300));
   const cofnieto = await potwierdz(strona);
@@ -352,7 +353,7 @@ async function scenariuszGalezi(przegladarka) {
   await wiersze(strona, "git-galezie").first().waitFor({ timeout: 15000 });
   const t = (await wiersze(strona, "git-galezie").allInnerTexts()).map((w) => w.replace(/\s+/g, " "));
   wynik("gałęzie: lokalne i zdalne z liczbami względem origin/main", t.some((w) => /feature\/panel/.test(w) && /↑2 ↓0/.test(w)) && t.some((w) => /agent\/porzadki/.test(w)) && t.some((w) => /origin\/main/.test(w) && /Główna/.test(w)), t.join(" | ").slice(0, 400));
-  await strona.locator('a[data-porownaj]').first().click();
+  await dtKlikAkcje(strona.locator('a[data-porownaj]').first());
   await strona.locator('[data-git="porownanie"]', { hasText: "Fast-forward" }).waitFor({ timeout: 15000 });
   wynik("porównanie: gałąź agenta względem main z commitami, plikami i fast-forward", /commit(y|ów)? przed/.test(await tekst(strona.locator('[data-git="porownanie"]'))) && /Fast-forward możliwy/.test(await tekst(strona.locator('[data-git="porownanie"]'))), (await tekst(strona.locator('[data-git="porownanie"]'))).slice(0, 300));
   await strona.locator('[data-akcja="wybor-baza"]').selectOption("feature/panel");

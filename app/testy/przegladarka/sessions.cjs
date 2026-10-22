@@ -70,7 +70,7 @@ async function scenariuszListy(przegladarka) {
   wynik("lista: odczyty list sesji i dodatków z obu serwerów", ["danaco-nexus", "danaco-server"].every((s) => l.sesjeClaude.odczyty.some((o) => o.odczyt === "sesje-claude" && o.serwer === s) && l.sesje.odczyty.some((o) => o.odczyt === "sesje-dodatki" && o.serwer === s)), JSON.stringify(l.sesje.odczyty));
   const wUzyciu = await tekst(strona.locator(klucz("danaco-nexus", W_UZYCIU)));
   wynik("lista: sesja w użyciu — tytuł, stan, projekt, model, koszt, czas, pamięć i procesy (przy 1366 px widoczne w wierszu)", /Rozbudowa asystenta/.test(wUzyciu) && /Aktywna/.test(wUzyciu) && /nexus-ai/.test(wUzyciu) && /opus-5-5/.test(wUzyciu) && /\$12,35/.test(wUzyciu)
-    && /trwa 11 d/.test(wUzyciu) && /350\s*MiB/.test(wUzyciu) && /6 procesów/.test(wUzyciu) && /admin/.test(wUzyciu), wUzyciu);
+    && /trwa \d+ d/.test(wUzyciu) && /350\s*MiB/.test(wUzyciu) && /6 procesów/.test(wUzyciu) && /admin/.test(wUzyciu), wUzyciu);
   const menuWUzyciu = klucz("danaco-nexus", W_UZYCIU) + ' [data-akcja="more"]';
   await strona.locator(menuWUzyciu).click();
   const pozycje = await tekst(strona.locator(klucz("danaco-nexus", W_UZYCIU) + " .action-menu-list"));

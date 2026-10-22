@@ -6,6 +6,7 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 const { przejmij } = require("./kolejka.cjs");
 const { pomoce } = require("./pomoce-config.cjs");
 
@@ -139,7 +140,7 @@ async function scenariuszZlecen(przegladarka) {
   await strona.locator("pre.config-orders-przebieg").waitFor({ timeout: 8000 });
   wynik("zlecenia: wiersz rozwijany (?row=) pokazuje role zespołu i przebieg pierwszego pracującego agenta", /rozpoznanie/.test(await tekst(strona.locator(".data-table-detail"))) && /Read plik\.js/.test(await tekst(strona.locator("pre.config-orders-przebieg"))));
   // Panel szczegółów z działaniami; Wstrzymaj przez okno confirm.
-  await wTabeli(strona, "zlecenia-tabela").first().locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wTabeli(strona, "zlecenia-tabela").first().locator('[data-akcja="table-action"]'));
   await strona.locator("[data-detail-panel]").waitFor({ timeout: 8000 });
   wynik("zlecenia: szczegóły w panelu (?panel=) z faktami, rolami i działaniami", /panel=z1/.test(await strona.evaluate(() => location.hash)) && /Budżet/.test(await tekst(strona.locator("[data-detail-panel]"))) && (await strona.locator('[data-detail-panel] [data-akcja="pause"]').count()) === 1);
   await strona.locator('[data-detail-panel] [data-akcja="pause"]').click();
@@ -192,7 +193,7 @@ async function scenariuszZlecenAgenciDecyzjeNowe(przegladarka) {
   await strona.locator('#okno-potwierdzenia [data-akcja="confirm"]').click();
   await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia[open]"), null, { timeout: 8000 });
   wynik("agenci: wiadomość poszła przez message-agent z treścią w celu", dziennik.wykonania.length === 1 && dziennik.przygotowania[0].akcja === "message-agent" && dziennik.przygotowania[0].cel.text === "Zawęź zakres do config-*", JSON.stringify(dziennik.przygotowania));
-  await strona.locator('[data-table="agenci-tabela"] .data-table-row').nth(1).locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(strona.locator('[data-table="agenci-tabela"] .data-table-row').nth(1).locator('[data-akcja="table-action"]'));
   await strona.locator("[data-detail-panel]").waitFor({ timeout: 8000 });
   wynik("agenci: panel agenta z faktami i działaniami", /Konto modelu/.test(await tekst(strona.locator("[data-detail-panel]"))) && (await strona.locator('[data-detail-panel] [data-akcja="agent-stop"]').count()) === 1);
   await strona.keyboard.press("Escape");
@@ -256,11 +257,11 @@ async function scenariuszWydan(przegladarka) {
   const { kontekst, strona, bledy } = await otworzNarzedzia(przegladarka, "#/wydania");
   await strona.locator('[data-table="wydania-historia-tabela"]').waitFor({ timeout: 15000 });
   wynik("wydania: kroki, kontrola (fact-list), podgląd z commitami (data-table) i historia (data-table)", (await strona.locator(".config-releases-krok").count()) === 5 && /Drzewo robocze/.test(await tekst(strona.locator('[data-section="wydania-kontrola"]'))) && (await wTabeli(strona, "wydania-commity-tabela").count()) === 2 && (await wTabeli(strona, "wydania-historia-tabela").count()) === 3);
-  wynik("wydania: akcja główna „Wydaj” w szkielecie, a Przygotuj/Wypchnij/Cofnij w menu Więcej", (await strona.locator('.naglowek-strony-akcje [data-akcja="release-run"]').count()) === 1 && (await strona.locator('[data-akcja="more"]').count()) === 1);
+  wynik("wydania: akcja główna „Wydaj” w szkielecie, a Przygotuj/Wypchnij/Cofnij w menu Więcej", (await strona.locator('.naglowek-strony-akcje [data-akcja="release-run"]').count()) === 1 && (await strona.locator('.naglowek-strony-akcje [data-akcja="more"]').count()) === 1);
   await strona.locator('[data-filter-list="wydania-historia"] [data-filter="test.bez-testow"]').click();
   wynik("wydania: filtr testu w historii zostawia jedno wydanie", (await wTabeli(strona, "wydania-historia-tabela").count()) === 1);
   await strona.locator('[data-filter-list="wydania-historia"] [data-akcja="list-clear"]').first().click();
-  await wTabeli(strona, "wydania-historia-tabela").nth(1).locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wTabeli(strona, "wydania-historia-tabela").nth(1).locator('[data-akcja="table-action"]'));
   await potwierdzenie(strona).waitFor({ timeout: 8000 });
   wynik("wydania: „Cofnij tu” w historii otwiera okno potwierdzenia z wersją docelową", /1\.2\.2/.test(await tekst(potwierdzenie(strona))) && dziennik.przygotowania[0].akcja === "release-rollback" && dziennik.przygotowania[0].cel.wersja === "1.2.2");
   await strona.locator('#okno-potwierdzenia [data-akcja="confirm-cancel"]').click();
@@ -333,9 +334,13 @@ async function scenariuszKontModelu(przegladarka) {
   const { kontekst, strona, bledy } = await otworzNarzedzia(przegladarka, "#/konta-modelu");
   await strona.locator('[data-table="konta-tabela"]').waitFor({ timeout: 15000 });
   wynik("konta modelu: lista kont jako data-table z filter-list (dwa konta)", (await wTabeli(strona, "konta-tabela").count()) === 2 && (await strona.locator('[data-filter-list="konta-lista"]').count()) === 1);
-  await wTabeli(strona, "konta-tabela").first().locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wTabeli(strona, "konta-tabela").first().locator('[data-akcja="table-action"]'));
   await strona.locator("[data-detail-panel]").waitFor({ timeout: 8000 });
   wynik("konta modelu: szczegóły konta w panelu (?panel=) — okna, odnowienia, organizacja, maska", /Okno 5 godzin/.test(await tekst(strona.locator("[data-detail-panel]"))) && /org-aaaa/.test(await tekst(strona.locator("[data-detail-panel]"))));
+  await strona.keyboard.press("Escape");
+  await wTabeli(strona, "konta-tabela").first().locator('td[data-etykieta="Konto"]').click({ position: { x: 4, y: 4 } });
+  await strona.locator("[data-detail-panel]").waitFor({ timeout: 8000 });
+  wynik("konta modelu: kliknięcie wiersza (rowClick, akcja „Szczegóły”) otwiera panel szczegółów", (await strona.locator("[data-detail-panel]").count()) === 1);
   await strona.keyboard.press("Escape");
   await strona.locator('.naglowek-strony-akcje [data-akcja="measure"]').click();
   await potwierdzenie(strona).waitFor({ timeout: 8000 });
@@ -361,7 +366,8 @@ async function scenariuszKontModelu(przegladarka) {
 /* ---------- Dostępy ---------- */
 async function scenariuszDostepow(przegladarka) {
   await ustaw();
-  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/dostepy");
+  resetDziennika();
+  const { kontekst, strona, bledy } = await otworzNarzedzia(przegladarka, "#/dostepy");
   await strona.getByRole("heading", { name: "Terminal panelu" }).waitFor({ timeout: 15000 });
   wynik("dostępy: karty jako section, lista kont komputera i kluczy SSH jako data-table", (await strona.locator('[data-section="dostepy-terminal"]').count()) === 1 && (await strona.locator('[data-table="dostepy-komputer-tabela"]').count()) === 1);
   await strona.getByText("Klucze SSH", { exact: true }).click();
@@ -373,7 +379,7 @@ async function scenariuszDostepow(przegladarka) {
   await strona.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => b.textContent === "Zastosuj…" && !b.disabled), null, { timeout: 8000 });
   await strona.getByRole("button", { name: "Zastosuj…" }).click();
   await potwierdzenie(strona).waitFor({ timeout: 8000 });
-  wynik("dostępy: zastosowanie wymaga hasła, więc okno confirm ma pole hasła (bez dawnego okna)", (await strona.locator('#okno-potwierdzenia[open] [data-confirm="password-input"]').count()) === 1 && (await strona.locator("#okno-akcji[open]").count()) === 0);
+  wynik("dostępy: zastosowanie wymaga hasła, więc okno confirm ma pole hasła (bez dawnego okna)", (await strona.locator('#okno-potwierdzenia[open] [data-confirm="password-input"]').count()) === 1 && (await strona.locator("#okno-akcji[open]").count()) === 0, (await tekst(potwierdzenie(strona))).slice(0, 300) + " | " + JSON.stringify(dziennik.przygotowania));
   await strona.locator('#okno-potwierdzenia [data-akcja="confirm"]').click();
   wynik("dostępy: puste hasło nie wysyła czynności", (await tekst(potwierdzenie(strona))).includes("To pole jest wymagane") && dziennik.wykonania.length === 0);
   await strona.locator('#okno-potwierdzenia [data-confirm="password-input"]').fill("haslo-testowe");

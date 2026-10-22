@@ -8,6 +8,7 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 const { przejmij } = require("./kolejka.cjs");
 const { pomoce } = require("./pomoce-config.cjs");
 
@@ -165,7 +166,7 @@ async function scenariuszKonfiguracji(przegladarka) {
   await strona.locator('[data-table="config-konfiguracja-tabela"]').waitFor({ timeout: 15000 });
   const lista = await wiersze(strona, "config-konfiguracja-tabela").allInnerTexts();
   wynik("konfiguracja: lista miejsc z rejestru bez powtórzeń", lista.length === 3 && /diagnostic\/asystent/.test(lista.join(" ")) && /danaco-nexus, danaco-server/.test(lista.join(" ")), lista.join(" | ").slice(0, 300));
-  await strona.locator(`[data-table="config-konfiguracja-tabela"] a[href="${adresMiejsca(ID, true)}"]`).click();
+  await dtKlikAkcje(strona.locator(`[data-table="config-konfiguracja-tabela"] a[href="${adresMiejsca(ID, true)}"]`));
   await strona.locator(pole(ID + "-model")).waitFor({ timeout: 15000 });
   wynik("formularz: pola z wartościami z miejsca (form)", (await strona.locator(pole(ID + "-model")).inputValue()) === "claude-opus-5-5" && (await strona.locator(pole(ID + "-limity.kroki")).inputValue()) === "40");
   wynik("formularz: lista modeli z katalogu opcji", (await strona.locator(pole(ID + "-model") + " option").allInnerTexts()).join(",") === "claude-opus-5-5,claude-opus-4-8,claude-sonnet-5-5,claude-haiku-5-5");
@@ -272,7 +273,7 @@ async function scenariuszMiejscaIHistorii(przegladarka) {
   await pierwsza.locator('[data-akcja="table-toggle"]').click();
   await s.locator(".roznice-wiersz-dodany").first().waitFor({ timeout: 10000 });
   wynik("historia miejsca: różnice zatwierdzenia w wierszu rozwijanym, na zielono i czerwono ze znakami", (await s.locator(".roznice-wiersz-usuniety .roznice-znak").first().innerText()) === "−" && (await s.locator(".roznice-wiersz-dodany .roznice-znak").first().innerText()) === "+" && (await s.locator(".roznice-wiersz-dodany .tylko-czytnik").first().innerText()).includes("dodany wiersz"));
-  await pierwsza.locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(pierwsza.locator('[data-akcja="table-action"]'));
   await potwierdzenie(s).waitFor({ timeout: 10000 });
   wynik("okno cofnięcia zmiany: miejsce i temat zmiany", /nexus\/obsluga-zapytan/.test(await tekst(potwierdzenie(s))) && /Cofana zmiana/.test(await tekst(potwierdzenie(s))));
   await potwierdz(s);
@@ -285,8 +286,9 @@ async function scenariuszMiejscaIHistorii(przegladarka) {
   const wpisy = await wiersze(h, "config-zmiany-tabela").allInnerTexts();
   wynik("historia: wszystkie zmiany z autorem (agent, właściciel, poza panelem)", wpisy.length === DANE.historia.zmiany.length && /Agent/.test(wpisy[0]) && /Właściciel/.test(wpisy[1]) && /Poza panelem/.test(wpisy[2]), wpisy.map((w) => w.slice(0, 60)).join(" | "));
   wynik("historia: filtr autora (filter-list) zostawia jeden wpis", await (async () => { await chip(h, "config-zmiany", "autor.Agent").click(); const n = await wiersze(h, "config-zmiany-tabela").count(); await chip(h, "config-zmiany", "autor.Agent").click(); return n === 1; })());
-  wynik("historia: zatwierdzenie spoza panelu bez cofania (przycisk nieaktywny)", (await wiersze(h, "config-zmiany-tabela").nth(2).locator('[data-akcja="table-action"]').getAttribute("aria-disabled")) === "true");
-  await wiersze(h, "config-zmiany-tabela").nth(2).locator('[data-akcja="table-action"]').click({ force: true });
+  wynik("historia: zatwierdzenie spoza panelu bez cofania (przycisk nieaktywny)", (await wiersze(h, "config-zmiany-tabela").nth(2).locator('[data-akcja="revert"]').getAttribute("aria-disabled")) === "true");
+  await wiersze(h, "config-zmiany-tabela").nth(2).locator(".action-menu-toggle").click();
+  await wiersze(h, "config-zmiany-tabela").nth(2).locator('[data-akcja="revert"]').click({ force: true });
   wynik("historia: powód blokady cofnięcia pokazany użytkownikowi", /więcej niż jednego miejsca/.test(await tekst(h.locator("#powiadomienia"))), await tekst(h.locator("#powiadomienia")));
   await h.locator('[data-akcja="publish"]').click();
   await potwierdzenie(h).waitFor({ timeout: 10000 });
