@@ -60,11 +60,6 @@ export function etykietaGrupy(grupa) {
   return grupa;
 }
 
-export function komorkaGrupy(grupa) {
-  const e = etykietaGrupy(grupa);
-  return e ? { tresc: e, opis: "Pełna nazwa grupy: " + grupa } : null;
-}
-
 export function stanSerwera(wpis) {
   if (!wpis || typeof wpis !== "object") return null;
   if (wpis.osiagalny === false) return wpis.ostatni_stan && typeof wpis.ostatni_stan === "object" ? wpis.ostatni_stan : null;

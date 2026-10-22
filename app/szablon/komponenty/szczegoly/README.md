@@ -7,9 +7,9 @@ otwierają panel procesu obok strony.
 
 ## Kto korzysta
 - Program główny (`szczegoly.js`): pomoce wspólne `faktySzczegolow`, `sekcjaSzczegolow`, `zapamietajWidziany`, `zniknal`, `szkieletSzczegolow`, `alarmyElementu` (używają ich Zadania, Usługi, Kontenery, Maszyny, Sesje, Aktualizacje, Witryny i widoki Danaco Config),
-  adresy i identyfikatory (`idElementuPanelu`, `szczegolyAdres`), wejścia widoków (`widokProces` … `widokGrupa`, wołane z `wspolne/widoki.js`) i `danePanelu(rodzaj, serwer, element)`.
+  adres strony szczegółów (`szczegolyAdres`), wejścia widoków (`widokProces` … `widokGrupa`, wołane z `wspolne/widoki.js`) i `danePanelu(rodzaj, serwer, element)`.
 - Pakiet na żądanie „szczegoly” (`szczegoly-widoki.js`): opisy rodzajów, strony i dane panelu (`szczegolyDanePanelu`); do czasu załadowania strona pokazuje nagłówek i komunikat, a panel — „Wczytuję szczegóły…”. Wymaga połączenia z usługą diagnostyki.
-- Listy (Usługi, Procesy, Kontenery, Maszyny, Zadania, Sesje, Alarmy) używają panelu tak: `detailPanel({ key, items, getId: (e) => idElementuPanelu(rodzaj, e), render: (e) => danePanelu(rodzaj, serwer, e) })`; wiersz otwiera panel przez `openDetailPanel(id)`.
+- Listy (Usługi, Procesy, Kontenery, Maszyny, Zadania, Sesje, Alarmy) używają panelu tak: `detailPanel({ key, items, getId: (e) => <identyfikator wiersza>, render: (e) => danePanelu(rodzaj, serwer, e) })`; wiersz otwiera panel przez `openDetailPanel(id)`.
   Element maszyny to `{ strefa (obiekt strefy), maszyna }`, pozostałe rodzaje — obiekty ze stanu serwera (proces, usługa, kontener, sesja, alarm, grupa pamięci).
 - Czynności panelu to te same przyciski co na stronie (okno potwierdzenia, blokada napraw), uruchamiane z panelu.
 - Punkty styku: klasy z przedrostkiem `szczegoly-` należą wyłącznie do tego komponentu; selektory testów: `data-section` (`fakty`, `powiazane`, sekcje rodzaju), `data-fact`, `data-detail-panel`.

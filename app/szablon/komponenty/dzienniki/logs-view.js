@@ -13,6 +13,8 @@ import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/deta
 import { section } from "../section/section.js";
 import { jednostkaDziennikaZAdresu, uslugi, zapamietajJednostkeDziennika, zrodloWpisuDziennika } from "../uslugi/uslugi.js";
 import { POZIOMY_DZIENNIKA, daneDziennika, pobierzDziennikSystemowy, powodBledowFormularzaDziennika } from "./dzienniki.js";
+import { logsPortionHasMore, logsPortionLoad, logsPortionText } from "./logs-model.js";
+import { zapytaniePlikow } from "../eksplorator/eksplorator.js";
 import { areaEntryView, areaSafeId, areaSlug } from "../alarmy/area-kit.js";
 
 /* ---------- Dzienniki systemowe (pakiet „obszary”, etap C3b): zakres dziennika w formularzu, wpisy w `data-table` z filtrami, panelem pełnej treści `?panel=` i stronicowaniem ----------
@@ -32,8 +34,7 @@ Object.assign(OPISY.zarzadzanie.pola, {
 
 Object.assign(OPISY.zarzadzanie.przyciski, {
   pokazDziennik: "Pobiera wpisy dziennika według wybranych ustawień, zaczynając od najnowszych. Niczego nie zmienia na serwerze.",
-  nowszeWpisy: "Wraca do poprzedniej strony, czyli do nowszych wpisów.",
-  starszeWpisy: "Pokazuje kolejną stronę, czyli starsze wpisy z tego samego przedziału.",
+  starszeWpisy: "Dokłada z serwera kolejną porcję starszych wpisów z tego samego przedziału. Niczego nie zmienia na serwerze.",
   odswiezDziennik: "Pobiera wpisy jeszcze raz, od najnowszych, z bieżącym czasem.",
 });
 
@@ -44,7 +45,7 @@ function logsRangeForm(ctx, f, w) {
     onsubmit: (e) => {
       e.preventDefault();
       const powod = powodBledowFormularzaDziennika(f);
-      if (powod) powiadom(powod, "info"); else { zapamietajJednostkeDziennika(ctx.nazwa, f); pobierzDziennikSystemowy(ctx.nazwa, 1, null); }
+      if (powod) powiadom(powod, "info"); else { zapamietajJednostkeDziennika(ctx.nazwa, f); pobierzDziennikSystemowy(ctx.nazwa); }
     },
   },
   poleTekstowe({ klucz: "jednostka-dziennika", etykieta: "Jednostka (puste: cały system)", wartosc: f.jednostka, lista: "zarz-lista-uslug", maks: 120, opis: OPISY.zarzadzanie.pola.jednostkaDziennika, zmiana: (v) => { f.jednostka = v; } }),
@@ -57,14 +58,26 @@ function logsRangeForm(ctx, f, w) {
   h("button", { type: "submit", klasa: "przycisk przycisk-obrys", klucz: "dziennik|pokaz", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.pokazDziennik }, w.trwa ? "Pobieram…" : "Pokaż dziennik"));
 }
 
+/* Starsze wpisy doczytuje usługa porcjami (`logsPortionLoad`): ten sam zakres co pierwsza porcja (`w.zapytanie`), `before` z poprzedniej odpowiedzi. */
+const logsMore = { busy: false };
+
+async function logsLoadOlder(ctx, w) {
+  if (logsMore.busy || w.trwa || !w.dane) return;
+  logsMore.busy = true;
+  odswiezWidok();
+  const result = await logsPortionLoad(zapytaniePlikow, ctx.nazwa, w.zapytanie || {}, w.dane, {});
+  logsMore.busy = false;
+  if (result.ok) w.dane = result.data; else powiadom(result.error, "blad");
+  odswiezWidok();
+}
+
 function logsPaging(ctx, d, w) {
-  const strona = d.strona || 1;
-  const go = (nowa) => { if (!w.trwa) pobierzDziennikSystemowy(ctx.nazwa, nowa, d.kotwica); };
-  return h("div", { klasa: "dzienniki-stronicowanie", klucz: "dziennik|strony" },
-    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "dziennik|nowsze", "data-akcja": "logs-newer", "aria-disabled": strona <= 1 || w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.nowszeWpisy, onclick: () => { if (strona > 1) go(strona - 1); } }, "Nowsze"),
-    h("span", { klasa: "lista-stopniowa-stan", klucz: "dziennik|numer", "aria-live": "polite" }, "Strona " + strona),
-    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "dziennik|starsze", "data-akcja": "logs-older", "aria-disabled": !d.jest_wiecej || w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.starszeWpisy, onclick: () => { if (d.jest_wiecej) go(strona + 1); } }, "Starsze"),
-    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "dziennik|odswiez", "data-akcja": "logs-refresh", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.odswiezDziennik, onclick: () => { if (!w.trwa) pobierzDziennikSystemowy(ctx.nazwa, 1, null); } }, "Odśwież"));
+  const older = logsPortionHasMore(d);
+  return h("div", { klasa: "dzienniki-stronicowanie", klucz: "dziennik|porcje" },
+    h("span", { klasa: "lista-stopniowa-stan", klucz: "dziennik|opis-porcji", rola: "status", "aria-live": "polite" }, logsPortionText(d)),
+    older ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "dziennik|starsze", "data-akcja": "logs-older", "aria-disabled": logsMore.busy || w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.starszeWpisy,
+      onclick: () => logsLoadOlder(ctx, w) }, logsMore.busy ? "Pobieram…" : "Pokaż starsze z serwera") : null,
+    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "dziennik|odswiez", "data-akcja": "logs-refresh", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.odswiezDziennik, onclick: () => { if (!w.trwa) pobierzDziennikSystemowy(ctx.nazwa); } }, "Odśwież"));
 }
 
 function logsRows(wpisy) {
@@ -105,10 +118,10 @@ function logsEntries(ctx, w, d) {
       { id: "zrodlo", label: "Źródło", priority: 3, sortable: true, value: (row) => row.source, render: (row) => zrodloWpisuDziennika(ctx.nazwa, ctx.st, row.x) },
       { id: "tresc", label: "Treść", priority: 1, main: true, value: (row) => tekstLub(row.x.tekst, ""), render: (row) => h("span", { klasa: "dzienniki-tresc" }, tekstLub(row.x.tekst, "—")) },
     ],
-    actions: (row) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
+    actions: (row) => ({ main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
   });
   const list = filterList({
-    key: "dzienniki", items: rows, step: 200, label: "Filtry wpisów dziennika", text: (row) => tekstLub(row.x.tekst, "") + " " + row.source, emptyText: "Brak wpisów w tym przedziale dla wybranych filtrów.",
+    key: "dzienniki", items: rows, step: 25, label: "Filtry wpisów dziennika", text: (row) => tekstLub(row.x.tekst, "") + " " + row.source, emptyText: "Brak wpisów w tym przedziale dla wybranych filtrów.",
     dimensions: [
       { id: "poziom", label: "Ważność", value: (row) => row.level, options: ["blad", "uwaga", "info"].filter((k) => rows.some((row) => row.level === k)).map((k) => ({ value: k, label: LOGS_LEVELS[k][1] })) },
       { id: "zrodlo", label: "Źródło", value: (row) => areaSlug(row.source), options: sources.map(([name]) => ({ value: areaSlug(name), label: name })) },
@@ -142,7 +155,7 @@ export function logsAreaContent(ctx) {
       section({ key: "dzienniki-wpisy", title: "Wpisy" },
         areaEntryView("dzienniki", w, {
           what: "wpisy dziennika", emptyWhat: "wpisów", height: 320, render: (data) => logsEntries(ctx, w, data),
-          reload: () => pobierzDziennikSystemowy(ctx.nazwa, 1, null),
+          reload: () => pobierzDziennikSystemowy(ctx.nazwa),
         })),
     ],
   };

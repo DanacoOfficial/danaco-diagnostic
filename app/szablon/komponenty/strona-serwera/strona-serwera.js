@@ -26,6 +26,7 @@ import { akcjeSerwera } from "../serwery-dodawanie/serwery-dodawanie.js";
 import { tileGroup } from "../tile-group/tile-group.js";
 import { danePanelu } from "../szczegoly/szczegoly.js";
 import { OBSZARY_GRUPY, kafelkiObszarowSerwera } from "../obszary/obszary-model.js";
+import { topicLabelOfState } from "../../wspolne/route-registry.js";
 
 /* ---------- Strona serwera: metryki (lista faktów), ostatnia godzina, alarmy (lista z rozwijaniem i panelem), obszary w grupach menu ---------- */
 function zdanieWerdyktu(w, ctx) {
@@ -86,7 +87,7 @@ function tabelaAlarmow(serwer, st, wiersze) {
       { id: "od", label: "Od kiedy", priority: 2, render: (w) => (w.od ? "od " + (wiekOd(w.od) || "chwili") : "—") },
     ],
     rows: wiersze,
-    actions: (w) => ({ main: { label: "Szczegóły", icon: "strzalka", onclick: () => openDetailPanel(w.panel), attrs: { "data-panel-opener": w.panel } } }),
+    actions: (w) => ({ main: { label: "Szczegóły", rowClick: true, icon: "strzalka", onclick: () => openDetailPanel(w.panel), attrs: { "data-panel-opener": w.panel } } }),
     expand: { what: "szczegóły alarmu", height: 96, load: (w) => Promise.resolve(w), render: (w) => rozwinieteAlarmu(serwer, st, w) },
   });
 }
@@ -120,7 +121,7 @@ export function widokSerwer(t) {
   const st = ctx.st;
   const akcje = akcjeSerwera(t.serwer);
   const baza = {
-    tytul: t.serwer, kicker: "Serwer", h1: t.serwer, plakietka: plakietka(w.poziom, w.tekst), lead: zdanieWerdyktu(w, ctx),
+    tytul: t.serwer, kicker: topicLabelOfState(t), h1: t.serwer, plakietka: plakietka(w.poziom, w.tekst), lead: zdanieWerdyktu(w, ctx),
     actions: akcje.actions,
     skrot: kartaSkrotu([
       ["System", st && typeof st.system === "string" ? st.system : null],

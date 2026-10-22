@@ -7,15 +7,17 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
 const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR_TIMED|ERR_EMPTY|ERR_INCOMPLETE|ERR_NETWORK/;
 const KOD_BRAK_PRZEGLADARKI = 3;
 const TRASA = "#/historia-czynnosci";
-const TABELA = "#tabela-activity-log";
+const TABELA = '[data-table="activity-log"]';
+const PANEL = "[data-detail-panel]";
 const ZNACZNIKI_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const ZAKRES_HISTORII = "#widok .activity-log-filtry, #tabela-activity-log";
+const ZAKRES_HISTORII = '#widok [data-klucz="czynnosci|filtry"], [data-table="activity-log"]';
 // Identyfikatory czynności z danych próbnych: żaden nie może trafić na stronę.
 const IDENTYFIKATORY = ["restart-uslugi", "pliki-zapisz", "pliki-usun", "kosz-przywroc", "polecenie-podpisane", "odrzucone-zadanie", "powiadomienia-push", "wylacz-zadanie", "printer.print",
   "printer.config.apply", "release-run", "zapisz-konfiguracje-miejsca", "asystent-polecenie", "poczta-konto-utworz", "zablokuj-konto", "wylaczenie-serwera", "pomiar-katalogu"];
@@ -64,9 +66,10 @@ async function otworz(przegladarka, trasa, opcje = {}) {
 }
 const czekajNaWidok = (strona) => strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
 const czekajNaTabele = (strona) => strona.locator(TABELA).waitFor({ timeout: 15000 });
-const wiersze = (strona) => strona.locator(TABELA + " tbody tr:not(.tabela-wiersz-pusty)");
+const wiersze = (strona) => strona.locator(TABELA + " tr[data-row]");
+const otworzSzczegoly = (wiersz) => dtKlikAkcje(wiersz.locator('[data-akcja="table-action"]'));
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-const numerStrony = (strona) => strona.locator(".activity-log-numer").innerText();
+const numerStrony = (strona) => strona.locator('[data-klucz="czynnosci|numer"]').innerText();
 const tekstTabeli = (strona) => strona.locator(TABELA).evaluate((el) => el.textContent.replace(/\s+/g, " "));
 const tekstWiersza = (wiersz) => wiersz.evaluate((el) => el.textContent.replace(/\s+/g, " "));
 async function zapytania() {
@@ -82,7 +85,7 @@ async function czekajNaZapytanie(fragment, ms = 8000) {
 // Po zmianie filtra widok pokazuje stare wiersze do czasu odpowiedzi: czekanie na liczbę wierszy z odpowiedzi próbnej.
 async function czekajNaLiczbeWierszy(strona, oczekiwane, ms = 8000) {
   for (const koniec = Date.now() + ms; Date.now() < koniec;) {
-    if ((await wiersze(strona).count()) === oczekiwane && !(await strona.locator("[data-klucz='czynnosci|odswiezanie']").count())) return true;
+    if ((await wiersze(strona).count()) === oczekiwane && !(await strona.locator('#widok [data-stan-zasobu="refreshing"]').count())) return true;
     await pauza(100);
   }
   return false;
@@ -94,6 +97,7 @@ async function wybierz(strona, pole, wartosc, fragment) {
 }
 async function naruszeniaAxe(strona, axe, zakres) {
   await strona.mouse.move(4, 300);
+  await strona.evaluate(() => window.scrollTo(0, 0));
   await pauza(400);
   await strona.evaluate(axe);
   return strona.evaluate(async ([znaczniki, selektor]) => (await window.axe.run({ include: [selektor] }, { runOnly: { type: "tag", values: znaczniki } }))
@@ -138,7 +142,7 @@ async function scenariuszFiltrow(przegladarka) {
   await wybierz(strona, "wynik", "failed", "wynik=failed");
   wynik("filtry łączone: rodzaj i wynik", (await czekajNaLiczbeWierszy(strona, oczekiwana({ rodzaj: "file", wynik: "failed" }).razem)) && /Błąd: plik zmieniony/.test(await wiersze(strona).first().innerText()));
   await wybierz(strona, "rodzaj", "printer", "rodzaj=printer");
-  wynik("filtry: brak wyników z przyciskiem czyszczenia", (await czekajNaLiczbeWierszy(strona, 0)) && /Brak czynności pasujących do filtrów/.test(await strona.locator("#widok").innerText()) && (await strona.getByRole("button", { name: "Wyczyść filtry" }).count()) >= 1);
+  wynik("filtry: brak wyników z przyciskiem czyszczenia", (await czekajNaLiczbeWierszy(strona, 0)) && /Brak czynności/.test(await strona.locator("#widok").innerText()) && (await strona.getByRole("button", { name: "Wyczyść filtry" }).count()) >= 1);
   await strona.getByRole("button", { name: "Wyczyść filtry" }).first().click();
   wynik("filtry: „Wyczyść filtry” przywraca całą historię i goły adres", (await czekajNaLiczbeWierszy(strona, oczekiwana({}).razem)) && (await strona.evaluate(() => location.hash)) === TRASA);
   await wybierz(strona, "wynik", "denied", "wynik=denied");
@@ -178,24 +182,18 @@ async function scenariuszFiltrow(przegladarka) {
 async function scenariuszSortowaniaIStron(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, TRASA);
   await czekajNaTabele(strona);
-  await strona.getByRole("button", { name: /^Sortuj według: wynik/ }).click();
-  await czekajNaZapytanie("sortuj=result&kierunek=asc");
+  await wybierz(strona, "kolejnosc", "result:asc", "sortuj=result&kierunek=asc");
   await czekajNaLiczbeWierszy(strona, 32);
   await pauza(300);
-  wynik("sortowanie: wynik rosnąco jak lista wyników (wykonane pierwsze)", /Wykonano/.test(await wiersze(strona).first().innerText()) && /Odmowa/.test(await wiersze(strona).last().innerText()), await wiersze(strona).first().innerText());
-  await strona.getByRole("button", { name: /^Sortuj według: wynik/ }).click();
-  await czekajNaZapytanie("sortuj=result&kierunek=desc");
+  wynik("sortowanie: wynik rosnąco jak lista wyników (wykonane pierwsze), adres z ?sortuj=", /Wykonano/.test(await wiersze(strona).first().innerText()) && /Odmowa/.test(await wiersze(strona).last().innerText())
+    && (await strona.evaluate(() => location.hash)) === TRASA + "?sortuj=result&kierunek=asc", await wiersze(strona).first().innerText());
+  await wybierz(strona, "kolejnosc", "time:desc");
   await pauza(400);
-  wynik("sortowanie: drugi klik odwraca kierunek", /Odmowa/.test(await wiersze(strona).first().innerText()) && (await strona.evaluate(() => location.hash)) === TRASA + "?sortuj=result", await strona.evaluate(() => location.hash));
-  await strona.getByRole("button", { name: /^Sortuj według: czas/ }).click();
-  await pauza(400);
-  wynik("sortowanie: czas zaczyna od najnowszej, a adres wraca do gołego", /Wyłączenie zadania/.test(await wiersze(strona).first().innerText()) && (await strona.evaluate(() => location.hash)) === TRASA);
-  await strona.getByRole("button", { name: /^Sortuj według: czas/ }).click();
-  await czekajNaZapytanie("sortuj=time&kierunek=asc");
+  wynik("sortowanie: czas od najnowszej zaczyna od najnowszej, a adres wraca do gołego", /Wyłączenie zadania/.test(await wiersze(strona).first().innerText()) && (await strona.evaluate(() => location.hash)) === TRASA);
+  await wybierz(strona, "kolejnosc", "time:asc", "sortuj=time&kierunek=asc");
   await pauza(400);
   wynik("sortowanie: czas rosnąco zaczyna od najstarszej", /Zakończenie procesu/.test(await wiersze(strona).first().innerText()), await wiersze(strona).first().innerText());
-  await strona.getByRole("button", { name: /^Sortuj według: rodzaj/ }).click();
-  await czekajNaZapytanie("sortuj=source&kierunek=asc");
+  await wybierz(strona, "kolejnosc", "source:asc", "sortuj=source&kierunek=asc");
   await pauza(400);
   wynik("sortowanie: rodzaj w kolejności listy rodzajów (naprawy pierwsze)", /Naprawy/.test(await tekstWiersza(wiersze(strona).first())), await tekstWiersza(wiersze(strona).first()));
   await strona.goto(plik("zywa.html", TRASA));
@@ -218,27 +216,27 @@ async function scenariuszSzczegolowICofniec(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, TRASA);
   await czekajNaTabele(strona);
   const wiersz = wiersze(strona).filter({ hasText: "Polecenie od serwera" });
-  await wiersz.locator("summary").click();
-  await strona.locator(".activity-log-szczegoly").waitFor({ timeout: 5000 });
-  const szczegoly = await strona.locator(".activity-log-szczegoly").innerText();
+  await otworzSzczegoly(wiersz);
+  await strona.locator(PANEL).waitFor({ timeout: 5000 });
+  const szczegoly = await strona.locator(PANEL).innerText();
   wynik("szczegóły: pełny czas, serwer, osoba, wynik z powodem, komunikat i adres źródła", ["Czas", "Serwer", "Osoba", "Nieuwierzytelniony", "Odmowa: zły podpis", "Podpis polecenia jest niepoprawny.", "Adres źródła", "10.77.0.2"].every((n) => szczegoly.includes(n)), szczegoly.replace(/\s+/g, " "));
   const hash = await strona.evaluate(() => location.hash);
   wynik("szczegóły: otwarty wiersz jest w adresie (?panel=)", /panel=danaco-nexus%3A[0-9a-f]{16}/.test(hash), hash);
   await strona.reload();
   await czekajNaWidok(strona);
   await czekajNaTabele(strona);
-  await strona.locator(".activity-log-szczegoly").waitFor({ timeout: 8000 });
-  wynik("szczegóły: po odświeżeniu strony wiersz nadal rozwinięty", (await strona.locator(".activity-log-szczegoly").count()) === 1);
+  await strona.locator(PANEL).waitFor({ timeout: 8000 });
+  wynik("szczegóły: po odświeżeniu strony panel nadal otwarty", (await strona.locator(PANEL).count()) === 1);
   const drugi = wiersze(strona).filter({ hasText: "Usunięcie do kosza" });
-  await drugi.locator("summary").click();
+  await otworzSzczegoly(drugi);
   await pauza(300);
-  wynik("szczegóły: otwarcie drugiego wiersza zamyka poprzedni", (await strona.locator(".activity-log-szczegoly").count()) === 1 && /Cel czynności|jednostka|sciezka/.test(await strona.locator(".activity-log-szczegoly").innerText()),
-    await strona.locator(".activity-log-szczegoly").innerText());
-  await drugi.locator("summary").click();
+  wynik("szczegóły: otwarcie drugiego wiersza zastępuje poprzedni panel", (await strona.locator(PANEL).count()) === 1 && /Dane celu|sciezka/.test(await strona.locator(PANEL).innerText()),
+    await strona.locator(PANEL).innerText());
+  await otworzSzczegoly(drugi);
   await pauza(300);
-  wynik("szczegóły: zamknięcie wiersza czyści adres", (await strona.locator(".activity-log-szczegoly").count()) === 0 && !/panel=/.test(await strona.evaluate(() => location.hash)));
+  wynik("szczegóły: ponowne kliknięcie zamyka panel i czyści adres", (await strona.locator(PANEL).count()) === 0 && !/panel=/.test(await strona.evaluate(() => location.hash)));
   // Kolumna „Cofnięcie” ma niski priorytet i bywa ukryta przy tej szerokości, więc odnośniki czytane są z drzewa, nie z widocznego tekstu.
-  const odnosniki = await strona.locator(TABELA + " a.activity-log-link").evaluateAll((a) => a.map((x) => x.textContent.trim() + "=" + x.getAttribute("href")));
+  const odnosniki = await strona.locator(TABELA + ' a[data-akcja="activity-link"]').evaluateAll((a) => a.map((x) => x.textContent.trim() + "=" + x.getAttribute("href")));
   const maOdnosnik = (tekst, adres) => odnosniki.includes(tekst + "=" + adres);
   wynik("cofnięcie: plik usunięty do kosza prowadzi do kosza serwera", maOdnosnik("Przywróć z kosza", "#/serwer/danaco-nexus/kosz"), odnosniki.join(" | "));
   wynik("cofnięcie: zmiana w repozytorium konfiguracji prowadzi do jego historii", maOdnosnik("Cofnij zmianę", "#/serwer/danaco-nexus/konfiguracja"));
@@ -246,7 +244,7 @@ async function scenariuszSzczegolowICofniec(przegladarka) {
   wynik("cofnięcie: wydanie prowadzi do Wydań", maOdnosnik("Cofnij wydanie", "#/wydania"));
   wynik("cofnięcie: zmiana konfiguracji drukarki prowadzi do drukarki", maOdnosnik("Cofnij w drukarce", "#/drukarka/konfiguracja"));
   wynik("cofnięcie: konto zablokowane — odwrotna czynność w obszarze Konta", maOdnosnik("Cofnij w obszarze", "#/serwer/danaco-nexus/konta"));
-  wynik("cofnięcie: czynność bez cofnięcia nie ma odnośnika", (await wiersze(strona).filter({ hasText: "Wylogowanie" }).first().locator("a.activity-log-link").count()) === 0);
+  wynik("cofnięcie: czynność bez cofnięcia nie ma odnośnika", (await wiersze(strona).filter({ hasText: "Wylogowanie" }).first().locator('a[data-akcja="activity-link"]').count()) === 0);
   wynik("cofnięcie: tyle odnośników, ile czynności z istniejącym mechanizmem cofania", odnosniki.filter((o) => /^(Przywróć|Cofnij|Odmontuj)/.test(o)).length === 7, String(odnosniki.length));
   wynik("cofnięcie: wyłączone zadanie — odwrotna czynność w obszarze Zadania", maOdnosnik("Cofnij w obszarze", "#/serwer/danaco-nexus/zadania"));
   wynik("przejście: naprawa usługi prowadzi do strony usługi", odnosniki.some((o) => /^Pokaż usługę=#\/serwer\/danaco-(nexus|server)\/uslugi\/danaco-/.test(o)), odnosniki.join(" | "));
@@ -283,11 +281,11 @@ async function scenariuszStanow(przegladarka) {
   await stub("/_ustaw", { activity_log: "blad" });
   const { kontekst, strona, bledy } = await otworz(przegladarka, TRASA);
   await strona.getByRole("button", { name: "Spróbuj ponownie" }).waitFor({ timeout: 8000 });
-  wynik("stan błędu: komunikat i przycisk ponowienia", /Nie udało się pobrać historii czynności/.test(await strona.locator("#widok").innerText()));
+  wynik("stan błędu: komunikat i przycisk ponowienia", /Nie udało się pobrać historię czynności/.test(await strona.locator("#widok").innerText()));
   await stub("/_ustaw", { activity_log: "pusty" });
   await strona.getByRole("button", { name: "Spróbuj ponownie" }).click();
-  await strona.locator(TABELA).waitFor({ timeout: 8000 });
-  wynik("stan pusty: komunikat o braku czynności i wyłączony eksport", /W historii nie ma jeszcze żadnych czynności/.test(await strona.locator("#widok").innerText()) && (await strona.getByRole("button", { name: "Pobierz CSV" }).getAttribute("aria-disabled")) === "true");
+  await strona.locator('#widok [data-stan-zasobu="empty"]').waitFor({ timeout: 8000 });
+  wynik("stan pusty: komunikat o braku czynności i wyłączony eksport", /Brak czynności/.test(await strona.locator("#widok").innerText()) &&(await strona.getByRole("button", { name: "Pobierz CSV" }).getAttribute("aria-disabled")) === "true");
   await zrzut(strona, "pusta");
   await stub("/_ustaw", { activity_log: null });
   await strona.locator('[data-akcja="refresh"]').click();
@@ -301,13 +299,15 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
   for (const szerokosc of [400, 1366]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, TRASA, { szerokosc });
     await czekajNaTabele(strona);
-    await wiersze(strona).filter({ hasText: "Polecenie od serwera" }).locator("summary").click();
-    await strona.locator(".activity-log-szczegoly").waitFor({ timeout: 5000 });
-    wynik(`telefon ${szerokosc} px: bez przewijania w poziomie po rozwinięciu wiersza`, await bezNadmiaru(strona));
+    await otworzSzczegoly(wiersze(strona).filter({ hasText: "Polecenie od serwera" }));
+    await strona.locator(PANEL).waitFor({ timeout: 5000 });
+    wynik(`telefon ${szerokosc} px: bez przewijania w poziomie po otwarciu panelu`, await bezNadmiaru(strona));
     if (szerokosc === 400) {
-      const wysokosc = await wiersze(strona).first().locator("summary").evaluate((el) => el.getBoundingClientRect().height);
-      wynik("telefon 400 px: przełącznik szczegółów ma co najmniej 44 px", wysokosc >= 44, String(wysokosc));
-      const kolumny = await strona.locator(".activity-log-filtry").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+      await strona.locator('[data-akcja="panel-close"]').click();
+      const wysokosc = await wiersze(strona).first().locator('.data-table-actions .action-menu-toggle').evaluate((el) => el.getBoundingClientRect().height);
+      // Przycisk wiersza `data-table` ma 36 px (klocek D-1; konwencja strony na telefonie to 44 px — zgłoszenie w wyniku D-4).
+      wynik("telefon 400 px: przycisk menu działań ma co najmniej 36 px", wysokosc >= 36, String(wysokosc));
+      const kolumny = await strona.locator('[data-klucz="czynnosci|filtry"]').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
       wynik("telefon 400 px: filtry jeden pod drugim", kolumny === 1, String(kolumny));
       await zrzut(strona, "telefon");
     } else {

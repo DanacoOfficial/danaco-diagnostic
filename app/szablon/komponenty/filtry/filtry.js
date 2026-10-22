@@ -114,13 +114,6 @@ export function filtry(o) {
     aktywne.length ? h("div", { klasa: "filtry-aktywne", klucz: o.klucz + "|aktywne", "aria-label": "Aktywne filtry" }, aktywne) : null);
 }
 
-export function pustyPoFiltrze(klucz, listy, tekst) {
-  return [tekst + " ", h("button", {
-    type: "button", klasa: "link-strzalka", opis: OPISY.przyciski.wyczyscFiltr,
-    onclick: () => wyczyscFiltr(klucz, listy),
-  }, "Wyczyść filtr")];
-}
-
 export function pasujeDoTekstu(tekst, wzorzec) {
   return !wzorzec || String(tekst || "").toLowerCase().includes(wzorzec.trim().toLowerCase());
 }

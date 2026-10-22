@@ -6,7 +6,6 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { createResource } from "../../wspolne/resource-model.js";
 import { parseListState, parseSort } from "../../wspolne/list-state.js";
 import { sortRows } from "../../wspolne/data-table-model.js";
-import { STATE_LABELS } from "../../wspolne/labels.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { section } from "../section/section.js";
 import { factList } from "../fact-list/fact-list.js";
@@ -228,9 +227,4 @@ function areaListBulkConfirm(spec, picked, skipped, total) {
     powiadom((spec.doneText ? spec.doneText(picked.length) : spec.label + ": " + picked.length) + ".", "ok");
     if (spec.tableKey) areaClearSelection(spec.tableKey);
   });
-}
-
-/* Poziom stanu jako słowo z etykiet wspólnych (np. „Wymaga uwagi”). */
-export function areaLevelLabel(level) {
-  return STATE_LABELS[level] || STATE_LABELS.neutralna;
 }

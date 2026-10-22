@@ -903,7 +903,13 @@ function dziennikProbny(p) {
   }
   const strona = Number.isInteger(p.strona) ? p.strona : 1;
   const wybrane = wszystkie.filter((w) => (!p.jednostka || w.zrodlo === p.jednostka) && w.priorytet <= (Number.isInteger(p.poziom) ? p.poziom : 7) && (!p.szukaj || w.tekst.toLowerCase().includes(String(p.szukaj).toLowerCase())));
-  const koniec = p.kotwica || iso0(0);
+  const koniec = p.before || p.kotwica || iso0(0);
+  if (Number.isInteger(p.limit)) {
+    // Porcje (feature/list-paging): `limit`, `offset`, `before`; `total` jest null (jak w usłudze bez szukania tekstu w pełnym odczycie).
+    const offset = Number.isInteger(p.offset) ? p.offset : 0;
+    return { wpisy: wybrane.slice(offset, offset + p.limit), strona: null, jest_wiecej: wybrane.length > offset + p.limit, has_more: wybrane.length > offset + p.limit, offset, limit: p.limit, total: null,
+      before: koniec, kotwica: koniec, zakres: { od: iso0(60), do: koniec }, pobrano: iso0(0) };
+  }
   return { wpisy: wybrane.slice((strona - 1) * 100, strona * 100), strona, jest_wiecej: wybrane.length > strona * 100, kotwica: koniec, zakres: { od: iso0(60), do: koniec }, pobrano: iso0(0) };
 }
 function dziennikKontenera(p) {

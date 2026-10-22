@@ -131,7 +131,7 @@ function repairHistoryBody(data, ctx, scope) {
       { id: "serwer", label: "Serwer", priority: 3, sortable: true, value: (row) => tekstLub(row.w.serwer, ""), render: (row) => tekstLub(row.w.serwer, "—") },
       { id: "zrodlo", label: "Źródło", priority: 4, sortable: true, value: (row) => zrodloNaprawy(row.w), render: (row) => h("span", { klasa: row.w.zrodlo === "asystent" ? null : "mono" }, zrodloNaprawy(row.w)) },
     ],
-    actions: (row) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
+    actions: (row) => ({ main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
   });
   const list = filterList({
     key: "naprawy", items: rows, step: 20, label: "Filtry historii napraw", text: (row) => row.name + " " + tekstLub(row.w.serwer, "") + " " + tekstLub(opisCelu(row.w.cel), "") + " " + zrodloNaprawy(row.w), emptyText: empty,

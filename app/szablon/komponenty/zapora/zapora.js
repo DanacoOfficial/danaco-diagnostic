@@ -120,7 +120,7 @@ function firewallRuleContext(ctx, row) {
 
 function firewallRuleActions(ctx, row) {
   return {
-    main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) },
+    main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) },
     more: [{ id: "delete", label: row.blocking ? "Zdejmij blokadę" : "Usuń regułę", danger: true, onclick: areaGuard(ctx, () => otworzOknoAkcji(firewallRuleContext(ctx, row))) }],
   };
 }
@@ -308,7 +308,7 @@ function firewallDockerSection(ctx, d) {
       { id: "zasieg", label: "Kto się połączy", priority: 2, sortable: true, value: (row) => row.scope[1], render: (row) => plakietka(row.scope[0], row.scope[1], row.scope[2]) },
       { id: "zapora", label: "Zapora", priority: 3, sortable: true, value: (row) => (row.p.omija_zapore ? 1 : 0), render: (row) => firewallDockerPortBadge(row.p) },
     ],
-    actions: (row) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
+    actions: (row) => ({ main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
   });
   const list = filterList({
     key: "zapora-docker", items: rows, step: 25, label: "Filtry portów Dockera", text: (row) => row.p.kontener + " " + tekstLub(row.p.projekt, "") + " " + row.p.port_hosta, emptyText: "Żaden działający kontener nie publikuje portów na tym serwerze.",

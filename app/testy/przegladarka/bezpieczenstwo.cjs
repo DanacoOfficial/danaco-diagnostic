@@ -8,6 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -87,7 +88,7 @@ async function wpisz(strona, k, tekst) {
   await pole(strona, k).fill(tekst);
 }
 async function otworzOknoPrzyciskiem(strona, przycisk) {
-  await przycisk.click();
+  await dtKlikAkcje(przycisk);
   await okno(strona).locator("#okno-wykonaj").waitFor({ timeout: 8000 });
 }
 async function potwierdz(strona) {
@@ -101,6 +102,18 @@ async function zamknijPoSukcesie(strona) {
   await okno(strona).locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   await okno(strona).locator("#okno-zamknij-koncowe").click();
   await strona.waitForFunction(() => !document.querySelector("#okno-akcji").open, null, { timeout: 5000 });
+}
+/* Akcje kont idą przez okno klocka `confirm` (`potwierdzAkcje`); reszta obszarów bezpieczeństwa korzysta jeszcze z dawnego okna naprawy (`#okno-akcji`). */
+const oknoK = (strona) => strona.locator("#okno-potwierdzenia");
+async function oknoBezWpisywaniaK(strona) {
+  const o = oknoK(strona);
+  return (await o.locator("input, textarea").count()) === 0 && !/\bwpisz/i.test(await o.innerText());
+}
+async function potwierdzK(strona) {
+  await oknoK(strona).locator('[data-akcja="confirm"]').click();
+}
+async function zamknijPoSukcesieK(strona) {
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 10000 });
 }
 async function naruszeniaAxe(strona, axe, selektory) {
   await strona.evaluate(() => window.scrollTo(0, 0));
@@ -239,7 +252,7 @@ async function scenariuszPortowDockera(przegladarka) {
   wynik("docker: nazwa kontenera prowadzi do jego strony", link === "#/serwer/danaco-nexus/kontenery/nexus-caddy-1", link);
   const statystyki = await strona.locator("#widok").innerText();
   wynik("docker: statystyka liczy porty dostępne z internetu", /1 porty dockera dostępne z internetu mimo ufw/i.test(statystyki.replace(/\s+/g, " ")), statystyki.replace(/\s+/g, " ").slice(0, 400));
-  await wiersze(strona, "zapora-docker").first().locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wiersze(strona, "zapora-docker").first().locator('[data-akcja="table-action"]'));
   const panel = strona.locator('[data-detail-panel="zapora-docker"]');
   await panel.waitFor({ timeout: 5000 });
   wynik("docker: panel portu ma zasięg, zapora i przejście do kontenera", /Cały internet/.test(await panel.innerText()) && /Omija UFW/.test(await panel.innerText()) && (await panel.locator('a[href$="/kontenery/nexus-caddy-1"]').count()) >= 1);
@@ -284,7 +297,7 @@ async function scenariuszDostepu(przegladarka) {
   const katalogSshd = strona.locator('[data-element-sciezki="/etc/ssh/sshd_config.d"]');
   wynik("dostęp: katalog ustawień SSH otwiera się w eksploratorze", (await katalogSshd.count()) === 1
     && (await katalogSshd.first().evaluate((el) => [...el.querySelectorAll("[data-dzialanie-sciezki=eksplorator]")].map((a) => a.getAttribute("href")))).includes("#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/etc/ssh/sshd_config.d")));
-  await wiersze(strona, "dostep-ssh").filter({ hasText: "40-danaco-root-sftp.conf" }).locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wiersze(strona, "dostep-ssh").filter({ hasText: "40-danaco-root-sftp.conf" }).locator('[data-akcja="table-action"]'));
   const panelPliku = strona.locator('[data-detail-panel="dostep-ssh"]');
   await panelPliku.waitFor({ timeout: 5000 });
   const plikSshd = panelPliku.locator('[data-element-sciezki="/etc/ssh/sshd_config.d/40-danaco-root-sftp.conf"]');
@@ -323,7 +336,7 @@ async function scenariuszKont(przegladarka) {
     await wierszO(strona, "konta", nazwa).locator('[data-akcja="more"]').click();
     const pozycje = await strona.locator('.action-menu-open [role="menuitem"]').evaluateAll((l) => l.map((b) => b.textContent.trim()));
     await strona.keyboard.press("Escape");
-    return pozycje.join("|");
+    return pozycje.filter((p) => p !== "Szczegóły").join("|");
   };
   wynik("konta: konta właściciela i usług mają te same działania w menu co inne konta", (await menu("root")) === "Zablokuj konto|Ustaw hasło|Usuń konto" && (await menu("admin")) === "Zablokuj konto|Ustaw hasło|Usuń konto"
     && (await menu("danaco-nexus-2-languagetool")) === "Zablokuj konto|Ustaw hasło|Usuń konto");
@@ -331,13 +344,13 @@ async function scenariuszKont(przegladarka) {
   wynik("konta: konto zablokowane ma plakietkę i „Odblokuj konto” w menu", /Zablokowane/.test(await tekstWiersza(wierszO(strona, "konta", "jan"))) && (await menu("jan")) === "Odblokuj konto|Ustaw hasło|Usuń konto");
 
   await wybierzZMenu(strona, wierszO(strona, "konta", "jan"), "Usuń konto");
-  await okno(strona).locator("#okno-wykonaj").waitFor({ timeout: 8000 });
+  await oknoK(strona).waitFor({ state: "visible", timeout: 8000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("konta: usunięcie wskazuje konto i nie niesie sekretu", przygotowanie.akcja === "usun-konto" && JSON.stringify(przygotowanie.cel) === JSON.stringify({ konto: "jan" }) && !("sekret" in przygotowanie), JSON.stringify(przygotowanie));
-  wynik("konta: okno usuwania pyta o usunięcie konta i nie wymaga wpisywania jego nazwy", await oknoBezWpisywania(strona) && /Usunąć konto\?/.test(await okno(strona).locator("h2").innerText()));
+  wynik("konta: okno usuwania pyta o usunięcie konta i nie wymaga wpisywania jego nazwy", await oknoBezWpisywaniaK(strona) && /Usunąć konto\?/.test(await oknoK(strona).locator("h2").innerText()));
   wynik("konta: samo otwarcie okna nie usuwa konta", (await licznik()).wykonaj === 0);
-  await potwierdz(strona);
-  await zamknijPoSukcesie(strona);
+  await potwierdzK(strona);
+  await zamknijPoSukcesieK(strona);
   await strona.waitForFunction(() => !/\bjan\b/.test(document.querySelector('[data-table="konta"]').textContent), null, { timeout: 4000 });
   wynik("konta: usunięte konto znika z listy od razu", (await wierszO(strona, "konta", "jan").count()) === 0);
   wynik("konta: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
@@ -379,17 +392,18 @@ async function scenariuszHasla(przegladarka) {
   wynik("hasło: pola hasła są maskowane", (await pole(strona, "nowe-haslo").getAttribute("type")) === "password" && (await pole(strona, "powtorz-haslo").getAttribute("type")) === "password");
   await wpisz(strona, "powtorz-haslo", HASLO);
   wynik("hasło: zgodne hasła odblokowują przycisk", (await ustaw.getAttribute("aria-disabled")) === null);
-  await otworzOknoPrzyciskiem(strona, ustaw);
+  await ustaw.click();
+  await oknoK(strona).waitFor({ state: "visible", timeout: 8000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("hasło: hasło idzie tylko w treści przygotowania, poza celem akcji", przygotowanie.akcja === "ustaw-haslo-konta" && przygotowanie.sekret === HASLO && JSON.stringify(przygotowanie.cel) === JSON.stringify({ konto: "anna-kowalska" }), JSON.stringify(przygotowanie.cel));
   const adres = await strona.evaluate(() => location.href);
   wynik("hasło: hasła nie ma w adresie strony", !adres.includes(HASLO) && !adres.includes(encodeURIComponent(HASLO)), adres);
-  const tekstOkna = await okno(strona).innerText();
+  const tekstOkna = await oknoK(strona).innerText();
   wynik("hasło: okno potwierdzenia nie pokazuje hasła", !tekstOkna.includes(HASLO));
   wynik("hasło: pola formularza są już puste", (await pole(strona, "nowe-haslo").inputValue()) === "" && (await pole(strona, "powtorz-haslo").inputValue()) === "");
-  wynik("hasło: okno nie wymaga wpisywania nazwy konta", await oknoBezWpisywania(strona));
-  await potwierdz(strona);
-  await zamknijPoSukcesie(strona);
+  wynik("hasło: okno nie wymaga wpisywania nazwy konta", await oknoBezWpisywaniaK(strona));
+  await potwierdzK(strona);
+  await zamknijPoSukcesieK(strona);
   const wpis = (await licznik()).bezpieczenstwo;
   wynik("hasło: wykonanie nie niesie hasła, tylko token", wpis.akcja === "ustaw-haslo-konta" && !wpis.pola.includes("sekret") && JSON.stringify(wpis).indexOf(HASLO) === -1, JSON.stringify(wpis));
   const pamiec = await strona.evaluate((haslo) => ({
@@ -437,7 +451,7 @@ async function scenariuszTelefonu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, ZAPORA_BLOKADY, { szerokosc: 400 });
   await czekajNaTabele(strona, "zapora-blokady");
   wynik("telefon: Zapora bez przewijania w poziomie", await bezNadmiaru(strona));
-  const wysokosci = await strona.evaluate(() => [...document.querySelectorAll('[data-table="zapora-blokady"] [data-akcja="firewall-unban"], [data-klucz="zapora|blokada|zablokuj"]')].map((b) => Math.round(b.getBoundingClientRect().height)));
+  const wysokosci = await strona.evaluate(() => [...document.querySelectorAll('[data-table="zapora-blokady"] .data-table-actions .action-menu-toggle, [data-klucz="zapora|blokada|zablokuj"]')].map((b) => Math.round(b.getBoundingClientRect().height)));
   wynik("telefon: przyciski blokad mają co najmniej 24 px", wysokosci.length >= 3 && wysokosci.every((w) => w >= 24), JSON.stringify(wysokosci));
   await zrzut(strona, "zapora-400");
   await przejdz(strona, DOSTEP + "?karta=nowy");

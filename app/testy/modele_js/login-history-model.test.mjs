@@ -51,20 +51,18 @@ test("zmiana filtra wraca na pierwszą stronę i zamyka panel, zmiana strony zam
   assert.equal(m.loginHistoryChange(f, { account: "x" }).page, 1);
 });
 
-test("sortowanie: ten sam nagłówek odwraca kierunek, nowy czas zaczyna od najnowszych, reszta od A do Z", () => {
+test("kolejność: jedna wartość listy wyboru („kolumna” albo „-kolumna”), zmiana wraca na pierwszą stronę", () => {
   const f = m.loginHistoryFilters({});
-  const poCzasie = m.loginHistorySort(f, "czas");
-  assert.deepEqual([poCzasie.sortField, poCzasie.descending], ["czas", false]);
-  const poKoncie = m.loginHistorySort(f, "konto");
-  assert.deepEqual([poKoncie.sortField, poKoncie.descending, poKoncie.page], ["konto", false, 1]);
-  assert.equal(m.loginHistorySort(poKoncie, "konto").descending, true);
-  assert.deepEqual([m.loginHistorySort(poKoncie, "czas").sortField, m.loginHistorySort(poKoncie, "czas").descending], ["czas", true]);
-  assert.equal(m.loginHistorySort(f, "haslo"), f);
-  assert.equal(m.loginHistorySortArrow(f, "czas"), " ▾");
-  assert.equal(m.loginHistorySortArrow(poKoncie, "konto"), " ▴");
-  assert.equal(m.loginHistorySortArrow(f, "konto"), "");
-  assert.match(m.loginHistorySortLabel(f, "czas"), /Czas, teraz malejąco/);
-  assert.equal(m.loginHistorySortLabel(f, "konto"), "Sortuj według: Konto");
+  assert.equal(m.loginHistoryOrder(f), "-czas");
+  const poKoncie = m.loginHistoryOrderChange(Object.assign({}, f, { page: 3, panel: "x" }), "konto");
+  assert.deepEqual([poKoncie.sortField, poKoncie.descending, poKoncie.page, poKoncie.panel], ["konto", false, 1, null]);
+  assert.equal(m.loginHistoryOrder(poKoncie), "konto");
+  const malejaco = m.loginHistoryOrderChange(poKoncie, "-konto");
+  assert.deepEqual([malejaco.sortField, malejaco.descending, m.loginHistoryOrder(malejaco)], ["konto", true, "-konto"]);
+  assert.deepEqual([m.loginHistoryOrderChange(poKoncie, "-czas").sortField, m.loginHistoryOrderChange(poKoncie, "-czas").descending], ["czas", true]);
+  assert.equal(m.loginHistoryOrderChange(f, "haslo"), f);
+  assert.deepEqual(m.LOGIN_HISTORY_ORDERS.map((o) => o.id), ["-czas", "czas", "usluga", "konto", "metoda", "adres", "wynik", "-usluga", "-konto", "-metoda", "-adres", "-wynik"]);
+  for (const opcja of m.LOGIN_HISTORY_ORDERS) assert.equal(m.loginHistoryOrder(m.loginHistoryOrderChange(f, opcja.id)), opcja.id);
 });
 
 test("aktywne filtry mają znaczniki i sposób zdjęcia", () => {
@@ -106,15 +104,6 @@ test("kafelki podsumowania: cztery liczniki i nowe adresy, brak danych daje null
   assert.deepEqual(kafelki.map((k) => [k.label, k.value]), [["Udane · 24 h", 8], ["Nieudane · 24 h", 10], ["Udane · 7 dni", 10], ["Nieudane · 7 dni", 12], ["Nowe adresy", 6]]);
   assert.deepEqual(m.loginHistoryTiles(undefined).map((k) => k.value), [null, null, null, null, null]);
   for (const k of kafelki) assert.ok(k.label.split(/\s+/).length <= 4 && k.hint.length > 20);
-});
-
-test("podsumowanie strony listy", () => {
-  assert.equal(m.loginHistoryPageSummary({ razem: 120, strona: 2, na_stronie: 50, wiersze: new Array(50).fill({}) }), "Zdarzenia 51–100 z 120");
-  assert.equal(m.loginHistoryPageSummary({ razem: 3, strona: 1, na_stronie: 50, wiersze: [{}, {}, {}] }), "Zdarzenia 1–3 z 3");
-  assert.equal(m.loginHistoryPageSummary({ razem: 0, strona: 1, na_stronie: 50, wiersze: [] }), "Brak zdarzeń");
-  assert.equal(m.loginHistoryPageSummary(undefined), "Brak zdarzeń");
-  assert.equal(m.loginHistoryPageCount({ stron: 4 }), 4);
-  assert.equal(m.loginHistoryPageCount({}), 1);
 });
 
 test("blokada adresu: brak adresu, adres własny i powód z serwera wyłączają przycisk, adres zewnętrzny go zostawia", () => {

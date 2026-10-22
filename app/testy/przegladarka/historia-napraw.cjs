@@ -56,9 +56,9 @@ async function otworz(przegladarka, trasa, opcje = {}) {
   return { kontekst, strona, bledy };
 }
 const czekajNaWidok = (strona) => strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
-// Strona „Naprawy”: `data-table="naprawy"` na klockach; Pulpit zostaje przy dawnej tabeli (`tabela-ostatnie-naprawy`).
-const czekajNaTabele = (strona, idTabeli = "naprawy") => (idTabeli.startsWith("tabela-") ? strona.locator("#" + idTabeli) : strona.locator(`[data-table="${idTabeli}"]`)).waitFor({ timeout: 8000 });
-const wierszeTabeli = (strona, idTabeli = "naprawy") => (idTabeli.startsWith("tabela-") ? strona.locator(`#${idTabeli} tbody tr`) : strona.locator(`[data-table="${idTabeli}"] tr[data-row]`));
+// Strona „Naprawy” (`data-table="naprawy"`) i Pulpit (`data-table="ostatnie-naprawy"`) stoją na tym samym klocku.
+const czekajNaTabele = (strona, idTabeli = "naprawy") => strona.locator(`[data-table="${idTabeli}"]`).waitFor({ timeout: 8000 });
+const wierszeTabeli = (strona, idTabeli = "naprawy") => strona.locator(`[data-table="${idTabeli}"] tr[data-row]`);
 const tekstHistorii = (strona) => strona.locator('#widok [data-section="historia-napraw"]').innerText();
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 async function czekajNaZapytanie(fragment, ms = 8000) {
@@ -169,21 +169,24 @@ async function scenariuszFiltrowIEksportu(przegladarka) {
 
 async function scenariuszPulpitu(przegladarka) {
   let { kontekst, strona, bledy } = await otworz(przegladarka, "#/");
-  await czekajNaTabele(strona, "tabela-ostatnie-naprawy");
+  await czekajNaTabele(strona, "ostatnie-naprawy");
   const blok = strona.locator('[data-section="ostatnie-naprawy"]');
-  wynik("pulpit: pięć ostatnich napraw z jednego zapytania", (await wierszeTabeli(strona, "tabela-ostatnie-naprawy").count()) === 5 && (await czekajNaZapytanie("limit=5")));
+  wynik("pulpit: pięć ostatnich napraw z jednego zapytania", (await wierszeTabeli(strona, "ostatnie-naprawy").count()) === 5 && (await czekajNaZapytanie("limit=5")));
+  wynik("pulpit: ostatnie naprawy bez pól zaznaczania (jedno zaznaczanie na stronie — w tabelach alarmów)", (await blok.locator('[data-akcja="table-select-all"], [data-akcja="table-select"]').count()) === 0);
+  const naglowki = await blok.locator("thead th").allInnerTexts();
+  const komorkiWeryfikacji = naglowki.includes("Weryfikacja") ? await blok.locator('tbody td[data-etykieta="Weryfikacja"]').allInnerTexts() : [];
+  wynik("pulpit: kolumna „Weryfikacja” tylko gdy któryś wpis ma wynik kontroli", naglowki.includes("Weryfikacja") ? komorkiWeryfikacji.some((t) => t.trim() !== "—") : true, naglowki.join("|") + " / " + komorkiWeryfikacji.join("|"));
   wynik("pulpit: odnośnik „Historia czynności” prowadzi do jednej historii obu serwerów", (await blok.getByRole("link", { name: "Historia czynności" }).getAttribute("href")) === "#/historia-czynnosci");
   await kontekst.close();
   await stub("/_ustaw", { dziennik: "drugi-serwer" });
   ({ kontekst, strona } = await otworz(przegladarka, "#/"));
-  await czekajNaTabele(strona, "tabela-ostatnie-naprawy");
+  await czekajNaTabele(strona, "ostatnie-naprawy");
   const blokDrugi = strona.locator('[data-section="ostatnie-naprawy"]');
-  wynik("pulpit: wpisy drugiego serwera też prowadzą do Historii czynności, bez odnośników do historii pojedynczego serwera", (await blokDrugi.getByRole("link", { name: "Historia czynności" }).getAttribute("href")) === "#/historia-czynnosci"
-    && (await blokDrugi.locator(".historia-napraw-linki-pulpitu").count()) === 0);
+  wynik("pulpit: wpisy drugiego serwera też prowadzą do Historii czynności", (await blokDrugi.getByRole("link", { name: "Historia czynności" }).getAttribute("href")) === "#/historia-czynnosci");
   await kontekst.close();
   await stub("/_ustaw", { dziennik: "oba" });
   ({ kontekst, strona } = await otworz(przegladarka, "#/"));
-  await czekajNaTabele(strona, "tabela-ostatnie-naprawy");
+  await czekajNaTabele(strona, "ostatnie-naprawy");
   const blokOba = strona.locator('[data-section="ostatnie-naprawy"]');
   await blokOba.getByRole("link", { name: "Historia czynności" }).click();
   await czekajNaWidok(strona);

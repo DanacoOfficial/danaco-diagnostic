@@ -7,6 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -15,7 +16,7 @@ const KOD_BRAK_PRZEGLADARKI = 3;
 const LISTA = "#/serwer/danaco-nexus/uslugi";
 const SSH = "#/serwer/danaco-nexus/uslugi/ssh.service";
 const ZNACZNIKI_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const ZAKRES_PACZKI = "#widok [data-table=\"uslugi-danaco-nexus\"], #widok section[aria-labelledby=\"blok-dziennik-uslugi\"], #widok section[aria-labelledby=\"blok-niewczytana\"], #widok .dzienniki-formularz, #widok [data-table='dzienniki']";
+const ZAKRES_PACZKI = "#widok [data-table=\"uslugi-danaco-nexus\"], #widok [data-section=\"dziennik-uslugi\"], #widok [data-section=\"niewczytana\"], #widok .dzienniki-formularz, #widok [data-table='dzienniki']";
 let nieudane = 0;
 
 function wynik(nazwa, ok, szczegoly) {
@@ -69,7 +70,7 @@ const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.s
 const nazwyWTabeli = (strona, idTabeli) => strona.locator(`#${idTabeli} tbody td.tabela-komorka-glowna a`).allInnerTexts().then((l) => l.map((t) => t.trim()));
 const wierszTabeli = (strona, idTabeli, nazwa) => strona.locator(`#${idTabeli} tr`, { has: strona.locator(`a:text-is("${nazwa}")`) });
 const przyciskiWiersza = (strona, idTabeli, nazwa) => wierszTabeli(strona, idTabeli, nazwa).locator("button").allTextContents().then((l) => l.map((t) => t.trim()));
-const sekcjaDziennika = (strona) => strona.locator('#widok section[aria-labelledby="blok-dziennik-uslugi"]');
+const sekcjaDziennika = (strona) => strona.locator('#widok [data-section=\"dziennik-uslugi\"]');
 const wierszeDziennika = (strona) => sekcjaDziennika(strona).locator(".dziennik-zadania .dziennik-zadania-wiersz");
 async function naruszeniaAxe(strona, axe) {
   await strona.mouse.move(4, 300);
@@ -86,7 +87,7 @@ const tabelaUslug = (strona, klucz) => strona.locator(`[data-table="${klucz || K
 const idUslug = (strona, klucz) => tabelaUslug(strona, klucz).locator("tbody tr[data-row]").evaluateAll((el) => el.map((x) => x.getAttribute("data-row")));
 const wierszUslugi = (strona, id, klucz) => tabelaUslug(strona, klucz).locator(`tbody tr[data-row="${id}"]`);
 const glownaUslugi = (wiersz) => wiersz.locator('[data-akcja="table-action"]').allTextContents().then((l) => l.map((t) => t.trim()));
-const menuUslugi = (wiersz) => wiersz.locator('[role="menuitem"]').evaluateAll((el) => el.map((x) => x.getAttribute("data-akcja")).filter((a) => a && a !== "svc-journal"));
+const menuUslugi = (wiersz) => wiersz.locator('[role="menuitem"]').evaluateAll((el) => el.map((x) => x.getAttribute("data-akcja")).filter((a) => a && a !== "svc-journal" && a !== "table-action"));
 const zMenuUslugi = async (wiersz, akcja) => {
   await wiersz.locator('[data-akcja="more"]').click();
   await wiersz.locator(`[role="menuitem"][data-akcja="${akcja}"]`).click();
@@ -144,7 +145,7 @@ async function scenariuszUslugNiewczytanych(przegladarka) {
   await tabelaUslug(strona, "uslugi-danaco-server").waitFor({ timeout: 8000 });
   await strona.locator('[data-filter-list="uslugi-danaco-server"] [data-akcja="list-search"]').fill("maria");
   await pauza(300);
-  await wierszUslugi(strona, "mariadb.service", "uslugi-danaco-server").locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wierszUslugi(strona, "mariadb.service", "uslugi-danaco-server").locator('[data-akcja="table-action"]'));
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const zdalne = (await licznik()).ostatniePrzygotowanie;
   wynik("danaco-server: niewczytane i „Start” przez mechanizm zdalny (serwer w akcji)", zdalne && zdalne.akcja === "uruchom-usluge" && zdalne.serwer === "danaco-server" && zdalne.cel.jednostka === "mariadb.service", JSON.stringify(zdalne));
@@ -197,7 +198,7 @@ async function scenariuszDziennikaUslugi(przegladarka) {
   wynik("dziennik: błąd pobierania z komunikatem i „Spróbuj ponownie”", /Brak połączenia SSH/.test(await sekcjaDziennika(strona).innerText()) && (await sekcjaDziennika(strona).locator("button", { hasText: "Spróbuj ponownie" }).count()) === 1);
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok" });
   await sekcjaDziennika(strona).locator("button", { hasText: "Spróbuj ponownie" }).click();
-  await strona.waitForFunction(() => /nie zapisała żadnego wpisu/.test(document.querySelector('section[aria-labelledby="blok-dziennik-uslugi"]').textContent), null, { timeout: 8000 });
+  await strona.waitForFunction(() => /nie zapisała żadnego wpisu/.test(document.querySelector('[data-section=\"dziennik-uslugi\"]').textContent), null, { timeout: 8000 });
   wynik("dziennik: ponowienie po błędzie usuwa komunikat", (await sekcjaDziennika(strona).locator(".komunikat").count()) === 0);
 
   await przejdz(strona, "#/serwer/danaco-server/uslugi/ssh.service");

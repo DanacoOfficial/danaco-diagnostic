@@ -26,8 +26,8 @@
   }
   .historia-napraw-element { display: grid; justify-items: start; gap: var(--odstep-1); min-width: 0; }
   .historia-napraw-sciezka { max-width: 100%; color: var(--tekst-silny); font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .historia-napraw-serwer { display: block; color: var(--tekst-2); font-size: 0.8125rem; }
   .historia-napraw-dopisek { margin: var(--odstep-3) 0 0; color: var(--tekst-2); font-size: 0.8125rem; }
-  .historia-napraw-linki-pulpitu { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--odstep-2) var(--odstep-6); margin-top: var(--odstep-5); }
   @media (max-width: 599px) {
     .historia-napraw-link, .historia-napraw-przelacznik { min-height: 44px; }
   }

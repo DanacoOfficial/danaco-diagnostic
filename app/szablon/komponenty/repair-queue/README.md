@@ -16,10 +16,12 @@ Dane: sekcja `repair_queue` stanu każdego serwera (`GET /api/stan`); czynności
 - Punkty styku: klasy z przedrostkiem `repair-queue-`; kolory tylko ze zmiennych motywu; arkusz jest w pakiecie `obszary` (nie w stronie głównej).
 
 ## Widok
-- „Do zatwierdzenia”: filtry (stan, serwer, ryzyko, rodzaj, szukanie), sortowanie (najnowsze, ryzyko, serwer, naprawa), zaznaczanie grupowe, „Zatwierdź”, „Odrzuć”,
-  szczegóły pozycji (polecenie, warunki, kontrole skutku, cofnięcie, ryzyko, ostatni przebieg). Wysokie ryzyko zatwierdza się tylko osobno.
-- „W toku i ostatnie”: naprawy zatwierdzone, zweryfikowane, nieudane, cofnięte i wycofane z kolumną „Weryfikacja” i przyciskiem „Cofnij” (gdzie jest cofnięcie).
-- „Co jest przygotowywane”: przełączniki przygotowawców serwera (akcja `repair-preparer-toggle`; wyłączenie niczego nie wykonuje).
+Widok stoi na klockach: `filter-list` (stan, serwer, ryzyko, rodzaj i szukanie w adresie: `?q=`, `?f=`), `data-table` (sortowanie kolumn w `?sort=`, zaznaczanie, działania w wierszu),
+`detail-panel` (szczegóły pozycji w `?panel=<id>`), `section`, `confirm` (zatwierdzenie zbiorcze przez `bulkConfirm`).
+- „Do zatwierdzenia”: tabela z zaznaczaniem, „Zatwierdź” w wierszu, „Szczegóły” i „Odrzuć” w menu „⋯”, „Zatwierdź zaznaczone” w pasku tabeli (jedno okno `confirm`; naprawy o wysokim ryzyku
+  są w nim pominięte z powodem i zatwierdza się je osobno). Panel szczegółów: polecenie, warunki, kontrole skutku, wynik kontroli, cofnięcie, ryzyko, ostatni przebieg.
+- „W toku i ostatnie”: naprawy zatwierdzone, zweryfikowane, nieudane, cofnięte i wycofane z kolumną „Weryfikacja” i przyciskiem „Cofnij” (gdzie jest cofnięcie; bez niego w wierszu jest „Szczegóły”).
+- „Przygotowywanie napraw” (sekcja zwijana, domyślnie zwinięta): przełączniki przygotowawców serwera (akcja `repair-preparer-toggle`; wyłączenie niczego nie wykonuje).
 - „Wymaga decyzji” (blok w Centrum napraw, nie w tabeli do zatwierdzenia): problemy, dla których nie ma bezpiecznej naprawy, z powodem — brak uprawnień (polkit, `drop_caches`),
   brak procesu, który wolno zakończyć, ta sama przyczyna po nieudanej naprawie, wdrożenie dotyczące innego serwera albo odmowa przy zatwierdzaniu (pozycja wycofana z powodem).
   Dane: pole `decisions` sekcji `repair_queue` (`{id, name, problem, reason, area, since}`); model: `decyzjeSekcji` w `repair-queue-model.js`; bez przycisków (to nie naprawa).

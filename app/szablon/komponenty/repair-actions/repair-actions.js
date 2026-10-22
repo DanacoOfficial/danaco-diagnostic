@@ -2,7 +2,8 @@ import { app } from "../../wspolne/stale.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { pobierzOdczytZarzadzania, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { przyciskAkcji } from "../przycisk/przycisk.js";
-import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
+import { potwierdzAkcje } from "../confirm-adapter/confirm-adapter.js";
+import { bulkAfter } from "../alarmy/area-bulk.js";
 import { kontekstNaprawy, krokiPoNaprawie, planNaprawy } from "./repair-actions-model.js";
 
 /* ---------- Naprawy z karty alarmu (pakiet na żądanie „repairs”): „Przygotuj naprawę” otwiera zwykłe okno naprawy ----------
@@ -10,10 +11,16 @@ import { kontekstNaprawy, krokiPoNaprawie, planNaprawy } from "./repair-actions-
    Co zaproponować, wylicza model (`repair-actions-model.js`); tu są przyciski, pobieranie odczytów wyboru i otwarcie okna. */
 const ODSWIEZANIE_WYBORU_MS = 60000;
 
+/* Kontekst naprawy z krokami po niej: `dalej` (konteksty dla `potwierdzAkcje`: każdy krok przechodzi to samo potwierdzenie) i `nastepne` (przyciski w dawnym oknie, do którego adapter
+   przekazuje czynność z hasłem Danaco Official, dopóki `confirm` nie zbiera hasła w adapterze). */
+function kontekst(serwer, akcja, cel, dodatkowe) {
+  const kroki = krokiPoNaprawie(akcja, dodatkowe);
+  const nastepne = (dane) => kroki(dane).map((k) => ({ tekst: k.tekst, opis: "Otwiera okno potwierdzenia kolejnej naprawy.", dziala: () => potwierdzAkcje(kontekst(serwer, k.akcja, k.cel)) }));
+  return Object.assign(kontekstNaprawy(serwer, akcja, cel, nastepne), { poSukcesie: bulkAfter, dalej: (dane) => kroki(dane).map((k) => kontekst(serwer, k.akcja, k.cel)) });
+}
+
 function otworz(serwer, akcja, cel, dodatkowe) {
-  const nastepne = krokiPoNaprawie(akcja, dodatkowe);
-  const kroki = (dane) => nastepne(dane).map((k) => ({ tekst: k.tekst, opis: "Otwiera okno potwierdzenia kolejnej naprawy.", dziala: () => otworz(serwer, k.akcja, k.cel) }));
-  otworzOknoAkcji(kontekstNaprawy(serwer, akcja, cel, kroki));
+  potwierdzAkcje(kontekst(serwer, akcja, cel, dodatkowe));
 }
 
 /* Odczyt wyboru celu (bez zmian na serwerze): pobierany przy pierwszym rysowaniu karty i potem najwyżej raz na minutę. */

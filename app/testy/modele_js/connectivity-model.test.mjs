@@ -80,31 +80,12 @@ test("wiersze terminali z dwóch serwerów: klucz serwer|id, pominięte wpisy be
   assert.deepEqual(m.connectivityTerminalRows(null), []);
 });
 
-test("filtr: tekst w identyfikatorze, koncie i urządzeniu oraz serwer jako host albo cel", () => {
-  const rows = [terminal(), terminal({ id: ID_B, id_krotki: "bbbbbbbb", serwer: "danaco-server", cel: "danaco-nexus", konto: "anna", urzadzenie: "Telefon" })];
-  assert.equal(m.connectivityFilterTerminals(rows, { text: "anna" }).length, 1);
-  assert.equal(m.connectivityFilterTerminals(rows, { text: "TELEFON" })[0].id, ID_B);
-  assert.equal(m.connectivityFilterTerminals(rows, { text: "bbbb" }).length, 1);
-  assert.equal(m.connectivityFilterTerminals(rows, { server: "danaco-server" }).length, 1);
-  assert.equal(m.connectivityFilterTerminals(rows, { server: "danaco-nexus" }).length, 2);
-  assert.equal(m.connectivityFilterTerminals(rows, { text: "  ", server: "wszystkie" }).length, 2);
-  assert.equal(m.connectivityFilterTerminals(rows, { text: "nie ma takiego" }).length, 0);
-});
-
-test("sortowanie: najstarsze, najnowsze, serwer, konto i bezczynność; nieznany klucz daje najstarsze", () => {
-  const a = terminal({ id: "1".repeat(32), czas_s: 500, bezczynny_s: 5, konto: "zofia", serwer: "danaco-server" });
-  const b = terminal({ id: "2".repeat(32), czas_s: 50, bezczynny_s: 900, konto: "anna" });
-  const c = terminal({ id: "3".repeat(32), czas_s: null, bezczynny_s: null, konto: "marek" });
-  const ids = (rows) => rows.map((r) => r.id[0]);
-  assert.deepEqual(ids(m.connectivitySortTerminals([b, a, c], "najstarsze")), ["1", "2", "3"]);
-  assert.deepEqual(ids(m.connectivitySortTerminals([a, b, c], "najnowsze")), ["3", "2", "1"]);
-  assert.deepEqual(ids(m.connectivitySortTerminals([a, b, c], "serwer")), ["2", "3", "1"]);
-  assert.deepEqual(ids(m.connectivitySortTerminals([a, b, c], "konto")), ["2", "3", "1"]);
-  assert.deepEqual(ids(m.connectivitySortTerminals([a, b, c], "bezczynnosc")), ["2", "1", "3"]);
-  assert.deepEqual(ids(m.connectivitySortTerminals([b, a], "nie-ma")), ["1", "2"]);
-  const wejscie = [b, a];
-  m.connectivitySortTerminals(wejscie, "serwer");
-  assert.equal(wejscie[0], b);
+test("tekst do szukania: identyfikator, konto, urządzenie i serwery; pola nietekstowe pominięte", () => {
+  const t = terminal({ id: ID_B, id_krotki: "bbbbbbbb", serwer: "danaco-server", cel: "danaco-nexus", konto: "anna", urzadzenie: "Telefon", czas_s: 12 });
+  const tekst = m.connectivityTerminalText(t).toLowerCase();
+  for (const fragment of ["anna", "telefon", "bbbb", "danaco-server", "danaco-nexus"]) assert.ok(tekst.includes(fragment), fragment);
+  assert.ok(!tekst.includes("12"));
+  assert.equal(m.connectivityTerminalText(null), "");
 });
 
 test("liczniki terminali i możliwość zamknięcia", () => {
@@ -156,15 +137,6 @@ test("werdykt po restarcie: tylko odczyt zrobiony po restarcie ocenia skutek, a 
   assert.match(zly.text, /nadal nie jest w normie: nie działa połączenie z komputer/);
   assert.match(m.connectivityRepairVerdict(repair, { jest: false, poziom: "krytyczne" }, 2000).text, /nadal nie jest w normie\. Sprawdź/);
   assert.equal(m.connectivityRepairVerdict(repair, null, 2000).tone, "uwaga");
-});
-
-test("błąd odczytu: komunikat usługi, brak sieci i kod bez komunikatu", () => {
-  assert.equal(m.connectivityErrorText({ siec: false }), "Usługa diagnostyki nie odpowiedziała.");
-  assert.equal(m.connectivityErrorText({ siec: true, dane: { komunikat: "Serwer nie odpowiada." } }), "Serwer nie odpowiada.");
-  assert.equal(m.connectivityErrorText({ siec: true, status: 502, dane: null }), "Odczyt nie powiódł się (kod 502).");
-  assert.equal(m.connectivityIsStale(0, 1000, 500), true);
-  assert.equal(m.connectivityIsStale(900, 1000, 500), false);
-  assert.equal(m.connectivityIsStale(400, 1000, 500), true);
 });
 
 test("klient API: odczyty tunelu i terminali wskazanego serwera, mapowanie błędów i limit czasu", async () => {

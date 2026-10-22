@@ -34,6 +34,7 @@ async function scenariuszKartPulpitu(przegladarka) {
   const nakladanie = await strona.locator(".kafelek-serwera .kafelek-mini-miernik-gora").evaluateAll((g) => g.map((x) => { const a = x.children[0].getBoundingClientRect(); const b = x.children[1].getBoundingClientRect(); return a.right <= b.left + 1; }));
   wynik("pulpit: nazwa miernika i wartość mieszczą się obok siebie", nakladanie.every(Boolean), JSON.stringify(nakladanie));
   await zrzut(strona, "c3c-pulpit-1366");
+  wynik("pulpit: nadtytuł to nazwa zakładki „Pulpit”", (await strona.locator('[data-klucz="kicker"]').first().textContent()).trim() === "Pulpit");
   wynik("pulpit: licznik „Do zatwierdzenia” jest odnośnikiem do Centrum napraw albo go nie ma", (await strona.locator('[data-akcja="do-zatwierdzenia"]').count()) <= 1);
   wynik("pulpit: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -47,6 +48,7 @@ async function scenariuszStronySerwera(przegladarka) {
   wynik("serwer: metryki jako lista faktów (procesor, pamięć, swap, dysk)", (await metryki.count()) === 4 && (await metryki.evaluateAll((m) => m.map((x) => x.getAttribute("data-fact")))).join() === "procesor,pamiec,swap,dysk");
   wynik("serwer: metryka prowadzi do swojego obszaru", (await strona.locator(`[data-section="metryki-serwera"] a[href="#/serwer/${S}/procesor"]`).count()) === 1);
   const grupy = await strona.locator("[data-tile-group] [data-group]").evaluateAll((g) => g.map((x) => x.getAttribute("data-group")));
+  wynik("serwer: nadtytuł to nazwa zakładki „Serwery”", (await strona.locator('[data-klucz="kicker"]').first().textContent()).trim() === "Serwery");
   wynik("serwer: obszary w pięciu grupach jak w menu (Sprzęt, System, Łączność, Bezpieczeństwo, Utrzymanie)", grupy.join() === "hardware,system,connectivity,security,maintenance", grupy.join());
   const naglowki = (await strona.locator("[data-tile-group] .tile-group-heading").allInnerTexts()).map((t) => t.trim());
   wynik("serwer: nagłówki grup po polsku", naglowki.join("|") === "Sprzęt|System|Łączność|Bezpieczeństwo|Utrzymanie", naglowki.join("|"));
@@ -86,6 +88,13 @@ async function scenariuszSpisuObszarow(przegladarka) {
   await zrzut(strona, "c3c-obszar-uslugi-1366");
   await przejdz(strona, `#/serwer/${S}/naprawy`);
   wynik("spis obszarów: strona scalona (Naprawy) podświetla pozycję Naprawy", (await strona.locator('a.obszary-link[aria-current="page"]').evaluateAll((a) => a.map((x) => x.getAttribute("data-obszar")))).join() === "centrum-napraw");
+  await przejdz(strona, `#/serwer/${S}/uslugi`);
+  for (const [obszar, nadtytul] of [["uslugi", "Serwery"], ["alarmy", "Utrzymanie"], ["kosz", "Pliki"], ["dzienniki", "Utrzymanie"], ["zapora", "Serwery"], ["naprawy", "Utrzymanie"]]) {
+    await przejdz(strona, `#/serwer/${S}/${obszar}`);
+    const naglowki = await strona.locator("#lista-obszarow [data-grupa] .obszary-grupa-tytul").evaluateAll((p) => p.map((x) => x.textContent.trim()));
+    wynik(`spis obszarów ${obszar}: te same pięć nagłówków grup`, naglowki.join() === "Sprzęt,System,Łączność,Bezpieczeństwo,Utrzymanie", naglowki.join());
+    wynik(`spis obszarów ${obszar}: nadtytuł to nazwa zakładki (${nadtytul})`, (await strona.locator('[data-klucz="kicker"]').first().textContent()).trim() === nadtytul);
+  }
   await przejdz(strona, `#/serwer/${S}/uslugi`);
   await dostepnosc(strona, "obszar 1366");
   wynik("spis obszarów: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));

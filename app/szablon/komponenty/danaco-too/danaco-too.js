@@ -1,4 +1,5 @@
 import { app } from "../../wspolne/stale.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { bajty, dataGodzina, ilosc, tablica } from "../../wspolne/formatowanie.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
@@ -30,13 +31,9 @@ function dataZUnixToo(sekundy) {
   return Number.isFinite(sekundy) ? dataGodzina(new Date(sekundy * 1000).toISOString()) : null;
 }
 
-function polaczonyToo() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
-
 /** Pobiera stan przy wejściu na obszar i co 30 s, gdy obszar jest otwarty. */
 export function pobierzStanToo(wymus) {
-  if (!polaczonyToo()) return;
+  if (!serviceConnected()) return;
   const wpis = wpisZasobu(STAN);
   pobierzZasob(STAN, wymus || Date.now() - wpis.pobrano > ODSWIEZANIE_MS);
 }

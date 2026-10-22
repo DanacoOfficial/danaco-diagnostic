@@ -4,31 +4,34 @@ import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { routeAddress } from "../../wspolne/route-registry.js";
 import { zParametrami, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
-import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { kolejnoscSerwerow, kontekstSerwera } from "../../wspolne/serwery.js";
-import { blok } from "../blok/blok.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
-import { przyciskAkcji } from "../przycisk/przycisk.js";
+import { section } from "../section/section.js";
+import { dataTable } from "../data-table/data-table.js";
+import { filterList } from "../filter-list/filter-list.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { alarmyPosortowane, kartaAlarmu } from "../alarm/alarm.js";
+import { entryView, safeEntryId } from "../alarmy/area-entry.js";
 import { zapytaniePlikow } from "../eksplorator/eksplorator.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { kontekstUruchomZadanie, nazwaZadania, zadaniaZStanu } from "../zadania/zadania.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import {
-  BR_MATRIX_DAYS, BR_MODES, BR_PERIODS, BR_TAB_LABELS, BR_TABS, brBackupTasks, brCanBrowse, brCrumbs, brFilterEntries, brFilterPoints, brGroupByDay, brHistoryRow, brIsSelected,
-  brJoinTasks, brLatestBySource, brMatrix, brNeedsOpening, brNewSelection, brParentPath, brPeriod, brPointLabel, brRestoreTarget, brResultLabel, brSearchGroups, brSearchValid,
-  brSelectionLabel, brSourceName, brTab, brToggle, brToggleAll, brTotalBytes, brTypeLabel, brValidPath, brVeeamId,
+  BR_MATRIX_DAYS, BR_MODES, BR_PERIODS, BR_TAB_LABELS, BR_TABS, brBackupTasks, brCanBrowse, brCrumbs, brFilterPoints, brHistoryRow,
+  brJoinTasks, brLatestBySource, brMatrix, brNeedsOpening, brParentPath, brPeriod, brPointLabel, brRestorePaths, brRestoreTarget, brResultLabel, brSearchGroups, brSearchValid,
+  brSelectionLabel, brSourceName, brTab, brTotalBytes, brTypeLabel, brValidPath, brVeeamId,
 } from "./backup-restore-model.js";
 
 /* ---------- Przywracanie: strona `#/przywracanie` i bloki obszaru „Kopie zapasowe” ----------
    Pakiet na żądanie „backup-restore” (nazwy najwyższego poziomu mają przedrostek „br”). Dane: API `/api/backup-restore/*` (źródła, punkty, drzewo, podgląd, różnica, szukanie,
    historia), otwieranie punktów obrazu maszyny istniejącymi trasami `/api/kopie/punkt/*`, a przywracanie i uruchomienie kopii — akcjami z oknem potwierdzenia
-   (`przywroc-z-kopii`, `uruchom-zadanie-teraz`). Stan widoku (serwer, karta, filtry, kopia, katalog) jest w adresie po „?”. */
+   (`przywroc-z-kopii`, `uruchom-zadanie-teraz`). Tabele to `data-table` (zaznaczanie wpisów kopii i działania zbiorcze w pasku tabeli), lista wpisów katalogu ma `filter-list`,
+   stany wczytywania i błędu to `Resource`. Stan widoku (serwer, karta, filtry, kopia, katalog) jest w adresie po „?”. */
 const BR_TTL_MS = 60000;
 const BR_HISTORY_TTL_MS = 30000;
 const BR_MOUNT_LIMIT_MS = 400000;
-const BR_DAY_LABEL = new Intl.DateTimeFormat("pl-PL", { timeZone: STREFA_CZASOWA, weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const BR_SHORT_DAY = new Intl.DateTimeFormat("pl-PL", { timeZone: STREFA_CZASOWA, day: "numeric", month: "numeric" });
 const BR_PREVIEW_LINES = 400;
 const BR_TASK_RESULTS = { sukces: ["ok", "Udany"], blad: ["krytyczne", "Błąd"], trwa: ["info", "Trwa teraz"], brak: ["neutralna", "Brak danych"] };
@@ -38,11 +41,8 @@ const BR_MODE_HELP = {
 };
 
 const brResources = new Map();
-const brState = { selection: brNewSelection(), mode: "obok", directory: "", target: "", preview: null, notice: null, mounting: null, compareTarget: "" };
-
-function brConnected() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
+/* `epoch` zmienia klucze tabel z zaznaczeniem: po przywróceniu zaznaczenie znika (nowy klucz = puste zaznaczenie). */
+const brState = { epoch: 0, mode: "obok", directory: "", target: "", preview: null, notice: null, mounting: null, compareTarget: "" };
 
 function brResource(key) {
   let resource = brResources.get(key);
@@ -61,7 +61,7 @@ function brOnRelevantPage() {
 async function brLoad(key, path, body, options) {
   const o = options || {};
   const resource = brResource(key);
-  if (resource.loading || !brConnected()) return resource;
+  if (resource.loading || !serviceConnected()) return resource;
   if (!o.force && resource.at && Date.now() - resource.at < (o.ttl || BR_TTL_MS)) return resource;
   resource.loading = true;
   const answer = await zapytaniePlikow(path, body, o.limit || CZAS.limitStan * 5);
@@ -94,23 +94,14 @@ function brDayOf(iso) {
   return t === null ? "" : fDzien.format(t);
 }
 
-function brDayTitle(iso) {
-  const t = ms(iso);
-  return t === null ? "—" : BR_DAY_LABEL.format(t);
-}
-
-function brTime(iso) {
-  const t = ms(iso);
-  return t === null ? "—" : new Intl.DateTimeFormat("pl-PL", { timeZone: STREFA_CZASOWA, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(t);
-}
-
 function brSizeText(point) {
   if (Number.isFinite(point.size_bytes) && Number.isFinite(point.processed_bytes)) return "przesłano " + bajty(point.size_bytes) + " z " + bajty(point.processed_bytes);
   return Number.isFinite(point.size_bytes) ? bajty(point.size_bytes) : "—";
 }
 
-function brErrorBlock(resource, key, retry) {
-  return bladPobierania(resource.error.text, retry, key + "|blad");
+/* Zasób z wpisu odczytu strony: wczytywanie, błąd z „Spróbuj ponownie”, odświeżanie. */
+function brView(key, resource, retry, options) {
+  return entryView(key, { dane: resource.data, blad: resource.error ? resource.error.text : null, trwa: resource.loading, pobrano: resource.at }, Object.assign({ reload: retry }, options));
 }
 
 function brSources(server) {
@@ -126,9 +117,13 @@ function brPoints(server) {
 function brNotice() {
   const n = brState.notice;
   if (!n) return null;
-  if (n.loading) return h("p", { klasa: "ladowanie", rola: "status", klucz: "br|komunikat" }, h("span", { klasa: "ladowanie-kolko" }), n.text);
-  return h("div", { klucz: "br|komunikat|" + n.text }, komunikat(n.tone === "ok" ? "info" : n.tone === "blad" ? "krytyczne" : "info", n.text,
+  if (n.loading) return h("div", { klucz: "br|komunikat", rola: "status" }, komunikat("info", n.text));
+  return h("div", { klucz: "br|komunikat|" + n.text }, komunikat(n.tone === "blad" ? "krytyczne" : "info", n.text,
     h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "br|komunikat-zamknij", onclick: () => { brState.notice = null; odswiezWidok(); } }, "Ukryj")));
+}
+
+function brHint(text) {
+  return text ? h("span", { klasa: "backup-restore-druga", klucz: "druga|" + text }, text) : null;
 }
 
 /* ---------- Wybór serwera i karty ---------- */
@@ -152,84 +147,84 @@ function brTaskResult(z) {
   return [plakietka(m[0], m[1], z.wynik === "blad" ? tekstLub(z.komunikat, "Zadanie zakończyło się błędem.") : null), z.zalegle ? plakietka("uwaga", "Spóźnione") : null];
 }
 
-function brRunButton(z, ctx, key) {
-  if (z.dziala_teraz) return h("span", { klasa: "k-maly", klucz: key + "|trwa" }, "Trwa teraz…");
-  const blocked = ctx.blokada || (z.uruchom_mozliwe ? null : "To zadanie nie ma usługi, którą można uruchomić z tej strony.");
-  return przyciskAkcji({
-    klucz: key + "|uruchom", tekst: "Uruchom kopię teraz", maly: true, dostepna: !blocked, powodBlokady: blocked, etykietaDostepna: "Uruchom teraz kopię: " + nazwaZadania(z),
-    opis: blocked ? "Niedostępne: " + blocked : "Uruchamia zadanie kopii od razu, poza harmonogramem; przechodzi przez okno potwierdzenia.",
-    dziala: () => otworzOknoAkcji(Object.assign(kontekstUruchomZadanie(z, ctx.nazwa), { kicker: "Kopie zapasowe", poSukcesie: () => brInvalidate(ctx.nazwa) })),
-  });
+/* Powód, dla którego kopii nie da się uruchomić z tej strony (albo null). */
+function brRunBlock(z, ctx) {
+  return ctx.blokada || (z.uruchom_mozliwe ? null : "To zadanie nie ma usługi, którą można uruchomić z tej strony.");
 }
 
-function brTasksBlock(ctx) {
+function brRunItem(z, ctx) {
+  return { id: "br-uruchom", label: "Uruchom kopię teraz", onclick: () => otworzOknoAkcji(Object.assign(kontekstUruchomZadanie(z, ctx.nazwa), { kicker: "Kopie zapasowe", poSukcesie: () => brInvalidate(ctx.nazwa) })) };
+}
+
+function brTasksSection(ctx) {
   const tasks = brBackupTasks(zadaniaZStanu(ctx.st));
-  if (!tasks.length) return blok({ klucz: "br-zadania", tytul: "Zadania kopii", klasaTytulu: "k-tytul-karty" }, pustyKomunikat("Na tym serwerze nie ma zadań kopii w harmonogramie systemu.", "info"));
-  return blok({ klucz: "br-zadania", tytul: "Zadania kopii", klasaTytulu: "k-tytul-karty", podtytul: "Zadania systemu o nazwie „kopia” albo „backup”: harmonogram, ostatni przebieg i uruchomienie od razu. Obraz maszyny Veeam prowadzi portal kopii, więc go tu nie uruchomisz." },
-    h("div", { klasa: "tabela-plikow-ramka", tabindex: "0", rola: "group", "aria-label": "Zadania kopii", klucz: "br|zadania-tabela" }, h("table", { klasa: "tabela-plikow backup-restore-tabela" },
-      h("thead", null, h("tr", null, ["Zadanie", "Harmonogram", "Ostatni przebieg", "Następny", "Działania"].map((c, i) => h("th", { scope: "col", klasa: i === 4 ? "tabela-plikow-kol-akcje" : null }, i === 4 ? h("span", { klasa: "tylko-czytnik" }, c) : c)))),
-      h("tbody", null, tasks.map((z) => h("tr", { klucz: "br|zadanie|" + z.zadanie },
-        h("td", null, h("strong", null, nazwaZadania(z)), z.opis ? h("span", { klasa: "k-maly backup-restore-druga-linia" }, z.opis) : null),
-        h("td", null, tekstLub(z.harmonogram, "—")),
-        h("td", null, brTaskResult(z), z.ostatnie ? h("span", { klasa: "k-maly backup-restore-druga-linia" }, dataGodzina(z.ostatnie)) : null, z.wynik === "blad" && z.komunikat ? h("span", { klasa: "k-maly backup-restore-druga-linia" }, z.komunikat) : null),
-        h("td", { klasa: "tabela-plikow-kol-data" }, z.nastepne ? dataGodzina(z.nastepne) : "—"),
-        h("td", { klasa: "tabela-plikow-kol-akcje" }, brRunButton(z, ctx, "br|zadanie|" + z.zadanie))))))));
+  const head = { key: "br-zadania", title: "Zadania kopii", subtitle: "Zadania systemu o nazwie „kopia” albo „backup”: harmonogram, ostatni przebieg i uruchomienie od razu. Obraz maszyny Veeam prowadzi portal kopii, więc go tu nie uruchomisz." };
+  if (!tasks.length) return section({ key: "br-zadania", title: "Zadania kopii" }, pustyKomunikat("Na tym serwerze nie ma zadań kopii w harmonogramie systemu.", "info"));
+  const rows = tasks.map((z) => ({ id: safeEntryId(z.zadanie), z }));
+  return section(head, dataTable({
+    key: "br-zadania", label: "Zadania kopii", rows, rowLabel: (x) => nazwaZadania(x.z), emptyText: "Brak zadań kopii.",
+    columns: [
+      { id: "zadanie", label: "Zadanie", priority: 1, main: true, render: (x) => [h("strong", { klucz: "nazwa" }, nazwaZadania(x.z)), brHint(x.z.opis), brHint(brRunBlock(x.z, ctx) && !x.z.dziala_teraz ? "Niedostępne: " + brRunBlock(x.z, ctx) : null)] },
+      { id: "harmonogram", label: "Harmonogram", priority: 2, render: (x) => tekstLub(x.z.harmonogram, "—") },
+      { id: "przebieg", label: "Ostatni przebieg", priority: 1, render: (x) => [brTaskResult(x.z), brHint(x.z.ostatnie ? dataGodzina(x.z.ostatnie) : null), x.z.wynik === "blad" ? brHint(x.z.komunikat) : null] },
+      { id: "nastepny", label: "Następny", priority: 3, render: (x) => (x.z.nastepne ? dataGodzina(x.z.nastepne) : "—") },
+    ],
+    actions: (x) => {
+      if (x.z.dziala_teraz) return {};
+      if (brRunBlock(x.z, ctx)) return {};
+      const item = brRunItem(x.z, ctx);
+      return { main: { label: item.label, icon: "start", attrs: { "data-akcja": item.id, "data-zadanie": x.z.zadanie, opis: "Uruchamia zadanie kopii od razu, poza harmonogramem; przechodzi przez okno potwierdzenia." }, onclick: item.onclick } };
+    },
+  }));
 }
 
 /* ---------- Źródła kopii ---------- */
-function brSourcesBlock(ctx, server, tab) {
+function brSourcesSection(ctx, server) {
   const { resource, list } = brSources(server);
   const points = brPoints(server);
   brLoad("sources|" + server, "/api/backup-restore/zrodla", { serwer: server });
   brLoad("points|" + server, "/api/backup-restore/punkty", { serwer: server });
-  const head = { klucz: "br-zrodla", tytul: "Gdzie leżą kopie", klasaTytulu: "k-tytul-karty", podtytul: "Obraz maszyny z chmury OVHcloud i kopie plikowe zadań systemu (zrzuty baz, config.php). Format, retencja i ostatnia kopia każdego źródła." };
-  if (!resource.data) {
-    return blok(head, resource.error ? brErrorBlock(resource, "br|zrodla", () => { brInvalidate(server); odswiezWidok(); }) : ladowanie("Wczytuję źródła kopii…", "br|zrodla|ladowanie"));
-  }
-  const joined = brJoinTasks(list, zadaniaZStanu(ctx.st));
-  const latest = brLatestBySource(points.list);
-  return blok(head, h("ul", { klasa: "backup-restore-zrodla", klucz: "br|zrodla-lista" }, joined.map((s) => {
-    const last = latest[s.id];
-    const task = s.task;
-    return h("li", { klasa: "backup-restore-zrodlo", klucz: "br|zrodlo|" + s.id },
-      h("div", { klasa: "backup-restore-zrodlo-glowa" }, h("strong", null, s.name), s.error ? plakietka("krytyczne", "Błąd odczytu", s.error) : (s.points ? plakietka("ok", ilosc(s.points, "kopia", "kopie", "kopii")) : plakietka("uwaga", "Brak kopii"))),
-      h("p", { klasa: "k-maly" }, s.description),
-      h("dl", { klasa: "backup-restore-fakty" },
-        h("div", null, h("dt", null, "Format"), h("dd", null, s.format)),
-        h("div", null, h("dt", null, "Retencja"), h("dd", null, s.retention)),
-        h("div", null, h("dt", null, "Ostatnia kopia"), h("dd", null, s.latest ? dataGodzina(s.latest) + " (" + wiekOd(s.latest) + " temu)" : "—")),
-        h("div", null, h("dt", null, "Zajęte"), h("dd", null, bajty(s.size_bytes || 0))),
-        task ? h("div", null, h("dt", null, "Harmonogram"), h("dd", null, tekstLub(task.harmonogram, "—"))) : null,
-        task ? h("div", null, h("dt", null, "Ostatni przebieg"), h("dd", null, brTaskResult(task))) : null),
-      h("div", { klasa: "backup-restore-zrodlo-akcje" },
-        last ? h("a", { klasa: "przycisk przycisk-maly przycisk-obrys", href: brAddress({ karta: "przegladanie", serwer: server, panel: last.id }), klucz: "br|zrodlo|" + s.id + "|przegladaj" }, "Przeglądaj ostatnią") : null,
-        h("a", { klasa: "przycisk przycisk-maly przycisk-obrys", href: brAddress({ karta: "kopie", serwer: server, zrodlo: s.id }), klucz: "br|zrodlo|" + s.id + "|os" }, "Pokaż na osi czasu"),
-        task ? brRunButton(task, ctx, "br|zrodlo|" + s.id) : (s.id === "veeam" ? h("span", { klasa: "k-maly" }, "Zadaniem zarządza portal kopii (tylko odczyt).") : null)));
-  })));
+  const head = { key: "br-zrodla", title: "Gdzie leżą kopie", subtitle: "Obraz maszyny z chmury OVHcloud i kopie plikowe zadań systemu (zrzuty baz, config.php). Format, retencja i ostatnia kopia każdego źródła." };
+  return section(head, brView("br-zrodla", resource, () => { brInvalidate(server); odswiezWidok(); }, {
+    what: "źródeł kopii", emptyWhat: "źródeł kopii", height: 160,
+    render: () => {
+      const latest = brLatestBySource(points.list);
+      const rows = brJoinTasks(list, zadaniaZStanu(ctx.st)).map((s) => ({ id: safeEntryId(s.id), s, last: latest[s.id] || null }));
+      return dataTable({
+        key: "br-zrodla", label: "Źródła kopii", rows, rowLabel: (x) => x.s.name, emptyText: "Brak źródeł kopii.",
+        columns: [
+          { id: "zrodlo", label: "Źródło", priority: 1, main: true, render: (x) => [h("strong", { klucz: "nazwa" }, x.s.name), " ",
+            x.s.error ? plakietka("krytyczne", "Błąd odczytu", x.s.error) : (x.s.points ? plakietka("ok", ilosc(x.s.points, "kopia", "kopie", "kopii")) : plakietka("uwaga", "Brak kopii")),
+            brHint(x.s.description), x.s.task || x.s.id !== "veeam" ? null : brHint("Zadaniem zarządza portal kopii (tylko odczyt).")] },
+          { id: "ostatnia", label: "Ostatnia kopia", priority: 1, render: (x) => (x.s.latest ? [dataGodzina(x.s.latest), brHint((wiekOd(x.s.latest) || "chwili") + " temu")] : "—") },
+          { id: "format", label: "Format", priority: 2, render: (x) => tekstLub(x.s.format, "—") },
+          { id: "retencja", label: "Retencja", priority: 3, render: (x) => tekstLub(x.s.retention, "—") },
+          { id: "zajete", label: "Zajęte", priority: 2, numeric: true, render: (x) => bajty(x.s.size_bytes || 0) },
+          { id: "harmonogram", label: "Harmonogram", priority: 3, render: (x) => (x.s.task ? [tekstLub(x.s.task.harmonogram, "—"), brTaskResult(x.s.task)] : "—") },
+        ],
+        actions: (x) => {
+          const timeline = { id: "br-os", label: "Pokaż na osi czasu", href: brAddress({ karta: "kopie", serwer: server, zrodlo: x.s.id }) };
+          const run = x.s.task && !x.s.task.dziala_teraz && !brRunBlock(x.s.task, ctx) ? brRunItem(x.s.task, ctx) : null;
+          if (x.last) {
+            return { main: { label: "Przeglądaj ostatnią", rowClick: true, icon: "szewron", href: brAddress({ karta: "przegladanie", serwer: server, panel: x.last.id }), attrs: { "data-akcja": "br-przegladaj-ostatnia" } },
+              more: [timeline].concat(run ? [run] : []) };
+          }
+          return { main: { label: timeline.label, icon: "szewron", href: timeline.href, attrs: { "data-akcja": "br-os" } }, more: run ? [run] : [] };
+        },
+      });
+    },
+  }));
 }
 
 /* ---------- Oś czasu: macierz dni i lista punktów z filtrami ---------- */
-function brMatrixBlock(points, sources) {
+function brMatrixTable(points, sources) {
   const matrix = brMatrix(points, sources, Date.now(), brDayOf, BR_MATRIX_DAYS);
-  return h("div", { klasa: "tabela-plikow-ramka", tabindex: "0", rola: "group", "aria-label": "Kopie z ostatnich " + BR_MATRIX_DAYS + " dni według źródła", klucz: "br|macierz" },
+  return h("div", { klasa: "backup-restore-ramka", tabindex: "0", rola: "group", "aria-label": "Kopie z ostatnich " + BR_MATRIX_DAYS + " dni według źródła", klucz: "br|macierz" },
     h("table", { klasa: "backup-restore-macierz" },
       h("thead", null, h("tr", null, h("th", { scope: "col" }, "Źródło"), matrix.days.map((d) => h("th", { scope: "col", klucz: "br|m|" + d, title: d }, BR_SHORT_DAY.format(Date.parse(d + "T12:00:00Z")))))),
       h("tbody", null, matrix.rows.map((row) => h("tr", { klucz: "br|m|" + row.id },
         h("th", { scope: "row" }, row.name),
-        row.cells.map((c) => h("td", { klucz: "br|m|" + row.id + "|" + c.day, klasa: c.count ? "backup-restore-jest" : "backup-restore-brak", "aria-label": row.name + ", " + c.day + ": " + (c.count ? ilosc(c.count, "kopia", "kopie", "kopii") : "brak kopii") }, c.count ? "●" : "–")))))));
-}
-
-function brPointRow(point, server, sources) {
-  const open = brNeedsOpening(point);
-  return h("li", { klasa: ["backup-restore-punkt", point.corrupt ? "backup-restore-punkt-uszkodzony" : null], klucz: "br|punkt|" + point.id },
-    h("span", { klasa: "backup-restore-godzina" }, brTime(point.created)),
-    h("div", { klasa: "backup-restore-punkt-tresc" },
-      h("p", null, h("strong", null, brPointLabel(point, sources)), " ", plakietka("neutralna", brTypeLabel(point)), point.corrupt ? plakietka("krytyczne", "Uszkodzony") : null, point.mounted ? plakietka("info", "Otwarty") : null),
-      h("p", { klasa: "k-maly" }, point.content, " · ", brSizeText(point))),
-    h("div", { klasa: "backup-restore-punkt-akcje" },
-      !brCanBrowse(point) ? h("span", { klasa: "k-maly" }, "Nie do przeglądania")
-        : open ? h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", disabled: brState.mounting ? true : null, klucz: "br|punkt|" + point.id + "|otworz", opis: "Otwiera obraz maszyny tylko do odczytu; łączenie z chmurą trwa kilka minut.", onclick: () => brMount(server, point) }, brState.mounting === point.id ? "Otwieram…" : "Otwórz")
-          : h("a", { klasa: "przycisk przycisk-maly przycisk-obrys", href: brAddress({ karta: "przegladanie", serwer: server, panel: point.id }), klucz: "br|punkt|" + point.id + "|przegladaj" }, "Przeglądaj")));
+        row.cells.map((c) => h("td", { klucz: "br|m|" + row.id + "|" + c.day, klasa: c.count ? "backup-restore-jest" : "backup-restore-brak", "data-kopia": c.count ? "tak" : "nie", "aria-label": row.name + ", " + c.day + ": " + (c.count ? ilosc(c.count, "kopia", "kopie", "kopii") : "brak kopii") }, c.count ? "●" : "–")))))));
 }
 
 function brFilterBar(params, server, sources) {
@@ -245,25 +240,47 @@ function brFilterBar(params, server, sources) {
     f.text || f.corrupt || f.source !== "wszystkie" || f.period !== "wszystkie" ? h("a", { klasa: "link-strzalka", href: brAddress({ karta: "kopie", serwer: server }), klucz: "br|filtr|wyczysc" }, "Wyczyść filtry") : null);
 }
 
-function brTimelineBlock(server, params) {
+function brPointsTable(visible, server, sources, emptyText) {
+  const used = new Set();
+  const rows = [...visible].sort((a, b) => String(b.created).localeCompare(String(a.created))).map((p) => ({ id: safeEntryId(p.id, used), p }));
+  return dataTable({
+    key: "br-punkty", label: "Punkty kopii", rows, emptyText, rowLabel: (x) => brPointLabel(x.p, sources) + " z " + (dataGodzina(x.p.created) || "nieznanej daty"),
+    columns: [
+      { id: "kiedy", label: "Kiedy", priority: 1, main: true, render: (x) => dataGodzina(x.p.created) || "—" },
+      { id: "kopia", label: "Kopia", priority: 1, render: (x) => [h("strong", { klucz: "nazwa" }, brPointLabel(x.p, sources)), " ", plakietka("neutralna", brTypeLabel(x.p)), x.p.corrupt ? plakietka("krytyczne", "Uszkodzony") : null,
+        x.p.mounted ? plakietka("info", "Otwarty") : null, brCanBrowse(x.p) ? null : brHint("Nie do przeglądania")] },
+      { id: "zawartosc", label: "Zawartość", priority: 2, render: (x) => tekstLub(x.p.content, "—") },
+      { id: "rozmiar", label: "Rozmiar", priority: 3, numeric: true, render: (x) => brSizeText(x.p) },
+    ],
+    actions: (x) => {
+      if (!brCanBrowse(x.p)) return {};
+      if (brNeedsOpening(x.p)) {
+        return { main: { label: brState.mounting === x.p.id ? "Otwieram…" : "Otwórz", icon: "szewron", onclick: () => brMount(server, x.p),
+          attrs: { "data-akcja": "br-otworz", disabled: brState.mounting ? true : null, opis: "Otwiera obraz maszyny tylko do odczytu; łączenie z chmurą trwa kilka minut." } } };
+      }
+      return { main: { label: "Przeglądaj", rowClick: true, icon: "szewron", href: brAddress({ karta: "przegladanie", serwer: server, panel: x.p.id }), attrs: { "data-akcja": "br-przegladaj" } } };
+    },
+  });
+}
+
+function brTimelineSection(server, params) {
   const sourcesState = brSources(server);
   const pointsState = brPoints(server);
-  const head = { klucz: "br-os-czasu", tytul: "Oś czasu kopii", klasaTytulu: "k-tytul-karty", podtytul: "Wszystkie punkty kopii od najnowszego, z filtrami; macierz pokazuje dni, w których kopii zabrakło." };
-  if (!pointsState.resource.data) {
-    return blok(head, pointsState.resource.error ? brErrorBlock(pointsState.resource, "br|os", () => { brInvalidate(server); odswiezWidok(); }) : ladowanie("Wczytuję punkty kopii…", "br|os|ladowanie"));
-  }
-  const sources = sourcesState.list;
-  const f = { source: params.zrodlo || "wszystkie", period: params.okres || "wszystkie", text: params.q || "", corrupt: params.stan === "uszkodzone" };
-  const visible = brFilterPoints(pointsState.list, f, sources, Date.now());
-  const groups = brGroupByDay(visible, brDayOf);
-  return blok(head,
-    pointsState.errors.length ? komunikat("uwaga", pointsState.errors.map((e) => brSourceName(sources, e.source) + ": " + e.message).join(" ")) : null,
-    brMatrixBlock(pointsState.list, sources), brFilterBar(params, server, sources),
-    visible.length ? h("p", { klasa: "k-maly", klucz: "br|os|licznik", rola: "status" }, "Pokazano " + visible.length + " z " + ilosc(pointsState.list.length, "kopii", "kopii", "kopii") + ".") : null,
-    groups.length ? h("ol", { klasa: "backup-restore-os", klucz: "br|os|lista" }, groups.map((g) => h("li", { klasa: "backup-restore-dzien", klucz: "br|dzien|" + g.day },
-      h("h3", { klasa: "backup-restore-dzien-tytul" }, brDayTitle(g.points[0].created)),
-      h("ul", { klasa: "backup-restore-punkty" }, g.points.map((p) => brPointRow(p, server, sources))))))
-      : pustyKomunikat(pointsState.list.length ? "Żadna kopia nie pasuje do filtrów." : "Na tym serwerze nie ma jeszcze żadnej kopii.", "info"));
+  const head = { key: "br-os-czasu", title: "Oś czasu kopii", subtitle: "Wszystkie punkty kopii od najnowszego, z filtrami; macierz pokazuje dni, w których kopii zabrakło." };
+  return section(head, brView("br-os", pointsState.resource, () => { brInvalidate(server); odswiezWidok(); }, {
+    what: "punktów kopii", emptyWhat: "kopii", height: 240,
+    render: () => {
+      const sources = sourcesState.list;
+      const f = { source: params.zrodlo || "wszystkie", period: params.okres || "wszystkie", text: params.q || "", corrupt: params.stan === "uszkodzone" };
+      const visible = brFilterPoints(pointsState.list, f, sources, Date.now());
+      return [
+        pointsState.errors.length ? komunikat("uwaga", pointsState.errors.map((e) => brSourceName(sources, e.source) + ": " + e.message).join(" ")) : null,
+        brMatrixTable(pointsState.list, sources), brFilterBar(params, server, sources),
+        visible.length ? h("p", { klasa: "k-maly", klucz: "br|os|licznik", rola: "status" }, "Pokazano " + visible.length + " z " + ilosc(pointsState.list.length, "kopii", "kopii", "kopii") + ".") : null,
+        brPointsTable(visible, server, sources, pointsState.list.length ? "Żadna kopia nie pasuje do filtrów." : "Na tym serwerze nie ma jeszcze żadnej kopii."),
+      ];
+    },
+  }));
 }
 
 function brAlarmsBlock(ctx) {
@@ -280,7 +297,7 @@ function brStats(server, ctx) {
   const failing = tasks.filter((z) => z.wynik === "blad" && z.wlaczone).length;
   return [
     { etykieta: "Punkty kopii", wartosc: points.resource.data ? points.list.length : "…", kontekst: sources.resource.data ? ilosc(sources.list.length, "źródło", "źródła", "źródeł") : null },
-    { etykieta: "Ostatnia kopia", wartosc: latest ? wiekOd(latest.created) + " temu" : "Brak", slowna: true, kontekst: latest ? dataGodzina(latest.created) : null },
+    { etykieta: "Ostatnia kopia", wartosc: latest ? (wiekOd(latest.created) || "chwili") + " temu" : "Brak", slowna: true, kontekst: latest ? dataGodzina(latest.created) : null },
     { etykieta: "Zajęte miejsce", wartosc: points.resource.data ? bajty(brTotalBytes(points.list)) : "…", slowna: true },
     { etykieta: "Zadania z błędem", wartosc: failing, kontekst: failing ? "kopii nie wykonano" : "wszystkie zadania w porządku" },
   ];
@@ -291,10 +308,10 @@ export function blokiKopii(ctx) {
   const server = ctx.nazwa;
   const params = (app.trasa && app.trasa.parametry) || {};
   return [
-    brTasksBlock(ctx),
-    brSourcesBlock(ctx, server, "kopie"),
-    brTimelineBlock(server, params),
-    blok({ klucz: "br-wejscie", tytul: "Przywracanie plików", klasaTytulu: "k-tytul-karty", podtytul: "Przeglądaj kopie, porównaj plik z obecnym, wyszukaj go we wszystkich kopiach i przywróć kilka plików jednym oknem." },
+    brTasksSection(ctx),
+    brSourcesSection(ctx, server),
+    brTimelineSection(server, params),
+    section({ key: "br-wejscie", title: "Przywracanie plików", subtitle: "Przeglądaj kopie, porównaj plik z obecnym, wyszukaj go we wszystkich kopiach i przywróć kilka plików jednym oknem." },
       h("a", { klasa: "przycisk", href: brAddress({ karta: "kopie", serwer: server }), klucz: "br|wejscie|link" }, "Otwórz Przywracanie")),
   ];
 }
@@ -316,7 +333,7 @@ async function brMount(server, point) {
     return;
   }
   brState.notice = { tone: "ok", text: "Kopia z " + dataGodzina(point.created) + " jest otwarta tylko do odczytu. Odmontuje się sama po 15 minutach bez czynności." };
-  brState.selection = brNewSelection();
+  brState.epoch += 1;
   location.hash = brAddress({ karta: "przegladanie", serwer: server, panel: point.id });
   odswiezWidok();
 }
@@ -328,7 +345,7 @@ async function brUnmount(server) {
   const answer = await zapytaniePlikow("/api/kopie/punkt/odmontuj", { serwer: server }, CZAS.limitAkcja);
   brState.mounting = null;
   brInvalidate(server);
-  brState.selection = brNewSelection();
+  brState.epoch += 1;
   brState.preview = null;
   brState.notice = answer.ok ? { tone: "ok", text: "Kopia została odmontowana." } : { tone: "blad", text: answer.blad || "Nie udało się odmontować kopii." };
   odswiezWidok();
@@ -361,20 +378,22 @@ function brDiffLines(text) {
   });
 }
 
-function brPreviewBlock() {
+/* Podgląd pliku albo różnica z obecnym plikiem: sekcja pod listą wpisów (stany wczytywania i błędu jak w `Resource`). */
+function brPreviewSection() {
   const p = brState.preview;
   if (!p) return null;
-  const head = { klucz: "br-podglad", tytul: (p.kind === "podglad" ? "Podgląd: " : "Porównanie: ") + p.path, klasaTytulu: "k-tytul-karty", akcja: h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", klucz: "br|podglad|zamknij", onclick: () => { brState.preview = null; odswiezWidok(); } }, "Zamknij") };
-  if (p.loading) return blok(head, ladowanie(p.kind === "podglad" ? "Wczytuję plik z kopii…" : "Porównuję z obecnym plikiem…", "br|podglad|ladowanie"));
+  const head = { key: "br-podglad", title: (p.kind === "podglad" ? "Podgląd: " : "Porównanie: ") + p.path,
+    actions: h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", klucz: "br|podglad|zamknij", "data-akcja": "br-podglad-zamknij", onclick: () => { brState.preview = null; odswiezWidok(); } }, "Zamknij") };
+  if (p.loading) return section(head, h("div", { klucz: "br|podglad|ladowanie", rola: "status", "aria-busy": "true" }, komunikat("info", p.kind === "podglad" ? "Wczytuję plik z kopii…" : "Porównuję z obecnym plikiem…")));
   if (p.error) {
     const needsTarget = p.kind === "porownanie" && p.error.code === "brak-celu";
-    return blok(head, komunikat("uwaga", p.error.text), needsTarget ? h("form", { klasa: "backup-restore-formularz", klucz: "br|podglad|cel", onsubmit: (e) => { e.preventDefault(); const v = brState.compareTarget.trim(); if (brValidPath(v)) brOpenPreview("porownanie", p.server, p.point, p.path, v); } },
+    return section(head, komunikat("uwaga", p.error.text), needsTarget ? h("form", { klasa: "backup-restore-formularz", klucz: "br|podglad|cel", onsubmit: (e) => { e.preventDefault(); const v = brState.compareTarget.trim(); if (brValidPath(v)) brOpenPreview("porownanie", p.server, p.point, p.path, v); } },
       h("label", { klasa: "backup-restore-pole" }, h("span", null, "Porównaj z plikiem na serwerze"), h("input", { type: "text", klucz: "br|podglad|cel-pole", wartosc: brState.compareTarget, placeholder: "/ścieżka/do/pliku", autocomplete: "off", oninput: (e) => { brState.compareTarget = e.target.value; } })),
       h("button", { type: "submit", klasa: "przycisk przycisk-maly" }, "Porównaj")) : null);
   }
   const d = p.data;
   if (p.kind === "podglad") {
-    return blok(head,
+    return section(head,
       h("dl", { klasa: "backup-restore-fakty", klucz: "br|podglad|fakty" },
         h("div", null, h("dt", null, "Rozmiar"), h("dd", null, bajty(d.size_bytes))), h("div", null, h("dt", null, "Zmieniono"), h("dd", null, dataGodzina(d.modified))),
         d.format ? h("div", null, h("dt", null, "Rodzaj"), h("dd", null, d.format)) : null,
@@ -384,56 +403,35 @@ function brPreviewBlock() {
           h("pre", { klasa: "backup-restore-podglad mono", tabindex: "0", "aria-label": "Treść pliku z kopii", klucz: "br|podglad|tresc" }, String(d.content || "").split("\n").slice(0, BR_PREVIEW_LINES).join("\n")),
           d.truncated || String(d.content || "").split("\n").length > BR_PREVIEW_LINES ? h("p", { klasa: "k-maly" }, "Pokazano początek pliku.") : null]);
   }
-  if (!d.target_exists) return blok(head, komunikat("info", "Obecnie nie ma pliku " + d.target + ". Przywrócenie utworzy go z wersji z kopii."));
-  if (d.binary) return blok(head, komunikat("info", d.differs ? "Pliki różnią się (porównano sumy kontrolne SHA-256; to nie jest plik tekstowy)." : "Pliki są identyczne (suma kontrolna SHA-256)."));
-  if (!d.differs) return blok(head, komunikat("info", "Obecny plik " + d.target + " jest taki sam jak w kopii."));
-  return blok(head,
+  if (!d.target_exists) return section(head, komunikat("info", "Obecnie nie ma pliku " + d.target + ". Przywrócenie utworzy go z wersji z kopii."));
+  if (d.binary) return section(head, komunikat("info", d.differs ? "Pliki różnią się (porównano sumy kontrolne SHA-256; to nie jest plik tekstowy)." : "Pliki są identyczne (suma kontrolna SHA-256)."));
+  if (!d.differs) return section(head, komunikat("info", "Obecny plik " + d.target + " jest taki sam jak w kopii."));
+  return section(head,
     h("p", { klucz: "br|roznica|opis" }, "Obecny plik " + d.target + " różni się od kopii: " + ilosc(d.removed, "wiersz", "wiersze", "wierszy") + " z kopii, których nie ma teraz (−), i " + ilosc(d.added, "wiersz", "wiersze", "wierszy") + " dopisanych od tamtej pory (+). Przywrócenie cofnie te zmiany."),
     d.masked ? komunikat("info", "Wartości haseł i sekretów są ukryte także w różnicy.") : null,
     h("pre", { klasa: "backup-restore-roznica", tabindex: "0", "aria-label": "Różnica między kopią a obecnym plikiem", klucz: "br|roznica" }, brDiffLines(d.diff)),
     d.truncated ? h("p", { klasa: "k-maly" }, "Pokazano początek różnicy.") : null);
 }
 
-function brEntryRow(entry, server, point, directory) {
-  const selected = brIsSelected(brState.selection, point.id, entry.path);
-  const isDir = entry.type === "directory";
-  return h("tr", { klucz: "br|wpis|" + entry.path, klasa: selected ? "tabela-plikow-zaznaczony" : null },
-    h("td", { klasa: "tabela-plikow-kol-wybor" }, entry.type === "other" ? null : h("input", { type: "checkbox", klucz: "br|wybor|" + entry.path, checked: selected ? true : null, "aria-label": "Zaznacz do przywrócenia: " + entry.name, onchange: () => { brState.selection = brToggle(brState.selection, point.id, entry.path); odswiezWidok(); } })),
-    h("td", { klasa: "tabela-plikow-kol-nazwa" }, isDir
-      ? h("a", { klasa: "tabela-plikow-nazwa", href: brAddress({ karta: "przegladanie", serwer: server, panel: point.id, katalog: entry.path }) }, brEntryIcon(entry), h("span", null, entry.name))
-      : h("span", { klasa: "tabela-plikow-nazwa" }, brEntryIcon(entry), h("span", null, entry.name)),
-      entry.target ? h("span", { klasa: "tabela-plikow-cel-dowiazania" }, "→ " + entry.target) : null),
-    h("td", { klasa: "tabela-plikow-kol-liczba" }, Number.isFinite(entry.size_bytes) ? bajty(entry.size_bytes) : "—"),
-    h("td", { klasa: "tabela-plikow-kol-data" }, entry.modified ? dataGodzina(entry.modified) : "—"),
-    h("td", { klasa: "tabela-plikow-kol-akcje" }, h("span", { klasa: "tabela-plikow-akcje" },
-      entry.type === "file" ? h("button", { type: "button", klasa: "link-akcji", klucz: "br|podglad|" + entry.path, "aria-label": "Podgląd pliku " + entry.name, onclick: () => brOpenPreview("podglad", server, point.id, entry.path) }, "Podgląd") : null,
-      entry.type === "file" ? h("button", { type: "button", klasa: "link-akcji", klucz: "br|porownaj|" + entry.path, "aria-label": "Porównaj plik " + entry.name + " z obecnym", onclick: () => brOpenPreview("porownanie", server, point.id, entry.path, "") }, "Porównaj") : null,
-      entry.type === "other" ? null : h("button", { type: "button", klasa: "link-akcji", klucz: "br|przywroc|" + entry.path, "aria-label": "Przywróć " + entry.name, onclick: () => { brState.selection = { point: point.id, paths: [entry.path] }; brOpenRestore(server, point); } }, "Przywróć"))));
-}
-
-function brSelectionBar(server, point) {
-  const sel = brState.selection;
-  if (sel.point !== point.id || !sel.paths.length) return null;
-  const single = sel.paths.length === 1;
+/* Pasek działań na zaznaczonych wpisach (w pasku zbiorczym tabeli): sposób przywrócenia, miejsce i „Przywróć zaznaczone…”. */
+function brRestoreControls(server, point, paths) {
+  const single = paths.length === 1;
   const needsTarget = brState.mode === "na-miejsce" && point.kind !== "image";
-  return h("div", { klasa: "backup-restore-wybor", rola: "region", "aria-label": "Zaznaczone do przywrócenia", klucz: "br|wybor-pasek" },
-    h("p", { klasa: "backup-restore-wybor-licznik", rola: "status" }, h("strong", null, "Zaznaczono " + brSelectionLabel(sel.paths.length))),
+  return [h("div", { klasa: "backup-restore-wybor", klucz: "br|wybor-pasek" },
     h("fieldset", { klasa: "backup-restore-tryb" }, h("legend", { klasa: "tylko-czytnik" }, "Sposób przywrócenia"),
       BR_MODES.map((m) => h("label", { klasa: "backup-restore-opcja", klucz: "br|tryb|" + m.id }, h("input", { type: "radio", name: "br-tryb", value: m.id, checked: brState.mode === m.id ? true : null, onchange: () => { brState.mode = m.id; odswiezWidok(); } }), h("span", null, h("strong", null, m.label), h("span", { klasa: "k-maly" }, BR_MODE_HELP[m.id]))))),
     brState.mode === "obok" ? h("label", { klasa: "backup-restore-pole" }, h("span", null, "Miejsce przywrócenia"), h("input", { type: "text", klucz: "br|katalog-docelowy", wartosc: brState.directory, placeholder: "/ścieżka/do/katalogu", autocomplete: "off", "aria-describedby": "br-katalog-podpowiedz", oninput: (e) => { brState.directory = e.target.value; } }),
       h("span", { id: "br-katalog-podpowiedz", klasa: "k-maly backup-restore-podpowiedz" }, "Opcjonalnie. Domyślnie obok dawnego miejsca albo w katalogu przywracania.")) : null,
     needsTarget && single ? h("label", { klasa: "backup-restore-pole" }, h("span", null, "Miejsce na serwerze, które ma zastąpić kopia"), h("input", { type: "text", klucz: "br|miejsce-docelowe", wartosc: brState.target, placeholder: "/ścieżka/do/pliku", autocomplete: "off", oninput: (e) => { brState.target = e.target.value; } })) : null,
-    needsTarget && !single ? komunikat("info", "Przywracanie na miejsce kilku plików z kopii plikowej wymaga znanego odpowiednika każdego z nich; wybierz tryb „Obok” albo zaznacz jeden plik.") : null,
-    h("div", { klasa: "backup-restore-wybor-akcje" },
-      h("button", { type: "button", klasa: "przycisk", klucz: "br|przywroc-zaznaczone", onclick: () => brOpenRestore(server, point) }, "Przywróć zaznaczone…"),
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys", klucz: "br|wyczysc-wybor", onclick: () => { brState.selection = brNewSelection(); odswiezWidok(); } }, "Wyczyść zaznaczenie")));
+    needsTarget && !single ? komunikat("info", "Przywracanie na miejsce kilku plików z kopii plikowej wymaga znanego odpowiednika każdego z nich; wybierz tryb „Obok” albo zaznacz jeden plik.") : null),
+  h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: "br|przywroc-zaznaczone", "data-akcja": "br-przywroc-zaznaczone", onclick: () => brOpenRestore(server, point, paths) }, "Przywróć zaznaczone…")];
 }
 
-function brOpenRestore(server, point) {
+function brOpenRestore(server, point, paths) {
   const live = {};
-  const sel = brState.selection;
-  if (brState.mode === "na-miejsce" && sel.paths.length === 1 && brValidPath(brState.target.trim())) live[sel.paths[0]] = brState.target.trim();
-  const target = brRestoreTarget(sel, brState.mode, brState.directory, live);
+  const chosen = paths;
+  if (brState.mode === "na-miejsce" && chosen.length === 1 && brValidPath(brState.target.trim())) live[chosen[0]] = brState.target.trim();
+  const target = brRestoreTarget({ point: point.id, paths: chosen }, brState.mode, brState.directory, live);
   if (!target) { powiadom("Zaznacz plik albo katalog w kopii.", "info"); return; }
   const onSpot = target.mode === "na-miejsce";
   otworzOknoAkcji({
@@ -442,7 +440,31 @@ function brOpenRestore(server, point) {
     coSieStanie: [onSpot ? "Obecne wersje trafią do kosza serwera, a na ich miejsce wróci wersja z kopii." : "Wersja z kopii trafi obok dawnego miejsca pod nazwą z dopiskiem „.przywrocone-<data>”.", "Po skopiowaniu liczona jest suma kontrolna SHA-256 źródła i kopii."],
     ryzyko: { poziom: onSpot ? "srednie" : "niskie", powod: onSpot ? "Obecne wersje zostaną zastąpione wersjami z kopii." : "Nic nie jest nadpisywane." },
     cofniecie: onSpot ? "Poprzednia wersja jest w koszu serwera." : "Przywróconą kopię można usunąć w eksploratorze plików.", ostrzezenia: [],
-    poSukcesie: () => { brState.selection = brNewSelection(); brInvalidate(server); },
+    poSukcesie: () => { brState.epoch += 1; brInvalidate(server); },
+  });
+}
+
+function brEntriesTable(entries, server, point, directory) {
+  const used = new Set();
+  const rows = entries.map((e) => ({ id: safeEntryId(e.path, used), e }));
+  return dataTable({
+    key: "br-wpisy|" + point.id + "|" + brState.epoch, label: "Zawartość kopii: " + directory, rows, select: true, emptyText: "Ten katalog jest pusty.", rowLabel: (x) => x.e.name,
+    columns: [
+      { id: "nazwa", label: "Nazwa", priority: 1, main: true, render: (x) => [x.e.type === "directory"
+        ? h("a", { klasa: "backup-restore-nazwa", klucz: "nazwa", href: brAddress({ karta: "przegladanie", serwer: server, panel: point.id, katalog: x.e.path }) }, brEntryIcon(x.e), h("span", null, x.e.name))
+        : h("span", { klasa: "backup-restore-nazwa", klucz: "nazwa" }, brEntryIcon(x.e), h("span", null, x.e.name)), x.e.target ? brHint("→ " + x.e.target) : null] },
+      { id: "rozmiar", label: "Rozmiar", priority: 2, numeric: true, render: (x) => (Number.isFinite(x.e.size_bytes) ? bajty(x.e.size_bytes) : "—") },
+      { id: "zmieniono", label: "Zmieniono", priority: 3, render: (x) => (x.e.modified ? dataGodzina(x.e.modified) : "—") },
+    ],
+    actions: (x) => {
+      if (x.e.type === "other") return {};
+      const more = x.e.type === "file" ? [
+        { id: "br-podglad", label: "Podgląd", onclick: () => brOpenPreview("podglad", server, point.id, x.e.path) },
+        { id: "br-porownaj", label: "Porównaj z obecnym", onclick: () => brOpenPreview("porownanie", server, point.id, x.e.path, "") },
+      ] : [];
+      return { main: { label: "Przywróć", icon: "szewron", attrs: { "data-akcja": "br-przywroc" }, onclick: () => brOpenRestore(server, point, [x.e.path]) }, more };
+    },
+    bulk: (wybrane) => brRestoreControls(server, point, brRestorePaths(wybrane.map((x) => x.e))),
   });
 }
 
@@ -451,46 +473,47 @@ function brBrowseView(server, params, ctx) {
   const pointsState = brPoints(server);
   brLoad("points|" + server, "/api/backup-restore/punkty", { serwer: server });
   brLoad("sources|" + server, "/api/backup-restore/zrodla", { serwer: server });
+  const retryPoints = () => { brInvalidate(server); odswiezWidok(); };
   if (!pointId) {
     const recent = pointsState.list.filter((p) => brCanBrowse(p)).slice(0, 8);
-    return [brServerPicker(server, "przegladanie"), blok({ klucz: "br-wybierz", tytul: "Wybierz kopię do przeglądania", klasaTytulu: "k-tytul-karty", podtytul: "Kopie są na karcie Kopie; tu najnowsze z każdego źródła." },
-      pointsState.resource.data ? (recent.length ? h("ul", { klasa: "backup-restore-punkty", klucz: "br|ostatnie" }, recent.map((p) => brPointRow(p, server, brSources(server).list))) : pustyKomunikat("Brak kopii do przeglądania.", "info"))
-        : ladowanie("Wczytuję punkty kopii…", "br|ostatnie|ladowanie"))];
+    return [brServerPicker(server, "przegladanie"), section({ key: "br-wybierz", title: "Wybierz kopię do przeglądania", subtitle: "Kopie są na karcie Kopie; tu najnowsze z każdego źródła." },
+      brView("br-ostatnie", pointsState.resource, retryPoints, {
+        what: "punktów kopii", emptyWhat: "kopii", height: 160,
+        render: () => (recent.length ? brPointsTable(recent, server, brSources(server).list, "Brak kopii do przeglądania.") : pustyKomunikat("Brak kopii do przeglądania.", "info")),
+      }))];
   }
-  if (!pointsState.resource.data) return [brServerPicker(server, "przegladanie"), pointsState.resource.error ? brErrorBlock(pointsState.resource, "br|przegladanie", () => { brInvalidate(server); odswiezWidok(); }) : ladowanie("Wczytuję punkty kopii…", "br|przegladanie|ladowanie")];
+  if (!pointsState.resource.data) return [brServerPicker(server, "przegladanie"), brView("br-przegladanie", pointsState.resource, retryPoints, { what: "punktów kopii", emptyWhat: "kopii", height: 160 })];
   const point = pointsState.list.find((p) => p.id === pointId);
   if (!point) return [brServerPicker(server, "przegladanie"), komunikat("uwaga", "Tej kopii nie ma już na liście (pliki mogły zostać nadpisane przez kolejny przebieg). Wybierz inną na karcie Kopie.")];
   const sources = brSources(server).list;
-  const head = blok({ klucz: "br-punkt", tytul: brPointLabel(point, sources) + " · " + dataGodzina(point.created), klasaTytulu: "k-tytul-karty", podtytul: point.content + " · " + brSizeText(point) },
-    h("p", null, plakietka("neutralna", brTypeLabel(point)), point.corrupt ? plakietka("krytyczne", "Uszkodzony") : null, point.mounted ? plakietka("info", "Otwarty tylko do odczytu") : null),
-    point.mounted ? h("p", null, h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", disabled: brState.mounting ? true : null, klucz: "br|odmontuj", onclick: () => brUnmount(server) }, brState.mounting === "odmontuj" ? "Odmontowuję…" : "Odmontuj kopię")) : null);
+  const head = section({ key: "br-punkt", title: brPointLabel(point, sources) + " · " + dataGodzina(point.created), subtitle: point.content + " · " + brSizeText(point) },
+    h("p", { klucz: "br|punkt|plakietki" }, plakietka("neutralna", brTypeLabel(point)), point.corrupt ? plakietka("krytyczne", "Uszkodzony") : null, point.mounted ? plakietka("info", "Otwarty tylko do odczytu") : null),
+    point.mounted ? h("p", { klucz: "br|punkt|odmontuj" }, h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", disabled: brState.mounting ? true : null, klucz: "br|odmontuj", "data-akcja": "br-odmontuj", onclick: () => brUnmount(server) }, brState.mounting === "odmontuj" ? "Odmontowuję…" : "Odmontuj kopię")) : null);
   if (!brCanBrowse(point)) return [brServerPicker(server, "przegladanie", { panel: pointId }), brNotice(), head, komunikat("krytyczne", "Ta kopia jest oznaczona jako uszkodzona, więc nie można jej przeglądać ani z niej przywracać.")];
   if (brNeedsOpening(point)) {
     return [brServerPicker(server, "przegladanie", { panel: pointId }), brNotice(), head, komunikat("info", "To obraz całej maszyny. Żeby przeglądać pliki, trzeba go otworzyć tylko do odczytu; łączenie z repozytorium w chmurze trwa kilka minut, a otwarty może być jeden punkt naraz.",
-      h("button", { type: "button", klasa: "przycisk", disabled: brState.mounting ? true : null, klucz: "br|otworz-punkt", onclick: () => brMount(server, point) }, brState.mounting === point.id ? "Otwieram…" : "Otwórz kopię"))];
+      h("button", { type: "button", klasa: "przycisk", disabled: brState.mounting ? true : null, klucz: "br|otworz-punkt", "data-akcja": "br-otworz-punkt", onclick: () => brMount(server, point) }, brState.mounting === point.id ? "Otwieram…" : "Otwórz kopię"))];
   }
   const directory = params.katalog && brValidPath(params.katalog) ? params.katalog : "/";
   const treeKey = ["tree", server, point.id, directory].join("|");
   const tree = brResource(treeKey);
   brLoad(treeKey, "/api/backup-restore/drzewo", { serwer: server, point: point.id, path: directory }, { ttl: BR_TTL_MS });
-  const entries = tree.data ? brFilterEntries(tablica(tree.data.entries), params.q) : [];
   const crumbs = h("nav", { klasa: "backup-restore-okruszki", "aria-label": "Ścieżka w kopii", klucz: "br|okruszki" }, h("ol", null, brCrumbs(directory).map((c, i, all) => h("li", { klucz: "br|okruszek|" + c.path },
     i === all.length - 1 ? h("span", { "aria-current": "page" }, c.name) : h("a", { href: brAddress({ karta: "przegladanie", serwer: server, panel: point.id, katalog: c.path }) }, c.name)))));
-  const table = !tree.data ? (tree.error ? brErrorBlock(tree, "br|drzewo", () => { brResources.delete(treeKey); odswiezWidok(); }) : ladowanie("Wczytuję zawartość kopii…", "br|drzewo|ladowanie"))
-    : [h("div", { klasa: "backup-restore-pasek-wpisow", klucz: "br|pasek-wpisow" },
-      h("label", { klasa: "backup-restore-pole" }, h("span", null, "Filtruj nazwy w tym katalogu"), h("input", { type: "search", klucz: "br|filtr-wpisow", wartosc: params.q || "", autocomplete: "off", oninput: (e) => { zmienParametryAdresu({ q: e.target.value || null }); odswiezWidok(); } })),
-      directory !== "/" ? h("a", { klasa: "przycisk przycisk-maly przycisk-obrys", href: brAddress({ karta: "przegladanie", serwer: server, panel: point.id, katalog: brParentPath(directory) }), klucz: "br|w-gore" }, "W górę") : null),
-    entries.length ? h("div", { klasa: "tabela-plikow-ramka", tabindex: "0", rola: "group", "aria-label": "Zawartość kopii: " + directory, klucz: "br|wpisy-tabela" }, h("table", { klasa: "tabela-plikow backup-restore-tabela" },
-      h("thead", null, h("tr", null,
-        h("th", { scope: "col", klasa: "tabela-plikow-kol-wybor" }, h("input", { type: "checkbox", klucz: "br|wybor-wszystkich", "aria-label": "Zaznacz wszystkie wpisy w tym katalogu", checked: brState.selection.point === point.id && entries.length > 0 && entries.filter((e) => e.type !== "other").every((e) => brState.selection.paths.includes(e.path)) ? true : null,
-          onchange: () => { brState.selection = brToggleAll(brState.selection, point.id, entries); odswiezWidok(); } })),
-        h("th", { scope: "col" }, "Nazwa"), h("th", { scope: "col", klasa: "tabela-plikow-kol-liczba" }, "Rozmiar"), h("th", { scope: "col", klasa: "tabela-plikow-kol-data" }, "Zmieniono"), h("th", { scope: "col", klasa: "tabela-plikow-kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
-      h("tbody", null, entries.map((e) => brEntryRow(e, server, point, directory)))))
-      : pustyKomunikat(params.q ? "Żaden wpis nie pasuje do filtra." : "Ten katalog jest pusty.", "info"),
-    tree.data && tree.data.truncated ? komunikat("info", "Pokazano pierwsze " + tablica(tree.data.entries).length + " z " + tree.data.total + " wpisów. Zawęź listę filtrem nazw.") : null];
+  const contents = brView("br-drzewo", tree, () => { brResources.delete(treeKey); odswiezWidok(); }, {
+    what: "zawartości kopii", emptyWhat: "wpisów", height: 240,
+    render: (data) => [
+      directory !== "/" ? h("p", { klucz: "br|w-gore" }, h("a", { klasa: "przycisk przycisk-maly przycisk-obrys", href: brAddress({ karta: "przegladanie", serwer: server, panel: point.id, katalog: brParentPath(directory) }), "data-akcja": "br-w-gore" }, "W górę")) : null,
+      filterList({
+        key: "br-wpisy", label: "Filtr nazw w tym katalogu", items: tablica(data.entries), step: 200, text: (e) => e.name, dimensions: [], emptyText: "Ten katalog jest pusty.",
+        render: (widoczne) => brEntriesTable(widoczne, server, point, directory),
+      }),
+      data.truncated ? komunikat("info", "Pokazano pierwsze " + tablica(data.entries).length + " z " + data.total + " wpisów. Zawęź listę filtrem nazw.") : null,
+    ],
+  });
   return [brServerPicker(server, "przegladanie", { panel: pointId }), brNotice(), head,
-    blok({ klucz: "br-zawartosc", tytul: "Zawartość kopii", klasaTytulu: "k-tytul-karty", podtytul: "Kopia jest tylko do odczytu. Zaznacz kilka plików albo katalogów i przywróć je jednym oknem potwierdzenia." }, crumbs, table, brSelectionBar(server, point)),
-    brPreviewBlock()];
+    section({ key: "br-zawartosc", title: "Zawartość kopii", subtitle: "Kopia jest tylko do odczytu. Zaznacz kilka plików albo katalogów i przywróć je jednym oknem potwierdzenia." }, crumbs, contents),
+    brPreviewSection()];
 }
 
 /* ---------- Szukanie pliku we wszystkich kopiach ---------- */
@@ -520,34 +543,32 @@ function brSearchView(server, params) {
   h("label", { klasa: "backup-restore-pole" }, h("span", null, "Źródło"), h("select", { name: "zrodlo", klucz: "br|szukaj-zrodlo" },
     [{ id: "wszystkie", name: "Wszystkie źródła" }, ...sources].map((s) => h("option", { value: s.id, selected: s.id === source ? true : null }, s.name)))),
   h("button", { type: "submit", klasa: "przycisk", klucz: "br|szukaj-przycisk" }, "Szukaj"));
-  let results;
-  if (!brSearchValid(pattern)) results = pustyKomunikat("Wpisz co najmniej dwa znaki nazwy pliku.", "info");
-  else if (resource.loading || (!resource.data && !resource.error)) results = ladowanie("Przeszukuję kopie…", "br|szukaj|ladowanie");
-  else if (resource.error) results = brErrorBlock(resource, "br|szukaj", () => { brResources.delete(key); odswiezWidok(); });
-  else results = brSearchResults(server, resource.data, sources);
-  return [brServerPicker(server, "szukanie"), brNotice(), blok({ klucz: "br-szukanie", tytul: "Szukanie pliku", klasaTytulu: "k-tytul-karty", podtytul: "Szukam nazwy we wszystkich kopiach plikowych i w otwartym punkcie obrazu maszyny (otwarty może być jeden naraz)." }, form, results)];
+  const results = !brSearchValid(pattern) ? pustyKomunikat("Wpisz co najmniej dwa znaki nazwy pliku.", "info")
+    : brView("br-szukaj", resource, () => { brResources.delete(key); odswiezWidok(); }, { what: "wyników szukania", emptyWhat: "wyników", height: 240, render: (data) => brSearchResults(server, data, sources) });
+  return [brServerPicker(server, "szukanie"), brNotice(), section({ key: "br-szukanie", title: "Szukanie pliku", subtitle: "Szukam nazwy we wszystkich kopiach plikowych i w otwartym punkcie obrazu maszyny (otwarty może być jeden naraz)." }, form, results)];
 }
 
 function brSearchResults(server, data, sources) {
   const groups = brSearchGroups(tablica(data.results));
-  const notes = tablica(data.skipped).map((s) => komunikat("info", brSourceName(sources, s.source) + ": " + s.message));
+  const notes = tablica(data.skipped).map((s, i) => h("div", { klucz: "br|szukaj|uwaga|" + i }, komunikat("info", brSourceName(sources, s.source) + ": " + s.message)));
   const summary = h("p", { klasa: "k-maly", rola: "status", klucz: "br|szukaj|podsumowanie" }, "Przeszukano " + ilosc(data.scanned_points, "kopię", "kopie", "kopii") + ", " + ilosc(data.scanned_entries, "wpis", "wpisy", "wpisów") + "; znaleziono " + ilosc(tablica(data.results).length, "wpis", "wpisy", "wpisów") + (data.truncated ? " (wynik obcięto — zawęź wzór)." : "."));
   if (!groups.length) return [notes, summary, pustyKomunikat("Nie znaleziono pliku o takiej nazwie w żadnej kopii.", "info")];
   return [notes, summary, groups.map((g) => {
     const point = { id: g.point, created: g.created, source: g.source, kind: g.point.startsWith("veeam:") ? "image" : "files" };
-    const selected = brState.selection.point === g.point ? brState.selection.paths.length : 0;
-    return h("section", { klasa: "backup-restore-grupa", klucz: "br|grupa|" + g.point, "aria-label": brSourceName(sources, g.source) + ", " + dataGodzina(g.created) },
-      h("div", { klasa: "backup-restore-grupa-glowa" }, h("h3", { klasa: "backup-restore-grupa-tytul" }, brSourceName(sources, g.source) + " · " + dataGodzina(g.created)),
-        h("span", { klasa: "backup-restore-grupa-akcje" },
-          h("a", { klasa: "przycisk przycisk-maly przycisk-obrys", href: brAddress({ karta: "przegladanie", serwer: server, panel: g.point }), klucz: "br|grupa|" + g.point + "|przegladaj" }, "Przeglądaj kopię"),
-          selected ? h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: "br|grupa|" + g.point + "|przywroc", onclick: () => brOpenRestore(server, point) }, "Przywróć zaznaczone (" + selected + ")…") : null)),
-      h("div", { klasa: "tabela-plikow-ramka", tabindex: "0", rola: "group", "aria-label": "Wyniki w kopii z " + dataGodzina(g.created), klucz: "br|grupa|" + g.point + "|tabela" }, h("table", { klasa: "tabela-plikow backup-restore-tabela" },
-        h("thead", null, h("tr", null, h("th", { scope: "col", klasa: "tabela-plikow-kol-wybor" }, h("span", { klasa: "tylko-czytnik" }, "Wybór")), h("th", { scope: "col" }, "Ścieżka w kopii"), h("th", { scope: "col", klasa: "tabela-plikow-kol-liczba" }, "Rozmiar"), h("th", { scope: "col", klasa: "tabela-plikow-kol-data" }, "Zmieniono"))),
-        h("tbody", null, g.results.map((r) => h("tr", { klucz: "br|wynik|" + g.point + "|" + r.path, klasa: brIsSelected(brState.selection, g.point, r.path) ? "tabela-plikow-zaznaczony" : null },
-          h("td", { klasa: "tabela-plikow-kol-wybor" }, h("input", { type: "checkbox", klucz: "br|wynik-wybor|" + g.point + "|" + r.path, checked: brIsSelected(brState.selection, g.point, r.path) ? true : null, "aria-label": "Zaznacz do przywrócenia: " + r.path, onchange: () => { brState.selection = brToggle(brState.selection, g.point, r.path); odswiezWidok(); } })),
-          h("td", { klasa: "tabela-plikow-kol-nazwa" }, h("a", { klasa: "tabela-plikow-nazwa", href: brAddress({ karta: "przegladanie", serwer: server, panel: g.point, katalog: r.type === "directory" ? r.path : brParentPath(r.path) }) }, ikona(r.type === "directory" ? "katalog" : "plik"), h("span", null, r.path))),
-          h("td", { klasa: "tabela-plikow-kol-liczba" }, Number.isFinite(r.size_bytes) ? bajty(r.size_bytes) : "—"),
-          h("td", { klasa: "tabela-plikow-kol-data" }, r.modified ? dataGodzina(r.modified) : "—")))))));
+    const used = new Set();
+    const rows = g.results.map((r) => ({ id: safeEntryId(r.path, used), r }));
+    return section({
+      key: "br-grupa-" + safeEntryId(g.point), level: "h3", title: brSourceName(sources, g.source) + " · " + dataGodzina(g.created),
+      actions: h("a", { klasa: "przycisk przycisk-maly przycisk-obrys", href: brAddress({ karta: "przegladanie", serwer: server, panel: g.point }), klucz: "br|grupa|" + g.point + "|przegladaj" }, "Przeglądaj kopię"),
+    }, dataTable({
+      key: "br-wyniki|" + g.point + "|" + brState.epoch, label: "Wyniki w kopii z " + dataGodzina(g.created), rows, select: true, rowLabel: (x) => x.r.path, emptyText: "Brak wyników.",
+      columns: [
+        { id: "sciezka", label: "Ścieżka w kopii", priority: 1, main: true, render: (x) => h("a", { klasa: "backup-restore-nazwa", klucz: "sciezka", href: brAddress({ karta: "przegladanie", serwer: server, panel: g.point, katalog: x.r.type === "directory" ? x.r.path : brParentPath(x.r.path) }) }, ikona(x.r.type === "directory" ? "katalog" : "plik"), h("span", null, x.r.path)) },
+        { id: "rozmiar", label: "Rozmiar", priority: 2, numeric: true, render: (x) => (Number.isFinite(x.r.size_bytes) ? bajty(x.r.size_bytes) : "—") },
+        { id: "zmieniono", label: "Zmieniono", priority: 3, render: (x) => (x.r.modified ? dataGodzina(x.r.modified) : "—") },
+      ],
+      bulk: (wybrane) => [h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: "br|grupa|" + g.point + "|przywroc", "data-akcja": "br-przywroc-zaznaczone", onclick: () => brOpenRestore(server, point, wybrane.map((x) => x.r.path)) }, "Przywróć zaznaczone (" + wybrane.length + ")…")],
+    }));
   })];
 }
 
@@ -556,18 +577,23 @@ function brHistoryView(server) {
   const key = "history|" + server;
   brLoad(key, "/api/backup-restore/historia", { serwer: server }, { ttl: BR_HISTORY_TTL_MS });
   const resource = brResource(key);
-  let content;
-  if (!resource.data) content = resource.error ? brErrorBlock(resource, "br|historia", () => { brResources.delete(key); odswiezWidok(); }) : ladowanie("Wczytuję historię…", "br|historia|ladowanie");
-  else {
-    const rows = tablica(resource.data.wpisy).map(brHistoryRow);
-    content = rows.length ? h("div", { klasa: "tabela-plikow-ramka", tabindex: "0", rola: "group", "aria-label": "Historia przywracania", klucz: "br|historia-tabela" }, h("table", { klasa: "tabela-plikow backup-restore-tabela" },
-      h("thead", null, h("tr", null, ["Kiedy", "Wynik", "Tryb", "Wpisy", "Opis"].map((c) => h("th", { scope: "col" }, c)))),
-      h("tbody", null, rows.map((r, i) => h("tr", { klucz: "br|historia|" + i + "|" + r.time },
-        h("td", { klasa: "tabela-plikow-kol-data" }, dataGodzina(r.time)), h("td", null, plakietka(r.ok ? "ok" : "krytyczne", brResultLabel(r.result))), h("td", null, r.mode), h("td", null, String(r.count)),
-        h("td", null, r.message, r.paths.length ? h("span", { klasa: "k-maly backup-restore-druga-linia" }, r.paths.slice(0, 5).join(", ") + (r.count > 5 ? "…" : "")) : null))))))
-      : pustyKomunikat("Nie przywrócono jeszcze niczego ze strony Przywracanie.", "info");
-  }
-  return [brServerPicker(server, "historia"), blok({ klucz: "br-historia", tytul: "Historia przywracania", klasaTytulu: "k-tytul-karty", podtytul: "Każde przywrócenie to akcja z oknem potwierdzenia i wpisem w dzienniku; tu wykonania i odmowy dla tego serwera." }, content)];
+  const content = brView("br-historia", resource, () => { brResources.delete(key); odswiezWidok(); }, {
+    what: "historii przywracania", emptyWhat: "przywróceń", height: 160,
+    render: (data) => {
+      const rows = tablica(data.wpisy).map(brHistoryRow).map((r, i) => ({ id: "h" + i, r }));
+      return dataTable({
+        key: "br-historia", label: "Historia przywracania", rows, emptyText: "Nie przywrócono jeszcze niczego ze strony Przywracanie.", rowLabel: (x) => "przywrócenie z " + (dataGodzina(x.r.time) || "nieznanego czasu"),
+        columns: [
+          { id: "kiedy", label: "Kiedy", priority: 1, main: true, render: (x) => dataGodzina(x.r.time) },
+          { id: "wynik", label: "Wynik", priority: 1, render: (x) => plakietka(x.r.ok ? "ok" : "krytyczne", brResultLabel(x.r.result)) },
+          { id: "tryb", label: "Tryb", priority: 2, render: (x) => x.r.mode },
+          { id: "wpisy", label: "Wpisy", priority: 2, numeric: true, render: (x) => String(x.r.count) },
+          { id: "opis", label: "Opis", priority: 1, render: (x) => [x.r.message, x.r.paths.length ? brHint(x.r.paths.slice(0, 5).join(", ") + (x.r.count > 5 ? "…" : "")) : null] },
+        ],
+      });
+    },
+  });
+  return [brServerPicker(server, "historia"), section({ key: "br-historia", title: "Historia przywracania", subtitle: "Każde przywrócenie to akcja z oknem potwierdzenia i wpisem w dzienniku; tu wykonania i odmowy dla tego serwera." }, content)];
 }
 
 /* ---------- Strona ---------- */
@@ -584,19 +610,19 @@ export function widokPrzywracania(t) {
   const tab = brTab(params.karta);
   const server = brServer(t);
   const base = {
-    tytul: "Przywracanie · " + BR_TAB_LABELS[tab] + (server ? " · " + server : ""), kicker: "Utrzymanie", h1: "Przywracanie",
+    tytul: "Przywracanie · " + BR_TAB_LABELS[tab] + (server ? " · " + server : ""), kicker: topicLabelOfRoute("backup-restore"), h1: "Przywracanie",
     lead: "Kopie zapasowe obu serwerów: oś czasu, przeglądanie zawartości, porównanie pliku z obecnym, szukanie we wszystkich kopiach i przywrócenie kilku plików jednym oknem.",
     tabs: brTabs(tab, server, params.panel),
   };
-  if (!brConnected()) return Object.assign(base, { tresc: [komunikat("info", "Przywracanie jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Przywracanie jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   if (!server) return Object.assign(base, { tresc: [komunikat("uwaga", "Strona nie zna żadnego serwera.")] });
   const ctx = kontekstSerwera(server);
   const points = brResource("points|" + server);
-  Object.assign(base, { refresh: () => brReload(server, tab), freshness: { at: points.at || null, source: "manual", connected: brConnected() } });
+  Object.assign(base, { refresh: () => brReload(server, tab), freshness: { at: points.at || null, source: "manual", connected: serviceConnected() } });
   if (tab === "kopie") {
     brLoad("sources|" + server, "/api/backup-restore/zrodla", { serwer: server });
     brLoad("points|" + server, "/api/backup-restore/punkty", { serwer: server });
-    return Object.assign(base, { statystyki: brStats(server, ctx), tresc: [brServerPicker(server, "kopie"), brNotice(), brAlarmsBlock(ctx), brTasksBlock(ctx), brSourcesBlock(ctx, server, "kopie"), brTimelineBlock(server, params)] });
+    return Object.assign(base, { statystyki: brStats(server, ctx), tresc: [brServerPicker(server, "kopie"), brNotice(), brAlarmsBlock(ctx), brTasksSection(ctx), brSourcesSection(ctx, server), brTimelineSection(server, params)] });
   }
   if (tab === "przegladanie") return Object.assign(base, { tresc: brBrowseView(server, params, ctx) });
   if (tab === "szukanie") return Object.assign(base, { tresc: brSearchView(server, params) });

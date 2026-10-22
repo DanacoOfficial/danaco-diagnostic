@@ -1,8 +1,9 @@
 import { CZAS, app } from "../../wspolne/stale.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
 import { dataGodzina, godzina, ilosc, pierwszaWielka, pobierz, tablica, tekstLub, wiek, wiekOd, zKropka } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
-import { tabela } from "../tabela/tabela.js";
+import { dataTable } from "../data-table/data-table.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { adresObszaru, sciezkaPoprawna, segment } from "../../wspolne/trasy.js";
 import { elementSciezki } from "../element-sciezki/element-sciezki.js";
@@ -18,6 +19,7 @@ import { panelAkcji } from "../panel-akcji/panel-akcji.js";
 import { zapytaniePlikow } from "../eksplorator/eksplorator.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
+import { entryView } from "../alarmy/area-entry.js";
 
 /* ---------- Zadania zaplanowane (timery systemd) ---------- */
 export const STANY_WYNIKU_ZADANIA = {
@@ -146,7 +148,7 @@ export function kontekstZmianyZadania(z, serwer, akcja) {
 }
 
 export function pobierzSzczegolyZadania(t) {
-  if (t.widok !== "zadanie" || app.tryb !== "na-zywo" || !app.adres || !app.sesja) return;
+  if (t.widok !== "zadanie" || !serviceConnected()) return;
   const zd = app.zadania;
   const klucz = t.serwer + "|" + t.id;
   if (zd.klucz !== klucz) Object.assign(zd, { klucz, dane: null, blad: null, pobrano: 0, trwa: false });
@@ -165,34 +167,22 @@ export function pobierzSzczegolyZadania(t) {
 function przebiegiZadania(zd) {
   if (app.tryb !== "na-zywo") return pustyKomunikat("Historia i dziennik są dostępne, gdy strona ma połączenie z usługą diagnostyki.", "info");
   if (!zd.dane) {
-    return zd.blad
-      ? komunikat("uwaga", zd.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { zd.pobrano = 0; odswiezWidok(); } }, "Spróbuj ponownie"))
-      : h("p", { klasa: "ladowanie", rola: "status", klucz: "zadanie-ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram historię przebiegów…");
+    return entryView("przebiegi-zadania", { dane: null, blad: zd.blad, trwa: !zd.blad, pobrano: 0 }, { what: "historię przebiegów", height: 120, reload: () => { zd.pobrano = 0; odswiezWidok(); } });
   }
   const przebiegi = tablica(zd.dane.przebiegi);
-  const wiersze = przebiegi.map((p) => {
-    const m = STANY_WYNIKU_PRZEBIEGU[p.wynik] || ["neutralna", "Nieznany"];
-    return {
-      klucz: p.id,
-      komorki: {
-        poczatek: { tresc: dataGodzina(p.poczatek) || "—", opis: p.poczatek ? "Początek przebiegu: " + dataGodzina(p.poczatek) + "." : null },
-        koniec: p.koniec ? dataGodzina(p.koniec) : (p.wynik === "trwa" ? "trwa" : "—"),
-        czas: Number.isFinite(p.czas_trwania_s) ? czasTrwaniaZadania(p.czas_trwania_s) : "—",
-        wynik: { tresc: plakietka(m[0], m[1], OPISY.zadania.przebiegi[p.wynik] || null) },
-        przyczyna: p.opis ? { tresc: p.opis } : "—",
-      },
-    };
-  });
+  const rows = przebiegi.map((p, i) => ({ id: String(p.id === undefined || p.id === null ? i : p.id), p }));
   return [
     zd.blad ? komunikat("uwaga", zd.blad + " Pokazuję dane sprzed chwili.") : null,
-    tabela({
-      id: "tabela-przebiegi-zadania", rejestr: "zadania", etykieta: "Ostatnie przebiegi zadania",
-      kolumny: [
-        { id: "poczatek", naglowek: "Początek", glowna: true, opisRef: "zadania.przebiegiKolumny.poczatek" }, { id: "koniec", naglowek: "Koniec", priorytet: 2, opisRef: "zadania.przebiegiKolumny.koniec" },
-        { id: "czas", naglowek: "Czas trwania", priorytet: 2, opisRef: "zadania.przebiegiKolumny.czas" }, { id: "wynik", naglowek: "Wynik", opisRef: "zadania.przebiegiKolumny.wynik" },
-        { id: "przyczyna", naglowek: "Przyczyna błędu", priorytet: 3, opisRef: "zadania.przebiegiKolumny.przyczyna" },
+    dataTable({
+      key: "przebiegi-zadania", label: "Ostatnie przebiegi zadania", rows, rowLabel: (x) => "przebieg z " + (dataGodzina(x.p.poczatek) || "nieznanego czasu"),
+      emptyText: "W dzienniku systemu nie ma jeszcze żadnych przebiegów tego zadania.",
+      columns: [
+        { id: "poczatek", label: "Początek", priority: 1, main: true, render: (x) => dataGodzina(x.p.poczatek) || "—" },
+        { id: "koniec", label: "Koniec", priority: 2, render: (x) => (x.p.koniec ? dataGodzina(x.p.koniec) : (x.p.wynik === "trwa" ? "trwa" : "—")) },
+        { id: "czas", label: "Czas trwania", priority: 2, render: (x) => (Number.isFinite(x.p.czas_trwania_s) ? czasTrwaniaZadania(x.p.czas_trwania_s) : "—") },
+        { id: "wynik", label: "Wynik", priority: 1, render: (x) => { const m = STANY_WYNIKU_PRZEBIEGU[x.p.wynik] || ["neutralna", "Nieznany"]; return plakietka(m[0], m[1], OPISY.zadania.przebiegi[x.p.wynik] || null); } },
+        { id: "przyczyna", label: "Przyczyna błędu", priority: 3, render: (x) => x.p.opis || "—" },
       ],
-      wiersze, pusty: "W dzienniku systemu nie ma jeszcze żadnych przebiegów tego zadania.",
     }),
   ];
 }
@@ -214,13 +204,13 @@ export function widokZadanie(t) {
   let z = zadaniaZStanu(ctx.st).find((x) => x.zadanie === t.id);
   const zn = z ? null : zniknal(t, "Wróć do listy zadań");
   if (z) zapamietajWidziany(t, z); else if (zn.ostatni) z = zn.ostatni.obiekt;
-  if (!z) return szkieletSzczegolow(t, { ctx, kicker: "Zadanie zaplanowane", h1: t.id.replace(/\.timer$/, ""), lead: null, uwaga: zn.uwaga, sekcje: [] });
+  if (!z) return szkieletSzczegolow(t, { ctx, h1: t.id.replace(/\.timer$/, ""), lead: null, uwaga: zn.uwaga, sekcje: [] });
   const zd = app.zadania.klucz === t.serwer + "|" + t.id ? app.zadania : { dane: null, blad: null };
   const zywe = !zn;
   const lead = [tekstLub(z.opis, null), z.harmonogram ? zKropka(pierwszaWielka(z.harmonogram)) : null].filter(Boolean).join(". ").replace(/\.\./g, ".");
   const m = STANY_WYNIKU_ZADANIA[z.wynik] || ["neutralna", String(z.wynik)];
   return szkieletSzczegolow(t, {
-    ctx, kicker: "Zadanie zaplanowane", h1: nazwaZadania(z), okruszek: nazwaZadania(z), lead, uwaga: zn ? zn.uwaga : null, plakietka: plakietka(m[0], m[1], opisWyniku(z)),
+    ctx, h1: nazwaZadania(z), okruszek: nazwaZadania(z), lead, uwaga: zn ? zn.uwaga : null, plakietka: plakietka(m[0], m[1], opisWyniku(z)),
     skrot: kartaSkrotu([
       ["Timer", z.wlaczone ? "włączony" : "wyłączony", OPISY.zadania.stany[z.wlaczone ? "wlaczone" : "wylaczone"]],
       ["Ostatnie uruchomienie", z.ostatnie ? dataGodzina(z.ostatnie) : null], ["Wynik", m[1]], ["Czas trwania", Number.isFinite(z.czas_trwania_s) ? czasTrwaniaZadania(z.czas_trwania_s) : null],

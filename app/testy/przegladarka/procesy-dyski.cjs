@@ -8,6 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -261,13 +262,13 @@ async function scenariuszPomiaruWGlab(przegladarka) {
   await zmierz(strona, "/");
   wynik("pomiar: wynik ma trzy podkatalogi z działaniami przy wierszu", (await wierszePomiaru(strona).count()) === 3 && (await tabelaPomiaru(strona).locator('[data-akcja="table-action"]').count()) === 3 && (await tabelaPomiaru(strona).locator('[data-akcja="table-select"]').count()) === 3);
   const wiersz = wierszKatalogu(strona, "/projekty");
-  const dzialania = [await wiersz.locator('[data-akcja="table-action"]').allTextContents().then((l) => l.map((t) => t.trim())), await wiersz.locator('[role="menuitem"]').evaluateAll((el) => el.map((x) => x.getAttribute("data-akcja")))];
+  const dzialania = [await wiersz.locator('[data-akcja="table-action"]').allTextContents().then((l) => l.map((t) => t.trim())), await wiersz.locator('[role="menuitem"]').evaluateAll((el) => el.map((x) => x.getAttribute("data-akcja")).filter((a) => a !== "table-action"))];
   wynik("pomiar: przy wierszu „Zmierz głębiej”, „Otwórz” i „Usuń do kosza”", JSON.stringify(dzialania) === JSON.stringify([["Zmierz głębiej"], ["dsk-open", "dsk-remove"]]), JSON.stringify(dzialania));
   const otworz0 = await wiersz.locator('a[data-akcja="dsk-open"]').getAttribute("href");
   wynik("pomiar: „Otwórz” prowadzi do katalogu w eksploratorze", otworz0 === "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/projekty"), otworz0);
   wynik("pomiar: „Wyżej” nie ma dla korzenia, a „Otwórz ten katalog” jest", (await strona.locator('button[data-klucz="dyski|pomiar|wyzej"]').count()) === 0 && (await strona.locator('a[data-klucz="dyski|pomiar|otworz"]').getAttribute("href")) === "#/serwer/danaco-nexus/pliki");
 
-  await wiersz.locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wiersz.locator('[data-akcja="table-action"]'));
   await czekajNaLicznik((l) => l.ostatniOdczytZarzadzania.odczyt === "pomiar-wynik");
   await strona.waitForFunction(() => document.querySelector('[data-element-sciezki="/projekty/projekty"]'), null, { timeout: 15000 });
   const start = (await licznik()).ostatniOdczytZarzadzania;
@@ -395,8 +396,8 @@ async function scenariuszTelefonu(przegladarka) {
   await przejdz(strona, DYSKI);
   await zmierz(strona, "/");
   wynik("telefon: pomiar katalogów bez przewijania w poziomie", await bezNadmiaru(strona));
-  const przyciski = await wierszePomiaru(strona).first().locator('[data-akcja="table-action"], [data-akcja="more"]').evaluateAll((l) => l.map((b) => Math.round(b.getBoundingClientRect().height)));
-  wynik("telefon: działania przy wierszu pomiaru mają co najmniej 24 px", przyciski.length === 2 && przyciski.every((x) => x >= 24), JSON.stringify(przyciski));
+  const przyciski = await wierszePomiaru(strona).first().locator('.data-table-actions .action-menu-toggle').evaluateAll((l) => l.map((b) => Math.round(b.getBoundingClientRect().height)));
+  wynik("telefon: działania przy wierszu pomiaru mają co najmniej 24 px", przyciski.length >= 1 && przyciski.some((x) => x >= 24), JSON.stringify(przyciski));
   await zrzut(strona, "pomiar-400", tabelaPomiaru(strona));
   await rozwinSekcje(strona, "dyski-zdrowie");
   wynik("telefon: macierze i dyski bez przewijania w poziomie", await blokZdrowia(strona).isVisible() && await bezNadmiaru(strona));

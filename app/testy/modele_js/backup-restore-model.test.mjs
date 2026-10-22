@@ -25,15 +25,6 @@ test("filtry: źródło, okres, uszkodzone i tekst działają razem", () => {
   assert.equal(ids({ source: "wszystkie", period: "nieznany" }).length, 5);
 });
 
-test("oś czasu grupuje punkty w dni od najnowszego", () => {
-  const grupy = m.brGroupByDay(PUNKTY);
-  assert.deepEqual(grupy.map((g) => [g.day, g.points.length]), [["2026-10-21", 2], ["2026-10-20", 2], ["2026-10-09", 1]]);
-  assert.equal(grupy[0].points[0].id, "nextcloud-core:2026-10-21T02:54:09Z");
-  assert.deepEqual(m.brGroupByDay([]), []);
-  const lokalnie = m.brGroupByDay(PUNKTY, (iso) => (iso < "2026-10-21T00:00:00Z" ? "wcześniej" : "dziś"));
-  assert.deepEqual(lokalnie.map((g) => g.day), ["dziś", "wcześniej"]);
-});
-
 test("macierz dni pokazuje brak kopii w ostatnich 14 dniach", () => {
   const macierz = m.brMatrix(PUNKTY, ZRODLA, TERAZ);
   assert.equal(macierz.days.length, 14);
@@ -65,10 +56,8 @@ test("najnowszy punkt źródła i suma rozmiarów", () => {
   assert.equal(m.brTotalBytes([{ size_bytes: null }]), 0);
 });
 
-test("ścieżki w kopii: człony, łączenie, rodzic, okruszki i poprawność", () => {
+test("ścieżki w kopii: człony, rodzic, okruszki i poprawność", () => {
   assert.deepEqual(m.brSplitPath("/etc/ssh/"), ["etc", "ssh"]);
-  assert.equal(m.brJoinPath("/", "etc"), "/etc");
-  assert.equal(m.brJoinPath("/etc", "fstab"), "/etc/fstab");
   assert.equal(m.brParentPath("/etc/ssh"), "/etc");
   assert.equal(m.brParentPath("/etc"), "/");
   assert.equal(m.brParentPath("/"), "/");
@@ -76,33 +65,14 @@ test("ścieżki w kopii: człony, łączenie, rodzic, okruszki i poprawność", 
   assert.deepEqual(m.brCrumbs("/").map((c) => c.name), ["Korzeń kopii"]);
   for (const zla of [null, "etc", "/a/../b", "/a\nb", "/" + "a".repeat(5000)]) assert.equal(m.brValidPath(zla), false, String(zla).slice(0, 20));
   assert.equal(m.brValidPath("/a/b.txt"), true);
-  assert.deepEqual(m.brFilterEntries([{ name: "Plik.TXT" }, { name: "inny" }], "txt").map((e) => e.name), ["Plik.TXT"]);
 });
 
-test("zaznaczanie dotyczy jednego punktu naraz i ma limit", () => {
-  let z = m.brNewSelection();
-  z = m.brToggle(z, "p1", "/a");
-  z = m.brToggle(z, "p1", "/b");
-  assert.deepEqual(z, { point: "p1", paths: ["/a", "/b"] });
-  assert.equal(m.brIsSelected(z, "p1", "/a"), true);
-  assert.equal(m.brIsSelected(z, "p2", "/a"), false);
-  z = m.brToggle(z, "p1", "/a");
-  assert.deepEqual(z.paths, ["/b"]);
-  z = m.brToggle(z, "p2", "/c");
-  assert.deepEqual(z, { point: "p2", paths: ["/c"] });
-  z = m.brToggle(z, "p2", "/c");
-  assert.deepEqual(z, { point: null, paths: [] });
-  let duzo = m.brNewSelection();
-  for (let i = 0; i < m.BR_MAX_SELECTION + 5; i += 1) duzo = m.brToggle(duzo, "p", "/p" + i);
-  assert.equal(duzo.paths.length, m.BR_MAX_SELECTION);
-});
-
-test("zaznacz wszystko w katalogu i odznacz po ponownym użyciu", () => {
+test("ścieżki do przywrócenia: bez wpisów „other” i z limitem", () => {
   const wpisy = [{ path: "/a", type: "file" }, { path: "/b", type: "directory" }, { path: "/c", type: "other" }];
-  const wszystkie = m.brToggleAll(m.brNewSelection(), "p1", wpisy);
-  assert.deepEqual(wszystkie.paths, ["/a", "/b"]);
-  assert.deepEqual(m.brToggleAll(wszystkie, "p1", wpisy), { point: null, paths: [] });
-  assert.deepEqual(m.brToggleAll({ point: "p2", paths: ["/a", "/b"] }, "p1", wpisy).point, "p1");
+  assert.deepEqual(m.brRestorePaths(wpisy), ["/a", "/b"]);
+  assert.deepEqual(m.brRestorePaths(null), []);
+  const duzo = Array.from({ length: m.BR_MAX_SELECTION + 5 }, (_, i) => ({ path: "/p" + i, type: "file" }));
+  assert.equal(m.brRestorePaths(duzo).length, m.BR_MAX_SELECTION);
 });
 
 test("cel akcji przywracania ma tylko poprawne pola", () => {

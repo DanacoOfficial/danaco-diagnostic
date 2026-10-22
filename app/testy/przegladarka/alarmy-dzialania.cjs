@@ -78,7 +78,6 @@ const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.s
 const wiersz = (strona, fragment) => strona.locator("#widok [data-table] tr[data-row]", { hasText: fragment });
 const przyciski = (lokalizator) => lokalizator.locator("button").evaluateAll((p) => p.map((x) => x.textContent.trim()));
 const przyciskCzasu = (lokalizator, tekst) => lokalizator.locator("button", { hasText: new RegExp("^" + tekst.replace(/\./g, "\\.") + "$") });
-const sekcja = (strona, idBloku) => strona.locator(`#widok section[aria-labelledby="${idBloku}"]`);
 // Sekcje klocka `section` (Pulpit, strony szczegółów) mają klucz w `data-section`.
 const sekcjaKlucz = (strona, klucz) => strona.locator(`#widok [data-section="${klucz}"]`);
 const wierszePulpitu = (strona, grupa) => sekcjaKlucz(strona, "uwaga-grupa-" + grupa).locator("tr.data-table-row");
@@ -266,7 +265,7 @@ async function scenariuszDzialanZbiorczych(przegladarka) {
   wynik("„Przygotuj naprawy” bez przygotowanych napraw nie otwiera okna", !(await potwierdzenie.evaluate((el) => el.open)));
   await strona.locator('[data-wybor="rodzaj"] [data-wartosc="serwer"]').click();
   await pauza(300);
-  wynik("grupowanie po serwerze ma jedną grupę z licznikiem", (await strona.locator('#widok [data-section^="alarmy-grupa-"]').count()) === 1 && /danaco-nexus · 6/.test(await strona.locator('#widok [data-section^="alarmy-grupa-"]').innerText()));
+  wynik("grupowanie po serwerze: jeden nagłówek kolumn, jedna grupa z licznikiem i najgorszym stanem", (await strona.locator('#widok [data-table="alarmy"] thead').count()) === 1 && (await strona.locator('#widok [data-table="alarmy"] tr[data-group]').count()) === 1 && (await strona.locator('#widok tr[data-group] [data-akcja="table-group-count"]').innerText()) === "6" && /danaco-nexus/.test(await strona.locator('#widok tr[data-group]').innerText()));
   wynik("brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
@@ -277,7 +276,7 @@ async function scenariuszSzczegolowAlarmu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, ALARMY);
   const adres = await wiersz(strona, "Kopia zapasowa nie została wykonana").locator('a[data-akcja="table-action"]').getAttribute("href");
   await przejdz(strona, adres);
-  const sekcjaDzialan = sekcja(strona, "blok-alarm-dzialania");
+  const sekcjaDzialan = sekcjaKlucz(strona, "alarm-dzialania");
   await sekcjaDzialan.waitFor({ timeout: 8000 });
   wynik("szczegóły alarmu zadania: „Uruchom teraz” i cztery czasy wyciszenia", JSON.stringify(await przyciski(sekcjaDzialan)) === JSON.stringify(["Uruchom teraz", "1 godz.", "4 godz.", "24 godz.", "Do rana"]), (await przyciski(sekcjaDzialan)).join("|"));
   const okno = strona.locator("#okno-akcji");
@@ -294,7 +293,7 @@ async function scenariuszSzczegolowAlarmu(przegladarka) {
   wynik("wyciszony alarm: wiersz „Wyciszony do” w skrócie", /Wyciszony do/.test(await sekcjaKlucz(strona, "fakty").innerText()));
   await zrzut(strona, "szczegoly-1366");
   await przejdz(strona, "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("brak:takiego:krytyczny"));
-  wynik("alarm, którego nie ma: komunikat bez działań", /już nie występuje/.test(await strona.locator("#widok").innerText()) && (await sekcja(strona, "blok-alarm-dzialania").count()) === 0);
+  wynik("alarm, którego nie ma: komunikat bez działań", /już nie występuje/.test(await strona.locator("#widok").innerText()) && (await sekcjaKlucz(strona, "alarm-dzialania").count()) === 0);
   wynik("szczegóły: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
@@ -478,7 +477,7 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
     }
     const adres = await (async () => { await przejdz(strona, ALARMY); return wiersz(strona, "Kopia zapasowa nie została wykonana").locator('a[data-akcja="table-action"]').getAttribute("href"); })();
     await przejdz(strona, adres);
-    await sekcja(strona, "blok-alarm-dzialania").waitFor({ timeout: 8000 });
+    await sekcjaKlucz(strona, "alarm-dzialania").waitFor({ timeout: 8000 });
     wynik(`${szerokosc} px: szczegóły alarmu bez przewijania w poziomie`, await bezNadmiaru(strona));
     if (axe) {
       const naruszenia = await naruszeniaAxe(strona, axe);

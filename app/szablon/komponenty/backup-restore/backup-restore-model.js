@@ -47,19 +47,6 @@ export function brFilterPoints(points, filter, sources, nowMs) {
   });
 }
 
-/* Punkty pogrupowane w dni (od najnowszego); `dayOf(iso)` zwraca klucz dnia w strefie strony (domyślnie dzień UTC). */
-export function brGroupByDay(points, dayOf) {
-  const day = dayOf || ((iso) => String(iso || "").slice(0, 10));
-  const groups = [];
-  for (const point of [...(points || [])].sort((a, b) => String(b.created).localeCompare(String(a.created)))) {
-    const key = day(point.created);
-    const last = groups[groups.length - 1];
-    if (last && last.day === key) last.points.push(point);
-    else groups.push({ day: key, points: [point] });
-  }
-  return groups;
-}
-
 /* Macierz obecności kopii: wiersze to źródła, kolumny ostatnie `count` dni (najstarszy po lewej); komórka to liczba punktów z tego dnia. */
 export function brMatrix(points, sources, nowMs, dayOf, count) {
   const n = count || BR_MATRIX_DAYS;
@@ -103,10 +90,6 @@ export function brSplitPath(path) {
   return String(path || "/").split("/").filter((x) => x !== "");
 }
 
-export function brJoinPath(directory, name) {
-  return (directory === "/" || !directory ? "" : directory.replace(/\/+$/, "")) + "/" + name;
-}
-
 export function brParentPath(path) {
   const parts = brSplitPath(path);
   parts.pop();
@@ -122,31 +105,10 @@ export function brValidPath(value) {
   return typeof value === "string" && value.startsWith("/") && value.length <= 4096 && !/[\u0000-\u001f\u007f]/.test(value) && !brSplitPath(value).includes("..");
 }
 
-export function brFilterEntries(entries, text) {
-  const t = String(text || "").trim().toLowerCase();
-  return (entries || []).filter((e) => !t || String(e.name || "").toLowerCase().includes(t));
-}
-
-/* ---------- Zaznaczanie wielu wpisów do jednego przywracania (jeden punkt naraz) ---------- */
-export function brNewSelection() {
-  return { point: null, paths: [] };
-}
-
-export function brToggle(selection, point, path) {
-  const same = selection.point === point;
-  const paths = same ? selection.paths : [];
-  const next = paths.includes(path) ? paths.filter((p) => p !== path) : [...paths, path].slice(0, BR_MAX_SELECTION);
-  return { point: next.length ? point : null, paths: next };
-}
-
-export function brToggleAll(selection, point, entries) {
-  const paths = (entries || []).filter((e) => e.type !== "other").map((e) => e.path);
-  const allSelected = paths.length > 0 && selection.point === point && paths.every((p) => selection.paths.includes(p));
-  return allSelected ? { point: null, paths: [] } : { point, paths: paths.slice(0, BR_MAX_SELECTION) };
-}
-
-export function brIsSelected(selection, point, path) {
-  return selection.point === point && selection.paths.includes(path);
+/* ---------- Wpisy zaznaczone do jednego przywracania (zaznaczanie robi tabela; jeden punkt naraz) ---------- */
+/* Ścieżki wpisów do przywrócenia: bez wpisów „other” (gniazda, urządzenia), najwyżej `BR_MAX_SELECTION`. */
+export function brRestorePaths(entries) {
+  return (entries || []).filter((e) => e && e.type !== "other").map((e) => e.path).slice(0, BR_MAX_SELECTION);
 }
 
 /* Cel akcji `przywroc-z-kopii` (kształt sprawdza usługa): punkt, ścieżki, tryb i opcjonalnie katalog (tylko tryb „obok”) oraz odpowiedniki. */

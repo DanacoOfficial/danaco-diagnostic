@@ -4,7 +4,6 @@ import { dataGodzina, pobierz, tablica } from "../../wspolne/formatowanie.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { pobierzOdczytZarzadzania, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { kolejnoscSerwerow, kontekstSerwera, wylaczony } from "../../wspolne/serwery.js";
-import { ladowanie } from "../../wspolne/elementy-config.js";
 import { notatkaNapraw } from "../../wspolne/dla-obszarow.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { komunikat } from "../komunikat/komunikat.js";
@@ -135,7 +134,7 @@ export function trescAutomatyzacje(ctx) {
       h("p", { klasa: "automatyzacje-dalej", klucz: "automatyzacje|historia" }, linkStrzalka("Historia zmian konfiguracji i cofanie", "#/danaco-config/zmiany"))),
       areaSection({ key: "automatyzacje", title: "Automatyczne naprawy i synchronizacje", subtitle: "Zadania Danaco z harmonogramem na serwerze " + ctx.nazwa + ": włączanie i wyłączanie harmonogramu oraz uruchomienie poza kolejką, zawsze przez okno potwierdzenia." },
         resource, { what: "listę automatyzacji", emptyWhat: "automatyzacji", height: 200 }, list),
-      !app.sesja ? ladowanie("Zaloguj się, żeby zobaczyć synchronizację.", "automatyzacje|sesja") : null,
+      !app.sesja ? h("div", { klucz: "automatyzacje|sesja" }, komunikat("info", "Zaloguj się, żeby zobaczyć synchronizację.")) : null,
     ],
   };
 }

@@ -8,6 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -73,7 +74,7 @@ const tabela = (strona, klucz) => strona.locator(`[data-table="${klucz}"]`);
 const wierszId = (strona, klucz, id) => tabela(strona, klucz).locator(`tbody tr[data-row="${id}"]`);
 const idWierszy = (strona, klucz) => tabela(strona, klucz).locator("tbody tr[data-row]").evaluateAll((el) => el.map((x) => x.getAttribute("data-row")));
 const glowna = (wierszLok) => wierszLok.locator('[data-akcja="table-action"]').allTextContents().then((l) => l.map((t) => t.trim()));
-const pozycjeMenu = (wierszLok, pomijane) => wierszLok.locator('[role="menuitem"]').evaluateAll((el, p) => el.map((x) => x.getAttribute("data-akcja")).filter((a) => a && !p.includes(a)), pomijane || []);
+const pozycjeMenu = (wierszLok, pomijane) => wierszLok.locator('[role="menuitem"]').evaluateAll((el, p) => el.map((x) => x.getAttribute("data-akcja")).filter((a) => a && a !== "table-action" && !p.includes(a)), pomijane || []);
 const zMenu = async (wierszLok, akcja) => {
   await wierszLok.locator('[data-akcja="more"]').click();
   await wierszLok.locator(`[role="menuitem"][data-akcja="${akcja}"]`).click();
@@ -215,16 +216,16 @@ async function scenariuszWoluminow(przegladarka) {
   wynik("woluminy: „Odśwież” pobiera montowania jeszcze raz", (await licznik()).maszyny.odczytyMontowan === przed + 1);
 
   await przejdz(strona, KONTENERY + "/nexus-minio-1");
-  const sekcja = strona.locator('#widok section[aria-labelledby="blok-montowania-kontenera"]');
+  const sekcja = strona.locator('#widok [data-section="montowania-kontenera"]');
   await sekcja.locator(".kontenery-montowanie").first().waitFor({ timeout: 8000 });
   wynik("woluminy: karta kontenera ma sekcję z trzema montowaniami i ścieżkami do otwarcia", (await sekcja.locator(".kontenery-montowanie").count()) === 3 && (await sekcja.locator("[data-element-sciezki]").count()) === 3, await sekcja.innerText());
   await przejdz(strona, KONTENERY + "/nexus-migracja-1");
-  await strona.locator('#widok section[aria-labelledby="blok-montowania-kontenera"] .przyciszone').waitFor({ timeout: 8000 });
+  await strona.locator('#widok [data-section="montowania-kontenera"] .przyciszone').waitFor({ timeout: 8000 });
   wynik("woluminy: kontener bez montowań ma komunikat", /nie ma woluminów ani podłączonych katalogów/.test(await strona.locator("#widok").innerText()));
 
   await stub("/_scenariusz", { montowania: "blad", zarzadzanie: "ok" });
   await przejdz(strona, KONTENERY + "/nexus-api-1");
-  await strona.locator('#widok section[aria-labelledby="blok-montowania-kontenera"] button:text-is("Odśwież"), #widok section[aria-labelledby="blok-montowania-kontenera"] button[data-tekst="Odśwież"]').click();
+  await strona.locator('#widok [data-section="montowania-kontenera"] button:text-is("Odśwież"), #widok [data-section="montowania-kontenera"] button[data-tekst="Odśwież"]').click();
   await strona.waitForFunction(() => /Docker nie odpowiada/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("woluminy: błąd odczytu ma komunikat po polsku i zostawia poprzednie dane", /Docker nie odpowiada albo brak dostępu do jego gniazda/.test(await tekstWidoku(strona)) && (await strona.locator(".kontenery-montowanie").count()) > 0);
   wynik("woluminy: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
@@ -316,15 +317,15 @@ async function scenariuszWynikowMaszyny(przegladarka) {
   await okno.getByRole("button", { name: "Anuluj" }).click();
 
   await stub("/_scenariusz", { maszyny_wyniki: "blad" });
-  await pobierz().click();
+  await dtKlikAkcje(pobierz());
   await modal.locator("#wyniki-maszyny-sciezki").fill("brak.txt");
   await modal.locator('button:text-is("Pobierz wyniki"), button[data-tekst="Pobierz wyniki"]').click();
   await modal.locator(".pole-blad").waitFor({ timeout: 5000 });
   wynik("wyniki: odmowa brokera jest pokazana w oknie, a okno zostaje otwarte", /nie znaleziono żadnej ze wskazanych ścieżek/.test(await tekstModalu()) && await modal.evaluate((e) => e.open) && !/Zatrzymaj/.test(await tekstModalu()));
   wynik("wyniki: z karty „Pobierz” okno nie zawiera przycisku zatrzymania", JSON.stringify(await przyciski(modal.locator(".okno-stopka"))) === JSON.stringify(["Zamknij", "Pobierz wyniki"]));
   await strona.keyboard.press("Escape");
-  await pobierz().waitFor({ timeout: 3000 });
-  wynik("wyniki: po zamknięciu fokus wraca do przycisku, który otworzył okno", await pobierz().evaluate((e) => document.activeElement === e));
+  await pobierz().waitFor({ state: "attached", timeout: 3000 });
+  wynik("wyniki: po zamknięciu fokus wraca do przycisku, który otworzył okno", await pobierz().evaluate((e) => document.activeElement === e || (document.activeElement && document.activeElement.classList.contains("action-menu-toggle") && e.closest("td").contains(document.activeElement))));
 
   await zMenu(wierszWindows, "vms-stop");
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
@@ -335,10 +336,10 @@ async function scenariuszWynikowMaszyny(przegladarka) {
   const panel = strona.locator(".panel-akcji");
   await panel.waitFor({ timeout: 8000 });
   wynik("wyniki: karta maszyny ma „Pobierz wyniki” i „Zatrzymaj maszynę”", JSON.stringify(await przyciski(panel)) === JSON.stringify(["Pobierz wyniki", "Zatrzymaj maszynę"]), (await przyciski(panel)).join("|"));
-  const praca = strona.locator('#widok section[aria-labelledby="blok-praca-w-maszynie"]');
+  const praca = strona.locator('#widok [data-section="praca-w-maszynie"]');
   wynik("wyniki: karta maszyny podaje polecenie pracy z identyfikatorem zadania", /sudo danaco-srodowisko --zadanie danaco-diagnostic linux shell/.test(await praca.innerText()), await praca.innerText());
   await przejdz(strona, MASZYNY + "/windows-1");
-  wynik("wyniki: karta cudzej maszyny nie ma sekcji pracy ani pobierania", (await strona.locator('#widok section[aria-labelledby="blok-praca-w-maszynie"]').count()) === 0 && !(await przyciski(strona.locator(".panel-akcji"))).includes("Pobierz wyniki"));
+  wynik("wyniki: karta cudzej maszyny nie ma sekcji pracy ani pobierania", (await strona.locator('#widok [data-section="praca-w-maszynie"]').count()) === 0 && !(await przyciski(strona.locator(".panel-akcji"))).includes("Pobierz wyniki"));
   wynik("wyniki: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }

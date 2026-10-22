@@ -9,7 +9,7 @@ w wierszu alarmu z pozycją kolejki oraz karta „Historia” minionych alarmów
 - Widok (`alarms-view.js`) i `area-kit.js` są w pakiecie na żądanie „obszary” (etap C3b); w programie głównym zostają ocena kafla i ładowanie widoku z pakietu (`alarmy.js`).
 - Moduły importujące: `wspolne/rejestr-obszarow.js` (`alarmy.js`); `area-kit.js` importują widoki obszarów serwera w pakiecie „obszary” (Alarmy, Konta, Zapora, Uwierzytelnienia, Dostęp, Dzienniki, Kosz, Kopie, Historia napraw).
 - Publiczny interfejs (eksporty): `ocenaObszaruAlarmy`, `trescAlarmy` (ładowanie), `alarmsAreaContent` (widok w pakiecie); `area-kit.js`: `areaEntryResource`, `areaEntryView`, `areaParam`, `areaSetParam`, `areaChoice`,
-  `areaGuard`, `areaBulkConfirm`, `areaRunAction`, `areaApproveQueueItem`, `areaSafeId`, `areaGroups`, `areaNamesList`.
+  `areaGuard`, `areaBulkConfirm`, `areaRunAction`, `areaApproveQueueItem`, `areaSafeId`, `areaNamesList`.
 - Stan widoku w adresie: `?karta=` (trwające, historia), `?serwer=wszystkie` (zakres), `?rodzaj=` (grupowanie: serwer, obszar, brak), `?f=` i `?q=` (filtry), `?sort=`, `?row=` (rozwinięty wiersz).
 - Punkty styku: klasy z przedrostkiem `alarmy-`, `alarms-` i `area-kit-` należą wyłącznie do tego komponentu; selektory testów: `data-table`, `data-filter-list`, `data-akcja` (`table-action`, `alarm-bulk-unmute`, `alarm-bulk-repairs`), `data-naprawa`.
 

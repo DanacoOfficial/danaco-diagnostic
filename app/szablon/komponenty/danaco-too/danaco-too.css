@@ -1,7 +1,4 @@
 @layer aplikacja {
-  .danaco-too-lista { display: grid; margin: 0; padding: 0; list-style: none; }
-  .danaco-too-wiersz { display: grid; grid-template-columns: minmax(10rem, 1.3fr) auto minmax(8rem, 2fr) auto; gap: 8px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--linia); }
-  .danaco-too-wiersz:last-child { border-bottom: 0; }
   .danaco-too-nazwa { color: var(--tekst-silny); font-weight: 600; overflow-wrap: anywhere; }
   .danaco-too-meta { color: var(--tekst-2); font-size: .875rem; overflow-wrap: anywhere; }
   .danaco-too-skrot { font-variant-numeric: tabular-nums; }
@@ -16,5 +13,4 @@
   .danaco-too-wpis p { margin: 4px 0 0; white-space: pre-wrap; color: var(--tekst-silny); }
   .danaco-too-wpis-ty { background: var(--powierzchnia-2); }
   .danaco-too-dziennik { max-height: 22rem; overflow: auto; margin: 0; padding: 12px; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia-2); font-size: .8125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-  @media (max-width: 720px) { .danaco-too-wiersz { grid-template-columns: 1fr auto; } }
 }

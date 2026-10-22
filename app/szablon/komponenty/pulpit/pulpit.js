@@ -33,6 +33,7 @@ import { danePanelu } from "../szczegoly/szczegoly.js";
 import { kolejnoscSerwerow, kontekstSerwera, opisSystemu, werdykt } from "../../wspolne/serwery.js";
 import { kafelekStron } from "../strony/strony.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import {
   PULPIT_GRUPY_UWAGI, pulpitDoWyciszenia, pulpitDoZatwierdzenia, pulpitGrupaPoziomu, pulpitIdPanelu, pulpitUkladGrup,
 } from "./pulpit-model.js";
@@ -161,7 +162,7 @@ function pulpitTabelaGrupy(grupa, st) {
       { id: "od", label: "Od kiedy", priority: 2, sortable: true, value: (w) => w.od, render: (w) => (w.alarm && w.alarm.od ? "od " + (wiekOd(w.alarm.od) || "chwili") : "—") },
     ],
     rows: grupa.wiersze,
-    actions: (w) => ({ main: { label: "Szczegóły", icon: "strzalka", onclick: () => openDetailPanel(w.id), attrs: { "data-panel-opener": w.id } } }),
+    actions: (w) => ({ main: { label: "Szczegóły", rowClick: true, icon: "strzalka", onclick: () => openDetailPanel(w.id), attrs: { "data-panel-opener": w.id } } }),
     bulk: pulpitPrzyciskiZbiorcze(grupa.id),
   });
 }
@@ -206,7 +207,7 @@ function pulpitCoWymagaUwagi() {
 function pulpitOstatnieNaprawy() {
   if (app.tryb !== "na-zywo") return null;
   return section({ key: "ostatnie-naprawy", title: "Ostatnie naprawy", subtitle: "Pięć ostatnich napraw na serwerach.", actions: linkStrzalka("Historia czynności", routeAddress("activity-log"), "historia-czynnosci") },
-    stanHistoriiNapraw() || tabelaNapraw({ id: "tabela-ostatnie-naprawy", start: 0, zSerwerem: true, pusty: "W dzienniku nie ma jeszcze żadnych napraw." }));
+    stanHistoriiNapraw() || tabelaNapraw({ id: "ostatnie-naprawy", zSerwerem: true, pusty: "W dzienniku nie ma jeszcze żadnych napraw." }));
 }
 
 export function widokPulpit() {
@@ -227,7 +228,7 @@ export function widokPulpit() {
   const doZatwierdzenia = liczbaDoZatwierdzenia(nazwy);
   const serwerKolejki = nazwy.find((n) => sekcjaKolejki(stanSerweraPoNazwie(n)));
   return {
-    tytul: null, kicker: "Danaco Group · Infrastruktura", h1: "Stan serwerów", lead, znakWodny: true,
+    tytul: null, kicker: topicLabelOfRoute("dashboard"), h1: "Stan serwerów", lead, znakWodny: true,
     akcjePasma: moznaZmieniacSerwery() ? [h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresDodawaniaSerwera(), klucz: "dodaj-serwer" }, ikona("plus"), "Dodaj serwer")] : null,
     skrot: kartaSkrotu([
       ["Stan z", godzina(app.stan.wygenerowano, true)],

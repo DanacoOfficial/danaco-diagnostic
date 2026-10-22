@@ -17,15 +17,15 @@ function czasDoUslugi(wartosc) {
   return Number.isFinite(t) ? new Date(t).toISOString().replace(/\.\d+Z$/, "Z") : null;
 }
 
-function parametryDziennika(f, strona, kotwica) {
-  const p = { przedzial: f.przedzial, poziom: Number(f.poziom), strona: strona || 1 };
+/* Ustawienia zakresu z formularza (bez `strona`, `kotwica`, `limit`, `offset`); porcje dokłada `logsPortionLoad` (`logs-model.js`, pakiet „obszary”). */
+export function parametryDziennika(f) {
+  const p = { przedzial: f.przedzial, poziom: Number(f.poziom) };
   if (f.jednostka.trim()) p.jednostka = f.jednostka.trim();
   if (f.szukaj.trim()) p.szukaj = f.szukaj.trim();
   if (f.przedzial === "dowolny") {
     p.od = czasDoUslugi(f.od);
     if (f.do) p.do = czasDoUslugi(f.do);
   }
-  if (kotwica) p.kotwica = kotwica;
   return p;
 }
 
@@ -36,15 +36,16 @@ export function powodBledowFormularzaDziennika(f) {
   return null;
 }
 
-export function pobierzDziennikSystemowy(serwer, strona, kotwica) {
+/* Pierwsza porcja (100 najnowszych wpisów); `w.zapytanie` pamięta ustawienia zakresu, z którymi pobrano porcję, żeby kolejne (starsze) obejmowały ten sam zakres. */
+export function pobierzDziennikSystemowy(serwer) {
   const f = formularzZarzadzania("dziennik|" + serwer, FORMULARZ_DZIENNIKA);
   const w = wpisZarzadzania(serwer + "|dzienniki");
   if (w.trwa) return;
-  w.zapytanie = { strona: strona || 1 };
-  pobierzOdczytZarzadzania(serwer, "dziennik", parametryDziennika(f, strona, kotwica), serwer + "|dzienniki");
+  w.zapytanie = parametryDziennika(f);
+  pobierzOdczytZarzadzania(serwer, "dziennik", Object.assign({ limit: 100 }, w.zapytanie), serwer + "|dzienniki");
 }
 
-ODCZYTY_PIERWSZE.dzienniki = (serwer) => pobierzDziennikSystemowy(serwer, 1, null);
+ODCZYTY_PIERWSZE.dzienniki = (serwer) => pobierzDziennikSystemowy(serwer);
 
 export function ocenaObszaruDzienniki() {
   return { poziom: "neutralna", fakt: "Dziennik systemowy: wpisy, filtry, szukanie" };

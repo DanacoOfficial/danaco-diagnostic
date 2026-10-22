@@ -1,4 +1,5 @@
 import { app } from "../../wspolne/stale.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { pobierz, tablica } from "../../wspolne/formatowanie.js";
 import { wylaczony } from "../../wspolne/serwery.js";
 import { obszarZPakietuLubBrak } from "../alarmy/area-load.js";
@@ -62,7 +63,7 @@ export function wpisDostepu(serwer) {
 
 export function pobierzDostepGdyPotrzebny(t, wymus) {
   const potrzebny = t && (t.widok === "serwer" || (t.widok === "obszar" && t.obszar === "dostep"));
-  if (!potrzebny || !app.sesja || app.tryb !== "na-zywo" || !app.adres) return;
+  if (!potrzebny || !serviceConnected()) return;
   if (wylaczony(pobierz(app.stan, "serwery", t.serwer))) return;
   const wpis = wpisDostepu(t.serwer);
   if (wpis.trwa || (!wymus && Date.now() - wpis.pobrano < ODSWIEZANIE_DOSTEPU_MS)) return;

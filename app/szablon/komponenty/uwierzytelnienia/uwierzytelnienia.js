@@ -96,7 +96,7 @@ function authnGithubSection(ctx) {
         { id: "konto", label: "Konto", priority: 2, sortable: true, value: (row) => (row.t.test && row.t.test.login ? row.t.test.login : null), render: (row) => (row.t.test && row.t.test.login ? row.t.test.login : "—") },
         { id: "wygasa", label: "Wygasa", priority: 3, value: (row) => (row.t.test && row.t.test.wygasa ? row.t.test.wygasa : null), render: (row) => (row.t.test && row.t.test.wygasa ? row.t.test.wygasa : (row.t.test && row.t.test.stan === "wazny" ? "bez daty" : "—")) },
       ],
-      actions: (row) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
+      actions: (row) => ({ main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
     });
     const kinds = Array.from(new Map(rows.map((row) => [row.kind, row.t.rodzaj])).entries());
     const list = filterList({
@@ -156,7 +156,7 @@ function authnModelSection(ctx) {
           render: (row) => [Number.isFinite(row.k.util_5h) ? procent(row.k.util_5h) : "—", " / ", Number.isFinite(row.k.util_7d) ? procent(row.k.util_7d) : "—"].join("") },
         { id: "sprawdzono", label: "Sprawdzono", priority: 3, sortable: true, value: (row) => (row.k.sprawdzono ? Date.parse(row.k.sprawdzono) : null), render: (row) => (row.k.sprawdzono ? (wiekOd(row.k.sprawdzono) || "chwilę") + " temu" : "—") },
       ],
-      actions: (row) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
+      actions: (row) => ({ main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
     });
     const list = filterList({
       key: "uwierzytelnienia-model", items: rows, step: 25, label: "Filtry kont modelu", text: (row) => row.k.id + " " + (row.k.etykieta || ""), emptyText: "Brak kont modelu.",

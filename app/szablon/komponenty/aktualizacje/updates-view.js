@@ -16,6 +16,7 @@ import { komunikat, niedostepna, pustyKomunikat } from "../komunikat/komunikat.j
 import { section } from "../section/section.js";
 import { factList } from "../fact-list/fact-list.js";
 import { dataTable } from "../data-table/data-table.js";
+import { entryView } from "../alarmy/area-entry.js";
 import { areaBulkButton, areaExpand, areaKey, areaList, areaResource, areaSection, areaStateOptions, areaSummary, areaToken } from "../uslugi/area-list.js";
 
 /* ---------- Obszar „Aktualizacje” (etap C3a): podsumowanie, działania na serwerze (przez okno naprawy), ostatnie zadanie, lista pakietów do aktualizacji (poprawki bezpieczeństwa najpierw,
@@ -204,8 +205,8 @@ function updHistorySection(ctx) {
       h("button", { type: "submit", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", "aria-disabled": page.trwa ? "true" : null }, "Szukaj"),
       f.zastosowany ? h("button", { type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", onclick: () => { if (page.trwa) return; f.szukaj = ""; f.zastosowany = ""; updLoadHistory(ctx.nazwa, false); } }, "Wyczyść szukanie") : null));
   let body;
-  if (page.blad && !page.wpisy.length) body = komunikat("uwaga", page.blad, h("button", { type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", onclick: () => updLoadHistory(ctx.nazwa, false) }, "Spróbuj ponownie"));
-  else if (page.razem === null) body = h("p", { klasa: "ladowanie", rola: "status", klucz: "historia-apt-ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję historię instalacji…");
+  const failed = page.blad && !page.wpisy.length;
+  if (failed || page.razem === null) body = entryView("historia-apt", { dane: null, blad: failed ? page.blad : null, trwa: true, pobrano: 0 }, { what: "historię instalacji", height: 120, reload: () => updLoadHistory(ctx.nazwa, false) });
   else if (!page.wpisy.length) body = pustyKomunikat(f.zastosowany ? "Żaden wpis historii nie dotyczy pakietu o tej nazwie." : "Dziennik apt nie ma jeszcze żadnych wpisów.", "info");
   else {
     const rows = page.wpisy.map((w, i) => ({ id: "h" + i, w }));
@@ -244,7 +245,7 @@ export function trescAktualizacjiWidok(ctx) {
   const a = aktualizacjeSerwera(ctx.st);
   if (!a) return { statystyki: [], tresc: [pustyKomunikat("Brak danych o aktualizacjach.", "info")] };
   const missing = niedostepna(a);
-  if (!missing && !a.zmierzono) return { statystyki: [], tresc: [h("p", { klasa: "ladowanie", rola: "status", klucz: "ladowanie-aktualizacji" }, h("span", { klasa: "ladowanie-kolko" }), "Sprawdzam, czy są aktualizacje…")] };
+  if (!missing && !a.zmierzono) return { statystyki: [], tresc: [entryView("aktualizacje", { dane: null, blad: null, trwa: true, pobrano: 0 }, { what: "dane o aktualizacjach", height: 160 })] };
   const l = liczbyAktualizacji(a);
   const r = restartAktualizacji(a);
   const z = zadanieAktualizacji(a);

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as m from "../../szablon/komponenty/obszary/obszary-model.js";
-import { AREA_IDS, SERVER_GROUPS, menuRoutes, routes } from "../../szablon/wspolne/route-registry.js";
+import { AREA_IDS, SERVER_GROUPS, menuRoutes, routes, topicLabelOfRoute, topicLabelOfState } from "../../szablon/wspolne/route-registry.js";
 
 test("pięć grup: Sprzęt, System, Łączność, Bezpieczeństwo, Utrzymanie (jak menu)", () => {
   assert.deepEqual(m.OBSZARY_GRUPY.map((g) => g.label), SERVER_GROUPS.map((g) => g.label).concat(["Utrzymanie"]));
@@ -51,6 +51,27 @@ test("spis w grupach według kolejności menu; pozycje spoza menu (Kosz, Sesje) 
   const sprzet = spis.find((g) => g.id === "hardware").obszary;
   const kolejnosc = menuRoutes("serwery", "hardware").map((e) => e.route.areaId);
   assert.deepEqual(sprzet, kolejnosc);
+});
+
+test("nadtytuł strony = nazwa zakładki A′ z rejestru tras", () => {
+  assert.equal(topicLabelOfRoute("dashboard"), "Pulpit");
+  assert.equal(topicLabelOfRoute("server"), "Serwery");
+  assert.equal(topicLabelOfRoute("area:uslugi"), "Serwery");
+  assert.equal(topicLabelOfRoute("area:alarmy"), "Utrzymanie");
+  assert.equal(topicLabelOfRoute("area:kosz"), "Pliki");
+  assert.equal(topicLabelOfRoute("activity-log"), "Utrzymanie");
+  assert.equal(topicLabelOfRoute("backup-restore"), "Utrzymanie");
+  assert.equal(topicLabelOfRoute("login-history"), "Serwery");
+  assert.equal(topicLabelOfRoute("nie-ma"), "");
+  assert.equal(topicLabelOfState({ widok: "pulpit" }), "Pulpit");
+  assert.equal(topicLabelOfState({ widok: "serwer", serwer: "n" }), "Serwery");
+  assert.equal(topicLabelOfState({ widok: "obszar", obszar: "dyski" }), "Serwery");
+  assert.equal(topicLabelOfState({ widok: "obszar", obszar: "centrum-napraw" }), "Utrzymanie");
+  assert.equal(topicLabelOfState({ widok: "obszar", obszar: "sesje" }), "Agenci");
+  assert.equal(topicLabelOfState({ widok: "alarm", obszar: "alarmy" }), "Utrzymanie");
+  assert.equal(topicLabelOfState({ widok: "usluga", obszar: "uslugi" }), "Serwery");
+  assert.equal(topicLabelOfState({ widok: "sesja", obszar: "sesje" }), "Agenci");
+  assert.equal(topicLabelOfState({ widok: "terminals" }), "Serwery");
 });
 
 test("gorszy stan: reakcja przed uwagą, informacją, normą i brakiem oceny", () => {

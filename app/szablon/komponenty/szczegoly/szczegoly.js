@@ -1,10 +1,9 @@
 import { app } from "../../wspolne/stale.js";
 import { godzina } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
-import { adresAlarmu, adresGrupy, adresKontenera, adresMaszyny, adresProcesu, adresSesji, adresUslugi, idAlarmu } from "../../wspolne/trasy.js";
+import { adresAlarmu, adresGrupy, adresKontenera, adresMaszyny, adresProcesu, adresSesji, adresUslugi } from "../../wspolne/trasy.js";
 import { adresRodzica } from "../../wspolne/historia-przegladarki.js";
 import { pakietNaZadanieBlad, pakietNaZadanieGotowy, widokZPakietuNaZadanie, zaladujPakietNaZadanie } from "../../wspolne/pakiet-na-zadanie.js";
-import { blok } from "../blok/blok.js";
 import { section } from "../section/section.js";
 import { factList } from "../fact-list/fact-list.js";
 import { detailLayout } from "../detail-panel/detail-panel.js";
@@ -12,13 +11,13 @@ import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { ETYKIETY_ALARMOW, alarmyPosortowane } from "../alarm/alarm.js";
 import { uwagiOStanieSerwera } from "../../wspolne/serwery.js";
+import { topicLabelOfState } from "../../wspolne/route-registry.js";
 
 /* ---------- Strony szczegółów i panel szczegółów: część wspólna (program główny) ----------
    Każdy rodzaj (proces, usługa, kontener, maszyna, sesja, alarm, grupa pamięci) ma jeden opis (`komponenty/szczegoly/szczegoly-widoki.js`, pakiet na żądanie „szczegoly”): fakty, akcje, sekcje
    i powiązania. Z tego samego opisu powstaje strona pod dotychczasowym adresem (`#/serwer/<serwer>/<obszar>/<id>`) i panel szczegółów obok listy (`?panel=`, klocek `detail-panel`)
    z odnośnikiem „Otwórz jako stronę”. Tu zostają pomoce wspólne z innymi widokami (fakty, sekcje, szkielet strony, „zniknął”), adresy i identyfikatory elementów oraz cienkie wejścia do pakietu.
-   Listy (Usługi, Procesy, Kontenery, Maszyny, Zadania, Sesje, Alarmy) wołają `danePanelu(rodzaj, serwer, element)` w `render` klocka `detailPanel`; `idElementuPanelu(rodzaj, element)` daje
-   identyfikator do `?panel=`. Do czasu załadowania pakietu panel pokazuje komunikat, a pakiet ładuje się przy pierwszym użyciu (wymaga połączenia z usługą diagnostyki). */
+   Listy (Usługi, Procesy, Kontenery, Maszyny, Zadania, Sesje, Alarmy) wołają `danePanelu(rodzaj, serwer, element)` w `render` klocka `detailPanel`; identyfikator do `?panel=` to identyfikator wiersza listy. Do czasu załadowania pakietu panel pokazuje komunikat, a pakiet ładuje się przy pierwszym użyciu (wymaga połączenia z usługą diagnostyki). */
 export function faktySzczegolow(wiersze) {
   const w = wiersze.filter((x) => x && x[1] !== null && x[1] !== undefined && x[1] !== "");
   return w.length ? factList({ key: "szczegoly|" + w[0][0], items: w.map(szczegolyFakt) }) : null;
@@ -35,10 +34,9 @@ function powiazane(linki) {
     h("nav", { klasa: "szczegoly-powiazane", "aria-label": "Powiązane strony" }, l.map((x) => h("a", { href: x.adres, klucz: "powiazane|" + x.adres }, x.tekst, ikona("strzalka")))));
 }
 
-/* Sekcja z treścią rodzaju (używają jej też listy i obszary: dziennik usługi, montowania kontenera, praca w maszynie, czynności alarmu); zostaje na `blok` (id `blok-<klucz>`),
-   bo testy tych widoków odwołują się do `blok-*`; przejście na `section` razem z przebudową list (zgłoszenie do koordynatora). */
+/* Sekcja z treścią rodzaju (używają jej też listy i obszary: dziennik usługi, montowania kontenera, praca w maszynie, czynności alarmu): klocek `section` z kluczem `data-section=<klucz>`. */
 export function sekcjaSzczegolow(klucz, tytul, ...tresc) {
-  return blok({ klucz, tytul, klasaTytulu: "k-tytul-karty" }, ...tresc);
+  return section({ key: klucz, title: tytul }, ...tresc);
 }
 
 export function zapamietajWidziany(t, obiekt) {
@@ -59,7 +57,7 @@ export function szkieletSzczegolow(t, o) {
     h("div", { klucz: "glowna" }, o.akcja || null, fakty, o.sekcje),
     h("div", { klucz: "boczna" }, powiazane(o.powiazane || [])));
   return {
-    tytul: o.h1 + " · " + t.serwer, okruszek: o.okruszek || null, kicker: o.kicker + " · " + t.serwer, h1: o.h1, h1Dlugi: o.h1Dlugi, lead: o.lead, plakietka: o.plakietka || null,
+    tytul: o.h1 + " · " + t.serwer, okruszek: o.okruszek || null, kicker: topicLabelOfState(t), h1: o.h1, h1Dlugi: o.h1Dlugi, lead: o.lead, plakietka: o.plakietka || null,
     skrot: o.skrot || null,
     tresc: [
       h("div", { klasa: "blok", klucz: "uwagi" }, uwagiOStanieSerwera(o.ctx), o.uwaga || null),
@@ -70,19 +68,6 @@ export function szkieletSzczegolow(t, o) {
 
 export function alarmyElementu(nazwa, st, test) {
   return alarmyPosortowane(st).filter(test).map((a) => ({ tekst: "Alarm: " + (ETYKIETY_ALARMOW[a.poziom] || "alarm").toLowerCase(), adres: adresAlarmu(nazwa, a) }));
-}
-
-/* Identyfikator elementu w adresie strony szczegółów i w `?panel=` (ten sam co w adresie trasy `detail:*`); element maszyny to `{ strefa (obiekt strefy), maszyna }`. */
-export function idElementuPanelu(rodzaj, element) {
-  switch (rodzaj) {
-    case "proces": case "sesja": return element.pid + "-" + element.start;
-    case "usluga": return element.jednostka;
-    case "kontener": return element.nazwa;
-    case "maszyna": return element.strefa.strefa + "-" + element.maszyna.gniazdo;
-    case "alarm": return idAlarmu(element);
-    case "grupa": return element.rodzaj + ":" + element.nazwa;
-    default: return String(element);
-  }
 }
 
 /* Adres strony szczegółów elementu (cel „Otwórz jako stronę”). */

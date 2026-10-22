@@ -273,7 +273,7 @@ async function scenariuszPrzejsc(przegladarka) {
   const nazwaUslugi = (await link.innerText()).trim();
   await link.click();
   await czekajNaTytul(strona, new RegExp("^" + nazwaUslugi.replace(/\./g, "\\.") + "$"));
-  wynik("przejścia: nazwa w tabeli otwiera szczegóły usługi", /USŁUGA · DANACO-NEXUS/i.test(await strona.locator(BEZ_DATA.kicker).first().innerText()));
+  wynik("przejścia: nazwa w tabeli otwiera szczegóły usługi (nadtytuł to zakładka „Serwery”)", /^Serwery$/i.test((await strona.locator(BEZ_DATA.kicker).first().innerText()).trim()));
   await strona.goBack();
   await czekajNaTytul(strona, /^Usługi$/);
   await strona.waitForTimeout(200);
@@ -1238,8 +1238,7 @@ async function scenariuszZadan(przegladarka) {
   await strona.goto(plik("zywa.html", "#/"));
   await naZywo(strona);
   const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
-  const wiersze = (tabela) => strona.locator(`#${tabela} tbody tr:not(${BEZ_DATA.wierszPusty})`);
-  const nazwyWierszy = (tabela) => strona.locator(`#${tabela} tbody tr:not(${BEZ_DATA.wierszPusty}) td${BEZ_DATA.komorkaGlowna} ${BEZ_DATA.nazwaWiersza}`).allInnerTexts();
+  const wiersze = (klucz) => strona.locator(`[data-table="${klucz}"] tbody tr[data-row]`);
 
   const pulpit = await widok();
   wynik("zadania, pulpit: kafelek każdego serwera pokazuje liczbę zadań z błędem", (pulpit.match(/Zadania z błędem: 2/g) || []).length === 2, pulpit.slice(0, 300));
@@ -1297,11 +1296,11 @@ async function scenariuszZadan(przegladarka) {
   await strona.keyboard.press("Escape");
 
   await przejdz(strona, "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer");
-  await strona.locator("#tabela-przebiegi-zadania").waitFor({ timeout: 8000 });
+  await strona.locator('[data-table="przebiegi-zadania"]').waitFor({ timeout: 8000 });
   const szczegoly = await widok();
   wynik("zadania, szczegóły: tytuł, harmonogram i wynik", /danaco-aio-kopia/.test(await tytul(strona)) && /codziennie o 21:15 UTC \(23:15 w Polsce\)/.test(szczegoly) && /Błąd/.test(szczegoly), szczegoly.slice(0, 200));
   wynik("zadania, szczegóły: przyczyna błędu z kodem wyjścia", /Co poszło nie tak.*kod wyjścia 3/.test(szczegoly) && /To kopia zapasowa/.test(szczegoly));
-  wynik("zadania, szczegóły: historia ma trzy przebiegi z wynikami", (await wiersze("tabela-przebiegi-zadania").count()) === 3 && /Udany/.test(szczegoly) && /Bez wpisu o końcu/.test(szczegoly));
+  wynik("zadania, szczegóły: historia ma trzy przebiegi z wynikami", (await wiersze("przebiegi-zadania").count()) === 3 && /Udany/.test(szczegoly) && /Bez wpisu o końcu/.test(szczegoly));
   const dziennik = await strona.locator(BEZ_DATA.dziennikZadania).innerText();
   wynik("zadania, szczegóły: dziennik ostatniego przebiegu z kolorami poziomów i bez sekretów", /pg_dump: error/.test(dziennik) && /password=•••/.test(dziennik) && !/hunter2/.test(dziennik)
     && (await strona.locator(BEZ_DATA.dziennikZadania + " " + BEZ_DATA.dziennikBlad).count()) === 2 && (await strona.locator(BEZ_DATA.dziennikZadania + " " + BEZ_DATA.dziennikUwaga).count()) === 1, dziennik.slice(0, 160));
@@ -1314,7 +1313,7 @@ async function scenariuszZadan(przegladarka) {
   wynik("zadania, szczegóły: link do alarmu zadania w powiązanych", alarmPowiazany >= 1);
 
   await przejdz(strona, "#/serwer/danaco-nexus/zadania/man-db.timer");
-  await strona.locator("#tabela-przebiegi-zadania").waitFor({ timeout: 8000 });
+  await strona.locator('[data-table="przebiegi-zadania"]').waitFor({ timeout: 8000 });
   await strona.locator(BEZ_DATA.panelAkcji + " button", { hasText: "Wyłącz zadanie" }).click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const wylaczenie = (await licznik()).ostatniePrzygotowanie;
@@ -1342,7 +1341,7 @@ async function scenariuszZadan(przegladarka) {
   wynik("zadania, szczegóły: błąd odczytu historii daje komunikat i przycisk „Spróbuj ponownie”", (await strona.getByRole("button", { name: "Spróbuj ponownie" }).count()) === 1);
   await stub("/_scenariusz", { zadania: "pusty" });
   await strona.getByRole("button", { name: "Spróbuj ponownie" }).click();
-  await strona.locator("#tabela-przebiegi-zadania").waitFor({ timeout: 10000 });
+  await strona.locator('[data-table="przebiegi-zadania"]').waitFor({ timeout: 10000 });
   wynik("zadania, szczegóły: zadanie bez przebiegów pokazuje pustą historię i pusty dziennik", /nie ma jeszcze żadnych przebiegów/.test(await widok()) && /Dziennik ostatniego przebiegu jest pusty/.test(await widok()));
   await stub("/_scenariusz", { zadania: "ok" });
 
@@ -1600,7 +1599,7 @@ async function scenariuszAktualizacji(przegladarka) {
 
   await stub("/_stan", aktualizacjeStan((a) => { a.zmierzono = null; a.pakiety = []; a.liczby = { wszystkie: 0, bezpieczenstwa: 0, wstrzymane: 0 }; }));
   await strona.click("#przycisk-odswiez");
-  await strona.waitForFunction(() => /Sprawdzam, czy są aktualizacje/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
+  await strona.waitForFunction(() => /Wczytuję dane o aktualizacjach/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
   wynik("aktualizacje: przed pierwszym pomiarem strona mówi, że sprawdza, zamiast pokazywać zera", !/brak pakietów do aktualizacji/i.test(await tresc()) && (await widok.locator(BEZ_DATA.statystyki).count()) === 0);
 
   await stub("/_stan", aktualizacjeStan((a, nexus) => { delete nexus.aktualizacje; }));
@@ -2215,7 +2214,7 @@ async function scenariuszKont(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/konta"));
   await naZywo(strona);
-  const okno = strona.locator("#okno-akcji");
+  const okno = strona.locator("#okno-potwierdzenia");
   const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
   // Konta na klockach (etap C3b): `data-table="konta"`, działania w menu „⋯” wiersza, szczegóły w panelu `?panel=`, karty Grupy / Hasło / Nowe konto w `?karta=`.
@@ -2246,14 +2245,14 @@ async function scenariuszKont(przegladarka) {
 
   await wiersz("anna-kowalska").locator('[data-akcja="more"]').click();
   await strona.locator('[role="menu"]:not([hidden]) [role="menuitem"]', { hasText: "Zablokuj konto" }).click();
-  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
-  wynik("konta: blokada ma okno z pytaniem o konto", /Zablokować konto anna-kowalska/.test(await tekstOkna()) || /Wykonać akcję zablokuj-konto/.test(await tekstOkna()), await tekstOkna());
+  await okno.waitFor({ state: "visible", timeout: 10000 });
+  wynik("konta: blokada ma okno `confirm` z pytaniem o zablokowanie konta", /Zablokować konto\?/.test(await tekstOkna()), await tekstOkna());
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("konta: do usługi poszedł cel z nazwą konta", przygotowanie.akcja === "zablokuj-konto" && przygotowanie.cel.konto === "anna-kowalska" && przygotowanie.serwer === "danaco-nexus", JSON.stringify(przygotowanie));
   const odczyty = (await licznik()).odczytyZarzadzania;
-  await okno.locator("#okno-wykonaj").click();
-  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
-  wynik("konta: po wykonaniu okno pokazuje wynik, a strona pobiera listę od nowa", /Akcja została wykonana/.test(await tekstOkna()));
+  await okno.locator('[data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 10000 });
+  wynik("konta: po wykonaniu okno `confirm` się zamyka, a strona pobiera listę od nowa", !(await okno.evaluate((el) => el.open)));
   await strona.keyboard.press("Escape");
   await czekajNaLicznik((l) => l.odczytyZarzadzania > odczyty);
   wynik("konta: lista kont jest odświeżana po akcji", (await licznik()).odczytyZarzadzania > odczyty, String((await licznik()).odczytyZarzadzania) + " > " + odczyty);
@@ -2275,11 +2274,11 @@ async function scenariuszKont(przegladarka) {
   await wybierz("Grupa", "docker");
   const wykonaniaPrzed = (await licznik()).wykonaj;
   await dodaj.click();
-  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  await okno.waitFor({ state: "visible", timeout: 10000 });
   wynik("konta: grupa o szerokich uprawnieniach otwiera zwykłe okno, bez pola do wpisywania nazwy konta", (await okno.locator("input").count()) === 0 && !/wpisz/i.test(await tekstOkna()) && /Ryzyko/.test(await tekstOkna()));
   wynik("konta: samo otwarcie okna grupy nie wysyła żądania", (await licznik()).wykonaj === wykonaniaPrzed);
-  await okno.locator("#okno-wykonaj").click();
-  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  await okno.locator('[data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 10000 });
   wynik("konta: dodanie do grupy przeszło po zatwierdzeniu przyciskiem", (await licznik()).ostatniePrzygotowanie.cel.grupa === "docker" && (await licznik()).wykonaj === wykonaniaPrzed + 1);
   await strona.keyboard.press("Escape");
 
@@ -2305,10 +2304,10 @@ async function scenariuszKont(przegladarka) {
   await strona.getByLabel("Powłoka", { exact: true }).selectOption("/usr/sbin/nologin");
   wynik("konta: poprawna nazwa odblokowuje przycisk", (await zaloz.getAttribute("aria-disabled")) === null);
   await zaloz.click();
-  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  await okno.waitFor({ state: "visible", timeout: 10000 });
   const nowe = (await licznik()).ostatniePrzygotowanie;
   wynik("konta: założenie konta niesie nazwę i powłokę", nowe.akcja === "utworz-konto" && nowe.cel.konto === "nowy-uzytkownik" && nowe.cel.powloka === "/usr/sbin/nologin", JSON.stringify(nowe));
-  await okno.getByRole("button", { name: "Anuluj" }).click();
+  await okno.locator('[data-akcja="confirm-cancel"]').click();
 
   const bezOpisu = await dostepnoscBezOpisuWWidoku(strona);
   wynik("konta: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
@@ -2420,28 +2419,33 @@ async function scenariuszDziennikow(przegladarka) {
   const czyscPowiadomienia = () => strona.evaluate(() => document.querySelector("#powiadomienia").replaceChildren());
   const wiersze = () => strona.locator('[data-table="dzienniki"] tr[data-row]').count();
   await strona.waitForFunction(() => /wpis próbny numer 1/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
-  wynik("dzienniki: po wejściu pierwsza strona wpisów z ostatniej godziny", (await wiersze()) === 100 && /Strona 1/.test(await widok()));
+  const komunikatyPorcji = async () => (await strona.locator('[data-klucz="dziennik|opis-porcji"]').innerText()).trim();
+  wynik("dzienniki: po wejściu pierwsza porcja 100 najnowszych wpisów, na liście 25 wierszy i „Pokaż kolejne 25”", (await wiersze()) === 25 && /Widoczne 25 z 100/.test(await widok()) && (await strona.locator('[data-akcja="list-more"]').count()) === 1 && (await komunikatyPorcji()) === "100 najnowszych", await komunikatyPorcji());
+  const wysokoscDzienniki = await strona.evaluate(() => document.documentElement.scrollHeight);
+  wynik("dzienniki: strona przy 1366 px nie wyższa niż 3500 px", wysokoscDzienniki <= 3500, String(wysokoscDzienniki));
   const pierwsze = (await licznik()).ostatniOdczytZarzadzania;
-  wynik("dzienniki: żądanie niesie domyślne filtry", pierwsze.odczyt === "dziennik" && pierwsze.parametry.przedzial === "1h" && pierwsze.parametry.poziom === 7 && pierwsze.parametry.strona === 1, JSON.stringify(pierwsze));
+  wynik("dzienniki: żądanie niesie domyślne filtry i limit pierwszej porcji", pierwsze.odczyt === "dziennik" && pierwsze.parametry.przedzial === "1h" && pierwsze.parametry.poziom === 7 && pierwsze.parametry.limit === 100 && pierwsze.parametry.strona === undefined, JSON.stringify(pierwsze));
+  await strona.locator('[data-akcja="list-more"]').click();
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="dzienniki"] tr[data-row]').length === 50, null, { timeout: 5000 });
+  wynik("dzienniki: „Pokaż kolejne” doczytuje z pobranej porcji bez nowego żądania do usługi", (await licznik()).ostatniOdczytZarzadzania.parametry.offset === undefined);
   wynik("dzienniki: kod HTML we wpisie jest tekstem, nie elementem", (await strona.locator('[data-table="dzienniki"] img').count()) === 0 && /<img src=x onerror=window.__xss=1>/.test(await widok()) && (await strona.evaluate(() => window.__xss)) === undefined);
   wynik("dzienniki: plakietki poziomów i maskowana treść", (await strona.locator('[data-table="dzienniki"] ' + BEZ_DATA.plakietkaKrytyczne).count()) > 0 && /password=•••/.test(await widok()));
 
-  await strona.locator('button:text-is("Starsze"), button[data-tekst="Starsze"]').click();
-  await strona.waitForFunction(() => /Strona 2/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  await strona.locator('[data-akcja="logs-older"]').click();
+  await strona.waitForFunction(() => /200 najnowszych/.test(document.querySelector('[data-klucz="dziennik|opis-porcji"]').textContent), null, { timeout: 10000 });
   const druga = (await licznik()).ostatniOdczytZarzadzania;
-  wynik("dzienniki: druga strona powtarza kotwicę czasu pierwszej", druga.parametry.strona === 2 && typeof druga.parametry.kotwica === "string", JSON.stringify(druga));
-  wynik("dzienniki: na drugiej stronie są wpisy i wolno wrócić", (await wiersze()) === 100 && (await strona.locator('button:text-is("Nowsze"), button[data-tekst="Nowsze"]').getAttribute("aria-disabled")) === null);
-  await strona.locator('button:text-is("Starsze"), button[data-tekst="Starsze"]').click();
-  await strona.waitForFunction(() => /Strona 3/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
-  wynik("dzienniki: ostatnia strona nie ma „Starsze”", (await wiersze()) === 30 && (await strona.locator('button:text-is("Starsze"), button[data-tekst="Starsze"]').getAttribute("aria-disabled")) === "true");
+  wynik("dzienniki: kolejna porcja niesie przesunięcie 100, ten sam zakres i zamrożony koniec przedziału", druga.parametry.offset === 100 && druga.parametry.limit === 100 && typeof druga.parametry.before === "string" && druga.parametry.przedzial === "1h" && druga.parametry.strona === undefined, JSON.stringify(druga));
+  await strona.locator('[data-akcja="logs-older"]').click();
+  await strona.waitForFunction(() => /Wszystkie: 230/.test(document.querySelector('[data-klucz="dziennik|opis-porcji"]').textContent), null, { timeout: 10000 });
+  wynik("dzienniki: po ostatniej porcji opis „Wszystkie: 230” i brak przycisku starszych wpisów", (await strona.locator('[data-akcja="logs-older"]').count()) === 0);
 
   await strona.getByLabel("Jednostka (puste: cały system)", { exact: true }).fill("ssh.service");
   await strona.getByLabel("Poziom", { exact: true }).selectOption("3");
   await strona.getByLabel("Szukany tekst", { exact: true }).fill("próbny");
   await strona.locator('button:text-is("Pokaż dziennik"), button[data-tekst="Pokaż dziennik"]').click();
-  await strona.waitForFunction(() => /Strona 1/.test(document.querySelector("#widok").textContent) && !/wpis próbny numer 1\b/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  await strona.waitForFunction(() => /100 najnowszych|Wszystkie: \d+/.test((document.querySelector('[data-klucz="dziennik|opis-porcji"]') || { textContent: "" }).textContent) && !/wpis próbny numer 1\b/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   const filtr = (await licznik()).ostatniOdczytZarzadzania.parametry;
-  wynik("dzienniki: filtry jednostki, poziomu i tekstu idą do usługi", filtr.jednostka === "ssh.service" && filtr.poziom === 3 && filtr.szukaj === "próbny" && filtr.strona === 1, JSON.stringify(filtr));
+  wynik("dzienniki: filtry jednostki, poziomu i tekstu idą do usługi", filtr.jednostka === "ssh.service" && filtr.poziom === 3 && filtr.szukaj === "próbny" && filtr.limit === 100, JSON.stringify(filtr));
   wynik("dzienniki: wyniki spełniają filtr", (await strona.locator('[data-table="dzienniki"] tr[data-row] td[data-etykieta]').count()) > 0 && (await strona.locator('[data-table="dzienniki"] tr[data-row] ' + BEZ_DATA.plakietka + ':not(' + BEZ_DATA.plakietkaKrytyczne + ')').count()) === 0);
 
   await strona.locator('[data-filter="poziom.blad"]').click();

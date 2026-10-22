@@ -1,4 +1,4 @@
-// Testy modelu kolejki przygotowanych napraw bez DOM (komponenty/repair-queue/repair-queue-model.js): spłaszczanie sekcji stanu, filtry, sortowanie, „Cofnij”, opisy kontroli i blokada zbiorcza.
+// Testy modelu kolejki przygotowanych napraw bez DOM (komponenty/repair-queue/repair-queue-model.js): spłaszczanie sekcji stanu, szukanie, sortowanie, „Cofnij”, opisy kontroli i blokada zbiorcza.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as m from "../../szablon/komponenty/repair-queue/repair-queue-model.js";
@@ -36,41 +36,25 @@ test("ryzyko nieznane albo brakujące liczy się jako średnie", () => {
   assert.equal(m.ryzykoPozycji({}), "srednie");
 });
 
-test("filtr: stan, serwer, ryzyko, rodzaj i tekst łączą się warunkiem „i”", () => {
-  const lista = [
-    pozycja("1", { risk: "niskie" }), pozycja("2", { server: "danaco-server", risk: "srednie", kind: "kontener", name: "Restart kontenera" }),
-    pozycja("3", { risk: "wysokie", kind: "serwer", name: "Uruchom serwer ponownie" }), pozycja("4", { state: "failed" }),
-  ];
-  const id = (f) => m.filtrujPozycje(lista, f).map((p) => p.id);
-  assert.deepEqual(id({}), ["1", "2", "3", "4"]);
-  assert.deepEqual(id({ stan: "failed" }), ["4"]);
-  assert.deepEqual(id({ serwer: "danaco-server" }), ["2"]);
-  assert.deepEqual(id({ ryzyko: "wysokie" }), ["3"]);
-  assert.deepEqual(id({ rodzaj: "kontener" }), ["2"]);
-  assert.deepEqual(id({ tekst: "RESTART" }), ["2"]);
-  assert.deepEqual(id({ tekst: "systemctl" }), ["1", "2", "3", "4"]);
-  assert.deepEqual(id({ stan: "ready", ryzyko: "niskie", serwer: "danaco-nexus" }), ["1"]);
-  assert.deepEqual(id({ stan: "wszystkie", serwer: "wszystkie", ryzyko: "wszystkie", rodzaj: "wszystkie", tekst: "  " }), ["1", "2", "3", "4"]);
+test("tekst do szukania: nazwa, problem, serwer i polecenie; brak planu nie psuje", () => {
+  const tekst = m.tekstPozycji(pozycja("2", { server: "danaco-server", kind: "kontener", name: "Restart kontenera" }));
+  assert.ok(tekst.includes("Restart kontenera") && tekst.includes("danaco-server") && tekst.includes("systemctl start x.service") && tekst.includes("Usługa się zatrzymała."));
+  assert.equal(m.tekstPozycji({ id: "x" }), "");
 });
 
-test("sortowanie: najnowsze, ryzyko od najwyższego, serwer i nazwa; remis rozstrzyga czas i identyfikator", () => {
+test("sortowanie: od najnowszej, remis rozstrzyga identyfikator, wejście bez zmian", () => {
   const lista = [
-    pozycja("a", { prepared_at: "2026-10-21T06:00:00Z", risk: "niskie", name: "B" }), pozycja("b", { prepared_at: "2026-10-21T06:05:00Z", risk: "wysokie", server: "z", name: "A" }),
-    pozycja("c", { prepared_at: "2026-10-21T06:03:00Z", risk: "srednie", server: "a", name: "C" }),
+    pozycja("a", { prepared_at: "2026-10-21T06:00:00Z" }), pozycja("b", { prepared_at: "2026-10-21T06:05:00Z" }),
+    pozycja("c", { prepared_at: "2026-10-21T06:03:00Z" }), pozycja("d", { prepared_at: "2026-10-21T06:03:00Z" }),
   ];
-  const id = (klucz) => m.sortujPozycje(lista, klucz).map((p) => p.id);
-  assert.deepEqual(id("wszystkie"), ["b", "c", "a"]);
-  assert.deepEqual(id("ryzyko"), ["b", "c", "a"]);
-  assert.deepEqual(id("serwer"), ["c", "a", "b"]);
-  assert.deepEqual(id("nazwa"), ["b", "a", "c"]);
-  assert.deepEqual(lista.map((p) => p.id), ["a", "b", "c"], "sortowanie nie zmienia wejścia");
+  assert.deepEqual(m.sortujPozycje(lista).map((p) => p.id), ["b", "c", "d", "a"]);
+  assert.deepEqual(lista.map((p) => p.id), ["a", "b", "c", "d"], "sortowanie nie zmienia wejścia");
 });
 
-test("opcje filtra liczą pozycje i nie pokazują pustych wartości", () => {
+test("opcje wymiaru filtra: różne wartości po nazwie albo w podanej kolejności, bez pustych", () => {
   const lista = [pozycja("1"), pozycja("2"), pozycja("3", { kind: "kontener" }), { id: "4", plan: {} }];
-  const opcje = m.opcjeFiltra(lista, (p) => p.kind, m.etykietaRodzaju);
-  assert.deepEqual(opcje[0], { wartosc: "wszystkie", tekst: "Wszystkie", liczba: 4 });
-  assert.deepEqual(opcje.slice(1).map((o) => [o.wartosc, o.tekst, o.liczba]), [["kontener", "Kontener", 1], ["usluga", "Usługa", 2]]);
+  assert.deepEqual(m.opcjeWymiaru(lista, (p) => p.kind, m.etykietaRodzaju), [{ value: "kontener", label: "Kontener" }, { value: "usluga", label: "Usługa" }]);
+  assert.deepEqual(m.opcjeWymiaru(lista, (p) => p.kind, m.etykietaRodzaju, (a, b) => b.localeCompare(a)).map((o) => o.value), ["usluga", "kontener"]);
 });
 
 test("etykieta rodzaju: znane z listy, nieznane z wielkiej litery, brak jako „Inne”", () => {
@@ -163,10 +147,4 @@ test("„Wymaga decyzji”: wiersze z decyzji sekcji, tylko z niepustym powodem,
   assert.deepEqual(m.decyzjeSekcji({ enabled: true }), []);
   assert.deepEqual(m.decyzjeSekcji(null), []);
   assert.equal(m.decyzjeSekcji({ enabled: true, decisions: [{ reason: "x" }] })[0].problem, "Problem bez opisu.");
-});
-
-test("wiek pozycji w sekundach", () => {
-  assert.equal(m.wiekPozycjiS({ prepared_at: "2026-10-21T06:00:00Z" }, Date.parse("2026-10-21T06:01:30Z")), 90);
-  assert.equal(m.wiekPozycjiS({ prepared_at: "nie-data" }, 0), null);
-  assert.equal(m.wiekPozycjiS({ prepared_at: "2026-10-21T06:00:00Z" }, Date.parse("2026-10-21T05:00:00Z")), 0);
 });
