@@ -8,6 +8,8 @@
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+// Selektory elementów bez atrybutu data-* (zgłoszone właścicielom komponentów); w stronie ten sam obiekt jest dostępny jako BEZ_DATA.
+const { BEZ_DATA, wstrzyknijBezData } = require("../przegladarka/selektory-bez-data.cjs");
 
 const [, , katalog, port, zrzuty] = process.argv;
 const ADRES = process.env.DANACO_DOWODY_ADRES || `http://127.0.0.1:${port}`;
@@ -58,6 +60,7 @@ const ksztalt = (v) => (Array.isArray(v) ? `lista(${v.length})` : v && typeof v 
   try {
     for (const uklad of UKLADY) {
       const kontekst = await przegladarka.newContext({ viewport: uklad.viewport, locale: "pl-PL", timezoneId: "Europe/Warsaw", colorScheme: uklad.colorScheme });
+      await wstrzyknijBezData(kontekst);
       await kontekst.addInitScript((k) => { sessionStorage.setItem("danaco-diagnostic-sesja", k); }, klucz);
       const strona = await kontekst.newPage();
       const bledy = [];
@@ -67,10 +70,10 @@ const ksztalt = (v) => (Array.isArray(v) ? `lista(${v.length})` : v && typeof v 
       for (const w of WIDOKI) {
         await strona.evaluate((a) => { location.hash = a; }, w.adres);
         await strona.waitForFunction((t) => (document.querySelector("#widok h1")?.textContent || "").trim() === t, w.h1, { timeout: 90000 });
-        await strona.waitForFunction(() => !document.querySelector("#widok .ladowanie"), null, { timeout: 90000 });
+        await strona.waitForFunction(() => !document.querySelector("#widok " + BEZ_DATA.ladowanie), null, { timeout: 90000 });
         await strona.mouse.move(2, 2);
         await strona.waitForTimeout(400);
-        const krytyczne = await strona.locator("#widok .komunikat-krytyczne").allInnerTexts();
+        const krytyczne = await strona.locator("#widok " + BEZ_DATA.komunikatKrytyczne).allInnerTexts();
         const tekst = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
         wynik(`${w.nazwa} / ${uklad.nazwa}: widok bez komunikatu krytycznego`, krytyczne.length === 0, (krytyczne.join(" | ") || tekst).slice(0, 140));
         const nazwaPliku = `${ETYKIETA}-${w.nazwa}-${uklad.nazwa}.png`;
@@ -101,7 +104,7 @@ const ksztalt = (v) => (Array.isArray(v) ? `lista(${v.length})` : v && typeof v 
         }
         // Okno skutków akcji (bez wykonania): przyciski sterujące widokiem otwierają okno potwierdzenia, a rola „dowody” nie wykonuje akcji.
         await strona.evaluate(() => { location.hash = "#/zlecenia"; });
-        await strona.waitForFunction(() => !document.querySelector("#widok .ladowanie"), null, { timeout: 60000 });
+        await strona.waitForFunction(() => !document.querySelector("#widok " + BEZ_DATA.ladowanie), null, { timeout: 60000 });
         const przyciski = await strona.locator("#widok button").allInnerTexts();
         raport.okna_skutkow.push({ widok: "zlecenia", przyciski: przyciski.map((t) => t.trim()).filter(Boolean).slice(0, 20) });
         const stop = strona.locator("#widok button", { hasText: "Zatrzymaj wszystko" }).first();
@@ -121,7 +124,7 @@ const ksztalt = (v) => (Array.isArray(v) ? `lista(${v.length})` : v && typeof v 
           wynik("Centrum zleceń: przycisk „Zatrzymaj wszystko” widoczny", false, "brak przycisku; przyciski: " + przyciski.join(" | ").slice(0, 200));
         }
         await strona.evaluate(() => { location.hash = "#/wydania"; });
-        await strona.waitForFunction(() => !document.querySelector("#widok .ladowanie"), null, { timeout: 60000 });
+        await strona.waitForFunction(() => !document.querySelector("#widok " + BEZ_DATA.ladowanie), null, { timeout: 60000 });
         raport.okna_skutkow.push({ widok: "wydania", przyciski: (await strona.locator("#widok button").allInnerTexts()).map((t) => t.trim()).filter(Boolean).slice(0, 20) });
       }
       await kontekst.close();
