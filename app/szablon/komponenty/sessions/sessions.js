@@ -2,39 +2,35 @@ import { h } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { bajty, ilosc, tablica } from "../../wspolne/formatowanie.js";
 import { adresObszaru, adresPlikow, adresSesji, zParametrami } from "../../wspolne/trasy.js";
-import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
+import { createResource } from "../../wspolne/resource-model.js";
 import { serviceConnected } from "../../wspolne/service-connection.js";
-import { blok } from "../blok/blok.js";
+import { zasobZWpisu } from "../confirm-adapter/confirm-adapter.js";
+import { dataTable } from "../data-table/data-table.js";
+import { factList } from "../fact-list/fact-list.js";
+import { filterList } from "../filter-list/filter-list.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { plakietka } from "../plakietka/plakietka.js";
-import { drugaLinia, linkWiersza, tabela } from "../tabela/tabela.js";
-import { tabelaStopniowa } from "../lista-stopniowa/lista-stopniowa.js";
-import { zaznaczanie } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
+import { resourceView } from "../resource-state/resource-state.js";
+import { section } from "../section/section.js";
 import { adresTerminala } from "../terminal/terminal.js";
 import { RODZAJE_SESJI_CLAUDE } from "../sesje-claude/sesje-claude.js";
 import {
-  SESSIONS_ATTENTION, SESSIONS_ATTENTION_HINTS, SESSIONS_SORTS, SESSIONS_TABS, sessionsCost, sessionsCostAddress, sessionsDetailAddress, sessionsDuration, sessionsFilter, sessionsFilterOptions,
-  sessionsFindItem, sessionsGitAddress, sessionsKindOfId, sessionsOrdersAddress, sessionsParseFilter, sessionsParseSort, sessionsParseTab, sessionsProjectAddress, sessionsSort, sessionsStateLabel,
-  sessionsStats, sessionsStepsText, sessionsTreeRows,
+  SESSIONS_ATTENTION, SESSIONS_ATTENTION_HINTS, SESSIONS_STATE_RANK, SESSIONS_TABS, sessionsByActivity, sessionsCost, sessionsCostAddress, sessionsDetailAddress, sessionsDuration, sessionsFilterDimensions,
+  sessionsFindItem, sessionsGitAddress, sessionsKindOfId, sessionsOrdersAddress, sessionsParseTab, sessionsProjectAddress, sessionsSearchText, sessionsStateLabel, sessionsStats, sessionsStepsText,
+  sessionsTreeRows,
 } from "./sessions-model.js";
 import { sessionsDataset, sessionsEnsure, sessionsExtras, sessionsFetchedAt, sessionsLoadSteps, sessionsStatus, sessionsStepsEntry, sessionsStepsSupported } from "./sessions-data.js";
-import { sessionsBulkActions, sessionsItemActions, sessionsRowActions, sessionsSelectionElement } from "./sessions-actions.js";
-import { sessionsAge, sessionsChangeQuery, sessionsFacts, sessionsFilterBar, sessionsLink, sessionsQuery, sessionsTextLink, sessionsTime } from "./sessions-ui.js";
+import { sessionsBulkActions, sessionsItemActions, sessionsTableActions } from "./sessions-actions.js";
+import { sessionsAge, sessionsLink, sessionsTextLink, sessionsTime } from "./sessions-ui.js";
 
 /* ---------- Sesje: lista `#/sesje` (karty w `?karta=`: drzewo, sesje, podagenci) i szczegóły `#/sesje/:id` (serwer w `?serwer=`) ----------
-   Jedno miejsce na wszystkie sesje Code CLI i podagentów obu serwerów. Dane z istniejących odczytów (patrz `sessions-data.js`); strona pokazuje wyłącznie metadane, treści rozmów
-   nie ma w żadnym z odczytów. Czynności tylko istniejące, przez okno potwierdzenia (pojedynczo albo zbiorczo jednym oknem). */
+   Jedno miejsce na wszystkie sesje Code CLI i podagentów obu serwerów. Dane z istniejących odczytów (patrz `sessions-data.js`); strona pokazuje wyłącznie metadane, treści rozmowy
+   nie ma w żadnym z odczytów. Lista to `filter-list` (szukaj, chipy, „N z M”, stan w adresie) z `data-table` (priorytet kolumn, sortowanie, zaznaczanie, wiersz rozwijany `?row=`, „Działania”);
+   czynności tylko istniejące, przez okno `confirm` (pojedynczo albo zbiorczo jednym oknem). Stany ładowania i błędu daje `Resource`. */
 Object.assign(OPISY.kolumny, {
   sessions: {
-    nazwa: "Tytuł sesji (nazwa nadana w aplikacji albo cel z jej opisu) albo opis podagenta; tytuł prowadzi do szczegółów. Treść rozmowy nie jest pokazywana.",
     stan: "Aktywna: proces działa i niedawno pracował. Bezczynna: proces działa, ale sesja czeka. Zakończona: procesu nie ma. Przy sesji urwanej, osieroconej albo przerwanej limitem stoi nazwa problemu.",
-    projekt: "Projekt z katalogu roboczego sesji (katalog w danaco-projects).", model: "Model, na który przypadła największa część kosztu sesji (z danych kosztów).",
-    serwer: "Serwer, na którym jest sesja albo podagent, a pod nim konto systemowe, na którym działa albo zapisała się sesja.",
-    aktywnosc: "Kiedy sesja albo podagent ostatnio coś zapisał lub zrobił, a pod spodem czas trwania (od początku do ostatniej aktywności; działająca sesja: do teraz).",
-    zasoby: "Pamięć RAM procesu działającej sesji razem z programami, które uruchomiła, i liczba procesów. Zakończona sesja nie ma zasobów.",
-    koszt: "Koszt sesji z agregacji kosztów serwera; w kosztach podagenta — koszt z jego danych. Pusto, gdy koszt nie jest znany.", akcja: "Zakończ kończy proces sesji, Usuń przenosi zapisaną sesję do kosza, Zatrzymaj zatrzymuje podagenta. Każda czynność ma okno potwierdzenia.",
-    rodzic: "Sesja, która uruchomiła podagenta.",
   },
 });
 
@@ -53,44 +49,61 @@ function sessionsStateBadge(item) {
 function sessionsProjectCell(item) {
   if (!item.project) return null;
   const address = sessionsProjectAddress(item);
-  return { tresc: address ? sessionsTextLink(item.project, address) : item.project, opis: item.dir ? "Katalog: " + item.dir : null };
+  return address ? sessionsTextLink(item.project, address) : item.project;
 }
 
-function sessionsNameCell(item, depth, parentTitle) {
+/* Identyfikator wiersza tabeli: serwer i identyfikator elementu (bez „|”, bo `?row=` dopuszcza tylko litery, cyfry i _ . : @ / + -). */
+function sessionsRowId(item) {
+  return item.server + ":" + item.id;
+}
+
+function sessionsNameCell(row) {
+  const { item, depth } = row;
   const subline = item.kind === "agent"
-    ? ["Podagent #" + item.number, item.subtitle, parentTitle ? "sesja: " + parentTitle : null].filter(Boolean).join(" · ")
+    ? ["Podagent #" + item.number, item.subtitle, row.parent ? "sesja: " + row.parent : null].filter(Boolean).join(" · ")
     : [sessionsKindLabel(item), item.subtitle].filter(Boolean).join(" · ");
-  return { tresc: h("span", { klasa: ["sessions-nazwa", depth && "sessions-nazwa-podagent"] },
+  return h("span", { klasa: ["sessions-nazwa", depth && "sessions-nazwa-podagent"], "data-poziom": depth ? String(depth) : null },
     depth ? h("span", { klasa: "sessions-wciecie", "aria-hidden": "true" }, "↳") : null,
-    linkWiersza(item.title, sessionsDetailAddress(item), "Szczegóły: " + item.title), drugaLinia(subline, false, subline)) };
+    h("a", { klasa: "sessions-link", href: sessionsDetailAddress(item), "data-akcja": "session-open", etykieta: "Szczegóły: " + item.title }, item.title),
+    h("span", { klasa: "sessions-podpis", opis: subline }, subline));
 }
 
-function sessionsRows(entries, extras, selection, parentTitles) {
-  return entries.map(({ item, depth }, index) => {
-    const row = {
-      klucz: item.key, klasa: depth ? "sessions-wiersz-podagent" : null,
-      komorki: {
-        nazwa: sessionsNameCell(item, depth, parentTitles ? parentTitles.get(item.parentKey) : null),
-        stan: { tresc: sessionsStateBadge(item) }, projekt: sessionsProjectCell(item), model: item.model,
-        serwer: { tresc: h("span", { klasa: "sessions-komorka" }, item.server, drugaLinia(item.account, false, "Konto: " + item.account)) },
-        aktywnosc: item.lastActivity ? { tresc: h("span", { klasa: "sessions-komorka" }, sessionsAge(item.lastActivity), drugaLinia(sessionsDuration(item.durationS) ? "trwa " + sessionsDuration(item.durationS) : null, false)),
-          opis: "Ostatnia aktywność: " + sessionsTime(item.lastActivity) + "." } : null,
-        zasoby: item.memoryB !== null ? { tresc: h("span", { klasa: "sessions-komorka" }, bajty(item.memoryB), drugaLinia(ilosc(item.processes, "proces", "procesy", "procesów"), false)) } : null,
-        koszt: item.costUsd !== null || item.model ? { tresc: h("span", { klasa: "sessions-komorka" }, sessionsCost(item.costUsd) || "—", drugaLinia(item.model, false, "Model: " + item.model)) } : null, akcja: sessionsRowActions(item, extras), rodzic: item.parentKey && parentTitles ? parentTitles.get(item.parentKey) || null : null,
-      },
-    };
-    row.komorki.wybor = selection.komorka(selection.elementy[index]);
-    return row;
-  });
+function sessionsTableRow(item, depth, parentTitles) {
+  return { id: sessionsRowId(item), item, depth, parent: item.parentKey && parentTitles ? parentTitles.get(item.parentKey) || null : null };
 }
 
-function sessionsColumns(selection, withParent) {
+function sessionsColumns(tab) {
+  const tree = tab === "drzewo";
+  const sortable = !tree;
   return [
-    selection.kolumna, { id: "nazwa", naglowek: "Nazwa", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "projekt", naglowek: "Projekt", priorytet: 2 },
-    withParent ? { id: "rodzic", naglowek: "Sesja", priorytet: 2 } : null, { id: "serwer", naglowek: "Serwer i konto", priorytet: 2 }, { id: "aktywnosc", naglowek: "Aktywność", priorytet: 2 },
-    { id: "koszt", naglowek: "Koszt i model", priorytet: 2 }, { id: "zasoby", naglowek: "Zasoby", priorytet: 2 },
-    { id: "akcja", naglowek: "Działanie", akcja: true },
+    { id: "nazwa", label: "Nazwa", priority: 1, main: true, sortable, value: (r) => r.item.title, render: sessionsNameCell },
+    { id: "stan", label: "Stan", priority: 1, sortable, value: (r) => SESSIONS_STATE_RANK[r.item.state], render: (r) => sessionsStateBadge(r.item) },
+    { id: "projekt", label: "Projekt", priority: 2, sortable, value: (r) => r.item.project, render: (r) => sessionsProjectCell(r.item) },
+    tab === "podagenci" ? { id: "rodzic", label: "Sesja", priority: 2, sortable, value: (r) => r.parent, render: (r) => r.parent } : null,
+    { id: "serwer", label: "Serwer i konto", priority: 2, sortable, value: (r) => r.item.server, render: (r) => h("span", { klasa: "sessions-komorka" }, r.item.server, h("span", { klasa: "sessions-podpis", opis: "Konto: " + r.item.account }, r.item.account)) },
+    { id: "aktywnosc", label: "Aktywność", priority: 2, sortable, value: (r) => r.item.lastActivity,
+      render: (r) => (r.item.lastActivity ? h("span", { klasa: "sessions-komorka", opis: "Ostatnia aktywność: " + sessionsTime(r.item.lastActivity) + "." }, sessionsAge(r.item.lastActivity), h("span", { klasa: "sessions-podpis" }, sessionsDuration(r.item.durationS) ? "trwa " + sessionsDuration(r.item.durationS) : null)) : null) },
+    { id: "koszt", label: "Koszt i model", priority: 2, sortable, numeric: true, value: (r) => r.item.costUsd,
+      render: (r) => (r.item.costUsd !== null || r.item.model ? h("span", { klasa: "sessions-komorka" }, sessionsCost(r.item.costUsd) || "—", h("span", { klasa: "sessions-podpis", opis: "Model: " + r.item.model }, r.item.model)) : null) },
+    { id: "zasoby", label: "Zasoby", priority: 3, sortable, numeric: true, value: (r) => r.item.memoryB,
+      render: (r) => (r.item.memoryB !== null ? h("span", { klasa: "sessions-komorka" }, bajty(r.item.memoryB), h("span", { klasa: "sessions-podpis" }, ilosc(r.item.processes, "proces", "procesy", "procesów"))) : null) },
   ].filter(Boolean);
+}
+
+/* Szczegół w wierszu rozwijanym: najważniejsze fakty elementu i odnośnik do jego strony. */
+function sessionsExpandBody(row) {
+  const item = row.item;
+  const project = sessionsProjectCell(item);
+  return [
+    factList({ key: "sesja-" + row.id, label: "Szczegóły: " + item.title, items: [
+      { id: "serwer", label: "Serwer", value: item.server }, { id: "konto", label: "Konto", value: item.account },
+      { id: "stan", label: "Stan", value: item.stateLabel || sessionsStateLabel(item.state), state: { level: item.attention ? "uwaga" : "neutralna", text: item.attention ? SESSIONS_ATTENTION[item.attention] : sessionsStateLabel(item.state) } },
+      { id: "projekt", label: "Projekt", value: project }, { id: "katalog", label: "Katalog roboczy", value: item.dir, mono: true, copy: true },
+      { id: "model", label: "Model", value: item.model }, { id: "koszt", label: "Koszt", value: sessionsCost(item.costUsd) },
+      { id: "aktywnosc", label: "Ostatnia aktywność", value: sessionsTime(item.lastActivity) }, { id: "czas", label: "Czas trwania", value: sessionsDuration(item.durationS) },
+    ] }),
+    h("p", { klasa: "sessions-linki", klucz: "sesja|linki|" + row.id }, linkStrzalka("Strona " + (item.kind === "agent" ? "podagenta" : "sesji"), sessionsDetailAddress(item), "strona")),
+  ];
 }
 
 /* ---------- Lista ---------- */
@@ -108,8 +121,8 @@ function sessionsListNotes(status, dataset, extras) {
   return notes;
 }
 
-function sessionsTabs(active, query, counts) {
-  const address = (id) => zParametrami("#/sesje", { karta: id === "drzewo" ? null : id, q: query.q, filtr: query.filtr, sort: query.sort });
+function sessionsTabs(active, params, counts) {
+  const address = (id) => zParametrami("#/sesje", { karta: id === "drzewo" ? null : id, q: params.q, f: params.f, sort: params.sort });
   return { label: "Karty strony Sesje", active, items: SESSIONS_TABS.map((tab) => ({ id: tab.id, label: tab.label, address: address(tab.id), count: counts[tab.id] })) };
 }
 
@@ -122,9 +135,35 @@ function sessionsMoreActions(dataset) {
   return links;
 }
 
+/* Zasób widoku z odczytów strony: wczytywanie, gdy nic jeszcze nie przyszło, błąd, gdy żaden serwer nie dał listy, w pozostałych przypadkach gotowe (braki pojedynczych odczytów to uwagi nad listą). */
+function sessionsResource(status, dataset, retry) {
+  const resource = createResource({ source: "manual", isEmpty: () => false, data: dataset, fetchedAt: null });
+  if (status.loading.length && !dataset.items.length) resource.state = "loading";
+  else if (dataset.servers.length && status.listErrors.length === dataset.servers.length && !dataset.items.length) Object.assign(resource, { state: "error", data: null, error: { message: status.listErrors.map((e) => e.server + ": " + e.text).join("; "), code: null } });
+  resource.reload = retry;
+  return resource;
+}
+
+function sessionsList(tab, pool, dataset, extras) {
+  const items = sessionsByActivity(pool);
+  const parentTitles = new Map(dataset.sessions.map((s) => [s.key, s.title]));
+  return filterList({
+    key: "sessions-lista", items, label: "Filtry sesji", step: 25, emptyText: "Serwery nie mają teraz żadnych sesji.", text: sessionsSearchText, dimensions: sessionsFilterDimensions(pool, dataset.servers),
+    render: (visible) => {
+      const entries = tab === "drzewo" ? sessionsTreeRows(visible) : visible.map((item) => ({ item, depth: 0 }));
+      return dataTable({
+        key: "sessions-tabela", label: tab === "podagenci" ? "Podagenci" : "Sesje Code CLI i podagenci", rows: entries.map(({ item, depth }) => sessionsTableRow(item, depth, tab === "podagenci" ? parentTitles : null)),
+        columns: sessionsColumns(tab), rowLabel: (r) => r.item.title, select: true, emptyText: "Serwery nie mają teraz żadnych sesji.",
+        bulk: (chosen) => sessionsBulkActions(chosen, extras), actions: (r) => sessionsTableActions(r.item, extras),
+        expand: { what: "szczegóły elementu", height: 160, load: () => Promise.resolve({ ready: true }), render: (r) => sessionsExpandBody(r) },
+      });
+    },
+  });
+}
+
 export function sessionsView(t) {
-  const query = sessionsQuery(t);
-  const tab = sessionsParseTab(query.karta);
+  const params = t && t.parametry ? t.parametry : {};
+  const tab = sessionsParseTab(params.karta);
   const base = {
     tytul: "Sesje" + (tab === "drzewo" ? "" : " · " + SESSIONS_TABS.find((x) => x.id === tab).label), kicker: "Agenci", h1: "Sesje", lead: "Sesje Code CLI i podagenci obu serwerów: stan, projekt, model, koszt i czynności.",
     refresh: () => sessionsEnsure(true), freshness: { at: sessionsFetchedAt(), source: "manual", connected: serviceConnected() },
@@ -134,30 +173,16 @@ export function sessionsView(t) {
   const status = sessionsStatus();
   const dataset = sessionsDataset();
   const retry = () => { sessionsEnsure(true); };
-  if (status.loading.length && !dataset.items.length) return Object.assign(base, { tresc: [ladowanie("Wczytuję sesje i podagentów (" + status.loading.join(", ") + ")…", "sessions|ladowanie")] });
-  if (status.listErrors.length === dataset.servers.length && !dataset.items.length) return Object.assign(base, { tresc: [bladPobierania(status.listErrors.map((e) => e.server + ": " + e.text).join("; "), retry, "sessions|blad")] });
+  const resource = sessionsResource(status, dataset, retry);
+  if (resource.state !== "ready") return Object.assign(base, { tresc: [resourceView(resource, { key: "sessions", what: "sesje i podagentów", height: 240, onRetry: retry })] });
   const extras = sessionsExtras();
-  const filter = sessionsParseFilter(query.filtr);
-  const sortId = sessionsParseSort(query.sort);
   const pool = tab === "sesje" ? dataset.sessions : (tab === "podagenci" ? dataset.agents : dataset.items);
-  const visible = sessionsSort(sessionsFilter(pool, query), sortId);
-  const entries = tab === "drzewo" ? sessionsTreeRows(visible) : visible.map((item) => ({ item, depth: 0 }));
-  const parentTitles = new Map(dataset.sessions.map((s) => [s.key, s.title]));
-  const elements = entries.map(({ item }) => sessionsSelectionElement(item, extras));
-  const selection = zaznaczanie("sessions|zh", {
-    etykieta: "sesje i podagentów", elementy: elements, akcje: sessionsBulkActions(extras), nazwaPliku: "sesje",
-    kolumnyCsv: ["Nazwa", "Serwer", "Konto", "Projekt", "Model", "Stan", "Koszt", "Pamięć"],
-  });
-  selection.elementy = elements;
   const stats = sessionsStats(dataset.items);
-  const options = sessionsFilterOptions(pool, dataset.servers);
-  const bar = sessionsFilterBar({ key: "sessions", search: "Szukaj sesji, projektu, konta, modelu, katalogu", query, filter, options, sorts: SESSIONS_SORTS, sort: sortId });
   const counts = { drzewo: dataset.items.length, sesje: dataset.sessions.length, podagenci: dataset.agents.length };
   const notes = sessionsListNotes(status, dataset, extras);
   if (dataset.skippedProcesses) notes.push(h("p", { klasa: "k-maly przyciszone", klucz: "sessions|pominiete" }, "Pominięto " + ilosc(dataset.skippedProcesses, "proces podagenta", "procesy podagentów", "procesów podagentów") + " bez własnego zapisu: to ci sami podagenci, co w danych zleceń."));
-  const clear = h("button", { type: "button", klasa: "link-strzalka", onclick: () => sessionsChangeQuery({ q: "", filtr: "" }) }, "Wyczyść filtr");
   return Object.assign(base, {
-    tabs: sessionsTabs(tab, query, counts), actions: { more: sessionsMoreActions(dataset) },
+    tabs: sessionsTabs(tab, params, counts), actions: { more: sessionsMoreActions(dataset) },
     statystyki: [
       { etykieta: "Sesje", wartosc: stats.sessions, kontekst: "na " + ilosc(dataset.servers.length, "serwerze", "serwerach", "serwerach") },
       { etykieta: "Aktywne", wartosc: stats.active, kontekst: stats.idle + " bezczynnych", opis: OPISY.kolumny.sessions.stan }, { etykieta: "Wymaga uwagi", wartosc: stats.attention, kontekst: "urwane, osierocone, limit, błąd" },
@@ -165,56 +190,60 @@ export function sessionsView(t) {
       { etykieta: "Koszt sesji", wartosc: stats.costKnown ? sessionsCost(stats.costUsd) : "—", slowna: true, kontekst: stats.costKnown ? "z " + ilosc(stats.costKnown, "sesji", "sesji", "sesji") + " ze znanym kosztem" : "brak danych", adres: sessionsCostAddress() },
       { etykieta: "Pamięć", wartosc: bajty(stats.memoryB), slowna: true, kontekst: "działających sesji" },
     ],
-    tresc: [h("div", { klasa: "sessions-tresc", klucz: "sessions|tresc|" + tab }, notes, bar, selection.pasek(), blok({ klucz: "sessions-lista" }, h("div", { klucz: "lista|sessions-tabela", "data-lista": "sessions-tabela" }, tabelaStopniowa({
-      id: "sessions-tabela", rejestr: "sessions", etykieta: tab === "podagenci" ? "Podagenci" : "Sesje Code CLI i podagenci", start: 25, krok: 50,
-      kolumny: sessionsColumns(selection, tab === "podagenci"), wiersze: sessionsRows(entries, extras, selection, tab === "podagenci" ? parentTitles : null),
-      pusty: pool.length ? ["Nic nie pasuje do filtrów. ", clear] : "Serwery nie mają teraz żadnych sesji.",
-    }))))],
+    tresc: [h("div", { klasa: "sessions-tresc", klucz: "sessions|tresc|" + tab }, notes,
+      section({ key: "sessions-lista", title: tab === "podagenci" ? "Podagenci" : "Sesje i podagenci", subtitle: "Tytuł prowadzi do szczegółów; zaznaczone pozycje obsługuje jedno okno potwierdzenia." },
+        resourceView(resource, { key: "sessions", what: "sesje i podagentów", height: 240, onRetry: retry, render: () => sessionsList(tab, pool, dataset, extras) })))],
   });
 }
 
 /* ---------- Szczegóły ---------- */
-function sessionsStepsBlock(item) {
+function sessionsStepsSection(item) {
   if (!sessionsStepsSupported(item)) return null;
   sessionsLoadSteps(item, false);
   const entry = sessionsStepsEntry(item);
-  const data = entry.dane;
-  let content;
-  if (data) {
-    content = tabela({
-      id: "sessions-tabela-krokow", rejestr: "sessionsKroki", etykieta: "Ostatnie kroki", zaznaczanie: false,
-      kolumny: [{ id: "czas", naglowek: "Czas", glowna: true }, { id: "krok", naglowek: "Krok" }, { id: "uwagi", naglowek: "Uwagi", priorytet: 2 }],
-      wiersze: tablica(data.steps).map((step, index) => ({ klucz: String(index), komorki: {
-        czas: step.time ? sessionsTime(step.time) : "—", krok: sessionsStepsText(step), uwagi: [step.subagent ? "podagent" : null, step.error ? "wynik z błędem" : null].filter(Boolean).join(", ") || null,
-      } })),
-      pusty: "Brak kroków w tym fragmencie.",
-    });
-  } else if (entry.blad) content = komunikat("uwaga", entry.blad);
-  else content = ladowanie("Pobieram ostatnie kroki…", "sessions|kroki|ladowanie");
-  return blok({ klucz: "sessions-kroki", tytul: "Ostatnie kroki", podtytul: "Tylko metadane: rodzaj kroku, nazwa narzędzia i czas. Treści rozmowy i wyniki narzędzi nie są pokazywane." }, content,
-    data && data.earlier ? h("p", { klasa: "k-maly przyciszone", klucz: "sessions|kroki|wczesniej" }, "Są też wcześniejsze kroki (pokazano ostatnie " + tablica(data.steps).length + ").") : null);
+  const resource = zasobZWpisu(entry, () => sessionsLoadSteps(item, true));
+  return section({ key: "sessions-kroki", title: "Ostatnie kroki", subtitle: "Tylko metadane: rodzaj kroku, nazwa narzędzia i czas. Treści rozmowy i wyniki narzędzi nie są pokazywane." },
+    resourceView(resource, { key: "sessions-kroki", what: "ostatnie kroki", height: 160, onRetry: () => sessionsLoadSteps(item, true), render: (data) => [
+      dataTable({
+        key: "sessions-kroki", label: "Ostatnie kroki", rowLabel: (r) => r.text, emptyText: "Brak kroków w tym fragmencie.",
+        rows: tablica(data.steps).map((step, index) => ({ id: String(index), text: sessionsStepsText(step), time: step.time, note: [step.subagent ? "podagent" : null, step.error ? "wynik z błędem" : null].filter(Boolean).join(", ") || null })),
+        columns: [
+          { id: "czas", label: "Czas", priority: 1, main: true, render: (r) => (r.time ? sessionsTime(r.time) : "—") },
+          { id: "krok", label: "Krok", priority: 1, render: (r) => r.text },
+          { id: "uwagi", label: "Uwagi", priority: 2, render: (r) => r.note },
+        ],
+      }),
+      data.earlier ? h("p", { klasa: "k-maly przyciszone", klucz: "sessions|kroki|wczesniej" }, "Są też wcześniejsze kroki (pokazano ostatnie " + tablica(data.steps).length + ").") : null,
+    ] }));
 }
 
-function sessionsAgentsBlock(item, extras) {
+function sessionsAgentsSection(item, extras) {
   if (!item.agents.length) return null;
-  return blok({ klucz: "sessions-podagenci", tytul: "Podagenci", podtytul: ilosc(item.agents.length, "podagent", "podagenci", "podagentów") + " tej sesji z danych zleceń.", link: { tekst: "Centrum zleceń", adres: sessionsOrdersAddress() } },
-    tabela({
-      id: "sessions-tabela-podagentow", rejestr: "sessions", etykieta: "Podagenci sesji", zaznaczanie: false,
-      kolumny: [{ id: "nazwa", naglowek: "Podagent", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "aktywnosc", naglowek: "Aktywność", priorytet: 2 }, { id: "koszt", naglowek: "Koszt", liczba: true, priorytet: 3 },
-        { id: "model", naglowek: "Model", priorytet: 3 }, { id: "czas", naglowek: "Czas", liczba: true, priorytet: 4 }, { id: "akcja", naglowek: "Działanie", akcja: true }],
-      wiersze: item.agents.map((agent) => ({ klucz: agent.key, komorki: {
-        nazwa: sessionsNameCell(agent, 0, null), stan: { tresc: sessionsStateBadge(agent) }, aktywnosc: agent.lastActivity ? sessionsAge(agent.lastActivity) : null, koszt: sessionsCost(agent.costUsd), model: agent.model,
-        czas: sessionsDuration(agent.durationS), akcja: sessionsRowActions(agent, extras),
-      } })),
-      pusty: "Ta sesja nie ma podagentów.",
+  const rows = item.agents.map((agent) => sessionsTableRow(agent, 0, null));
+  return section({ key: "sessions-podagenci", title: "Podagenci", subtitle: ilosc(item.agents.length, "podagent", "podagenci", "podagentów") + " tej sesji z danych zleceń.", actions: linkStrzalka("Centrum zleceń", sessionsOrdersAddress(), "zlecenia") },
+    dataTable({
+      key: "sessions-podagenci", label: "Podagenci sesji", rows, rowLabel: (r) => r.item.title, emptyText: "Ta sesja nie ma podagentów.",
+      columns: [
+        { id: "nazwa", label: "Podagent", priority: 1, main: true, render: sessionsNameCell },
+        { id: "stan", label: "Stan", priority: 1, render: (r) => sessionsStateBadge(r.item) },
+        { id: "aktywnosc", label: "Aktywność", priority: 2, render: (r) => (r.item.lastActivity ? sessionsAge(r.item.lastActivity) : null) },
+        { id: "koszt", label: "Koszt", priority: 3, numeric: true, render: (r) => sessionsCost(r.item.costUsd) },
+        { id: "model", label: "Model", priority: 3, render: (r) => r.item.model },
+        { id: "czas", label: "Czas", priority: 4, numeric: true, render: (r) => sessionsDuration(r.item.durationS) },
+      ],
+      actions: (r) => ({ main: null, more: sessionsItemActions(r.item, extras) }),
     }));
+}
+
+function sessionsFactItems(rows) {
+  return rows.filter((r) => r && r[1] !== null && r[1] !== undefined && r[1] !== "").map((r) => ({ id: r[0], label: r[0], value: r[1], mono: r[2] === "mono" }));
 }
 
 function sessionsDetailFacts(item, dataset) {
   const parent = item.parentKey ? dataset.sessions.find((s) => s.key === item.parentKey) : null;
-  const project = item.project ? (sessionsProjectAddress(item) ? sessionsTextLink(item.project, sessionsProjectAddress(item)) : item.project) : null;
+  const project = sessionsProjectCell(item);
   if (item.kind === "agent") {
-    return sessionsFacts("sessions|fakty", [
+    return sessionsFactItems([
       ["Serwer", item.server], ["Konto", item.account], ["Sesja nadrzędna", parent ? sessionsTextLink(parent.title, sessionsDetailAddress(parent)) : (item.parentId ? "poza listą (" + String(item.parentId).slice(0, 8) + ")" : null)],
       ["Numer", "#" + item.number], ["Opis", item.title], ["Stan", item.stateLabel || sessionsStateLabel(item.state)], ["Projekt", project], ["Model", item.model], ["Początek", sessionsTime(item.started)],
       ["Ostatnia aktywność", sessionsTime(item.lastActivity)], ["Czas trwania", sessionsDuration(item.durationS)], ["Tury", item.turns !== null ? item.turns + (item.maxTurns ? " z " + item.maxTurns : "") : null],
@@ -222,7 +251,7 @@ function sessionsDetailFacts(item, dataset) {
     ]);
   }
   const working = item.agents.filter((a) => a.state === "active").length;
-  return sessionsFacts("sessions|fakty", [
+  return sessionsFactItems([
     ["Serwer", item.server], ["Konto", item.account], ["Rodzaj", sessionsKindLabel(item)], ["Stan", sessionsStateLabel(item.state) + (item.attention ? " · " + SESSIONS_ATTENTION[item.attention] : "")], ["Projekt", project],
     ["Katalog roboczy", item.dir, "mono"], ["Model", item.model], ["Wersja Code CLI", item.version], ["Początek", sessionsTime(item.started)], ["Ostatnia aktywność", sessionsTime(item.lastActivity)],
     ["Czas trwania", sessionsDuration(item.durationS)], ["Identyfikator", item.identifier, "mono"], ["Katalog sesji", item.sessionDir, "mono"], ["Na dysku", bajty(item.sizeB)],
@@ -247,7 +276,7 @@ function sessionsDetailLinks(item) {
   if (item.kind === "agent" || item.agents.length) links.push(sessionsLink("Centrum zleceń", sessionsOrdersAddress(), "Podagenci w tle i zlecenia.", "link|zlecenia"));
   if (item.row && item.row.proces) links.push(sessionsLink("Proces sesji", adresSesji(item.server, item.row.proces), "Szczegóły procesu w obszarze Sesje Claude serwera.", "link|proces"));
   links.push(sessionsLink("Obszar serwera", adresObszaru(item.server, "sesje"), "Sesje Claude na serwerze " + item.server + ".", "link|obszar"));
-  return blok({ klucz: "sessions-linki", tytul: "Powiązane", podtytul: "Projekt, Git, terminal, pliki i koszty tej sesji." }, h("p", { klasa: "sessions-linki", klucz: "sessions|linki" }, links));
+  return section({ key: "sessions-linki", title: "Powiązane", subtitle: "Projekt, Git, terminal, pliki i koszty tej sesji." }, h("p", { klasa: "sessions-linki", klucz: "sessions|linki" }, links));
 }
 
 export function sessionView(t) {
@@ -262,7 +291,7 @@ export function sessionView(t) {
   const dataset = sessionsDataset();
   const item = kind ? sessionsFindItem(dataset.items, id, server) : null;
   if (!item) {
-    if (status.loading.length) return Object.assign(base, { tresc: [ladowanie("Wczytuję sesje (" + status.loading.join(", ") + ")…", "sessions|szczegoly|ladowanie")] });
+    if (status.loading.length) return Object.assign(base, { tresc: [resourceView(sessionsResource(status, dataset, () => sessionsEnsure(true)), { key: "sessions-szczegoly", what: "sesje", height: 240 })] });
     return Object.assign(base, { tresc: [komunikat("info", "Nie ma takiej sesji ani podagenta" + (server ? " na serwerze " + server : "") + ": mogły zakończyć się albo zostać usunięte.", linkStrzalka("Wróć do listy sesji", "#/sesje"))] });
   }
   const extras = sessionsExtras();
@@ -279,7 +308,8 @@ export function sessionView(t) {
       { etykieta: "Czas", wartosc: sessionsDuration(item.durationS) || "—", slowna: true, kontekst: item.lastActivity ? "ostatnio " + (sessionsAge(item.lastActivity) || "—") : null },
       { etykieta: item.kind === "agent" ? "Tury" : "Podagenci", wartosc: item.kind === "agent" ? (item.turns === null ? "—" : item.turns) : item.agents.length, kontekst: item.kind === "agent" ? null : item.agents.filter((a) => a.state === "active").length + " pracuje" },
     ],
-    tresc: [h("div", { klasa: "sessions-tresc", klucz: "sessions|szczegoly|" + item.key }, sessionsListNotes(status, dataset, extras), blok({ klucz: "sessions-metadane", tytul: "Metadane" }, sessionsDetailFacts(item, dataset)),
-      sessionsAgentsBlock(item, extras), sessionsStepsBlock(item), sessionsDetailLinks(item))],
+    tresc: [h("div", { klasa: "sessions-tresc", klucz: "sessions|szczegoly|" + item.key }, sessionsListNotes(status, dataset, extras),
+      section({ key: "sessions-metadane", title: "Metadane" }, factList({ key: "sesja-metadane", label: "Metadane: " + item.title, items: sessionsDetailFacts(item, dataset) })),
+      sessionsAgentsSection(item, extras), sessionsStepsSection(item), sessionsDetailLinks(item))],
   });
 }
