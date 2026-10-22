@@ -137,11 +137,6 @@ export function podsumowanieWeryfikacji(p) {
   return { tekst: null, poziom: "neutralna", termin: null };
 }
 
-export function wiekPozycjiS(p, terazMs) {
-  const t = Date.parse(p.prepared_at || "");
-  return Number.isFinite(t) ? Math.max(0, Math.round((terazMs - t) / 1000)) : null;
-}
-
 /* Pozycje kolejki dla zatwierdzenia zbiorczego: wysokie ryzyko zatwierdza się osobno, w oknie z pełnym opisem. */
 export function powodBlokadyZatwierdzeniaZbiorczego(p) {
   if (p.state !== "ready") return "Naprawa ma już stan „" + (ETYKIETY_STANOW_KOLEJKI[p.state] || p.state) + "”.";

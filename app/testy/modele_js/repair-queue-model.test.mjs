@@ -164,9 +164,3 @@ test("„Wymaga decyzji”: wiersze z decyzji sekcji, tylko z niepustym powodem,
   assert.deepEqual(m.decyzjeSekcji(null), []);
   assert.equal(m.decyzjeSekcji({ enabled: true, decisions: [{ reason: "x" }] })[0].problem, "Problem bez opisu.");
 });
-
-test("wiek pozycji w sekundach", () => {
-  assert.equal(m.wiekPozycjiS({ prepared_at: "2026-10-21T06:00:00Z" }, Date.parse("2026-10-21T06:01:30Z")), 90);
-  assert.equal(m.wiekPozycjiS({ prepared_at: "nie-data" }, 0), null);
-  assert.equal(m.wiekPozycjiS({ prepared_at: "2026-10-21T06:00:00Z" }, Date.parse("2026-10-21T05:00:00Z")), 0);
-});

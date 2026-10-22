@@ -269,7 +269,6 @@ function tabelaPrzygotowawcow(nazwa, sekcja, ctx) {
 
 /* ---------- Widok ---------- */
 function filtryKolejki(wszystkie) {
-  const f = filtrListy(KLUCZ_FILTRA);
   return filtry({
     klucz: KLUCZ_FILTRA, listy: LISTY_FILTRA, etykieta: "Filtr napraw", szukaj: "Szukaj naprawy", grupy: [],
     wymiary: [

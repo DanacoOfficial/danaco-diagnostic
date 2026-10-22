@@ -154,16 +154,3 @@ export function connectivityMultiplexerRows(results) {
   }
   return rows.sort((a, b) => a.serwer.localeCompare(b.serwer, "pl") || a.konto.localeCompare(b.konto, "pl") || a.rodzaj.localeCompare(b.rodzaj) || String(a.nazwa).localeCompare(String(b.nazwa), "pl"));
 }
-
-/* ---------- Odpowiedzi API ---------- */
-/* Powód błędu odczytu w jednym zdaniu: komunikat usługi, a bez niego opis braku łączności. */
-export function connectivityErrorText(response) {
-  if (!response || response.siec === false) return "Usługa diagnostyki nie odpowiedziała.";
-  const data = response.dane;
-  if (data && typeof data.komunikat === "string" && data.komunikat) return data.komunikat;
-  return "Odczyt nie powiódł się (kod " + (response.status || "brak") + ").";
-}
-
-export function connectivityIsStale(fetchedAt, now, maxAgeMs) {
-  return !fetchedAt || now - fetchedAt >= maxAgeMs;
-}

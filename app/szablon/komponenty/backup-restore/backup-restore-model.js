@@ -103,10 +103,6 @@ export function brSplitPath(path) {
   return String(path || "/").split("/").filter((x) => x !== "");
 }
 
-export function brJoinPath(directory, name) {
-  return (directory === "/" || !directory ? "" : directory.replace(/\/+$/, "")) + "/" + name;
-}
-
 export function brParentPath(path) {
   const parts = brSplitPath(path);
   parts.pop();

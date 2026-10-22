@@ -2,10 +2,8 @@ import { app } from "../../wspolne/stale.js";
 import { dataGodzina, ms, tekstLub } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
-import { adresObszaru, idAlarmu } from "../../wspolne/trasy.js";
+import { idAlarmu } from "../../wspolne/trasy.js";
 import { plakietka } from "../plakietka/plakietka.js";
-import { blok } from "../blok/blok.js";
-import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { przyciskAkcji } from "../przycisk/przycisk.js";
 import { akcjeUslugi, uslugi, zadanieTimera } from "../uslugi/uslugi.js";
@@ -18,10 +16,10 @@ import { kontekstAkcjiUslugi, otworzOknoAkcji } from "../okno-naprawy/okno-napra
 import { przyciskiNaprawyAlarmu } from "../repair-actions/repair-actions-ladowanie.js";
 import { przyciskiNaprawyKolejki } from "../centrum-napraw/centrum-napraw-ladowanie.js";
 
-/* ---------- Alarmy: wyciszanie, szybkie działania i informacje na Pulpicie, przedrostek „alarmy-dzialania-” ----------
+/* ---------- Alarmy: wyciszanie i szybkie działania, przedrostek „alarmy-dzialania-” ----------
    Wyciszenie trzyma serwer alarmu (pole `wyciszony`), historię zapisuje każdy serwer sam; widok historii (data-table z filtrami) jest w pakiecie „obszary” (`alarmy/alarms-view.js`),
    tutaj zostaje jej pobieranie (`pobierzHistorieAlarmowGdyPotrzebna`). */
-const ALARMY_DZIALANIA = { otwarte: new Set(), odczyt: "alarmy-historia", odswiezanieMs: 60000, maksInformacjiNaPulpicie: 3 };
+const ALARMY_DZIALANIA = { otwarte: new Set(), odczyt: "alarmy-historia", odswiezanieMs: 60000 };
 
 export const CZASY_WYCISZENIA_ALARMU = [
   { na: "1h", tekst: "1 godz.", opis: "1 godzinę" },
@@ -186,16 +184,4 @@ export function pobierzHistorieAlarmowGdyPotrzebna(t) {
     const w = wpisZarzadzania(klucz);
     if (!w.trwa && Date.now() - w.pobrano >= ALARMY_DZIALANIA.odswiezanieMs) pobierzOdczytZarzadzania(n, ALARMY_DZIALANIA.odczyt, {}, klucz);
   }
-}
-
-/* Pulpit: informacje (alarmy bez pilności) w osobnym bloku, także gdy są poważniejsze problemy. */
-export function alarmyDzialaniaInformacje(informacje) {
-  if (!informacje.length) return null;
-  const pokazane = informacje.slice(0, ALARMY_DZIALANIA.maksInformacjiNaPulpicie);
-  const serwery = [...new Set(informacje.map((x) => x.serwer).filter(Boolean))];
-  return blok({ klucz: "informacje-pulpit", kicker: "Informacje", tytul: "Do wiadomości", podtytul: "Zdarzenia bez pilności, np. usługa, która przez chwilę nie działała. Nie wymagają reakcji." },
-    h("ul", { klasa: "alarmy", klucz: "informacje" }, pokazane.map((x, i) => x.wezel(i))),
-    informacje.length > pokazane.length
-      ? h("p", { klasa: "alarmy-linki", klucz: "linki-informacji" }, serwery.map((n) => linkStrzalka("Wszystkie alarmy " + n, adresObszaru(n, "alarmy"), "informacje|" + n)))
-      : null);
 }

@@ -158,15 +158,6 @@ test("werdykt po restarcie: tylko odczyt zrobiony po restarcie ocenia skutek, a 
   assert.equal(m.connectivityRepairVerdict(repair, null, 2000).tone, "uwaga");
 });
 
-test("błąd odczytu: komunikat usługi, brak sieci i kod bez komunikatu", () => {
-  assert.equal(m.connectivityErrorText({ siec: false }), "Usługa diagnostyki nie odpowiedziała.");
-  assert.equal(m.connectivityErrorText({ siec: true, dane: { komunikat: "Serwer nie odpowiada." } }), "Serwer nie odpowiada.");
-  assert.equal(m.connectivityErrorText({ siec: true, status: 502, dane: null }), "Odczyt nie powiódł się (kod 502).");
-  assert.equal(m.connectivityIsStale(0, 1000, 500), true);
-  assert.equal(m.connectivityIsStale(900, 1000, 500), false);
-  assert.equal(m.connectivityIsStale(400, 1000, 500), true);
-});
-
 test("klient API: odczyty tunelu i terminali wskazanego serwera, mapowanie błędów i limit czasu", async () => {
   const calls = [];
   const odpowiedzi = [

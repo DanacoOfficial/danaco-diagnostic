@@ -65,10 +65,8 @@ test("najnowszy punkt źródła i suma rozmiarów", () => {
   assert.equal(m.brTotalBytes([{ size_bytes: null }]), 0);
 });
 
-test("ścieżki w kopii: człony, łączenie, rodzic, okruszki i poprawność", () => {
+test("ścieżki w kopii: człony, rodzic, okruszki i poprawność", () => {
   assert.deepEqual(m.brSplitPath("/etc/ssh/"), ["etc", "ssh"]);
-  assert.equal(m.brJoinPath("/", "etc"), "/etc");
-  assert.equal(m.brJoinPath("/etc", "fstab"), "/etc/fstab");
   assert.equal(m.brParentPath("/etc/ssh"), "/etc");
   assert.equal(m.brParentPath("/etc"), "/");
   assert.equal(m.brParentPath("/"), "/");
