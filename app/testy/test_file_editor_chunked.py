@@ -75,7 +75,7 @@ class TestOdczytuFragmentu(PodstawaDuzego):
         self.assertEqual(self.dane[wynik["dlugosc"] - 1:wynik["dlugosc"]], b"\n")
         self.assertLessEqual(wynik["dlugosc"], 4096)
         self.assertGreater(wynik["dlugosc"], 4096 - 64)
-        self.assertEqual(wynik["rodzaj"], "tekst")
+        self.assertEqual(wynik["rodzaj"], "text")
         self.assertEqual(wynik["rozmiar"], len(self.dane))
 
     def test_przesuniecie_w_srodku_wiersza_cofa_sie_do_poczatku_wiersza_a_wedlug_znaku_tylko_do_granicy_znaku(self) -> None:
@@ -95,7 +95,7 @@ class TestOdczytuFragmentu(PodstawaDuzego):
                 for przesuniecie in (1, 2, 3, 4097, 4098, 4099):
                     wynik = c.read_window({"sciezka": str(plik), "dlugosc": 4096, "przesuniecie": przesuniecie, "wyrownaj": "znak"})
                     poczatek, dlugosc = wynik["przesuniecie"], wynik["dlugosc"]
-                    self.assertEqual(wynik["rodzaj"], "tekst", (przesuniecie, poczatek))
+                    self.assertEqual(wynik["rodzaj"], "text", (przesuniecie, poczatek))
                     self.assertEqual(dane[poczatek:poczatek + dlugosc].decode(), wynik["tresc"])
                     self.assertTrue(poczatek == 0 or dane[poczatek] & 0xC0 != 0x80)
                     self.assertTrue(poczatek + dlugosc >= len(dane) or dane[poczatek + dlugosc] & 0xC0 != 0x80)
@@ -107,6 +107,13 @@ class TestOdczytuFragmentu(PodstawaDuzego):
         wynik = self.czytaj(przesuniecie=self.poczatek_wiersza(5), koniec_maks=granica)
         self.assertEqual(wynik["przesuniecie"] + wynik["dlugosc"], granica)
         self.assertEqual(wynik["tresc"].encode(), self.dane[self.poczatek_wiersza(5):granica])
+
+    def test_odczyt_do_przodu_z_od_min_nie_cofa_sie_przed_koniec_poprzedniej_lat(self) -> None:
+        w_srodku = self.poczatek_wiersza(10) + 14
+        bez_ograniczenia = self.czytaj(przesuniecie=w_srodku)
+        self.assertEqual(bez_ograniczenia["przesuniecie"], self.poczatek_wiersza(10))
+        z_ograniczeniem = self.czytaj(przesuniecie=w_srodku, od_min=self.poczatek_wiersza(10) + 5)
+        self.assertEqual(z_ograniczeniem["przesuniecie"], self.poczatek_wiersza(10) + 5)
 
     def test_odczyt_wstecz_konczy_sie_na_zadanym_przesunieciu_i_nie_wychodzi_przed_od_min(self) -> None:
         koniec = self.poczatek_wiersza(100)
@@ -139,14 +146,14 @@ class TestOdczytuFragmentu(PodstawaDuzego):
         binarny = self.praca / "plik.bin"
         binarny.write_bytes(b"ABC\x00\x01\xff" * 6000)
         wynik = c.read_window({"sciezka": str(binarny), "dlugosc": 4096, "przesuniecie": 0})
-        self.assertEqual(wynik["rodzaj"], "binarny")
+        self.assertEqual(wynik["rodzaj"], "binary")
         self.assertIsNone(wynik["tresc"])
         self.assertEqual(wynik["hex"][0], {"przesuniecie": 0, "hex": "41 42 43 00 01 ff 41 42 43 00 01 ff 41 42 43 00", "ascii": "ABC...ABC...ABC."})
         self.assertEqual(wynik["dlugosc"], 4096)
         inny = self.praca / "latin2.txt"
         inny.write_bytes(("zażółć gęślą jaźń\n" * 600).encode("iso-8859-2"))
         wynik = c.read_window({"sciezka": str(inny), "dlugosc": 4096, "przesuniecie": 0})
-        self.assertEqual(wynik["rodzaj"], "nie-utf8")
+        self.assertEqual(wynik["rodzaj"], "not-utf8")
         self.assertIsNone(wynik["tresc"])
         self.assertTrue(wynik["hex"])
 
@@ -170,7 +177,7 @@ class TestOdczytuFragmentu(PodstawaDuzego):
         plik = self.praca / "jedna-linia.txt"
         plik.write_bytes("﻿".encode() + b"x" * 20000)
         wynik = c.read_window({"sciezka": str(plik), "dlugosc": 4096, "przesuniecie": 0})
-        self.assertEqual((wynik["dlugosc"], wynik["rodzaj"]), (4096, "tekst"))
+        self.assertEqual((wynik["dlugosc"], wynik["rodzaj"]), (4096, "text"))
         self.assertTrue(wynik["tresc"].startswith("﻿"))
 
 
@@ -180,7 +187,7 @@ class TestStanu(PodstawaDuzego):
 
     def test_stan_podaje_rozmiar_wersje_rodzaj_zapis_i_mozliwosc_kopii(self) -> None:
         wynik = self.stan()
-        self.assertEqual((wynik["rozmiar"], wynik["rodzaj"]), (len(self.dane), "tekst"))
+        self.assertEqual((wynik["rozmiar"], wynik["rodzaj"]), (len(self.dane), "text"))
         self.assertEqual(wynik["zmieniono_ns"], self.wersja(self.duzy))
         self.assertTrue(wynik["zapis"]["mozliwy"])
         self.assertTrue(wynik["kopia_mozliwa"])
@@ -190,10 +197,10 @@ class TestStanu(PodstawaDuzego):
     def test_rodzaj_z_probki_poczatku_i_konca(self) -> None:
         bin_na_koncu = self.praca / "koniec.dat"
         bin_na_koncu.write_bytes(b"a" * 300000 + b"\x00\x00")
-        self.assertEqual(self.stan(bin_na_koncu)["rodzaj"], "binarny")
+        self.assertEqual(self.stan(bin_na_koncu)["rodzaj"], "binary")
         poczatek = self.praca / "poczatek.dat"
         poczatek.write_bytes(b"\xff\xfe\xfd" + b"a" * 1000)
-        self.assertEqual(self.stan(poczatek)["rodzaj"], "nie-utf8")
+        self.assertEqual(self.stan(poczatek)["rodzaj"], "not-utf8")
 
     def test_plik_chroniony_ma_opis_ochrony_a_bez_kosza_kopia_jest_niemozliwa(self) -> None:
         wynik = c.state({"sciezka": str(self.duzy), "chronione": [str(self.praca) + "/*"]}, self.bez_kosza, self.kosz)
@@ -203,12 +210,12 @@ class TestStanu(PodstawaDuzego):
     def test_powyzej_limitu_krytyczny_i_z_twardymi_dowiazaniami_nie_da_sie_zapisac(self) -> None:
         with mock.patch.object(c, "MAX_FILE_B", 1000):
             zapis = self.stan()["zapis"]
-        self.assertEqual((zapis["mozliwy"], zapis["powod"]), (False, "za-duzy"))
+        self.assertEqual((zapis["mozliwy"], zapis["powod"]), (False, "too-large"))
         self.assertIn("1 GiB", zapis["opis"])
         with mock.patch.object(e, "rodzaj_pliku_krytycznego", return_value="sshd"):
-            self.assertEqual(self.stan()["zapis"]["powod"], "krytyczny")
+            self.assertEqual(self.stan()["zapis"]["powod"], "critical-file")
         os.link(self.duzy, self.praca / "drugie-dowiazanie")
-        self.assertEqual(self.stan()["zapis"]["powod"], "twarde-dowiazania")
+        self.assertEqual(self.stan()["zapis"]["powod"], "hard-links")
 
     def test_brak_pliku_i_katalog(self) -> None:
         self.assertEqual(self.kod(self.stan, self.praca / "brak"), "nie-ma")
@@ -426,7 +433,7 @@ class TestZapisu(PodstawaDuzego):
         os.link(self.duzy, drugie)
         lata = [(0, 6, b"WIERSZ")]
         podglad = self.przygotuj(lata)
-        self.assertEqual(self.kod(self.zapisz, lata, podglad), "twarde-dowiazania")
+        self.assertEqual(self.kod(self.zapisz, lata, podglad), "hard-links")
         self.assertEqual(os.stat(self.duzy).st_nlink, 2)
         self.assertEqual(self.nazwy_w_katalogu(), ["drugie-dowiazanie", "duzy.log", "ustawienia.conf"])
         self.assertEqual(self.w_koszu(), [])
@@ -436,7 +443,7 @@ class TestZapisu(PodstawaDuzego):
         lata = [(0, 6, b"WIERSZ")]
         podglad = self.przygotuj(lata)
         with mock.patch.object(e, "rodzaj_pliku_krytycznego", return_value="fstab"):
-            self.assertEqual(self.kod(self.zapisz, lata, podglad), "plik-krytyczny")
+            self.assertEqual(self.kod(self.zapisz, lata, podglad), "file-critical")
         os.chmod(self.duzy, 0o444)
         self.assertEqual(self.kod(self.zapisz, lata, self.przygotuj(lata)), "brak-dostepu")
         wpis = self.kosz / "stary-wpis"
@@ -503,13 +510,13 @@ class TestWalidacjiLat(PodstawaDuzego):
         plik = self.praca / "mieszany.dat"
         plik.write_bytes(b"tekst\n" + b"\x00\x01\x02" * 100 + "żółw\n".encode())
         base = {"sciezka": str(plik), "zmieniono_ns": self.wersja(plik)}
-        for lata, kod in (([(0, 20, b"x")], "nie-utf8"), ([(len(b"tekst\n" + b"\x00\x01\x02" * 100) + 1, 2, b"z")], "nie-utf8")):
+        for lata, kod in (([(0, 20, b"x")], "not-utf8"), ([(len(b"tekst\n" + b"\x00\x01\x02" * 100) + 1, 2, b"z")], "not-utf8")):
             with self.subTest(lata=lata):
                 parametry = {**base, "lata": self.lata_json(lata)}
                 self.assertEqual(self.kod(c.prepare, parametry, io.BytesIO(b"".join(n for _, _, n in lata)), self.z_koszem, self.kosz), kod)
         poczatek_znaku = len(b"tekst\n" + b"\x00\x01\x02" * 100)
         srodek = {**base, "lata": self.lata_json([(poczatek_znaku + 1, 1, b"z")])}
-        self.assertEqual(self.kod(c.prepare, srodek, io.BytesIO(b"z"), self.z_koszem, self.kosz), "nie-utf8")
+        self.assertEqual(self.kod(c.prepare, srodek, io.BytesIO(b"z"), self.z_koszem, self.kosz), "not-utf8")
 
     def test_nowa_tresc_musi_byc_poprawnym_utf8_bez_bajtu_zerowego(self) -> None:
         for nowe in (b"\xff\xfe", b"a\x00b", "ą".encode()[:1]):

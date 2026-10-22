@@ -629,6 +629,11 @@ class Ustawienia:
         return self.wyjscie / "data"
 
     @property
+    def katalog_edytora_duzego(self) -> Path:
+        """Pliki tymczasowe sesji zapisu dużego pliku (treść łat wysyłana porcjami); usługa sprząta je przy starcie i po wygaśnięciu sesji."""
+        return self.katalog_danych / "edytor-duzy"
+
+    @property
     def serwer_wydaje_polecenia(self) -> bool:
         return self.serwer == self.serwer_akcji
 

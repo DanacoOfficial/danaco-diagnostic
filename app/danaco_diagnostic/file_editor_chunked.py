@@ -48,6 +48,8 @@ LINE_BACK_B = 64 * 1024
 MAX_PATCHES = 200
 MAX_PATCH_PREVIEW_B = 4 * 1024 * 1024
 MAX_PREVIEW_TOTAL_B = 16 * 1024 * 1024
+MAX_PREVIEW_PATCHES = 20
+MAX_PREVIEW_LINES = 600
 MAX_PATTERN_CHARS = 200
 SEARCH_LIMIT_S = 25.0
 LINE_LIMIT_S = 60.0
@@ -149,9 +151,9 @@ def _line_start_before(fd: int, position: int) -> int | None:
 # --- klasyfikacja i podgląd hex -----------------------------------------------------------------------------------------
 
 def classify(data: bytes, *, partial_start: bool = False, partial_end: bool = False) -> str:
-    """`tekst`, `binarny` (bajt zerowy) albo `nie-utf8`. Początek i koniec próbki mogą przecinać znak, gdy próbka jest wycinkiem pliku."""
+    """`text`, `binary` (bajt zerowy) albo `not-utf8`. Początek i koniec próbki mogą przecinać znak, gdy próbka jest wycinkiem pliku."""
     if b"\x00" in data:
-        return "binarny"
+        return "binary"
     if partial_start:
         skip = 0
         while skip < min(3, len(data)) and _is_continuation(data[skip]):
@@ -160,8 +162,8 @@ def classify(data: bytes, *, partial_start: bool = False, partial_end: bool = Fa
     try:
         codecs.getincrementaldecoder("utf-8")().decode(data, final=not partial_end)
     except UnicodeDecodeError:
-        return "nie-utf8"
-    return "tekst"
+        return "not-utf8"
+    return "text"
 
 
 def hex_rows(data: bytes, offset: int) -> list[dict[str, Any]]:
@@ -177,7 +179,7 @@ def hex_rows(data: bytes, offset: int) -> list[dict[str, Any]]:
 
 def _hard_links_and_critical(path: str, real: str, st: os.stat_result) -> tuple[str | None, str | None]:
     critical = eksplorator.rodzaj_pliku_krytycznego(real) or eksplorator.rodzaj_pliku_krytycznego(path)
-    return critical, ("twarde-dowiazania" if st.st_nlink > 1 else None)
+    return critical, ("hard-links" if st.st_nlink > 1 else None)
 
 
 def state(parameters: dict[str, Any], zasady: ZasadyKosza, main_trash: Path | None) -> dict[str, Any]:
@@ -192,7 +194,7 @@ def state(parameters: dict[str, Any], zasady: ZasadyKosza, main_trash: Path | No
         fd = file.fileno()
         head = _read(fd, 0, min(SAMPLE_B, size))
         kind = classify(head, partial_end=size > len(head))
-        if kind == "tekst" and size > 2 * SAMPLE_B:
+        if kind == "text" and size > 2 * SAMPLE_B:
             tail_start = size - SAMPLE_B
             kind = classify(_read(fd, tail_start, SAMPLE_B), partial_start=True)
     real = os.path.realpath(path)
@@ -200,9 +202,9 @@ def state(parameters: dict[str, Any], zasady: ZasadyKosza, main_trash: Path | No
     write = dict(base["zapis"])
     if write["mozliwy"]:
         if size > MAX_FILE_B:
-            write = {"mozliwy": False, "powod": "za-duzy", "opis": "Plik ma ponad 1 GiB, więc edytor pokazuje go tylko do odczytu."}
+            write = {"mozliwy": False, "powod": "too-large", "opis": "Plik ma ponad 1 GiB, więc edytor pokazuje go tylko do odczytu."}
         elif critical is not None:
-            write = {"mozliwy": False, "powod": "krytyczny",
+            write = {"mozliwy": False, "powod": "critical-file",
                      "opis": "Plik wpływa na działanie serwera. Plików krytycznych nie edytuje się w trybie dużych plików."}
         elif links is not None:
             write = {"mozliwy": False, "powod": links,
@@ -244,7 +246,8 @@ def read_window(parameters: dict[str, Any]) -> dict[str, Any]:
         size, fd = st.st_size, file.fileno()
         position = min(position, size)
         if direction == "przod":
-            start, end, hard_end = _forward_range(fd, size, position, length, align, _optional_int(parameters, "koniec_maks", 0, 2 ** 62))
+            start, end, hard_end = _forward_range(fd, size, position, length, align, _optional_int(parameters, "koniec_maks", 0, 2 ** 62),
+                                                  _optional_int(parameters, "od_min", 0, 2 ** 62))
             raw = _read(fd, start, min(size, end + 3) - start)
             end = _fit_end(raw, start, end, size, length, hard_end, align == "wiersz")
         else:
@@ -254,7 +257,7 @@ def read_window(parameters: dict[str, Any]) -> dict[str, Any]:
         kind = classify(data)
         rows = None
         text = None
-        if kind == "tekst":
+        if kind == "text":
             text = data.decode("utf-8")
         else:
             if direction == "przod":
@@ -271,13 +274,15 @@ def read_window(parameters: dict[str, Any]) -> dict[str, Any]:
         }
 
 
-def _forward_range(fd: int, size: int, position: int, length: int, align: str, max_end: int | None) -> tuple[int, int, int]:
+def _forward_range(fd: int, size: int, position: int, length: int, align: str, max_end: int | None, min_start: int | None = None) -> tuple[int, int, int]:
     start = position
     if align == "wiersz" and 0 < position < size:
         line_start = _line_start_before(fd, position)
         start = line_start if line_start is not None else align_forward(fd, position, size)
     else:
         start = align_forward(fd, position, size)
+    if min_start is not None and start < min_start:
+        start = min(min_start, size)
     hard_end = size if max_end is None else min(size, max_end)
     return start, max(start, min(hard_end, start + length)), hard_end
 
@@ -464,7 +469,15 @@ def _check_boundaries(fd: int, size: int, patches: list[Patch]) -> None:
             if position < size:
                 byte = os.pread(fd, 1, position)
                 if byte and _is_continuation(byte[0]):
-                    raise BladPliku("nie-utf8", "Zmieniany fragment zaczyna się albo kończy w środku znaku. Otwórz plik ponownie.")
+                    raise BladPliku("not-utf8", "Zmieniany fragment zaczyna się albo kończy w środku znaku. Otwórz plik ponownie.")
+
+
+def _short_diff(diff: dict[str, Any]) -> dict[str, Any]:
+    """Różnice jednej łaty ucięte do `MAX_PREVIEW_LINES` wierszy (liczniki zostają pełne), żeby odpowiedź podglądu miała ograniczony rozmiar."""
+    lines = diff["tekst"].split("\n")
+    if len(lines) > MAX_PREVIEW_LINES:
+        diff = {**diff, "tekst": "\n".join(lines[:MAX_PREVIEW_LINES]), "przyciete": True}
+    return diff
 
 
 @dataclass
@@ -483,6 +496,7 @@ def assemble(fd: int, size: int, patches: list[Patch], new_data: BinaryIO, sink:
     written = 0
     position = 0
     preview_budget = MAX_PREVIEW_TOTAL_B
+    diffs_made = 0
     result_previews: list[dict[str, Any]] = []
     unchanged = True
 
@@ -504,7 +518,8 @@ def assemble(fd: int, size: int, patches: list[Patch], new_data: BinaryIO, sink:
 
     for index, patch in enumerate(patches):
         copy(position, patch.offset)
-        keep_old = previews and patch.old_len <= MAX_PATCH_PREVIEW_B and patch.new_len <= MAX_PATCH_PREVIEW_B and patch.old_len + patch.new_len <= preview_budget
+        keep_old = (previews and diffs_made < MAX_PREVIEW_PATCHES and patch.old_len <= MAX_PATCH_PREVIEW_B and patch.new_len <= MAX_PATCH_PREVIEW_B
+                    and patch.old_len + patch.new_len <= preview_budget)
         old_parts: list[bytes] | None = [] if keep_old else None
         old_hash, new_hash = hashlib.sha256(), hashlib.sha256()
         decoder = codecs.getincrementaldecoder("utf-8")()
@@ -518,7 +533,7 @@ def assemble(fd: int, size: int, patches: list[Patch], new_data: BinaryIO, sink:
                     raise UnicodeDecodeError("utf-8", b"", 0, 1, "bajt zerowy")
                 decoder.decode(block)
             except UnicodeDecodeError as blad:
-                raise BladPliku("nie-utf8", "Zmieniany fragment nie jest tekstem UTF-8 (binarny albo w innym kodowaniu), więc nie można go edytować.") from blad
+                raise BladPliku("not-utf8", "Zmieniany fragment nie jest tekstem UTF-8 (binarny albo w innym kodowaniu), więc nie można go edytować.") from blad
             hash_before.update(block)
             old_hash.update(block)
             if old_parts is not None:
@@ -528,7 +543,7 @@ def assemble(fd: int, size: int, patches: list[Patch], new_data: BinaryIO, sink:
         try:
             decoder.decode(b"", final=True)
         except UnicodeDecodeError as blad:
-            raise BladPliku("nie-utf8", "Zmieniany fragment kończy się w środku znaku. Otwórz plik ponownie.") from blad
+            raise BladPliku("not-utf8", "Zmieniany fragment kończy się w środku znaku. Otwórz plik ponownie.") from blad
         new_parts: list[bytes] | None = [] if keep_old else None
         new_decoder = codecs.getincrementaldecoder("utf-8")()
         remaining = patch.new_len
@@ -558,7 +573,8 @@ def assemble(fd: int, size: int, patches: list[Patch], new_data: BinaryIO, sink:
         if previews:
             if old_parts is not None and new_parts is not None:
                 preview_budget -= patch.old_len + patch.new_len
-                entry["roznice"] = file_editor.roznice(b"".join(old_parts).decode("utf-8"), b"".join(new_parts).decode("utf-8"))
+                diffs_made += 1
+                entry["roznice"] = _short_diff(file_editor.roznice(b"".join(old_parts).decode("utf-8"), b"".join(new_parts).decode("utf-8")))
             else:
                 entry["pominieta"] = True
             result_previews.append(entry)
@@ -581,6 +597,9 @@ def prepare(parameters: dict[str, Any], new_data: BinaryIO, zasady: ZasadyKosza,
         patches = parse_patches(parameters.get("lata"), st.st_size)
         result = {**info, "konflikt": eksplorator.wersja_pliku(st) != expected, "rozmiar_przed": st.st_size}
         if result["konflikt"]:
+            # Wejście jest czytane do końca, żeby nadawca nie dostał zerwanego potoku zamiast odpowiedzi.
+            while new_data.read(BLOCK_B):
+                pass
             return {**result, "suma_przed": None, "suma_po": None, "rozmiar_po": None, "lata": [], "bez_zmian": False}
         assembly = assemble(file.fileno(), st.st_size, patches, new_data, None, previews=True)
     return {**result, "suma_przed": assembly.sum_before, "suma_po": assembly.sum_after, "rozmiar_po": assembly.size_after, "lata": assembly.previews,
@@ -664,9 +683,9 @@ def save(parameters: dict[str, Any], new_data: BinaryIO, zasady: ZasadyKosza, ma
             raise BladPliku("brak-dostepu", permission["opis"] or "Tego pliku nie można zapisać.")
         critical, links = _hard_links_and_critical(path, real, st)
         if critical is not None:
-            raise BladPliku("plik-krytyczny", "Plik wpływa na działanie serwera. Plików krytycznych nie edytuje się w trybie dużych plików.")
+            raise BladPliku("file-critical", "Plik wpływa na działanie serwera. Plików krytycznych nie edytuje się w trybie dużych plików.")
         if links is not None:
-            raise BladPliku("twarde-dowiazania", "Plik ma kilka twardych dowiązań, więc nie da się go zapisać atomowo bez zerwania pozostałych nazw.")
+            raise BladPliku("hard-links", "Plik ma kilka twardych dowiązań, więc nie da się go zapisać atomowo bez zerwania pozostałych nazw.")
         eksplorator.odmow_kosza(directory, os.stat(name, dir_fd=directory.fd, follow_symlinks=False), zasady)
         patches = parse_patches(parameters.get("lata"), st.st_size)
         out_size = st.st_size - sum(p.old_len for p in patches) + sum(p.new_len for p in patches)
