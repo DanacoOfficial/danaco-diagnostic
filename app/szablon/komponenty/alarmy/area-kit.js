@@ -6,7 +6,7 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { cyklTeraz, zadanieJson } from "../../wspolne/komunikacja.js";
 import { pobierzObszarZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { errorReason } from "../../wspolne/resource-model.js";
-import { resourceView } from "../resource-state/resource-state.js";
+import { entryResource, entryView, safeEntryId } from "./area-entry.js";
 import { confirmAction } from "../confirm/confirm.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
@@ -19,38 +19,10 @@ const AREA_PREVIEW_ROWS = 8;
 const AREA_NAMES_IN_WINDOW = 12;
 const AREA_DIACRITICS = new RegExp("[\\u0300-\\u036f]", "g");
 
-/* Obiekt `Resource` z wpisu odczytu { dane, blad, trwa, pobrano }: bez danych — wczytywanie albo błąd, z danymi — gotowe, odświeżane albo błąd ze starymi danymi; offline bez własnego komunikatu. */
-export function areaEntryResource(entry, options) {
-  const opts = options || {};
-  const hasData = entry.dane !== null && entry.dane !== undefined;
-  const connected = app.tryb === "na-zywo";
-  let state;
-  if (!connected) state = "offline";
-  else if (hasData) state = entry.trwa ? "refreshing" : (entry.blad ? "error" : ((opts.isEmpty && opts.isEmpty(entry.dane)) ? "empty" : "ready"));
-  else state = entry.blad ? "error" : "loading";
-  return {
-    state, data: hasData ? entry.dane : null, error: entry.blad ? { message: errorReason(entry.blad), code: null } : null,
-    fetchedAt: entry.pobrano ? entry.pobrano : null, source: "auto", isEmpty: opts.isEmpty || (() => false), reload: opts.reload || (() => { pobierzObszarZarzadzania(app.trasa, true); odswiezWidok(); }),
-  };
-}
-
-/* Widok zasobu z wpisu odczytu: opcje jak w `resourceView` (what, emptyWhat, height, render, nextStep) plus `reload` i `isEmpty`. */
-export function areaEntryView(key, entry, options) {
-  const resource = areaEntryResource(entry, options);
-  return resourceView(resource, Object.assign({ key, onRetry: resource.reload }, options));
-}
-
-/* Identyfikator wiersza dozwolony w adresie (`?row=`, `?panel=`): tylko znaki z listy trasy, do 150 znaków; powtórzenia dostają kolejny numer (zbiór `used` wspólny dla jednej listy). */
-export function areaSafeId(text, used) {
-  const base = String(text).replace(/[^A-Za-z0-9_.:@\/+-]/g, "_").slice(0, 150) || "pozycja";
-  let id = base;
-  if (used) {
-    let n = 1;
-    while (used.has(id)) { n += 1; id = base + "_" + n; }
-    used.add(id);
-  }
-  return id;
-}
+/* Zasób z wpisu odczytu { dane, blad, trwa, pobrano }, widok zasobu i bezpieczny identyfikator wiersza: `area-entry.js` (osobny moduł, bo używają go też pakiety poza „obszarami”). */
+export const areaEntryResource = entryResource;
+export const areaEntryView = entryView;
+export const areaSafeId = safeEntryId;
 
 /* Wartość filtra dozwolona w adresie (`?f=wymiar.wartość`): małe litery, cyfry i myślniki, do 40 znaków. */
 export function areaSlug(text) {

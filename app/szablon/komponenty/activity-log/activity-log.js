@@ -14,7 +14,7 @@ import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js"
 import { dataTable } from "../data-table/data-table.js";
 import { section } from "../section/section.js";
 import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
-import { areaEntryView, areaSafeId } from "../alarmy/area-kit.js";
+import { entryView, safeEntryId } from "../alarmy/area-entry.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { zapiszPlikCsv } from "../odwiedziny/odwiedziny-adresy.js";
@@ -235,7 +235,7 @@ function czynnosciLinki(lista, klucz) {
 
 function czynnosciWiersze(wpisy) {
   const uzyte = new Set();
-  return wpisy.map((w) => ({ id: areaSafeId(w.id, uzyte), w }));
+  return wpisy.map((w) => ({ id: safeEntryId(w.id, uzyte), w }));
 }
 
 /* Czynność: nazwa i cel, pod spodem przejścia do elementu (usługa, kontener, katalog). */
@@ -304,7 +304,7 @@ function czynnosciTresc() {
   const d = stan.dane;
   const wiersze = czynnosciWiersze(d ? tablica(d.wpisy).filter((w) => w && typeof w === "object") : []);
   const panel = detailPanel({ key: "activity-log", items: wiersze, getId: (x) => x.id, render: czynnosciPanel });
-  const lista = areaEntryView("activity-log", { dane: d, blad: stan.blad, trwa: stan.trwa, pobrano: stan.pobrano }, {
+  const lista = entryView("activity-log", { dane: d, blad: stan.blad, trwa: stan.trwa, pobrano: stan.pobrano }, {
     what: "historię czynności", emptyWhat: "czynności", height: 320, reload: () => czynnosciPobierz(true), isEmpty: (x) => !tablica(x.wpisy).length,
     nextStep: czynnosciFiltrAktywny(stan.filtr) ? { label: "Wyczyść filtry", onclick: czynnosciWyczysc } : null,
     render: (dane) => [czynnosciTabela(wiersze), czynnosciStrony(dane)],

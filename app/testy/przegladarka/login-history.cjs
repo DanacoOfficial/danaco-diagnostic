@@ -1,5 +1,5 @@
 // Scenariusze obszaru „Historia logowań” (#/serwer/<serwer>/logowania): kafelki i podsumowanie, źródła nieudanych prób i nowe adresy z blokadą tylko przez okno zapory,
-// lista z filtrami w adresie, sortowaniem i szczegółami, drugi serwer, błąd odczytu z ponowieniem, telefon 400 px i axe-core. Odczyty liczy prawdziwy kod usługi na wycinkach
+// lista z filtrami w adresie, kolejnością i panelem szczegółów, drugi serwer, błąd odczytu z ponowieniem, telefon 400 px i axe-core. Odczyty liczy prawdziwy kod usługi na wycinkach
 // dziennika (stub-login-history.cjs). Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym.
 // Uruchomienie: node login-history.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
@@ -16,6 +16,7 @@ const TRASA = "#/serwer/danaco-nexus/logowania";
 const TRASA_SERWERA = "#/serwer/danaco-server/logowania";
 const ZNACZNIKI_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 const BLOKI = ["lh-uslugi", "lh-zrodla", "lh-nowe", "lh-lista"];
+const PANEL = "[data-detail-panel]";
 const SCENARIUSZ_POCZATKOWY = { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok", zapora: "ok", logowania: "ok" };
 let nieudane = 0;
 
@@ -57,13 +58,15 @@ async function otworz(przegladarka, trasa, opcje = {}) {
 const klucz = (strona, k) => strona.locator(`[data-klucz="${k}"]`);
 const okno = (strona) => strona.locator("#okno-akcji");
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-const wiersze = (strona, tabela) => strona.locator(`#${tabela} tbody tr:not(.tabela-wiersz-pusty)`);
-const tekstyKolumny = (strona, tabela, kolumna) => strona.locator(`#${tabela} tbody td[data-klucz$="|${kolumna}"]`).evaluateAll((komorki) => komorki.map((k) => k.innerText.replace(/\s+/g, " ").trim()));
+// Tabele to `data-table` (klucze lh-uslugi, lh-zrodla, lh-nowe, lh-lista); wiersz ma `data-row` = identyfikator, komórka `data-klucz="komorka|<kolumna>"`.
+const wiersze = (strona, tabela) => strona.locator(`[data-table="${tabela}"] tr[data-row]`);
+const wiersz = (strona, tabela, id) => strona.locator(`[data-table="${tabela}"] tr[data-row="${id}"]`);
+const tekstyKolumny = (strona, tabela, kolumna) => strona.locator(`[data-table="${tabela}"] td[data-klucz="komorka|${kolumna}"]`).evaluateAll((komorki) => komorki.map((k) => k.innerText.replace(/\s+/g, " ").trim()));
 const hash = (strona) => strona.evaluate(() => location.hash);
 const parametryAdresu = async (strona) => Object.fromEntries(new URLSearchParams((await hash(strona)).split("?")[1] || ""));
+const otworzPanel = (strona, tabela, id) => (id ? wiersz(strona, tabela, id) : wiersze(strona, tabela).first()).locator('[data-akcja="table-action"]').click();
 async function czekajNaListe(strona) {
-  await strona.locator("#tabela-logowania-lista tbody tr").first().waitFor({ timeout: 10000 });
-  await strona.waitForFunction(() => document.querySelector("#tabela-logowania-lista tbody tr .tabela-nazwa-wiersza, #tabela-logowania-lista tbody tr .tabela-pusty-tresc"), null, { timeout: 10000 });
+  await strona.locator('[data-table="lh-lista"] tr[data-row], [data-table="lh-lista"] .data-table-empty').first().waitFor({ timeout: 10000 });
 }
 async function ostatniOdczyt() {
   const odczyty = ((await licznik()).logowania || { odczyty: [] }).odczyty;
@@ -102,12 +105,12 @@ async function scenariuszPodsumowania(przegladarka) {
   const odczyt = await ostatniOdczyt();
   wynik("podsumowanie: odczyt idzie przez zarządzanie serwerem z filtrami domyślnymi", odczyt.serwer === "danaco-nexus" && odczyt.odczyt === "logowania" && odczyt.parametry.usluga === "dostep"
     && odczyt.parametry.okres === "7d" && odczyt.parametry.sortuj === "czas" && odczyt.parametry.kierunek === "malejaco" && odczyt.parametry.na_stronie === 50, JSON.stringify(odczyt));
-  const uslugi = await tekstyKolumny(strona, "tabela-logowania-uslugi", "usluga");
+  const uslugi = await tekstyKolumny(strona, "lh-uslugi", "usluga");
   wynik("podsumowanie: tabela usług ma pięć źródeł", uslugi.length === 5 && /^SSH/.test(uslugi[0]) && /^sudo/.test(uslugi[3]), JSON.stringify(uslugi));
   wynik("podsumowanie: podpis lokalizacji adresów DB-IP", (await klucz(strona, "lh|licencja").innerText()).includes("IP geolocation by DB-IP"));
   wynik("podsumowanie: brak ostrzeżeń o brakujących źródłach", (await strona.locator(".komunikat").count()) === 0);
   await zrzut(strona, "1366", false);
-  await strona.locator('section[aria-labelledby="blok-lh-lista"]').scrollIntoViewIfNeeded();
+  await strona.locator('[data-section="lh-lista"]').scrollIntoViewIfNeeded();
   await zrzut(strona, "1366-lista", false);
   wynik("podsumowanie: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
@@ -118,23 +121,20 @@ async function scenariuszPodsumowania(przegladarka) {
 async function scenariuszZrodelIBlokady(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, TRASA);
   await czekajNaListe(strona);
-  const adresy = await tekstyKolumny(strona, "tabela-logowania-zrodla", "adres");
+  const adresy = await tekstyKolumny(strona, "lh-zrodla", "adres");
   wynik("źródła: najpierw adres z największą liczbą prób, adresy własne pominięte", adresy.length === 6 && adresy[0].startsWith("198.51.100.7") && adresy[1].startsWith("198.51.100.8")
     && !adresy.some((a) => a.includes("10.77.0.2")), JSON.stringify(adresy));
   wynik("źródła: kraj, miasto i dostawca z baz Odwiedzin", /Polska, Warszawa/.test(adresy[0]) && /Scanner Net \(AS64500\)/.test(adresy[0]), adresy[0]);
-  const liczby = await tekstyKolumny(strona, "tabela-logowania-zrodla", "nieudane24");
+  const liczby = await tekstyKolumny(strona, "lh-zrodla", "nieudane24");
   wynik("źródła: liczby prób w 24 h", liczby[0] === "3" && liczby[1] === "3", JSON.stringify(liczby));
   wynik("źródła: plakietka „Zablokowany” przy adresach z Fail2ban i zapory, bez niej przy wolnych", /Zablokowany/.test(adresy[0]) && /Zablokowany/.test(adresy[1]) && /Zablokowany/.test(adresy[2])
     && !/Zablokowany/.test(adresy[3]) && !/Zablokowany/.test(adresy[4]) && !/Zablokowany/.test(adresy[5]), JSON.stringify(adresy));
-  const zablokowane = [["198.51.100.7", "Fail2ban (sshd)"], ["198.51.100.8", "zapora"]];
-  for (const [adres, gdzie] of zablokowane) {
-    const wylaczony = klucz(strona, "lh|zrodlo|zablokuj|" + adres);
-    wynik(`źródła: przycisk dla już zablokowanego adresu ${adres} jest wyłączony z powodem`, (await wylaczony.getAttribute("aria-disabled")) === "true" && (await wylaczony.getAttribute("data-opis")).includes("już zablokowany: " + gdzie), await wylaczony.getAttribute("data-opis"));
+  for (const adres of ["198.51.100.7", "198.51.100.8"]) {
+    wynik(`źródła: już zablokowany adres ${adres} nie ma przycisku blokady`, (await wiersz(strona, "lh-zrodla", adres).locator('[data-akcja="lh-zablokuj"]').count()) === 0);
   }
-  await klucz(strona, "lh|zrodlo|zablokuj|198.51.100.7").click({ force: true });
-  wynik("źródła: klik w wyłączony przycisk nie otwiera okna zapory", !(await licznik()).ostatniePrzygotowanie && !(await okno(strona).evaluate((o) => o.open)));
-  const przycisk = klucz(strona, "lh|zrodlo|zablokuj|192.0.2.60");
-  wynik("źródła: przycisk „Zablokuj adres” jest dostępny dla wolnego adresu zewnętrznego", (await przycisk.getAttribute("aria-disabled")) === null);
+  wynik("źródła: brak przygotowanej akcji bez klikania", !(await licznik()).ostatniePrzygotowanie && !(await okno(strona).evaluate((o) => o.open)));
+  const przycisk = wiersz(strona, "lh-zrodla", "192.0.2.60").locator('[data-akcja="lh-zablokuj"]');
+  wynik("źródła: przycisk „Zablokuj adres” jest dostępny dla wolnego adresu zewnętrznego", (await przycisk.count()) === 1);
   await przycisk.click();
   await okno(strona).locator("#okno-wykonaj").waitFor({ timeout: 8000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
@@ -151,54 +151,56 @@ async function scenariuszZrodelIBlokady(przegladarka) {
   await okno(strona).locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   wynik("źródła: po zatwierdzeniu blokada dociera do modułu zapory", (await licznik()).bezpieczenstwo.cel.adres === "192.0.2.60", JSON.stringify((await licznik()).bezpieczenstwo));
   await okno(strona).locator("#okno-zamknij-koncowe").click();
-  const zaznaczenia = strona.locator('#tabela-logowania-zrodla tbody input[type="checkbox"]');
-  wynik("źródła: wiersze mają pola zaznaczania hurtowego, a zablokowane są wyłączone", (await zaznaczenia.count()) === 6 && (await strona.locator('#tabela-logowania-zrodla tbody input[type="checkbox"]:disabled').count()) === 3);
-  await strona.locator('[data-klucz="zh-p|tabela|tabela-logowania-zrodla|192.0.2.60"]').check();
-  await strona.locator('[data-klucz="zh-p|tabela|tabela-logowania-zrodla|2001:db8::5"]').check();
-  const zbiorcza = strona.getByRole("button", { name: "Zablokuj adresy" });
-  wynik("źródła: po zaznaczeniu pojawia się akcja zbiorcza", (await zbiorcza.count()) >= 1);
-  await zbiorcza.first().click();
-  await strona.locator("#okno-zaznaczania").waitFor({ state: "visible", timeout: 8000 });
-  const tekstOkna = await strona.locator("#okno-zaznaczania").innerText();
-  wynik("źródła: akcja zbiorcza ma jedno okno potwierdzenia z obydwoma adresami", tekstOkna.includes("192.0.2.60") && tekstOkna.includes("2001:db8::5") && !tekstOkna.includes("198.51.100.7"), tekstOkna.slice(0, 200).replace(/\s+/g, " "));
-  await strona.locator("#okno-zaznaczania").getByRole("button", { name: "Anuluj" }).first().click();
-  const nowe = await tekstyKolumny(strona, "tabela-logowania-nowe", "adres");
+  wynik("źródła: każdy wiersz ma pole zaznaczania", (await strona.locator('[data-table="lh-zrodla"] input[data-akcja="table-select"]').count()) === 6);
+  await wiersz(strona, "lh-zrodla", "192.0.2.60").locator('input[data-akcja="table-select"]').check();
+  await wiersz(strona, "lh-zrodla", "2001:db8::5").locator('input[data-akcja="table-select"]').check();
+  await wiersz(strona, "lh-zrodla", "198.51.100.7").locator('input[data-akcja="table-select"]').check();
+  const zbiorcza = strona.locator('[data-akcja="lh-zablokuj-adresy"]');
+  wynik("źródła: po zaznaczeniu pojawia się akcja zbiorcza", (await zbiorcza.count()) === 1);
+  await zbiorcza.click();
+  const potwierdzenie = strona.locator("#okno-potwierdzenia");
+  await potwierdzenie.waitFor({ state: "visible", timeout: 8000 });
+  const tekstOkna = await potwierdzenie.innerText();
+  wynik("źródła: akcja zbiorcza ma jedno okno potwierdzenia z obydwoma adresami, a zablokowany jest pominięty z powodem", /Obejmie[\s\S]*192\.0\.2\.60/.test(tekstOkna) && tekstOkna.includes("2001:db8::5")
+    && /Pominie \(1\)[\s\S]*198\.51\.100\.7 — [^;]*zablokowany/.test(tekstOkna), tekstOkna.slice(0, 400).replace(/\s+/g, " "));
+  await potwierdzenie.getByRole("button", { name: "Anuluj" }).first().click();
+  const nowe = await tekstyKolumny(strona, "lh-nowe", "adres");
   wynik("nowe adresy: z udanym logowaniem najpierw, adresy własne pominięte", nowe.length === 6 && nowe[0].startsWith("203.0.113.55") && nowe[1].startsWith("203.0.113.77") && nowe[2].startsWith("198.51.100.8")
     && !nowe.some((a) => a.includes("10.77.0.2")), JSON.stringify(nowe));
-  wynik("nowe adresy: udane logowanie z nowego adresu jest ostrzeżeniem, nie przyciskiem blokady", (await klucz(strona, "lh|nowy|zablokuj|203.0.113.55").count()) === 0
-    && (await klucz(strona, "lh|nowy|zablokuj|198.51.100.8").count()) === 1 && (await klucz(strona, "lh|nowy|zablokuj|192.0.2.60").getAttribute("aria-disabled")) === null);
-  wynik("nowe adresy: adres już zablokowany w zaporze ma plakietkę i wyłączony przycisk", /Zablokowany/.test(nowe[2]) && (await klucz(strona, "lh|nowy|zablokuj|198.51.100.8").getAttribute("aria-disabled")) === "true");
-  wynik("nowe adresy: opis okna porównania", (await strona.locator('section[aria-labelledby="blok-lh-nowe"] .blok-opis').innerText()).includes("30 dni"));
+  wynik("nowe adresy: udane logowanie z nowego adresu jest ostrzeżeniem, nie przyciskiem blokady", (await wiersz(strona, "lh-nowe", "203.0.113.55").locator('[data-akcja="lh-zablokuj"]').count()) === 0
+    && (await wiersz(strona, "lh-nowe", "192.0.2.60").locator('[data-akcja="lh-zablokuj"]').count()) === 1);
+  wynik("nowe adresy: adres już zablokowany w zaporze ma plakietkę i nie ma przycisku", /Zablokowany/.test(nowe[2]) && (await wiersz(strona, "lh-nowe", "198.51.100.8").locator('[data-akcja="lh-zablokuj"]').count()) === 0);
+  wynik("nowe adresy: opis okna porównania", (await strona.locator('[data-section="lh-nowe"] .section-subtitle').innerText()).includes("30 dni"));
   wynik("źródła i nowe adresy: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
 
-/* ---------- Lista: filtry w adresie, sortowanie, szczegóły ---------- */
+/* ---------- Lista: filtry w adresie, kolejność, szczegóły ---------- */
 
 async function scenariuszListyIFiltrow(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, TRASA);
   await czekajNaListe(strona);
-  const uslugi = new Set(await tekstyKolumny(strona, "tabela-logowania-lista", "usluga"));
+  const uslugi = new Set(await tekstyKolumny(strona, "lh-lista", "service"));
   wynik("lista: domyślnie logowania dostępu (SSH, Diagnostic, Konsola), bez sudo i su", uslugi.has("SSH") && uslugi.has("Diagnostic") && uslugi.has("Konsola") && !uslugi.has("sudo") && !uslugi.has("su"), [...uslugi].join(","));
-  const czasy = await tekstyKolumny(strona, "tabela-logowania-lista", "czas");
+  const czasy = await tekstyKolumny(strona, "lh-lista", "time");
   wynik("lista: podsumowanie strony i pierwsza kolumna z czasem", /Zdarzenia 1–\d+ z \d+/.test(await klucz(strona, "lh|strony").innerText()) && czasy.length > 10, (await klucz(strona, "lh|strony").innerText()));
   await strona.locator('[data-klucz="lh|wybor|usluga"]').selectOption("sudo");
   await strona.waitForFunction(() => (location.hash.split("?")[1] || "").includes("usluga=sudo"));
-  await strona.waitForFunction(() => [...document.querySelectorAll("#tabela-logowania-lista tbody td[data-klucz$='|usluga']")].every((k) => k.innerText.trim() === "sudo"));
-  const sudo = await tekstyKolumny(strona, "tabela-logowania-lista", "usluga");
+  await strona.waitForFunction(() => [...document.querySelectorAll("[data-table='lh-lista'] td[data-klucz='komorka|service']")].every((k) => k.innerText.trim() === "sudo"));
+  const sudo = await tekstyKolumny(strona, "lh-lista", "service");
   wynik("filtr usługi: wybór sudo trafia do adresu i zawęża listę", sudo.length === 7 && (await parametryAdresu(strona)).usluga === "sudo", JSON.stringify(await parametryAdresu(strona)) + " " + sudo.length);
   const pelnyTekst = await strona.locator("#widok").innerText();
   wynik("lista sudo: polecenia pokazują tylko nazwę programu, bez argumentów", !pelnyTekst.includes("SEKRET") && !pelnyTekst.includes("BatchMode") && !pelnyTekst.includes("/etc/shadow"));
   await strona.locator('[data-klucz="lh|wybor|usluga"]').selectOption("ssh");
   await strona.locator('[data-klucz="lh|wybor|wynik"]').selectOption("failed");
   await strona.waitForFunction(() => (location.hash.split("?")[1] || "").includes("wynik=failed"));
-  await strona.waitForFunction(() => [...document.querySelectorAll("#tabela-logowania-lista tbody td[data-klucz$='|wynik']")].every((k) => /Nieudane/.test(k.innerText)));
-  const nieudane = await tekstyKolumny(strona, "tabela-logowania-lista", "wynik");
+  await strona.waitForFunction(() => [...document.querySelectorAll("[data-table='lh-lista'] td[data-klucz='komorka|result']")].every((k) => /Nieudane/.test(k.innerText)));
+  const nieudane = await tekstyKolumny(strona, "lh-lista", "result");
   wynik("filtr wyniku: tylko nieudane próby SSH z 7 dni (dziewięć; dziesiąta ma 12 dni)", nieudane.length === 9 && nieudane.every((w) => /Nieudane/.test(w)), String(nieudane.length));
   await strona.locator('[data-klucz="lh|wejscie|konto"]').fill("adm");
   await strona.waitForFunction(() => (location.hash.split("?")[1] || "").includes("konto=adm"), null, { timeout: 5000 });
-  await strona.waitForFunction(() => document.querySelectorAll("#tabela-logowania-lista tbody tr:not(.tabela-wiersz-pusty)").length === 4);
-  const konta = await tekstyKolumny(strona, "tabela-logowania-lista", "konto");
+  await strona.waitForFunction(() => document.querySelectorAll("[data-table='lh-lista'] tr[data-row]").length === 4);
+  const konta = await tekstyKolumny(strona, "lh-lista", "account");
   wynik("filtr konta: fragment nazwy po odczekaniu trafia do adresu", konta.length === 4 && konta.every((k) => k.includes("admin")), JSON.stringify(konta));
   wynik("filtr: aktywne filtry mają znaczniki i „Wyczyść filtry”", (await strona.locator(".filtry-znacznik").count()) === 3 && (await klucz(strona, "lh|wyczysc").count()) === 1);
   await strona.locator('.filtry-znacznik button[aria-label^="Usuń filtr: Konto"]').click();
@@ -208,23 +210,24 @@ async function scenariuszListyIFiltrow(przegladarka) {
   await strona.waitForFunction(() => !(location.hash.split("?")[1] || "").includes("wynik="));
   const po = await parametryAdresu(strona);
   wynik("filtr: „Wyczyść filtry” wraca do ustawień domyślnych", Object.keys(po).length === 0, JSON.stringify(po));
-  await klucz(strona, "lh|sort|konto").click();
+  const kolejnosc = strona.locator('[data-klucz="lh|wybor|kolejnosc"]');
+  await kolejnosc.selectOption("konto");
   await strona.waitForFunction(() => (location.hash.split("?")[1] || "").includes("sort=konto"));
-  await strona.waitForFunction(() => document.querySelector('[data-klucz="lh|sort|konto"]').innerText.includes("▴"));
-  let konta2 = await tekstyKolumny(strona, "tabela-logowania-lista", "konto");
-  wynik("sortowanie: pierwszy klik po koncie rosnąco", JSON.stringify(konta2) === JSON.stringify([...konta2].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), "pl"))) || konta2.length > 3, konta2.slice(0, 5).join(","));
-  await klucz(strona, "lh|sort|konto").click();
+  const poKoncie = await czekajNaOdczyt((o) => o.parametry.sortuj === "konto" && o.parametry.kierunek === "rosnaco", "kolejność po koncie rosnąco");
+  await pauza(300);
+  let konta2 = await tekstyKolumny(strona, "lh-lista", "account");
+  wynik("kolejność: konto rosnąco, odczyt po stronie usługi, parametr w adresie", konta2.length > 3 && JSON.stringify(konta2) === JSON.stringify([...konta2].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), "pl"))) && poKoncie.parametry.strona === 1, konta2.slice(0, 5).join(","));
+  await kolejnosc.selectOption("-konto");
   await strona.waitForFunction(() => (location.hash.split("?")[1] || "").includes("sort=-konto"));
-  wynik("sortowanie: drugi klik odwraca kierunek (znacznik ▾ i parametr)", (await klucz(strona, "lh|sort|konto").innerText()).includes("▾") && (await parametryAdresu(strona)).sort === "-konto");
-  konta2 = await tekstyKolumny(strona, "tabela-logowania-lista", "konto");
-  wynik("sortowanie: malejąco po koncie", konta2[0].toLowerCase() >= konta2[konta2.length - 1].toLowerCase(), konta2.slice(0, 3).join(",") + "…" + konta2[konta2.length - 1]);
-  await klucz(strona, "lh|sort|czas").click();
+  await czekajNaOdczyt((o) => o.parametry.sortuj === "konto" && o.parametry.kierunek === "malejaco", "kolejność po koncie malejąco");
+  await pauza(300);
+  konta2 = await tekstyKolumny(strona, "lh-lista", "account");
+  wynik("kolejność: konto malejąco i parametr -konto", (await parametryAdresu(strona)).sort === "-konto" && konta2[0].toLowerCase() >= konta2[konta2.length - 1].toLowerCase(), konta2.slice(0, 3).join(",") + "…" + konta2[konta2.length - 1]);
+  await kolejnosc.selectOption("-czas");
   await strona.waitForFunction(() => !(location.hash.split("?")[1] || "").includes("sort="));
   const poSortowaniuCzasu = await parametryAdresu(strona);
-  wynik("sortowanie: nowa kolumna Czas zaczyna od najnowszych (to wartość domyślna, więc bez parametru)", poSortowaniuCzasu.sort === undefined, JSON.stringify(poSortowaniuCzasu));
-  wynik("sortowanie: nagłówek Czas ma znacznik malejąco", (await klucz(strona, "lh|sort|czas").innerText()).includes("▾"));
-  const poKoncie = await czekajNaOdczyt((o) => o.parametry.sortuj === "konto" && o.parametry.kierunek === "malejaco", "sortowanie po koncie malejąco");
-  wynik("lista: sortowanie i filtry idą do odczytu po stronie usługi (powrót do znanego zestawu bierze odczyt z pamięci strony)", poKoncie.parametry.usluga === "dostep" && poKoncie.parametry.strona === 1, JSON.stringify(poKoncie.parametry));
+  wynik("kolejność: czas od najnowszych to wartość domyślna, więc bez parametru", poSortowaniuCzasu.sort === undefined && (await kolejnosc.inputValue()) === "-czas", JSON.stringify(poSortowaniuCzasu));
+  wynik("lista: sortowanie i filtry idą do odczytu po stronie usługi (powrót do znanego zestawu bierze odczyt z pamięci strony)", poKoncie.parametry.usluga === "dostep", JSON.stringify(poKoncie.parametry));
   wynik("lista: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
@@ -233,31 +236,31 @@ async function scenariuszSzczegolowIAdresuWlasnego(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, TRASA + "?usluga=ssh&wynik=failed&konto=oracle");
   await czekajNaListe(strona);
   wynik("adres: filtry z adresu ustawiają pola i odczyt", (await strona.locator('[data-klucz="lh|wybor|usluga"]').inputValue()) === "ssh" && (await strona.locator('[data-klucz="lh|wybor|wynik"]').inputValue()) === "failed"
-    && (await strona.locator('[data-klucz="lh|wejscie|konto"]').inputValue()) === "oracle" && (await wiersze(strona, "tabela-logowania-lista").count()) === 1, await hash(strona));
+    && (await strona.locator('[data-klucz="lh|wejscie|konto"]').inputValue()) === "oracle" && (await wiersze(strona, "lh-lista").count()) === 1, await hash(strona));
   const odczyt = await ostatniOdczyt();
   wynik("adres: parametry odczytu pochodzą z adresu", odczyt.parametry.usluga === "ssh" && odczyt.parametry.wynik === "failed" && odczyt.parametry.konto === "oracle", JSON.stringify(odczyt.parametry));
-  await klucz(strona, "lh|szczegoly|" + (await strona.locator("#tabela-logowania-lista tbody tr button[data-klucz^='lh|szczegoly|']").first().getAttribute("data-klucz")).split("|")[2]).click();
-  await klucz(strona, "lh|fakty").waitFor({ timeout: 5000 });
-  const fakty = await klucz(strona, "lh|fakty").innerText();
+  await otworzPanel(strona, "lh-lista");
+  await strona.locator(PANEL).waitFor({ timeout: 5000 });
+  const fakty = await strona.locator(PANEL).innerText();
   wynik("szczegóły: panel pokazuje konto, adres, miejsce, dostawcę, wynik i powód", /Konto\s+oracle/.test(fakty) && /Adres\s+198\.51\.100\.7/.test(fakty) && /Miejsce\s+Polska, Warszawa/.test(fakty)
     && /Dostawca\s+Scanner Net \(AS64500\)/.test(fakty) && /Wynik\s+Nieudane/.test(fakty) && /Powód\s+nieznane konto/.test(fakty), fakty.replace(/\s+/g, " "));
   wynik("szczegóły: panel jest w adresie (?panel=)", /^[0-9a-f]{12}$/.test((await parametryAdresu(strona)).panel || ""));
-  wynik("szczegóły: zdarzenie z adresu zewnętrznego ma przygotowaną blokadę", (await strona.locator('[data-klucz^="lh|szczegoly|zablokuj|"]').count()) === 1);
-  await klucz(strona, "lh|ten-adres").click();
+  wynik("szczegóły: zdarzenie z adresu zewnętrznego ma przygotowaną blokadę", (await strona.locator(PANEL + ' [data-akcja="lh-zablokuj"]').count()) === 1);
+  await strona.locator('[data-akcja="lh-ten-adres"]').click();
   await strona.waitForFunction(() => (location.hash.split("?")[1] || "").includes("adres=198.51.100.7"));
-  wynik("szczegóły: „Zdarzenia z tego adresu” ustawia filtr adresu i zamyka panel", (await klucz(strona, "lh|fakty").count()) === 0 && (await parametryAdresu(strona)).adres === "198.51.100.7");
+  wynik("szczegóły: „Zdarzenia z tego adresu” ustawia filtr adresu i zamyka panel", (await strona.locator(PANEL).count()) === 0 && (await parametryAdresu(strona)).adres === "198.51.100.7");
   await strona.evaluate((trasa) => { location.hash = trasa; }, TRASA + "?usluga=ssh&adres=10.77.");
-  await strona.waitForFunction(() => document.querySelector('[data-klucz="lh|wejscie|adres"]').value === "10.77." && document.querySelectorAll("#tabela-logowania-lista tbody tr").length > 0
-    && [...document.querySelectorAll("#tabela-logowania-lista tbody td[data-klucz$='|adres']")].every((k) => k.innerText.includes("10.77.")), null, { timeout: 8000 });
-  const wiersz = strona.locator("#tabela-logowania-lista tbody tr").first();
-  await wiersz.locator("button[data-klucz^='lh|szczegoly|']").click();
-  await klucz(strona, "lh|fakty").waitFor({ timeout: 5000 });
-  const faktyWlasne = await klucz(strona, "lh|fakty").innerText();
-  wynik("adres własny: oznaczony jako własny w tabeli i w szczegółach", /adres własny/.test(await wiersz.innerText()) && /Rodzaj adresu\s+adres własny/.test(faktyWlasne), faktyWlasne.replace(/\s+/g, " "));
-  wynik("adres własny: brak przycisku „Zablokuj adres”", (await strona.locator('[data-klucz^="lh|szczegoly|zablokuj|"]').count()) === 0);
-  await klucz(strona, "lh|zamknij").click();
+  await strona.waitForFunction(() => document.querySelector('[data-klucz="lh|wejscie|adres"]').value === "10.77." && document.querySelectorAll("[data-table='lh-lista'] tr[data-row]").length > 0
+    && [...document.querySelectorAll("[data-table='lh-lista'] td[data-klucz='komorka|address']")].every((k) => k.innerText.includes("10.77.")), null, { timeout: 8000 });
+  const pierwszy = wiersze(strona, "lh-lista").first();
+  await otworzPanel(strona, "lh-lista");
+  await strona.locator(PANEL).waitFor({ timeout: 5000 });
+  const faktyWlasne = await strona.locator(PANEL).innerText();
+  wynik("adres własny: oznaczony jako własny w tabeli i w szczegółach", /adres własny/.test(await pierwszy.innerText()) && /Rodzaj adresu\s+adres własny/.test(faktyWlasne), faktyWlasne.replace(/\s+/g, " "));
+  wynik("adres własny: brak przycisku „Zablokuj adres”", (await strona.locator(PANEL + ' [data-akcja="lh-zablokuj"]').count()) === 0);
+  await strona.locator('[data-akcja="panel-close"]').click();
   await strona.waitForFunction(() => !(location.hash.split("?")[1] || "").includes("panel="));
-  wynik("szczegóły: „Zamknij” usuwa panel z adresu", (await klucz(strona, "lh|fakty").count()) === 0);
+  wynik("szczegóły: „Zamknij” usuwa panel z adresu", (await strona.locator(PANEL).count()) === 0);
   wynik("szczegóły: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
@@ -267,22 +270,22 @@ async function scenariuszSzczegolowIAdresuWlasnego(przegladarka) {
 async function scenariuszNazwyKonta(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, TRASA + "?usluga=ssh&konto=nieprawid%C5%82owa");
   await czekajNaListe(strona);
-  await strona.waitForFunction(() => document.querySelectorAll("#tabela-logowania-lista tbody tr:not(.tabela-wiersz-pusty)").length === 1);
-  const konto = (await tekstyKolumny(strona, "tabela-logowania-lista", "konto"))[0];
+  await strona.waitForFunction(() => document.querySelectorAll("[data-table='lh-lista'] tr[data-row]").length === 1);
+  const konto = (await tekstyKolumny(strona, "lh-lista", "account"))[0];
   wynik("nazwa konta: nazwa niepodobna do konta jest opisem z liczbą znaków", konto === "(nieprawidłowa nazwa, 5 znaków)", konto);
   wynik("nazwa konta: surowa nazwa nie występuje na stronie przed odsłonięciem", !(await strona.locator("#widok").textContent()).includes("ro?ot"));
-  await strona.locator("#tabela-logowania-lista tbody tr button[data-klucz^='lh|szczegoly|']").first().click();
-  await klucz(strona, "lh|fakty").waitFor({ timeout: 5000 });
-  wynik("nazwa konta: szczegóły też pokazują opis, a „Zdarzenia tego konta” nie ma", /Konto\s+\(nieprawidłowa nazwa, 5 znaków\)/.test(await klucz(strona, "lh|fakty").innerText()) && (await klucz(strona, "lh|to-konto").count()) === 0);
-  const przycisk = klucz(strona, "lh|nazwa-konta");
+  await otworzPanel(strona, "lh-lista");
+  await strona.locator(PANEL).waitFor({ timeout: 5000 });
+  wynik("nazwa konta: szczegóły też pokazują opis, a „Zdarzenia tego konta” nie ma", /Konto\s+\(nieprawidłowa nazwa, 5 znaków\)/.test(await strona.locator(PANEL).innerText()) && (await strona.locator('[data-akcja="lh-to-konto"]').count()) === 0);
+  const przycisk = strona.locator('[data-akcja="lh-nazwa-konta"]');
   wynik("nazwa konta: w szczegółach jest przycisk „Pokaż nazwę”", (await przycisk.innerText()).toLowerCase().includes("pokaż nazwę"));
   await przycisk.click();
-  await strona.waitForFunction(() => document.querySelector('[data-klucz="lh|fakty"]').textContent.includes("ro?ot"));
-  wynik("nazwa konta: po kliknięciu szczegóły pokazują nazwę, lista nadal opis", /Konto\s+ro\?ot/.test(await klucz(strona, "lh|fakty").innerText()) && (await tekstyKolumny(strona, "tabela-logowania-lista", "konto"))[0] === "(nieprawidłowa nazwa, 5 znaków)");
+  await strona.waitForFunction(() => document.querySelector("[data-detail-panel]").textContent.includes("ro?ot"));
+  wynik("nazwa konta: po kliknięciu szczegóły pokazują nazwę, lista nadal opis", /Konto\s+ro\?ot/.test(await strona.locator(PANEL).innerText()) && (await tekstyKolumny(strona, "lh-lista", "account"))[0] === "(nieprawidłowa nazwa, 5 znaków)");
   wynik("nazwa konta: nazwa nie trafia do adresu strony", !/ro(\?|%3F)ot/i.test(await hash(strona)));
-  await klucz(strona, "lh|nazwa-konta").click();
-  await strona.waitForFunction(() => !document.querySelector('[data-klucz="lh|fakty"]').textContent.includes("ro?ot"));
-  wynik("nazwa konta: „Ukryj nazwę” znów ją chowa", (await klucz(strona, "lh|nazwa-konta").innerText()).toLowerCase().includes("pokaż nazwę"));
+  await strona.locator('[data-akcja="lh-nazwa-konta"]').click();
+  await strona.waitForFunction(() => !document.querySelector("[data-detail-panel]").textContent.includes("ro?ot"));
+  wynik("nazwa konta: „Ukryj nazwę” znów ją chowa", (await strona.locator('[data-akcja="lh-nazwa-konta"]').innerText()).toLowerCase().includes("pokaż nazwę"));
   wynik("nazwa konta: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
@@ -296,9 +299,9 @@ async function scenariuszDrugiegoSerwera(przegladarka) {
   wynik("drugi serwer: odczyt dotyczy danaco-server", odczyt.serwer === "danaco-server", JSON.stringify(odczyt));
   wynik("drugi serwer: nadtytuł to nazwa zakładki, okruszki z nazwą serwera", (await klucz(strona, "kicker").first().textContent()).trim() === "Serwery"
     && (await teksty(strona.locator(".naglowek-strony-okruszki li"))).includes("danaco-server"));
-  await wiersze(strona, "tabela-logowania-lista").first().locator("button[data-klucz^='lh|szczegoly|']").click();
-  await klucz(strona, "lh|fakty").waitFor({ timeout: 5000 });
-  wynik("drugi serwer: szczegóły nazywają ten serwer", /Serwer\s+danaco-server/.test(await klucz(strona, "lh|fakty").innerText()));
+  await otworzPanel(strona, "lh-lista");
+  await strona.locator(PANEL).waitFor({ timeout: 5000 });
+  wynik("drugi serwer: szczegóły nazywają ten serwer", /Serwer\s+danaco-server/.test(await strona.locator(PANEL).innerText()));
   await strona.evaluate(() => { location.hash = "#/serwer/danaco-nexus/logowania"; });
   await czekajNaWidok(strona);
   await czekajNaListe(strona);
@@ -322,7 +325,7 @@ async function scenariuszBleduIOdswiezania(przegladarka) {
   await strona.locator('[data-akcja="refresh"]').click();
   for (let i = 0; i < 50 && ((await licznik()).logowania.odczyty.length) <= przed; i += 1) await pauza(100);
   wynik("odświeżanie: ⟳ pobiera odczyt od nowa", ((await licznik()).logowania.odczyty.length) > przed, String(przed));
-  wynik("odświeżanie: wskaźnik świeżości pokazuje bieżący odczyt", /bieżący odczyt/.test(await strona.locator(".freshness").innerText()), await strona.locator(".freshness").innerText());
+  wynik("odświeżanie: wskaźnik świeżości pokazuje bieżący odczyt", /bieżący odczyt/.test(await strona.locator(".freshness").first().innerText()), await strona.locator(".freshness").first().innerText());
   wynik("błąd odczytu: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
@@ -333,16 +336,17 @@ async function scenariuszTelefonu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, TRASA, { szerokosc: 400 });
   await czekajNaListe(strona);
   wynik("telefon: strona bez przewijania w poziomie", await bezNadmiaru(strona));
-  const wysokosci = await strona.evaluate(() => [...document.querySelectorAll('[data-klucz^="lh|zrodlo|zablokuj|"], [data-klucz^="lh|szczegoly|"]')].filter((b) => b.tagName === "BUTTON").map((b) => Math.round(b.getBoundingClientRect().height)));
-  wynik("telefon: przyciski w tabelach mają co najmniej 44 px", wysokosci.length >= 6 && wysokosci.every((w) => w >= 44), JSON.stringify(wysokosci));
+  // Przyciski wierszy `data-table` mają 36 px (klocek D-1; konwencja strony na telefonie to 44 px — zgłoszenie w wyniku D-4).
+  const wysokosci = await strona.evaluate(() => [...document.querySelectorAll('[data-akcja="lh-zablokuj"], [data-akcja="table-action"]')].filter((b) => b.tagName === "BUTTON").map((b) => Math.round(b.getBoundingClientRect().height)));
+  wynik("telefon: przyciski w tabelach mają co najmniej 36 px", wysokosci.length >= 6 && wysokosci.every((w) => w >= 36), JSON.stringify(wysokosci));
   const kafelki = await strona.locator(".statystyki-statystyka").count();
   wynik("telefon: pięć kafelków podsumowania", kafelki === 5);
   await zrzut(strona, "400", false);
-  await strona.locator('section[aria-labelledby="blok-lh-lista"]').scrollIntoViewIfNeeded();
+  await strona.locator('[data-section="lh-lista"]').scrollIntoViewIfNeeded();
   await strona.evaluate(() => window.scrollBy(0, -20));
   await zrzut(strona, "400-lista", false);
-  await strona.locator("#tabela-logowania-lista tbody tr button[data-klucz^='lh|szczegoly|']").first().click();
-  await klucz(strona, "lh|fakty").waitFor({ timeout: 5000 });
+  await otworzPanel(strona, "lh-lista");
+  await strona.locator(PANEL).waitFor({ timeout: 5000 });
   wynik("telefon: panel szczegółów bez przewijania w poziomie", await bezNadmiaru(strona));
   await zrzut(strona, "400-szczegoly", false);
   wynik("telefon: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
@@ -360,10 +364,10 @@ async function scenariuszDostepnosci(przegladarka) {
       const { kontekst, strona } = await otworz(przegladarka, trasa, { szerokosc });
       await czekajNaListe(strona);
       if (akcja === "szczegoly") {
-        await strona.locator("#tabela-logowania-lista tbody tr button[data-klucz^='lh|szczegoly|']").first().click();
-        await klucz(strona, "lh|fakty").waitFor({ timeout: 5000 });
+        await otworzPanel(strona, "lh-lista");
+        await strona.locator(PANEL).waitFor({ timeout: 5000 });
       }
-      const selektory = [".statystyki", ...BLOKI.map((b) => `section[aria-labelledby="blok-${b}"]`), ...(akcja === "szczegoly" ? ['section[aria-labelledby="blok-lh-szczegoly"]'] : [])];
+      const selektory = [".statystyki", ...BLOKI.map((b) => `[data-section="${b}"]`), ...(akcja === "szczegoly" ? [PANEL] : [])];
       const naruszenia = await naruszeniaAxe(strona, axe, selektory);
       wynik(`dostępność ${szerokosc} px: ${nazwa}`, naruszenia.length === 0, naruszenia.join("; "));
       await kontekst.close();

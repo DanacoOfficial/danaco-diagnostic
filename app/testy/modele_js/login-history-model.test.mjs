@@ -51,20 +51,18 @@ test("zmiana filtra wraca na pierwszą stronę i zamyka panel, zmiana strony zam
   assert.equal(m.loginHistoryChange(f, { account: "x" }).page, 1);
 });
 
-test("sortowanie: ten sam nagłówek odwraca kierunek, nowy czas zaczyna od najnowszych, reszta od A do Z", () => {
+test("kolejność: jedna wartość listy wyboru („kolumna” albo „-kolumna”), zmiana wraca na pierwszą stronę", () => {
   const f = m.loginHistoryFilters({});
-  const poCzasie = m.loginHistorySort(f, "czas");
-  assert.deepEqual([poCzasie.sortField, poCzasie.descending], ["czas", false]);
-  const poKoncie = m.loginHistorySort(f, "konto");
-  assert.deepEqual([poKoncie.sortField, poKoncie.descending, poKoncie.page], ["konto", false, 1]);
-  assert.equal(m.loginHistorySort(poKoncie, "konto").descending, true);
-  assert.deepEqual([m.loginHistorySort(poKoncie, "czas").sortField, m.loginHistorySort(poKoncie, "czas").descending], ["czas", true]);
-  assert.equal(m.loginHistorySort(f, "haslo"), f);
-  assert.equal(m.loginHistorySortArrow(f, "czas"), " ▾");
-  assert.equal(m.loginHistorySortArrow(poKoncie, "konto"), " ▴");
-  assert.equal(m.loginHistorySortArrow(f, "konto"), "");
-  assert.match(m.loginHistorySortLabel(f, "czas"), /Czas, teraz malejąco/);
-  assert.equal(m.loginHistorySortLabel(f, "konto"), "Sortuj według: Konto");
+  assert.equal(m.loginHistoryOrder(f), "-czas");
+  const poKoncie = m.loginHistoryOrderChange(Object.assign({}, f, { page: 3, panel: "x" }), "konto");
+  assert.deepEqual([poKoncie.sortField, poKoncie.descending, poKoncie.page, poKoncie.panel], ["konto", false, 1, null]);
+  assert.equal(m.loginHistoryOrder(poKoncie), "konto");
+  const malejaco = m.loginHistoryOrderChange(poKoncie, "-konto");
+  assert.deepEqual([malejaco.sortField, malejaco.descending, m.loginHistoryOrder(malejaco)], ["konto", true, "-konto"]);
+  assert.deepEqual([m.loginHistoryOrderChange(poKoncie, "-czas").sortField, m.loginHistoryOrderChange(poKoncie, "-czas").descending], ["czas", true]);
+  assert.equal(m.loginHistoryOrderChange(f, "haslo"), f);
+  assert.deepEqual(m.LOGIN_HISTORY_ORDERS.map((o) => o.id), ["-czas", "czas", "usluga", "konto", "metoda", "adres", "wynik", "-usluga", "-konto", "-metoda", "-adres", "-wynik"]);
+  for (const opcja of m.LOGIN_HISTORY_ORDERS) assert.equal(m.loginHistoryOrder(m.loginHistoryOrderChange(f, opcja.id)), opcja.id);
 });
 
 test("aktywne filtry mają znaczniki i sposób zdjęcia", () => {

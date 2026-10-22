@@ -103,22 +103,20 @@ export function loginHistoryChange(filters, change) {
   return next;
 }
 
-/* Kliknięcie nagłówka kolumny: ten sam nagłówek odwraca kierunek, nowy zaczyna od najnowszych/malejąco dla czasu i od A→Z dla pozostałych. */
-export function loginHistorySort(filters, column) {
+/* Kolejność listy (liczy ją usługa) jako jedna wartość listy wyboru: „kolumna” rosnąco albo „-kolumna” malejąco (jak `?sort=` w adresie); czas domyślnie od najnowszych. */
+export const LOGIN_HISTORY_ORDERS = [{ id: "-czas", label: "Czas: od najnowszych" }, { id: "czas", label: "Czas: od najstarszych" }]
+  .concat(LOGIN_HISTORY_COLUMNS.filter((c) => c.id !== "czas").map((c) => ({ id: c.id, label: c.label + " (A–Z)" })), LOGIN_HISTORY_COLUMNS.filter((c) => c.id !== "czas").map((c) => ({ id: "-" + c.id, label: c.label + " (Z–A)" })));
+
+export function loginHistoryOrder(filters) {
+  return (filters.descending ? "-" : "") + filters.sortField;
+}
+
+/* Zmiana kolejności wraca na pierwszą stronę i zamyka panel; nieznana kolumna nic nie zmienia. */
+export function loginHistoryOrderChange(filters, order) {
+  const text = String(order);
+  const column = text.replace(/^-/, "");
   if (!LOGIN_HISTORY_COLUMN_IDS.includes(column)) return filters;
-  if (filters.sortField === column) return loginHistoryChange(filters, { descending: !filters.descending });
-  return loginHistoryChange(filters, { sortField: column, descending: column === "czas" });
-}
-
-export function loginHistorySortLabel(filters, column) {
-  const name = (LOGIN_HISTORY_COLUMNS.find((c) => c.id === column) || { label: column }).label;
-  if (filters.sortField !== column) return "Sortuj według: " + name;
-  return "Sortuj według: " + name + ", teraz " + (filters.descending ? "malejąco" : "rosnąco") + ", kliknij, żeby odwrócić";
-}
-
-export function loginHistorySortArrow(filters, column) {
-  if (filters.sortField !== column) return "";
-  return filters.descending ? " ▾" : " ▴";
+  return loginHistoryChange(filters, { sortField: column, descending: text.startsWith("-") });
 }
 
 export function loginHistoryActiveFilters(filters) {
