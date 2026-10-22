@@ -128,6 +128,7 @@ async function scenariuszPotwierdzenia(przegladarka) {
     (await poleHasla.getAttribute("type")) === "password" && (await poleHasla.getAttribute("autocomplete")) === "off" && /Hasło Danaco Official/i.test(await tekst(okno(strona).locator('[data-confirm="password"] label')))
     && (await poleHasla.evaluate((el) => document.activeElement === el)));
   await dostepnosc(strona, "potwierdzenie z hasłem: okno otwarte (1366 px)");
+  await zrzutOkna(strona, "klocek-potwierdzenie-pole-pw--1366");
   await okno(strona).locator('[data-akcja="confirm"]').click();
   await okno(strona).locator('[data-confirm="password-missing"]').waitFor({ timeout: 3000 });
   wynik("potwierdzenie z hasłem: puste pole nie wykonuje akcji, pokazuje „To pole jest wymagane.” i zostaje z fokusem", (await okno(strona).evaluate((d) => d.open)) && (await poleHasla.getAttribute("aria-invalid")) === "true" && (await poleHasla.evaluate((el) => document.activeElement === el)));
@@ -180,6 +181,14 @@ async function scenariuszPotwierdzenia(przegladarka) {
   wynik("potwierdzenie (400 px): okno mieści się w ekranie", ramka.x >= 0 && ramka.x + ramka.width <= 401, JSON.stringify(ramka));
   if (process.env.DANACO_ZRZUTY) await telefon.strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, "klocek-potwierdzenie-okno--400.png") });
   await dostepnosc(telefon.strona, "potwierdzenie: okno (400 px)");
+  await telefon.strona.keyboard.press("Escape");
+  await telefon.strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 3000 });
+  await telefon.strona.locator('[data-akcja="demo-password"]').click();
+  await okno(telefon.strona).waitFor({ state: "visible", timeout: 5000 });
+  const ramkaHasla = await okno(telefon.strona).boundingBox();
+  wynik("potwierdzenie z hasłem (400 px): okno mieści się w ekranie, a pole hasła w oknie", ramkaHasla.x >= 0 && ramkaHasla.x + ramkaHasla.width <= 401 && (await okno(telefon.strona).locator('[data-confirm="password-input"]').isVisible()), JSON.stringify(ramkaHasla));
+  if (process.env.DANACO_ZRZUTY) await telefon.strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, "klocek-potwierdzenie-pole-pw--400.png") });
+  await dostepnosc(telefon.strona, "potwierdzenie z hasłem: okno (400 px)");
   await telefon.kontekst.close();
 }
 
@@ -729,6 +738,15 @@ async function scenariuszPowiadomien(przegladarka) {
   wynik("powiadomienia: po przerwie dłuższej niż 5 s identyczne powiadomienie jest nowe i bez licznika", (await wszystkie.count()) === 2 && (await tekst(licznikToastu(wszystkie.nth(0)))) === "×3" && !(await licznikToastu(wszystkie.nth(1)).isVisible()));
   wynik("powiadomienia: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
+  const telefon = await otworzKarte(przegladarka, "sekcja", { szerokosc: 400, wysokosc: 800 });
+  await telefon.strona.locator('[data-akcja="demo-add"]').click();
+  await telefon.strona.locator('[data-akcja="demo-add"]').click();
+  await telefon.strona.waitForFunction(() => /×2/.test((document.querySelector("#powiadomienia [data-powiadomienie-licznik]") || {}).textContent || ""), null, { timeout: 3000 });
+  const toast = await telefon.strona.locator("#powiadomienia [data-powiadomienie]").first().boundingBox();
+  wynik("powiadomienia (400 px): powiadomienie z licznikiem mieści się w ekranie", toast.x >= 0 && toast.x + toast.width <= 401, JSON.stringify(toast));
+  await zrzutOkna(telefon.strona, "klocek-powiadomienie-licznik--400");
+  await dostepnosc(telefon.strona, "powiadomienia: z licznikiem (400 px)");
+  await telefon.kontekst.close();
 }
 
 /* ---------- D-1.1: menu boczne obszarów serwera — te same nagłówki grup na każdej stronie obszaru (rejestr tras) ---------- */
@@ -752,6 +770,15 @@ async function scenariuszMenuObszarow(przegladarka) {
   wynik("menu obszarów: Kosz i Alarmy w Utrzymaniu, Sesje w Systemie, Witryny w Łączności", grupy.kosz === "maintenance" && grupy.alarmy === "maintenance" && grupy.sesje === "system" && grupy.witryny === "connectivity", JSON.stringify(grupy));
   await zrzutOkna(strona, "klocek-menu-obszarow-alarmy--1366");
   await kontekst.close();
+  const telefon = await otworz(przegladarka, "#/serwer/danaco-nexus/kosz", { szerokosc: 400, wysokosc: 800 });
+  await telefon.strona.locator("nav.obszary").first().waitFor({ timeout: 15000 });
+  wynik("menu obszarów (400 px): brak przewijania w poziomie", await bezNadmiaru(telefon.strona));
+  await telefon.strona.locator("nav.obszary .obszary-rozwin").click();
+  await pauza(300);
+  wynik("menu obszarów (400 px): po rozwinięciu są nagłówki grup", (await telefon.strona.locator("nav.obszary .obszary-grupa .obszary-grupa-tytul").count()) === 5);
+  await zrzutOkna(telefon.strona, "klocek-menu-obszarow-kosz--400");
+  await dostepnosc(telefon.strona, "menu obszarów (400 px)");
+  await telefon.kontekst.close();
 }
 
 /* ---------- D-1.1: obszary serwera z pakietu na żądanie bez połączenia z usługą — „brak połączenia z usługą”, nie wieczne „Wczytuję obszar…” ---------- */
@@ -779,6 +806,16 @@ async function scenariuszObszarowOffline(przegladarka) {
     wynik("obszar offline (" + obszar + "): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
     await kontekst.close();
   }
+  const telefon = await przegladarka.newContext({ viewport: { width: 400, height: 800 } });
+  await telefon.addInitScript(() => { try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak pamięci karty */ } });
+  const strona = await telefon.newPage();
+  await strona.goto(P.plik("offline.html", "#/serwer/danaco-nexus/zapora"));
+  await strona.locator("[data-stan-obszaru]").first().waitFor({ state: "attached", timeout: 15000 });
+  await pauza(800);
+  wynik("obszar offline (400 px): komunikat widoczny, bez przewijania w poziomie", (await strona.locator("[data-stan-obszaru]").first().isVisible()) && (await bezNadmiaru(strona)));
+  await zrzutOkna(strona, "klocek-obszar-offline--400");
+  await dostepnosc(strona, "obszar offline (400 px)");
+  await telefon.close();
 }
 
 /* ---------- Zrzuty „po” (DANACO_ZRZUTY): każda karta w 1366 i 400 px ---------- */
