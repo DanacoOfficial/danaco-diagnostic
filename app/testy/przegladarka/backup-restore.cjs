@@ -111,8 +111,13 @@ async function scenariuszKopii(przegladarka) {
   await strona.locator(`${PUNKTY} .data-table-empty`).waitFor({ timeout: 5000 });
   wynik("filtr tekstu: brak wyników mówi to wprost, tekst w adresie (?q=)", /Żadna kopia nie pasuje do filtrów/.test(await tekst(widok(strona))) && url(strona).includes("q=nie-ma-takiej-kopii"), url(strona));
   await strona.locator('a[data-klucz="br|filtr|wyczysc"]').click();
+  await czekajBezLadowania(strona);
+  for (let i = 0; i < 40 && (await wierszePunktow(strona).count()) !== wszystkie; i += 1) {
+    await kopieRozwinPunkty(strona);
+    await strona.waitForTimeout(150);
+  }
   await strona.waitForFunction((n) => document.querySelectorAll('[data-table="br-punkty"] tr[data-row]').length === n, wszystkie, { timeout: 10000 }).catch(() => null);
-  wynik("filtry: „Wyczyść filtry” przywraca pełną oś czasu", (await wierszePunktow(strona).count()) === wszystkie && !url(strona).includes("zrodlo="), url(strona));
+  wynik("filtry: „Wyczyść filtry” przywraca pełną oś czasu", (await wierszePunktow(strona).count()) === wszystkie && !url(strona).includes("zrodlo="), (await wierszePunktow(strona).count()) + " / " + wszystkie + " / " + url(strona));
   await dtKlikAkcje(uruchom);
   await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;

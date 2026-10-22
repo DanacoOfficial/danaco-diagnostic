@@ -265,7 +265,7 @@ async function scenariuszKonfiguracji(przegladarka) {
   await strona.locator(pole(ID + "-model")).selectOption("claude-sonnet-5-5");
   wynik("formularz: wysiłek ograniczony do dostępnych dla modelu", (await strona.locator(pole(ID + "-wysilek") + " option").allInnerTexts()).includes("high"));
   await strona.locator(pole(ID + "-uprawnienia.tryb")).selectOption("plan");
-  await strona.locator("summary", { hasText: "Treść sekcji" }).click();
+  await poleDostepne(strona, ID + "-tresc:styl");
   await strona.locator(pole(ID + "-tresc:styl")).fill("Krótko i rzeczowo.");
   wynik("formularz: licznik zmian w pasku", (await strona.locator("[data-form-actions] [data-zmiany]").getAttribute("data-zmiany")) === "3", await tekst(strona.locator("[data-form-actions]")));
   await sekcja(strona, "config-edycja-podglad").locator("[data-stan-zasobu=ready]").waitFor({ timeout: 15000 });
@@ -432,6 +432,7 @@ async function scenariuszStanow(przegladarka) {
   const pozaListy = await otworz(przegladarka, adresMiejsca(ID, true));
   const staryMcp = pozaListy.strona.locator('[data-pole^="narzedzia_mcp::"] input[type=checkbox]', { has: pozaListy.strona.locator("xpath=.") }).first();
   await pozaListy.strona.locator("[data-form]").waitFor({ timeout: 15000 });
+  await pozaListy.strona.evaluate(() => { for (const d of document.querySelectorAll("details.form-advanced")) d.open = true; });
   const przelacznikSpoza = pozaListy.strona.locator('[data-pole]', { hasText: "stare-narzedzie (spoza listy opcji)" }).locator("input");
   const licznikZmian = () => pozaListy.strona.locator("[data-form-actions] [data-zmiany]").getAttribute("data-zmiany");
   wynik("pole wyboru: zapisana wartość spoza listy opcji jest widoczna i zaznaczona, bez zmian w formularzu", (await przelacznikSpoza.isChecked()) && (await licznikZmian()) === "0");
