@@ -24,7 +24,7 @@ from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
 from . import cloud_routes, connectivity_routes, preview_browser_routes
-from . import activity_log, archiwum_zip, asystent, backup_restore, config_accounts, costs, danaco_too, dostepy_akcje, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, platforms_routes, printer_routes, projects_routes, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
+from . import activity_log, archiwum_zip, asystent, backup_restore, config_accounts, costs, danaco_too, dostepy_akcje, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, paging, platforms_routes, printer_routes, projects_routes, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
@@ -1015,6 +1015,12 @@ class Obsluga(BaseHTTPRequestHandler):
     def _kosz_lista(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("kosz")
         parametry = {"szukaj": zadanie["szukaj"]} if "szukaj" in zadanie else {}
+        try:  # porcje listy: błędne `limit`, `offset` i `before` kończą się 400 jeszcze przed połączeniem z serwerem
+            paging.read_window(zadanie, max_limit=kosz_wpisy.MAKS_LIMIT_PORCJI, max_end=kosz_wpisy.MAKS_WPISOW_LISTY, default_limit=kosz_wpisy.DOMYSLNY_LIMIT_PORCJI)
+            paging.read_before(zadanie.get("before"))
+        except paging.PagingError as blad:
+            raise BladAkcji("zle-zadanie", str(blad)) from blad
+        parametry.update({pole: zadanie[pole] for pole in paging.PARAMETERS if zadanie.get(pole) is not None})
         self._json({"ok": True, **self.usluga.pliki.json(serwer, "kosz-lista", parametry, czas_s=LIMIT_KOSZA_S)})
 
     def _kosz_rozmiar(self) -> None:

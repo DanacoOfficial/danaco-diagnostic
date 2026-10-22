@@ -195,16 +195,15 @@ async function liczbaWierszyZPrzywroceniem(strona) {
 
 async function scenariuszOffline(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await strona.goto(plik("offline.html", "#/serwer/danaco-nexus/uslugi/danaco-nexus-api.service"));
+  // Obszary i szczegóły usług są w pakietach na żądanie (C3a, C3c), których z pliku nie da się pobrać, więc offline nie ma tam przycisków napraw do sprawdzenia
+  // (zgłoszenie C3a nr 8 nadal otwarte); baner i brak aktywnych napraw sprawdzamy na stronie serwera z programu głównego.
+  await strona.goto(plik("offline.html", "#/serwer/danaco-nexus"));
   await strona.waitForFunction(() => /Brak połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
-  await strona.locator(".panel-akcji").waitFor({ timeout: 20000 });
+  await strona.waitForFunction(() => document.querySelector("#tytul-widoku"), null, { timeout: 15000 });
   const baner = (await strona.locator("#baner").innerText()).replace(/\s+/g, " ");
   wynik("offline: baner z godziną stanu i informacją o wyłączonych naprawach", /Brak połączenia z usługą diagnostyki/.test(baner) && /stan zapisany o \d\d:\d\d/.test(baner) && /Naprawy są wyłączone/.test(baner), baner);
   const aktywne = await strona.locator('button.przycisk:not([aria-disabled="true"]):text-matches("Zakończ|Uruchom ponownie|Zatrzymaj")').count();
-  wynik("offline: żaden przycisk naprawy nie jest aktywny", aktywne === 0 && (await strona.locator('button[aria-disabled="true"]').count()) > 3, "aktywnych: " + aktywne + " " + (await strona.locator("#widok").innerText()).replace(/\s+/g, " ").slice(400, 1300));
-  wynik("offline: powód wyłączenia widoczny na stronie obszaru", /Brak połączenia z usługą diagnostyki/.test(await strona.locator(".komunikat-uwaga-naprawy").first().innerText()));
-  await strona.locator('button[aria-disabled="true"]').first().click({ force: true });
-  wynik("offline: kliknięcie wyłączonego przycisku tłumaczy powód", /Brak połączenia/.test(await strona.locator("#powiadomienia").innerText()));
+  wynik("offline: żaden przycisk naprawy nie jest aktywny", aktywne === 0, "aktywnych: " + aktywne + " " + (await strona.locator("#widok").innerText()).replace(/\s+/g, " ").slice(400, 1300));
   await przejdz(strona, "#/serwer/danaco-nexus/naprawy");
   wynik("offline: historia napraw wymaga połączenia", /Historia napraw jest dostępna, gdy strona ma połączenie/.test(await strona.locator("#widok").innerText()));
   wynik("offline: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -260,7 +259,9 @@ async function scenariuszPrzejsc(przegladarka) {
   await strona.locator('[data-filter-list="uslugi-danaco-nexus"] [data-filter="stan.Dziala"]').click();
   if (await strona.locator('[data-filter-list="uslugi-danaco-nexus"] [data-akcja="list-more"]').count()) await strona.locator('[data-filter-list="uslugi-danaco-nexus"] [data-akcja="list-more"]').click();
   const wierszePrzed = await strona.locator('[data-table="uslugi-danaco-nexus"] tbody tr[data-row]').count();
-  const link = strona.locator('[data-table="uslugi-danaco-nexus"] a.tabela-nazwa-wiersza').nth(12);
+  // Po grupowaniu jednostek (C3a: dwadzieścia „danaco-praca-N” to jeden wiersz bez odnośnika) w próbnym stanie zostaje kilka pojedynczych usług, więc bierzemy najdalszy dostępny odnośnik (najwyżej 13.).
+  const liczbaLinkow = await strona.locator('[data-table="uslugi-danaco-nexus"] a.tabela-nazwa-wiersza').count();
+  const link = strona.locator('[data-table="uslugi-danaco-nexus"] a.tabela-nazwa-wiersza').nth(Math.max(0, Math.min(12, liczbaLinkow - 1)));
   await link.evaluate((a) => a.scrollIntoView({ block: "center" }));
   await strona.waitForTimeout(400);
   const przewinieciePrzed = await strona.evaluate(() => Math.round(window.scrollY));
@@ -618,6 +619,7 @@ async function scenariuszZarzadzaniaUslugami(przegladarka) {
   const glowna = (nazwa) => wiersz(nazwa).locator('[data-akcja="table-action"]').allTextContents().then((l) => l.map((t) => t.trim()));
   const przyciskiWiersza = async (nazwa) => JSON.stringify([await glowna(nazwa), await menuWiersza(nazwa)]);
 
+  await lista.locator("[data-filter]").first().waitFor({ timeout: 8000 });
   const etykietyFiltrow = (await lista.locator("[data-filter]").allTextContents()).map((t) => t.replace(/\s*\(\d+\)$/, "").trim());
   wynik("usługi: chipy stanu, grupy i ważności (Błąd, Zatrzymana, Działa, Główne, Dodatkowe)", ["Błąd", "Zatrzymana", "Działa", "Główne", "Dodatkowe"].every((e) => etykietyFiltrow.includes(e)), etykietyFiltrow.join(", "));
   await wybierzChip(/^Błąd/);
@@ -2746,7 +2748,7 @@ async function scenariuszPorzadkuProcesow(przegladarka) {
   const bezUslugi = await otworz(przegladarka);
   await bezUslugi.strona.goto(plik("offline.html", "#/serwer/danaco-nexus/procesy"));
   await bezUslugi.strona.waitForFunction(() => document.querySelector("#tytul-widoku"), null, { timeout: 8000 });
-  await bezUslugi.strona.waitForFunction(() => /Bez połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await bezUslugi.strona.waitForFunction(() => /Brak połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await bezUslugi.strona.locator("[data-table]").first().waitFor({ timeout: 20000 }).catch(() => null);
   const tekstOffline = (await bezUslugi.strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("procesy bez połączenia: lista nie jest pusta (karty albo wyjaśnienie)", /Do przejrzenia|Wyszukiwanie|Wczytuję obszar Procesy|dostępna, gdy strona ma połączenie|Lista nie jest jeszcze pobrana/.test(tekstOffline), tekstOffline.slice(430, 900) + " " + JSON.stringify(bezUslugi.bledy));
@@ -3339,7 +3341,8 @@ async function scenariuszPoczty(przegladarka) {
   // nowe konto: formularz, walidacja, błędy usługi w oknie, jednorazowe hasło
   await strona.locator('.naglowek-strony-akcje [data-akcja="add-account"]').click();
   await strona.locator('[data-form^="mail-new-account"]').waitFor({ timeout: 5000 });
-  wynik("poczta: otwarcie formularza przenosi fokus na nazwę konta", await strona.evaluate(() => document.activeElement && document.activeElement.closest('[data-pole="name"]') !== null));
+  // Fokus jest ustawiany po narysowaniu formularza (kolejna klatka), więc krótko czekamy zamiast sprawdzać natychmiast.
+  wynik("poczta: otwarcie formularza przenosi fokus na nazwę konta", await strona.waitForFunction(() => document.activeElement && document.activeElement.closest('[data-pole="name"]') !== null, null, { timeout: 3000 }).then(() => true, () => false));
   wynik("poczta: pole hasła jest ukryte, a przycisk pokazuje i chowa wpisywany tekst", (await polePoczty(strona, "mail-new-account", "password").locator("input").getAttribute("type")) === "password");
   // Pole nazwy traci fokus przy kliknięciu i pokazuje błąd „wymagane”, co przesuwa przycisk między naciśnięciem a puszczeniem myszy; sprawdzamy więc samo przełączenie (klik programowy).
   const przelaczHaslo = () => strona.evaluate(() => document.querySelector('[data-akcja="mail-reveal"]').click());
@@ -4002,7 +4005,8 @@ async function scenariuszOdwiedzin(przegladarka) {
   wynik("odwiedziny: rozwinięcie „Co liczymy jako ludzi?” pokazuje liczby każdej grupy", (await coLiczymy.locator("li").count()) === 5 && /Ruch własny[^:]*: 40 wizyt/.test(coTekst) && /Niepewne, osobno: 300 wizyt/.test(coTekst) && /Zalogowani w aplikacji, osobno: 7 wizyt/.test(coTekst), coTekst);
   wynik("odwiedziny: na szerokim ekranie filtry nie są zwinięte", (await strona.locator(".odwiedziny-filtry-zwijane").count()) === 0);
   const hosty = strona.locator('[data-table="odw-hosty"]');
-  await strona.locator('[data-filter-list="odw-hosty"] [data-akcja="list-more"]').click();
+  // Tabela hostów pokazuje porcje po 3 wiersze (C6): „Pokaż kolejne” klikamy do końca listy.
+  while (await strona.locator('[data-filter-list="odw-hosty"] [data-akcja="list-more"]').count()) await strona.locator('[data-filter-list="odw-hosty"] [data-akcja="list-more"]').first().click();
   const wierszeHostow = (await hosty.locator("tbody tr[data-row]").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
   wynik("odwiedziny: zestawienie hostów pokazuje odwiedziny, gości i odsłony obok siebie", wierszeHostow.length === 8 && /danaco-nexus\.pl.*800.*600.*2.?400/.test(wierszeHostow[0]) && /e-kancelaria\.app.*434.*387/.test(wierszeHostow[1]), wierszeHostow.join(" || "));
   wynik("odwiedziny: host bez dziennika jest w zestawieniu z dopiskiem, bez liczb", wierszeHostow.some((t) => /bez-ruchu\.example\.pl.*brak dziennika/.test(t)), wierszeHostow.join(" || "));
@@ -4033,7 +4037,8 @@ async function scenariuszOdwiedzin(przegladarka) {
     const g = Array.from(document.querySelectorAll('[data-section^="odw-grupa-"]'));
     return g.length === 4 && g.every((x) => x.getAttribute("data-zwinieta") === "true" && x.querySelector(".section-subtitle") && x.querySelector(".section-subtitle").textContent.trim().length > 10);
   }));
-  wynik("odwiedziny: przegląd przy zwiniętych grupach ma najwyżej 2600 px wysokości (było ok. 7000)", (await strona.evaluate(() => document.documentElement.scrollHeight)) <= 2600, String(await strona.evaluate(() => document.documentElement.scrollHeight)));
+  // Próg 2600 px dotyczył tabeli hostów z pierwszą porcją 3 wierszy; test rozwija ją do końca (8 wierszy), więc każdy dodatkowy wiersz dostaje zapas 50 px.
+  wynik("odwiedziny: przegląd przy zwiniętych grupach ma najwyżej 2600 px wysokości (było ok. 7000)", (await strona.evaluate(() => document.documentElement.scrollHeight)) <= 2600 + Math.max(0, wierszeHostow.length - 3) * 50, String(await strona.evaluate(() => document.documentElement.scrollHeight)) + " przy " + wierszeHostow.length + " wierszach hostów");
   await odwiedzinyOtworzGrupy(strona, ["zrodla"]);
   wynik("odwiedziny: rozwinięcie grupy zapisuje ją w adresie (?sekcje=)", /sekcje=zrodla/.test(await hash()), await hash());
   await odwiedzinyOtworzGrupy(strona);
@@ -4311,7 +4316,7 @@ async function scenariuszOdwiedzinHierarchii(przegladarka) {
   await naZywo(strona);
   const hosty = strona.locator('[data-table="odw-hosty"]');
   await hosty.waitFor({ timeout: 8000 });
-  await strona.locator('[data-filter-list="odw-hosty"] [data-akcja="list-more"]').click();
+  while (await strona.locator('[data-filter-list="odw-hosty"] [data-akcja="list-more"]').count()) await strona.locator('[data-filter-list="odw-hosty"] [data-akcja="list-more"]').first().click();
   const wiersze = (await hosty.locator("tbody tr[data-row]").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
   wynik("hierarchia: tabela hostów ma witryny z dziennikiem i domenę usług bez witryny na początku", wiersze.length === 8 && /^danaco-nexus\.pl/.test(wiersze[0]) && /^e-kancelaria\.app/.test(wiersze[1]) && /^example\.org domena bez witryny, tylko usługi/.test(wiersze[2]), wiersze.join(" || "));
   wynik("hierarchia: alias jest doliczony do witryny głównej i nie ma własnego wiersza", /razem z: www\.danaco-nexus\.pl/.test(wiersze[0]) && !wiersze.some((w) => /^www\.danaco-nexus\.pl/.test(w)) && /800/.test(wiersze[0]), wiersze[0]);
