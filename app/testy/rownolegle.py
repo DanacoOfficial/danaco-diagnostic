@@ -152,6 +152,10 @@ def uruchom(grupy: list[Grupa], procesy: int, etap: str) -> bool:
     for wynik in nieudane:
         print(f"\n=== {wynik.grupa.nazwa}: " + (f"przekroczony limit {LIMIT_GRUPY_S} s" if wynik.przekroczony else f"kod wyjścia {wynik.kod}"), flush=True)
         print(wynik.wyjscie.rstrip()[-20000:], flush=True)
+    # Zwięzły wykaz nieudanych sprawdzeń tuż przed podsumowaniem: narzędzie wydania pokazuje tylko koniec wyjścia.
+    for wynik in nieudane:
+        bledy = [w for w in wynik.wyjscie.splitlines() if w.startswith(("BŁĄD", "FAIL:", "ERROR:", "AssertionError", "TimeoutError"))]
+        print(f"--- {wynik.grupa.nazwa}: " + ("; ".join(w[:400] for w in bledy[:10]) or "brak wierszy BŁĄD/FAIL"), flush=True)
     razem = sum(w.testy for w in wyniki)
     pominiete = sum(w.liczba("skipped") for w in wyniki)
     najdluzsze = ", ".join(f"{w.grupa.nazwa} {w.czas_s:.0f} s" for w in sorted(wyniki, key=lambda w: -w.czas_s)[:3])
