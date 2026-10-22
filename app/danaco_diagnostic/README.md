@@ -103,6 +103,7 @@ w `README.md` katalogu diagnostyki.
 | `skladanie_interfejsu.py` | składanie komponentów z `szablon/` (arkusze, moduły ES, fragmenty `.html`) w jedną stronę przed wstawieniem stanu oraz składanie pakietów ładowanych na żądanie (`PAKIETY_NA_ZADANIE`: `zloz_pakiet` daje kod pakietu jako funkcję dostającą nazwy z programu głównego, `arkusz_pakietu` daje zwężony arkusz komponentów, których moduły są tylko w tym pakiecie — taki arkusz nie wchodzi do strony głównej, strona wstawia go przy ładowaniu pakietu, a `strona.py` dodaje jego skrót do `style-src`) | danaco-official (obszar strony) | tak |
 | `serwer.py` | serwer HTTP: trasy, CORS, nagłówki, ograniczenie połączeń | danaco-official | tak |
 | `usluga.py` | wątki zbierania, sąsiadów i strony, serwery HTTP, watchdog systemd (zgłasza się, dopóki zbieranie robi postęp) | danaco-official | tak |
+| `paging.py` | wspólne porcje list (`limit`, `offset`, `before`) dla Kosza, Dzienników i Historii logowań: walidacja parametrów z kodem błędu `zle-zadanie`/`dane-niepoprawne` (400), bez porcji lista działa jak dotąd | danaco-official | tak |
 | `pamiec_procesu.py` | pamięć procesu usługi: dwie areny malloc (`M_ARENA_MAX`) i `malloc_trim` po każdej próbce, żeby wątki żądań HTTP nie rozdymały zasobu | danaco-official | tak |
 | `sprawdzenie.py` | samokontrola instalacji (`sprawdz`) | danaco-official | tak |
 | `cbor.py` | dekoder CBOR dla kluczy dostępu (WebAuthn) | danaco-official | tak |
