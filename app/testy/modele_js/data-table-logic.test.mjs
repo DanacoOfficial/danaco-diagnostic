@@ -117,6 +117,31 @@ test("akcja niszcząca: danger albo etykieta usuwania; kliknięcie wiersza tylko
   assert.equal(t.dataTableRowClickAllowed({ label: "Wyloguj", rowClick: true, href: "#/x" }), false);
 });
 
+test("czynności zmieniające stan: lista etykiet z polskimi znakami i bez; cały wyraz, nie przedrostek rzeczownika", () => {
+  const zmieniajace = ["Przywróć", "Przywroc", "Opróżnij", "Oproznij", "Uruchom", "Uruchom ponownie", "uruchom teraz", "Restartuj", "Zrestartuj", "Zastosuj", "Zatwierdź", "Zatwierdz", "Wykonaj", "Wdróż", "Wdroz", "Nadpisz", "Zapisz", "Zapisz zmiany", "Wyślij", "Wyslij", "Wyślij pliki", "Napraw", "Napraw zaznaczone", "PRZYWRÓĆ"];
+  for (const label of zmieniajace) assert.equal(t.dataTableChangesState({ label }), true, label);
+  for (const label of ["Szczegóły", "Otwórz", "Dziennik", "Uruchomienia", "Zapisy", "Naprawy", "Wykonania", "Wysyłka", "Edytuj", "Pokaż"]) assert.equal(t.dataTableChangesState({ label }), false, label);
+  assert.equal(t.dataTableChangesState(null), false);
+  assert.equal(t.dataTableChangesState({}), false);
+  for (const label of zmieniajace) assert.equal(t.dataTableRowClickAllowed({ label, rowClick: true, navigation: true }), false, "nawet z navigation: " + label);
+});
+
+test("kliknięcie wiersza: tylko akcja nawigacyjna (navigation: true albo etykieta Otwórz, Szczegóły, Pokaż, Edytuj, Właściwości, Podgląd, Przeglądaj)", () => {
+  for (const label of ["Otwórz", "Otworz stronę", "Szczegóły", "Szczegoly", "Pokaż", "Pokaz więcej", "Edytuj", "Właściwości", "Wlasciwosci", "Podgląd", "Przeglądaj"]) {
+    assert.equal(t.dataTableIsNavigation({ label }), true, label);
+    assert.equal(t.dataTableRowClickAllowed({ label, rowClick: true }), true, "rowClick: " + label);
+    assert.equal(t.dataTableRowClickAllowed({ label }), false, "bez rowClick: " + label);
+  }
+  for (const label of ["Dziennik", "Odwiedziny", "Transakcje", "Usługa", "Szczegółowy raport"]) assert.equal(t.dataTableIsNavigation({ label }), false, label);
+  assert.equal(t.dataTableRowClickAllowed({ label: "Dziennik", rowClick: true }), false, "etykieta spoza listy bez navigation");
+  assert.equal(t.dataTableRowClickAllowed({ label: "Dziennik", rowClick: true, navigation: true }), true);
+  assert.equal(t.dataTableRowClickAllowed({ label: "Dziennik", rowClick: true, navigation: "tak" }), false, "tylko jawne true");
+  assert.equal(t.dataTableRowClickAllowed({ label: "Usuń", rowClick: true, navigation: true }), false, "niszcząca wygrywa");
+  assert.equal(t.dataTableRowClickAllowed({ label: "Dziennik", rowClick: true, navigation: true, danger: true }), false);
+  assert.equal(t.dataTableRowClickAllowed({ label: "Otwórz", rowClick: true, disabled: true }), false);
+  assert.equal(t.dataTableIsNavigation(null), false);
+});
+
 test("menu „⋯”: niszcząca akcja główna i pozycje z danger na końcu, zwykłe przed nimi; pozycje w grupach zachowują kolejność", () => {
   const more = [{ id: "a", label: "A" }, { id: "d", label: "Usuń wpis", danger: true }, { id: "b", label: "B" }];
   assert.deepEqual(t.dataTableMenuItems({ id: "m", label: "Usuń" }, more, "menu").map((i) => i.id), ["a", "b", "m", "d"]);

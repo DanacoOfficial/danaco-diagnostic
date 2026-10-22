@@ -122,10 +122,27 @@ export function dataTableIsDestructive(item) {
   return Boolean(item) && (item.danger === true || (typeof item.label === "string" && DESTRUCTIVE_LABEL.test(item.label.trim())));
 }
 
-/* Reguła kliknięcia wiersza: wykonuje akcję główną wyłącznie wtedy, gdy jest jawnie oznaczona `rowClick: true`, nie jest niszcząca (`danger` albo etykieta usuwania) i nie jest zablokowana.
+/* Czynność zmieniająca stan (nie niszcząca, ale nie do wykonania przypadkowym kliknięciem wiersza): przywracanie, opróżnianie, uruchamianie (też „Uruchom ponownie”), restart, zastosowanie, zatwierdzenie,
+   wykonanie, wdrożenie, nadpisanie, zapis, wysłanie, naprawa. Etykieta pasuje od początku, z polskimi znakami i bez; cały wyraz (po nim nie stoi litera ani cyfra). */
+const STATE_CHANGING_LABEL = new RegExp("^(?:przywr[oó][cć]|opr[oó][zż]nij|uruchom|restartuj|zrestartuj|zastosuj|zatwierd[zź]|wykonaj|wdr[oó][zż]|nadpisz|zapisz|wy[sś]lij|napraw)(?![\\p{L}\\p{N}])", "iu");
+
+export function dataTableChangesState(item) {
+  return Boolean(item) && typeof item.label === "string" && STATE_CHANGING_LABEL.test(item.label.trim());
+}
+
+/* Etykiety nawigacyjne (otwierają widok, panel albo formularz, niczego nie zmieniają): Otwórz, Szczegóły, Pokaż, Edytuj, Właściwości, Podgląd, Przeglądaj — z polskimi znakami i bez. */
+const NAVIGATION_LABEL = new RegExp("^(?:otw[oó]rz|szczeg[oó][lł]y|poka[zż]|edytuj|w[lł]a[sś]ciwo[sś]ci|podgl[aą]d|przegl[aą]daj)(?![\\p{L}\\p{N}])", "iu");
+
+export function dataTableIsNavigation(item) {
+  return Boolean(item) && (item.navigation === true || (typeof item.label === "string" && NAVIGATION_LABEL.test(item.label.trim())));
+}
+
+/* Reguła kliknięcia wiersza: wykonuje akcję główną wyłącznie wtedy, gdy (1) jest jawnie oznaczona `rowClick: true`, (2) jest nawigacyjna — `navigation: true` albo etykieta z listy nawigacyjnej,
+   (3) nie jest niszcząca (`danger` albo etykieta usuwania), (4) nie zmienia stanu (etykieta z listy czynności, np. „Uruchom”, „Zapisz”; etykieta wygrywa z `navigation: true`) i (5) nie jest zablokowana.
    Bez `rowClick` kliknięcie wiersza nic nie robi; Enter i inne klawisze na wierszu nie wykonują akcji głównej (wiersz nie ma obsługi klawiatury). */
 export function dataTableRowClickAllowed(main) {
-  return Boolean(main) && main.rowClick === true && !dataTableIsDestructive(main) && main.disabled !== true && !(main.attrs && main.attrs["aria-disabled"] === "true");
+  return Boolean(main) && main.rowClick === true && dataTableIsNavigation(main) && !dataTableIsDestructive(main) && !dataTableChangesState(main)
+    && main.disabled !== true && !(main.attrs && main.attrs["aria-disabled"] === "true");
 }
 
 /* Pozycje menu „⋯”: w układzie „menu” akcja główna jest pierwsza, ale akcje niszczące (też główna) trafiają na koniec — nigdy przed pozycjami zwykłymi; kolejność w obu grupach zostaje.
