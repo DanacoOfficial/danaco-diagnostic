@@ -30,6 +30,11 @@ const adres = (karta, parametry = {}) => {
 const wpis = (strona, sciezka) => strona.locator(`${WPISY} tr[data-row="${sciezka}"]`);
 const wpisPrefiks = (strona, prefiks) => strona.locator(`${WPISY} tr[data-row^="${prefiks}"]`).first();
 const wierszePunktow = (strona) => strona.locator(`${PUNKTY} tr[data-row]`);
+/* D-7: oś czasu pokazuje 10 punktów, a wspólne „Pokaż kolejne” (`data-wiecej`) odsłania resztę. */
+async function kopieRozwinPunkty(strona) {
+  const wiecej = strona.locator('[data-wiecej^="br-punkty"]');
+  for (let i = 0; i < 20 && (await wiecej.count()) > 0; i += 1) await wiecej.first().click();
+}
 /* Czynność z menu „⋯” wiersza tabeli (np. „br-podglad”, „br-porownaj”). */
 async function zMenu(wiersz, akcja) {
   await wiersz.locator('[data-akcja="more"]').click();
@@ -89,6 +94,7 @@ async function scenariuszKopii(przegladarka) {
   const macierz = strona.locator('[data-klucz="br|macierz"] table');
   wynik("oś czasu: macierz 14 dni ze źródłem w każdym wierszu", (await macierz.locator("thead th").count()) === 15 && (await macierz.locator("tbody tr").count()) === 4, String(await macierz.locator("tbody tr").count()));
   wynik("oś czasu: dni w macierzy mają kropkę przy istniejącej kopii i kreskę przy braku", (await macierz.locator('td[data-kopia="tak"]').count()) >= 10 && (await macierz.locator('td[data-kopia="nie"]').count()) >= 10);
+  await kopieRozwinPunkty(strona);
   const wszystkie = await wierszePunktow(strona).count();
   wynik("oś czasu: punkty w tabeli od najnowszego", wszystkie >= 5, String(wszystkie));
   const pierwszyPunkt = await tekst(wierszePunktow(strona).first());

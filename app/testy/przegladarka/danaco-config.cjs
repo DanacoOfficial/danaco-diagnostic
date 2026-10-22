@@ -27,6 +27,29 @@ const potwierdzenie = (strona) => strona.locator("#okno-potwierdzenia[open]");
 const sekcja = (strona, klucz) => strona.locator(`[data-section="${klucz}"]`);
 const pole = (id) => "#form-config-edycja-" + id.replace(/[^a-zA-Z0-9_-]/g, "-");
 
+/* D-7: sekcje strony miejsca są domyślnie zwinięte; klik w przełącznik sekcji (`section-toggle`) rozwija ją, o ile jest zwinięta. */
+async function rozwinSekcje(strona, ...klucze) {
+  for (const klucz of klucze) {
+    const s = sekcja(strona, klucz);
+    await s.waitFor({ state: "attached", timeout: 15000 });
+    if ((await s.getAttribute("data-zwinieta")) === "true") await s.locator('[data-akcja="section-toggle"]').first().click();
+  }
+}
+
+/* D-7: grupy pól formularza poza pierwszą są zwijanymi `details` (klocek form, `form-advanced`); pole jest dostępne dopiero po ich rozwinięciu. */
+async function poleDostepne(strona, id) {
+  const lokalizator = strona.locator(pole(id));
+  await lokalizator.waitFor({ state: "attached", timeout: 15000 });
+  await strona.evaluate(() => { for (const d of document.querySelectorAll("details.form-advanced")) d.open = true; });
+  await lokalizator.waitFor({ state: "visible", timeout: 15000 });
+}
+
+/* D-7: lista naruszeń pokazuje 10 kart; wspólne „Pokaż kolejne” (`data-wiecej`) odsłania resztę. */
+async function odslonListe(strona, klucz) {
+  const wiecej = strona.locator(`[data-wiecej="${klucz}"]`);
+  for (let i = 0; i < 20 && (await wiecej.count()) > 0; i += 1) await wiecej.first().click();
+}
+
 async function potwierdz(strona) {
   await strona.locator('#okno-potwierdzenia [data-akcja="confirm"]').click();
   try {
@@ -93,6 +116,7 @@ async function scenariuszAlarmowIRaportu(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/danaco-config/alarmy");
   await strona.locator('[data-lista="config-alarmy"]').waitFor({ timeout: 15000 });
+  await odslonListe(strona, "config-alarmy-naruszenia");
   const alarmy = await strona.locator('[data-lista="config-alarmy"] > li').allInnerTexts();
   wynik("alarmy: tyle kart, ile naruszeń w raporcie", alarmy.length === DANE.raport.naruszenia.length, alarmy.length + " z " + DANE.raport.naruszenia.length);
   wynik("alarmy: nazwa obszaru Danaco Config zamiast surowego „config”", (await tekst(strona.locator('[data-lista="config-alarmy"]'))).includes("Danaco Config") && !/Dotyczy: config/.test(await tekst(strona.locator('[data-lista="config-alarmy"]'))));
@@ -229,7 +253,7 @@ async function scenariuszKonfiguracji(przegladarka) {
   const lista = await wiersze(strona, "config-konfiguracja-tabela").allInnerTexts();
   wynik("konfiguracja: lista miejsc z rejestru bez powtórzeń", lista.length === 3 && /diagnostic\/asystent/.test(lista.join(" ")) && /danaco-nexus, danaco-server/.test(lista.join(" ")), lista.join(" | ").slice(0, 300));
   await dtKlikAkcje(strona.locator(`[data-table="config-konfiguracja-tabela"] a[href="${adresMiejsca(ID, true)}"]`));
-  await strona.locator(pole(ID + "-model")).waitFor({ timeout: 15000 });
+  await poleDostepne(strona, ID + "-model");
   wynik("formularz: pola z wartościami z miejsca (form)", (await strona.locator(pole(ID + "-model")).inputValue()) === "claude-opus-5-5" && (await strona.locator(pole(ID + "-limity.kroki")).inputValue()) === "40");
   wynik("formularz: lista modeli z katalogu opcji", (await strona.locator(pole(ID + "-model") + " option").allInnerTexts()).join(",") === "claude-opus-5-5,claude-opus-4-8,claude-sonnet-5-5,claude-haiku-5-5");
   wynik("formularz: pasek form-actions bez zmian — „Zastosuj” nieaktywne", (await strona.locator('[data-form-actions] [data-akcja="apply"]').getAttribute("aria-disabled")) === "true" && /Brak zmian/.test(await tekst(strona.locator("[data-form-actions]"))));
@@ -281,7 +305,7 @@ async function scenariuszKonfiguracji(przegladarka) {
 async function scenariuszKonfliktuPodgladu(przegladarka) {
   await ustaw({ config_podglad: "blad" });
   const { kontekst, strona } = await otworz(przegladarka, adresMiejsca(ID, true));
-  await strona.locator(pole(ID + "-pamiec.dni")).waitFor({ timeout: 15000 });
+  await poleDostepne(strona, ID + "-pamiec.dni");
   await strona.locator(pole(ID + "-pamiec.dni")).fill("31");
   await sekcja(strona, "config-edycja-podglad").locator('[data-stan-zasobu="error"]').waitFor({ timeout: 15000 });
   wynik("konflikt wersji: komunikat usługi w podglądzie (stan error z zasobu)", /zmieniła się od chwili odczytu/.test(await tekst(sekcja(strona, "config-edycja-podglad"))));
@@ -297,7 +321,7 @@ async function scenariuszKonfliktuPodgladu(przegladarka) {
   await ustaw({ config_wykonaj: "blad" });
   const drugi = await otworz(przegladarka, adresMiejsca(ID, true));
   const s2 = drugi.strona;
-  await s2.locator(pole(ID + "-pamiec.dni")).waitFor({ timeout: 15000 });
+  await poleDostepne(s2, ID + "-pamiec.dni");
   await s2.locator(pole(ID + "-pamiec.dni")).fill("31");
   await sekcja(s2, "config-edycja-podglad").locator("[data-stan-zasobu=ready]").waitFor({ timeout: 15000 });
   await s2.locator('[data-form-actions] [data-akcja="apply"]').click();
@@ -313,6 +337,7 @@ async function scenariuszKonfliktuPodgladu(przegladarka) {
 async function scenariuszMiejscaIHistorii(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka, adresMiejsca(KANCELARIA));
+  await rozwinSekcje(strona, "config-miejsce-zgodnosc-danaco-server", "config-miejsce-pola");
   await strona.locator('[data-table="config-zgodnosc-danaco-server"]').waitFor({ timeout: 15000 });
   const elementy = (await wiersze(strona, "config-zgodnosc-danaco-server").allInnerTexts()).map((e) => e.trim());
   wynik("miejsce: piętnaście elementów profilu z wynikiem i powodem (data-table)", elementy.length === 15 && elementy.some((e) => /Niezgodny/.test(e)) && elementy.some((e) => /Zgodny/.test(e)), "elementów: " + elementy.length);
@@ -400,7 +425,7 @@ async function scenariuszStanow(przegladarka) {
   await ustaw();
   const poUstawieniu = await odczytyKatalogu();
   await bezKatalogu.strona.locator('[data-akcja="retry"]').click();
-  await bezKatalogu.strona.locator(pole(ID + "-model")).waitFor({ timeout: 15000 });
+  await poleDostepne(bezKatalogu.strona, ID + "-model");
   wynik("katalog opcji niedostępny: ponowienie przyciskiem przywraca formularz jednym odczytem katalogu", (await odczytyKatalogu()) === poUstawieniu + 1);
   await bezKatalogu.kontekst.close();
   await ustaw({ config_poza_lista: true });
