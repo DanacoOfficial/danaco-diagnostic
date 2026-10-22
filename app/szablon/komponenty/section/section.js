@@ -1,13 +1,15 @@
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { resourceFreshness } from "../../wspolne/resource-model.js";
-import { freshnessIndicator } from "../freshness/freshness.js";
+import { referenceTime, showOwnFreshness } from "../../wspolne/freshness-model.js";
+import { freshnessIndicator, sharedStateFreshness } from "../freshness/freshness.js";
 import { resourceView } from "../resource-state/resource-state.js";
 
 /* ---------- Sekcja strony: tytuł, podtytuł, akcje po prawej, zwijanie, własny zasób i własna świeżość ----------
    `section(options, ...treść)`; opcje: key (wymagany), title, subtitle, level ("h2" albo "h3"), actions (węzły po prawej), collapsible (tytuł jest przyciskiem `aria-expanded`),
    collapsed (stan początkowy zwiniętej sekcji), open + onToggle (sterowanie z zewnątrz, np. stanem w adresie: `open` jest prawdą o rozwinięciu, a kliknięcie tytułu woła `onToggle(nowyStan)` zamiast zapisu w pamięci modułu), resource + render + resourceOptions (treść rysuje `resourceView`; `render(dane)` zwraca węzły), freshness (opis dla wskaźnika sekcji;
-   przy `resource` pochodzi z zasobu, a przycisk ⟳ woła `resource.reload`). Stan zwinięcia pamięta moduł, więc odświeżenie widoku go nie zmienia. Zastępuje `blok` i ręczne nagłówki.
+   przy `resource` pochodzi z zasobu, a przycisk ⟳ woła `resource.reload`), reference (D-1.1: zasób albo opis świeżości, z którego pochodzi wskaźnik w nagłówku strony, albo "page" — odczyt stanu serwerów;
+   z `resource` sekcja pokazuje wtedy własny wskaźnik świeżości i ⟳ tylko gdy jej odczyt różni się od odczytu strony o więcej niż 60 s albo się nie udał; treść nadal rysuje `resourceView`). Stan zwinięcia pamięta moduł, więc odświeżenie widoku go nie zmienia. Zastępuje `blok` i ręczne nagłówki.
    Wskaźnik świeżości sekcji ma `data-akcja="section-refresh"`: ⟳ szkieletu strony (`refresh`) zostaje jeden na stronę. */
 const SECTION_COLLAPSED = new Map();
 
@@ -37,6 +39,9 @@ function sectionTitle(options, collapsed, ids) {
 function sectionFreshness(options) {
   const freshness = options.freshness || (options.resource ? resourceFreshness(options.resource) : null);
   if (!freshness) return null;
+  // `reference`: skąd pochodzi wskaźnik strony ("page" albo zasób/opis świeżości); sekcja pokazuje własny wskaźnik tylko przy różnicy > 60 s albo błędzie odczytu.
+  if (!options.freshness && options.resource && options.reference !== undefined && options.reference !== null
+    && !showOwnFreshness({ ownAt: options.resource.fetchedAt, referenceAt: referenceTime(options.reference, sharedStateFreshness().at), error: options.resource.state === "error" })) return null;
   const refresh = options.refresh || (options.resource && options.resource.reload ? () => options.resource.reload() : false);
   return freshnessIndicator(Object.assign({ key: "swiezosc-sekcji", action: "section-refresh" }, freshness), refresh);
 }

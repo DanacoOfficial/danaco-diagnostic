@@ -49,6 +49,10 @@ export function normalizeConfirm(spec) {
   const reversibleValue = input.reversible && CONFIRM_REVERSIBLE.includes(input.reversible.value) ? input.reversible.value : "no";
   const target = confirmText(input.target);
   const preview = Array.isArray(input.preview) ? input.preview.filter((row) => row && row.before !== row.after) : [];
+  const password = input.password === true;
+  const onConfirm = typeof input.onConfirm === "function" ? input.onConfirm : null;
+  // Hasło trafia wyłącznie do `onConfirm({ password })`, więc okno z hasłem bez tej funkcji nie ma komu go przekazać.
+  if (password && !onConfirm) throw new Error("Okno potwierdzenia z hasłem wymaga funkcji `onConfirm`.");
   return {
     verb, title: confirmText(input.title) || (target ? verb + ": " + target : verb), target,
     cancelLabel: LABELS.cancel,
@@ -57,7 +61,8 @@ export function normalizeConfirm(spec) {
     preview, facts: Array.isArray(input.facts) ? input.facts.filter((fact) => fact && fact[1] !== null && fact[1] !== undefined && fact[1] !== "") : [],
     // Akcja o wysokim ryzyku albo oznaczona jako niszcząca ma czerwony przycisk, a fokus startuje na „Anuluj”.
     danger: input.danger === true || level === "wysokie",
-    onConfirm: typeof input.onConfirm === "function" ? input.onConfirm : null,
+    password, passwordLabel: LABELS.ownerPassword,
+    onConfirm,
   };
 }
 
