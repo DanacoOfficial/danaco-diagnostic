@@ -335,8 +335,3 @@ export function zaznaczanie(klucz, o) {
     liczba: () => s.wybrane.size,
   };
 }
-
-/* Wspólne akcje hurtowe dla działań z zamkniętej listy napraw: jedna definicja na rodzaj, opis ryzyka z pierwszej pozycji. */
-export function akcjaNaprawy(o) {
-  return { ...o, wykonaj: (el) => wykonajNaprawe(el.dane && el.dane.serwer ? el.dane.serwer : o.serwer, o.akcja, typeof o.cel === "function" ? o.cel(el) : el.dane.cel) };
-}

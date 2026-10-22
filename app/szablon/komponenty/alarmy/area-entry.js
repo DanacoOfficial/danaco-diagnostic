@@ -4,9 +4,7 @@ import { pobierzObszarZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { errorReason } from "../../wspolne/resource-model.js";
 import { resourceView } from "../resource-state/resource-state.js";
 
-/* ---------- Zasób z wpisu odczytu { dane, blad, trwa, pobrano } dla widoków na klockach (obszary serwera i strony Utrzymania) ----------
-   Mały moduł osobno od `area-kit.js` (działania zbiorcze, filtry w adresie), bo korzystają z niego różne pakiety widoków, a wspólny moduł dwóch pakietów trafia do programu głównego.
-   `area-kit.js` udostępnia te funkcje dalej pod nazwami `areaEntryResource`, `areaEntryView` i `areaSafeId`. */
+/* Zasób z wpisu odczytu { dane, blad, trwa, pobrano } (osobny moduł od `area-kit.js`, bo używa go wiele pakietów); `area-kit.js` zwraca go jako `areaEntryView` i `areaSafeId`. */
 export function readEntryResource(entry, options) {
   const opts = options || {};
   const hasData = entry.dane !== null && entry.dane !== undefined;

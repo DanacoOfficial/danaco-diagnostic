@@ -1,5 +1,4 @@
 import { app } from "../../wspolne/stale.js";
-import { pluralPl } from "../../wspolne/labels.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { cyklTeraz } from "../../wspolne/komunikacja.js";
 import { pobierzObszarZarzadzania } from "../../wspolne/zarzadzanie.js";
@@ -7,16 +6,12 @@ import { errorReason } from "../../wspolne/resource-model.js";
 import { confirmAction } from "../confirm/confirm.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
 
-/* ---------- Działania zbiorcze w jednym oknie `confirm` (obszary serwera, Historia logowań, Terminale) ----------
-   Osobny moduł od `area-kit.js`: korzysta z niego kilka pakietów widoków, a wspólny moduł dwóch pakietów trafia do programu głównego; `area-kit.js` udostępnia te funkcje
-   dalej pod nazwami `areaBulkConfirm` i `areaNamesList`. Działania wykonują te same akcje usługi co pojedyncze okna, ale po jednym potwierdzeniu. */
+/* Działania zbiorcze w jednym oknie `confirm` (osobny moduł od `area-kit.js`, bo używa go wiele pakietów; tam jako `areaBulkConfirm`). */
 const BULK_PREVIEW_ROWS = 8;
-const BULK_NAMES_IN_WINDOW = 12;
 
-/* Lista nazw do okna potwierdzenia: najwyżej kilkanaście, reszta jako „… i N kolejnych”. */
+/* Nazwy do okna potwierdzenia: najwyżej 12, reszta jako „… i N kolejnych”. */
 export function bulkNamesList(names) {
-  const shown = names.slice(0, BULK_NAMES_IN_WINDOW).join(", ");
-  return names.length > BULK_NAMES_IN_WINDOW ? shown + " … i " + (names.length - BULK_NAMES_IN_WINDOW) + " " + pluralPl(names.length - BULK_NAMES_IN_WINDOW, "kolejna", "kolejne", "kolejnych") : shown;
+  return names.slice(0, 12).join(", ") + (names.length > 12 ? " … i " + (names.length - 12) + " kolejnych" : "");
 }
 
 function bulkAfter() {
@@ -26,9 +21,9 @@ function bulkAfter() {
   odswiezWidok();
 }
 
-/* Działanie zbiorcze w jednym oknie `confirm`. spec: { verb, title, noun ("kont" — dopełniacz liczby mnogiej do podsumowań), items: [{ id, label, skip (powód pominięcia albo null), change: { before, after }, run: () => Promise<{ ok, komunikat }> }],
-   risk: { level, reason }, reversible: { value, note }, effects (teksty „co się stanie”), danger, concurrency (1–4), done (callback po sukcesie) }.
-   Pozycje pominięte są wymienione w oknie; błędy zostają w oknie, a ponowna próba wykonuje tylko pozycje, które się nie udały. Zwraca obietnicę prawdy po wykonaniu. */
+/* spec: { verb, title, noun (dopełniacz liczby mnogiej: „kont”), items: [{ id, label, skip (powód pominięcia albo null), change: { before, after }, run: () => Promise<{ ok, komunikat }> }],
+   risk: { level, reason }, reversible: { value, note }, effects (teksty „co się stanie”), danger, concurrency (1–4), done (po sukcesie) }.
+   Pominięte pozycje są w oknie; błędy zostają w oknie, a ponowienie wykonuje tylko nieudane. Zwraca obietnicę prawdy po wykonaniu. */
 export function bulkConfirm(spec) {
   const todo = spec.items.filter((item) => !item.skip);
   const skipped = spec.items.filter((item) => item.skip);
