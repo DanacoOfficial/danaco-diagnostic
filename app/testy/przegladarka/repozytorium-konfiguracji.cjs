@@ -8,6 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 const { pomoce } = require("./pomoce-config.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
@@ -147,7 +148,7 @@ async function scenariuszPliku(przegladarka) {
   await strona.locator("tr.data-table-detail .roznice-wiersz-usuniety").first().waitFor({ timeout: 10000 });
   const rozwiniete = await tekst(strona.locator("tr.data-table-detail"));
   wynik("historia pliku: wiersz rozwija różnice zatwierdzenia (opis, usunięte i dodane wiersze)", /Zmiana wprowadzona zatwierdzeniem/.test(rozwiniete) && /dwa konta administracyjne/.test(rozwiniete), rozwiniete.slice(0, 300));
-  await wiersze(strona, "config-repo-history-file").first().locator('a[data-akcja="hist-diff"]').click();
+  await dtKlikAkcje(wiersze(strona, "config-repo-history-file").first().locator('a[data-akcja="hist-diff"]'));
   await strona.locator(".roznice-wiersz-dodany").first().waitFor({ timeout: 10000 });
   const zatwierdzenie = await tekst(strona.locator("[data-karta-pliku]"));
   wynik("różnice zatwierdzenia: opis, dodane i usunięte wiersze", /Zmiana wprowadzona zatwierdzeniem/.test(zatwierdzenie) && (await strona.locator(".roznice-wiersz-usuniety").count()) >= 1 && /dwa konta administracyjne/.test(zatwierdzenie), zatwierdzenie.slice(0, 300));
@@ -326,7 +327,7 @@ async function scenariuszWdrozenia(przegladarka) {
   const wiersz = wiersze(strona, "config-repo-deploy").filter({ hasText: S.katalog });
   await wiersz.waitFor({ timeout: 15000 });
   wynik("wdrożenie: katalog z narzędziem wdrożenia, trzynastoma testami i planem „Nie sprawdzono”", /Nie sprawdzono/.test(await tekst(wiersz)) && /\b13\b/.test(await tekst(wiersz)) && /Jest/.test(await tekst(wiersz)));
-  await wiersz.locator('[data-akcja="deploy-plan"]').click();
+  await dtKlikAkcje(wiersz.locator('[data-akcja="deploy-plan"]'));
   await strona.locator("tr.data-table-detail .konfiguracja-wdrozenie-wynik").waitFor({ timeout: 15000 });
   const plan = await tekst(strona.locator("tr.data-table-detail"));
   wynik("plan: wynik z wyjściem narzędzia, wiersz rozwinięty w adresie, plakietka „Zgodne”", /Zakończone powodzeniem/.test(plan) && /Plan wdrożenia/.test(plan) && /row=/.test(await strona.evaluate(() => location.hash)) && /Zgodne/.test(await tekst(wiersz)), plan);

@@ -80,7 +80,7 @@ export function idAlarmu(a) {
 /* Parametry adresu widoku (część po „?”): tylko znane nazwy i tylko poprawne wartości. Inne widoki i paczki linkują przez nie do
    konkretnego elementu (np. ?plik= w eksploratorze, ?katalog= w terminalu); widok czyta je z `t.parametry`. */
 const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji", konsola: "konsola", q: "tekst", panel: "panel", strona: "strona", serwer: "serwer", filtr: "filtr",
-  f: "filtry", sort: "sortowanie", view: "widok-listy", more: "grupy", row: "wiersz",
+  f: "filtry", sort: "sortowanie", view: "widok-listy", more: "grupy", grp: "grupy-tabeli", row: "wiersz",
   stan: "karta", rodzaj: "karta", sortuj: "karta",
   usluga: "filtr-usluga", wynik: "filtr-wynik", okres: "filtr-okres", konto: "filtr-konto", adres: "filtr-adres", zrodlo: "jednostka",
   url: "adres-podgladu", projekt: "projekt", kandydat: "wydanie" };
@@ -126,6 +126,7 @@ export function parametrPoprawny(rodzaj, w) {
   if (rodzaj === "sortowanie") return /^-?[a-z0-9_-]{1,40}$/.test(w);
   if (rodzaj === "widok-listy") return w === "tiles" || w === "list";
   if (rodzaj === "grupy") return /^(?:all|[a-z0-9-]{1,40}(?:,[a-z0-9-]{1,40}){0,29})$/.test(w);
+  if (rodzaj === "grupy-tabeli") return /^[A-Za-z0-9_.!~*'()%,-]{1,600}$/.test(w);
   if (rodzaj === "wiersz") return /^[A-Za-z0-9_.:@\/+-]{1,200}$/.test(w);
   if (rodzaj === "rewizja") return /^[0-9a-f]{7,40}$/.test(w);
   // Przeglądarka: adres strony do podglądu (host sprawdza usługa), identyfikator projektu i wydania kandydata.
