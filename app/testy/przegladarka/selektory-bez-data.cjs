@@ -37,6 +37,7 @@ const DEFINICJE = [
   ["panelTytul", "D-1", "komponenty/detail-panel/detail-panel.js:66", "tytuł panelu szczegółów", "data-panel-title", ["detail-panel-title"]],
   ["sekcjaTytul", "D-1", "komponenty/section/section.js:24", "tytuł sekcji", "data-section-title", ["section-title"]],
   ["sekcjaNaglowek", "D-1", "komponenty/section/section.js:47", "nagłówek sekcji (tytuł i narzędzia)", "data-section-header", ["section-header", "section-heading"]],
+  ["sekcjaPodtytul", "D-1", "komponenty/section/section.js:48", "p podtytułu sekcji", "data-section-subtitle", ["section-subtitle"]],
   ["pageTabs", "D-1", "komponenty/page-tabs/page-tabs.js:10", "nav kart strony", "data-page-tabs", ["page-tabs"]],
   ["nazwaWiersza", "D-1", "komponenty/tabela/tabela.js:235", "a nazwy wiersza", "data-nazwa-wiersza", ["tabela-nazwa-wiersza"]],
   ["wierszPusty", "D-1", "komponenty/tabela/tabela.js:185", "tr stanu pustego tabeli", "data-wiersz-pusty", ["tabela-wiersz-pusty"]],

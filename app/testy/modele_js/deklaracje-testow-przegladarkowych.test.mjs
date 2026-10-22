@@ -23,7 +23,7 @@ const SZKIELET = new Set([
 // Nowy obszar dopisuje tu swój przedrostek, a pomocnik dostaje nazwę `<przedrostek><Nazwa>` albo `<PRZEDROSTEK>_<NAZWA>`.
 const PRZEDROSTKI = [
   "scenariusz", "filtr", "edytor", "pamiecKarty", "strony", "obszary", "kosz", "pliki", "kopie", "trasy", "uklad", "profil", "form", "telefon",
-  "aktualizacje", "odpornosc", "dostepnosc", "poczta", "stub", "naglowek", "zrzut",
+  "aktualizacje", "odpornosc", "dostepnosc", "poczta", "stub", "naglowek", "zrzut", "odwiedziny",
 ];
 
 const pliki = KATALOGI.flatMap((katalog) => readdirSync(path.join(KORZEN_TESTOW, katalog))

@@ -410,9 +410,12 @@ async function scenariuszHasla(przegladarka) {
 
 async function scenariuszKartyWizyty(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, WIZYTA);
-  const przycisk = klucz(strona, "odw|blokada|zablokuj");
+  // Karta wizyty na klockach: „Zablokuj adres” jest pozycją menu „Więcej ▾” w szkielecie strony; zapora serwera to cel akcji (okno skutków), nie osobny odnośnik.
+  await strona.locator('.naglowek-strony-akcje [data-akcja="more"]').waitFor({ timeout: 8000 });
+  await strona.locator('.naglowek-strony-akcje [data-akcja="more"]').click();
+  const przycisk = strona.locator('.naglowek-strony-akcje .action-menu-item[data-akcja="block-address"]');
   await przycisk.waitFor({ timeout: 8000 });
-  wynik("wizyta: karta ma blok blokady z przejściem do zapory serwera", (await klucz(strona, "odw|blokada|zapora").getAttribute("href")) === "#/serwer/danaco-nexus/zapora");
+  wynik("wizyta: karta ma w menu „Więcej” działanie „Zablokuj adres”", (await przycisk.getAttribute("aria-disabled")) !== "true");
   await otworzOknoPrzyciskiem(strona, przycisk);
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("wizyta: blokada dostaje adres wizyty, serwer wizyty i komentarz z witryną", przygotowanie.akcja === "zablokuj-adres-w-zaporze" && przygotowanie.serwer === "danaco-nexus"
@@ -462,7 +465,7 @@ async function scenariuszDostepnosci(przegladarka) {
     [DOSTEP + "?karta=nowy", ['[data-section="dostep-nowy-klucz"]'], "Dostęp: nowy klucz"],
     [KONTA, ['[data-table="konta"]'], "Konta"],
     [KONTA + "?karta=haslo", ['[data-section="konta-haslo"]'], "Konta: hasło"],
-    [WIZYTA, ['section[aria-labelledby="blok-odw-blokada"]'], "karta wizyty"],
+    [WIZYTA, ['[data-section="odw-fakty"]'], "karta wizyty"],
   ];
   for (const szerokosc of [1366, 400]) {
     for (const [trasa, selektory, nazwa] of widoki) {

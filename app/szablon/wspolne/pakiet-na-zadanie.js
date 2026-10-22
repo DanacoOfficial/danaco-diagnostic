@@ -1,4 +1,5 @@
 import { app } from "./stale.js";
+import { serviceConnected } from "./service-connection.js";
 import { zadanieJson } from "./komunikacja.js";
 import { ladowanie } from "./elementy-config.js";
 import { odswiezWidok } from "./rysowanie-widoku.js";
@@ -14,10 +15,6 @@ export const SYMBOLE_PAKIETOW = {};
 const pakietyNaZadanie = new Map();
 const FUNKCJE_POBIERANIA = { wydania: "pobierzWydania", koszty: "pobierzKoszty", zlecenia: "pobierzZlecenia", "konta-modelu": "pobierzKontaModelu", dostepy: "pobierzDostepy" };
 const PAKIET_NARZEDZI = "narzedzia";
-
-function polaczonyPakiety() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
 
 export function pakietNaZadanieGotowy(nazwa) {
   const wpis = pakietyNaZadanie.get(nazwa);
@@ -60,7 +57,7 @@ function wstawArkuszPakietu(nazwa, arkusz) {
 export async function zaladujPakietNaZadanie(nazwa) {
   const wpis = pakietyNaZadanie.get(nazwa);
   // Po błędzie kolejna próba dopiero po 15 s, żeby ponowne rysowanie widoku nie powtarzało pobierania w pętli.
-  if ((wpis && (wpis.trwa || wpis.api || (wpis.blad && Date.now() - wpis.czas < 15000))) || !polaczonyPakiety()) return;
+  if ((wpis && (wpis.trwa || wpis.api || (wpis.blad && Date.now() - wpis.czas < 15000))) || !serviceConnected()) return;
   const nowy = { trwa: true, api: null, blad: null, czas: Date.now() };
   pakietyNaZadanie.set(nazwa, nowy);
   const odp = await zadanieJson(app.adres, "/api/pakiet?nazwa=" + encodeURIComponent(nazwa), { limit: 60000 });
@@ -87,11 +84,11 @@ export async function zaladujPakietNaZadanie(nazwa) {
 export function widokZPakietuNaZadanie(t, funkcja, opis, pakiet = PAKIET_NARZEDZI) {
   const api = pakietNaZadanieGotowy(pakiet);
   if (api) return api[funkcja](t);
-  if (polaczonyPakiety()) zaladujPakietNaZadanie(pakiet);
+  if (serviceConnected()) zaladujPakietNaZadanie(pakiet);
   const wpis = pakietyNaZadanie.get(pakiet);
   return {
     tytul: opis.h1, h1: opis.h1, lead: opis.lead,
-    tresc: [!polaczonyPakiety() ? komunikat("info", opis.noConnection || opis.h1 + " jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", null)
+    tresc: [!serviceConnected() ? komunikat("info", opis.noConnection || opis.h1 + " jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", null)
       : (wpis && wpis.blad ? komunikat("krytyczne", wpis.blad, null) : ladowanie("Wczytuję widok…", "pakiet|ladowanie|" + funkcja))],
   };
 }

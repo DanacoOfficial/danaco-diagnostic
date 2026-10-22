@@ -5,6 +5,8 @@
   .element-sciezki-dzialania { display: flex; flex-wrap: wrap; gap: var(--odstep-2); }
   .element-sciezki-menu { display: none; width: 100%; min-width: 0; }
   .element-sciezki-zwarty { width: 0; min-width: 100%; }
+  /* Wartość w liście faktów (rozwinięcie wiersza, C6/C3a) to element flex o szerokości z treści: bez własnej podstawy zwarty element zwijał się do 0 px. */
+  .fact-text:has(> .element-sciezki-zwarty) { flex: 1 1 100%; }
   .element-sciezki-zwarty .element-sciezki-menu { display: block; }
   .element-sciezki-przelacznik {
     display: inline-flex; align-items: center; gap: var(--odstep-2); max-width: 100%; min-height: 36px; padding: 0 var(--odstep-3);

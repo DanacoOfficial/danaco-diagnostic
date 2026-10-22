@@ -1,7 +1,7 @@
 # strony
 
 ## Cel
-Obszar „Strony i usługi”: sprawdzanie z zewnątrz przez oba serwery. Lista (`#/strony`) to metryki u góry (`fact-list`), filtry stanu, grupy i serwera w adresie (`filter-list`: `?q=`, `?f=`), tabela (`data-table`) z wierszem rozwijanym ze szczegółami i panelem bocznym (`detail-panel`, `?panel=`, `?row=`); cel (`#/strony/<id>`) to metryki dostępności, sekcje Stan, Czas odpowiedzi, Sprawdzenia i Przerwy, akcja główna „Sprawdź teraz” i menu „Więcej”. Dane i stany ładowania/błędu prowadzi `Resource`.
+Obszar „Strony i usługi”: sprawdzanie z zewnątrz przez oba serwery. Lista (`#/strony`) to metryki u góry (`fact-list`), filtry stanu, grupy i serwera w adresie (`filter-list`: `?q=`, `?f=`), tabela (`data-table`) z wierszem rozwijanym ze szczegółami i panelem bocznym (`detail-panel`, `?panel=`, `?row=`; panel otwiera nazwa pozycji, a drugorzędne czynności są w jednym menu „…”); nazwy portów poczty skrócone do „host · 25 SMTP”; cel (`#/strony/<id>`) to metryki dostępności, sekcje Stan, Czas odpowiedzi, Sprawdzenia i Przerwy, akcja główna „Sprawdź teraz” i menu „Więcej”. Dane i stany ładowania/błędu prowadzi `Resource`.
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/kosz/kosz.js`, `komponenty/naglowek/naglowek.js`, `komponenty/pulpit/pulpit.js`, `komponenty/witryny/witryny.js`, `wspolne/rysowanie-widoku.js`, `wspolne/widoki.js`.

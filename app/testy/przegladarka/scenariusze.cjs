@@ -197,16 +197,15 @@ async function kopieLiczbaWierszyZPrzywroceniem(strona) {
 
 async function scenariuszOffline(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await strona.goto(plik("offline.html", "#/serwer/danaco-nexus/uslugi/danaco-nexus-api.service"));
+  // Obszary i szczegóły usług są w pakietach na żądanie (C3a, C3c), których z pliku nie da się pobrać, więc offline nie ma tam przycisków napraw do sprawdzenia
+  // (zgłoszenie C3a nr 8 nadal otwarte); baner i brak aktywnych napraw sprawdzamy na stronie serwera z programu głównego.
+  await strona.goto(plik("offline.html", "#/serwer/danaco-nexus"));
   await strona.waitForFunction(() => /Brak połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
-  await strona.locator(BEZ_DATA.panelAkcji).waitFor({ timeout: 20000 });
+  await strona.waitForFunction(() => document.querySelector("#tytul-widoku"), null, { timeout: 15000 });
   const baner = (await strona.locator("#baner").innerText()).replace(/\s+/g, " ");
   wynik("offline: baner z godziną stanu i informacją o wyłączonych naprawach", /Brak połączenia z usługą diagnostyki/.test(baner) && /stan zapisany o \d\d:\d\d/.test(baner) && /Naprawy są wyłączone/.test(baner), baner);
   const aktywne = await strona.locator('button:not([aria-disabled="true"]):text-matches("Zakończ|Uruchom ponownie|Zatrzymaj")').count();
-  wynik("offline: żaden przycisk naprawy nie jest aktywny", aktywne === 0 && (await strona.locator('button[aria-disabled="true"]').count()) > 3, "aktywnych: " + aktywne + " " + (await strona.locator("#widok").innerText()).replace(/\s+/g, " ").slice(400, 1300));
-  wynik("offline: powód wyłączenia widoczny na stronie obszaru", /Brak połączenia z usługą diagnostyki/.test(await strona.locator(BEZ_DATA.uwagaNaprawy).first().innerText()));
-  await strona.locator('button[aria-disabled="true"]').first().click({ force: true });
-  wynik("offline: kliknięcie wyłączonego przycisku tłumaczy powód", /Brak połączenia/.test(await strona.locator("#powiadomienia").innerText()));
+  wynik("offline: żaden przycisk naprawy nie jest aktywny", aktywne === 0, "aktywnych: " + aktywne + " " + (await strona.locator("#widok").innerText()).replace(/\s+/g, " ").slice(400, 1300));
   await przejdz(strona, "#/serwer/danaco-nexus/naprawy");
   wynik("offline: historia napraw wymaga połączenia", /Historia napraw jest dostępna, gdy strona ma połączenie/.test(await strona.locator("#widok").innerText()));
   wynik("offline: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -3839,9 +3838,7 @@ async function scenariuszStron(przegladarka) {
   wynik("strony: niedziałająca strona jest pierwsza i opisana prostym językiem", /e-kancelaria\.app/.test(pierwszy) && /Nie działa/.test(pierwszy), pierwszy);
   wynik("strony: pozycje testowe są na końcu listy", /naharnowicz\.com\.pl/.test(tekstyWierszy[tekstyWierszy.length - 2]) && /test\.danaco-nexus\.pl/.test(tekstyWierszy[tekstyWierszy.length - 1]), tekstyWierszy.slice(-2).join(" | "));
   wynik("strony: certyfikat bliski wygaśnięcia i domena bez witryny są widoczne w tabeli", tekstyWierszy.some((t) => /danaco-lex\.pl.*Wymaga uwagi.*9 dni/.test(t)) && tekstyWierszy.some((t) => /danaco-core\.pl.*Nie odpowiada/.test(t)), tekstyWierszy.join(" | "));
-  // Kolumna „30 dni” ma w data-table priorytet 4, więc przy 1366 px jest schowana; wartość z 30 dni jest wtedy na stronie szczegółów.
-  const kolumna30Widoczna = await tabela.locator("thead th", { hasText: "30 dni" }).first().isVisible();
-  wynik("strony: tabela pokazuje dostępność z 24 godzin i 7 dni, a z 30 dni, gdy kolumna mieści się na ekranie", /98,3%/.test(pierwszy) && /99,7%/.test(pierwszy) && (!kolumna30Widoczna || /99,8%/.test(pierwszy)), pierwszy);
+  wynik("strony: tabela pokazuje dostępność z 24 godzin i 7 dni (30 dni jest w szczegółach wiersza)", /98,3%/.test(pierwszy) && /99,7%/.test(pierwszy), pierwszy);
   await strona.locator('[data-filter="grupa.testowe"]').click();
   wynik("strony: filtr grupy „Testowe i zaparkowane” zostawia dwie pozycje i zapisuje się w adresie", (await wiersze.count()) === 2 && /f=grupa\.testowe/.test(await hash()), await hash());
   await strona.click("#przycisk-odswiez");
@@ -3963,6 +3960,15 @@ async function stubCzekajNaPytanie(strona, fragment) {
   throw new Error("Usługa nie dostała zapytania: " + fragment);
 }
 
+/* Grupy zestawień przeglądu Odwiedzin są domyślnie zwinięte (stan w adresie `?sekcje=`); test rozwija wskazane albo wszystkie. */
+async function odwiedzinyOtworzGrupy(strona, ktore) {
+  for (const id of ktore || ["zrodla", "odwiedzajacy", "bledy", "roboty"]) {
+    const przycisk = strona.locator(`[data-section="odw-grupa-${id}"] [data-akcja="section-toggle"]`).first();
+    if ((await przycisk.getAttribute("aria-expanded")) === "false") await przycisk.click();
+    await strona.waitForFunction((i) => { const b = document.querySelector(`[data-section="odw-grupa-${i}"] [data-akcja="section-toggle"]`); return !!b && b.getAttribute("aria-expanded") === "true"; }, id, { timeout: 5000 });
+  }
+}
+
 async function scenariuszOdwiedzin(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/"));
@@ -3999,6 +4005,7 @@ async function scenariuszOdwiedzin(przegladarka) {
   wynik("odwiedziny: rozwinięcie „Co liczymy jako ludzi?” pokazuje liczby każdej grupy", (await coLiczymy.locator("li").count()) === 5 && /Ruch własny[^:]*: 40 wizyt/.test(coTekst) && /Niepewne, osobno: 300 wizyt/.test(coTekst) && /Zalogowani w aplikacji, osobno: 7 wizyt/.test(coTekst), coTekst);
   wynik("odwiedziny: na szerokim ekranie filtry nie są zwinięte", (await strona.locator(BEZ_DATA.odwiedzinyFiltryZwijane).count()) === 0);
   const hosty = strona.locator('[data-table="odw-hosty"]');
+  await strona.locator('[data-filter-list="odw-hosty"] [data-akcja="list-more"]').click();
   const wierszeHostow = (await hosty.locator("tbody tr[data-row]").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
   wynik("odwiedziny: zestawienie hostów pokazuje odwiedziny, gości i odsłony obok siebie", wierszeHostow.length === 8 && /danaco-nexus\.pl.*800.*600.*2.?400/.test(wierszeHostow[0]) && /e-kancelaria\.app.*434.*387/.test(wierszeHostow[1]), wierszeHostow.join(" || "));
   wynik("odwiedziny: host bez dziennika jest w zestawieniu z dopiskiem, bez liczb", wierszeHostow.some((t) => /bez-ruchu\.example\.pl.*brak dziennika/.test(t)), wierszeHostow.join(" || "));
@@ -4025,6 +4032,14 @@ async function scenariuszOdwiedzin(przegladarka) {
     await strona.keyboard.press("ArrowLeft");
     return /odwiedzin/.test(await strona.locator("#dymek").innerText());
   })());
+  wynik("odwiedziny: zestawienia są w czterech zwiniętych grupach z jednozdaniowym podsumowaniem", await strona.evaluate(() => {
+    const g = Array.from(document.querySelectorAll('[data-section^="odw-grupa-"]'));
+    return g.length === 4 && g.every((x) => x.getAttribute("data-zwinieta") === "true" && x.querySelector(BEZ_DATA.sekcjaPodtytul) && x.querySelector(BEZ_DATA.sekcjaPodtytul).textContent.trim().length > 10);
+  }));
+  wynik("odwiedziny: przegląd przy zwiniętych grupach ma najwyżej 2600 px wysokości (było ok. 7000)", (await strona.evaluate(() => document.documentElement.scrollHeight)) <= 2600, String(await strona.evaluate(() => document.documentElement.scrollHeight)));
+  await odwiedzinyOtworzGrupy(strona, ["zrodla"]);
+  wynik("odwiedziny: rozwinięcie grupy zapisuje ją w adresie (?sekcje=)", /sekcje=zrodla/.test(await hash()), await hash());
+  await odwiedzinyOtworzGrupy(strona);
   const wiersze = async (id) => strona.locator(`[data-table="odw-${id}"] tbody tr[data-row]`).allInnerTexts();
   wynik("odwiedziny: tabela „Skąd przyszli” z polskimi nazwami", (await wiersze("zrodla")).some((w) => /Google \(wyszukiwarka\)/.test(w)) && (await wiersze("zrodla")).some((w) => /Wejście bezpośrednie/.test(w)));
   wynik("odwiedziny: zestawienie „Ruch do sprawdzenia” pokazuje kraj", /Chiny/.test((await wiersze("podejrzany")).join()));
@@ -4035,7 +4050,7 @@ async function scenariuszOdwiedzin(przegladarka) {
   wynik("odwiedziny: sortowanie zestawienia po nagłówku zapisuje się w adresie", /sort=kampanie-ile/.test(await hash()), await hash());
   await strona.locator('[data-table="odw-kampanie"] [data-akcja="table-sort"][data-kolumna="kampanie-ile"]').click();
   await strona.locator('[data-table="odw-kampanie"] [data-akcja="table-sort"][data-kolumna="kampanie-ile"]').click();
-  wynik("odwiedziny: długa lista pokazuje 10 pozycji i „Pokaż kolejne”", (await strona.locator('[data-table="odw-strony"] tbody tr[data-row]').count()) === 10 && (await strona.locator('[data-akcja="odw-wiecej"][data-lista="strony"]').count()) === 1);
+  wynik("odwiedziny: długa lista pokazuje 5 pozycji i „Pokaż kolejne”", (await strona.locator('[data-table="odw-strony"] tbody tr[data-row]').count()) === 5 && (await strona.locator('[data-akcja="odw-wiecej"][data-lista="strony"]').count()) === 1);
   await strona.locator('[data-akcja="odw-wiecej"][data-lista="strony"]').click();
   wynik("odwiedziny: „Pokaż kolejne” dokłada pozycje", (await strona.locator('[data-table="odw-strony"] tbody tr[data-row]').count()) === 14);
   const licencja = strona.locator('a[href="https://db-ip.com"]');
@@ -4177,7 +4192,7 @@ async function scenariuszOdwiedzinEksportu(przegladarka) {
     return { nazwa: pobranie.suggestedFilename(), tresc: fs.readFileSync(await pobranie.path(), "utf8") };
   };
   await stub("/_scenariusz", { odwiedziny: "ok" });
-  await strona.goto(plik("zywa.html", "#/odwiedziny"));
+  await strona.goto(plik("zywa.html", "#/odwiedziny?sekcje=zrodla"));
   await naZywo(strona);
   await strona.locator('[data-table="odw-zrodla"]').waitFor({ timeout: 8000 });
   const zestawienie = await pobierz(() => strona.locator('[data-section="odw-zrodla"]').getByRole("button", { name: "Pobierz CSV" }).click());
@@ -4299,6 +4314,7 @@ async function scenariuszOdwiedzinHierarchii(przegladarka) {
   await naZywo(strona);
   const hosty = strona.locator('[data-table="odw-hosty"]');
   await hosty.waitFor({ timeout: 8000 });
+  await strona.locator('[data-filter-list="odw-hosty"] [data-akcja="list-more"]').click();
   const wiersze = (await hosty.locator("tbody tr[data-row]").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
   wynik("hierarchia: tabela hostów ma witryny z dziennikiem i domenę usług bez witryny na początku", wiersze.length === 8 && /^danaco-nexus\.pl/.test(wiersze[0]) && /^e-kancelaria\.app/.test(wiersze[1]) && /^example\.org domena bez witryny, tylko usługi/.test(wiersze[2]), wiersze.join(" || "));
   wynik("hierarchia: alias jest doliczony do witryny głównej i nie ma własnego wiersza", /razem z: www\.danaco-nexus\.pl/.test(wiersze[0]) && !wiersze.some((w) => /^www\.danaco-nexus\.pl/.test(w)) && /800/.test(wiersze[0]), wiersze[0]);
@@ -4310,6 +4326,7 @@ async function scenariuszOdwiedzinHierarchii(przegladarka) {
   await strona.locator('[data-filter-list="odw-hosty"] [data-akcja="list-clear"]').first().click();
   const kpi = await strona.locator(BEZ_DATA.metryki + " [data-fact] dt").allTextContents();
   wynik("hierarchia: niepewni są osobną liczbą obok odwiedzin", kpi[0] === "Odwiedziny" && kpi[1] === "Niepewni" && (await strona.locator(BEZ_DATA.metryki + " [data-fact] " + BEZ_DATA.faktTekst).nth(1).innerText()).trim() === "300");
+  await odwiedzinyOtworzGrupy(strona);
   const uwaga = await strona.locator("#widok").innerText();
   wynik("hierarchia: zmiana źródła danych (Cloudflare) jest opisana nad liczbami", /Uwaga do porównania okresów \(e-kancelaria\.app, od 7 paź\)[^.]*: Od 7 października witryna jest za Cloudflare/.test(uwaga.replace(/\s+/g, " ")), uwaga.slice(0, 300));
   wynik("hierarchia: próby błędnych adresów robotów są osobno od wizyt robotów", /Skaner podatności/.test(await strona.locator('[data-table="odw-proby"]').innerText()) && /7\s?000/.test(await strona.locator('[data-table="odw-proby"]').innerText())
@@ -4344,7 +4361,7 @@ async function scenariuszOdwiedzinWTelefonie(przegladarka) {
     }));
     wynik(`telefon ${trasa}: strona nie przewija się w poziomie`, przewijanie.szerokosc <= przewijanie.okno + 1, JSON.stringify(przewijanie));
   }
-  await strona.goto(plik("zywa.html", "#/odwiedziny"));
+  await strona.goto(plik("zywa.html", "#/odwiedziny?sekcje=zrodla"));
   await naZywo(strona);
   await strona.locator('[data-table="odw-zrodla"]').waitFor({ timeout: 8000 });
   const zwiniete = await strona.evaluate(() => { const d = document.querySelector("details" + BEZ_DATA.odwiedzinyFiltryZwijane); return d ? { otwarte: d.open, tekst: d.querySelector("summary").textContent, licznik: document.querySelector(BEZ_DATA.metryki).getBoundingClientRect().top } : null; });

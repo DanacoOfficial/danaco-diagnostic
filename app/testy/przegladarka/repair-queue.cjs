@@ -512,11 +512,15 @@ async function scenariuszWymagaDecyzji(przegladarka) {
   await kontekst.close();
 
   const alarm = await otworz(przegladarka, ALARMY);
-  const karta = alarm.strona.locator("#widok li.alarm", { hasText: "Naprawa „Zakończ pozostałości”" });
+  // Alarmy na klockach (C3b): wiersz tabeli `data-table`, rada w rozwinięciu (`tr[data-detail]`), przejście do Centrum napraw to odnośnik sekcji.
+  const karta = alarm.strona.locator("#widok [data-table] tr[data-row]", { hasText: "Naprawa „Zakończ pozostałości”" });
   await karta.waitFor({ timeout: 8000 });
-  const odnosnik = karta.locator("a", { hasText: "Centrum napraw" }).first();
-  wynik("alarm nieudanej naprawy: karta krytyczna prowadzi do Centrum napraw", /Krytyczny/.test(await karta.innerText()) && (await odnosnik.getAttribute("href")).endsWith(`#/serwer/${SERWER}/centrum-napraw`), (await karta.innerText()).replace(/\s+/g, " ").slice(0, 200));
-  wynik("alarm nieudanej naprawy: rada nie obiecuje automatycznej próby", /nie ponowi jej sam/.test(await karta.innerText()) && (await karta.locator("button", { hasText: /Zatwierdź|Napraw|Uruchom/ }).count()) === 0);
+  await karta.locator('[data-akcja="table-toggle"]').click();
+  const szczegoly = alarm.strona.locator("#widok tr[data-detail]");
+  await szczegoly.locator(".fact-list").waitFor({ timeout: 8000 });
+  const odnosnik = alarm.strona.locator('[data-klucz="alarmy|centrum"]');
+  wynik("alarm nieudanej naprawy: wiersz krytyczny, a odnośnik sekcji prowadzi do Centrum napraw", /Krytyczny/.test(await karta.innerText()) && (await odnosnik.getAttribute("href")).endsWith(`#/serwer/${SERWER}/centrum-napraw`), (await karta.innerText()).replace(/\s+/g, " ").slice(0, 200));
+  wynik("alarm nieudanej naprawy: rada nie obiecuje automatycznej próby", /nie ponowi jej sam/.test(await szczegoly.innerText()) && (await karta.locator("button", { hasText: /Zatwierdź|Napraw|Uruchom/ }).count()) === 0 && (await szczegoly.locator("button", { hasText: /Zatwierdź|Napraw|Uruchom/ }).count()) === 0);
   await karta.scrollIntoViewIfNeeded();
   await zrzut(alarm.strona, "alarm-nieudanej-naprawy-1366");
   wynik("alarm nieudanej naprawy: brak błędów skryptu", alarm.bledy.length === 0, alarm.bledy.join(" | "));

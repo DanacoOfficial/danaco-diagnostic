@@ -164,12 +164,11 @@ async function eksplorator(strona, serwer) {
   await potwierdzOkno(strona);
   await strona.waitForFunction(() => /Usunąć trwale/.test((document.querySelector("#okno-potwierdzenia") || {}).textContent || ""), null, { timeout: 30000 }).catch(() => null);
   if (await strona.locator(OKNO + "[open]").count()) await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
-  // Komunikat po C4: „Usunięto: 1 (w tym trwale, poza koszem: 1).”
-  await czekajNaTekst(strona, /Usunięto: \d+ \(w tym trwale|Usunięto na stałe/);
+  await czekajNaTekst(strona, /Usunięto na stałe|Usunięto: \d+ \(w tym trwale/);
   const zniknal = await strona.waitForFunction((n) => !(document.querySelector("[data-table]")?.textContent || "").includes(n), path.basename(PROBA), { timeout: 30000 }).then(() => true, () => false);
   wynik(serwer + ": usunięcie katalogu próbnego", zniknal);
   await strona.evaluate(([s]) => { location.hash = "#/serwer/" + s + "/pliki/" + encodeURIComponent("/etc"); }, [serwer]);
-  // /etc ma ponad 100 wpisów, a lista pokazuje na start 100: „hostname” wybiera się szukaniem w liście.
+  // Lista plików pokazuje porcję wpisów („Pokaż kolejne”), więc plik wskazujemy szukaniem po nazwie.
   await strona.locator('input[data-akcja="list-search"]').fill("hostname");
   await NAZWA(strona, "hostname").click();
   await czekajNaEdytor(strona);
@@ -200,9 +199,11 @@ async function doKosza(strona, nazwa) {
 }
 async function koszPrzegladarka(strona, serwer) {
   await strona.evaluate(([s]) => { location.hash = "#/serwer/" + s + "/kosz"; }, [serwer]);
-  // Kosz na klockach (C3b): lista to data-table „kosz”, a pusty kosz mówi o tym w treści widoku.
-  await strona.locator('[data-table="kosz"]').or(strona.locator("#widok", { hasText: /Kosz jest pusty/ })).first().waitFor({ timeout: 60000 });
+  await strona.locator('[data-table="kosz"], #widok [data-stan-zasobu="empty"]').first().waitFor({ timeout: 60000 });
 }
+// Kosz na klockach (C3b): tabela `data-table="kosz"`, szukanie `list-search`, działania wiersza `trash-restore`, zbiorcze `trash-bulk-delete`, jedno okno potwierdzenia.
+const KOSZ_WIERSZE = (strona, fragment) => strona.locator('[data-table="kosz"] tr[data-row]', fragment ? { hasText: fragment } : {});
+const szukajWKoszu = (strona, tekst) => strona.locator('input[data-akcja="list-search"]').fill(tekst);
 // Sprzątanie bez udziału interfejsu: dokończone także po przerwanym teście. Usuwa tylko katalogi i wpisy kosza z nazwą próbną.
 async function posprzatajKosz(strona, serwer, nazwa) {
   const rodzic = KATALOGI_KOSZA[serwer];
@@ -244,22 +245,22 @@ async function kosz(strona, serwer) {
     wynik(serwer + ": katalog próbny usunięty do kosza i założony ponownie (konflikt nazw)", true);
 
     await koszPrzegladarka(strona, serwer);
-    await strona.locator('input[data-akcja="list-search"]').fill(nazwa);
-    const wiersz = strona.locator('[data-table="kosz"] tr[data-row]', { hasText: nazwa });
+    await szukajWKoszu(strona, nazwa);
+    const wiersz = KOSZ_WIERSZE(strona, nazwa);
     await wiersz.first().waitFor({ timeout: 30000 });
     await strona.waitForFunction((n) => !/liczę…/.test([...document.querySelectorAll('[data-table="kosz"] tr[data-row]')].find((r) => r.textContent.includes(n))?.textContent || "liczę…"), nazwa, { timeout: 60000 });
     const opis = (await wiersz.first().innerText()).replace(/\s+/g, " ");
     wynik(serwer + ": kosz pokazuje wpis ze ścieżką źródłową, rozmiarem i terminem zniknięcia", (await wiersz.count()) === 1 && NAZWY_KATALOGU_KOSZA[serwer].some((k) => opis.includes(k)) && /\d\s?(B|KiB)/.test(opis) && /za \d+/.test(opis), opis);
 
-    await wiersz.first().locator("a" + BEZ_DATA.plikNazwa).click();
+    await wiersz.first().locator("a").first().click();
     await NAZWA(strona, "do-kosza.txt").waitFor({ timeout: 30000 });
     const banner = /tylko do odczytu/.test(await strona.locator("#widok").innerText()) && (await strona.locator(AKCJE_STRONY + ' [role="menuitem"][data-akcja="new-file"]').count()) === 0;
     await NAZWA(strona, "do-kosza.txt").click();
     await czekajNaEdytor(strona);
     wynik(serwer + ": podgląd zawartości wpisu jest tylko do odczytu", banner && (await tylkoDoOdczytu(strona)) && (await trescEdytora(strona)) === "zawartość próbna kosza\n");
     await strona.locator("#widok a", { hasText: "Wróć do kosza" }).click();
-    await strona.locator('input[data-akcja="list-search"]').fill(nazwa);
-    await strona.locator('[data-table="kosz"] tr[data-row]', { hasText: nazwa }).first().locator('[data-akcja="trash-restore"]').click();
+    await szukajWKoszu(strona, nazwa);
+    await KOSZ_WIERSZE(strona, nazwa).first().locator('[data-akcja="trash-restore"]').click();
     await potwierdzOkno(strona, 60000);
     await strona.locator("#okno-kosza[open]").waitFor({ timeout: 60000 });
     await strona.locator("#okno-kosza button", { hasText: "Przywróć pod nową nazwą" }).click();
@@ -274,8 +275,8 @@ async function kosz(strona, serwer) {
     await wKatalogu(strona, serwer, rodzic);
     await doKosza(strona, nazwa + " (przywrócone");
     await koszPrzegladarka(strona, serwer);
-    await strona.locator('input[data-akcja="list-search"]').fill(nazwa);
-    await strona.locator('[data-table="kosz"] tr[data-row]', { hasText: "(przywrócone" }).first().locator('[data-akcja="trash-restore"]').click();
+    await szukajWKoszu(strona, nazwa);
+    await KOSZ_WIERSZE(strona, "(przywrócone").first().locator('[data-akcja="trash-restore"]').click();
     await potwierdzOkno(strona, 60000);
     await czekajNaTekst(strona, /Przywrócono „danaco-e2e-kosz-.*\(przywrócone/, "#widok", 120000);
     await strona.waitForFunction(() => ![...document.querySelectorAll('[data-table="kosz"] tr[data-row]')].some((r) => r.textContent.includes("(przywrócone")), null, { timeout: 60000 });
@@ -285,9 +286,10 @@ async function kosz(strona, serwer) {
     await doKosza(strona, nazwa + " (przywrócone");
     await doKosza(strona, nazwa);
     await koszPrzegladarka(strona, serwer);
-    await strona.locator('input[data-akcja="list-search"]').fill(nazwa);
-    await strona.locator('[data-table="kosz"] tr[data-row]', { hasText: nazwa }).first().waitFor({ timeout: 30000 });
-    await strona.locator('thead [data-akcja="table-select-all"]').check();
+    await szukajWKoszu(strona, nazwa);
+    await KOSZ_WIERSZE(strona, nazwa).first().waitFor({ timeout: 30000 });
+    const doZaznaczenia = await KOSZ_WIERSZE(strona, nazwa).count();
+    for (let i = 0; i < doZaznaczenia; i += 1) await KOSZ_WIERSZE(strona, nazwa).nth(i).locator('input[data-akcja="table-select"]').check();
     await strona.locator('[data-akcja="trash-bulk-delete"]').click();
     await potwierdzOkno(strona, 60000);
     await czekajNaTekst(strona, /Usunięto z kosza na stałe: \d+/, "#widok", 120000);
