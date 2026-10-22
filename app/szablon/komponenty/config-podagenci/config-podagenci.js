@@ -7,6 +7,7 @@ import { dataTable } from "../data-table/data-table.js";
 import { stanOdczytu } from "../confirm-adapter/confirm-adapter.js";
 import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 
 /* ---------- Okno „Podagenci w tle”: modele i limity podagentów (agenci.json), które serwer MCP danaco-agents czyta przy każdym uruchomieniu podagenta ---------- */
 const SCIEZKA = "/api/danaco-config/podagenci";
@@ -75,7 +76,7 @@ function blokModeli(dane) {
 function blokLiczb(dane) {
   const b = stanPodagentow.biezace;
   return blok({ klucz: "config-podagenci-limity", tytul: "Limity i czasy", klasaTytulu: "k-tytul-karty", podtytul: "Wartości spoza podanych granic usługa odrzuci przy podglądzie." },
-    h("div", { klasa: "config-podagenci-liczby", klucz: "podagenci|liczby|" + stanPodagentow.numer }, Object.keys(dane.liczby).map((klucz) => {
+    rozwijanyBlok("config-podagenci-limity-pola", "Pokaż limity (" + Object.keys(dane.liczby).length + ")", h("div", { klasa: "config-podagenci-liczby", klucz: "podagenci|liczby|" + stanPodagentow.numer }, Object.keys(dane.liczby).map((klucz) => {
       const [min, max] = tablica(dane.granice[klucz]);
       const id = "podagenci-" + klucz;
       return h("div", { klasa: "pole", klucz: "podagenci|pole|" + klucz },
@@ -83,18 +84,18 @@ function blokLiczb(dane) {
         h("input", { type: "number", id, min: String(min), max: String(max), step: "1", klucz: "podagenci|wartosc|" + klucz + "|" + stanPodagentow.numer, wartosc: String(b[klucz]),
           oninput: (e) => { const t = e.target.value.trim(); const n = Number(t); b[klucz] = t !== "" && Number.isInteger(n) ? n : t; Object.assign(stanPodagentow, { podglad: null, blad: null }); } }),
         h("span", { klasa: "przyciszone k-maly" }, klucz + ": od " + min + " do " + max));
-    })));
+    })), Object.keys(dane.liczby).some((klucz) => JSON.stringify(b[klucz]) !== JSON.stringify(stanPodagentow.poczatek[klucz]))));
 }
 
 function blokOdczytu(dane) {
   const t = dane.tylko_do_odczytu || {};
   return blok({ klucz: "config-podagenci-odczyt", tytul: "Konta i miejsca podagentów (tylko do odczytu)", klasaTytulu: "k-tytul-karty",
     podtytul: "Te pola wskazują konto i poświadczenia procesu podagenta, więc zmienia je administrator razem z miejscami podagentów." },
-    h("dl", { klasa: "config-podagenci-odczyt", klucz: "podagenci|odczyt" },
+    rozwijanyBlok("config-podagenci-odczyt-szczegoly", "Pokaż konta, miejsca i plik", h("dl", { klasa: "config-podagenci-odczyt", klucz: "podagenci|odczyt" },
       h("dt", null, "Konta z podagentami"), h("dd", null, tablica(t.konta).join(", ") || "brak"),
       h("dt", null, "Miejsca według typu"), h("dd", null, Object.entries(t.miejsca || {}).map(([typ, w]) => h("code", { klucz: "podagenci|miejsce|" + typ }, typ + ": " + w))),
       h("dt", null, "Dozwolone modele"), h("dd", null, tablica(t.modele).join(", ")),
-      h("dt", null, "Plik"), h("dd", null, h("code", null, dane.sciezka))));
+      h("dt", null, "Plik"), h("dd", null, h("code", null, dane.sciezka))), false));
 }
 
 function formularz(dane, serwerZapisu) {

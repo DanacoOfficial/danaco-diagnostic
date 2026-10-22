@@ -40,6 +40,10 @@ const LIST = '[data-section="przegladarka-lista"]';
 const rowId = (key) => key.replace(/\|/g, ":");
 const row = (page, key) => page.locator(`[data-table="przegladarka"] tr[data-row="${rowId(key)}"]`);
 const rows = (page) => page.locator('[data-table="przegladarka"] tr[data-row]');
+async function przegladarkaRozwinListe(page) {
+  const more = page.locator('[data-filter-list="przegladarka"] [data-akcja="list-more"]');
+  for (let i = 0; i < 20 && (await more.count()) > 0; i += 1) await more.first().click();
+}
 const status = (page, id) => page.locator(`p[data-klucz="preview|status|${id}"]`);
 const panes = (page) => page.locator("[data-pane-view]");
 const addressField = (page) => page.locator("#preview-address");
@@ -126,6 +130,8 @@ async function scenarioList(browser) {
   wynik("lista: nagłówek i tytuł strony", (await strona.locator("h1").textContent()).trim() === "Przeglądarka" && (await strona.title()).includes("Przeglądarka"), await strona.title());
   wynik("lista: sekcja „Projekty i adresy” z filtrem rodzaju i tabelą", (await strona.locator(`${LIST} [data-filter-list="przegladarka"]`).count()) === 1 && (await strona.locator(`${LIST} [data-table="przegladarka"]`).count()) === 1
     && (await strona.locator(`${LIST} [data-wymiar="rodzaj"] [data-filter]`).count()) === 3);
+  // D-7b: tabela pokazuje po 8 wierszy; wspólne „Pokaż kolejne” odsłania resztę próbnej listy.
+  await przegladarkaRozwinListe(strona);
   const production = await tekst(row(strona, PROD));
   wynik("lista: produkcja z hostem i plakietką", /Produkcja/.test(production) && /Na produkcji/.test(production) && /prod\.example\.pl/.test(production), production);
   const candidate = await tekst(row(strona, CANDIDATE));

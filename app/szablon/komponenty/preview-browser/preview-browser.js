@@ -9,6 +9,7 @@ import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { section } from "../section/section.js";
+import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 import { resourceView } from "../resource-state/resource-state.js";
 import { factList } from "../fact-list/fact-list.js";
 import { dataTable } from "../data-table/data-table.js";
@@ -323,7 +324,8 @@ function previewButton(key, text, description, onClick, options) {
 
 /* ---------- Lista projektów i adresów: `filter-list` (szukanie, rodzaj) + `data-table` z wierszem rozwijanym ---------- */
 const PREVIEW_KINDS = [["production", "Produkcja"], ["staging", "Staging"], ["candidate", "Wydania"], ["site", "Pozostałe witryny"]];
-const PREVIEW_LIST_STEP = 20;
+// Produkcja miała listę w pasku bocznym o ograniczonej wysokości (1532 px całej strony); tabela na całą szerokość dostaje 8 wierszy, reszta przez „Pokaż kolejne”.
+const PREVIEW_LIST_STEP = 8;
 
 /* Identyfikator wiersza idzie do adresu (`?row=`), który nie dopuszcza znaku „|” z klucza adresu (`projekt|production`), więc zamiast niego stoi „:”. */
 function previewRowId(key) {
@@ -402,7 +404,7 @@ function previewListNotes(tree) {
     if (group.withoutRegistry) notes.push(group.id + ": rejestr wydań leży na drugim serwerze, więc kandydatów nie widać.");
     if (group.releasesCount > group.candidates.length + (group.production ? 1 : 0)) notes.push(group.id + ": pokazano najnowsze wydania z " + group.releasesCount + ".");
   }
-  return notes.length ? h("ul", { klasa: "preview-browser-notes k-maly", klucz: "preview|notes", "data-preview-notes": "" }, notes.map((text) => h("li", null, text))) : null;
+  return notes.length ? rozwijanyBlok("preview|notes-blok", "Uwagi do listy (" + notes.length + ")", h("ul", { klasa: "preview-browser-notes k-maly", klucz: "preview|notes", "data-preview-notes": "" }, notes.map((text) => h("li", null, text))), false) : null;
 }
 
 function previewListSection() {
