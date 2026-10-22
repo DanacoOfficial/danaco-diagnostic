@@ -136,8 +136,8 @@ function hooksInstalledRows(hooks, place) {
     rows: hooks.map((x, i) => Object.assign({}, x, { id: i + "|" + x.polecenie })),
     columns: [
       { id: "zdarzenie", label: "Zdarzenie", priority: 1, main: true, value: (x) => x.zdarzenie_opis, render: (x) => h("span", { title: x.zdarzenie }, x.zdarzenie_opis) },
-      { id: "dopasowanie", label: "Dopasowanie", priority: 2, render: (x) => h("span", { klasa: "config-hooks-mono" }, x.matcher || "wszystko") },
-      { id: "polecenie", label: "Polecenie", priority: 2, render: (x) => h("span", { klasa: "config-hooks-mono config-hooks-polecenie" }, x.polecenie) },
+      { id: "dopasowanie", label: "Dopasowanie", priority: 2, technical: true, value: (x) => x.matcher || "wszystko" },
+      { id: "polecenie", label: "Polecenie", priority: 2, technical: true, value: (x) => x.polecenie },
       { id: "limit", label: "Limit", priority: 3, numeric: true, render: (x) => (x.limit_s == null ? "—" : x.limit_s + " s") },
       { id: "zrodlo", label: "Źródło", priority: 3, render: (x) => (x.zrodlo === "polityka" ? "Polityka serwera" : "Miejsce") },
       { id: "stan", label: "Stan", priority: 1, render: (x) => (x.pominiety === "pelny" ? plakietka("neutralna", "Pominięty", "Miejsce wyłącza ten hook przez DANACO_SKIPPED_HOOKS (hooki.json: pomijane).")
@@ -182,7 +182,7 @@ function hooksStatsSection(server, data) {
       key: "hooks-wywolania-" + server, label: "Wywołania hooków z 24 godzin", rowLabel: (g) => g.program + ": " + g.zdarzenie,
       rows: groups.map((g) => Object.assign({}, g, { id: g.program + "|" + g.zdarzenie })),
       columns: [
-        { id: "program", label: "Program", priority: 1, main: true, value: (g) => g.program, render: (g) => h("span", { klasa: "config-hooks-mono" }, g.program) },
+        { id: "program", label: "Program", priority: 1, main: true, technical: true, value: (g) => g.program },
         { id: "zdarzenie", label: "Zdarzenie", priority: 2, render: (g) => (data.zdarzenia || {})[g.zdarzenie] || g.zdarzenie },
         { id: "wywolania", label: "Wywołania", priority: 1, numeric: true, render: (g) => String(g.wywolania) },
         { id: "blokady", label: "Blokady", priority: 2, numeric: true, render: (g) => (g.blokady ? plakietka("uwaga", String(g.blokady), "Hook zablokował narzędzie albo prompt.") : "0") },
@@ -545,8 +545,8 @@ function hooksTrial24hPanel() {
       rows: r.items.map((x, i) => Object.assign({}, x, { id: String(i) })),
       columns: [
         { id: "czas", label: "Czas", priority: 1, main: true, render: (x) => x.time || "" },
-        { id: "sesja", label: "Sesja", priority: 2, render: (x) => h("span", { klasa: "config-hooks-mono" }, x.session || "") },
-        { id: "wywolanie", label: "Wywołanie", priority: 1, render: (x) => h("span", { klasa: "config-hooks-mono" }, x.fragment || "") },
+        { id: "sesja", label: "Sesja", priority: 2, technical: true, value: (x) => x.session || "" },
+        { id: "wywolanie", label: "Wywołanie", priority: 1, technical: true, value: (x) => x.fragment || "" },
       ],
     }) : null,
   ];
@@ -610,7 +610,7 @@ function hooksRulesList(data, raport) {
       { id: "akcja", label: "Akcja", priority: 2, render: (r) => hooksActionBadge(r, labels) },
       { id: "trafienia", label: "24 h", priority: 3, numeric: true, render: (r) => String((counters[r.id] || {}).hits_24h || 0) },
     ],
-    actions: (r) => ({ main: { label: "Edytuj", onclick: () => hooksSelect(r), attrs: { "data-akcja": "hooks-select", "aria-current": hooksState.selected === r.id ? "true" : null }, opis: "Otwiera formularz tej reguły." } }),
+    actions: (r) => ({ main: { label: "Edytuj", rowClick: true, onclick: () => hooksSelect(r), attrs: { "data-akcja": "hooks-select", "aria-current": hooksState.selected === r.id ? "true" : null }, opis: "Otwiera formularz tej reguły." } }),
   }) : hooksEmptyRules(),
   h("h3", { klasa: "k-etykieta", klucz: "hooks|stale-tytul" }, "Stałe"),
   h("ul", { klasa: "config-hooks-stale", klucz: "hooks|stale" }, tablica(data.stale).map((s) => h("li", { klucz: "hooks|stala|" + s.id }, plakietka("neutralna", "Kod", "Zabezpieczenie w kodzie hooków; poza edytorem."), s.nazwa))));
@@ -639,7 +639,7 @@ function hooksJournal() {
         { id: "czas", label: "Czas", priority: 1, main: true, render: (x) => x.time || "" },
         { id: "konto", label: "Konto", priority: 2, render: (x) => x.account || "" },
         { id: "wynik", label: "Wynik", priority: 1, render: (x) => x.result || x.decision || "" },
-        { id: "szczegoly", label: "Szczegóły", priority: 3, render: (x) => h("span", { klasa: "config-hooks-mono" }, String(x.command || x.fragment || x.text || "").slice(0, 160)) },
+        { id: "szczegoly", label: "Szczegóły", priority: 3, technical: true, value: (x) => String(x.command || x.fragment || x.text || "").slice(0, 160) },
       ],
     }) : h("p", { klasa: "przyciszone", klucz: "hooks|dziennik-pusty" }, "Brak wpisów dla tej reguły.")));
 }
