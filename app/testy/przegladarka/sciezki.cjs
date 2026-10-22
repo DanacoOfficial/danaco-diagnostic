@@ -84,6 +84,9 @@ async function rozwinWiersz(strona, tabela, fragment) {
   await wiersz.waitFor({ timeout: 8000 });
   if ((await wiersz.getAttribute("data-rozwiniety")) !== "true") await wiersz.locator('[data-akcja="table-toggle"]').click();
   await strona.locator("#widok tr[data-detail] .fact-list").first().waitFor({ timeout: 8000 });
+  await strona.waitForFunction(() => { const e = document.querySelector("#widok tr[data-detail] [data-element-sciezki]"); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, null, { timeout: 8000 }).catch(async () => {
+    console.log("DIAG rozwinWiersz: element ścieżki niewidoczny — " + await strona.evaluate(() => { const e = document.querySelector("#widok [data-element-sciezki]"); if (!e) return "brak elementu; detail=" + document.querySelectorAll("#widok tr[data-detail]").length; const ch = []; for (let n = e; n && n !== document.body; n = n.parentElement) { const s = getComputedStyle(n); const r = n.getBoundingClientRect(); ch.push(n.tagName + "." + (n.className || "") + "[" + s.display + "," + s.visibility + "," + Math.round(r.width) + "x" + Math.round(r.height) + (n.hidden ? ",hidden" : "") + "]"); } return ch.join(" < "); }));
+  });
 }
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 // Audyt obejmuje elementy tej paczki (element ścieżki, formularz operacji na zaznaczonych, pasek zaznaczonych); resztę widoków sprawdza scenariusze.cjs.
