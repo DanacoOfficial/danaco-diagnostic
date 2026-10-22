@@ -295,7 +295,7 @@ async function scenariuszKontroliSkladni(przegladarka) {
   await okno.locator('[data-akcja="confirm-cancel"]').click();
   wynik("edytor: „Anuluj” zostawia zmiany niezapisane", !((await licznik()).zapis) && (await strona.locator(".edytor-niezapisane").count()) === 1);
   await strona.keyboard.press("Control+s");
-  await okno.locator("#file-save-password").fill("haslo-testowe-1234");
+  await okno.locator("[data-confirm=password-input]").fill("haslo-testowe-1234");
   await okno.locator('[data-akcja="confirm"]').click();
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: zapis mimo błędu składni jest świadomy (po podglądzie i potwierdzeniu)", /klucz: \{\{/.test((await licznik()).zapis.tresc));
