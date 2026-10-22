@@ -519,6 +519,8 @@ POST_ZAMKNIETE = (
     "/api/danaco-config/podglad", "/api/danaco-config/podglad-zasobu", "/api/danaco-config/hooki/validate", "/api/polaczenia/testuj", "/api/releases/check",
     "/api/dostep/sprawdz", "/api/procesy/porzadek", "/api/preview-browser/probe", "/api/preview-browser/screenshot", "/api/preview-browser/ticket",
     "/api/cloud/obiekt/pobierz", "/api/asystent/zapytanie", "/api/danaco-too/rozmowa", "/api/printer/print/validate",
+    # Edytor plików w trybie porcjowym: fragmenty treści plików, szukanie w treści, sesje zapisu i porcje nowej treści (treść plików zostaje zamknięta dla tokenu).
+    *("/api/file-editor/chunked/" + trasa for trasa in ("open", "read", "search", "line", "begin", "chunk", "prepare", "save", "cancel")),
 )
 
 

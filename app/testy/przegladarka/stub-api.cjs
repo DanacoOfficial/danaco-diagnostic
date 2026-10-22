@@ -1126,6 +1126,8 @@ function wykonanie(zadanie, wynik, cialo) {
 http.createServer((zadanie, wynik) => {
   if (zadanie.method === "OPTIONS") return odpowiedz(zadanie, wynik, 204, "");
   let tresc = "";
+  // Treść jako UTF-8 z dekoderem, który skleja znaki rozdzielone między kawałki (porcje edytora plików to tekst wielobajtowy).
+  zadanie.setEncoding("utf8");
   zadanie.on("data", (kawalek) => { tresc += kawalek; });
   zadanie.on("end", () => {
     let cialo = null;
@@ -1413,6 +1415,7 @@ http.createServer((zadanie, wynik) => {
       case "/api/pliki/tekst": {
         const s = cialo && cialo.sciezka;
         if (odmowaKopii(zadanie, wynik, s)) return;
+        if (edytorStub.duzy.ma(s)) return odpowiedz(zadanie, wynik, 413, { ok: false, kod: "za-duzy", komunikat: "Plik jest za duży do edycji na stronie (limit 2 MiB). Pobierz go." });
         if (pliki.pliki[s] === null) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-binarny", komunikat: "To nie jest plik tekstowy. Możesz go pobrać." });
         if (typeof pliki.pliki[s] !== "string") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
         return odpowiedz(zadanie, wynik, 200, oznaczKopie(s, Object.assign({ ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length }, s.startsWith("/danaco-nexus/danaco-trash/") ? { kosz: true } : {}, s.startsWith("/etc/sudoers") ? { krytyczny: true } : {})));

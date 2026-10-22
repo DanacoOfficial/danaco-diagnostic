@@ -28,6 +28,8 @@ from . import activity_log, archiwum_zip, asystent, backup_restore, config_accou
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
+from .file_editor_chunked_service import ID_PATTERN as WZOR_SESJI_EDYTORA
+from .file_editor_chunked_service import MAX_CHUNK_B
 from .pliki_serwerow import LIMIT_OPERACJI_S, zamknij_wyjscia
 from .podglady_uprawnien import POLA_ZMIANY, WAZNOSC_S
 from .strona import NAZWA_SZABLONU
@@ -39,6 +41,10 @@ MAKS_TRESC_B = 16 * 1024
 # Zapis pliku tekstowego z eksploratora: do 2 MiB tekstu, w JSON nawet kilka razy więcej przez znaki ucieczki.
 # Caddy przepuszcza w tej trasie 12 MB (12 000 000 B); limit usługi jest mniejszy, więc odmowę zawsze daje usługa z czytelnym komunikatem.
 MAKS_TRESC_ZAPISU_B = 11 * 1000 * 1000
+# Edytor plików w trybie porcjowym (/api/file-editor/chunked/*): treść JSON do 48 KiB (lista do 200 łat; Caddy przepuszcza tam 64 KB), a porcja nowej treści
+# (/api/file-editor/chunked/chunk) to surowe bajty UTF-8 do 8 MiB, dla których Caddy ma osobny limit 9 MiB (porcja i zapas na nagłówki).
+MAKS_TRESC_PORCJOWEGO_B = 48 * 1024
+MAKS_PORCJA_EDYTORA_B = MAX_CHUNK_B
 # Caddy przepuszcza w trasach asystenta pytania i mowy 64 KB (65 536 B), więc pytanie z opisem ekranu musi się w tym zmieścić;
 # nagranie do rozpoznania ma w Caddy osobny limit 8 MB (8 000 000 B), a usługa przyjmuje mniej, żeby odmowę dawała ona, a nie Caddy.
 MAKS_TRESC_ASYSTENTA_B = 60 * 1000
@@ -271,6 +277,15 @@ STATUSY_BLEDOW = {
     "cofniecie-niemozliwe": HTTPStatus.CONFLICT,
     "przywrocenie-nieudane": HTTPStatus.INTERNAL_SERVER_ERROR,
     "dowiazanie": HTTPStatus.CONFLICT,
+    # Edytor plików w trybie porcjowym (pliki do 1 GiB).
+    "file-critical": HTTPStatus.CONFLICT,
+    "hard-links": HTTPStatus.CONFLICT,
+    "not-utf8": HTTPStatus.CONFLICT,
+    "session-limit": HTTPStatus.TOO_MANY_REQUESTS,
+    "session-busy": HTTPStatus.CONFLICT,
+    "chunk-out-of-order": HTTPStatus.CONFLICT,
+    "chunk-too-large": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+    "upload-incomplete": HTTPStatus.CONFLICT,
     # Strona „Chmura”: dostawcy chmury (OVH, Cloudflare, Hugging Face S3).
     "chmura-brak-danych": HTTPStatus.SERVICE_UNAVAILABLE,
     "chmura-odmowa": HTTPStatus.BAD_GATEWAY,
@@ -815,6 +830,62 @@ class Obsluga(BaseHTTPRequestHandler):
         if isinstance(wynik.get("kopia"), dict):
             self.usluga.po_zmianie_kosza(serwer, czekaj=False)
         self._json({"ok": True, **wynik})
+
+    # --- edytor plików w trybie porcjowym: odczyt fragmentów, szukanie i sesja zapisu z porcjami (pliki do 1 GiB) ---------------
+
+    def _porcjowy_zadanie(self, serwer_wymagany: bool = True) -> tuple[dict[str, Any], str]:
+        zadanie = self._zadanie_akcji("edytor-plikow-porcjowy", MAKS_TRESC_PORCJOWEGO_B)
+        self._wymagaj_sesji(aktywnosc=True)
+        serwer = zadanie.get("serwer")
+        if not isinstance(serwer, str) and serwer_wymagany:
+            raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
+        return zadanie, serwer if isinstance(serwer, str) else ""
+
+    def _porcjowy_odczyt(self, operacja: str) -> None:
+        zadanie, serwer = self._porcjowy_zadanie()
+        usluga = self.usluga.edytor_porcjowy
+        self._json({"ok": True, **{"open": usluga.open, "read": usluga.read, "search": usluga.search, "line": usluga.line}[operacja](serwer, zadanie)})
+
+    def _porcjowy_zacznij(self) -> None:
+        zadanie, serwer = self._porcjowy_zadanie()
+        self._json({"ok": True, **self.usluga.edytor_porcjowy.begin(serwer, zadanie, self.zrodlo())})
+
+    def _porcjowy_porcja(self) -> None:
+        """Porcja nowej treści łaty jako surowe bajty (`application/octet-stream`); sesja zapisu, numer porcji i numer łaty są w adresie. Sesja jest
+        sprawdzana przed odczytem treści, żeby niezalogowany nie kazał czytać 8 MiB."""
+        self._sprawdz_zrodlo_post()
+        self._wymagaj_sesji(aktywnosc=True)
+        zapytanie = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
+        sesja, numer, lata = zapytanie.get("sesja", ""), zapytanie.get("numer", ""), zapytanie.get("lata", "")
+        if not WZOR_SESJI_EDYTORA.match(sesja) or not _liczba_ascii(numer) or not _liczba_ascii(lata) or len(numer) > 9 or len(lata) > 4:
+            raise BladAkcji("zle-zadanie", "Adres porcji musi zawierać sesję, numer porcji i numer zmiany.")
+        typ = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        dlugosc = self.headers.get("Content-Length", "")
+        if typ != "application/octet-stream":
+            raise BladAkcji("zle-zadanie", "Porcja musi mieć typ application/octet-stream.")
+        if not _liczba_ascii(dlugosc) or int(dlugosc) == 0:
+            raise BladAkcji("zle-zadanie", "Porcja jest pusta.")
+        if int(dlugosc) > MAKS_PORCJA_EDYTORA_B:
+            raise BladAkcji("za-duzy", f"Porcja jest za duża (limit {MAKS_PORCJA_EDYTORA_B // (1024 * 1024)} MiB).")
+        dane = self.rfile.read(int(dlugosc))
+        if len(dane) != int(dlugosc):
+            raise BladAkcji("przerwane", "Przesyłanie porcji zostało przerwane.")
+        self._json({"ok": True, **self.usluga.edytor_porcjowy.chunk(sesja, int(numer), int(lata), dane, self.zrodlo())})
+
+    def _porcjowy_przygotuj(self) -> None:
+        zadanie, _ = self._porcjowy_zadanie(serwer_wymagany=False)
+        self._json({"ok": True, **self.usluga.edytor_porcjowy.prepare(zadanie.get("sesja"), self.zrodlo())})
+
+    def _porcjowy_zapisz(self) -> None:
+        zadanie, serwer = self._porcjowy_zadanie()
+        wynik = self.usluga.edytor_porcjowy.save(serwer, zadanie, self.zrodlo())
+        if isinstance(wynik.get("kopia"), dict):
+            self.usluga.po_zmianie_kosza(serwer, czekaj=False)
+        self._json({"ok": True, **wynik})
+
+    def _porcjowy_anuluj(self) -> None:
+        zadanie, _ = self._porcjowy_zadanie(serwer_wymagany=False)
+        self._json({"ok": True, **self.usluga.edytor_porcjowy.cancel(zadanie.get("sesja"), self.zrodlo())})
 
     # --- repozytorium plików (katalogi wspólne z ustawień) ----------------------------------------------------
 
@@ -1897,6 +1968,12 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/file-editor/prepare"): self._edytor_przygotuj,
             ("POST", "/api/file-editor/save"): self._edytor_zapisz,
             ("POST", "/api/file-editor/format"): self._edytor_formatuj,
+            **{("POST", "/api/file-editor/chunked/" + operacja): partial(self._porcjowy_odczyt, operacja) for operacja in ("open", "read", "search", "line")},
+            ("POST", "/api/file-editor/chunked/begin"): self._porcjowy_zacznij,
+            ("POST", "/api/file-editor/chunked/chunk"): self._porcjowy_porcja,
+            ("POST", "/api/file-editor/chunked/prepare"): self._porcjowy_przygotuj,
+            ("POST", "/api/file-editor/chunked/save"): self._porcjowy_zapisz,
+            ("POST", "/api/file-editor/chunked/cancel"): self._porcjowy_anuluj,
             ("POST", "/api/shared-files/overview"): self._wspolne_przeglad,
             ("POST", "/api/shared-files/search"): self._wspolne_szukaj,
             ("POST", "/api/shared-files/favorite"): self._wspolne_ulubiony,
