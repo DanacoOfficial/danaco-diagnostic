@@ -59,6 +59,7 @@ export const MESSAGES = {
   noMatches: "Nic nie pasuje do filtrów.",
   itemGone: "Tej pozycji już nie ma.",
   allNormal: "Wszystko w normie.",
+  unratedOf: (n, all) => "Bez oceny: " + n + " z " + all,
   stateCount: (label, n) => label + ": " + n,
   countOf: (shown, all) => shown + " z " + all,
   required: "To pole jest wymagane.",

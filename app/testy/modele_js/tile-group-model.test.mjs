@@ -134,3 +134,9 @@ test("porcje „Pokaż kolejne”: pierwsza porcja to krok, potem dokładane kro
   assert.equal(s.nextShown(20, 10, 25), 25);
   assert.equal(s.nextShown(0, 10, 4), 4);
 });
+
+test("tekst spokojnej grupy: wszystkie ocenione i w normie, część bez oceny, wszystkie bez oceny", () => {
+  assert.deepEqual(m.groupCalmText(m.countStates([{ state: "ok" }, { state: "ok" }, { state: "ok" }])), { state: "ok", text: "Wszystko w normie." });
+  assert.deepEqual(m.groupCalmText(m.countStates([{ state: "ok" }, { state: "neutralna" }, { state: "ok" }, { state: "neutralna" }])), { state: "neutralna", text: "Bez oceny: 2 z 4" });
+  assert.deepEqual(m.groupCalmText(m.countStates([{ state: "neutralna" }, { state: "neutralna" }])), { state: "neutralna", text: "Bez oceny: 2 z 2" });
+});

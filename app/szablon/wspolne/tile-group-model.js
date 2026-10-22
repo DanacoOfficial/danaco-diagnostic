@@ -2,7 +2,7 @@
    Kafelek: { id, title, state (krytyczne | uwaga | info | ok | neutralna), fact, href, group, changedAt (ms), repair ({ label, target })|null }.
    Kolejność w grupie: wymaga reakcji → wymaga uwagi → informacja → w normie → bez oceny. Domyślnie widać kafelki z problemem (reakcja, uwaga, informacja);
    „w normie” i „bez oceny” chowa przycisk „Pokaż jeszcze N” (stan w adresie `?more=`). Filtry i szukanie pokazują wszystkie pasujące kafelki. */
-import { STATE_LABELS } from "./labels.js";
+import { MESSAGES, STATE_LABELS } from "./labels.js";
 import { hasActiveFilters } from "./list-state.js";
 
 export const TILE_STATE_ORDER = ["krytyczne", "uwaga", "info", "ok", "neutralna"];
@@ -80,4 +80,11 @@ export function toggleGroupSelection(selected, group) {
 /* Zaznaczone kafelki, które nadal są na liście i mają naprawę (po odświeżeniu stanu część mogła zniknąć). */
 export function selectedTiles(tiles, selected) {
   return repairable(tiles).filter((tile) => selected.has(tile.id));
+}
+
+/* Tekst grupy bez widocznych kafelków z problemem: „Wszystko w normie.” tylko gdy wszystkie obszary grupy są ocenione; gdy część nie ma oceny — „Bez oceny: N z M” (stan neutralny, nie „w normie”). */
+export function groupCalmText(counts) {
+  const total = TILE_STATE_ORDER.reduce((sum, stateId) => sum + (counts[stateId] || 0), 0);
+  const unrated = counts.neutralna || 0;
+  return unrated > 0 ? { state: "neutralna", text: MESSAGES.unratedOf(unrated, total) } : { state: "ok", text: MESSAGES.allNormal };
 }
