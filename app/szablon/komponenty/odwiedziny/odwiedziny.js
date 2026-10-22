@@ -17,6 +17,7 @@ import {
   zakres,
 } from "../../wspolne/formatowanie.js";
 import { h, ikona, s } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { dymek, pokazDymek, ukryjDymek } from "../dymek/dymek.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { rozbierzAdres, segment } from "../../wspolne/trasy.js";
@@ -625,7 +626,7 @@ function tabelaHostow(d, t, wiersze, plik) {
   });
   const obecne = KATEGORIE_HOSTOW.filter(([id]) => wiersze.some((w) => w.kategoria === id));
   const dash = (x) => (x === null ? brakDanych() : liczba(x, 0));
-  return section({ key: "odw-hosty", title: "Witryny i hosty", subtitle: "Odwiedziny, goście i odsłony każdej witryny z aliasami; usługi i hosty techniczne w zwijanych wierszach.", actions: csv },
+  return section({ key: "odw-hosty", title: "Witryny i hosty", subtitle: "Odwiedziny, goście i odsłony każdej witryny razem z aliasami.", actions: csv },
     filterList({
       key: "odw-hosty", items: wiersze, step: 3, label: "Filtry hostów", text: (w) => w.host, emptyText: "Brak witryn z ruchem w tym okresie.",
       dimensions: [{ id: "kategoria", label: "Rodzaj", value: (w) => w.kategoria, options: obecne.map(([value, label]) => ({ value, label })) }],
@@ -637,7 +638,7 @@ function tabelaHostow(d, t, wiersze, plik) {
           { id: "guests", label: "Goście", priority: 2, numeric: true, sortable: true, value: (w) => w.goscie, render: (w) => dash(w.goscie) },
           { id: "views", label: "Odsłony", priority: 2, numeric: true, sortable: true, value: (w) => w.odslony, render: (w) => dash(w.odslony) },
         ],
-        actions: (w) => ({ main: w.w.ma_dane ? { label: "Odwiedziny", icon: "strzalka", href: adresOdwiedzin("przeglad", Object.assign({}, t.filtr, { witryna: w.host })) } : null }),
+        actions: (w) => ({ main: w.w.ma_dane ? { label: "Odwiedziny", icon: "strzalka", rowClick: true, navigation: true, href: adresOdwiedzin("przeglad", Object.assign({}, t.filtr, { witryna: w.host })) } : null }),
         expand: { what: "szczegółów hosta", height: 120, load: (w) => Promise.resolve(w), render: (w) => factList({ key: "odw-host-" + w.id, label: "Szczegóły: " + w.host, items: faktyHosta(w) }) },
       }),
     }));
@@ -705,8 +706,8 @@ function tabelaKrokow(w, klucz) {
       { id: "time", label: "Godzina", priority: 1, value: (k) => k.czas, render: (k) => h("span", { klasa: "mono odwiedziny-mono" }, k.czas || "—") },
       { id: "path", label: "Strona", priority: 1, main: true, value: (k) => k.sciezka, render: (k) => {
         const adres = witrynyLinkiKrokWizyty(w, k.sciezka);
-        return adres ? h("a", { klasa: "mono odwiedziny-mono odwiedziny-adres-kroku", href: adres, target: "_blank", rel: "noopener noreferrer", "aria-label": "Otwórz stronę " + w.witryna.toLowerCase() + k.sciezka + " (otwiera się w nowej karcie)" }, k.sciezka)
-          : h("span", { klasa: "mono odwiedziny-mono odwiedziny-adres-kroku" }, k.sciezka);
+        return adres ? h("a", { klasa: "mono odwiedziny-mono odwiedziny-adres-kroku", "data-adres-kroku": "", href: adres, target: "_blank", rel: "noopener noreferrer", "aria-label": "Otwórz stronę " + w.witryna.toLowerCase() + k.sciezka + " (otwiera się w nowej karcie)" }, k.sciezka)
+          : h("span", { klasa: "mono odwiedziny-mono odwiedziny-adres-kroku", "data-adres-kroku": "" }, k.sciezka);
       } },
       { id: "status", label: "Wynik", priority: 2, value: (k) => (k.o.blad ? k.o.status : null), render: (k) => (k.o.blad ? plakietka("krytyczne", String(k.o.status), OPISY.odwiedziny.blad) : "—") },
     ],
@@ -936,7 +937,7 @@ function trescWizyt(d, t) {
 
 /* Karta wizyty (#/odwiedziny/wizyty/<id>) */
 export function widokWizytyOdwiedzin(t) {
-  const naglowek = { tytul: "Wizyta", kicker: "Odwiedziny", h1: "Wizyta", tabs: false };
+  const naglowek = { tytul: "Wizyta", kicker: topicLabelOfRoute("visit"), h1: "Wizyta", tabs: false };
   const z = zasobWizyty(t.id);
   naglowek.refresh = () => z.reload();
   naglowek.freshness = resourceFreshness(z);
@@ -1029,7 +1030,7 @@ export function widokOdwiedziny(t) {
   const f = t.filtr;
   const nazwy = { przeglad: "Odwiedziny", wizyty: "Wizyty", google: "Google" };
   const naglowek = {
-    tytul: nazwy[t.podwidok], kicker: "Statystyka", h1: nazwy[t.podwidok], tabs: kartyOdwiedzin(t),
+    tytul: nazwy[t.podwidok], kicker: topicLabelOfRoute("visits"), h1: nazwy[t.podwidok], tabs: kartyOdwiedzin(t),
     akcjePasma: [sterowanieOdwiedzin(t)],
   };
   if (f.okres === "wlasny" && (!f.od || !f.do)) {

@@ -4,7 +4,6 @@ import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import { uzgodnijZawartosc } from "../../wspolne/uzgadnianie.js";
 import { adresMiejscaConfig } from "../../wspolne/trasy.js";
 import { komunikat } from "../komunikat/komunikat.js";
-import { plakietka } from "../plakietka/plakietka.js";
 import { oglos, powiadom } from "../powiadomienie/powiadomienie.js";
 import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
 import {
@@ -954,8 +953,8 @@ function asystUsunZalacznik(wpis) {
 export function asystRysujZalaczniki() {
   for (const miejsce of document.querySelectorAll("[data-asystent-zalaczniki]")) {
     miejsce.hidden = ASYST.zalaczniki.length === 0;
-    miejsce.replaceChildren(...ASYST.zalaczniki.map((z) => h("span", { klasa: "asystent-zalacznik", "data-stan": z.stan },
-      h("span", { klasa: "asystent-zalacznik-nazwa" }, z.stan === "wysyla" ? z.nazwa + " (wysyłam…)" : z.nazwa),
+    miejsce.replaceChildren(...ASYST.zalaczniki.map((z) => h("span", { klasa: "asystent-zalacznik", "data-zalacznik": "", "data-stan": z.stan },
+      h("span", { klasa: "asystent-zalacznik-nazwa", "data-zalacznik-nazwa": "" }, z.stan === "wysyla" ? z.nazwa + " (wysyłam…)" : z.nazwa),
       h("button", { type: "button", etykieta: "Usuń załącznik " + z.nazwa, opis: "Usuwa plik z tego pytania.", onclick: () => asystUsunZalacznik(z) }, ikona("zamknij")))));
   }
   asystOdswiezPrzyciskWyslij();

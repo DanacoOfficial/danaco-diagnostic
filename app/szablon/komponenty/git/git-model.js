@@ -5,7 +5,6 @@ export const GIT_TRAILER = "Co-Authored-By: Danaco Code CLI <support@danaco-grou
 export const GIT_TABS = ["kolejka", "zmiany", "historia", "galezie", "porownanie", "czynnosci"];
 export const GIT_KIND_LABELS = { zmieniony: "Zmieniony", nowy: "Nowy", usuniety: "Usunięty", przeniesiony: "Przeniesiony", konflikt: "Konflikt" };
 export const GIT_KIND_TONES = { zmieniony: "info", nowy: "ok", usuniety: "krytyczne", przeniesiony: "info", konflikt: "krytyczne" };
-export const GIT_KIND_CODES = { zmieniony: "M", nowy: "A", usuniety: "D", przeniesiony: "R", konflikt: "U" };
 export const GIT_QUEUE_STATES = { gotowa: "Gotowa", "wymaga-rebase": "Wymaga aktualizacji", odrzucona: "Odrzucona" };
 export const GIT_QUEUE_TONES = { gotowa: "ok", "wymaga-rebase": "uwaga", odrzucona: "krytyczne" };
 export const GIT_ACTION_LABELS = {
@@ -54,34 +53,24 @@ export function gitCountsText(counts) {
   return parts.length ? parts.join(", ") : "czysto";
 }
 
-/* ---------- Lista klonów: filtr i sortowanie ---------- */
-export function gitFilterRepos(rows, filter) {
-  const text = String((filter && filter.tekst) || "").trim().toLowerCase();
-  const state = (filter && filter.stan) || "wszystkie";
-  const server = (filter && filter.serwer) || "wszystkie";
-  return rows.filter((r) => {
-    if (server !== "wszystkie" && r.serwer !== server) return false;
-    if (state === "zmiany" && r.czysto !== false) return false;
-    if (state === "oczekuje" && !(r.oczekuje > 0)) return false;
-    if (state === "bledy" && !r.blad) return false;
-    if (text && !(r.nazwa + " " + r.id + " " + (r.galaz || "") + " " + r.serwer).toLowerCase().includes(text)) return false;
-    return true;
-  });
+/* ---------- Lista klonów: filtry klocka `filter-list` i kolejność domyślna ---------- */
+/* Tekst, w którym szuka pole „Szukaj”: nazwa, identyfikator, gałąź i serwer klonu. */
+export function gitCloneText(row) {
+  return (row.nazwa + " " + row.id + " " + (row.galaz || "") + " " + row.serwer).toLowerCase();
+}
+
+/* Wymiary filtra: trzy cechy (każda z jedną opcją, bo mogą się nakładać) i serwer. */
+export function gitCloneDimensions(rows) {
+  const flag = (id, label, optionLabel, test) => ({ id, label, value: (r) => (test(r) ? "tak" : "nie"), options: [{ value: "tak", label: optionLabel }] });
+  return [
+    flag("zmiany", "Zmiany", "Ze zmianami", (r) => r.czysto === false), flag("oczekuje", "Kolejka", "Oczekują na zatwierdzenie", (r) => r.oczekuje > 0), flag("bledy", "Odczyt", "Z błędem odczytu", (r) => !!r.blad),
+    { id: "serwer", label: "Serwer", value: (r) => r.serwer, options: Array.from(new Set(rows.map((r) => r.serwer))).sort().map((s) => ({ value: s, label: s })) },
+  ];
 }
 
 export function gitSortRepos(rows) {
   return rows.slice().sort((a, b) => (b.oczekuje || 0) - (a.oczekuje || 0) || ((b.zmiany && b.zmiany.razem) || 0) - ((a.zmiany && a.zmiany.razem) || 0)
     || a.serwer.localeCompare(b.serwer) || a.nazwa.localeCompare(b.nazwa));
-}
-
-export function gitFilterOptions(rows) {
-  const count = (fn) => rows.filter(fn).length;
-  return {
-    stan: [{ wartosc: "wszystkie", tekst: "Wszystkie", liczba: rows.length }, { wartosc: "zmiany", tekst: "Ze zmianami", liczba: count((r) => r.czysto === false) },
-      { wartosc: "oczekuje", tekst: "Oczekują na zatwierdzenie", liczba: count((r) => r.oczekuje > 0) }, { wartosc: "bledy", tekst: "Z błędem odczytu", liczba: count((r) => !!r.blad) }],
-    serwer: [{ wartosc: "wszystkie", tekst: "Wszystkie", liczba: rows.length }].concat(Array.from(new Set(rows.map((r) => r.serwer))).sort()
-      .map((s) => ({ wartosc: s, tekst: s, liczba: count((r) => r.serwer === s) }))),
-  };
 }
 
 /* ---------- Różnice plików ---------- */

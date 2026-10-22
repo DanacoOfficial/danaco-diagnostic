@@ -1,6 +1,7 @@
 import { app } from "../../wspolne/stale.js";
 import { bajty, dataGodzina } from "../../wspolne/formatowanie.js";
 import { h } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfState } from "../../wspolne/route-registry.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
 import { dataTable } from "../data-table/data-table.js";
@@ -176,7 +177,7 @@ export function mailMailboxPage(t) {
   const overview = mailOverview();
   const account = overview.data ? mailAccountById(overview.data, t.konto) : null;
   const address = account ? account.address : "Skrzynka";
-  const base = { tytul: "Skrzynka · " + address, kicker: "Podgląd skrzynki", h1: address, h1Dlugi: true, lead: "Tylko do odczytu: wiadomości nie są oznaczane jako przeczytane." };
+  const base = { tytul: "Skrzynka · " + address, kicker: topicLabelOfState(t), h1: address, h1Dlugi: true, lead: "Tylko do odczytu: wiadomości nie są oznaczane jako przeczytane." };
   if (!moznaZmieniacSerwery()) return Object.assign(base, { tresc: [komunikat("info", MAIL_OFFLINE)] });
   const folders = mailFolders(t.konto);
   let tabs = false;

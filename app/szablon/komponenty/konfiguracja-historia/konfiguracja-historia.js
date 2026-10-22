@@ -103,7 +103,7 @@ function fileCommitDetail(path, rev, data) {
 function repoCommitDetail(server, rev, change) {
   const files = tablica(change.pliki);
   if (!files.length) return pustyKomunikat("To zatwierdzenie nie zmieniło żadnego pliku.", "info");
-  return h("ul", { klasa: "konfiguracja-historia-pliki", klucz: "hist|lista-plikow|" + rev, "aria-label": "Pliki zatwierdzenia " + rev.slice(0, 7) },
+  return h("ul", { klasa: "konfiguracja-historia-pliki", "data-config-history": "files", klucz: "hist|lista-plikow|" + rev, "aria-label": "Pliki zatwierdzenia " + rev.slice(0, 7) },
     files.map((p) => h("li", { klucz: "hist|plik|" + rev + "|" + p.sciezka }, h("a", { href: adresKonfiguracji(server, p.sciezka, { karta: "roznice", rewizja: rev }) }, p.sciezka), h("span", { klasa: "k-maly" }, " +" + (p.dodane ?? 0) + " −" + (p.usuniete ?? 0)))));
 }
 
@@ -143,7 +143,7 @@ function historyView(server, path, scope) {
           if (isFile) more.push({ id: "hist-content", label: CONFIG_REPO_LABELS.fileVersion, href: adresKonfiguracji(server, scopePath, { karta: "tresc", rewizja: wpis.rewizja }) });
           more.push({ id: "hist-revert", label: CONFIG_REPO_LABELS.revert + "…", onclick: () => revertChange(server, wpis, scopePath, false, resultKey) });
           more.push({ id: "hist-revert-deploy", label: CONFIG_REPO_LABELS.revertAndDeploy + "…", danger: true, onclick: () => revertChange(server, wpis, scopePath, true, resultKey) });
-          return isFile ? { main: { label: CONFIG_REPO_LABELS.showDiff, icon: "strzalka", href: adresKonfiguracji(server, scopePath, { karta: "roznice", rewizja: wpis.rewizja }), attrs: { "data-akcja": "hist-diff" } }, more } : { more };
+          return isFile ? { main: { label: CONFIG_REPO_LABELS.showDiff, rowClick: true, icon: "strzalka", href: adresKonfiguracji(server, scopePath, { karta: "roznice", rewizja: wpis.rewizja }), attrs: { "data-akcja": "hist-diff" } }, more } : { more };
         },
         expand: {
           what: isFile ? "różnice zatwierdzenia" : "pliki zatwierdzenia", height: 160,

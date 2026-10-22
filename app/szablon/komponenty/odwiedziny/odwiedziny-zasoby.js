@@ -1,4 +1,4 @@
-import { app } from "../../wspolne/stale.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { bindResource, createResource } from "../../wspolne/resource-model.js";
@@ -10,10 +10,6 @@ import { factList } from "../fact-list/fact-list.js";
    `metricsFacts(key, label, stats, klasa)`: metryki u góry strony jako `fact-list` (etykieta, wartość, kontekst i zmiana jako podpowiedź). */
 const KEYED_RESOURCES = new Map();
 
-export function viewConnected() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
-
 export function keyedResource(key, fetcher, options) {
   const opts = options || {};
   let resource = KEYED_RESOURCES.get(key);
@@ -24,7 +20,7 @@ export function keyedResource(key, fetcher, options) {
   }
   const settled = resource.state === "ready" || resource.state === "empty";
   const old = settled && resource.fetchedAt !== null && Date.now() - resource.fetchedAt > (opts.maxAgeMs || 60000);
-  if (viewConnected() && !resource.scheduled && !resource.pending && (resource.state === "idle" || old)) {
+  if (serviceConnected() && !resource.scheduled && !resource.pending && (resource.state === "idle" || old)) {
     resource.scheduled = true;
     Promise.resolve().then(() => { resource.scheduled = false; resource.reload(); });
   }
@@ -36,5 +32,5 @@ export function metricsFacts(key, label, stats, klasa) {
     id: stat.etykieta, label: stat.etykieta, value: stat.wartosc === null || stat.wartosc === undefined ? null : stat.wartosc + (stat.jednostka ? " " + stat.jednostka : ""),
     hint: [stat.kontekst, stat.zmiana].filter(Boolean).join(" · ") || null, tooltip: stat.opis || null, state: stat.stan || null,
   }));
-  return h("div", { klasa: klasa, klucz: "metryki|" + key }, factList({ key, label, items }));
+  return h("div", { klasa: klasa, klucz: "metryki|" + key, "data-metryki": key }, factList({ key, label, items }));
 }

@@ -1,11 +1,19 @@
 import { app } from "../../wspolne/stale.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { zmienParametryAdresu } from "../../wspolne/trasy.js";
-import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
+import { resourceFreshness } from "../../wspolne/resource-model.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
+import { section } from "../section/section.js";
+import { resourceView } from "../resource-state/resource-state.js";
+import { factList } from "../fact-list/fact-list.js";
+import { dataTable } from "../data-table/data-table.js";
+import { filterList } from "../filter-list/filter-list.js";
+import { keyedResource } from "../odwiedziny/odwiedziny-zasoby.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
 import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
 import { previewApiClient } from "./preview-browser-api.js";
@@ -41,10 +49,6 @@ import {
 const PREVIEW_HISTORY_KEY = "danaco-preview-browser-history";
 const PREVIEW_TARGETS_MAX_AGE_MS = 120000;
 
-function previewConnected() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
-
 const previewClient = previewApiClient({
   request: (path, o) => zadanieJson(app.adres, path, { metoda: o.method, cialo: o.body, limit: o.timeoutMs }).then((r) => ({ network: r.siec, timeout: r.przerwane, status: r.status, data: r.dane })),
 });
@@ -54,9 +58,10 @@ function previewNewPane(id) {
     shot: { phase: "idle", data: null, error: null }, note: null, title: "", loadId: 0 };
 }
 
+/* `targets` to `Resource` (keyedResource): lista projektów i adresów z `GET /api/preview-browser/targets`; `listOpen` to null (lista rozwinięta, dopóki nic nie wybrano) albo wybór właściciela. */
 const previewState = {
-  targets: { data: null, error: null, loading: false, fetchedAt: 0 },
-  query: "", selection: null, appliedParams: null, device: "laptop", wantShot: false, sync: true, listOpen: false,
+  targets: null,
+  selection: null, appliedParams: null, device: "laptop", wantShot: false, sync: true, listOpen: null,
   history: [], historyIndex: -1, draft: null, error: null, panelWidth: 0, listening: false, loadedStorage: false,
   panes: { left: previewNewPane("left"), right: previewNewPane("right") },
 };
@@ -70,20 +75,20 @@ function previewRefresh() {
   if (app.trasa && app.trasa.widok === "przegladarka") odswiezWidok();
 }
 
-async function previewLoadTargets(force) {
-  const resource = previewState.targets;
-  if (resource.loading || !previewConnected()) return;
-  if (!force && resource.fetchedAt && Date.now() - resource.fetchedAt < PREVIEW_TARGETS_MAX_AGE_MS) return;
-  resource.loading = true;
+async function previewFetchTargets() {
   const result = await previewClient.targets();
-  resource.loading = false;
-  resource.fetchedAt = Date.now();
-  if (result.ok) Object.assign(resource, { data: result.data, error: null });
-  else {
-    resource.error = result.error;
-    previewHandleError(result.error);
-  }
-  previewRefresh();
+  if (result.ok) return result.data;
+  previewHandleError(result.error);
+  throw Object.assign(new Error(result.error.text), { code: result.error.code });
+}
+
+function previewTargetsResource() {
+  previewState.targets = keyedResource("preview|targets", previewFetchTargets, { maxAgeMs: PREVIEW_TARGETS_MAX_AGE_MS });
+  return previewState.targets;
+}
+
+function previewTargetsData() {
+  return previewState.targets ? previewState.targets.data : null;
 }
 
 function previewStorage(write) {
@@ -94,7 +99,7 @@ function previewStorage(write) {
 }
 
 function previewCurrentTree() {
-  return previewTree(previewState.targets.data, previewState.query);
+  return previewTree(previewTargetsData(), "");
 }
 
 /* ---------- Ładowanie paneli ---------- */
@@ -138,7 +143,7 @@ async function previewShot(pane, loadId) {
 }
 
 async function previewLoadPane(pane, forceShot) {
-  if (!pane.url || !previewConnected()) return;
+  if (!pane.url || !serviceConnected()) return;
   pane.loadId += 1;
   const loadId = pane.loadId;
   Object.assign(pane, { phase: "ticket", error: null, loadMs: null, probe: null, src: null, shot: { phase: "idle", data: null, error: null } });
@@ -244,9 +249,9 @@ function previewCompare(group, candidate) {
 function previewApplyParams(t) {
   const params = t && t.parametry ? t.parametry : {};
   const key = JSON.stringify({ url: params.url || null, projekt: params.projekt || null, kandydat: params.kandydat || null });
-  if (key === previewState.appliedParams || !previewState.targets.data) return;
+  if (key === previewState.appliedParams || !previewTargetsData()) return;
   previewState.appliedParams = key;
-  const selection = previewSelectionFromParams(previewTree(previewState.targets.data, ""), params);
+  const selection = previewSelectionFromParams(previewTree(previewTargetsData(), ""), params);
   if (selection.left || selection.error) previewOpenSelection(selection, !!selection.left);
 }
 
@@ -287,7 +292,7 @@ function previewListen() {
 
 /* Skala ramki: urządzenie szersze niż miejsce jest pomniejszane. Szerokość miejsca mierzy się po narysowaniu i odświeża widok tylko przy zmianie. */
 function previewMeasure() {
-  const area = document.querySelector(".preview-browser-view");
+  const area = document.querySelector("[data-preview-view]");
   if (!area) return;
   const width = area.clientWidth;
   if (Math.abs(width - previewState.panelWidth) > 2) {
@@ -305,8 +310,6 @@ function previewAfterRender() {
   }
   const select = document.getElementById("preview-width");
   if (select && select.value !== previewState.device) select.value = previewState.device;
-  const search = document.getElementById("preview-search");
-  if (search && document.activeElement !== search && search.value !== previewState.query) search.value = previewState.query;
   previewApplySizes();
   previewMeasure();
 }
@@ -318,53 +321,109 @@ function previewButton(key, text, description, onClick, options) {
     "aria-disabled": o.disabled ? "true" : null, onclick: () => { if (!o.disabled) onClick(); } }, text);
 }
 
-function previewListItem(group, item) {
-  const current = previewState.selection && ((previewState.selection.left && previewState.selection.left.key === item.key) || (previewState.selection.right && previewState.selection.right.key === item.key));
-  const subtitle = [item.host, previewDate(item.date)].filter(Boolean).join(" · ");
-  const actions = [];
-  if (item.available) {
-    actions.push(previewButton("preview|show|" + item.key, "Pokaż", "Otwiera ten adres w podglądzie po prawej.", () => previewOpenSelection({ left: previewPane(item), right: null, project: group && group.id }, true), { label: "Pokaż: " + item.label + (group ? " (" + group.label + ")" : "") }));
-    if (group && item.kind === "candidate" && (group.production || group.staging)) {
-      actions.push(previewButton("preview|compare|" + item.key, "Porównaj", "Pokazuje produkcję i tego kandydata obok siebie.", () => previewCompare(group, item), { label: "Porównaj z produkcją: " + item.label + " (" + group.label + ")" }));
-    }
+/* ---------- Lista projektów i adresów: `filter-list` (szukanie, rodzaj) + `data-table` z wierszem rozwijanym ---------- */
+const PREVIEW_KINDS = [["production", "Produkcja"], ["staging", "Staging"], ["candidate", "Wydania"], ["site", "Pozostałe witryny"]];
+const PREVIEW_LIST_STEP = 40;
+
+/* Identyfikator wiersza idzie do adresu (`?row=`), który nie dopuszcza znaku „|” z klucza adresu (`projekt|production`), więc zamiast niego stoi „:”. */
+function previewRowId(key) {
+  return String(key).replace(/\|/g, ":");
+}
+
+function previewRows(tree) {
+  const rows = [];
+  for (const group of tree.groups) {
+    for (const item of [group.production, group.stagingListed ? group.staging : null, ...group.candidates].filter(Boolean)) rows.push({ id: previewRowId(item.key), group, groupLabel: group.label, item, kind: item.kind });
   }
-  return h("li", { klasa: ["preview-browser-item", current && "preview-browser-item-current", !item.available && "preview-browser-item-unavailable"], klucz: "preview|item|" + item.key, "aria-current": current ? "true" : null },
-    h("div", { klasa: "preview-browser-item-head" },
-      h("span", { klasa: "preview-browser-item-name" }, item.label),
-      item.stateLabel ? plakietka(item.tone, item.stateLabel, null) : null,
-      item.auth === "basic" || item.auth === "partial" ? plakietka("info", "Hasło", item.note) : null),
-    subtitle ? h("span", { klasa: "preview-browser-item-note k-maly" }, subtitle) : null,
-    item.available ? h("span", { klasa: "preview-browser-item-actions" }, actions) : h("span", { klasa: "preview-browser-item-note k-maly" }, item.reason));
+  for (const item of tree.others) rows.push({ id: previewRowId(item.key), group: null, groupLabel: "Pozostałe witryny", item, kind: "site" });
+  return rows;
 }
 
-function previewList(tree) {
-  const groups = tree.groups.map((group) => {
-    const items = [group.production, group.stagingListed ? group.staging : null, ...group.candidates].filter(Boolean);
-    return h("section", { klasa: "preview-browser-group", klucz: "preview|group|" + group.id, "aria-labelledby": "preview-group-" + group.id },
-      h("h3", { klasa: "preview-browser-group-title", id: "preview-group-" + group.id }, group.label),
-      items.length ? h("ul", { klasa: "preview-browser-items" }, items.map((item) => previewListItem(group, item)))
-        : h("p", { klasa: "k-maly preview-browser-empty" }, group.withoutRegistry ? "Brak adresów w konfiguracji Caddy." : "Projekt nie ma adresów produkcji ani stagingu."),
-      group.withoutRegistry ? h("p", { klasa: "k-maly preview-browser-empty" }, "Rejestr wydań tego projektu leży na drugim serwerze, więc kandydatów nie widać.") : null,
-      group.releasesCount > group.candidates.length + (group.production ? 1 : 0) ? h("p", { klasa: "k-maly preview-browser-empty" }, "Pokazano najnowsze wydania z " + group.releasesCount + ".") : null);
-  });
-  const others = tree.others.length ? h("section", { klasa: "preview-browser-group", klucz: "preview|group|other", "aria-labelledby": "preview-group-other" },
-    h("h3", { klasa: "preview-browser-group-title", id: "preview-group-other" }, "Pozostałe witryny"),
-    h("ul", { klasa: "preview-browser-items" }, tree.others.map((item) => previewListItem(null, item)))) : null;
-  return [groups, others, tree.total ? null : pustyKomunikat("Nic nie pasuje do wyszukiwania.", "info")];
+function previewIsCurrent(row) {
+  const sel = previewState.selection;
+  return !!sel && ((!!sel.left && sel.left.key === row.item.key) || (!!sel.right && sel.right.key === row.item.key));
 }
 
-function previewListPanel() {
+function previewShowRow(row) {
+  previewOpenSelection({ left: previewPane(row.item), right: null, project: row.group && row.group.id }, true);
+}
+
+function previewCanCompare(row) {
+  return !!row.group && row.item.kind === "candidate" && !!(row.group.production || row.group.staging);
+}
+
+function previewStateCell(row) {
+  const item = row.item;
+  const parts = [
+    item.stateLabel ? plakietka(item.tone, item.stateLabel, null) : null,
+    item.auth === "basic" || item.auth === "partial" ? plakietka("info", "Hasło", item.note) : null,
+    !item.available && item.reason ? h("span", { klasa: "preview-browser-sub" }, item.reason) : null,
+  ].filter(Boolean);
+  return parts.length ? h("span", { klasa: "preview-browser-state" }, parts) : "—";
+}
+
+function previewColumns() {
+  return [
+    { id: "project", label: "Projekt", priority: 1, main: true, sortable: true, value: (r) => r.groupLabel, render: (r) => h("span", { klasa: "preview-browser-name" }, r.groupLabel) },
+    { id: "target", label: "Adres", priority: 1, sortable: true, value: (r) => r.item.label,
+      render: (r) => h("span", { klasa: "preview-browser-target" }, r.item.label, previewIsCurrent(r) ? plakietka("info", "Pokazany", null) : null, r.item.host ? h("span", { klasa: "preview-browser-sub" }, r.item.host) : null) },
+    { id: "state", label: "Stan", priority: 1, sortable: true, value: (r) => r.item.stateLabel || "", render: previewStateCell },
+    { id: "date", label: "Data", priority: 3, sortable: true, value: (r) => r.item.date || "", render: (r) => (r.item.date ? h("span", { klasa: "preview-browser-nowrap" }, previewDate(r.item.date)) : "—") },
+    { id: "version", label: "Wersja", priority: 4, technical: true, sortable: true, value: (r) => r.item.version || "", render: (r) => (r.item.version ? h("span", { klasa: "mono" }, String(r.item.version)) : "—") },
+  ];
+}
+
+function previewDetailItems(row) {
+  const item = row.item;
+  return [
+    { id: "address", label: "Adres", value: item.url, mono: true, copy: true },
+    { id: "version", label: "Wersja", value: item.version ? String(item.version) : null },
+    { id: "commit", label: "Commit", value: item.commit, mono: true },
+    { id: "date", label: "Data", value: previewDate(item.date) },
+    { id: "server", label: "Serwer", value: item.server || null },
+    { id: "password", label: "Hasło", value: item.note },
+    { id: "reason", label: "Powód braku adresu", value: item.available ? null : item.reason },
+  ].filter((entry) => entry.value);
+}
+
+function previewListActions(row) {
+  if (!row.item.available) return {};
+  return {
+    main: { label: "Pokaż", icon: "strzalka", rowClick: true, navigation: true, opis: "Otwiera ten adres w podglądzie.", onclick: () => previewShowRow(row) },
+    more: previewCanCompare(row) ? [{ id: "compare", label: "Porównaj z produkcją", onclick: () => previewCompare(row.group, row.item) }] : [],
+  };
+}
+
+function previewListNotes(tree) {
+  const notes = [];
+  for (const group of tree.groups) {
+    const items = [group.production, group.staging, ...group.candidates].filter(Boolean);
+    if (!items.length) notes.push(group.id + ": " + (group.withoutRegistry ? "brak adresów w konfiguracji Caddy." : "projekt nie ma adresów produkcji ani stagingu."));
+    if (group.withoutRegistry) notes.push(group.id + ": rejestr wydań leży na drugim serwerze, więc kandydatów nie widać.");
+    if (group.releasesCount > group.candidates.length + (group.production ? 1 : 0)) notes.push(group.id + ": pokazano najnowsze wydania z " + group.releasesCount + ".");
+  }
+  return notes.length ? h("ul", { klasa: "preview-browser-notes k-maly", klucz: "preview|notes", "data-preview-notes": "" }, notes.map((text) => h("li", null, text))) : null;
+}
+
+function previewListSection() {
   const tree = previewCurrentTree();
-  return h("aside", { klasa: "preview-browser-list", klucz: "preview|list", "data-open": previewState.listOpen ? "true" : "false" },
-    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly przycisk-obrys preview-browser-list-toggle", klucz: "preview|list|toggle", "aria-expanded": String(previewState.listOpen), "aria-controls": "preview-list-body",
-      opis: "Pokazuje albo chowa listę projektów i kandydatów.", onclick: () => { previewState.listOpen = !previewState.listOpen; previewRefresh(); } }, previewState.listOpen ? "Ukryj listę" : "Pokaż listę"),
-    h("nav", { klasa: "preview-browser-list-body", id: "preview-list-body", "aria-label": "Projekty i kandydaci", klucz: "preview|list|body" },
-      h("h2", { klasa: "tylko-czytnik" }, "Projekty i kandydaci"),
-      h("div", { klasa: "pole preview-browser-search" },
-        h("label", { for: "preview-search", klasa: "pole-etykieta" }, "Szukaj projektu"),
-        h("input", { id: "preview-search", type: "search", klasa: "pole-wejscie", autocomplete: "off", spellcheck: "false", wartosc: previewState.query, klucz: "preview|search", placeholder: "Projekt, wersja albo adres",
-          oninput: (e) => { previewState.query = e.target.value; previewRefresh(); } })),
-      previewList(tree)));
+  const rows = previewRows(tree);
+  const open = previewState.listOpen === null ? !(previewState.selection && previewState.selection.left) : previewState.listOpen;
+  const kinds = PREVIEW_KINDS.filter(([kind]) => rows.some((r) => r.kind === kind)).map(([value, label]) => ({ value, label }));
+  const body = rows.length
+    ? filterList({
+      key: "przegladarka", items: rows, step: PREVIEW_LIST_STEP, label: "Filtry adresów", emptyText: "Brak adresów do podglądu.",
+      text: (r) => [r.groupLabel, r.item.label, r.item.host, r.item.version, r.item.commit].filter(Boolean).join(" "),
+      dimensions: [{ id: "rodzaj", label: "Rodzaj", value: (r) => r.kind, options: kinds }],
+      render: (visible) => dataTable({
+        key: "przegladarka", label: "Projekty i adresy do podglądu", rows: visible, columns: previewColumns(), rowLabel: (r) => r.groupLabel + ": " + r.item.label, actions: previewListActions,
+        emptyText: "Żaden adres nie pasuje do filtrów.",
+        expand: { what: "szczegółów adresu", height: 120, load: (r) => Promise.resolve(r), render: (r) => factList({ key: "przegladarka-adres-" + r.id, label: "Szczegóły adresu: " + r.item.label, items: previewDetailItems(r) }) },
+      }),
+    })
+    : pustyKomunikat("Brak projektów i adresów w konfiguracji Caddy.", "info");
+  return section({ key: "przegladarka-lista", title: "Projekty i adresy", subtitle: "Produkcja, staging i wydania projektów oraz pozostałe witryny Caddy. „Pokaż” otwiera adres w podglądzie.",
+    collapsible: true, open, onToggle: (wasCollapsed) => { previewState.listOpen = wasCollapsed; previewRefresh(); } }, body, previewListNotes(tree));
 }
 
 function previewDeviceOptions(current) {
@@ -455,15 +514,21 @@ function previewFrameLoaded(pane) {
   }
 }
 
+/* Stan panelu (przygotowanie biletu, zrzut, błąd) to ten sam `resourceView` co stan listy: obiekt w kształcie zasobu, bez własnego pobierania. */
+function previewPaneState(pane, state, what, error, retry) {
+  const resource = { state, data: null, error: error ? { message: error.text, code: error.code || null } : null, fetchedAt: null, reload: retry || null };
+  return resourceView(resource, { key: "preview|pane-state|" + pane.id + "|" + state, what, height: 160, onRetry: retry });
+}
+
 function previewPaneBody(pane, device) {
-  if (pane.phase === "ticket") return ladowanie("Przygotowuję podgląd…", "preview|loading|" + pane.id);
-  if (pane.phase === "error") return bladPobierania(pane.error ? pane.error.text : "Nie udało się otworzyć podglądu.", () => previewLoadPane(pane, false), "preview|error|" + pane.id);
+  if (pane.phase === "ticket") return previewPaneState(pane, "loading", "podgląd");
+  if (pane.phase === "error") return previewPaneState(pane, "error", "podgląd", pane.error || { text: "Nie udało się otworzyć podglądu." }, () => previewLoadPane(pane, false));
   if (pane.mode === "shot") {
     const shot = pane.shot;
-    if (shot.phase === "loading") return ladowanie("Robię zrzut na danaco-nexus…", "preview|shot-loading|" + pane.id);
-    if (shot.phase === "error") return bladPobierania(shot.error.text, () => previewShot(pane, pane.loadId), "preview|shot-error|" + pane.id);
+    if (shot.phase === "loading") return previewPaneState(pane, "loading", "zrzut z danaco-nexus");
+    if (shot.phase === "error") return previewPaneState(pane, "error", "zrzut", shot.error, () => previewShot(pane, pane.loadId));
     if (shot.phase === "ready") {
-      const image = h("img", { klasa: "preview-browser-shot", klucz: "preview|shot|" + pane.id, src: shot.data.image, alt: "Zrzut strony " + (pane.label || pane.url) + ", szerokość " + shot.data.width + " px" });
+      const image = h("img", { klasa: "preview-browser-shot", klucz: "preview|shot|" + pane.id, "data-shot": pane.id, src: shot.data.image, alt: "Zrzut strony " + (pane.label || pane.url) + ", szerokość " + shot.data.width + " px" });
       return h("div", { klasa: "preview-browser-shot-box", klucz: "preview|shot-box|" + pane.id }, image);
     }
     return null;
@@ -473,7 +538,7 @@ function previewPaneBody(pane, device) {
 
 function previewPaneView(pane, device) {
   const host = previewHostOf(pane.url || "");
-  return h("article", { klasa: "preview-browser-pane", klucz: "preview|pane|" + pane.id, "aria-labelledby": "preview-pane-" + pane.id },
+  return h("article", { klasa: "preview-browser-pane", klucz: "preview|pane|" + pane.id, "data-pane-view": pane.id, "aria-labelledby": "preview-pane-" + pane.id },
     h("header", { klasa: "preview-browser-pane-head" },
       h("h3", { klasa: "preview-browser-pane-title", id: "preview-pane-" + pane.id }, pane.label || host),
       h("a", { href: pane.url, target: "_blank", rel: "noopener noreferrer", klasa: "przycisk okno-przycisk przycisk-maly przycisk-obrys", klucz: "preview|new-tab|" + pane.id, opis: "Otwiera stronę pod prawdziwym adresem w nowej karcie przeglądarki." }, "Otwórz w nowej karcie")),
@@ -494,29 +559,33 @@ function previewPreviewArea() {
   return h("div", { klasa: ["preview-browser-panes", panes.length > 1 && "preview-browser-panes-two"], klucz: "preview|panes" }, panes.map((pane) => previewPaneView(pane, device)));
 }
 
+function previewViewSection() {
+  return section({ key: "przegladarka-podglad", title: "Podgląd" },
+    h("div", { klasa: "preview-browser-view", klucz: "preview|view", "data-preview-view": "" }, previewToolbar(), previewPreviewArea()));
+}
+
+/* Treść po wczytaniu listy: komunikaty o danych, lista adresów i podgląd. Wywołuje ją `resourceView`, także przy odświeżeniu i po błędzie (stare dane zostają). */
+function previewContent(t, data) {
+  previewApplyParams(t);
+  window.requestAnimationFrame(previewAfterRender);
+  const errors = data.errors && data.errors.length ? komunikat("uwaga", "Nie wszystkie pliki Caddy dało się odczytać: " + data.errors.slice(0, 2).join("; ") + ".", null) : null;
+  const credentials = data.credentials && data.credentials.previews === false ? komunikat("info", "Serwer nie ma poświadczeń do podglądów za hasłem, więc takie strony zwrócą odmowę dostępu.", null) : null;
+  return [errors, credentials, previewListSection(), previewViewSection()];
+}
+
 export function previewBrowserView(t) {
-  const base = {
-    tytul: "Przeglądarka", kicker: "Serwery · Łączność", h1: "Przeglądarka", lead: "Podgląd produkcji i stagingu projektów bez wychodzenia z Diagnostic.",
-    refresh: () => previewLoadTargets(true), freshness: { at: previewState.targets.fetchedAt || null, source: "manual", connected: previewConnected() },
-  };
-  if (!previewConnected()) return Object.assign(base, { tresc: [komunikat("info", "Przeglądarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
+  const base = { tytul: "Przeglądarka", kicker: topicLabelOfRoute("preview-browser"), h1: "Przeglądarka", lead: "Podgląd produkcji i stagingu projektów bez wychodzenia z Diagnostic." };
+  if (!serviceConnected()) {
+    return Object.assign(base, { freshness: { at: null, source: "manual", connected: false }, tresc: [komunikat("info", "Przeglądarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
+  }
   if (!previewState.loadedStorage) {
     previewState.loadedStorage = true;
     previewStorage(false);
   }
   previewListen();
-  previewLoadTargets(false);
-  const resource = previewState.targets;
-  if (resource.data === null) {
-    return Object.assign(base, { tresc: [resource.error ? bladPobierania(resource.error.text, () => previewLoadTargets(true), "preview|error") : ladowanie("Wczytuję projekty i adresy…", "preview|loading")] });
-  }
-  previewApplyParams(t);
-  window.requestAnimationFrame(previewAfterRender);
-  const errors = resource.data.errors && resource.data.errors.length ? komunikat("uwaga", "Nie wszystkie pliki Caddy dało się odczytać: " + resource.data.errors.slice(0, 2).join("; ") + ".", null) : null;
-  const credentials = resource.data.credentials && resource.data.credentials.previews === false ? komunikat("info", "Serwer nie ma poświadczeń do podglądów za hasłem, więc takie strony zwrócą odmowę dostępu.", null) : null;
+  const resource = previewTargetsResource();
   return Object.assign(base, {
-    tresc: [errors, credentials, h("div", { klasa: "preview-browser", klucz: "preview|layout" }, previewListPanel(), h("section", { klasa: "preview-browser-view", klucz: "preview|view", "aria-label": "Podgląd" }, h("h2", { klasa: "tylko-czytnik" }, "Podgląd"), previewToolbar(), previewPreviewArea())),
-      resource.error ? komunikat("uwaga", "Nie udało się odświeżyć listy: " + resource.error.text) : null,
-      h("p", { klasa: "k-maly", klucz: "preview|fetched" }, "Lista: " + (czasZWiekiem(resource.data.fetched_at) || "bieżąca") + ".")],
+    refresh: () => resource.reload(), freshness: resourceFreshness(resource),
+    tresc: [resourceView(resource, { key: "przegladarka", what: "listy projektów i adresów", emptyWhat: "projektów i adresów", height: 320, render: (data) => previewContent(t, data) })],
   });
 }

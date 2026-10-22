@@ -1,8 +1,10 @@
 import { h } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfState } from "../../wspolne/route-registry.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
 import { adresKonfiguracji, zParametrami } from "../../wspolne/trasy.js";
 import { RODZAJE_ZMIAN, opisRodzajuZmiany, podsumujStan, przodkowie, sciezkaWzgledna } from "../../wspolne/konfiguracja-model.js";
-import { odczytKonfiguracji, polaczonyZRepozytorium, ponowOdczyt, uniewaznijKonfiguracje } from "../../wspolne/konfiguracja-dane.js";
+import { odczytKonfiguracji, ponowOdczyt, uniewaznijKonfiguracje } from "../../wspolne/konfiguracja-dane.js";
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
 import { dropForm, ensureForm, resetForm, validateForm } from "../../wspolne/form-model.js";
 import { unregisterLeaveGuard } from "../../wspolne/leave-guard.js";
@@ -57,9 +59,9 @@ function gitAddress(stan) {
 /* Okruszki i ⟳ daje szkielet strony (⟳ wczytuje od nowa stan repozytorium, listę plików i historię; niczego nie zmienia na serwerze). */
 function header(t, entry) {
   return {
-    tytul: (t.sciezka ? t.sciezka + " · " : "") + "Repozytorium konfiguracji", kicker: "Serwer " + t.serwer + " · /" + t.serwer + "/danaco-config", h1: "Repozytorium konfiguracji",
+    tytul: (t.sciezka ? t.sciezka + " · " : "") + "Repozytorium konfiguracji", kicker: topicLabelOfState(t), h1: "Repozytorium konfiguracji",
     lead: "Pliki konfiguracji i dokumentacji serwera z historią gita. Zmiany widać na czerwono i zielono, a zapis zatwierdza się w historii z opisem.",
-    refresh: () => uniewaznijKonfiguracje(t.serwer), freshness: { at: entry && entry.pobrano ? entry.pobrano : null, source: "manual", connected: polaczonyZRepozytorium() },
+    refresh: () => uniewaznijKonfiguracje(t.serwer), freshness: { at: entry && entry.pobrano ? entry.pobrano : null, source: "manual", connected: serviceConnected() },
     back: t.sciezka ? { address: adresKonfiguracji(t.serwer) } : undefined,
   };
 }
@@ -115,11 +117,11 @@ function changedSection(server, stan) {
       render: (visible) => dataTable({
         key: "config-repo-changes", label: "Niezatwierdzone zmiany", rows: visible, rowLabel: (row) => row.z.sciezka, emptyText: "Brak zmian.",
         columns: [
-          { id: "file", label: "Plik", priority: 1, sortable: true, main: true, value: (row) => row.z.sciezka, render: (row) => h("span", { klasa: "mono repozytorium-konfiguracji-sciezka" }, row.z.sciezka) },
+          { id: "file", label: "Plik", priority: 1, sortable: true, main: true, technical: true, title: (row) => row.z.sciezka, value: (row) => row.z.sciezka, render: (row) => h("span", { klasa: "mono" }, row.z.sciezka) },
           { id: "kind", label: "Rodzaj", priority: 1, sortable: true, value: (row) => opisRodzajuZmiany(row.z.rodzaj).tekst, render: (row) => plakietka(opisRodzajuZmiany(row.z.rodzaj).poziom, opisRodzajuZmiany(row.z.rodzaj).tekst, row.z.w_indeksie ? "Zmiana jest już w indeksie gita." : null) },
           { id: "index", label: "Indeks", priority: 3, value: (row) => (row.z.w_indeksie ? "W indeksie" : "—") },
         ],
-        actions: (row) => (row.z.rodzaj === "usuniety" ? {} : { main: { label: CONFIG_REPO_LABELS.showDiff, icon: "strzalka", href: adresKonfiguracji(server, row.z.sciezka, { karta: "roznice" }), attrs: { "data-akcja": "change-diff" } }, more: [{ id: "change-edit", label: CONFIG_REPO_LABELS.edit, href: adresKonfiguracji(server, row.z.sciezka, { karta: "edycja" }) }] }),
+        actions: (row) => (row.z.rodzaj === "usuniety" ? {} : { main: { label: CONFIG_REPO_LABELS.showDiff, rowClick: true, icon: "strzalka", href: adresKonfiguracji(server, row.z.sciezka, { karta: "roznice" }), attrs: { "data-akcja": "change-diff" } }, more: [{ id: "change-edit", label: CONFIG_REPO_LABELS.edit, href: adresKonfiguracji(server, row.z.sciezka, { karta: "edycja" }) }] }),
         expand: { what: "różnice pliku", height: 160, load: (row) => loadWorkingDiff(server, row.z.sciezka), render: (row, diff) => workingDiffDetail(row.z.sciezka, diff) },
       }),
     }),
@@ -180,7 +182,7 @@ function repoCardContent(t, stan) {
 }
 
 export function widokKonfiguracji(t) {
-  if (!polaczonyZRepozytorium()) return Object.assign(header(t, null), { tresc: [komunikat("info", "Repozytorium konfiguracji jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(header(t, null), { tresc: [komunikat("info", "Repozytorium konfiguracji jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const entry = odczytKonfiguracji(t.serwer, "stan", {}, { maxWiekMs: WIEK_STANU_MS });
   const base = header(t, entry);
   if (!entry.dane) {

@@ -63,10 +63,10 @@ async function scenariuszPrzegladu(przegladarka) {
   const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "#/drukarka");
   await strona.locator('[data-fact="stan"]').waitFor({ timeout: 15000 });
   wynik("przegląd: nagłówek i tytuł karty", (await strona.locator("h1").textContent()).trim() === "Drukarka" && (await strona.title()).includes("Drukarka · Przegląd"), await strona.title());
-  const karty = await strona.locator(".page-tabs-tab").allInnerTexts();
+  const karty = await strona.locator("[data-karta]").allInnerTexts();
   wynik("karty: sześć kart w ustalonej kolejności z etykietami do trzech słów", karty.join("|") === "Przegląd|Drukowanie|Skanowanie|Konfiguracja|Kopie|Bezpieczeństwo" && karty.every((k) => k.split(/\s+/).length <= 3), karty.join("|"));
-  wynik("karty: identyfikatory kart to segmenty adresów (stan, drukowanie, skanowanie, konfiguracja, kopie, haslo)", (await strona.locator(".page-tabs-tab").evaluateAll((l) => l.map((e) => e.getAttribute("data-karta")).join("|"))) === "stan|drukowanie|skanowanie|konfiguracja|kopie|haslo");
-  wynik("karty: bieżąca karta oznaczona aria-current", (await strona.locator('.page-tabs-tab[aria-current="page"]').innerText()) === "Przegląd");
+  wynik("karty: identyfikatory kart to segmenty adresów (stan, drukowanie, skanowanie, konfiguracja, kopie, haslo)", (await strona.locator("[data-karta]").evaluateAll((l) => l.map((e) => e.getAttribute("data-karta")).join("|"))) === "stan|drukowanie|skanowanie|konfiguracja|kopie|haslo");
+  wynik("karty: bieżąca karta oznaczona aria-current", (await strona.locator('[data-karta][aria-current="page"]').innerText()) === "Przegląd");
   wynik("szkielet: Wstecz, okruszki i świeżość ze ⟳ na karcie", (await strona.locator('[data-akcja="back"]').count()) === 1 && (await strona.locator(".naglowek-strony-okruszki li").count()) >= 3 && (await strona.locator('[data-akcja="refresh"]').count()) === 1);
   await strona.locator("#przycisk-panelu").click();
   const pozycja = strona.locator('#panel-nawigacji a[href="#/drukarka"]').first();
@@ -80,10 +80,10 @@ async function scenariuszPrzegladu(przegladarka) {
   wynik("przegląd: liczniki — strony razem oraz kolorowe, czarno-białe i skany ze Strony wykorzystania", /48\s?213/.test(await fakt(strona, "pages_total")) && /31\s?870/.test(await fakt(strona, "pages_color")) && /16\s?343/.test(await fakt(strona, "pages_mono")) && /5\s?120/.test(await fakt(strona, "scans_total")));
   const alarmy = await tekst(strona.locator('[data-section="przeglad-alarmy"]'));
   wynik("przegląd: alarm usługi i powód stanu drukarki", (await liczba(strona, "li[data-alarm]")) === 2 && /Ostrzeżenie/.test(alarmy) && /Toner cyjan poniżej 15%/.test(alarmy) && /Mało tonera/.test(alarmy) && /toner-low-warning/.test(alarmy), alarmy);
-  wynik("przegląd: materiały w grupach (tonery pierwsze jako grupa z problemem), 11 pozycji", (await liczba(strona, "#widok [data-grupa]")) === 5 && (await strona.locator("#widok [data-grupa]").first().getAttribute("data-grupa")) === "toner" && (await liczba(strona, '[data-section="przeglad-materialy"] .fact-row')) === 12, (await liczba(strona, "#widok [data-grupa]")) + " grup, " + (await liczba(strona, '[data-section="przeglad-materialy"] .fact-row')) + " wierszy");
-  const cyjan = await tekst(strona.locator('[data-grupa="toner"] .fact-row', { hasText: "Toner cyjan" }));
-  wynik("przegląd: niski toner z plakietką i paskiem z progiem", /12%/.test(cyjan) && /Niski/.test(cyjan) && (await strona.locator('[data-grupa="toner"] .fact-row:has-text("Toner cyjan") [role="img"]').getAttribute("aria-label")) === "Toner cyjan: 12%", cyjan);
-  wynik("przegląd: poziom nieznany (IPP -2) bez fałszywej liczby", /Nieznany/.test(await tekst(strona.locator('[data-grupa="rollers"] .fact-row', { hasText: "Rolki podajnika" }))));
+  wynik("przegląd: materiały w grupach (tonery pierwsze jako grupa z problemem), 11 pozycji", (await liczba(strona, "#widok [data-grupa]")) === 5 && (await strona.locator("#widok [data-grupa]").first().getAttribute("data-grupa")) === "toner" && (await liczba(strona, '[data-section="przeglad-materialy"] [data-fact]')) === 12, (await liczba(strona, "#widok [data-grupa]")) + " grup, " + (await liczba(strona, '[data-section="przeglad-materialy"] [data-fact]')) + " wierszy");
+  const cyjan = await tekst(strona.locator('[data-grupa="toner"] [data-fact]', { hasText: "Toner cyjan" }));
+  wynik("przegląd: niski toner z plakietką i paskiem z progiem", /12%/.test(cyjan) && /Niski/.test(cyjan) && (await strona.locator('[data-grupa="toner"] [data-fact]:has-text("Toner cyjan") [role="img"]').getAttribute("aria-label")) === "Toner cyjan: 12%", cyjan);
+  wynik("przegląd: poziom nieznany (IPP -2) bez fałszywej liczby", /Nieznany/.test(await tekst(strona.locator('[data-grupa="rollers"] [data-fact]', { hasText: "Rolki podajnika" }))));
   wynik("przegląd: prognoza materiałów z historii doby", /Toner cyjan \(12%\) skończy się za ok\. \d+ (dni|doba)/.test(await fakt(strona, "prognoza")), await fakt(strona, "prognoza"));
   const podajniki = await wiersze(strona, "podajniki").allInnerTexts();
   wynik("przegląd: pięć podajników z formatem, rodzajem i poziomem", podajniki.length === 5 && /Koperta C5 · 162 × 229 mm/.test(podajniki[0]) && /Koperta/.test(podajniki[0]), podajniki.join(" | ").slice(0, 300));
@@ -115,7 +115,7 @@ async function scenariuszDruku(przegladarka) {
   const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "#/drukarka/drukowanie");
   await strona.locator("#printer-wariant").waitFor({ timeout: 15000 });
   wynik("druk: warianty w grupach (optgroup)", (await liczba(strona, "#printer-wariant optgroup")) === 6 && (await liczba(strona, "#printer-wariant option")) === 9);
-  wynik("druk: akcja główna „Drukuj” w szkielecie strony", (await strona.locator('.naglowek-strony-akcje [data-akcja="print"]').innerText()).trim().toLowerCase() === "drukuj", await strona.locator(".naglowek-strony-akcje").evaluate((e) => e.outerHTML.slice(0, 300)));
+  wynik("druk: akcja główna „Drukuj” w szkielecie strony", (await strona.locator('[data-akcja="print"]').innerText()).trim().toLowerCase() === "drukuj", await strona.locator(".naglowek-strony-akcje").evaluate((e) => e.outerHTML.slice(0, 300)));
   await strona.locator('[data-akcja="print-submit"]').click();
   await strona.locator('#printer-sciezka[aria-invalid="true"]').waitFor({ timeout: 5000 });
   wynik("druk: „Drukuj” bez danych pokazuje błędy pól i nie otwiera okna", !(await okno(strona).evaluate((o) => o.open)) && /Wybierz wariant wydruku/.test(await tekst(widok(strona))));
@@ -177,8 +177,8 @@ async function scenariuszZlecen(przegladarka) {
   await strona.locator('[data-filter-list="zlecenia-lista"] [data-akcja="list-clear"]').first().click();
   await wiersze(strona, "zlecenia").nth(3).waitFor();
   await wiersze(strona, "zlecenia").filter({ hasText: "faktura.pdf" }).locator('[data-akcja="table-toggle"]').click();
-  await strona.locator('[data-table="zlecenia"] .data-table-detail [data-fact="stan"]').waitFor({ timeout: 10000 });
-  wynik("zlecenia: wiersz rozwijany pokazuje stan zlecenia z drukarki (?row=)", /Wydrukowane/.test(await tekst(strona.locator('[data-table="zlecenia"] .data-table-detail'))) && /[?&]row=102/.test(await strona.evaluate(() => location.hash)));
+  await strona.locator('[data-table="zlecenia"] [data-detail] [data-fact="stan"]').waitFor({ timeout: 10000 });
+  wynik("zlecenia: wiersz rozwijany pokazuje stan zlecenia z drukarki (?row=)", /Wydrukowane/.test(await tekst(strona.locator('[data-table="zlecenia"] [data-detail]'))) && /[?&]row=102/.test(await strona.evaluate(() => location.hash)));
   await strona.locator('[data-table="zlecenia"] tr[data-row="102"] [data-akcja="table-toggle"]').click();
   wynik("zlecenia: zakończone zlecenie nie ma „Anuluj” w menu wiersza", (await strona.locator('[data-table="zlecenia"] tr[data-row="102"] [data-akcja="more"]').count()) === 0);
   await strona.locator('[data-table="zlecenia"] tr[data-row="103"] [data-akcja="more"]').click();
@@ -214,15 +214,15 @@ async function scenariuszSkanowania(przegladarka) {
   await ustaw({ drukarka: "ok", skaner: "ok" });
   const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "#/drukarka?karta=skanowanie");
   await strona.locator("#skaner-zrodlo").waitFor({ timeout: 20000 });
-  wynik("skanowanie: karta w adresie (?karta=skanowanie) jest bieżąca, tytuł „Drukarka · Skanowanie”", (await strona.locator('.page-tabs-tab[aria-current="page"]').innerText()) === "Skanowanie" && (await strona.title()).includes("Drukarka · Skanowanie"));
+  wynik("skanowanie: karta w adresie (?karta=skanowanie) jest bieżąca, tytuł „Drukarka · Skanowanie”", (await strona.locator('[data-karta][aria-current="page"]').innerText()) === "Skanowanie" && (await strona.title()).includes("Drukarka · Skanowanie"));
   wynik("skanowanie: formularz i lista skanów z pakietu scanner osadzone w szkielecie Drukarki", (await liczba(strona, '[data-form="skan"]')) === 1 && (await liczba(strona, '[data-table="skany"]')) === 1);
-  wynik("skanowanie: akcja główna „Skanuj” w szkielecie", (await strona.locator('.naglowek-strony-akcje [data-akcja="scan"]').innerText()).trim().toLowerCase() === "skanuj", await strona.locator(".naglowek-strony-akcje").evaluate((e) => e.outerHTML.slice(0, 300)));
+  wynik("skanowanie: akcja główna „Skanuj” w szkielecie", (await strona.locator('[data-akcja="scan"]').innerText()).trim().toLowerCase() === "skanuj", await strona.locator(".naglowek-strony-akcje").evaluate((e) => e.outerHTML.slice(0, 300)));
   await strona.locator(".naglowek-strony-akcje [data-akcja='more']").click();
   wynik("skanowanie: menu „Więcej” prowadzi do samodzielnej strony Skaner", (await strona.locator('[data-akcja="open-scanner"]').getAttribute("href")) === "#/skaner");
   await strona.keyboard.press("Escape");
-  await strona.locator('.page-tabs-tab[data-karta="kopie"]').click();
+  await strona.locator('[data-karta="kopie"]').click();
   await strona.waitForFunction(() => location.hash === "#/drukarka/kopie");
-  await strona.locator('.page-tabs-tab[data-karta="skanowanie"]').click();
+  await strona.locator('[data-karta="skanowanie"]').click();
   await strona.waitForFunction(() => /karta=skanowanie/.test(location.hash));
   await strona.locator("#skaner-zrodlo").waitFor({ timeout: 10000 });
   wynik("skanowanie: powrót na kartę rysuje skaner od razu (pakiet załadowany raz)", true);
@@ -236,14 +236,14 @@ async function scenariuszSkanowania(przegladarka) {
 async function scenariuszKonfiguracji(przegladarka) {
   await ustaw({ drukarka: "ok" });
   const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "#/drukarka/konfiguracja");
-  await strona.locator(".printer-strona").first().waitFor({ timeout: 15000 });
-  wynik("konfiguracja: grupy i strony ustawień, strona chroniona z dopiskiem „tylko odczyt”", (await liczba(strona, ".printer-strony-grupa")) === 4 && /tylko odczyt/.test(await tekst(strona.locator(".printer-strona", { hasText: "TCP/IP" }))));
+  await strona.locator("[data-strona]").first().waitFor({ timeout: 15000 });
+  wynik("konfiguracja: grupy i strony ustawień, strona chroniona z dopiskiem „tylko odczyt”", (await liczba(strona, ".printer-strony-grupa")) === 4 && /tylko odczyt/.test(await tekst(strona.locator("[data-strona]", { hasText: "TCP/IP" }))));
   wynik("konfiguracja: oś czasu zmian z jednym wpisem", (await wiersze(strona, "historia-zmian").count()) === 1);
   await strona.fill('[data-filter-list="strony-lista"] [data-akcja="list-search"]', "subject");
   await strona.waitForFunction(() => /[?&]q=subject/.test(location.hash));
-  wynik("konfiguracja: szukanie po nazwie pola znanego z mapy zawęża listę stron (?q=)", (await liczba(strona, ".printer-strona")) === 1 && /Skanowanie do e-mail/.test(await tekst(strona.locator(".printer-strona"))) && /1 z 5/.test(await tekst(strona.locator('[data-filter-list="strony-lista"] [data-licznik]'))));
+  wynik("konfiguracja: szukanie po nazwie pola znanego z mapy zawęża listę stron (?q=)", (await liczba(strona, "[data-strona]")) === 1 && /Skanowanie do e-mail/.test(await tekst(strona.locator("[data-strona]"))) && /1 z 5/.test(await tekst(strona.locator('[data-filter-list="strony-lista"] [data-licznik]'))));
   await strona.locator('[data-filter-list="strony-lista"] [data-akcja="list-clear"]').first().click();
-  await strona.locator(".printer-strona", { hasText: "Opcje druku" }).click();
+  await strona.locator("[data-strona]", { hasText: "Opcje druku" }).click();
   await strona.locator('[data-pole="Copies"] input').waitFor({ timeout: 10000 });
   const adresStrony = await strona.evaluate(() => location.hash);
   wynik("konfiguracja: wybrana strona ustawień jest w adresie (`?strona=`)", /^#\/drukarka\/konfiguracja\?strona=/.test(adresStrony), adresStrony);
@@ -273,8 +273,8 @@ async function scenariuszKonfiguracji(przegladarka) {
   wynik("konfiguracja: po zapisie strona odczytana od nowa z nowymi wartościami", (await strona.locator('[data-pole="PaperSize"] select').inputValue()) === "iso_a3_297x420mm" && !(await strona.locator('[data-pole="Duplex"] input').isChecked()));
   const pierwszy = wiersze(strona, "historia-zmian").first();
   await pierwszy.locator('[data-akcja="table-toggle"]').click();
-  await strona.locator('[data-table="historia-zmian"] .data-table-detail .fact-row').first().waitFor();
-  wynik("konfiguracja: wiersz osi czasu rozwija listę zmienionych pól „było → będzie”", /PaperSize/.test(await tekst(strona.locator('[data-table="historia-zmian"] .data-table-detail'))) && /iso_a4_210x297mm → iso_a3_297x420mm/.test(await tekst(strona.locator('[data-table="historia-zmian"] .data-table-detail'))));
+  await strona.locator('[data-table="historia-zmian"] [data-detail] [data-fact]').first().waitFor();
+  wynik("konfiguracja: wiersz osi czasu rozwija listę zmienionych pól „było → będzie”", /PaperSize/.test(await tekst(strona.locator('[data-table="historia-zmian"] [data-detail]'))) && /iso_a4_210x297mm → iso_a3_297x420mm/.test(await tekst(strona.locator('[data-table="historia-zmian"] [data-detail]'))));
   await pierwszy.locator('[data-akcja="more"]').click();
   await pierwszy.locator('[data-akcja="revert"]').click();
   await strona.locator("#okno-potwierdzenia[open]").waitFor();
@@ -285,12 +285,12 @@ async function scenariuszKonfiguracji(przegladarka) {
   await strona.waitForFunction(() => document.querySelectorAll('[data-table="historia-zmian"] tbody tr[data-row]').length === 3, null, { timeout: 10000 });
   wynik("konfiguracja: cofnięta zmiana oznaczona w osi czasu", /Cofnięta/.test(await tekst(strona.locator('[data-table="historia-zmian"]'))));
   await strona.fill('[data-pole="Copies"] input', "5");
-  await strona.locator(".printer-strona", { hasText: "Uśpienie" }).click();
+  await strona.locator("[data-strona]", { hasText: "Uśpienie" }).click();
   await strona.locator('[data-pole="SleepAfter"] select').waitFor({ timeout: 10000 });
-  await strona.locator(".printer-strona", { hasText: "Opcje druku" }).click();
+  await strona.locator("[data-strona]", { hasText: "Opcje druku" }).click();
   await strona.locator('[data-pole="Copies"] input').waitFor({ timeout: 10000 });
   wynik("konfiguracja: zmiana strony zachowuje niezapisane wartości formularza strony", (await strona.locator('[data-pole="Copies"] input').inputValue()) === "5" && /1 zmiana/.test(await tekst(strona.locator("[data-form-actions]"))));
-  await strona.locator('.page-tabs-tab[data-karta="kopie"]').click();
+  await strona.locator('[data-karta="kopie"]').click();
   await strona.locator("#okno-potwierdzenia[open]").waitFor({ timeout: 5000 });
   wynik("konfiguracja: wyjście z karty przy niezapisanych zmianach pyta o zgodę", /Opuścić stronę bez zapisu\?/.test(await tekst(okno(strona))));
   await anuluj(strona);
@@ -298,7 +298,7 @@ async function scenariuszKonfiguracji(przegladarka) {
   await strona.getByRole("button", { name: "Przywróć wartości" }).click();
   await dostepnosc(strona, "drukarka konfiguracja 1366 px");
   await zrzut(strona, "drukarka-konfiguracja");
-  await strona.locator(".printer-strona", { hasText: "TCP/IP" }).click();
+  await strona.locator("[data-strona]", { hasText: "TCP/IP" }).click();
   await strona.locator('[data-pole="IPv4Address"] input').waitFor({ timeout: 10000 });
   wynik("konfiguracja: strona sieci chroniona, pola tylko do odczytu, bez paska zapisu", /Ta strona jest chroniona/.test(await tekst(widok(strona))) && (await strona.locator('[data-pole="IPv4Address"] input').getAttribute("readonly")) !== null && (await liczba(strona, "[data-form-actions]")) === 0);
   wynik("konfiguracja: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -326,8 +326,9 @@ async function sprawdzUkladEmail(strona, nazwa, szerokosc) {
   wynik(etykieta + "pasek akcji przyklejony do dołu okna", await strona.locator("[data-form-actions]").evaluate((el) => getComputedStyle(el).position === "sticky"));
   wynik(etykieta + "tytuł strony i pod nim ścieżka jako podtytuł sekcji", (await strona.locator('[data-section="konfiguracja-edytor"] .section-subtitle').innerText()) === "/hp/device/BasicSend/Index" && (await strona.locator('[data-section="konfiguracja-edytor"] .section-title').innerText()) === "Skanowanie do e-mail");
   wynik(etykieta + "lista stron: " + (szerokosc < 900 ? "rozwijana lista" : "lista po lewej z zaznaczeniem"), szerokosc < 900
-    ? (await strona.locator("#printer-strony-lista").isVisible()) && !(await strona.locator(".printer-strony").isVisible())
-    : (await strona.locator('.printer-strona[aria-current="true"]').innerText()).includes("Skanowanie do e-mail") && !(await strona.locator("#printer-strony-lista").isVisible()));
+    ? (await strona.locator("#printer-strony-lista").isVisible()) && !(await strona.locator("[data-printer=pages-nav]").isVisible())
+    : (await strona.locator('[data-strona][aria-current="true"]').innerText()).includes("Skanowanie do e-mail") && !(await strona.locator("#printer-strony-lista").isVisible()));
+  wynik(etykieta + "wskaźnik świeżości tylko w nagłówku strony, sekcje bez własnego", (await strona.locator('[data-akcja="refresh"]').count()) === 1 && (await strona.locator('[data-akcja="section-refresh"]').count()) === 0);
   wynik(etykieta + "bez poziomego przewijania", await bezNadmiaru(strona));
   await strona.locator('[data-pole="Subject"] input').fill("Nowy temat");
   await strona.locator('[data-pole="SubjectEditable"] input').uncheck();
@@ -348,7 +349,7 @@ async function scenariuszUkladuEmail(przegladarka) {
   for (const [nazwa, szerokosc, wysokosc] of [["1366", 1366, 900], ["800", 800, 900], ["400", 400, 800]]) {
     const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "#/drukarka/konfiguracja", { szerokosc, wysokosc });
     if (szerokosc < 900) await strona.selectOption("#printer-strony-lista", "/hp/device/BasicSend/Index");
-    else await strona.locator(".printer-strona", { hasText: "Skanowanie do e-mail" }).click();
+    else await strona.locator("[data-strona]", { hasText: "Skanowanie do e-mail" }).click();
     await strona.locator('[data-pole="FromAddress"] input').waitFor({ timeout: 10000 });
     await pauza(300);
     await sprawdzUkladEmail(strona, nazwa, szerokosc);
@@ -364,7 +365,7 @@ async function scenariuszSzukaniaPol(przegladarka) {
   const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "#/drukarka/konfiguracja?strona=%2Fhp%2Fdevice%2FBasicSend%2FIndex&q=subject");
   await strona.locator('[data-pole="Subject"] input').waitFor({ timeout: 15000 });
   wynik("szukanie pól: przy ?q=subject formularz pokazuje tylko pasujące pole z przełącznikiem", (await liczba(strona, ".form-field")) === 2 && /Pasujące pola: 1 z \d+/.test(await tekst(widok(strona))) && (await liczba(strona, '[data-pole="Subject"]')) === 1 && (await liczba(strona, '[data-pole="SubjectEditable"]')) === 1);
-  wynik("szukanie pól: strona i szukanie wróciły z adresu (lista stron zawężona do pasującej)", (await strona.locator('.printer-strona[aria-current="true"]').count()) === 1);
+  wynik("szukanie pól: strona i szukanie wróciły z adresu (lista stron zawężona do pasującej)", (await strona.locator('[data-strona][aria-current="true"]').count()) === 1);
   await strona.locator('[data-pole="Subject"] input').fill("Inny temat");
   await strona.fill('[data-filter-list="strony-lista"] [data-akcja="list-search"]', "adres");
   await strona.waitForFunction(() => /[?&]q=adres/.test(location.hash));
@@ -390,8 +391,8 @@ async function scenariuszKopii(przegladarka) {
   await strona.locator('[data-filter="zrodlo.scheduled"]').click();
   wynik("kopie: filtr źródła zawęża listę", (await wiersze(strona, "kopie").count()) === 1 && /20261014/.test(await tekst(wiersze(strona, "kopie").first())));
   await strona.locator('[data-filter-list="kopie-lista"] [data-akcja="list-clear"]').first().click();
-  wynik("kopie: akcja główna „Zrób kopię” w szkielecie strony", (await strona.locator('.naglowek-strony-akcje [data-akcja="backup-create"]').innerText()).trim().toLowerCase() === "zrób kopię", await strona.locator(".naglowek-strony-akcje").evaluate((e) => e.outerHTML.slice(0, 300)));
-  await otworzOkno(strona, strona.locator('.naglowek-strony-akcje [data-akcja="backup-create"]'));
+  wynik("kopie: akcja główna „Zrób kopię” w szkielecie strony", (await strona.locator('[data-akcja="backup-create"]').innerText()).trim().toLowerCase() === "zrób kopię", await strona.locator(".naglowek-strony-akcje").evaluate((e) => e.outerHTML.slice(0, 300)));
+  await otworzOkno(strona, strona.locator('[data-akcja="backup-create"]'));
   wynik("kopie: okno „Zrób kopię” z opisem skutku i ryzykiem niskim", /Zrobić kopię konfiguracji drukarki\?/.test(await tekst(okno(strona))) && /SHA-256/.test(await tekst(okno(strona))) && /niskie/i.test(await tekst(okno(strona))));
   await zatwierdz(strona);
   const p = await ostatniePrzygotowanie();
@@ -451,7 +452,7 @@ async function scenariuszBezpieczenstwa(przegladarka) {
   await strona.locator('[data-fact="haslo"]').waitFor({ timeout: 15000 });
   const fakty = await tekst(strona.locator('[data-section="bezpieczenstwo-haslo"]'));
   wynik("bezpieczeństwo: stan „Ustawione”, data ostatniej zmiany i ostatnie logowanie usługi", /Ustawione/.test(fakty) && /\d{1,2}:\d{2}/.test(await fakt(strona, "zmiana")) && !/nieznana/.test(fakty) && (await liczba(strona, '[data-fact="logowanie"]')) === 1 && /0/.test(await fakt(strona, "nieudane")), fakty);
-  wynik("bezpieczeństwo: tytuł karty i bieżąca karta", (await strona.title()).includes("Drukarka · Bezpieczeństwo") && (await strona.locator('.page-tabs-tab[aria-current="page"]').innerText()) === "Bezpieczeństwo");
+  wynik("bezpieczeństwo: tytuł karty i bieżąca karta", (await strona.title()).includes("Drukarka · Bezpieczeństwo") && (await strona.locator('[data-karta][aria-current="page"]').innerText()) === "Bezpieczeństwo");
   wynik("bezpieczeństwo: na stronie nie ma pola hasła", (await liczba(strona, '#widok input[type="password"]')) === 0);
   wynik("bezpieczeństwo: strony chronione z grup (TCP/IP, USB) tylko do odczytu", (await wiersze(strona, "chronione").count()) === 2 && /Tylko odczyt/.test(await tekst(wiersze(strona, "chronione").first())));
   wynik("bezpieczeństwo: lista protokołów (IPP, EWS, eSCL, SFTP) z portami", (await wiersze(strona, "protokoly").count()) === 4 && /631/.test(await tekst(wiersze(strona, "protokoly").first())));
@@ -535,7 +536,7 @@ async function scenariuszTelefonu(przegladarka) {
     if (trasa.includes("skanowanie")) await strona.locator("#skaner-zrodlo").waitFor({ timeout: 20000 });
     await pauza(300);
     wynik("telefon 400 px " + trasa + ": bez poziomego przewijania", await bezNadmiaru(strona));
-    const male = await strona.evaluate(() => Array.from(document.querySelectorAll("#widok .page-tabs-tab, #widok .printer-strona, #widok button")).filter((el) => el.offsetParent !== null)
+    const male = await strona.evaluate(() => Array.from(document.querySelectorAll("#widok [data-karta], #widok [data-strona], #widok button")).filter((el) => el.offsetParent !== null)
       .map((el) => el.getBoundingClientRect()).filter((r) => r.height < 24 || r.width < 24).length);
     wynik("telefon 400 px " + trasa + ": cele dotykowe co najmniej 24 px", male === 0, String(male));
     wynik("telefon 400 px " + trasa + ": brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));

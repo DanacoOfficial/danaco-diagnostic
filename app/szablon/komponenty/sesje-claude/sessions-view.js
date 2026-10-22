@@ -36,7 +36,7 @@ function sesName(row) {
   const lines = [];
   if (r.cel && r.cel !== r.tytul) lines.push(h("span", { klasa: "tabela-druga-linia", opis: r.cel }, r.cel));
   else if (!r.cel) lines.push(h("span", { klasa: "tabela-druga-linia", opis: "Sesja nie uzupełniła celu w swoim opisie (README.md)." }, "bez opisu"));
-  return [h("a", { klasa: "tabela-nazwa-wiersza", href: r.adres }, row.name), ...lines];
+  return [h("a", { klasa: "tabela-nazwa-wiersza", href: r.adres, "data-akcja": "session-open" }, row.name), ...lines];
 }
 
 function sesCanEnd(r) {

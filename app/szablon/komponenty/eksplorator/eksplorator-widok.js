@@ -1,6 +1,7 @@
 import { app } from "../../wspolne/stale.js";
 import { bajty, dataGodzina, ilosc, tablica } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfState } from "../../wspolne/route-registry.js";
 import { MAKS_DLUGOSC_SCIEZKI, adresEdycji, adresObszaru, adresPlikow } from "../../wspolne/trasy.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { LABELS } from "../../wspolne/labels.js";
@@ -323,7 +324,7 @@ function filesList(t, d, ro, key, rows, listName) {
     render: (visible) => dataTable({
       key, label: listName, defaultSort: "nazwa", rows: visible, select: true, rowLabel: (row) => row.wpis.nazwa, emptyText: "Brak pozycji.", columns,
       actions: (row) => ({
-        main: { label: "Właściwości", icon: "info", attrs: { "data-panel-opener": row.id, "data-files": "properties" }, onclick: () => openDetailPanel(row.id) },
+        main: { label: "Właściwości", rowClick: true, icon: "info", attrs: { "data-panel-opener": row.id, "data-files": "properties" }, onclick: () => openDetailPanel(row.id) },
         more: filesRowMenu(t, row, ro, d),
       }),
       bulk: (picked) => filesBulkButtons(t, picked, ro, d),
@@ -399,7 +400,7 @@ function filesNewEntryRow(t) {
 export function filesView(t) {
   const pl = app.pliki;
   const key = t.serwer + "|" + t.sciezka;
-  const base = { tytul: "Pliki · " + t.serwer, kicker: t.serwer, h1: "Pliki", lead: null, refresh: () => pobierzListe(t.serwer, t.sciezka) };
+  const base = { tytul: "Pliki · " + t.serwer, kicker: topicLabelOfState(t), h1: "Pliki", lead: null, refresh: () => pobierzListe(t.serwer, t.sciezka) };
   if (!moznaZmieniacSerwery()) return Object.assign(base, { tresc: [komunikat("info", "Pliki są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   if (pl.klucz !== key) {
     if (pl.klucz && pl.klucz.split("|")[0] !== t.serwer) pl.komunikat = null;

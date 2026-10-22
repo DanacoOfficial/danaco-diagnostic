@@ -1,26 +1,10 @@
-import { matchSegments, routeStateFromMatch } from "./route-registry.js";
-
 /* ---------- Repozytorium konfiguracji: model widoków (czysta logika bez DOM; testy w node) ---------- */
-export const KARTY_PLIKU = ["tresc", "roznice", "historia", "edycja"];
-
-export const OPISY_KART_PLIKU = {
-  tresc: { tekst: "Treść", opis: "Cały plik w wybranej wersji." },
-  roznice: { tekst: "Różnice", opis: "Dodane wiersze na zielono, usunięte na czerwono." },
-  historia: { tekst: "Historia", opis: "Kto, kiedy i dlaczego zmieniał ten plik." },
-  edycja: { tekst: "Edycja", opis: "Zmiana pliku z zatwierdzeniem w historii." },
-};
-
 const MAKS_DLUGOSC_SCIEZKI_PLIKU = 4096;
 
 /* Ścieżka pliku w repozytorium jest względna, bez „.” i „..”, bez pustych członów i znaków sterujących. */
 export function sciezkaWzgledna(s) {
   if (typeof s !== "string" || !s || s.length > MAKS_DLUGOSC_SCIEZKI_PLIKU || s.startsWith("/") || /[\u0000-\u001f\u007f]/.test(s)) return false;
   return s.split("/").every((czlon) => czlon !== "" && czlon !== "." && czlon !== "..");
-}
-
-export function rozbierzTraseKonfiguracji(cz, serwer, brak) {
-  const match = matchSegments(cz);
-  return match && match.route.view === "konfiguracja" ? routeStateFromMatch(match) : Object.assign(brak, { serwer });
 }
 
 export function nazwaPliku(sciezka) {
@@ -119,9 +103,4 @@ export function wynikPolecenia(wynik) {
   if (!wynik) return { poziom: "neutralna", tekst: "Brak wyniku" };
   if (wynik.przekroczono_czas) return { poziom: "krytyczne", tekst: "Przekroczono limit czasu" };
   return wynik.ok ? { poziom: "ok", tekst: "Zakończone powodzeniem" } : { poziom: "krytyczne", tekst: "Zakończone błędem" + (Number.isFinite(wynik.kod) ? " (kod " + wynik.kod + ")" : "") };
-}
-
-/* Czy zawartość pliku zmieniła się względem odczytu (bez ukrytych różnic w znakach końca wiersza). */
-export function czyZmieniona(poczatkowa, biezaca) {
-  return String(poczatkowa || "").replace(/\r\n/g, "\n") !== String(biezaca || "").replace(/\r\n/g, "\n");
 }

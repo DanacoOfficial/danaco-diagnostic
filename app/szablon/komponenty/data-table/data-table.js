@@ -8,7 +8,8 @@ import { ariaSortValue, expandedRowId, moveRowFocus, nextSort, selectedRows, sel
 import { bindResource, createResource } from "../../wspolne/resource-model.js";
 import { resourceView } from "../resource-state/resource-state.js";
 import { actionMenu } from "../action-menu/action-menu.js";
-import { DATA_TABLE_WIDE_MIN, dataTableActionsLayout, dataTableCellTitle, dataTableEmptyColumns, dataTableFormatOpenGroups, dataTableGroupColumnHidden, dataTableGroupIsOpen, dataTableGroupRows, dataTableMenuItems, dataTableParseOpenGroups, dataTableRowClickAllowed, dataTableRowClickRuns, dataTableToggleGroup, dataTableVisibleRows, dataTableWorstState } from "./data-table-logic.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
+import { DATA_TABLE_WIDE_MIN, dataTableActionsLayout, dataTableBlockedState, dataTableCellTitle, dataTableEmptyColumns, dataTableFormatOpenGroups, dataTableGroupColumnHidden, dataTableGroupIsOpen, dataTableGroupRows, dataTableMenuItems, dataTableParseOpenGroups, dataTableRowClickAllowed, dataTableRowClickRuns, dataTableToggleGroup, dataTableVisibleRows, dataTableWorstState } from "./data-table-logic.js";
 
 /* ---------- Tabela danych: kolumny z priorytetem, karty na wąskim ekranie, sortowanie, zaznaczanie, wiersz rozwijany, kolumna „Działania”, grupowanie ----------
    `dataTable(options)`; opcje: key, label (nazwa dla czytnika), columns ([{ id, label, priority 1–4, sortable, value, render, main, numeric, technical (alias nowrap), title, keepEmpty }]), rows ([{ id, … }]),
@@ -105,7 +106,7 @@ function tableHead(options, columns, state, rows, selected) {
 
 /* Przejście akcji głównej: odnośnik (w nowej karcie przy target=_blank) albo funkcja. */
 function tableRunMain(main, call) {
-  if (!main || (main.attrs && main.attrs["aria-disabled"] === "true")) return;
+  if (!main || dataTableBlockedState(main).blocked) return;
   if (main.href) {
     if (main.attrs && main.attrs.target === "_blank") window.open(main.href, "_blank", "noopener");
     else if (String(main.href).startsWith("#")) location.hash = main.href.slice(1);
@@ -120,8 +121,10 @@ function tableActionsCell(options, actions, label, menuKey, call) {
   const layout = tableLayout(options);
   const main = actions.main || null;
   const attrs = (main && main.attrs) || {};
+  const { blocked, reason } = dataTableBlockedState(main);
+  const reasonId = "tabela-powod-" + menuKey.replace(/[^A-Za-z0-9_-]/g, "_") + "-" + Array.from(menuKey).reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7).toString(36);
   const menuMain = main && layout === "menu" ? {
-    id: attrs["data-akcja"] || "table-action", label: main.label, opis: main.opis || null, href: main.href || null, disabled: attrs["aria-disabled"] === "true", danger: main.danger === true,
+    id: attrs["data-akcja"] || "table-action", label: main.label, opis: main.opis || null, href: main.href || null, disabled: blocked, reason, danger: main.danger === true,
     onclick: () => {
       const toggle = document.querySelector('[data-klucz="menu|' + CSS.escape(menuKey) + '"] .action-menu-toggle');
       if (toggle) toggle.focus();
@@ -132,16 +135,21 @@ function tableActionsCell(options, actions, label, menuKey, call) {
   if (menu && menuMain) {
     const item = menu.querySelector('[role="menuitem"][data-akcja="' + CSS.escape(menuMain.id) + '"]');
     item.setAttribute("aria-label", main.label + ": " + label);
+    if (reason) { item.setAttribute("title", reason); item.setAttribute("aria-describedby", reasonId); }
     for (const name of Object.keys(attrs)) {
       if (name === "data-panel-opener") menu.querySelector(".action-menu-toggle").setAttribute(name, attrs[name]);
       else if (name !== "aria-pressed" && name !== "data-akcja" && attrs[name] !== null && attrs[name] !== undefined && attrs[name] !== false) item.setAttribute(name, attrs[name] === true ? "" : String(attrs[name]));
     }
   }
+  // Zablokowana akcja główna: przycisk (nie odnośnik) z aria-disabled, powodem w `title` i `aria-describedby`; kliknięcie pokazuje powód zamiast wykonać akcję.
+  const link = main && !blocked && main.href;
   const button = main && layout === "button"
-    ? h(main.href ? "a" : "button", Object.assign({ klasa: "przycisk przycisk-obrys przycisk-maly data-table-action", "data-akcja": "table-action", etykieta: main.label + ": " + label, opis: main.opis || null, klucz: "glowna" }, attrs,
-      main.href ? { href: main.href } : { type: "button", onclick: call }), main.icon ? ikona(main.icon) : null, h("span", { klasa: "data-table-action-label" }, main.label))
+    ? h(link ? "a" : "button", Object.assign({ klasa: "przycisk przycisk-obrys przycisk-maly data-table-action", "data-akcja": "table-action", etykieta: main.label + ": " + label, opis: main.opis || null, klucz: "glowna" }, attrs,
+      blocked ? { "aria-disabled": "true", title: reason, "aria-describedby": reason ? reasonId : null } : {},
+      link ? { href: main.href } : { type: "button", onclick: blocked ? () => powiadom(reason || "Ta czynność jest teraz niedostępna.", "info") : call }), main.icon ? ikona(main.icon) : null, h("span", { klasa: "data-table-action-label" }, main.label))
     : null;
-  return h("td", { klasa: "data-table-cell-actions", "data-etykieta": "Działania", klucz: "dzialania" }, h("div", { klasa: "data-table-actions" }, button, menu));
+  const reasonNode = reason && (button || menuMain) ? h("span", { klasa: "data-table-reason", id: reasonId }, reason) : null;
+  return h("td", { klasa: "data-table-cell-actions", "data-etykieta": "Działania", klucz: "dzialania" }, h("div", { klasa: "data-table-actions" }, button, menu, reasonNode));
 }
 
 function tableRow(options, columns, cells, row, expanded, selected, rowLabel, grouped) {

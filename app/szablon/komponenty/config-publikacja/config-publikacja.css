@@ -1,12 +1,4 @@
 @layer aplikacja {
   .config-publikacja-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-  .config-publikacja-serwer { display: grid; gap: 10px; align-content: start; padding: 12px 16px; border: 1px solid var(--linia); background: var(--powierzchnia-chlodna); }
-  .config-publikacja-naglowek { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--tekst-silny); }
-  .config-publikacja-fakty { display: grid; grid-template-columns: minmax(10rem, max-content) 1fr; gap: 4px 16px; margin: 0; font-size: 0.875rem; overflow-wrap: anywhere; }
-  .config-publikacja-fakty dt { color: var(--tekst-2); }
-  .config-publikacja-fakty dd { margin: 0; color: var(--tekst-silny); font-weight: 600; }
   .config-publikacja-powody { display: grid; gap: 4px; margin: 0; padding: 0 0 0 1.25rem; font-size: 0.875rem; color: var(--tekst); overflow-wrap: anywhere; }
-  @media (forced-colors: active) {
-    .config-publikacja-serwer { border-color: CanvasText; }
-  }
 }

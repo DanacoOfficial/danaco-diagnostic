@@ -1,9 +1,10 @@
-import { app } from "../../wspolne/stale.js";
 import { h } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { liczba, tablica } from "../../wspolne/formatowanie.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { dataTable } from "../data-table/data-table.js";
 import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
 import { filterList } from "../filter-list/filter-list.js";
@@ -39,17 +40,13 @@ const WZOR_ETYKIETY = /^(?:@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,78}[A-Za-z0-9])?|[A-Za
 const WZOR_KODU_LOGOWANIA = /^[A-Za-z0-9_~.-]{10,512}(?:#[A-Za-z0-9_-]{16,128})?$/;
 const stanRegul = { baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0 };
 
-function kontaModeluPolaczony() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
-
 function serwerStrony() {
   const d = wpisZasobu(SCIEZKA).dane;
   return (d && d.serwer) || SERWER_ZAPISU_KONT;
 }
 
 export function pobierzKontaModelu(t) {
-  if (!t || t.widok !== "konta-modelu" || !kontaModeluPolaczony()) return;
+  if (!t || t.widok !== "konta-modelu" || !serviceConnected()) return;
   pobierzZasob(SCIEZKA, Date.now() - wpisZasobu(SCIEZKA).pobrano > 60000);
 }
 
@@ -74,7 +71,7 @@ function ukryjToken() {
 
 function kontekstOdsloniecia(konto) {
   return {
-    serwer: serwerStrony(), akcja: "model-account-reveal", cel: { konto }, haslo: true, kicker: KONTA_MODELU_KICKER, tytul: "Pokazać pełny token?", przycisk: "Pokaż token", tytulSukcesu: "Token odsłonięty", tytulBledu: "Nie odsłonięto tokenu",
+    serwer: serwerStrony(), akcja: "model-account-reveal", cel: { konto }, kicker: KONTA_MODELU_KICKER, tytul: "Pokazać pełny token?", przycisk: "Pokaż token", tytulSukcesu: "Token odsłonięty", tytulBledu: "Nie odsłonięto tokenu",
     fakty: [["Konto", konto]], coSieStanie: ["Token pojawi się w tym widoku z przyciskiem kopiowania na minutę."],
     ryzyko: { poziom: "wysokie", powod: "Pełny token daje dostęp do konta modelu." }, cofniecie: "Gdy token wyciekł, wymień go przyciskiem „Nowy token”.", ostrzezenia: [],
     poSukcesie: (dane) => {
@@ -119,7 +116,7 @@ function kontekstStartuOauth(konto) {
 
 function kontekstKoncaOauth(konto, przebieg, kod) {
   return {
-    serwer: serwerStrony(), akcja: "model-account-oauth-finish", cel: { konto, przebieg }, sekret: kod, haslo: true, kicker: KONTA_MODELU_KICKER, tytul: "Utworzyć i zapisać nowy token?", przycisk: "Utwórz i zapisz token", tytulSukcesu: "Token zapisany", tytulBledu: "Nie zapisano tokenu",
+    serwer: serwerStrony(), akcja: "model-account-oauth-finish", cel: { konto, przebieg }, sekret: kod, kicker: KONTA_MODELU_KICKER, tytul: "Utworzyć i zapisać nowy token?", przycisk: "Utwórz i zapisz token", tytulSukcesu: "Token zapisany", tytulBledu: "Nie zapisano tokenu",
     fakty: [["Konto", konto]], coSieStanie: ["Kod zostanie wymieniony na token, sprawdzony jednym zapytaniem do API i zapisany we wszystkich kopiach na obu serwerach; wynik pokaże każdą kopię osobno."],
     ryzyko: { poziom: "wysokie", powod: "Błędny token odetnie konto od pracy; restart asystenta Lex chwilowo przerwie jego usługę." }, cofniecie: "Poprzedni token trzeba wkleić ponownie.", ostrzezenia: [],
     poSukcesie: (dane) => { zapamietajRaportZapisu(konto, dane); zamknijNowyToken(); odswiez(); },
@@ -128,7 +125,7 @@ function kontekstKoncaOauth(konto, przebieg, kod) {
 
 function kontekstNowegoTokenu(konto, token) {
   return {
-    serwer: serwerStrony(), akcja: "model-account-token-set", cel: { konto }, sekret: token, haslo: true, kicker: KONTA_MODELU_KICKER, tytul: "Zapisać nowy token?", przycisk: "Zapisz token", tytulSukcesu: "Token zapisany", tytulBledu: "Nie zapisano tokenu",
+    serwer: serwerStrony(), akcja: "model-account-token-set", cel: { konto }, sekret: token, kicker: KONTA_MODELU_KICKER, tytul: "Zapisać nowy token?", przycisk: "Zapisz token", tytulSukcesu: "Token zapisany", tytulBledu: "Nie zapisano tokenu",
     fakty: [["Konto", konto]], coSieStanie: ["Pomocnik sprawdzi token jednym zapytaniem do API i zapisze go atomowo; nowy token działa od następnego zapytania."],
     ryzyko: { poziom: "wysokie", powod: "Błędny token odetnie konto od pracy." }, cofniecie: "Poprzedni token trzeba wkleić ponownie.", ostrzezenia: [],
     poSukcesie: (dane) => { zapamietajRaportZapisu(konto, dane); odswiez(); },
@@ -207,7 +204,7 @@ function tabelaKont(d) {
         { id: "agenci", label: "Agenci", priority: 2, sortable: true, numeric: true, value: (k) => k.agenci, render: (k) => String(k.agenci) },
         { id: "token", label: "Token", priority: 4, value: (k) => k.maska || "", render: (k) => h("code", { klasa: "config-accounts-maska" }, k.maska || "—") },
       ],
-      actions: (k) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": k.id }, onclick: () => openDetailPanel(k.id) }, more: dzialaniaKonta(k) }),
+      actions: (k) => ({ main: { label: "Szczegóły", icon: "szewron", rowClick: true, attrs: { "data-panel-opener": k.id }, onclick: () => openDetailPanel(k.id) }, more: dzialaniaKonta(k) }),
     }),
   });
   const panel = detailPanel({
@@ -463,13 +460,13 @@ function tresc(d) {
 
 export function widokKontModelu() {
   const naglowek = {
-    tytul: "Konta modelu", kicker: "Agenci", h1: "Konta modelu",
+    tytul: "Konta modelu", kicker: topicLabelOfRoute("model-accounts"), h1: "Konta modelu",
     lead: "Stan, organizacje i tokeny kont modelu oraz reguły ich przełączania.",
     // Akcja główna w stałym miejscu szkieletu (okno potwierdzenia), odświeżanie i świeżość szkieletu strony.
     actions: { main: { id: "measure", label: "Zmierz teraz", variant: "przycisk-obrys", opis: "Mierzy wszystkie konta teraz (okno potwierdzenia).", onclick: () => potwierdzAkcje(kontekstPomiaru()) } },
-    refresh: odswiez, freshness: { at: wpisZasobu(SCIEZKA).pobrano || null, source: "manual", connected: kontaModeluPolaczony() },
+    refresh: odswiez, freshness: { at: wpisZasobu(SCIEZKA).pobrano || null, source: "manual", connected: serviceConnected() },
   };
-  if (!kontaModeluPolaczony()) return Object.assign(naglowek, { tresc: [komunikat("info", "Konta modelu są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(naglowek, { tresc: [komunikat("info", "Konta modelu są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const wpis = wpisZasobu(SCIEZKA);
   const zasob = zasobZWpisu(wpis, odswiez);
   if (!wpis.dane) return Object.assign(naglowek, { tresc: [resourceView(zasob, { key: "konta-modelu", what: "konta modelu", emptyWhat: "kont modelu", height: 240 })] });

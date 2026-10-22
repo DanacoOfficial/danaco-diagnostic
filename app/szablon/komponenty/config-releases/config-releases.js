@@ -1,10 +1,12 @@
 import { app } from "../../wspolne/stale.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { bindResource, createResource, hasData, resourceFreshness } from "../../wspolne/resource-model.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { dataTable } from "../data-table/data-table.js";
 import { factList } from "../fact-list/fact-list.js";
 import { filterList } from "../filter-list/filter-list.js";
@@ -26,10 +28,6 @@ const OKRES_ODPYTYWANIA_MS = 2000;
 const MAKS_BLEDOW_POLACZENIA = 150;
 const stanWydan = { kontrola: { trwa: false, blad: null }, podglad: null, zrzuty: {}, zadanie: null, postep: null, bledyPolaczenia: 0, czasomierz: null };
 const zasobWydan = bindResource(createResource({ source: "manual" }), pobierzDaneWydan, { onChange: () => odswiezWidok() });
-
-function polaczonyWydania() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
 
 function opisBleduWydan(r) {
   const b = bladZOdpowiedzi(r);
@@ -122,7 +120,7 @@ function pobieranieWydanTrwa() {
 }
 
 export function pobierzWydania(t) {
-  if (!t || t.widok !== "wydania" || !polaczonyWydania()) return;
+  if (!t || t.widok !== "wydania" || !serviceConnected()) return;
   if (!pobieranieWydanTrwa() && zasobWydan.state !== "error" && (!zasobWydan.fetchedAt || Date.now() - zasobWydan.fetchedAt > 20000)) odswiezWydania();
 }
 
@@ -330,12 +328,12 @@ function testWydan(w) {
 
 export function widokWydania() {
   const naglowek = {
-    tytul: "Wydania", kicker: "Ustawienia", h1: "Wydania",
+    tytul: "Wydania", kicker: topicLabelOfRoute("releases"), h1: "Wydania",
     lead: "Staging i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem.",
     // Odświeżanie i świeżość szkieletu strony: odczyt na żądanie przyciskiem ⟳ (stan wydań).
-    refresh: odswiezWydania, freshness: Object.assign(resourceFreshness(zasobWydan), { connected: polaczonyWydania() }),
+    refresh: odswiezWydania, freshness: Object.assign(resourceFreshness(zasobWydan), { connected: serviceConnected() }),
   };
-  if (!polaczonyWydania()) return Object.assign(naglowek, { tresc: [komunikat("info", "Wydania są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(naglowek, { tresc: [komunikat("info", "Wydania są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const d = daneWydan();
   if (!d) return Object.assign(naglowek, { tresc: [resourceView(zasobWydan, { key: "wydania", what: "stan wydań", emptyWhat: "danych wydań", height: 240, onRetry: odswiezWydania })] });
   if (!d.dostepne) return Object.assign(naglowek, { tresc: [komunikat("info", d.powod || "Wydania działają tylko na serwerze, na którym leży projekt.", null)] });

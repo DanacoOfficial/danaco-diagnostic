@@ -44,6 +44,7 @@ PROCESY_PRZEGLADARKI = {
     "test_danaco_config_przegladarka": 2,
     "test_repozytorium_konfiguracji_przegladarka": 2,
     "test_repair_queue_browser": 2,
+    "test_wysokosc_stron_przegladarka": 3,
 }
 
 

@@ -21,8 +21,9 @@ import { resourceView } from "../resource-state/resource-state.js";
 import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 import { section } from "../section/section.js";
 import { widokRoznic } from "../roznice/roznice.js";
-import { composeMenuItems, naglowekConfig, polaczonyZUsluga } from "../zakladka-config/zakladka-config.js";
+import { composeMenuItems, naglowekConfig } from "../zakladka-config/zakladka-config.js";
 import { errorReason } from "../../wspolne/resource-model.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 
 /* ---------- Zmiana konfiguracji miejsca: formularz `form` z paskiem `form-actions` (pola z katalogu opcji), podgląd liczony sam po zmianie pola (ryzyko, „było → będzie”, różnice złożonych plików)
    i zapis jednym oknem potwierdzenia (`confirm`); lista miejsc do zmiany to `data-table` z `filter-list`. ---------- */
@@ -213,8 +214,7 @@ function sekcjaTylkoDoOdczytu(tylko) {
 
 export function widokEdycjiConfig(t) {
   const baza = naglowekConfig("Zmiana konfiguracji", null);
-  baza.kicker = "Miejsce Code CLI";
-  if (!polaczonyZUsluga()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   const m = miejsceConfig(t.id);
   const katalogCalosci = katalogConfig();
   if (!m.dane || !katalogCalosci.dane) {
@@ -284,7 +284,7 @@ export function trescKonfiguracji(raport) {
           { id: "tresc", label: "Treść", priority: 3, value: (m) => Object.values(m.sekcje).length, render: (m) => { const s = Object.values(m.sekcje); return s.length ? s.filter((x) => x.wypelniona).length + " z " + s.length + " sekcji" : null; } },
           { id: "status", label: "Zgodność", priority: 2, value: (m) => m.status, render: (m) => plakietkaStatusu(m.status) },
         ],
-        actions: (m) => ({ main: { label: "Zmień konfigurację", icon: "szewron", href: adresMiejscaConfig(m.id, true), opis: "Otwiera formularz zmiany konfiguracji tego miejsca." } }),
+        actions: (m) => ({ main: { label: "Zmień konfigurację", icon: "szewron", navigation: true, rowClick: true, href: adresMiejscaConfig(m.id, true), opis: "Otwiera formularz zmiany konfiguracji tego miejsca." } }),
       }),
     }));
 }

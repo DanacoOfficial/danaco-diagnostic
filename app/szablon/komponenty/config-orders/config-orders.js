@@ -1,4 +1,5 @@
 import { app } from "../../wspolne/stale.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
 import { adresKosztow, adresZlecen, zmienParametryAdresu } from "../../wspolne/trasy.js";
@@ -8,6 +9,7 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { TEAM_LABELS } from "../../wspolne/labels.js";
 import { bindResource, createResource, hasData, rejectLoad, resolveLoad, resourceFreshness } from "../../wspolne/resource-model.js";
 import { dropForm, ensureForm } from "../../wspolne/form-model.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { dataTable } from "../data-table/data-table.js";
 import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
 import { factList } from "../fact-list/fact-list.js";
@@ -40,10 +42,6 @@ const KLUCZ_FORMULARZA_ZLEC = "zlecenie-nowe";
 const POLA_NOWEGO_ZLECENIA = { cel: "", budzet: 15, minuty: 120, tury: null, brakPostepu: 5, effort: "medium", zakres: "", worktree: true, rola_wykonawca: true };
 const stanZlec = { karta: "zlecenia", cicho: false, agent: null, agentWiersz: null, slad: { agent: null, zdarzenia: [], przesuniecie: 0, blad: null, trwa: false }, pokazSprawe: null, polecenia: null, czasomierz: null };
 const zasobZlec = bindResource(createResource({ source: "auto" }), pobierzListeZlec, { onChange: () => odswiezWidok() });
-
-function polaczonyZlec() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
 
 function naTrasieZlec() {
   return String(location.hash).startsWith("#/zlecenia");
@@ -112,7 +110,7 @@ async function odswiezCichoZlec() {
 
 function planujOdswiezenieZlec() {
   clearTimeout(stanZlec.czasomierz);
-  stanZlec.czasomierz = setTimeout(() => { if (naTrasieZlec() && polaczonyZlec()) odswiezCichoZlec(); }, OKRES_ODSWIEZANIA_ZLEC_MS);
+  stanZlec.czasomierz = setTimeout(() => { if (naTrasieZlec() && serviceConnected()) odswiezCichoZlec(); }, OKRES_ODSWIEZANIA_ZLEC_MS);
 }
 
 /* Po każdym odczycie: przyrostowy odczyt przebiegu wybranego agenta i następny cykl. */
@@ -187,7 +185,7 @@ async function potwierdzSerieZlec(opis) {
 }
 
 export function pobierzZlecenia(t) {
-  if (!t || t.widok !== "zlecenia" || !polaczonyZlec()) return;
+  if (!t || t.widok !== "zlecenia" || !serviceConnected()) return;
   if (!pobieranieZlecTrwa() && (!zasobZlec.fetchedAt || Date.now() - zasobZlec.fetchedAt > 20000) && zasobZlec.state !== "error") odswiezZlec();
   else if (!stanZlec.czasomierz) planujOdswiezenieZlec();
   const d = daneZlec();
@@ -429,7 +427,7 @@ function tabelaZlecen(d, wszystkie) {
         { id: "postep", label: "Postęp", priority: 3, value: (z) => (z.budzet_usd ? z.koszt_usd / z.budzet_usd : 0), render: postepZespoluZlec },
         { id: "koszt", label: "Koszt / budżet", priority: 2, sortable: true, numeric: true, value: (z) => z.koszt_usd, render: (z) => usdZlec(z.koszt_usd) + (z.budzet_usd ? " / " + usdZlec(z.budzet_usd) : "") },
       ],
-      actions: (z) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": z.id }, onclick: () => openDetailPanel(z.id) }, more: pozycjeRuchow(z, d) }),
+      actions: (z) => ({ main: { label: "Szczegóły", icon: "szewron", rowClick: true, attrs: { "data-panel-opener": z.id }, onclick: () => openDetailPanel(z.id) }, more: pozycjeRuchow(z, d) }),
       bulk: (wybrane) => [przyciskZbiorczyZlec("wstrzymaj", "Wstrzymaj zaznaczone", wybrane, d), przyciskZbiorczyZlec("wznow", "Wznów zaznaczone", wybrane, d), przyciskZbiorczyZlec("zatrzymaj", "Zatrzymaj zaznaczone", wybrane, d)],
       expand: { what: "role i przebieg zlecenia", height: 160, load: (z) => Promise.resolve(z.id), render: (z) => {
         const aktualne = tablica(daneZlec() && daneZlec().zlecenia).find((x) => x.id === z.id) || z;
@@ -523,7 +521,7 @@ function tabelaAgentowZlec(d) {
         { id: "konto-modelu", label: "Konto modelu", priority: 3, sortable: true, value: (a) => a.konto_modelu || "—" },
         { id: "koszt", label: "Koszt", priority: 2, sortable: true, numeric: true, value: (a) => a.koszt_usd, render: (a) => usdZlec(a.koszt_usd) },
       ],
-      actions: (a) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": a.id }, onclick: () => openDetailPanel(a.id) }, more: dzialaniaAgentaZlec(a, d) }),
+      actions: (a) => ({ main: { label: "Szczegóły", icon: "szewron", rowClick: true, attrs: { "data-panel-opener": a.id }, onclick: () => openDetailPanel(a.id) }, more: dzialaniaAgentaZlec(a, d) }),
       bulk: (wybrani) => h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "bulk-stop-agents", onclick: () => {
         const kandydaci = wybrani.filter(pracujacyZlec);
         if (!d.silnik || !kandydaci.length) { powiadom(d.silnik ? "Żaden z zaznaczonych agentów nie pracuje." : BRAK_KOLEJKI_ZLEC, "info"); return; }
@@ -623,11 +621,11 @@ export function widokZlecen(t) {
   const zadana = t && t.parametry ? t.parametry.karta : null;
   stanZlec.karta = KARTY_ZLEC.some(([id]) => id === zadana) ? zadana : "zlecenia";
   const naglowek = {
-    tytul: "Centrum zleceń", kicker: "Agenci i Config", h1: "Centrum zleceń",
+    tytul: "Centrum zleceń", kicker: topicLabelOfRoute("orders"), h1: "Centrum zleceń",
     lead: "Agenci w tle i zespoły: stan, koszt bieżący, wiadomości, zatrzymanie i sprawy czekające na Danaco Official.",
-    refresh: odswiezZlec, freshness: Object.assign(resourceFreshness(zasobZlec), { source: "auto", connected: polaczonyZlec() }), tabs: false,
+    refresh: odswiezZlec, freshness: Object.assign(resourceFreshness(zasobZlec), { source: "auto", connected: serviceConnected() }), tabs: false,
   };
-  if (!polaczonyZlec()) return Object.assign(naglowek, { tresc: [komunikat("info", "Centrum zleceń jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(naglowek, { tresc: [komunikat("info", "Centrum zleceń jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const d = daneZlec();
   if (!d) return Object.assign(naglowek, { tresc: [resourceView(zasobZlec, { key: "zlecenia", what: "zlecenia i agentów", emptyWhat: "zleceń", height: 240, onRetry: odswiezZlec })] });
   if (!d.dostepne) return Object.assign(naglowek, { tresc: [komunikat("info", d.powod || "Na tym serwerze nie ma stanu agentów w tle.", null)] });

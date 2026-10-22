@@ -1,5 +1,7 @@
 // Stany programu poza zwykłymi trasami (okna, panele, stany pusty, ładowania i błędu) dla narzędzia zrzutów ekranu.
 // Każdy stan: id (nazwa pliku zrzutu), trasa, plik strony, scenariusz serwera próbnego i przygotuj(strona) doprowadzający stronę do stanu.
+// Selektory elementów bez atrybutu data-* (zgłoszone właścicielom komponentów).
+const { BEZ_DATA } = require("./selektory-bez-data.cjs");
 const DOMYSLNY_SCENARIUSZ = {
   przygotuj: "ok", wykonaj: "ok", stan: "ok", sesja: "ok", wygasa_s: 120, dostep: "roznice", zarzadzanie: "ok", dziennik: null,
   odwiedziny: null, zadania: null, kosz: null, zapora: null, poczta: null, porzadek: null, asystent: null,
@@ -13,19 +15,19 @@ const otworzPanelNawigacji = async (strona) => {
   await strona.locator("#panel-nawigacji").waitFor({ state: "visible", timeout: 5000 });
 };
 const otworzOknoNaprawy = async (strona) => {
-  await strona.locator(".panel-akcji button", { hasText: "Uruchom ponownie" }).first().click();
+  await strona.locator(BEZ_DATA.panelAkcji + " button", { hasText: "Uruchom ponownie" }).first().click();
   await strona.locator("#okno-akcji[open]").waitFor({ timeout: 8000 });
 };
 const otworzSzukanie = async (strona) => {
   await strona.locator("#przycisk-szukaj").click();
   await strona.locator("#szukaj-pole").fill("koszty");
-  await strona.locator("#okno-szukaj[open] .szukaj-wynik").first().waitFor({ timeout: 8000 });
+  await strona.locator("#okno-szukaj[open] [role=\"option\"]").first().waitFor({ timeout: 8000 });
 };
 // „Zaznacz wszystkie” z paska zaznaczania, nie pole w nagłówku tabeli: na telefonie (karty zamiast tabeli) nagłówek jest tylko dla czytników ekranu (przycięty do 1 px),
 // więc dotknąć można wyłącznie przycisku paska; ten sam przycisk działa na komputerze.
 const otworzOknoZaznaczania = async (strona) => {
-  await strona.locator("#widok button.zaznaczanie-hurtowe-link", { hasText: "Zaznacz wszystkie" }).first().click();
-  await strona.locator(".zaznaczanie-hurtowe-pasek-aktywny button", { hasText: "Uruchom ponownie" }).first().click();
+  await strona.locator("#widok button" + BEZ_DATA.zaznaczanieLink, { hasText: "Zaznacz wszystkie" }).first().click();
+  await strona.locator(BEZ_DATA.zaznaczaniePasekAktywny + " button", { hasText: "Uruchom ponownie" }).first().click();
   await strona.locator("#okno-zaznaczania[open]").waitFor({ timeout: 8000 });
 };
 // Okno potwierdzenia (klocek confirm) w widoku przykładowym klocków: „Zastosuj zmiany…” z podglądem „było → będzie”.
@@ -34,22 +36,22 @@ const otworzOknoPotwierdzenia = async (strona) => {
   await strona.locator("#okno-potwierdzenia[open]").waitFor({ timeout: 8000 });
 };
 const rozwinMenuOpisow = async (strona) => {
-  await strona.locator("#widok .przycisk[data-opis]").first().hover();
+  await strona.locator("#widok button[data-opis]").first().hover();
   await strona.locator("#dymek").waitFor({ state: "visible", timeout: 5000 });
 };
 
 const otworzWlasciwosci = async (strona) => {
   // Okno „Uprawnienia” (edytor uprawnień) otwiera się z menu wiersza; właściwości pliku to panel szczegółów (?panel=).
-  await strona.locator(".data-table-row").first().locator('[data-akcja="more"]').click();
-  await strona.locator('.data-table-row .action-menu-item[data-akcja="permissions"]').first().click();
+  await strona.locator("tr[data-row]").first().locator('[data-akcja="more"]').click();
+  await strona.locator('tr[data-row] [role="menuitem"][data-akcja="permissions"]').first().click();
   await strona.locator("#okno-wlasciwosci[open] select").first().waitFor({ timeout: 8000 });
 };
 const zamknijEdytorZeZmianami = async (strona) => {
   await strona.locator(".cm-content").click();
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("zmiana");
-  await strona.locator('.naglowek-strony-akcje [data-akcja="more"]').click();
-  await strona.locator('.naglowek-strony-akcje .action-menu-item[data-akcja="close-tab"]').click();
+  await strona.locator(BEZ_DATA.stronaAkcje + ' [data-akcja="more"]').click();
+  await strona.locator(BEZ_DATA.stronaAkcje + ' [role="menuitem"][data-akcja="close-tab"]').click();
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 8000 });
 };
 // Z menu „+” paska asystenta, a gdy pasek jest schowany — z panelu nawigacji, jak w scenariuszach okna ustawień.
@@ -64,7 +66,7 @@ const otworzUstawieniaAsystenta = async (strona) => {
     await strona.locator("#panel-nawigacji a", { hasText: /^Asystent/ }).click();
   }
   await strona.locator("#ustawienia-asystenta").waitFor({ state: "visible", timeout: 8000 });
-  await strona.waitForFunction(() => !document.querySelector("#ustawienia-asystenta .resource-state-loading"), null, { timeout: 8000 });
+  await strona.waitForFunction(() => !document.querySelector("#ustawienia-asystenta [data-stan-zasobu=\"loading\"]"), null, { timeout: 8000 });
 };
 
 const MIEJSCE_CONFIG = "#/danaco-config/miejsce/diagnostic%2Fasystent/edycja";
@@ -95,7 +97,7 @@ const sprawdzKrytyczny = async (strona) => {
 };
 const sprawdzWdrozenie = async (strona) => {
   await strona.locator('[data-table="config-repo-deploy"] [data-akcja="deploy-plan"]').first().click();
-  await strona.locator(".data-table-detail .konfiguracja-wdrozenie-wynik").waitFor({ timeout: 15000 });
+  await strona.locator("tr[data-detail] " + BEZ_DATA.wdrozenieWynik).waitFor({ timeout: 15000 });
 };
 
 // Akcje wskazywane w widoki.json polem `akcja` (wspólne dla widoków wyliczanych ze źródeł).

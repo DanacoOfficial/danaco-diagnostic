@@ -2,6 +2,7 @@ import { bajty, dataGodzina, liczba, mnoga, procent, tablica, tekstLub } from ".
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
 import { STATE_LABELS } from "../../wspolne/labels.js";
 import { resourceFreshness } from "../../wspolne/resource-model.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { section } from "../section/section.js";
 import { resourceView } from "../resource-state/resource-state.js";
 import { factList } from "../fact-list/fact-list.js";
@@ -51,13 +52,13 @@ function platformRow(p) {
 function platformColumns() {
   return [
     { id: "name", label: "Platforma", priority: 1, main: true, sortable: true, value: (r) => r.name,
-      render: (r) => h("span", { klasa: "platforms-name-main" }, platformsPanelOpener(r.id, r.name)) },
+      render: (r) => h("span", { klasa: "platforms-name-main", "data-nazwa-glowna": "" }, platformsPanelOpener(r.id, r.name)) },
     { id: "state", label: "Stan", priority: 1, sortable: true, value: (r) => r.state.waga,
       render: (r) => h("span", { klasa: "platforms-state" }, plakietka(r.state.poziom, r.state.tekst, r.state.opis), tablica(r.p.powody)[0] ? h("span", { klasa: "platforms-sub" }, r.p.powody[0].tekst) : null) },
     { id: "pages", label: "Adresy", priority: 3, numeric: true, sortable: true, value: (r) => ratioValue(r.p.strony, "ok", "razem"), render: (r) => dash(r.counts.strony) },
     { id: "units", label: "Usługi", priority: 2, numeric: true, sortable: true, value: (r) => ratioValue(r.p.uslugi, "dziala", "razem"), render: (r) => dash(r.counts.uslugi) },
     { id: "alarms", label: "Alarmy", priority: 3, numeric: true, sortable: true, value: (r) => r.alarmWeight, render: (r) => alarmBadges(r.p.alarmy || {}) },
-    { id: "version", label: "Wersja", priority: 4, sortable: true, value: (r) => (r.p.wersja ? r.p.wersja.wydanie : null),
+    { id: "version", label: "Wersja", priority: 4, technical: true, sortable: true, value: (r) => (r.p.wersja ? r.p.wersja.wydanie : null),
       render: (r) => (r.p.wersja && r.p.wersja.wydanie
         ? h("span", { klasa: "platforms-name platforms-nowrap" }, h("span", { klasa: "mono", title: r.p.wersja.wydanie }, releaseShort(r.p.wersja.wydanie)), r.p.wersja.zbudowano ? h("span", { klasa: "platforms-sub" }, dataGodzina(r.p.wersja.zbudowano)) : null)
         : "—") },
@@ -182,7 +183,7 @@ export function platformsView() {
   const resource = platformResource("lista", platformsListPath());
   const wszystkie = resource.data ? tablica(resource.data.platformy) : [];
   return {
-    tytul: "Platformy", kicker: "Witryny", h1: "Platformy", lead: resource.data ? platformsLead(wszystkie) : "Platformy firmy jako całość: dostępność z zewnątrz, usługi, kontenery, bazy, certyfikaty, wersje i alarmy.",
+    tytul: "Platformy", kicker: topicLabelOfRoute("platforms"), h1: "Platformy", lead: resource.data ? platformsLead(wszystkie) : "Platformy firmy jako całość: dostępność z zewnątrz, usługi, kontenery, bazy, certyfikaty, wersje i alarmy.",
     refresh: () => resource.reload(), freshness: resourceFreshness(resource),
     actions: { more: [{ id: "company-services", label: "Usługi firmy", href: companyServicesAddress() }, { id: "sites", label: "Strony i usługi", href: "#/strony" }] },
     tresc: [resourceView(resource, { key: "platformy", what: "platform", emptyWhat: "platform", height: 240, render: platformsContent })],
@@ -208,7 +209,7 @@ function serviceRow(u) {
 function serviceColumns() {
   return [
     { id: "name", label: "Usługa", priority: 1, main: true, sortable: true, value: (r) => r.name,
-      render: (r) => h("span", { klasa: "platforms-name" }, h("span", { klasa: "platforms-name-main" }, r.name), h("span", { klasa: "platforms-sub mono" }, r.u.adres + " · " + r.u.protokol)) },
+      render: (r) => h("span", { klasa: "platforms-name" }, h("span", { klasa: "platforms-name-main", "data-nazwa-glowna": "" }, r.name), h("span", { klasa: "platforms-sub mono" }, r.u.adres + " · " + r.u.protokol)) },
     { id: "kind", label: "Rodzaj", priority: 3, sortable: true, value: (r) => r.kind, render: (r) => h("span", { klasa: "platforms-nowrap" }, r.kind) },
     { id: "platform", label: "Platforma", priority: 3, sortable: true, value: (r) => r.u.platforma_nazwa, render: (r) => (r.u.platforma_nazwa ? h("span", { klasa: "platforms-nowrap" }, r.u.platforma_nazwa) : "—") },
     { id: "state", label: "Stan", priority: 1, sortable: true, value: (r) => r.state.waga,
@@ -266,7 +267,7 @@ export function companyServicesView() {
     else lead = liczby.warning ? "Wymaga uwagi: " + wszystkie.filter((u) => u.stan === "warning").map((u) => u.nazwa).join(", ") + "." : "Wszystkie usługi firmy działają bez zastrzeżeń.";
   }
   return {
-    tytul: "Usługi firmy", kicker: "Witryny", h1: "Usługi firmy", lead, refresh: () => resource.reload(), freshness: resourceFreshness(resource),
+    tytul: "Usługi firmy", kicker: topicLabelOfRoute("company-services"), h1: "Usługi firmy", lead, refresh: () => resource.reload(), freshness: resourceFreshness(resource),
     actions: { more: [{ id: "platforms", label: "Platformy", href: listAddress() }, { id: "sites", label: "Strony i usługi", href: "#/strony" }] },
     tresc: [resourceView(resource, { key: "uslugi-firmy", what: "usług firmy", emptyWhat: "usług", height: 240, render: servicesContent })],
   };

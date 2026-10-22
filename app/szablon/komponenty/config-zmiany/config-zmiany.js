@@ -4,6 +4,7 @@ import { dataGodzina, ilosc, tablica, wiekOd } from "../../wspolne/formatowanie.
 import { adresMiejscaConfig } from "../../wspolne/trasy.js";
 import { opisAutora } from "../../wspolne/config-model.js";
 import { rozbierzRozniceZunifikowane } from "../../wspolne/roznice-model.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { historiaConfig, pobierzDalejHistorii, pobierzHistorie } from "../../wspolne/config-dane.js";
 import { kontekstCofniecia, kontekstPublikacji } from "../../wspolne/config-akcje.js";
@@ -37,11 +38,12 @@ function roznicaZmiany(zmiana, dane) {
     dane.przyciete ? h("p", { klasa: "k-maly" }, "Różnice przycięto do 64 KB.") : null);
 }
 
-function dzialanieCofniecia(zmiana, serwerZapisu) {
-  if (zmiana.cofniete || zmiana.cofnieto_commit) return null;
-  const mozna = zmiana.mozna_cofnac === true && !!serwerZapisu;
-  return { label: "Cofnij", icon: "szewron", attrs: { "data-akcja-zmiany": "revert", "aria-disabled": mozna ? null : "true" }, opis: "Cofa tę zmianę i sprawdza konfigurację próbnym uruchomieniem Code CLI. Wymaga potwierdzenia w oknie.",
-    onclick: () => { if (mozna) potwierdzAkcje(kontekstCofniecia(serwerZapisu, zmiana)); else powiadom(zmiana.powod_blokady || "Brak serwera zapisu konfiguracji.", "info"); } };
+/* Cofnięcie: akcja główna tylko gdy zmianę da się cofnąć; w przeciwnym razie pozycja „Cofnij” w menu „⋯” jest nieaktywna i podaje powód (akcja główna data-table nie pokazuje powodu blokady). */
+function dzialaniaCofniecia(zmiana, serwerZapisu) {
+  if (zmiana.cofniete || zmiana.cofnieto_commit) return {};
+  const opis = "Cofa tę zmianę i sprawdza konfigurację próbnym uruchomieniem Code CLI. Wymaga potwierdzenia w oknie.";
+  if (zmiana.mozna_cofnac === true && serwerZapisu) return { main: { label: "Cofnij", icon: "szewron", attrs: { "data-akcja-zmiany": "revert" }, opis, onclick: () => potwierdzAkcje(kontekstCofniecia(serwerZapisu, zmiana)) } };
+  return { more: [{ id: "revert", label: "Cofnij", disabled: true, reason: zmiana.powod_blokady || "Brak serwera zapisu konfiguracji.", opis }] };
 }
 
 /* Lista zmian (karta Historia zmian i strona miejsca): `klucz` odróżnia tabele na jednej stronie, `pusty` to tekst bez zmian. */
@@ -61,7 +63,7 @@ export function listaZmian(zmiany, serwerZapisu, pusty, klucz) {
         { id: "miejsca", label: "Miejsca i pliki", priority: 3, value: (z) => tablica(z.miejsca).join(", "), render: (z) => [tablica(z.miejsca).length ? tablica(z.miejsca).map((m, i) => [i ? ", " : "", h("a", { href: adresMiejscaConfig(m), klucz: "zmiana|" + z.commit + "|m|" + m }, m)]) : "Pliki spoza miejsc", " · " + ilosc(tablica(z.pliki).length, "plik", "pliki", "plików")] },
         { id: "stan", label: "Stan", priority: 2, value: (z) => (z.cofniete ? "cofnięta" : (z.cofnieto_commit ? "cofnięcie" : "")), render: (z) => (z.cofniete ? plakietka("neutralna", "Cofnięta", "Ta zmiana została już cofnięta.") : (z.cofnieto_commit ? plakietka("neutralna", "Cofnięcie", "Ta zmiana sama cofa zmianę " + z.cofnieto_commit.slice(0, 7) + ".") : null)) },
       ],
-      actions: (z) => ({ main: dzialanieCofniecia(z, serwerZapisu) }),
+      actions: (z) => dzialaniaCofniecia(z, serwerZapisu),
       expand: { what: "różnice zmiany", height: 160, load: (z) => odczytajRozniceZmiany(z.commit), render: (z, dane) => roznicaZmiany(z, dane) },
     }),
   });
@@ -79,7 +81,7 @@ export function trescHistorii(raport) {
     hi.blad && hi.zmiany.length ? komunikat("krytyczne", hi.blad, null) : null,
   ] });
   return section({ key: "config-historia", title: "Historia zmian konfiguracji", subtitle: "Zmiany konfiguracji miejsc: kto je zrobił (właściciel czy agent), kiedy i co zmieniły. Cofnięcie jest nową zmianą w historii, więc nic z niej nie znika.",
-    actions: h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "publish", "aria-disabled": serwerZapisu && app.tryb === "na-zywo" ? null : "true",
+    actions: h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "publish", "aria-disabled": serwerZapisu && serviceConnected() ? null : "true",
       opis: "Wypycha zatwierdzenia konfiguracji do repozytorium zdalnego, z którego drugi serwer pobiera zmiany. Wymaga potwierdzenia w oknie.",
-      onclick: () => { if (serwerZapisu && app.tryb === "na-zywo") potwierdzAkcje(kontekstPublikacji(serwerZapisu)); else powiadom("Brak połączenia z serwerem zapisu konfiguracji.", "info"); } }, "Wypchnij zmiany") }, tresc);
+      onclick: () => { if (serwerZapisu && serviceConnected()) potwierdzAkcje(kontekstPublikacji(serwerZapisu)); else powiadom("Brak połączenia z serwerem zapisu konfiguracji.", "info"); } }, "Wypchnij zmiany") }, tresc);
 }

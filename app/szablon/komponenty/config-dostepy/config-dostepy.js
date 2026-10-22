@@ -1,9 +1,11 @@
 import { app } from "../../wspolne/stale.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { tablica } from "../../wspolne/formatowanie.js";
 import { pobierzZasob, podgladZasobu, uniewaznijZasoby, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { pokazWartosc } from "../../wspolne/config-model.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { dataTable } from "../data-table/data-table.js";
 import { filterList } from "../filter-list/filter-list.js";
 import { potwierdzAkcje, zasobZWpisu } from "../confirm-adapter/confirm-adapter.js";
@@ -40,12 +42,8 @@ function dostepyOtwarte(klucz, domyslnie) {
     ontoggle: (e) => { stanDostepow.otwarte.delete(klucz); stanDostepow.otwarte.delete("-" + klucz); stanDostepow.otwarte.add(e.target.open ? klucz : "-" + klucz); } };
 }
 
-function dostepyPolaczone() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
-
 export function pobierzDostepy(t) {
-  if (!t || t.widok !== "dostepy" || !dostepyPolaczone()) return;
+  if (!t || t.widok !== "dostepy" || !serviceConnected()) return;
   pobierzZasob(SCIEZKA_DOSTEPOW, Date.now() - wpisZasobu(SCIEZKA_DOSTEPOW).pobrano > 60000);
 }
 
@@ -136,7 +134,7 @@ function dostepyKolejnosc(d) {
 function kontekstZastosowaniaDostepow(d, p) {
   const serwery = dostepyKolejnosc(d);
   return {
-    serwer: d.serwer_zapisu, akcja: "zastosuj-dostepy", cel: p ? { propozycja: p.propozycja } : {}, haslo: true, kicker: KICKER_DOSTEPOW,
+    serwer: d.serwer_zapisu, akcja: "zastosuj-dostepy", cel: p ? { propozycja: p.propozycja } : {}, kicker: KICKER_DOSTEPOW,
     tytul: p ? "Zastosować zmiany dostępów?" : "Wdrożyć dostępy ponownie?", przycisk: p ? "Zastosuj" : "Wdróż ponownie",
     tytulSukcesu: "Zastosowanie ruszyło", tytulBledu: "Nie zastosowano dostępów",
     fakty: [["Kolejność", serwery.join(" → ")], ...(p ? tablica(p.roznice).slice(0, 10).map((r) => [r.etykieta, pokazWartosc(r.bylo) + " → " + pokazWartosc(r.jest)]) : [])],
@@ -406,11 +404,11 @@ function dostepyTresc(d) {
 
 export function widokDostepow() {
   const naglowek = {
-    tytul: "Dostępy", kicker: "Konfiguracja", h1: "Dostępy",
+    tytul: "Dostępy", kicker: topicLabelOfRoute("access"), h1: "Dostępy",
     lead: "Kto i czym łączy się z serwerami i z komputerem właściciela. Zmień pola, sprawdź skutki i zastosuj jednym przyciskiem.",
-    refresh: dostepyOdswiez, freshness: { at: wpisZasobu(SCIEZKA_DOSTEPOW).pobrano || null, source: "manual", connected: dostepyPolaczone() },
+    refresh: dostepyOdswiez, freshness: { at: wpisZasobu(SCIEZKA_DOSTEPOW).pobrano || null, source: "manual", connected: serviceConnected() },
   };
-  if (!dostepyPolaczone()) return Object.assign(naglowek, { tresc: [komunikat("info", "Dostępy są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(naglowek, { tresc: [komunikat("info", "Dostępy są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const wpis = wpisZasobu(SCIEZKA_DOSTEPOW);
   const zasob = zasobZWpisu(wpis, dostepyOdswiez);
   if (!wpis.dane) return Object.assign(naglowek, { tresc: [resourceView(zasob, { key: "dostepy", what: "model dostępów", emptyWhat: "modelu dostępów", height: 240 })] });

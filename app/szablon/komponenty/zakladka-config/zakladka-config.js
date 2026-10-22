@@ -1,10 +1,12 @@
 import { app } from "../../wspolne/stale.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { liczba } from "../../wspolne/formatowanie.js";
 import { adresDanacoConfig } from "../../wspolne/trasy.js";
 import { KARTY_CONFIG, liczbyNaruszen, serweryRaportu } from "../../wspolne/config-model.js";
 import { pobierzRaport, raportConfig } from "../../wspolne/config-dane.js";
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { potwierdzAkcje, zasobZWpisu } from "../confirm-adapter/confirm-adapter.js";
@@ -23,15 +25,11 @@ const TRESCI_KART = {
   hooki: hooksCardContent,
 };
 
-export function polaczonyZUsluga() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
-
 /* Nagłówek widoków Danaco Config: okruszki, ⟳ i świeżość raportu daje szkielet strony (odczyt raportu na żądanie przyciskiem ⟳ z obu serwerów). */
 export function naglowekConfig(h1, lead) {
   return {
-    tytul: h1, kicker: "Konfiguracja · Code CLI", h1, lead,
-    refresh: () => pobierzRaport(true), freshness: { at: raportConfig().pobrano || null, source: "manual", connected: polaczonyZUsluga() },
+    tytul: h1, kicker: topicLabelOfRoute("config"), h1, lead,
+    refresh: () => pobierzRaport(true), freshness: { at: raportConfig().pobrano || null, source: "manual", connected: serviceConnected() },
   };
 }
 
@@ -99,7 +97,7 @@ function composeContext(serwer, wszystkie) {
 export function widokZakladkiConfig(t) {
   const karta = KARTY_CONFIG.find((k) => k.id === t.karta) || KARTY_CONFIG[0];
   const baza = naglowekConfig("Danaco Config", "Czy Claude na serwerach działa tak, jak mówi jego konfiguracja, i zmiana tej konfiguracji z gotowych list wyboru.");
-  if (!polaczonyZUsluga()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   const r = raportConfig();
   const tabs = configTabs(karta.id, r.dane);
   if (!r.dane) {

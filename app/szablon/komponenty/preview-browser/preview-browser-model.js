@@ -8,7 +8,6 @@ export const PREVIEW_DEVICES = [
   { id: "laptop", label: "Laptop", width: 1366, height: 900 },
   { id: "fit", label: "Pełna szerokość", width: null, height: 900 },
 ];
-export const PREVIEW_SHOT_WIDTHS = [400, 1366];
 export const PREVIEW_HISTORY_MAX = 20;
 export const PREVIEW_TICKET_MARGIN_S = 60;
 export const PREVIEW_MAX_ADDRESS = 2048;
@@ -92,13 +91,6 @@ export function previewTree(targets, query) {
   return { groups, others, total: groups.length + others.length };
 }
 
-function previewFlatItems(tree) {
-  const items = [];
-  for (const g of tree.groups) items.push(...[g.production, g.staging, ...g.candidates].filter(Boolean));
-  items.push(...tree.others);
-  return items;
-}
-
 export function previewPane(item) {
   return { url: item.url, label: item.kind === "candidate" ? item.label : item.label + (item.host ? " · " + item.host : ""), key: item.key };
 }
@@ -137,10 +129,6 @@ export function previewParamsFromSelection(selection, tree) {
   }
   params.url = sel.left.url;
   return params;
-}
-
-export function previewItemByKey(tree, key) {
-  return previewFlatItems(tree).find((i) => i.key === key) || null;
 }
 
 export function previewSelectionFromAddress(url) {
@@ -237,10 +225,6 @@ export function previewUrlWithPath(url, path) {
 export function previewScale(availableWidth, deviceWidth) {
   if (!deviceWidth || !availableWidth || availableWidth >= deviceWidth) return 1;
   return Math.max(0.1, Math.floor((availableWidth / deviceWidth) * 1000) / 1000);
-}
-
-export function previewStateLabel(state) {
-  return PREVIEW_STATE_LABELS[state] || state;
 }
 
 export function previewDate(iso) {

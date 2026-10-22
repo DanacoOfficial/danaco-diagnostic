@@ -1,8 +1,7 @@
-import { app } from "../../wspolne/stale.js";
 import { bajty } from "../../wspolne/formatowanie.js";
+import { confirmServerAction } from "../../wspolne/confirm-server-action.js";
+import { serverActionFromContext } from "../../wspolne/server-action.js";
 import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
-import { confirmAction } from "../confirm/confirm.js";
-import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { SCANNER_ACTIONS } from "./scanner-api.js";
 import { scannerClient, scannerHandleError } from "./scanner-data.js";
 import { scannerColorLabel, scannerFormatLabel, scannerSourceLabel, scannerTarget } from "./scanner-model.js";
@@ -10,43 +9,11 @@ import { scannerColorLabel, scannerFormatLabel, scannerSourceLabel, scannerTarge
 /* ---------- Skaner: czynności przez jedno okno potwierdzenia (`confirm`) ----------
    Skanowanie i przeniesienie skanów do kosza otwierają okno klocka `confirm` (czasownik, ryzyko, „Czy da się cofnąć”); dopiero po zgodzie okno woła usługę:
    `akcje/przygotuj` (token i ocena) i od razu `akcje/wykonaj`. Błąd usługi zostaje w oknie, a ten sam przycisk ponawia. Działania zbiorcze to jedno okno.
-   Zgłoszenie do klocka `confirm`: ta sama pętla przygotuj → wykonaj jest też w karcie Drukarka (osobna kopia w pakiecie `printer`). */
-function scannerActionError(error) {
-  const code = error && error.code;
-  const text = code && KOMUNIKATY_BLEDOW[code] ? KOMUNIKATY_BLEDOW[code] : error.text;
-  return Object.assign(new Error(text), { code });
-}
-
-export async function scannerRunAction(action) {
-  const prepared = await scannerClient.actionPrepare(action);
-  if (!prepared.ok) { scannerHandleError(prepared.error); throw scannerActionError(prepared.error); }
-  const data = prepared.data;
-  if (!data || typeof data.token !== "string") throw new Error("Usługa nie przygotowała tej czynności.");
-  if (data.wymaga_hasla === true) throw new Error("Ta czynność dotyka straży krytycznej i wymaga hasła Danaco Official. Wykonaj ją w oknie napraw");
-  const done = await scannerClient.actionExecute(data.token);
-  if (!done.ok) { scannerHandleError(done.error); throw scannerActionError(done.error); }
-  return done.data;
-}
-
+   Pętlę przygotuj → wykonaj i okno daje wspólny `confirmServerAction` (`wspolne/confirm-server-action.js`); tu są tylko klient Skanera, teksty błędów i konteksty czynności. */
 /* Okno potwierdzenia czynności. Kontekst: tytul, przycisk, fakty, coSieStanie, ostrzezenia, ryzyko { poziom, powod }, odwracalne ("yes" | "partly" | "no") z cofniecie, danger, akcja i cel,
-   poSukcesie (odpowiedź usługi). Zwraca obietnicę: true po wykonaniu, false po „Anuluj”. */
+   tytulSukcesu (tekst powiadomienia, gdy usługa nie podała komunikatu), poSukcesie (odpowiedź usługi). Zwraca obietnicę: true po wykonaniu, false po „Anuluj”. */
 export function scannerConfirm(context) {
-  const facts = (context.fakty || []).slice();
-  if (context.coSieStanie && context.coSieStanie.length) facts.push(["Co się stanie", context.coSieStanie.join(" ")]);
-  if (context.ostrzezenia && context.ostrzezenia.length) facts.push(["Uwaga", context.ostrzezenia.join(" ")]);
-  let result = null;
-  const level = context.ryzyko && context.ryzyko.poziom ? context.ryzyko.poziom : "srednie";
-  return confirmAction({
-    verb: context.przycisk, title: context.tytul, facts, danger: context.danger === true || level === "wysokie",
-    risk: { level, reason: context.ryzyko ? context.ryzyko.powod : null }, reversible: { value: context.odwracalne || "no", note: context.cofniecie || null },
-    onConfirm: async () => { result = await scannerRunAction({ akcja: context.akcja, cel: context.cel }); },
-  }).then((confirmed) => {
-    if (!confirmed) return false;
-    app.dziennik.pobrano = 0;
-    powiadom(result && typeof result.komunikat === "string" && result.komunikat ? result.komunikat : (context.tytulSukcesu || "Czynność została wykonana."), "ok");
-    if (typeof context.poSukcesie === "function") context.poSukcesie(result);
-    return true;
-  });
+  return confirmServerAction(Object.assign({ client: scannerClient, errorTexts: KOMUNIKATY_BLEDOW, onError: scannerHandleError }, serverActionFromContext(context)));
 }
 
 export function scannerStartContext(form, onSuccess) {

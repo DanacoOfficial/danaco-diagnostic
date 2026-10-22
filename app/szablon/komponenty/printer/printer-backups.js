@@ -86,7 +86,7 @@ function printerBackupsTable(visible) {
       { id: "zrodlo", label: "Źródło", priority: 2, sortable: true, value: (row) => printerBackupSource(row.source) },
       { id: "zgodnosc", label: "Zgodność", priority: 3, value: (row) => (row.matchesCurrent === null ? null : (row.matchesCurrent ? "Zgodna" : "Inna")),
         render: (row) => (row.matchesCurrent === null ? null : (row.matchesCurrent ? printerBadge("ok", "Zgodna", "Kopia zgadza się z bieżącą konfiguracją drukarki.") : printerBadge("neutralna", "Inna", "Kopia różni się od bieżącej konfiguracji drukarki."))) },
-      { id: "skrot", label: "SHA-256", priority: 4, value: (row) => row.sha256, render: (row) => (row.sha256 ? h("span", { klasa: "mono printer-skrot", opis: "SHA-256: " + row.sha256 }, row.sha256.slice(0, 12)) : null) },
+      { id: "skrot", label: "SHA-256", priority: 4, technical: true, title: (row) => row.sha256 || null, value: (row) => row.sha256, render: (row) => (row.sha256 ? h("span", { klasa: "mono", opis: "SHA-256: " + row.sha256 }, row.sha256.slice(0, 12)) : null) },
     ],
     bulk: (chosen) => [
       printerCompareButton(chosen),
@@ -94,7 +94,7 @@ function printerBackupsTable(visible) {
         onclick: () => printerConfirm(printerBackupDeleteContext(chosen)) }, "Usuń zaznaczone (" + chosen.length + ")"),
     ],
     actions: (row) => ({
-      main: { label: "Szczegóły", icon: "szewron", opis: "Pokazuje szczegóły kopii w panelu obok listy.", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) },
+      main: { label: "Szczegóły", rowClick: true, icon: "szewron", opis: "Pokazuje szczegóły kopii w panelu obok listy.", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) },
       more: [
         { id: "restore", label: "Przywróć konfigurację", danger: true, opis: "Przywraca ustawienia drukarki z tej kopii po potwierdzeniu.", onclick: () => printerConfirm(printerBackupRestoreContext(row)) },
         { id: "delete", label: "Usuń kopię", danger: true, opis: "Usuwa tę kopię z serwera po potwierdzeniu.", onclick: () => printerConfirm(printerBackupDeleteContext(row)) },
@@ -106,7 +106,7 @@ function printerBackupsTable(visible) {
 function printerBackupsSection() {
   const resource = printerData.backups;
   return section({
-    key: "kopie-lista", title: "Kopie konfiguracji", subtitle: "Zaznacz dwie kopie, żeby je porównać; przywrócenie i usunięcie są w menu „Więcej ▾” wiersza.", resource,
+    key: "kopie-lista", reference: printerData.backups, title: "Kopie konfiguracji", subtitle: "Zaznacz dwie kopie, żeby je porównać; przywrócenie i usunięcie są w menu „Więcej ▾” wiersza.", resource,
     resourceOptions: { what: "listę kopii", emptyWhat: "kopii konfiguracji", height: 160, nextStep: { label: "Zrób pierwszą kopię", onclick: () => printerConfirm(printerBackupCreateContext()) } },
     render: (data) => filterList({
       key: "kopie-lista", label: "Filtry kopii", items: printerBackups(data), step: 10, emptyText: "Nie ma jeszcze żadnej kopii konfiguracji. Zrób pierwszą przyciskiem „Zrób kopię”.",
@@ -120,7 +120,7 @@ function printerBackupsSection() {
 function printerChecklistSection() {
   const resource = printerData.checklist;
   return section({
-    key: "kopie-lista-kontrolna", title: "Lista kontrolna", subtitle: "Po reinstalacji albo awarii komputera biurowego: konta, udziały, reguły zapory i przekierowania portów. Zaznaczenia zostają tylko w tej karcie przeglądarki.",
+    key: "kopie-lista-kontrolna", reference: printerData.backups, title: "Lista kontrolna", subtitle: "Po reinstalacji albo awarii komputera biurowego: konta, udziały, reguły zapory i przekierowania portów. Zaznaczenia zostają tylko w tej karcie przeglądarki.",
     resource, resourceOptions: { what: "listę kontrolną", emptyWhat: "kroków listy kontrolnej", height: 160 },
     render: (data) => {
       const items = printerChecklistItems(data);

@@ -54,18 +54,18 @@ export function elementSciezki(serwer, sciezka, opcje) {
   const dzialania = dzialaniaSciezki(serwer, widoczna, rodzaj, usuniety, klucz);
   const uwaga = usuniety ? h("span", { klasa: "element-sciezki-uwaga", klucz: "uwaga" }, "Katalog został usunięty, a proces nadal w nim pracuje.") : null;
   const menu = h("details", {
-    klasa: "element-sciezki-menu", klucz: "menu", open: ELEMENT_SCIEZKI.otwarte.has(klucz) ? true : null,
+    klasa: "element-sciezki-menu", "data-sciezka": "menu", klucz: "menu", open: ELEMENT_SCIEZKI.otwarte.has(klucz) ? true : null,
     ontoggle: (e) => { if (e.currentTarget.open) ELEMENT_SCIEZKI.otwarte.add(klucz); else ELEMENT_SCIEZKI.otwarte.delete(klucz); },
     onkeydown: (e) => { if (e.key === "Escape" && e.currentTarget.open) { e.preventDefault(); e.currentTarget.open = false; e.currentTarget.querySelector("summary").focus(); } },
   },
   h("summary", { klasa: "element-sciezki-przelacznik", "aria-label": (o.zwarty ? "Pokaż całą ścieżkę i działania: " : "Działania: ") + etykieta, title: o.zwarty ? widoczna : null },
     o.zwarty ? h("span", { klasa: "element-sciezki-skrot mono" }, widoczna) : h("span", null, "Działania"), ikona("szewron", "element-sciezki-szewron")),
-  h("div", { klasa: "element-sciezki-lista", rola: "group", "aria-label": "Działania: " + etykieta },
-    o.zwarty ? h("span", { klasa: "element-sciezki-pelna mono", klucz: "pelna" }, widoczna) : null,
+  h("div", { klasa: "element-sciezki-lista", "data-sciezka": "list", rola: "group", "aria-label": "Działania: " + etykieta },
+    o.zwarty ? h("span", { klasa: "element-sciezki-pelna mono", "data-sciezka": "full", klucz: "pelna" }, widoczna) : null,
     dzialania.map((d) => przyciskDzialaniaSciezki(d, true, etykieta))));
-  if (o.zwarty) return h("div", { klasa: "element-sciezki element-sciezki-zwarty", klucz, "data-element-sciezki": widoczna }, menu, uwaga);
+  if (o.zwarty) return h("div", { klasa: "element-sciezki element-sciezki-zwarty", klucz, "data-element-sciezki": widoczna, "data-sciezka": "compact" }, menu, uwaga);
   return h("div", { klasa: "element-sciezki", klucz, "data-element-sciezki": widoczna },
-    h("span", { klasa: "element-sciezki-tekst mono", klucz: "tekst" }, widoczna), uwaga,
-    h("span", { klasa: "element-sciezki-dzialania", klucz: "rzad", rola: "group", "aria-label": "Działania: " + etykieta }, dzialania.map((d) => przyciskDzialaniaSciezki(d, false, etykieta))),
+    h("span", { klasa: "element-sciezki-tekst mono", "data-sciezka": "text", klucz: "tekst" }, widoczna), uwaga,
+    h("span", { klasa: "element-sciezki-dzialania", "data-sciezka": "actions", klucz: "rzad", rola: "group", "aria-label": "Działania: " + etykieta }, dzialania.map((d) => przyciskDzialaniaSciezki(d, false, etykieta))),
     menu);
 }

@@ -1,4 +1,5 @@
 import { app } from "./stale.js";
+import { serviceConnected } from "./service-connection.js";
 import { zadanieJson } from "./komunikacja.js";
 import { odswiezWidok } from "./rysowanie-widoku.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi } from "../komponenty/okno-naprawy/okno-naprawy.js";
@@ -12,9 +13,6 @@ const LIMIT_DLUGIEJ_OPERACJI_MS = 3300000;
 
 const kesz = new Map();
 
-export function polaczonyZRepozytorium() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
 
 function klucz(serwer, operacja, cialo) {
   return serwer + "|" + operacja + "|" + JSON.stringify(cialo || {});
@@ -56,7 +54,7 @@ export function odczytKonfiguracji(serwer, operacja, cialo, opcje) {
   const w = kesz.get(k);
   const maxWiek = opcje && opcje.maxWiekMs;
   const przestarzaly = maxWiek && w.pobrano && Date.now() - w.pobrano > maxWiek;
-  if (!w.trwa && polaczonyZRepozytorium() && (!w.pobrano || przestarzaly)) pobierzOdczyt(w, serwer, operacja, cialo);
+  if (!w.trwa && serviceConnected() && (!w.pobrano || przestarzaly)) pobierzOdczyt(w, serwer, operacja, cialo);
   return w;
 }
 

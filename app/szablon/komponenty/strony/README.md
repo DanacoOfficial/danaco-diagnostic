@@ -5,7 +5,7 @@ Obszar „Strony i usługi”: sprawdzanie z zewnątrz przez oba serwery. Lista 
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/kosz/kosz.js`, `komponenty/naglowek/naglowek.js`, `komponenty/pulpit/pulpit.js`, `komponenty/witryny/witryny.js`, `wspolne/rysowanie-widoku.js`, `wspolne/widoki.js`.
-- Publiczny interfejs (eksporty `strony.js`, zostaje w programie głównym): `WAGA_STANU_STRONY`, `sekcjeStron`, `celeStron`, `stanCeluStrony`, `czasOdpowiedziTekst`, `certyfikatTekst`, `znacznikStron`, `werdyktStron`, `kafelekStron`, `widokStrony`, `widokCelStrony`, `pobierzSzczegolyStronGdyPotrzebne` (pusty, zachowany dla starych importów). `widokStrony` i `widokCelStrony` ładują widok z pakietu na żądanie `platforms` (`strony-view.js`: `stronyListaView`, `stronyCelView`).
+- Publiczny interfejs (eksporty `strony.js`, zostaje w programie głównym): `WAGA_STANU_STRONY`, `sekcjeStron`, `celeStron`, `stanCeluStrony`, `czasOdpowiedziTekst`, `certyfikatTekst`, `znacznikStron`, `werdyktStron`, `kafelekStron`, `widokStrony`, `widokCelStrony`. Szczegóły celu pobiera sam widok z pakietu (zasób z odświeżaniem). `widokStrony` i `widokCelStrony` ładują widok z pakietu na żądanie `platforms` (`strony-view.js`: `stronyListaView`, `stronyCelView`).
 - Punkty styku: klasy z przedrostkiem `strony-` i wspólne `platforms-*` (nazwa, stan, metryki) z arkusza pakietu platforms; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`).
 
 ## Wykaz

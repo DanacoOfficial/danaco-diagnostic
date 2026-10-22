@@ -1,7 +1,8 @@
-// Testy danych strony „Git” bez DOM: klucz klonu, wiadomość z wymaganym wierszem, filtr listy, widoki różnic (obok siebie i scalony), podświetlenie, wykres gałęzi, kolejka.
+// Testy danych strony „Git” bez DOM: klucz klonu, wiadomość z wymaganym wierszem, filtry listy, widoki różnic (obok siebie i scalony), podświetlenie, wykres gałęzi, kolejka.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as m from "../../szablon/komponenty/git/git-model.js";
+import { filterItems } from "../../szablon/wspolne/list-state.js";
 
 const l = (t, s, n, x) => ({ t, s, n, x });
 
@@ -42,25 +43,28 @@ const REPOS = [
   { serwer: "danaco-nexus", id: "projekt-b", nazwa: "b", galaz: "main", czysto: false, zmiany: { razem: 9 }, oczekuje: 0, blad: null },
 ];
 
-test("filtr listy klonów: stan, serwer i tekst", () => {
-  const ids = (f) => m.gitFilterRepos(REPOS, f).map((r) => r.id);
+test("filtry listy klonów z klocka listy: cechy, serwer i tekst", () => {
+  const config = { text: m.gitCloneText, dimensions: m.gitCloneDimensions(REPOS) };
+  const ids = (stan) => filterItems(REPOS, Object.assign({ q: "", filters: {} }, stan), config).map((r) => r.id);
   assert.deepEqual(ids({}), ["projekt-a", "robocze-git", "robocze-x", "projekt-b"]);
-  assert.deepEqual(ids({ stan: "zmiany" }), ["robocze-git", "projekt-b"]);
-  assert.deepEqual(ids({ stan: "oczekuje" }), ["robocze-git"]);
-  assert.deepEqual(ids({ stan: "bledy" }), ["robocze-x"]);
-  assert.deepEqual(ids({ serwer: "danaco-nexus" }), ["robocze-x", "projekt-b"]);
-  assert.deepEqual(ids({ tekst: " FEATURE " }), ["robocze-git"]);
-  assert.deepEqual(ids({ tekst: "nie ma" }), []);
+  assert.deepEqual(ids({ filters: { zmiany: ["tak"] } }), ["robocze-git", "projekt-b"]);
+  assert.deepEqual(ids({ filters: { oczekuje: ["tak"] } }), ["robocze-git"]);
+  assert.deepEqual(ids({ filters: { bledy: ["tak"] } }), ["robocze-x"]);
+  assert.deepEqual(ids({ filters: { serwer: ["danaco-nexus"] } }), ["robocze-x", "projekt-b"]);
+  assert.deepEqual(ids({ filters: { serwer: ["danaco-nexus"], zmiany: ["tak"] } }), ["projekt-b"]);
+  assert.deepEqual(ids({ q: " FEATURE " }), ["robocze-git"]);
+  assert.deepEqual(ids({ q: "nie ma" }), []);
 });
 
 test("sortowanie: najpierw oczekujące, potem z największą liczbą zmian", () => {
   assert.deepEqual(m.gitSortRepos(REPOS).map((r) => r.id), ["robocze-git", "projekt-b", "robocze-x", "projekt-a"]);
 });
 
-test("opcje filtrów mają liczniki", () => {
-  const o = m.gitFilterOptions(REPOS);
-  assert.deepEqual(o.stan.map((x) => x.liczba), [4, 2, 1, 1]);
-  assert.deepEqual(o.serwer.map((x) => [x.wartosc, x.liczba]), [["wszystkie", 4], ["danaco-nexus", 2], ["danaco-server", 2]]);
+test("wymiary filtra mają opcje serwerów z listy i po jednej opcji dla cech", () => {
+  const d = m.gitCloneDimensions(REPOS);
+  assert.deepEqual(d.map((x) => x.id), ["zmiany", "oczekuje", "bledy", "serwer"]);
+  assert.deepEqual(d.find((x) => x.id === "serwer").options.map((o) => o.value), ["danaco-nexus", "danaco-server"]);
+  assert.ok(d.filter((x) => x.id !== "serwer").every((x) => x.options.length === 1 && x.options[0].value === "tak"));
 });
 
 const ROZNICA = [l("=", 1, 1, "a"), l("-", 2, null, "stary wiersz"), l("-", 3, null, "drugi usuniety"), l("+", null, 2, "nowy wiersz"), l("=", 4, 3, "b"), l("+", null, 4, "dodany na końcu"),

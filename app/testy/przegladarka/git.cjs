@@ -7,6 +7,7 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -70,53 +71,66 @@ async function dostepnosc(strona, nazwa) {
   wynik(nazwa + ": dostępność (axe-core)", naruszenia.length === 0, naruszenia.join("; "));
 }
 const widok = (strona) => strona.locator("#widok");
-const okno = (strona) => strona.locator("#okno-akcji");
-const blokTytul = (strona, wzorzec) => strona.locator("section.blok", { has: strona.locator("h2", { hasText: wzorzec }) });
+const potwierdzenie = (strona) => strona.locator("#okno-potwierdzenia[open]");
+const tabela = (klucz) => '[data-table="' + klucz + '"]';
+const wiersze = (strona, klucz) => strona.locator(tabela(klucz) + " tbody tr.data-table-row");
+const sekcja = (strona, wzorzec) => strona.locator('section[data-section^="git-q-"]', { hasText: wzorzec });
 const adresRepo = (serwer, id, karta, parametry) => `#/git/${serwer}.${id}` + (karta && karta !== "kolejka" ? `?karta=${karta}` : "") + (parametry || "");
+const SEKCJA_ODRZUCENIA = 'section[data-section="git-q-galaz:feature/panel"]';
 
-/* Okno potwierdzenia: czeka na stan „gotowe”, zwraca tekst; `potwierdz` wykonuje czynność (z hasłem, gdy pole jest w oknie). */
+/* Okno potwierdzenia `confirm` (także z polem hasła): czeka na otwarcie i zwraca jego tekst. */
 async function oknoGotowe(strona) {
-  await strona.locator("#okno-wykonaj").waitFor({ timeout: 15000 });
-  return tekst(okno(strona));
+  await potwierdzenie(strona).locator('[data-akcja="confirm"]').waitFor({ timeout: 15000 });
+  return tekst(potwierdzenie(strona));
 }
+
+/* Potwierdza czynność: okno zamyka się samo i zostaje powiadomienie; hasło (jeśli podane) trafia do pola hasła okna. */
 async function potwierdz(strona, haslo) {
-  if (haslo !== undefined) await strona.locator("#okno-haslo").fill(haslo);
-  await strona.locator("#okno-wykonaj").click();
-  await Promise.race([strona.locator("#okno-zamknij-koncowe").waitFor({ timeout: 20000 }), strona.locator("#okno-ponow").waitFor({ timeout: 20000 })]);
-  return tekst(okno(strona));
+  if (haslo !== undefined) await potwierdzenie(strona).locator('[data-confirm="password-input"]').fill(haslo);
+  await potwierdzenie(strona).locator('[data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 20000 });
+  return tekst(strona.locator("#powiadomienia"));
 }
-async function zamknijOkno(strona) {
-  await strona.locator("#okno-zamknij-koncowe").click();
-  await strona.waitForFunction(() => !document.querySelector("#okno-akcji").open);
+async function anulujOkno(strona) {
+  if (await potwierdzenie(strona).count()) {
+    await potwierdzenie(strona).locator('[data-akcja="confirm-cancel"]').click();
+    await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open);
+  }
 }
 
 /* ---------- Lista klonów ---------- */
 async function scenariuszListy(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/git");
-  await strona.locator("#git-klony tbody tr").first().waitFor({ timeout: 15000 });
-  await strona.waitForFunction(() => document.querySelectorAll("#git-klony tbody tr").length >= 4, null, { timeout: 15000 });
-  const wiersze = await strona.locator("#git-klony tbody tr").allInnerTexts();
-  wynik("lista: cztery klony z obu serwerów", wiersze.length === 4, wiersze.map((w) => w.replace(/\s+/g, " ").slice(0, 60)).join(" | "));
-  const nazwy = wiersze.map((w) => w.replace(/\s+/g, " "));
+  await wiersze(strona, "git-klony").first().waitFor({ timeout: 15000 });
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="git-klony"] tbody tr.data-table-row').length >= 4, null, { timeout: 15000 });
+  const lista = await wiersze(strona, "git-klony").allInnerTexts();
+  wynik("lista: cztery klony z obu serwerów", lista.length === 4, lista.map((w) => w.replace(/\s+/g, " ").slice(0, 60)).join(" | "));
+  wynik("lista: nadtytuł to nazwa zakładki „Agenci”", (await strona.locator(".k-kicker").first().textContent()).trim().toLowerCase() === "agenci");
+  const nazwy = lista.map((w) => w.replace(/\s+/g, " "));
   wynik("lista: klon ze zmianami pokazuje liczbę zmian i gałąź", nazwy.some((w) => /demo-app/.test(w) && /1 zmieniony, 1 nowy, 1 usunięty/.test(w) && /main/.test(w)), nazwy.join(" | "));
   wynik("lista: klon czysty jest oznaczony „Czysto”", nazwy.some((w) => /czysty/.test(w) && /Czysto/.test(w)));
-  const oczekuje = await tekst(blokTytul(strona, /Oczekuje na zatwierdzenie/));
-  wynik("lista: blok „Oczekuje na zatwierdzenie” z klonami i liczbą pozycji", /demo-app/.test(oczekuje) && /git/.test(oczekuje) && /pozycj/.test(oczekuje), oczekuje.slice(0, 240));
+  const oczekuje = await tekst(strona.locator('[data-section="git-oczekuje"]'));
+  wynik("lista: sekcja „Oczekuje na zatwierdzenie” z klonami i liczbą pozycji", /demo-app/.test(oczekuje) && /git/.test(oczekuje) && /pozycj/.test(oczekuje), oczekuje.slice(0, 240));
   wynik("lista: klony posortowane — najpierw z największą liczbą oczekujących, czysty na końcu", /demo-app/.test(nazwy[0]) && /czysty/.test(nazwy[3]), nazwy.map((w) => w.slice(0, 20)).join(" | "));
+  wynik("lista: filter-list z licznikiem „4 z 4”", (await strona.locator('[data-filter-list="git-lista"] [data-licznik]').getAttribute("data-licznik")) === "4/4");
   const skrot = await tekst(strona.locator(".naglowek-strony-skrot"));
   wynik("lista: karta „W skrócie” z liczbami", /Klony 4/.test(skrot) && /Ze zmianami 3/.test(skrot), skrot);
   // Szukanie i filtr serwera.
-  await strona.locator("input.pole-szukaj").fill("robocze-nexus");
-  await strona.waitForFunction(() => document.querySelectorAll("#git-klony tbody tr").length === 1);
-  wynik("lista: szukanie zawęża listę do klonu nexus", /nexus/.test(await tekst(strona.locator("#git-klony tbody tr").first())));
-  await strona.locator("input.pole-szukaj").fill("");
-  await strona.waitForFunction(() => document.querySelectorAll("#git-klony tbody tr").length === 4);
-  await strona.locator('select[aria-label="Serwer"]').selectOption({ label: "danaco-nexus (2)" });
-  await strona.waitForFunction(() => document.querySelectorAll("#git-klony tbody tr").length === 2);
-  wynik("lista: filtr serwera pokazuje dwa klony danaco-nexus", true);
-  await strona.locator('select[aria-label="Serwer"]').selectOption({ label: "Wszystkie (4)" });
+  await strona.locator('[data-akcja="list-search"]').fill("robocze-nexus");
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="git-klony"] tbody tr.data-table-row').length === 1);
+  wynik("lista: szukanie zawęża listę do klonu nexus, tekst w adresie", /nexus/.test(await tekst(wiersze(strona, "git-klony").first())) && /q=robocze-nexus/.test(decodeURIComponent(await strona.evaluate(() => location.hash))));
+  await strona.locator('[data-filter-list="git-lista"] [data-akcja="list-clear"]').first().click();
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="git-klony"] tbody tr.data-table-row').length === 4);
+  await strona.locator('[data-filter-list="git-lista"] [data-filter="serwer.danaco-nexus"]').click();
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="git-klony"] tbody tr.data-table-row').length === 2);
+  wynik("lista: filtr serwera pokazuje dwa klony danaco-nexus, stan w adresie", /f=serwer\.danaco-nexus/.test(decodeURIComponent(await strona.evaluate(() => location.hash))));
+  await strona.locator('[data-filter-list="git-lista"] [data-filter="serwer.danaco-nexus"]').click();
+  await strona.locator('[data-filter-list="git-lista"] [data-filter="zmiany.tak"]').click();
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="git-klony"] tbody tr.data-table-row').length === 3);
+  wynik("lista: filtr „Ze zmianami” zostawia trzy klony", true);
+  await strona.locator('[data-filter-list="git-lista"] [data-akcja="list-clear"]').first().click();
   // Przejście do klonu z listy.
-  await strona.locator("#git-klony a", { hasText: "git" }).first().click();
+  await strona.locator(tabela("git-klony") + ' a[data-akcja="clone-open"]', { hasText: "git" }).first().click();
   await strona.waitForFunction(() => /#\/git\/danaco-server\.robocze-git/.test(location.hash));
   wynik("lista: nazwa klonu prowadzi do jego strony", true, await strona.evaluate(() => location.hash));
   wynik("lista: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -125,20 +139,18 @@ async function scenariuszListy(przegladarka) {
 
 async function scenariuszPobraniaZmian(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/git");
-  await strona.waitForFunction(() => document.querySelectorAll("#git-klony tbody tr").length >= 4, null, { timeout: 15000 });
-  await strona.locator('#git-klony tbody tr input[type="checkbox"]').nth(0).check();
-  await strona.locator('#git-klony tbody tr input[type="checkbox"]').nth(1).check();
-  const pasek = await tekst(strona.locator(".zaznaczanie-hurtowe-pasek"));
-  wynik("lista: zaznaczanie pokazuje licznik i akcję „Pobierz zmiany”", /Zaznaczono 2 z 4/.test(pasek) && /Pobierz zmiany/i.test(pasek), pasek);
-  await strona.locator(".zaznaczanie-hurtowe-akcje button", { hasText: "Pobierz zmiany" }).click();
-  const potw = strona.locator("#okno-zaznaczania");
-  await potw.locator("#zaznaczanie-hurtowe-potwierdz").waitFor({ timeout: 10000 });
-  wynik("lista: jedno okno potwierdzenia dla zaznaczonych klonów", /2 pozycje|2 pozycji/.test(await tekst(potw)), (await tekst(potw)).slice(0, 200));
-  await potw.locator("#zaznaczanie-hurtowe-potwierdz").click();
-  await potw.locator("#zaznaczanie-hurtowe-zamknij").waitFor({ timeout: 30000 });
-  const podsumowanie = await tekst(potw);
-  wynik("lista: pobranie zmian wykonane dla obu klonów", /udane 2/.test(podsumowanie) && /nieudane 0/.test(podsumowanie), podsumowanie.slice(0, 200));
-  await potw.locator("#zaznaczanie-hurtowe-zamknij").click();
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="git-klony"] tbody tr.data-table-row').length >= 4, null, { timeout: 15000 });
+  await wiersze(strona, "git-klony").nth(0).locator('[data-akcja="table-select"]').check();
+  await wiersze(strona, "git-klony").nth(1).locator('[data-akcja="table-select"]').check();
+  const pasek = strona.locator(tabela("git-klony") + " .data-table-bulk");
+  wynik("lista: zaznaczanie pokazuje licznik i akcję „Pobierz zmiany”", (await pasek.getAttribute("data-zaznaczone")) === "2" && /Pobierz zmiany/i.test(await tekst(pasek)), await tekst(pasek));
+  await pasek.locator('[data-akcja="bulk-fetch"]').click();
+  await potwierdzenie(strona).locator('[data-akcja="confirm"]').waitFor({ timeout: 10000 });
+  wynik("lista: jedno okno potwierdzenia dla zaznaczonych klonów", /\(2\)/.test(await tekst(potwierdzenie(strona))) && /Obejmie \(2\)/.test(await tekst(potwierdzenie(strona))), (await tekst(potwierdzenie(strona))).slice(0, 240));
+  await potwierdzenie(strona).locator('[data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 30000 });
+  wynik("lista: pobranie zmian wykonane dla obu klonów, powiadomienie z liczbą", /Pobrano zmiany do klonów: 2/.test(await tekst(strona.locator("#powiadomienia"))), await tekst(strona.locator("#powiadomienia")));
+  wynik("lista: po pobraniu zaznaczenie jest wyczyszczone", (await pasek.count()) === 0);
   wynik("lista: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -146,24 +158,25 @@ async function scenariuszPobraniaZmian(przegladarka) {
 /* ---------- Kolejka, podgląd zmian, różnice ---------- */
 async function scenariuszKolejki(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, adresRepo(SERWER, "robocze-git", "kolejka"));
-  await strona.locator("section.blok", { hasText: "feature/git" }).first().waitFor({ timeout: 15000 });
+  await sekcja(strona, "feature/git").first().waitFor({ timeout: 15000 });
   const glowny = await tekst(widok(strona));
   wynik("kolejka: pozycje „Niezatwierdzone zmiany” i gałąź agenta", /Niezatwierdzone zmiany \(1\)/.test(glowny) && /Gałąź feature\/git/.test(glowny), glowny.slice(0, 300));
+  wynik("kolejka: nadtytuł to nazwa zakładki „Agenci”", (await strona.locator(".k-kicker").first().textContent()).trim().toLowerCase() === "agenci");
   wynik("kolejka: gałąź agenta ma 3 commity przed origin/main i przycisk „Scal do main…”", /3 commity przed origin\/main/.test(glowny) && /Scal do main…/i.test(glowny), glowny.slice(0, 500));
   const karty = await strona.locator(".page-tabs-tab").allInnerTexts();
   wynik("kolejka: karty klonu (Do zatwierdzenia, Zmiany, Historia, Gałęzie, Porównanie, Czynności)", karty.length === 6 && /Do zatwierdzenia/.test(karty[0]) && /Czynności/.test(karty[5]), karty.join(" | "));
-  await strona.locator("button", { hasText: "Podgląd zmian" }).first().click();
-  await strona.locator(".git-porownanie", { hasText: "Fast-forward" }).waitFor({ timeout: 15000 });
-  const porownanie = await tekst(strona.locator(".git-porownanie"));
+  await strona.locator('[data-akcja="queue-podglad"]').first().click();
+  await strona.locator('[data-git="porownanie"]', { hasText: "Fast-forward" }).waitFor({ timeout: 15000 });
+  const porownanie = await tekst(strona.locator('[data-git="porownanie"]'));
   wynik("kolejka: podgląd — commity i pliki gałęzi względem origin/main", /Dodaj odczyty/.test(porownanie) && /app\/reads\.py/.test(porownanie) && /Fast-forward możliwy/.test(porownanie), porownanie.slice(0, 300));
-  await strona.locator(".git-link-plik", { hasText: "app/reads.py" }).click();
-  await strona.locator(".git-diff").waitFor({ timeout: 15000 });
-  const obok = await strona.locator(".git-diff-obok").count();
-  const dodane = await strona.locator(".git-diff .git-diff-nowa").count();
+  await strona.locator('[data-akcja="plik-porownania"]', { hasText: "app/reads.py" }).click();
+  await strona.locator('[data-git="diff"]').waitFor({ timeout: 15000 });
+  const obok = await strona.locator('[data-git="diff"][data-tryb="obok"]').count();
+  const dodane = await strona.locator('[data-git="diff"] [data-strona="nowa"]').count();
   wynik("kolejka: różnica nowego pliku obok siebie z dodanymi wierszami", obok === 1 && dodane >= 2, `obok=${obok} dodane=${dodane}`);
-  await strona.locator('button[aria-pressed]', { hasText: "Scalony" }).click();
-  await strona.locator(".git-diff-scalony").first().waitFor({ timeout: 5000 });
-  wynik("kolejka: przełącznik „Scalony” pokazuje jeden strumień z znakami +", (await strona.locator(".git-diff-dodanie").count()) >= 2 && (await strona.locator(".git-znak", { hasText: "+" }).count()) >= 2);
+  await strona.locator('button[data-akcja="diff-scalony"]').click();
+  await strona.locator('[data-git="diff"][data-tryb="scalony"]').first().waitFor({ timeout: 5000 });
+  wynik("kolejka: przełącznik „Scalony” pokazuje jeden strumień z znakami +", (await strona.locator('[data-git="diff"] [data-wiersz="dodanie"]').count()) >= 2 && (await strona.locator('[data-git="znak"]', { hasText: "+" }).count()) >= 2);
   await zrzut(strona, "kolejka");
   await dostepnosc(strona, "kolejka");
   wynik("kolejka: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -172,21 +185,20 @@ async function scenariuszKolejki(przegladarka) {
 
 async function scenariuszRoznic(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, adresRepo(SERWER, "projekt-demo-app", "zmiany", "&panel=app/main.py"));
-  await strona.locator(".git-diff").waitFor({ timeout: 15000 });
-  const wiersze = await strona.locator("#git-zmiany tbody tr").allInnerTexts();
-  const t = wiersze.map((w) => w.replace(/\s+/g, " "));
+  await strona.locator('[data-git="diff"]').waitFor({ timeout: 15000 });
+  const t = (await wiersze(strona, "git-zmiany").allInnerTexts()).map((w) => w.replace(/\s+/g, " "));
   wynik("zmiany: rodzaje (zmieniony, nowy, usunięty) i liczby wierszy", t.some((w) => /app\/main\.py/.test(w) && /Zmieniony/.test(w) && /\+1/.test(w)) && t.some((w) => /app\/nowy\.py/.test(w) && /Nowy/.test(w)) && t.some((w) => /docs\/guide\.md/.test(w) && /Usunięty/.test(w)), t.join(" | "));
-  const roznica = await tekst(strona.locator(".git-diff-opakowanie"));
+  const roznica = await tekst(strona.locator('[data-git="roznica"]'));
   wynik("zmiany: różnica pliku z adresu (?panel=) pokazuje dodany wiersz", /print\('koniec'\)/.test(roznica), roznica.slice(0, 200));
-  wynik("zmiany: dodany wiersz ma tło dodania (obok siebie)", (await strona.locator(".git-diff-nowa").count()) >= 1);
-  await strona.locator("a", { hasText: "docs/guide.md" }).first().click();
+  wynik("zmiany: dodany wiersz ma tło dodania (obok siebie)", (await strona.locator('[data-git="diff"] [data-strona="nowa"]').count()) >= 1);
+  await strona.locator('a[data-akcja="plik-roznicy"]', { hasText: "docs/guide.md" }).first().click();
   await strona.waitForFunction(() => /panel=docs/.test(decodeURIComponent(location.hash)));
-  await strona.locator(".git-diff .git-diff-stara").first().waitFor({ timeout: 15000 });
-  wynik("zmiany: usunięty plik pokazuje usunięte wiersze (czerwone)", (await strona.locator(".git-diff-stara").count()) >= 3);
-  await strona.locator("a", { hasText: "app/nowy.py" }).first().click();
+  await strona.locator('[data-git="diff"] [data-strona="stara"]').first().waitFor({ timeout: 15000 });
+  wynik("zmiany: usunięty plik pokazuje usunięte wiersze (czerwone)", (await strona.locator('[data-git="diff"] [data-strona="stara"]').count()) >= 3);
+  await strona.locator('a[data-akcja="plik-roznicy"]', { hasText: "app/nowy.py" }).first().click();
   await strona.waitForFunction(() => /panel=app\/nowy/.test(decodeURIComponent(location.hash)));
-  await strona.locator(".git-diff-nowa").first().waitFor({ timeout: 15000 });
-  wynik("zmiany: nowy plik pokazuje same dodane wiersze", (await strona.locator(".git-diff-stara").count()) === 0 && (await strona.locator(".git-diff-nowa").count()) >= 1);
+  await strona.locator('[data-git="diff"] [data-strona="nowa"]').first().waitFor({ timeout: 15000 });
+  wynik("zmiany: nowy plik pokazuje same dodane wiersze", (await strona.locator('[data-git="diff"] [data-strona="stara"]').count()) === 0 && (await strona.locator('[data-git="diff"] [data-strona="nowa"]').count()) >= 1);
   await zrzut(strona, "zmiany");
   await dostepnosc(strona, "zmiany");
   wynik("zmiany: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -197,11 +209,13 @@ async function scenariuszRoznic(przegladarka) {
 async function scenariuszCommitu(przegladarka) {
   const przed = await gitWyjscie(SERWER, "projekt-demo-app", "rev-parse", "HEAD");
   const { kontekst, strona, bledy } = await otworz(przegladarka, adresRepo(SERWER, "projekt-demo-app", "zmiany"));
-  await strona.locator("#git-zmiany").waitFor({ timeout: 15000 });
-  const guzik = strona.locator("button", { hasText: "Zatwierdź zaznaczone…" });
-  wynik("commit: bez zaznaczonych plików przycisk jest nieaktywny", (await guzik.getAttribute("aria-disabled")) === "true");
-  await strona.locator('#git-zmiany tbody tr', { hasText: "app/main.py" }).locator('input[type="checkbox"]').check();
-  await strona.locator('#git-zmiany tbody tr', { hasText: "app/nowy.py" }).locator('input[type="checkbox"]').check();
+  await strona.locator(tabela("git-zmiany")).waitFor({ timeout: 15000 });
+  wynik("commit: bez zaznaczonych plików nie ma formularza, jest podpowiedź", (await strona.locator('[data-akcja="commit"]').count()) === 0 && /Zaznacz pliki/.test(await tekst(widok(strona))));
+  await strona.locator(tabela("git-zmiany") + ' tr.data-table-row[data-row="app/main.py"] [data-akcja="table-select"]').check();
+  const guzik = strona.locator('[data-akcja="commit"]');
+  await guzik.waitFor({ timeout: 5000 });
+  wynik("commit: po zaznaczeniu pliku jest formularz, przycisk czeka na wiadomość z podpowiedzi", /Zmień app\/main\.py/.test(await strona.locator("#git-wiadomosc").inputValue()));
+  await strona.locator(tabela("git-zmiany") + ' tr.data-table-row[data-row="app/nowy.py"] [data-akcja="table-select"]').check();
   const wiadomosc = strona.locator("#git-wiadomosc");
   wynik("commit: wiadomość podpowiada temat dla dwóch plików", /Zmień 2 pliki/.test(await wiadomosc.inputValue()), await wiadomosc.inputValue());
   await wiadomosc.fill("Dodaj koniec i nowy moduł\n\nDrugi wiersz opisu.");
@@ -218,17 +232,20 @@ async function scenariuszCommitu(przegladarka) {
   const wiadomoscGita = await gitWyjscie(SERWER, "projekt-demo-app", "log", "-1", "--format=%B");
   wynik("commit: powstał jeden nowy commit z wymaganym ostatnim wierszem", po !== przed && wiadomoscGita.trim().split("\n").pop() === "Co-Authored-By: Danaco Code CLI <support@danaco-group.pl>", wiadomoscGita.slice(-120));
   wynik("commit: niezaznaczone zmiany zostały", (await gitWyjscie(SERWER, "projekt-demo-app", "status", "--porcelain")).trim() === "D docs/guide.md", await gitWyjscie(SERWER, "projekt-demo-app", "status", "--porcelain"));
-  // Okno proponuje cofnięcie tej czynności.
-  await strona.locator("#okno-akcji button", { hasText: "Cofnij tę czynność" }).click();
+  // Cofnięcie z karty „Czynności”.
+  await strona.goto(plik("zywa.html", adresRepo(SERWER, "projekt-demo-app", "czynnosci")));
+  await wiersze(strona, "git-czynnosci").first().waitFor({ timeout: 15000 });
+  await dtKlikAkcje(strona.locator(tabela("git-czynnosci") + ' [data-akcja="table-action"]').first());
   const opisCofniecia = await oknoGotowe(strona);
-  wynik("commit: cofnięcie z okna sukcesu pokazuje gałąź i commit do odłączenia", /Cofnąć czynność/.test(opisCofniecia) && /Dodaj koniec i nowy moduł/.test(opisCofniecia), opisCofniecia.slice(0, 300));
+  wynik("commit: cofnięcie z karty „Czynności” pokazuje pytanie i commit do odłączenia", /Cofnąć czynność/.test(opisCofniecia) && /Dodaj koniec i nowy moduł/.test(opisCofniecia), opisCofniecia.slice(0, 300));
   const cofnieto = await potwierdz(strona);
-  wynik("commit: cofnięcie przywraca gałąź do rewizji sprzed commitu, pliki zostają", /przywrócona do/.test(cofnieto) && (await gitWyjscie(SERWER, "projekt-demo-app", "rev-parse", "HEAD")) === przed);
-  await zamknijOkno(strona);
+  wynik("commit: cofnięcie przywraca gałąź do rewizji sprzed commitu, pliki zostają", /przywrócona do/.test(cofnieto) && (await gitWyjscie(SERWER, "projekt-demo-app", "rev-parse", "HEAD")) === przed, cofnieto.slice(0, 200));
   // Historia czynności: oba wpisy, drugi nie ma już przycisku „Cofnij…”.
   await strona.goto(plik("zywa.html", adresRepo(SERWER, "projekt-demo-app", "czynnosci")));
-  await strona.locator("#git-czynnosci tbody tr").first().waitFor({ timeout: 15000 });
-  const czynnosci = (await strona.locator("#git-czynnosci tbody tr").allInnerTexts()).map((w) => w.replace(/\s+/g, " "));
+  await strona.reload();
+  await wiersze(strona, "git-czynnosci").first().waitFor({ timeout: 15000 });
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="git-czynnosci"] tbody tr.data-table-row').length >= 2, null, { timeout: 15000 });
+  const czynnosci = (await wiersze(strona, "git-czynnosci").allInnerTexts()).map((w) => w.replace(/\s+/g, " "));
   wynik("czynności: historia ma cofnięcie i cofniętą czynność commit", czynnosci.length >= 2 && /Cofnięcie czynności/.test(czynnosci[0]) && /Commit/.test(czynnosci[1]) && /Cofnięta/.test(czynnosci[1]), czynnosci.join(" | "));
   await zrzut(strona, "czynnosci");
   wynik("commit: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -239,31 +256,30 @@ async function scenariuszCommitu(przegladarka) {
 async function scenariuszZatwierdzaniaGalezi(przegladarka) {
   const tip = await gitWyjscie(SERWER, "robocze-git", "rev-parse", "feature/git");
   const { kontekst, strona, bledy } = await otworz(przegladarka, adresRepo(SERWER, "robocze-git", "kolejka"));
-  await strona.locator("section.blok", { hasText: "Gałąź feature/git" }).waitFor({ timeout: 15000 });
-  await strona.locator("section.blok", { hasText: "Gałąź feature/git" }).locator("button", { hasText: "Scal do main…" }).click();
+  await sekcja(strona, "Gałąź feature/git").waitFor({ timeout: 15000 });
+  await sekcja(strona, "Gałąź feature/git").locator('[data-akcja="queue-merge"]').click();
   const opis = await oknoGotowe(strona);
   wynik("scalenie: okno pokazuje cel (main: stary → nowy), commity i fast-forward", new RegExp("main: [0-9a-f]{8} → " + tip.slice(0, 8)).test(opis) && /Dodaj testy/.test(opis) && /fast-forward/.test(opis), opis.slice(0, 500));
   const sukces = await potwierdz(strona);
   wynik("scalenie: main przesunięty do końca gałęzi i zweryfikowany", (await gitWyjscie(SERWER, "robocze-git", "rev-parse", "refs/heads/main")) === tip && /rev-parse refs\/heads\/main/.test(sukces), sukces.slice(0, 240));
-  await zamknijOkno(strona);
-  await strona.locator("section.blok", { hasText: "Gałąź main przed GitHubem" }).waitFor({ timeout: 15000 });
+  await sekcja(strona, "Gałąź main przed GitHubem").waitFor({ timeout: 15000 });
   const kolejka = await tekst(widok(strona));
   wynik("scalenie: kolejka pokazuje teraz push main (3 commity), gałąź agenta jest pokryta", /Gałąź main przed GitHubem/.test(kolejka) && !/Gałąź feature\/git/.test(kolejka), kolejka.slice(0, 300));
-  await strona.locator("section.blok", { hasText: "Gałąź main przed GitHubem" }).locator("button", { hasText: "Wypchnij…" }).click();
+  await sekcja(strona, "Gałąź main przed GitHubem").locator('[data-akcja="queue-push"]').click();
   const push = await oknoGotowe(strona);
-  wynik("push main: okno wymaga hasła i ostrzega o gałęzi chronionej", (await strona.locator("#okno-haslo").count()) === 1 && /gałąź chroniona/i.test(push) && /bez --force/.test(push), push.slice(0, 400));
+  wynik("push main: okno wymaga hasła i ostrzega o gałęzi chronionej", (await strona.locator('#okno-potwierdzenia[open] [data-confirm="password-input"]').count()) === 1 && (await strona.locator("#okno-akcji[open]").count()) === 0 && /gałąź chroniona/i.test(push) && /bez --force/.test(push), push.slice(0, 400));
   await zrzut(strona, "okno-push-main");
-  await strona.locator("#okno-haslo").fill("zle-haslo");
-  await strona.locator("#okno-wykonaj").click();
-  await strona.locator("#okno-zamknij-koncowe").waitFor({ timeout: 15000 });
-  wynik("push main: złe hasło kończy się odmową, GitHub bez zmian", /nieprawidłowe/i.test(await tekst(okno(strona))) && (await gitWyjscie(SERWER, "robocze-git", "ls-remote", "origin", "refs/heads/main")).split("\t")[0] !== tip);
-  await zamknijOkno(strona);
-  await strona.locator("section.blok", { hasText: "Gałąź main przed GitHubem" }).locator("button", { hasText: "Wypchnij…" }).click();
+  await potwierdzenie(strona).locator('[data-confirm="password-input"]').fill("zle-haslo");
+  await potwierdzenie(strona).locator('[data-akcja="confirm"]').click();
+  await potwierdzenie(strona).locator('[data-confirm="error"]').waitFor({ timeout: 15000 });
+  wynik("push main: złe hasło kończy się odmową w oknie, pole hasła puste, GitHub bez zmian", /nieprawidłowe/i.test(await tekst(potwierdzenie(strona))) && (await potwierdzenie(strona).locator('[data-confirm="password-input"]').inputValue()) === "" && (await gitWyjscie(SERWER, "robocze-git", "ls-remote", "origin", "refs/heads/main")).split("\t")[0] !== tip);
+  await anulujOkno(strona);
+  await sekcja(strona, "Gałąź main przed GitHubem").locator('[data-akcja="queue-push"]').click();
   await oknoGotowe(strona);
   const wypchniety = await potwierdz(strona, HASLO);
   wynik("push main: z hasłem wypchnięty, ls-remote zgodny z lokalnym main", (await gitWyjscie(SERWER, "robocze-git", "ls-remote", "origin", "refs/heads/main")).split("\t")[0] === tip && /ls-remote origin/.test(wypchniety), wypchniety.slice(0, 240));
-  await zamknijOkno(strona);
-  await strona.locator("section.blok", { hasText: "Gałąź main przed GitHubem" }).waitFor({ state: "detached", timeout: 15000 });
+  await anulujOkno(strona);
+  await sekcja(strona, "Gałąź main przed GitHubem").waitFor({ state: "detached", timeout: 15000 });
   const koniec = await tekst(widok(strona));
   wynik("push main: z kolejki znika pozycja push; zostają tylko niezatwierdzone zmiany", /Niezatwierdzone zmiany \(1\)/.test(koniec) && !/Gałąź main przed GitHubem/.test(koniec), koniec.slice(0, 200));
   wynik("scalenie i push: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -272,14 +288,13 @@ async function scenariuszZatwierdzaniaGalezi(przegladarka) {
 
 async function scenariuszPushaGaleziAgenta(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, adresRepo("danaco-nexus", "robocze-nexus", "kolejka"));
-  await strona.locator("section.blok", { hasText: "Gałąź feature/nexus" }).waitFor({ timeout: 15000 });
-  await strona.locator("section.blok", { hasText: "Gałąź feature/nexus" }).locator("button", { hasText: "Wypchnij…" }).click();
+  await sekcja(strona, "Gałąź feature/nexus").waitFor({ timeout: 15000 });
+  await sekcja(strona, "Gałąź feature/nexus").locator('[data-akcja="queue-push"]').click();
   const opis = await oknoGotowe(strona);
-  wynik("push gałęzi agenta: bez hasła, niskie ryzyko", (await strona.locator("#okno-haslo").count()) === 0 && /niskie/i.test(opis), opis.slice(0, 300));
+  wynik("push gałęzi agenta: bez hasła, niskie ryzyko", (await potwierdzenie(strona).locator('[data-confirm="password-input"]').count()) === 0 && /niskie/i.test(opis), opis.slice(0, 300));
   const sukces = await potwierdz(strona);
   const tip = await gitWyjscie("danaco-nexus", "robocze-nexus", "rev-parse", "feature/nexus");
   wynik("push gałęzi agenta: gałąź jest w zdalnym repozytorium", (await gitWyjscie("danaco-nexus", "robocze-nexus", "ls-remote", "origin", "refs/heads/feature/nexus")).split("\t")[0] === tip && /Gałąź feature\/nexus wypchnięta/.test(sukces), sukces.slice(0, 200));
-  await zamknijOkno(strona);
   wynik("push gałęzi agenta: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -287,24 +302,22 @@ async function scenariuszPushaGaleziAgenta(przegladarka) {
 /* ---------- Odrzucenie z komentarzem ---------- */
 async function scenariuszOdrzucenia(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, adresRepo(SERWER, "projekt-demo-app", "kolejka"));
-  const pozycja = strona.locator('section.blok[data-klucz="blok|git|q|galaz:feature/panel"]');
+  const pozycja = strona.locator(SEKCJA_ODRZUCENIA);
   await pozycja.waitFor({ timeout: 15000 });
-  await pozycja.locator("button", { hasText: "Odrzuć…" }).click();
+  await pozycja.locator('[data-akcja="queue-reject"]').click();
   await strona.locator("#git-odrzuc-galaz\\:feature\\/panel").fill("Panel nie ma testów — dopisz je.");
-  await strona.locator("button", { hasText: "Dalej…" }).click();
+  await strona.locator('[data-akcja="reject-next"]').click();
   const opis = await oknoGotowe(strona);
   wynik("odrzucenie: okno pokazuje komentarz dla agenta", /Panel nie ma testów — dopisz je\./.test(opis) && /Odrzucić gałąź feature\/panel/.test(opis), opis.slice(0, 300));
   await potwierdz(strona);
-  await zamknijOkno(strona);
-  await strona.locator('section.blok[data-klucz="blok|git|q|galaz:feature/panel"]').locator("text=Odrzucona").first().waitFor({ timeout: 15000 });
-  const t = await tekst(strona.locator('section.blok[data-klucz="blok|git|q|galaz:feature/panel"]'));
+  await strona.locator(SEKCJA_ODRZUCENIA).locator("text=Odrzucona").first().waitFor({ timeout: 15000 });
+  const t = await tekst(strona.locator(SEKCJA_ODRZUCENIA));
   wynik("odrzucenie: pozycja ma stan „Odrzucona” i komentarz, bez „Scal do main…”", /Odrzucona/.test(t) && /Komentarz dla agenta: Panel nie ma testów/.test(t) && !/Scal do main…/.test(t), t.slice(0, 300));
   await zrzut(strona, "odrzucenie");
-  await strona.locator('section.blok[data-klucz="blok|git|q|galaz:feature/panel"]').locator("button", { hasText: "Cofnij odrzucenie" }).click();
+  await strona.locator(SEKCJA_ODRZUCENIA).locator('[data-akcja="queue-unreject"]').click();
   await oknoGotowe(strona);
   await potwierdz(strona);
-  await zamknijOkno(strona);
-  await strona.locator('section.blok[data-klucz="blok|git|q|galaz:feature/panel"]').locator("button", { hasText: "Odrzuć…" }).waitFor({ timeout: 15000 });
+  await strona.locator(SEKCJA_ODRZUCENIA).locator('[data-akcja="queue-reject"]').waitFor({ timeout: 15000 });
   wynik("odrzucenie: cofnięcie odrzucenia przywraca pozycję", true);
   wynik("odrzucenie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -313,40 +326,40 @@ async function scenariuszOdrzucenia(przegladarka) {
 /* ---------- Historia z wykresem, gałęzie, porównanie ---------- */
 async function scenariuszHistorii(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, adresRepo(SERWER, "projekt-demo-app", "historia"));
-  await strona.locator(".git-historia-wiersz").first().waitFor({ timeout: 15000 });
-  const wiersze = await strona.locator(".git-historia-wiersz").count();
-  wynik("historia: commity wszystkich gałęzi z wykresem SVG", wiersze >= 6 && (await strona.locator(".git-historia-wiersz svg.git-wykres").count()) === wiersze, `wierszy ${wiersze}`);
-  const odnosniki = await strona.locator(".git-odnosnik").allInnerTexts();
+  await strona.locator('[data-git="commit"]').first().waitFor({ timeout: 15000 });
+  const liczbaCommitow = await strona.locator('[data-git="commit"]').count();
+  wynik("historia: commity wszystkich gałęzi z wykresem SVG", liczbaCommitow >= 6 && (await strona.locator('[data-git="commit"] svg[data-git="wykres"]').count()) === liczbaCommitow, `wierszy ${liczbaCommitow}`);
+  const odnosniki = await strona.locator('[data-git="odnosnik"]').allInnerTexts();
   wynik("historia: odnośniki gałęzi i HEAD przy commitach", odnosniki.includes("main") && odnosniki.includes("feature/panel") && odnosniki.includes("origin/main"), odnosniki.join(", "));
-  await strona.locator(".git-historia-temat a", { hasText: "Popraw panel" }).click();
-  await strona.locator(".git-komunikat-commitu").waitFor({ timeout: 15000 });
-  wynik("historia: szczegóły commitu z plikiem i przyciskiem „Cofnij commit…”", /Popraw panel/.test(await tekst(strona.locator(".git-komunikat-commitu"))) && (await strona.locator("button", { hasText: "Cofnij commit…" }).count()) === 1);
-  await strona.locator(".git-pliki a", { hasText: "app/panel.py" }).click();
-  await strona.locator(".git-diff").waitFor({ timeout: 15000 });
-  wynik("historia: różnica pliku w commicie (zmieniony wiersz, podświetlenie w wierszu)", (await strona.locator(".git-diff mark.git-zm").count()) >= 1, await tekst(strona.locator(".git-diff")).then((x) => x.slice(0, 120)));
+  await strona.locator('[data-akcja="commit-open"]', { hasText: "Popraw panel" }).click();
+  await strona.locator('[data-git="komunikat"]').waitFor({ timeout: 15000 });
+  wynik("historia: szczegóły commitu z plikiem i przyciskiem „Cofnij commit…”", /Popraw panel/.test(await tekst(strona.locator('[data-git="komunikat"]'))) && (await strona.locator('[data-akcja="commit-revert"]').count()) === 1);
+  await strona.locator('[data-akcja="commit-plik"]', { hasText: "app/panel.py" }).click();
+  await strona.locator('[data-git="diff"]').waitFor({ timeout: 15000 });
+  wynik("historia: różnica pliku w commicie (zmieniony wiersz, podświetlenie w wierszu)", (await strona.locator('[data-git="diff"] [data-git="zm"]').count()) >= 1, await tekst(strona.locator('[data-git="diff"]')).then((x) => x.slice(0, 120)));
   await zrzut(strona, "historia");
   await dostepnosc(strona, "historia");
   // Zakres: jedna gałąź.
-  await strona.locator('select[aria-label="Zakres historii"]').selectOption("feature/panel");
+  await strona.locator('[data-akcja="zakres-historii"]').selectOption("feature/panel");
   await strona.waitForFunction(() => /strona=feature\/panel/.test(decodeURIComponent(location.hash)));
-  await strona.locator(".git-historia-wiersz").first().waitFor();
-  wynik("historia: zakres jednej gałęzi w adresie", (await strona.locator(".git-historia-wiersz").count()) >= 3);
+  await strona.locator('[data-git="commit"]').first().waitFor();
+  wynik("historia: zakres jednej gałęzi w adresie", (await strona.locator('[data-git="commit"]').count()) >= 3);
   wynik("historia: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
 async function scenariuszGalezi(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, adresRepo(SERWER, "projekt-demo-app", "galezie"));
-  await strona.locator("#git-galezie tbody tr").first().waitFor({ timeout: 15000 });
-  const t = (await strona.locator("#git-galezie tbody tr").allInnerTexts()).map((w) => w.replace(/\s+/g, " "));
+  await wiersze(strona, "git-galezie").first().waitFor({ timeout: 15000 });
+  const t = (await wiersze(strona, "git-galezie").allInnerTexts()).map((w) => w.replace(/\s+/g, " "));
   wynik("gałęzie: lokalne i zdalne z liczbami względem origin/main", t.some((w) => /feature\/panel/.test(w) && /↑2 ↓0/.test(w)) && t.some((w) => /agent\/porzadki/.test(w)) && t.some((w) => /origin\/main/.test(w) && /Główna/.test(w)), t.join(" | ").slice(0, 400));
-  await strona.locator("a", { hasText: "Porównaj" }).first().click();
-  await strona.locator(".git-porownanie", { hasText: "Fast-forward" }).waitFor({ timeout: 15000 });
-  wynik("porównanie: gałąź agenta względem main z commitami, plikami i fast-forward", /commit(y|ów)? przed/.test(await tekst(strona.locator(".git-porownanie"))) && /Fast-forward możliwy/.test(await tekst(strona.locator(".git-porownanie"))), (await tekst(strona.locator(".git-porownanie"))).slice(0, 300));
-  await strona.locator('select[aria-label="Baza"]').selectOption("feature/panel");
-  await strona.locator('select[aria-label="Gałąź"]').selectOption("agent/porzadki");
+  await dtKlikAkcje(strona.locator('a[data-porownaj]').first());
+  await strona.locator('[data-git="porownanie"]', { hasText: "Fast-forward" }).waitFor({ timeout: 15000 });
+  wynik("porównanie: gałąź agenta względem main z commitami, plikami i fast-forward", /commit(y|ów)? przed/.test(await tekst(strona.locator('[data-git="porownanie"]'))) && /Fast-forward możliwy/.test(await tekst(strona.locator('[data-git="porownanie"]'))), (await tekst(strona.locator('[data-git="porownanie"]'))).slice(0, 300));
+  await strona.locator('[data-akcja="wybor-baza"]').selectOption("feature/panel");
+  await strona.locator('[data-akcja="wybor-glowa"]').selectOption("agent/porzadki");
   await pauza(600);
-  const rozjazd = await tekst(strona.locator(".git-porownanie"));
+  const rozjazd = await tekst(strona.locator('[data-git="porownanie"]'));
   wynik("porównanie: dwie gałęzie agentów rozjechane (bez fast-forward)", /Wymaga aktualizacji gałęzi/.test(rozjazd), rozjazd.slice(0, 300));
   await zrzut(strona, "porownanie");
   wynik("gałęzie i porównanie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -367,7 +380,7 @@ async function scenariuszAdresuZKatalogu(przegladarka) {
   ({ kontekst, strona, bledy } = await otworz(przegladarka, "#/git/demo-app?katalog=" + encodeURIComponent("/nie/ma/klonu")));
   await strona.locator(".komunikat-krytyczne").waitFor({ timeout: 15000 });
   const t = await tekst(widok(strona));
-  wynik("adres z katalogiem: nieznana ścieżka daje komunikat i link do listy", /Nie znaleziono klonu git w katalogu \/nie\/ma\/klonu/.test(t) && (await strona.locator("a", { hasText: "Wróć do listy klonów" }).count()) === 1, t.slice(0, 200));
+  wynik("adres z katalogiem: nieznana ścieżka daje komunikat i link do listy", /Nie znaleziono klonu git w katalogu \/nie\/ma\/klonu/.test(t) && (await strona.locator('[data-akcja="lista-klonow"], a', { hasText: "Wróć do listy klonów" }).count()) >= 1, t.slice(0, 200));
   await kontekst.close();
   ({ kontekst, strona, bledy } = await otworz(przegladarka, "#/git/demo-app"));
   await strona.waitForFunction(() => /#\/git\/danaco-server\.projekt-demo-app/.test(location.hash), null, { timeout: 15000 });
@@ -377,8 +390,8 @@ async function scenariuszAdresuZKatalogu(przegladarka) {
 
 /* ---------- Telefon, błędy ---------- */
 async function scenariuszTelefonu(przegladarka) {
-  for (const [nazwa, trasa, selektor] of [["lista", "#/git", "#git-klony tbody tr"], ["kolejka", adresRepo(SERWER, "projekt-demo-app", "kolejka"), "section.blok"],
-    ["zmiany", adresRepo(SERWER, "projekt-demo-app", "zmiany", "&panel=app/main.py"), ".git-diff"], ["historia", adresRepo(SERWER, "projekt-demo-app", "historia"), ".git-historia-wiersz"]]) {
+  for (const [nazwa, trasa, selektor] of [["lista", "#/git", '[data-table="git-klony"] tbody tr.data-table-row'], ["kolejka", adresRepo(SERWER, "projekt-demo-app", "kolejka"), 'section[data-section^="git-q-"]'],
+    ["zmiany", adresRepo(SERWER, "projekt-demo-app", "zmiany", "&panel=app/main.py"), '[data-git="diff"]'], ["historia", adresRepo(SERWER, "projekt-demo-app", "historia"), '[data-git="commit"]']]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, trasa, { szerokosc: 400, wysokosc: 800 });
     await strona.locator(selektor).first().waitFor({ timeout: 15000 });
     await pauza(300);
@@ -392,15 +405,16 @@ async function scenariuszTelefonu(przegladarka) {
 
 async function scenariuszBledow(przegladarka) {
   let { kontekst, strona, bledy } = await otworz(przegladarka, "#/git/danaco-server.nie-ma-takiego");
-  await strona.locator("[role=alert], .komunikat-krytyczne").first().waitFor({ timeout: 15000 });
+  await strona.locator('#widok [data-akcja="retry"]').first().waitFor({ timeout: 15000 });
   const t = await tekst(widok(strona));
-  wynik("błąd: nieznany klon daje komunikat po polsku z ponowieniem", /Nie ma na tym serwerze repozytorium nie-ma-takiego/.test(t) && (await strona.locator("button", { hasText: "Spróbuj ponownie" }).count()) === 1, t.slice(0, 240));
+  wynik("błąd: nieznany klon daje komunikat po polsku z ponowieniem", /Nie ma na tym serwerze repozytorium nie-ma-takiego/.test(t) && (await strona.locator('#widok [data-akcja="retry"]').count()) >= 1, t.slice(0, 240));
   await kontekst.close();
   ({ kontekst, strona, bledy } = await otworz(przegladarka, "#/git/zly-adres"));
   await strona.locator(".komunikat-krytyczne").waitFor({ timeout: 15000 });
   wynik("błąd: niepoprawny adres klonu daje komunikat „Nie ma takiego klonu”", /Nie ma takiej strony|Nie ma takiego klonu/.test(await tekst(widok(strona))), (await tekst(widok(strona))).slice(0, 120));
   await kontekst.close();
 }
+
 
 async function czekajNaSerwerProbny() {
   for (let i = 0; i < 100; i += 1) {

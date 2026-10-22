@@ -26,6 +26,15 @@ scenariusze (trasy z pliku i na żywo, układ i dwie grupy szerokości pośredni
 Po każdym scenariuszu wypisywany jest wiersz `CZAS  <scenariusz> <sekundy> s`. Ciemne ustawienie systemu jest sprawdzane w układzie i dostępności
 na wszystkich szerokościach tylko wtedy, gdy strona ma reguły `prefers-color-scheme`; bez nich wystarcza jedno sprawdzenie wyglądu przy 1366 px. Zmienna `DANACO_ZRZUTY` (katalog) włącza zapis zrzutów ekranu nagłówka ze scenariusza nagłówka.
 
+## Selektory i nazwy pomocników (etap D)
+- Elementy są wybierane po atrybutach `data-*` (`tr[data-row]`, `[data-table="…"]`, `[data-akcja="…"]`, `[data-filter-list]`, `[data-detail-panel]`, `[data-form]`, `[data-fact]`, `a[data-karta]`, `a[data-temat]`), po `role`, `aria-*` i `id`, nie po klasach.
+  Wyjątki: klasy CodeMirror (`.cm-*`, kontrakt biblioteki) i klasy narzędziowe stylu (`.tylko-czytnik`, `.przycisk-niebezpieczny`).
+- Element, którego komponent nie ma jeszcze atrybutu `data-*`, ma wpis w `selektory-bez-data.cjs` (`BEZ_DATA.<klucz>` = `:is([proponowany atrybut], .dotychczasowa klasa)`; w stronie, w `page.evaluate`, ten sam obiekt to `BEZ_DATA`,
+  wstrzykiwany przez `wstrzyknijBezData(kontekst)` w `otworz`). Tabela `DEFINICJE` w tym pliku podaje część (D-1…D-5), plik komponentu, element i atrybut; po dodaniu atrybutu w komponencie wpis zastępuje się samym `[atrybut]`.
+- Pomocnicze funkcje i stałe `scenariusze.cjs` mają przedrostek obszaru (`poczta…`, `form…`, `profil…`, `pliki…`, `kopie…`, `edytor…`, `uklad…`, `naglowek…`, `stub…`, `zrzut…`), poza wspólnym szkieletem (`wynik`, `stub`,
+  `licznik`, `otworz`, `przejdz`, …). Test `modele_js/deklaracje-testow-przegladarkowych.test.mjs` (`node --test`) sprawdza przedrostki, składnię wszystkich `*.cjs` i brak zdublowanych deklaracji najwyższego poziomu
+  (błąd scalenia C8 + C5: `oknoPotwierdzenia`, `zastosujFormularz`) oraz to, że każdy scenariusz jest uruchamiany.
+
 ## Kto korzysta
 Konto `danaco-official` przy weryfikacji strony; test jest pomijany w środowisku bez przeglądarki.
 
@@ -33,6 +42,7 @@ Konto `danaco-official` przy weryfikacji strony; test jest pomijany w środowisk
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | danaco-official | tak |
+| `verifier-token.cjs` | scenariusz tokenu weryfikatora (`../test_verifier_token_przegladarka.py`): ekran logowania bez tokenu, strona z danymi z tokenem w `sessionStorage`, odmowy 403 dla zmian i tras spoza listy, odczyty z listy (GET, HEAD, POST kosz), brak sekretu i maska e-maila, wiersze „Token weryfikatora” w Historii czynności, ekran logowania po odwołaniu; zrzuty do katalogu z argumentu | danaco-official | tak |
 | `page-shell.cjs` | scenariusze wspólnego szkieletu strony (`../test_page_shell_browser.py`): „Wstecz” ze stosu aplikacji i z rodzica, okruszki z rejestru tras, świeżość ze ⟳ na każdej trasie rejestru, menu „Więcej ▾”, karty w adresie, skróty, menu ze wszystkimi trasami, 400 px, axe-core; scenariusz `scenariuszPanelMenu`: pasek dziesięciu zakładek (1366, 1920, 1280, 1100 px), pełna mapa menu (5 równych kolumn, stała wysokość pozycji 64 px, opisy bez ucinania i bez wielokropka, różnica wysokości kolumn do 2 pozycji, kafelki serwerów w jednym wierszu, wybór serwera), test zrzutu panelu (PNG o wymiarach panelu) i akordeon 400 px; selektory po atrybutach `data-akcja`, `data-karta`, `data-stan-odczytu`; z `DANACO_ZRZUTY` zrzuty widoków, paska i menu | danaco-official | tak |
 | `pulpit-serwer.cjs` | scenariusze Pulpitu, strony serwera, spisu obszarów i panelu szczegółów (`../test_pulpit_serwer_przegladarka.py`, etap C3c): równe karty serwerów i kafelek stron w jednej siatce (bez nakładania mierników), metryki serwera jako lista faktów, alarmy w tabeli z rozwijaniem i panelem (`?row=`, `?panel=`, „Otwórz jako stronę”), obszary w pięciu grupach menu z równymi kafelkami i „Naprawy” bez osobnego kafelka scalonej strony, spis obszarów w grupach z nazwami z menu i wyborem serwera w jednym wierszu, panel procesu na stronie usługi, 400 px i axe-core; selektory po `data-*`; zrzuty do `DANACO_ZRZUTY` | danaco-official | tak |
 | `obszary-c3b.cjs` | scenariusze widoków obszarów na klockach (`../test_obszary_c3b_browser.py`): trasy Alarmy, Konta, Zapora, Uwierzytelnienia, Dostęp, Dzienniki, Kosz, Kopie i Naprawy przy 1366 i 400 px; tabela (`data-table`) albo formularz, filtry (`?f=`), karty (`?karta=`), brak błędów skryptu, axe-core; z `DANACO_ZRZUTY` zrzuty „po” | danaco-official | tak |

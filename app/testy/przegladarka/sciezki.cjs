@@ -97,7 +97,7 @@ async function naruszeniaAxe(strona, axe, zakres) {
   return strona.evaluate(async ([znaczniki, selektor]) => (await window.axe.run({ include: [selektor] }, { runOnly: { type: "tag", values: znaczniki } }))
     .violations.map((v) => v.id + " " + v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")), [ZNACZNIKI_AXE, zakres]);
 }
-const ZAKRES_ELEMENTOW = "#widok .element-sciezki, #widok .data-table-bulk, #widok [data-files=\"operation-form\"]";
+const ZAKRES_ELEMENTOW = "#widok .element-sciezki, #widok [data-zaznaczone], #widok [data-files=\"operation-form\"]";
 const ETYKIETY_STANOW = { dziala: /Połączono/, blad: /Nie otwarto/ };
 async function czekajNaTerminal(strona, stan) {
   await strona.waitForFunction((w) => { const el = document.querySelector('[data-terminal="state"] .plakietka'); return !!el && new RegExp(w).test(el.textContent); }, ETYKIETY_STANOW[stan].source, { timeout: 10000 });
@@ -107,21 +107,21 @@ const ekranTerminala = (strona) => strona.evaluate(() => {
   return g && g.shadowRoot ? Array.from(g.shadowRoot.querySelectorAll(".xterm-rows > div")).map((d) => d.textContent.replace(/\u00a0/g, " ").trimEnd()).join("\n") : "";
 });
 // Lista plików to klocek data-table: wiersz po nazwie wpisu, zaznaczenie polem wiersza, akcje terminala w szkielecie strony (c4).
-const wierszPliku = (strona, nazwa) => strona.locator(`.data-table-row[data-row="${nazwa}"]`);
-const czekajNaListe = (strona) => strona.locator(".data-table-row").first().waitFor({ timeout: 8000 });
-const zaznaczone = (strona) => strona.locator('.data-table-row[data-zaznaczony="true"]');
+const wierszPliku = (strona, nazwa) => strona.locator(`[data-row="${nazwa}"]`);
+const czekajNaListe = (strona) => strona.locator("[data-row]").first().waitFor({ timeout: 8000 });
+const zaznaczone = (strona) => strona.locator('[data-zaznaczony="true"]');
 async function zaznacz(strona, nazwy) {
   for (const nazwa of nazwy) await wierszPliku(strona, nazwa).locator('input[data-akcja="table-select"]').check();
 }
 const STAN_TERMINALA = '[data-terminal="state"]';
 const AKCJE_STRONY = ".naglowek-strony-akcje";
 async function zMenuStrony(strona, akcja) {
-  const pozycja = strona.locator(AKCJE_STRONY + ' .action-menu-item[data-akcja="' + akcja + '"]');
+  const pozycja = strona.locator(AKCJE_STRONY + ' [data-akcja="' + akcja + '"]');
   if (!(await pozycja.isVisible())) await strona.locator(AKCJE_STRONY + ' [data-akcja="more"]').click();
   await pozycja.click();
 }
 // Tekst strony terminala z paska stanu i powodu błędu (stan sesji to Resource, komunikat usługi stoi w jego bloku).
-const tekstStanuTerminala = (strona) => strona.locator(".terminal-pasek").innerText();
+const tekstStanuTerminala = (strona) => strona.locator("[data-terminal=bar]").innerText();
 const komunikatPlikow = (strona) => strona.locator("#widok .okno-sukces, #widok .pole-blad").first().innerText().catch(() => "");
 
 /* ---------- Parametry adresu: rozbiór, budowa i powrót historią ---------- */
@@ -166,25 +166,25 @@ async function scenariuszElementuWUsludze(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, USLUGA);
   const plikJednostki = element(strona, PLIK_USLUGI);
   const katalogRoboczy = element(strona, "/srv/dane");
-  wynik("usługa: plik jednostki i katalog roboczy pokazane w całości", (await plikJednostki.locator(".element-sciezki-tekst").innerText()) === PLIK_USLUGI && (await katalogRoboczy.locator(".element-sciezki-tekst").innerText()) === "/srv/dane");
-  const dzialaniaPliku = await plikJednostki.locator(".element-sciezki-dzialania [data-dzialanie-sciezki]").evaluateAll((l) => l.map((e) => [e.dataset.dzialanieSciezki, e.getAttribute("href")]));
+  wynik("usługa: plik jednostki i katalog roboczy pokazane w całości", (await plikJednostki.locator("[data-sciezka=text]").innerText()) === PLIK_USLUGI && (await katalogRoboczy.locator("[data-sciezka=text]").innerText()) === "/srv/dane");
+  const dzialaniaPliku = await plikJednostki.locator("[data-sciezka=actions] [data-dzialanie-sciezki]").evaluateAll((l) => l.map((e) => [e.dataset.dzialanieSciezki, e.getAttribute("href")]));
   wynik("usługa: plik ma eksplorator z zaznaczeniem pliku, podgląd i kopiowanie (bez terminala)",
     JSON.stringify(dzialaniaPliku) === JSON.stringify([["eksplorator", "#/serwer/danaco-nexus/pliki/%2Fetc%2Fsystemd%2Fsystem?plik=danaco-zapis-kontrola.service"], ["podglad", "#/serwer/danaco-nexus/edycja/" + encodeURIComponent(PLIK_USLUGI)], ["kopiuj", null]]),
     JSON.stringify(dzialaniaPliku));
-  const dzialaniaKatalogu = await katalogRoboczy.locator(".element-sciezki-dzialania [data-dzialanie-sciezki]").evaluateAll((l) => l.map((e) => [e.dataset.dzialanieSciezki, e.getAttribute("href")]));
+  const dzialaniaKatalogu = await katalogRoboczy.locator("[data-sciezka=actions] [data-dzialanie-sciezki]").evaluateAll((l) => l.map((e) => [e.dataset.dzialanieSciezki, e.getAttribute("href")]));
   wynik("usługa: katalog ma eksplorator, terminal w tym katalogu i kopiowanie",
     JSON.stringify(dzialaniaKatalogu) === JSON.stringify([["eksplorator", "#/serwer/danaco-nexus/pliki/%2Fsrv%2Fdane"], ["terminal", "#/serwer/danaco-nexus/terminal?katalog=%2Fsrv%2Fdane"], ["kopiuj", null]]),
     JSON.stringify(dzialaniaKatalogu));
   await katalogRoboczy.scrollIntoViewIfNeeded();
   await zrzut(strona, "usluga-1366");
-  wynik("usługa: na komputerze działania w rzędzie, menu ukryte", await katalogRoboczy.locator(".element-sciezki-dzialania").isVisible() && !(await katalogRoboczy.locator(".element-sciezki-menu").isVisible()));
+  wynik("usługa: na komputerze działania w rzędzie, menu ukryte", await katalogRoboczy.locator("[data-sciezka=actions]").isVisible() && !(await katalogRoboczy.locator("[data-sciezka=menu]").isVisible()));
   wynik("usługa: przyciski mają etykiety z rodzajem i ścieżką", (await katalogRoboczy.locator('[data-dzialanie-sciezki="kopiuj"]').first().getAttribute("aria-label")) === "Kopiuj ścieżkę: katalog roboczy usługi /srv/dane");
-  await katalogRoboczy.locator('.element-sciezki-dzialania [data-dzialanie-sciezki="kopiuj"]').click();
+  await katalogRoboczy.locator('[data-sciezka=actions] [data-dzialanie-sciezki="kopiuj"]').click();
   await strona.waitForFunction(() => /Skopiowano ścieżkę/.test(document.querySelector("#powiadomienia").textContent), null, { timeout: 5000 });
   wynik("usługa: „Kopiuj ścieżkę” kładzie pełną ścieżkę w schowku", (await strona.evaluate(() => navigator.clipboard.readText())) === "/srv/dane");
-  await katalogRoboczy.locator('.element-sciezki-dzialania [data-dzialanie-sciezki="eksplorator"]').click();
+  await katalogRoboczy.locator('[data-sciezka=actions] [data-dzialanie-sciezki="eksplorator"]').click();
   await czekajNaListe(strona);
-  wynik("usługa: „Otwórz w eksploratorze” otwiera ten katalog", (await hash(strona)) === "#/serwer/danaco-nexus/pliki/%2Fsrv%2Fdane" && /notatki\.txt/.test(await strona.locator(".data-table").innerText()));
+  wynik("usługa: „Otwórz w eksploratorze” otwiera ten katalog", (await hash(strona)) === "#/serwer/danaco-nexus/pliki/%2Fsrv%2Fdane" && /notatki\.txt/.test(await strona.locator("[data-table]").innerText()));
 
   await przejdz(strona, PROCES);
   const katalogProcesu = strona.locator("#widok [data-element-sciezki]").first();
@@ -203,24 +203,24 @@ async function scenariuszWitrynIDyskow(przegladarka) {
   await el.waitFor({ timeout: 8000 });
   const przelacznik = el.locator("summary");
   wynik("witryny: zwarty element pokazuje skrót z pełną ścieżką w podpowiedzi", (await przelacznik.getAttribute("title")) === "/etc/caddy/Caddyfile" && /Pokaż całą ścieżkę i działania: plik konfiguracji Caddy/.test(await przelacznik.getAttribute("aria-label")));
-  wynik("witryny: działania ukryte przed rozwinięciem", !(await el.locator(".element-sciezki-lista").isVisible()));
+  wynik("witryny: działania ukryte przed rozwinięciem", !(await el.locator("[data-sciezka=list]").isVisible()));
   await przelacznik.focus();
   await strona.keyboard.press("Enter");
   await zrzut(strona, "witryny-rozwiniete-1366");
-  wynik("witryny: Enter rozwija pełną ścieżkę i działania", await el.locator(".element-sciezki-pelna").isVisible() && (await el.locator(".element-sciezki-lista [data-dzialanie-sciezki]").count()) === 3);
-  await el.locator('.element-sciezki-lista [data-dzialanie-sciezki="podglad"]').focus();
+  wynik("witryny: Enter rozwija pełną ścieżkę i działania", await el.locator("[data-sciezka=full]").isVisible() && (await el.locator("[data-sciezka=list] [data-dzialanie-sciezki]").count()) === 3);
+  await el.locator('[data-sciezka=list] [data-dzialanie-sciezki="podglad"]').focus();
   await strona.keyboard.press("Escape");
-  wynik("witryny: Escape zwija menu i oddaje fokus przełącznikowi", !(await el.locator(".element-sciezki-lista").isVisible()) && await przelacznik.evaluate((s) => s === document.activeElement));
+  wynik("witryny: Escape zwija menu i oddaje fokus przełącznikowi", !(await el.locator("[data-sciezka=list]").isVisible()) && await przelacznik.evaluate((s) => s === document.activeElement));
   await rozwinWiersz(strona, "witryny-caddy", "stara.caddy");
   wynik("witryny: katalog plików witryny z działaniami katalogu", (await element(strona, "/srv/dane/projekt").locator('[data-dzialanie-sciezki="terminal"]').count()) === 1);
   await rozwinWiersz(strona, "witryny-caddy", "Caddyfile");
   await przelacznik.click();
   await el.locator('[data-dzialanie-sciezki="eksplorator"]').click();
   await wierszPliku(strona, "Caddyfile").waitFor({ timeout: 8000 });
-  await strona.waitForFunction(() => document.activeElement && document.activeElement.closest && !!document.activeElement.closest('.data-table-row[data-row="Caddyfile"]'), null, { timeout: 5000 }).catch(() => null);
+  await strona.waitForFunction(() => document.activeElement && document.activeElement.closest && !!document.activeElement.closest('[data-row="Caddyfile"]'), null, { timeout: 5000 }).catch(() => null);
   const wiersz = wierszPliku(strona, "Caddyfile");
   wynik("eksplorator z ?plik=: plik zaznaczony, w polu widzenia i z fokusem", (await hash(strona)) === "#/serwer/danaco-nexus/pliki/%2Fetc%2Fcaddy?plik=Caddyfile" && (await wiersz.getAttribute("data-zaznaczony")) === "true"
-    && await wiersz.locator("input[type=checkbox]").isChecked() && await wiersz.locator("input[type=checkbox]").evaluate((p) => p === document.activeElement) && (await strona.locator(".data-table-bulk").first().getAttribute("data-zaznaczone")) === "1",
+    && await wiersz.locator("input[type=checkbox]").isChecked() && await wiersz.locator("input[type=checkbox]").evaluate((p) => p === document.activeElement) && (await strona.locator("[data-zaznaczone]").first().getAttribute("data-zaznaczone")) === "1",
     await hash(strona));
   await przejdz(strona, "#/serwer/danaco-nexus/pliki/%2Fetc%2Fcaddy?plik=nie-ma.txt");
   await strona.waitForFunction(() => /W tym katalogu nie ma nie-ma\.txt/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
@@ -235,8 +235,8 @@ async function scenariuszWitrynIDyskow(przegladarka) {
 
   await przejdz(strona, "#/serwer/danaco-nexus/dyski");
   await strona.waitForFunction(() => document.querySelectorAll("#widok [data-element-sciezki]").length > 0, null, { timeout: 8000 });
-  const punkty = await strona.locator("#widok .element-sciezki-zwarty").evaluateAll((l) => l.map((e) => e.dataset.elementSciezki));
-  await strona.locator("#widok .element-sciezki-zwarty summary").first().click();
+  const punkty = await strona.locator("#widok [data-sciezka=compact]").evaluateAll((l) => l.map((e) => e.dataset.elementSciezki));
+  await strona.locator("#widok [data-sciezka=compact] summary").first().click();
   await zrzut(strona, "dyski-1366");
   wynik("dyski: punkty montowania, montowania i bez systemów wirtualnych", punkty.includes("/") && punkty.includes("/mnt/udzial-komputera-z-bardzo-dluga-nazwa") && !punkty.includes("/proc"), JSON.stringify(punkty));
   wynik("witryny i dyski: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
@@ -248,19 +248,19 @@ async function scenariuszWitrynIDyskow(przegladarka) {
 async function scenariuszTelefonu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, USLUGA, { szerokosc: 400 });
   const el = element(strona, "/srv/dane");
-  wynik("telefon: rząd działań ukryty, menu widoczne", !(await el.locator(".element-sciezki-dzialania").isVisible()) && await el.locator(".element-sciezki-menu").isVisible());
+  wynik("telefon: rząd działań ukryty, menu widoczne", !(await el.locator("[data-sciezka=actions]").isVisible()) && await el.locator("[data-sciezka=menu]").isVisible());
   await el.locator("summary").click();
   await el.scrollIntoViewIfNeeded();
   await zrzut(strona, "usluga-menu-400");
-  wynik("telefon: menu pokazuje trzy działania jedno pod drugim", (await el.locator(".element-sciezki-lista [data-dzialanie-sciezki]").count()) === 3 && await el.locator('.element-sciezki-lista [data-dzialanie-sciezki="terminal"]').isVisible());
-  const wysokosci = await el.locator(".element-sciezki-lista [data-dzialanie-sciezki]").evaluateAll((l) => l.map((e) => e.getBoundingClientRect().height));
+  wynik("telefon: menu pokazuje trzy działania jedno pod drugim", (await el.locator("[data-sciezka=list] [data-dzialanie-sciezki]").count()) === 3 && await el.locator('[data-sciezka=list] [data-dzialanie-sciezki="terminal"]').isVisible());
+  const wysokosci = await el.locator("[data-sciezka=list] [data-dzialanie-sciezki]").evaluateAll((l) => l.map((e) => e.getBoundingClientRect().height));
   wynik("telefon: działania w menu mają co najmniej 44 px wysokości", wysokosci.every((x) => x >= 44), JSON.stringify(wysokosci));
   wynik("telefon: szczegóły usługi bez przewijania w poziomie", await bezNadmiaru(strona));
   for (const trasa of ["#/serwer/danaco-nexus/witryny", "#/serwer/danaco-nexus/dyski", "#/serwer/danaco-nexus/dostep?karta=ssh", PROCES]) {
     await przejdz(strona, trasa);
     if (/\/witryny$/.test(trasa)) await rozwinWiersz(strona, "witryny-caddy", "Caddyfile");
     await strona.waitForFunction(() => document.querySelectorAll("#widok [data-element-sciezki]").length > 0, null, { timeout: 8000 });
-    const zwarty = strona.locator("#widok .element-sciezki-zwarty summary").first();
+    const zwarty = strona.locator("#widok [data-sciezka=compact] summary").first();
     if (await zwarty.count()) await zwarty.click();
     wynik("telefon: " + trasa.split("/").slice(-1)[0] + " bez przewijania w poziomie po rozwinięciu ścieżki", await bezNadmiaru(strona));
   }
@@ -277,7 +277,7 @@ async function scenariuszTelefonu(przegladarka) {
 
 async function scenariuszTerminalaWKatalogu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, USLUGA);
-  await element(strona, "/srv/dane").locator('.element-sciezki-dzialania [data-dzialanie-sciezki="terminal"]').click();
+  await element(strona, "/srv/dane").locator('[data-sciezka=actions] [data-dzialanie-sciezki="terminal"]').click();
   await czekajNaTerminal(strona, "dziala");
   let l = await licznik();
   wynik("terminal: żądanie otwarcia niesie katalog z odnośnika", l.terminal.otworz.length === 1 && l.terminal.otworz[0].katalog === "/srv/dane", JSON.stringify(l.terminal.otworz));

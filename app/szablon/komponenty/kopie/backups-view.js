@@ -1,5 +1,6 @@
 import { dataGodzina, ms, tablica, wiekOd } from "../../wspolne/formatowanie.js";
 import { h } from "../../wspolne/drzewo-dom.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { formularzZarzadzania, pobierzOdczytZarzadzania, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { pakietNaZadanieGotowy, zaladujPakietNaZadanie } from "../../wspolne/pakiet-na-zadanie.js";
@@ -12,7 +13,7 @@ import { dataTable } from "../data-table/data-table.js";
 import { filterList } from "../filter-list/filter-list.js";
 import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
 import { section } from "../section/section.js";
-import { odczytyNaZadanieDostepne, pobierzStroneOdczytu, stronaOdczytu } from "./kopie.js";
+import { pobierzStroneOdczytu, stronaOdczytu } from "./kopie.js";
 import { areaEntryView, areaSafeId } from "../alarmy/area-kit.js";
 
 /* ---------- Kopie zapasowe (pakiet „obszary”, etap C3b): ostatnie sesje kopii w `data-table` z filtrami wyniku i panelem sesji `?panel=` z dziennikiem (tylko odczyt) ----------
@@ -33,7 +34,7 @@ function backupsShowOlder(serwer, older, shown) {
 }
 
 function backupsOlderButton(serwer, fromState, sessions, older) {
-  if (!odczytyNaZadanieDostepne()) return null;
+  if (!serviceConnected()) return null;
   const all = older.razem !== null && sessions.length >= older.razem;
   const maybeMore = older.razem === null ? fromState.length >= BACKUPS_IN_STATE : !all;
   return h("div", { klasa: "kopie-sesje-wiecej", klucz: "kopie-sesje-wiecej" },
@@ -126,7 +127,7 @@ function backupsSessionsSection(ctx, k) {
   const fromState = tablica(k.sesje);
   const { older, sessions } = backupsSessions(ctx.nazwa, fromState);
   const rows = backupsRows(sessions);
-  const logAvailable = odczytyNaZadanieDostepne();
+  const logAvailable = serviceConnected();
   const empty = "Nie było jeszcze żadnej kopii.";
   const table = (visible) => dataTable({
     key: "kopie", label: "Ostatnie kopie", rows: visible, defaultSort: "-start", rowLabel: (row) => "kopia z " + (dataGodzina(row.s.rozpoczeto) || "nieznanej daty"), emptyText: empty,
@@ -136,7 +137,7 @@ function backupsSessionsSection(ctx, k) {
       { id: "wynik", label: "Wynik", priority: 1, sortable: true, value: (row) => row.state, render: backupsStateBadge },
       { id: "blad", label: "Błąd", priority: 3, render: (row) => bladKopii(row.s.blad) },
     ],
-    actions: (row) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
+    actions: (row) => ({ main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
   });
   const list = filterList({
     key: "kopie", items: rows, step: 200, label: "Filtry kopii", text: (row) => (dataGodzina(row.s.rozpoczeto) || "") + " " + (row.s.stan || ""), emptyText: empty,
@@ -151,7 +152,7 @@ function backupsSessionsSection(ctx, k) {
 
 /* Bloki Przywracania z pakietu na żądanie (po połączeniu z usługą). */
 function backupsRestoreBlocks(ctx) {
-  if (!odczytyNaZadanieDostepne()) return [];
+  if (!serviceConnected()) return [];
   const pakiet = pakietNaZadanieGotowy("backup-restore");
   if (!pakiet) zaladujPakietNaZadanie("backup-restore");
   return pakiet ? pakiet.blokiKopii(ctx) : [];

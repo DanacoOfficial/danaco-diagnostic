@@ -1,5 +1,6 @@
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { topicLabelOfState } from "../../wspolne/route-registry.js";
 import { bajty } from "../../wspolne/formatowanie.js";
 import { mailForwardingActions, mailForwardingTab } from "./mail-forwarding.js";
 import { mailAccountsTab } from "./mail-accounts.js";
@@ -39,7 +40,7 @@ function mailActions(tab, overview, cloudflare) {
 }
 
 export function widokPoczta(t) {
-  const base = { tytul: "Poczta", kicker: "Serwer pocztowy", h1: "Poczta", lead: null };
+  const base = { tytul: "Poczta", kicker: topicLabelOfState(t), h1: "Poczta", lead: null };
   if (!moznaZmieniacSerwery()) return Object.assign(base, { tresc: [komunikat("info", MAIL_OFFLINE)] });
   const tab = mailTab(t.parametry ? t.parametry.karta : null);
   const overview = mailOverview();

@@ -4,7 +4,7 @@ import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { odswiezWidok, rysujWidok } from "../../wspolne/rysowanie-widoku.js";
 import { rozbierzAdres } from "../../wspolne/trasy.js";
 import { zapiszMiejscePozniej } from "../../wspolne/historia-przegladarki.js";
-import { routeAddress } from "../../wspolne/route-registry.js";
+import { routeAddress, topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { fDzien } from "../../wspolne/formatowanie.js";
 import { resourceFreshness } from "../../wspolne/resource-model.js";
 import { komunikat } from "../komunikat/komunikat.js";
@@ -19,7 +19,8 @@ import { dymek, pokazDymek, ukryjDymek } from "../dymek/dymek.js";
 import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
 import { przyciskCsv, zapiszPlikCsv } from "../odwiedziny/odwiedziny-adresy.js";
-import { keyedResource, metricsFacts, viewConnected } from "../odwiedziny/odwiedziny-zasoby.js";
+import { keyedResource, metricsFacts } from "../odwiedziny/odwiedziny-zasoby.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { salesApiClient } from "./sales-api.js";
 import {
   SALES_CSV_LIMIT, SALES_CSV_PAGE, SALES_EVENT_LABELS, SALES_EVENT_LEVELS, SALES_KINDS, SALES_LIST_PERIODS, SALES_PAGE_SIZES, SALES_PERIODS, SALES_PERIOD_NAMES, SALES_SORTS,
@@ -116,7 +117,7 @@ function salesAddress(filter, fields, tab) {
 
 /* ---------- Wspólne klocki ---------- */
 function salesSegment(options, current, label, onChange, key) {
-  return h("div", { klasa: "sales-segment", rola: "group", "aria-label": label, klucz: "sprzedaz|segment|" + key },
+  return h("div", { klasa: "sales-segment", "data-segment": key, rola: "group", "aria-label": label, klucz: "sprzedaz|segment|" + key },
     options.map(([value, text]) => h("button", {
       type: "button", klucz: "sprzedaz|" + key + "|" + value, "aria-pressed": String(current) === String(value) ? "true" : "false", onclick: () => onChange(String(value)),
     }, text)));
@@ -131,7 +132,7 @@ function salesSelect(id, label, options, value, onChange) {
 
 function salesModeBanner(data) {
   if (!data) return null;
-  if (data.tryb === "test") return h("div", { klucz: "sprzedaz|tryb-testowy", klasa: "sales-tryb" }, plakietka("uwaga", "Tryb testowy", "Klucz Stripe jest kluczem trybu testowego."), komunikat("uwaga", SALES_TEST_MODE_TEXT));
+  if (data.tryb === "test") return h("div", { klucz: "sprzedaz|tryb-testowy", klasa: "sales-tryb", "data-tryb-testowy": "" }, plakietka("uwaga", "Tryb testowy", "Klucz Stripe jest kluczem trybu testowego."), komunikat("uwaga", SALES_TEST_MODE_TEXT));
   if (data.tryb === "mieszany") return komunikat("uwaga", "W danych są obiekty trybu testowego i produkcyjnego naraz. Sprawdź klucz Stripe w karcie Źródła.");
   return null;
 }
@@ -311,7 +312,7 @@ function salesTransactionTable(list) {
       { id: "time", label: "Czas", priority: 1, main: true, value: (r) => r.t.ts, render: (r) => salesPanelOpener(r.id, salesWhen(r.t.ts)) },
       { id: "product", label: "Produkt", priority: 1, value: (r) => r.t.produkt, render: (r) => h("span", { klasa: "sales-kwota sales-lewo" }, r.t.produkt, h("span", { klasa: "sales-sub" }, r.t.rodzaj === "subskrypcja" ? "subskrypcja" : "jednorazowa")) },
       { id: "platform", label: "Platforma", priority: 2, value: (r) => r.t.platforma_nazwa },
-      { id: "customer", label: "Klient", priority: 3, value: (r) => r.t.klient, render: (r) => h("span", { klasa: "mono" }, r.t.klient) },
+      { id: "customer", label: "Klient", priority: 3, technical: true, value: (r) => r.t.klient, render: (r) => h("span", { klasa: "mono" }, r.t.klient) },
       { id: "status", label: "Status", priority: 1, value: (r) => r.t.status_nazwa, render: (r) => h("span", { klasa: "sales-kwota sales-lewo" }, plakietka(SALES_STATUS_LEVELS[r.t.status] || "neutralna", r.t.status_nazwa), r.t.blad ? h("span", { klasa: "sales-sub" }, r.t.blad) : null) },
       { id: "amount", label: "Kwota", priority: 1, numeric: true, value: (r) => r.t.kwota_pln, render: (r) => salesAmountCell(r.t) },
     ],
@@ -354,7 +355,7 @@ function salesFilterBar(filter, list) {
 
 async function salesExportCsv(filter) {
   const state = salesState.csv;
-  if (state.running || !viewConnected()) return;
+  if (state.running || !serviceConnected()) return;
   Object.assign(state, { running: true, message: "", error: "" });
   salesRedraw();
   const rows = [];
@@ -403,7 +404,7 @@ function salesTransactionsContent(list, filter) {
     csv.message ? h("p", { klasa: "k-maly", rola: "status", klucz: "sprzedaz|csv|wynik" }, csv.message) : null,
     salesTransactionTable(list),
     list.razem ? h("div", { klasa: "sales-strony", klucz: "sprzedaz|stronicowanie" },
-      h("p", { klasa: "sales-strony-stan", "aria-live": "polite" }, "Transakcje " + from + "–" + to + " z " + list.razem),
+      h("p", { klasa: "sales-strony-stan", "data-strony-stan": "", "aria-live": "polite" }, "Transakcje " + from + "–" + to + " z " + list.razem),
       pageButton("Poprzednia", page - 1, "sprzedaz|poprzednia", "sales-poprzednia"), pageButton("Następna", page + 1, "sprzedaz|nastepna", "sales-nastepna"),
       salesSelect("na_stronie", "Na stronie", SALES_PAGE_SIZES.map((n) => [n, String(n)]), String(list.na_stronie), (v) => salesSetFilter({ na_stronie: v }))) : null),
   ];
@@ -443,7 +444,7 @@ function salesEventsTable(events) {
       { id: "time", label: "Czas", priority: 1, sortable: true, value: (r) => r.e.ts, render: (r) => salesWhen(r.e.ts) },
       { id: "product", label: "Produkt", priority: 1, sortable: true, value: (r) => r.e.produkt },
       { id: "platform", label: "Platforma", priority: 2, sortable: true, value: (r) => r.e.platforma_nazwa },
-      { id: "customer", label: "Klient", priority: 3, value: (r) => r.e.klient, render: (r) => h("span", { klasa: "mono" }, r.e.klient) },
+      { id: "customer", label: "Klient", priority: 3, technical: true, value: (r) => r.e.klient, render: (r) => h("span", { klasa: "mono" }, r.e.klient) },
       { id: "amount", label: "Kwota", priority: 2, numeric: true, sortable: true, value: (r) => r.e.kwota_pln, render: (r) => (r.e.kwota_pln === null || r.e.kwota_pln === undefined ? "—" : salesPln(r.e.kwota_pln) + (r.e.rodzaj === "odnowiona" ? "" : " / mies.")) },
     ],
   });
@@ -531,7 +532,7 @@ export function salesView(t) {
   const tab = salesTabFromState(t);
   const filter = salesCurrentFilter();
   const base = {
-    tytul: "Sprzedaż · " + SALES_TAB_LABELS[tab], kicker: "Statystyka", h1: "Sprzedaż",
+    tytul: "Sprzedaż · " + SALES_TAB_LABELS[tab], kicker: topicLabelOfRoute("sales"), h1: "Sprzedaż",
     lead: "Przychód, transakcje i subskrypcje wszystkich platform firmy ze Stripe: kwoty brutto w złotych, klient zamaskowany.",
   };
   const content = SALES_TAB_VIEWS[tab](filter);
@@ -583,7 +584,7 @@ export function analyticsView() {
   const filter = salesCurrentFilter();
   const period = salesOverviewPeriod(filter);
   const base = {
-    tytul: "Analityka", kicker: "Statystyka", h1: "Analityka", lead: "Odwiedziny, wizyty i wyniki w Google razem ze sprzedażą: ile odwiedzin kończy się płatnością na każdej platformie.",
+    tytul: "Analityka", kicker: topicLabelOfRoute("analytics"), h1: "Analityka", lead: "Odwiedziny, wizyty i wyniki w Google razem ze sprzedażą: ile odwiedzin kończy się płatnością na każdej platformie.",
     tabs: salesAnalyticsTabs(),
   };
   const resource = salesResource("conversion", period, (force) => salesClient.conversion(period, force));

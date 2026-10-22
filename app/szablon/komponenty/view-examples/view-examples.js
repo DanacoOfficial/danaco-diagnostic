@@ -315,6 +315,7 @@ const EXAMPLE_INSTANCE_ROWS = [
   { id: "danaco-praca-3.service", name: "danaco-praca-3.service", state: "krytyczne", stateText: "Błąd", build: "2026-10-12-1234abcd0f9e8d7c" },
   { id: "danaco-aio.service", name: "danaco-aio.service", state: "ok", stateText: "Działa", build: "fac5fe72" },
   { id: "wstrzymana-usluga.service", name: "wstrzymana-usluga.service", state: "uwaga", stateText: "Zatrzymana", build: "2026-10-02-5e6f7a8b" },
+  { id: "zablokowana-usluga.service", name: "zablokowana-usluga.service", state: "ok", stateText: "Działa", build: "2026-10-20-9c8d7e6f" },
   { id: "stara-usluga.service", name: "stara-usluga.service", state: "neutral", stateText: "Wyłączona", build: "2026-09-01-0a1b2c3d" },
   { id: "mail.danaco-nexus.pl-port-993", name: "mail.danaco-nexus.pl, port 993 (odbieranie IMAP przez TLS, sprawdzane z zewnątrz)", state: "ok", stateText: "Działa", build: "2026-10-14-bc4eaacf" },
 ];
@@ -333,6 +334,8 @@ function exampleInstancesTable() {
     // Kliknięcie wiersza wykonuje tylko akcję z `rowClick: true`; „Usuń” (niszcząca) nie wykonuje się kliknięciem wiersza nawet z `rowClick`, a w menu jest ostatnia.
     actions: (row) => (row.id === "stara-usluga.service"
       ? { main: { label: "Usuń", icon: "zamknij", danger: true, rowClick: true, onclick: () => exampleLogLineTable("Usunięto: " + row.name) }, more: [{ id: "szczegoly-instancji", label: "Szczegóły", onclick: () => exampleLogLineTable("Szczegóły: " + row.name) }] }
+      : row.id === "zablokowana-usluga.service"
+        ? { main: { label: "Szczegóły", icon: "szewron", rowClick: true, disabled: true, reason: "Usługa jest w trakcie wdrożenia.", onclick: () => exampleLogLineTable("Szczegóły zablokowanej: " + row.name) } }
       : row.id === "wstrzymana-usluga.service"
         ? { main: { label: "Uruchom ponownie", icon: "odswiez", rowClick: true, navigation: true, onclick: () => exampleLogLineTable("Uruchomiono: " + row.name) } }
         : { main: { label: "Dziennik", icon: "strzalka", rowClick: row.id !== "mail.danaco-nexus.pl-port-993", navigation: true, onclick: () => exampleLogLineTable("Dziennik: " + row.name) } }),

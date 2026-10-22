@@ -42,7 +42,34 @@ function odczyt(d, cialo, scenariusz) {
   return [200, { ok: true, wpisy: wpisy.slice(przesuniecie, przesuniecie + ilosc), razem: wpisy.length, przesuniecie, ilosc, pobrano: new Date().toISOString() }];
 }
 
+/* Kosz porcjami (scenariusz.kosz = "porcje"): 250 wpisów od najnowszych, jak `kosz_wpisy.lista` — `limit`, `offset`, `before` w żądaniu; `total`, `has_more`, `offset`, `limit`, `before` w odpowiedzi. */
+const WPISOW_KOSZA_PORCJE = 250;
+const CZAS_PORCJI_MS = Date.parse("2026-10-22T10:00:00Z");
+function wpisyPorcji() {
+  return Array.from({ length: WPISOW_KOSZA_PORCJE }, (_, i) => {
+    const czas = new Date(CZAS_PORCJI_MS - (i + 1) * 60000).toISOString().replace(/\.\d+Z$/, "Z");
+    const nazwa = "plik-" + String(i + 1).padStart(3, "0") + ".log";
+    return { sciezka: "/danaco-nexus/danaco-trash/srv/dane/" + czas + "_" + nazwa, nazwa, katalog_zrodlowy: "/srv/dane", zrodlo: "/srv/dane/" + nazwa, typ: "plik", rozmiar: 1024 + i, usunieto: czas, wygasa: new Date(Date.now() + 86400000).toISOString() };
+  });
+}
+function kosz(cialo, pomocnicy) {
+  const { licznik } = pomocnicy;
+  (licznik.porcjeKosza = licznik.porcjeKosza || []).push(cialo);
+  const wszystkie = wpisyPorcji();
+  const before = cialo.before || new Date().toISOString();
+  const offset = cialo.offset || 0;
+  const limit = cialo.limit || wszystkie.length;
+  const wpisy = wszystkie.slice(offset, offset + limit);
+  return [200, { ok: true, dostepny: true, wpisy, total: wszystkie.length, has_more: !!cialo.limit && offset + wpisy.length < wszystkie.length, offset, limit: cialo.limit || null, before,
+    pasuje: wszystkie.length, obcieto: false, szukaj: cialo.szukaj || null, korzenie: ["/danaco-nexus/danaco-trash"], teraz: new Date().toISOString(), nastepne_czyszczenie: wpisy[0] ? wpisy[0].wygasa : null }];
+}
+
 function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
+  if (adres === "/api/kosz/lista" && pomocnicy.scenariusz.kosz === "porcje") {
+    const [status, odp] = kosz(cialo || {}, pomocnicy);
+    pomocnicy.odpowiedz(zadanie, wynik, status, odp);
+    return true;
+  }
   if (adres !== "/api/zarzadzanie/odczyt" || !cialo || !ODCZYTY.includes(cialo.odczyt)) return false;
   const d = wczytaj(pomocnicy.katalog);
   if (!d) return false;

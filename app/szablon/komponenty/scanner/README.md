@@ -16,10 +16,10 @@ Strona „Skaner” (`#/skaner`, temat Biuro) i karta „Skanowanie” na stroni
 | `README.md` | ten opis | administrator | tak |
 | `scanner.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
 | `scanner.js` | moduł ES: treść wspólna strony i karty, widoki `scannerView` i `scannerEmbedded`, formularz, postęp, lista, panel podglądu, magazyn | administrator | tak |
-| `scanner-api.js` | klient API `/api/printer/scan…` z wymiennym transportem (JSON i pliki), nazwy akcji, mapowanie błędów | administrator | tak |
+| `scanner-api.js` | klient API `/api/printer/scan…` z wymiennym transportem (JSON i pliki), nazwy akcji, mapowanie błędów przez wspólny `describeServiceError` (`wspolne/service-error.js`) | administrator | tak |
 | `scanner-model.js` | dane widoków bez DOM: możliwości, formularz i walidacja, wiek i szukanie w liście skanów, magazyn, kroki postępu (testy w `testy/modele_js/scanner-*.test.mjs`) | administrator | tak |
 | `scanner-data.js` | zasoby `Resource` (możliwości, stan, skany, zadania), transport HTTP i pliki | administrator | tak |
-| `scanner-actions.js` | okno `confirm` z pętlą przygotuj → wykonaj i konteksty skanowania i usuwania | administrator | tak |
+| `scanner-actions.js` | konteksty skanowania i usuwania, okno potwierdzenia przez wspólny `confirmServerAction` (`wspolne/confirm-server-action.js`) | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta. Stan formularza, podgląd i zasoby żyją tylko w pamięci karty przeglądarki; szukanie, filtry, sortowanie i otwarty podgląd są w adresie.

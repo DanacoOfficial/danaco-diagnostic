@@ -3,6 +3,7 @@ import { tablica } from "../../wspolne/formatowanie.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
+import { dataTable } from "../data-table/data-table.js";
 import { stanOdczytu } from "../confirm-adapter/confirm-adapter.js";
 import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
@@ -58,15 +59,17 @@ function blokModeli(dane) {
   const b = stanPodagentow.biezace;
   const modele = tablica(dane.modele);
   return blok({ klucz: "config-podagenci-modele", tytul: "Modele według typu podagenta", klasaTytulu: "k-tytul-karty", podtytul: dane.opisy.model_domyslny + " " + dane.opisy.model_wymuszony },
-    h("table", { klasa: "config-podagenci-tabela", klucz: "podagenci|tabela|" + stanPodagentow.numer },
-      h("thead", null, h("tr", null, h("th", { scope: "col" }, "Typ"), h("th", { scope: "col" }, "Model domyślny"), h("th", { scope: "col" }, "Model wymuszony"))),
-      h("tbody", null, tablica(dane.typy).map((typ) => h("tr", { klucz: "podagenci|typ|" + typ },
-        h("th", { scope: "row" }, typ),
-        h("td", null, wyborModelu("podagenci-domyslny-" + typ, "Model domyślny typu " + typ, b.model_domyslny[typ], modele, null, (w) => { b.model_domyslny[typ] = w; zmianaPodagentow(); })),
-        h("td", null, wyborModelu("podagenci-wymuszony-" + typ, "Model wymuszony typu " + typ, b.model_wymuszony[typ] || "", modele, "(bez wymuszenia)", (w) => {
-          if (w) b.model_wymuszony[typ] = w; else delete b.model_wymuszony[typ];
+    dataTable({
+      key: "podagenci-modele-" + stanPodagentow.numer, label: "Modele według typu podagenta", rowLabel: (typ) => "Typ " + typ.id, rows: tablica(dane.typy).map((typ) => ({ id: typ })),
+      columns: [
+        { id: "typ", label: "Typ", priority: 1, main: true, render: (typ) => typ.id },
+        { id: "domyslny", label: "Model domyślny", priority: 1, render: (typ) => wyborModelu("podagenci-domyslny-" + typ.id, "Model domyślny typu " + typ.id, b.model_domyslny[typ.id], modele, null, (w) => { b.model_domyslny[typ.id] = w; zmianaPodagentow(); }) },
+        { id: "wymuszony", label: "Model wymuszony", priority: 1, render: (typ) => wyborModelu("podagenci-wymuszony-" + typ.id, "Model wymuszony typu " + typ.id, b.model_wymuszony[typ.id] || "", modele, "(bez wymuszenia)", (w) => {
+          if (w) b.model_wymuszony[typ.id] = w; else delete b.model_wymuszony[typ.id];
           zmianaPodagentow();
-        })))))));
+        }) },
+      ],
+    }));
 }
 
 function blokLiczb(dane) {

@@ -14,12 +14,7 @@ export const SESSIONS_ATTENTION_HINTS = {
   failed: "Podagent zakończył się błędem albo jego proces zniknął bez zapisu stanu.",
 };
 export const SESSIONS_TABS = [{ id: "drzewo", label: "Drzewo" }, { id: "sesje", label: "Sesje" }, { id: "podagenci", label: "Podagenci" }];
-export const SESSIONS_SORTS = [
-  { id: "aktywnosc", label: "Ostatnia aktywność" }, { id: "start", label: "Początek" }, { id: "nazwa", label: "Nazwa" }, { id: "stan", label: "Stan" }, { id: "serwer", label: "Serwer" },
-  { id: "projekt", label: "Projekt" }, { id: "koszt", label: "Koszt" }, { id: "czas", label: "Czas" }, { id: "pamiec", label: "Pamięć" },
-];
-export const SESSIONS_FILTER_KEYS = ["stan", "serwer", "konto", "projekt", "model"];
-export const SESSIONS_NO_PROJECT = "brak";
+const SESSIONS_NO_PROJECT = "brak";
 const SESSIONS_SESSION_STATE = {
   aktywna: ["active", null], bezczynna: ["idle", null], osierocona: ["idle", "orphaned"], zapisana: ["ended", null], urwana: ["ended", "interrupted"], limit: ["ended", "limit"], token: ["ended", "token"],
 };
@@ -28,7 +23,7 @@ const SESSIONS_AGENT_STATE = {
 };
 const SESSIONS_PROJECT_PATH = /\/danaco-projects\/([A-Za-z0-9][A-Za-z0-9._-]*)/;
 const SESSIONS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const SESSIONS_STATE_RANK = { active: 0, idle: 1, ended: 2 };
+export const SESSIONS_STATE_RANK = { active: 0, idle: 1, ended: 2 };
 
 function sessionsText(value) {
   if (typeof value !== "string") return null;
@@ -142,67 +137,26 @@ export function sessionsBuild(rows, extrasByServer, now) {
   return { sessions, agents, items: sessions.concat(agents), skippedProcesses };
 }
 
-/* ---------- Filtry, szukanie i sortowanie (stan w adresie: ?q=, ?filtr=stan:aktywna,serwer:… i ?sort=) ---------- */
-export function sessionsParseFilter(text) {
-  const filter = { stan: "wszystkie", serwer: "wszystkie", konto: "wszystkie", projekt: "wszystkie", model: "wszystkie" };
-  for (const part of String(text || "").split(",")) {
-    const at = part.indexOf(":");
-    const key = at > 0 ? part.slice(0, at) : "";
-    const value = at > 0 ? part.slice(at + 1) : "";
-    if (!SESSIONS_FILTER_KEYS.includes(key) || !value) continue;
-    if (key === "stan" && !SESSIONS_STATES.some((s) => s.id === value) && value !== "uwaga") continue;
-    filter[key] = value;
-  }
-  return filter;
-}
-
-export function sessionsFormatFilter(filter) {
-  return SESSIONS_FILTER_KEYS.filter((key) => filter[key] && filter[key] !== "wszystkie").map((key) => key + ":" + filter[key]).join(",");
-}
-
-export function sessionsParseSort(value) {
-  return SESSIONS_SORTS.some((s) => s.id === value) ? value : "aktywnosc";
-}
-
+/* ---------- Filtry listy (klocek `filter-list`: szukanie `?q=` i wymiary `?f=wymiar.wartość`) ---------- */
 export function sessionsParseTab(value) {
   return SESSIONS_TABS.some((t) => t.id === value) ? value : "drzewo";
 }
 
-function sessionsSearchText(item) {
+/* Wartość filtra bezpieczna w adresie (`?f=`): litery, cyfry, „_” i „-”, do 40 znaków. */
+export function sessionsToken(value) {
+  const plain = String(value === null || value === undefined || value === "" ? "brak" : value).replace(/\u0142/g, "l").replace(/\u0141/g, "L").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return plain.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 40) || "brak";
+}
+
+/* Tekst, w którym szuka pole „Szukaj” (małe litery): tytuł, opis, konto, projekt, model, serwer, katalogi i identyfikatory. */
+export function sessionsSearchText(item) {
   return [item.title, item.subtitle, item.account, item.project, item.model, item.server, item.dir, item.id, item.identifier, item.place, item.sessionDir].filter(Boolean).join(" ").toLowerCase();
 }
 
-function sessionsMatches(item, filter, words) {
-  if (filter.stan === "uwaga" ? !item.attention : (filter.stan !== "wszystkie" && item.state !== filter.stan)) return false;
-  if (filter.serwer !== "wszystkie" && item.server !== filter.serwer) return false;
-  if (filter.konto !== "wszystkie" && item.account !== filter.konto) return false;
-  if (filter.projekt !== "wszystkie" && (item.project || SESSIONS_NO_PROJECT) !== filter.projekt) return false;
-  if (filter.model !== "wszystkie" && (item.model || "brak") !== filter.model) return false;
-  if (!words.length) return true;
-  const text = sessionsSearchText(item);
-  return words.every((word) => text.includes(word));
-}
-
-export function sessionsFilter(items, query) {
-  const filter = sessionsParseFilter(query && query.filtr);
-  const words = String((query && query.q) || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return items.filter((item) => sessionsMatches(item, filter, words));
-}
-
-function sessionsCompare(sort) {
+/* Elementy w kolejności „ostatnia aktywność od najnowszej”, z kluczem rozstrzygającym remisy. */
+export function sessionsByActivity(items) {
   const text = (a, b) => String(a || "").localeCompare(String(b || ""), "pl");
-  const number = (get) => (a, b) => (get(b) === null || get(b) === undefined ? -1 : get(b)) - (get(a) === null || get(a) === undefined ? -1 : get(a));
-  const byTime = (field) => (a, b) => (sessionsMillis(b[field]) || 0) - (sessionsMillis(a[field]) || 0);
-  const order = {
-    aktywnosc: byTime("lastActivity"), start: byTime("started"), nazwa: (a, b) => text(a.title, b.title), stan: (a, b) => SESSIONS_STATE_RANK[a.state] - SESSIONS_STATE_RANK[b.state] || byTime("lastActivity")(a, b),
-    serwer: (a, b) => text(a.server, b.server) || text(a.title, b.title), projekt: (a, b) => text(a.project || "￿", b.project || "￿") || text(a.title, b.title),
-    koszt: number((x) => x.costUsd), czas: number((x) => x.durationS), pamiec: number((x) => x.memoryB),
-  }[sort] || byTime("lastActivity");
-  return (a, b) => order(a, b) || text(a.key, b.key);
-}
-
-export function sessionsSort(items, sort) {
-  return items.slice().sort(sessionsCompare(sort));
+  return items.slice().sort((a, b) => (sessionsMillis(b.lastActivity) || 0) - (sessionsMillis(a.lastActivity) || 0) || text(a.key, b.key));
 }
 
 /* Drzewo: sesje (w podanej kolejności) z podagentami pod nimi; podagent, którego sesji nie ma wśród widocznych (inny filtr, rodzic spoza listy), stoi samodzielnie. */
@@ -215,6 +169,29 @@ export function sessionsTreeRows(visibleSorted) {
     if (item.kind === "session") for (const agent of item.agents) if (keys.has(agent.key)) rows.push({ item: agent, depth: 1 });
   }
   return rows;
+}
+
+/* Wymiary filtra: stan, uwaga, serwer, konto, projekt i model. Opcje tylko z wartościami obecnymi w elementach (serwery z listy `serverNames` zawsze); wartość to bezpieczny znacznik adresu. */
+export function sessionsFilterDimensions(items, serverNames) {
+  const options = (valueOf, labelOf) => {
+    const seen = new Map();
+    for (const item of items) {
+      const raw = valueOf(item);
+      const value = sessionsToken(raw);
+      if (!seen.has(value)) seen.set(value, { value, label: labelOf(raw) });
+    }
+    return Array.from(seen.values()).sort((a, b) => String(a.label).localeCompare(String(b.label), "pl"));
+  };
+  const serverOptions = options((i) => i.server, (v) => String(v));
+  for (const name of serverNames || []) if (!serverOptions.some((o) => o.value === sessionsToken(name))) serverOptions.push({ value: sessionsToken(name), label: name });
+  return [
+    { id: "stan", label: "Stan", value: (i) => i.state, options: SESSIONS_STATES.filter((s) => items.some((i) => i.state === s.id)).map((s) => ({ value: s.id, label: s.label })) },
+    { id: "uwaga", label: "Uwaga", value: (i) => (i.attention ? "tak" : "nie"), options: items.some((i) => i.attention) ? [{ value: "tak", label: "Wymaga uwagi" }] : [] },
+    { id: "serwer", label: "Serwer", value: (i) => sessionsToken(i.server), options: serverOptions },
+    { id: "konto", label: "Konto", value: (i) => sessionsToken(i.account || "brak"), options: options((i) => i.account || "brak", (v) => (v === "brak" ? "Konto nieznane" : v)) },
+    { id: "projekt", label: "Projekt", value: (i) => sessionsToken(i.project || SESSIONS_NO_PROJECT), options: options((i) => i.project || SESSIONS_NO_PROJECT, (v) => (v === SESSIONS_NO_PROJECT ? "Bez projektu" : String(v))) },
+    { id: "model", label: "Model", value: (i) => sessionsToken(i.model || "brak"), options: options((i) => i.model || "brak", (v) => (v === "brak" ? "Model nieznany" : String(v))) },
+  ];
 }
 
 /* Elementy list wyboru filtrów z licznikami; pozycja „wszystkie” zawsze pierwsza. */

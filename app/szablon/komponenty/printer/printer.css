@@ -23,7 +23,6 @@
   .printer-poziom-pasek { flex: 1 1 4rem; min-width: 3rem; }
   .printer-poziom-wartosc { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; color: var(--tekst-silny); min-width: 2.75rem; }
   .printer-poziom-komorka { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 9rem; }
-  .printer-skrot, .printer-sciezka { overflow-wrap: anywhere; }
   .printer-kroki { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
   .printer-postep { font-weight: 600; }
   .printer-krok { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 16px; border: 1px solid var(--linia); border-left: 4px solid var(--linia-mocna); background: var(--powierzchnia); }
@@ -37,7 +36,6 @@
   .printer-formularz .form-control[type="file"]::file-selector-button { min-height: 36px; margin-right: 12px; padding: 0 12px; border: 1px solid var(--tekst-silny); background: transparent; color: var(--tekst-silny); font: 600 0.75rem var(--kroj-tresci); text-transform: uppercase; cursor: pointer; }
   .printer-formularz .fact-list { margin-top: 4px; max-width: 36rem; }
   .printer-formularz-przyciski { padding-top: 8px; }
-  .printer-licznik-listy { margin: 0; }
   .printer-pasujace { margin: 0 0 12px; }
   /* Konfiguracja: lista stron po lewej, formularz jednokolumnowy (do 720 px) po prawej; poniżej 900 px lista stron to rozwijana lista nad formularzem. */
   .printer-konfiguracja { display: grid; grid-template-columns: minmax(13rem, 20rem) minmax(0, 1fr); gap: 24px 48px; align-items: start; }
@@ -51,7 +49,6 @@
   .printer-strona:hover { background: var(--powierzchnia-chlodna); }
   .printer-strona[aria-current="true"] { border-left-color: var(--zloto-linia); background: var(--info-tlo); font-weight: 700; }
   .printer-strony-wybor { display: none; gap: 6px; margin-top: 12px; }
-  .przycisk.printer-przycisk-ryzyko { border-color: var(--niebezpieczny); color: var(--niebezpieczny); background: transparent; }
   .printer-skanowanie-ladowanie { min-height: 160px; }
   @media (max-width: 899px) {
     .printer-konfiguracja { grid-template-columns: minmax(0, 1fr); }

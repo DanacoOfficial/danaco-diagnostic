@@ -1,5 +1,5 @@
-import { app } from "../../wspolne/stale.js";
 import { h } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
 import { KARTY_KOSZTOW, adresKontModelu } from "../../wspolne/trasy.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
@@ -7,6 +7,7 @@ import { kontekstZapisuZasobu } from "../../wspolne/config-zasoby-akcje.js";
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { changedValues, ensureForm } from "../../wspolne/form-model.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { dataTable } from "../data-table/data-table.js";
 import { filterList } from "../filter-list/filter-list.js";
 import { formView } from "../form/form.js";
@@ -29,10 +30,6 @@ const ETYKIETY_POZIOMOW_LIMITU = { ok: "W normie", uwaga: "Od 80 %", krytyczne: 
 const filtrKosztow = { grupa: "session", dni: "7" };
 const podgladLimitow = stanPodgladu("koszty-limity");
 
-function polaczonyKoszty() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
-
 function usd(wartosc) {
   return Number.isFinite(wartosc) ? "$" + liczba(wartosc, 2) : "—";
 }
@@ -46,7 +43,7 @@ function sciezkaZuzycia() {
 }
 
 export function pobierzKoszty(t) {
-  if (!t || t.widok !== "koszty" || !polaczonyKoszty()) return;
+  if (!t || t.widok !== "koszty" || !serviceConnected()) return;
   const sciezka = t.karta === "zuzycie" ? sciezkaZuzycia() : (t.karta === "limity" ? "/api/costs/limits" : "/api/costs/accounts");
   // Dane starsze niż minuta są pobierane od nowa przy wejściu na kartę (agregacja kosztów odświeża się co 5 minut).
   pobierzZasob(sciezka, Date.now() - wpisZasobu(sciezka).pobrano > 60000);
@@ -94,7 +91,7 @@ function tabelaKontKosztow(d) {
         { id: "odnowienie", label: "Odnowienie", priority: 3, value: (k) => k.reset_5h || "", render: (k) => [k.reset_5h ? czasZWiekiem(k.reset_5h) : "—", h("br", null), k.reset_7d ? czasZWiekiem(k.reset_7d) : "—"] },
         { id: "agenci", label: "Agenci w tle", priority: 3, sortable: true, numeric: true, value: (k) => k.agenci_usd || 0, render: (k) => (k.agenci_usd ? usd(k.agenci_usd) : "—") },
       ],
-      actions: () => ({ main: { label: "Zarządzaj", icon: "szewron", href: adresKontModelu(), opis: "Tokeny, organizacje i reguły przełączania kont." } }),
+      actions: () => ({ main: { label: "Zarządzaj", icon: "szewron", navigation: true, rowClick: true, href: adresKontModelu(), opis: "Tokeny, organizacje i reguły przełączania kont." } }),
     }),
   });
 }
@@ -240,11 +237,11 @@ export function widokKoszty(t) {
   // Karty Konta, Zużycie i Limity rysuje szkielet strony z rejestru tras (karta w adresie); ⟳ szkieletu odczytuje dane tej karty od nowa.
   const wpis = wpisZasobu(sciezkaKarty(karta));
   const naglowek = {
-    tytul: "Koszty i limity", kicker: "Agenci", h1: "Koszty i limity",
+    tytul: "Koszty i limity", kicker: topicLabelOfRoute("costs"), h1: "Koszty i limity",
     lead: "Zużycie kont modelu i sesji, limity pracy agentów i alarmy 80 % / 100 %.",
-    refresh: () => odswiezDane(karta), freshness: { at: wpis.pobrano || null, source: "manual", connected: polaczonyKoszty() },
+    refresh: () => odswiezDane(karta), freshness: { at: wpis.pobrano || null, source: "manual", connected: serviceConnected() },
   };
-  if (!polaczonyKoszty()) return Object.assign(naglowek, { tresc: [komunikat("info", "Koszty są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(naglowek, { tresc: [komunikat("info", "Koszty są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const konta = wpisZasobu("/api/costs/accounts").dane;
   const wolne = konta && konta.dostepne ? konta.dostepne_konta : null;
   return Object.assign(naglowek, {

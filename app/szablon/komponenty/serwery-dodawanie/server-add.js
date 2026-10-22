@@ -2,6 +2,7 @@ import { CZAS, app } from "../../wspolne/stale.js";
 import { tekstLub } from "../../wspolne/formatowanie.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { adresSerwera } from "../../wspolne/trasy.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { kolejnoscSerwerow } from "../../wspolne/serwery.js";
 import { LABELS } from "../../wspolne/labels.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
@@ -22,7 +23,7 @@ import { moznaZmieniacSerwery } from "./serwery-dodawanie.js";
    Formularz na `form` + `form-actions` (nazwa, adres, konto SSH; walidacja jak w usłudze), „Zastosuj” otwiera okno potwierdzenia z ryzykiem i skutkiem, a dodanie idzie przez to okno.
    Postęp (sprawdzenie dostępu, instalacja, pierwszy odczyt) to sekcja z zasobem `Resource` (odczyt co 2 s, dopóki trwa), kroki to `fact-list` ze stanem. Przy braku dostępu SSH sekcja pokazuje
    klucz publiczny do skopiowania. Stan dodawania zostaje w `app.serwery`, bo czyta go też menu i strona serwera. */
-const SERVER_ADD_LABELS = { title: "Dodaj serwer", kicker: "Program", progress: "Postęp", key: "Klucz publiczny", another: "Dodaj kolejny", change: "Zmień dane", retry: "Spróbuj ponownie", open: "Otwórz serwer", name: "Nazwa", address: "Adres IP", account: "Konto SSH", data: "Dane serwera" };
+const SERVER_ADD_LABELS = { title: "Dodaj serwer", kicker: topicLabelOfRoute("add-server"), progress: "Postęp", key: "Klucz publiczny", another: "Dodaj kolejny", change: "Zmień dane", retry: "Spróbuj ponownie", open: "Otwórz serwer", name: "Nazwa", address: "Adres IP", account: "Konto SSH", data: "Dane serwera" };
 const SERVER_ADD_STEPS = [
   { id: "dostep", text: "Sprawdzenie dostępu", hint: "Połączenie SSH i uprawnienia konta na nowym serwerze." },
   { id: "instalacja", text: "Instalacja programu", hint: "Kopiowanie i uruchomienie usługi diagnostyki." },

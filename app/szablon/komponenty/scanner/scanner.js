@@ -1,9 +1,10 @@
-import { app } from "../../wspolne/stale.js";
 import { bajty, dataGodzina, ilosc, liczba } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
+import { serverActionDetails } from "../../wspolne/server-action.js";
 import { IKONY_POZIOMU } from "../../wspolne/oceny.js";
 import { adresObszaru, zmienParametryAdresu } from "../../wspolne/trasy.js";
-import { routeAddress } from "../../wspolne/route-registry.js";
+import { routeAddress, topicLabelOfState } from "../../wspolne/route-registry.js";
 import { dataTable } from "../data-table/data-table.js";
 import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
 import { factList } from "../fact-list/fact-list.js";
@@ -15,7 +16,7 @@ import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { section } from "../section/section.js";
 import { SCANNER_SERVER } from "./scanner-api.js";
 import { scannerConfirm, scannerRemoveContext, scannerStartContext } from "./scanner-actions.js";
-import { scannerClient, scannerConnected, scannerData, scannerEnsure, scannerFreshness, scannerHandleError, scannerRedraw, scannerReloadResource } from "./scanner-data.js";
+import { scannerClient, scannerData, scannerEnsure, scannerFreshness, scannerHandleError, scannerRedraw, scannerReloadResource } from "./scanner-data.js";
 import {
   SCANNER_AGE_BUCKETS,
   scannerAgeBucket,
@@ -41,7 +42,6 @@ import {
   scannerTaskSummary,
   scannerTrashView,
   scannerValidName,
-  scannerActionDetails,
 } from "./scanner-model.js";
 
 /* ---------- Skanowanie: możliwości skanera eSCL, formularz skanu, postęp zadania, zeskanowane dokumenty (szukanie, filtry, zaznaczanie, panel podglądu) i magazyn ----------
@@ -70,12 +70,12 @@ function scannerRunning() {
 function scannerSchedule() {
   clearTimeout(scannerState.timer);
   scannerState.timer = null;
-  if (scannerRunning() && scannerConnected()) scannerState.timer = setTimeout(() => scannerFetchTasks(), SCANNER_POLL_MS);
+  if (scannerRunning() && serviceConnected()) scannerState.timer = setTimeout(() => scannerFetchTasks(), SCANNER_POLL_MS);
 }
 
 async function scannerFetchTasks() {
   const resource = scannerData.tasks;
-  if (resource.pending || !scannerConnected()) return;
+  if (resource.pending || !serviceConnected()) return;
   await resource.reload();
   const running = scannerRunning();
   const progress = resource.data && resource.data.progress;
@@ -121,7 +121,7 @@ function scannerSetField(name, value) {
 }
 
 function scannerStarted(data) {
-  const details = scannerActionDetails(data);
+  const details = serverActionDetails(data);
   scannerState.tracking = { taskId: typeof details.id === "string" ? details.id : null, lastPhase: "preparing", dismissed: null };
   scannerState.wasRunning = true;
   scannerFetchTasks();
@@ -184,7 +184,7 @@ function scannerFormView(caps) {
 function scannerFormSection() {
   const resource = scannerData.caps;
   return section({
-    key: "skaner-formularz", title: "Nowy skan", subtitle: "Ustawienia zależą od możliwości skanera. Skanowanie wymaga potwierdzenia w oknie.", resource,
+    key: "skaner-formularz", reference: scannerData.scans, title: "Nowy skan", subtitle: "Ustawienia zależą od możliwości skanera. Skanowanie wymaga potwierdzenia w oknie.", resource,
     resourceOptions: { what: "możliwości skanera", emptyWhat: "możliwości skanera", height: 240 },
     render: () => {
       const caps = scannerCurrentCaps();
@@ -196,7 +196,7 @@ function scannerFormSection() {
 
 function scannerCapabilitiesSection() {
   return section({
-    key: "skaner-mozliwosci", title: "Możliwości skanera", subtitle: "Odczyt z samego skanera (eSCL).", collapsible: true, collapsed: true, resource: scannerData.caps,
+    key: "skaner-mozliwosci", reference: scannerData.scans, title: "Możliwości skanera", subtitle: "Odczyt z samego skanera (eSCL).", collapsible: true, collapsed: true, resource: scannerData.caps,
     resourceOptions: { what: "możliwości skanera", emptyWhat: "możliwości skanera", height: 160 },
     render: () => {
       const rows = scannerCapabilityRows(scannerCurrentCaps());
@@ -352,7 +352,7 @@ function scannerScansTable(visible, trash) {
     bulk: (chosen) => h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "skany|do-kosza", "data-akcja": "scans-trash-selected", "aria-disabled": trash.known && !trash.available ? "true" : null,
       opis: "Przenosi zaznaczone skany do kosza serwera jednym oknem potwierdzenia.", onclick: () => { if (!(trash.known && !trash.available)) scannerRemove(chosen); } }, "Do kosza (" + chosen.length + ")"),
     actions: (row) => ({
-      main: { label: "Podgląd", icon: "szewron", opis: "Pokazuje skan w panelu obok listy.", attrs: { "data-panel-opener": row.name }, onclick: () => openDetailPanel(row.name) },
+      main: { label: "Podgląd", rowClick: true, icon: "szewron", opis: "Pokazuje skan w panelu obok listy.", attrs: { "data-panel-opener": row.name }, onclick: () => openDetailPanel(row.name) },
       more: [
         { id: "download", label: "Pobierz", opis: "Pobiera plik skanu na ten komputer.", onclick: () => scannerDownload(row.name) },
         { id: "trash", label: "Do kosza", danger: true, opis: "Przenosi ten skan do kosza serwera po potwierdzeniu.", disabled: trash.known && !trash.available, reason: trash.reason || "Kosz serwera jest niedostępny.", onclick: () => scannerRemove([row]) },
@@ -364,7 +364,7 @@ function scannerScansTable(visible, trash) {
 function scannerListSection() {
   const resource = scannerData.scans;
   return section({
-    key: "skaner-lista", title: "Zeskanowane dokumenty", subtitle: "Szukanie, filtry i sortowanie; zaznacz skany, żeby przenieść je do kosza jednym oknem. Szukanie i otwarty podgląd są w adresie strony.", resource,
+    key: "skaner-lista", reference: scannerData.scans, title: "Zeskanowane dokumenty", subtitle: "Szukanie, filtry i sortowanie; zaznacz skany, żeby przenieść je do kosza jednym oknem. Szukanie i otwarty podgląd są w adresie strony.", resource,
     resourceOptions: { what: "listę skanów", emptyWhat: "zeskanowanych dokumentów", height: 160 },
     render: (data) => {
       const all = scannerScans(data.scans);
@@ -407,7 +407,7 @@ function scannerReadAsDataUrl(blob) {
 
 async function scannerLoadPreview() {
   const p = scannerState.preview;
-  if (!p.name || !scannerConnected()) return;
+  if (!p.name || !serviceConnected()) return;
   const key = p.name + "|" + p.page;
   if (p.key === key) return;
   Object.assign(p, { key, loading: true, url: null, message: null });
@@ -444,12 +444,12 @@ function scannerPreviewNode(scan) {
   const p = scannerState.preview;
   const pages = scan && scan.pages ? scan.pages : 1;
   const body = p.loading ? h("p", { klasa: "ladowanie", rola: "status", klucz: "skaner|podglad|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję podgląd…")
-    : (p.url ? h("img", { klasa: "skaner-podglad-obraz", klucz: "skaner|podglad|obraz|" + p.key, src: p.url, alt: "Podgląd strony " + p.page + " skanu " + p.name })
+    : (p.url ? h("img", { klasa: "skaner-podglad-obraz", "data-scanner": "preview-image", klucz: "skaner|podglad|obraz|" + p.key, src: p.url, alt: "Podgląd strony " + p.page + " skanu " + p.name })
       : (p.message ? komunikat(p.tone, p.message) : null));
   return h("div", { klasa: "skaner-podglad-opakowanie", klucz: "skaner|podglad", "data-podglad": p.name },
     pages > 1 ? h("div", { klasa: "skaner-rzad skaner-strony", klucz: "skaner|panel|strony", rola: "group", "aria-label": "Strony skanu" },
       h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", id: "skaner-poprzednia", "data-akcja": "preview-prev", "aria-disabled": p.page <= 1 ? "true" : null, onclick: () => { if (p.page > 1) scannerGoToPage(p.page - 1); } }, "Poprzednia strona"),
-      h("span", { klasa: "skaner-numer-strony", rola: "status" }, "Strona " + p.page + " z " + pages),
+      h("span", { klasa: "skaner-numer-strony", "data-scanner": "page-number", rola: "status" }, "Strona " + p.page + " z " + pages),
       h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", id: "skaner-nastepna", "data-akcja": "preview-next", "aria-disabled": p.page >= pages ? "true" : null, onclick: () => { if (p.page < pages) scannerGoToPage(p.page + 1); } }, "Następna strona")) : null,
     h("div", { klasa: "skaner-podglad", klucz: "skaner|panel|tresc", tabindex: "0", rola: "region", etykieta: "Podgląd strony skanu" }, body));
 }
@@ -511,7 +511,7 @@ function scannerActions(running) {
 }
 
 function scannerContent(t) {
-  const connected = scannerConnected();
+  const connected = serviceConnected();
   const freshness = scannerFreshness(scannerData.scans);
   if (!connected) return { refresh: scannerReloadAll, freshness, tresc: [komunikat("info", "Skaner jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")], actions: null, statystyki: null };
   scannerApplyPanel(t && t.parametry ? t.parametry.panel : null);
@@ -532,7 +532,7 @@ function scannerContent(t) {
 export function scannerView(t) {
   const content = scannerContent(t);
   const more = (content.actions ? content.actions.more : []).concat([{ id: "open-printer", label: "Karta drukarki", href: routeAddress("printer"), opis: "Otwiera kartę Drukarka: przegląd, drukowanie, skanowanie, ustawienia i kopie." }]);
-  return Object.assign({ tytul: "Skaner", kicker: "Biuro · Skaner", h1: "Skaner", lead: "Skanowanie na drukarce biurowej oraz zeskanowane dokumenty." },
+  return Object.assign({ tytul: "Skaner", kicker: topicLabelOfState(t), h1: "Skaner", lead: "Skanowanie na drukarce biurowej oraz zeskanowane dokumenty." },
     content, { actions: content.actions ? { main: content.actions.main, more } : null });
 }
 

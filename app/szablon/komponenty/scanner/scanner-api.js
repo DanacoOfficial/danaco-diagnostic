@@ -1,3 +1,5 @@
+import { describeServiceError } from "../../wspolne/service-error.js";
+
 /* ---------- Skaner: klient API `/api/printer/scan…` z wymiennym transportem ----------
    Transport to obiekt `{ request(path, { method, body, timeoutMs }), binary(path, { timeoutMs }) }`: `request` zwraca obietnicę `{ network, timeout, status, data }` (JSON),
    `binary` — `{ network, timeout, status, blob, data }` (treść pliku jako `blob`, a przy błędzie JSON usługi w `data`). Strona podaje transport HTTP usługi, a testy w Node mock w pamięci. */
@@ -14,19 +16,13 @@ const SCANNER_ERRORS = {
   printer_scan_not_found: "Tego skanu już nie ma na serwerze. Odśwież listę.",
 };
 
+const SCANNER_ERROR_OPTIONS = {
+  codes: SCANNER_ERRORS, codeKeys: ["error", "kod"], extraMessageKeys: ["message"],
+  statusCodes: { 503: "printer_unavailable", 501: "not_implemented" }, notFound: "Usługa diagnostyki nie ma jeszcze modułu skanera.",
+};
+
 export function scannerError(response) {
-  if (!response || !response.network) {
-    return { code: "network", text: response && response.timeout ? "Usługa diagnostyki nie odpowiedziała na czas." : "Nie udało się połączyć z usługą diagnostyki." };
-  }
-  const data = response.data && typeof response.data === "object" && !Array.isArray(response.data) ? response.data : {};
-  const code = typeof data.error === "string" ? data.error : (typeof data.kod === "string" ? data.kod : null);
-  if (typeof data.komunikat === "string" && data.komunikat) return { code: code || "service", text: data.komunikat };
-  if (code && SCANNER_ERRORS[code]) return { code, text: SCANNER_ERRORS[code] };
-  if (typeof data.message === "string" && data.message) return { code: code || "service", text: data.message };
-  if (response.status === 503) return { code: "printer_unavailable", text: SCANNER_ERRORS.printer_unavailable };
-  if (response.status === 501) return { code: "not_implemented", text: SCANNER_ERRORS.not_implemented };
-  if (response.status === 404) return { code: "not_found", text: "Usługa diagnostyki nie ma jeszcze modułu skanera." };
-  return { code: code || "unexpected", text: "Usługa diagnostyki zwróciła odpowiedź, której strona nie rozumie (HTTP " + response.status + ")." };
+  return describeServiceError(response, SCANNER_ERROR_OPTIONS);
 }
 
 function scannerOk(response) {
@@ -76,9 +72,3 @@ export const SCANNER_ACTIONS = {
   start: (target) => ({ akcja: "printer.scan.start", cel: target }),
   remove: (names) => ({ akcja: "printer.scan.delete", cel: { names } }),
 };
-
-/* Wynik akcji z okna: usługa oddaje go wprost albo w `szczegoly`. */
-export function scannerActionDetails(data) {
-  if (!data || typeof data !== "object") return {};
-  return data.szczegoly && typeof data.szczegoly === "object" && !Array.isArray(data.szczegoly) ? Object.assign({}, data, data.szczegoly) : data;
-}

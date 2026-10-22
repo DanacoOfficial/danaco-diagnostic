@@ -3,20 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as k from "../../szablon/wspolne/konfiguracja-model.js";
 
-const BRAK = { widok: "brak" };
-
 test("ścieżka pliku w repozytorium: względna, bez „.”, „..”, pustych członów i znaków sterujących", () => {
   assert.equal(k.sciezkaWzgledna("a/b.md"), true);
   for (const zla of ["", "/a", "a/../b", "a//b", "./a", "a/\u0000b", "a/b/", "x".repeat(5000), null, 5]) assert.equal(k.sciezkaWzgledna(zla), false, String(zla).slice(0, 20));
-});
-
-test("adres repozytorium: serwer, plik i odrzucenie złej ścieżki z zachowaniem serwera", () => {
-  assert.deepEqual(k.rozbierzTraseKonfiguracji(["serwer", "s", "konfiguracja"], "s", BRAK), { widok: "konfiguracja", serwer: "s", sciezka: null, klucz: "konfiguracja|s" });
-  assert.equal(k.rozbierzTraseKonfiguracji(["serwer", "s", "konfiguracja", "a/b.md"], "s", BRAK).sciezka, "a/b.md");
-  const zla = k.rozbierzTraseKonfiguracji(["serwer", "s", "konfiguracja", "../x"], "s", { widok: "brak" });
-  assert.equal(zla.widok, "brak");
-  assert.equal(zla.serwer, "s");
-  assert.equal(k.rozbierzTraseKonfiguracji(["serwer", "s", "konfiguracja", "a", "b"], "s", { widok: "brak" }).widok, "brak");
 });
 
 test("nazwa pliku i katalogi nadrzędne", () => {
@@ -76,9 +65,6 @@ test("wynik polecenia: powodzenie, błąd z kodem, limit czasu i brak wyniku", (
   assert.equal(k.wynikPolecenia(null).tekst, "Brak wyniku");
 });
 
-test("zmiana treści ignoruje różnicę w znakach końca wiersza i propozycja opisu zawiera nazwę pliku", () => {
-  assert.equal(k.czyZmieniona("a\r\nb\n", "a\nb\n"), false);
-  assert.equal(k.czyZmieniona("a", "b"), true);
-  assert.equal(k.czyZmieniona(null, ""), false);
+test("propozycja opisu zmiany zawiera nazwę pliku", () => {
   assert.equal(k.proponowanyKomunikat("a/b/plik.conf"), "Zmiana pliku plik.conf");
 });

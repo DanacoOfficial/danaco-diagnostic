@@ -1,6 +1,7 @@
 import { CZAS, app } from "../../wspolne/stale.js";
 import { bajty, dataGodzina } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { adresEdycji, adresPlikow, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { LABELS } from "../../wspolne/labels.js";
@@ -195,7 +196,7 @@ function katalogiTabela(przeglad) {
     columns: [
       { id: "nazwa", label: "Katalog", priority: 1, sortable: true, main: true, value: (row) => row.nazwa },
       { id: "stan", label: "Stan", priority: 1, sortable: true, value: (row) => row.stan.rodzaj, render: (row) => plakietka(SHARED_STATE_LEVELS[row.stan.rodzaj] || "neutralna", SHARED_STATE_LABELS[row.stan.rodzaj] || "Bez oceny", row.stan.rodzaj === "ok" ? null : row.stan.tekst) },
-      { id: "sciezka", label: "Ścieżka", priority: 2, sortable: true, value: (row) => row.serwer + row.sciezka, render: (row) => h("span", { klasa: "shared-files-sciezka" }, row.serwer + " · ", h("code", null, row.sciezka)) },
+      { id: "sciezka", label: "Ścieżka", priority: 2, sortable: true, technical: true, title: (row) => row.serwer + " · " + row.sciezka, value: (row) => row.serwer + row.sciezka, render: (row) => h("span", { klasa: "shared-files-sciezka" }, row.serwer + " · ", h("code", null, row.sciezka)) },
       { id: "pliki", label: "Pliki", priority: 3, sortable: true, numeric: true, value: (row) => (row.zawartosc ? row.zawartosc.pliki : null), render: (row) => (row.zawartosc ? String(row.zawartosc.pliki) : "—") },
       { id: "katalogi", label: "Katalogi", priority: 3, numeric: true, value: (row) => (row.zawartosc ? row.zawartosc.katalogi : null), render: (row) => (row.zawartosc ? String(row.zawartosc.katalogi) : "—") },
       { id: "rozmiar", label: "Rozmiar plików", priority: 4, sortable: true, numeric: true, value: (row) => (row.zawartosc ? row.rozmiar : null), render: (row) => (row.zawartosc ? bajty(row.rozmiar) : "—") },
@@ -232,7 +233,7 @@ function wynikiTabela(wynik, ulubione) {
     key: "shared-wyniki", label: "Wyniki szukania", rows, rowLabel: (row) => row.sciezka, emptyText: "Brak wyników.",
     columns: [
       { id: "nazwa", label: "Nazwa", priority: 1, sortable: true, main: true, value: (row) => row.nazwa, render: (row) => h("a", { href: odnosnikWyniku(row), klasa: "shared-files-wynik-nazwa", "data-shared": "result-name" }, row.typ === "katalog" ? row.nazwa + "/" : row.nazwa) },
-      { id: "sciezka", label: "Ścieżka", priority: 2, sortable: true, value: (row) => row.serwer + row.sciezka, render: (row) => h("span", { klasa: "shared-files-sciezka" }, row.serwer + " · ", h("code", null, row.sciezka)) },
+      { id: "sciezka", label: "Ścieżka", priority: 2, sortable: true, technical: true, title: (row) => row.serwer + " · " + row.sciezka, value: (row) => row.serwer + row.sciezka, render: (row) => h("span", { klasa: "shared-files-sciezka" }, row.serwer + " · ", h("code", null, row.sciezka)) },
       { id: "dopasowanie", label: "Dopasowanie", priority: 2, value: (row) => row.dopasowanie.join(","), render: (row) => row.dopasowanie.map((d) => (d === "nazwa" ? "nazwa" : "treść")).join(" i ") },
       { id: "rozmiar", label: "Rozmiar", priority: 3, sortable: true, numeric: true, value: (row) => (row.typ === "plik" ? row.rozmiar : null), render: (row) => (row.typ === "katalog" ? "katalog" : bajty(row.rozmiar)) },
       { id: "zmieniono", label: "Zmieniono", priority: 4, sortable: true, value: (row) => row.zmieniono || null, render: (row) => dataGodzina(row.zmieniono) || "—" },
@@ -281,7 +282,7 @@ function ulubioneTabela(przeglad) {
         columns: [
           { id: "nazwa", label: "Nazwa", priority: 1, sortable: true, main: true, value: (row) => row.nazwa, render: (row) => (row.istnieje === false ? h("span", { klasa: "shared-files-wynik-nazwa shared-files-brak" }, row.nazwa)
             : h("a", { klasa: "shared-files-wynik-nazwa", href: row.typ === "katalog" ? adresPlikow(row.serwer, row.sciezka) : adresPlikow(row.serwer, katalogPlikuWspolnego(row.sciezka), { plik: row.nazwa }) }, row.typ === "katalog" ? row.nazwa + "/" : row.nazwa)) },
-          { id: "sciezka", label: "Ścieżka", priority: 2, sortable: true, value: (row) => row.serwer + row.sciezka, render: (row) => h("span", { klasa: "shared-files-sciezka" }, row.serwer + " · ", h("code", null, row.sciezka)) },
+          { id: "sciezka", label: "Ścieżka", priority: 2, sortable: true, technical: true, title: (row) => row.serwer + " · " + row.sciezka, value: (row) => row.serwer + row.sciezka, render: (row) => h("span", { klasa: "shared-files-sciezka" }, row.serwer + " · ", h("code", null, row.sciezka)) },
           { id: "stan", label: "Stan", priority: 2, render: (row) => (row.istnieje === false ? "nie ma już na serwerze" : (row.istnieje === null ? "stan nieznany (serwer nie odpowiada)" : (row.typ === "katalog" ? "katalog" : bajty(row.rozmiar)))) },
           { id: "zmieniono", label: "Zmieniono", priority: 4, sortable: true, value: (row) => row.zmieniono || null, render: (row) => dataGodzina(row.zmieniono) || "—" },
         ],
@@ -299,7 +300,7 @@ function sharedFilesShellActions(przeglad) {
 }
 
 export function sharedFilesView(t) {
-  const baza = Object.assign({ tytul: INTRO.h1, kicker: "Pliki" }, INTRO, { refresh: () => odswiezPrzeglad() });
+  const baza = Object.assign({ tytul: INTRO.h1, kicker: topicLabelOfRoute("shared-files") }, INTRO, { refresh: () => odswiezPrzeglad() });
   if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Repozytorium plików jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")], refresh: false, freshness: false });
   if (!PW.pobrano && !PW.trwa) pobierzPrzeglad();
   Object.assign(baza, { freshness: { at: PW.czas, source: "manual", connected: true } });
