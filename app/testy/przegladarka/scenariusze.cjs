@@ -11,13 +11,13 @@ const { przejmij } = require("./kolejka.cjs");
 // Selektory elementów bez atrybutu data-* (zgłoszone właścicielom komponentów); w stronie ten sam obiekt jest dostępny jako BEZ_DATA.
 const { BEZ_DATA, wstrzyknijBezData } = require("./selektory-bez-data.cjs");
 // Zwarty pasek filtrów: wybór opcji listy rozwijanej po etykiecie (bez licznika w nawiasie); n — numer listy w pasku (0 = rodzaj/stan).
-const wybierzOpcjeFiltra = (strona, tekst, n = 0) => strona.locator("[role=\"search\"] select").nth(n).evaluate((s, t) => {
+const filtrWybierzOpcje = (strona, tekst, n = 0) => strona.locator("[role=\"search\"] select").nth(n).evaluate((s, t) => {
   const opcja = [...s.options].find((x) => x.textContent.replace(/\s*\(\d+\)$/, "").trim() === t);
   if (!opcja) throw new Error("Brak opcji filtra: " + t);
   s.value = opcja.value;
   s.dispatchEvent(new Event("change", { bubbles: true }));
 }, tekst);
-const etykietyOpcjiFiltra = (strona, n = 0) => strona.locator("[role=\"search\"] select").nth(n).evaluate((s) => [...s.options].map((x) => x.textContent.replace(/\s*\(\d+\)$/, "").trim()));
+const filtrEtykietyOpcji = (strona, n = 0) => strona.locator("[role=\"search\"] select").nth(n).evaluate((s) => [...s.options].map((x) => x.textContent.replace(/\s*\(\d+\)$/, "").trim()));
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -62,21 +62,21 @@ async function doczekaj(warunek, ms = 8000) {
 const czekajNaLicznik = (warunek, ms = 5000) => doczekaj(async () => warunek(await licznik()), ms);
 const plik = (nazwa, trasa) => "file://" + path.join(katalog, nazwa) + (trasa || "");
 // Edytor kodu leży w otwartym cieniu DOM, który selektory CSS Playwright przeszukują; treść to teksty wierszy.
-const poleEdytora = (strona) => strona.locator(".cm-content");
-const trescEdytora = (strona) => strona.locator(".cm-line").evaluateAll((wiersze) => wiersze.map((w) => w.textContent).join("\n"));
-async function wpiszWEdytorze(strona, tekst) {
-  await poleEdytora(strona).click();
+const edytorPole = (strona) => strona.locator(".cm-content");
+const edytorTresc = (strona) => strona.locator(".cm-line").evaluateAll((wiersze) => wiersze.map((w) => w.textContent).join("\n"));
+async function edytorWpisz(strona, tekst) {
+  await edytorPole(strona).click();
   await strona.keyboard.press("Control+a");
   await strona.keyboard.insertText(tekst);
 }
 // Zapis pliku jest czynnością z potwierdzeniem w oknie confirm: Ctrl+S i „Zapisz” otwierają okno z różnicami, a plik trafia na serwer dopiero po „Zapisz” (hasło tylko dla plików chronionych).
-const OKNO_ZAPISU = "#okno-potwierdzenia";
-async function potwierdzZapis(strona, haslo) {
-  await strona.locator(OKNO_ZAPISU + '[open] [data-akcja="confirm"]').waitFor({ timeout: 8000 });
+const EDYTOR_OKNO_ZAPISU = "#okno-potwierdzenia";
+async function edytorPotwierdzZapis(strona, haslo) {
+  await strona.locator(EDYTOR_OKNO_ZAPISU + '[open] [data-akcja="confirm"]').waitFor({ timeout: 8000 });
   // Pliki w /etc są chronione hasłem (usługa próbna przyjmuje HASLO z stub-file-editor.cjs).
   if (haslo !== null && (await strona.locator("#file-save-password").count())) await strona.locator("#file-save-password").fill(haslo || "haslo-testowe-1234");
-  await strona.locator(OKNO_ZAPISU + ' [data-akcja="confirm"]').click();
-  await strona.locator(OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 8000 });
+  await strona.locator(EDYTOR_OKNO_ZAPISU + ' [data-akcja="confirm"]').click();
+  await strona.locator(EDYTOR_OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 8000 });
 }
 const stanBazowy = () => JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));
 
@@ -110,28 +110,28 @@ async function otworz(przegladarka, opcje = {}) {
 const naZywo = (strona) => strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
 // Chromium nie zachowuje pewnie sessionStorage stron file:// przy przeładowaniu (raz zostaje, raz znika), choć pod https
 // karta go zachowuje. Pamięć karty przechodzi więc przez window.name i wraca do sessionStorage raz, na starcie nowego dokumentu.
-const PREFIKS_PAMIECI_KARTY = "danaco-test-pamiec-karty:";
-const stronyZOdtwarzaniemPamieci = new WeakSet();
-async function przeladujZPamieciaKarty(strona) {
-  if (!stronyZOdtwarzaniemPamieci.has(strona)) {
-    stronyZOdtwarzaniemPamieci.add(strona);
+const PAMIEC_KARTY_PREFIKS = "danaco-test-pamiec-karty:";
+const pamiecKartyStrony = new WeakSet();
+async function pamiecKartyPrzeladuj(strona) {
+  if (!pamiecKartyStrony.has(strona)) {
+    pamiecKartyStrony.add(strona);
     await strona.addInitScript((prefiks) => {
       if (!window.name.startsWith(prefiks)) return;
       const wpisy = JSON.parse(window.name.slice(prefiks.length));
       window.name = "";
       sessionStorage.clear();
       for (const [klucz, wartosc] of wpisy) sessionStorage.setItem(klucz, wartosc);
-    }, PREFIKS_PAMIECI_KARTY);
+    }, PAMIEC_KARTY_PREFIKS);
   }
-  await strona.evaluate((prefiks) => { window.name = prefiks + JSON.stringify(Object.entries(sessionStorage)); }, PREFIKS_PAMIECI_KARTY);
+  await strona.evaluate((prefiks) => { window.name = prefiks + JSON.stringify(Object.entries(sessionStorage)); }, PAMIEC_KARTY_PREFIKS);
   await strona.reload();
 }
 const tytul = (strona) => strona.locator("#tytul-widoku").innerText();
 const czekajNaTytul = (strona, wzor) => strona.waitForFunction((w) => new RegExp(w).test((document.querySelector("#tytul-widoku") || {}).textContent || ""), wzor.source, { timeout: 8000 });
 // Wykres i przerwy celu strony przychodzą osobnym żądaniem po narysowaniu widoku; do tego czasu stoi w nich „Pobieram szczegóły…”.
-const czekajNaSzczegolyStrony = (strona) => strona.waitForFunction(() => { const w = document.querySelector("#widok"); return w && !w.querySelector('[data-stan-zasobu="loading"]') && !/Pobieram szczegóły/.test(w.textContent); }, null, { timeout: 8000 });
+const stronyCzekajNaSzczegoly = (strona) => strona.waitForFunction(() => { const w = document.querySelector("#widok"); return w && !w.querySelector('[data-stan-zasobu="loading"]') && !/Pobieram szczegóły/.test(w.textContent); }, null, { timeout: 8000 });
 /* Kafelek obszaru na stronie serwera (klocek tile-group): kafelki „w normie” są za przyciskiem „Pokaż jeszcze N”, więc najpierw rozwija wszystkie grupy. */
-async function kafelekObszaru(strona, id) {
+async function obszaryKafelek(strona, id) {
   const zwiniete = strona.locator('[data-tile-group] [data-akcja="tile-more"][aria-expanded="false"]');
   while ((await zwiniete.count()) > 0) await zwiniete.first().click();
   return strona.locator(`[data-tile="${id}"]`);
@@ -155,33 +155,33 @@ async function koszMenuWiersza(strona, wiersz, etykieta) {
   await strona.locator('[role="menu"]:not([hidden]) [role="menuitem"]', { hasText: etykieta }).click();
 }
 
-const AKCJE_STRONY = BEZ_DATA.stronaAkcje;
+const PLIKI_AKCJE_STRONY = BEZ_DATA.stronaAkcje;
 // Akcje strony edytora i listy (szkielet): „Więcej ▾” otwiera się tylko wtedy, gdy pozycji jeszcze nie widać.
-async function zMenuStrony(strona, akcja) {
-  const pozycja = strona.locator(AKCJE_STRONY + ' [role="menuitem"][data-akcja="' + akcja + '"]');
-  if (!(await pozycja.isVisible())) await strona.locator(AKCJE_STRONY + ' [data-akcja="more"]').click();
+async function plikiMenuStrony(strona, akcja) {
+  const pozycja = strona.locator(PLIKI_AKCJE_STRONY + ' [role="menuitem"][data-akcja="' + akcja + '"]');
+  if (!(await pozycja.isVisible())) await strona.locator(PLIKI_AKCJE_STRONY + ' [data-akcja="more"]').click();
   // Pozycja menu dostaje zdarzenie click wprost: po zapisie strona chwilę przewija się do komunikatu i sprawdzenie „stabilności” Playwright by czekało.
   await pozycja.dispatchEvent("click");
 }
-async function pozycjeMenuStrony(strona) {
-  await strona.locator(AKCJE_STRONY + ' [data-akcja="more"]').click();
-  const pozycje = await strona.locator(AKCJE_STRONY + " [role=\"menuitem\"]").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
+async function plikiPozycjeMenuStrony(strona) {
+  await strona.locator(PLIKI_AKCJE_STRONY + ' [data-akcja="more"]').click();
+  const pozycje = await strona.locator(PLIKI_AKCJE_STRONY + " [role=\"menuitem\"]").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
   await strona.keyboard.press("Escape");
   return pozycje;
 }
 /* Lista plików to klocek data-table: wiersz po nazwie wpisu, akcje wiersza w menu „⋯”, zaznaczanie polem wiersza (c4). */
-const wierszPliku = (strona, nazwa) => strona.locator('tr[data-row="' + nazwa + '"]');
-const czekajNaListePlikow = (strona, limit = 8000) => strona.locator("tr[data-row]").first().waitFor({ timeout: limit });
-const poleWiersza = (strona, nazwa) => wierszPliku(strona, nazwa).locator('input[data-akcja="table-select"]');
-async function zMenuWiersza(strona, nazwa, akcja) {
-  await wierszPliku(strona, nazwa).locator('[data-akcja="more"]').click();
+const plikiWiersz = (strona, nazwa) => strona.locator('tr[data-row="' + nazwa + '"]');
+const plikiCzekajNaListe = (strona, limit = 8000) => strona.locator("tr[data-row]").first().waitFor({ timeout: limit });
+const plikiPoleWiersza = (strona, nazwa) => plikiWiersz(strona, nazwa).locator('input[data-akcja="table-select"]');
+async function plikiMenuWiersza(strona, nazwa, akcja) {
+  await plikiWiersz(strona, nazwa).locator('[data-akcja="more"]').click();
   // Pozycja menu dostaje zdarzenie click wprost: lista odświeża się w tle (odczyt kopii), a sprawdzenie „stabilności” Playwright potrafi czekać bez końca.
-  const pozycja = wierszPliku(strona, nazwa).locator('[role="menuitem"][data-akcja="' + akcja + '"]');
+  const pozycja = plikiWiersz(strona, nazwa).locator('[role="menuitem"][data-akcja="' + akcja + '"]');
   await pozycja.waitFor({ state: "visible", timeout: 8000 });
   await pozycja.dispatchEvent("click");
 }
 // Liczba wierszy listy z pozycją „Przywróć” w menu (w kopii: wpisy najwyższego poziomu woluminu).
-async function liczbaWierszyZPrzywroceniem(strona) {
+async function kopieLiczbaWierszyZPrzywroceniem(strona) {
   const wiersze = strona.locator("tr[data-row]");
   let ile = 0;
   for (let i = 0; i < await wiersze.count(); i += 1) {
@@ -215,7 +215,7 @@ async function scenariuszOffline(przegladarka) {
 
 /* ---------- Każda trasa z pliku i na żywo ---------- */
 
-async function przebiegTras(przegladarka, nazwa, plikStrony) {
+async function trasyPrzebieg(przegladarka, nazwa, plikStrony) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   const naruszeniaCsp = [];
   strona.on("console", (m) => { if (/Content Security Policy/i.test(m.text())) naruszeniaCsp.push(m.text().slice(0, 120)); });
@@ -240,8 +240,8 @@ async function przebiegTras(przegladarka, nazwa, plikStrony) {
   wynik(`trasy ${nazwa}: brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
   await kontekst.close();
 }
-const scenariuszTrasZPliku = (przegladarka) => przebiegTras(przegladarka, "z pliku", "offline.html");
-const scenariuszTrasNaZywo = (przegladarka) => przebiegTras(przegladarka, "na żywo", "zywa.html");
+const scenariuszTrasZPliku = (przegladarka) => trasyPrzebieg(przegladarka, "z pliku", "offline.html");
+const scenariuszTrasNaZywo = (przegladarka) => trasyPrzebieg(przegladarka, "na żywo", "zywa.html");
 
 /* ---------- Przejścia między podstronami i „wstecz” ---------- */
 
@@ -262,7 +262,9 @@ async function scenariuszPrzejsc(przegladarka) {
   await strona.locator('[data-filter-list="uslugi-danaco-nexus"] [data-filter="stan.Dziala"]').click();
   if (await strona.locator('[data-filter-list="uslugi-danaco-nexus"] [data-akcja="list-more"]').count()) await strona.locator('[data-filter-list="uslugi-danaco-nexus"] [data-akcja="list-more"]').click();
   const wierszePrzed = await strona.locator('[data-table="uslugi-danaco-nexus"] tbody tr[data-row]').count();
-  const link = strona.locator('[data-table="uslugi-danaco-nexus"] a' + BEZ_DATA.nazwaWiersza).nth(12);
+  // Wiersze grup (wiele instancji jednej usługi) nie mają odnośnika, więc odnośników bywa mniej niż 13: bierze się najdalszy z pierwszych 13.
+  const linkiUslug = strona.locator('[data-table="uslugi-danaco-nexus"] a' + BEZ_DATA.nazwaWiersza);
+  const link = linkiUslug.nth(Math.min(12, (await linkiUslug.count()) - 1));
   await link.evaluate((a) => a.scrollIntoView({ block: "center" }));
   await strona.waitForTimeout(400);
   const przewinieciePrzed = await strona.evaluate(() => Math.round(window.scrollY));
@@ -342,7 +344,7 @@ async function scenariuszPokazWiecej(przegladarka) {
 
 /* Wykonywane w stronie: poziome przewijanie, tabela szersza niż jej miejsce, przycisk działania poza tabelą, przycięta komórka,
    kolumna z nazwą ściśnięta poniżej 150 px oraz nakładające się elementy nagłówka aplikacji. */
-function problemyUkladu() {
+function ukladProblemy() {
   const wynik0 = [];
   const widoczny = (el) => el.getClientRects().length > 0 && getComputedStyle(el).display !== "none";
   if (document.documentElement.scrollWidth > window.innerWidth) wynik0.push("strona " + document.documentElement.scrollWidth + " > " + window.innerWidth);
@@ -386,14 +388,14 @@ function problemyUkladu() {
 // Strona ma tylko jasny wygląd: bez reguł zależnych od schematu systemu (CSS @media i matchMedia) układ przy ciemnym ustawieniu
 // jest ten sam co przy jasnym, więc ciemne ustawienie wystarczy sprawdzić raz (wygląd, błędy skryptu). Gdy takie reguły się
 // pojawią, układ i dostępność są znów sprawdzane przy obu ustawieniach na wszystkich szerokościach.
-const regulyCiemnegoSchematu = () => /prefers-color-scheme/.test(fs.readFileSync(path.join(katalog, "zywa.html"), "utf8"));
+const ukladRegulyCiemnego = () => /prefers-color-scheme/.test(fs.readFileSync(path.join(katalog, "zywa.html"), "utf8"));
 
-const TRASY_UKLADU = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/dostep", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/aktualizacje",
+const UKLAD_TRASY = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/dostep", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/aktualizacje",
   "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("dysk:/mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco:ostrzezenie"), ...TRASY_STRON];
 
 async function scenariuszUkladu(przegladarka) {
-  const trasy = TRASY_UKLADU;
-  const ciemnyUklad = regulyCiemnegoSchematu();
+  const trasy = UKLAD_TRASY;
+  const ciemnyUklad = ukladRegulyCiemnego();
   for (const szerokosc of [400, 820, 1366, 1920]) {
     for (const schemat of ["light", "dark"]) {
       const pelny = schemat === "light" || ciemnyUklad;
@@ -404,7 +406,7 @@ async function scenariuszUkladu(przegladarka) {
       const problemy = [];
       for (const trasa of pelny ? trasy : []) {
         await przejdz(strona, trasa, /\/kosz$/.test(trasa));
-        for (const x of await strona.evaluate(problemyUkladu)) problemy.push(trasa + ": " + x);
+        for (const x of await strona.evaluate(ukladProblemy)) problemy.push(trasa + ": " + x);
       }
       const system = schemat === "dark" ? "system ciemny" : "system jasny";
       if (szerokosc === 1366) {
@@ -427,8 +429,8 @@ async function scenariuszUkladu(przegladarka) {
 }
 
 // Szerokości pośrednie w dwóch niezależnych scenariuszach (każdy zaczyna od 1460 px i zmienia rozmiar okna), żeby dzieliły się między procesy.
-async function szerokosciPosrednie(przegladarka, szerokosci, opis) {
-  const trasy = TRASY_UKLADU;
+async function ukladSzerokosciPosrednie(przegladarka, szerokosci, opis) {
+  const trasy = UKLAD_TRASY;
   const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc: 1460 });
   await strona.goto(plik("zywa.html", "#/"));
   await naZywo(strona);
@@ -438,7 +440,7 @@ async function szerokosciPosrednie(przegladarka, szerokosci, opis) {
     for (const trasa of trasy) {
       await przejdz(strona, trasa, /\/kosz$/.test(trasa));
       await strona.waitForTimeout(40);
-      for (const x of await strona.evaluate(problemyUkladu)) problemy.push(szerokosc + " " + trasa + ": " + x);
+      for (const x of await strona.evaluate(ukladProblemy)) problemy.push(szerokosc + " " + trasa + ": " + x);
     }
   }
   wynik(`układ: szerokości pośrednie ${opis} (także po zmianie rozmiaru okna) bez wystających tabel, ściśniętych nazw i nakładania w nagłówku`, problemy.length === 0, problemy.slice(0, 4).join(" | "));
@@ -448,8 +450,8 @@ async function szerokosciPosrednie(przegladarka, szerokosci, opis) {
   wynik(`układ (szerokości pośrednie ${opis}): brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
-const scenariuszUkladuWaskiego = (przegladarka) => szerokosciPosrednie(przegladarka, [560, 640, 720, 1040], "560–1040 px");
-const scenariuszUkladuSzerokiego = (przegladarka) => szerokosciPosrednie(przegladarka, [1120, 1200, 1240, 1460], "1120–1460 px");
+const scenariuszUkladuWaskiego = (przegladarka) => ukladSzerokosciPosrednie(przegladarka, [560, 640, 720, 1040], "560–1040 px");
+const scenariuszUkladuSzerokiego = (przegladarka) => ukladSzerokosciPosrednie(przegladarka, [1120, 1200, 1240, 1460], "1120–1460 px");
 
 /* ---------- Kroje osadzone jako data: ---------- */
 
@@ -620,6 +622,7 @@ async function scenariuszZarzadzaniaUslugami(przegladarka) {
   const glowna = (nazwa) => wiersz(nazwa).locator('[data-akcja="table-action"]').allTextContents().then((l) => l.map((t) => t.trim()));
   const przyciskiWiersza = async (nazwa) => JSON.stringify([await glowna(nazwa), await menuWiersza(nazwa)]);
 
+  await lista.locator("[data-filter]").first().waitFor({ timeout: 10000 });
   const etykietyFiltrow = (await lista.locator("[data-filter]").allTextContents()).map((t) => t.replace(/\s*\(\d+\)$/, "").trim());
   wynik("usługi: chipy stanu, grupy i ważności (Błąd, Zatrzymana, Działa, Główne, Dodatkowe)", ["Błąd", "Zatrzymana", "Działa", "Główne", "Dodatkowe"].every((e) => etykietyFiltrow.includes(e)), etykietyFiltrow.join(", "));
   await wybierzChip(/^Błąd/);
@@ -780,16 +783,16 @@ async function scenariuszBlokadyHasla(przegladarka) {
   await kontekst.close();
 }
 // Formularze Profilu i Dodawania serwera stoją na klockach `form` + `form-actions`: pole to `#form-<formularz>-<pole>`, pasek akcji `[data-form-actions]`, a „Zastosuj” otwiera okno potwierdzenia.
-const poleFormularza = (strona, formularz, pole) => strona.locator("#form-" + formularz + "-" + pole);
-const przyciskZastosujFormularz = (strona, formularz) => strona.locator(`[data-form-actions="${formularz}"] [data-akcja="apply"]`);
-const lokatorOknaPotwierdzenia = (strona) => strona.locator("#okno-potwierdzenia");
-const potwierdz = async (strona) => {
-  await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
-  await lokatorOknaPotwierdzenia(strona).locator('[data-akcja="confirm"]').click();
+const formPole = (strona, formularz, pole) => strona.locator("#form-" + formularz + "-" + pole);
+const formZastosuj = (strona, formularz) => strona.locator(`[data-form-actions="${formularz}"] [data-akcja="apply"]`);
+const formOkno = (strona) => strona.locator("#okno-potwierdzenia");
+const formPotwierdz = async (strona) => {
+  await formOkno(strona).waitFor({ state: "visible", timeout: 8000 });
+  await formOkno(strona).locator('[data-akcja="confirm"]').click();
   await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 10000 });
 };
-const toast = (strona, wzor) => strona.locator("#powiadomienia").filter({ hasText: wzor }).first().waitFor({ timeout: 8000 });
-const kartaProfilu = (strona, karta) => strona.locator(`#widok a[data-karta="${karta}"]`).click();
+const formToast = (strona, wzor) => strona.locator("#powiadomienia").filter({ hasText: wzor }).first().waitFor({ timeout: 8000 });
+const profilKarta = (strona, karta) => strona.locator(`#widok a[data-karta="${karta}"]`).click();
 
 async function scenariuszProfiluIResetu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
@@ -801,32 +804,32 @@ async function scenariuszProfiluIResetu(przegladarka) {
   wynik("profil: karty Konto, Urządzenia i Powiadomienia (karta w adresie)", karty.join() === "konto,urzadzenia,powiadomienia", karty.join());
   let widok = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("profil: karta Konto ma wygląd, hasło i adres e-mail", /Wygląd/.test(widok) && /Hasło/.test(widok) && /wlasciciel@example\.pl/.test(widok), widok.slice(0, 300));
-  await poleFormularza(strona, "profile-password", "obecne").fill("dobre");
-  await poleFormularza(strona, "profile-password", "nowe").fill("nowe-haslo-1");
-  await poleFormularza(strona, "profile-password", "powtorz").fill("inne-haslo-1");
+  await formPole(strona, "profile-password", "obecne").fill("dobre");
+  await formPole(strona, "profile-password", "nowe").fill("nowe-haslo-1");
+  await formPole(strona, "profile-password", "powtorz").fill("inne-haslo-1");
   await strona.keyboard.press("Tab");
   await strona.locator('[data-pole="powtorz"] [role="alert"]').waitFor({ timeout: 5000 });
   wynik("profil: różne powtórzenie to błąd pod polem", /różnią/.test(await strona.locator('[data-pole="powtorz"] [role="alert"]').innerText()));
-  await przyciskZastosujFormularz(strona, "profile-password").click();
-  wynik("profil: różne powtórzenie nie otwiera okna i nic nie wysyła", !(await lokatorOknaPotwierdzenia(strona).evaluate((d) => d.open)) && !(await licznik()).zmianaHasla);
-  await poleFormularza(strona, "profile-password", "powtorz").fill("nowe-haslo-1");
-  await przyciskZastosujFormularz(strona, "profile-password").click();
-  await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
-  const podglad = (await lokatorOknaPotwierdzenia(strona).innerText()).replace(/\s+/g, " ");
+  await formZastosuj(strona, "profile-password").click();
+  wynik("profil: różne powtórzenie nie otwiera okna i nic nie wysyła", !(await formOkno(strona).evaluate((d) => d.open)) && !(await licznik()).zmianaHasla);
+  await formPole(strona, "profile-password", "powtorz").fill("nowe-haslo-1");
+  await formZastosuj(strona, "profile-password").click();
+  await formOkno(strona).waitFor({ state: "visible", timeout: 8000 });
+  const podglad = (await formOkno(strona).innerText()).replace(/\s+/g, " ");
   wynik("profil: okno potwierdzenia pokazuje ryzyko, „Czy da się cofnąć” i ukryte hasła", /Zmienić hasło\?/.test(podglad) && /Ryzyko/i.test(podglad) && /Czy da się cofnąć/i.test(podglad) && /••••••••/.test(podglad) && !/nowe-haslo-1/.test(podglad), podglad.slice(0, 400));
-  await potwierdz(strona);
-  await toast(strona, /Hasło zmienione/);
+  await formPotwierdz(strona);
+  await formToast(strona, /Hasło zmienione/);
   wynik("profil: zmiana hasła wysłana i potwierdzona", (await licznik()).zmianaHasla.nowe === "nowe-haslo-1");
-  wynik("profil: po zapisie pola haseł są puste", (await poleFormularza(strona, "profile-password", "nowe").inputValue()) === "" && (await poleFormularza(strona, "profile-password", "obecne").inputValue()) === "");
-  await kartaProfilu(strona, "urzadzenia");
+  wynik("profil: po zapisie pola haseł są puste", (await formPole(strona, "profile-password", "nowe").inputValue()) === "" && (await formPole(strona, "profile-password", "obecne").inputValue()) === "");
+  await profilKarta(strona, "urzadzenia");
   await strona.locator('[data-table="profil-sesje"]').waitFor({ timeout: 8000 });
   widok = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("profil: karta Urządzenia ma klucze logowania i zalogowane urządzenia z tabel", /Komputer z Windows/.test(widok) && /To urządzenie/.test(widok) && (await strona.locator('[data-table="profil-klucze"]').count()) === 1, widok.slice(0, 300));
   await strona.locator('[data-table="profil-sesje"] tr[data-row="s2"] [data-akcja="table-action"]').click();
-  await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
-  wynik("profil: wylogowanie innego urządzenia pyta w oknie potwierdzenia", /Wylogować urządzenie\?/.test(await lokatorOknaPotwierdzenia(strona).innerText()) && (await licznik()).wylogowanaSesja === undefined);
-  await potwierdz(strona);
-  await toast(strona, /Urządzenie wylogowane/);
+  await formOkno(strona).waitFor({ state: "visible", timeout: 8000 });
+  wynik("profil: wylogowanie innego urządzenia pyta w oknie potwierdzenia", /Wylogować urządzenie\?/.test(await formOkno(strona).innerText()) && (await licznik()).wylogowanaSesja === undefined);
+  await formPotwierdz(strona);
+  await formToast(strona, /Urządzenie wylogowane/);
   wynik("profil: wylogowanie innego urządzenia", (await licznik()).wylogowanaSesja === "s2");
   await strona.locator("#przycisk-wyloguj").click();
   await strona.locator("#logowanie-nie-pamietam").click();
@@ -845,7 +848,7 @@ async function scenariuszProfiluIResetu(przegladarka) {
 // Aplikacja na telefon: manifest, service worker i sekcja „Telefon i powiadomienia”. Strona idzie z adresu http://127.0.0.1
 // (kontekst bezpieczny), bo z dysku skrypt powiadomień się nie zarejestruje; subskrypcję push podmienia mock, bo prawdziwa
 // wymaga usługi Google.
-const MOCK_PUSH = () => {
+const TELEFON_MOCK_PUSH = () => {
   // Subskrypcja przeżywa odświeżenie strony jak prawdziwa: stan trzyma localStorage.
   const odczytaj = () => {
     if (!localStorage.getItem("mock-push")) return null;
@@ -864,8 +867,8 @@ const MOCK_PUSH = () => {
   });
   Object.defineProperty(Notification, "requestPermission", { value: async () => "granted", configurable: true });
 };
-const UA_IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
-const widokTekst = async (strona) => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+const TELEFON_UA_IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
+const profilWidokTekst = async (strona) => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
 // Dodawanie urządzenia z kluczem dostępu: wirtualny uwierzytelniacz Chromium zachowuje się jak Windows Hello. Strona idzie z
 // http://localhost, bo identyfikator strony (rpId) nie może być adresem IP.
 async function scenariuszKluczaDostepu(przegladarka) {
@@ -879,15 +882,15 @@ async function scenariuszKluczaDostepu(przegladarka) {
   const dodaj = strona.locator('[data-akcja="key-add"]');
   await dodaj.waitFor({ timeout: 10000 });
   await dodaj.click();
-  await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
-  wynik("klucz dostępu: dodanie urządzenia pyta w oknie potwierdzenia, nic nie trafia do usługi przed zgodą", /Dodać to urządzenie do logowania\?/.test(await lokatorOknaPotwierdzenia(strona).innerText()) && !(await licznik()).urzadzenia);
-  await potwierdz(strona);
-  await toast(strona, /Urządzenie dodane\./);
+  await formOkno(strona).waitFor({ state: "visible", timeout: 8000 });
+  wynik("klucz dostępu: dodanie urządzenia pyta w oknie potwierdzenia, nic nie trafia do usługi przed zgodą", /Dodać to urządzenie do logowania\?/.test(await formOkno(strona).innerText()) && !(await licznik()).urzadzenia);
+  await formPotwierdz(strona);
+  await formToast(strona, /Urządzenie dodane\./);
   wynik("klucz dostępu: pierwsze dodanie urządzenia trafia do usługi", (await licznik()).urzadzenia === 1);
   await strona.locator('[data-akcja="key-add"]').click();
-  await potwierdz(strona);
-  await toast(strona, /To urządzenie jest już na liście\./);
-  const widok = await widokTekst(strona);
+  await formPotwierdz(strona);
+  await formToast(strona, /To urządzenie jest już na liście\./);
+  const widok = await profilWidokTekst(strona);
   wynik("klucz dostępu: to samo urządzenie dodane ponownie nie jest błędem i nie trafia drugi raz do usługi", (await licznik()).urzadzenia === 1 && !/Nie udało się dodać/.test(widok), widok.slice(0, 300));
   wynik("klucz dostępu: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -895,7 +898,7 @@ async function scenariuszKluczaDostepu(przegladarka) {
 
 async function scenariuszTelefonu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await kontekst.addInitScript(MOCK_PUSH);
+  await kontekst.addInitScript(TELEFON_MOCK_PUSH);
   await strona.goto(STUB + "/#/profil?karta=powiadomienia");
   await strona.locator('[data-section="profil-telefon"]').waitFor({ timeout: 10000 });
   const manifest = await (await fetch(STUB + "/manifest.webmanifest")).json();
@@ -906,28 +909,28 @@ async function scenariuszTelefonu(przegladarka) {
   const skrypt = await strona.evaluate(async () => { const r = await navigator.serviceWorker.ready; return { adres: r.active.scriptURL, zakres: r.scope }; });
   wynik("telefon: service worker zarejestrowany i aktywny", skrypt.adres.endsWith("/service-worker.js") && skrypt.zakres === STUB + "/", JSON.stringify(skrypt));
   await strona.locator('[data-akcja="phone-enable"]').waitFor({ timeout: 10000 });
-  let widok = await widokTekst(strona);
+  let widok = await profilWidokTekst(strona);
   wynik("telefon: sekcja bez urządzeń i przycisk włączenia", /Powiadomienia nie są włączone na żadnym urządzeniu/.test(widok) && (await strona.locator('[data-akcja="phone-test"]').count()) === 0, widok.slice(0, 400));
   await strona.locator('[data-akcja="phone-enable"]').click();
-  await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
-  wynik("telefon: włączenie pyta w oknie potwierdzenia (ryzyko, „Czy da się cofnąć”), subskrypcja jeszcze nie idzie do usługi", /Włączyć powiadomienia na tym urządzeniu\?/.test(await lokatorOknaPotwierdzenia(strona).innerText()) && !(await licznik()).subskrypcja);
-  await potwierdz(strona);
-  await toast(strona, /Powiadomienia włączone na tym urządzeniu/);
+  await formOkno(strona).waitFor({ state: "visible", timeout: 8000 });
+  wynik("telefon: włączenie pyta w oknie potwierdzenia (ryzyko, „Czy da się cofnąć”), subskrypcja jeszcze nie idzie do usługi", /Włączyć powiadomienia na tym urządzeniu\?/.test(await formOkno(strona).innerText()) && !(await licznik()).subskrypcja);
+  await formPotwierdz(strona);
+  await formToast(strona, /Powiadomienia włączone na tym urządzeniu/);
   const zapis = (await licznik()).subskrypcja;
   wynik("telefon: subskrypcja wysłana do usługi z kluczami i nazwą urządzenia", !!zapis && zapis.subskrypcja.endpoint.startsWith("https://fcm.googleapis.com/") && !!zapis.subskrypcja.keys.p256dh && !!zapis.subskrypcja.keys.auth && zapis.nazwa.length > 0, JSON.stringify(zapis));
   await strona.waitForFunction(() => /To urządzenie/.test(document.querySelector('[data-table="telefon-urzadzenia"]')?.textContent || ""), null, { timeout: 8000 });
   wynik("telefon: urządzenie na liście i bez drugiego przycisku włączenia", (await strona.locator('[data-akcja="phone-enable"]').count()) === 0 && (await strona.locator('[data-akcja="phone-test"]').count()) === 1);
   await strona.locator('[data-akcja="phone-test"]').click();
-  await potwierdz(strona);
-  await toast(strona, /Wysłano na 1 urządzenie/);
+  await formPotwierdz(strona);
+  await formToast(strona, /Wysłano na 1 urządzenie/);
   wynik("telefon: próbne powiadomienie zlecone", (await licznik()).proba === 1);
   await strona.reload();
   await strona.waitForFunction(() => /To urządzenie/.test(document.querySelector('[data-table="telefon-urzadzenia"]')?.textContent || ""), null, { timeout: 10000 });
   wynik("telefon: po odświeżeniu strona rozpoznaje to urządzenie", true);
   await strona.locator('[data-table="telefon-urzadzenia"] [data-akcja="table-action"]').first().click();
-  await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
-  wynik("telefon: wyłączenie pyta w oknie potwierdzenia", /Wyłączyć powiadomienia na urządzeniu\?/.test(await lokatorOknaPotwierdzenia(strona).innerText()) && !(await licznik()).usunietePowiadomienia);
-  await potwierdz(strona);
+  await formOkno(strona).waitFor({ state: "visible", timeout: 8000 });
+  wynik("telefon: wyłączenie pyta w oknie potwierdzenia", /Wyłączyć powiadomienia na urządzeniu\?/.test(await formOkno(strona).innerText()) && !(await licznik()).usunietePowiadomienia);
+  await formPotwierdz(strona);
   await strona.waitForFunction(() => /Powiadomienia nie są włączone na żadnym urządzeniu/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   // Lista urządzeń odświeża się równolegle z wyłączaniem subskrypcji w przeglądarce, więc jej treść nie oznacza końca wyłączania.
   const po = await doczekaj(() => strona.evaluate(async () => (await (await navigator.serviceWorker.ready).pushManager.getSubscription()) === null));
@@ -935,19 +938,19 @@ async function scenariuszTelefonu(przegladarka) {
 
   await strona.evaluate(() => window.dispatchEvent(Object.assign(new Event("beforeinstallprompt"), { prompt() {}, userChoice: Promise.resolve({ outcome: "accepted" }) })));
   await strona.locator('[data-akcja="phone-install"]').click();
-  await toast(strona, /Aplikacja zainstalowana/);
+  await formToast(strona, /Aplikacja zainstalowana/);
   wynik("telefon: przycisk instalacji aplikacji po zdarzeniu przeglądarki", true);
   wynik("telefon: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 
-  const iphone = await otworz(przegladarka, { userAgent: UA_IPHONE, szerokosc: 390, wysokosc: 844 });
+  const iphone = await otworz(przegladarka, { userAgent: TELEFON_UA_IPHONE, szerokosc: 390, wysokosc: 844 });
   await iphone.strona.goto(STUB + "/#/profil?karta=powiadomienia");
   await iphone.strona.locator('[data-section="profil-telefon"]').waitFor({ timeout: 10000 });
   await iphone.strona.locator("ol" + BEZ_DATA.telefonKroki).waitFor({ timeout: 10000 });
-  widok = await widokTekst(iphone.strona);
+  widok = await profilWidokTekst(iphone.strona);
   wynik("telefon: iPhone w przeglądarce pokazuje 3 kroki dodania do ekranu początkowego", /Dodaj do ekranu początkowego/.test(widok) && (await iphone.strona.locator("ol" + BEZ_DATA.telefonKroki + " li").count()) === 3, widok.slice(0, 500));
   await iphone.kontekst.close();
-  const aplikacjaIphone = await otworz(przegladarka, { userAgent: UA_IPHONE, szerokosc: 390, wysokosc: 844 });
+  const aplikacjaIphone = await otworz(przegladarka, { userAgent: TELEFON_UA_IPHONE, szerokosc: 390, wysokosc: 844 });
   await aplikacjaIphone.kontekst.addInitScript(() => { Object.defineProperty(navigator, "standalone", { value: true }); });
   await aplikacjaIphone.strona.goto(STUB + "/#/profil?karta=powiadomienia");
   await aplikacjaIphone.strona.locator('[data-section="profil-telefon"]').waitFor({ timeout: 10000 });
@@ -963,31 +966,31 @@ async function scenariuszDodawaniaSerwera(przegladarka) {
   await strona.goto(plik("zywa.html", "#/"));
   await naZywo(strona);
   await strona.locator("a", { hasText: "Dodaj serwer" }).click();
-  await poleFormularza(strona, "server-add", "nazwa").waitFor({ timeout: 8000 });
-  wynik("dodawanie: formularz z kontem danaco-official", (await poleFormularza(strona, "server-add", "konto").inputValue()) === "danaco-official");
-  await poleFormularza(strona, "server-add", "nazwa").fill("Zła Nazwa");
-  await poleFormularza(strona, "server-add", "adres").fill("51.68.10.20");
+  await formPole(strona, "server-add", "nazwa").waitFor({ timeout: 8000 });
+  wynik("dodawanie: formularz z kontem danaco-official", (await formPole(strona, "server-add", "konto").inputValue()) === "danaco-official");
+  await formPole(strona, "server-add", "nazwa").fill("Zła Nazwa");
+  await formPole(strona, "server-add", "adres").fill("51.68.10.20");
   await strona.keyboard.press("Tab");
   await strona.locator('[data-pole="nazwa"] [role="alert"]').waitFor({ timeout: 5000 });
   wynik("dodawanie: błąd nazwy widoczny pod polem, jak w usłudze", /małe litery/.test(await strona.locator('[data-pole="nazwa"] [role="alert"]').innerText()));
-  await przyciskZastosujFormularz(strona, "server-add").click();
-  wynik("dodawanie: błędna nazwa nie otwiera okna potwierdzenia", !(await lokatorOknaPotwierdzenia(strona).evaluate((d) => d.open)) && !(await licznik()).dodanie);
-  await poleFormularza(strona, "server-add", "nazwa").fill("danaco-backup");
-  await przyciskZastosujFormularz(strona, "server-add").click();
-  await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
-  const okno = (await lokatorOknaPotwierdzenia(strona).innerText()).replace(/\s+/g, " ");
+  await formZastosuj(strona, "server-add").click();
+  wynik("dodawanie: błędna nazwa nie otwiera okna potwierdzenia", !(await formOkno(strona).evaluate((d) => d.open)) && !(await licznik()).dodanie);
+  await formPole(strona, "server-add", "nazwa").fill("danaco-backup");
+  await formZastosuj(strona, "server-add").click();
+  await formOkno(strona).waitFor({ state: "visible", timeout: 8000 });
+  const okno = (await formOkno(strona).innerText()).replace(/\s+/g, " ");
   wynik("dodawanie: okno potwierdzenia z ryzykiem, skutkiem i podglądem nazwy", /Dodać serwer\?/.test(okno) && /danaco-backup/.test(okno) && /Ryzyko/i.test(okno) && /Czy da się cofnąć/i.test(okno), okno.slice(0, 400));
-  await potwierdz(strona);
+  await formPotwierdz(strona);
   await strona.waitForFunction(() => /dodany/.test(document.querySelector("#widok").textContent), null, { timeout: 15000 });
   const zrobione = await strona.locator('[data-section="dodawanie-postep"] [data-fact] ' + BEZ_DATA.plakietkaOk).count();
   wynik("dodawanie: trzy etapy zakończone i komunikat sukcesu", zrobione === 3 && (await licznik()).dodanie.nazwa === "danaco-backup", "zrobione: " + zrobione);
   await strona.locator('[data-akcja="more"]').click();
   await strona.locator('[role="menu"] [data-akcja="another"]').click();
   await stub("/_scenariusz", { dodawanie: "brak-dostepu" });
-  await poleFormularza(strona, "server-add", "nazwa").fill("danaco-backup");
-  await poleFormularza(strona, "server-add", "adres").fill("51.68.10.20");
-  await przyciskZastosujFormularz(strona, "server-add").click();
-  await potwierdz(strona);
+  await formPole(strona, "server-add", "nazwa").fill("danaco-backup");
+  await formPole(strona, "server-add", "adres").fill("51.68.10.20");
+  await formZastosuj(strona, "server-add").click();
+  await formPotwierdz(strona);
   await strona.locator("[data-fact=\"key\"] pre").waitFor({ timeout: 10000 });
   wynik("dodawanie: brak dostępu SSH pokazuje klucz publiczny", /ssh-ed25519 AAAA/.test(await strona.locator("[data-fact=\"key\"] pre").innerText()));
   await strona.locator('[data-section="dodawanie-klucz"] [data-fact="key"] button').click();
@@ -997,9 +1000,9 @@ async function scenariuszDodawaniaSerwera(przegladarka) {
   // „Usuń serwer” stoi w menu „Więcej ▾” szkieletu strony; potwierdzenie to okno potwierdzenia z ryzykiem.
   await strona.locator('[data-akcja="more"]').click();
   await strona.locator('[role="menu"] [data-akcja="remove-server"]').click();
-  await lokatorOknaPotwierdzenia(strona).waitFor({ state: "visible", timeout: 8000 });
-  wynik("usuwanie: okno potwierdzenia z wysokim ryzykiem, czerwonym przyciskiem i fokusem na „Anuluj”", /Usunąć serwer: danaco-server\?/.test(await lokatorOknaPotwierdzenia(strona).innerText()) && (await lokatorOknaPotwierdzenia(strona).locator('[data-akcja="confirm"].przycisk-niebezpieczny').count()) === 1 && !(await licznik()).usuniety);
-  await potwierdz(strona);
+  await formOkno(strona).waitFor({ state: "visible", timeout: 8000 });
+  wynik("usuwanie: okno potwierdzenia z wysokim ryzykiem, czerwonym przyciskiem i fokusem na „Anuluj”", /Usunąć serwer: danaco-server\?/.test(await formOkno(strona).innerText()) && (await formOkno(strona).locator('[data-akcja="confirm"].przycisk-niebezpieczny').count()) === 1 && !(await licznik()).usuniety);
+  await formPotwierdz(strona);
   await strona.waitForFunction(() => location.hash === "#/", null, { timeout: 8000 });
   wynik("usuwanie: potwierdzenie, wywołanie usługi i powrót na pulpit", (await licznik()).usuniety === "danaco-server");
   await przejdz(strona, "#/serwer/danaco-nexus");
@@ -1163,7 +1166,7 @@ async function scenariuszKoszaWTelefonie(przegladarka) {
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
   await naZywo(strona);
   await przejdz(strona, "#/serwer/danaco-nexus/kosz", true);
-  const problemy = await strona.evaluate(problemyUkladu);
+  const problemy = await strona.evaluate(ukladProblemy);
   wynik("kosz 400 px: bez poziomego przewijania i wystających elementów", problemy.length === 0, problemy.join(" | "));
   const etykiety = await strona.evaluate(() => [...document.querySelectorAll('[data-table="kosz"] tr[data-row]:first-child td[data-etykieta]')].map((td) => td.getAttribute("data-etykieta")));
   const tekst = await koszWiersze(strona).first().innerText();
@@ -1462,7 +1465,7 @@ async function scenariuszDostepu(przegladarka) {
   await okno.getByRole("button", { name: "Anuluj" }).click();
 
   await przejdz(strona, "#/serwer/danaco-nexus");
-  const kafelek = (await (await kafelekObszaru(strona, "dostep")).innerText()).replace(/\s+/g, " ");
+  const kafelek = (await (await obszaryKafelek(strona, "dostep")).innerText()).replace(/\s+/g, " ");
   wynik("dostęp: kafelek serwera pokazuje, co jest do naprawy", /Klucze logowania/.test(kafelek) && /Wymaga reakcji/.test(kafelek), kafelek);
 
   await stub("/_scenariusz", { dostep: "zgodny" });
@@ -1484,13 +1487,13 @@ async function scenariuszDostepu(przegladarka) {
 
 /* ---------- Aktualizacje systemu ---------- */
 
-function stanZAktualizacjami(zmiana) {
+function aktualizacjeStan(zmiana) {
   const stan = stanBazowy();
   const nexus = stan.serwery["danaco-nexus"];
   zmiana(nexus.aktualizacje, nexus, stan);
   return stan;
 }
-const zadanieProbne = (pola) => Object.assign({ stan: "trwa", rodzaj: "wszystkie", start: new Date(Date.now() - 90000).toISOString().replace(/\.\d+Z$/, "Z"), koniec: null, przyczyna: null, wiersze: ["Pobieranie: libsoup-3.0-0", "Rozpakowywanie libsoup-3.0-0"] }, pola);
+const aktualizacjeZadanieProbne = (pola) => Object.assign({ stan: "trwa", rodzaj: "wszystkie", start: new Date(Date.now() - 90000).toISOString().replace(/\.\d+Z$/, "Z"), koniec: null, przyczyna: null, wiersze: ["Pobieranie: libsoup-3.0-0", "Rozpakowywanie libsoup-3.0-0"] }, pola);
 
 // Wyłączony serwer (na produkcji danaco-system, danaco-web, danaco-data) nie ma czego odczytać: widoki mówią o tym same i nie pytają usługi
 // (dotąd każde wejście dawało 404 z odczytu zarządzania albo 502 ze sprawdzenia dostępu i czerwony błąd w konsoli).
@@ -1561,7 +1564,7 @@ async function scenariuszAktualizacji(przegladarka) {
   wynik("aktualizacje: potwierdzenie instalacji wysyła jedno wykonanie i pokazuje wynik", wyslane.wykonaj === 1 && /naprawa wykonana/i.test(await okno.innerText()), JSON.stringify(wyslane.ostatnieWykonanie));
   await okno.locator("#okno-zamknij-koncowe").click();
 
-  await stub("/_stan", stanZAktualizacjami((a) => { a.zadanie = zadanieProbne({}); }));
+  await stub("/_stan", aktualizacjeStan((a) => { a.zadanie = aktualizacjeZadanieProbne({}); }));
   await strona.click("#przycisk-odswiez");
   await strona.waitForFunction(() => /Instalacja wszystkich aktualizacji/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
   const w1 = await tresc();
@@ -1571,35 +1574,35 @@ async function scenariuszAktualizacji(przegladarka) {
   await widok.locator(BEZ_DATA.przyciskRzad + " button", { hasText: "Uruchom ponownie serwer" }).dispatchEvent("click");
   wynik("aktualizacje: restart w trakcie instalacji jest zablokowany z powodem, bez okna", (await licznik()).przygotuj === przygotowanPrzed && !(await okno.evaluate((d) => d.open)) && /Trwa instalacja aktualizacji/.test(await strona.locator("#powiadomienia").innerText()));
 
-  await stub("/_stan", stanZAktualizacjami((a) => { a.apt = { zajety: true, proces: "unattended-upgr" }; }));
+  await stub("/_stan", aktualizacjeStan((a) => { a.apt = { zajety: true, proces: "unattended-upgr" }; }));
   await strona.click("#przycisk-odswiez");
   await strona.waitForFunction(() => !/instalacja wszystkich aktualizacji/i.test(document.querySelector("#widok").innerText) && document.querySelectorAll("#widok " + BEZ_DATA.przyciskRzad + " button[aria-disabled=true]").length === 4, null, { timeout: 8000 });
   await widok.locator(BEZ_DATA.przyciskRzad + " button", { hasText: "Sprawdź teraz" }).dispatchEvent("click");
   wynik("aktualizacje: zajęty apt wyłącza przyciski z komunikatem „Trwa inna instalacja”", /Trwa inna instalacja, spróbuj za kilka minut\./.test(await strona.locator("#powiadomienia").innerText()));
 
-  await stub("/_stan", stanZAktualizacjami((a) => { a.zadanie = zadanieProbne({ stan: "blad", koniec: new Date().toISOString().replace(/\.\d+Z$/, "Z"), przyczyna: "Instalacja zakończyła się błędem (kod 100).", wiersze: ["E: Unable to correct problems"] }); a.restart = { potrzebny: false, od: null, pakiety: [] }; a.liczby = { wszystkie: 0, bezpieczenstwa: 0, wstrzymane: 0 }; a.pakiety = []; }));
+  await stub("/_stan", aktualizacjeStan((a) => { a.zadanie = aktualizacjeZadanieProbne({ stan: "blad", koniec: new Date().toISOString().replace(/\.\d+Z$/, "Z"), przyczyna: "Instalacja zakończyła się błędem (kod 100).", wiersze: ["E: Unable to correct problems"] }); a.restart = { potrzebny: false, od: null, pakiety: [] }; a.liczby = { wszystkie: 0, bezpieczenstwa: 0, wstrzymane: 0 }; a.pakiety = []; }));
   await strona.click("#przycisk-odswiez");
   await strona.waitForFunction(() => /zakończyła się błędem \(kod 100\)/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
   const w2 = await tresc();
   wynik("aktualizacje: błąd instalacji, pusta lista i brak restartu", /błąd/.test(w2) && /brak pakietów do aktualizacji/.test(w2) && /restart\s*nie/.test((await widok.textContent()).toLowerCase()) && !/serwer czeka na ponowne uruchomienie/.test(w2));
   wynik("aktualizacje: bez poprawek przyciski instalacji są wyłączone z powodem", (await widok.locator(BEZ_DATA.przyciskRzad + " button[aria-disabled=true]").count()) >= 2);
 
-  await stub("/_stan", stanZAktualizacjami((a, nexus) => { nexus.aktualizacje = { dostepne: false, powod: "apt-get nie potrafi policzyć zmian: Broken packages", restart: { potrzebny: false, od: null, pakiety: [] }, zadanie: { stan: "brak", wiersze: [] }, apt: { zajety: false } }; }));
+  await stub("/_stan", aktualizacjeStan((a, nexus) => { nexus.aktualizacje = { dostepne: false, powod: "apt-get nie potrafi policzyć zmian: Broken packages", restart: { potrzebny: false, od: null, pakiety: [] }, zadanie: { stan: "brak", wiersze: [] }, apt: { zajety: false } }; }));
   await strona.click("#przycisk-odswiez");
   await strona.waitForFunction(() => /Nie udało się odczytać: apt-get nie potrafi policzyć zmian/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
   wynik("aktualizacje: niedostępna lista pokazuje powód, a przyciski zostają", (await widok.locator(BEZ_DATA.przyciskRzad + " button").count()) === 4 && !/undefined|NaN|\[object/.test(await tresc()));
 
-  await stub("/_stan", stanZAktualizacjami((a) => { a.zmierzono = null; a.pakiety = []; a.liczby = { wszystkie: 0, bezpieczenstwa: 0, wstrzymane: 0 }; }));
+  await stub("/_stan", aktualizacjeStan((a) => { a.zmierzono = null; a.pakiety = []; a.liczby = { wszystkie: 0, bezpieczenstwa: 0, wstrzymane: 0 }; }));
   await strona.click("#przycisk-odswiez");
   await strona.waitForFunction(() => /Sprawdzam, czy są aktualizacje/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
   wynik("aktualizacje: przed pierwszym pomiarem strona mówi, że sprawdza, zamiast pokazywać zera", !/brak pakietów do aktualizacji/i.test(await tresc()) && (await widok.locator(BEZ_DATA.statystyki).count()) === 0);
 
-  await stub("/_stan", stanZAktualizacjami((a, nexus) => { delete nexus.aktualizacje; }));
+  await stub("/_stan", aktualizacjeStan((a, nexus) => { delete nexus.aktualizacje; }));
   await strona.click("#przycisk-odswiez");
   await strona.waitForFunction(() => /Brak danych o aktualizacjach/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
   wynik("aktualizacje: serwer bez tej sekcji (starsza wersja) pokazuje brak danych", true);
 
-  await stub("/_stan", stanZAktualizacjami((a, nexus, stan) => {
+  await stub("/_stan", aktualizacjeStan((a, nexus, stan) => {
     nexus.alarmy.unshift({ id: "aktualizacje:bezpieczenstwa:ostrzezenie", poziom: "ostrzezenie", obszar: "aktualizacje", tekst: "Na serwerze czeka 3 poprawki bezpieczeństwa, najdłużej od 4 dni. Automatyczna instalacja ich nie wykonała.", od: new Date(Date.now() - 4 * 86400000).toISOString().replace(/\.\d+Z$/, "Z"), cel: null, rada: "Zainstaluj je w obszarze Aktualizacje." });
   }));
   await przejdz(strona, "#/");
@@ -1614,11 +1617,11 @@ async function scenariuszAktualizacji(przegladarka) {
 
 /* ---------- Dane zatrute, niepełne i znikające ---------- */
 
-function zatruj(wartosc, klucz) {
+function odpornoscZatruj(wartosc, klucz) {
   const strukturalne = new Set(["serwer", "stan", "rodzaj", "poziom", "obszar", "droga", "zdrowie", "akcje", "zrodlo", "kolejnosc", "adresy_strony", "strefa", "pod_stan", "system_plikow", "od", "t", "zebrano", "wygenerowano", "rozruch", "najstarszy", "nastepne_czyszczenie", "zmierzono", "ostatni_kontakt", "ostatnia_aktywnosc", "ostatnie_uzgodnienie", "start", "ryzyko", "wersja", "adres", "punkt", "urzadzenie", "uruchomiono", "zakonczono", "utworzono"]);
   if (typeof wartosc === "string") return strukturalne.has(klucz) ? wartosc : '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>' + wartosc;
-  if (Array.isArray(wartosc)) return wartosc.map((x) => zatruj(x, klucz));
-  if (wartosc && typeof wartosc === "object") return Object.fromEntries(Object.entries(wartosc).map(([k, v]) => [k, zatruj(v, k)]));
+  if (Array.isArray(wartosc)) return wartosc.map((x) => odpornoscZatruj(x, klucz));
+  if (wartosc && typeof wartosc === "object") return Object.fromEntries(Object.entries(wartosc).map(([k, v]) => [k, odpornoscZatruj(v, k)]));
   return wartosc;
 }
 
@@ -1627,7 +1630,7 @@ async function scenariuszDanychZatrutych(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/"));
   await naZywo(strona);
-  await stub("/_stan", zatruj(bazowy, ""));
+  await stub("/_stan", odpornoscZatruj(bazowy, ""));
   await strona.click("#przycisk-odswiez");
   await strona.waitForFunction(() => document.body.innerText.includes("<img src=x onerror"), null, { timeout: 5000 });
   const problemy = [];
@@ -1694,7 +1697,7 @@ async function scenariuszDanychNiepelnych(przegladarka) {
   await kontekst.close();
 }
 
-async function odpornosc(przegladarka, od, doN) {
+async function odpornoscPrzebieg(przegladarka, od, doN) {
   const bazowy = stanBazowy();
   const { kontekst, strona } = await otworz(przegladarka);
   const defekty = [];
@@ -1727,8 +1730,8 @@ async function odpornosc(przegladarka, od, doN) {
   await stub("/_stan", bazowy);
   await kontekst.close();
 }
-const scenariuszOdpornosci = (przegladarka) => odpornosc(przegladarka, 0, 60);
-const scenariuszOdpornosciDalszej = (przegladarka) => odpornosc(przegladarka, 60, 120);
+const scenariuszOdpornosci = (przegladarka) => odpornoscPrzebieg(przegladarka, 0, 60);
+const scenariuszOdpornosciDalszej = (przegladarka) => odpornoscPrzebieg(przegladarka, 60, 120);
 
 /* ---------- Dostępność (axe-core) ---------- */
 
@@ -1740,13 +1743,13 @@ async function scenariuszUprawnien(przegladarka) {
   await naZywo(strona);
   const katalog = async (sciezka) => {
     await strona.evaluate((t) => { location.hash = t; }, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent(sciezka));
-    await czekajNaListePlikow(strona);
+    await plikiCzekajNaListe(strona);
   };
   const okno = strona.locator("#okno-wlasciwosci");
   const zapisane = async () => (await licznik()).uprawnienia || [];
   const zrzut = async (nazwa) => { if (process.env.DANACO_ZRZUTY_UPRAWNIEN) await okno.screenshot({ path: path.join(process.env.DANACO_ZRZUTY_UPRAWNIEN, nazwa + ".png") }); };
   await katalog("/srv/dane");
-  await zMenuWiersza(strona, "projekt", "permissions");
+  await plikiMenuWiersza(strona, "projekt", "permissions");
   await okno.locator("select").first().waitFor({ timeout: 8000 });
   wynik("uprawnienia: okno z nazwą wpisu, właścicielem i prawami ósemkowo", /projekt/.test(await okno.locator("h2").innerText()) && (await okno.locator('select').first().inputValue()) === "admin"
     && (await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').inputValue()) === "755");
@@ -1775,7 +1778,7 @@ async function scenariuszUprawnien(przegladarka) {
     && JSON.stringify(pierwsza.acl) === JSON.stringify([{ dzialanie: "ustaw", rodzaj: "konto", nazwa: "agent", prawa: 6, domyslne: false }]), JSON.stringify(pierwsza));
   wynik("uprawnienia: wynik mówi, ile wpisów zmieniono", /zmieniono 1 wpis/.test(await okno.innerText()));
   await okno.locator("button", { hasText: "Zamknij" }).last().click();
-  await zMenuWiersza(strona, "projekt", "permissions");
+  await plikiMenuWiersza(strona, "projekt", "permissions");
   await okno.locator("select").first().waitFor({ timeout: 8000 });
   wynik("uprawnienia: po ponownym otwarciu widać zapisany stan i wpis ACL", (await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').inputValue()) === "700" && /Konto agent/.test(await okno.locator(BEZ_DATA.uprawnieniaTabela).innerText()));
   await okno.locator("button", { hasText: "Usuń" }).first().click();
@@ -1803,8 +1806,8 @@ async function scenariuszUprawnien(przegladarka) {
   wynik("uprawnienia: potwierdzona rekurencja niesie token podglądu i prawa osobno", druga.rekurencja === true && !("podglad_wpisow" in druga) && /^token-podgladu-/.test(druga.token_podgladu) && druga.zawartosc.prawa_plikow === "600" && druga.zawartosc.prawa_katalogow === "755", JSON.stringify(druga));
   await strona.keyboard.press("Escape");
   wynik("uprawnienia: Esc zamyka okno", !(await okno.evaluate((o) => o.open)));
-  await poleWiersza(strona, "notatki.txt").check();
-  await poleWiersza(strona, "projekt").check();
+  await plikiPoleWiersza(strona, "notatki.txt").check();
+  await plikiPoleWiersza(strona, "projekt").check();
   await strona.locator('[data-akcja="files-bulk-permissions"]').click();
   await okno.locator("select").first().waitFor({ timeout: 8000 });
   wynik("uprawnienia: wiele wpisów — bez zmian domyślnie, zapis wyłączony", /2 wpisy/.test(await okno.locator("h2").innerText()) && await okno.locator("button", { hasText: "Pokaż zmiany" }).isDisabled()
@@ -1816,7 +1819,7 @@ async function scenariuszUprawnien(przegladarka) {
   const grupy = (await zapisane()).slice(2);
   wynik("uprawnienia: zmiana grupy trafia do każdego zaznaczonego wpisu", grupy.length === 2 && grupy.every((z) => z.grupa === "danaco-admini" && !("prawa" in z)), JSON.stringify(grupy));
   await okno.locator("button", { hasText: "Zamknij" }).last().click();
-  await zMenuWiersza(strona, "notatki.txt", "permissions");
+  await plikiMenuWiersza(strona, "notatki.txt", "permissions");
   await okno.locator("select").first().waitFor({ timeout: 8000 });
   await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').fill("777");
   await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').press("Tab");
@@ -1834,14 +1837,14 @@ async function scenariuszUprawnien(przegladarka) {
   await okno.locator("button", { hasText: "Zamknij mimo to" }).click();
   wynik("uprawnienia: „Zamknij mimo to” zamyka okno", !(await okno.evaluate((o) => o.open)));
   await katalog("/etc");
-  await zMenuWiersza(strona, "hosts", "permissions");
+  await plikiMenuWiersza(strona, "hosts", "permissions");
   await okno.locator(BEZ_DATA.komunikat).waitFor({ timeout: 8000 });
   wynik("uprawnienia: plik systemowy dostaje ostrzeżenie ze skutkami i formularz, bez odmowy (R-08)", /plik systemowy/.test(await okno.innerText()) && (await okno.locator("select").count()) > 0);
   await strona.keyboard.press("Escape");
   const axe = zrodloAxe();
   if (axe !== null) {
     await katalog("/srv/dane");
-    await zMenuWiersza(strona, "projekt", "permissions");
+    await plikiMenuWiersza(strona, "projekt", "permissions");
     await okno.locator("select").first().waitFor({ timeout: 8000 });
     await okno.getByLabel("Także zawartość katalogu").check();
     await strona.evaluate(axe);
@@ -1859,9 +1862,9 @@ async function scenariuszUprawnienWTelefonie(przegladarka) {
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
   await naZywo(strona);
   await strona.evaluate((t) => { location.hash = t; }, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/srv/dane"));
-  await czekajNaListePlikow(strona);
+  await plikiCzekajNaListe(strona);
   const okno = strona.locator("#okno-wlasciwosci");
-  await zMenuWiersza(strona, "projekt", "permissions");
+  await plikiMenuWiersza(strona, "projekt", "permissions");
   await okno.locator("select").first().waitFor({ timeout: 8000 });
   await okno.getByLabel("Także zawartość katalogu").check();
   await okno.locator("button", { hasText: "Pliki 644, katalogi 755" }).click();
@@ -1899,7 +1902,7 @@ async function scenariuszDostepnosc(przegladarka) {
   };
   const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/dostep", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/aktualizacje", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/pomoc", "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:1")];
   trasy.push(...TRASY_STRON);
-  for (const [schemat, szerokosc] of [["light", 1366], ...(regulyCiemnegoSchematu() ? [["dark", 1366]] : []), ["light", 400]]) {
+  for (const [schemat, szerokosc] of [["light", 1366], ...(ukladRegulyCiemnego() ? [["dark", 1366]] : []), ["light", 400]]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat, szerokosc });
     await strona.goto(plik("zywa.html", "#/"));
     await naZywo(strona);
@@ -1925,11 +1928,11 @@ async function scenariuszDostepnosc(przegladarka) {
 
 /* ---------- Kopie zapasowe: restore points, podgląd kopii i przywracanie plików ---------- */
 
-const KORZEN_KOPII = "/danaco-nexus/danaco-projects/danaco-diagnostic/environments/production/data/punkty-kopii/montaz";
-const WOLUMIN_KOPII = KORZEN_KOPII + "/md5";
-const adresKatalogu = (sciezka) => "#/serwer/danaco-nexus/pliki/" + encodeURIComponent(sciezka);
+const KOPIE_KORZEN = "/danaco-nexus/danaco-projects/danaco-diagnostic/environments/production/data/punkty-kopii/montaz";
+const KOPIE_WOLUMIN = KOPIE_KORZEN + "/md5";
+const kopieAdresKatalogu = (sciezka) => "#/serwer/danaco-nexus/pliki/" + encodeURIComponent(sciezka);
 
-async function przygotujKopie(przegladarka, opcje) {
+async function kopiePrzygotuj(przegladarka, opcje) {
   const otwarte = await otworz(przegladarka, opcje);
   const { strona } = otwarte;
   await stub("/_ustaw", { kopie: null, opoznienieMontowania: 0, opoznieniePrzywracania: 0, kopiaBezMiejsca: false });
@@ -1937,15 +1940,15 @@ async function przygotujKopie(przegladarka, opcje) {
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/kopie"));
   await naZywo(strona);
   const okno = strona.locator("#okno-przywracania");
-  const wiersz = (nazwa) => wierszPliku(strona, nazwa);
+  const wiersz = (nazwa) => plikiWiersz(strona, nazwa);
   const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
   const zamontuj = async () => {
     await strona.locator("#widok button", { hasText: "Przeglądaj" }).click();
     await strona.locator("[data-files=\"path\"]").waitFor({ timeout: 10000 });
-    await czekajNaListePlikow(strona);
+    await plikiCzekajNaListe(strona);
   };
   const otworzPrzywracanie = async (nazwa) => {
-    await zMenuWiersza(strona, nazwa, "restore");
+    await plikiMenuWiersza(strona, nazwa, "restore");
     await okno.locator("h2").waitFor({ timeout: 8000 });
     await okno.getByText("Sprawdzam miejsce przywrócenia", { exact: false }).waitFor({ state: "detached", timeout: 8000 });
   };
@@ -1960,7 +1963,7 @@ async function przygotujKopie(przegladarka, opcje) {
 }
 
 async function scenariuszKopiiPunktow(przegladarka) {
-  const { kontekst, strona, bledy, okno, wiersz, tekstOkna, zamontuj, otworzPrzywracanie, sprawdzAxe } = await przygotujKopie(przegladarka);
+  const { kontekst, strona, bledy, okno, wiersz, tekstOkna, zamontuj, otworzPrzywracanie, sprawdzAxe } = await kopiePrzygotuj(przegladarka);
   const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   await strona.locator("#widok button", { hasText: "Przeglądaj" }).waitFor({ timeout: 8000 });
   const lista = await widok();
@@ -1971,16 +1974,16 @@ async function scenariuszKopiiPunktow(przegladarka) {
   await zamontuj();
   await strona.locator("[data-files=\"path\"]").waitFor({ timeout: 8000 });
   const wPunkcie = await widok();
-  wynik("kopie: po zamontowaniu eksplorator otwiera wolumin kopii", strona.url().includes(encodeURIComponent(WOLUMIN_KOPII)) && /etc/.test(wPunkcie) && /srv/.test(wPunkcie), strona.url());
+  wynik("kopie: po zamontowaniu eksplorator otwiera wolumin kopii", strona.url().includes(encodeURIComponent(KOPIE_WOLUMIN)) && /etc/.test(wPunkcie) && /srv/.test(wPunkcie), strona.url());
   wynik("kopie: kopia jest oznaczona i tylko do odczytu, bez zmieniania", /To kopia z .*tylko do odczytu/.test(wPunkcie) && !/Nowy katalog|Nowy plik|Wyślij pliki|Zmień nazwę|Usuń|Uprawnienia/.test(wPunkcie), wPunkcie.slice(0, 400));
-  wynik("kopie: wpisy najwyższego poziomu woluminu da się przywrócić", (await liczbaWierszyZPrzywroceniem(strona)) === 2);
-  await przejdz(strona, adresKatalogu(KORZEN_KOPII));
-  await czekajNaListePlikow(strona);
-  wynik("kopie: na liście woluminów nie ma przycisku Przywróć (całego woluminu nie przywraca się)", (await liczbaWierszyZPrzywroceniem(strona)) === 0 && /md5/.test(await widok()));
+  wynik("kopie: wpisy najwyższego poziomu woluminu da się przywrócić", (await kopieLiczbaWierszyZPrzywroceniem(strona)) === 2);
+  await przejdz(strona, kopieAdresKatalogu(KOPIE_KORZEN));
+  await plikiCzekajNaListe(strona);
+  wynik("kopie: na liście woluminów nie ma przycisku Przywróć (całego woluminu nie przywraca się)", (await kopieLiczbaWierszyZPrzywroceniem(strona)) === 0 && /md5/.test(await widok()));
   wynik("kopie: montowanie trafiło do usługi z identyfikatorem punktu", ((await licznik()).montowania || []).length === 1 && (await licznik()).montowania[0].id === "f90b2d6b-9679-4a79-938e-2e8b3bc149fc");
 
-  await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/etc"));
-  await czekajNaListePlikow(strona);
+  await przejdz(strona, kopieAdresKatalogu(KOPIE_WOLUMIN + "/etc"));
+  await plikiCzekajNaListe(strona);
   await otworzPrzywracanie("hosts");
   const plan = await tekstOkna();
   wynik("kopie: okno przywracania opisuje co, skąd, dokąd i los obecnej wersji", /Co hosts \(plik/.test(plan) && /Skąd kopia z .*\(pełna\)/.test(plan) && /Dokąd \/etc\/hosts/.test(plan) && /W tym miejscu jest teraz plik/.test(plan)
@@ -2003,13 +2006,13 @@ async function scenariuszKopiiPunktow(przegladarka) {
   const wynikTekst = await tekstOkna();
   const przywrocenie = (await licznik()).przywracania.at(-1);
   wynik("kopie: przywrócenie wysyła katalog, decyzję o zastąpieniu i pokazuje wynik z koszem",
-    przywrocenie.sciezka === WOLUMIN_KOPII + "/etc/hosts" && przywrocenie.katalog === "/etc" && przywrocenie.konflikt === "zamien" && /Przywrócono „hosts” z kopii z .* do \/etc\/hosts/.test(wynikTekst) && /Poprzednia wersja jest w koszu/.test(wynikTekst), wynikTekst + JSON.stringify(przywrocenie));
+    przywrocenie.sciezka === KOPIE_WOLUMIN + "/etc/hosts" && przywrocenie.katalog === "/etc" && przywrocenie.konflikt === "zamien" && /Przywrócono „hosts” z kopii z .* do \/etc\/hosts/.test(wynikTekst) && /Poprzednia wersja jest w koszu/.test(wynikTekst), wynikTekst + JSON.stringify(przywrocenie));
   await okno.getByRole("link", { name: "Otwórz kosz" }).click();
   await strona.locator('[data-table="kosz"]').waitFor({ timeout: 8000 });
   wynik("kopie: obecna wersja leży w koszu serwera", (await strona.locator('[data-table="kosz"]').innerText()).includes("hosts"));
 
-  await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/etc"));
-  await czekajNaListePlikow(strona);
+  await przejdz(strona, kopieAdresKatalogu(KOPIE_WOLUMIN + "/etc"));
+  await plikiCzekajNaListe(strona);
   await otworzPrzywracanie("fstab");
   const krytyczny = await tekstOkna();
   wynik("kopie: plik krytyczny ma ostrzeżenie w oknie, a przycisk nie jest zablokowany", /plik krytyczny dla serwera/.test(krytyczny) && !(await okno.getByRole("button", { name: "Przywróć", exact: true }).isDisabled()) && !/Rozumiem i chcę przywrócić/.test(krytyczny), krytyczny);
@@ -2018,8 +2021,8 @@ async function scenariuszKopiiPunktow(przegladarka) {
   wynik("kopie: plik krytyczny jest przywracany po zatwierdzeniu przyciskiem, bez dodatkowego parametru", (await licznik()).przywracania.at(-1).potwierdzam_plik_krytyczny === undefined);
   await okno.getByRole("button", { name: "Zamknij" }).last().click();
 
-  await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/etc/caddy"));
-  await czekajNaListePlikow(strona);
+  await przejdz(strona, kopieAdresKatalogu(KOPIE_WOLUMIN + "/etc/caddy"));
+  await plikiCzekajNaListe(strona);
   await otworzPrzywracanie("Caddyfile");
   const bezKosza = await tekstOkna();
   wynik("kopie: wpis, który nie trafiłby do kosza, nie może być zastąpiony", /nie trafiłaby do kosza, więc nie zostanie zastąpiona/.test(bezKosza) && (await okno.getByRole("radio", { name: /Zastąp ją wersją z kopii/ }).isDisabled())
@@ -2030,8 +2033,8 @@ async function scenariuszKopiiPunktow(przegladarka) {
   wynik("kopie: bez kosza przywrócenie idzie pod nową nazwą, obecny plik zostaje", nowa.konflikt === "nowa-nazwa" && /\(kopia 2026-10-09 20-00\)\.?/.test(await tekstOkna()) && !/Poprzednia wersja jest w koszu/.test(await tekstOkna()), await tekstOkna());
   await okno.getByRole("button", { name: "Zamknij" }).last().click();
 
-  await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/srv/dane"));
-  await czekajNaListePlikow(strona);
+  await przejdz(strona, kopieAdresKatalogu(KOPIE_WOLUMIN + "/srv/dane"));
+  await plikiCzekajNaListe(strona);
   await otworzPrzywracanie("zgubiony.txt");
   wynik("kopie: wpis, którego nie ma na serwerze, zostanie utworzony", /W tym miejscu nic teraz nie ma/.test(await tekstOkna()) && (await okno.getByRole("button", { name: "Przywróć", exact: true }).isEnabled()));
   const pole = okno.getByRole("textbox", { name: "Katalog docelowy" });
@@ -2066,18 +2069,18 @@ async function scenariuszKopiiPunktow(przegladarka) {
   await okno.getByRole("button", { name: "Zamknij" }).last().click();
 
   await wiersz("notatki.txt").locator('a[data-files="name"]').click();
-  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  await edytorPole(strona).waitFor({ timeout: 8000 });
   const edycja = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("kopie: podgląd pliku z kopii bez zapisu, z przyciskami Przywróć i Porównaj", (await strona.locator("button", { hasText: /^Zapisz$/ }).count()) === 0 && /To kopia z .*tylko do odczytu/.test(edycja)
-    && (await strona.locator(AKCJE_STRONY + ' [data-akcja="restore-file"]').count()) === 1 && (await pozycjeMenuStrony(strona)).includes("compare-file") && (await trescEdytora(strona)) === "n\nstara linia\n", edycja.slice(0, 300));
-  await zMenuStrony(strona, "compare-file");
+    && (await strona.locator(PLIKI_AKCJE_STRONY + ' [data-akcja="restore-file"]').count()) === 1 && (await plikiPozycjeMenuStrony(strona)).includes("compare-file") && (await edytorTresc(strona)) === "n\nstara linia\n", edycja.slice(0, 300));
+  await plikiMenuStrony(strona, "compare-file");
   await okno.locator(BEZ_DATA.roznica).waitFor({ timeout: 8000 });
   wynik("kopie: porównanie z widoku pliku otwiera się od razu", /-stara linia/.test(await okno.locator(BEZ_DATA.roznica).innerText()) && (await okno.getByRole("button", { name: "Wróć do przywracania" }).count()) === 1);
   await okno.getByRole("button", { name: "Zamknij" }).last().click();
 
-  await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/etc"));
-  await czekajNaListePlikow(strona);
-  await zMenuWiersza(strona, "obraz.bin", "restore");
+  await przejdz(strona, kopieAdresKatalogu(KOPIE_WOLUMIN + "/etc"));
+  await plikiCzekajNaListe(strona);
+  await plikiMenuWiersza(strona, "obraz.bin", "restore");
   await okno.getByText("Sprawdzam miejsce", { exact: false }).waitFor({ state: "detached", timeout: 8000 });
   await okno.getByRole("button", { name: "Porównaj z obecną wersją" }).click();
   await okno.getByText("To nie jest plik tekstowy", { exact: false }).waitFor({ timeout: 8000 });
@@ -2093,7 +2096,7 @@ async function scenariuszKopiiPunktow(przegladarka) {
 }
 
 async function scenariuszKopiiBledowIWygasniecia(przegladarka) {
-  const { kontekst, strona, bledy } = await przygotujKopie(przegladarka);
+  const { kontekst, strona, bledy } = await kopiePrzygotuj(przegladarka);
   const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   await strona.locator("#widok button", { hasText: "Przeglądaj" }).waitFor({ timeout: 8000 });
   await stub("/_ustaw", { kopie: "fuse", opoznienieMontowania: 700 });
@@ -2135,12 +2138,12 @@ async function scenariuszKopiiBledowIWygasniecia(przegladarka) {
 }
 
 async function scenariuszKopiiBezMiejscaIBezPolaczenia(przegladarka) {
-  const { kontekst, strona, bledy, okno, wiersz, tekstOkna, zamontuj, otworzPrzywracanie } = await przygotujKopie(przegladarka);
+  const { kontekst, strona, bledy, okno, wiersz, tekstOkna, zamontuj, otworzPrzywracanie } = await kopiePrzygotuj(przegladarka);
   await stub("/_ustaw", { kopiaBezMiejsca: true });
   await zamontuj();
-  await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/srv/dane"));
-  await czekajNaListePlikow(strona);
-  await zMenuWiersza(strona, "notatki.txt", "restore");
+  await przejdz(strona, kopieAdresKatalogu(KOPIE_WOLUMIN + "/srv/dane"));
+  await plikiCzekajNaListe(strona);
+  await plikiMenuWiersza(strona, "notatki.txt", "restore");
   await okno.getByText("Nie da się ustalić dawnego miejsca", { exact: false }).waitFor({ timeout: 8000 });
   wynik("kopie: bez ustalonego dawnego miejsca okno prosi o katalog i blokuje przywrócenie", await okno.getByRole("button", { name: "Przywróć", exact: true }).isDisabled() && (await okno.getByRole("button", { name: "Porównaj z obecną wersją" }).isDisabled()));
   const pole = okno.getByRole("textbox", { name: "Katalog docelowy" });
@@ -2167,16 +2170,16 @@ async function scenariuszKopiiBezMiejscaIBezPolaczenia(przegladarka) {
 async function scenariuszKopiiWTelefonie(przegladarka) {
   const bezPrzewijaniaStrony = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   for (const szerokosc of [400, 1366]) {
-    const { kontekst, strona, bledy, okno, zamontuj, otworzPrzywracanie, sprawdzAxe } = await przygotujKopie(przegladarka, { szerokosc, dotyk: szerokosc < 800 });
+    const { kontekst, strona, bledy, okno, zamontuj, otworzPrzywracanie, sprawdzAxe } = await kopiePrzygotuj(przegladarka, { szerokosc, dotyk: szerokosc < 800 });
     const opis = szerokosc + " px";
     wynik(`kopie (${opis}): strona punktów nie przewija się w poziomie`, await bezPrzewijaniaStrony(strona));
     wynik(`kopie (${opis}): tabela punktów mieści się w swojej ramce`, await strona.locator('[data-klucz="punkty-kopii-tabela"]').evaluate((r) => r.scrollWidth <= r.clientWidth + 1));
     await sprawdzAxe(`blok punktów (${opis})`, '[data-klucz="blok|punkty-kopii"]');
     await zamontuj();
-    await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/etc"));
-    await czekajNaListePlikow(strona);
+    await przejdz(strona, kopieAdresKatalogu(KOPIE_WOLUMIN + "/etc"));
+    await plikiCzekajNaListe(strona);
     wynik(`kopie (${opis}): podgląd kopii nie przewija strony w poziomie`, await bezPrzewijaniaStrony(strona));
-    const przycisk = wierszPliku(strona, "hosts").locator('[data-akcja="more"]');
+    const przycisk = plikiWiersz(strona, "hosts").locator('[data-akcja="more"]');
     await przycisk.scrollIntoViewIfNeeded();
     const pole = await przycisk.boundingBox();
     wynik(`kopie (${opis}): przycisk Przywróć jest w obszarze ekranu i ma dość miejsca na dotyk`, pole !== null && pole.x >= 0 && pole.x + pole.width <= szerokosc + 1 && pole.height >= 16, JSON.stringify(pole));
@@ -2198,7 +2201,7 @@ async function scenariuszKopiiWTelefonie(przegladarka) {
 /* ---------- Zarządzanie serwerem: konta, zapora, dzienniki, kontenery, witryny, dyski ---------- */
 
 // Klocki widoków (tabela, lista z filtrami, panel, menu „⋯”, karty, nagłówek sekcji) mają własne etykiety i nazwy dla czytnika; reguła „każdy przycisk i pole ma opis” dotyczy przycisków i pól formularzy widoku.
-const bezOpisuWWidoku = (strona) => strona.locator("#widok").evaluate((w) => [...w.querySelectorAll("button, select, input")]
+const dostepnoscBezOpisuWWidoku = (strona) => strona.locator("#widok").evaluate((w) => [...w.querySelectorAll("button, select, input")]
   .filter((b) => !b.closest("[data-opis],[data-opis-ref]") && !b.closest("label") && !b.closest("[data-table], [data-filter-list], [data-detail-panel], [aria-haspopup=\"menu\"], [role=\"menu\"], [data-wybor], " + BEZ_DATA.sekcjaNaglowek + ", " + BEZ_DATA.sekcjaNaglowek + ", " + BEZ_DATA.pageTabs)).map((b) => (b.textContent.trim() || b.getAttribute("aria-label") || b.id)));
 
 async function scenariuszKont(przegladarka) {
@@ -2301,10 +2304,10 @@ async function scenariuszKont(przegladarka) {
   wynik("konta: założenie konta niesie nazwę i powłokę", nowe.akcja === "utworz-konto" && nowe.cel.konto === "nowy-uzytkownik" && nowe.cel.powloka === "/usr/sbin/nologin", JSON.stringify(nowe));
   await okno.getByRole("button", { name: "Anuluj" }).click();
 
-  const bezOpisu = await bezOpisuWWidoku(strona);
+  const bezOpisu = await dostepnoscBezOpisuWWidoku(strona);
   wynik("konta: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
   await przejdz(strona, "#/serwer/danaco-nexus");
-  const kafelek = (await (await kafelekObszaru(strona, "konta")).innerText()).replace(/\s+/g, " ");
+  const kafelek = (await (await obszaryKafelek(strona, "konta")).innerText()).replace(/\s+/g, " ");
   wynik("konta: kafelek serwera pokazuje liczbę kont", /Konta/.test(kafelek) && /5 kont/.test(kafelek), kafelek);
 
   await stub("/_scenariusz", { zarzadzanie: "blad" });
@@ -2385,10 +2388,10 @@ async function scenariuszZapory(przegladarka) {
   wynik("zapora: dodanie nie wymaga wpisywania numeru portu w oknie", (await okno.locator("input").count()) === 0 && !/wpisz/i.test(await tekstOkna()));
   await okno.getByRole("button", { name: "Anuluj" }).click();
 
-  const bezOpisu = await bezOpisuWWidoku(strona);
+  const bezOpisu = await dostepnoscBezOpisuWWidoku(strona);
   wynik("zapora: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
   await przejdz(strona, "#/serwer/danaco-nexus");
-  wynik("zapora: kafelek serwera pokazuje liczbę reguł", /Zapora włączona, 6 reguł/.test((await (await kafelekObszaru(strona, "zapora")).innerText()).replace(/\s+/g, " ")));
+  wynik("zapora: kafelek serwera pokazuje liczbę reguł", /Zapora włączona, 6 reguł/.test((await (await obszaryKafelek(strona, "zapora")).innerText()).replace(/\s+/g, " ")));
 
   await stub("/_scenariusz", { zapora: "wylaczona" });
   await strona.reload();
@@ -2464,7 +2467,7 @@ async function scenariuszDziennikow(przegladarka) {
   await strona.locator('button:text-is("Pokaż dziennik"), button[data-tekst="Pokaż dziennik"]').click();
   await strona.waitForFunction(() => /Brak wpisów w tym przedziale/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   wynik("dzienniki: pusty wynik ma komunikat", /Brak wpisów w tym przedziale/.test(await widok()));
-  const bezOpisu = await bezOpisuWWidoku(strona);
+  const bezOpisu = await dostepnoscBezOpisuWWidoku(strona);
   wynik("dzienniki: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
 
   await stub("/_scenariusz", { zarzadzanie: "blad" });
@@ -2530,7 +2533,7 @@ async function scenariuszKontenerow(przegladarka) {
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   wynik("kontenery: restart z panelu ma okno potwierdzenia", (await licznik()).ostatniePrzygotowanie.akcja === "restartuj-kontener" && /Uruchomić kontener ponownie/.test(await tekstOkna()));
   await okno.getByRole("button", { name: "Anuluj" }).click();
-  const bezOpisu = await bezOpisuWWidoku(strona);
+  const bezOpisu = await dostepnoscBezOpisuWWidoku(strona);
   wynik("kontenery: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
 
   await przejdz(strona, "#/serwer/danaco-nexus/kontenery/nexus-migracja-1");
@@ -2603,7 +2606,7 @@ async function scenariuszWitryn(przegladarka) {
   wynik("witryny: każdy przycisk i pole ma nazwę dla czytnika", bezNazwy.length === 0, bezNazwy.join(" | "));
 
   await przejdz(strona, "#/serwer/danaco-nexus");
-  const kafelek = (await (await kafelekObszaru(strona, "witryny")).innerText()).replace(/\s+/g, " ");
+  const kafelek = (await (await obszaryKafelek(strona, "witryny")).innerText()).replace(/\s+/g, " ");
   wynik("witryny: kafelek serwera ostrzega o wygasłym certyfikacie", /Wymaga reakcji/.test(kafelek) && /certyfikat wygasł/.test(kafelek), kafelek);
   await przejdz(strona, "#/serwer/danaco-nexus/alarmy");
   const alarmy = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
@@ -2663,7 +2666,7 @@ async function scenariuszDyskow(przegladarka) {
   await zmierz.click();
   await strona.waitForFunction(() => /Pomiar przerwano po przekroczeniu limitu czasu/.test(document.querySelector("#widok").textContent), null, { timeout: 15000 });
   wynik("dyski: przerwany pomiar jest oznaczony jako niepełny", true);
-  const bezOpisu = await bezOpisuWWidoku(strona);
+  const bezOpisu = await dostepnoscBezOpisuWWidoku(strona);
   wynik("dyski: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
   wynik("dyski: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -2748,7 +2751,7 @@ async function scenariuszPorzadkuProcesow(przegladarka) {
   const bezUslugi = await otworz(przegladarka);
   await bezUslugi.strona.goto(plik("offline.html", "#/serwer/danaco-nexus/procesy"));
   await bezUslugi.strona.waitForFunction(() => document.querySelector("#tytul-widoku"), null, { timeout: 8000 });
-  await bezUslugi.strona.waitForFunction(() => /Bez połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await bezUslugi.strona.waitForFunction(() => /Brak połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await bezUslugi.strona.locator("[data-table]").first().waitFor({ timeout: 20000 }).catch(() => null);
   const tekstOffline = (await bezUslugi.strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("procesy bez połączenia: lista nie jest pusta (karty albo wyjaśnienie)", /Do przejrzenia|Wyszukiwanie|Wczytuję obszar Procesy|dostępna, gdy strona ma połączenie|Lista nie jest jeszcze pobrana/.test(tekstOffline), tekstOffline.slice(430, 900) + " " + JSON.stringify(bezUslugi.bledy));
@@ -2801,98 +2804,98 @@ async function scenariuszOpisuUslugISesji(przegladarka) {
   wynik("opis: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
-const otworzPlik = async (strona, sciezka) => {
+const edytorOtworzPlik = async (strona, sciezka) => {
   await przejdz(strona, "#/serwer/danaco-nexus/edycja/" + encodeURIComponent(sciezka));
-  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  await edytorPole(strona).waitFor({ timeout: 8000 });
 };
-const stanEdytora = (strona) => strona.locator(BEZ_DATA.edytorStan).innerText();
+const edytorStan = (strona) => strona.locator(BEZ_DATA.edytorStan).innerText();
 
 async function scenariuszEdytora(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/etc")));
   await naZywo(strona);
-  await czekajNaListePlikow(strona);
+  await plikiCzekajNaListe(strona);
 
   // Odkrywalność: „Edytuj” przy plikach tekstowych, brak przy binarnych i katalogach, „Nowy plik” prowadzi do edytora.
   const pozycjeWiersza = async (nazwa) => {
-    await wierszPliku(strona, nazwa).locator('[data-akcja="more"]').click();
-    const pozycje = await wierszPliku(strona, nazwa).locator("[role=\"menuitem\"]").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
+    await plikiWiersz(strona, nazwa).locator('[data-akcja="more"]').click();
+    const pozycje = await plikiWiersz(strona, nazwa).locator("[role=\"menuitem\"]").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
     await strona.keyboard.press("Escape");
     return pozycje;
   };
   wynik("edytor: „Edytuj” w menu wiersza pliku tekstowego", (await pozycjeWiersza("hosts")).includes("edit"));
   wynik("edytor: brak „Edytuj” przy pliku binarnym, obrazie i katalogu",
     !(await pozycjeWiersza("obraz.bin")).includes("edit") && !(await pozycjeWiersza("logo.png")).includes("edit") && !(await pozycjeWiersza("caddy")).includes("edit"));
-  await zMenuWiersza(strona, "hosts", "edit");
-  await poleEdytora(strona).waitFor({ timeout: 8000 });
-  wynik("edytor: „Edytuj” otwiera plik w edytorze", (await trescEdytora(strona)) === "127.0.0.1 localhost\n" && /\/edycja\//.test(decodeURIComponent(await strona.evaluate(() => location.hash))));
-  wynik("edytor: pasek stanu pokazuje wiersz, język i kodowanie", /Wiersz 1, kolumna 1/.test(await stanEdytora(strona)) && /UTF-8/.test(await stanEdytora(strona)));
+  await plikiMenuWiersza(strona, "hosts", "edit");
+  await edytorPole(strona).waitFor({ timeout: 8000 });
+  wynik("edytor: „Edytuj” otwiera plik w edytorze", (await edytorTresc(strona)) === "127.0.0.1 localhost\n" && /\/edycja\//.test(decodeURIComponent(await strona.evaluate(() => location.hash))));
+  wynik("edytor: pasek stanu pokazuje wiersz, język i kodowanie", /Wiersz 1, kolumna 1/.test(await edytorStan(strona)) && /UTF-8/.test(await edytorStan(strona)));
   for (const nazwa of ["Cofnij", "Ponów", "Szukaj", "Zamień", "Przejdź do wiersza", "Zawijanie wierszy"]) {
     if ((await strona.locator("[role=\"toolbar\"] button", { hasText: nazwa }).count()) !== 1) wynik("edytor: narzędzie „" + nazwa + "”", false);
   }
   wynik("edytor: Szukaj / Zamień / Przejdź do wiersza / Zawijanie / Cofnij / Ponów na pasku", true);
-  await zMenuStrony(strona, "close-tab");
-  await czekajNaListePlikow(strona);
+  await plikiMenuStrony(strona, "close-tab");
+  await plikiCzekajNaListe(strona);
   wynik("edytor: bez zmian zamknięcie nie pyta o nic", (await strona.locator("#okno-edytora[open]").count()) === 0);
 
   // Kliknięcie nazwy nadal otwiera plik.
   await strona.locator('tr[data-row="hosts"] a[data-files="name"]').click();
-  await poleEdytora(strona).waitFor({ timeout: 8000 });
-  wynik("edytor: kliknięcie nazwy pliku nadal otwiera edytor", (await trescEdytora(strona)) === "127.0.0.1 localhost\n");
+  await edytorPole(strona).waitFor({ timeout: 8000 });
+  wynik("edytor: kliknięcie nazwy pliku nadal otwiera edytor", (await edytorTresc(strona)) === "127.0.0.1 localhost\n");
 
   // Edycja, cofnij i ponów, zapis klawiszem.
-  await poleEdytora(strona).click();
+  await edytorPole(strona).click();
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("10.77.0.2 nexus");
-  wynik("edytor: wpisany tekst i plakietka niezapisanych zmian", /10\.77\.0\.2 nexus/.test(await trescEdytora(strona)) && (await strona.locator(BEZ_DATA.edytorNiezapisane).count()) === 1);
+  wynik("edytor: wpisany tekst i plakietka niezapisanych zmian", /10\.77\.0\.2 nexus/.test(await edytorTresc(strona)) && (await strona.locator(BEZ_DATA.edytorNiezapisane).count()) === 1);
   await strona.locator("[role=\"toolbar\"] button", { hasText: "Cofnij" }).click();
-  wynik("edytor: cofnij przywraca treść", (await trescEdytora(strona)) === "127.0.0.1 localhost\n" && (await strona.locator(BEZ_DATA.edytorNiezapisane).count()) === 0);
+  wynik("edytor: cofnij przywraca treść", (await edytorTresc(strona)) === "127.0.0.1 localhost\n" && (await strona.locator(BEZ_DATA.edytorNiezapisane).count()) === 0);
   await strona.locator("[role=\"toolbar\"] button", { hasText: "Ponów" }).click();
-  wynik("edytor: ponów przywraca zmianę", /10\.77\.0\.2 nexus/.test(await trescEdytora(strona)));
+  wynik("edytor: ponów przywraca zmianę", /10\.77\.0\.2 nexus/.test(await edytorTresc(strona)));
 
   // Szukaj i zamień (Ctrl+H), przejdź do wiersza (Ctrl+G).
   await strona.keyboard.press("Control+h");
   await strona.locator(".cm-search input[name=search]").fill("nexus");
   await strona.locator(".cm-search input[name=replace]").fill("nexus-1");
   await strona.locator(".cm-search button[name=replaceAll]").click();
-  wynik("edytor: zamień wszystkie w panelu Ctrl+H", /10\.77\.0\.2 nexus-1/.test(await trescEdytora(strona)) && /Zamień wszystkie/i.test(await strona.locator(".cm-search button[name=replaceAll]").innerText()));
+  wynik("edytor: zamień wszystkie w panelu Ctrl+H", /10\.77\.0\.2 nexus-1/.test(await edytorTresc(strona)) && /Zamień wszystkie/i.test(await strona.locator(".cm-search button[name=replaceAll]").innerText()));
   await strona.keyboard.press("Escape");
-  await poleEdytora(strona).click();
+  await edytorPole(strona).click();
   await strona.keyboard.press("Control+f");
   wynik("edytor: Ctrl+F otwiera szukanie z polskimi napisami", (await strona.locator(".cm-search input[name=search]").count()) === 1 && /Dalej/i.test(await strona.locator(".cm-search button[name=next]").innerText()));
   await strona.keyboard.press("Escape");
-  await poleEdytora(strona).click();
+  await edytorPole(strona).click();
   await strona.keyboard.press("Control+g");
   await strona.locator(".cm-goto-line input").fill("2");
   await strona.keyboard.press("Enter");
-  wynik("edytor: Ctrl+G przechodzi do wiersza", /Wiersz 2,/.test(await stanEdytora(strona)));
+  wynik("edytor: Ctrl+G przechodzi do wiersza", /Wiersz 2,/.test(await edytorStan(strona)));
   await strona.locator("[role=\"toolbar\"] button", { hasText: "Zawijanie wierszy" }).click();
   wynik("edytor: przełącznik zawijania wierszy", (await strona.locator("[role=\"toolbar\"] button", { hasText: "Zawijanie wierszy" }).getAttribute("aria-pressed")) === "true" && (await strona.locator(".cm-content.cm-lineWrapping").count()) === 1);
   await strona.locator("[role=\"toolbar\"] button", { hasText: "Zawijanie wierszy" }).click();
-  await poleEdytora(strona).click();
+  await edytorPole(strona).click();
   await strona.keyboard.press("Control+s");
-  await strona.locator(OKNO_ZAPISU + '[open] [data-akcja="confirm"]').waitFor({ timeout: 8000 });
-  const podglad =(await strona.locator(OKNO_ZAPISU).innerText()).replace(/\s+/g, " ");
+  await strona.locator(EDYTOR_OKNO_ZAPISU + '[open] [data-akcja="confirm"]').waitFor({ timeout: 8000 });
+  const podglad =(await strona.locator(EDYTOR_OKNO_ZAPISU).innerText()).replace(/\s+/g, " ");
   wynik("edytor: Ctrl+S pokazuje podgląd różnic, a plik jeszcze nie jest zapisany", /Zapisać zmiany/i.test(podglad) && /10\.77\.0\.2 nexus-1/.test(podglad) && /\+1/.test(podglad) && !((await licznik()).zapis), podglad.slice(0, 300));
   wynik("edytor: plik w /etc wymaga hasła w oknie zapisu", (await strona.locator("#file-save-password").count()) === 1);
   await strona.locator("#file-save-password").fill("zle-haslo");
-  await strona.locator(OKNO_ZAPISU + ' [data-akcja="confirm"]').click();
-  await strona.locator(OKNO_ZAPISU + ' [data-confirm="error"]', { hasText: "Nieprawidłowe hasło" }).waitFor({ timeout: 8000 });
-  wynik("edytor: złe hasło nie zapisuje i zostawia okno z komunikatem", !((await licznik()).zapis) && (await strona.locator(OKNO_ZAPISU + "[open]").count()) === 1);
-  await potwierdzZapis(strona);
+  await strona.locator(EDYTOR_OKNO_ZAPISU + ' [data-akcja="confirm"]').click();
+  await strona.locator(EDYTOR_OKNO_ZAPISU + ' [data-confirm="error"]', { hasText: "Nieprawidłowe hasło" }).waitFor({ timeout: 8000 });
+  wynik("edytor: złe hasło nie zapisuje i zostawia okno z komunikatem", !((await licznik()).zapis) && (await strona.locator(EDYTOR_OKNO_ZAPISU + "[open]").count()) === 1);
+  await edytorPotwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: po zapisie suma SHA-256 jest zgodna, a poprzednia wersja w koszu", /Suma SHA-256 po zapisie zgodna/.test(await strona.locator("#widok").innerText()) && /poprzednia-20261021/.test(await strona.locator("#widok").innerText()));
   const zapis = (await licznik()).zapis;
   wynik("edytor: Ctrl+S zapisuje z czasem zmiany, plakietka znika", zapis.zmieniono_ns !== null && /nexus-1/.test(zapis.tresc) && (await strona.locator(BEZ_DATA.edytorNiezapisane).count()) === 0);
 
   // Ostrzeżenie o niezapisanych zmianach: przycisk Zamknij, menu i „Wstecz”.
-  await poleEdytora(strona).click();
+  await edytorPole(strona).click();
   await strona.keyboard.type("zmiana");
-  await zMenuStrony(strona, "close-tab");
+  await plikiMenuStrony(strona, "close-tab");
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
   wynik("edytor: Zamknij z niezapisanymi zmianami pyta o decyzję", /Masz niezapisane zmiany/.test(await strona.locator("#okno-edytora").innerText()) && (await strona.locator("#okno-edytora button").count()) === 4);
   await strona.locator("#okno-edytora button", { hasText: "Wróć do edycji" }).click();
-  wynik("edytor: „Wróć do edycji” zostaje w edytorze z zachowaną treścią", (await strona.locator(".cm-content").count()) === 1 && /zmiana/.test(await trescEdytora(strona)));
+  wynik("edytor: „Wróć do edycji” zostaje w edytorze z zachowaną treścią", (await strona.locator(".cm-content").count()) === 1 && /zmiana/.test(await edytorTresc(strona)));
   await strona.locator("#przycisk-panelu").click();
   await strona.locator("#panel-nawigacji a", { hasText: /^Pomoc/ }).click();
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
@@ -2903,39 +2906,39 @@ async function scenariuszEdytora(przegladarka) {
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
   wynik("edytor: przycisk Wstecz też pyta, a adres wraca do edytora", /\/edycja\//.test(decodeURIComponent(await strona.evaluate(() => location.hash))));
   await strona.locator("#okno-edytora button", { hasText: "Zapisz i wyjdź" }).click();
-  await potwierdzZapis(strona);
-  await czekajNaListePlikow(strona);
+  await edytorPotwierdzZapis(strona);
+  await plikiCzekajNaListe(strona);
   wynik("edytor: „Zapisz i wyjdź” zapisuje po potwierdzeniu w oknie zapisu i opuszcza edytor", /zmiana/.test((await licznik()).zapis.tresc));
-  await otworzPlik(strona, "/etc/hosts");
-  await poleEdytora(strona).click();
+  await edytorOtworzPlik(strona, "/etc/hosts");
+  await edytorPole(strona).click();
   await strona.keyboard.type("x");
-  await zMenuStrony(strona, "close-tab");
+  await plikiMenuStrony(strona, "close-tab");
   await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
-  await czekajNaListePlikow(strona);
-  await otworzPlik(strona, "/etc/hosts");
-  wynik("edytor: „Odrzuć zmiany” nie zapisuje, a ponowne otwarcie czyta plik z serwera", !/x$/m.test((await trescEdytora(strona)).split("\n")[0]) && (await strona.locator(BEZ_DATA.edytorNiezapisane).count()) === 0);
+  await plikiCzekajNaListe(strona);
+  await edytorOtworzPlik(strona, "/etc/hosts");
+  wynik("edytor: „Odrzuć zmiany” nie zapisuje, a ponowne otwarcie czyta plik z serwera", !/x$/m.test((await edytorTresc(strona)).split("\n")[0]) && (await strona.locator(BEZ_DATA.edytorNiezapisane).count()) === 0);
 
   // Konflikt zmiany na dysku (okno „Porównaj i zapisz”, kopia na komputer, wczytanie wersji z serwera) sprawdza file-editor.cjs.
 
   // Limit 2 MiB z komunikatem, co zrobić.
-  await poleEdytora(strona).click();
+  await edytorPole(strona).click();
   await strona.keyboard.press("Control+a");
   await strona.keyboard.insertText("a".repeat(2 * 1024 * 1024 + 10));
   await strona.keyboard.press("Control+s");
   await strona.locator("button", { hasText: "Zapisz kopię na komputerze" }).waitFor({ timeout: 8000 });
   wynik("edytor: za duży tekst nie jest wysyłany, komunikat podaje wyjście", /limit edycji na stronie \(2 MiB\)/.test(await strona.locator("#widok").innerText()) && (await licznik()).zapis.tresc.length < 1000);
-  await zMenuStrony(strona, "close-tab");
+  await plikiMenuStrony(strona, "close-tab");
   await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
-  await czekajNaListePlikow(strona);
+  await plikiCzekajNaListe(strona);
 
   // Nowy plik prosto do edytora, kolorowanie składni.
-  await zMenuStrony(strona, "new-file");
+  await plikiMenuStrony(strona, "new-file");
   await strona.locator("[data-files=\"new-entry\"] input").fill("skrypt.py");
   wynik("edytor: przycisk tworzący nowy plik zapowiada edytor", (await strona.locator("[data-files=\"new-entry\"] button", { hasText: "Utwórz i edytuj" }).count()) === 1);
   await strona.locator("[data-files=\"new-entry\"] input").press("Enter");
-  await poleEdytora(strona).waitFor({ timeout: 8000 });
-  wynik("edytor: nowy plik otwiera pusty edytor z rozpoznanym językiem", /Nowy plik/.test(await strona.locator("#widok").innerText()) && /Python/.test(await stanEdytora(strona)));
-  await poleEdytora(strona).click();
+  await edytorPole(strona).waitFor({ timeout: 8000 });
+  wynik("edytor: nowy plik otwiera pusty edytor z rozpoznanym językiem", /Nowy plik/.test(await strona.locator("#widok").innerText()) && /Python/.test(await edytorStan(strona)));
+  await edytorPole(strona).click();
   await strona.keyboard.type("def liczba(x):");
   await strona.keyboard.press("Enter");
   await strona.keyboard.type("return 42  # odpowiedz");
@@ -2943,9 +2946,9 @@ async function scenariuszEdytora(przegladarka) {
   const kolorTekstu = await strona.locator(".cm-line").first().evaluate((e) => getComputedStyle(e).color);
   const kolorDla = (t) => (kolory.find((x) => x.t === t) || {}).k;
   wynik("edytor: kolorowanie składni Pythona (słowo kluczowe, liczba, komentarz)", kolorDla("def") && kolorDla("def") !== kolorTekstu && kolorDla("42") && kolorDla("42") !== kolorDla("def") && (kolory.find((x) => /odpowiedz/.test(x.t)) || {}).k !== kolorTekstu, JSON.stringify(kolory.slice(0, 6)));
-  wynik("edytor: automatyczne wcięcie po dwukropku", /^ {4}return 42/.test((await trescEdytora(strona)).split("\n")[1]));
+  wynik("edytor: automatyczne wcięcie po dwukropku", /^ {4}return 42/.test((await edytorTresc(strona)).split("\n")[1]));
   await strona.keyboard.press("Control+s");
-  await potwierdzZapis(strona);
+  await edytorPotwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   const nowyZapis = (await licznik()).zapis;
   wynik("edytor: zapis nowego pliku bez czasu zmiany", nowyZapis.sciezka === "/etc/skrypt.py" && nowyZapis.zmieniono_ns === null);
@@ -2955,8 +2958,8 @@ async function scenariuszEdytora(przegladarka) {
   for (const [sciezka, jezyk] of Object.entries(jezyki)) {
     await stub("/_plik", { sciezka, tresc: "x\n" });
     await przejdz(strona, "#/serwer/danaco-nexus/edycja/" + encodeURIComponent(sciezka));
-    await poleEdytora(strona).waitFor({ timeout: 8000 });
-    if (!(await stanEdytora(strona)).includes(jezyk)) wynik("edytor: język " + jezyk + " dla " + sciezka, false, await stanEdytora(strona));
+    await edytorPole(strona).waitFor({ timeout: 8000 });
+    if (!(await edytorStan(strona)).includes(jezyk)) wynik("edytor: język " + jezyk + " dla " + sciezka, false, await edytorStan(strona));
   }
   wynik("edytor: rozpoznawanie języków po nazwie pliku", true);
   wynik("edytor: pakiet pobrany raz na sesję", (await licznik()).pakietEdytora === 1, String((await licznik()).pakietEdytora));
@@ -2973,7 +2976,7 @@ async function scenariuszEdytoraBezPakietu(przegladarka) {
   wynik("edytor: bez pakietu działa prosty edytor tekstu z komunikatem", /Edytor kodu się nie wczytał/.test(await strona.locator("#widok").innerText()) && (await strona.locator("#edytor-pliku").inputValue()) === "127.0.0.1 localhost\n");
   await strona.locator("#edytor-pliku").fill("a\nb\n");
   await strona.locator("#edytor-pliku").press("Control+s");
-  await potwierdzZapis(strona);
+  await edytorPotwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: prosty edytor zapisuje", (await licznik()).zapis.tresc === "a\nb\n" && (await strona.locator(BEZ_DATA.edytorNiezapisane).count()) === 0);
   await stub("/_plik", { sciezka: "/etc/crlf.txt", tresc: "a\r\nb\r\n" });
@@ -2981,11 +2984,11 @@ async function scenariuszEdytoraBezPakietu(przegladarka) {
   await strona.locator("#edytor-pliku").waitFor({ timeout: 8000 });
   await strona.locator("#edytor-pliku").fill("a\nb\nc\n");
   await strona.locator("#edytor-pliku").press("Control+s");
-  await potwierdzZapis(strona);
+  await edytorPotwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: prosty edytor przywraca CRLF przy zapisie", (await licznik()).zapis.tresc === "a\r\nb\r\nc\r\n", JSON.stringify((await licznik()).zapis.tresc));
   await strona.locator("#edytor-pliku").fill("c\n");
-  await zMenuStrony(strona, "close-tab");
+  await plikiMenuStrony(strona, "close-tab");
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
   wynik("edytor: prosty edytor też pyta o niezapisane zmiany", true);
   await kontekst.close();
@@ -2996,7 +2999,7 @@ async function scenariuszEdytoraDostepnosci(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
   await naZywo(strona);
-  await otworzPlik(strona, "/etc/hosts");
+  await edytorOtworzPlik(strona, "/etc/hosts");
   const axe = zrodloAxe();
   if (axe === null) console.log("POMIN  edytor: dostępność (brak biblioteki axe-core)");
   else {
@@ -3007,8 +3010,8 @@ async function scenariuszEdytoraDostepnosci(przegladarka) {
     });
     wynik("edytor: widok edycji bez naruszeń axe-core", naruszenia.length === 0, naruszenia.join("; "));
   }
-  wynik("edytor: pole edycji ma etykietę z nazwą pliku", (await poleEdytora(strona).getAttribute("aria-label")) === "Treść pliku /etc/hosts");
-  await poleEdytora(strona).focus();
+  wynik("edytor: pole edycji ma etykietę z nazwą pliku", (await edytorPole(strona).getAttribute("aria-label")) === "Treść pliku /etc/hosts");
+  await edytorPole(strona).focus();
   wynik("edytor: klawiatura dochodzi do pola edycji", await strona.evaluate(() => !!document.querySelector(BEZ_DATA.edytorMiejsce).shadowRoot.activeElement));
   await strona.keyboard.press("Escape");
   await strona.keyboard.press("Tab");
@@ -3026,139 +3029,139 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
 
   // Zakończenia wierszy: CRLF i CR wracają bajt w bajt, mieszane pytają o ujednolicenie.
   await stub("/_plik", { sciezka: "/etc/crlf.txt", tresc: "a\r\nb\r\n" });
-  await otworzPlik(strona, "/etc/crlf.txt");
-  wynik("edytor: pasek stanu podaje CRLF", /UTF-8, CRLF/.test(await stanEdytora(strona)) && (await trescEdytora(strona)) === "a\nb\n" || /UTF-8, CRLF/.test(await stanEdytora(strona)));
-  await poleEdytora(strona).click();
+  await edytorOtworzPlik(strona, "/etc/crlf.txt");
+  wynik("edytor: pasek stanu podaje CRLF", /UTF-8, CRLF/.test(await edytorStan(strona)) && (await edytorTresc(strona)) === "a\nb\n" || /UTF-8, CRLF/.test(await edytorStan(strona)));
+  await edytorPole(strona).click();
   await strona.keyboard.press("Control+Home");
   await strona.keyboard.press("End");
   await strona.keyboard.type("X");
   await strona.keyboard.press("Control+s");
-  await potwierdzZapis(strona);
+  await edytorPotwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: plik CRLF po edycji jednego znaku zostaje CRLF bajt w bajt", (await licznik()).zapis.tresc === "aX\r\nb\r\n", JSON.stringify((await licznik()).zapis.tresc));
   await stub("/_plik", { sciezka: "/etc/cr.txt", tresc: "a\rb\r" });
-  await otworzPlik(strona, "/etc/cr.txt");
-  await poleEdytora(strona).click();
+  await edytorOtworzPlik(strona, "/etc/cr.txt");
+  await edytorPole(strona).click();
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("Y");
   await strona.keyboard.press("Control+s");
-  await potwierdzZapis(strona);
+  await edytorPotwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: plik z samymi CR zostaje z CR", (await licznik()).zapis.tresc === "a\rb\rY", JSON.stringify((await licznik()).zapis.tresc));
   await stub("/_plik", { sciezka: "/etc/mieszany.txt", tresc: "a\r\nb\nc\n" });
-  await otworzPlik(strona, "/etc/mieszany.txt");
+  await edytorOtworzPlik(strona, "/etc/mieszany.txt");
   wynik("edytor: mieszane zakończenia wierszy mają ostrzeżenie", /mieszane zakończenia wierszy/.test(await komunikatStrony()) && (await strona.locator(BEZ_DATA.edytorNiezapisane).count()) === 0);
-  await poleEdytora(strona).click();
+  await edytorPole(strona).click();
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("d");
   const probyPrzed = (await licznik()).proby;
   await strona.keyboard.press("Control+s");
-  await strona.locator(OKNO_ZAPISU + '[open] [data-akcja="confirm"]').waitFor({ timeout: 8000 });
-  wynik("edytor: mieszane zakończenia: podgląd zapowiada zmianę zakończeń wierszy", /zmieni zakończenia wierszy/.test(await strona.locator(OKNO_ZAPISU).innerText()));
-  await strona.locator(OKNO_ZAPISU + ' [data-akcja="confirm-cancel"]').click();
-  await strona.locator(OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
+  await strona.locator(EDYTOR_OKNO_ZAPISU + '[open] [data-akcja="confirm"]').waitFor({ timeout: 8000 });
+  wynik("edytor: mieszane zakończenia: podgląd zapowiada zmianę zakończeń wierszy", /zmieni zakończenia wierszy/.test(await strona.locator(EDYTOR_OKNO_ZAPISU).innerText()));
+  await strona.locator(EDYTOR_OKNO_ZAPISU + ' [data-akcja="confirm-cancel"]').click();
+  await strona.locator(EDYTOR_OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
   wynik("edytor: mieszane zakończenia: bez potwierdzenia nic nie jest wysyłane", (await licznik()).proby === probyPrzed);
   await strona.keyboard.press("Control+s");
-  await potwierdzZapis(strona);
+  await edytorPotwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: mieszane zakończenia: po potwierdzeniu zapis z LF", (await licznik()).zapis.tresc === "a\nb\nc\nd");
 
   // Plik krytyczny: ostrzeżenie, potwierdzenie przy zapisie, odmowa walidatora zostawia zmiany w edytorze.
   await stub("/_plik", { sciezka: "/etc/sudoers.d/admin", tresc: "admin ALL=(ALL) NOPASSWD: ALL\n" });
-  await otworzPlik(strona, "/etc/sudoers.d/admin");
+  await edytorOtworzPlik(strona, "/etc/sudoers.d/admin");
   wynik("edytor: plik krytyczny ma ostrzeżenie przy otwarciu", /Plik krytyczny dla serwera/.test(await komunikatStrony()));
-  await poleEdytora(strona).click();
+  await edytorPole(strona).click();
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("# nowy");
   await strona.keyboard.press("Control+s");
-  await strona.locator(OKNO_ZAPISU + '[open] [data-akcja="confirm"]').waitFor({ timeout: 8000 });
-  const oknoKrytyczne = await strona.locator(OKNO_ZAPISU).innerText();
+  await strona.locator(EDYTOR_OKNO_ZAPISU + '[open] [data-akcja="confirm"]').waitFor({ timeout: 8000 });
+  const oknoKrytyczne = await strona.locator(EDYTOR_OKNO_ZAPISU).innerText();
   wynik("edytor: zapis pliku krytycznego opisuje skutek, ocenia ryzyko jako wysokie i prosi o hasło", /Plik wpływa na działanie serwera/.test(oknoKrytyczne) && /Ryzyko wysokie/.test(oknoKrytyczne) && (await strona.locator("#file-save-password").count()) === 1);
   const przedProba = (await licznik()).proby || 0;
-  await strona.locator(OKNO_ZAPISU + ' [data-akcja="confirm-cancel"]').click();
-  await strona.locator(OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
+  await strona.locator(EDYTOR_OKNO_ZAPISU + ' [data-akcja="confirm-cancel"]').click();
+  await strona.locator(EDYTOR_OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
   wynik("edytor: anulowanie potwierdzenia niczego nie wysyła", ((await licznik()).proby || 0) === przedProba);
   await strona.keyboard.press("Control+s");
-  await potwierdzZapis(strona);
+  await edytorPotwierdzZapis(strona);
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: zapis pliku krytycznego po zatwierdzeniu w oknie nie niesie dodatkowego parametru potwierdzenia", (await licznik()).zapis.potwierdzam_plik_krytyczny === undefined && (await licznik()).zapis.haslo_podane === true);
-  await poleEdytora(strona).click();
+  await edytorPole(strona).click();
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("BŁĄD");
   await strona.keyboard.press("Control+s");
-  await strona.locator(OKNO_ZAPISU + "[open] #file-save-password").fill("haslo-testowe-1234");
-  await strona.locator(OKNO_ZAPISU + ' [data-akcja="confirm"]').click();
-  await strona.locator(OKNO_ZAPISU + ' [data-confirm="error"]', { hasText: "visudo" }).waitFor({ timeout: 8000 });
-  const oknoOdmowy = await strona.locator(OKNO_ZAPISU).innerText();
-  wynik("edytor: odmowa walidatora pokazuje jego wynik w oknie, a zmiany zostają w edytorze", /visudo/.test(oknoOdmowy) && /błąd składni/.test(oknoOdmowy) && /BŁĄD/.test(await trescEdytora(strona)) && (await strona.locator(BEZ_DATA.edytorNiezapisane).count()) === 1);
-  await strona.locator(OKNO_ZAPISU + ' [data-akcja="confirm-cancel"]').click();
-  await strona.locator(OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
-  await zMenuStrony(strona, "close-tab");
+  await strona.locator(EDYTOR_OKNO_ZAPISU + "[open] #file-save-password").fill("haslo-testowe-1234");
+  await strona.locator(EDYTOR_OKNO_ZAPISU + ' [data-akcja="confirm"]').click();
+  await strona.locator(EDYTOR_OKNO_ZAPISU + ' [data-confirm="error"]', { hasText: "visudo" }).waitFor({ timeout: 8000 });
+  const oknoOdmowy = await strona.locator(EDYTOR_OKNO_ZAPISU).innerText();
+  wynik("edytor: odmowa walidatora pokazuje jego wynik w oknie, a zmiany zostają w edytorze", /visudo/.test(oknoOdmowy) && /błąd składni/.test(oknoOdmowy) && /BŁĄD/.test(await edytorTresc(strona)) && (await strona.locator(BEZ_DATA.edytorNiezapisane).count()) === 1);
+  await strona.locator(EDYTOR_OKNO_ZAPISU + ' [data-akcja="confirm-cancel"]').click();
+  await strona.locator(EDYTOR_OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
+  await plikiMenuStrony(strona, "close-tab");
   await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
 
   // Historia: wyjście po „Wstecz” nie dodaje wpisu, „Dalej” wraca do edytora.
   await przejdz(strona, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/etc"));
-  await czekajNaListePlikow(strona);
-  await zMenuWiersza(strona, "hosts", "edit");
-  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  await plikiCzekajNaListe(strona);
+  await plikiMenuWiersza(strona, "hosts", "edit");
+  await edytorPole(strona).waitFor({ timeout: 8000 });
   const dlugosc = await strona.evaluate(() => history.length);
-  await poleEdytora(strona).click();
+  await edytorPole(strona).click();
   await strona.keyboard.type("q");
   await strona.evaluate(() => history.back());
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
   await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
-  await czekajNaListePlikow(strona);
+  await plikiCzekajNaListe(strona);
   wynik("edytor: „Wstecz” i „Odrzuć zmiany” lądują na liście bez nowego wpisu historii", /\/pliki\//.test(decodeURIComponent(await strona.evaluate(() => location.hash))) && (await strona.evaluate(() => history.length)) === dlugosc);
   await strona.evaluate(() => history.forward());
-  await poleEdytora(strona).waitFor({ timeout: 8000 });
-  wynik("edytor: „Dalej” wraca do edytora bez pytania, treść z serwera", (await strona.locator("#okno-edytora[open]").count()) === 0 && !/q/.test((await trescEdytora(strona)).split("\n")[0].slice(-1)));
+  await edytorPole(strona).waitFor({ timeout: 8000 });
+  wynik("edytor: „Dalej” wraca do edytora bez pytania, treść z serwera", (await strona.locator("#okno-edytora[open]").count()) === 0 && !/q/.test((await edytorTresc(strona)).split("\n")[0].slice(-1)));
   await strona.evaluate(() => history.back());
-  await czekajNaListePlikow(strona);
+  await plikiCzekajNaListe(strona);
   await strona.evaluate(() => history.forward());
-  await poleEdytora(strona).waitFor({ timeout: 8000 });
-  await poleEdytora(strona).click();
+  await edytorPole(strona).waitFor({ timeout: 8000 });
+  await edytorPole(strona).click();
   await strona.keyboard.type("z");
   await strona.evaluate(() => history.back());
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
   await strona.locator("#okno-edytora button", { hasText: "Zapisz i wyjdź" }).click();
-  await potwierdzZapis(strona);
-  await czekajNaListePlikow(strona);
+  await edytorPotwierdzZapis(strona);
+  await plikiCzekajNaListe(strona);
   wynik("edytor: „Wstecz” i „Zapisz i wyjdź” też nie dodają wpisu, dwukrotne Wstecz i Dalej działają", (await strona.evaluate(() => history.length)) === dlugosc && /z/.test((await licznik()).zapis.tresc));
   await strona.evaluate(() => history.forward());
-  await poleEdytora(strona).waitFor({ timeout: 8000 });
-  wynik("edytor: po zapisie „Dalej” otwiera zapisany plik", /z/.test(await trescEdytora(strona)));
+  await edytorPole(strona).waitFor({ timeout: 8000 });
+  wynik("edytor: po zapisie „Dalej” otwiera zapisany plik", /z/.test(await edytorTresc(strona)));
 
   // Szkic na telefon: przy ukryciu karty zmiany idą do sessionStorage i wracają po ponownym otwarciu.
   await stub("/_plik", { sciezka: "/etc/szkic.txt", tresc: "pierwotna\n" });
-  await otworzPlik(strona, "/etc/szkic.txt");
-  await poleEdytora(strona).click();
+  await edytorOtworzPlik(strona, "/etc/szkic.txt");
+  await edytorPole(strona).click();
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("moj szkic");
   await strona.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
-  await przeladujZPamieciaKarty(strona);
+  await pamiecKartyPrzeladuj(strona);
   await naZywo(strona);
   await strona.locator("button", { hasText: "Przywróć szkic" }).waitFor({ timeout: 10000 });
   wynik("edytor: po ponownym otwarciu pliku strona proponuje przywrócenie szkicu", /niezapisane zmiany z poprzedniego otwarcia/.test(await komunikatStrony()) && !/zmienił się na serwerze/.test(await komunikatStrony()));
   await strona.locator("button", { hasText: "Przywróć szkic" }).click();
-  wynik("edytor: przywrócony szkic wraca do edytora jako niezapisana zmiana", /moj szkic/.test(await trescEdytora(strona)) && (await strona.locator(BEZ_DATA.edytorNiezapisane).count()) === 1 && (await strona.locator("button", { hasText: "Przywróć szkic" }).count()) === 0);
+  wynik("edytor: przywrócony szkic wraca do edytora jako niezapisana zmiana", /moj szkic/.test(await edytorTresc(strona)) && (await strona.locator(BEZ_DATA.edytorNiezapisane).count()) === 1 && (await strona.locator("button", { hasText: "Przywróć szkic" }).count()) === 0);
   await strona.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
   await stub("/_plik", { sciezka: "/etc/szkic.txt", tresc: "ktos zmienil\n" });
-  await przeladujZPamieciaKarty(strona);
+  await pamiecKartyPrzeladuj(strona);
   await naZywo(strona);
   await strona.locator("button", { hasText: "Przywróć szkic" }).waitFor({ timeout: 10000 });
   wynik("edytor: szkic starszy od wersji pliku ostrzega o zmianie na serwerze", /zmienił się na serwerze od zapisania szkicu/.test(await komunikatStrony()));
   await strona.locator("button", { hasText: "Przywróć szkic" }).click();
-  await poleEdytora(strona).click();
+  await edytorPole(strona).click();
   await strona.keyboard.press("Control+s");
-  await strona.locator(OKNO_ZAPISU + "[open]").waitFor({ timeout: 8000 });
-  wynik("edytor: zapis przywróconego szkicu starszej wersji zgłasza konflikt", /zmienił się na serwerze/.test(await strona.locator(OKNO_ZAPISU).innerText()));
-  await strona.locator(OKNO_ZAPISU + ' [data-akcja="confirm-cancel"]').click();
-  await strona.locator(OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
+  await strona.locator(EDYTOR_OKNO_ZAPISU + "[open]").waitFor({ timeout: 8000 });
+  wynik("edytor: zapis przywróconego szkicu starszej wersji zgłasza konflikt", /zmienił się na serwerze/.test(await strona.locator(EDYTOR_OKNO_ZAPISU).innerText()));
+  await strona.locator(EDYTOR_OKNO_ZAPISU + ' [data-akcja="confirm-cancel"]').click();
+  await strona.locator(EDYTOR_OKNO_ZAPISU + ":not([open])").waitFor({ state: "attached", timeout: 4000 });
   await strona.locator('#widok [data-akcja="file-load-server"]').click();
   await strona.waitForFunction(() => /Wczytano wersję z serwera/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  await przeladujZPamieciaKarty(strona);
+  await pamiecKartyPrzeladuj(strona);
   await naZywo(strona);
-  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  await edytorPole(strona).waitFor({ timeout: 8000 });
   wynik("edytor: po zapisie lub wczytaniu wersji szkic nie wraca", (await strona.locator("button", { hasText: "Przywróć szkic" }).count()) === 0);
   wynik("edytor (poprawki): brak błędów skryptu i naruszeń polityki treści", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -3168,8 +3171,8 @@ async function scenariuszEdytoraWTelefonie(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc: 400, wysokosc: 800 });
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
   await naZywo(strona);
-  await otworzPlik(strona, "/etc/hosts");
-  await poleEdytora(strona).click();
+  await edytorOtworzPlik(strona, "/etc/hosts");
+  await edytorPole(strona).click();
   await strona.keyboard.press("Control+h");
   const szerPanelu = await strona.locator(".cm-panel.cm-search").evaluate((p) => p.getBoundingClientRect().width);
   const szerPola = await strona.locator(".cm-search input[name=search]").evaluate((p) => p.getBoundingClientRect().width);
@@ -3186,26 +3189,26 @@ async function scenariuszEdytoraWTelefonie(przegladarka) {
 /* ---------- Poczta: domeny, konta, skrzynki, przekazywanie (klocki data-table, filter-list, form, confirm, Resource, detail-panel; selektory po atrybutach data-*) ---------- */
 
 // Sprawdza treść strony (#widok), bez nagłówka z miernikiem połączenia, który przy „Dane nieaktualne” wystaje poza ekran telefonu niezależnie od poczty.
-const bezPoziomegoPrzewijania = (strona) => strona.evaluate(() => { const w = document.querySelector("#widok"); return w.scrollWidth <= w.clientWidth + 1 && w.getBoundingClientRect().right <= document.documentElement.clientWidth + 1; });
-const WIERSZ_POCZTY = (id) => `tr[data-row="${id}"]`;
-const OKNO_POTWIERDZENIA = "#okno-potwierdzenia[open]";
+const pocztaBezPoziomegoPrzewijania = (strona) => strona.evaluate(() => { const w = document.querySelector("#widok"); return w.scrollWidth <= w.clientWidth + 1 && w.getBoundingClientRect().right <= document.documentElement.clientWidth + 1; });
+const POCZTA_WIERSZ = (id) => `tr[data-row="${id}"]`;
+const POCZTA_OKNO_POTWIERDZENIA = "#okno-potwierdzenia[open]";
 // Zrzuty widoków Poczty (cały widok, nie tylko ekran) do katalogu z DANACO_ZRZUTY.
-async function zrzutPoczty(strona, nazwa) {
+async function pocztaZrzut(strona, nazwa) {
   const katalogZrzutow = process.env.DANACO_ZRZUTY || null;
   if (!katalogZrzutow) return;
   fs.mkdirSync(katalogZrzutow, { recursive: true });
   await strona.screenshot({ path: path.join(katalogZrzutow, "poczta-" + nazwa + ".png"), fullPage: true });
 }
-async function czekajNaTekstPoczty(strona, wzor) {
+async function pocztaCzekajNaTekst(strona, wzor) {
   try {
     await strona.waitForFunction((w) => new RegExp(w).test(document.querySelector("#widok").textContent), wzor.source, { timeout: 8000 });
   } catch (blad) {
-    console.log("OCZEKIWANO " + wzor + "; STRONA: " + (await widokTekst(strona)).slice(0, 700));
+    console.log("OCZEKIWANO " + wzor + "; STRONA: " + (await profilWidokTekst(strona)).slice(0, 700));
     throw blad;
   }
 }
 // Powiadomienia (toasty) po zmianie: tekst z kontenera #powiadomienia.
-async function czekajNaPowiadomienie(strona, wzor) {
+async function pocztaCzekajNaPowiadomienie(strona, wzor) {
   try {
     await strona.waitForFunction((w) => new RegExp(w).test(document.querySelector("#powiadomienia").textContent), wzor.source, { timeout: 8000 });
   } catch (blad) {
@@ -3213,38 +3216,38 @@ async function czekajNaPowiadomienie(strona, wzor) {
     throw blad;
   }
 }
-async function wejdzDoPoczty(strona, trasa) {
+async function pocztaWejdz(strona, trasa) {
   await strona.goto(plik("zywa.html", "#/"));
   await naZywo(strona);
   await przejdz(strona, trasa || "#/poczta");
   await strona.waitForFunction(() => !document.querySelector('#widok [data-stan-zasobu="loading"]'), null, { timeout: 8000 }).catch(() => {});
 }
 // Okno potwierdzenia: czeka na otwarcie, zwraca jego tekst; `potwierdz` klika czasownik, `anuluj` rezygnuje.
-async function oknoPotwierdzenia(strona) {
-  await strona.locator(OKNO_POTWIERDZENIA).waitFor({ timeout: 8000 });
-  return (await strona.locator(OKNO_POTWIERDZENIA).innerText()).replace(/\s+/g, " ");
+async function pocztaOknoPotwierdzenia(strona) {
+  await strona.locator(POCZTA_OKNO_POTWIERDZENIA).waitFor({ timeout: 8000 });
+  return (await strona.locator(POCZTA_OKNO_POTWIERDZENIA).innerText()).replace(/\s+/g, " ");
 }
-const potwierdzOkno = async (strona) => { await strona.locator(OKNO_POTWIERDZENIA + ' [data-akcja="confirm"]').click(); };
-const anulujOkno = async (strona) => { await strona.locator(OKNO_POTWIERDZENIA + ' [data-akcja="confirm-cancel"]').click(); await strona.locator("#okno-potwierdzenia:not([open])").waitFor({ state: "attached", timeout: 5000 }); };
-async function czekajNaZamknieciePotwierdzenia(strona) {
+const pocztaPotwierdzOkno = async (strona) => { await strona.locator(POCZTA_OKNO_POTWIERDZENIA + ' [data-akcja="confirm"]').click(); };
+const pocztaAnulujOkno = async (strona) => { await strona.locator(POCZTA_OKNO_POTWIERDZENIA + ' [data-akcja="confirm-cancel"]').click(); await strona.locator("#okno-potwierdzenia:not([open])").waitFor({ state: "attached", timeout: 5000 }); };
+async function pocztaCzekajNaZamkniecie(strona) {
   await strona.locator("#okno-potwierdzenia:not([open])").waitFor({ state: "attached", timeout: 8000 });
 }
-const wywolaniaPoczty = async (operacja) => ((await licznik()).poczta || []).filter((w) => w.adres === "/api/poczta/" + operacja);
-const tabelaPoczty = (strona, klucz) => strona.locator(`[data-table="${klucz}"]`);
-const wierszeTabeli = (strona, klucz) => strona.locator(`[data-table="${klucz}"] tbody tr[data-row]`);
-const polePoczty = (strona, formularz, pole) => strona.locator(`[data-form^="${formularz}"] [data-pole="${pole}"]`);
-async function wypelnijPole(strona, formularz, pole, wartosc) {
-  const kontrolka = polePoczty(strona, formularz, pole).locator("input, select, textarea").first();
+const pocztaWywolania = async (operacja) => ((await licznik()).poczta || []).filter((w) => w.adres === "/api/poczta/" + operacja);
+const pocztaTabela = (strona, klucz) => strona.locator(`[data-table="${klucz}"]`);
+const pocztaWierszeTabeli = (strona, klucz) => strona.locator(`[data-table="${klucz}"] tbody tr[data-row]`);
+const pocztaPole = (strona, formularz, pole) => strona.locator(`[data-form^="${formularz}"] [data-pole="${pole}"]`);
+async function pocztaWypelnijPole(strona, formularz, pole, wartosc) {
+  const kontrolka = pocztaPole(strona, formularz, pole).locator("input, select, textarea").first();
   if ((await kontrolka.evaluate((el) => el.tagName)) === "SELECT") await kontrolka.selectOption(wartosc); else await kontrolka.fill(wartosc);
 }
 // „Zastosuj” bez zmian ma aria-disabled (podpowiedź „Brak zmian…”), ale nadal sprawdza pola, więc klik wymuszony pokazuje błędy wymaganych pól.
-const zastosujFormularz = (strona, formularz) => strona.locator(`[data-form-actions^="${formularz}"] [data-akcja="apply"]`).click({ force: true });
-const zaznaczWiersz = (strona, klucz, id) => strona.locator(`[data-table="${klucz}"] ${WIERSZ_POCZTY(id)} [data-akcja="table-select"]`).check();
-const menuWiersza = async (strona, klucz, id, pozycja) => {
-  await strona.locator(`[data-table="${klucz}"] ${WIERSZ_POCZTY(id)} [data-akcja="more"]`).click();
-  await strona.locator(`[data-table="${klucz}"] ${WIERSZ_POCZTY(id)} [data-akcja="${pozycja}"]`).click();
+const pocztaZastosujFormularz = (strona, formularz) => strona.locator(`[data-form-actions^="${formularz}"] [data-akcja="apply"]`).click({ force: true });
+const pocztaZaznaczWiersz = (strona, klucz, id) => strona.locator(`[data-table="${klucz}"] ${POCZTA_WIERSZ(id)} [data-akcja="table-select"]`).check();
+const pocztaMenuWiersza = async (strona, klucz, id, pozycja) => {
+  await strona.locator(`[data-table="${klucz}"] ${POCZTA_WIERSZ(id)} [data-akcja="more"]`).click();
+  await strona.locator(`[data-table="${klucz}"] ${POCZTA_WIERSZ(id)} [data-akcja="${pozycja}"]`).click();
 };
-const menuStrony = async (strona, pozycja) => {
+const pocztaMenuStrony = async (strona, pozycja) => {
   await strona.locator(BEZ_DATA.stronaAkcje + ' [data-akcja="more"]').click();
   await strona.locator(`${BEZ_DATA.stronaAkcje} [data-akcja="${pozycja}"]`).click();
 };
@@ -3255,133 +3258,133 @@ async function scenariuszPoczty(przegladarka) {
   await naZywo(strona);
   await strona.locator('#nawigacja-glowna a[data-temat="office"]').click();
   await czekajNaTytul(strona, /^Poczta$/);
-  await tabelaPoczty(strona, "mail-accounts").waitFor({ timeout: 8000 });
+  await pocztaTabela(strona, "mail-accounts").waitFor({ timeout: 8000 });
   const tekst = await strona.locator("#widok").textContent();
   wynik("poczta: lista kont z rozmiarem, limitem i aliasami", /danaco-group\.pl/.test(tekst) && /support@danaco-core\.pl/.test(tekst) && /4,5\sMiB z 5\sMiB\s\(90%\)/.test(tekst) && /1\salias/.test(tekst), tekst.replace(/\s+/g, " ").slice(-700));
   wynik("poczta: konto administracyjne i prawie pełna skrzynka są oznaczone", /Administrator/.test(tekst) && /Prawie pełne/.test(tekst));
   wynik("poczta: zakładka Biuro w nawigacji jest bieżąca", /biuro/i.test(await strona.locator('#nawigacja-glowna a[aria-current="page"]').innerText()));
-  wynik("poczta: wiersze kont i licznik „N z M”", (await wierszeTabeli(strona, "mail-accounts").count()) === 4 && (await strona.locator('[data-filter-list="mail-accounts"] [data-licznik]').getAttribute("data-licznik")) === "4/4");
+  wynik("poczta: wiersze kont i licznik „N z M”", (await pocztaWierszeTabeli(strona, "mail-accounts").count()) === 4 && (await strona.locator('[data-filter-list="mail-accounts"] [data-licznik]').getAttribute("data-licznik")) === "4/4");
   const kartyStrony = async () => (await strona.locator("a[data-karta]").allInnerTexts()).map((t) => t.replace(/\s+/g, "")).join("|");
   wynik("poczta: karty Konta, Domeny i Przekazywanie z licznikami, domyślna Konta", (await doczekaj(async () => (await kartyStrony()) === "Konta4|Domeny3|Przekazywanie1")) && (await strona.locator('a[data-karta][aria-current="page"]').getAttribute("data-karta")) === "konta", await kartyStrony());
   wynik("poczta: podtytuł podsumowuje domeny, konta i zajęte miejsce", /3 domeny · 4 konta · zajęte/.test(await strona.locator("#widok " + BEZ_DATA.stronaNaglowek).innerText()));
-  await zrzutPoczty(strona, "konta-1366");
+  await pocztaZrzut(strona, "konta-1366");
 
   // szukanie i filtry (stan w adresie)
   const szukaj = strona.locator('[data-filter-list="mail-accounts"] [data-akcja="list-search"]');
   await szukaj.fill("postmaster");
-  wynik("poczta: szukanie znajduje konto po aliasie i chowa pozostałe", (await wierszeTabeli(strona, "mail-accounts").count()) === 1 && /dariusz@danaco-group\.pl/.test(await widokTekst(strona)) && /q=postmaster/.test(await strona.evaluate(() => location.hash)));
+  wynik("poczta: szukanie znajduje konto po aliasie i chowa pozostałe", (await pocztaWierszeTabeli(strona, "mail-accounts").count()) === 1 && /dariusz@danaco-group\.pl/.test(await profilWidokTekst(strona)) && /q=postmaster/.test(await strona.evaluate(() => location.hash)));
   await szukaj.fill("nie-ma-takiego");
-  wynik("poczta: brak wyników szukania ma komunikat i „Wyczyść”", /Nic nie pasuje do filtrów/.test(await widokTekst(strona)) && (await strona.locator('[data-akcja="list-clear"]').count()) >= 1);
+  wynik("poczta: brak wyników szukania ma komunikat i „Wyczyść”", /Nic nie pasuje do filtrów/.test(await profilWidokTekst(strona)) && (await strona.locator('[data-akcja="list-clear"]').count()) >= 1);
   await strona.locator('[data-filter-list="mail-accounts"] [role="search"] [data-akcja="list-clear"]').click();
-  wynik("poczta: „Wyczyść” przywraca wszystkie konta", (await wierszeTabeli(strona, "mail-accounts").count()) === 4 && !/q=/.test(await strona.evaluate(() => location.hash)));
+  wynik("poczta: „Wyczyść” przywraca wszystkie konta", (await pocztaWierszeTabeli(strona, "mail-accounts").count()) === 4 && !/q=/.test(await strona.evaluate(() => location.hash)));
   await strona.locator('[data-filter="stan.prawie-pelne"]').click();
-  wynik("poczta: filtr stanu „Prawie pełne” zostawia jedno konto", (await wierszeTabeli(strona, "mail-accounts").count()) === 1 && /f=stan\.prawie-pelne/.test(await strona.evaluate(() => location.hash)));
+  wynik("poczta: filtr stanu „Prawie pełne” zostawia jedno konto", (await pocztaWierszeTabeli(strona, "mail-accounts").count()) === 1 && /f=stan\.prawie-pelne/.test(await strona.evaluate(() => location.hash)));
   await strona.locator('[data-filter="stan.prawie-pelne"]').click();
   await strona.locator('[data-filter="domena.b"]').click();
-  wynik("poczta: filtr domeny zostawia konta jednej domeny", (await wierszeTabeli(strona, "mail-accounts").count()) === 3);
+  wynik("poczta: filtr domeny zostawia konta jednej domeny", (await pocztaWierszeTabeli(strona, "mail-accounts").count()) === 3);
   await strona.locator('[data-filter="rozmiar.do-1-gib"]').click();
-  wynik("poczta: filtr rozmiaru łączy się z filtrem domeny („i”)", (await wierszeTabeli(strona, "mail-accounts").count()) === 1 && /dariusz/.test(await widokTekst(strona)));
+  wynik("poczta: filtr rozmiaru łączy się z filtrem domeny („i”)", (await pocztaWierszeTabeli(strona, "mail-accounts").count()) === 1 && /dariusz/.test(await profilWidokTekst(strona)));
   await strona.locator('[data-filter-list="mail-accounts"] [role="search"] [data-akcja="list-clear"]').click();
   await strona.locator('[data-table="mail-accounts"] th button[data-kolumna="size"]').click();
   await strona.locator('[data-table="mail-accounts"] th button[data-kolumna="size"]').click();
-  wynik("poczta: sortowanie malejąco po zajętym miejscu zapisane w adresie", /sort=-size/.test(await strona.evaluate(() => location.hash)) && (await wierszeTabeli(strona, "mail-accounts").first().getAttribute("data-row")) === "k");
+  wynik("poczta: sortowanie malejąco po zajętym miejscu zapisane w adresie", /sort=-size/.test(await strona.evaluate(() => location.hash)) && (await pocztaWierszeTabeli(strona, "mail-accounts").first().getAttribute("data-row")) === "k");
 
   // rozwijany wiersz
-  await strona.locator(`[data-table="mail-accounts"] ${WIERSZ_POCZTY("k")} [data-akcja="table-toggle"]`).click();
+  await strona.locator(`[data-table="mail-accounts"] ${POCZTA_WIERSZ("k")} [data-akcja="table-toggle"]`).click();
   await strona.locator('[data-table="mail-accounts"] [data-detail="k"]').waitFor({ timeout: 5000 });
   wynik("poczta: wiersz konta rozwija aliasy w miejscu (?row=)", /postmaster@danaco-core\.pl/.test(await strona.locator('[data-table="mail-accounts"] [data-detail="k"]').innerText()) && /row=k/.test(await strona.evaluate(() => location.hash)));
-  await strona.locator(`[data-table="mail-accounts"] ${WIERSZ_POCZTY("k")} [data-akcja="table-toggle"]`).click();
+  await strona.locator(`[data-table="mail-accounts"] ${POCZTA_WIERSZ("k")} [data-akcja="table-toggle"]`).click();
 
   // działania zbiorcze: jedno okno, administrator pominięty
-  await zaznaczWiersz(strona, "mail-accounts", "a");
-  await zaznaczWiersz(strona, "mail-accounts", "f");
-  await zaznaczWiersz(strona, "mail-accounts", "k");
+  await pocztaZaznaczWiersz(strona, "mail-accounts", "a");
+  await pocztaZaznaczWiersz(strona, "mail-accounts", "f");
+  await pocztaZaznaczWiersz(strona, "mail-accounts", "k");
   wynik("poczta: pasek zbiorczy pokazuje liczbę zaznaczonych kont", /Zaznaczone: 3/.test(await strona.locator("[data-zaznaczone]").innerText()));
   await strona.locator('[data-akcja="mail-bulk-disable"]').click();
-  let okno = await oknoPotwierdzenia(strona);
-  wynik("poczta: wyłączenie zbiorcze to jedno okno z kontami i pominiętym administratorem", /Wyłączyć konta \(2\)\?/.test(okno) && /noreply@danaco-group\.pl/.test(okno) && /dariusz@danaco-group\.pl/.test(okno) && /Pominięte\s*admin@danaco-group\.pl \(konto administracyjne\)/.test(okno) && (await strona.locator(OKNO_POTWIERDZENIA).count()) === 1, okno.slice(0, 300));
-  await anulujOkno(strona);
-  wynik("poczta: anulowanie nie zmienia żadnego konta", (await wywolaniaPoczty("konto-wlacz")).length === 0);
+  let okno = await pocztaOknoPotwierdzenia(strona);
+  wynik("poczta: wyłączenie zbiorcze to jedno okno z kontami i pominiętym administratorem", /Wyłączyć konta \(2\)\?/.test(okno) && /noreply@danaco-group\.pl/.test(okno) && /dariusz@danaco-group\.pl/.test(okno) && /Pominięte\s*admin@danaco-group\.pl \(konto administracyjne\)/.test(okno) && (await strona.locator(POCZTA_OKNO_POTWIERDZENIA).count()) === 1, okno.slice(0, 300));
+  await pocztaAnulujOkno(strona);
+  wynik("poczta: anulowanie nie zmienia żadnego konta", (await pocztaWywolania("konto-wlacz")).length === 0);
   await strona.locator('[data-akcja="mail-bulk-disable"]').click();
-  await oknoPotwierdzenia(strona);
-  await potwierdzOkno(strona);
-  await czekajNaZamknieciePotwierdzenia(strona);
-  await czekajNaPowiadomienie(strona, /Wyłączono 2 konta/);
-  const wylaczenia = await wywolaniaPoczty("konto-wlacz");
+  await pocztaOknoPotwierdzenia(strona);
+  await pocztaPotwierdzOkno(strona);
+  await pocztaCzekajNaZamkniecie(strona);
+  await pocztaCzekajNaPowiadomienie(strona, /Wyłączono 2 konta/);
+  const wylaczenia = await pocztaWywolania("konto-wlacz");
   wynik("poczta: potwierdzone wyłączenie wysyła po jednej zmianie na konto, bez administratora", wylaczenia.length === 2 && wylaczenia.every((w) => w.cialo.wlaczone === false && w.cialo.id !== "a"), JSON.stringify(wylaczenia.map((w) => w.cialo)));
   wynik("poczta: wyłączone konta mają stan „Wyłączone” po odświeżeniu listy", await doczekaj(async () => (await strona.locator('[data-table="mail-accounts"] tbody tr', { hasText: "Wyłączone" }).count()) === 2));
   await strona.locator('[data-filter="stan.wylaczone"]').click();
-  wynik("poczta: filtr „Wyłączone” pokazuje dwa konta", (await wierszeTabeli(strona, "mail-accounts").count()) === 2);
+  wynik("poczta: filtr „Wyłączone” pokazuje dwa konta", (await pocztaWierszeTabeli(strona, "mail-accounts").count()) === 2);
   await strona.locator('[data-akcja="table-select-all"]').check();
   await strona.locator('[data-akcja="mail-bulk-enable"]').click();
-  okno = await oknoPotwierdzenia(strona);
+  okno = await pocztaOknoPotwierdzenia(strona);
   wynik("poczta: włączenie zbiorcze zaznaczonych kont", /Włączyć konta \(2\)\?/.test(okno), okno.slice(0, 200));
-  await potwierdzOkno(strona);
-  await czekajNaZamknieciePotwierdzenia(strona);
-  wynik("poczta: włączenie zbiorcze wysyła dwie zmiany", await doczekaj(async () => (await wywolaniaPoczty("konto-wlacz")).filter((w) => w.cialo.wlaczone === true).length === 2));
+  await pocztaPotwierdzOkno(strona);
+  await pocztaCzekajNaZamkniecie(strona);
+  wynik("poczta: włączenie zbiorcze wysyła dwie zmiany", await doczekaj(async () => (await pocztaWywolania("konto-wlacz")).filter((w) => w.cialo.wlaczone === true).length === 2));
   await strona.locator('[data-filter-list="mail-accounts"] [role="search"] [data-akcja="list-clear"]').click();
   await strona.locator('[data-akcja="table-clear-selection"]').click();
   wynik("poczta: „Odznacz” czyści zaznaczenie i pasek zbiorczy znika", (await strona.locator("[data-zaznaczone]").count()) === 0);
-  await zaznaczWiersz(strona, "mail-accounts", "f");
+  await pocztaZaznaczWiersz(strona, "mail-accounts", "f");
   await strona.locator('[data-akcja="mail-bulk-delete"]').click();
-  okno = await oknoPotwierdzenia(strona);
-  wynik("poczta: usunięcie zbiorcze ma czerwony przycisk i pokazuje ryzyko oraz brak cofnięcia", /Usunąć konta \(1\)\?/.test(okno) && /Ryzyko/i.test(okno) && /Czy da się cofnąć\s*Nie/i.test(okno) && (await strona.locator(OKNO_POTWIERDZENIA + ' [data-akcja="confirm"]').getAttribute("class")).includes("przycisk-niebezpieczny"), okno.slice(0, 300));
+  okno = await pocztaOknoPotwierdzenia(strona);
+  wynik("poczta: usunięcie zbiorcze ma czerwony przycisk i pokazuje ryzyko oraz brak cofnięcia", /Usunąć konta \(1\)\?/.test(okno) && /Ryzyko/i.test(okno) && /Czy da się cofnąć\s*Nie/i.test(okno) && (await strona.locator(POCZTA_OKNO_POTWIERDZENIA + ' [data-akcja="confirm"]').getAttribute("class")).includes("przycisk-niebezpieczny"), okno.slice(0, 300));
   wynik("poczta: samo otwarcie okna niczego nie usuwa", !((await licznik()).pocztaUsuniecia || []).length);
-  await anulujOkno(strona);
+  await pocztaAnulujOkno(strona);
 
   // pojedyncze konto z menu wiersza
-  await menuWiersza(strona, "mail-accounts", "j", "toggle");
-  okno = await oknoPotwierdzenia(strona);
+  await pocztaMenuWiersza(strona, "mail-accounts", "j", "toggle");
+  okno = await pocztaOknoPotwierdzenia(strona);
   wynik("poczta: wyłączenie jednego konta z menu wiersza przez okno potwierdzenia", /Wyłączyć konto\?/.test(okno) && /support@danaco-core\.pl/.test(okno));
-  await anulujOkno(strona);
-  await strona.locator(`[data-table="mail-accounts"] ${WIERSZ_POCZTY("a")} [data-akcja="more"]`).click();
-  wynik("poczta: konto administracyjne ma w menu wiersza zablokowane zmiany (zmienia się je na jego stronie)", (await strona.locator(`[data-table="mail-accounts"] ${WIERSZ_POCZTY("a")} [data-akcja="delete"]`).getAttribute("aria-disabled")) === "true");
+  await pocztaAnulujOkno(strona);
+  await strona.locator(`[data-table="mail-accounts"] ${POCZTA_WIERSZ("a")} [data-akcja="more"]`).click();
+  wynik("poczta: konto administracyjne ma w menu wiersza zablokowane zmiany (zmienia się je na jego stronie)", (await strona.locator(`[data-table="mail-accounts"] ${POCZTA_WIERSZ("a")} [data-akcja="delete"]`).getAttribute("aria-disabled")) === "true");
   await strona.keyboard.press("Escape");
 
   // nowe konto: formularz, walidacja, błędy usługi w oknie, jednorazowe hasło
   await strona.locator(BEZ_DATA.stronaAkcje + ' [data-akcja="add-account"]').click();
   await strona.locator('[data-form^="mail-new-account"]').waitFor({ timeout: 5000 });
   wynik("poczta: otwarcie formularza przenosi fokus na nazwę konta", await strona.evaluate(() => document.activeElement && document.activeElement.closest('[data-pole="name"]') !== null));
-  wynik("poczta: pole hasła jest ukryte, a przycisk pokazuje i chowa wpisywany tekst", (await polePoczty(strona, "mail-new-account", "password").locator("input").getAttribute("type")) === "password");
+  wynik("poczta: pole hasła jest ukryte, a przycisk pokazuje i chowa wpisywany tekst", (await pocztaPole(strona, "mail-new-account", "password").locator("input").getAttribute("type")) === "password");
   // Pole nazwy traci fokus przy kliknięciu i pokazuje błąd „wymagane”, co przesuwa przycisk między naciśnięciem a puszczeniem myszy; sprawdzamy więc samo przełączenie (klik programowy).
   const przelaczHaslo = () => strona.evaluate(() => document.querySelector('[data-akcja="mail-reveal"]').click());
   await przelaczHaslo();
-  wynik("poczta: po „Pokaż hasło” pole jest jawne, a przycisk zmienia nazwę", (await polePoczty(strona, "mail-new-account", "password").locator("input").getAttribute("type")) === "text" && (await strona.locator('[data-akcja="mail-reveal"]').textContent()) === "Ukryj hasło");
+  wynik("poczta: po „Pokaż hasło” pole jest jawne, a przycisk zmienia nazwę", (await pocztaPole(strona, "mail-new-account", "password").locator("input").getAttribute("type")) === "text" && (await strona.locator('[data-akcja="mail-reveal"]').textContent()) === "Ukryj hasło");
   await przelaczHaslo();
-  await zastosujFormularz(strona, "mail-new-account");
-  wynik("poczta: pusta nazwa konta jest zgłoszona przy polu, bez okna", /To pole jest wymagane/.test(await polePoczty(strona, "mail-new-account", "name").innerText()) && (await strona.locator(OKNO_POTWIERDZENIA).count()) === 0);
-  await wypelnijPole(strona, "mail-new-account", "name", "Zły Adres");
-  await wypelnijPole(strona, "mail-new-account", "domain", "c");
-  await wypelnijPole(strona, "mail-new-account", "password", "krótkie");
-  await zastosujFormularz(strona, "mail-new-account");
-  wynik("poczta: za krótkie hasło jest odrzucone na stronie (12 do 128 znaków)", /od 12 do 128/.test(await polePoczty(strona, "mail-new-account", "password").innerText()));
-  await wypelnijPole(strona, "mail-new-account", "password", "");
-  await zastosujFormularz(strona, "mail-new-account");
-  okno = await oknoPotwierdzenia(strona);
+  await pocztaZastosujFormularz(strona, "mail-new-account");
+  wynik("poczta: pusta nazwa konta jest zgłoszona przy polu, bez okna", /To pole jest wymagane/.test(await pocztaPole(strona, "mail-new-account", "name").innerText()) && (await strona.locator(POCZTA_OKNO_POTWIERDZENIA).count()) === 0);
+  await pocztaWypelnijPole(strona, "mail-new-account", "name", "Zły Adres");
+  await pocztaWypelnijPole(strona, "mail-new-account", "domain", "c");
+  await pocztaWypelnijPole(strona, "mail-new-account", "password", "krótkie");
+  await pocztaZastosujFormularz(strona, "mail-new-account");
+  wynik("poczta: za krótkie hasło jest odrzucone na stronie (12 do 128 znaków)", /od 12 do 128/.test(await pocztaPole(strona, "mail-new-account", "password").innerText()));
+  await pocztaWypelnijPole(strona, "mail-new-account", "password", "");
+  await pocztaZastosujFormularz(strona, "mail-new-account");
+  okno = await pocztaOknoPotwierdzenia(strona);
   wynik("poczta: zapis pokazuje podgląd „było → będzie” z hasłem ukrytym", /Utworzyć konto\?/.test(okno) && /Nazwa przed @/.test(okno) && /Zły Adres/.test(okno) && !/krótkie/.test(okno), okno.slice(0, 300));
-  await potwierdzOkno(strona);
-  await strona.locator(OKNO_POTWIERDZENIA + ' [data-confirm="error"]').waitFor({ timeout: 8000 });
-  wynik("poczta: błąd nazwy z usługi zostaje w oknie potwierdzenia", /małe litery, cyfry/.test(await strona.locator(OKNO_POTWIERDZENIA + ' [data-confirm="error"]').innerText()));
-  await anulujOkno(strona);
-  await wypelnijPole(strona, "mail-new-account", "name", "support");
-  await zastosujFormularz(strona, "mail-new-account");
-  await oknoPotwierdzenia(strona);
-  await potwierdzOkno(strona);
-  await strona.locator(OKNO_POTWIERDZENIA + ' [data-confirm="error"]').waitFor({ timeout: 8000 });
-  wynik("poczta: zajęty adres jest zgłoszony w oknie", /jest już zajęty/.test(await strona.locator(OKNO_POTWIERDZENIA + ' [data-confirm="error"]').innerText()));
-  await anulujOkno(strona);
-  await wypelnijPole(strona, "mail-new-account", "name", "nowe.konto");
-  await wypelnijPole(strona, "mail-new-account", "description", "Konto próbne");
-  await wypelnijPole(strona, "mail-new-account", "limit", "25");
-  await zastosujFormularz(strona, "mail-new-account");
-  await oknoPotwierdzenia(strona);
-  await potwierdzOkno(strona);
+  await pocztaPotwierdzOkno(strona);
+  await strona.locator(POCZTA_OKNO_POTWIERDZENIA + ' [data-confirm="error"]').waitFor({ timeout: 8000 });
+  wynik("poczta: błąd nazwy z usługi zostaje w oknie potwierdzenia", /małe litery, cyfry/.test(await strona.locator(POCZTA_OKNO_POTWIERDZENIA + ' [data-confirm="error"]').innerText()));
+  await pocztaAnulujOkno(strona);
+  await pocztaWypelnijPole(strona, "mail-new-account", "name", "support");
+  await pocztaZastosujFormularz(strona, "mail-new-account");
+  await pocztaOknoPotwierdzenia(strona);
+  await pocztaPotwierdzOkno(strona);
+  await strona.locator(POCZTA_OKNO_POTWIERDZENIA + ' [data-confirm="error"]').waitFor({ timeout: 8000 });
+  wynik("poczta: zajęty adres jest zgłoszony w oknie", /jest już zajęty/.test(await strona.locator(POCZTA_OKNO_POTWIERDZENIA + ' [data-confirm="error"]').innerText()));
+  await pocztaAnulujOkno(strona);
+  await pocztaWypelnijPole(strona, "mail-new-account", "name", "nowe.konto");
+  await pocztaWypelnijPole(strona, "mail-new-account", "description", "Konto próbne");
+  await pocztaWypelnijPole(strona, "mail-new-account", "limit", "25");
+  await pocztaZastosujFormularz(strona, "mail-new-account");
+  await pocztaOknoPotwierdzenia(strona);
+  await pocztaPotwierdzOkno(strona);
   await strona.locator('[data-mail-password="value"]').waitFor({ timeout: 8000 });
   const haslo = await strona.locator('[data-mail-password="value"]').inputValue();
-  const wywolanie = (await wywolaniaPoczty("konto-utworz")).pop().cialo;
+  const wywolanie = (await pocztaWywolania("konto-utworz")).pop().cialo;
   wynik("poczta: nowe konto pokazuje wygenerowane hasło do skopiowania i nie wysyła hasła, gdy go nie wpisano", /^ProbneHaslo/.test(haslo) && wywolanie.haslo === null && wywolanie.limit_b === 26214400 && wywolanie.domena_id === "c" && wywolanie.nazwa === "nowe.konto", JSON.stringify(wywolanie));
-  wynik("poczta: nowe konto jest na liście, a formularz zniknął", (await doczekaj(async () => /nowe\.konto@danaco-core\.pl/.test(await tabelaPoczty(strona, "mail-accounts").textContent()))) && (await strona.locator('[data-form^="mail-new-account"]').count()) === 0);
-  await zrzutPoczty(strona, "haslo-jednorazowe");
+  wynik("poczta: nowe konto jest na liście, a formularz zniknął", (await doczekaj(async () => /nowe\.konto@danaco-core\.pl/.test(await pocztaTabela(strona, "mail-accounts").textContent()))) && (await strona.locator('[data-form^="mail-new-account"]').count()) === 0);
+  await pocztaZrzut(strona, "haslo-jednorazowe");
   await strona.locator('[data-section="mail-password"] button', { hasText: "Kopiuj" }).click();
   await strona.waitForFunction(() => /Skopiowano|ręcznie/.test(document.querySelector('[data-section="mail-password"]').textContent), null, { timeout: 5000 });
   wynik("poczta: przycisk kopiowania hasła reaguje", true);
@@ -3389,12 +3392,12 @@ async function scenariuszPoczty(przegladarka) {
   wynik("poczta: hasło znika ze strony po zamknięciu i nie zostaje w drzewie DOM", (await strona.locator('[data-mail-password="value"]').count()) === 0 && !(await strona.content()).includes(haslo));
   // formularz zamykany bez zapisu pyta o zgodę, gdy ma wpisane dane
   await strona.locator(BEZ_DATA.stronaAkcje + ' [data-akcja="add-account"]').click();
-  await wypelnijPole(strona, "mail-new-account", "name", "tymczasowe");
+  await pocztaWypelnijPole(strona, "mail-new-account", "name", "tymczasowe");
   await strona.locator('[data-akcja="mail-form-close"]').click();
-  okno = await oknoPotwierdzenia(strona);
+  okno = await pocztaOknoPotwierdzenia(strona);
   wynik("poczta: zamknięcie formularza z wpisanymi danymi pyta o zgodę", /Odrzucić wpisane dane\?/.test(okno));
-  await potwierdzOkno(strona);
-  await czekajNaZamknieciePotwierdzenia(strona);
+  await pocztaPotwierdzOkno(strona);
+  await pocztaCzekajNaZamkniecie(strona);
   wynik("poczta: po odrzuceniu formularz znika", (await strona.locator('[data-form^="mail-new-account"]').count()) === 0);
   wynik("poczta: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -3405,202 +3408,202 @@ async function scenariuszPoczty(przegladarka) {
 
 async function scenariuszDomenPoczty(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await wejdzDoPoczty(strona, "#/poczta?karta=domeny");
-  await tabelaPoczty(strona, "mail-domains").waitFor({ timeout: 8000 });
-  const tekst = await tabelaPoczty(strona, "mail-domains").textContent();
-  wynik("domeny: lista domen z liczbą kont, miejscem i stanem", /danaco-group\.pl/.test(tekst) && /pusta\.pl/.test(tekst) && /Włączona/.test(tekst) && (await wierszeTabeli(strona, "mail-domains").count()) === 3, tekst.replace(/\s+/g, " ").slice(0, 300));
+  await pocztaWejdz(strona, "#/poczta?karta=domeny");
+  await pocztaTabela(strona, "mail-domains").waitFor({ timeout: 8000 });
+  const tekst = await pocztaTabela(strona, "mail-domains").textContent();
+  wynik("domeny: lista domen z liczbą kont, miejscem i stanem", /danaco-group\.pl/.test(tekst) && /pusta\.pl/.test(tekst) && /Włączona/.test(tekst) && (await pocztaWierszeTabeli(strona, "mail-domains").count()) === 3, tekst.replace(/\s+/g, " ").slice(0, 300));
   wynik("domeny: karta Domeny jest bieżąca, tytuł strony ją nazywa", (await strona.locator('a[data-karta][aria-current="page"]').getAttribute("data-karta")) === "domeny" && /Poczta · Domeny/.test(await strona.title()));
   await strona.locator('[data-filter="konta.puste"]').click();
-  wynik("domeny: filtr „Bez kont” zostawia domenę pusta.pl", (await wierszeTabeli(strona, "mail-domains").count()) === 1 && /pusta\.pl/.test(await widokTekst(strona)));
+  wynik("domeny: filtr „Bez kont” zostawia domenę pusta.pl", (await pocztaWierszeTabeli(strona, "mail-domains").count()) === 1 && /pusta\.pl/.test(await profilWidokTekst(strona)));
   await strona.locator('[data-filter-list="mail-domains"] [role="search"] [data-akcja="list-clear"]').click();
   await strona.locator('[data-filter="stan.wlaczona"]').click();
-  wynik("domeny: filtr stanu „Włączona” pokazuje wszystkie trzy domeny, „Wyłączona” ma licznik 0", (await wierszeTabeli(strona, "mail-domains").count()) === 3 && /Wyłączona \(0\)/.test(await strona.locator('[data-filter-list="mail-domains"]').innerText()));
+  wynik("domeny: filtr stanu „Włączona” pokazuje wszystkie trzy domeny, „Wyłączona” ma licznik 0", (await pocztaWierszeTabeli(strona, "mail-domains").count()) === 3 && /Wyłączona \(0\)/.test(await strona.locator('[data-filter-list="mail-domains"]').innerText()));
   await strona.locator('[data-filter-list="mail-domains"] [role="search"] [data-akcja="list-clear"]').click();
-  await zrzutPoczty(strona, "domeny-1366");
+  await pocztaZrzut(strona, "domeny-1366");
 
   // menu wiersza: konta domeny i dodanie konta w tej domenie
-  await strona.locator(`[data-table="mail-domains"] ${WIERSZ_POCZTY("b")} [data-akcja="more"]`).click();
-  wynik("domeny: domena z kontami ma zablokowane usuwanie z powodem w menu", (await strona.locator(`[data-table="mail-domains"] ${WIERSZ_POCZTY("b")} [data-akcja="delete"]`).getAttribute("aria-disabled")) === "true");
-  await strona.locator(`[data-table="mail-domains"] ${WIERSZ_POCZTY("b")} [data-akcja="accounts"]`).click();
-  await tabelaPoczty(strona, "mail-accounts").waitFor({ timeout: 8000 });
-  wynik("domeny: „Pokaż konta” otwiera listę kont z filtrem domeny", /f=domena\.b/.test(await strona.evaluate(() => location.hash)) && (await wierszeTabeli(strona, "mail-accounts").count()) === 3);
+  await strona.locator(`[data-table="mail-domains"] ${POCZTA_WIERSZ("b")} [data-akcja="more"]`).click();
+  wynik("domeny: domena z kontami ma zablokowane usuwanie z powodem w menu", (await strona.locator(`[data-table="mail-domains"] ${POCZTA_WIERSZ("b")} [data-akcja="delete"]`).getAttribute("aria-disabled")) === "true");
+  await strona.locator(`[data-table="mail-domains"] ${POCZTA_WIERSZ("b")} [data-akcja="accounts"]`).click();
+  await pocztaTabela(strona, "mail-accounts").waitFor({ timeout: 8000 });
+  wynik("domeny: „Pokaż konta” otwiera listę kont z filtrem domeny", /f=domena\.b/.test(await strona.evaluate(() => location.hash)) && (await pocztaWierszeTabeli(strona, "mail-accounts").count()) === 3);
   await przejdz(strona, "#/poczta?karta=domeny");
-  await tabelaPoczty(strona, "mail-domains").waitFor({ timeout: 8000 });
-  await menuWiersza(strona, "mail-domains", "c", "add-account");
+  await pocztaTabela(strona, "mail-domains").waitFor({ timeout: 8000 });
+  await pocztaMenuWiersza(strona, "mail-domains", "c", "add-account");
   await strona.locator('[data-form^="mail-new-account"]').waitFor({ timeout: 5000 });
-  wynik("domeny: „Dodaj konto…” z domeny otwiera formularz na karcie Konta z tą domeną", (await polePoczty(strona, "mail-new-account", "domain").locator("select").inputValue()) === "c" && (await strona.locator('a[data-karta][aria-current="page"]').getAttribute("data-karta")) === "konta");
+  wynik("domeny: „Dodaj konto…” z domeny otwiera formularz na karcie Konta z tą domeną", (await pocztaPole(strona, "mail-new-account", "domain").locator("select").inputValue()) === "c" && (await strona.locator('a[data-karta][aria-current="page"]').getAttribute("data-karta")) === "konta");
   await strona.locator('[data-akcja="mail-form-close"]').click();
   await przejdz(strona, "#/poczta?karta=domeny");
-  await tabelaPoczty(strona, "mail-domains").waitFor({ timeout: 8000 });
+  await pocztaTabela(strona, "mail-domains").waitFor({ timeout: 8000 });
 
   // nowa domena
   await strona.locator(BEZ_DATA.stronaAkcje + ' [data-akcja="add-domain"]').click();
   await strona.locator('[data-form^="mail-new-domain"]').waitFor({ timeout: 5000 });
-  await wypelnijPole(strona, "mail-new-domain", "name", "zła domena");
-  await zastosujFormularz(strona, "mail-new-domain");
-  wynik("domeny: niepoprawna nazwa domeny jest zgłoszona przy polu, bez okna", /np\. przyklad\.pl/.test(await polePoczty(strona, "mail-new-domain", "name").innerText()) && (await strona.locator(OKNO_POTWIERDZENIA).count()) === 0);
-  await wypelnijPole(strona, "mail-new-domain", "name", "przyklad.pl");
-  await zastosujFormularz(strona, "mail-new-domain");
-  const okno = await oknoPotwierdzenia(strona);
+  await pocztaWypelnijPole(strona, "mail-new-domain", "name", "zła domena");
+  await pocztaZastosujFormularz(strona, "mail-new-domain");
+  wynik("domeny: niepoprawna nazwa domeny jest zgłoszona przy polu, bez okna", /np\. przyklad\.pl/.test(await pocztaPole(strona, "mail-new-domain", "name").innerText()) && (await strona.locator(POCZTA_OKNO_POTWIERDZENIA).count()) === 0);
+  await pocztaWypelnijPole(strona, "mail-new-domain", "name", "przyklad.pl");
+  await pocztaZastosujFormularz(strona, "mail-new-domain");
+  const okno = await pocztaOknoPotwierdzenia(strona);
   wynik("domeny: zapis nowej domeny pokazuje podgląd i potwierdzenie", /Dodać domenę\?/.test(okno) && /przyklad\.pl/.test(okno), okno.slice(0, 250));
-  await potwierdzOkno(strona);
+  await pocztaPotwierdzOkno(strona);
   await czekajNaTytul(strona, /^przyklad\.pl$/);
-  await czekajNaTekstPoczty(strona, /Serwer pocztowy nie podaje rekordów: MX, SPF, DKIM, DMARC/);
+  await pocztaCzekajNaTekst(strona, /Serwer pocztowy nie podaje rekordów: MX, SPF, DKIM, DMARC/);
   wynik("domeny: dodana domena otwiera swoją stronę z informacją o brakujących rekordach", true);
-  await czekajNaPowiadomienie(strona, /Domena dodana/);
-  await zrzutPoczty(strona, "domena-pusta");
-  await menuStrony(strona, "delete-domain");
-  const oknoUsuniecia = await oknoPotwierdzenia(strona);
-  wynik("domeny: usunięcie domeny pokazuje ostrzeżenie w oknie, bez pola do wpisywania nazwy", /Usunąć domenę\?/.test(oknoUsuniecia) && (await strona.locator(OKNO_POTWIERDZENIA + " input").count()) === 0 && /Czy da się cofnąć/i.test(oknoUsuniecia), oknoUsuniecia.slice(0, 250));
+  await pocztaCzekajNaPowiadomienie(strona, /Domena dodana/);
+  await pocztaZrzut(strona, "domena-pusta");
+  await pocztaMenuStrony(strona, "delete-domain");
+  const oknoUsuniecia = await pocztaOknoPotwierdzenia(strona);
+  wynik("domeny: usunięcie domeny pokazuje ostrzeżenie w oknie, bez pola do wpisywania nazwy", /Usunąć domenę\?/.test(oknoUsuniecia) && (await strona.locator(POCZTA_OKNO_POTWIERDZENIA + " input").count()) === 0 && /Czy da się cofnąć/i.test(oknoUsuniecia), oknoUsuniecia.slice(0, 250));
   wynik("domeny: samo otwarcie okna niczego nie usuwa", !((await licznik()).pocztaUsuniecia || []).length);
-  await potwierdzOkno(strona);
+  await pocztaPotwierdzOkno(strona);
   await czekajNaTytul(strona, /^Poczta/);
-  await czekajNaPowiadomienie(strona, /Usunięto domenę przyklad\.pl/);
-  wynik("domeny: po usunięciu wraca lista domen bez tej domeny", await doczekaj(async () => !/przyklad\.pl/.test(await tabelaPoczty(strona, "mail-domains").textContent())) && /karta=domeny/.test(await strona.evaluate(() => location.hash)));
+  await pocztaCzekajNaPowiadomienie(strona, /Usunięto domenę przyklad\.pl/);
+  wynik("domeny: po usunięciu wraca lista domen bez tej domeny", await doczekaj(async () => !/przyklad\.pl/.test(await pocztaTabela(strona, "mail-domains").textContent())) && /karta=domeny/.test(await strona.evaluate(() => location.hash)));
 
   // działania zbiorcze: domena z kontami jest pominięta
-  await zaznaczWiersz(strona, "mail-domains", "b");
-  await zaznaczWiersz(strona, "mail-domains", "e");
+  await pocztaZaznaczWiersz(strona, "mail-domains", "b");
+  await pocztaZaznaczWiersz(strona, "mail-domains", "e");
   await strona.locator('[data-akcja="mail-bulk-delete-domains"]').click();
-  const oknoZbiorcze = await oknoPotwierdzenia(strona);
+  const oknoZbiorcze = await pocztaOknoPotwierdzenia(strona);
   wynik("domeny: usunięcie zbiorcze to jedno okno, domena z kontami jest pominięta", /Usunąć domeny \(1\)\?/.test(oknoZbiorcze) && /pusta\.pl/.test(oknoZbiorcze) && /Pominięte\s*danaco-group\.pl \(ma jeszcze 3 konta\)/.test(oknoZbiorcze), oknoZbiorcze.slice(0, 300));
-  await potwierdzOkno(strona);
-  await czekajNaZamknieciePotwierdzenia(strona);
-  await czekajNaPowiadomienie(strona, /Usunięto 1 domenę/);
-  const usuniete = await wywolaniaPoczty("domena-usun");
+  await pocztaPotwierdzOkno(strona);
+  await pocztaCzekajNaZamkniecie(strona);
+  await pocztaCzekajNaPowiadomienie(strona, /Usunięto 1 domenę/);
+  const usuniete = await pocztaWywolania("domena-usun");
   wynik("domeny: zbiorcze usunięcie wysyła tylko pustą domenę", usuniete.length === 2 && usuniete[1].cialo.id === "e", JSON.stringify(usuniete.map((w) => w.cialo)));
 
   // strona domeny z rekordami DNS
   await przejdz(strona, "#/poczta/domena/c");
-  await tabelaPoczty(strona, "mail-dns").waitFor({ timeout: 8000 });
-  const dns = await widokTekst(strona);
+  await pocztaTabela(strona, "mail-dns").waitFor({ timeout: 8000 });
+  const dns = await profilWidokTekst(strona);
   wynik("domeny: strona domeny pokazuje MX, SPF, DKIM i DMARC do ustawienia u dostawcy", /10 mail\.danaco-group\.pl\./.test(dns) && /v=spf1 mx -all/.test(dns) && /_domainkey\.danaco-core\.pl/.test(dns) && /v=DMARC1/.test(dns), dns.replace(/\s+/g, " ").slice(0, 300));
   wynik("domeny: rekordy DNS mają filtr rodzaju z licznikami", (await strona.locator('[data-filter-list="mail-dns"] [data-filter^="rodzaj."]').count()) === 5);
   await strona.locator('[data-filter="rodzaj.spf"]').click();
-  wynik("domeny: filtr rodzaju zostawia rekord SPF", (await wierszeTabeli(strona, "mail-dns").count()) === 1);
+  wynik("domeny: filtr rodzaju zostawia rekord SPF", (await pocztaWierszeTabeli(strona, "mail-dns").count()) === 1);
   wynik("domeny: domena z kontami nie ma aktywnego usuwania, powód w menu", (await (async () => { await strona.locator(BEZ_DATA.stronaAkcje + ' [data-akcja="more"]').click(); return strona.locator(BEZ_DATA.stronaAkcje + ' [data-akcja="delete-domain"]').getAttribute("aria-disabled"); })()) === "true");
   await strona.keyboard.press("Escape");
   await strona.locator('[data-table="mail-dns"] button', { hasText: "Kopiuj" }).first().click();
-  await zrzutPoczty(strona, "domena-dns");
+  await pocztaZrzut(strona, "domena-dns");
   wynik("domeny: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
 async function scenariuszKontaPoczty(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await wejdzDoPoczty(strona, "#/poczta/konto/j");
+  await pocztaWejdz(strona, "#/poczta/konto/j");
   await czekajNaTytul(strona, /^support@danaco-core\.pl$/);
-  const tekst = await widokTekst(strona);
+  const tekst = await profilWidokTekst(strona);
   wynik("konto poczty: rozmiar, limit i stan", /4,5 MiB/.test(tekst) && /z 5\sMiB/.test(tekst) && /Prawie pełne/.test(tekst), tekst.replace(/\s+/g, " ").slice(0, 200));
   wynik("konto poczty: Wstecz ze szkieletu i karty Ustawienia, Aliasy", (await strona.locator('[data-akcja="back"]').count()) === 1 && (await strona.locator("a[data-karta]").allInnerTexts()).map((t) => t.replace(/\s+/g, "")).join("|") === "Ustawienia|Aliasy0");
-  await zrzutPoczty(strona, "konto-1366");
+  await pocztaZrzut(strona, "konto-1366");
 
   // limit i hasło w jednym formularzu
-  wynik("konto poczty: limit w formularzu to bieżąca wartość w MiB", (await polePoczty(strona, "mail-settings-j", "limit").locator("input").inputValue()) === "5");
-  await wypelnijPole(strona, "mail-settings", "limit", "abc");
-  await zastosujFormularz(strona, "mail-settings");
-  wynik("konto poczty: limit niebędący liczbą jest odrzucony przy polu, bez okna", /Podaj liczbę/.test(await polePoczty(strona, "mail-settings", "limit").innerText()) && (await strona.locator(OKNO_POTWIERDZENIA).count()) === 0);
-  await wypelnijPole(strona, "mail-settings", "limit", "10");
+  wynik("konto poczty: limit w formularzu to bieżąca wartość w MiB", (await pocztaPole(strona, "mail-settings-j", "limit").locator("input").inputValue()) === "5");
+  await pocztaWypelnijPole(strona, "mail-settings", "limit", "abc");
+  await pocztaZastosujFormularz(strona, "mail-settings");
+  wynik("konto poczty: limit niebędący liczbą jest odrzucony przy polu, bez okna", /Podaj liczbę/.test(await pocztaPole(strona, "mail-settings", "limit").innerText()) && (await strona.locator(POCZTA_OKNO_POTWIERDZENIA).count()) === 0);
+  await pocztaWypelnijPole(strona, "mail-settings", "limit", "10");
   wynik("konto poczty: licznik zmian i przywracanie wartości", /1 zmiana/.test(await strona.locator("[data-form-actions] [data-zmiany]").innerText()));
-  await zastosujFormularz(strona, "mail-settings");
-  let okno = await oknoPotwierdzenia(strona);
+  await pocztaZastosujFormularz(strona, "mail-settings");
+  let okno = await pocztaOknoPotwierdzenia(strona);
   wynik("konto poczty: zmiana limitu pokazuje podgląd „było → będzie”", /Zapisać ustawienia konta\?/.test(okno) && /Limit \(MiB\)\s*było: 5\s*→\s*będzie: 10/.test(okno), okno.slice(0, 300));
-  await potwierdzOkno(strona);
-  await czekajNaZamknieciePotwierdzenia(strona);
-  await czekajNaPowiadomienie(strona, /Ustawienia konta zapisane/);
-  wynik("konto poczty: zmiana limitu", (await wywolaniaPoczty("konto-limit")).pop().cialo.limit_b === 10485760);
-  await wypelnijPole(strona, "mail-settings", "limit", "");
-  await zastosujFormularz(strona, "mail-settings");
-  await oknoPotwierdzenia(strona);
-  await potwierdzOkno(strona);
-  await czekajNaZamknieciePotwierdzenia(strona);
-  wynik("konto poczty: zdjęcie limitu (puste pole)", (await wywolaniaPoczty("konto-limit")).pop().cialo.limit_b === null && await doczekaj(async () => !/ z 10\sMiB/.test(await widokTekst(strona))));
-  await wypelnijPole(strona, "mail-settings", "password", "krótkie");
-  await zastosujFormularz(strona, "mail-settings");
-  wynik("konto poczty: za krótkie hasło jest odrzucone na stronie", /od 12 do 128/.test(await polePoczty(strona, "mail-settings", "password").innerText()) && (await strona.locator(OKNO_POTWIERDZENIA).count()) === 0);
-  await wypelnijPole(strona, "mail-settings", "password", "Wlasne-Haslo-12345");
-  await zastosujFormularz(strona, "mail-settings");
-  okno = await oknoPotwierdzenia(strona);
+  await pocztaPotwierdzOkno(strona);
+  await pocztaCzekajNaZamkniecie(strona);
+  await pocztaCzekajNaPowiadomienie(strona, /Ustawienia konta zapisane/);
+  wynik("konto poczty: zmiana limitu", (await pocztaWywolania("konto-limit")).pop().cialo.limit_b === 10485760);
+  await pocztaWypelnijPole(strona, "mail-settings", "limit", "");
+  await pocztaZastosujFormularz(strona, "mail-settings");
+  await pocztaOknoPotwierdzenia(strona);
+  await pocztaPotwierdzOkno(strona);
+  await pocztaCzekajNaZamkniecie(strona);
+  wynik("konto poczty: zdjęcie limitu (puste pole)", (await pocztaWywolania("konto-limit")).pop().cialo.limit_b === null && await doczekaj(async () => !/ z 10\sMiB/.test(await profilWidokTekst(strona))));
+  await pocztaWypelnijPole(strona, "mail-settings", "password", "krótkie");
+  await pocztaZastosujFormularz(strona, "mail-settings");
+  wynik("konto poczty: za krótkie hasło jest odrzucone na stronie", /od 12 do 128/.test(await pocztaPole(strona, "mail-settings", "password").innerText()) && (await strona.locator(POCZTA_OKNO_POTWIERDZENIA).count()) === 0);
+  await pocztaWypelnijPole(strona, "mail-settings", "password", "Wlasne-Haslo-12345");
+  await pocztaZastosujFormularz(strona, "mail-settings");
+  okno = await pocztaOknoPotwierdzenia(strona);
   wynik("konto poczty: podgląd zmiany hasła ukrywa hasło", /Nowe hasło/.test(okno) && !/Wlasne-Haslo-12345/.test(okno) && /Dotychczasowe hasło przestaje działać/.test(okno), okno.slice(0, 300));
-  await potwierdzOkno(strona);
+  await pocztaPotwierdzOkno(strona);
   await strona.locator('[data-section="mail-password"]').waitFor({ timeout: 8000 });
-  wynik("konto poczty: wpisane hasło nie jest pokazywane z powrotem", /Hasło, które wpisałeś/.test(await widokTekst(strona)) && !(await strona.content()).includes("Wlasne-Haslo-12345") && (await polePoczty(strona, "mail-settings", "password").locator("input").inputValue()) === "");
+  wynik("konto poczty: wpisane hasło nie jest pokazywane z powrotem", /Hasło, które wpisałeś/.test(await profilWidokTekst(strona)) && !(await strona.content()).includes("Wlasne-Haslo-12345") && (await pocztaPole(strona, "mail-settings", "password").locator("input").inputValue()) === "");
   await strona.locator('[data-akcja="mail-password-done"]').click();
-  await menuStrony(strona, "generate-password");
-  okno = await oknoPotwierdzenia(strona);
+  await pocztaMenuStrony(strona, "generate-password");
+  okno = await pocztaOknoPotwierdzenia(strona);
   wynik("konto poczty: generowanie hasła przez okno z ryzykiem", /Wygenerować nowe hasło\?/.test(okno) && /Dotychczasowe hasło przestaje działać/.test(okno));
-  await potwierdzOkno(strona);
+  await pocztaPotwierdzOkno(strona);
   await strona.locator('[data-mail-password="value"]').waitFor({ timeout: 8000 });
   wynik("konto poczty: wygenerowane hasło pojawia się raz do skopiowania", /^NoweProbneHaslo/.test(await strona.locator('[data-mail-password="value"]').inputValue()));
   await strona.locator('[data-akcja="mail-password-done"]').click();
 
   // aliasy
   await strona.locator('a[data-karta="aliasy"]').click();
-  await tabelaPoczty(strona, "mail-aliases").waitFor({ timeout: 5000 });
-  wynik("konto poczty: karta Aliasy w adresie, pusta lista ma komunikat", /karta=aliasy/.test(await strona.evaluate(() => location.hash)) && /To konto nie ma aliasów/.test(await tabelaPoczty(strona, "mail-aliases").innerText()));
-  await wypelnijPole(strona, "mail-alias", "name", "biuro");
-  await wypelnijPole(strona, "mail-alias", "domain", "b");
-  await zastosujFormularz(strona, "mail-alias");
-  await oknoPotwierdzenia(strona);
-  await potwierdzOkno(strona);
-  await czekajNaZamknieciePotwierdzenia(strona);
-  await czekajNaPowiadomienie(strona, /Alias dodany/);
-  wynik("konto poczty: alias dodany i widoczny na liście", await doczekaj(async () => /biuro@danaco-group\.pl/.test(await tabelaPoczty(strona, "mail-aliases").innerText())));
+  await pocztaTabela(strona, "mail-aliases").waitFor({ timeout: 5000 });
+  wynik("konto poczty: karta Aliasy w adresie, pusta lista ma komunikat", /karta=aliasy/.test(await strona.evaluate(() => location.hash)) && /To konto nie ma aliasów/.test(await pocztaTabela(strona, "mail-aliases").innerText()));
+  await pocztaWypelnijPole(strona, "mail-alias", "name", "biuro");
+  await pocztaWypelnijPole(strona, "mail-alias", "domain", "b");
+  await pocztaZastosujFormularz(strona, "mail-alias");
+  await pocztaOknoPotwierdzenia(strona);
+  await pocztaPotwierdzOkno(strona);
+  await pocztaCzekajNaZamkniecie(strona);
+  await pocztaCzekajNaPowiadomienie(strona, /Alias dodany/);
+  wynik("konto poczty: alias dodany i widoczny na liście", await doczekaj(async () => /biuro@danaco-group\.pl/.test(await pocztaTabela(strona, "mail-aliases").innerText())));
   // Po zapisie lista domen wraca do domeny konta (wartości formularza odświeżają się z danych), więc domenę wybieramy znów.
-  await wypelnijPole(strona, "mail-alias", "name", "biuro");
-  await wypelnijPole(strona, "mail-alias", "domain", "b");
-  await zastosujFormularz(strona, "mail-alias");
-  await oknoPotwierdzenia(strona);
-  await potwierdzOkno(strona);
-  await strona.locator(OKNO_POTWIERDZENIA + ' [data-confirm="error"]').waitFor({ timeout: 8000 });
-  wynik("konto poczty: zajęty alias jest zgłoszony w oknie", /jest już zajęty/.test(await strona.locator(OKNO_POTWIERDZENIA + ' [data-confirm="error"]').innerText()));
-  await anulujOkno(strona);
+  await pocztaWypelnijPole(strona, "mail-alias", "name", "biuro");
+  await pocztaWypelnijPole(strona, "mail-alias", "domain", "b");
+  await pocztaZastosujFormularz(strona, "mail-alias");
+  await pocztaOknoPotwierdzenia(strona);
+  await pocztaPotwierdzOkno(strona);
+  await strona.locator(POCZTA_OKNO_POTWIERDZENIA + ' [data-confirm="error"]').waitFor({ timeout: 8000 });
+  wynik("konto poczty: zajęty alias jest zgłoszony w oknie", /jest już zajęty/.test(await strona.locator(POCZTA_OKNO_POTWIERDZENIA + ' [data-confirm="error"]').innerText()));
+  await pocztaAnulujOkno(strona);
   // Wpisana, niezapisana nazwa aliasu chroni przed opuszczeniem strony (okno „Opuścić stronę bez zapisu?”), więc pole czyścimy.
-  await wypelnijPole(strona, "mail-alias", "name", "");
-  await wypelnijPole(strona, "mail-alias", "domain", "c");
-  await menuWiersza(strona, "mail-aliases", "biuro@danaco-group.pl", "delete");
-  okno = await oknoPotwierdzenia(strona);
+  await pocztaWypelnijPole(strona, "mail-alias", "name", "");
+  await pocztaWypelnijPole(strona, "mail-alias", "domain", "c");
+  await pocztaMenuWiersza(strona, "mail-aliases", "biuro@danaco-group.pl", "delete");
+  okno = await pocztaOknoPotwierdzenia(strona);
   wynik("konto poczty: usunięcie aliasu wymaga potwierdzenia w oknie", /Usunąć alias\?/.test(okno) && /biuro@danaco-group\.pl/.test(okno));
-  await potwierdzOkno(strona);
-  await czekajNaPowiadomienie(strona, /Usunięto alias biuro@danaco-group\.pl/);
-  wynik("konto poczty: alias znika po usunięciu", await doczekaj(async () => /To konto nie ma aliasów/.test(await tabelaPoczty(strona, "mail-aliases").innerText())) && (await wywolaniaPoczty("alias-usun")).length === 1);
+  await pocztaPotwierdzOkno(strona);
+  await pocztaCzekajNaPowiadomienie(strona, /Usunięto alias biuro@danaco-group\.pl/);
+  wynik("konto poczty: alias znika po usunięciu", await doczekaj(async () => /To konto nie ma aliasów/.test(await pocztaTabela(strona, "mail-aliases").innerText())) && (await pocztaWywolania("alias-usun")).length === 1);
 
   // wyłączenie i włączenie
   await strona.locator('a[data-karta="ustawienia"]').click();
   await strona.locator('[data-akcja="mail-toggle-account"]').click();
-  okno = await oknoPotwierdzenia(strona);
+  okno = await pocztaOknoPotwierdzenia(strona);
   wynik("konto poczty: wyłączenie przez okno z opisem skutku", /Wyłączyć konto\?/.test(okno) && /poczta nadal dochodzi/.test(okno));
-  await potwierdzOkno(strona);
-  await czekajNaPowiadomienie(strona, /Wyłączono konto/);
-  wynik("konto poczty: wyłączenie zmienia stan i przycisk", await doczekaj(async () => /Wyłączone/.test(await widokTekst(strona)) && (await strona.locator('[data-akcja="mail-toggle-account"]').textContent()) === "Włącz konto…"));
+  await pocztaPotwierdzOkno(strona);
+  await pocztaCzekajNaPowiadomienie(strona, /Wyłączono konto/);
+  wynik("konto poczty: wyłączenie zmienia stan i przycisk", await doczekaj(async () => /Wyłączone/.test(await profilWidokTekst(strona)) && (await strona.locator('[data-akcja="mail-toggle-account"]').textContent()) === "Włącz konto…"));
   await strona.locator('[data-akcja="mail-toggle-account"]').click();
-  await oknoPotwierdzenia(strona);
-  await potwierdzOkno(strona);
-  await czekajNaPowiadomienie(strona, /Włączono konto/);
+  await pocztaOknoPotwierdzenia(strona);
+  await pocztaPotwierdzOkno(strona);
+  await pocztaCzekajNaPowiadomienie(strona, /Włączono konto/);
 
   // usunięcie przez okno potwierdzenia
-  await menuStrony(strona, "delete-account");
-  okno = await oknoPotwierdzenia(strona);
-  wynik("konto poczty: usunięcie pokazuje ryzyko, brak cofnięcia i aktywny przycisk, bez pola do wpisywania adresu", /Usunąć konto\?/.test(okno) && /Konta i jego wiadomości nie da się odzyskać/.test(okno) && (await strona.locator(OKNO_POTWIERDZENIA + " input").count()) === 0);
+  await pocztaMenuStrony(strona, "delete-account");
+  okno = await pocztaOknoPotwierdzenia(strona);
+  wynik("konto poczty: usunięcie pokazuje ryzyko, brak cofnięcia i aktywny przycisk, bez pola do wpisywania adresu", /Usunąć konto\?/.test(okno) && /Konta i jego wiadomości nie da się odzyskać/.test(okno) && (await strona.locator(POCZTA_OKNO_POTWIERDZENIA + " input").count()) === 0);
   wynik("konto poczty: samo otwarcie potwierdzenia niczego nie usuwa", !((await licznik()).pocztaUsuniecia || []).length);
-  await anulujOkno(strona);
+  await pocztaAnulujOkno(strona);
   wynik("konto poczty: anulowanie zamyka okno bez usuwania", !((await licznik()).pocztaUsuniecia || []).length);
-  await menuStrony(strona, "delete-account");
-  await oknoPotwierdzenia(strona);
-  await potwierdzOkno(strona);
+  await pocztaMenuStrony(strona, "delete-account");
+  await pocztaOknoPotwierdzenia(strona);
+  await pocztaPotwierdzOkno(strona);
   await czekajNaTytul(strona, /^Poczta$/).catch(async (blad) => {
-    console.log("PO USUNIĘCIU KONTA: " + (await strona.evaluate(() => location.hash)) + " okno: " + (await strona.locator("#okno-potwierdzenia").innerText()).replace(/\s+/g, " ").slice(0, 300) + " widok: " + (await widokTekst(strona)).slice(0, 300));
+    console.log("PO USUNIĘCIU KONTA: " + (await strona.evaluate(() => location.hash)) + " okno: " + (await strona.locator("#okno-potwierdzenia").innerText()).replace(/\s+/g, " ").slice(0, 300) + " widok: " + (await profilWidokTekst(strona)).slice(0, 300));
     throw blad;
   });
-  await czekajNaPowiadomienie(strona, /Usunięto konto support@danaco-core\.pl/);
-  wynik("konto poczty: po usunięciu wraca przegląd bez tego konta", await doczekaj(async () => (await strona.locator(`[data-table="mail-accounts"] ${WIERSZ_POCZTY("j")}`).count()) === 0 && (await wierszeTabeli(strona, "mail-accounts").count()) === 3));
+  await pocztaCzekajNaPowiadomienie(strona, /Usunięto konto support@danaco-core\.pl/);
+  wynik("konto poczty: po usunięciu wraca przegląd bez tego konta", await doczekaj(async () => (await strona.locator(`[data-table="mail-accounts"] ${POCZTA_WIERSZ("j")}`).count()) === 0 && (await pocztaWierszeTabeli(strona, "mail-accounts").count()) === 3));
 
   // konto administracyjne ma ostrzeżenie i te same zmiany
   await przejdz(strona, "#/poczta/konto/a");
   await czekajNaTytul(strona, /^admin@danaco-group\.pl$/);
-  wynik("konto poczty: konto administracyjne ma ostrzeżenie o skutku i te same przyciski zmian", /konto administracyjne/i.test(await widokTekst(strona)) && /odetnie diagnostykę/.test(await widokTekst(strona)) && (await strona.locator('[data-akcja="mail-toggle-account"]').count()) === 1);
+  wynik("konto poczty: konto administracyjne ma ostrzeżenie o skutku i te same przyciski zmian", /konto administracyjne/i.test(await profilWidokTekst(strona)) && /odetnie diagnostykę/.test(await profilWidokTekst(strona)) && (await strona.locator('[data-akcja="mail-toggle-account"]').count()) === 1);
   await przejdz(strona, "#/poczta/konto/nie-ma");
-  await czekajNaTekstPoczty(strona, /Nie ma takiego konta/);
+  await pocztaCzekajNaTekst(strona, /Nie ma takiego konta/);
   wynik("konto poczty: nieznane konto ma komunikat", true);
   wynik("konto poczty: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -3609,16 +3612,16 @@ async function scenariuszKontaPoczty(przegladarka) {
 async function scenariuszSkrzynkiPoczty(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await kontekst.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await wejdzDoPoczty(strona, "#/poczta/skrzynka/j");
-  await tabelaPoczty(strona, "mail-messages").waitFor({ timeout: 8000 });
+  await pocztaWejdz(strona, "#/poczta/skrzynka/j");
+  await pocztaTabela(strona, "mail-messages").waitFor({ timeout: 8000 });
   const foldery = (await strona.locator("a[data-karta]").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
   wynik("skrzynka: foldery jako karty z licznikiem nieprzeczytanych", foldery.length === 4 && /^Odebrane\s*1$/.test(foldery[0]) && /Faktury/.test(foldery[1]) && /Wysłane/.test(foldery[2]) && /Archiwum/.test(foldery[3]), JSON.stringify(foldery));
   wynik("skrzynka: otwiera się folder Odebrane, a nieprzeczytana wiadomość jest wyróżniona", (await strona.locator(BEZ_DATA.pocztaNieprzeczytana).count()) === 1 && /Odebrane/.test(await strona.locator('a[data-karta][aria-current="page"]').innerText()));
   wynik("skrzynka: Wstecz ze szkieletu i podtytuł „tylko do odczytu”", (await strona.locator('[data-akcja="back"]').count()) === 1 && /Tylko do odczytu/.test(await strona.locator("#widok " + BEZ_DATA.stronaNaglowek).innerText()));
   wynik("skrzynka: temat z kodem HTML jest tylko tekstem", (await strona.locator('[data-table="mail-messages"] tbody button').first().innerText()).includes("<b>pilne</b>") && (await strona.locator('[data-table="mail-messages"] tbody b').count()) === 0);
-  await zrzutPoczty(strona, "skrzynka-lista");
+  await pocztaZrzut(strona, "skrzynka-lista");
   await strona.locator('[data-filter="stan.nieprzeczytane"]').click();
-  wynik("skrzynka: filtr „Nieprzeczytane” zostawia jedną wiadomość", (await wierszeTabeli(strona, "mail-messages").count()) === 1);
+  wynik("skrzynka: filtr „Nieprzeczytane” zostawia jedną wiadomość", (await pocztaWierszeTabeli(strona, "mail-messages").count()) === 1);
   await strona.locator('[data-filter-list="mail-messages"] [role="search"] [data-akcja="list-clear"]').click();
 
   // wiadomość w panelu szczegółów
@@ -3631,7 +3634,7 @@ async function scenariuszSkrzynkiPoczty(przegladarka) {
   await wnetrze.locator("#tresc-html").waitFor({ timeout: 5000 });
   wynik("skrzynka: skrypt z wiadomości nie wykonał się, a obrazu z internetu nie pobrano", (await wnetrze.evaluate(() => window.hacked === undefined)) && (await strona.evaluate(() => window.xss === undefined && window.hacked === undefined)));
   wynik("skrzynka: nadawca z kodem HTML jest tylko tekstem", /Jan <img src=x onerror=window\.xss=1>/.test(await strona.locator("[data-detail-panel]").innerText()) && (await strona.locator("[data-detail-panel] [data-fact] img").count()) === 0);
-  await zrzutPoczty(strona, "skrzynka-panel");
+  await pocztaZrzut(strona, "skrzynka-panel");
   await strona.locator('[data-akcja="mail-message-mode"]').click();
   wynik("skrzynka: widok tekstowy zamiast ramki", /Treść wiadomości w wersji tekstowej/.test(await strona.locator(BEZ_DATA.pocztaTekst).innerText()) && (await strona.locator(BEZ_DATA.pocztaRamka).count()) === 0);
   const pobranie = strona.waitForEvent("download", { timeout: 8000 });
@@ -3646,16 +3649,16 @@ async function scenariuszSkrzynkiPoczty(przegladarka) {
   await strona.locator('[data-detail-panel="mail-message"] [data-akcja="panel-page"]').click();
   // Tryb „jako tekst” wybrany w panelu jest pamiętany dla tej wiadomości, więc strona może ją pokazać jako tekst.
   await strona.locator('[data-section^="mail-wiadomosc-"] ' + BEZ_DATA.pocztaTresc).waitFor({ timeout: 8000 }).catch(async (blad) => {
-    console.log("STRONA WIADOMOŚCI: " + (await strona.evaluate(() => location.hash)) + " " + (await widokTekst(strona)).slice(0, 500));
+    console.log("STRONA WIADOMOŚCI: " + (await strona.evaluate(() => location.hash)) + " " + (await profilWidokTekst(strona)).slice(0, 500));
     throw blad;
   });
   await strona.locator('[data-akcja="mail-message-mode"]').click();
   await strona.locator('[data-section^="mail-wiadomosc-"] ' + BEZ_DATA.pocztaRamka).waitFor({ timeout: 8000 });
   wynik("skrzynka: „Otwórz jako stronę” pokazuje pełną wiadomość pod adresem folderu i wiadomości", /#\/poczta\/skrzynka\/j\/i1\/m1$/.test(await strona.evaluate(() => location.hash)) && /Zapytanie ofertowe/.test(await strona.locator('[data-section^="mail-wiadomosc-"] ' + BEZ_DATA.sekcjaTytul).innerText()));
   wynik("skrzynka: załączniki na stronie wiadomości", (await strona.locator(BEZ_DATA.pocztaZalaczniki + " li").count()) === 1);
-  await zrzutPoczty(strona, "skrzynka-wiadomosc");
+  await pocztaZrzut(strona, "skrzynka-wiadomosc");
   await strona.locator('[data-akcja="back"]').click();
-  await tabelaPoczty(strona, "mail-messages").waitFor({ timeout: 8000 });
+  await pocztaTabela(strona, "mail-messages").waitFor({ timeout: 8000 });
   wynik("skrzynka: Wstecz wraca do listy folderu", /#\/poczta\/skrzynka\/j/.test(await strona.evaluate(() => location.hash)));
   await strona.locator('[data-table="mail-messages"] tbody button', { hasText: "Zwykły tekst" }).click();
   await strona.locator("[data-detail-panel] " + BEZ_DATA.pocztaTekst).waitFor({ timeout: 8000 });
@@ -3665,15 +3668,15 @@ async function scenariuszSkrzynkiPoczty(przegladarka) {
   // duży folder: strony, szukanie w usłudze
   await strona.locator('a[data-karta]', { hasText: "Archiwum" }).click();
   await strona.locator('[data-table="mail-messages"] tbody tr[data-row]').first().waitFor({ timeout: 8000 });
-  await czekajNaTekstPoczty(strona, /Wiadomości 1–50 z 120/);
-  wynik("skrzynka: pierwsza strona folderu ma 50 z 120 wiadomości", await doczekaj(async () => (await wierszeTabeli(strona, "mail-messages").count()) === 50), String(await wierszeTabeli(strona, "mail-messages").count()));
+  await pocztaCzekajNaTekst(strona, /Wiadomości 1–50 z 120/);
+  wynik("skrzynka: pierwsza strona folderu ma 50 z 120 wiadomości", await doczekaj(async () => (await pocztaWierszeTabeli(strona, "mail-messages").count()) === 50), String(await pocztaWierszeTabeli(strona, "mail-messages").count()));
   await strona.locator('[data-akcja="mail-older"]').click();
-  await czekajNaTekstPoczty(strona, /Wiadomości 51–100 z 120/);
-  wynik("skrzynka: starsze wiadomości na kolejnej stronie", await doczekaj(async () => /Archiwalna 51/.test(await widokTekst(strona))));
+  await pocztaCzekajNaTekst(strona, /Wiadomości 51–100 z 120/);
+  wynik("skrzynka: starsze wiadomości na kolejnej stronie", await doczekaj(async () => /Archiwalna 51/.test(await profilWidokTekst(strona))));
   await strona.locator('[data-filter-list="mail-messages"] [data-akcja="list-search"]').fill("Archiwalna 7");
-  await czekajNaTekstPoczty(strona, /Wiadomości 1–11 z 11/);
+  await pocztaCzekajNaTekst(strona, /Wiadomości 1–11 z 11/);
   wynik("skrzynka: szukanie w folderze idzie do usługi i wraca na pierwszą stronę wyników (?q=)", /q=Archiwalna/.test(await strona.evaluate(() => location.hash)));
-  wynik("skrzynka: ułożenie bez poziomego przewijania", await bezPoziomegoPrzewijania(strona));
+  wynik("skrzynka: ułożenie bez poziomego przewijania", await pocztaBezPoziomegoPrzewijania(strona));
   // Przeglądarka zgłasza w konsoli zablokowany skrypt i obraz z treści wiadomości: to oczekiwany skutek sandboxu.
   const nieoczekiwane = bledy.filter((b) => !/Blocked script execution|violates the following Content Security Policy|Refused to|Failed to execute 'postMessage'/.test(b));
   wynik("skrzynka: brak błędów skryptu poza zablokowanymi elementami wiadomości", nieoczekiwane.length === 0 && bledy.length >= 1, JSON.stringify(bledy));
@@ -3682,60 +3685,60 @@ async function scenariuszSkrzynkiPoczty(przegladarka) {
 
 async function scenariuszPrzekazywaniaPoczty(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await wejdzDoPoczty(strona, "#/poczta?karta=przekazywanie");
-  await tabelaPoczty(strona, "mail-rules").waitFor({ timeout: 8000 });
-  const tekst = await widokTekst(strona);
+  await pocztaWejdz(strona, "#/poczta?karta=przekazywanie");
+  await pocztaTabela(strona, "mail-rules").waitFor({ timeout: 8000 });
+  const tekst = await profilWidokTekst(strona);
   wynik("przekazywanie: strefa Cloudflare z regułą i adresami docelowymi", /e-kancelaria\.app/.test(tekst) && /kontakt@e-kancelaria\.app/.test(tekst) && /wlasciciel@example\.pl/.test(tekst) && /Czeka na potwierdzenie/.test(tekst), tekst.replace(/\s+/g, " ").slice(-500));
-  wynik("przekazywanie: strefy ze stanem przekazywania i pozostałą pocztą", /Przekazywanie włączone/.test(await tabelaPoczty(strona, "mail-zones").textContent()));
-  await zrzutPoczty(strona, "przekazywanie-1366");
+  wynik("przekazywanie: strefy ze stanem przekazywania i pozostałą pocztą", /Przekazywanie włączone/.test(await pocztaTabela(strona, "mail-zones").textContent()));
+  await pocztaZrzut(strona, "przekazywanie-1366");
   await strona.locator(BEZ_DATA.stronaAkcje + ' [data-akcja="add-rule"]').click();
   await strona.locator('[data-form^="mail-new-rule"]').waitFor({ timeout: 5000 });
   wynik("przekazywanie: do wyboru są tylko potwierdzone adresy", (await strona.locator('[data-form^="mail-new-rule"] input[role="switch"]').count()) === 1);
-  await wypelnijPole(strona, "mail-new-rule", "local", "biuro");
-  await zastosujFormularz(strona, "mail-new-rule");
-  wynik("przekazywanie: reguła bez adresu docelowego jest odrzucona na stronie", /Zaznacz co najmniej jeden adres docelowy/.test(await strona.locator('[data-form^="mail-new-rule"]').innerText()) && (await strona.locator(OKNO_POTWIERDZENIA).count()) === 0);
+  await pocztaWypelnijPole(strona, "mail-new-rule", "local", "biuro");
+  await pocztaZastosujFormularz(strona, "mail-new-rule");
+  wynik("przekazywanie: reguła bez adresu docelowego jest odrzucona na stronie", /Zaznacz co najmniej jeden adres docelowy/.test(await strona.locator('[data-form^="mail-new-rule"]').innerText()) && (await strona.locator(POCZTA_OKNO_POTWIERDZENIA).count()) === 0);
   await strona.locator('[data-form^="mail-new-rule"] input[role="switch"]').check();
-  await zastosujFormularz(strona, "mail-new-rule");
-  let okno = await oknoPotwierdzenia(strona);
+  await pocztaZastosujFormularz(strona, "mail-new-rule");
+  let okno = await pocztaOknoPotwierdzenia(strona);
   wynik("przekazywanie: zapis reguły pokazuje podgląd i potwierdzenie", /Dodać regułę\?/.test(okno) && /biuro@e-kancelaria\.app/.test(okno), okno.slice(0, 250));
-  await potwierdzOkno(strona);
-  await czekajNaZamknieciePotwierdzenia(strona);
-  await czekajNaPowiadomienie(strona, /Reguła przekazywania dodana/);
-  wynik("przekazywanie: nowa reguła trafia do usługi i na listę", (await doczekaj(async () => /biuro@e-kancelaria\.app/.test(await tabelaPoczty(strona, "mail-rules").textContent()))) && (await wywolaniaPoczty("cloudflare/regula-dodaj")).pop().cialo.cele[0] === "wlasciciel@example.pl");
-  await menuWiersza(strona, "mail-rules", "c".repeat(32), "delete");
-  okno = await oknoPotwierdzenia(strona);
+  await pocztaPotwierdzOkno(strona);
+  await pocztaCzekajNaZamkniecie(strona);
+  await pocztaCzekajNaPowiadomienie(strona, /Reguła przekazywania dodana/);
+  wynik("przekazywanie: nowa reguła trafia do usługi i na listę", (await doczekaj(async () => /biuro@e-kancelaria\.app/.test(await pocztaTabela(strona, "mail-rules").textContent()))) && (await pocztaWywolania("cloudflare/regula-dodaj")).pop().cialo.cele[0] === "wlasciciel@example.pl");
+  await pocztaMenuWiersza(strona, "mail-rules", "c".repeat(32), "delete");
+  okno = await pocztaOknoPotwierdzenia(strona);
   wynik("przekazywanie: usunięcie reguły wymaga potwierdzenia w oknie", /Usunąć regułę\?/.test(okno) && /kontakt@e-kancelaria\.app/.test(okno) && /Dokąd/.test(okno));
-  await potwierdzOkno(strona);
-  await czekajNaPowiadomienie(strona, /Usunięto regułę/);
+  await pocztaPotwierdzOkno(strona);
+  await pocztaCzekajNaPowiadomienie(strona, /Usunięto regułę/);
   // Komunikat pojawia się przed ponownym wczytaniem reguł Cloudflare.
-  wynik("przekazywanie: reguła znika po usunięciu", await doczekaj(async () => !/kontakt@e-kancelaria\.app/.test(await tabelaPoczty(strona, "mail-rules").textContent())));
-  await menuStrony(strona, "add-address");
+  wynik("przekazywanie: reguła znika po usunięciu", await doczekaj(async () => !/kontakt@e-kancelaria\.app/.test(await pocztaTabela(strona, "mail-rules").textContent())));
+  await pocztaMenuStrony(strona, "add-address");
   await strona.locator('[data-form^="mail-new-address"]').waitFor({ timeout: 5000 });
-  await wypelnijPole(strona, "mail-new-address", "email", "to-nie-adres");
-  await zastosujFormularz(strona, "mail-new-address");
-  wynik("przekazywanie: niepoprawny adres e-mail jest odrzucony przy polu", /poprawny adres e-mail/.test(await polePoczty(strona, "mail-new-address", "email").innerText()));
-  await wypelnijPole(strona, "mail-new-address", "email", "nowy@example.pl");
-  await zastosujFormularz(strona, "mail-new-address");
-  await oknoPotwierdzenia(strona);
-  await potwierdzOkno(strona);
-  await czekajNaZamknieciePotwierdzenia(strona);
-  await czekajNaPowiadomienie(strona, /link potwierdzający/);
-  wynik("przekazywanie: nowy adres docelowy czeka na potwierdzenie", await doczekaj(async () => /nowy@example\.pl/.test(await tabelaPoczty(strona, "mail-targets").textContent())));
+  await pocztaWypelnijPole(strona, "mail-new-address", "email", "to-nie-adres");
+  await pocztaZastosujFormularz(strona, "mail-new-address");
+  wynik("przekazywanie: niepoprawny adres e-mail jest odrzucony przy polu", /poprawny adres e-mail/.test(await pocztaPole(strona, "mail-new-address", "email").innerText()));
+  await pocztaWypelnijPole(strona, "mail-new-address", "email", "nowy@example.pl");
+  await pocztaZastosujFormularz(strona, "mail-new-address");
+  await pocztaOknoPotwierdzenia(strona);
+  await pocztaPotwierdzOkno(strona);
+  await pocztaCzekajNaZamkniecie(strona);
+  await pocztaCzekajNaPowiadomienie(strona, /link potwierdzający/);
+  wynik("przekazywanie: nowy adres docelowy czeka na potwierdzenie", await doczekaj(async () => /nowy@example\.pl/.test(await pocztaTabela(strona, "mail-targets").textContent())));
 
   // zbiorcze usunięcie adresów docelowych
   await strona.locator('[data-table="mail-targets"] [data-akcja="table-select-all"]').check();
   await strona.locator('[data-akcja="mail-bulk-delete-targets"]').click();
-  okno = await oknoPotwierdzenia(strona);
+  okno = await pocztaOknoPotwierdzenia(strona);
   wynik("przekazywanie: usunięcie zbiorcze adresów to jedno okno z liczbą", /Usunąć adresy docelowe \(3\)\?/.test(okno), okno.slice(0, 200));
-  await potwierdzOkno(strona);
-  await czekajNaZamknieciePotwierdzenia(strona);
-  wynik("przekazywanie: wszystkie zaznaczone adresy usunięte po jednym wywołaniu na adres", await doczekaj(async () => (await wywolaniaPoczty("cloudflare/adres-usun")).length === 3));
+  await pocztaPotwierdzOkno(strona);
+  await pocztaCzekajNaZamkniecie(strona);
+  wynik("przekazywanie: wszystkie zaznaczone adresy usunięte po jednym wywołaniu na adres", await doczekaj(async () => (await pocztaWywolania("cloudflare/adres-usun")).length === 3));
   await stub("/_scenariusz", { poczta: "bez-tokenu" });
   await strona.locator('[data-akcja="refresh"]').click();
-  await czekajNaTekstPoczty(strona, /Brak tokenu Cloudflare do poczty/);
-  wynik("przekazywanie: brak tokenu daje komunikat z miejscem wpisania", /cloudflare-poczta\.token/.test(await widokTekst(strona)));
+  await pocztaCzekajNaTekst(strona, /Brak tokenu Cloudflare do poczty/);
+  wynik("przekazywanie: brak tokenu daje komunikat z miejscem wpisania", /cloudflare-poczta\.token/.test(await profilWidokTekst(strona)));
   await przejdz(strona, "#/poczta");
-  wynik("przekazywanie: konta pocztowe nadal działają bez tokenu Cloudflare", (await tabelaPoczty(strona, "mail-accounts").waitFor({ timeout: 8000 }), /support@danaco-core\.pl/.test(await widokTekst(strona))));
+  wynik("przekazywanie: konta pocztowe nadal działają bez tokenu Cloudflare", (await pocztaTabela(strona, "mail-accounts").waitFor({ timeout: 8000 }), /support@danaco-core\.pl/.test(await profilWidokTekst(strona))));
   wynik("przekazywanie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -3743,21 +3746,21 @@ async function scenariuszPrzekazywaniaPoczty(przegladarka) {
 async function scenariuszBledowPoczty(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await stub("/_scenariusz", { poczta: "blad" });
-  await wejdzDoPoczty(strona);
-  await czekajNaTekstPoczty(strona, /Serwer pocztowy nie odpowiada/);
-  wynik("poczta w błędzie: komunikat z usługi i przycisk ponowienia", /Nie udało się pobrać listę domen i kont: Serwer pocztowy nie odpowiada/.test(await widokTekst(strona)) && (await strona.locator('#widok [data-akcja="retry"]').count()) >= 1);
-  await zrzutPoczty(strona, "blad");
+  await pocztaWejdz(strona);
+  await pocztaCzekajNaTekst(strona, /Serwer pocztowy nie odpowiada/);
+  wynik("poczta w błędzie: komunikat z usługi i przycisk ponowienia", /Nie udało się pobrać listę domen i kont: Serwer pocztowy nie odpowiada/.test(await profilWidokTekst(strona)) && (await strona.locator('#widok [data-akcja="retry"]').count()) >= 1);
+  await pocztaZrzut(strona, "blad");
   await stub("/_scenariusz", { poczta: null });
   await strona.locator('#widok [data-akcja="retry"]').first().click();
-  await tabelaPoczty(strona, "mail-accounts").waitFor({ timeout: 8000 });
+  await pocztaTabela(strona, "mail-accounts").waitFor({ timeout: 8000 });
   wynik("poczta w błędzie: ponowienie wczytuje dane", true);
   await stub("/_scenariusz", { poczta: "pusta-skrzynka" });
   await przejdz(strona, "#/poczta/skrzynka/k");
-  await czekajNaTekstPoczty(strona, /Brak folderów/);
+  await pocztaCzekajNaTekst(strona, /Brak folderów/);
   wynik("poczta w błędzie: skrzynka bez folderów ma stan pusty", true);
   await stub("/_scenariusz", { poczta: null });
   await przejdz(strona, "#/poczta/skrzynka/j/i1/nie-ma");
-  await czekajNaTekstPoczty(strona, /Nie ma takiej wiadomości/);
+  await pocztaCzekajNaTekst(strona, /Nie ma takiej wiadomości/);
   wynik("poczta w błędzie: nieistniejąca wiadomość ma komunikat z usługi, Wstecz i ponowienie", (await strona.locator('[data-akcja="back"]').count()) === 1 && (await strona.locator('#widok [data-akcja="retry"]').count()) >= 1);
   await przejdz(strona, "#/poczta/nie/ma");
   wynik("poczta w błędzie: nieznana podstrona to „Nie ma takiej strony”", /Nie ma takiej strony/.test(await tytul(strona)));
@@ -3770,14 +3773,14 @@ async function scenariuszPocztyWTelefonieIDostepnosci(przegladarka) {
   const trasy = ["#/poczta", "#/poczta?karta=domeny", "#/poczta?karta=przekazywanie", "#/poczta/konto/j", "#/poczta/konto/j?karta=aliasy", "#/poczta/konto/a", "#/poczta/domena/c", "#/poczta/skrzynka/j", "#/poczta/skrzynka/j/i1?panel=m1", "#/poczta/skrzynka/j/i1/m1"];
   for (const [schemat, szerokosc] of [["light", 400], ["light", 1366], ["dark", 1366]]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat, szerokosc });
-    await wejdzDoPoczty(strona);
+    await pocztaWejdz(strona);
     const wszystkie = [];
     const poziome = [];
     for (const trasa of trasy) {
       await przejdz(strona, trasa);
       await strona.waitForTimeout(500);
       await strona.waitForFunction(() => !document.querySelector('#widok [data-stan-zasobu="loading"]'), null, { timeout: 8000 }).catch(() => {});
-      if (!(await bezPoziomegoPrzewijania(strona))) poziome.push(trasa);
+      if (!(await pocztaBezPoziomegoPrzewijania(strona))) poziome.push(trasa);
       if (axe !== null) {
         await strona.evaluate(axe);
         const naruszenia = await strona.evaluate(async () => {
@@ -3791,19 +3794,19 @@ async function scenariuszPocztyWTelefonieIDostepnosci(przegladarka) {
     wynik(`poczta (${opis}): strony bez poziomego przewijania`, poziome.length === 0, poziome.join(", "));
     if (szerokosc === 400) {
       await przejdz(strona, "#/poczta");
-      await tabelaPoczty(strona, "mail-accounts").waitFor({ timeout: 8000 });
+      await pocztaTabela(strona, "mail-accounts").waitFor({ timeout: 8000 });
       const karta = await strona.evaluate(() => { const tr = document.querySelector('[data-table="mail-accounts"] tbody tr[data-row]'); const td = tr.querySelector("td[data-etykieta]"); return { komorka: getComputedStyle(td).display, tabela: getComputedStyle(tr.closest("table")).display, adres: td.scrollWidth <= td.clientWidth + 1 }; });
       wynik("poczta (telefon): tabela kont jest kartami z pełnym adresem, bez ucinania", karta.tabela === "block" && karta.adres, JSON.stringify(karta));
       const stanKarty = await strona.locator('[data-table="mail-accounts"] tbody tr[data-row]').first().innerText();
       wynik("poczta (telefon): karta konta ma opisane pola i działanie", /Administrator/i.test(stanKarty) && /Skrzynka/i.test(stanKarty), stanKarty.replace(/\s+/g, " "));
       const cele = await strona.evaluate(() => Array.from(document.querySelectorAll('[data-table="mail-accounts"] tbody tr[data-row] [data-akcja="table-action"], [data-table="mail-accounts"] tbody tr[data-row] [data-akcja="more"]')).filter((el) => el.offsetParent !== null).map((el) => Math.round(Math.min(el.getBoundingClientRect().height, el.getBoundingClientRect().width))));
       wynik("poczta (telefon): przyciski działań w karcie konta mają co najmniej 24 px (cel dotyku)", cele.length > 0 && cele.every((wymiar) => wymiar >= 24), JSON.stringify(cele));
-      await zrzutPoczty(strona, "konta-400");
+      await pocztaZrzut(strona, "konta-400");
       await przejdz(strona, "#/poczta?karta=domeny");
-      await zrzutPoczty(strona, "domeny-400");
+      await pocztaZrzut(strona, "domeny-400");
       await przejdz(strona, "#/poczta/skrzynka/j/i1?panel=m1");
       await strona.locator("[data-detail-panel]").waitFor({ timeout: 8000 });
-      await zrzutPoczty(strona, "skrzynka-panel-400");
+      await pocztaZrzut(strona, "skrzynka-panel-400");
     }
     if (axe !== null) wynik(`poczta (${opis}): ${trasy.length} stron bez naruszeń axe-core`, wszystkie.length === 0, wszystkie.slice(0, 6).join("; "));
     const nieoczekiwane = bledy.filter((b) => !/Blocked script execution|violates the following Content Security Policy|Refused to|Failed to execute 'postMessage'/.test(b));
@@ -3836,7 +3839,9 @@ async function scenariuszStron(przegladarka) {
   wynik("strony: niedziałająca strona jest pierwsza i opisana prostym językiem", /e-kancelaria\.app/.test(pierwszy) && /Nie działa/.test(pierwszy), pierwszy);
   wynik("strony: pozycje testowe są na końcu listy", /naharnowicz\.com\.pl/.test(tekstyWierszy[tekstyWierszy.length - 2]) && /test\.danaco-nexus\.pl/.test(tekstyWierszy[tekstyWierszy.length - 1]), tekstyWierszy.slice(-2).join(" | "));
   wynik("strony: certyfikat bliski wygaśnięcia i domena bez witryny są widoczne w tabeli", tekstyWierszy.some((t) => /danaco-lex\.pl.*Wymaga uwagi.*9 dni/.test(t)) && tekstyWierszy.some((t) => /danaco-core\.pl.*Nie odpowiada/.test(t)), tekstyWierszy.join(" | "));
-  wynik("strony: tabela pokazuje dostępność z 24 godzin, 7 i 30 dni", /98,3%/.test(pierwszy) && /99,7%/.test(pierwszy) && /99,8%/.test(pierwszy), pierwszy);
+  // Kolumna „30 dni” ma w data-table priorytet 4, więc przy 1366 px jest schowana; wartość z 30 dni jest wtedy na stronie szczegółów.
+  const kolumna30Widoczna = await tabela.locator("thead th", { hasText: "30 dni" }).first().isVisible();
+  wynik("strony: tabela pokazuje dostępność z 24 godzin i 7 dni, a z 30 dni, gdy kolumna mieści się na ekranie", /98,3%/.test(pierwszy) && /99,7%/.test(pierwszy) && (!kolumna30Widoczna || /99,8%/.test(pierwszy)), pierwszy);
   await strona.locator('[data-filter="grupa.testowe"]').click();
   wynik("strony: filtr grupy „Testowe i zaparkowane” zostawia dwie pozycje i zapisuje się w adresie", (await wiersze.count()) === 2 && /f=grupa\.testowe/.test(await hash()), await hash());
   await strona.click("#przycisk-odswiez");
@@ -3871,7 +3876,7 @@ async function scenariuszStron(przegladarka) {
   await panel.waitFor({ timeout: 4000 });
   await panel.locator('[data-akcja="panel-page"]').click();
   await czekajNaTytul(strona, /^e-kancelaria\.app$/);
-  await czekajNaSzczegolyStrony(strona);
+  await stronyCzekajNaSzczegoly(strona);
   const szczegoly = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("strony: szczegóły pokazują stan, dostępność, powód i trwającą przerwę", /Nie działa/.test(szczegoly) && /98,3%/.test(szczegoly) && /Serwer odmówił połączenia/.test(szczegoly) && /Trwa/.test(szczegoly), szczegoly.slice(0, 400));
   wynik("strony: wykres czasu odpowiedzi to SVG z oznaczeniem sprawdzeń bez odpowiedzi", (await strona.locator("figure[data-klucz] svg polyline").count()) >= 1 && (await strona.locator("figure[data-klucz] svg " + BEZ_DATA.wykresAwaria).count()) >= 7);
@@ -3895,7 +3900,7 @@ async function scenariuszStron(przegladarka) {
   await strona.goBack();
   await czekajNaTytul(strona, /^Strony i usługi$/);
   await przejdz(strona, "#/strony/" + encodeURIComponent("poczta:mail.danaco-nexus.pl:587"));
-  await czekajNaSzczegolyStrony(strona);
+  await stronyCzekajNaSzczegoly(strona);
   const poczta = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("strony: szczegóły usługi pocztowej pokazują port, serwer i brak przerw", /Port 587/.test(poczta) && /danaco-nexus/.test(poczta) && /Nie było żadnej przerwy/.test(poczta), poczta.slice(0, 300));
   await przejdz(strona, "#/strony/" + encodeURIComponent("https:nie-ma.test"));
@@ -3948,8 +3953,8 @@ async function scenariuszStronBezAwarii(przegladarka) {
 
 /* ---------- Odwiedziny ---------- */
 
-const ostatniePytanie = async (fragment) => ((await licznik()).odwiedziny || []).filter((w) => w.includes(fragment)).pop() || "";
-async function czekajNaPytanie(strona, fragment) {
+const stubOstatniePytanie = async (fragment) => ((await licznik()).odwiedziny || []).filter((w) => w.includes(fragment)).pop() || "";
+async function stubCzekajNaPytanie(strona, fragment) {
   const koniec = Date.now() + 8000;
   while (Date.now() < koniec) {
     if (((await licznik()).odwiedziny || []).some((w) => w.includes(fragment))) return;
@@ -4041,38 +4046,38 @@ async function scenariuszOdwiedzin(przegladarka) {
   // Okres, grupa, witryna i własny zakres.
   await strona.evaluate(() => window.scrollTo(0, 0));
   await strona.getByRole("button", { name: "30 dni", exact: true }).click();
-  await czekajNaPytanie(strona, "przeglad?okres=30");
+  await stubCzekajNaPytanie(strona, "przeglad?okres=30");
   wynik("odwiedziny: zmiana okresu trafia do adresu i do zapytania", /okres=30/.test(await strona.evaluate(() => location.hash)) && (await strona.locator('button[aria-pressed="true"]', { hasText: "30 dni" }).count()) === 1);
   await strona.getByRole("button", { name: "Usługi", exact: true }).click();
-  await czekajNaPytanie(strona, "grupa=uslugi");
+  await stubCzekajNaPytanie(strona, "grupa=uslugi");
   const opcje = await strona.locator("#odw-witryna option").allTextContents();
   wynik("odwiedziny: lista witryn zawiera tylko witryny wybranej grupy", opcje.includes("panel.example.pl") && !opcje.includes("danaco-nexus.pl") && !opcje.includes("test.example.pl") && !opcje.includes("bez-ruchu.example.pl"), opcje.join(", "));
   await strona.getByRole("button", { name: "Witryny", exact: true }).click();
-  await czekajNaPytanie(strona, "grupa=witryny");
+  await stubCzekajNaPytanie(strona, "grupa=witryny");
   const opcjeWitryn = await strona.locator("#odw-witryna option").allTextContents();
   wynik("odwiedziny: witryna bez dziennika jest na liście z dopiskiem", opcjeWitryn.includes("bez-ruchu.example.pl — brak dziennika") && opcjeWitryn.includes("danaco-nexus.pl"), opcjeWitryn.join(", "));
   await strona.locator("#odw-witryna").selectOption("bez-ruchu.example.pl");
-  await czekajNaPytanie(strona, "witryna=bez-ruchu.example.pl");
+  await stubCzekajNaPytanie(strona, "witryna=bez-ruchu.example.pl");
   await strona.waitForFunction(() => /Brak dziennika dla tej witryny/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   const widokBezDziennika = await strona.locator("#widok").innerText();
   wynik("odwiedziny: wybrana witryna bez dziennika mówi o tym zamiast pokazywać zera", (await strona.locator(BEZ_DATA.metryki).count()) === 0 && !/Odsetek odrzuceń/.test(widokBezDziennika) && (await strona.locator('[data-table="odw-teraz"]').count()) === 0);
   await strona.locator("#odw-witryna").selectOption("");
   await strona.getByRole("button", { name: "Usługi", exact: true }).click();
-  await czekajNaPytanie(strona, "grupa=uslugi");
+  await stubCzekajNaPytanie(strona, "grupa=uslugi");
   await strona.locator("#odw-witryna").selectOption("panel.example.pl");
-  await czekajNaPytanie(strona, "witryna=panel.example.pl");
+  await stubCzekajNaPytanie(strona, "witryna=panel.example.pl");
   wynik("odwiedziny: wybrana witryna trafia do adresu", /witryna=panel\.example\.pl/.test(await strona.evaluate(() => location.hash)));
   await strona.getByRole("button", { name: "Testowe", exact: true }).click();
-  await czekajNaPytanie(strona, "grupa=testowe");
+  await stubCzekajNaPytanie(strona, "grupa=testowe");
   wynik("odwiedziny: zmiana grupy czyści wybraną witrynę", !/witryna=/.test(await strona.evaluate(() => location.hash)));
   await strona.getByRole("button", { name: "Własny", exact: true }).click();
   await strona.locator("#odw-od").waitFor({ timeout: 4000 });
   await strona.locator("#odw-od").fill("2026-09-01");
   await strona.locator("#odw-do").fill("2026-09-30");
-  await czekajNaPytanie(strona, "od=2026-09-01");
-  wynik("odwiedziny: własny zakres dat trafia do zapytania", /od=2026-09-01/.test(await ostatniePytanie("przeglad?")) && /do=2026-09-30/.test(await ostatniePytanie("przeglad?")));
+  await stubCzekajNaPytanie(strona, "od=2026-09-01");
+  wynik("odwiedziny: własny zakres dat trafia do zapytania", /od=2026-09-01/.test(await stubOstatniePytanie("przeglad?")) && /do=2026-09-30/.test(await stubOstatniePytanie("przeglad?")));
   await strona.getByRole("button", { name: "Dziś", exact: true }).click();
-  await czekajNaPytanie(strona, "okres=dzis");
+  await stubCzekajNaPytanie(strona, "okres=dzis");
   await strona.waitForFunction(() => document.querySelectorAll("svg[data-wykres] rect" + BEZ_DATA.wykresSlupek).length === 24, null, { timeout: 8000 }).catch(() => null);
   wynik("odwiedziny: okres „Dziś” rysuje wykres godzinowy", (await strona.locator("svg[data-wykres]").first().evaluate((e) => e.querySelectorAll("rect" + BEZ_DATA.wykresSlupek).length)) === 24);
   wynik("odwiedziny: zmiany filtrów nie zapełniają historii przeglądarki („wstecz” wraca na pulpit)", await (async () => {
@@ -4097,7 +4102,7 @@ async function scenariuszOdwiedzinWizyt(przegladarka) {
   wynik("wizyty: 25 wizyt na stronie i licznik zakresu", (await wiersze.count()) === 25 && /Wizyty 1–25 z 60/.test(await strona.locator(BEZ_DATA.odwiedzinyStronyStan).innerText()));
   wynik("wizyty: przycisk „Poprzednia” wyłączony na pierwszej stronie", await strona.locator('[data-akcja="odw-poprzednia"]').isDisabled());
   await strona.locator('[data-akcja="odw-nastepna"]').click();
-  await czekajNaPytanie(strona, "strona=2");
+  await stubCzekajNaPytanie(strona, "strona=2");
   await strona.waitForFunction(() => /Wizyty 26–50 z 60/.test((document.querySelector(BEZ_DATA.odwiedzinyStronyStan) || { textContent: "" }).textContent), null, { timeout: 8000 });
   wynik("wizyty: „Następna” pobiera kolejną stronę i zapisuje ją w adresie", /strona=2/.test(await hash()));
   await strona.locator('[data-akcja="odw-poprzednia"]').click();
@@ -4113,15 +4118,15 @@ async function scenariuszOdwiedzinWizyt(przegladarka) {
   await tabela.locator('[data-akcja="table-sort"][data-kolumna="who"]').click();
   await tabela.locator('[data-akcja="table-sort"][data-kolumna="who"]').click();
   await strona.locator("#widok input[type=\"search\"]").fill("googlebot");
-  await czekajNaPytanie(strona, "q=googlebot");
+  await stubCzekajNaPytanie(strona, "q=googlebot");
   await strona.waitForFunction(() => document.querySelectorAll('[data-table="odw-wizyty"] tbody tr[data-row]').length === 1, null, { timeout: 8000 });
   wynik("wizyty: szukanie zawęża listę po krótkiej zwłoce", /q=googlebot/.test(await hash()));
   await strona.locator("#widok input[type=\"search\"]").fill("");
   await strona.waitForFunction(() => document.querySelectorAll('[data-table="odw-wizyty"] tbody tr[data-row]').length === 3, null, { timeout: 8000 });
   await strona.locator("summary", { hasText: "Więcej filtrów" }).click();
   await strona.locator("#odw-miasto").fill("Warszawa");
-  await czekajNaPytanie(strona, "miasto=Warszawa");
-  wynik("wizyty: dodatkowe filtry trafiają do zapytania", /miasto=Warszawa/.test(await ostatniePytanie("wizyty?")), await ostatniePytanie("wizyty?"));
+  await stubCzekajNaPytanie(strona, "miasto=Warszawa");
+  wynik("wizyty: dodatkowe filtry trafiają do zapytania", /miasto=Warszawa/.test(await stubOstatniePytanie("wizyty?")), await stubOstatniePytanie("wizyty?"));
   await strona.locator("#odw-miasto").fill("");
   await strona.waitForFunction(() => !/miasto=/.test(location.hash), null, { timeout: 8000 });
 
@@ -4159,7 +4164,7 @@ async function scenariuszOdwiedzinWizyt(przegladarka) {
   wynik("karta wizyty: brak szczegółów po 90 dniach tłumaczy powód", true);
   await przejdz(strona, "#/odwiedziny/wizyty?kto=roboty");
   await strona.waitForFunction(() => /Googlebot/.test((document.querySelector('[data-table="odw-wizyty"]') || { textContent: "" }).textContent), null, { timeout: 8000 });
-  wynik("wizyty: filtr „Roboty” z adresu jest zaznaczony i trafia do zapytania", (await strona.locator('button[aria-pressed="true"]', { hasText: "Roboty" }).count()) === 1 && /kto=roboty/.test(await ostatniePytanie("wizyty?")));
+  wynik("wizyty: filtr „Roboty” z adresu jest zaznaczony i trafia do zapytania", (await strona.locator('button[aria-pressed="true"]', { hasText: "Roboty" }).count()) === 1 && /kto=roboty/.test(await stubOstatniePytanie("wizyty?")));
   wynik("wizyty: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -4224,7 +4229,7 @@ async function scenariuszOdwiedzinGoogle(przegladarka) {
   const wlasciwosci = strona.locator('[data-section="odw-google-stan"] [data-fact]');
   wynik("google: stan właściwości z brakiem dostępu", /Brak dostępu/.test(await wlasciwosci.nth(1).innerText()) && /Dane do/.test(await wlasciwosci.first().innerText()));
   await strona.locator("#odw-wlasciwosc").selectOption("sc-domain:danaco-nexus.pl");
-  await czekajNaPytanie(strona, "wlasciwosc=sc-domain%3Adanaco-nexus.pl");
+  await stubCzekajNaPytanie(strona, "wlasciwosc=sc-domain%3Adanaco-nexus.pl");
   wynik("google: wybór właściwości trafia do zapytania", /wlasciwosc=sc-domain/.test(await strona.evaluate(() => location.hash)));
   await stub("/_scenariusz", { google: "brak" });
   await odswiez("#/odwiedziny/google?okres=30");
@@ -4315,8 +4320,8 @@ async function scenariuszOdwiedzinHierarchii(przegladarka) {
   const przyciski = await strona.locator('[aria-label="Grupa witryn"] button').allTextContents();
   wynik("hierarchia: przełącznik zakresu zawiera grupy techniczne i zaparkowane", przyciski.join("|") === "Witryny|Usługi|Witryny i usługi|Testowe|Techniczne|Zaparkowane", przyciski.join("|"));
   await strona.getByRole("button", { name: "Techniczne", exact: true }).click();
-  await czekajNaPytanie(strona, "grupa=techniczne");
-  wynik("hierarchia: zakres „Techniczne” trafia do zapytania", /grupa=techniczne/.test(await ostatniePytanie("przeglad?")));
+  await stubCzekajNaPytanie(strona, "grupa=techniczne");
+  wynik("hierarchia: zakres „Techniczne” trafia do zapytania", /grupa=techniczne/.test(await stubOstatniePytanie("przeglad?")));
   await przejdz(strona, "#/odwiedziny/wizyty");
   await strona.locator('[data-table="odw-wizyty"]').waitFor({ timeout: 8000 });
   const kto = await strona.locator('[aria-label="Kto"] button').allTextContents();
@@ -4354,15 +4359,15 @@ async function scenariuszOdwiedzinWTelefonie(przegladarka) {
 /* ---------- Nagłówek: tematy główne i panel ze wszystkimi stronami ---------- */
 
 // Dziesięć zakładek z rejestru tras (jedno słowo każda); grupy zakładki „Serwery”: Sprzęt, System, Łączność i Bezpieczeństwo.
-const TEMATY_PASKA = [["pulpit", "Pulpit"], ["serwery", "Serwery"], ["maintenance", "Utrzymanie"], ["files", "Pliki"], ["witryny", "Witryny"], ["statistics", "Statystyka"], ["office", "Biuro"],
+const NAGLOWEK_TEMATY_PASKA = [["pulpit", "Pulpit"], ["serwery", "Serwery"], ["maintenance", "Utrzymanie"], ["files", "Pliki"], ["witryny", "Witryny"], ["statistics", "Statystyka"], ["office", "Biuro"],
   ["agents", "Agenci"], ["configuration", "Konfiguracja"], ["settings", "Ustawienia"]];
-const OBSZARY_SERWERA = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "automatyzacje", "kontenery", "procesy", "maszyny", "siec", "polaczenia", "sesje", "agenci", "kosz", "kopie", "aktualizacje",
+const NAGLOWEK_OBSZARY_SERWERA = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "automatyzacje", "kontenery", "procesy", "maszyny", "siec", "polaczenia", "sesje", "agenci", "kosz", "kopie", "aktualizacje",
   "dostep", "uwierzytelnienia", "konta", "zapora", "dzienniki", "witryny", "danaco-too", "trend", "centrum-napraw", "naprawy"];
-const ZRZUTY = process.env.DANACO_ZRZUTY || null;
-const zrzut = async (strona, nazwa) => { if (ZRZUTY) await strona.screenshot({ path: path.join(ZRZUTY, nazwa + ".png") }); };
+const ZRZUT_KATALOG = process.env.DANACO_ZRZUTY || null;
+const zrzutZapisz = async (strona, nazwa) => { if (ZRZUT_KATALOG) await strona.screenshot({ path: path.join(ZRZUT_KATALOG, nazwa + ".png") }); };
 
 // Chwile wejścia kursora, otwarcia, wyjścia i zamknięcia panelu mierzone w przeglądarce, bo opóźnienia to dziesiątki milisekund.
-const zmierzCzasyPanelu = (strona) => strona.evaluate(() => {
+const naglowekCzasyPanelu = (strona) => strona.evaluate(() => {
   const gora = document.getElementById("gora");
   const panel = document.getElementById("panel-nawigacji");
   window.__czasyPanelu = { wejscie: null, otwarty: null, wyjscie: null, zamkniety: null };
@@ -4370,7 +4375,7 @@ const zmierzCzasyPanelu = (strona) => strona.evaluate(() => {
   gora.addEventListener("pointerleave", () => { window.__czasyPanelu.wyjscie = performance.now(); });
   new MutationObserver(() => { window.__czasyPanelu[panel.hidden ? "zamkniety" : "otwarty"] = performance.now(); }).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
 });
-const ukladPanelu = (strona) => strona.evaluate(() => {
+const naglowekUkladPanelu = (strona) => strona.evaluate(() => {
   const panel = document.getElementById("panel-nawigacji");
   const okno = document.documentElement.clientWidth;
   const problemy = [];
@@ -4393,13 +4398,13 @@ async function scenariuszNaglowka(przegladarka) {
   const serwery = stanBazowy().kolejnosc;
   const [pierwszy, drugi] = serwery;
   const tematy = await strona.evaluate(() => [...document.querySelectorAll("#nawigacja-glowna a")].map((a) => [a.getAttribute("data-temat"), a.firstChild.textContent.trim()]));
-  wynik("nagłówek: w pasku tylko zakładki główne w ustalonej kolejności", JSON.stringify(tematy) === JSON.stringify(TEMATY_PASKA), JSON.stringify(tematy));
+  wynik("nagłówek: w pasku tylko zakładki główne w ustalonej kolejności", JSON.stringify(tematy) === JSON.stringify(NAGLOWEK_TEMATY_PASKA), JSON.stringify(tematy));
   wynik("nagłówek: panel jest domyślnie zamknięty, przycisk ma aria-expanded i aria-controls", (await panel.isHidden()) && (await przycisk.getAttribute("aria-expanded")) === "false" && (await przycisk.getAttribute("aria-controls")) === "panel-nawigacji");
   wynik("nagłówek: na pulpicie bieżący jest temat Pulpit", (await strona.locator('#nawigacja-glowna a[aria-current="page"]').allInnerTexts()).map((t) => t.trim().toLowerCase()).join("|") === "pulpit");
-  await zrzut(strona, "naglowek-1366-zamkniety");
+  await zrzutZapisz(strona, "naglowek-1366-zamkniety");
 
   // Najechanie kursorem na pasek wysuwa panel po ok. 150 ms, zjechanie zamyka go po ok. 250 ms.
-  await zmierzCzasyPanelu(strona);
+  await naglowekCzasyPanelu(strona);
   await strona.mouse.move(700, 1100);
   await strona.mouse.move(600, 36);
   await panel.waitFor({ state: "visible", timeout: 3000 });
@@ -4407,10 +4412,10 @@ async function scenariuszNaglowka(przegladarka) {
   const opoznienieOtwarcia = czasy1.otwarty - czasy1.wejscie;
   wynik("nagłówek: najechanie na pasek wysuwa panel po krótkim opóźnieniu (ok. 150 ms)", opoznienieOtwarcia >= 100 && opoznienieOtwarcia <= 500, Math.round(opoznienieOtwarcia) + " ms");
   wynik("nagłówek: otwarty panel ustawia aria-expanded na true", (await przycisk.getAttribute("aria-expanded")) === "true");
-  const uklad = await ukladPanelu(strona);
+  const uklad = await naglowekUkladPanelu(strona);
   wynik("nagłówek: panel zajmuje całą szerokość okna, ma pełne tło i nie wywołuje przewijania w poziomie", uklad.lewy === 0 && uklad.szerokosc === uklad.okno && !/rgba\(0, 0, 0, 0\)/.test(uklad.tlo) && uklad.problemy.length === 0, JSON.stringify(uklad));
   wynik("nagłówek: pełna mapa mieści się w oknie 1080 px bez własnego przewijania (najwyżej 1008 px pod nagłówkiem)", uklad.wysokosc <= 1008 && await panel.evaluate((el) => el.scrollHeight <= el.clientHeight), uklad.wysokosc + " px");
-  await zrzut(strona, "naglowek-1366-otwarty");
+  await zrzutZapisz(strona, "naglowek-1366-otwarty");
 
   const tresc = await strona.evaluate(() => ({
     adresy: [...document.querySelectorAll("#panel-nawigacji a[href]")].map((a) => a.getAttribute("href")),
@@ -4420,7 +4425,7 @@ async function scenariuszNaglowka(przegladarka) {
     serwery: [...document.querySelectorAll("#panel-nawigacji button[aria-pressed]")].map((b) => [b.querySelector(BEZ_DATA.panelSerwerNazwa).textContent.trim(), b.getAttribute("aria-pressed")]),
   }));
   // „Naprawy”, „Sesje Claude” i „Agenci i konta modelu” nie mają własnych pozycji: są scalone z „Naprawy” (Centrum napraw) i „Sesje” (strona #/sesje); adresy obszarów działają.
-  const oczekiwane = [...OBSZARY_SERWERA.filter((o) => !["agenci", "naprawy", "sesje"].includes(o)).map((o) => "#/serwer/" + pierwszy + "/" + o), "#/sesje", "#/serwer/" + pierwszy, "#/serwer/" + pierwszy + "/pliki", "#/serwer/" + pierwszy + "/konfiguracja", "#/dodaj-serwer", "#/", "#/strony",
+  const oczekiwane = [...NAGLOWEK_OBSZARY_SERWERA.filter((o) => !["agenci", "naprawy", "sesje"].includes(o)).map((o) => "#/serwer/" + pierwszy + "/" + o), "#/sesje", "#/serwer/" + pierwszy, "#/serwer/" + pierwszy + "/pliki", "#/serwer/" + pierwszy + "/konfiguracja", "#/dodaj-serwer", "#/", "#/strony",
     "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/poczta", "#/pomoc", "#/profil", "#/drukarka", "#/zlecenia", "#/koszty", "#/konta-modelu", "#/danaco-config", "#/dostepy", "#/wydania"];
   const brakujace = oczekiwane.filter((a) => !tresc.adresy.includes(a));
   wynik("nagłówek: panel zawiera wszystkie obszary serwera (poza dwoma scalonymi) i pozostałe strony programu", brakujace.length === 0, "brakuje: " + brakujace.join(", "));
@@ -4579,11 +4584,11 @@ async function scenariuszNaglowka(przegladarka) {
     await naZywo(ctx.strona);
     await ctx.strona.locator("#przycisk-panelu").click();
     await ctx.strona.locator("#panel-nawigacji").waitFor({ state: "visible" });
-    const u = await ukladPanelu(ctx.strona);
+    const u = await naglowekUkladPanelu(ctx.strona);
     // Kontrast liczy się dopiero po zakończeniu animacji wejścia, bo w jej trakcie panel jest półprzezroczysty.
     await ctx.strona.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
     wynik(`nagłówek (${schemat === "dark" ? "system ciemny" : "system jasny"}): panel bez przepełnienia, z pełnym tłem i animacją wejścia`, u.problemy.length === 0 && !/rgba\(0, 0, 0, 0\)/.test(u.tlo) && u.animacja === "panel-wejscie", JSON.stringify(u));
-    await zrzut(ctx.strona, "naglowek-1366-" + schemat);
+    await zrzutZapisz(ctx.strona, "naglowek-1366-" + schemat);
     const axe = zrodloAxe();
     if (axe !== null) {
       await ctx.strona.evaluate(axe);
@@ -4601,7 +4606,7 @@ async function scenariuszNaglowka(przegladarka) {
   await naZywo(ruch.strona);
   await ruch.strona.locator("#przycisk-panelu").click();
   await ruch.strona.locator("#panel-nawigacji").waitFor({ state: "visible" });
-  wynik("nagłówek: przy ograniczonym ruchu panel pojawia się bez animacji", (await ukladPanelu(ruch.strona)).animacja === "none");
+  wynik("nagłówek: przy ograniczonym ruchu panel pojawia się bez animacji", (await naglowekUkladPanelu(ruch.strona)).animacja === "none");
   await ruch.kontekst.close();
 
   // Telefon: panel jako pełnoekranowa lista ze zwijanymi grupami.
@@ -4613,22 +4618,22 @@ async function scenariuszNaglowka(przegladarka) {
   wynik("nagłówek (400 px): pasek tematów jest ukryty, a przycisk panelu widoczny", (await tel.strona.locator("#nawigacja-glowna").isHidden()) && (await przycisk2.isVisible()));
   await przycisk2.tap();
   await p2.waitFor({ state: "visible" });
-  const u2 = await ukladPanelu(tel.strona);
+  const u2 = await naglowekUkladPanelu(tel.strona);
   wynik("nagłówek (400 px): dotknięcie przycisku otwiera panel na cały ekran bez przewijania w poziomie", (await przycisk2.getAttribute("aria-expanded")) === "true" && u2.problemy.length === 0 && u2.szerokosc === 400 && u2.wysokosc >= 800 - 60 - 2, JSON.stringify(u2));
   const przyciskiTematow = tel.strona.locator(BEZ_DATA.panelTematPrzycisk);
   wynik("nagłówek (400 px): zakładki z podstronami to zwijane grupy (akordeon), Pulpit to zwykła pozycja", (await przyciskiTematow.count()) === 9 && (await p2.locator("[data-temat] > a").allInnerTexts()).length === 1);
   const stanGrup = () => przyciskiTematow.evaluateAll((b) => b.map((x) => x.getAttribute("aria-expanded")).join(","));
   const ROZWINIETE = (...numery) => Array.from({ length: 9 }, (_, i) => (numery.includes(i) ? "true" : "false")).join(",");
   wynik("nagłówek (400 px): domyślnie rozwinięta jest grupa Serwery", (await stanGrup()) === ROZWINIETE(0) && (await p2.getByRole("link", { name: /^Dyski/ }).isVisible()) && !(await p2.getByRole("link", { name: /^Strony/ }).isVisible()));
-  await zrzut(tel.strona, "naglowek-400-otwarty");
+  await zrzutZapisz(tel.strona, "naglowek-400-otwarty");
   await przyciskiTematow.nth(3).tap();
   wynik("nagłówek (400 px): dotknięcie nagłówka grupy rozwija ją", (await stanGrup()) === ROZWINIETE(0, 3) && (await p2.getByRole("link", { name: /^Strony/ }).isVisible()));
   await przyciskiTematow.nth(3).tap();
   await przyciskiTematow.nth(0).tap();
   wynik("nagłówek (400 px): ponowne dotknięcie zwija grupę", (await stanGrup()) === ROZWINIETE() && !(await p2.getByRole("link", { name: /^Dyski/ }).isVisible()));
   await przyciskiTematow.nth(0).tap();
-  await zrzut(tel.strona, "naglowek-400-serwery");
-  const wTele = await ukladPanelu(tel.strona);
+  await zrzutZapisz(tel.strona, "naglowek-400-serwery");
+  const wTele = await naglowekUkladPanelu(tel.strona);
   wynik("nagłówek (400 px): rozwinięta grupa Serwery mieści się bez przewijania w poziomie", wTele.problemy.length === 0, JSON.stringify(wTele));
   await p2.getByRole("link", { name: /^Dyski/ }).tap();
   await p2.waitFor({ state: "hidden", timeout: 3000 });
@@ -4687,13 +4692,13 @@ async function scenariuszNaglowka(przegladarka) {
     // Najdłuższy napis stanu połączenia, żeby sprawdzić najgorszy przypadek (po minucie przebiegu strona sama pokazuje „Dane nieaktualne”): bez nakładania, pasek w razie potrzeby się przewija.
     await ctx.strona.evaluate(() => { document.querySelector("#stan-polaczenia " + BEZ_DATA.stanTekst).textContent = "Dane nieaktualne"; });
     const o = await opisProgow(ctx.strona);
-    const problemy = await ctx.strona.evaluate(problemyUkladu);
+    const problemy = await ctx.strona.evaluate(ukladProblemy);
     const kompaktowy = szerokosc < 1330;
     wynik(`nagłówek (${szerokosc} px): dziesięć zakładek w jednym wierszu, bez nakładania, ${kompaktowy ? "wariant kompaktowy" : "pełny wariant"}`,
       o.tematy === 10 && o.wiersze === 1 && problemy.length === 0 && o.witryny.toLowerCase() === "witryny" && o.tekstStanuWidoczny === (szerokosc >= 1450), JSON.stringify({ o, problemy }));
     const wyrownanie = await ctx.strona.evaluate(() => ({ logo: Math.round(document.querySelector("#logo").getBoundingClientRect().left), tresc: Math.round((() => { const o = document.querySelector("#widok " + BEZ_DATA.opakowanie); return o.getBoundingClientRect().left + parseFloat(getComputedStyle(o).paddingLeft); })()) }));
     wynik(`nagłówek (${szerokosc} px): logo leży w osi lewej krawędzi treści strony`, Math.abs(wyrownanie.logo - wyrownanie.tresc) <= 1, JSON.stringify(wyrownanie));
-    if ([1024, 1280, 1366].includes(szerokosc)) await zrzut(ctx.strona, "naglowek-zamkniety-" + szerokosc);
+    if ([1024, 1280, 1366].includes(szerokosc)) await zrzutZapisz(ctx.strona, "naglowek-zamkniety-" + szerokosc);
     await ctx.kontekst.close();
   }
   const waski = await otworz(przegladarka, { szerokosc: 1000 });
@@ -4711,7 +4716,7 @@ async function scenariuszNaglowka(przegladarka) {
   await asyst.strona.waitForFunction(() => document.body.classList.contains("asystent-panel-otwarty") && document.getElementById("gora").getBoundingClientRect().width < 1024, null, { timeout: 5000 });
   await asyst.strona.waitForTimeout(500);
   const zAsystentem = await opisProgow(asyst.strona);
-  const nakladanie = await asyst.strona.evaluate(problemyUkladu);
+  const nakladanie = await asyst.strona.evaluate(ukladProblemy);
   const przyciski = await asyst.strona.evaluate(() => ["przycisk-asystent", "przycisk-wyloguj", "przycisk-odswiez", "przycisk-panelu"].map((idp) => {
     const el = document.getElementById(idp);
     const r = el.getBoundingClientRect();
@@ -4719,7 +4724,7 @@ async function scenariuszNaglowka(przegladarka) {
     return [idp, !!nad && el.contains(nad)];
   }));
   wynik("nagłówek (1366 px, otwarty panel asystenta): nagłówek ma poniżej 1024 px, tematy ustępują, a przyciski są klikalne i nie nakładają się", zAsystentem.tematy === 0 && nakladanie.length === 0 && przyciski.every((x) => x[1]), JSON.stringify({ zAsystentem, nakladanie, przyciski }));
-  await zrzut(asyst.strona, "naglowek-1366-z-asystentem");
+  await zrzutZapisz(asyst.strona, "naglowek-1366-z-asystentem");
   const axeAsyst = zrodloAxe();
   if (axeAsyst !== null) {
     await asyst.strona.evaluate(axeAsyst);
@@ -4731,7 +4736,7 @@ async function scenariuszNaglowka(przegladarka) {
   }
   await asyst.strona.locator("#przycisk-panelu").click();
   await asyst.strona.locator("#panel-nawigacji").waitFor({ state: "visible", timeout: 3000 });
-  const ukladZAsystentem = await ukladPanelu(asyst.strona);
+  const ukladZAsystentem = await naglowekUkladPanelu(asyst.strona);
   wynik("nagłówek (1366 px, otwarty panel asystenta): panel stron otwiera się przyciskiem i nie wychodzi poza okno", ukladZAsystentem.problemy.length === 0, JSON.stringify(ukladZAsystentem));
   await asyst.strona.keyboard.press("Escape");
   wynik("nagłówek (1366 px, otwarty panel asystenta): brak błędów skryptu", asyst.bledy.length === 0, JSON.stringify(asyst.bledy));
@@ -4758,16 +4763,16 @@ async function scenariuszNaglowka(przegladarka) {
   await glos.strona.waitForTimeout(500);
   const wTrybieGlosowym = await opisProgow(glos.strona);
   const naglowekGlos = await glos.strona.evaluate(() => ({ szer: Math.round(document.getElementById("gora").getBoundingClientRect().width), okno: document.documentElement.clientWidth, panel: document.body.classList.contains("asystent-panel-otwarty"), dopelnienie: parseFloat(getComputedStyle(document.body).paddingRight) }));
-  wynik("nagłówek (1366 px, tryb głosowy): panel boczny nie zabiera miejsca, nagłówek ma całą szerokość i dziesięć zakładek, bez nakładania", !naglowekGlos.panel && naglowekGlos.dopelnienie === 0 && naglowekGlos.szer === naglowekGlos.okno && wTrybieGlosowym.tematy === 10 && (await glos.strona.evaluate(problemyUkladu)).length === 0, JSON.stringify({ naglowekGlos, wTrybieGlosowym }));
+  wynik("nagłówek (1366 px, tryb głosowy): panel boczny nie zabiera miejsca, nagłówek ma całą szerokość i dziesięć zakładek, bez nakładania", !naglowekGlos.panel && naglowekGlos.dopelnienie === 0 && naglowekGlos.szer === naglowekGlos.okno && wTrybieGlosowym.tematy === 10 && (await glos.strona.evaluate(ukladProblemy)).length === 0, JSON.stringify({ naglowekGlos, wTrybieGlosowym }));
   wynik("nagłówek (1366 px, tryb głosowy): przyciski nagłówka są klikalne, a okno kontekstu leży pod nagłówkiem", (await przyciskiNaglowka(glos.strona)).every((x) => x[1]) && (await oknoPodNaglowkiem(glos.strona)).gora >= (await oknoPodNaglowkiem(glos.strona)).dolNaglowka);
-  await zrzut(glos.strona, "naglowek-1366-tryb-glosowy");
+  await zrzutZapisz(glos.strona, "naglowek-1366-tryb-glosowy");
   for (let i = 0; i < 3; i += 1) await glos.strona.locator("#asystent-karta [data-asystent-przypnij]").click();
   const wRogu = await oknoPodNaglowkiem(glos.strona);
   wynik("nagłówek (1366 px, tryb głosowy): okno przypięte w prawym górnym rogu zostaje pod nagłówkiem i nie zasłania jego przycisków", wRogu.gora >= wRogu.dolNaglowka && wRogu.gora - wRogu.dolNaglowka <= 12 && (await przyciskiNaglowka(glos.strona)).every((x) => x[1]), JSON.stringify(wRogu));
-  await zrzut(glos.strona, "naglowek-1366-tryb-glosowy-prawy-gorny");
+  await zrzutZapisz(glos.strona, "naglowek-1366-tryb-glosowy-prawy-gorny");
   await glos.strona.locator("#przycisk-panelu").click();
   await glos.strona.locator("#panel-nawigacji").waitFor({ state: "visible", timeout: 3000 });
-  wynik("nagłówek (1366 px, tryb głosowy): panel stron otwiera się nad oknem, mieści się w oknie i go zasłania", (await ukladPanelu(glos.strona)).problemy.length === 0 && await glos.strona.evaluate(() => {
+  wynik("nagłówek (1366 px, tryb głosowy): panel stron otwiera się nad oknem, mieści się w oknie i go zasłania", (await naglowekUkladPanelu(glos.strona)).problemy.length === 0 && await glos.strona.evaluate(() => {
     const k = document.getElementById("asystent-karta").getBoundingClientRect();
     const nad = document.elementFromPoint(k.left + k.width / 2, k.top + 24);
     return !!nad && !!nad.closest("#panel-nawigacji");
@@ -4793,8 +4798,8 @@ async function scenariuszNaglowka(przegladarka) {
   await glosTel.strona.locator("#asystent-karta").waitFor({ state: "visible", timeout: 5000 });
   const pasek = await oknoPodNaglowkiem(glosTel.strona);
   const przewiniecieTel = await glosTel.strona.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  wynik("nagłówek (400 px, tryb głosowy): okno jest paskiem u dołu pod nagłówkiem, a przyciski nagłówka są klikalne i się nie nakładają", pasek.szer === 400 && pasek.gora > pasek.dolNaglowka && przewiniecieTel <= 0 && (await przyciskiNaglowka(glosTel.strona)).every((x) => x[1]) && (await glosTel.strona.evaluate(problemyUkladu)).length === 0, JSON.stringify({ pasek, przewiniecieTel }));
-  await zrzut(glosTel.strona, "naglowek-400-tryb-glosowy");
+  wynik("nagłówek (400 px, tryb głosowy): okno jest paskiem u dołu pod nagłówkiem, a przyciski nagłówka są klikalne i się nie nakładają", pasek.szer === 400 && pasek.gora > pasek.dolNaglowka && przewiniecieTel <= 0 && (await przyciskiNaglowka(glosTel.strona)).every((x) => x[1]) && (await glosTel.strona.evaluate(ukladProblemy)).length === 0, JSON.stringify({ pasek, przewiniecieTel }));
+  await zrzutZapisz(glosTel.strona, "naglowek-400-tryb-glosowy");
   await glosTel.kontekst.close();
 
   // Przemiatanie szerokości okna 1000–2000 px bez asystenta i z panelem asystenta w najwęższej, domyślnej i najszerszej postaci:
@@ -4811,7 +4816,7 @@ async function scenariuszNaglowka(przegladarka) {
       await sw.strona.locator("#przycisk-asystent").click();
       await sw.strona.waitForFunction(() => document.body.classList.contains("asystent-panel-otwarty"), null, { timeout: 5000 });
       await sw.strona.evaluate((px) => document.documentElement.style.setProperty("--asystent-szerokosc", px + "px"), panelAsystenta);
-      if (panelAsystenta === 400) for (const sz of [1440, 1680]) { await sw.strona.setViewportSize({ width: sz, height: 900 }); await zrzut(sw.strona, "naglowek-" + sz + "-z-asystentem"); }
+      if (panelAsystenta === 400) for (const sz of [1440, 1680]) { await sw.strona.setViewportSize({ width: sz, height: 900 }); await zrzutZapisz(sw.strona, "naglowek-" + sz + "-z-asystentem"); }
     }
     // Najgorszy przypadek: najdłuższy napis stanu i trzycyfrowe plakietki w pasku.
     await sw.strona.evaluate(() => {
@@ -4821,7 +4826,7 @@ async function scenariuszNaglowka(przegladarka) {
     const zle = [];
     for (const szerokosc of przemiatane) {
       await sw.strona.setViewportSize({ width: szerokosc, height: 900 });
-      const wynikUkladu = (await sw.strona.evaluate(problemyUkladu)).filter((x) => /nagłówk/.test(x));
+      const wynikUkladu = (await sw.strona.evaluate(ukladProblemy)).filter((x) => /nagłówk/.test(x));
       const opis = await opisProgow(sw.strona);
       if (wynikUkladu.length || (opis.tematy > 0 && opis.wiersze !== 1)) zle.push(szerokosc + " (nagłówek " + opis.gora + "): " + wynikUkladu.concat(opis.wiersze !== 1 && opis.tematy > 0 ? ["zakładki w " + opis.wiersze + " wierszach"] : []).join(", "));
     }
