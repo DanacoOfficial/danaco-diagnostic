@@ -5,6 +5,7 @@ import { serviceConnected } from "../../wspolne/service-connection.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { resourceFreshness } from "../../wspolne/resource-model.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { section } from "../section/section.js";
@@ -573,7 +574,7 @@ function previewContent(t, data) {
 }
 
 export function previewBrowserView(t) {
-  const base = { tytul: "Przeglądarka", kicker: "Serwery", h1: "Przeglądarka", lead: "Podgląd produkcji i stagingu projektów bez wychodzenia z Diagnostic." };
+  const base = { tytul: "Przeglądarka", kicker: topicLabelOfRoute("preview-browser"), h1: "Przeglądarka", lead: "Podgląd produkcji i stagingu projektów bez wychodzenia z Diagnostic." };
   if (!serviceConnected()) {
     return Object.assign(base, { freshness: { at: null, source: "manual", connected: false }, tresc: [komunikat("info", "Przeglądarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
   }

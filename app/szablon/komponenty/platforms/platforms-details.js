@@ -2,6 +2,7 @@ import { h } from "../../wspolne/drzewo-dom.js";
 import { bajty, dataGodzina, ilosc, liczba, mnoga, procent, tablica, tekstLub } from "../../wspolne/formatowanie.js";
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
 import { resourceFreshness } from "../../wspolne/resource-model.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { section } from "../section/section.js";
 import { resourceView } from "../resource-state/resource-state.js";
 import { factList } from "../fact-list/fact-list.js";
@@ -233,7 +234,7 @@ export function platformDetailsView(t) {
   const id = t.id;
   const resource = platformResource("szczegoly|" + id, platformDetailPath(id));
   const naglowek = {
-    tytul: id, okruszek: id, kicker: "Witryny", h1: id, lead: "Jeden widok platformy: dostępność, usługi na obu serwerach, kontenery, bazy, certyfikaty, wersja produkcji i alarmy.",
+    tytul: id, okruszek: id, kicker: topicLabelOfRoute("platform"), h1: id, lead: "Jeden widok platformy: dostępność, usługi na obu serwerach, kontenery, bazy, certyfikaty, wersja produkcji i alarmy.",
     refresh: () => resource.reload(), freshness: resourceFreshness(resource), tabs: false,
   };
   if (!resource.data) {

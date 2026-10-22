@@ -4,7 +4,7 @@ import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { odswiezWidok, rysujWidok } from "../../wspolne/rysowanie-widoku.js";
 import { rozbierzAdres } from "../../wspolne/trasy.js";
 import { zapiszMiejscePozniej } from "../../wspolne/historia-przegladarki.js";
-import { routeAddress } from "../../wspolne/route-registry.js";
+import { routeAddress, topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { fDzien } from "../../wspolne/formatowanie.js";
 import { resourceFreshness } from "../../wspolne/resource-model.js";
 import { komunikat } from "../komunikat/komunikat.js";
@@ -532,7 +532,7 @@ export function salesView(t) {
   const tab = salesTabFromState(t);
   const filter = salesCurrentFilter();
   const base = {
-    tytul: "Sprzedaż · " + SALES_TAB_LABELS[tab], kicker: "Statystyka", h1: "Sprzedaż",
+    tytul: "Sprzedaż · " + SALES_TAB_LABELS[tab], kicker: topicLabelOfRoute("sales"), h1: "Sprzedaż",
     lead: "Przychód, transakcje i subskrypcje wszystkich platform firmy ze Stripe: kwoty brutto w złotych, klient zamaskowany.",
   };
   const content = SALES_TAB_VIEWS[tab](filter);
@@ -584,7 +584,7 @@ export function analyticsView() {
   const filter = salesCurrentFilter();
   const period = salesOverviewPeriod(filter);
   const base = {
-    tytul: "Analityka", kicker: "Statystyka", h1: "Analityka", lead: "Odwiedziny, wizyty i wyniki w Google razem ze sprzedażą: ile odwiedzin kończy się płatnością na każdej platformie.",
+    tytul: "Analityka", kicker: topicLabelOfRoute("analytics"), h1: "Analityka", lead: "Odwiedziny, wizyty i wyniki w Google razem ze sprzedażą: ile odwiedzin kończy się płatnością na każdej platformie.",
     tabs: salesAnalyticsTabs(),
   };
   const resource = salesResource("conversion", period, (force) => salesClient.conversion(period, force));
