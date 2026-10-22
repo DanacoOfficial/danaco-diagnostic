@@ -19,7 +19,8 @@ import { dymek, pokazDymek, ukryjDymek } from "../dymek/dymek.js";
 import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
 import { przyciskCsv, zapiszPlikCsv } from "../odwiedziny/odwiedziny-adresy.js";
-import { keyedResource, metricsFacts, viewConnected } from "../odwiedziny/odwiedziny-zasoby.js";
+import { keyedResource, metricsFacts } from "../odwiedziny/odwiedziny-zasoby.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { salesApiClient } from "./sales-api.js";
 import {
   SALES_CSV_LIMIT, SALES_CSV_PAGE, SALES_EVENT_LABELS, SALES_EVENT_LEVELS, SALES_KINDS, SALES_LIST_PERIODS, SALES_PAGE_SIZES, SALES_PERIODS, SALES_PERIOD_NAMES, SALES_SORTS,
@@ -354,7 +355,7 @@ function salesFilterBar(filter, list) {
 
 async function salesExportCsv(filter) {
   const state = salesState.csv;
-  if (state.running || !viewConnected()) return;
+  if (state.running || !serviceConnected()) return;
   Object.assign(state, { running: true, message: "", error: "" });
   salesRedraw();
   const rows = [];

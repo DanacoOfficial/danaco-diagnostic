@@ -1,6 +1,7 @@
 import { app } from "../../wspolne/stale.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
@@ -41,10 +42,6 @@ import {
 const PREVIEW_HISTORY_KEY = "danaco-preview-browser-history";
 const PREVIEW_TARGETS_MAX_AGE_MS = 120000;
 
-function previewConnected() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
-
 const previewClient = previewApiClient({
   request: (path, o) => zadanieJson(app.adres, path, { metoda: o.method, cialo: o.body, limit: o.timeoutMs }).then((r) => ({ network: r.siec, timeout: r.przerwane, status: r.status, data: r.dane })),
 });
@@ -72,7 +69,7 @@ function previewRefresh() {
 
 async function previewLoadTargets(force) {
   const resource = previewState.targets;
-  if (resource.loading || !previewConnected()) return;
+  if (resource.loading || !serviceConnected()) return;
   if (!force && resource.fetchedAt && Date.now() - resource.fetchedAt < PREVIEW_TARGETS_MAX_AGE_MS) return;
   resource.loading = true;
   const result = await previewClient.targets();
@@ -138,7 +135,7 @@ async function previewShot(pane, loadId) {
 }
 
 async function previewLoadPane(pane, forceShot) {
-  if (!pane.url || !previewConnected()) return;
+  if (!pane.url || !serviceConnected()) return;
   pane.loadId += 1;
   const loadId = pane.loadId;
   Object.assign(pane, { phase: "ticket", error: null, loadMs: null, probe: null, src: null, shot: { phase: "idle", data: null, error: null } });
@@ -497,9 +494,9 @@ function previewPreviewArea() {
 export function previewBrowserView(t) {
   const base = {
     tytul: "Przeglądarka", kicker: "Serwery", h1: "Przeglądarka", lead: "Podgląd produkcji i stagingu projektów bez wychodzenia z Diagnostic.",
-    refresh: () => previewLoadTargets(true), freshness: { at: previewState.targets.fetchedAt || null, source: "manual", connected: previewConnected() },
+    refresh: () => previewLoadTargets(true), freshness: { at: previewState.targets.fetchedAt || null, source: "manual", connected: serviceConnected() },
   };
-  if (!previewConnected()) return Object.assign(base, { tresc: [komunikat("info", "Przeglądarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Przeglądarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
   if (!previewState.loadedStorage) {
     previewState.loadedStorage = true;
     previewStorage(false);

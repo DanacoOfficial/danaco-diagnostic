@@ -1,4 +1,5 @@
 import { app } from "../../wspolne/stale.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { ilosc, tablica } from "../../wspolne/formatowanie.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { adresObszaru } from "../../wspolne/trasy.js";
@@ -50,7 +51,7 @@ export function ocenaObszaruWitryny(ctx) {
 export function trescWitryny(ctx) {
   const api = pakietNaZadanieGotowy("platforms");
   if (api) return api.witrynyObszarView(ctx);
-  if (app.tryb !== "na-zywo" || !app.sesja || !app.adres) return { statystyki: [], tresc: [komunikat("info", "Witryny są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] };
+  if (!serviceConnected()) return { statystyki: [], tresc: [komunikat("info", "Witryny są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] };
   zaladujPakietNaZadanie("platforms");
   const blad = pakietNaZadanieBlad("platforms");
   return { statystyki: [], tresc: [blad ? bladPobierania("Nie udało się wczytać witryn: " + blad, () => ponowPakietNaZadanie("platforms"), "witryny|pakiet-blad") : ladowanie("Wczytuję witryny…", "witryny|pakiet-ladowanie")] };
