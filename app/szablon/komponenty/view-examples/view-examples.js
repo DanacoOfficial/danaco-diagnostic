@@ -180,6 +180,28 @@ function exampleSectionList(data) {
   return h("ul", { klasa: "view-examples-list", klucz: "sekcja|lista" }, data.map((item) => h("li", { klucz: "sekcja|" + item.name }, item.name + " — " + item.state)));
 }
 
+/* Zasób o ustalonym czasie odczytu (do przykładów reguły „własny wskaźnik tylko przy różnicy > 60 s albo błędzie”). */
+function exampleResourceAt(state, at) {
+  const resource = createResource();
+  resource.state = state;
+  resource.data = EXAMPLE_SERVICES.slice(0, 2);
+  resource.fetchedAt = at;
+  resource.reload = () => examplesPause(200);
+  if (state === "error") resource.error = { message: "usługa nie odpowiada", code: null };
+  return resource;
+}
+
+function exampleReferenceSections() {
+  const now = Date.now();
+  const reference = exampleResourceAt("ready", now - 4000);
+  const options = { reference, render: exampleSectionList, resourceOptions: { what: "listę usług", emptyWhat: "usług", height: 120 } };
+  return [
+    section(Object.assign({ key: "przyklad-ref-zgodna", title: "Odczyt zgodny ze stroną", subtitle: "Czas odczytu różni się od czasu strony o mniej niż minutę, więc sekcja nie powtarza wskaźnika z nagłówka.", resource: exampleResourceAt("ready", now - 20000) }, options)),
+    section(Object.assign({ key: "przyklad-ref-stara", title: "Odczyt starszy niż strona", subtitle: "Czas odczytu różni się od czasu strony o ponad minutę, więc sekcja pokazuje własny wskaźnik i ⟳.", resource: exampleResourceAt("ready", now - 5 * 60000) }, options)),
+    section(Object.assign({ key: "przyklad-ref-blad", title: "Odczyt z błędem", subtitle: "Przy błędzie odczytu sekcja zawsze pokazuje własny wskaźnik.", resource: exampleResourceAt("error", now - 6000) }, options)),
+  ];
+}
+
 function exampleCardSection() {
   if (exampleSectionResource.state === "idle") exampleSectionResource.reload();
   return [
@@ -191,7 +213,7 @@ function exampleCardSection() {
     section({ key: "przyklad-zasob", title: "Sekcja z własnym zasobem", subtitle: "Własny stan, własna świeżość i własne odświeżenie (⟳) bez dotykania reszty strony.",
       resource: exampleSectionResource, render: exampleSectionList, resourceOptions: { what: "listę usług", emptyWhat: "usług", height: 120 } }),
     section({ key: "przyklad-podrzedna", title: "Sekcja podrzędna", level: "h3", subtitle: "Poziom nagłówka h3 dla sekcji zagnieżdżonej." }, examplesNote("Nagłówek h3.")),
-  ];
+  ].concat(exampleReferenceSections());
 }
 
 /* ----- Karta „Fakty” (fact-list) ----- */

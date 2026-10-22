@@ -265,7 +265,16 @@ async function scenariuszSekcji(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "sekcja");
   const klucze = await strona.locator("[data-section]").evaluateAll((el) => el.map((x) => x.getAttribute("data-section")));
-  wynik("sekcja: cztery sekcje w kolejności przykładu", klucze.join() === "przyklad-prosta,przyklad-zwijana,przyklad-zasob,przyklad-podrzedna", klucze.join());
+  wynik("sekcja: siedem sekcji w kolejności przykładu", klucze.join() === "przyklad-prosta,przyklad-zwijana,przyklad-zasob,przyklad-podrzedna,przyklad-ref-zgodna,przyklad-ref-stara,przyklad-ref-blad", klucze.join());
+  // Wskaźnik świeżości (D-1.1): jeden w nagłówku strony; sekcja z `reference` ma własny tylko przy różnicy > 60 s albo błędzie odczytu.
+  wynik("sekcja: w nagłówku strony jest jeden wskaźnik świeżości z ⟳, a wszystkich wskaźników jest cztery (strona, zasób bez reference, odczyt starszy, błąd)",
+    (await strona.locator('#widok .freshness:has([data-akcja="refresh"])').count()) === 1 && (await strona.locator("#widok .freshness").count()) === 4);
+  wynik("sekcja z reference: odczyt zgodny ze stroną (różnica < 60 s) nie ma własnego wskaźnika ani ⟳, a treść i stan zasobu są", (await sekcja(strona, "przyklad-ref-zgodna").locator(".freshness").count()) === 0
+    && (await sekcja(strona, "przyklad-ref-zgodna").locator("li").count()) === 2 && (await sekcja(strona, "przyklad-ref-zgodna").locator('[data-stan-zasobu="ready"]').count()) === 1);
+  wynik("sekcja z reference: odczyt starszy o > 60 s pokazuje własny wskaźnik i ⟳", (await sekcja(strona, "przyklad-ref-stara").locator(".freshness").count()) === 1 && (await sekcja(strona, "przyklad-ref-stara").locator('[data-akcja="section-refresh"]').count()) === 1
+    && /odczyt sprzed 5 min/.test(await tekst(sekcja(strona, "przyklad-ref-stara"))));
+  wynik("sekcja z reference: błąd odczytu zawsze pokazuje własny wskaźnik", (await sekcja(strona, "przyklad-ref-blad").locator(".freshness").count()) === 1 && (await sekcja(strona, "przyklad-ref-blad").locator('[data-stan-zasobu="error"]').count()) === 1);
+  wynik("sekcja bez reference: własny wskaźnik jak dotąd", (await sekcja(strona, "przyklad-zasob").locator(".freshness").count()) === 1);
   const prosta = sekcja(strona, "przyklad-prosta");
   wynik("sekcja: tytuł (h2), podtytuł i akcja po prawej", (await prosta.locator("h2.section-title").count()) === 1 && /Tytuł, podtytuł i akcje po prawej/.test(await tekst(prosta)) && (await prosta.locator('.section-tools [data-akcja="demo-add"]').count()) === 1);
   const zwijana = sekcja(strona, "przyklad-zwijana");

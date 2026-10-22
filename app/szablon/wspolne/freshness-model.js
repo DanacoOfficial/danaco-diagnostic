@@ -31,3 +31,27 @@ export function describeFreshness(options, labels) {
   const state = freshnessState(options);
   return { state, label: labels[state], text: describeReadAge(options.at === undefined ? null : options.at, options.now) };
 }
+
+/* ---------- Wskaźnik świeżości sekcji względem strony (D-1.1) ----------
+   Wskaźnik „odczyt sprzed N s” i ⟳ są w nagłówku strony. Sekcja z własnym odczytem pokazuje własny wskaźnik tylko wtedy, gdy jej odczyt różni się od odczytu strony o więcej
+   niż 60 s albo się nie udał (wtedy przy wskaźniku jest „Spróbuj ponownie”); w pozostałych przypadkach nie powtarza tego, co jest nad stroną. */
+export const SECTION_FRESHNESS_DIFF_MS = 60000;
+
+/* Czas odniesienia (ms) z opcji `reference` sekcji: "page" to czas odczytu strony (`pageAt`), obiekt to zasób (`fetchedAt`) albo opis świeżości (`at`); inaczej null. */
+export function referenceTime(reference, pageAt) {
+  if (reference === "page") return Number.isFinite(pageAt) ? pageAt : null;
+  if (reference && typeof reference === "object") {
+    if (Number.isFinite(reference.fetchedAt)) return reference.fetchedAt;
+    if (Number.isFinite(reference.at)) return reference.at;
+  }
+  return null;
+}
+
+/* Czy sekcja pokazuje własny wskaźnik: `ownAt` i `referenceAt` w ms, `error` — odczyt sekcji się nie udał. Brak któregokolwiek czasu to też „pokaż” (nie ma z czym porównać). */
+export function showOwnFreshness(options) {
+  const { ownAt, referenceAt, error } = options;
+  if (error === true) return true;
+  if (!Number.isFinite(ownAt) || !Number.isFinite(referenceAt)) return true;
+  const limit = Number.isFinite(options.limitMs) ? options.limitMs : SECTION_FRESHNESS_DIFF_MS;
+  return Math.abs(ownAt - referenceAt) > limit;
+}
