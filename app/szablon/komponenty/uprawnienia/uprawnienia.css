@@ -17,10 +17,8 @@
   .uprawnienia-dodawanie > .uprawnienia-bity, .uprawnienia-dodawanie > .uprawnienia-rzad-przyciskow { grid-column: 1 / -1; }
   .uprawnienia-dodawanie > legend { padding: 0 6px; font-size: 0.8125rem; color: var(--tekst-2); }
   .uprawnienia-zawartosc { display: grid; gap: 12px; }
-  .uprawnienia-tabela th[scope="row"] { text-align: left; text-transform: none; letter-spacing: normal; font: 600 0.875rem/1.3 var(--kroj-tresci); color: var(--tekst-silny); white-space: normal; padding: 8px 12px; overflow-wrap: anywhere; border-bottom: 1px solid var(--linia); }
-  .uprawnienia-tabela td { text-align: center; }
-  .uprawnienia-tabela td.uprawnienia-kol-akcje { text-align: right; }
-  .uprawnienia-usuniety th, .uprawnienia-usuniety td:not(.uprawnienia-kol-akcje) { opacity: 0.6; text-decoration: line-through; }
+  .uprawnienia-tabela { min-width: 0; }
+  .uprawnienia-usuniety { opacity: 0.6; text-decoration: line-through; }
   .uprawnienia-tytul { overflow-wrap: anywhere; }
   .uprawnienia-bez-lamania { white-space: nowrap; }
   .uprawnienia-karta { display: grid; gap: 10px; }
