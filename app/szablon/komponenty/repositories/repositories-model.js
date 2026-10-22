@@ -1,23 +1,6 @@
 /* ---------- Repozytoria: dane widoków bez DOM i bez importów (testy w node: testy/modele_js/repositories-model.test.mjs) ----------
    Odpowiedź `GET /api/repositories` (repozytoria GitHub konta DanacoGroup połączone z lokalnymi klonami na obu serwerach) zamieniana jest na wpisy listy z polami pochodnymi,
-   a filtry, szukanie i sortowanie żyją w adresie (`?q=`, `?filtr=stan:rozjazd,serwer:danaco-nexus`, `?sort=wypchniecie`). Nazwy najwyższego poziomu mają przedrostek „repos”. */
-export const REPOS_STATE_FILTERS = [
-  { id: "wszystkie", label: "Wszystkie" },
-  { id: "zmiany", label: "Niezatwierdzone zmiany" },
-  { id: "rozjazd", label: "Rozjazd z originem" },
-  { id: "bez-klonu", label: "Bez klonu" },
-  { id: "ci-nie", label: "CI nie przechodzi" },
-  { id: "otwarte-pr", label: "Otwarte PR" },
-  { id: "tylko-lokalne", label: "Tylko lokalne" },
-];
-
-export const REPOS_SORTS = [
-  { id: "nazwa", label: "Nazwa" },
-  { id: "wypchniecie", label: "Ostatnia zmiana" },
-  { id: "stan", label: "Stan klonów" },
-  { id: "pr", label: "Otwarte PR" },
-];
-
+   a filtry, szukanie i sortowanie żyją w adresie (`?q=`, `?f=rozjazd.tak,serwer-danaco-nexus.tak`, `?sort=wypchniecie`) i obsługują je klocki `filter-list` i `data-table`. Nazwy najwyższego poziomu mają przedrostek „repos”. */
 export const REPOS_TABS = [
   { id: "przeglad", label: "Przegląd" },
   { id: "klony", label: "Klony" },
@@ -55,6 +38,11 @@ export function reposStateInfo(state) {
 
 export function reposCiInfo(ci) {
   return REPOS_CI_STATE[ci && ci.state] || REPOS_CI_STATE.none;
+}
+
+/* Miejsce stanu klonu w kolejności „najgorsze najpierw” (do sortowania tabeli). */
+export function reposStateRank(state) {
+  return REPOS_STATE_ORDER.indexOf(state);
 }
 
 export function reposWorstState(clones) {
@@ -96,50 +84,25 @@ export function reposMatchesState(item, state) {
   }
 }
 
-export function reposParseFilter(text) {
-  const result = { stan: "wszystkie", serwer: "wszystkie" };
-  for (const part of String(text || "").split(",")) {
-    const [name, value] = part.split(":");
-    if (name === "stan" && REPOS_STATE_FILTERS.some((f) => f.id === value)) result.stan = value;
-    if (name === "serwer" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/.test(value || "")) result.serwer = value;
-  }
-  return result;
+/* ---------- Filtry listy (klocek `filter-list`: szukanie `?q=` i wymiary `?f=wymiar.wartość`) ---------- */
+/* Tekst, w którym szuka pole „Szukaj”: skrót bez polskich znaków i opis z diakrytykami. */
+export function reposSearchText(item) {
+  return item.search_text + " " + String((item.github && item.github.description) || "").toLowerCase();
 }
 
-export function reposFormatFilter(filter) {
-  const parts = [];
-  if (filter.stan && filter.stan !== "wszystkie") parts.push("stan:" + filter.stan);
-  if (filter.serwer && filter.serwer !== "wszystkie") parts.push("serwer:" + filter.serwer);
-  return parts.join(",");
+/* Wymiary filtra: cechy (każda z jedną opcją, bo mogą się nakładać) oraz po jednym wymiarze „ma klon” na serwer (repozytorium może mieć klony na obu serwerach). */
+export function reposFilterDimensions(serverNames) {
+  const flag = (id, label, state, optionLabel) => ({ id, label, value: (i) => (reposMatchesState(i, state) ? "tak" : "nie"), options: [{ value: "tak", label: optionLabel }] });
+  const servers = (serverNames || []).map((s) => ({ id: "serwer-" + String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 22), label: s, value: (i) => (i.servers.includes(s) ? "tak" : "nie"), options: [{ value: "tak", label: "Ma klon" }] }));
+  return [
+    flag("zmiany", "Zmiany", "zmiany", "Niezatwierdzone"), flag("rozjazd", "Rozjazd", "rozjazd", "Z originem"), flag("klon", "Klon", "bez-klonu", "Bez klonu"), flag("ci", "CI", "ci-nie", "Nie przechodzi"),
+    flag("pr", "PR", "otwarte-pr", "Otwarte"), flag("zrodlo", "Źródło", "tylko-lokalne", "Tylko lokalne"),
+  ].concat(servers);
 }
 
-export function reposParseSort(text) {
-  return REPOS_SORTS.some((s) => s.id === text) ? text : "nazwa";
-}
-
-export function reposFilter(items, query) {
-  const words = reposNormalizeText(query.q).trim().split(/\s+/).filter(Boolean);
-  const filter = reposParseFilter(query.filtr);
-  return items.filter((item) => reposMatchesState(item, filter.stan) && (filter.serwer === "wszystkie" || item.servers.includes(filter.serwer))
-    && words.every((w) => item.search_text.includes(w)));
-}
-
-export function reposSort(items, sortId) {
-  const byName = (a, b) => a.id.localeCompare(b.id, "pl");
-  const list = items.slice();
-  switch (sortId) {
-    case "wypchniecie": return list.sort((a, b) => b.pushed_at.localeCompare(a.pushed_at) || byName(a, b));
-    case "stan": return list.sort((a, b) => REPOS_STATE_ORDER.indexOf(a.worst_state) - REPOS_STATE_ORDER.indexOf(b.worst_state) || byName(a, b));
-    case "pr": return list.sort((a, b) => (b.open_prs || 0) - (a.open_prs || 0) || byName(a, b));
-    default: return list.sort(byName);
-  }
-}
-
-export function reposFilterOptions(items, serverNames) {
-  return {
-    stan: REPOS_STATE_FILTERS.map((f) => ({ wartosc: f.id, tekst: f.label, liczba: items.filter((i) => reposMatchesState(i, f.id)).length })),
-    serwer: [{ wartosc: "wszystkie", tekst: "Wszystkie", liczba: items.length }].concat((serverNames || []).map((s) => ({ wartosc: s, tekst: s, liczba: items.filter((i) => i.servers.includes(s)).length }))),
-  };
+/* Kolejność domyślna listy: nazwa. */
+export function reposByName(items) {
+  return items.slice().sort((a, b) => a.id.localeCompare(b.id, "pl"));
 }
 
 export function reposStats(items) {
