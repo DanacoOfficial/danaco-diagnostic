@@ -13,6 +13,7 @@ from unittest import mock
 from danaco_diagnostic import file_editor_chunked as c
 from danaco_diagnostic import file_editor_chunked_service as cs
 from danaco_diagnostic import file_editor_service as fs
+from danaco_diagnostic import verifier_policy
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.eksplorator import BladPliku
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
@@ -21,6 +22,7 @@ from .podstawa import ustawienia_probne
 from .test_file_editor import CZAS, PodstawaEdytora
 from .test_file_editor_chunked import SUMA, zastosuj
 from .test_serwer import PodstawaSerwera
+from .test_verifier_token import SerwerZTokenem, naglowek
 
 ZRODLO = "10.0.0.5"
 SERWER = "danaco-nexus"
@@ -677,3 +679,41 @@ class TestPrzezProces(PodstawaUslugiPorcjowej):
                 self.pliki.strumien(SERWER, "edytor-duzy-przygotuj", {"sciezka": str(self.duzy), "zmieniono_ns": self.wersja(self.duzy), "lata": self.lata_json(LATY)},
                                     sum(len(n) for _, _, n in LATY) + 50, zrodlo, 60)
         self.assertEqual(kontekst.exception.kod, "przerwane")
+
+
+class TestTokenuWeryfikatora(SerwerZTokenem):
+    """Token weryfikatora tylko odczytuje, a treść plików jest dla niego zamknięta: żadna trasa trybu porcjowego (odczyt fragmentów, szukanie, sesja zapisu, porcje)
+    nie jest dostępna ani jako odczyt POST, ani jako zapis, i żadna nie dociera do usługi edytora."""
+
+    TRASY = tuple("/api/file-editor/chunked/" + trasa for trasa in ("open", "read", "search", "line", "begin", "chunk", "prepare", "save", "cancel"))
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.edytor = mock.MagicMock()
+        self.usluga.edytor_porcjowy = self.edytor
+
+    def test_wszystkie_trasy_porcjowe_daja_403_z_tokenem_i_nie_docieraja_do_uslugi(self) -> None:
+        for sciezka in self.TRASY:
+            with self.subTest(sciezka=sciezka):
+                status, _, dane = self.z_tokenem("POST", sciezka, {"serwer": "danaco-nexus", "sciezka": "/srv/dane/duzy.log", "sesja": "a" * 32})
+                self.assertEqual((status, dane["kod"], dane["ok"]), (403, "verifier-read-only", False))
+        status, _, dane = self.z_tokenem("POST", "/api/file-editor/chunked/chunk?sesja=" + "a" * 32 + "&numer=0&lata=0", None,
+                                         {"Content-Type": "application/octet-stream", "Content-Length": "1"})
+        self.assertEqual((status, dane["kod"]), (403, "verifier-read-only"))
+        self.assertEqual(self.edytor.mock_calls, [])
+
+    def test_tras_porcjowych_nie_ma_na_listach_odczytu_tokenu(self) -> None:
+        for sciezka in self.TRASY:
+            self.assertNotIn(sciezka, verifier_policy.POST_READ_ROUTES, sciezka)
+            self.assertFalse(verifier_policy.post_read_route(sciezka), sciezka)
+            self.assertFalse(verifier_policy.route_allowed(sciezka), sciezka)
+            self.assertNotIn(sciezka, verifier_policy.EXACT_ROUTES, sciezka)
+            self.assertFalse(sciezka.startswith(verifier_policy.PREFIX_ROUTES), sciezka)
+        self.assertFalse([s for s in verifier_policy.POST_READ_ROUTES if s.startswith("/api/file-editor/")])
+
+    def test_metody_get_head_na_trasach_porcjowych_tez_sa_zamkniete(self) -> None:
+        for metoda in ("GET", "HEAD"):
+            for sciezka in self.TRASY:
+                with self.subTest(metoda=metoda, sciezka=sciezka):
+                    self.assertEqual(self.zapytanie(metoda, sciezka, naglowki=naglowek(self.token))[0], 403)
+        self.assertEqual(self.edytor.mock_calls, [])
