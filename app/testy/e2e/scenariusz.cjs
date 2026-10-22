@@ -155,17 +155,22 @@ async function eksplorator(strona, serwer) {
   if (await strona.locator(OKNO + "[open]").count()) await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
   const znikly = await strona.waitForFunction(() => !/obrazek\.png/.test(document.querySelector("[data-table]")?.innerText || "x"), null, { timeout: 60000 }).then(() => true, () => false);
   wynik(serwer + ": usuwanie zaznaczonych poza koszem usuwa trwale po ostrzeżeniu", znikly);
-  await strona.locator("[data-files=\"path\"] a", { hasText: "tmp" }).click();
+  // Ostatni człon ścieżki nie jest odnośnikiem: po usunięciu zaznaczonych strona może już stać w /tmp.
+  const wTmp = strona.locator("[data-files=\"path\"] a", { hasText: "tmp" });
+  if (await wTmp.count()) await wTmp.first().click();
   await czekajNaListe(strona);
   // Poza koszem usługa odmawia kosza, więc po pierwszym potwierdzeniu strona prosi osobno o trwałe usunięcie.
   await zMenuWiersza(strona, path.basename(PROBA), "trash");
   await potwierdzOkno(strona);
   await strona.waitForFunction(() => /Usunąć trwale/.test((document.querySelector("#okno-potwierdzenia") || {}).textContent || ""), null, { timeout: 30000 }).catch(() => null);
   if (await strona.locator(OKNO + "[open]").count()) await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
-  await czekajNaTekst(strona, /Usunięto na stałe/);
+  // Komunikat po C4: „Usunięto: 1 (w tym trwale, poza koszem: 1).”
+  await czekajNaTekst(strona, /Usunięto: \d+ \(w tym trwale|Usunięto na stałe/);
   const zniknal = await strona.waitForFunction((n) => !(document.querySelector("[data-table]")?.textContent || "").includes(n), path.basename(PROBA), { timeout: 30000 }).then(() => true, () => false);
   wynik(serwer + ": usunięcie katalogu próbnego", zniknal);
   await strona.evaluate(([s]) => { location.hash = "#/serwer/" + s + "/pliki/" + encodeURIComponent("/etc"); }, [serwer]);
+  // /etc ma ponad 100 wpisów, a lista pokazuje na start 100: „hostname” wybiera się szukaniem w liście.
+  await strona.locator('input[data-akcja="list-search"]').fill("hostname");
   await NAZWA(strona, "hostname").click();
   await czekajNaEdytor(strona);
   wynik(serwer + ": odczyt /etc/hostname", (await trescEdytora(strona)).trim().length > 0);
@@ -371,23 +376,28 @@ async function kontoProbne(przegladarka) {
     }
     await strona.evaluate(() => { location.hash = "#/odwiedziny?grupa=wszystkie&okres=7"; });
     await czekajNaTekst(strona, /Google \(wyszukiwarka\)/, "#widok", 90000);
-    const liczbyOdwiedzin = Object.fromEntries(await strona.locator(BEZ_DATA.statystyka).evaluateAll((kafle) => kafle.map((k) => [
-      (k.querySelector(BEZ_DATA.statystykaEtykieta)?.textContent || "").trim(), (k.querySelector(BEZ_DATA.statystykaLiczba)?.textContent || "").trim()])));
+    // Liczby u góry Odwiedzin to fakty (klocek fact-list): etykieta w `dt`, wartość w tekście faktu (po C6).
+    await strona.locator(BEZ_DATA.metryki + " [data-fact]").first().waitFor({ timeout: 60000 });
+    const liczbyOdwiedzin = Object.fromEntries(await strona.locator(BEZ_DATA.metryki + " [data-fact]").evaluateAll((fakty) => fakty.map((f) => [
+      (f.querySelector("dt")?.textContent || "").trim(), (f.querySelector(BEZ_DATA.faktTekst)?.textContent || "").replace(/\s/g, "")])));
     wynik("odwiedziny: trzy wizyty ludzi z dziennika próbnego, jedna z Google, żadnej niepewnej",
       liczbyOdwiedzin["Odwiedziny"] === "3" && liczbyOdwiedzin["Unikalni goście"] === "3" && liczbyOdwiedzin["Niepewni"] === "0", JSON.stringify(liczbyOdwiedzin));
     await strona.screenshot({ path: path.join(zrzuty, "e2e-odwiedziny.png"), fullPage: true });
     for (const w of WIDOKI_FUNKCJI) await widokFunkcji(strona, w);
     await strona.evaluate(() => { location.hash = "#/odwiedziny/wizyty?grupa=wszystkie&okres=7"; });
-    await strona.locator("#tabela-wizyty tbody tr").first().waitFor({ timeout: 60000 });
-    wynik("odwiedziny: lista wizyt z adresami IP", (await strona.locator("#tabela-wizyty tbody tr").count()) === 3 && /203\.0\.113\./.test(await strona.locator("#tabela-wizyty").innerText()));
+    const wizyty = strona.locator('[data-table="odw-wizyty"] tbody tr[data-row]');
+    await wizyty.first().waitFor({ timeout: 60000 });
+    wynik("odwiedziny: lista wizyt z adresami IP", (await wizyty.count()) === 3 && /203\.0\.113\./.test(await strona.locator('[data-table="odw-wizyty"]').innerText()));
+    // Dodawanie serwera na klockach form (C8): pole `#form-server-add-<pole>`, „Zastosuj” otwiera okno potwierdzenia.
     await strona.evaluate(() => { location.hash = "#/dodaj-serwer"; });
-    await strona.locator("#serwer-nowy-nazwa").fill("e2e-proba");
-    await strona.locator("#serwer-nowy-adres").fill("192.0.2.10");
-    await strona.locator("#serwer-nowy-adres").press("Enter");
+    await strona.locator("#form-server-add-nazwa").fill("e2e-proba");
+    await strona.locator("#form-server-add-adres").fill("192.0.2.10");
+    await strona.locator('[data-form-actions="server-add"] [data-akcja="apply"]').click();
+    await potwierdzOkno(strona, 60000);
     // Wynik próby to komunikat błędu SSH; klucz do dopisania pokazuje usługa tylko wtedy, gdy konto SSH serwera ma jakikolwiek klucz
     // (konto bez kluczy w ~/.ssh nie ma czego pokazać — to stan środowiska, nie błąd wersji).
-    await strona.locator("[role=alert]").first().waitFor({ timeout: 90000 });
-    wynik("dodawanie: serwer bez dostępu SSH kończy się komunikatem o logowaniu SSH", /SSH/.test(await strona.locator("[role=alert]").first().innerText()));
+    await strona.locator("#widok [role=alert]").first().waitFor({ timeout: 90000 });
+    wynik("dodawanie: serwer bez dostępu SSH kończy się komunikatem o logowaniu SSH", /SSH/.test(await strona.locator("#widok [role=alert]").first().innerText()));
     if (await strona.locator('[data-fact="key"] pre').count()) {
       wynik("dodawanie: pokazany klucz do dopisania jest kluczem publicznym", /^ssh-/.test(await strona.locator("[data-fact=\"key\"] pre").innerText()));
     } else {
