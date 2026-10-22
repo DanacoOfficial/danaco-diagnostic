@@ -1,34 +1,8 @@
 @layer aplikacja {
-  .repair-queue-serwer { display: block; margin-top: 4px; color: var(--tekst-2); font-size: 0.8125rem; }
+  .repair-queue-druga { display: block; margin-top: 2px; color: var(--tekst-2); font-size: 0.8125rem; overflow-wrap: anywhere; }
   .repair-queue-powod { color: var(--tekst-2); font-size: 0.8125rem; overflow-wrap: anywhere; }
-  .repair-queue-mono { overflow-wrap: anywhere; }
   .repair-queue-dopisek { margin: var(--odstep-3) 0 0; color: var(--tekst-2); font-size: 0.8125rem; }
-  .repair-queue-przyciski { display: inline-flex; flex-wrap: wrap; gap: var(--odstep-2); }
+  .repair-queue-pusto { margin: 0; color: var(--tekst-2); }
   .repair-queue-weryfikacja { font-size: 0.875rem; overflow-wrap: anywhere; }
-  .repair-queue-przelacznik {
-    display: inline-flex; align-items: center; min-height: 32px; color: var(--tekst-silny); font-size: 0.8125rem; font-weight: 600; list-style: none; cursor: pointer;
-    text-decoration: underline; text-underline-offset: 3px;
-  }
-  .repair-queue-przelacznik::-webkit-details-marker { display: none; }
-  .repair-queue-przelacznik:hover { color: var(--zloto); }
-  .repair-queue-szczegoly { display: block; margin-top: var(--odstep-2); }
-  .repair-queue-panel { display: grid; gap: var(--odstep-4); margin-top: var(--odstep-5); padding: clamp(16px, 2vw, 24px); border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia); }
-  .repair-queue-panel-gora { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-3) var(--odstep-4); }
-  .repair-queue-panel-gora h3 { margin: 0; margin-right: auto; overflow-wrap: anywhere; }
-  .repair-queue-panel-fakty { display: grid; grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr); gap: var(--odstep-2) var(--odstep-5); margin: 0; }
-  .repair-queue-panel-fakty dt { color: var(--tekst-2); font-size: 0.8125rem; }
-  .repair-queue-panel-fakty dd { margin: 0; font-size: 0.875rem; overflow-wrap: anywhere; }
-  .repair-queue-panel-fakty .repair-queue-lista { font-size: inherit; }
   .repair-queue-lista { display: grid; gap: 4px; margin: 0; padding-left: 18px; font-size: 0.8125rem; overflow-wrap: anywhere; }
-  .repair-queue-podglad { display: grid; gap: var(--odstep-3); max-height: 22rem; margin: var(--odstep-2) 0; padding: 0; overflow-y: auto; list-style: none; }
-  .repair-queue-podglad-pozycja { display: grid; gap: 2px; padding: var(--odstep-3); border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia); }
-  .repair-queue-podglad-pozycja p { margin: 0; overflow-wrap: anywhere; }
-  @media (max-width: 599px) {
-    .repair-queue-przelacznik { min-height: 44px; }
-    .repair-queue-panel-fakty { grid-template-columns: minmax(0, 1fr); gap: 0; }
-    .repair-queue-panel-fakty dd { margin-bottom: var(--odstep-3); }
-  }
-  @media (forced-colors: active) {
-    .repair-queue-podglad-pozycja { border: 1px solid CanvasText; }
-  }
 }

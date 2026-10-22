@@ -11,6 +11,7 @@ Gdy serwer ma włączoną kolejkę przygotowanych napraw (`repair_queue.enabled`
 ## Kto korzysta
 - Moduły importujące: `wspolne/rejestr-obszarow.js` importuje `centrum-napraw-ladowanie.js` (obszar `centrum-napraw`, trasa `#/serwer/<serwer>/centrum-napraw`); widok `centrum-napraw.js` jest w pakiecie na żądanie `obszary` (budżet bajtów strony głównej).
 - Publiczny interfejs (eksporty): `propozycjeNapraw(nazwa, st)` (dyski „bez automatu” liczy `dyskiZajete(st)` z `wspolne/oceny.js`: od progu ostrzeżenia `progi.dysk_proc`, jak alarm), `ocenaObszaruCentrumNapraw(ctx)`, `trescCentrumNaprawLadowanie(ctx)` (ładowanie) i `trescCentrumNapraw(ctx)` (pakiet `obszary`); dla kolejki: `sekcjaKolejki(st)`, `kontekstPozycjiKolejki(p)`, `liczbaDoZatwierdzenia(nazwy)`, `przyciskiNaprawyKolejki(…)` (karta alarmu; „Przygotuj naprawę” z `repair-actions` to `przyciskiNaprawyAlarmu`).
+- Widok stoi na klockach `section`, `data-table` (tabela `centrum-napraw`: zaznaczanie, sortowanie po pilności, „Napraw” w wierszu) i `confirm` (hurtem „Napraw zaznaczone” przez `bulkConfirm` z `alarmy/area-bulk.js`).
 - Punkty styku: klasy z przedrostkiem `centrum-napraw-`; kolory tylko ze zmiennych motywu.
 
 ## Wykaz
