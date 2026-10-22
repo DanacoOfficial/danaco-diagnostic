@@ -125,6 +125,66 @@ async function scenariuszAlarmowIRaportu(przegladarka) {
 
 /* ---------- Wersje Code CLI ---------- */
 
+/* ---------- Brama API · serwer (przełącznik połączenia bezpośredniego z silnikiem, akcje `api-direct-on` / `api-direct-off`) ---------- */
+
+async function scenariuszBramyApi(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/danaco-config/wersje");
+  const nexus = sekcja(strona, "config-brama-danaco-nexus");
+  const server = sekcja(strona, "config-brama-danaco-server");
+  await nexus.waitFor({ timeout: 15000 });
+  const brama = DANE.raport.brama_api;
+  wynik("brama API: dane próbne z kodu zaplecza (nexus tylko przez bramę, server z połączeniem bezpośrednim)", brama["danaco-nexus"].direct_requested === false && brama["danaco-server"].direct_requested === true);
+  const tekstNexusa = await tekst(nexus);
+  const tekstServera = await tekst(server);
+  wynik("brama API: sekcja serwera z przełącznikiem w stanie „tylko przez bramę”", /Brama API · danaco-nexus/.test(tekstNexusa) && /Wszystko idzie wyłącznie przez bramę API/.test(tekstNexusa) && /Tylko przez bramę API/.test(tekstNexusa) && /Aktywna/.test(tekstNexusa), tekstNexusa.slice(0, 300));
+  wynik("brama API: sekcja drugiego serwera pokazuje włączone połączenie bezpośrednie i zdjętą zaporę", /Brama API · danaco-server/.test(tekstServera) && /Połączenie bezpośrednie z silnikiem jest włączone/.test(tekstServera) && /Bezpośrednie \(poza bramą\)/.test(tekstServera) && /Zdjęta/.test(tekstServera), tekstServera.slice(0, 300));
+  wynik("brama API: przycisk zgodny ze stanem (Włącz tam, gdzie wyłączone; Wyłącz tam, gdzie włączone)", /^Włącz połączenie bezpośrednie$/i.test(await tekst(nexus.locator('[data-akcja="api-direct-on"]'))) && /^Wyłącz połączenie bezpośrednie$/i.test(await tekst(server.locator('[data-akcja="api-direct-off"]')))
+    && (await nexus.locator('[data-akcja="api-direct-off"]').count()) === 0 && (await server.locator('[data-akcja="api-direct-on"]').count()) === 0,
+    JSON.stringify([await tekst(nexus.locator('[data-akcja="api-direct-on"]')), await tekst(server.locator('[data-akcja="api-direct-off"]')), await nexus.locator('[data-akcja="api-direct-off"]').count(), await server.locator('[data-akcja="api-direct-on"]').count()]));
+  wynik("brama API: nieświeży stan i rozbieżność nie pokazują ostrzeżeń przy świeżym, zgodnym odczycie", !/nie był odświeżany/.test(tekstNexusa + tekstServera) && !/nie zgadzają się/.test(tekstNexusa + tekstServera));
+  await dostepnosc(strona, "brama API 1366 px");
+  await zrzut(strona, "danaco-config-brama-api");
+  await nexus.locator('[data-akcja="api-direct-on"]').click();
+  await potwierdzenie(strona).waitFor({ timeout: 10000 });
+  const opisWlaczenia = await tekst(potwierdzenie(strona));
+  wynik("włączenie: okno confirm z opisem skutku i ryzykiem wysokim", /Włączyć połączenie bezpośrednie z silnikiem/.test(opisWlaczenia) && /wysokie/i.test(opisWlaczenia) && /Zapora przestanie odrzucać/.test(opisWlaczenia), opisWlaczenia.slice(0, 300));
+  wynik("włączenie: okno ma pole hasła i nie jest dawnym oknem akcji", (await strona.locator('#okno-potwierdzenia[open] [data-confirm="password-input"]').count()) === 1 && (await strona.locator("#okno-akcji[open]").count()) === 0);
+  wynik("włączenie: przygotowanie poszło dla właściwej akcji i serwera, jeszcze bez wykonania", (await licznik()).config.przygotowania.some((x) => x.akcja === "api-direct-on" && x.serwer === "danaco-nexus") && (await licznik()).config.wykonania.length === 0);
+  await strona.locator('#okno-potwierdzenia [data-confirm="password-input"]').fill("haslo-testowe");
+  await potwierdz(strona);
+  let l = await licznik();
+  wynik("włączenie: do usługi poszła akcja api-direct-on z hasłem (przechwycona w stubie)", l.config.wykonania.length === 1 && l.config.wykonania[0].akcja === "api-direct-on" && l.config.wykonania[0].serwer === "danaco-nexus" && l.config.wykonania[0].z_haslem === true, JSON.stringify(l.config.wykonania));
+  wynik("włączenie: wynik z komunikatem usługi w powiadomieniu", /Połączenie bezpośrednie z silnikiem jest włączone/.test(await tekst(strona.locator("#powiadomienia"))), await tekst(strona.locator("#powiadomienia")));
+  await server.locator('[data-akcja="api-direct-off"]').click();
+  await potwierdzenie(strona).waitFor({ timeout: 10000 });
+  const opisWylaczenia = await tekst(potwierdzenie(strona));
+  wynik("wyłączenie: okno confirm z opisem skutku, ryzykiem średnim i polem hasła", /Wyłączyć połączenie bezpośrednie\?/.test(opisWylaczenia) && /Zapora znów będzie odrzucać/.test(opisWylaczenia) && /średnie|srednie/i.test(opisWylaczenia) && (await strona.locator('#okno-potwierdzenia[open] [data-confirm="password-input"]').count()) === 1, opisWylaczenia.slice(0, 300));
+  await strona.locator('#okno-potwierdzenia [data-confirm="password-input"]').fill("haslo-testowe");
+  await potwierdz(strona);
+  l = await licznik();
+  wynik("wyłączenie: do usługi poszła akcja api-direct-off z hasłem dla danaco-server", l.config.wykonania.length === 2 && l.config.wykonania[1].akcja === "api-direct-off" && l.config.wykonania[1].serwer === "danaco-server" && l.config.wykonania[1].z_haslem === true, JSON.stringify(l.config.wykonania));
+  wynik("brama API: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszBramyApiTelefon(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/danaco-config/wersje", { szerokosc: 400, wysokosc: 800 });
+  const nexus = sekcja(strona, "config-brama-danaco-nexus");
+  await nexus.waitFor({ timeout: 15000 });
+  await pauza(300);
+  wynik("brama API 400 px: sekcja i przycisk widoczne", (await nexus.isVisible()) && (await nexus.locator('[data-akcja="api-direct-on"]').isVisible()));
+  wynik("brama API 400 px: bez poziomego przewijania", await bezNadmiaru(strona));
+  await nexus.locator('[data-akcja="api-direct-on"]').click();
+  await potwierdzenie(strona).waitFor({ timeout: 10000 });
+  wynik("brama API 400 px: okno confirm z polem hasła, bez poziomego przewijania", (await strona.locator('#okno-potwierdzenia[open] [data-confirm="password-input"]').count()) === 1 && await bezNadmiaru(strona));
+  await strona.keyboard.press("Escape");
+  await dostepnosc(strona, "brama API 400 px");
+  wynik("brama API 400 px: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function scenariuszWersji(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/danaco-config/wersje");
@@ -475,7 +535,7 @@ async function scenariuszTelefonu(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszUruchomien, scenariuszAlarmowIRaportu, scenariuszWersji, scenariuszKonfiguracji, scenariuszKonfliktuPodgladu, scenariuszMiejscaIHistorii, scenariuszStanow, scenariuszHookow, scenariuszTelefonu };
+    const wszystkie = { scenariuszUruchomien, scenariuszAlarmowIRaportu, scenariuszBramyApi, scenariuszBramyApiTelefon, scenariuszWersji, scenariuszKonfiguracji, scenariuszKonfliktuPodgladu, scenariuszMiejscaIHistorii, scenariuszStanow, scenariuszHookow, scenariuszTelefonu };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));

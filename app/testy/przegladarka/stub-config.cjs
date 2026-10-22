@@ -81,7 +81,7 @@ function przygotowanie(cialo, scenariusz) {
 function wykonanie(cialo, l, scenariusz) {
   const wpis = tokeny.get(cialo.token);
   tokeny.delete(cialo.token);
-  l.wykonania.push({ akcja: wpis.akcja, cel: wpis.cel, serwer: wpis.serwer });
+  l.wykonania.push({ akcja: wpis.akcja, cel: wpis.cel, serwer: wpis.serwer, z_haslem: typeof cialo.haslo === "string" && cialo.haslo.length > 0 });
   if (scenariusz.config_wykonaj === "blad") return [409, { ok: false, kod: "blad-wykonania", komunikat: "Konfiguracja nie przeszła próby Code CLI: model spoza katalogu opcji. Zmiana została cofnięta zatwierdzeniem odwracającym." }];
   return [200, Object.assign({ ok: true }, dane.wyniki[wpis.akcja])];
 }
