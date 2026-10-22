@@ -117,6 +117,18 @@ test("akcja niszcząca: danger albo etykieta usuwania; kliknięcie wiersza tylko
   assert.equal(t.dataTableRowClickAllowed({ label: "Wyloguj", rowClick: true, href: "#/x" }), false);
 });
 
+test("blokada akcji głównej: disabled albo aria-disabled; powód z reason (tylko przy blokadzie, bez pustych znaków)", () => {
+  assert.deepEqual(t.dataTableBlockedState({ label: "Szczegóły" }), { blocked: false, reason: null });
+  assert.deepEqual(t.dataTableBlockedState({ label: "Szczegóły", reason: "powód" }), { blocked: false, reason: null }, "powód bez blokady się nie pokazuje");
+  assert.deepEqual(t.dataTableBlockedState({ label: "x", disabled: true, reason: "  Trwa wdrożenie.  " }), { blocked: true, reason: "Trwa wdrożenie." });
+  assert.deepEqual(t.dataTableBlockedState({ label: "x", attrs: { "aria-disabled": "true" }, reason: "Zajęte." }), { blocked: true, reason: "Zajęte." });
+  assert.deepEqual(t.dataTableBlockedState({ label: "x", attrs: { "aria-disabled": "false" } }), { blocked: false, reason: null });
+  assert.deepEqual(t.dataTableBlockedState({ label: "x", disabled: true }), { blocked: true, reason: null }, "blokada bez powodu");
+  assert.deepEqual(t.dataTableBlockedState({ label: "x", disabled: true, reason: "   " }), { blocked: true, reason: null });
+  assert.deepEqual(t.dataTableBlockedState({ label: "x", disabled: true, reason: 5 }), { blocked: true, reason: null });
+  assert.deepEqual(t.dataTableBlockedState(null), { blocked: false, reason: null });
+});
+
 test("czynności zmieniające stan: lista etykiet z polskimi znakami i bez; cały wyraz, nie przedrostek rzeczownika", () => {
   const zmieniajace = ["Przywróć", "Przywroc", "Opróżnij", "Oproznij", "Uruchom", "Uruchom ponownie", "uruchom teraz", "Restartuj", "Zrestartuj", "Zastosuj", "Zatwierdź", "Zatwierdz", "Wykonaj", "Wdróż", "Wdroz", "Nadpisz", "Zapisz", "Zapisz zmiany", "Wyślij", "Wyslij", "Wyślij pliki", "Napraw", "Napraw zaznaczone", "PRZYWRÓĆ"];
   for (const label of zmieniajace) assert.equal(t.dataTableChangesState({ label }), true, label);

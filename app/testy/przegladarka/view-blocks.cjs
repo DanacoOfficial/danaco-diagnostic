@@ -500,6 +500,16 @@ async function scenariuszTabeliEtapuD(przegladarka) {
   await grupa.locator('[data-akcja="table-action"]').click();
   await wpisDziennikaTabeli(strona, "Restart grupy danaco-praca-*: 3");
   wynik("tabela D: działanie na grupie (pierwsza pozycja menu „⋯” w wierszu grupy) dostaje wiersze grupy", true);
+  const POWOD = "Usługa jest w trakcie wdrożenia.";
+  const zablokowana = wierszInstancji(strona, "zablokowana-usluga.service");
+  const pozycjaZablokowanej = zablokowana.locator('.action-menu-item[data-akcja="table-action"]');
+  const opisZablokowanej = await pozycjaZablokowanej.evaluate((el) => { const opis = el.getAttribute("aria-describedby"); const wezel = opis ? document.getElementById(opis) : null; return { zablokowana: el.getAttribute("aria-disabled"), title: el.getAttribute("title"), opis: wezel ? wezel.textContent : null }; });
+  await zablokowana.locator(".action-menu-toggle").click();
+  await pozycjaZablokowanej.click({ force: true }); // Playwright uznaje aria-disabled za element wyłączony
+  await strona.locator("#powiadomienia", { hasText: POWOD }).waitFor({ timeout: 3000 });
+  await zablokowana.locator('td[data-etykieta="Kompilacja"]').click({ position: { x: 3, y: 3 } });
+  await pauza(300);
+  wynik("tabela D: zablokowana akcja główna w menu „⋯” — aria-disabled, powód w title i aria-describedby, kliknięcie pokazuje powód i nic nie wykonuje (też kliknięcie wiersza)", opisZablokowanej.zablokowana === "true" && opisZablokowanej.title === POWOD && opisZablokowanej.opis === POWOD && !/zablokowanej/.test(await tekst(strona.locator('[data-demo="table-log"]'))), JSON.stringify(opisZablokowanej));
   const wartosc = wierszInstancji(strona, "danaco-praca-1.service").locator("td.data-table-technical .data-table-value");
   const ucieta = await wartosc.evaluate((el) => ({ title: el.getAttribute("title"), wielokropek: getComputedStyle(el).textOverflow, zawijanie: getComputedStyle(el).whiteSpace, ucieta: el.scrollWidth > el.clientWidth }));
   const krotka = await wierszInstancji(strona, "danaco-aio.service").locator("td.data-table-technical .data-table-value").evaluate((el) => ({ title: el.getAttribute("title"), ucieta: el.scrollWidth > el.clientWidth }));
@@ -528,6 +538,11 @@ async function scenariuszTabeliEtapuD(przegladarka) {
   const szeroki = await otworzKarte(przegladarka, "tabela", { szerokosc: 1700, wysokosc: 900 });
   const aio = wierszInstancji(szeroki.strona, "danaco-aio.service");
   wynik("tabela D (1700 px): od 1600 px akcja główna jest przyciskiem z napisem, bez menu „⋯” (brak innych działań)", (await aio.locator(".data-table-action").isVisible()) && /dziennik/i.test(await aio.locator(".data-table-action").innerText()) && (await aio.locator('[data-akcja="more"]').count()) === 0);
+  const przyciskZablokowany = wierszInstancji(szeroki.strona, "zablokowana-usluga.service").locator(".data-table-action");
+  const opisPrzycisku = await przyciskZablokowany.evaluate((el) => { const opis = el.getAttribute("aria-describedby"); const wezel = opis ? document.getElementById(opis) : null; return { tag: el.tagName, zablokowany: el.getAttribute("aria-disabled"), title: el.getAttribute("title"), opis: wezel ? wezel.textContent : null, href: el.getAttribute("href") }; });
+  await przyciskZablokowany.click({ force: true });
+  await szeroki.strona.locator("#powiadomienia", { hasText: "Usługa jest w trakcie wdrożenia." }).waitFor({ timeout: 3000 });
+  wynik("tabela D (1700 px): zablokowany przycisk z napisem — aria-disabled, powód w title i aria-describedby, kliknięcie pokazuje powód", opisPrzycisku.tag === "BUTTON" && opisPrzycisku.zablokowany === "true" && opisPrzycisku.title === "Usługa jest w trakcie wdrożenia." && opisPrzycisku.opis === "Usługa jest w trakcie wdrożenia." && !/zablokowanej/.test(await tekst(szeroki.strona.locator('[data-demo="table-log"]'))), JSON.stringify(opisPrzycisku));
   await zrzutOkna(szeroki.strona, "klocek-tabela-grupowana--1700");
   await szeroki.kontekst.close();
   const sredni = await otworzKarte(przegladarka, "tabela", { szerokosc: 700, wysokosc: 900 });
