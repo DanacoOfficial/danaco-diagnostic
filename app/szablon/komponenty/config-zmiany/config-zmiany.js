@@ -4,6 +4,7 @@ import { dataGodzina, ilosc, tablica, wiekOd } from "../../wspolne/formatowanie.
 import { adresMiejscaConfig } from "../../wspolne/trasy.js";
 import { opisAutora } from "../../wspolne/config-model.js";
 import { rozbierzRozniceZunifikowane } from "../../wspolne/roznice-model.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { historiaConfig, pobierzDalejHistorii, pobierzHistorie } from "../../wspolne/config-dane.js";
 import { kontekstCofniecia, kontekstPublikacji } from "../../wspolne/config-akcje.js";
@@ -79,7 +80,7 @@ export function trescHistorii(raport) {
     hi.blad && hi.zmiany.length ? komunikat("krytyczne", hi.blad, null) : null,
   ] });
   return section({ key: "config-historia", title: "Historia zmian konfiguracji", subtitle: "Zmiany konfiguracji miejsc: kto je zrobił (właściciel czy agent), kiedy i co zmieniły. Cofnięcie jest nową zmianą w historii, więc nic z niej nie znika.",
-    actions: h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "publish", "aria-disabled": serwerZapisu && app.tryb === "na-zywo" ? null : "true",
+    actions: h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "publish", "aria-disabled": serwerZapisu && serviceConnected() ? null : "true",
       opis: "Wypycha zatwierdzenia konfiguracji do repozytorium zdalnego, z którego drugi serwer pobiera zmiany. Wymaga potwierdzenia w oknie.",
-      onclick: () => { if (serwerZapisu && app.tryb === "na-zywo") potwierdzAkcje(kontekstPublikacji(serwerZapisu)); else powiadom("Brak połączenia z serwerem zapisu konfiguracji.", "info"); } }, "Wypchnij zmiany") }, tresc);
+      onclick: () => { if (serwerZapisu && serviceConnected()) potwierdzAkcje(kontekstPublikacji(serwerZapisu)); else powiadom("Brak połączenia z serwerem zapisu konfiguracji.", "info"); } }, "Wypchnij zmiany") }, tresc);
 }

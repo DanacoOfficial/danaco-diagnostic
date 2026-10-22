@@ -5,6 +5,7 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { dataGodzina, wiekOd } from "../../wspolne/formatowanie.js";
 import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
 import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
@@ -13,10 +14,6 @@ import { projectsApiClient } from "./projects-api.js";
 /* ---------- Wspólne klocki stron „Projekty” i „Repozytoria”: odczyty z pamięcią w karcie, pasek filtrów ze stanem w adresie, plakietki, czas ----------
    Pakiet na żądanie „projects”: moduły są sklejane w jeden skrypt, więc nazwy najwyższego poziomu mają przedrostek „projects”. */
 export const PROJECTS_MAX_AGE_MS = 60000;
-
-export function projectsConnected() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
 
 export function projectsResource() {
   return { data: null, error: null, loading: false, fetchedAt: 0 };
@@ -28,7 +25,7 @@ export const projectsClient = projectsApiClient({
 
 /* Odczyt do zasobu: bez ponownego pobierania, dopóki dane są świeże (`maxAgeMs`); wynik albo błąd zostaje w zasobie, a widok rysuje się od nowa. */
 export async function projectsFetch(resource, call, force, maxAgeMs, redraw) {
-  if (resource.loading || !projectsConnected()) return;
+  if (resource.loading || !serviceConnected()) return;
   if (!force && resource.fetchedAt && (maxAgeMs === undefined || Date.now() - resource.fetchedAt < maxAgeMs)) return;
   resource.loading = true;
   const result = await call();

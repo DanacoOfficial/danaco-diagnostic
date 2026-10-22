@@ -1,12 +1,10 @@
 import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, tablica } from "../../wspolne/formatowanie.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { blok } from "../blok/blok.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { drugaLinia, linkWiersza, tabela } from "../tabela/tabela.js";
-import {
-  PROJECTS_MAX_AGE_MS, projectsActionLink, projectsAge, projectsBadge, projectsClient, projectsConnected, projectsDisabledAction, projectsExternalLink, projectsFacts,
-  projectsFetch, projectsFilterBar, projectsQuery, projectsResource, projectsTime, projectsWaiting,
-} from "./projects-ui.js";
+import { PROJECTS_MAX_AGE_MS, projectsActionLink, projectsAge, projectsBadge, projectsClient, projectsDisabledAction, projectsExternalLink, projectsFacts, projectsFetch, projectsFilterBar, projectsQuery, projectsResource, projectsTime, projectsWaiting } from "./projects-ui.js";
 import {
   PROJECTS_SORTS, PROJECT_CANDIDATE_STATUS, PROJECT_LAYOUT_LABELS, PROJECT_TABS, projectsAddress, projectsCandidateLabel, projectsDetailTab, projectsFilter, projectsFilterOptions,
   projectsFormatFilter, projectsLinks, projectsNormalize, projectsParseFilter, projectsParseSort, projectsPreviewItems, projectsRegistryRows, projectsReleaseResult, projectsShortCommit,
@@ -89,9 +87,9 @@ export function projectsView(t) {
   const resource = projectsState.list;
   const base = {
     tytul: "Projekty", kicker: "Agenci", h1: "Projekty", lead: "Wersja produkcji, kandydaci ze stagingu, adresy, usługi i sesje projektów obu serwerów.",
-    refresh: () => projectsLoadList(true), freshness: { at: resource.fetchedAt || null, source: "manual", connected: projectsConnected() },
+    refresh: () => projectsLoadList(true), freshness: { at: resource.fetchedAt || null, source: "manual", connected: serviceConnected() },
   };
-  if (!projectsConnected()) return Object.assign(base, { tresc: [komunikat("info", "Projekty są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Projekty są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   projectsLoadList(false);
   const waiting = projectsWaiting(resource, "projekty", () => projectsLoadList(true), "projects|lista");
   if (waiting) return Object.assign(base, { tresc: [waiting] });
@@ -280,7 +278,7 @@ function projectsResolveServer(t, id) {
 export function projectView(t) {
   const id = t.id;
   const base = { tytul: id, okruszek: id, kicker: "Agenci", h1: id, lead: "Wersja produkcji, wydania, kandydaci, usługi i sesje projektu.", refresh: () => null };
-  if (!projectsConnected()) return Object.assign(base, { tresc: [komunikat("info", "Projekt jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Projekt jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   const resolved = projectsResolveServer(t, id);
   if (resolved.server === null) {
     projectsLoadList(false);

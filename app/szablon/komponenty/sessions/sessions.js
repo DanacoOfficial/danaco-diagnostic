@@ -3,6 +3,7 @@ import { OPISY } from "../../wspolne/opisy.js";
 import { bajty, ilosc, tablica } from "../../wspolne/formatowanie.js";
 import { adresObszaru, adresPlikow, adresSesji, zParametrami } from "../../wspolne/trasy.js";
 import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { blok } from "../blok/blok.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
@@ -17,9 +18,7 @@ import {
   sessionsFindItem, sessionsGitAddress, sessionsKindOfId, sessionsOrdersAddress, sessionsParseFilter, sessionsParseSort, sessionsParseTab, sessionsProjectAddress, sessionsSort, sessionsStateLabel,
   sessionsStats, sessionsStepsText, sessionsTreeRows,
 } from "./sessions-model.js";
-import {
-  sessionsConnected, sessionsDataset, sessionsEnsure, sessionsExtras, sessionsFetchedAt, sessionsLoadSteps, sessionsStatus, sessionsStepsEntry, sessionsStepsSupported,
-} from "./sessions-data.js";
+import { sessionsDataset, sessionsEnsure, sessionsExtras, sessionsFetchedAt, sessionsLoadSteps, sessionsStatus, sessionsStepsEntry, sessionsStepsSupported } from "./sessions-data.js";
 import { sessionsBulkActions, sessionsItemActions, sessionsRowActions, sessionsSelectionElement } from "./sessions-actions.js";
 import { sessionsAge, sessionsChangeQuery, sessionsFacts, sessionsFilterBar, sessionsLink, sessionsQuery, sessionsTextLink, sessionsTime } from "./sessions-ui.js";
 
@@ -128,9 +127,9 @@ export function sessionsView(t) {
   const tab = sessionsParseTab(query.karta);
   const base = {
     tytul: "Sesje" + (tab === "drzewo" ? "" : " · " + SESSIONS_TABS.find((x) => x.id === tab).label), kicker: "Agenci", h1: "Sesje", lead: "Sesje Code CLI i podagenci obu serwerów: stan, projekt, model, koszt i czynności.",
-    refresh: () => sessionsEnsure(true), freshness: { at: sessionsFetchedAt(), source: "manual", connected: sessionsConnected() },
+    refresh: () => sessionsEnsure(true), freshness: { at: sessionsFetchedAt(), source: "manual", connected: serviceConnected() },
   };
-  if (!sessionsConnected()) return Object.assign(base, { tresc: [komunikat("info", "Sesje są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Sesje są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   sessionsEnsure(false);
   const status = sessionsStatus();
   const dataset = sessionsDataset();
@@ -256,7 +255,7 @@ export function sessionView(t) {
   const server = t.parametry && t.parametry.serwer ? t.parametry.serwer : null;
   const kind = sessionsKindOfId(id);
   const base = { tytul: id, okruszek: id, kicker: "Agenci", h1: id, h1Dlugi: true, lead: "Metadane, podagenci i ostatnie kroki.", refresh: () => sessionsEnsure(true) };
-  if (!sessionsConnected()) return Object.assign(base, { tresc: [komunikat("info", "Sesja jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Sesja jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
   sessionsEnsure(false);
   Object.assign(base, { freshness: { at: sessionsFetchedAt(), source: "manual", connected: true } });
   const status = sessionsStatus();

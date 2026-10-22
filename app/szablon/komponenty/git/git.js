@@ -6,6 +6,7 @@ import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-
 import { routeAddress } from "../../wspolne/route-registry.js";
 import { zParametrami, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { kolejnoscSerwerow, wylaczony } from "../../wspolne/serwery.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { blok } from "../blok/blok.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
@@ -40,10 +41,6 @@ const gitState = {
   lists: new Map(), repos: new Map(), messages: new Map(), diffMode: null, rejects: new Map(), compareBase: new Map(), openQueue: new Map(),
 };
 
-function gitConnected() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
-
 function gitRedraw() {
   if (app.trasa && (app.trasa.widok === "git" || app.trasa.widok === "git-repo")) odswiezWidok();
 }
@@ -53,7 +50,7 @@ function gitHandleError(error) {
 }
 
 async function gitLoad(resource, server, read, parameters, force, maxAge) {
-  if (resource.loading || !gitConnected()) return;
+  if (resource.loading || !serviceConnected()) return;
   if (!force && resource.fetchedAt && (maxAge === undefined || Date.now() - resource.fetchedAt < maxAge)) return;
   resource.loading = true;
   const result = await gitRead(server, read, parameters);
@@ -355,7 +352,7 @@ function gitReposTable(rows) {
 }
 
 export function gitListView() {
-  const connected = gitConnected();
+  const connected = serviceConnected();
   const servers = gitServers();
   const loaded = servers.map((name) => gitState.lists.get(name)).filter(Boolean);
   const base = {
@@ -694,7 +691,7 @@ function gitResolveRepo(t) {
   const parsed = gitParseRepoKey(t && t.repo);
   if (parsed) return { parsed };
   const path = t && t.parametry && t.parametry.katalog ? t.parametry.katalog.replace(/\/+$/, "") : null;
-  if (!gitConnected()) return { waiting: true, path };
+  if (!serviceConnected()) return { waiting: true, path };
   gitEnsureLists(false);
   const rows = gitListRows();
   const candidates = path ? rows.filter((r) => String(r.sciezka).replace(/\/+$/, "") === path) : rows.filter((r) => r.nazwa === t.repo || r.id === t.repo);
@@ -715,7 +712,7 @@ export function gitRepoView(t) {
   const state = gitRepoState(key);
   const requested = t.parametry ? t.parametry.karta : null;
   const tab = GIT_TABS.includes(requested) ? requested : "kolejka";
-  const connected = gitConnected();
+  const connected = serviceConnected();
   const resources = { kolejka: state.queue, zmiany: state.status, historia: state.history.values().next().value || state.branches, galezie: state.branches, porownanie: state.branches, czynnosci: state.journal };
   const info = (state.queue.data && state.queue.data.klon) || (state.status.data && state.status.data.klon) || null;
   const base = {

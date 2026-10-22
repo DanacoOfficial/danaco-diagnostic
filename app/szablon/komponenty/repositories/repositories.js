@@ -1,12 +1,10 @@
 import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, tablica } from "../../wspolne/formatowanie.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { blok } from "../blok/blok.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { drugaLinia, linkWiersza, tabela } from "../tabela/tabela.js";
-import {
-  PROJECTS_MAX_AGE_MS, projectsActionLink, projectsAge, projectsBadge, projectsClient, projectsConnected, projectsDisabledAction, projectsExternalLink, projectsFacts, projectsFetch,
-  projectsFilterBar, projectsQuery, projectsResource, projectsTime, projectsWaiting,
-} from "../projects/projects-ui.js";
+import { PROJECTS_MAX_AGE_MS, projectsActionLink, projectsAge, projectsBadge, projectsClient, projectsDisabledAction, projectsExternalLink, projectsFacts, projectsFetch, projectsFilterBar, projectsQuery, projectsResource, projectsTime, projectsWaiting } from "../projects/projects-ui.js";
 import {
   REPOS_SORTS, REPOS_TABS, reposCiInfo, reposDetailTab, reposDivergenceText, reposEditorAddress, reposExplorerAddress, reposFilter, reposFilterOptions, reposFormatFilter,
   reposGitAddress, reposNormalize, reposNormalizeItem, reposParseFilter, reposParseSort, reposPullState, reposRepositoryAddress, reposShortSha, reposSort, reposStateInfo, reposStats,
@@ -86,9 +84,9 @@ export function repositoriesView(t) {
   const resource = reposState.list;
   const base = {
     tytul: "Repozytoria", kicker: "Agenci", h1: "Repozytoria", lead: "Repozytoria DanacoGroup z GitHuba i ich lokalne klony na serwerach: gałąź, commit, PR, CI i rozjazd z originem.",
-    refresh: () => reposLoadList(true), freshness: { at: resource.fetchedAt || null, source: "manual", connected: projectsConnected() },
+    refresh: () => reposLoadList(true), freshness: { at: resource.fetchedAt || null, source: "manual", connected: serviceConnected() },
   };
-  if (!projectsConnected()) return Object.assign(base, { tresc: [komunikat("info", "Repozytoria są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Repozytoria są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   reposLoadList(false);
   const waiting = projectsWaiting(resource, "repozytoria", () => reposLoadList(true), "repos|lista");
   if (waiting) return Object.assign(base, { tresc: [waiting] });
@@ -230,7 +228,7 @@ function reposCi(item) {
 export function repositoryView(t) {
   const id = t.id;
   const base = { tytul: id, okruszek: id, kicker: "Agenci", h1: id, lead: "Stan repozytorium na GitHubie i w lokalnych klonach.", refresh: () => reposLoadDetail(id, true) };
-  if (!projectsConnected()) return Object.assign(base, { tresc: [komunikat("info", "Repozytorium jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Repozytorium jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const resource = reposDetailResource(id);
   reposLoadDetail(id, false);
   Object.assign(base, { freshness: { at: resource.fetchedAt || null, source: "manual", connected: true } });

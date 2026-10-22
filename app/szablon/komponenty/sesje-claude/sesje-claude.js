@@ -17,6 +17,7 @@ import { faktySzczegolow, sekcjaSzczegolow, szkieletSzczegolow } from "../szczeg
 import { panelAkcji } from "../panel-akcji/panel-akcji.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 
 /* ---------- Sesje Claude: procesy ze stanu i sesje zapisane z odczytu „sesje-claude” wszystkich serwerów, przebieg, opis, przejęcie (przedrostek klas „sesje-claude-”) ---------- */
 export const ODCZYT_SESJI_CLAUDE = "sesje-claude";
@@ -100,7 +101,7 @@ export function kluczListySesjiClaude(serwer) { return serwer + "|" + ODCZYT_SES
 
 /* Lista sesji zapisanych jest pobierana na żądanie z każdego serwera (obszar Sesje Claude) albo z jednego (szczegóły sesji). */
 export function pobierzSesjeClaude(t) {
-  if (!t || !app.sesja || app.tryb !== "na-zywo" || !app.adres) return;
+  if (!t || !serviceConnected()) return;
   const naLiscie = t.widok === "obszar" && t.obszar === "sesje";
   if (!naLiscie && t.widok !== "sesja") return;
   const serwery = naLiscie ? kolejnoscSerwerow().filter((n) => !wylaczony(pobierz(app.stan, "serwery", n))) : [t.serwer];
@@ -403,7 +404,7 @@ export function widokSesjiZapisanej(t, ctx) {
   const kicker = "Agenci";
   if (!zapisane) {
     const w = app.zarzadzanie[kluczListySesjiClaude(t.serwer)];
-    const uwaga = app.tryb !== "na-zywo" || !app.sesja ? komunikat("info", "Szczegóły sesji zapisanej są dostępne, gdy strona ma połączenie z usługą diagnostyki i jesteś zalogowany.")
+    const uwaga = !serviceConnected() ? komunikat("info", "Szczegóły sesji zapisanej są dostępne, gdy strona ma połączenie z usługą diagnostyki i jesteś zalogowany.")
       : (w && w.blad ? komunikat("uwaga", w.blad) : h("p", { klasa: "ladowanie", rola: "status", klucz: "sesje-claude|szczegoly|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram sesje zapisane…"));
     return szkieletSzczegolow(t, { ctx, kicker, h1: "Sesja", lead: null, uwaga, sekcje: [] });
   }
