@@ -19,7 +19,7 @@ import { kluczTokenowGithub } from "./uwierzytelnienia-ladowanie.js";
 import { areaEntryView, areaSafeId, areaSlug } from "../alarmy/area-kit.js";
 
 /* ---------- Uwierzytelnienia (pakiet „obszary”, etap C3b): tokeny i klucze GitHub serwera z testem ważności (odczyt „tokeny-github”, bez wartości)
-   i konta modelu (GET /api/model-accounts: stan, zużycie, pomiar akcją model-account-check; odnowienie tokenu i przypięcie konta w widoku Konta modelu,
+   i konta modelu (GET /api/model-accounts: stan, zużycie, pomiar akcją model-account-check; odnowienie tokenu w widoku Konta modelu,
    przez istniejące okno z hasłem). Karty w `?karta=`: GitHub, Konta modelu; tabele z filtrami i panelem szczegółów `?panel=`. Klasy z przedrostkiem „uwierzytelnienia-”. ---------- */
 const AUTHN_TOKEN_STATES = { wazny: ["ok", "Ważny"], niewazny: ["krytyczne", "Nieważny"], blad: ["uwaga", "Błąd testu"], nietestowany: ["neutralna", "Nie testowano"] };
 const AUTHN_MODEL_STATES = { ok: ["ok", "Dostępne"], limited: ["uwaga", "Limit"], invalid: ["krytyczne", "Błąd tokenu"], disabled: ["neutralna", "Wyłączone"], error: ["uwaga", "Błąd"], brak: ["neutralna", "Brak pomiaru"] };

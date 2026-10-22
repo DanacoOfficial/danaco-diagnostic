@@ -1,7 +1,7 @@
 """Koszty i limity: zużycie kont modelu per sesja, agent, projekt, konto i dzień, limity z `limits.json` i alarmy 80 % / 100 %.
 
 Źródła (tylko odczyt): transkrypty Code CLI kont `danaco-official`, `danaco-agent`, `danaco-diagnostic` (sesje główne, podagenci `subagents/agent-*.jsonl` i profile agentów
-w tle), `agent.json` agentów w tle (`koszt_usd`, `budget_usd`), `danaco-cache/system/model-accounts/state.json` (konta modelu: zużycie w oknie 5 h i 7 dni, odnowienia)
+w tle), `agent.json` agentów w tle (`koszt_usd`, `budget_usd`), `/run/danaco-api-gateway/timeout-accounts.json` (stan kont modelu z bramy API: zużycie w oknie 5 h i 7 dni, odnowienia)
 oraz sprawy do rozstrzygnięcia z `danaco-cache/system/work-decisions/` (sprawa `l1` po przekroczeniu limitu). Koszt liczy się z `usage` każdej odpowiedzi modelu
 dokładnie raz: wpisy asystenta o tym samym `message.id` to bloki jednej odpowiedzi (wpis z największym `output_tokens`); bez tego koszt rośnie o ok. 26 %.
 
@@ -336,16 +336,20 @@ def background_agents(korzen: Path = KORZEN_SERWERA, konta: tuple[str, ...] = KO
     return wynik[:MAKS_AGENTOW_W_WYNIKU]
 
 
+STAN_KONT_BRAMY = Path("/run/danaco-api-gateway/timeout-accounts.json")
+
+
 def sciezka_stanu_kont(korzen: Path = KORZEN_SERWERA) -> Path:
-    return korzen / "danaco-cache" / "system" / "model-accounts" / "state.json"
+    """Stan limitów kont publikowany przez bramę API (pomiar `timeout-accounts`); dla innego korzenia (testy) ten sam układ pod korzeniem."""
+    return STAN_KONT_BRAMY if korzen == KORZEN_SERWERA else korzen / STAN_KONT_BRAMY.relative_to("/")
 
 
 def konta_modelu(sciezka: Path, teraz: float | None = None) -> dict[str, Any]:
-    """Karty kont modelu ze `state.json` (te same procenty co `danaco-model-accounts status`) i alarm `costs:last-account`, gdy zostaje jedno konto albo żadne."""
+    """Karty kont modelu ze stanu bramy API `timeout-accounts.json` (te same procenty co `danaco-api-gateway timeout-accounts`) i alarm `costs:last-account`, gdy zostaje jedno konto albo żadne."""
     teraz = time.time() if teraz is None else teraz
     dane = _czytaj_json(sciezka)
     if not isinstance(dane, dict) or not isinstance(dane.get("accounts"), dict):
-        return {"dostepne": False, "powod": "Brak odczytu stanu kont modelu (state.json).", "konta": [], "alarmy": []}
+        return {"dostepne": False, "powod": "Brak odczytu stanu kont modelu (timeout-accounts.json bramy API).", "konta": [], "alarmy": []}
     konta = []
     for nazwa, k in sorted(dane["accounts"].items()):
         if not isinstance(k, dict):

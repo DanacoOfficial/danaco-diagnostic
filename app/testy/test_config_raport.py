@@ -3,9 +3,10 @@
 import copy
 import json
 import shutil
+from unittest import mock
 from typing import Any
 
-from danaco_diagnostic import alarmy, config_kod, wyciszenia_alarmow
+from danaco_diagnostic import alarmy, api_direct_switch, config_kod, wyciszenia_alarmow
 from danaco_diagnostic import config_raport as cr
 from danaco_diagnostic.config_uruchomienia import RejestrUruchomien
 
@@ -31,6 +32,11 @@ class PodstawaRaportu(PrzypadekZKatalogiem):
         self.katalog_zlozony = zloz_stan(self.magazyn, "diagnostic", "asystent", self.pola)
         self.rejestr = RejestrUruchomien(lambda: self.u.katalog_danych_config, lambda: 30, zegar=lambda: TERAZ)
         self.licznik = 0
+        stan_bramy = self.katalog / "api-direct-switch-status.json"
+        stan_bramy.write_text(json.dumps({"direct_requested": False, "firewall_active": True, "consistent": True, "checked_at": int(TERAZ)}), encoding="utf-8")
+        patch = mock.patch.object(api_direct_switch, "STATUS_COPY", stan_bramy)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def dodaj(self, **nadpisania: Any) -> dict[str, Any]:
         self.licznik += 1

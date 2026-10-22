@@ -227,7 +227,7 @@ Każda strona programu jest trasą w `app/szablon/wspolne/route-registry.js` (po
 | `#/serwer/<serwer>/sesje/<id>` | <id> | Agenci | — | — | — |
 | `#/zlecenia` | Zlecenia | Agenci | `g z` | po `?karta=`: zlecenia (domyślna), agenci, decyzje | Agenci w tle i zespoły. |
 | `#/koszty` | Koszty i limity | Agenci | — | w ścieżce: konta (domyślna), zuzycie, limity | Zużycie kont modelu i limity. |
-| `#/konta-modelu` | Konta modelu | Agenci | — | — | Tokeny kont modelu i reguły przełączania. |
+| `#/konta-modelu` | Konta modelu | Agenci | — | — | Stan i tokeny kont modelu z bramy API. |
 | `#/git` | Git | Agenci | `g i` | — | Klony, zmiany i zatwierdzanie commitów. |
 | `#/git/<repo>` | <repo> | Agenci | — | — | Zmiany, historia i kolejka zatwierdzania klonu. |
 | `#/projekty` | Projekty | Agenci | `g j` | — | Wersje, kandydaci i adresy projektów. |

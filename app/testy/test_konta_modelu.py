@@ -1,4 +1,4 @@
-"""Widok „Konta modelu”: maskowanie tokenów, odczyt bez tokenów, hasło do odsłonięcia i zapisu, walidacja reguł, atrapa pomocnika roota."""
+"""Widok „Konta modelu”: maskowanie tokenów, odczyt bez tokenów ze stanu bramy API, hasło do zapisu tokenu, brak odsłonięcia tokenu i edycji reguł, atrapa pomocnika roota."""
 
 import base64
 import hashlib
@@ -12,7 +12,7 @@ from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
 from danaco_diagnostic import akcje as modul_akcji
-from danaco_diagnostic import akcje_zarzadzania, config_accounts, config_accounts_akcje, config_accounts_oauth, config_akcje, config_zakres, config_zasoby, skladanie_interfejsu
+from danaco_diagnostic import akcje_zarzadzania, costs, config_accounts, config_accounts_akcje, config_accounts_oauth, config_akcje, config_zakres, config_zasoby, skladanie_interfejsu
 from danaco_diagnostic.skladanie_interfejsu import zloz_pakiet, zloz_szablon
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -32,9 +32,8 @@ class AtrapaPomocnika:
         self.wywolania: list[tuple[list[str], bytes | None]] = []
         self.kod_set = 0
         self.kopie = [
-            {"server": "danaco-server", "id": "zrodlo", "path": "/etc/danaco/secrets/api/model-accounts/account-2", "write": "ok", "restart": "nie dotyczy"},
-            {"server": "danaco-server", "id": "lex-assistant-env", "path": "/etc/danaco/secrets/danaco-lex/assistant.env", "write": "ok", "restart": "danaco-lex-assistant.service: ok"},
-            {"server": "danaco-nexus", "id": "zrodlo", "path": "/etc/danaco/secrets/api/model-accounts/account-2", "write": "ok", "restart": "nie dotyczy"}]
+            {"server": "danaco-server", "id": "magazyn", "path": "/etc/danaco/secrets/api-gateway/accounts/account-2", "write": "ok"},
+            {"server": "danaco-nexus", "id": "magazyn", "path": "/etc/danaco/secrets/api-gateway/accounts/account-2", "write": "ok"}]
         self.status_lustra = "ok"
 
     def raport(self, numer: str) -> dict:
@@ -54,8 +53,6 @@ class AtrapaPomocnika:
                 {"name": "account-4", "exists": True, **config_accounts.mask(TOKEN), "org": "org-aaaa…1111", "org_group": "A", "org_shared_with": ["account-1"]},
             ]
             return 0, json.dumps({"accounts": konta}).encode(), b""
-        if polecenie[:1] == ["reveal"]:
-            return 0, (TOKEN + "\n").encode(), b""
         if polecenie[:1] == ["set"]:
             if self.kod_set:
                 return self.kod_set, b"", b"danaco-official-accounts: API odrzucilo token (HTTP 401)\n"
@@ -76,14 +73,12 @@ class Repozytorium(unittest.TestCase):
         k = Path(self._katalog.name)
         self.korzen = k / "config"
         (self.korzen / config_accounts.KATALOG).mkdir(parents=True)
-        self.zapisz(config_accounts.PLIK_KONFIGURACJI, {"order": ["account-1", "account-2", "account-3", "account-4", "account-5"], "threshold": 0.9, "interval_s": 300,
-                                                        "max_state_age_s": 900, "token_dir": "/etc/danaco/secrets/api/model-accounts"})
-        self.zapisz(config_accounts.PLIK_REGUL, {"version": 1, "disabled": [], "reserved": [], "pinned": {}})
+        self.zapisz(config_accounts.PLIK_KONFIGURACJI, {"max_state_age_s": 900})
         self.zapisz(config_accounts.PLIK_ETYKIET, {"account-2": "@danacogroup.com.pl"})
         self.serwer = k / "serwer"
-        stan = self.serwer / "danaco-cache/system/model-accounts"
-        stan.mkdir(parents=True)
-        (stan / "state.json").write_text(json.dumps({"updated_at": 1_900_000_000, "host": "danaco-server", "accounts": {
+        stan = costs.sciezka_stanu_kont(self.serwer)
+        stan.parent.mkdir(parents=True)
+        stan.write_text(json.dumps({"updated_at": 1_900_000_000, "host": "danaco-server", "accounts": {
             "account-1": {"state": "ok", "util_5h": 0.2, "util_7d": 0.5, "reset_5h": 1_900_003_600, "reset_7d": 1_900_100_000, "checked_at": 1_900_000_000},
             "account-2": {"state": "replace", "http": 401, "checked_at": 1_900_000_000}}}), encoding="utf-8")
         self.cache = k / "cache"
@@ -127,7 +122,8 @@ class OdczytKont(Repozytorium):
     def test_wiersze_kont_laczone_z_czterech_zrodel(self) -> None:
         d = self.odczyt()
         konta = {k["id"]: k for k in d["konta"]}
-        self.assertEqual([k["id"] for k in d["konta"]], ["account-1", "account-2", "account-3", "account-4", "account-5"])
+        # Nazwy kont ze stanu bramy (account-1, account-2) i metadanych pomocnika (account-4): panel nie czyta katalogu magazynu.
+        self.assertEqual([k["id"] for k in d["konta"]], ["account-1", "account-2", "account-4"])
         self.assertEqual(konta["account-1"]["maska"], f"{PREFIKS}…wXyZ ({len(TOKEN)} znaków)")
         self.assertEqual(konta["account-1"]["ta_sama_organizacja"], ["account-4"])
         self.assertEqual(konta["account-1"]["grupa_organizacji"], konta["account-4"]["grupa_organizacji"])
@@ -136,7 +132,24 @@ class OdczytKont(Repozytorium):
         self.assertEqual(konta["account-2"]["stan"], "replace")
         self.assertEqual(konta["account-2"]["maska"], "brak tokenu")
         self.assertTrue(d["pomocnik"]["dostepny"])
-        self.assertEqual(d["reguly"]["threshold"], 0.9)
+        self.assertEqual(d["reguly"]["max_state_age_s"], 900)
+        self.assertEqual([p["pole"] for p in d["reguly"]["pola"]], ["max_state_age_s"])
+        for dawne in ("threshold", "interval_s", "disabled", "reserved", "pinned"):
+            self.assertNotIn(dawne, d["reguly"])
+        self.assertNotIn("wylaczone", konta["account-1"])
+        self.assertNotIn("rezerwa", konta["account-1"])
+
+    def test_panel_nie_czyta_magazynu_tokenow_bramy(self) -> None:
+        prawdziwy_scandir, prawdziwy_listdir = os.scandir, os.listdir
+
+        def pilnuj(funkcja):
+            def opakowanie(sciezka=".", *a, **k):
+                self.assertNotIn("api-gateway/accounts", os.fspath(sciezka), "panel nie czyta katalogu tokenów")
+                return funkcja(sciezka, *a, **k)
+            return opakowanie
+
+        with mock.patch("os.scandir", pilnuj(prawdziwy_scandir)), mock.patch("os.listdir", pilnuj(prawdziwy_listdir)):
+            self.assertEqual(len(self.odczyt()["konta"]), 3)
 
     def test_pomocnik_niedostepny_to_komunikat_a_nie_blad(self) -> None:
         with mock.patch.object(config_accounts, "URUCHOM", lambda argv, wejscie, limit: (1, b"", b"sudo: a password is required\n")):
@@ -150,54 +163,68 @@ class OdczytKont(Repozytorium):
 
 
 class WalidacjaRegul(Repozytorium):
-    KOLEJNOSC = ["account-1", "account-2", "account-3"]
-
     def blad(self, **zadanie) -> str:
         with self.assertRaises(BladAkcji) as kontekst:
-            config_accounts.validate_rules(zadanie, self.KOLEJNOSC)
+            config_accounts.validate_rules(zadanie)
         return kontekst.exception.komunikat
 
     def test_bledne_wartosci_sa_odrzucane(self) -> None:
-        self.assertIn("wszystkich", self.blad(disabled=self.KOLEJNOSC))
-        self.assertIn("listy kont", self.blad(reserved=["account-9"]))
-        self.assertIn("Próg", self.blad(threshold=1.5))
-        self.assertIn("całkowitej", self.blad(interval_s=10.5))
-        self.assertIn("dokładnie raz", self.blad(order=["account-1", "account-1", "account-2"]))
+        self.assertIn("całkowitej", self.blad(max_state_age_s=10.5))
+        self.assertIn("Maks. wiek stanu", self.blad(max_state_age_s=5))
         self.assertIn("Etykieta", self.blad(labels={"account-1": "nie etykieta"}))
-        self.assertIn("Przypięcia", self.blad(pinned={"../x": "account-1"}))
+        self.assertIn("Etykieta", self.blad(labels={"../x": "@danaco.pl"}))
         self.assertIn("token_dir", self.blad(token_dir="/tmp"))
 
-    def test_poprawne_wartosci(self) -> None:
-        wynik = config_accounts.validate_rules({"order": ["account-3", "account-1", "account-2"], "threshold": 0.85, "disabled": ["account-2"], "reserved": ["account-1"],
-                                                "pinned": {"2026-10-14-abcd": "account-3"}, "labels": {"account-1": "@danaco.pl", "account-3": "ala@danaco.pl"}}, self.KOLEJNOSC)
-        self.assertEqual(wynik["order"][0], "account-3")
-        self.assertEqual(wynik["threshold"], 0.85)
+    def test_edycja_regul_jest_odrzucona(self) -> None:
+        for pole, wartosc in (("order", ["account-2", "account-1"]), ("threshold", 0.8), ("interval_s", 300), ("disabled", ["account-2"]),
+                              ("reserved", ["account-1"]), ("pinned", {"2026-10-14-abcd": "account-3"})):
+            with self.subTest(pole=pole):
+                with self.assertRaises(BladAkcji) as kontekst:
+                    config_accounts.validate_rules({pole: wartosc})
+                self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+                self.assertIn("brami", kontekst.exception.komunikat)
+                with self.assertRaises(BladAkcji) as kontekst:
+                    config_accounts.build_accounts(None, self.u, {"baza": "baza-1", pole: wartosc})
+                self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
 
-    def test_zmiana_buduje_trzy_pliki_z_roznicami(self) -> None:
-        zm = config_accounts.build_accounts(None, self.u, {"baza": "baza-1", "threshold": 0.8, "disabled": ["account-5"], "labels": {"account-1": "@danaco.pl", "account-2": ""}})
-        self.assertEqual(zm.rodzaj, "model-accounts")
+    def test_poprawne_wartosci(self) -> None:
+        wynik = config_accounts.validate_rules({"max_state_age_s": 600, "labels": {"account-1": "@danaco.pl", "account-3": "ala@danaco.pl"}})
+        self.assertEqual(wynik["max_state_age_s"], 600)
+        self.assertEqual(wynik["labels"]["account-3"], "ala@danaco.pl")
+
+    def test_zmiana_buduje_dwa_pliki_z_roznicami(self) -> None:
+        zm = config_accounts.build_accounts(None, self.u, {"baza": "baza-1", "max_state_age_s": 600, "labels": {"account-1": "@danaco.pl", "account-2": ""}})
+        self.assertEqual(zm.rodzaj, "timeout-accounts")
         self.assertEqual(sorted(zm.pliki), sorted(config_accounts.PLIKI))
-        konfig = json.loads(zm.pliki[config_accounts.PLIK_KONFIGURACJI])
-        self.assertEqual((konfig["threshold"], konfig["token_dir"]), (0.8, "/etc/danaco/secrets/api/model-accounts"))
-        self.assertEqual(json.loads(zm.pliki[config_accounts.PLIK_REGUL])["disabled"], ["account-5"])
+        self.assertEqual(config_accounts.PLIKI, (f"{config_accounts.KATALOG}/config.json", f"{config_accounts.KATALOG}/labels.json"))
+        self.assertEqual(config_accounts.KATALOG, "danaco-server-config/api-gateway/timeout-accounts")
+        self.assertEqual(json.loads(zm.pliki[config_accounts.PLIK_KONFIGURACJI]), {"max_state_age_s": 600})
         self.assertEqual(json.loads(zm.pliki[config_accounts.PLIK_ETYKIET]), {"account-1": "@danaco.pl"})
         etykiety = [r["etykieta"] for r in zm.roznice]
-        self.assertIn("Próg wyłączenia", etykiety)
-        self.assertIn("Wyłączone z rotacji", etykiety)
+        self.assertIn("Maks. wiek stanu (s)", etykiety)
+        self.assertIn("Etykieta account-1", etykiety)
+
+    def test_dokumenty_bez_regul(self) -> None:
+        konfig, reguly, etykiety = config_accounts.read_documents(self.u)
+        self.assertEqual((konfig, reguly, etykiety), ({"max_state_age_s": 900}, {}, {"account-2": "@danacogroup.com.pl"}))
 
     def test_nieaktualna_baza_to_odmowa(self) -> None:
         with self.assertRaises(BladAkcji) as kontekst:
-            config_accounts.build_accounts(None, self.u, {"baza": "inna", "threshold": 0.8})
+            config_accounts.build_accounts(None, self.u, {"baza": "inna", "max_state_age_s": 600})
         self.assertEqual(kontekst.exception.kod, "cel-zmienil-sie")
 
     def test_rodzaj_w_potoku_zapisu_i_zawsze_z_haslem(self) -> None:
-        self.assertIn("model-accounts", config_zakres.RODZAJE)
-        self.assertIn("model-accounts", config_zasoby.ETYKIETY_RODZAJOW)
-        config_zakres.sprawdz_sciezke("model-accounts", config_accounts.PLIK_REGUL)
+        self.assertIn("timeout-accounts", config_zakres.RODZAJE)
+        self.assertNotIn("model-accounts", config_zakres.RODZAJE)
+        self.assertIn("timeout-accounts", config_zasoby.ETYKIETY_RODZAJOW)
+        for plik in config_accounts.PLIKI:
+            config_zakres.sprawdz_sciezke("timeout-accounts", plik)
         with self.assertRaises(BladAkcji):
-            config_zakres.sprawdz_sciezke("model-accounts", "danaco-server-config/model-accounts/../bin/x")
-        self.assertTrue(config_akcje.wymaga_hasla(self.u, config_akcje.ZAPISZ_ZASOB, {"zakres": "model-accounts/konta-modelu", "propozycja": "x"}))
-        with mock.patch.object(config_akcje.config_zasoby, "zakres_zatwierdzenia", return_value="model-accounts/konta-modelu"):
+            config_zakres.sprawdz_sciezke("timeout-accounts", f"{config_accounts.KATALOG}/rules.json")
+        with self.assertRaises(BladAkcji):
+            config_zakres.sprawdz_sciezke("timeout-accounts", "danaco-server-config/api-gateway/timeout-accounts/../bin/x")
+        self.assertTrue(config_akcje.wymaga_hasla(self.u, config_akcje.ZAPISZ_ZASOB, {"zakres": "timeout-accounts/konta-modelu", "propozycja": "x"}))
+        with mock.patch.object(config_akcje.config_zasoby, "zakres_zatwierdzenia", return_value="timeout-accounts/konta-modelu"):
             self.assertTrue(config_akcje.wymaga_hasla(self.u, config_akcje.COFNIJ, {"commit": "abcdef1"}))
 
 
@@ -215,25 +242,22 @@ class AkcjeKontZHaslem(PodstawaAkcji):
         tresc = {"token": token} if haslo is None else {"token": token, "haslo": haslo}
         return self.akcje.wykonaj(tresc, "10.0.0.1", zalogowany=True)
 
-    def test_odsloniecie_bez_hasla_jest_odrzucone_i_nie_wola_pomocnika(self) -> None:
-        odpowiedz = self.przygotuj("model-account-reveal", {"konto": "account-1"})
-        self.assertTrue(odpowiedz["wymaga_hasla"])
-        self.assertNotIn(TOKEN, json.dumps(odpowiedz, ensure_ascii=False))
-        self.assertEqual(self.kod_bledu(self.wykonaj_zalogowany, odpowiedz["token"]), "haslo-wymagane")
-        token = self.przygotuj("model-account-reveal", {"konto": "account-1"})["token"]
-        self.assertEqual(self.kod_bledu(self.wykonaj_zalogowany, token, "zle-haslo"), "zle-haslo")
+    def test_odsloniecia_tokenu_nie_ma(self) -> None:
+        self.assertFalse(hasattr(config_accounts_akcje, "REVEAL"))
+        self.assertNotIn("model-account-reveal", config_accounts_akcje.AKCJE)
+        self.assertNotIn("model-account-reveal", modul_akcji.AKCJE)
+        self.assertEqual(self.kod_bledu(self.przygotuj, "model-account-reveal", {"konto": "account-1"}), "akcja-nieznana")
         self.assertEqual(self.pomocnik.wywolania, [])
 
-    def test_odsloniecie_po_hasle_zwraca_token_tylko_w_polu_token(self) -> None:
-        token = self.przygotuj("model-account-reveal", {"konto": "account-1"})["token"]
-        wynik = self.wykonaj_zalogowany(token, HASLO)
-        self.assertEqual(wynik["token"], TOKEN)
-        self.assertNotIn(TOKEN, wynik["komunikat"] + json.dumps(wynik["szczegoly"]))
-        self.assertEqual(self.pomocnik.wywolania[-1][0][3:], ["reveal", "1"])
-        dziennik = " ".join(w for _, w in self.wpisy) + "".join(p.read_text(encoding="utf-8") for p in (self.katalog / "logi").rglob("*") if p.is_file())
-        self.assertIn("model-account-reveal", dziennik)
-        self.assertNotIn(TOKEN, dziennik)
-        self.assertNotIn(HASLO, dziennik)
+    def test_opis_zapisu_tokenu_wskazuje_magazyn_bramy(self) -> None:
+        for akcja, cel, sekret in (("model-account-token-set", {"konto": "account-2"}, NOWY), ("model-account-oauth-start", {"konto": "account-2"}, None)):
+            odpowiedz = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": akcja, "cel": cel, **({"sekret": sekret} if sekret else {})}, "10.0.0.1")
+            tekst = json.dumps(odpowiedz, ensure_ascii=False)
+            self.assertNotIn("model-accounts", tekst)
+            self.assertNotIn("danaco-code-cli-proxy", tekst)
+            if sekret:
+                self.assertIn("/etc/danaco/secrets/api-gateway/accounts/account-2", tekst)
+                self.assertIn("root:danaco-api-gateway 0600", tekst)
 
     def test_zapis_tokenu_po_hasle_idzie_na_stdin_pomocnika(self) -> None:
         odpowiedz = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": "model-account-token-set", "cel": {"konto": "account-2"}, "sekret": NOWY}, "10.0.0.1")
@@ -246,16 +270,16 @@ class AkcjeKontZHaslem(PodstawaAkcji):
         self.assertEqual(wejscie, (NOWY + "\n").encode())
         self.assertNotIn(NOWY, " ".join(argv))
         self.assertNotIn(NOWY, json.dumps(wynik, ensure_ascii=False))
-        self.assertIn("zapisane kopie: 3 z 3", wynik["komunikat"])
+        self.assertIn("zapisane kopie: 2 z 2", wynik["komunikat"])
         self.assertTrue(wynik["szczegoly"]["kompletnie"])
-        self.assertEqual([k["id"] for k in wynik["szczegoly"]["kopie"]], ["zrodlo", "lex-assistant-env", "zrodlo"])
-        self.assertEqual(wynik["szczegoly"]["kopie"][1]["restart"], "danaco-lex-assistant.service: ok")
+        self.assertEqual([k["id"] for k in wynik["szczegoly"]["kopie"]], ["magazyn", "magazyn"])
+        self.assertEqual([k["server"] for k in wynik["szczegoly"]["kopie"]], ["danaco-server", "danaco-nexus"])
         dziennik = " ".join(w for _, w in self.wpisy) + "".join(p.read_text(encoding="utf-8") for p in (self.katalog / "logi").rglob("*") if p.is_file())
         self.assertNotIn(NOWY, dziennik)
 
     def test_niekompletne_rozeslanie_jest_widoczne_w_wyniku(self) -> None:
         self.pomocnik.status_lustra = "błąd"
-        self.pomocnik.kopie[1]["write"] = "błąd: PermissionError"
+        self.pomocnik.kopie[0]["write"] = "błąd: PermissionError"
         odpowiedz = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": "model-account-token-set", "cel": {"konto": "account-2"}, "sekret": NOWY}, "10.0.0.1")
         wynik = self.wykonaj_zalogowany(odpowiedz["token"], HASLO)
         self.assertFalse(wynik["szczegoly"]["kompletnie"])
@@ -275,11 +299,10 @@ class AkcjeKontZHaslem(PodstawaAkcji):
         with self.assertRaises(BladAkcji) as kontekst:
             self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": "model-account-token-set", "cel": {"konto": "account-2"}, "sekret": zly}, "10.0.0.1")
         self.assertNotIn(zly, kontekst.exception.komunikat)
-        self.assertEqual(self.kod_bledu(self.przygotuj, "model-account-reveal", {"konto": "account-1", "x": 1}), "zle-zadanie")
-        self.assertEqual(self.kod_bledu(self.przygotuj, "model-account-reveal", {"konto": "../account-1"}), "zle-zadanie")
+        self.assertEqual(self.kod_bledu(self.przygotuj, "model-account-token-set", {"konto": "account-1", "x": 1}), "zle-zadanie")
+        self.assertEqual(self.kod_bledu(self.przygotuj, "model-account-token-set", {"konto": "../account-1"}), "zle-zadanie")
 
     def test_akcje_z_haslem_nie_ida_do_drugiego_serwera(self) -> None:
-        self.assertEqual(self.kod_bledu(self.przygotuj, "model-account-reveal", {"konto": "account-1"}, "danaco-server"), "cel-niedozwolony")
         self.assertIn("model-account-token-set", akcje_zarzadzania.TYLKO_LOKALNIE)
         for akcja in ("model-account-oauth-start", "model-account-oauth-finish"):
             self.assertIn(akcja, akcje_zarzadzania.TYLKO_LOKALNIE)
@@ -349,7 +372,7 @@ class LogowanieOAuth(AkcjeKontZHaslem):
         self.assertNotIn(dane["verifier"], " ".join(argv))
         self.assertNotIn(self.KOD, " ".join(argv))
         self.assertTrue(wynik["szczegoly"]["kompletnie"])
-        self.assertIn("zapisane kopie: 3 z 3", wynik["komunikat"])
+        self.assertIn("zapisane kopie: 2 z 2", wynik["komunikat"])
         self.assertEqual(config_accounts_oauth._PRZEBIEGI, {})
 
     def test_wyniki_i_dziennik_bez_kodu_weryfikatora_i_tokenu(self) -> None:
@@ -423,10 +446,10 @@ class LogowanieOAuth(AkcjeKontZHaslem):
 class Interfejs(unittest.TestCase):
     def test_widok_w_pakiecie_na_zadanie_a_nie_w_stronie_glownej(self) -> None:
         self.assertIn("komponenty/config-accounts/config-accounts.js", skladanie_interfejsu.PAKIETY_NA_ZADANIE["narzedzia"])
-        self.assertNotIn("kontekstOdsloniecia", zloz_szablon(SZABLON / "index.html"))
         pakiet = zloz_pakiet(SZABLON / "index.html", "narzedzia")
-        self.assertIn("kontekstOdsloniecia", pakiet)
         self.assertIn("pobierzKontaModelu", pakiet)
+        for usuniete in ("kontekstOdsloniecia", "model-account-reveal", "blokOdsloniecia", "formularzRegul", "Pokaż token"):
+            self.assertNotIn(usuniete, pakiet)
         for funkcja in ("kontekstStartuOauth", "kontekstKoncaOauth", "blokRaportuZapisu", "polaEtykiety"):
             self.assertIn(funkcja, pakiet)
         self.assertNotIn("kontekstStartuOauth", zloz_szablon(SZABLON / "index.html"))

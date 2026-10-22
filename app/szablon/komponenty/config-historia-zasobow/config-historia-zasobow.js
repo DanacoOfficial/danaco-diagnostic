@@ -17,7 +17,7 @@ const SCIEZKA_HISTORII_ZASOBOW = "/api/danaco-config/historia-zasobow?limit=60";
 const AUTORZY = { wlasciciel: "właściciel", agent: "agent", "poza-panelem": "poza panelem" };
 // Rodzaj zmiany to przedrostek zakresu zatwierdzenia (np. „hook-rules/hooki”); karta „Hooki” otwiera historię z filtrem „Reguły hooków” przez `ustawRodzajHistorii`.
 const RODZAJE_HISTORII = [["hook-rules", "Reguły hooków"], ["instrukcja", "Instrukcje"], ["blok", "Bloki wspólne"], ["mcp", "Narzędzia MCP"],
-  ["polityka-serwera", "Polityka serwera"], ["podagenci", "Podagenci"], ["limits", "Limity pracy"], ["model-accounts", "Konta modelu"], ["dostepy", "Dostępy"], ["zmienne-danaco", "Zmienne Danaco"], ["nowe-miejsce", "Nowe miejsca"]];
+  ["polityka-serwera", "Polityka serwera"], ["podagenci", "Podagenci"], ["limits", "Limity pracy"], ["timeout-accounts", "Konta modelu"], ["dostepy", "Dostępy"], ["zmienne-danaco", "Zmienne Danaco"], ["nowe-miejsce", "Nowe miejsca"]];
 const filtrHistorii = { rodzaj: null };
 
 export function ustawRodzajHistorii(rodzaj) {

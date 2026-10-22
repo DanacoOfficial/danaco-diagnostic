@@ -41,7 +41,7 @@ class TestOdczyt(PrzypadekZKatalogiem):
     def setUp(self):
         super().setUp()
         k = self.katalog
-        self.zrodla = A.Zrodla(konta=k / "accounts", tokeny=k / "tokeny", stan_kont=k / "state.json", znaczniki=k / "znaczniki")
+        self.zrodla = A.Zrodla(konta=k / "accounts", tokeny=k / "tokeny", stan_kont=k / "timeout-accounts.json", znaczniki=k / "znaczniki")
         agent = k / "accounts" / "admin" / "agenci-w-tle" / SESJA / "063"
         agent.mkdir(parents=True)
         (agent / "agent.json").write_text(json.dumps({
@@ -59,9 +59,9 @@ class TestOdczyt(PrzypadekZKatalogiem):
         (k / "tokeny").mkdir()
         for nazwa in ("konto-1", "konto-3", "README.md"):
             (k / "tokeny" / nazwa).write_text("WARTOSC-TOKENU-NIE-DO-ODCZYTU", encoding="utf-8")
-        (k / "state.json").write_text(json.dumps({"accounts": {"konto-1": {"state": "limited", "util_5h": 0.0, "util_7d": 1.0},
-                                                               "konto-3": {"state": "ok", "util_5h": 0.13, "util_7d": 0.41},
-                                                               "konto-9": {"state": "error"}}, "next": "konto-3", "threshold": 0.9,
+        (k / "timeout-accounts.json").write_text(json.dumps({"accounts": {"account-1": {"state": "limited", "util_5h": 0.0, "util_7d": 1.0, "checked_at": 1791974300},
+                                                               "account-3": {"state": "ok", "util_5h": 0.13, "util_7d": 0.41},
+                                                               "account-9": {"state": "error"}}, "host": "danaco-server", "version": 1,
                                                   "stale": False, "updated_at": 1791974361}), encoding="utf-8")
         (k / "znaczniki").mkdir()
         (k / "znaczniki" / "danaco-agent-danaco-official-asystent-0123abcd").write_text(json.dumps({
@@ -88,11 +88,13 @@ class TestOdczyt(PrzypadekZKatalogiem):
         self.assertEqual(d["podsumowanie"]["pracuja_na_kontach_modelu"], {"konto-3": 1})
         self.assertEqual([w["nr"] for w in d["historia"]], [64, 63])
         konta = {k["nazwa"]: k for k in d["konta_modelu"]["konta"]}
-        self.assertEqual(sorted(konta), ["konto-1", "konto-3", "konto-9"])
-        self.assertTrue(konta["konto-1"]["w_rejestrze"])
-        self.assertFalse(konta["konto-9"]["w_rejestrze"])
-        self.assertEqual(konta["konto-3"]["stan_opis"], "dostępne")
-        self.assertEqual(d["konta_modelu"]["nastepne"], "konto-3")
+        # Nazwy kont pochodzą wyłącznie ze stanu bramy API: katalog tokenów (nieczytelny dla panelu) nie jest otwierany.
+        self.assertEqual(sorted(konta), ["account-1", "account-3", "account-9"])
+        self.assertTrue(all(k["w_rejestrze"] for k in konta.values()))
+        self.assertEqual(konta["account-1"]["zmieniono"], "2026-10-14T10:38:20Z")
+        self.assertIsNone(konta["account-3"]["zmieniono"])
+        self.assertEqual(konta["account-3"]["stan_opis"], "dostępne")
+        self.assertTrue(d["konta_modelu"]["rejestr_dostepny"])
         self.assertNotIn("WARTOSC-TOKENU", json.dumps(d, ensure_ascii=False))
         self.assertEqual(len(d["znaczniki"]), 1)
         self.assertEqual(d["znaczniki"][0]["pochodzenie"], "panel")

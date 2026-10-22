@@ -358,44 +358,44 @@ class AgregacjaEndToEnd(unittest.TestCase):
 
 class KontaModelu(unittest.TestCase):
     STAN = {"accounts": {
-        "konto-1": {"checked_at": 1791972255, "claim": "seven_day", "http": 429, "reset_5h": 1791990000, "reset_7d": 1792263600, "state": "limited", "util_5h": 0.0, "util_7d": 1.0},
-        "konto-2": {"checked_at": 1791972256, "claim": "seven_day", "http": 429, "reset_5h": 1791990000, "reset_7d": 1792342800, "state": "limited", "util_5h": 0.0, "util_7d": 1.0},
-        "konto-3": {"checked_at": 1791972257, "claim": "five_hour", "http": 200, "reset_5h": 1791976800, "reset_7d": 1792450800, "state": "ok", "util_5h": 0.07, "util_7d": 0.39},
-        "konto-4": {"checked_at": 1791972257, "claim": "seven_day", "http": 429, "reset_5h": 1791990000, "reset_7d": 1792263600, "state": "limited", "util_5h": 0.0, "util_7d": 1.0},
-        "konto-5": {"checked_at": 1791972258, "claim": "five_hour", "http": 200, "reset_5h": 1791985800, "reset_7d": 1792573200, "state": "ok", "util_5h": 0.23, "util_7d": 0.98},
+        "account-1": {"checked_at": 1791972255, "claim": "seven_day", "http": 429, "reset_5h": 1791990000, "reset_7d": 1792263600, "state": "limited", "util_5h": 0.0, "util_7d": 1.0},
+        "account-2": {"checked_at": 1791972256, "claim": "seven_day", "http": 429, "reset_5h": 1791990000, "reset_7d": 1792342800, "state": "limited", "util_5h": 0.0, "util_7d": 1.0},
+        "account-3": {"checked_at": 1791972257, "claim": "five_hour", "http": 200, "reset_5h": 1791976800, "reset_7d": 1792450800, "state": "ok", "util_5h": 0.07, "util_7d": 0.39},
+        "account-4": {"checked_at": 1791972257, "claim": "seven_day", "http": 429, "reset_5h": 1791990000, "reset_7d": 1792263600, "state": "limited", "util_5h": 0.0, "util_7d": 1.0},
+        "account-5": {"checked_at": 1791972258, "claim": "five_hour", "http": 200, "reset_5h": 1791985800, "reset_7d": 1792573200, "state": "ok", "util_5h": 0.23, "util_7d": 0.98},
     }, "host": "danaco-server", "updated_at": 1791972255, "version": 1}
 
     def plik(self, stan: dict | None = None) -> Path:
         t = TemporaryDirectory()
         self.addCleanup(t.cleanup)
-        sciezka = Path(t.name) / "state.json"
+        sciezka = Path(t.name) / "timeout-accounts.json"
         sciezka.write_text(json.dumps(self.STAN if stan is None else stan), encoding="utf-8")
         return sciezka
 
-    def test_pieć_kart_z_tymi_samymi_procentami_co_state_json(self) -> None:
+    def test_pieć_kart_z_tymi_samymi_procentami_co_stan_bramy(self) -> None:
         wynik = costs.konta_modelu(self.plik(), TERAZ)
-        self.assertEqual([k["id"] for k in wynik["konta"]], [f"konto-{n}" for n in range(1, 6)])
+        self.assertEqual([k["id"] for k in wynik["konta"]], [f"account-{n}" for n in range(1, 6)])
         k3 = wynik["konta"][2]
         self.assertEqual((k3["util_5h"], k3["util_7d"], k3["stan"], k3["limit"]), (0.07, 0.39, "ok", "five_hour"))
         self.assertEqual(k3["reset_5h"], "2026-10-14T11:20:00Z")
 
     def test_tylko_jedno_wolne_konto_to_alarm_ostatniego_konta(self) -> None:
         wynik = costs.konta_modelu(self.plik(), TERAZ)
-        self.assertEqual([k["id"] for k in wynik["konta"] if k["wolne"]], ["konto-3"])
+        self.assertEqual([k["id"] for k in wynik["konta"] if k["wolne"]], ["account-3"])
         self.assertEqual(wynik["alarmy"], [{"id": "costs:last-account", "poziom": "uwaga", "tekst": "Zostało tylko jedno dostępne konto modelu."}])
 
     def test_zadne_wolne_konto_to_alarm_krytyczny(self) -> None:
         stan = json.loads(json.dumps(self.STAN))
-        stan["accounts"]["konto-3"].update({"state": "limited", "util_7d": 1.0})
+        stan["accounts"]["account-3"].update({"state": "limited", "util_7d": 1.0})
         self.assertEqual(costs.konta_modelu(self.plik(stan), TERAZ)["alarmy"][0]["poziom"], "krytyczne")
 
     def test_dwa_wolne_konta_bez_alarmu(self) -> None:
         stan = json.loads(json.dumps(self.STAN))
-        stan["accounts"]["konto-5"]["util_7d"] = 0.5
+        stan["accounts"]["account-5"]["util_7d"] = 0.5
         self.assertEqual(costs.konta_modelu(self.plik(stan), TERAZ)["alarmy"], [])
 
     def test_brak_pliku_stanu(self) -> None:
-        wynik = costs.konta_modelu(Path("/nie/ma/state.json"), TERAZ)
+        wynik = costs.konta_modelu(Path("/nie/ma/timeout-accounts.json"), TERAZ)
         self.assertFalse(wynik["dostepne"])
 
     def test_stary_odczyt_jest_oznaczony(self) -> None:
@@ -460,8 +460,8 @@ class LimityIAlarmy(unittest.TestCase):
     def test_limity_api_laczy_pozycje_alarmy_i_sprawy(self) -> None:
         with TemporaryDirectory() as t:
             dane, korzen = Path(t) / "dane", Path(t) / "serwer"
-            (korzen / "danaco-cache" / "system" / "model-accounts").mkdir(parents=True)
-            (korzen / "danaco-cache" / "system" / "model-accounts" / "state.json").write_text(json.dumps(KontaModelu.STAN), encoding="utf-8")
+            costs.sciezka_stanu_kont(korzen).parent.mkdir(parents=True)
+            costs.sciezka_stanu_kont(korzen).write_text(json.dumps(KontaModelu.STAN), encoding="utf-8")
             decyzje = korzen / "danaco-cache" / "system" / "work-decisions"
             decyzje.mkdir(parents=True)
             (decyzje / "admin-09ee9d16.json").write_text(json.dumps({"version": 1, "decisions": [{"id": "l1", "title": "Limit sesji przekroczony", "status": "open", "created_at": "2026-10-14T08:00:00Z"},

@@ -350,13 +350,8 @@ async function scenariuszKontModelu(przegladarka) {
   wynik("konta modelu: pomiar wykonany jednym wykonaniem", dziennik.wykonania.length === 1);
   resetDziennika();
   await wTabeli(strona, "konta-tabela").first().locator('[data-akcja="more"]').click();
-  await wTabeli(strona, "konta-tabela").first().locator('.action-menu-item[data-akcja="reveal-token"]').click();
-  await potwierdzenie(strona).waitFor({ timeout: 8000 });
-  wynik("konta modelu: pokazanie tokenu (wymaga hasła) w oknie confirm z polem hasła, bez dawnego okna", (await strona.locator('#okno-potwierdzenia[open] [data-confirm="password-input"]').count()) === 1 && (await strona.locator("#okno-akcji[open]").count()) === 0);
-  await strona.locator('#okno-potwierdzenia [data-confirm="password-input"]').fill("haslo-testowe");
-  await strona.locator('#okno-potwierdzenia [data-akcja="confirm"]').click();
-  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia[open]"), null, { timeout: 8000 });
-  wynik("konta modelu: wykonanie odsłonięcia niesie hasło z okna confirm", dziennik.wykonania.length === 1 && dziennik.wykonania[0].haslo === "haslo-testowe" && dziennik.wykonania[0].token === "tok-1", JSON.stringify(dziennik.wykonania));
+  wynik("konta modelu: w menu konta nie ma odsłaniania tokenu (token leży w magazynie bramy API), jest „Nowy token”", (await wTabeli(strona, "konta-tabela").first().locator('.action-menu-item[data-akcja="reveal-token"]').count()) === 0 && (await wTabeli(strona, "konta-tabela").first().locator('.action-menu-item[data-akcja="new-token"]').count()) === 1);
+  await strona.keyboard.press("Escape");
   await dostepnosc(strona, "konta modelu 1366 px");
   await zrzut(strona, "c2-konta-modelu");
   wynik("konta modelu: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));

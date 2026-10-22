@@ -34,7 +34,7 @@ from .uwierzytelnianie import BladAkcji
 
 ADRES_RDZENIA = os.environ.get("DANACO_TOO_ADRES", "http://127.0.0.1:18481")
 ADRES_PUBLICZNY = "https://too.danaco-group.pl"
-STAN_KONT = Path("/danaco-server/danaco-cache/system/model-accounts/state.json")
+STAN_KONT = Path("/run/danaco-api-gateway/timeout-accounts.json")
 JEDNOSTKI = ("danaco-too.service", "danaco-too-worker.service", "danaco-too-postgresql.service",
              "danaco-too-backup.timer", "danaco-too-retention.timer")
 POLA_JEDNOSTKI = ("ActiveState", "SubState", "ActiveEnterTimestamp", "NRestarts", "MemoryCurrent", "Result")
@@ -182,7 +182,7 @@ def _wydania() -> dict[str, Any]:
 
 
 def _konta_pomiar() -> dict[str, Any]:
-    """Kolejka kont z pomiaru `danaco-model-accounts` (bez sekretów) — gdy rdzeń nie jest połączony, to jedyne źródło."""
+    """Kolejka kont z pomiaru limitów w bramie API (`timeout-accounts`) (bez sekretów) — gdy rdzeń nie jest połączony, to jedyne źródło."""
     try:
         dane = json.loads(STAN_KONT.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -266,13 +266,13 @@ def rotacja_klucza(katalog_danych: Path) -> dict[str, Any]:
 
 
 def pomiar_kont() -> dict[str, Any]:
-    """Natychmiastowy pomiar kont modelu (jednostka programu danaco-model-accounts); `pick` i rotacja w rdzeniu biorą świeży stan."""
+    """Natychmiastowy pomiar kont modelu w bramie API (pomocnik `danaco-official-accounts check` → `danaco-api-gateway timeout-accounts probe`)."""
     try:
-        p = subprocess.run(["systemctl", "start", "--no-block", "danaco-model-accounts.service"], capture_output=True, text=True, timeout=15, check=False)
+        p = subprocess.run(["/usr/bin/sudo", "-n", "/usr/local/sbin/danaco-official-accounts", "check"], capture_output=True, text=True, timeout=75, check=False)
     except (OSError, subprocess.TimeoutExpired) as blad:
         raise BladToo("pomiar-nieudany", f"Nie udało się uruchomić pomiaru kont ({type(blad).__name__}).") from None
     if p.returncode != 0:
-        raise BladToo("pomiar-nieudany", "Usługa panelu nie może uruchomić pomiaru kont (brak uprawnienia). Pomiar wykonuje się sam co 5 minut.")
+        raise BladToo("pomiar-nieudany", "Usługa panelu nie może uruchomić pomiaru kont przez bramę API (brak uprawnienia albo brama nie odpowiada). Brama mierzy konta także sama.")
     return {"uruchomiono": True}
 
 
