@@ -137,8 +137,9 @@ async function scenariuszBramyApi(przegladarka) {
   wynik("brama API: dane próbne z kodu zaplecza (nexus tylko przez bramę, server z połączeniem bezpośrednim)", brama["danaco-nexus"].direct_requested === false && brama["danaco-server"].direct_requested === true);
   const tekstNexusa = await tekst(nexus);
   const tekstServera = await tekst(server);
-  wynik("brama API: sekcja serwera z przełącznikiem w stanie „tylko przez bramę”", /Brama API · danaco-nexus/.test(tekstNexusa) && /Wszystko idzie wyłącznie przez bramę API/.test(tekstNexusa) && /Tylko przez bramę API/.test(tekstNexusa) && /Aktywna/.test(tekstNexusa), tekstNexusa.slice(0, 300));
-  wynik("brama API: sekcja drugiego serwera pokazuje włączone połączenie bezpośrednie i zdjętą zaporę", /Brama API · danaco-server/.test(tekstServera) && /Połączenie bezpośrednie z silnikiem jest włączone/.test(tekstServera) && /Bezpośrednie \(poza bramą\)/.test(tekstServera) && /Zdjęta/.test(tekstServera), tekstServera.slice(0, 300));
+  wynik("brama API: sekcja serwera z przełącznikiem w stanie „tylko przez bramę”", /Brama API · danaco-nexus/.test(tekstNexusa) && /Tylko przez bramę API/.test(tekstNexusa) && /Założona: połączenia z API dostawcy poza bramą są odrzucane/.test(tekstNexusa) && /Odczyt stanu/.test(tekstNexusa), tekstNexusa.slice(0, 300));
+  wynik("brama API: sekcja drugiego serwera pokazuje włączone połączenie bezpośrednie i zdjętą zaporę", /Brama API · danaco-server/.test(tekstServera) && /Bezpośrednie \(poza bramą\)/.test(tekstServera) && /Zdjęta: połączenia z API dostawcy poza bramą nie są odrzucane/.test(tekstServera), tekstServera.slice(0, 300));
+  wynik("brama API: stan przełącznika występuje w sekcji raz (plakietka w nagłówku, fakty niosą inną treść)", (tekstNexusa.match(/Tylko przez bramę API/g) || []).length === 1 && (tekstServera.match(/Bezpośrednie \(poza bramą\)/g) || []).length === 1 && (await nexus.locator("[data-fact]").count()) === 2, JSON.stringify([tekstNexusa, tekstServera]));
   wynik("brama API: przycisk zgodny ze stanem (Włącz tam, gdzie wyłączone; Wyłącz tam, gdzie włączone)", /^Włącz połączenie bezpośrednie$/i.test(await tekst(nexus.locator('[data-akcja="api-direct-on"]'))) && /^Wyłącz połączenie bezpośrednie$/i.test(await tekst(server.locator('[data-akcja="api-direct-off"]')))
     && (await nexus.locator('[data-akcja="api-direct-off"]').count()) === 0 && (await server.locator('[data-akcja="api-direct-on"]').count()) === 0,
     JSON.stringify([await tekst(nexus.locator('[data-akcja="api-direct-on"]')), await tekst(server.locator('[data-akcja="api-direct-off"]')), await nexus.locator('[data-akcja="api-direct-off"]').count(), await server.locator('[data-akcja="api-direct-on"]').count()]));
@@ -193,6 +194,7 @@ async function scenariuszWersji(przegladarka) {
   await nexus.waitFor({ timeout: 15000 });
   const tekstNexusa = await tekst(nexus);
   wynik("wersje: produkcja, staging i ocena aktualizacji (fact-list)", /Produkcja 2\.1\.296/.test(tekstNexusa) && /Staging 2\.1\.299/.test(tekstNexusa) && /Przetestowana, można wdrożyć/.test(tekstNexusa), tekstNexusa.slice(0, 300));
+  wynik("wersje: ocena aktualizacji jest plakietką w nagłówku sekcji i nie powtarza się w faktach", (tekstNexusa.match(/Przetestowana, można wdrożyć/g) || []).length === 1 && (await nexus.locator('[data-fact="ocena"]').count()) === 0, tekstNexusa.slice(0, 300));
   wynik("wersje: wynik testu staging z pozycją do uwagi", /Zaliczony z uwagami/.test(tekstNexusa) && /claude-haiku-5-5/.test(tekstNexusa));
   wynik("wersje: przypięcie dostępne tylko tam, gdzie jest przetestowana wersja", (await nexus.locator('[data-akcja="pin"]').count()) === 1 && (await server.locator('[data-akcja="pin"]').count()) === 0);
   wynik("wersje: bez przycisku „Zainstaluj”, z wyjaśnieniem", (await strona.locator("button", { hasText: "Zainstaluj" }).count()) === 0 && /nie ma wersji do ręcznego przypięcia/i.test(await tekst(server)));

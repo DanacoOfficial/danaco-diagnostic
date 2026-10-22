@@ -78,14 +78,15 @@ function sekcjaSerwera(serwer, raport) {
   const a = w.aktualizacja || {};
   const poziom = poziomOcenyWersji(a);
   const automat = w.automat || {};
-  return section({ key: klucz, title: serwer, subtitle: a.tekst || null },
+  // Ocena aktualizacji to plakietka w nagłówku sekcji; opis pod tytułem tylko wtedy, gdy mówi coś więcej niż sama ocena.
+  const ocena = a.przetestowana ? "Przetestowana, można wdrożyć" : (a.tekst || "Brak oceny");
+  return section({ key: klucz, title: serwer, subtitle: a.przetestowana ? (a.tekst || null) : null, actions: plakietka(poziom, ocena, null, "ocena") },
     w.nieswiezy ? komunikat("uwaga", "Automat nie zapisał stanu od ponad dwóch dób, więc nowe wersje nie są pobierane ani testowane.", null) : null,
     w.wymagana_kontrola_produkcji ? komunikat("uwaga", "Po awaryjnym cofnięciu produkcja czeka na kontrolę: " + (w.wymagana_kontrola_produkcji.powod || "brak opisu") + ".", null) : null,
     a.wycofana_wczesniej ? komunikat("uwaga", "Dostępna wersja " + a.wersja + " była już wycofana awaryjnie (" + czasZWiekiem(a.wycofana_wczesniej) + "). Po poprawce wymaga nowego testu w staging.", null) : null,
     factList({ key: "wersje-" + serwer, label: "Wersje Code CLI na serwerze " + serwer, items: [
       { id: "produkcja", label: "Produkcja", value: wersjaZCzasem(w.produkcja) }, { id: "staging", label: "Staging", value: wersjaZCzasem(w.staging) }, { id: "dostepna", label: "Dostępna u producenta", value: wersjaZCzasem(w.dostepna) },
       { id: "poprzednia", label: "Poprzednia produkcja", value: wersjaZCzasem(w.poprzednia_produkcja) },
-      { id: "ocena", label: "Ocena aktualizacji", value: a.przetestowana ? "Przetestowana, można wdrożyć" : (a.tekst || "Brak oceny"), state: { level: poziom, text: a.przetestowana ? "Przetestowana, można wdrożyć" : (a.tekst || "Brak oceny") } },
       { id: "do-oceny", label: "Wersja do oceny", value: a.wersja }, { id: "od", label: "Przetestowana od", value: a.przetestowana_od ? czasZWiekiem(a.przetestowana_od) : null },
       { id: "przebieg", label: "Ostatni przebieg automatu", value: automat.czas ? czasZWiekiem(automat.czas) + (automat.wynik ? " · " + automat.wynik : "") : null }, { id: "przyczyny", label: "Przyczyny", value: tablica(automat.przyczyny).join("; ") || null },
       { id: "wycofane", label: "Wersje wycofane", value: Object.keys(w.wycofane || {}).length ? ilosc(Object.keys(w.wycofane).length, "wersja", "wersje", "wersji") + ": " + Object.keys(w.wycofane).join(", ") : null },
@@ -116,14 +117,14 @@ function sekcjaBramy(serwer, raport) {
   if (b.dostepne === false) return section({ key: klucz, title: tytul }, komunikat("info", b.powod || "Brak stanu przełącznika.", null));
   const bezposrednio = b.direct_requested === true;
   const polaczenie = bezposrednio ? "Bezpośrednie (poza bramą)" : "Tylko przez bramę API";
-  const zapora = b.firewall_active ? "Aktywna" : "Zdjęta";
-  return section({ key: klucz, title: tytul, subtitle: bezposrednio ? "Połączenie bezpośrednie z silnikiem jest włączone" : "Wszystko idzie wyłącznie przez bramę API" },
+  // Stan przełącznika to plakietka w nagłówku sekcji; fakty niosą to, czego plakietka nie mówi: skutek dla zapory i wiek odczytu.
+  const zapora = b.firewall_active ? "Założona: połączenia z API dostawcy poza bramą są odrzucane" : "Zdjęta: połączenia z API dostawcy poza bramą nie są odrzucane";
+  return section({ key: klucz, title: tytul, subtitle: "Przełącznik połączenia z silnikiem na tym serwerze.", actions: plakietka(bezposrednio ? "krytyczne" : "ok", polaczenie, null, "stan") },
     b.nieswiezy ? komunikat("uwaga", "Stan przełącznika nie był odświeżany od ponad trzech minut (sprawdź danaco-api-direct-enforce.timer).", null) : null,
     b.consistent === false ? komunikat("uwaga", "Zapora albo ustawienia sesji nie zgadzają się ze stanem przełącznika; timer naprawia to co minutę.", null) : null,
     factList({ key: "brama-" + serwer, label: "Stan bramy API na serwerze " + serwer, items: [
-      { id: "polaczenie", label: "Połączenie z silnikiem", value: polaczenie, state: { level: bezposrednio ? "krytyczne" : "ok", text: polaczenie } },
-      { id: "zapora", label: "Zapora bramy", value: zapora, state: { level: b.firewall_active ? "ok" : (bezposrednio ? "uwaga" : "krytyczne"), text: zapora } },
-      { id: "stan-z", label: "Stan z", value: b.checked_at ? czasZWiekiem(new Date(b.checked_at * 1000).toISOString()) : null },
+      { id: "zapora", label: "Zapora bramy", value: zapora },
+      { id: "stan-z", label: "Odczyt stanu", value: b.checked_at ? czasZWiekiem(new Date(b.checked_at * 1000).toISOString()) : null },
     ] }),
     h("div", { klasa: "config-wersje-przyciski", klucz: "config-brama|przyciski|" + serwer },
       h("button", {
