@@ -392,16 +392,17 @@ async function kontoProbne(przegladarka) {
     wynik("odwiedziny: lista wizyt z adresami IP", (await wizyty.count()) === 3 && /203\.0\.113\./.test(await strona.locator('[data-table="odw-wizyty"]').innerText()));
     // Dodawanie serwera na klockach form (C8): pole `#form-server-add-<pole>`, „Zastosuj” otwiera okno potwierdzenia.
     await strona.evaluate(() => { location.hash = "#/dodaj-serwer"; });
+    // Dodawanie serwera na klockach (C8): formularz `form` (pola `#form-server-add-<pole>`), „Zastosuj” → okno potwierdzenia, wynik w sekcji postępu.
     await strona.locator("#form-server-add-nazwa").fill("e2e-proba");
     await strona.locator("#form-server-add-adres").fill("192.0.2.10");
     await strona.locator('[data-form-actions="server-add"] [data-akcja="apply"]').click();
-    await potwierdzOkno(strona, 60000);
-    // Wynik próby to komunikat błędu SSH; klucz do dopisania pokazuje usługa tylko wtedy, gdy konto SSH serwera ma jakikolwiek klucz
+    await potwierdzOkno(strona, 30000);
+    // Wynik próby to postęp z błędem SSH; klucz do dopisania pokazuje usługa tylko wtedy, gdy konto SSH serwera ma jakikolwiek klucz
     // (konto bez kluczy w ~/.ssh nie ma czego pokazać — to stan środowiska, nie błąd wersji).
-    await strona.locator("#widok [role=alert]").first().waitFor({ timeout: 90000 });
-    wynik("dodawanie: serwer bez dostępu SSH kończy się komunikatem o logowaniu SSH", /SSH/.test(await strona.locator("#widok [role=alert]").first().innerText()));
+    await strona.locator('[data-widok="server-add"][data-wynik="blad"]').waitFor({ timeout: 90000 });
+    wynik("dodawanie: serwer bez dostępu SSH kończy się komunikatem o logowaniu SSH", /SSH/.test(await strona.locator('[data-widok="server-add"]').innerText()));
     if (await strona.locator('[data-fact="key"] pre').count()) {
-      wynik("dodawanie: pokazany klucz do dopisania jest kluczem publicznym", /^ssh-/.test(await strona.locator("[data-fact=\"key\"] pre").innerText()));
+      wynik("dodawanie: pokazany klucz do dopisania jest kluczem publicznym", /^ssh-/.test(await strona.locator('[data-fact="key"] pre').innerText()));
     } else {
       console.log("UWAGA konto SSH serwera nie ma klucza w ~/.ssh — klucza do dopisania nie ma czego pokazać (sprawdza to test przeglądarkowy z kluczem próbnym)");
     }
