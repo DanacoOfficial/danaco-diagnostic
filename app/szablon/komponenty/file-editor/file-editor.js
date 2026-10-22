@@ -1,6 +1,7 @@
 import { CZAS, app } from "../../wspolne/stale.js";
 import { bajty } from "../../wspolne/formatowanie.js";
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfState } from "../../wspolne/route-registry.js";
 import { adresEdycji, adresObszaru, adresPlikow, zParametrami, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { wierszeRoznic } from "../../wspolne/roznice-model.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
@@ -635,7 +636,7 @@ export function fileEditorView(t) {
   const klucz = t.serwer + "|" + t.sciezka;
   const katalog = rodzicSciezki(t.sciezka);
   const nazwa = t.sciezka.slice(katalog === "/" ? 1 : katalog.length + 1);
-  const baza = { tytul: nazwa + " · " + t.serwer, kicker: "Pliki", h1: nazwa, lead: null, refresh: () => odswiezPlik(t), freshness: { at: ed.czas || null, source: "manual", connected: true } };
+  const baza = { tytul: nazwa + " · " + t.serwer, kicker: topicLabelOfState(t), h1: nazwa, lead: null, refresh: () => odswiezPlik(t), freshness: { at: ed.czas || null, source: "manual", connected: true } };
   if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Pliki są dostępne, gdy strona ma połączenie z usługą diagnostyki.")], refresh: false, freshness: false });
   if (ed.klucz !== klucz && ed.trwa !== klucz) { ed.czas = null; wczytajEdycje(t).then(() => { app.edycja.czas = Date.now(); }); }
   const zasob = zasobPliku(ed, t, klucz);

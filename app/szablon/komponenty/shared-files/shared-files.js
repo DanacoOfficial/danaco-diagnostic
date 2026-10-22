@@ -1,6 +1,7 @@
 import { CZAS, app } from "../../wspolne/stale.js";
 import { bajty, dataGodzina } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { adresEdycji, adresPlikow, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { LABELS } from "../../wspolne/labels.js";
@@ -299,7 +300,7 @@ function sharedFilesShellActions(przeglad) {
 }
 
 export function sharedFilesView(t) {
-  const baza = Object.assign({ tytul: INTRO.h1, kicker: "Pliki" }, INTRO, { refresh: () => odswiezPrzeglad() });
+  const baza = Object.assign({ tytul: INTRO.h1, kicker: topicLabelOfRoute("shared-files") }, INTRO, { refresh: () => odswiezPrzeglad() });
   if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Repozytorium plików jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")], refresh: false, freshness: false });
   if (!PW.pobrano && !PW.trwa) pobierzPrzeglad();
   Object.assign(baza, { freshness: { at: PW.czas, source: "manual", connected: true } });

@@ -1,6 +1,7 @@
 import { app } from "../../wspolne/stale.js";
 import { bajty, dataGodzina, ilosc, tablica } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfState } from "../../wspolne/route-registry.js";
 import { MAKS_DLUGOSC_SCIEZKI, adresEdycji, adresObszaru, adresPlikow } from "../../wspolne/trasy.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { LABELS } from "../../wspolne/labels.js";
@@ -399,7 +400,7 @@ function filesNewEntryRow(t) {
 export function filesView(t) {
   const pl = app.pliki;
   const key = t.serwer + "|" + t.sciezka;
-  const base = { tytul: "Pliki · " + t.serwer, kicker: "Pliki", h1: "Pliki", lead: null, refresh: () => pobierzListe(t.serwer, t.sciezka) };
+  const base = { tytul: "Pliki · " + t.serwer, kicker: topicLabelOfState(t), h1: "Pliki", lead: null, refresh: () => pobierzListe(t.serwer, t.sciezka) };
   if (!moznaZmieniacSerwery()) return Object.assign(base, { tresc: [komunikat("info", "Pliki są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   if (pl.klucz !== key) {
     if (pl.klucz && pl.klucz.split("|")[0] !== t.serwer) pl.komunikat = null;

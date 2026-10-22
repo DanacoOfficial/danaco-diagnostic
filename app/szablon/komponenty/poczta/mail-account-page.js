@@ -1,5 +1,6 @@
 import { dataGodzina, ilosc } from "../../wspolne/formatowanie.js";
 import { h } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfState } from "../../wspolne/route-registry.js";
 import { ensureForm } from "../../wspolne/form-model.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
 import { dataTable } from "../data-table/data-table.js";
@@ -112,7 +113,7 @@ function mailMissingAccount(overview) {
 }
 
 export function mailAccountPage(t) {
-  const base = { tytul: "Konto pocztowe", kicker: "Biuro", h1: "Konto pocztowe", lead: null };
+  const base = { tytul: "Konto pocztowe", kicker: topicLabelOfState(t), h1: "Konto pocztowe", lead: null };
   if (!moznaZmieniacSerwery()) return Object.assign(base, { tresc: [komunikat("info", MAIL_OFFLINE)] });
   const overview = mailOverview();
   const row = overview.data ? mailAccountById(overview.data, t.id) : null;

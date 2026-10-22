@@ -4,7 +4,7 @@ import { serviceConnected } from "../../wspolne/service-connection.js";
 import { serverActionDetails } from "../../wspolne/server-action.js";
 import { IKONY_POZIOMU } from "../../wspolne/oceny.js";
 import { adresObszaru, zmienParametryAdresu } from "../../wspolne/trasy.js";
-import { routeAddress } from "../../wspolne/route-registry.js";
+import { routeAddress, topicLabelOfState } from "../../wspolne/route-registry.js";
 import { dataTable } from "../data-table/data-table.js";
 import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
 import { factList } from "../fact-list/fact-list.js";
@@ -532,7 +532,7 @@ function scannerContent(t) {
 export function scannerView(t) {
   const content = scannerContent(t);
   const more = (content.actions ? content.actions.more : []).concat([{ id: "open-printer", label: "Karta drukarki", href: routeAddress("printer"), opis: "Otwiera kartę Drukarka: przegląd, drukowanie, skanowanie, ustawienia i kopie." }]);
-  return Object.assign({ tytul: "Skaner", kicker: "Biuro", h1: "Skaner", lead: "Skanowanie na drukarce biurowej oraz zeskanowane dokumenty." },
+  return Object.assign({ tytul: "Skaner", kicker: topicLabelOfState(t), h1: "Skaner", lead: "Skanowanie na drukarce biurowej oraz zeskanowane dokumenty." },
     content, { actions: content.actions ? { main: content.actions.main, more } : null });
 }
 

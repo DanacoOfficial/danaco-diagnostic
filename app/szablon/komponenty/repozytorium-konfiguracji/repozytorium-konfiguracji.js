@@ -1,4 +1,5 @@
 import { h } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfState } from "../../wspolne/route-registry.js";
 import { serviceConnected } from "../../wspolne/service-connection.js";
 import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
 import { adresKonfiguracji, zParametrami } from "../../wspolne/trasy.js";
@@ -58,7 +59,7 @@ function gitAddress(stan) {
 /* Okruszki i ⟳ daje szkielet strony (⟳ wczytuje od nowa stan repozytorium, listę plików i historię; niczego nie zmienia na serwerze). */
 function header(t, entry) {
   return {
-    tytul: (t.sciezka ? t.sciezka + " · " : "") + "Repozytorium konfiguracji", kicker: "Konfiguracja", h1: "Repozytorium konfiguracji",
+    tytul: (t.sciezka ? t.sciezka + " · " : "") + "Repozytorium konfiguracji", kicker: topicLabelOfState(t), h1: "Repozytorium konfiguracji",
     lead: "Pliki konfiguracji i dokumentacji serwera z historią gita. Zmiany widać na czerwono i zielono, a zapis zatwierdza się w historii z opisem.",
     refresh: () => uniewaznijKonfiguracje(t.serwer), freshness: { at: entry && entry.pobrano ? entry.pobrano : null, source: "manual", connected: serviceConnected() },
     back: t.sciezka ? { address: adresKonfiguracji(t.serwer) } : undefined,

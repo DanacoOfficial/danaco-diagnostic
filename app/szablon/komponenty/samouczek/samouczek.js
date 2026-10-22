@@ -1,6 +1,7 @@
 import { app } from "../../wspolne/stale.js";
 import { liczba, pobierz, tablica } from "../../wspolne/formatowanie.js";
 import { h } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfState } from "../../wspolne/route-registry.js";
 import { adresSerwera, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { createResource } from "../../wspolne/resource-model.js";
 import { plakietka } from "../plakietka/plakietka.js";
@@ -210,7 +211,7 @@ function terminalZamknijZPotwierdzeniem(ts, t) {
 }
 
 export function widokTerminal(t) {
-  const baza = { tytul: "Terminal · " + t.serwer, kicker: "Serwery", h1: "Terminal", lead: null };
+  const baza = { tytul: "Terminal · " + t.serwer, kicker: topicLabelOfState(t), h1: "Terminal", lead: null };
   if (!terminalDostepny()) return Object.assign(baza, { tresc: [komunikat("info", "Terminal jest dostępny po zalogowaniu, gdy strona ma połączenie z usługą diagnostyki.")], refresh: false, freshness: false });
   const wpis = pobierz(app.stan, "serwery", t.serwer);
   if (t.serwer !== app.stan.serwer_akcji && wylaczony(wpis)) {
