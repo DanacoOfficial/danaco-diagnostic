@@ -962,10 +962,6 @@ export function asystRysujSterowanie() {
   pasekWierzchOdswiez();
 }
 
-function asystAktywnePole() {
-  return !id("asystent-panel").hidden ? id("asystent-pole") : id("asystent-pole-pasek");
-}
-
 export function asystOdswiezPrzyciskWyslij() {
   const gotowe = ASYST.zalaczniki.some((z) => z.stan === "gotowy");
   const pole = id("asystent-pole-pasek");

@@ -5,7 +5,7 @@ Obszar „Odwiedziny” (`#/odwiedziny`, karty Przegląd, Wizyty, Google; tytuł
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/historia-napraw/historia-napraw.js`, `komponenty/kosz/kosz.js`, `komponenty/naglowek/naglowek.js`, `komponenty/witryny/witryny.js`, `wspolne/trasy.js`.
-- Publiczny interfejs (eksporty): `adresOdwiedzin`, `rozbierzOdwiedziny`, `zapiszPlikCsv`, `przyciskCsv`, `widokWizytyOdwiedzin`, `widokOdwiedziny`; `odwiedziny-zasoby.js` daje `keyedResource` i `metricsFacts` także widokom Stron i Witryn.
+- Publiczny interfejs (eksporty): `adresOdwiedzin`, `zapiszPlikCsv`, `przyciskCsv`, `widokWizytyOdwiedzin`, `widokOdwiedziny`; `odwiedziny-zasoby.js` daje `keyedResource` i `metricsFacts` także widokom Stron i Witryn.
 - Punkty styku: klasy z przedrostkiem `odwiedziny-` należą do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`).
 
 ## Wykaz

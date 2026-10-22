@@ -4,7 +4,6 @@ import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import { uzgodnijZawartosc } from "../../wspolne/uzgadnianie.js";
 import { adresMiejscaConfig } from "../../wspolne/trasy.js";
 import { komunikat } from "../komunikat/komunikat.js";
-import { plakietka } from "../plakietka/plakietka.js";
 import { oglos, powiadom } from "../powiadomienie/powiadomienie.js";
 import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
 import {

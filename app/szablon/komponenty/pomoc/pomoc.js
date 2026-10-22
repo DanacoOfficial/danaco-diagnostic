@@ -4,7 +4,6 @@ import { FRESHNESS_STATES } from "../../wspolne/labels.js";
 import { ROZDZIALY_POMOCY, adresPomocy } from "../../wspolne/trasy.js";
 import { ROUTE_LIST, TOPICS } from "../../wspolne/route-registry.js";
 import { ryzykoPlakietka } from "../../wspolne/dla-obszarow.js";
-import { plakietka } from "../plakietka/plakietka.js";
 import { section } from "../section/section.js";
 import { factList } from "../fact-list/fact-list.js";
 import { dataTable } from "../data-table/data-table.js";
