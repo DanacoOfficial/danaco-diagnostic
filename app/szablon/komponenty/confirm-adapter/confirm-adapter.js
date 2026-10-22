@@ -6,13 +6,13 @@ import { kontekstWdrozeniaPolityki, kontekstZastosowaniaZmiennych } from "../../
 import { errorReason } from "../../wspolne/resource-model.js";
 import { confirmAction } from "../confirm/confirm.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
-import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi, otworzOknoAkcji, zadanieUslugi } from "../okno-naprawy/okno-naprawy.js";
+import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi, zadanieUslugi } from "../okno-naprawy/okno-naprawy.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { powodBlokadyNapraw } from "../przycisk/przycisk.js";
 import { resourceView } from "../resource-state/resource-state.js";
 
 /* Adapter potwierdzeń widoków Danaco Config i narzędzi do klocków: `zasobZWpisu`/`stanOdczytu` (wpis pamięci odczytów jako `Resource`), `potwierdzAkcje` (przygotuj → `confirm` → wykonaj;
-   czynność z hasłem idzie dawnym oknem, bo `confirm` nie ma pola hasła), `wykonajCzynnosc` (bez własnego okna, dla `form-actions`); `przygotujCzynnosc` i `wykonajPrzygotowana` składają serię w `config-orders`.
+   czynność z hasłem (odpowiedź `wymaga_hasla`) ma w oknie `confirm` pole hasła: `password: true`), `wykonajCzynnosc` (bez własnego okna, dla `form-actions`); `przygotujCzynnosc` i `wykonajPrzygotowana` składają serię w `config-orders`.
    Podgląd zmiany jest w `config-podglad-zasobu`. */
 const ODWRACALNE = { tak: "yes", czesciowo: "partly", nie: "no" };
 
@@ -77,16 +77,16 @@ export async function przygotujCzynnosc(k) {
   return { ok: false, blad: opisBleduCzynnosci(odp) };
 }
 
-export async function wykonajPrzygotowana(k, przygotowana) {
+export async function wykonajPrzygotowana(k, przygotowana, haslo) {
   let biezaca = przygotowana;
   // Przygotowanie ważne tylko chwilę: po dłuższym namyśle usługa dostaje nowe, o tym samym opisie.
   if (Date.now() > biezaca.wygasaO) {
     const nowa = await przygotujCzynnosc(k);
     if (!nowa.ok) throw new Error(nowa.blad.tekst);
-    if (nowa.dane.wymaga_hasla === true) throw new Error("Ta czynność wymaga hasła. Zamknij okno i otwórz je jeszcze raz.");
+    if (nowa.dane.wymaga_hasla === true && !haslo) throw new Error("Ta czynność wymaga hasła. Zamknij okno i otwórz je jeszcze raz.");
     biezaca = nowa;
   }
-  const odp = await zadanieUslugi("/api/akcje/wykonaj", { token: biezaca.dane.token }, CZAS.limitAkcja);
+  const odp = await zadanieUslugi("/api/akcje/wykonaj", haslo ? { token: biezaca.dane.token, haslo } : { token: biezaca.dane.token }, CZAS.limitAkcja);
   if (odp.siec && odp.dane && odp.dane.ok === true) return odp.dane;
   if (!odp.siec) throw new Error((odp.przerwane ? "Usługa diagnostyki nie odpowiedziała na czas." : "Utracono połączenie z usługą diagnostyki w trakcie czynności.") + " Nie wiadomo, czy czynność została wykonana: odśwież stan i sprawdź serwer, zanim spróbujesz jeszcze raz.");
   const b = opisBleduCzynnosci(odp);
@@ -104,25 +104,29 @@ function poWykonaniu(k, dane) {
   setTimeout(() => cyklTeraz(), 6000);
 }
 
-/* Zwraca obietnicę: true po wykonaniu, false po anulowaniu, odmowie usługi albo przekazaniu dawnemu oknu (czynność z hasłem). */
+/* Zwraca obietnicę: true po wykonaniu, false po anulowaniu, odmowie usługi albo błędzie przygotowania. Kod i token z `sekret` znikają z kontekstu po zamknięciu okna. */
 export async function potwierdzAkcje(kontekst) {
   const k = kontekst;
   const blokada = powodBlokadyNapraw(k.serwer);
   if (blokada) { powiadom(blokada, "info"); return false; }
-  if (k.haslo === true) { otworzOknoAkcji(k); return false; }
   const przygotowana = await przygotujCzynnosc(k);
   if (!przygotowana.ok) {
     if (przygotowana.blad.kod !== "sesja-wygasla") powiadom((k.tytulBledu || "Nie wykonano czynności") + ": " + przygotowana.blad.tekst, "blad");
     return false;
   }
   const odp = przygotowana.dane;
-  if (odp.wymaga_hasla === true) { otworzOknoAkcji(k); return false; }
   const ryzyko = ryzykoCzynnosci(odp, k);
   let wynik = null;
-  const potwierdzono = await confirmAction({
-    verb: k.przycisk, title: k.tytul, risk: ryzyko, reversible: odwracalnosc(odp, k), facts: faktyPotwierdzenia(odp, k), danger: k.danger === true || ryzyko.level === "wysokie",
-    onConfirm: async () => { wynik = await wykonajPrzygotowana(k, przygotowana); },
-  });
+  let potwierdzono = false;
+  try {
+    potwierdzono = await confirmAction({
+      verb: k.przycisk, title: k.tytul, risk: ryzyko, reversible: odwracalnosc(odp, k), facts: faktyPotwierdzenia(odp, k), danger: k.danger === true || ryzyko.level === "wysokie",
+      password: odp.wymaga_hasla === true,
+      onConfirm: async ({ password }) => { wynik = await wykonajPrzygotowana(k, przygotowana, password); },
+    });
+  } finally {
+    if (typeof k.sekret === "string") k.sekret = null;
+  }
   if (!potwierdzono) return false;
   poWykonaniu(k, wynik);
   for (const dalej of kontekstyDalej(k, wynik)) {

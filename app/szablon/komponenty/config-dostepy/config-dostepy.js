@@ -133,7 +133,7 @@ function dostepyKolejnosc(d) {
 function kontekstZastosowaniaDostepow(d, p) {
   const serwery = dostepyKolejnosc(d);
   return {
-    serwer: d.serwer_zapisu, akcja: "zastosuj-dostepy", cel: p ? { propozycja: p.propozycja } : {}, haslo: true, kicker: KICKER_DOSTEPOW,
+    serwer: d.serwer_zapisu, akcja: "zastosuj-dostepy", cel: p ? { propozycja: p.propozycja } : {}, kicker: KICKER_DOSTEPOW,
     tytul: p ? "Zastosować zmiany dostępów?" : "Wdrożyć dostępy ponownie?", przycisk: p ? "Zastosuj" : "Wdróż ponownie",
     tytulSukcesu: "Zastosowanie ruszyło", tytulBledu: "Nie zastosowano dostępów",
     fakty: [["Kolejność", serwery.join(" → ")], ...(p ? tablica(p.roznice).slice(0, 10).map((r) => [r.etykieta, pokazWartosc(r.bylo) + " → " + pokazWartosc(r.jest)]) : [])],

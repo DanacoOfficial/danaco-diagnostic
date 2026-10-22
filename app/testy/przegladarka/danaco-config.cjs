@@ -191,9 +191,6 @@ async function scenariuszKonfiguracji(przegladarka) {
   const poslany = l1.config.podglady[l1.config.podglady.length - 1];
   wynik("podgląd: do usługi poszły tylko zmienione pola, treść, autor i znacznik wersji", poslany.miejsce === ID && Object.keys(poslany.pola).sort().join() === "model,uprawnienia.tryb" && poslany.tresc.styl === "Krótko i rzeczowo." && poslany.autor === "wlasciciel" && /^[0-9a-f]{40}$/.test(poslany.baza), JSON.stringify(poslany));
   await zrzut(strona, "danaco-config-edycja-podglad");
-  // Pole z fokusem przerysowuje widok przy opuszczeniu (`blur` w `form`), a kliknięcie tuż po wpisaniu bywa wtedy gubione (zgłoszenie do klocka `form`): pole opuszczamy przed kliknięciem.
-  await strona.locator(pole(ID + "-tresc:styl")).blur();
-  await pauza(500);
   await strona.locator('[data-form-actions] [data-akcja="apply"]').click();
   await potwierdzenie(strona).waitFor({ timeout: 10000 }).catch(async (blad) => {
     const stan = (await tekst(strona.locator("[data-form-actions]"))) + " | błędy pól: " + (await strona.locator("[data-pole] [role='alert']").allInnerTexts()).join(";") + " | błędy strony: " + JSON.stringify(bledy) + " | powiadomienia: " + (await tekst(strona.locator("#powiadomienia")))

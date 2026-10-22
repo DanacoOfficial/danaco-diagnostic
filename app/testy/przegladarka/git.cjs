@@ -71,35 +71,29 @@ async function dostepnosc(strona, nazwa) {
 }
 const widok = (strona) => strona.locator("#widok");
 const potwierdzenie = (strona) => strona.locator("#okno-potwierdzenia[open]");
-const stareOkno = (strona) => strona.locator("#okno-akcji");
 const tabela = (klucz) => '[data-table="' + klucz + '"]';
 const wiersze = (strona, klucz) => strona.locator(tabela(klucz) + " tbody tr.data-table-row");
 const sekcja = (strona, wzorzec) => strona.locator('section[data-section^="git-q-"]', { hasText: wzorzec });
 const adresRepo = (serwer, id, karta, parametry) => `#/git/${serwer}.${id}` + (karta && karta !== "kolejka" ? `?karta=${karta}` : "") + (parametry || "");
 const SEKCJA_ODRZUCENIA = 'section[data-section="git-q-galaz:feature/panel"]';
 
-/* Okno potwierdzenia: czeka na otwarcie nowego okna `confirm` albo dawnego okna akcji (czynność z hasłem) i zwraca jego tekst. */
+/* Okno potwierdzenia `confirm` (także z polem hasła): czeka na otwarcie i zwraca jego tekst. */
 async function oknoGotowe(strona) {
-  await Promise.race([potwierdzenie(strona).locator('[data-akcja="confirm"]').waitFor({ timeout: 15000 }), strona.locator("#okno-wykonaj").waitFor({ timeout: 15000 })]);
-  return tekst((await potwierdzenie(strona).count()) ? potwierdzenie(strona) : stareOkno(strona));
+  await potwierdzenie(strona).locator('[data-akcja="confirm"]').waitFor({ timeout: 15000 });
+  return tekst(potwierdzenie(strona));
 }
 
-/* Potwierdza czynność: w oknie `confirm` zamyka się samo i zostaje powiadomienie, w dawnym oknie (hasło) wynik zostaje w oknie do zamknięcia. */
+/* Potwierdza czynność: okno zamyka się samo i zostaje powiadomienie; hasło (jeśli podane) trafia do pola hasła okna. */
 async function potwierdz(strona, haslo) {
-  if (await potwierdzenie(strona).count()) {
-    await potwierdzenie(strona).locator('[data-akcja="confirm"]').click();
-    await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 20000 });
-    return tekst(strona.locator("#powiadomienia"));
-  }
-  if (haslo !== undefined) await strona.locator("#okno-haslo").fill(haslo);
-  await strona.locator("#okno-wykonaj").click();
-  await Promise.race([strona.locator("#okno-zamknij-koncowe").waitFor({ timeout: 20000 }), strona.locator("#okno-ponow").waitFor({ timeout: 20000 })]);
-  return tekst(stareOkno(strona));
+  if (haslo !== undefined) await potwierdzenie(strona).locator('[data-confirm="password-input"]').fill(haslo);
+  await potwierdzenie(strona).locator('[data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 20000 });
+  return tekst(strona.locator("#powiadomienia"));
 }
-async function zamknijOkno(strona) {
-  if (await stareOkno(strona).evaluate((d) => d.open)) {
-    await strona.locator("#okno-zamknij-koncowe").click();
-    await strona.waitForFunction(() => !document.querySelector("#okno-akcji").open);
+async function anulujOkno(strona) {
+  if (await potwierdzenie(strona).count()) {
+    await potwierdzenie(strona).locator('[data-akcja="confirm-cancel"]').click();
+    await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open);
   }
 }
 
@@ -272,18 +266,18 @@ async function scenariuszZatwierdzaniaGalezi(przegladarka) {
   wynik("scalenie: kolejka pokazuje teraz push main (3 commity), gałąź agenta jest pokryta", /Gałąź main przed GitHubem/.test(kolejka) && !/Gałąź feature\/git/.test(kolejka), kolejka.slice(0, 300));
   await sekcja(strona, "Gałąź main przed GitHubem").locator('[data-akcja="queue-push"]').click();
   const push = await oknoGotowe(strona);
-  wynik("push main: okno wymaga hasła i ostrzega o gałęzi chronionej", (await strona.locator("#okno-haslo").count()) === 1 && /gałąź chroniona/i.test(push) && /bez --force/.test(push), push.slice(0, 400));
+  wynik("push main: okno wymaga hasła i ostrzega o gałęzi chronionej", (await strona.locator('#okno-potwierdzenia[open] [data-confirm="password-input"]').count()) === 1 && (await strona.locator("#okno-akcji[open]").count()) === 0 && /gałąź chroniona/i.test(push) && /bez --force/.test(push), push.slice(0, 400));
   await zrzut(strona, "okno-push-main");
-  await strona.locator("#okno-haslo").fill("zle-haslo");
-  await strona.locator("#okno-wykonaj").click();
-  await strona.locator("#okno-zamknij-koncowe").waitFor({ timeout: 15000 });
-  wynik("push main: złe hasło kończy się odmową, GitHub bez zmian", /nieprawidłowe/i.test(await tekst(stareOkno(strona))) && (await gitWyjscie(SERWER, "robocze-git", "ls-remote", "origin", "refs/heads/main")).split("\t")[0] !== tip);
-  await zamknijOkno(strona);
+  await potwierdzenie(strona).locator('[data-confirm="password-input"]').fill("zle-haslo");
+  await potwierdzenie(strona).locator('[data-akcja="confirm"]').click();
+  await potwierdzenie(strona).locator('[data-confirm="error"]').waitFor({ timeout: 15000 });
+  wynik("push main: złe hasło kończy się odmową w oknie, pole hasła puste, GitHub bez zmian", /nieprawidłowe/i.test(await tekst(potwierdzenie(strona))) && (await potwierdzenie(strona).locator('[data-confirm="password-input"]').inputValue()) === "" && (await gitWyjscie(SERWER, "robocze-git", "ls-remote", "origin", "refs/heads/main")).split("\t")[0] !== tip);
+  await anulujOkno(strona);
   await sekcja(strona, "Gałąź main przed GitHubem").locator('[data-akcja="queue-push"]').click();
   await oknoGotowe(strona);
   const wypchniety = await potwierdz(strona, HASLO);
   wynik("push main: z hasłem wypchnięty, ls-remote zgodny z lokalnym main", (await gitWyjscie(SERWER, "robocze-git", "ls-remote", "origin", "refs/heads/main")).split("\t")[0] === tip && /ls-remote origin/.test(wypchniety), wypchniety.slice(0, 240));
-  await zamknijOkno(strona);
+  await anulujOkno(strona);
   await sekcja(strona, "Gałąź main przed GitHubem").waitFor({ state: "detached", timeout: 15000 });
   const koniec = await tekst(widok(strona));
   wynik("push main: z kolejki znika pozycja push; zostają tylko niezatwierdzone zmiany", /Niezatwierdzone zmiany \(1\)/.test(koniec) && !/Gałąź main przed GitHubem/.test(koniec), koniec.slice(0, 200));
@@ -296,7 +290,7 @@ async function scenariuszPushaGaleziAgenta(przegladarka) {
   await sekcja(strona, "Gałąź feature/nexus").waitFor({ timeout: 15000 });
   await sekcja(strona, "Gałąź feature/nexus").locator('[data-akcja="queue-push"]').click();
   const opis = await oknoGotowe(strona);
-  wynik("push gałęzi agenta: bez hasła, niskie ryzyko", (await strona.locator("#okno-haslo").count()) === 0 && /niskie/i.test(opis), opis.slice(0, 300));
+  wynik("push gałęzi agenta: bez hasła, niskie ryzyko", (await potwierdzenie(strona).locator('[data-confirm="password-input"]').count()) === 0 && /niskie/i.test(opis), opis.slice(0, 300));
   const sukces = await potwierdz(strona);
   const tip = await gitWyjscie("danaco-nexus", "robocze-nexus", "rev-parse", "feature/nexus");
   wynik("push gałęzi agenta: gałąź jest w zdalnym repozytorium", (await gitWyjscie("danaco-nexus", "robocze-nexus", "ls-remote", "origin", "refs/heads/feature/nexus")).split("\t")[0] === tip && /Gałąź feature\/nexus wypchnięta/.test(sukces), sukces.slice(0, 200));
