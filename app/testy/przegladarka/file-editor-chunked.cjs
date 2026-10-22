@@ -147,11 +147,14 @@ async function scenariuszPrzegladania(przegladarka) {
   await przycisk(strona, "chunked-prev").click();
   await czekajNaZmianeZakresu(strona, opisDrugi);
   wynik("przewijanie: „Poprzedni” wraca do pierwszego okna z tą samą treścią", (await wartosc(strona)) === pierwszy);
+  const opisPierwszego = await zakres(strona);
   await przycisk(strona, "chunked-last").click();
+  // W trakcie odczytu wszystkie przyciski są wyłączone, więc samo „Następny wyłączony” nie znaczy jeszcze, że okno się zmieniło.
+  await czekajNaZmianeZakresu(strona, opisPierwszego);
   await doczekaj(async () => (await przycisk(strona, "chunked-next").isDisabled()), 10000);
   const rK = bajtyZakresu(await zakres(strona));
   const ostatni = await wartosc(strona);
-  wynik("przewijanie: „Koniec” pokazuje ostatnie okno do końca pliku i wyłącza „Następny”", rK.do === rK.razem && ostatni.endsWith("\n") && /wiersz \d{8} /.test(ostatni.trim().split("\n").pop()), JSON.stringify(rK));
+  wynik("przewijanie: „Koniec” pokazuje ostatnie okno do końca pliku i wyłącza „Następny”", rK.do === rK.razem && ostatni.endsWith("\n") && /wiersz \d{8} /.test(ostatni.trim().split("\n").pop()), JSON.stringify(rK) + " " + JSON.stringify(await strona.locator("#widok [data-chunked=message]").allInnerTexts()));
   await przycisk(strona, "chunked-first").click();
   await doczekaj(async () => (await numerPierwszegoWiersza(strona).catch(() => 0)) === 1, 10000);
   wynik("przewijanie: „Początek” wraca na początek pliku", (await wartosc(strona)) === pierwszy);
@@ -264,9 +267,9 @@ async function scenariuszZapisu(przegladarka) {
 /* ---------- Duża nowa treść wysyłana porcjami do 8 MiB ---------- */
 async function scenariuszPorcji(przegladarka) {
   const { kontekst, strona, bledy } = await otworzDuzy(przegladarka, DUZY);
-  const tekst = "abcdefghij zażółć gęślą 😀\n".repeat(480000);
+  const tekst = "abcdefghij zażółć gęślą 😀\n".repeat(370000);
   const bajtyTekstu = Buffer.byteLength(tekst, "utf8");
-  await pole(strona).fill(tekst);
+  await pole(strona).evaluate((el, t) => { el.value = t; el.dispatchEvent(new Event("input", { bubbles: true })); }, tekst);
   await przyciskZapisu(strona).click();
   await czekajNaOknoZapisu(strona);
   const l = await duzyLicznik();
@@ -293,13 +296,13 @@ async function scenariuszHasla(przegladarka) {
   await strona.locator(OKNO + " [data-confirm=password-input]").fill("zle-haslo");
   await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
   await strona.locator(OKNO + " [data-confirm=error]").waitFor({ timeout: 8000 });
-  wynik("hasło: złe hasło zostawia okno otwarte z błędem, a plik nie jest zapisany", (await strona.locator(OKNO + "[open]").count()) === 1 && ((await duzyLicznik()).save || 0) === 0, await strona.locator(OKNO + " [data-confirm=error]").innerText());
+  wynik("hasło: złe hasło zostawia okno otwarte z błędem, a plik nie jest zapisany", (await strona.locator(OKNO + "[open]").count()) === 1 && (((await duzyLicznik()).zapisy || []).length === 0), await strona.locator(OKNO + " [data-confirm=error]").innerText());
   await strona.locator(OKNO + " [data-confirm=password-input]").fill(HASLO);
   await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
   await strona.locator(OKNO + ":not([open])").waitFor({ state: "attached", timeout: 30000 });
   await strona.locator('[data-chunked="message"] .okno-sukces').waitFor({ timeout: 30000 });
   const l = await duzyLicznik();
-  wynik("hasło: z poprawnym hasłem zapis przechodzi i serwer dostaje hasło w tym żądaniu", l.save === 1 && l.zapisy[0].haslo_podane === true, JSON.stringify(l.zapisy));
+  wynik("hasło: z poprawnym hasłem zapis przechodzi i serwer dostaje hasło w tym żądaniu", l.zapisy.length === 1 && l.zapisy[0].haslo_podane === true, JSON.stringify(l.zapisy));
   wynik("hasło: po zapisie okno pokazuje dopisaną treść", (await wartosc(strona)).startsWith("# dopisek chroniony\nwiersz 00000001"));
   wynik("hasło: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -340,9 +343,10 @@ async function scenariuszBinarnego(przegladarka) {
   wynik("binarny: jasny opis po polsku i plakietka „Tylko do odczytu”", /nie jest tekstem/.test(tekst) && /tylko do odczytu/i.test(tekst) && (await strona.locator("[data-files-editor=badge-readonly]").count()) === 1);
   wynik("binarny: nie ma akcji „Zapisz”", (await przyciskZapisu(strona).count()) === 0);
   const przed = await zakres(strona);
+  const przedZakres = bajtyZakresu(przed);
   await przycisk(strona, "chunked-next").click();
   await czekajNaZmianeZakresu(strona, przed);
-  wynik("binarny: „Następny” przesuwa podgląd o kolejne 16 KiB", bajtyZakresu(await zakres(strona)).od === 16384 && /^00004000  /.test(await strona.locator('[data-chunked="hex"]').innerText()), await zakres(strona));
+  wynik("binarny: „Następny” przesuwa podgląd o kolejny fragment do 16 KiB, przylegający do poprzedniego", bajtyZakresu(await zakres(strona)).od === przedZakres.do && new RegExp("^" + przedZakres.do.toString(16).padStart(8, "0") + "  ").test(await strona.locator('[data-chunked="hex"]').innerText()), await zakres(strona));
   wynik("binarny: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }

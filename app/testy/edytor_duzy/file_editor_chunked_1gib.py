@@ -2,7 +2,7 @@
 podgląd, zapis) i operacje na serwerze docelowym w osobnych procesach; sumy SHA-256 liczone niezależnie, szczytowe zużycie pamięci każdej operacji i usługi.
 
 Plik testowy powstaje w podanym katalogu tymczasowym i jest usuwany po teście (także po błędzie). Użycie:
-`python3 testy/pomiar/file_editor_chunked_1gib.py <katalog-tymczasowy> [rozmiar-w-MiB (domyślnie 1024)]`; kod wyjścia 0 tylko, gdy wszystkie sprawdzenia przeszły.
+`python3 testy/edytor_duzy/file_editor_chunked_1gib.py <katalog-tymczasowy> [rozmiar-w-MiB (domyślnie 1024)]`; kod wyjścia 0 tylko, gdy wszystkie sprawdzenia przeszły.
 Wynik: wiersze `OK`/`BŁĄD` i tabela pamięci (KiB) na stdout oraz w pliku `wynik-pomiaru.txt` w katalogu z `W` (zmienna środowiska) albo w katalogu bieżącym.
 """
 
@@ -28,7 +28,7 @@ from testy.podstawa import ustawienia_probne  # noqa: E402
 
 MIB = 1024 * 1024
 BAJTY_WIERSZA = 64
-POMOCNIK = APLIKACJA / "testy" / "pomiar" / "file_editor_chunked_process.py"
+POMOCNIK = APLIKACJA / "testy" / "edytor_duzy" / "file_editor_chunked_process.py"
 SERWER = "danaco-nexus"
 ZRODLO = "10.0.0.5"
 wiersze_wyniku: list[str] = []

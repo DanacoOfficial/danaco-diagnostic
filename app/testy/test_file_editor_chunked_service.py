@@ -624,7 +624,7 @@ class TestTrasAPI(PodstawaSerwera):
         super().tearDown()
 
 
-POMOCNIK_PROCESU = Path(__file__).resolve().parent / "pomiar" / "file_editor_chunked_process.py"
+POMOCNIK_PROCESU = Path(__file__).resolve().parent / "edytor_duzy" / "file_editor_chunked_process.py"
 
 
 class TestPrzezProces(PodstawaUslugiPorcjowej):

@@ -439,7 +439,8 @@ async function poZapisie(t, s, w) {
   Object.assign(s, { wersja: w.zmieniono_ns, rozmiar: w.rozmiar, lata: [], zapis: null, zewn: null });
   s.info = Object.assign({}, s.info, { zmieniono_ns: w.zmieniono_ns, rozmiar: w.rozmiar });
   app.pliki.klucz = null;
-  s.okno = null;
+  // Do czasu ponownego odczytu okno zostaje na ekranie jako zapisane (pierwotna treść = to, co poszło na serwer), więc znacznik niezapisanych zmian znika od razu.
+  if (s.okno && s.okno.rodzaj === "text") s.okno = Object.assign({}, s.okno, { bazowa: s.edytowana, oryginal: s.edytowana, startowa: s.edytowana });
   const wczytano = await czytajOkno(t, s, { przesuniecie: miejsce, kierunek: "przod", odrzuc: true, wyrownaj: "znak", licz: true, limit: CZAS.limitAkcja });
   if (!wczytano) s.okno = s.okno || noweOkno({ przesuniecie: miejsce, dlugosc: 0, rodzaj: "text", tresc: "" });
   s.komunikat = komunikatZapisu;
@@ -483,7 +484,7 @@ function pasekNawigacji(t, s) {
     h("form", { klasa: "file-editor-chunked-formularz", "data-chunked": "search", onsubmit: (e) => { e.preventDefault(); szukajDalej(t, s, "przod"); } },
       h("label", { klasa: "file-editor-chunked-pole file-editor-chunked-pole-szerokie" }, h("span", null, "Szukaj"),
         h("input", { type: "search", name: "wzor", autocomplete: "off", maxlength: "200", "data-chunked": "search-input", wartosc: s.szukaj.wzor, oninput: (e) => { s.szukaj.wzor = e.target.value; s.szukaj.trafienie = null; } })),
-      h("label", { klasa: "pole-wyboru file-editor-chunked-wielkosc" },
+      h("label", { klasa: "file-editor-chunked-wielkosc" },
         h("input", { type: "checkbox", name: "wielkosc", "data-chunked": "search-case", checked: s.szukaj.wielkosc ? true : null, onchange: (e) => { s.szukaj.wielkosc = e.target.checked; s.szukaj.trafienie = null; } }),
         h("span", null, "Wielkość liter")),
       przycisk("Dalej", "chunked-search-next", (e) => { e.preventDefault(); szukajDalej(t, s, "przod"); }, { wylaczony: zajety }),
@@ -577,7 +578,7 @@ export function fileEditorChunkedView(t, baza, kontekst) {
     s.poczatek = 0;
     otworzDuzy(t, s).then(() => { if (od && s.okno && s.okno.przesuniecie === 0 && s.faza === "gotowy") czytajOkno(t, s, { przesuniecie: od, kierunek: "przod", wyrownaj: "znak", licz: true }); });
   }
-  if (s.faza !== "gotowy") {
+  if (s.faza !== "gotowy" || !s.okno) {
     const zasob = createResource({ source: "manual" });
     zasob.reload = () => { s.faza = "nowy"; s.blad = null; odswiezDuzy(t); };
     if (s.faza === "blad") { zasob.state = "error"; zasob.error = { message: s.blad, code: s.kodBledu }; } else zasob.state = "loading";

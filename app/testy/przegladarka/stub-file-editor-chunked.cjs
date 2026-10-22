@@ -270,4 +270,4 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
   return false;
 }
 
-module.exports = { obsluz, zeruj, ma, SCIEZKA, SCIEZKA_CHRONIONA, SCIEZKA_BINARNA, HASLO, plik };
+module.exports = { obsluz, zeruj, ma, SCIEZKA, SCIEZKA_CHRONIONA, SCIEZKA_BINARNA, HASLO, plik, okno };

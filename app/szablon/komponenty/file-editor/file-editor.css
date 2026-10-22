@@ -11,7 +11,8 @@
   .file-editor-diff .roznice-przewijanie { max-height: min(22rem, 40vh); }
   /* Tryb porcjowy (pliki powyżej 2 MiB): pasek nawigacji, szukania i przejścia do wiersza, podgląd szesnastkowy. */
   .file-editor-badge-chunked { border-color: var(--linia-mocna); }
-  .file-editor-chunked-pasek { display: grid; gap: 10px; margin: 12px 0 0; }
+  .file-editor-chunked-pasek { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: flex-end; margin: 12px 0 0; }
+  .file-editor-chunked-pasek > .przycisk-rzad { flex: 1 1 100%; }
   .file-editor-chunked-formularz { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 0; }
   .file-editor-chunked-pole { display: grid; gap: 2px; font-size: 0.75rem; color: var(--tekst-2); }
   .file-editor-chunked-pole input { box-sizing: border-box; min-width: 9rem; padding: 6px 8px; border: 1px solid var(--linia-mocna); background: var(--powierzchnia); color: var(--tekst-silny); font: inherit; font-size: 0.875rem; }
