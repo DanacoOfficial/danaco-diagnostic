@@ -9,7 +9,21 @@
   .file-editor-extras .pole-wyboru { display: flex; gap: 10px; align-items: flex-start; font-size: 0.875rem; }
   .file-editor-diff { min-width: 0; }
   .file-editor-diff .roznice-przewijanie { max-height: min(22rem, 40vh); }
+  /* Tryb porcjowy (pliki powyżej 2 MiB): pasek nawigacji, szukania i przejścia do wiersza, podgląd szesnastkowy. */
+  .file-editor-badge-chunked { border-color: var(--linia-mocna); }
+  .file-editor-chunked-pasek { display: grid; gap: 10px; margin: 12px 0 0; }
+  .file-editor-chunked-formularz { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 0; }
+  .file-editor-chunked-pole { display: grid; gap: 2px; font-size: 0.75rem; color: var(--tekst-2); }
+  .file-editor-chunked-pole input { box-sizing: border-box; min-width: 9rem; padding: 6px 8px; border: 1px solid var(--linia-mocna); background: var(--powierzchnia); color: var(--tekst-silny); font: inherit; font-size: 0.875rem; }
+  .file-editor-chunked-pole-szerokie input { min-width: 15rem; }
+  .file-editor-chunked-wielkosc { display: flex; gap: 6px; align-items: center; font-size: 0.8125rem; }
+  .file-editor-chunked-zakres { align-self: center; margin-left: 8px; }
+  .file-editor-chunked-hex { margin: 0; padding: 16px; width: 100%; max-height: 65vh; overflow: auto; background: var(--powierzchnia); color: var(--tekst-silny); font: 400 0.8125rem/1.55 var(--kroj-mono); white-space: pre; }
+  .file-editor-chunked .edytor-ramka .edytor-pliku { min-height: 55vh; }
   @media (max-width: 599px) {
     .file-editor-diff .roznice-pasek { align-items: flex-start; }
+    .file-editor-chunked-pole input, .file-editor-chunked-pole-szerokie input { min-width: 0; width: 100%; }
+    .file-editor-chunked-formularz { align-items: stretch; }
+    .file-editor-chunked-pole { flex: 1 1 8rem; }
   }
 }

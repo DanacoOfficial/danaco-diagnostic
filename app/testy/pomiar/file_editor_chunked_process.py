@@ -33,8 +33,20 @@ def main() -> int:
     plik_pamieci = os.environ.get("DANACO_PROBA_PAMIEC")
     if plik_pamieci:
         with open(plik_pamieci, "a", encoding="utf-8") as plik:
-            plik.write(json.dumps({"operacja": operacja, "kod": kod, "szczyt_pamieci_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss}) + "\n")
+            plik.write(json.dumps({"operacja": operacja, "kod": kod, "szczyt_pamieci_kib": szczyt_pamieci_kib()}) + "\n")
     return kod
+
+
+def szczyt_pamieci_kib() -> int:
+    """Szczyt zużycia pamięci tego procesu [KiB]: VmHWM z /proc/self/status. `ru_maxrss` procesu potomnego zawyżałby wynik o pamięć rodzica z chwili `fork`
+    (jądro dolicza do niego szczyt odziedziczonej przestrzeni adresowej), więc służy tylko jako zapas."""
+    try:
+        for linia in Path("/proc/self/status").read_text(encoding="ascii").splitlines():
+            if linia.startswith("VmHWM:"):
+                return int(linia.split()[1])
+    except OSError:
+        pass
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
 
 
 if __name__ == "__main__":

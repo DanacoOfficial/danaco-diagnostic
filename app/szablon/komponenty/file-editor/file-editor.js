@@ -28,6 +28,8 @@ import {
   bladHasla, dodajKarte, idKarty, katalogPlikuEdytora, komunikatZapisu, kartaPoZamknieciu, nazwaPlikuEdytora, naSeparatorPliku, opisFormatowania, opisZmianyNaDysku,
   podsumowaniePodgladu, rodzajFormatowania, ryzykoPodgladu, skrotSumy, trybOdczytu, usunKarte, wczytajKarty, wymagaHasla, wymagaZgodyBezKopii, zapiszKarty,
 } from "./file-editor-model.js";
+import { czyTrybPorcjowy } from "./file-editor-chunked-model.js";
+import { duzyAktywny, duzyNiezapisane, fileEditorChunkedView, odrzucDuzy, zapiszDuzy } from "./file-editor-chunked.js";
 
 /* ---------- Edytor plików w pakiecie na żądanie: szkielet strony (akcja główna „Zapisz”, „Więcej ▾”, karty otwartych plików na `page-tabs`), zapis w oknie `confirm`
    z różnicami, ryzykiem i sumą, wykrycie zmiany pliku na dysku, formatowanie JSON i YAML. Edytor kodu (CodeMirror) i szkic niezapisanych zmian zostają w programie głównym. ---------- */
@@ -359,6 +361,7 @@ async function fileEditorSaveConfirm(z) {
 /* Skrót Ctrl+S i przycisk „Zapisz”: pierwszy krok zapisu, który niczego nie zmienia (usługa sprawdza różnice i kontroluje składnię), potem okno potwierdzenia. */
 export async function prepareFileSave(t, opcje) {
   const ed = app.edycja;
+  if (duzyAktywny(t)) return zapiszDuzy(t, { dodatki: fileEditorExtras });
   if (EP.zapis) return false;
   if (ed.zapisywanie || !ed.dane || ed.dane.kosz || ed.dane.kopia || !t || t.widok !== "edycja") return false;
   if (trybOdczytu(ed.dane, ed.stanPliku).tylko) return false;
@@ -462,6 +465,11 @@ function zamknijKarte(t, sciezka) {
     if (aktywna) location.hash = cel;
     else odswiezWidok();
   };
+  if (duzyNiezapisane(serwer, sciezka)) {
+    // Plik w trybie porcjowym: zmiany leżą w modelu strony, nie w edytorze kodu, więc pytanie o odrzucenie jest własne.
+    pytajOdrzuceniaKarty(sciezka, () => { odrzucDuzy(serwer, sciezka); poZamknieciu(); });
+    return;
+  }
   if (aktywna) {
     if (app.edycja.zmienione) {
       zapytajOWyjscieZEdytora(cel);
@@ -508,7 +516,7 @@ function opisKart(t, karty) {
     label: "Otwarte pliki", key: "karty-edytora", active: aktywna ? idKarty(aktywna.sciezka) : null,
     items: karty.map((k) => {
       const nazwa = nazwaPlikuEdytora(k.sciezka);
-      const niezapisana = k.sciezka === t.sciezka ? !!app.edycja.zmienione : szkicKarty(t.serwer, k.sciezka);
+      const niezapisana = k.sciezka === t.sciezka ? (!!app.edycja.zmienione || duzyNiezapisane(t.serwer, k.sciezka)) : (szkicKarty(t.serwer, k.sciezka) || duzyNiezapisane(t.serwer, k.sciezka));
       return { id: idKarty(k.sciezka), label: nazwa + (niezapisana ? " ●" : ""), address: adresKarty(t.serwer, k.sciezka), opis: k.sciezka + (niezapisana ? " — niezapisane zmiany" : "") };
     }),
   };
@@ -618,6 +626,15 @@ function fileEditorShellActions(t, ed, tryb, karty, katalog, nazwa, zapisuje, ro
   return { main, more: wiecej };
 }
 
+/* Plik większy niż 2 MiB (odpowiedź `za-duzy` na pełny odczyt): tryb porcjowy z własnym stanem (`file-editor-chunked.js`); karty, wspólne akcje i okno zapisu zostają stąd. */
+function widokPorcjowy(t, baza, katalog, nazwa) {
+  const karty = dodajKarte(kartyTrasy(t), t.sciezka, t.sciezka);
+  zapiszKarty(magazynKart(), t.serwer, karty);
+  const wiecej = [{ id: "file-properties", label: "Właściwości", href: adresWlasciwosci(t.serwer, katalog, nazwa) }, { id: "close-tab", label: "Zamknij kartę", danger: false, onclick: () => zamknijKarte(t, t.sciezka) }];
+  if (karty.length > 1) wiecej.push({ id: "close-others", label: "Zamknij pozostałe", onclick: () => zamknijPozostaleKarty(t) });
+  return fileEditorChunkedView(t, baza, { tabs: opisKart(t, karty), wiecej, dodatki: fileEditorExtras });
+}
+
 export function fileEditorView(t) {
   const ed = app.edycja;
   const klucz = t.serwer + "|" + t.sciezka;
@@ -630,6 +647,7 @@ export function fileEditorView(t) {
   if (zasob.state !== "ready" && !(ed.klucz === klucz && !ed.dane && ed.blad)) {
     return Object.assign(baza, { tresc: [h("div", { klasa: "file-editor-stan", klucz: "stan-edytora|" + klucz, "data-files-editor": "state" }, resourceView(zasob, { key: "plik", what: "plik", height: 160, onRetry: () => zasob.reload(), render: () => null }))] });
   }
+  if (!ed.dane && czyTrybPorcjowy(ed.kodBledu) && ed.klucz === klucz) return widokPorcjowy(t, baza, katalog, nazwa);
   if (!ed.dane) {
     const binarny = ed.kodBledu === "plik-binarny" || ed.kodBledu === "za-duzy";
     if (!binarny) {
