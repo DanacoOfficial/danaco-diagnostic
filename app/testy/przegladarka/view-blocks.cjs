@@ -7,6 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtOtworzPanel } = require("./data-table-pomoc.cjs");
 const { pomoce } = require("./pomoce-config.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
@@ -401,12 +402,13 @@ async function scenariuszTabeli(przegladarka) {
   wynik("tabela: trzecie kliknięcie wraca do sortowania domyślnego", (await naglowek(strona, "name").getAttribute("aria-sort")) === "ascending" && !/sort=/.test(await strona.evaluate(() => location.hash)));
   await wiersz(strona, "danaco-lex").locator('[data-akcja="table-select"]').check();
   wynik("tabela: zaznaczenie wiersza pokazuje pasek zbiorczy „Zaznaczone: 1” i stan wiersza", /Zaznaczone: 1/.test(await tekst(strona.locator(".data-table-bulk"))) && (await wiersz(strona, "danaco-lex").getAttribute("data-zaznaczony")) === "true");
-  await strona.locator('[data-akcja="table-select-all"]').check();
+  await strona.locator('[data-table="uslugi-przyklad"] [data-akcja="table-select-all"]').check();
   wynik("tabela: pole w nagłówku zaznacza wszystkie wiersze", /Zaznaczone: 6/.test(await tekst(strona.locator(".data-table-bulk"))));
   await strona.locator('[data-akcja="table-clear-selection"]').click();
   wynik("tabela: „Odznacz” czyści zaznaczenie i chowa pasek", (await strona.locator(".data-table-bulk").count()) === 0);
   const glowna = wiersz(strona, "danaco-caddy").locator('[data-akcja="table-action"]');
-  wynik("tabela: kolumna „Działania” — przycisk główny z nazwą wiersza dla czytnika i menu „⋯”", (await glowna.getAttribute("aria-label")) === "Dziennik: danaco-caddy.service" && /dzienniki\?jednostka=danaco-caddy\.service/.test(await glowna.getAttribute("href")) && (await wiersz(strona, "danaco-caddy").locator(".action-menu-toggle-compact").getAttribute("aria-label")) === "Więcej: danaco-caddy.service");
+  wynik("tabela: kolumna „Działania” poniżej 1600 px — jedno menu „⋯” z akcją główną „Dziennik” na pierwszym miejscu, z nazwą wiersza dla czytnika", (await glowna.getAttribute("aria-label")) === "Dziennik: danaco-caddy.service" && /dzienniki\?jednostka=danaco-caddy\.service/.test(await glowna.getAttribute("href")) && (await wiersz(strona, "danaco-caddy").locator(".action-menu-toggle-compact").getAttribute("aria-label")) === "Więcej: danaco-caddy.service"
+    && (await wiersz(strona, "danaco-caddy").locator(".data-table-action").count()) === 0 && (await wiersz(strona, "danaco-caddy").locator(".action-menu-item").first().getAttribute("data-akcja")) === "table-action");
   await wiersz(strona, "danaco-caddy").locator(".action-menu-toggle-compact").click();
   await wiersz(strona, "danaco-caddy").locator('[data-akcja="stop"]').click();
   await strona.locator('[data-demo="table-log"]', { hasText: "Zatrzymanie: danaco-caddy.service" }).waitFor({ timeout: 3000 });
@@ -451,7 +453,7 @@ async function scenariuszTabeli(przegladarka) {
   wynik("tabela (1000 px): kolumna p4 „Użytkownik” jest schowana, p3 „Od” widoczna", !(await sredni.strona.locator('th:has-text("Użytkownik")').isVisible()) && (await sredni.strona.locator('th:has-text("Od")').first().isVisible()));
   await sredni.kontekst.close();
   const waski = await otworzKarte(przegladarka, "tabela", { szerokosc: 700, wysokosc: 800 });
-  wynik("tabela (700 px): schowane p4, p3 i p2, zostaje nazwa, stan i działania", !(await waski.strona.locator('th:has-text("Pamięć")').isVisible()) && (await waski.strona.locator('th:has-text("Stan")').first().isVisible()) && (await waski.strona.locator('th:has-text("Działania")').isVisible()));
+  wynik("tabela (700 px): schowane p4, p3 i p2, zostaje nazwa, stan i działania", !(await waski.strona.locator('th:has-text("Pamięć")').isVisible()) && (await waski.strona.locator('th:has-text("Stan")').first().isVisible()) && (await waski.strona.locator('th:has-text("Działania")').first().isVisible()));
   await waski.kontekst.close();
   const telefon = await otworzKarte(przegladarka, "tabela", { szerokosc: 400, wysokosc: 800 });
   const karta = await telefon.strona.locator('tr[data-row="danaco-lex"]').evaluate((el) => ({ display: getComputedStyle(el).display, etykieta: getComputedStyle(el.querySelector('td[data-etykieta="Stan"]'), "::before").content }));
@@ -461,6 +463,86 @@ async function scenariuszTabeli(przegladarka) {
   wynik("tabela (400 px): szczegół rozwija się pod kartą i też mieści się w ekranie", await bezNadmiaru(telefon.strona));
   await zrzutOkna(telefon.strona, "klocek-tabela-rozwinieta--400");
   await dostepnosc(telefon.strona, "tabela (400 px)");
+  await telefon.kontekst.close();
+}
+
+/* ---------- Etap D: tabela — grupowanie, wartość techniczna, pusta kolumna, menu „⋯” i kliknięcie wiersza, pasek zbiorczy, przełącznik z długą nazwą ---------- */
+const instancje = (strona) => strona.locator('[data-table="instancje-przyklad"]');
+const wierszInstancji = (strona, id) => instancje(strona).locator(`tr[data-row="${id}"]`);
+const wpisDziennikaTabeli = (strona, tekstWpisu) => strona.locator('[data-demo="table-log"]', { hasText: tekstWpisu }).waitFor({ timeout: 3000 });
+
+async function scenariuszTabeliEtapuD(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "tabela");
+  const tabela = instancje(strona);
+  wynik("tabela D: kolumna, w której wszystkie wiersze mają „—” („Weryfikacja”), jest ukryta; kolumna z wartościami zostaje", (await tabela.locator('th:has-text("Weryfikacja")').count()) === 0 && (await tabela.locator('th:has-text("Kompilacja")').count()) === 1);
+  const grupa = tabela.locator('tr[data-group="danaco-praca-*"]');
+  wynik("tabela D: grupowanie — jeden nagłówek kolumn, wiersz grupy z liczbą 3 i najgorszym stanem „Krytyczny”, grupa zwinięta",
+    (await tabela.locator("thead tr").count()) === 1 && (await grupa.locator('[data-akcja="table-group-count"]').innerText()) === "3" && (await grupa.locator('[data-akcja="table-group-state"]').getAttribute("data-stan")) === "critical"
+    && /Krytyczny/.test(await grupa.locator('[data-akcja="table-group-state"]').innerText()) && (await grupa.getAttribute("data-grupa-otwarta")) === "false" && (await wierszInstancji(strona, "danaco-praca-1.service").count()) === 0);
+  wynik("tabela D: wiersze bez klucza grupy (danaco-aio, usługa z długą nazwą) są zwykłymi wierszami", (await wierszInstancji(strona, "danaco-aio.service").count()) === 1 && (await tabela.locator("tr[data-group]").count()) === 1);
+  await grupa.locator('[data-akcja="table-group-toggle"]').click();
+  wynik("tabela D: rozwinięcie grupy pokazuje 3 instancje, a ?grp= trafia do adresu", (await tabela.locator("tr[data-row^='danaco-praca-']").count()) === 3 && /grp=danaco-praca-\*/.test(decodeURIComponent(await strona.evaluate(() => location.hash))) && (await grupa.locator('[data-akcja="table-group-toggle"]').getAttribute("aria-expanded")) === "true");
+  await strona.reload();
+  await tabela.locator("tr[data-group]").waitFor({ timeout: 15000 });
+  wynik("tabela D: po odświeżeniu strony grupa z ?grp= jest rozwinięta", (await tabela.locator("tr[data-row^='danaco-praca-']").count()) === 3);
+  wynik("tabela D: pasek zbiorczy jest tylko po zaznaczeniu co najmniej jednego wiersza (przed zaznaczeniem go nie ma)", (await tabela.locator(".data-table-bulk").count()) === 0);
+  await grupa.locator('[data-akcja="table-group-select"]').check();
+  await strona.waitForFunction(() => document.querySelector('[data-table="instancje-przyklad"] [data-akcja="table-select-all"]').indeterminate === true, null, { timeout: 3000 }).catch(() => null);
+  const stanZaznaczenia = { pasek: await tekst(tabela.locator(".data-table-bulk")), posredni: await tabela.locator('[data-akcja="table-select-all"]').evaluate((el) => el.indeterminate), zaznaczone: await tabela.locator("tr[data-row^='danaco-praca-'][data-zaznaczony='true']").count() };
+  wynik("tabela D: pole grupy zaznacza wszystkie jej wiersze, pasek „Zaznaczone: 3”, pole w nagłówku w stanie pośrednim", /Zaznaczone: 3/.test(stanZaznaczenia.pasek) && stanZaznaczenia.posredni === true && stanZaznaczenia.zaznaczone === 3, JSON.stringify(stanZaznaczenia));
+  await tabela.locator('[data-akcja="demo-bulk-instancje"]').click();
+  await wpisDziennikaTabeli(strona, "Restart zaznaczonych: danaco-praca-1.service, danaco-praca-2.service, danaco-praca-3.service");
+  wynik("tabela D: działanie zbiorcze pasek zbiorczy wykonuje na wierszach grupy", true);
+  await tabela.locator('[data-akcja="table-clear-selection"]').click();
+  wynik("tabela D: „Odznacz” chowa pasek", (await tabela.locator(".data-table-bulk").count()) === 0);
+  await grupa.locator(".action-menu-toggle").click();
+  await grupa.locator('[data-akcja="table-action"]').click();
+  await wpisDziennikaTabeli(strona, "Restart grupy danaco-praca-*: 3");
+  wynik("tabela D: działanie na grupie (pierwsza pozycja menu „⋯” w wierszu grupy) dostaje wiersze grupy", true);
+  const wartosc = wierszInstancji(strona, "danaco-praca-1.service").locator("td.data-table-technical .data-table-value");
+  const ucieta = await wartosc.evaluate((el) => ({ title: el.getAttribute("title"), wielokropek: getComputedStyle(el).textOverflow, zawijanie: getComputedStyle(el).whiteSpace, ucieta: el.scrollWidth > el.clientWidth }));
+  const krotka = await wierszInstancji(strona, "danaco-aio.service").locator("td.data-table-technical .data-table-value").evaluate((el) => ({ title: el.getAttribute("title"), ucieta: el.scrollWidth > el.clientWidth }));
+  wynik("tabela D: wartość techniczna — bez łamania, wielokropek, pełna wartość w title; krótka nie jest ucinana", ucieta.title === "2026-10-14-990814b4c5d6e7f8" && ucieta.wielokropek === "ellipsis" && ucieta.zawijanie === "nowrap" && ucieta.ucieta && krotka.title === "fac5fe72" && !krotka.ucieta, JSON.stringify({ ucieta, krotka }));
+  await wierszInstancji(strona, "danaco-aio.service").locator('td[data-etykieta="Stan"]').click({ position: { x: 3, y: 3 } });
+  await wpisDziennikaTabeli(strona, "Dziennik: danaco-aio.service");
+  wynik("tabela D: kliknięcie wiersza poza kontrolkami wykonuje akcję główną oznaczoną rowClick", true);
+  const dziennikTabeli = () => tekst(strona.locator('[data-demo="table-log"]'));
+  const przedKliknieciem = await dziennikTabeli();
+  await wierszInstancji(strona, "mail.danaco-nexus.pl-port-993").locator('td[data-etykieta="Stan"]').click({ position: { x: 3, y: 3 } });
+  await wierszInstancji(strona, "stara-usluga.service").locator('td[data-etykieta="Kompilacja"]').click({ position: { x: 3, y: 3 } });
+  await wierszInstancji(strona, "wstrzymana-usluga.service").locator('td[data-etykieta="Kompilacja"]').click({ position: { x: 3, y: 3 } });
+  await wierszInstancji(strona, "stara-usluga.service").evaluate((el) => { el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); el.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true })); });
+  await pauza(300);
+  wynik("tabela D: bez rowClick kliknięcie wiersza nic nie robi; akcja niszcząca („Usuń”) ani zmieniająca stan („Uruchom ponownie”), nawet z rowClick, nie wykonuje się kliknięciem wiersza ani klawiszem Enter", (await dziennikTabeli()) === przedKliknieciem && !/Usunięto|Uruchomiono/.test(await dziennikTabeli()) && (await wierszInstancji(strona, "wstrzymana-usluga.service").getAttribute("data-klik")) === null && (await wierszInstancji(strona, "stara-usluga.service").getAttribute("data-klik")) === null && (await wierszInstancji(strona, "danaco-aio.service").getAttribute("data-klik")) === "true", await dziennikTabeli());
+  const menuStarej = await wierszInstancji(strona, "stara-usluga.service").locator(".action-menu-item").evaluateAll((p) => p.map((x) => ({ akcja: x.getAttribute("data-akcja"), niebezpieczna: x.classList.contains("action-menu-item-danger"), kolor: getComputedStyle(x).color })));
+  wynik("tabela D: w menu „⋯” akcja niszcząca nie jest pierwsza (po zwykłych) i ma kolor „niebezpieczny”", menuStarej.length === 2 && menuStarej[0].akcja === "szczegoly-instancji" && !menuStarej[0].niebezpieczna && menuStarej[1].akcja === "table-action" && menuStarej[1].niebezpieczna && menuStarej[1].kolor !== menuStarej[0].kolor, JSON.stringify(menuStarej));
+  await wierszInstancji(strona, "danaco-aio.service").locator('[data-akcja="table-select"]').check();
+  wynik("tabela D: kliknięcie pola zaznaczenia nie wykonuje akcji głównej (wpis dziennika bez zmiany)", /Dziennik: danaco-aio\.service/.test(await tekst(strona.locator('[data-demo="table-log"]'))) && (await wierszInstancji(strona, "danaco-aio.service").getAttribute("data-zaznaczony")) === "true");
+  await wierszInstancji(strona, "danaco-aio.service").locator('[data-akcja="table-select"]').uncheck();
+  wynik("tabela D: poniżej 1600 px akcja główna jest w menu „⋯”, bez przycisku z napisem", (await wierszInstancji(strona, "danaco-aio.service").locator(".data-table-action").count()) === 0 && (await wierszInstancji(strona, "danaco-aio.service").locator('.action-menu-item[data-akcja="table-action"]').count()) === 1);
+  await zrzutOkna(strona, "klocek-tabela-grupowana--1366");
+  await dostepnosc(strona, "tabela grupowana (1366 px)");
+  wynik("tabela D: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  const szeroki = await otworzKarte(przegladarka, "tabela", { szerokosc: 1700, wysokosc: 900 });
+  const aio = wierszInstancji(szeroki.strona, "danaco-aio.service");
+  wynik("tabela D (1700 px): od 1600 px akcja główna jest przyciskiem z napisem, bez menu „⋯” (brak innych działań)", (await aio.locator(".data-table-action").isVisible()) && /dziennik/i.test(await aio.locator(".data-table-action").innerText()) && (await aio.locator('[data-akcja="more"]').count()) === 0);
+  await zrzutOkna(szeroki.strona, "klocek-tabela-grupowana--1700");
+  await szeroki.kontekst.close();
+  const sredni = await otworzKarte(przegladarka, "tabela", { szerokosc: 700, wysokosc: 900 });
+  const dluga = wierszInstancji(sredni.strona, "mail.danaco-nexus.pl-port-993");
+  const ukladDlugiej = await dluga.evaluate((el) => { const przelacznik = el.querySelector(".data-table-toggle").getBoundingClientRect(); const wartosc = el.querySelector("td.data-table-main .data-table-value").getBoundingClientRect(); return { przelacznikPrawa: przelacznik.right, wartoscLewa: wartosc.left, przelacznikGora: przelacznik.top, wartoscGora: wartosc.top, wysokosc: wartosc.height }; });
+  const ukladKrotkiej = await wierszInstancji(sredni.strona, "danaco-aio.service").evaluate((el) => el.querySelector("td.data-table-main .data-table-value").getBoundingClientRect().left);
+  wynik("tabela D (700 px): długa nazwa zawija się obok strzałki, a nazwa zachowuje wcięcie jak krótka", ukladDlugiej.wysokosc > 30 && ukladDlugiej.wartoscLewa >= ukladDlugiej.przelacznikPrawa && Math.abs(ukladDlugiej.wartoscLewa - ukladKrotkiej) < 1 && Math.abs(ukladDlugiej.wartoscGora - ukladDlugiej.przelacznikGora) < 14, JSON.stringify({ ukladDlugiej, ukladKrotkiej }));
+  await zrzutOkna(sredni.strona, "klocek-tabela-grupowana--700");
+  await sredni.kontekst.close();
+  const telefon = await otworzKarte(przegladarka, "tabela", { szerokosc: 400, wysokosc: 800 });
+  const grupaTelefon = instancje(telefon.strona).locator('tr[data-group="danaco-praca-*"]');
+  wynik("tabela D (400 px): wiersz grupy jest kartą-separatorem, bez przewijania w poziomie", (await grupaTelefon.evaluate((el) => getComputedStyle(el).display)) === "flex" && (await bezNadmiaru(telefon.strona)));
+  await grupaTelefon.scrollIntoViewIfNeeded();
+  await zrzutOkna(telefon.strona, "klocek-tabela-grupowana--400");
+  await dostepnosc(telefon.strona, "tabela grupowana (400 px)");
   await telefon.kontekst.close();
 }
 
@@ -521,7 +603,7 @@ async function scenariuszPanelu(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "panel");
   wynik("panel: bez ?panel= nie ma panelu", (await panelEl(strona).count()) === 0);
-  await otwieracz(strona, "danaco-caddy").click();
+  await dtOtworzPanel(otwieracz(strona, "danaco-caddy").first());
   await panelEl(strona).waitFor({ timeout: 3000 });
   const szerokosc = (await panelEl(strona).boundingBox()).width;
   wynik("panel: „Szczegóły” otwiera panel o szerokości 480 px obok listy i zapisuje ?panel= w adresie", Math.abs(szerokosc - 480) <= 1 && /panel=danaco-caddy/.test(await strona.evaluate(() => location.hash)) && (await panelEl(strona).getAttribute("data-panel-id")) === "danaco-caddy", String(szerokosc));
@@ -532,7 +614,7 @@ async function scenariuszPanelu(przegladarka) {
   await strona.keyboard.press("Escape");
   await panelEl(strona).waitFor({ state: "detached", timeout: 3000 });
   wynik("panel: Esc zamyka panel, usuwa ?panel= i oddaje fokus przyciskowi „Szczegóły”", !/panel=/.test(await strona.evaluate(() => location.hash)) && (await otwieracz(strona, "danaco-caddy").evaluate((el) => document.activeElement === el)));
-  await otwieracz(strona, "nexus-api").click();
+  await dtOtworzPanel(otwieracz(strona, "nexus-api").first());
   await panelEl(strona).waitFor({ timeout: 3000 });
   await strona.locator('[data-akcja="panel-restart"]').click();
   await okno(strona).waitFor({ state: "visible", timeout: 5000 });
@@ -559,13 +641,13 @@ async function scenariuszPanelu(przegladarka) {
   wynik("panel: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
   const sredni = await otworzKarte(przegladarka, "panel", { szerokosc: 1000, wysokosc: 800 });
-  await otwieracz(sredni.strona, "danaco-lex").click();
+  await dtOtworzPanel(otwieracz(sredni.strona, "danaco-lex").first());
   await panelEl(sredni.strona).waitFor({ timeout: 3000 });
   const nakladka = await panelEl(sredni.strona).evaluate((el) => ({ pozycja: getComputedStyle(el).position, szerokosc: Math.round(el.getBoundingClientRect().width) }));
   wynik("panel (1000 px): nakładka po prawej o szerokości 480 px", nakladka.pozycja === "fixed" && nakladka.szerokosc === 480, JSON.stringify(nakladka));
   await sredni.kontekst.close();
   const telefon = await otworzKarte(przegladarka, "panel", { szerokosc: 400, wysokosc: 800 });
-  await otwieracz(telefon.strona, "danaco-lex").click();
+  await dtOtworzPanel(otwieracz(telefon.strona, "danaco-lex").first());
   await panelEl(telefon.strona).waitFor({ timeout: 3000 });
   const ekran = await panelEl(telefon.strona).evaluate((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: Math.round(r.width), h: Math.round(r.height), rola: el.getAttribute("role"), modal: el.getAttribute("aria-modal") }; });
   wynik("panel (400 px): pełny ekran z rolą dialog", ekran.x === 0 && ekran.y === 0 && ekran.w === 400 && ekran.h === 800 && ekran.rola === "dialog" && ekran.modal === "true", JSON.stringify(ekran));
@@ -613,7 +695,7 @@ async function scenariuszZrzutow(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszKart, scenariuszTabeli, scenariuszListy, scenariuszPanelu, scenariuszZrzutow };
+    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszKart, scenariuszTabeli, scenariuszTabeliEtapuD,scenariuszListy, scenariuszPanelu, scenariuszZrzutow };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));

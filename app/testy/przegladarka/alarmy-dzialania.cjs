@@ -6,6 +6,7 @@ const { opcjaFiltra } = require("./pomoce-filtrow.cjs");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 const { przejmij } = require("./kolejka.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
@@ -376,7 +377,7 @@ async function scenariuszPulpitu(przegladarka) {
 
   // Panel szczegółów alarmu z „Otwórz jako stronę” i czynnościami (pakiet „szczegoly” ładuje się przy alarmach).
   const wierszDysku = wierszePulpitu(strona, "krytyczne").filter({ hasText: "Programy stoją" });
-  await wierszDysku.locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wierszDysku.locator('[data-akcja="table-action"]'));
   const panel = strona.locator("[data-detail-panel]");
   await panel.waitFor({ timeout: 8000 });
   await panel.locator('[data-sekcja="akcje"] button', { hasText: "Wycisz 4 godz." }).waitFor({ timeout: 10000 });

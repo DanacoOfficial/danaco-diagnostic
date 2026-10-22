@@ -2,6 +2,7 @@
 // i panelem, obszary w pięciu grupach menu, spis obszarów z nazwami z menu, panel procesu na stronie usługi z „Otwórz jako stronę”, 400 px i axe-core. Selektory po atrybutach `data-*`.
 // Uruchomienie: node pulpit-serwer.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
@@ -61,7 +62,7 @@ async function scenariuszStronySerwera(przegladarka) {
   await strona.locator('[data-table="serwer-alarmy"] [data-akcja="table-toggle"]').first().click();
   await strona.locator('[data-table="serwer-alarmy"] tr.data-table-detail').waitFor({ timeout: 5000 });
   wynik("serwer: wiersz alarmu rozwija „Co zrobić” w miejscu (stan w adresie ?row=)", /Co zrobić/.test(await strona.locator('[data-table="serwer-alarmy"] tr.data-table-detail').innerText()) && /row=/.test(await hash(strona)));
-  await wiersze.first().locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wiersze.first().locator('[data-akcja="table-action"]'));
   const panel = strona.locator("[data-detail-panel]");
   await panel.waitFor({ timeout: 8000 });
   wynik("serwer: „Szczegóły” otwiera panel alarmu z „Otwórz jako stronę”", /panel=/.test(await hash(strona)) && /#\/serwer\/danaco-nexus\/alarmy\//.test(await panel.locator('[data-akcja="panel-page"]').getAttribute("href")));
@@ -158,7 +159,7 @@ async function scenariuszDostepnosciPulpitu(przegladarka) {
   await strona.locator('[data-table="uwaga-krytyczne"] [data-akcja="table-select-all"]').check();
   await dostepnosc(strona, "pulpit 1366 z zaznaczeniem");
   await strona.locator('[data-table="uwaga-krytyczne"] [data-akcja="table-clear-selection"]').click();
-  await strona.locator('[data-table="uwaga-krytyczne"] [data-akcja="table-action"]').first().click();
+  await dtKlikAkcje(strona.locator('[data-table="uwaga-krytyczne"] [data-akcja="table-action"]').first());
   await strona.locator("[data-detail-panel]").waitFor({ timeout: 8000 });
   await dostepnosc(strona, "pulpit 1366 z panelem");
   wynik("dostępność Pulpitu: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
