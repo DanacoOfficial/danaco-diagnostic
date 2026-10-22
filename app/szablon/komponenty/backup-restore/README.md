@@ -7,6 +7,7 @@ Strona „Przywracanie” (`#/przywracanie`, temat Utrzymanie) i bloki obszaru �
 - Pakiet na żądanie `backup-restore` (`PAKIETY_NA_ZADANIE` w `skladanie_interfejsu.py`); widok `widokPrzywracania` wskazuje trasa `backup-restore` w `wspolne/route-registry.js`.
 - Obszar „Kopie zapasowe” (`komponenty/kopie/kopie.js`) dokłada bloki `blokiKopii`, gdy pakiet jest załadowany.
 - Publiczny interfejs (eksporty): `widokPrzywracania`, `blokiKopii`; model bez DOM: `backup-restore-model.js` (testy `testy/modele_js/backup-restore-model.test.mjs`).
+- Klocki: tabele to `data-table` (zadania, źródła, punkty kopii, wpisy kopii i wyniki szukania z zaznaczaniem oraz działaniami zbiorczymi w pasku tabeli, historia), sekcje to `section`, lista wpisów katalogu ma `filter-list`, wczytywanie i błąd to `Resource` (przez `alarmy/area-entry.js`). Filtry osi czasu są własnym paskiem (`?q`, `?zrodlo`, `?okres`, `?stan`), bo strona obszaru Kopie ma też własny `filter-list` z `?q` (zgłoszenie: wiele list na jednej stronie). Po przywróceniu zaznaczenie znika przez zmianę klucza tabel (`epoch`; zgłoszenie K2).
 - Punkty styku: klasy z przedrostkiem `backup-restore-` należą wyłącznie do tego komponentu; nazwy najwyższego poziomu w modułach mają przedrostek `br` (pakiet jest sklejany w jeden skrypt).
 
 ## Wykaz
@@ -14,7 +15,7 @@ Strona „Przywracanie” (`#/przywracanie`, temat Utrzymanie) i bloki obszaru �
 |---|---|---|---|
 | `README.md` | ten opis | danaco-agent | tak |
 | `backup-restore.js` | widok strony, bloki obszaru, komunikacja z API i okno przywracania | danaco-agent | tak |
-| `backup-restore-model.js` | filtry, oś czasu, macierz dni, zaznaczanie, cel akcji (czysta logika) | danaco-agent | tak |
+| `backup-restore-model.js` | filtry, oś czasu, macierz dni, ścieżki do przywrócenia, cel akcji (czysta logika) | danaco-agent | tak |
 | `backup-restore.css` | arkusz stylów komponentu | danaco-agent | tak |
 
 ## Sprzątanie
