@@ -13,7 +13,7 @@ otwiera się z dysku i działa bez serwera, a polityka treści zna skróty SHA-2
 ## Układ
 - Kolejność arkuszy w `index.html` ma znaczenie: warstwy `style/motyw.css`, `style/podstawa.css`, `style/uklad.css`, a po nich komponenty. Reguły
   komponentów leżą w warstwie `@layer aplikacja`; o wygranej decyduje specyficzność, a przy równej — kolejność wpisów. Komponent rozszerzający
-  element podstawowy (`kosz-tabela` na `tabela-plikow`, `poczta-kol-nazwa` na `tabela-plikow-kol-nazwa`) musi stać w `index.html` po nim.
+  element podstawowy musi stać w `index.html` po nim.
   Obecna kolejność odtwarza kolejność reguł dawnego, jednoplikowego arkusza (zrzuty ekranu są z nim identyczne piksel po pikselu).
 - Zmiana wyglądu cudzego elementu odbywa się przez zmienne CSS, nie przez reguły na cudzych klasach: `--przycisk-wyrownanie`, `--przycisk-szerokosc`,
   `--przycisk-wysokosc-min`, `--plakietka-*`, `--miernik-*`, `--zawijanie-etykiet` (komponent-gospodarz ustawia zmienną, komponent-właściciel ją czyta).

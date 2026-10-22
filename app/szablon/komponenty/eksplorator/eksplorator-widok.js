@@ -116,15 +116,15 @@ function filesColumns(t, ro) {
             filesInput("nowa-nazwa|" + w.nazwa, pl.zmianaNazwy.nowa, (v) => { pl.zmianaNazwy.nowa = v; }, save, cancel, "Nowa nazwa"),
             h("button", { type: "button", klasa: "przycisk przycisk-maly", "data-akcja": "files-rename-save", onclick: save }, "Zapisz"),
             h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "files-rename-cancel", onclick: cancel }, LABELS.cancel),
-            w.krytyczny ? h("span", { klasa: "tabela-plikow-krytyczny", klucz: "krytyczny-nazwa", rola: "alert" }, ikona("uwaga"), "Wpis krytyczny dla serwera: zmiana nazwy może uszkodzić system albo zatrzymać usługi.") : null);
+            w.krytyczny ? h("span", { klasa: "eksplorator-krytyczny", klucz: "krytyczny-nazwa", rola: "alert" }, ikona("uwaga"), "Wpis krytyczny dla serwera: zmiana nazwy może uszkodzić system albo zatrzymać usługi.") : null);
         }
         const icon = ikona(w.typ === "dowiazanie" ? "dowiazanie" : (row.dir ? "katalog" : "plik"));
         const label = [icon, h("span", null, w.nazwa)];
         let name;
-        if (row.dir) name = h("a", { href: adresPlikow(t.serwer, path), klasa: "tabela-plikow-nazwa", klucz: "nazwa", "data-files": "name" }, label);
-        else if (w.typ === "plik" || w.typ === "dowiazanie") name = h("a", { href: adresEdycji(t.serwer, path), klasa: "tabela-plikow-nazwa", klucz: "nazwa", "data-files": "name" }, label);
-        else name = h("span", { klasa: "tabela-plikow-nazwa", klucz: "nazwa", "data-files": "name" }, label);
-        return [name, w.typ === "dowiazanie" && w.cel ? h("span", { klasa: "tabela-plikow-cel-dowiazania" }, "→ " + w.cel) : null];
+        if (row.dir) name = h("a", { href: adresPlikow(t.serwer, path), klasa: "eksplorator-nazwa", klucz: "nazwa", "data-files": "name" }, label);
+        else if (w.typ === "plik" || w.typ === "dowiazanie") name = h("a", { href: adresEdycji(t.serwer, path), klasa: "eksplorator-nazwa", klucz: "nazwa", "data-files": "name" }, label);
+        else name = h("span", { klasa: "eksplorator-nazwa", klucz: "nazwa", "data-files": "name" }, label);
+        return [name, w.typ === "dowiazanie" && w.cel ? h("span", { klasa: "eksplorator-cel-dowiazania" }, "→ " + w.cel) : null];
       },
     },
     { id: "zmieniono", label: "Zmieniono", priority: 2, sortable: true, value: (row) => row.wpis.zmieniono || null, render: (row) => dataGodzina(row.wpis.zmieniono) || "—" },
@@ -258,8 +258,8 @@ function filesSearchResults(t, wynik) {
           render: (row) => {
             const w = row.wpis;
             const label = [ikona(row.dir ? "katalog" : "plik"), h("span", null, w.sciezka)];
-            return w.nieczytelna ? h("span", { klasa: "tabela-plikow-nazwa", opis: "Nazwa zawiera bajty spoza UTF-8, więc strona nie może jej otworzyć." }, label)
-              : h("a", { href: row.dir ? adresPlikow(t.serwer, w.sciezka) : adresEdycji(t.serwer, w.sciezka), klasa: "tabela-plikow-nazwa" }, label);
+            return w.nieczytelna ? h("span", { klasa: "eksplorator-nazwa", opis: "Nazwa zawiera bajty spoza UTF-8, więc strona nie może jej otworzyć." }, label)
+              : h("a", { href: row.dir ? adresPlikow(t.serwer, w.sciezka) : adresEdycji(t.serwer, w.sciezka), klasa: "eksplorator-nazwa" }, label);
           },
         },
         { id: "rozmiar", label: "Rozmiar", priority: 3, numeric: true, render: (row) => (row.wpis.typ === "plik" ? bajty(row.wpis.rozmiar) : "—") },

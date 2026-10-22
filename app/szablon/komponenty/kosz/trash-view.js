@@ -297,9 +297,9 @@ function trashAge(row) {
 
 function trashNameCell(serwer, w) {
   const mark = ikona(w.typ === "dowiazanie" ? "dowiazanie" : (w.typ === "katalog" ? "katalog" : "plik"));
-  if (w.typ === "katalog") return h("a", { href: adresPlikow(serwer, w.sciezka), klasa: "tabela-plikow-nazwa", "data-kosz": "name", opis: "Zobacz zawartość (tylko do odczytu)" }, mark, h("span", null, w.nazwa));
-  if (w.typ === "plik") return h("a", { href: adresEdycji(serwer, w.sciezka), klasa: "tabela-plikow-nazwa", "data-kosz": "name", opis: "Zobacz zawartość (tylko do odczytu)" }, mark, h("span", null, w.nazwa));
-  return h("span", { klasa: "tabela-plikow-nazwa", "data-kosz": "name" }, mark, h("span", null, w.nazwa));
+  if (w.typ === "katalog") return h("a", { href: adresPlikow(serwer, w.sciezka), klasa: "kosz-nazwa", "data-kosz": "name", opis: "Zobacz zawartość (tylko do odczytu)" }, mark, h("span", null, w.nazwa));
+  if (w.typ === "plik") return h("a", { href: adresEdycji(serwer, w.sciezka), klasa: "kosz-nazwa", "data-kosz": "name", opis: "Zobacz zawartość (tylko do odczytu)" }, mark, h("span", null, w.nazwa));
+  return h("span", { klasa: "kosz-nazwa", "data-kosz": "name" }, mark, h("span", null, w.nazwa));
 }
 
 function trashSizeText(w) {
