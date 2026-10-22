@@ -180,7 +180,7 @@ function caddyCheckResult(ctx) {
   if (entry.blad) content = komunikat("uwaga", "Nie udało się sprawdzić ustawień Caddy: " + zKropka(entry.blad));
   else if (entry.trwa && !d) content = h("p", { klasa: "ladowanie", klucz: "witryny|sprawdzenie|trwa" }, h("span", { klasa: "ladowanie-kolko" }), "Sprawdzam pliki ustawień Caddy…");
   else if (d && d.poprawne) {
-    content = h("p", { klasa: "platforms-check-ok", klucz: "witryny|sprawdzenie|ok" }, plakietka("ok", "Poprawne"),
+    content = h("p", { klasa: "platforms-check-ok", "data-sprawdzenie": "ok", klucz: "witryny|sprawdzenie|ok" }, plakietka("ok", "Poprawne"),
       h("span", null, "Ustawienia Caddy przeszły sprawdzenie" + (d.plik_ustawien ? " (" + d.plik_ustawien + ")" : "") + ". Sprawdzono " + tekstLub(dataGodzina(d.sprawdzono), "przed chwilą") + "."));
   } else if (d) {
     const b = d.blad && typeof d.blad === "object" ? d.blad : {};
@@ -192,7 +192,7 @@ function caddyCheckResult(ctx) {
       h("p", { klasa: "przyciszone", klucz: "kiedy" }, "Sprawdzono " + tekstLub(dataGodzina(d.sprawdzono), "przed chwilą") + "."),
     ]);
   }
-  return h("div", { klasa: "platforms-check-result", rola: "status", "aria-live": "polite", klucz: "witryny|sprawdzenie" }, content);
+  return h("div", { klasa: "platforms-check-result", "data-sprawdzenie-caddy": "", rola: "status", "aria-live": "polite", klucz: "witryny|sprawdzenie" }, content);
 }
 
 export function witrynyObszarView(ctx) {
@@ -209,7 +209,7 @@ export function witrynyObszarView(ctx) {
           return [caddyMetrics(ctx, info), section({ key: "witryny-lista", title: "Witryny Caddy", subtitle: "Najbliższe wygaśnięcie certyfikatu na początku; wiersz rozwija pliki i certyfikaty każdego adresu." }, caddyList(ctx, info))];
         },
       }),
-      section({ key: "witryny-ustawienia", title: "Ustawienia Caddy", subtitle: "Sprawdzenie niczego nie zmienia; przeładowanie wymaga potwierdzenia.", actions: h("div", { klasa: "platforms-buttons", klucz: "witryny|przyciski" }, caddyCheckButton(ctx), caddyReloadButton(ctx)) },
+      section({ key: "witryny-ustawienia", title: "Ustawienia Caddy", subtitle: "Sprawdzenie niczego nie zmienia; przeładowanie wymaga potwierdzenia.", actions: h("div", { klasa: "platforms-buttons", "data-przyciski-caddy": "", klucz: "witryny|przyciski" }, caddyCheckButton(ctx), caddyReloadButton(ctx)) },
       caddyCheckResult(ctx)),
     ],
   };

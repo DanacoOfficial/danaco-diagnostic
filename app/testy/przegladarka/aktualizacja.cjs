@@ -202,9 +202,9 @@ async function scenariuszEdytora(przegladarka) {
   await ustaw();
   const trasa = "/#/serwer/" + SERWER + "/pliki/" + encodeURIComponent("/etc");
   const { kontekst, strona, bledy } = await otworz(przegladarka, { trasa });
-  await strona.locator(".data-table-row").first().waitFor({ timeout: 8000 });
-  await strona.locator('.data-table-row[data-row="hosts"] [data-akcja="more"]').click();
-  await strona.locator('.data-table-row[data-row="hosts"] .action-menu-item[data-akcja="edit"]').click();
+  await strona.locator("tr[data-row]").first().waitFor({ timeout: 8000 });
+  await strona.locator('tr[data-row="hosts"] [data-akcja="more"]').click();
+  await strona.locator('tr[data-row="hosts"] [role="menuitem"][data-akcja="edit"]').click();
   await strona.locator(".cm-content").waitFor({ timeout: 8000 });
   await strona.locator(".cm-content").click();
   await strona.keyboard.press("Control+End");

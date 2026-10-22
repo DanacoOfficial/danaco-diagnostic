@@ -22,12 +22,12 @@ const tx = (locator) => locator.first().evaluate((e) => e.textContent.replace(/\
 const texts = (locator) => locator.evaluateAll((els) => els.map((e) => e.textContent.replace(/\s+/g, " ").trim()));
 const table = (page, key) => page.locator(`[data-table="${key}"]`);
 const rows = (page, key) => table(page, key).locator("tbody tr[data-row]");
-const names = (page, key) => texts(table(page, key).locator("tbody tr[data-row] .platforms-name-main"));
+const names = (page, key) => texts(table(page, key).locator("tbody tr[data-row] [data-nazwa-glowna]"));
 const crumbs = (page) => texts(page.locator(".naglowek-strony-okruszki li"));
 const chip = (page, value) => page.locator(`[data-filter="${value}"]`);
 const clearFilters = (page) => page.locator('[data-akcja="list-clear"]').first().click();
 const search = (page, text) => page.locator('[data-akcja="list-search"]').fill(text);
-const facts = (page) => texts(page.locator(".platforms-metrics [data-fact]"));
+const facts = (page) => texts(page.locator("[data-metryki] [data-fact]"));
 
 async function waitForView(page, selector) {
   await page.waitForFunction(() => !document.querySelector("#widok").className.includes("wejscie-"), null, { timeout: 8000 });
@@ -128,28 +128,28 @@ async function scenarioPlatform(browser) {
   await waitForView(page, '[data-section="platforma-ocena"]');
   wynik("platforma: tytuł, plakietka „Nie działa”, okruszki i „Wstecz” do listy", (await tx(page.locator("#tytul-widoku"))) === "Danaco Lex" && /Nie działa/.test(await tx(page.locator(".naglowek-strony-tytul-blok")))
     && (await crumbs(page)).join("|") === "Pulpit|Witryny|Platformy|Danaco Lex" && (await page.locator('a[data-akcja="back"]').count()) === 1, (await crumbs(page)).join("|"));
-  const tabs = await texts(page.locator(".page-tabs-tab"));
+  const tabs = await texts(page.locator("[data-karta]"));
   wynik("platforma: sześć kart w adresie (przegląd, dostępność, usługi i kontenery, bazy, wydania, alarmy) z licznikami", tabs.length === 6 && /^Dostępność3$/.test(tabs[1]) && /^Usługi i kontenery8$/.test(tabs[2]) && /^Bazy danych2$/.test(tabs[3]) && /^Alarmy1$/.test(tabs[5]), tabs.join("|"));
   const stats = await facts(page);
   wynik("platforma: metryki — adresy, usługi, kontenery, bazy z rozmiarem, certyfikat, alarmy", stats.length >= 6 && /^Adresy2 z 2/.test(stats[0]) && /^Usługi5 z 6/.test(stats[1]) && /^Kontenery1 z 1/.test(stats[2]) && /47,7/.test(stats[3]) && /^Certyfikat60 dni/.test(stats[4]) && /^Alarmy1/.test(stats[5]), stats.join(" | "));
   const version = await tx(page.locator('[data-section="platforma-wersja"]'));
   wynik("platforma: wersja produkcji i ostatnie wydanie z rejestru wydań", /2026-10-14-990814b4/.test(version) && /Ostatnie wydanie/.test(version) && /danaco-server/.test(stats.join(" ")), version);
-  const messages = await texts(page.locator(".platforms-tab-content .komunikat"));
+  const messages = await texts(page.locator("[data-karta-tresc] .komunikat"));
   wynik("przegląd: powód stanu krytycznego — usługa danaco-lex-query.service nie działa", messages.some((k) => /Nie działa: danaco-lex-query\.service/.test(k)), messages.join(" | "));
   const rating = await texts(table(page, "platforma-ocena").locator("tbody tr[data-row]"));
   wynik("przegląd: ocena siedmiu składników; usługi i alarmy krytyczne, kontenery i bazy w normie", rating.length === 7 && /Usługi.*Nie działa/.test(rating[2]) && /Kontenery.*Działa/.test(rating[3]) && /Bazy danych.*Działa/.test(rating[4]) && /Alarmy.*Nie działa/.test(rating[5]), rating.join(" || "));
-  const links = await page.locator(".platforms-links a").evaluateAll((els) => els.map((e) => [e.textContent.trim(), e.getAttribute("href")]));
+  const links = await page.locator("[data-powiazane] a").evaluateAll((els) => els.map((e) => [e.textContent.trim(), e.getAttribute("href")]));
   wynik("przegląd: odnośniki do projektu, przeglądarki i odwiedzin platformy", links.some((l) => l[1] === "#/projekty/danaco-lex") && links.some((l) => l[1] === "#/przegladarka?projekt=danaco-lex") && links.some((l) => l[1] === "#/odwiedziny?witryna=danaco-lex.pl")
     && links.some((l) => l[1] === "#/strony") && links.some((l) => l[1] === "#/uslugi-firmy"), JSON.stringify(links));
   wynik("przegląd: akcja główna „Projekt” prowadzi do #/projekty/danaco-lex", (await page.locator('[data-akcja="project"]').getAttribute("href")) === "#/projekty/danaco-lex");
   await page.locator('[data-akcja="more"]').click();
-  const more = await page.locator(".action-menu-item").evaluateAll((els) => els.map((e) => [e.textContent.trim(), e.getAttribute("href")]));
+  const more = await page.locator('#widok [role="menuitem"]').evaluateAll((els) => els.map((e) => [e.textContent.trim(), e.getAttribute("href")]));
   wynik("menu „Więcej”: Przeglądarka, Odwiedziny platformy, Platformy i Strony i usługi (bez czynności niszczących)", more.length === 4 && more[0][1] === "#/przegladarka?projekt=danaco-lex" && more[1][1] === "#/odwiedziny?witryna=danaco-lex.pl" && more[2][1] === "#/platformy" && more[3][1] === "#/strony", JSON.stringify(more));
   await page.keyboard.press("Escape");
   await zrzut(page, "platform-overview--1366");
   await dostepnosc(page, "platforma lex, przegląd 1366 px");
 
-  await page.locator('.page-tabs-tab[data-karta="dostepnosc"]').click();
+  await page.locator('[data-karta="dostepnosc"]').click();
   await page.waitForFunction(() => location.hash === "#/platformy/lex?karta=dostepnosc");
   await waitForView(page, '[data-table="platforma-adresy"]');
   const addresses = await texts(rows(page, "platforma-adresy"));
@@ -159,7 +159,7 @@ async function scenarioPlatform(browser) {
   await zrzut(page, "platform-availability--1366");
   await dostepnosc(page, "platforma lex, dostępność 1366 px");
 
-  await page.locator('.page-tabs-tab[data-karta="skladniki"]').click();
+  await page.locator('[data-karta="skladniki"]').click();
   await page.waitForFunction(() => location.hash === "#/platformy/lex?karta=skladniki");
   await waitForView(page, '[data-table="platforma-uslugi"]');
   const units = await texts(rows(page, "platforma-uslugi"));
@@ -169,31 +169,31 @@ async function scenarioPlatform(browser) {
   await zrzut(page, "platform-components--1366");
   await dostepnosc(page, "platforma lex, usługi i kontenery 1366 px");
 
-  await page.locator('.page-tabs-tab[data-karta="bazy"]').click();
+  await page.locator('[data-karta="bazy"]').click();
   await page.waitForFunction(() => location.hash === "#/platformy/lex?karta=bazy");
   await waitForView(page, '[data-table="platforma-bazy"]');
   const databases = await texts(rows(page, "platforma-bazy"));
   wynik("bazy: PostgreSQL i Qdrant ze stanem, rozmiarem katalogu danych i źródłem", databases.length === 2 && /PostgreSQL.*41,5 GiB/.test(databases[0]) && /Qdrant.*6,2 GiB/.test(databases[1]) && /Usługa/.test(databases[0]) && /Kontener/.test(databases[1]), databases.join(" || "));
   await zrzut(page, "platform-databases--1366");
 
-  await page.locator('.page-tabs-tab[data-karta="wydania"]').click();
+  await page.locator('[data-karta="wydania"]').click();
   await page.waitForFunction(() => location.hash === "#/platformy/lex?karta=wydania");
   await waitForView(page, '[data-table="platforma-wydania"]');
   const releases = await tx(table(page, "platforma-wydania"));
   wynik("wydania: wersja produkcji, skrót commita, czas zbudowania i liczba wydań", /danaco-lex/.test(releases) && /2026-10-14-990814b4/.test(releases) && /990814b4/.test(releases) && /Zbudowano/i.test(releases), releases);
   await zrzut(page, "platform-releases--1366");
 
-  await page.locator('.page-tabs-tab[data-karta="alarmy"]').click();
+  await page.locator('[data-karta="alarmy"]').click();
   await page.waitForFunction(() => location.hash === "#/platformy/lex?karta=alarmy");
   await waitForView(page, '[data-table="platforma-alarmy"]');
   wynik("alarmy: alarm usługi z odnośnikiem do szczegółów alarmu na serwerze", /Krytyczny/.test(await tx(table(page, "platforma-alarmy"))) && (await rows(page, "platforma-alarmy").first().locator('[data-akcja="table-action"]').getAttribute("href")) === "#/serwer/danaco-server/alarmy/usluga%3Adanaco-lex-query.service%3Akrytyczny");
-  await page.locator('.page-tabs-tab[data-karta="przeglad"]').click();
+  await page.locator('[data-karta="przeglad"]').click();
   await page.waitForFunction(() => location.hash === "#/platformy/lex");
   await waitForView(page, '[data-section="platforma-ocena"]');
   wynik("karta „Przegląd” jest domyślna i znika z adresu", (await hash(page)) === "#/platformy/lex" && (await page.locator('[data-section="platforma-ocena"]').count()) === 1);
   await page.goto(P.plik("zywa.html", "#/platformy/lex?karta=bazy"));
   await waitForView(page, '[data-table="platforma-bazy"]');
-  wynik("wejście wprost na kartę z adresu (?karta=bazy) i aktywna karta w nagłówku", (await page.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "bazy");
+  wynik("wejście wprost na kartę z adresu (?karta=bazy) i aktywna karta w nagłówku", (await page.locator('[data-karta][aria-current="page"]').getAttribute("data-karta")) === "bazy");
   await page.evaluate(() => { location.hash = "#/platformy/lex?karta=nie-ma"; });
   await pauza(400);
   wynik("nieznana karta w adresie: widok pokazuje przegląd", (await page.locator('[data-section="platforma-ocena"]').count()) === 1);
@@ -205,15 +205,15 @@ async function scenarioOtherPlatforms(browser) {
   await ustaw();
   const { kontekst, strona: page, bledy } = await otworz(browser, "#/platformy/e-kancelaria");
   await waitForView(page, '[data-section="platforma-ocena"]');
-  wynik("e-kancelaria.app: stan „Działa”, dwa programy w rejestrze wydań", /Działa/.test(await tx(page.locator(".naglowek-strony-tytul-blok"))) && /Wydania\s*2/.test(await tx(page.locator('.page-tabs-tab[data-karta="wydania"]'))));
-  await page.locator('.page-tabs-tab[data-karta="bazy"]').click();
+  wynik("e-kancelaria.app: stan „Działa”, dwa programy w rejestrze wydań", /Działa/.test(await tx(page.locator(".naglowek-strony-tytul-blok"))) && /Wydania\s*2/.test(await tx(page.locator('[data-karta="wydania"]'))));
+  await page.locator('[data-karta="bazy"]').click();
   await waitForView(page, '[data-table="platforma-bazy"]');
   const databases = await tx(table(page, "platforma-bazy"));
   wynik("e-kancelaria.app: Cloudflare D1 ze stanem z celu sprawdzania i powodem braku rozmiaru", /Cloudflare D1/.test(databases) && /Baza zewnętrzna: rozmiar nie jest odczytywany/.test(databases) && /Zewnętrzna/.test(databases), databases);
   await goTo(page, "#/platformy/nexus-1?karta=dostepnosc", '[data-table="platforma-adresy"]');
   wynik("Nexus 1.0: certyfikat 9 dni to ostrzeżenie w tabeli adresów", /9 dni/.test(await tx(table(page, "platforma-adresy"))) && /Wymaga uwagi/.test(await tx(page.locator(".naglowek-strony-tytul-blok"))));
   await goTo(page, "#/platformy/core", '[data-section="platforma-ocena"]');
-  wynik("Danaco Core: adres MCP odpowiada 502 zamiast 401 — stan „Nie działa” z powodem", /Nie działa/.test(await tx(page.locator(".naglowek-strony-tytul-blok"))) && /mcp\.danaco-core\.pl/.test(await tx(page.locator(".platforms-tab-content .komunikat"))));
+  wynik("Danaco Core: adres MCP odpowiada 502 zamiast 401 — stan „Nie działa” z powodem", /Nie działa/.test(await tx(page.locator(".naglowek-strony-tytul-blok"))) && /mcp\.danaco-core\.pl/.test(await tx(page.locator("[data-karta-tresc] .komunikat"))));
   await goTo(page, "#/platformy/lynx", '[data-section="platforma-ocena"]');
   wynik("Lynx: platforma bez adresów — składnik „Adresy” nie dotyczy, a odnośnik do odwiedzin nie jest pokazywany", /Nie dotyczy tej platformy/.test(await tx(table(page, "platforma-ocena"))) && (await page.locator("#widok").locator(`a[href^="#/odwiedziny"]`).count()) === 0);
   await goTo(page, "#/platformy/diagnostic?karta=wydania", '[data-table="platforma-wydania"]');
@@ -280,7 +280,7 @@ async function scenarioStates(browser) {
   await ustaw({ platforms: "blad" });
   opened = await otworz(browser, "#/platformy/lex");
   await waitForView(opened.strona, ".komunikat");
-  wynik("błąd API w widoku platformy: komunikat i ponowienie, karty nie są pokazane", /Spróbuj za kilka sekund/.test(await tx(opened.strona.locator(".komunikat"))) && (await opened.strona.locator(".page-tabs-tab").count()) === 0);
+  wynik("błąd API w widoku platformy: komunikat i ponowienie, karty nie są pokazane", /Spróbuj za kilka sekund/.test(await tx(opened.strona.locator(".komunikat"))) && (await opened.strona.locator("[data-karta]").count()) === 0);
   await opened.kontekst.close();
 
   await ustaw({ platforms: "blad" });

@@ -96,16 +96,16 @@ async function scenariuszPrzejscWitryn(przegladarka) {
   wynik("witryny: przy witrynie z adresem jest „Otwórz stronę” w nowej karcie bez przekazywania powiązania", (await otworzStrone.getAttribute("href")) === "https://danaco-nexus.pl/" && (await otworzStrone.getAttribute("target")) === "_blank" && (await otworzStrone.getAttribute("rel")) === "noopener noreferrer");
   wynik("witryny: etykieta przycisku mówi, dokąd prowadzi", (await otworzStrone.getAttribute("aria-label")) === "Otwórz stronę: danaco-nexus.pl, www.danaco-nexus.pl", String(await otworzStrone.getAttribute("aria-label")));
   await otworzMenu(wierszNexusa);
-  const menu = await wierszNexusa.locator(".action-menu-item").evaluateAll((l) => l.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("data-akcja")]));
+  const menu = await wierszNexusa.locator('[role="menuitem"]').evaluateAll((l) => l.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("data-akcja")]));
   wynik("witryny: w menu wiersza są monitoring i odwiedziny domeny", JSON.stringify(menu) === JSON.stringify([["Monitoring", "#/strony/https%3Adanaco-nexus.pl", "monitoring"], ["Odwiedziny domeny", "#/odwiedziny?witryna=danaco-nexus.pl", "odwiedziny"]]), JSON.stringify(menu));
   await strona.keyboard.press("Escape");
   const wierszAplikacji = wierszWitryny(strona, "app.example.pl");
   await otworzMenu(wierszAplikacji);
-  const aplikacja = await wierszAplikacji.locator(".action-menu-item").evaluateAll((l) => l.map((a) => a.getAttribute("data-akcja")));
+  const aplikacja = await wierszAplikacji.locator('[role="menuitem"]').evaluateAll((l) => l.map((a) => a.getAttribute("data-akcja")));
   wynik("witryny: bez celu w monitoringu nie ma przejścia „Monitoring”", JSON.stringify(aplikacja) === JSON.stringify(["odwiedziny"]) && (await wierszAplikacji.locator('[data-akcja="table-action"]').getAttribute("href")) === "https://app.example.pl/", JSON.stringify(aplikacja));
   await strona.keyboard.press("Escape");
   const wierszIp = wierszWitryny(strona, "127.0.0.1:8079");
-  wynik("witryny: adres bez nazwy domeny (IP i port) nie ma przejść", (await wierszIp.locator('[data-akcja="table-action"]').count()) === 0 && (await wierszIp.locator(".action-menu").count()) === 0);
+  wynik("witryny: adres bez nazwy domeny (IP i port) nie ma przejść", (await wierszIp.locator('[data-akcja="table-action"]').count()) === 0 && (await wierszIp.locator('[data-akcja="more"]').count()) === 0);
   await zrzut(strona, "witryny-1366");
   await otworzMenu(wierszNexusa);
   await wierszNexusa.locator('[data-akcja="monitoring"]').click();
@@ -133,15 +133,15 @@ async function scenariuszSprawdzeniaCaddy(przegladarka) {
   const przycisk = strona.locator("button", { hasText: "Sprawdź ustawienia" });
   wynik("caddy: przycisk sprawdzenia ma opis i etykietę z serwerem", (await przycisk.getAttribute("aria-label")) === "Sprawdź ustawienia Caddy na serwerze danaco-nexus" && !!(await przycisk.getAttribute("data-opis")));
   await przycisk.click();
-  await strona.locator(".platforms-check-ok").waitFor({ timeout: 8000 });
+  await strona.locator('[data-sprawdzenie="ok"]').waitFor({ timeout: 8000 });
   const odczyt = (await licznik()).ostatniOdczytZarzadzania;
   wynik("caddy: sprawdzenie idzie odczytem caddy-sprawdzenie na ten serwer", odczyt.odczyt === "caddy-sprawdzenie" && odczyt.serwer === "danaco-nexus" && JSON.stringify(odczyt.parametry) === "{}", JSON.stringify(odczyt));
-  wynik("caddy: poprawne ustawienia z plikiem i czasem sprawdzenia", /Ustawienia Caddy przeszły sprawdzenie \(\/etc\/caddy\/Caddyfile\)\. Sprawdzono /.test(await strona.locator(".platforms-check-ok").innerText()));
+  wynik("caddy: poprawne ustawienia z plikiem i czasem sprawdzenia", /Ustawienia Caddy przeszły sprawdzenie \(\/etc\/caddy\/Caddyfile\)\. Sprawdzono /.test(await strona.locator('[data-sprawdzenie="ok"]').innerText()));
   wynik("caddy: samo sprawdzenie niczego nie przeładowuje", (await licznik()).przygotuj === 0);
 
   await stub("/_ustaw", { caddySprawdzenie: "blad" });
   await przycisk.click();
-  const blad = strona.locator(".platforms-check-result .komunikat-krytyczne");
+  const blad = strona.locator("[data-sprawdzenie-caddy] .komunikat-krytyczne");
   await blad.waitFor({ timeout: 8000 });
   const tekst = await blad.innerText();
   wynik("caddy: błąd z wierszem, opisem po polsku i skutkiem dla przeładowania", /przeładowanie zostanie wstrzymane/.test(tekst) && /Wiersz 2: nieznana dyrektywa „reverse_proxyy”/.test(tekst), tekst);
@@ -152,8 +152,8 @@ async function scenariuszSprawdzeniaCaddy(przegladarka) {
 
   await stub("/_ustaw", { caddySprawdzenie: "odmowa" });
   await przycisk.click();
-  await strona.locator(".platforms-check-result .komunikat:not(.komunikat-krytyczne)").waitFor({ timeout: 8000 });
-  wynik("caddy: odmowa usługi pokazana jako komunikat", /Nie udało się sprawdzić ustawień Caddy: Na tym serwerze nie ma usługi Caddy\./.test(await strona.locator(".platforms-check-result").innerText()));
+  await strona.locator("[data-sprawdzenie-caddy] .komunikat:not(.komunikat-krytyczne)").waitFor({ timeout: 8000 });
+  wynik("caddy: odmowa usługi pokazana jako komunikat", /Nie udało się sprawdzić ustawień Caddy: Na tym serwerze nie ma usługi Caddy\./.test(await strona.locator("[data-sprawdzenie-caddy]").innerText()));
 
   await stub("/_ustaw", { przygotuj: "cel-niedozwolony" });
   await strona.locator("button", { hasText: "Przeładuj Caddy" }).click();
@@ -180,7 +180,7 @@ async function scenariuszSprawdzTeraz(przegladarka) {
   wynik("teraz: wynik ze stanem, przyczyną i drogą sprawdzenia", /Sprawdzenie teraz/.test(tekst) && /Nie działa/.test(tekst) && /Serwer odmówił połączenia/.test(tekst) && /Z zewnątrz, z serwera danaco-nexus/.test(tekst), tekst);
   wynik("teraz: informacja, że wynik nie zmienia historii ani alarmów", /Wynik nie zmienia historii dostępności ani alarmów\./.test(tekst), tekst);
   await strona.locator('[data-akcja="more"]').first().click();
-  const przejscia = await strona.locator(".action-menu-item").evaluateAll((l) => l.map((a) => [a.textContent, a.getAttribute("href")]));
+  const przejscia = await strona.locator('[role="menuitem"]').evaluateAll((l) => l.map((a) => [a.textContent, a.getAttribute("href")]));
   wynik("teraz: przejścia do Witryn Caddy serwera celu i odwiedzin domeny",
     przejscia.some(([t, a]) => t === "Witryny Caddy" && a === "#/serwer/danaco-server/witryny") && przejscia.some(([t, a]) => t === "Odwiedziny domeny" && a === "#/odwiedziny?witryna=e-kancelaria.app"), JSON.stringify(przejscia));
   await strona.keyboard.press("Escape");
@@ -212,7 +212,7 @@ async function scenariuszKartyWizyty(przegladarka) {
   const kroki = strona.locator('[data-table="odw-sciezka-wizyty"]');
   await kroki.locator("tbody tr[data-row]").first().waitFor({ timeout: 8000 });
   await strona.locator('[data-akcja="more"]').first().click();
-  const menu = await strona.locator(".action-menu-item").evaluateAll((l) => l.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("data-akcja")]));
+  const menu = await strona.locator('[role="menuitem"]').evaluateAll((l) => l.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("data-akcja")]));
   const ip = menu.find((x) => x[2] === "visit-ip");
   const witryna = menu.find((x) => x[2] === "visit-witryna");
   wynik("wizyta: przejście do wszystkich wizyt z adresu (90 dni, wszyscy, witryny i usługi)",
@@ -223,7 +223,7 @@ async function scenariuszKartyWizyty(przegladarka) {
   const nowa = await otwarcie;
   wynik("wizyta: „Otwórz witrynę” otwiera adres witryny w nowej karcie", /^https:\/\/danaco-nexus\.pl\//.test(nowa.url()) || nowa.url() === "about:blank", nowa.url());
   await nowa.close();
-  const odnosniki = await kroki.locator("a.odwiedziny-adres-kroku").evaluateAll((l) => l.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("target")]));
+  const odnosniki = await kroki.locator("a[data-adres-kroku]").evaluateAll((l) => l.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("target")]));
   wynik("wizyta: każda odwiedzona strona otwiera się w nowej karcie", JSON.stringify(odnosniki) === JSON.stringify([["/", "https://danaco-nexus.pl/", "_blank"], ["/nie-ma", "https://danaco-nexus.pl/nie-ma", "_blank"], ["/cennik", "https://danaco-nexus.pl/cennik", "_blank"]]), JSON.stringify(odnosniki));
   wynik("wizyta: krok z błędem ma plakietkę z kodem", /404/.test(await kroki.locator("tbody tr[data-row]").nth(1).innerText()) && (await kroki.locator(".plakietka").count()) === 1);
   await zrzut(strona, "wizyta-1366");
@@ -235,10 +235,10 @@ async function scenariuszKartyWizyty(przegladarka) {
   wynik("wizyta: pole adresu IP w filtrach wypełnione", /91\.201\.1\.1/.test(await strona.locator("#widok").evaluate((w) => Array.from(w.querySelectorAll("input")).map((i) => i.value).join(" "))));
   await przejdz(strona, "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:7"));
   await strona.locator('[data-table="odw-sciezka-wizyty"] tbody tr[data-row]').nth(3).waitFor({ timeout: 8000 });
-  const zamaskowany = strona.locator('[data-table="odw-sciezka-wizyty"] tbody tr[data-row]').nth(3).locator(".odwiedziny-adres-kroku");
+  const zamaskowany = strona.locator('[data-table="odw-sciezka-wizyty"] tbody tr[data-row]').nth(3).locator("[data-adres-kroku]");
   wynik("wizyta: zamaskowana ścieżka zostaje tekstem, bez odnośnika", (await zamaskowany.evaluate((e) => e.tagName)) === "SPAN" && (await zamaskowany.textContent()) === "/s/:id"
-    && (await strona.locator('[data-table="odw-sciezka-wizyty"] a.odwiedziny-adres-kroku').count()) === 4);
-  const zakodowany = await strona.locator('[data-table="odw-sciezka-wizyty"] tbody tr[data-row]').nth(4).locator("a.odwiedziny-adres-kroku").getAttribute("href");
+    && (await strona.locator('[data-table="odw-sciezka-wizyty"] a[data-adres-kroku]').count()) === 4);
+  const zakodowany = await strona.locator('[data-table="odw-sciezka-wizyty"] tbody tr[data-row]').nth(4).locator("a[data-adres-kroku]").getAttribute("href");
   wynik("wizyta: ścieżka z polskimi literami i „#” wraca do adresu zakodowana", zakodowany === "https://danaco-nexus.pl/oferta/zni%C5%BCki%232", zakodowany);
   wynik("wizyta: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
@@ -250,8 +250,8 @@ async function scenariuszTelefonu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, WITRYNY, { szerokosc: 400 });
   await czekajNaWitryny(strona);
   await strona.locator("button", { hasText: "Sprawdź ustawienia" }).click();
-  await strona.locator(".platforms-check-ok").waitFor({ timeout: 8000 });
-  const wysokosci = await strona.locator("#widok .platforms-buttons button, #widok .data-table-action").evaluateAll((l) => l.filter((a) => a.offsetParent).map((a) => Math.round(a.getBoundingClientRect().height)));
+  await strona.locator('[data-sprawdzenie="ok"]').waitFor({ timeout: 8000 });
+  const wysokosci = await strona.locator('#widok [data-przyciski-caddy] button, #widok [data-akcja="table-action"]').evaluateAll((l) => l.filter((a) => a.offsetParent).map((a) => Math.round(a.getBoundingClientRect().height)));
   wynik("telefon: przyciski sprawdzenia i działań w wierszach mają co najmniej 44 px wysokości", wysokosci.length > 0 && wysokosci.every((x) => x >= 44), JSON.stringify(wysokosci));
   wynik("telefon: Witryny bez przewijania w poziomie", await bezNadmiaru(strona));
   await zrzut(strona, "witryny-400");
@@ -281,7 +281,7 @@ async function scenariuszDostepnosci(przegladarka) {
     await czekajNaWitryny(strona);
     await stub("/_ustaw", { caddySprawdzenie: "blad" });
     await strona.locator("button", { hasText: "Sprawdź ustawienia" }).click();
-    await strona.locator(".platforms-check-result .komunikat").waitFor({ timeout: 8000 });
+    await strona.locator("[data-sprawdzenie-caddy] .komunikat").waitFor({ timeout: 8000 });
     let naruszenia = await naruszeniaAxe(strona, axe);
     wynik(`dostępność ${szerokosc} px: Witryny z przejściami i błędem ustawień`, naruszenia.length === 0, naruszenia.join("; "));
     await przejdz(strona, CEL_SERWERA);

@@ -280,7 +280,7 @@ function asystMarkdown(tekst) {
       i += 1;
       while (i < wiersze.length && !/^\s*```/.test(wiersze[i])) kod.push(wiersze[i++]);
       i += 1;
-      wezly.push(h("pre", { klasa: "asystent-kod", tabindex: "0", etykieta: "Fragment kodu lub polecenie" }, h("code", null, kod.join("\n"))));
+      wezly.push(h("pre", { klasa: "asystent-kod", "data-kod": "", tabindex: "0", etykieta: "Fragment kodu lub polecenie" }, h("code", null, kod.join("\n"))));
     } else if (jestPunkt(w)) {
       const uporzadkowana = /^\s*\d/.test(w);
       const punkty = [];
@@ -586,17 +586,17 @@ function asystEtykietaNaprawy(p) {
 }
 
 function asystZbudujWiadomosc(w) {
-  if (w.rola === "uzytkownik") return h("div", { klasa: "asystent-wiadomosc asystent-uzytkownik" }, h("p", null, w.tekst), w.zalaczniki.length ? h("p", { klasa: "asystent-zalaczniki-wiadomosci" }, "Załączniki: " + w.zalaczniki.join(", ")) : null);
+  if (w.rola === "uzytkownik") return h("div", { klasa: "asystent-wiadomosc asystent-uzytkownik", "data-wiadomosc": "uzytkownik" }, h("p", null, w.tekst), w.zalaczniki.length ? h("p", { klasa: "asystent-zalaczniki-wiadomosci" }, "Załączniki: " + w.zalaczniki.join(", ")) : null);
   const tresc = asystTekstDoPokazania(w.tekst);
-  const dzieci = w.wtracenia.map((t) => h("p", { klasa: "asystent-wtracenie" }, asystTekstDoPokazania(t)));
-  if (tresc) dzieci.push(h("div", { klasa: "asystent-tresc" }, asystMarkdown(tresc)));
+  const dzieci = w.wtracenia.map((t) => h("p", { klasa: "asystent-wtracenie", "data-wiadomosc-czesc": "wtracenie" }, asystTekstDoPokazania(t)));
+  if (tresc) dzieci.push(h("div", { klasa: "asystent-tresc", "data-wiadomosc-czesc": "tresc" }, asystMarkdown(tresc)));
   if (w.trwa) {
     const krok = w.kroki.length ? w.kroki[w.kroki.length - 1] : "Myślę…";
-    if (!tresc) dzieci.push(h("p", { klasa: "asystent-krok", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), h("span", null, krok)));
+    if (!tresc) dzieci.push(h("p", { klasa: "asystent-krok", rola: "status" }, h("span", { klasa: "ladowanie-kolko", "data-ladowanie": "" }), h("span", null, krok)));
   } else if (w.kroki.length) {
     dzieci.push(h("details", { klasa: "asystent-kroki" }, h("summary", null, "Co sprawdziłem (" + w.kroki.length + ")"), h("ul", null, w.kroki.map((k) => h("li", null, k)))));
   }
-  if (w.blad) dzieci.push(h("p", { klasa: "asystent-blad", rola: "alert" }, ikona("krytyczne"), h("span", null, w.blad)));
+  if (w.blad) dzieci.push(h("p", { klasa: "asystent-blad", "data-asystent-blad": "", rola: "alert" }, ikona("krytyczne"), h("span", null, w.blad)));
   if (w.propozycje.length) {
     dzieci.push(h("div", { klasa: "asystent-propozycje" }, w.propozycje.map((p) => h("div", { klasa: "asystent-propozycja" },
       p.powod ? h("p", null, p.powod) : null,

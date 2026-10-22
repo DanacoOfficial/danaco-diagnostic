@@ -65,7 +65,7 @@ async function zrzuty(przegladarka) {
     for (const nazwa of wybrane) {
       if (!WIDOKI[nazwa]) continue;
       await przejdz(strona, WIDOKI[nazwa]);
-      await strona.waitForFunction(() => !document.querySelector("#widok .ladowanie") && !document.querySelector("#widok [data-stan-zasobu='loading']"), null, { timeout: 15000 }).catch(() => null);
+      await strona.waitForFunction(() => !document.querySelector("#widok [data-stan-zasobu='loading']"), null, { timeout: 15000 }).catch(() => null);
       await pauza(600);
       await strona.mouse.move(1, 1);
       await zrzut(strona, `${nazwa}--${szerokosc}`);

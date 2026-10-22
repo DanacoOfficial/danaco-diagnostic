@@ -32,5 +32,5 @@ export function metricsFacts(key, label, stats, klasa) {
     id: stat.etykieta, label: stat.etykieta, value: stat.wartosc === null || stat.wartosc === undefined ? null : stat.wartosc + (stat.jednostka ? " " + stat.jednostka : ""),
     hint: [stat.kontekst, stat.zmiana].filter(Boolean).join(" · ") || null, tooltip: stat.opis || null, state: stat.stan || null,
   }));
-  return h("div", { klasa: klasa, klucz: "metryki|" + key }, factList({ key, label, items }));
+  return h("div", { klasa: klasa, klucz: "metryki|" + key, "data-metryki": key }, factList({ key, label, items }));
 }

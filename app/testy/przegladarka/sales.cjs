@@ -16,7 +16,7 @@ const { wynik, licznik, ustaw, pauza, tekst, otworz, bezNadmiaru, zrzut, dostepn
 const dane = JSON.parse(fs.readFileSync(path.join(katalog, "sales.json"), "utf8"));
 const widok = (strona) => strona.locator("#widok");
 const pln = (gr) => new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN" }).format(gr / 100).replace(/\s+/g, " ");
-const metryki = (strona) => strona.locator(".sales-metryki [data-fact]");
+const metryki = (strona) => strona.locator("[data-metryki] [data-fact]");
 const kafelek = (strona, nazwa) => metryki(strona).filter({ has: strona.locator("dt", { hasText: new RegExp("^" + nazwa + "$") }) });
 const tabela = (strona, klucz) => strona.locator(`[data-table="${klucz}"]`);
 const wierszeTabeli = (strona, klucz) => tabela(strona, klucz).locator("tbody tr[data-row]");
@@ -26,7 +26,7 @@ const WSZYSTKIE = dane.transactions;
 
 async function otworzStrone(przegladarka, trasa, opcje) {
   const o = await otworz(przegladarka, trasa, opcje);
-  await o.strona.waitForFunction(() => !!document.querySelector("#widok h1") && !document.querySelector("#widok .ladowanie") && !document.querySelector('#widok [data-stan-zasobu="loading"]'), null, { timeout: 20000 });
+  await o.strona.waitForFunction(() => !!document.querySelector("#widok h1") && !document.querySelector('#widok [data-stan-zasobu="loading"]'), null, { timeout: 20000 });
   return o;
 }
 
@@ -41,9 +41,9 @@ async function scenariuszPrzegladu(przegladarka) {
   await metryki(strona).first().waitFor({ timeout: 20000 });
   const p30 = dane.overview["30"].okresy["30"];
   wynik("przegląd: nagłówek i tytuł karty", (await strona.locator("h1").textContent()).trim() === "Sprzedaż" && (await strona.title()).includes("Sprzedaż"), await strona.title());
-  const karty = await strona.locator(".page-tabs-tab").allInnerTexts();
+  const karty = await strona.locator("[data-karta]").allInnerTexts();
   wynik("przegląd: cztery karty z polskimi etykietami do trzech słów", karty.join("|") === "Przegląd|Transakcje|Subskrypcje|Źródła" && karty.every((k) => k.split(/\s+/).length <= 3), karty.join("|"));
-  wynik("przegląd: bieżąca karta oznaczona aria-current", (await strona.locator('.page-tabs-tab[aria-current="page"]').innerText()) === "Przegląd");
+  wynik("przegląd: bieżąca karta oznaczona aria-current", (await strona.locator('[data-karta][aria-current="page"]').innerText()) === "Przegląd");
   const przychod = await tekst(kafelek(strona, "Przychód"));
   wynik("przegląd: przychód 30 dni po zwrotach z porównaniem do poprzedniego okresu", przychod.includes(pln(p30.biezace.przychod)) && /wobec poprzedniego okresu/.test(przychod) && /[+−]\d+%/.test(przychod), przychod);
   wynik("przegląd: liczba transakcji i nieudane płatności", (await tekst(kafelek(strona, "Transakcje"))).includes(String(p30.biezace.transakcje)) && (await tekst(kafelek(strona, "Nieudane płatności"))).includes(String(p30.biezace.nieudane)));
@@ -66,13 +66,13 @@ async function scenariuszPrzegladu(przegladarka) {
     wynik("przegląd: „Ukryj bez przychodu” wraca do skróconej tabeli", true);
   }
   wynik("przegląd: metryki w trzech kolumnach (bez samotnego kafelka w ostatnim rzędzie przy 1366 px)", await strona.evaluate(() => {
-    const l = Array.from(document.querySelectorAll(".sales-metryki [data-fact]")).map((e) => Math.round(e.getBoundingClientRect().left));
+    const l = Array.from(document.querySelectorAll("[data-metryki] [data-fact]")).map((e) => Math.round(e.getBoundingClientRect().left));
     return new Set(l).size === 3;
   }));
   wynik("przegląd: nadtytuł „Statystyka” i odmiana „zwrotów”", /^Statystyka$/i.test((await strona.locator(".k-kicker").first().innerText()).trim()) && /\d+ zwrot(y|ów)?\b/.test(await tekst(kafelek(strona, "Zwroty"))), await tekst(kafelek(strona, "Zwroty")));
   const swiezosc = await strona.locator("[data-stan-odczytu]").getAttribute("data-stan-odczytu");
   wynik("przegląd: świeżość odczytu „bieżący” z przyciskiem odświeżania", swiezosc === "current" && (await strona.locator('[data-akcja="refresh"]').count()) === 1, swiezosc);
-  wynik("przegląd: bez banera trybu testowego przy kluczu produkcyjnym", (await strona.locator(".sales-tryb").count()) === 0);
+  wynik("przegląd: bez banera trybu testowego przy kluczu produkcyjnym", (await strona.locator("[data-tryb-testowy]").count()) === 0);
   await strona.getByRole("button", { name: "Dziś", exact: true }).click();
   await strona.waitForFunction(() => /okres=dzis/.test(location.hash));
   const dzis = dane.overview.dzis.okresy.dzis;
@@ -85,8 +85,8 @@ async function scenariuszPrzegladu(przegladarka) {
   await tabela(strona, "sprzedaz-platformy").locator('[data-akcja="table-sort"][data-kolumna="platformy-przychod"]').click();
   await tabela(strona, "sprzedaz-platformy").locator('[data-akcja="table-sort"][data-kolumna="platformy-przychod"]').click();
   await strona.reload();
-  await strona.waitForFunction(() => !document.querySelector("#widok .ladowanie") && !!document.querySelector(".sales-metryki [data-fact]"), null, { timeout: 20000 });
-  wynik("przegląd: odświeżenie strony zachowuje okres z adresu", (await adres(strona)).includes("okres=dzis") && (await strona.locator('.sales-segment button[aria-pressed="true"]').innerText()) === "Dziś");
+  await strona.waitForFunction(() => !document.querySelector('#widok [data-stan-zasobu="loading"]') && !!document.querySelector("[data-metryki] [data-fact]"), null, { timeout: 20000 });
+  wynik("przegląd: odświeżenie strony zachowuje okres z adresu", (await adres(strona)).includes("okres=dzis") && (await strona.locator('[data-segment] button[aria-pressed="true"]').innerText()) === "Dziś");
   await strona.locator('[data-akcja="refresh"]').click();
   await pauza(600);
   wynik("przegląd: przycisk odświeżania prosi usługę o nowy odczyt", (await zadania()).some((z) => /wymus=1/.test(z)));
@@ -106,7 +106,7 @@ async function scenariuszTransakcji(przegladarka) {
   const wiersze = () => wierszeTabeli(strona, "sprzedaz-transakcje");
   const okno30 = dane.windows["30"];
   const w30 = WSZYSTKIE.filter((t) => t.ts >= okno30[0] && t.ts <= okno30[1]);
-  wynik("transakcje: domyślnie 30 dni, 25 na stronie, najnowsze pierwsze", (await wiersze().count()) === Math.min(25, w30.length) && (await tekst(strona.locator(".sales-strony-stan"))).includes("z " + w30.length), String(w30.length));
+  wynik("transakcje: domyślnie 30 dni, 25 na stronie, najnowsze pierwsze", (await wiersze().count()) === Math.min(25, w30.length) && (await tekst(strona.locator("[data-strony-stan]"))).includes("z " + w30.length), String(w30.length));
   const kolumny = await strona.locator('[data-table="sprzedaz-transakcje"] thead th').allTextContents();
   wynik("transakcje: kolumny czas, produkt, platforma, klient, status i kwota (bez kolumny przycisków)", kolumny.join("|") === "Czas|Produkt|Platforma|Klient|Status|Kwota", kolumny.join("|"));
   const caly = await tekst(tabela(strona, "sprzedaz-transakcje"));
@@ -141,11 +141,11 @@ async function scenariuszTransakcji(przegladarka) {
   await strona.waitForFunction(() => /okres=wszystko/.test(location.hash));
   await pauza(400);
   const wszystkich = WSZYSTKIE.length;
-  wynik("transakcje: cały okres zwiększa liczbę wyników", (await tekst(strona.locator(".sales-strony-stan"))).includes("z " + wszystkich), String(wszystkich));
+  wynik("transakcje: cały okres zwiększa liczbę wyników", (await tekst(strona.locator("[data-strony-stan]"))).includes("z " + wszystkich), String(wszystkich));
   await strona.locator('[data-akcja="sales-nastepna"]').click();
   await strona.waitForFunction(() => /strona=2/.test(location.hash));
   await pauza(400);
-  wynik("transakcje: druga strona w adresie z poprawnym zakresem", /Transakcje 26–/.test(await tekst(strona.locator(".sales-strony-stan"))), await tekst(strona.locator(".sales-strony-stan")));
+  wynik("transakcje: druga strona w adresie z poprawnym zakresem", /Transakcje 26–/.test(await tekst(strona.locator("[data-strony-stan]"))), await tekst(strona.locator("[data-strony-stan]")));
   await strona.locator('[data-akcja="sales-poprzednia"]').click();
   await strona.waitForFunction(() => !/strona=2/.test(location.hash));
   await pauza(500);
@@ -191,7 +191,7 @@ async function scenariuszSubskrypcji(przegladarka) {
   const { kontekst, strona, bledy } = await otworzStrone(przegladarka, "#/sprzedaz/subskrypcje");
   await metryki(strona).first().waitFor({ timeout: 20000 });
   const mrr = dane.subscriptions["30"].mrr;
-  wynik("subskrypcje: MRR i liczby jako lista faktów", (await tekst(kafelek(strona, "MRR"))).includes(pln(mrr.razem)) && (await kafelek(strona, "Próbne").count()) === 1 && (await kafelek(strona, "Zaległe").count()) === 1, await tekst(strona.locator(".sales-metryki")));
+  wynik("subskrypcje: MRR i liczby jako lista faktów", (await tekst(kafelek(strona, "MRR"))).includes(pln(mrr.razem)) && (await kafelek(strona, "Próbne").count()) === 1 && (await kafelek(strona, "Zaległe").count()) === 1, await tekst(strona.locator("[data-metryki]")));
   wynik("subskrypcje: MRR według platform i produktów", (await wierszeTabeli(strona, "sprzedaz-mrr-platformy").count()) === mrr.wg_platform.length && (await wierszeTabeli(strona, "sprzedaz-mrr-produkty").count()) === mrr.wg_produktu.length);
   await strona.getByRole("button", { name: "7 dni", exact: true }).click();
   await strona.waitForFunction(() => /okres=7/.test(location.hash));
@@ -256,12 +256,12 @@ async function scenariuszWariantow(przegladarka) {
   await ustaw({ sales: "test" });
   o = await otworzStrone(przegladarka, "#/sprzedaz");
   await metryki(o.strona).first().waitFor({ timeout: 15000 });
-  const baner = await tekst(o.strona.locator(".sales-tryb"));
+  const baner = await tekst(o.strona.locator("[data-tryb-testowy]"));
   wynik("tryb testowy: plakietka i ostrzeżenie na przeglądzie", /Tryb testowy/.test(baner) && /konta testowego, a nie z prawdziwej sprzedaży/.test(baner), baner);
   await zrzut(o.strona, "sprzedaz-tryb-testowy");
-  await o.strona.locator('.page-tabs-tab[data-karta="transakcje"]').click();
+  await o.strona.locator('[data-karta="transakcje"]').click();
   await czekajNaWiersze(o.strona, '[data-table="sprzedaz-transakcje"] tbody tr[data-row]');
-  wynik("tryb testowy: ostrzeżenie także na liście transakcji", (await o.strona.locator(".sales-tryb").count()) === 1);
+  wynik("tryb testowy: ostrzeżenie także na liście transakcji", (await o.strona.locator("[data-tryb-testowy]").count()) === 1);
   await o.kontekst.close();
 
   await ustaw({ sales: "stale" });
@@ -292,9 +292,9 @@ async function scenariuszAnalityki(przegladarka) {
   const { kontekst, strona, bledy } = await otworzStrone(przegladarka, "#/analityka");
   await czekajNaWiersze(strona, '[data-table="analityka-konwersja"] tbody tr[data-row]');
   wynik("analityka: nagłówek i tytuł", (await strona.locator("h1").textContent()).trim() === "Analityka" && (await strona.title()).includes("Analityka"), await strona.title());
-  const karty = await strona.locator(".page-tabs-tab").allInnerTexts();
+  const karty = await strona.locator("[data-karta]").allInnerTexts();
   wynik("analityka: zakładka zbiorcza obok Odwiedzin, Wizyt, Google i Sprzedaży", karty.join("|") === "Analityka|Odwiedziny|Wizyty|Google|Sprzedaż", karty.join("|"));
-  const adresy = await strona.locator(".page-tabs-tab").evaluateAll((el) => el.map((a) => a.getAttribute("href")));
+  const adresy = await strona.locator("[data-karta]").evaluateAll((el) => el.map((a) => a.getAttribute("href")));
   wynik("analityka: adresy Odwiedzin, Wizyt i Google bez zmian", adresy.includes("#/odwiedziny") && adresy.includes("#/odwiedziny/wizyty") && adresy.includes("#/odwiedziny/google") && adresy.includes("#/sprzedaz"), adresy.join(","));
   const k30 = dane.conversion["30"];
   const wiersze = await wierszeTabeli(strona, "analityka-konwersja").allInnerTexts();
@@ -360,10 +360,10 @@ async function scenariuszTelefonu(przegladarka) {
   await ustaw({ sales: "ok" });
   for (const trasa of ["#/sprzedaz", "#/sprzedaz/transakcje", "#/sprzedaz/subskrypcje", "#/sprzedaz/zrodla", "#/analityka"]) {
     const { kontekst, strona, bledy } = await otworzStrone(przegladarka, trasa, { szerokosc: 400, wysokosc: 800 });
-    await strona.locator(".sales-metryki [data-fact], [data-table], [data-section^='zrodlo-']").first().waitFor({ timeout: 20000 });
+    await strona.locator("[data-metryki] [data-fact], [data-table], [data-section^='zrodlo-']").first().waitFor({ timeout: 20000 });
     await pauza(500);
     wynik("telefon 400 px " + trasa + ": bez poziomego przewijania", await bezNadmiaru(strona));
-    const male = await strona.evaluate(() => Array.from(document.querySelectorAll("#widok .page-tabs-tab, #widok button, #widok select")).filter((el) => el.offsetParent !== null)
+    const male = await strona.evaluate(() => Array.from(document.querySelectorAll("#widok [data-karta], #widok button, #widok select")).filter((el) => el.offsetParent !== null)
       .map((el) => el.getBoundingClientRect()).filter((r) => r.height < 24 || r.width < 24).length);
     wynik("telefon 400 px " + trasa + ": cele dotykowe co najmniej 24 px", male === 0, String(male));
     wynik("telefon 400 px " + trasa + ": brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));

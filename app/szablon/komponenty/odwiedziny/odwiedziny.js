@@ -705,8 +705,8 @@ function tabelaKrokow(w, klucz) {
       { id: "time", label: "Godzina", priority: 1, value: (k) => k.czas, render: (k) => h("span", { klasa: "mono odwiedziny-mono" }, k.czas || "—") },
       { id: "path", label: "Strona", priority: 1, main: true, value: (k) => k.sciezka, render: (k) => {
         const adres = witrynyLinkiKrokWizyty(w, k.sciezka);
-        return adres ? h("a", { klasa: "mono odwiedziny-mono odwiedziny-adres-kroku", href: adres, target: "_blank", rel: "noopener noreferrer", "aria-label": "Otwórz stronę " + w.witryna.toLowerCase() + k.sciezka + " (otwiera się w nowej karcie)" }, k.sciezka)
-          : h("span", { klasa: "mono odwiedziny-mono odwiedziny-adres-kroku" }, k.sciezka);
+        return adres ? h("a", { klasa: "mono odwiedziny-mono odwiedziny-adres-kroku", "data-adres-kroku": "", href: adres, target: "_blank", rel: "noopener noreferrer", "aria-label": "Otwórz stronę " + w.witryna.toLowerCase() + k.sciezka + " (otwiera się w nowej karcie)" }, k.sciezka)
+          : h("span", { klasa: "mono odwiedziny-mono odwiedziny-adres-kroku", "data-adres-kroku": "" }, k.sciezka);
       } },
       { id: "status", label: "Wynik", priority: 2, value: (k) => (k.o.blad ? k.o.status : null), render: (k) => (k.o.blad ? plakietka("krytyczne", String(k.o.status), OPISY.odwiedziny.blad) : "—") },
     ],

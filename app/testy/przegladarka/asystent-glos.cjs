@@ -146,11 +146,11 @@ async function scenariuszPelnejTresciWMowie(przegladarka) {
   await strona.locator(GLOS_OKNA).click();
   await pytanieGlosowe(strona);
   await czekajNaZapytania(1, 8000);
-  await strona.waitForFunction(() => /Wykonałem: sudo systemctl restart/.test(document.querySelector("#asystent-transkrypcja").textContent) && !document.querySelector("#asystent-transkrypcja .ladowanie-kolko"), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Wykonałem: sudo systemctl restart/.test(document.querySelector("#asystent-transkrypcja").textContent) && !document.querySelector("#asystent-transkrypcja [data-ladowanie]"), null, { timeout: 15000 });
   let l = (await licznik()).asystent;
   let poprzednio = -1;
   for (let i = 0; i < 400 && l.mowa.length !== poprzednio; i += 1) { poprzednio = l.mowa.length; await pauza(500); l = (await licznik()).asystent; }
-  const panel = await strona.evaluate(() => Array.from(document.querySelectorAll("#asystent-transkrypcja .asystent-wtracenie, #asystent-transkrypcja .asystent-tresc")).map((e) => e.innerText).join(" "));
+  const panel = await strona.evaluate(() => Array.from(document.querySelectorAll("#asystent-transkrypcja [data-wiadomosc-czesc]")).map((e) => e.innerText).join(" "));
   const jednolite = (t) => t.replace(/https?:\/\/\S+/g, "link").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
   const wyslana = await strona.evaluate(() => window.__wyslanaMowa);
   const mowa = wyslana.join(" ");

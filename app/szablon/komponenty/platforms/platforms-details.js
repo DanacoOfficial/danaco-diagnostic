@@ -69,7 +69,7 @@ function relatedSection(links) {
     links.project ? ["Projekt", links.project, "project"] : null, links.browser ? ["Przeglądarka", links.browser, "browser"] : null,
     links.visits ? ["Odwiedziny platformy", links.visits, "visits"] : null, ["Strony i usługi", "#/strony", "sites"], ["Usługi firmy", companyServicesAddress(), "company-services"],
   ].filter(Boolean);
-  return section({ key: "platforma-powiazane", title: "Powiązane widoki" }, h("ul", { klasa: "platforms-links", klucz: "platform|linki" }, linki.map((l) => h("li", { klucz: "platform|link|" + l[2] }, linkStrzalka(l[0], l[1])))));
+  return section({ key: "platforma-powiazane", title: "Powiązane widoki" }, h("ul", { klasa: "platforms-links", "data-powiazane": "", klucz: "platform|linki" }, linki.map((l) => h("li", { klucz: "platform|link|" + l[2] }, linkStrzalka(l[0], l[1])))));
 }
 
 function overviewContent(d, p, links) {
@@ -265,7 +265,7 @@ export function platformDetailsView(t) {
       resource.state === "error" ? resourceView(resource, { key: "platforma", what: "platformy", height: 80, render: () => null }) : null,
       nieosiagalne.length ? komunikat("info", "Serwer " + nieosiagalne.map((s) => s.serwer).join(", ") + " nie odpowiada, więc dane tej platformy są niepełne.") : null,
       metricsFacts("platforma-" + p.id, "Platforma w skrócie", platformStatistics(p).concat([{ etykieta: "Serwery", wartosc: tablica(p.serwery).join(", ") || null }, d.wygenerowano ? { etykieta: "Odczyt", wartosc: czasZWiekiem(d.wygenerowano) } : null]), "platforms-metrics"),
-      h("div", { klasa: "platforms-tab-content", klucz: "platform|karta|" + karta }, tresc),
+      h("div", { klasa: "platforms-tab-content", "data-karta-tresc": karta, klucz: "platform|karta|" + karta }, tresc),
     ],
   });
 }
