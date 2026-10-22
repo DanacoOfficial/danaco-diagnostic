@@ -506,7 +506,16 @@ async function scenariuszTabeliEtapuD(przegladarka) {
   wynik("tabela D: wartość techniczna — bez łamania, wielokropek, pełna wartość w title; krótka nie jest ucinana", ucieta.title === "2026-10-14-990814b4c5d6e7f8" && ucieta.wielokropek === "ellipsis" && ucieta.zawijanie === "nowrap" && ucieta.ucieta && krotka.title === "fac5fe72" && !krotka.ucieta, JSON.stringify({ ucieta, krotka }));
   await wierszInstancji(strona, "danaco-aio.service").locator('td[data-etykieta="Stan"]').click({ position: { x: 3, y: 3 } });
   await wpisDziennikaTabeli(strona, "Dziennik: danaco-aio.service");
-  wynik("tabela D: kliknięcie wiersza poza kontrolkami wykonuje akcję główną", true);
+  wynik("tabela D: kliknięcie wiersza poza kontrolkami wykonuje akcję główną oznaczoną rowClick", true);
+  const dziennikTabeli = () => tekst(strona.locator('[data-demo="table-log"]'));
+  const przedKliknieciem = await dziennikTabeli();
+  await wierszInstancji(strona, "mail.danaco-nexus.pl-port-993").locator('td[data-etykieta="Stan"]').click({ position: { x: 3, y: 3 } });
+  await wierszInstancji(strona, "stara-usluga.service").locator('td[data-etykieta="Kompilacja"]').click({ position: { x: 3, y: 3 } });
+  await wierszInstancji(strona, "stara-usluga.service").evaluate((el) => { el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); el.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true })); });
+  await pauza(300);
+  wynik("tabela D: bez rowClick kliknięcie wiersza nic nie robi; akcja niszcząca („Usuń”, nawet z rowClick) nie wykonuje się kliknięciem wiersza ani klawiszem Enter", (await dziennikTabeli()) === przedKliknieciem && !/Usunięto/.test(await dziennikTabeli()) && (await wierszInstancji(strona, "stara-usluga.service").getAttribute("data-klik")) === null && (await wierszInstancji(strona, "danaco-aio.service").getAttribute("data-klik")) === "true", await dziennikTabeli());
+  const menuStarej = await wierszInstancji(strona, "stara-usluga.service").locator(".action-menu-item").evaluateAll((p) => p.map((x) => ({ akcja: x.getAttribute("data-akcja"), niebezpieczna: x.classList.contains("action-menu-item-danger"), kolor: getComputedStyle(x).color })));
+  wynik("tabela D: w menu „⋯” akcja niszcząca nie jest pierwsza (po zwykłych) i ma kolor „niebezpieczny”", menuStarej.length === 2 && menuStarej[0].akcja === "szczegoly-instancji" && !menuStarej[0].niebezpieczna && menuStarej[1].akcja === "table-action" && menuStarej[1].niebezpieczna && menuStarej[1].kolor !== menuStarej[0].kolor, JSON.stringify(menuStarej));
   await wierszInstancji(strona, "danaco-aio.service").locator('[data-akcja="table-select"]').check();
   wynik("tabela D: kliknięcie pola zaznaczenia nie wykonuje akcji głównej (wpis dziennika bez zmiany)", /Dziennik: danaco-aio\.service/.test(await tekst(strona.locator('[data-demo="table-log"]'))) && (await wierszInstancji(strona, "danaco-aio.service").getAttribute("data-zaznaczony")) === "true");
   await wierszInstancji(strona, "danaco-aio.service").locator('[data-akcja="table-select"]').uncheck();

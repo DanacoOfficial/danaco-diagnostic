@@ -101,6 +101,34 @@ test("pozycje menu „⋯”: w układzie menu akcja główna jest pierwsza, w u
   assert.deepEqual(t.dataTableMenuItems(null, undefined, "menu"), []);
 });
 
+test("akcja niszcząca: danger albo etykieta usuwania; kliknięcie wiersza tylko dla jawnego rowClick i nie dla niszczących", () => {
+  for (const label of ["Usuń", "usuń z ulubionych", "Wyloguj", "Zatrzymaj usługę", "Odwołaj", "Zablokuj adres", "Delete"]) assert.equal(t.dataTableIsDestructive({ label }), true, label);
+  for (const label of ["Szczegóły", "Otwórz", "Edytuj", "Dziennik", "Przenieś do kosza"]) assert.equal(t.dataTableIsDestructive({ label }), false, label);
+  assert.equal(t.dataTableIsDestructive({ label: "Szczegóły", danger: true }), true);
+  assert.equal(t.dataTableIsDestructive(null), false);
+  assert.equal(t.dataTableRowClickAllowed({ label: "Szczegóły", rowClick: true }), true);
+  assert.equal(t.dataTableRowClickAllowed({ label: "Szczegóły" }), false, "bez rowClick nic nie robi");
+  assert.equal(t.dataTableRowClickAllowed({ label: "Szczegóły", rowClick: "tak" }), false, "tylko jawne true");
+  assert.equal(t.dataTableRowClickAllowed({ label: "Usuń", rowClick: true }), false, "etykieta usuwania");
+  assert.equal(t.dataTableRowClickAllowed({ label: "Szczegóły", rowClick: true, danger: true }), false, "danger");
+  assert.equal(t.dataTableRowClickAllowed({ label: "Szczegóły", rowClick: true, disabled: true }), false);
+  assert.equal(t.dataTableRowClickAllowed({ label: "Szczegóły", rowClick: true, attrs: { "aria-disabled": "true" } }), false);
+  assert.equal(t.dataTableRowClickAllowed(null), false);
+  assert.equal(t.dataTableRowClickAllowed({ label: "Wyloguj", rowClick: true, href: "#/x" }), false);
+});
+
+test("menu „⋯”: niszcząca akcja główna i pozycje z danger na końcu, zwykłe przed nimi; pozycje w grupach zachowują kolejność", () => {
+  const more = [{ id: "a", label: "A" }, { id: "d", label: "Usuń wpis", danger: true }, { id: "b", label: "B" }];
+  assert.deepEqual(t.dataTableMenuItems({ id: "m", label: "Usuń" }, more, "menu").map((i) => i.id), ["a", "b", "m", "d"]);
+  assert.equal(t.dataTableMenuItems({ id: "m", label: "Usuń" }, more, "menu").find((i) => i.id === "m").danger, true, "główna niszcząca dostaje danger");
+  assert.deepEqual(t.dataTableMenuItems({ id: "m", label: "Usuń" }, [{ id: "a", label: "A" }], "menu").map((i) => i.id), ["a", "m"], "niszcząca główna nie jest pierwsza, gdy są inne pozycje");
+  assert.deepEqual(t.dataTableMenuItems({ id: "m", label: "Szczegóły" }, more, "menu").map((i) => i.id), ["m", "a", "b", "d"]);
+  assert.deepEqual(t.dataTableMenuItems({ id: "m", label: "Usuń" }, [], "menu").map((i) => i.id), ["m"], "jedyna pozycja zostaje");
+  assert.deepEqual(t.dataTableMenuItems({ id: "m", label: "Usuń", danger: true }, [{ id: "d", label: "X", danger: true }], "menu").map((i) => i.id), ["m", "d"]);
+  assert.deepEqual(t.dataTableMenuItems({ id: "m", label: "Usuń" }, more, "button").map((i) => i.id), ["a", "b", "d"], "w układzie przycisku główna nie jest w menu");
+  assert.equal(more[0].danger, undefined, "wejście nie jest zmieniane");
+});
+
 test("kliknięcie wiersza: akcja główna tylko poza kontrolkami, bez zaznaczonego tekstu i bez klawiszy zmieniających", () => {
   const target = (blocked) => ({ closest: (selector) => (blocked && selector.includes(blocked) ? {} : null) });
   assert.equal(t.dataTableRowClickRuns(target(null), "", {}), true);

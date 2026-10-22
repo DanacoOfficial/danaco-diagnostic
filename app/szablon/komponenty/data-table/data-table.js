@@ -8,7 +8,7 @@ import { ariaSortValue, expandedRowId, moveRowFocus, nextSort, selectedRows, sel
 import { bindResource, createResource } from "../../wspolne/resource-model.js";
 import { resourceView } from "../resource-state/resource-state.js";
 import { actionMenu } from "../action-menu/action-menu.js";
-import { DATA_TABLE_WIDE_MIN, dataTableActionsLayout, dataTableCellTitle, dataTableEmptyColumns, dataTableFormatOpenGroups, dataTableGroupColumnHidden, dataTableGroupIsOpen, dataTableGroupRows, dataTableMenuItems, dataTableParseOpenGroups, dataTableRowClickRuns, dataTableToggleGroup, dataTableVisibleRows, dataTableWorstState } from "./data-table-logic.js";
+import { DATA_TABLE_WIDE_MIN, dataTableActionsLayout, dataTableCellTitle, dataTableEmptyColumns, dataTableFormatOpenGroups, dataTableGroupColumnHidden, dataTableGroupIsOpen, dataTableGroupRows, dataTableMenuItems, dataTableParseOpenGroups, dataTableRowClickAllowed, dataTableRowClickRuns, dataTableToggleGroup, dataTableVisibleRows, dataTableWorstState } from "./data-table-logic.js";
 
 /* ---------- Tabela danych: kolumny z priorytetem, karty na wąskim ekranie, sortowanie, zaznaczanie, wiersz rozwijany, kolumna „Działania”, grupowanie ----------
    `dataTable(options)`; opcje: key, label (nazwa dla czytnika), columns ([{ id, label, priority 1–4, sortable, value, render, main, numeric, technical (alias nowrap), title, keepEmpty }]), rows ([{ id, … }]),
@@ -17,7 +17,8 @@ import { DATA_TABLE_WIDE_MIN, dataTableActionsLayout, dataTableCellTitle, dataTa
    expand ({ what, height, load (wiersz → obietnica danych), render (wiersz, dane → węzły) }), hideEmptyColumns (false wyłącza ukrywanie kolumn z samymi „—”), emptyText,
    groupBy (funkcja klucza wiersza albo { key (wiersz → klucz), label (klucz, wiersze → tekst), state (wiersz → stan), stateLabel (stan, wiersze → tekst), actions (klucz, wiersze → { main, more }), minSize (domyślnie 2; 1 = także pojedyncze wiersze w grupie),
    column (identyfikator kolumny, po której grupujemy — ukrywana, gdy każdy wiersz jest w grupie), defaultOpen (grupy domyślnie rozwinięte; wtedy `?grp=` wymienia zwinięte) }). Jeden nagłówek kolumn dla całej tabeli, grupy to wiersze-separatory.
-   Kolumna działań: od 1600 px przycisk z napisem + menu „⋯” z resztą, poniżej jedno menu „⋯” (pierwsza pozycja = akcja główna). Kliknięcie wiersza poza kontrolkami wykonuje akcję główną.
+   Kolumna działań: od 1600 px przycisk z napisem + menu „⋯” z resztą, poniżej jedno menu „⋯” (pierwsza pozycja = akcja główna; pozycje z `danger` i niszcząca akcja główna — na końcu, w kolorze „niebezpieczny”).
+   Kliknięcie wiersza poza kontrolkami wykonuje akcję główną tylko wtedy, gdy ma `rowClick: true` i nie jest niszcząca (`danger: true` albo etykieta usuwania); bez `rowClick` nic nie robi, a Enter na wierszu niczego nie wykonuje.
    Stan w adresie: `?sort=` (z „-” malejąco), `?row=` (rozwinięty wiersz) i `?grp=` (rozwinięte albo, przy `defaultOpen`, zwinięte grupy). Wiersz rozwija Enter na przycisku albo →, zwija ←; ↑ ↓ j k Home End przechodzą między wierszami, `x` zaznacza.
    Szczegół ładuje się przy pierwszym rozwinięciu (stany: wczytywanie, błąd z „Spróbuj ponownie”, dane). Kolumny p3 i p4 znikają na węższych ekranach (zapytania kontenera), poniżej 560 px wiersz jest kartą. */
 const TABLE_SELECTION = new Map();
@@ -120,7 +121,7 @@ function tableActionsCell(options, actions, label, menuKey, call) {
   const main = actions.main || null;
   const attrs = (main && main.attrs) || {};
   const menuMain = main && layout === "menu" ? {
-    id: attrs["data-akcja"] || "table-action", label: main.label, opis: main.opis || null, href: main.href || null, disabled: attrs["aria-disabled"] === "true",
+    id: attrs["data-akcja"] || "table-action", label: main.label, opis: main.opis || null, href: main.href || null, disabled: attrs["aria-disabled"] === "true", danger: main.danger === true,
     onclick: () => {
       const toggle = document.querySelector('[data-klucz="menu|' + CSS.escape(menuKey) + '"] .action-menu-toggle');
       if (toggle) toggle.focus();
@@ -129,7 +130,7 @@ function tableActionsCell(options, actions, label, menuKey, call) {
   } : null;
   const menu = actionMenu({ label: LABELS.more + ": " + label, items: dataTableMenuItems(menuMain, actions.more, layout), key: menuKey, compact: true });
   if (menu && menuMain) {
-    const item = menu.querySelector('[role="menuitem"]');
+    const item = menu.querySelector('[role="menuitem"][data-akcja="' + CSS.escape(menuMain.id) + '"]');
     item.setAttribute("aria-label", main.label + ": " + label);
     for (const name of Object.keys(attrs)) {
       if (name === "data-panel-opener") menu.querySelector(".action-menu-toggle").setAttribute(name, attrs[name]);
@@ -167,9 +168,10 @@ function tableRow(options, columns, cells, row, expanded, selected, rowLabel, gr
   const main = actions ? actions.main : null;
   if (actions) out.push(tableActionsCell(options, actions, rowLabel, "wiersz-" + options.key + "-" + row.id, () => main.onclick(row)));
   const selection = () => (typeof getSelection === "function" ? getSelection().toString() : "");
+  const clickable = dataTableRowClickAllowed(main);
   return h("tr", { klasa: ["data-table-row", grouped && "data-table-grouped"], klucz: rowKey, "data-row": row.id, "data-row-state": state, "data-zaznaczony": selected.has(row.id) ? "true" : null, "data-rozwiniety": expanded ? "true" : null,
-    "data-klik": main ? "true" : null, "aria-busy": state === "busy" ? "true" : null,
-    onclick: main ? (event) => { if (!event.defaultPrevented && dataTableRowClickRuns(event.target, selection(), event)) tableRunMain(main, () => main.onclick(row)); } : null }, out);
+    "data-klik": clickable ? "true" : null, "aria-busy": state === "busy" ? "true" : null,
+    onclick: clickable ? (event) => { if (!event.defaultPrevented && dataTableRowClickRuns(event.target, selection(), event)) tableRunMain(main, () => main.onclick(row)); } : null }, out);
 }
 
 /* Wiersz grupy: pole zaznaczania całej grupy, przełącznik rozwijania, nazwa, liczba, najgorszy stan i działania na grupie. */

@@ -115,10 +115,26 @@ export function dataTableActionsLayout(width, forced) {
   return width >= DATA_TABLE_WIDE_MIN ? "button" : "menu";
 }
 
-/* Pozycje menu „⋯”: akcja główna na pierwszym miejscu (układ „menu”), potem pozostałe. */
+/* Akcja niszcząca: oznaczona `danger: true` albo z etykietą usuwania/odłączania/zatrzymywania (np. „Usuń”, „Wyloguj”, „Zatrzymaj”, „Odwołaj”). */
+const DESTRUCTIVE_LABEL = /^(usu[ńn]|skasuj|kasuj|wyloguj|odwołaj|odwolaj|odłącz|odlacz|zatrzymaj|wyłącz|wylacz|zakończ|zakoncz|odrzuć|odrzuc|cofnij|wycofaj|zablokuj|unieważnij|uniewaznij|delete|remove|revoke)/i;
+
+export function dataTableIsDestructive(item) {
+  return Boolean(item) && (item.danger === true || (typeof item.label === "string" && DESTRUCTIVE_LABEL.test(item.label.trim())));
+}
+
+/* Reguła kliknięcia wiersza: wykonuje akcję główną wyłącznie wtedy, gdy jest jawnie oznaczona `rowClick: true`, nie jest niszcząca (`danger` albo etykieta usuwania) i nie jest zablokowana.
+   Bez `rowClick` kliknięcie wiersza nic nie robi; Enter i inne klawisze na wierszu nie wykonują akcji głównej (wiersz nie ma obsługi klawiatury). */
+export function dataTableRowClickAllowed(main) {
+  return Boolean(main) && main.rowClick === true && !dataTableIsDestructive(main) && main.disabled !== true && !(main.attrs && main.attrs["aria-disabled"] === "true");
+}
+
+/* Pozycje menu „⋯”: w układzie „menu” akcja główna jest pierwsza, ale akcje niszczące (też główna) trafiają na koniec — nigdy przed pozycjami zwykłymi; kolejność w obu grupach zostaje.
+   Pozycje niszczące dostają `danger: true` (kolor „niebezpieczny”). */
 export function dataTableMenuItems(main, more, layout) {
   const rest = (more || []).filter(Boolean);
-  return layout === "menu" && main ? [main].concat(rest) : rest;
+  const all = (layout === "menu" && main ? [main] : []).concat(rest);
+  const marked = all.map((item) => (item === main && dataTableIsDestructive(item) && item.danger !== true ? Object.assign({}, item, { danger: true }) : item));
+  return marked.filter((item) => item.danger !== true).concat(marked.filter((item) => item.danger === true));
 }
 
 const INTERACTIVE = "a, button, input, select, textarea, label, summary, [role='menuitem'], [role='button'], [role='link'], [contenteditable='true'], .action-menu, .data-table-cell-select, .data-table-cell-actions, .data-table-detail";

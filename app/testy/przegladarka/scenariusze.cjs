@@ -3683,7 +3683,8 @@ async function scenariuszPocztyWTelefonieIDostepnosci(przegladarka) {
       await tabelaPoczty(strona, "mail-accounts").waitFor({ timeout: 8000 });
       const karta = await strona.evaluate(() => { const tr = document.querySelector('[data-table="mail-accounts"] tbody tr[data-row]'); const td = tr.querySelector("td.data-table-main"); return { komorka: getComputedStyle(td).display, tabela: getComputedStyle(tr.closest("table")).display, adres: td.scrollWidth <= td.clientWidth + 1 }; });
       wynik("poczta (telefon): tabela kont jest kartami z pełnym adresem, bez ucinania", karta.tabela === "block" && karta.adres, JSON.stringify(karta));
-      const stanKarty = await strona.locator('[data-table="mail-accounts"] tbody tr[data-row]').first().innerText();
+      // Akcja główna („Skrzynka”) jest w menu „⋯” (poniżej 1600 px), więc czytamy też tekst pozycji menu (textContent obejmuje listę ukrytą).
+      const stanKarty = await strona.locator('[data-table="mail-accounts"] tbody tr[data-row]').first().evaluate((el) => el.textContent.replace(/\s+/g, " "));
       wynik("poczta (telefon): karta konta ma opisane pola i działanie", /Administrator/i.test(stanKarty) && /Skrzynka/i.test(stanKarty), stanKarty.replace(/\s+/g, " "));
       const cele = await strona.evaluate(() => Array.from(document.querySelectorAll('[data-table="mail-accounts"] tbody tr[data-row] [data-akcja="table-action"], [data-table="mail-accounts"] tbody tr[data-row] [data-akcja="more"]')).filter((el) => el.offsetParent !== null).map((el) => Math.round(Math.min(el.getBoundingClientRect().height, el.getBoundingClientRect().width))));
       wynik("poczta (telefon): przyciski działań w karcie konta mają co najmniej 24 px (cel dotyku)", cele.length > 0 && cele.every((wymiar) => wymiar >= 24), JSON.stringify(cele));

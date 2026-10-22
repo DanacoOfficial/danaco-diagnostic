@@ -107,7 +107,7 @@ const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.s
 
 /* Terminal stoi w menu „Więcej ▾” szkieletu strony serwera: otwiera menu i wybiera pozycję. */
 async function kliknijTerminal(strona) {
-  await strona.locator('[data-akcja="more"]').click();
+  await strona.locator(AKCJE + ' [data-akcja="more"]').click();
   await strona.locator(`a[href="${ADRES_TERMINALA}"]`).click();
 }
 
@@ -141,7 +141,7 @@ async function scenariuszPracy(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy, naruszeniaCsp } = await otworz(przegladarka, { trasa: `#/serwer/${SERWER}` });
   // Terminal stoi w menu „Więcej ▾” szkieletu strony serwera.
-  await strona.locator('[data-akcja="more"]').click();
+  await strona.locator(AKCJE + ' [data-akcja="more"]').click();
   const przycisk = strona.locator(`a[href="${ADRES_TERMINALA}"]`);
   wynik("strona serwera: pozycja Terminal w menu Więcej jest widoczna z opisem", await przycisk.isVisible() && /terminal/i.test(await przycisk.innerText()) && (await przycisk.getAttribute("data-opis")).length > 20,
     JSON.stringify([await przycisk.count(), await przycisk.isVisible(), await przycisk.innerText(), await przycisk.getAttribute("data-opis")]));
@@ -443,7 +443,7 @@ async function scenariuszWznowienia(przegladarka) {
 
   await strona.locator('a[href="#/serwer/danaco-nexus"]').first().click().catch(async () => { await strona.evaluate(() => { location.hash = "#/serwer/danaco-nexus"; }); });
   await strona.waitForFunction(() => location.hash === "#/serwer/danaco-nexus");
-  await strona.locator('[data-akcja="more"]').click();
+  await strona.locator(AKCJE + ' [data-akcja="more"]').click();
   wynik("powrót do serwera: pozycja menu pokazuje otwarty terminal", /terminal \(otwarty\)/i.test(await strona.locator('a[href="' + ADRES_TERMINALA + '"]').innerText()));
   const wczesniej = (await identyfikatory()).pop();
   await strona.locator(`a[href="${ADRES_TERMINALA}"]`).click();
