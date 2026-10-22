@@ -6,6 +6,7 @@ import { odswiezWidok } from "./rysowanie-widoku.js";
 import { komunikat } from "../komponenty/komunikat/komunikat.js";
 import { bladPobierania } from "./elementy-config.js";
 import { h } from "./drzewo-dom.js";
+import { areaOfflineText, packageStatus, viewOfflineText } from "./pakiet-model.js";
 
 /* ---------- Pakiety na żądanie: widoki spoza strony głównej (budżet bajtów strony, B5 planu części B) ----------
    Strona jest jednym plikiem, a jej moduły dzielą jeden zakres, więc pakiet nie może być osobnym programem: usługa (`GET /api/pakiet`) składa z modułów widoku funkcję
@@ -88,7 +89,7 @@ export function widokZPakietuNaZadanie(t, funkcja, opis, pakiet = PAKIET_NARZEDZ
   const wpis = pakietyNaZadanie.get(pakiet);
   return {
     tytul: opis.h1, h1: opis.h1, lead: opis.lead,
-    tresc: [!serviceConnected() ? komunikat("info", opis.noConnection || opis.h1 + " jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", null)
+    tresc: [packageStatus({ connected: serviceConnected(), ready: false, error: wpis && wpis.blad }) === "offline" ? komunikat("info", viewOfflineText(opis.h1, opis.noConnection), null)
       : (wpis && wpis.blad ? komunikat("krytyczne", wpis.blad, null) : ladowanie("Wczytuję widok…", "pakiet|ladowanie|" + funkcja))],
   };
 }
@@ -106,6 +107,9 @@ export function trescObszaruZPakietu(ctx, funkcja, nazwa, klucz) {
   if (api) return api[funkcja](ctx);
   zaladujPakietNaZadanie("obszary");
   const blad = pakietNaZadanieBlad("obszary");
-  return { tresc: [blad ? bladPobierania("Nie udało się wczytać obszaru " + nazwa + ": " + blad, () => ponowPakietNaZadanie("obszary"), klucz + "|pakiet-blad")
-    : h("div", { klucz: klucz + "|pakiet" }, ladowanie("Wczytuję obszar " + nazwa + "…", klucz + "|pakiet-ladowanie"))] };
+  const stan = packageStatus({ connected: serviceConnected(), ready: false, error: blad });
+  // Bez połączenia z usługą pakiet nie zacznie się ładować, więc zamiast wiecznego „Wczytuję obszar…” jest stan „brak połączenia z usługą”.
+  if (stan === "offline") return { tresc: [h("div", { klucz: klucz + "|pakiet-offline", "data-stan-obszaru": "offline" }, komunikat("info", areaOfflineText(nazwa), null))] };
+  return { tresc: [stan === "error" ? bladPobierania("Nie udało się wczytać obszaru " + nazwa + ": " + blad, () => ponowPakietNaZadanie("obszary"), klucz + "|pakiet-blad")
+    : h("div", { klucz: klucz + "|pakiet", "data-stan-obszaru": "loading" }, ladowanie("Wczytuję obszar " + nazwa + "…", klucz + "|pakiet-ladowanie"))] };
 }

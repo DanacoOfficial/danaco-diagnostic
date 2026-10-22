@@ -754,6 +754,33 @@ async function scenariuszMenuObszarow(przegladarka) {
   await kontekst.close();
 }
 
+/* ---------- D-1.1: obszary serwera z pakietu na żądanie bez połączenia z usługą — „brak połączenia z usługą”, nie wieczne „Wczytuję obszar…” ---------- */
+async function scenariuszObszarowOffline(przegladarka) {
+  for (const [obszar, nazwa] of [["zapora", "Zapora"], ["konta", "Konta"], ["danaco-too", "Danaco Too"]]) {
+    const kontekst = await przegladarka.newContext({ viewport: { width: 1366, height: 900 } });
+    // Sesja zapisana w karcie, ale usługa nie odpowiada (nic nie nasłuchuje pod jej adresem): to stan, w którym obszar nie mógł się wczytać.
+    await kontekst.addInitScript(() => { try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak pamięci karty */ } });
+    const strona = await kontekst.newPage();
+    const bledy = [];
+    strona.on("pageerror", (blad) => bledy.push(String(blad.message)));
+    await strona.goto(P.plik("offline.html", "#/serwer/danaco-nexus/" + obszar));
+    await strona.locator("[data-stan-obszaru]").first().waitFor({ state: "attached", timeout: 15000 });
+    await pauza(1500);
+    if (process.env.DANACO_ZRZUTY) await strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, "diag-obszar-offline-" + obszar + ".png") });
+    wynik("obszar offline (" + obszar + "): komunikat jest widoczny", await strona.locator("[data-stan-obszaru]").first().isVisible());
+    const stan = await strona.locator("[data-stan-obszaru]").first().getAttribute("data-stan-obszaru");
+    const tresc = await tekst(strona.locator("#widok"));
+    wynik("obszar offline (" + obszar + "): jest stan „brak połączenia z usługą” z nazwą obszaru", stan === "offline" && /Brak połączenia z usługą: obszar .+ wczyta się/.test(tresc), "stan: " + stan + " | " + tresc.slice(0, 200));
+    wynik("obszar offline (" + obszar + "): nie ma nieskończonego „Wczytuję obszar…”", (await strona.locator("#widok .ladowanie").count()) === 0 && !/Wczytuję obszar/.test(tresc));
+    if (obszar === "zapora") {
+      await zrzutOkna(strona, "klocek-obszar-offline--1366");
+      await dostepnosc(strona, "obszar offline (1366 px)");
+    }
+    wynik("obszar offline (" + obszar + "): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+    await kontekst.close();
+  }
+}
+
 /* ---------- Zrzuty „po” (DANACO_ZRZUTY): każda karta w 1366 i 400 px ---------- */
 async function scenariuszZrzutow(przegladarka) {
   if (!process.env.DANACO_ZRZUTY) return;
@@ -788,7 +815,7 @@ async function scenariuszZrzutow(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszKart, scenariuszTabeli, scenariuszListy, scenariuszPanelu, scenariuszZastosujPoWpisaniu, scenariuszPowiadomien, scenariuszMenuObszarow, scenariuszZrzutow };
+    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszKart, scenariuszTabeli, scenariuszListy, scenariuszPanelu, scenariuszZastosujPoWpisaniu, scenariuszPowiadomien, scenariuszMenuObszarow, scenariuszObszarowOffline, scenariuszZrzutow };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
