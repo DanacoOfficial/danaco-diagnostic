@@ -369,7 +369,7 @@ function previewColumns() {
       render: (r) => h("span", { klasa: "preview-browser-target" }, r.item.label, previewIsCurrent(r) ? plakietka("info", "Pokazany", null) : null, r.item.host ? h("span", { klasa: "preview-browser-sub" }, r.item.host) : null) },
     { id: "state", label: "Stan", priority: 1, sortable: true, value: (r) => r.item.stateLabel || "", render: previewStateCell },
     { id: "date", label: "Data", priority: 3, sortable: true, value: (r) => r.item.date || "", render: (r) => (r.item.date ? h("span", { klasa: "preview-browser-nowrap" }, previewDate(r.item.date)) : "—") },
-    { id: "version", label: "Wersja", priority: 4, sortable: true, value: (r) => r.item.version || "", render: (r) => (r.item.version ? h("span", { klasa: "mono" }, String(r.item.version)) : "—") },
+    { id: "version", label: "Wersja", priority: 4, technical: true, sortable: true, value: (r) => r.item.version || "", render: (r) => (r.item.version ? h("span", { klasa: "mono" }, String(r.item.version)) : "—") },
   ];
 }
 
@@ -389,7 +389,7 @@ function previewDetailItems(row) {
 function previewListActions(row) {
   if (!row.item.available) return {};
   return {
-    main: { label: "Pokaż", icon: "strzalka", opis: "Otwiera ten adres w podglądzie.", onclick: () => previewShowRow(row) },
+    main: { label: "Pokaż", icon: "strzalka", rowClick: true, navigation: true, opis: "Otwiera ten adres w podglądzie.", onclick: () => previewShowRow(row) },
     more: previewCanCompare(row) ? [{ id: "compare", label: "Porównaj z produkcją", onclick: () => previewCompare(row.group, row.item) }] : [],
   };
 }

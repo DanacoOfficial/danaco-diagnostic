@@ -58,7 +58,7 @@ function platformColumns() {
     { id: "pages", label: "Adresy", priority: 3, numeric: true, sortable: true, value: (r) => ratioValue(r.p.strony, "ok", "razem"), render: (r) => dash(r.counts.strony) },
     { id: "units", label: "Usługi", priority: 2, numeric: true, sortable: true, value: (r) => ratioValue(r.p.uslugi, "dziala", "razem"), render: (r) => dash(r.counts.uslugi) },
     { id: "alarms", label: "Alarmy", priority: 3, numeric: true, sortable: true, value: (r) => r.alarmWeight, render: (r) => alarmBadges(r.p.alarmy || {}) },
-    { id: "version", label: "Wersja", priority: 4, sortable: true, value: (r) => (r.p.wersja ? r.p.wersja.wydanie : null),
+    { id: "version", label: "Wersja", priority: 4, technical: true, sortable: true, value: (r) => (r.p.wersja ? r.p.wersja.wydanie : null),
       render: (r) => (r.p.wersja && r.p.wersja.wydanie
         ? h("span", { klasa: "platforms-name platforms-nowrap" }, h("span", { klasa: "mono", title: r.p.wersja.wydanie }, releaseShort(r.p.wersja.wydanie)), r.p.wersja.zbudowano ? h("span", { klasa: "platforms-sub" }, dataGodzina(r.p.wersja.zbudowano)) : null)
         : "—") },

@@ -49,7 +49,14 @@ async function openList(page) {
   if ((await page.locator(LIST).getAttribute("data-zwinieta")) === "true") await page.locator(`${LIST} [data-akcja="section-toggle"]`).click();
   await page.locator(`${LIST}[data-zwinieta="false"]`).waitFor({ timeout: 5000 });
 }
-const rowAction = async (page, key) => { await openList(page); return row(page, key).locator('[data-akcja="table-action"]'); };
+/* Poniżej 1600 px akcja główna wiersza jest pierwszą pozycją menu „⋯”; szerzej to przycisk. Zwraca element do kliknięcia. */
+const rowAction = async (page, key) => {
+  await openList(page);
+  const action = row(page, key).locator('[data-akcja="table-action"]');
+  if (await action.isVisible()) return action;
+  await row(page, key).locator('[data-akcja="more"]').click();
+  return page.locator('[role="menu"]:not([hidden]) [data-akcja="table-action"]');
+};
 const compare = async (page, key) => {
   await openList(page);
   await row(page, key).locator('[data-akcja="more"]').click();
@@ -140,6 +147,10 @@ async function scenarioList(browser) {
   wynik("lista: wiersz rozwija szczegóły adresu", /https:\/\/prod\.example\.pl/.test(await tekst(strona.locator(`[data-table="przegladarka"] tr[data-detail="${rowId(PROD)}"]`))) && /row=danaco-test%3Aproduction|row=danaco-test:production/.test(strona.url()), strona.url());
   await row(strona, PROD).locator('[data-akcja="table-toggle"]').click();
   wynik("lista: bez poziomego przewijania przy 1366 px", await bezNadmiaru(strona));
+  await row(strona, PROD).locator('td[data-etykieta="Stan"]').click();
+  await panes(strona).first().waitFor({ timeout: 8000 });
+  wynik("lista: kliknięcie wiersza (rowClick, akcja „Pokaż”) otwiera podgląd", (await panes(strona).count()) === 1 && /prod\.example\.pl/.test(await tekst(panes(strona).first())));
+  await openList(strona);
   await dostepnosc(strona, "przeglądarka lista 1366 px");
   await zrzut(strona, "preview-browser-list");
   wynik("lista: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));

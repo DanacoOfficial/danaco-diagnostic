@@ -34,6 +34,8 @@ async function scenariuszPomocy(przegladarka) {
   wynik("pomoc: rozdziały to karty strony (wszystkie, czytanie, kolory, naprawy, słowniczek, klawiatura)", karty.join() === "wszystkie,czytanie,kolory,naprawy,slowniczek,klawiatura", karty.join());
   wynik("pomoc: bieżąca karta „Wszystkie” ma aria-current, a treść ma pięć sekcji", (await strona.locator('[data-karta][aria-current="page"]').getAttribute("data-karta")) === "wszystkie" && (await strona.locator("#widok [data-section]").count()) >= 5);
   wynik("pomoc: tytuł strony to „Pomoc”, a lead opisuje zawartość", (await strona.locator("#tytul-widoku").innerText()) === "Pomoc" && /kolorów, poziomów ryzyka/.test(await tekst(strona.locator("#widok"))));
+  const rozdzialy = await strona.locator('#widok [data-section^="pomoc-"][data-section$="czytanie"], #widok [data-section="pomoc-kolory"], #widok [data-section="pomoc-naprawy"], #widok [data-section="pomoc-slowniczek"], #widok [data-section="pomoc-klawiatura"]').evaluateAll((el) => el.map((x) => x.getAttribute("data-zwinieta")));
+  wynik("pomoc: widok „Wszystkie” ma pięć zwijanych rozdziałów, otwarty tylko pierwszy, i najwyżej 3500 px", rozdzialy.join() === "false,true,true,true,true" && (await strona.evaluate(() => document.documentElement.scrollHeight)) <= 3500, rozdzialy.join());
   const tresc = await tekst(strona.locator("#widok"));
   wynik("pomoc: etykiety świeżości to „bieżący odczyt” i „brak połączenia” (bez „Na żywo”)", /bieżący odczyt/.test(tresc) && /brak połączenia/.test(tresc) && !/na żywo/i.test(tresc), tresc.slice(0, 300));
   await strona.locator('[data-karta="klawiatura"]').click();
@@ -47,6 +49,7 @@ async function scenariuszPomocy(przegladarka) {
   await strona.locator('[data-karta="naprawy"]').click();
   await naStronie(strona, "#/pomoc/naprawy");
   wynik("pomoc: naprawy to tabela z ryzykiem i cofnięciem (19 czynności, w tym 8 z napraw alarmów)", (await strona.locator('[data-table="pomoc-naprawy"] tbody tr[data-row]').count()) === 19 && (await strona.locator('[data-table="pomoc-naprawy"] .okno-naprawy-ryzyko').count()) === 19);
+  wynik("pomoc: karta „Naprawy i ryzyko” ma najwyżej 3500 px wysokości przy 1366 px", (await strona.evaluate(() => document.documentElement.scrollHeight)) <= 3500, String(await strona.evaluate(() => document.documentElement.scrollHeight)));
   const kolejka = strona.locator('[data-section="pomoc-kolejka"]');
   const stanyKolejki = await kolejka.locator('[data-fact]').evaluateAll((el) => el.map((x) => x.getAttribute("data-fact")));
   wynik("pomoc: kolejka napraw za zgodą opisuje siedem stanów", stanyKolejki.join() === "ready,approved,running,verified,failed,reverted,withdrawn", stanyKolejki.join());

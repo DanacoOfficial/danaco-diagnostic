@@ -143,13 +143,14 @@ export const HELP_QUEUE_STATES = [
 ];
 
 function helpQueue() {
-  return section({ key: "pomoc-kolejka", level: "h3", title: "Kolejka napraw za zgodą" },
+  return section({ key: "pomoc-kolejka", level: "h3", title: "Kolejka napraw za zgodą", collapsible: true },
     h("div", { klasa: "pomoc-akapity", klucz: "akapity" }, helpParagraphs(
       "Na serwerze z włączoną kolejką system sam wykrywa problem i przygotowuje naprawę, ale żadnej nie wykonuje bez Twojej zgody. Przygotowane naprawy są w Centrum napraw, w tabeli „Do zatwierdzenia”; Pulpit pokazuje ich liczbę. Każda ma polecenie, kontrole skutku, sposób cofnięcia i ryzyko. Do zatwierdzenia nic nie zmienia się na serwerze.",
       "„Zatwierdź” otwiera okno skutków z poleceniem, kontrolami, cofnięciem i ryzykiem. „Zatwierdź zaznaczone” zatwierdza kilka napraw jednym oknem; naprawy o wysokim ryzyku zatwierdza się tylko osobno. „Odrzuć” wycofuje przygotowaną naprawę.",
       "Po wykonaniu usługa sprawdza skutek: naprawa jest „W toku”, dopóki kontrole nie potwierdzą skutku, potem „Zweryfikowana” albo „Nieudana”. Nieudana naprawa daje alarm krytyczny. Wynik kontroli jest w kolumnie „Weryfikacja” tabeli „W toku i ostatnie”. „Cofnij” przy naprawie zweryfikowanej albo nieudanej wykonuje cofnięcie z planu, o ile naprawa je ma.",
       "Blok „Wymaga decyzji” wymienia problemy, dla których nie ma bezpiecznej naprawy, z powodem: brak uprawnień, brak procesu, który wolno zakończyć, ta sama przyczyna po nieudanej naprawie, wdrożenie dotyczące innego serwera albo odmowa przy zatwierdzaniu. Nie ma tam przycisków, bo to nie naprawa. Sekcja „Co jest przygotowywane” włącza i wyłącza poszczególne przygotowania na serwerze; wyłączenie niczego nie wykonuje.")),
-    factList({ key: "stany-kolejki", label: "Stany naprawy w kolejce", items: HELP_QUEUE_STATES.map(([id, text, level, hint]) => ({ id, label: text, value: hint, state: { level, text } })) }));
+    section({ key: "pomoc-stany-kolejki", level: "h3", title: "Stany naprawy w kolejce", collapsible: true, collapsed: true },
+      factList({ key: "stany-kolejki", label: "Stany naprawy w kolejce", items: HELP_QUEUE_STATES.map(([id, text, level, hint]) => ({ id, label: text, value: hint, state: { level, text } })) })));
 }
 
 function helpRepairs() {
@@ -163,10 +164,11 @@ function helpRepairs() {
     ],
   });
   return [
-    ...helpParagraphs("Logowanie ma dwa kroki: hasło właściciela, a potem twarz lub odcisk palca (Windows Hello) albo kod z e-maila. Po zalogowaniu działa wszystko, także naprawy, bez kolejnych haseł. Po godzinie bez żadnego kliknięcia albo po zamknięciu karty trzeba zalogować się ponownie; kłódka u góry strony wylogowuje od razu. Każdą naprawę potwierdzasz w oknie, w którym zobaczysz, co się stanie, jakie jest ryzyko i czy da się to cofnąć. Hasło jest sprawdzane na serwerze naprawczym (tym, który wydaje polecenia), nie jest zapisywane i nie trafia do dziennika. Po pięciu błędnych hasłach z rzędu logowanie hasłem blokuje się do czasu ustawienia nowego hasła linkiem z e-maila albo przez „Nie pamiętam hasła”. Każda naprawa trafia do dziennika."),
+    section({ key: "pomoc-logowanie", level: "h3", title: "Logowanie i potwierdzanie napraw", collapsible: true, collapsed: true }, ...helpParagraphs("Logowanie ma dwa kroki: hasło właściciela, a potem twarz lub odcisk palca (Windows Hello) albo kod z e-maila. Po zalogowaniu działa wszystko, także naprawy, bez kolejnych haseł. Po godzinie bez żadnego kliknięcia albo po zamknięciu karty trzeba zalogować się ponownie; kłódka u góry strony wylogowuje od razu. Każdą naprawę potwierdzasz w oknie, w którym zobaczysz, co się stanie, jakie jest ryzyko i czy da się to cofnąć. Hasło jest sprawdzane na serwerze naprawczym (tym, który wydaje polecenia), nie jest zapisywane i nie trafia do dziennika. Po pięciu błędnych hasłach z rzędu logowanie hasłem blokuje się do czasu ustawienia nowego hasła linkiem z e-maila albo przez „Nie pamiętam hasła”. Każda naprawa trafia do dziennika.")),
     helpQueue(),
-    table,
-    factList({ key: "poziomy-ryzyka", label: "Poziomy ryzyka", items: ["niskie", "srednie", "wysokie"].map((level) => ({ id: level, label: ryzykoPlakietka(level), value: OPISY.ryzyko[level] })) }),
+    section({ key: "pomoc-czynnosci", level: "h3", title: "Czynności i ryzyko", subtitle: "Naprawy wykonywane z kart alarmów i stron obszarów oraz przygotowywane w kolejce." }, table),
+    section({ key: "pomoc-poziomy-ryzyka", level: "h3", title: "Poziomy ryzyka", collapsible: true, collapsed: true },
+      factList({ key: "poziomy-ryzyka", label: "Poziomy ryzyka", items: ["niskie", "srednie", "wysokie"].map((level) => ({ id: level, label: ryzykoPlakietka(level), value: OPISY.ryzyko[level] })) })),
   ];
 }
 
@@ -199,6 +201,8 @@ export function widokPomoc(t) {
     tytul: HELP_LABELS.title, freshness: false, refresh: false, kicker: HELP_LABELS.kicker, h1: HELP_LABELS.title, lead: HELP_LEAD,
     tabs: helpTabs(t.rozdzial),
     tresc: [h("div", { klasa: "help-content", klucz: "pomoc|" + (t.rozdzial || "wszystkie"), "data-widok": "help" },
-      chapters.map((chapter) => section({ key: "pomoc-" + chapter.id, title: chapter.tytul }, h("div", { klasa: "pomoc-tresc", klucz: "tresc|" + chapter.id }, HELP_CONTENT[chapter.id]()))))],
+      // Widok „Wszystkie”: rozdziały są zwijanymi sekcjami (otwarty tylko pierwszy), a każdy rozdział ma własną kartę z pełną treścią.
+      chapters.map((chapter, index) => section({ key: "pomoc-" + chapter.id, title: chapter.tytul, collapsible: !t.rozdzial, collapsed: !t.rozdzial && index > 0 },
+        h("div", { klasa: "pomoc-tresc", klucz: "tresc|" + chapter.id }, HELP_CONTENT[chapter.id]()))))],
   };
 }
