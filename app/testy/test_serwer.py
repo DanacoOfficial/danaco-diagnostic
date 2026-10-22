@@ -123,7 +123,11 @@ class PodstawaSerwera(PodstawaUwierzytelniania):
             if tresc is not None:
                 cialo = json.dumps(tresc).encode()
                 wysylane.setdefault("Content-Type", "application/json")
-            polaczenie.request(metoda, sciezka, body=cialo, headers=wysylane)
+            try:
+                polaczenie.request(metoda, sciezka, body=cialo, headers=wysylane)
+            except (BrokenPipeError, ConnectionResetError):
+                # Serwer może odrzucić zbyt dużą treść (413) przed jej odczytem; odpowiedź zwykle jest już w gnieździe.
+                pass
             odpowiedz = polaczenie.getresponse()
             return odpowiedz.status, {k.lower(): v for k, v in odpowiedz.getheaders()}, odpowiedz.read()
         finally:
