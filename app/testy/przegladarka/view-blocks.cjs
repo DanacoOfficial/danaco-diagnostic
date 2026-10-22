@@ -149,6 +149,22 @@ async function scenariuszPotwierdzenia(przegladarka) {
   await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 3000 });
   await strona.waitForFunction(() => /Z hasłem: anulowane/.test((document.querySelector('[data-demo="confirm-log"] li') || {}).textContent || ""), null, { timeout: 3000 }).catch(() => null);
   wynik("potwierdzenie z hasłem: Esc zamyka okno i czyści drzewo okna", (await okno(strona).locator("input").count()) === 0 && /Z hasłem: anulowane/.test((await wpisy(strona))[0] || ""));
+  // Dymek wskazany w oknie leży w oknie; po jego zamknięciu (`replaceChildren`) wraca do dokumentu i dalej pokazuje opisy na stronie (#33).
+  await strona.locator('[data-akcja="demo-apply"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  await strona.evaluate(() => document.querySelector('#okno-potwierdzenia [data-akcja="confirm-cancel"]').setAttribute("data-opis", "Opis przycisku w oknie."));
+  await okno(strona).locator('[data-akcja="confirm-cancel"]').hover();
+  await strona.waitForFunction(() => { const d = document.querySelector("#dymek"); return !!d && !d.hidden && !!d.closest("dialog"); }, null, { timeout: 3000 });
+  wynik("dymek: wskazany w oknie potwierdzenia leży w tym oknie i jest widoczny", true);
+  await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 3000 });
+  await pauza(100);
+  wynik("dymek: po zamknięciu okna element #dymek jest w dokumencie (w body) i ukryty", await strona.evaluate(() => { const d = document.querySelector("#dymek"); return !!d && d.parentNode === document.body && d.hidden === true; }));
+  await strona.evaluate(() => document.querySelector('[data-akcja="demo-apply"]').setAttribute("data-opis", "Opis przycisku na stronie."));
+  await strona.locator('[data-akcja="demo-apply"]').hover();
+  await strona.waitForFunction(() => { const d = document.querySelector("#dymek"); return !!d && !d.hidden && /Opis przycisku na stronie\./.test(d.textContent); }, null, { timeout: 3000 }).catch(() => null);
+  wynik("dymek: po zamknięciu okna opisy na stronie nadal się pokazują", await strona.evaluate(() => { const d = document.querySelector("#dymek"); return !!d && !d.hidden && /Opis przycisku na stronie\./.test(d.textContent) && d.parentNode === document.body; }));
+  await strona.mouse.move(1, 1);
   await strona.locator('[data-akcja="demo-mute"]').click();
   await strona.locator('[data-confirm="undo-toast"]').waitFor({ timeout: 3000 });
   wynik("potwierdzenie: akcja odwracalna wykonuje się bez okna i ma „Cofnij” w toaście", /Alarm wyciszony na godzinę/.test(await tekst(strona.locator('[data-confirm="undo-toast"]'))) && !(await okno(strona).evaluate((d) => d.open)) && /bez okna/.test((await wpisy(strona))[0] || ""));
@@ -608,6 +624,75 @@ async function scenariuszPanelu(przegladarka) {
   await telefon.kontekst.close();
 }
 
+/* ---------- D-1.1: „Zastosuj” klikane zaraz po wpisaniu w pole ----------
+   Odtwarza zgłoszenie: pierwsze kliknięcie po wpisaniu nie otwierało okna, bo opuszczenie pola przerysowywało formularz między wciśnięciem a zwolnieniem przycisku myszy. */
+const otwarte = (strona) => okno(strona).waitFor({ state: "visible", timeout: 3000 }).then(() => true, () => false);
+const przyciskZastosuj = (strona) => strona.locator('[data-akcja="apply"]');
+
+async function wpiszIKliknijZastosuj(strona, selektor, tekstDoWpisania, nazwa) {
+  const kontrolka = strona.locator(selektor);
+  await kontrolka.click();
+  await strona.keyboard.press("End");
+  await strona.keyboard.type(tekstDoWpisania);
+  await strona.evaluate(() => { window.__przyciskZastosuj = document.querySelector('[data-akcja="apply"]'); });
+  await przyciskZastosuj(strona).click();
+  const otworzone = await otwarte(strona);
+  const ten = await strona.evaluate(() => window.__przyciskZastosuj === document.querySelector('[data-akcja="apply"]') && window.__przyciskZastosuj.isConnected);
+  wynik("zastosuj po wpisaniu: " + nazwa + " — pierwsze kliknięcie otwiera okno", otworzone, "okno otwarte: " + otworzone);
+  wynik("zastosuj po wpisaniu: " + nazwa + " — przycisk jest tym samym węzłem (opuszczenie pola go nie podmienia)", ten);
+  if (otworzone) {
+    await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
+    await czekajZamkniete(strona);
+  }
+  return otworzone;
+}
+
+async function scenariuszZastosujPoWpisaniu(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "formularz");
+  await wpiszIKliknijZastosuj(strona, "#form-example-scan-subject", " test", "pole tekstowe");
+  await strona.locator('[data-akcja="restore"]').click();
+  await strona.waitForFunction(() => document.querySelector("[data-form-actions] [data-zmiany]").getAttribute("data-zmiany") === "0", null, { timeout: 3000 });
+  await strona.locator('details[data-sekcja="advanced"] summary').click();
+  await wpiszIKliknijZastosuj(strona, "#form-example-scan-port", "1", "pole liczbowe");
+  await strona.locator('[data-akcja="restore"]').click();
+  await strona.waitForFunction(() => document.querySelector("[data-form-actions] [data-zmiany]").getAttribute("data-zmiany") === "0", null, { timeout: 3000 });
+  // Przerysowanie żądane w trakcie wciśnięcia przycisku (tu: zmiana innego pola z kodu) czeka na zwolnienie, a kliknięcie dochodzi do skutku.
+  await strona.locator("#form-example-scan-subject").click();
+  await strona.keyboard.press("End");
+  await strona.keyboard.type(" b");
+  const ramkaPrzycisku = await przyciskZastosuj(strona).boundingBox();
+  await strona.mouse.move(ramkaPrzycisku.x + ramkaPrzycisku.width / 2, ramkaPrzycisku.y + ramkaPrzycisku.height / 2);
+  await strona.mouse.down();
+  const przedWpisem = await tekst(licznik(strona));
+  await strona.evaluate(() => { const el = document.querySelector("#form-example-scan-port"); el.value = "2525"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+  await pauza(150);
+  const wTrakcie = await tekst(licznik(strona));
+  await strona.mouse.up();
+  const otworzoneWTrakcie = await otwarte(strona);
+  wynik("zastosuj po wpisaniu: przerysowanie w trakcie wciśnięcia czeka na zwolnienie (licznik bez zmiany), a okno się otwiera", otworzoneWTrakcie && wTrakcie === przedWpisem, "przed: " + przedWpisem + ", w trakcie: " + wTrakcie + ", okno: " + otworzoneWTrakcie);
+  if (otworzoneWTrakcie) {
+    const wiersze = (await okno(strona).locator(".confirm-change dt").allInnerTexts()).join("|");
+    wynik("zastosuj po wpisaniu: okno pokazuje też zmianę wpisaną w trakcie wciśnięcia", wiersze === "Temat|Port", wiersze);
+    await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
+    await czekajZamkniete(strona);
+  }
+  await strona.waitForFunction(() => /2 zmiany/.test(document.querySelector("[data-form-actions] [data-zmiany]").textContent), null, { timeout: 3000 }).catch(() => null);
+  wynik("zastosuj po wpisaniu: po zwolnieniu zaległe przerysowanie aktualizuje licznik", (await tekst(licznik(strona))) === "2 zmiany", await tekst(licznik(strona)));
+  await strona.locator('[data-akcja="restore"]').click();
+  await strona.waitForFunction(() => document.querySelector("[data-form-actions] [data-zmiany]").getAttribute("data-zmiany") === "0", null, { timeout: 3000 });
+  // Wpis, po którym pole jest błędne: opuszczenie pola pokazuje błąd pod nim, a „Zastosuj” ma sprawdzić pola i dać fokus błędnemu, nie zniknąć.
+  const temat = strona.locator("#form-example-scan-subject");
+  await temat.click();
+  await strona.keyboard.press("Control+A");
+  await strona.keyboard.press("Delete");
+  await przyciskZastosuj(strona).click();
+  await strona.locator("[data-pole='subject'] .form-error").waitFor({ timeout: 3000 });
+  wynik("zastosuj po wpisaniu: puste pole wymagane — kliknięcie pokazuje błąd i nie otwiera okna", !(await okno(strona).evaluate((d) => d.open)) && (await temat.evaluate((el) => document.activeElement === el)));
+  wynik("zastosuj po wpisaniu: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 /* ---------- Zrzuty „po” (DANACO_ZRZUTY): każda karta w 1366 i 400 px ---------- */
 async function scenariuszZrzutow(przegladarka) {
   if (!process.env.DANACO_ZRZUTY) return;
@@ -642,7 +727,7 @@ async function scenariuszZrzutow(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszKart, scenariuszTabeli, scenariuszListy, scenariuszPanelu, scenariuszZrzutow };
+    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszKart, scenariuszTabeli, scenariuszListy, scenariuszPanelu, scenariuszZastosujPoWpisaniu, scenariuszZrzutow };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));

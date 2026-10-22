@@ -3,7 +3,7 @@ import { LABELS, MESSAGES } from "../../wspolne/labels.js";
 import { describeChange, normalizeConfirm, undoToastSpec } from "../../wspolne/confirm-model.js";
 import { ryzykoPlakietka } from "../../wspolne/dla-obszarow.js";
 import { errorReason } from "../../wspolne/resource-model.js";
-import { ukryjDymek } from "../dymek/dymek.js";
+import { przywrocDymek, ukryjDymek } from "../dymek/dymek.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
 
 /* ---------- Jedno okno potwierdzenia dla każdej zmiany stanu ----------
@@ -133,6 +133,9 @@ function confirmClosed() {
   const opener = CONFIRM.opener;
   // Hasło znika ze stanu razem z oknem (także po „Anuluj”, Esc i zamknięciu), a pole znika z drzewa w `replaceChildren` poniżej.
   Object.assign(CONFIRM, { spec: null, resolve: null, opener: null, busy: false, error: null, result: false, password: "", passwordMissing: false });
+  // Dymek pokazany na elemencie okna leży w oknie: wraca do dokumentu, zanim `replaceChildren` go stąd wyrzuci (#33).
+  ukryjDymek();
+  przywrocDymek();
   confirmDialog().replaceChildren();
   confirmDialog().removeAttribute("data-confirm-state");
   confirmDialog().removeAttribute("aria-busy");

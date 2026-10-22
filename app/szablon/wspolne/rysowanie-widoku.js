@@ -1,6 +1,7 @@
 import { TYTUL_APLIKACJI, app } from "./stale.js";
 import { h, id } from "./drzewo-dom.js";
 import { uzgodnijZawartosc } from "./uzgadnianie.js";
+import { createRedrawGate } from "./odroczenie-rysowania.js";
 import { odswiezDymek, ukryjDymek } from "../komponenty/dymek/dymek.js";
 import { dopasujTabele, normalizujSiatki } from "../komponenty/tabela/tabela.js";
 import { rozbierzAdres } from "./trasy.js";
@@ -155,6 +156,13 @@ export function rysujWidok(o) {
   pobierzZPakietuNaZadanie(t);
 }
 
+/* Przerysowanie bez zmiany strony czeka, aż wskaźnik zostanie zwolniony: odświeżenie w połowie kliknięcia (np. po opuszczeniu pola formularza) przesuwało przycisk spod wskaźnika
+   i pierwsze kliknięcie ginęło. Kliknięcie robi swoje, a zaległe przerysowanie idzie zaraz po nim (`odroczenie-rysowania.js`). */
+const bramkaRysowania = createRedrawGate({ redraw: () => rysujWidok({ nowaStrona: false }) });
+document.addEventListener("pointerdown", () => bramkaRysowania.press(), true);
+for (const zdarzenie of ["pointerup", "pointercancel"]) document.addEventListener(zdarzenie, () => bramkaRysowania.release(), true);
+window.addEventListener("blur", () => bramkaRysowania.release());
+
 export function odswiezWidok() {
-  rysujWidok({ nowaStrona: false });
+  bramkaRysowania.request();
 }
