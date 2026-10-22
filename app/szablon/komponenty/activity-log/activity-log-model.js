@@ -19,7 +19,7 @@ export const CZYNNOSCI_SORTOWANIA = ["time", "server", "actor", "source", "actio
 export const CZYNNOSCI_AKCJE_ZDARZEN = {
   logowanie: "Logowanie", wylogowanie: "Wylogowanie", "kod-email": "Kod logowania z e-maila", "urzadzenie-logowania": "Urządzenie do logowania", "zmiana-hasla": "Zmiana hasła",
   "zmiana-email": "Zmiana adresu e-mail", "reset-hasla": "Zmiana zapomnianego hasła", "blokada-hasla": "Blokada logowania hasłem", "polecenie-podpisane": "Polecenie od serwera",
-  "powiadomienia-push": "Powiadomienia na telefonie", "odrzucone-zadanie": "Odrzucone żądanie",
+  "powiadomienia-push": "Powiadomienia na telefonie", "odrzucone-zadanie": "Odrzucone żądanie", "token-weryfikatora": "Token weryfikatora",
   "naprawa-przygotowana": "Naprawa przygotowana", "naprawa-zatwierdzona": "Naprawa zatwierdzona", weryfikacja: "Weryfikacja naprawy", cofniecie: "Cofnięcie naprawy", "naprawa-wycofana": "Naprawa wycofana",
 };
 

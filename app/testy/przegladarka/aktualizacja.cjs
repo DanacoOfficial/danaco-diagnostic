@@ -216,7 +216,7 @@ async function scenariuszEdytora(przegladarka) {
   wynik("edytor: niezapisany tekst jest nietknięty", /10\.77\.0\.2 nexus/.test(await strona.locator(".cm-line").evaluateAll((w) => w.map((x) => x.textContent).join("\n"))));
   await strona.keyboard.press("Control+s");
   // Zapis jest czynnością z potwierdzeniem (okno confirm): różnice, hasło dla pliku w /etc i dopiero „Zapisz”.
-  await strona.locator("#okno-potwierdzenia[open] #file-save-password").fill("haslo-testowe-1234");
+  await strona.locator("#okno-potwierdzenia[open] [data-confirm=password-input]").fill("haslo-testowe-1234");
   await strona.locator('#okno-potwierdzenia [data-akcja="confirm"]').click();
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   await przeladowanoPo(strona, "edytor", przed);

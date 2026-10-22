@@ -1549,8 +1549,67 @@ i wdrożenie trafiają do dziennika akcji jako `pliki-zapisz` z polami celu `rod
 treść żądań do 64 KB, więc zapis większego pliku wymaga wpisu `/api/konfiguracja/zapisz` obok `/api/pliki/zapisz` w `diagnostyka.caddy`. Git działa bez haków, monitora
 systemu plików, zewnętrznych programów różnic i konfiguracji użytkownika, a repozytorium z filtrami plików, sterownikami scalania lub programami różnic w konfiguracji jest odrzucane (`katalog-niebezpieczny`); zatwierdzenia są lokalne (wypchnięcie do GitHuba to osobny krok).
 
+### Token weryfikatora (sesja tylko do odczytu)
+Weryfikator (przeglądarka bezgłowa albo skrypt na tym samym serwerze) sprawdza strony produkcji z danymi bez hasła właściciela i bez możliwości zmian
+(decyzja Danaco Official: token tylko do odczytu). Kod: `verifier_token.py`, `verifier_policy.py`, `verifier_redaction.py`, obsługa w `serwer.py`.
+
+**Wydanie** (tylko lokalnie, na serwerze, na którym działa usługa; w usłudze nie ma trasy HTTP do wydawania ani odwoływania, a konto `danaco-diagnostic-remote`
+nie ma tego podpolecenia na liście `remote-commands.tsv`):
+```
+TOKEN=$(sudo -n danaco-diagnostic verifier-token issue --minutes 20 --note "weryfikacja wydania")   # token tylko na standardowym wyjściu, raz
+sudo -n danaco-diagnostic verifier-token list                                                      # identyfikatory, stany, czasy (bez tokenów i skrótów)
+sudo -n danaco-diagnostic verifier-token revoke <identyfikator>                                    # albo: revoke --all
+```
+Polecenie uruchamia root albo konto usługi (właściciel katalogu stanu); inne konta dostają odmowę. Token ma 256 bitów losowych (`dvt1.` + 43 znaki), ważność
+najwyżej 30 minut (domyślnie 30, `--minutes` 1–30, także przy odczycie, więc ręczna zmiana pliku jej nie wydłuży), najwyżej 10 ważnych naraz. Usługa trzyma tylko skrót
+SHA-256 w `verifier-tokens.json` w katalogu stanu (`/run/danaco-diagnostic`, 0600, system plików w pamięci: tokeny znikają po restarcie serwera). Wydanie i odwołanie
+trafiają do dziennika systemowego, a gdy plik miesięczny dziennika akcji już istnieje, także do Historii czynności.
+
+**Uruchomienie weryfikacji.** Weryfikator łączy się z `http://127.0.0.1:<port>` (port z `settings.json`, zwykle 9180) i wysyła `Authorization: Bearer <token>`. Przeglądarka:
+token wstawia się do `sessionStorage` strony przed jej załadowaniem, jak w scenariuszach konta próbnego:
+```js
+await context.addInitScript((t) => sessionStorage.setItem("danaco-diagnostic-sesja", t), token);
+await page.goto("http://127.0.0.1:9180/#/");
+```
+Na każdym serwerze token wydaje się osobno i działa tylko w usłudze tego serwera (także na danaco-nexus, który nie jest serwerem napraw). Po wygaśnięciu albo odwołaniu strona
+dostaje 401 `sesja-wygasla` i wraca do ekranu logowania. Przykładowy przebieg sprawdzony w Chromium: `testy/test_verifier_token_przegladarka.py` (z `DANACO_TESTY_PRZEGLADARKA=1`).
+
+**Zasady sesji z tokenem** (kolejność kontroli w `Obsluga._obsluz`):
+1. Źródło: tylko połączenie bezpośrednie z gniazda TCP z adresu `127.0.0.1` albo `::1`. Adres tunelu, każdy inny adres i połączenie przez gniazdo Caddy → 403 `verifier-local-only`.
+   Przez Caddy token nie jest przyjmowany wcale, nawet gdy `X-Forwarded-For` wskazuje 127.0.0.1: adres pochodzi tam z nagłówka, którego wiarygodność zależy od konfiguracji Caddy;
+   przy połączeniu bezpośrednim nagłówki serwera pośredniczącego są odrzucane, a adres nigdy nie pochodzi z nagłówków klienta.
+2. Ważność: nieznany, wygasły albo odwołany token nie daje dostępu (trasy z sesją → 401 `sesja-wygasla`; trasy bez sesji, np. `/api/zdrowie`, działają jak bez tokenu); próba trafia do dziennika.
+3. Metoda: `GET` i `HEAD` (HEAD bez treści, z `Content-Length` odpowiedzi GET). `PUT`, `PATCH`, `DELETE` i `POST` poza listą niżej → 403 `verifier-read-only`, zanim usługa sprawdzi trasę
+   (w tym `/api/akcje/*`, zapisy edytora, kosz, naprawy, kolejka, logowanie, wylogowanie i `POST /api/sesja/aktywnosc`; strona po tej odmowie nie wylogowuje się).
+4. Trasa GET z listy odczytów (`verifier_policy.EXACT_ROUTES`, `PREFIX_ROUTES`; domyślnie odmowa) → inaczej 403 `verifier-route-denied`. Zamknięte: treść plików (`/api/pliki/plik`, `/api/maszyny/wyniki/plik`,
+   `/api/poczta/zalacznik/plik`, `/api/cloud/obiekt/plik`, pliki skanów), asystent (rozmowy, instrukcje, ustawienia, głosy, diagnoza), ramka podglądu przeglądarki, trasy `…/lokalne` drugiego serwera.
+5. Odpowiedzi JSON przechodzą przez filtr (`verifier_redaction.py`): wartości pod nazwami sekretnymi (hasło, sekret, token, `api_key`, `private_key`, `access_key`, `authorization`, `cookie`, `credential`, `signature`, `hmac`)
+   i wzorce sekretów (klucze Stripe `sk_`/`rk_`/`whsec_`, `sk-…`, `ghp_…`, `github_pat_…`, `xox…`, `AKIA…`, JWT, `Bearer …`, klucz prywatny PEM, dane logowania w adresie URL) są zastępowane maską `•••`;
+   pola opisujące sekret już zamaskowany przez program (`prefix`, `last4`, `length`, `sha256_8`…) zostają; adres e-mail w `/api/profil` jest maskowany. Błąd filtra → 500 `verifier-redaction-failed`, bez odpowiedzi.
+   Filtr jest drugą warstwą po maskowaniu u źródła (stan, `model-accounts`, `dostepy`, Stripe, chmura, drukarka maskują sekrety same).
+6. Dziennik: każde użycie (także odrzucone) zapisuje wpis `zdarzenie=token-weryfikatora` w dzienniku akcji i w dzienniku systemowym: czas, adres, wynik (`ok`, `odmowa:<kod>`, `blad:<kod HTTP>`),
+   `cel.sciezka`, `cel.metoda`, `cel.kod_http` i identyfikator tokenu (12 znaków skrótu) w komunikacie. W Historii czynności: rodzaj „Logowania”, czynność „Token weryfikatora”.
+   Token i nagłówek `Authorization` nie trafiają do żadnego wpisu.
+
+**Trasy POST przyjęte dla tokenu** (`verifier_policy.POST_READ_ROUTES`; POST jest tam tylko dlatego, że żądanie niesie parametry; kryterium: kod obsługi i zlecana operacja nie zapisują na dysk, nie uruchamiają
+poleceń zmieniających stan, nie przechodzą przez `akcje`, nie wydają tokenów ani biletów i nie zwracają treści plików, wiadomości, rozmów ani obiektów magazynów). Uzasadnienie każdej trasy jest w kodzie obok jej wpisu.
+Treść żądania jest wczytywana i sprawdzana przed obsługą (`odczyt` z listy, ścieżki bez `..` i bez katalogu punktu kopii `punkty-kopii/montaz`, w którym odczyt odnotowuje czynność):
+`/api/zadania/szczegoly`; `/api/zarzadzanie/odczyt` tylko z `odczyt` z listy `MANAGEMENT_READS` (konta, zapora, witryny, montowania, pomiar-wynik, procesy, kontenery-montowania, alarmy-historia, aktualizacje-historia, kopie-sesje,
+kopie-sesja-dziennik, agenci-modelu, config-raport, config-programy, config-publikacja, config-hooki-statystyki, config-synchronizacja, projekty-lista, projekt-szczegoly, repozytoria-lokalne, activity-log, connectivity-*, logowania, sesje-dodatki);
+`/api/kosz/lista`, `/api/kosz/rozmiar`; `/api/pliki/lista`, `/api/pliki/wlasciwosci`, `/api/pliki/wlasciwosci/rozmiar`, `/api/pliki/uprawnienia/odczyt`, `/api/pliki/historia`; `/api/poczta/przeglad`, `/api/poczta/domena-dns`, `/api/poczta/cloudflare`;
+`/api/backup-restore/zrodla`, `/punkty`, `/historia`; `/api/konfiguracja/stan`, `/pliki`, `/historia`; `/api/connectivity/tunnel`, `/terminals`; `/api/shared-files/overview`.
+Celowo zamknięte (403 `verifier-read-only`): treść plików, wiadomości i różnic (`pliki/tekst`, `pliki/pobierz`, `pliki/szukaj`, `file-editor/state`, `konfiguracja/plik|roznica|zmiana`, `poczta/foldery|wiadomosci|wiadomosc|zalacznik`,
+`backup-restore/podglad`), operacje, które mogą zamontować punkt kopii albo wydać token podglądu (`backup-restore/drzewo|porownaj|szukaj|przywroc-plan`, `kopie/punkt/*`, `pliki/uprawnienia/podglad`), odczyty zlecające zadanie albo żądanie sieciowe
+(`zarzadzanie/odczyt` z `pomiar-start`, `strona-sprawdzenie`, `caddy-sprawdzenie`), dzienniki i przebiegi sesji (`dziennik`, `kontener-dziennik`, `sesja-opis`, `sesja-przebieg`, `sesje-claude`), `tokeny-github`, odczyty git oraz `polaczenia/testuj`, `releases/check`, `dostep/sprawdz`, `danaco-config/podglad*`.
+Nowa trasa POST jest dla tokenu zamknięta, dopóki nie trafi na listę z uzasadnieniem; `test_verifier_token.py` sprawdza, że każda inna trasa POST z tabeli tras daje 403.
+
+**Uwagi bezpieczeństwa.** Token jest równoważny odczytowi całego panelu (stany, odwiedziny, sprzedaż, konfiguracja, dziennik czynności), więc wydawaj go na czas weryfikacji i odwołuj po niej (`revoke --all`); nie wpisuj go w argumenty
+poleceń widoczne na liście procesów (czytaj z pliku 0600 albo ze zmiennej środowiska procesu). Nie zapisuje się go nigdzie poza standardowym wyjściem polecenia. Skrót w katalogu stanu nie pozwala odtworzyć tokenu;
+po restarcie serwera wszystkie tokeny przestają działać. Filtr pól nie obejmuje sekretów wpisanych wolnym tekstem pod nieoczywistą nazwą (poza wzorcami wyżej): treści instrukcji i dziennika odczytów zarządzania to tekst właściciela.
+Strony, których odczyty są żądaniami POST spoza listy (treść plików, wiadomości, różnice, drzewo kopii), nie dostaną danych — to zamierzone.
+
 ### Kody błędów
-`zle-haslo`, `haslo-nieustawione`, `haslo-zablokowane` (423), `bilet-niewazny` (410), `token-niewazny`, `cel-niedozwolony` (komunikat
+`verifier-read-only`, `verifier-local-only`, `verifier-route-denied` (403), `verifier-redaction-failed` (500) — token weryfikatora (wyżej); `zle-haslo`, `haslo-nieustawione`, `haslo-zablokowane` (423), `bilet-niewazny` (410), `token-niewazny`, `cel-niedozwolony` (komunikat
 = powód), `cel-zmienil-sie`, `proces-zakonczony` (proces z listy zakończył się sam: nie ma już procesu o tym numerze; okno zamiast błędu pokazuje informację i odświeża listę), `numer-przejety` (proces z listy zakończył się, a jego numer dostał inny program; ten sam sposób pokazania, komunikat nazywa nowy program, niczego nie kończy; tożsamość sprawdza świeży odczyt `/proc/<pid>/stat`, nie stan ze strony), `akcja-nieznana`, `serwer-nieznany`, `serwer-niedostepny`, `akcje-niedostepne`, `blad-wykonania`, `zle-zadanie`,
 `zrodlo-niedozwolone`, `stan-niegotowy`, `sesja-wygasla` (401: brak, wygasła albo obca sesja logowania),
 `logowanie-wygaslo` (401: minął czas na drugi krok), `kod-zly`, `kod-niewazny`, `kod-limit`, `klucz-niepoprawny`,
@@ -1872,6 +1931,9 @@ elementy `style` i jedno `setAttribute("style")` biblioteki; budowa przerywa si�
   Klucz działa tylko z adresu, dla którego go wydano (127.0.0.1), wygasa bezwzględnie po 24 h albo z końcem usługi próbnej, nie przechodzi przez
   restart i nie trafia do dziennika. Rola ma tylko trasy z `serwer.TRASY_DOWODOW` (strona, stan, odczyty Danaco Config, zleceń, kosztów, wydań
   i odwiedzin, okno potwierdzenia bez wykonania); pliki, terminal, asystent, zarządzanie, profil (zapis) i wykonanie akcji dostają 403 `brak-dostepu`.
+- Token weryfikatora (sesja tylko do odczytu, decyzja Danaco Official): wydawany wyłącznie poleceniem lokalnym `danaco-diagnostic verifier-token issue` (root albo konto usługi), 256 bitów, najwyżej 30 minut,
+  w usłudze tylko jako skrót w katalogu stanu; tylko GET/HEAD, tylko z 127.0.0.1 i ::1 bez gniazda Caddy, lista tras z odmową domyślną, filtr sekretów w odpowiedziach, każde użycie w dzienniku
+  (rozdział „Token weryfikatora”). Zdalne konto SSH nie ma tego podpolecenia na liście.
 - Kod i ustawienia leżą w katalogu wyjścia, więc muszą należeć do roota (instalator to ustawia, `sprawdz` kontroluje).
 - Asystent AI działa na koncie z `asystent.uzytkownik` z pełnymi uprawnieniami (decyzja właściciela z 09.10.2026), więc jego możliwości są równe możliwościom tego konta: wysyła do Anthropic opis ekranu i wyniki poleceń (po zasłonięciu haseł, tokenów i kluczy), a operacje nieodwracalne wykonuje po potwierdzeniu w rozmowie; polecenia zmieniające są w dzienniku akcji. Tokeny kont Claude czyta tylko usługa (root).
 

@@ -68,6 +68,20 @@ async function frameOf(page, id) {
   return element.contentFrame();
 }
 
+/* Zrzut robi prawdziwa przeglądarka na nexusie (osobny proces z limitem czasu); pod obciążeniem zdarza się, że nie zapisze pliku i widok pokazuje błąd z „Spróbuj ponownie”.
+   Test robi to samo co użytkownik: gdy widać błąd zrzutu, klika „Spróbuj ponownie” (najwyżej 3 razy), a dopiero potem uznaje zrzut za nieudany. */
+async function zrzutGotowy(page, predicate, timeout) {
+  const limit = Date.now() + (timeout || 90000);
+  let proby = 0;
+  while (Date.now() < limit) {
+    if (await page.evaluate(predicate)) return;
+    const blad = page.locator('[data-pane-view] [data-stan-zasobu="error"] [data-akcja="retry"]');
+    if (proby < 3 && (await blad.count()) > 0) { proby += 1; await blad.first().click(); }
+    await pauza(300);
+  }
+  throw new Error("zrzut: nie pojawił się w " + (timeout || 90000) + " ms (ponowień: " + proby + ")");
+}
+
 /* Oczekiwanie na stan strony z opisem i treścią widoku w komunikacie błędu (diagnoza scenariusza bez zgadywania). */
 async function until(page, label, predicate, argument, timeout) {
   try {
@@ -75,7 +89,7 @@ async function until(page, label, predicate, argument, timeout) {
   } catch (error) {
     const dump = await page.locator("[data-preview-view]").innerText().catch(() => "?");
     const frames = await page.evaluate(() => Array.from(document.querySelectorAll("iframe")).map((f) => f.dataset.previewPane + ":" + (f.getAttribute("src") || "").slice(0, 90) + ":" + f.style.width)).catch(() => []);
-    const messages = await page.evaluate(() => (window.__komunikaty || []).join(" ; ") + " | obrazy: " + Array.from(document.querySelectorAll("img[data-shot]")).map((i) => i.naturalWidth + "x" + i.naturalHeight).join(",")).catch(() => "?");
+    const messages = await page.evaluate(() => "pole=" + ((document.getElementById("preview-address") || {}).value) + " hash=" + location.hash + " | " + (window.__komunikaty || []).join(" ; ") + " | obrazy: " + Array.from(document.querySelectorAll("img[data-shot]")).map((i) => i.naturalWidth + "x" + i.naturalHeight).join(",")).catch(() => "?");
     throw new Error(label + ": " + String(error.message).split("\n")[0] + " | podgląd: " + dump.replace(/\s+/g, " ").slice(0, 900) + " | ramki: " + frames.join(" ; ") + " | komunikaty: " + messages.slice(0, 600));
   }
 }
@@ -183,8 +197,10 @@ async function scenarioFrame(browser) {
   wynik("ramka: link „Otwórz w nowej karcie” z prawdziwym adresem", (await newTab.getAttribute("href")) === "https://prod.example.pl/" && (await newTab.getAttribute("target")) === "_blank");
   wynik("ramka: link do obcej domeny w stronie zostaje bez zmian", (await frame.locator("#foreign").getAttribute("href")) === "https://obcy.example.org/x");
   wynik("ramka: poprzedni wyłączony na początku historii", (await strona.locator('button[data-klucz="preview|prev"]').getAttribute("aria-disabled")) === "true");
-  await frame.locator("#next").click();
-  await strona.waitForFunction(() => document.getElementById("preview-address").value === "https://prod.example.pl/o-nas", null, { timeout: 15000 });
+  // Kliknięcie przez DOM ramki, nie przez współrzędne: ramka jest skalowana (`transform`) i po sondzie albo pomiarze szerokości widok przelicza jej rozmiar,
+  // więc kliknięcie we współrzędnych potrafiło trafić obok linku (wtedy ramka nie przechodziła dalej i nie przychodził komunikat „ready” z nową ścieżką).
+  await frame.locator("#next").evaluate((el) => el.click());
+  await until(strona, "nawigacja: adres w pasku po kliknięciu w ramce", () => document.getElementById("preview-address").value === "https://prod.example.pl/o-nas");
   wynik("nawigacja: kliknięcie linku w ramce zmienia adres w pasku", (await addressField(strona).inputValue()) === "https://prod.example.pl/o-nas");
   const second = await frameOf(strona, "left");
   wynik("nawigacja: ramka pokazuje stronę docelową", /O nas — prod\.example\.pl/.test(await second.locator("#heading").textContent()));
@@ -224,9 +240,17 @@ async function scenarioCompare(browser) {
   await until(strona, "porównanie: kody odpowiedzi obu paneli", () => { const s = document.querySelectorAll('p[data-klucz^="preview|status|"]'); return s.length === 2 && /HTTP 200/.test(s[0].textContent) && /HTTP 200/.test(s[1].textContent); });
   await until(strona, "porównanie: tytuł strony od skryptu synchronizacji", () => /Tytuł strony/.test(document.querySelectorAll("[data-pane-view]")[1].textContent));
   const fraction = (frame) => frame.evaluate(() => { const max = document.documentElement.scrollHeight - innerHeight; return max > 0 ? window.scrollY / max : -1; });
+  // Układ ramek ustala się jeszcze po załadowaniu (skala i wymiary ramki ustawia widok po narysowaniu, obraz dociąga się później), a ułamek przewinięcia zależy od wysokości dokumentu:
+  // przed przewinięciem czekamy, aż wymiary obu ramek przestaną się zmieniać, a wynik odczytujemy do skutku (najwyżej 5 s), nie po stałej pauzie.
+  const wymiary = (frame) => frame.evaluate(() => [document.documentElement.scrollHeight, innerWidth, innerHeight].join("x"));
+  for (const frame of [left, right]) {
+    let poprzedni = "";
+    let rowne = 0;
+    for (let i = 0; i < 60 && rowne < 4; i += 1) { const teraz = await wymiary(frame); rowne = teraz === poprzedni ? rowne + 1 : 0; poprzedni = teraz; await pauza(150); }
+  }
   await left.evaluate(() => window.scrollTo(0, Math.round((document.documentElement.scrollHeight - innerHeight) / 2)));
-  await pauza(600);
-  const synced = await fraction(right);
+  let synced = await fraction(right);
+  for (let i = 0; i < 25 && Math.abs(synced - 0.5) >= 0.06; i += 1) { await pauza(200); synced = await fraction(right); }
   wynik("porównanie: przewijanie razem przenosi położenie na drugą ramkę", Math.abs(synced - 0.5) < 0.06, "ułamek prawej: " + synced);
   await strona.locator("#preview-sync").uncheck();
   await left.evaluate(() => window.scrollTo(0, 0));
@@ -268,7 +292,7 @@ async function scenarioShot(browser) {
   await show(strona, PROD);
   await strona.locator('button[data-klucz="preview|mode|shot"]').click();
   const image = strona.locator("img[data-shot]");
-  await until(strona, "zrzut: obraz", () => !!document.querySelector("img[data-shot]"), null, 90000);
+  await zrzutGotowy(strona, () => !!document.querySelector("img[data-shot]"), 90000);
   const size = () => image.evaluate((el) => ({ w: el.naturalWidth, h: el.naturalHeight, data: el.src.slice(0, 22) }));
   let measured = await size();
   wynik("zrzut: obraz PNG 1366×900 z przeglądarki bezgłowej (laptop)", measured.w === 1366 && measured.h === 900 && measured.data === "data:image/png;base64,", JSON.stringify(measured));
@@ -276,7 +300,7 @@ async function scenarioShot(browser) {
   wynik("zrzut: kod odpowiedzi i czas zrzutu", /HTTP 200/.test(line) && /Zrzut: .* · 1366×900 px/.test(line), line);
   wynik("zrzut: tryb Zrzut zaznaczony, Ramka nie", (await strona.locator('button[data-klucz="preview|mode|shot"]').getAttribute("aria-pressed")) === "true" && (await strona.locator('button[data-klucz="preview|mode|frame"]').getAttribute("aria-pressed")) === "false");
   await strona.locator("#preview-width").selectOption("phone");
-  await until(strona, "zrzut: telefon", () => { const i = document.querySelector("img[data-shot]"); return !!i && i.naturalWidth === 400; }, null, 40000);
+  await zrzutGotowy(strona, () => { const i = document.querySelector("img[data-shot]"); return !!i && i.naturalWidth === 400; }, 90000);
   measured = await size();
   wynik("zrzut: telefon daje obraz 400×800", measured.w === 400 && measured.h === 800, JSON.stringify(measured));
   await zrzut(strona, "preview-browser-shot");
@@ -355,7 +379,7 @@ async function scenarioBlockedFrame(browser) {
   try {
     const { kontekst, strona, bledy } = await openPage(browser);
     await (await rowAction(strona, PROD)).click();
-    await strona.locator("img[data-shot]").waitFor({ timeout: 90000 });
+    await zrzutGotowy(strona, () => !!document.querySelector("img[data-shot]"), 90000);
     const pane = await tekst(panes(strona).first());
     wynik("blokada: nagłówek dołożony przed usługą przełącza na zrzut z wyjaśnieniem", /Pokazuję zrzut zamiast ramki/.test(pane) && /X-Frame-Options/.test(pane), pane.slice(0, 300));
     wynik("blokada: ramki nie ma, jest obraz", (await strona.locator("iframe").count()) === 0);

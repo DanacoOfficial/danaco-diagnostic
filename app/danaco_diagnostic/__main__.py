@@ -1,4 +1,4 @@
-"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, poczta, zadania-szczegoly, zarzadzanie-odczyt, sprawdz, aktualizuj, odwiedziny, sales, asystent."""
+"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, poczta, zadania-szczegoly, zarzadzanie-odczyt, sprawdz, aktualizuj, odwiedziny, sales, asystent, verifier-token."""
 
 import argparse
 import functools
@@ -26,6 +26,7 @@ from .strona import Strona
 from .usluga import Usluga
 from .ustawienia import SCIEZKA_USTAWIEN, BladUstawien, Ustawienia, wczytaj
 from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
+from . import verifier_token
 
 KOD_BLEDU_USTAWIEN = 78
 
@@ -241,6 +242,11 @@ def polecenie_code_cli_sessions_dry_run(ustawienia: Ustawienia, argumenty: argpa
     return 0
 
 
+def polecenie_verifier_token(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    """Token weryfikatora tylko do odczytu: wydanie, odwołanie i wykaz (root albo konto usługi; opis w `verifier_token.py`)."""
+    return verifier_token.run(ustawienia, argumenty)
+
+
 def polecenie_sprawdz(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
     bledy = 0
     for poziom, tekst in sprawdz_instalacje(ustawienia):
@@ -322,6 +328,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     komputer.add_argument("port")
     asystent = polecenia.add_parser("asystent", help="proces asystenta AI (Claude Code na koncie właściciela); uruchamia go usługa przez systemd-run")
     asystent.add_argument("parametry", choices=("-",), help="myślnik: parametry są pierwszym wierszem standardowego wejścia, token drugim")
+    verifier_token.add_parser(polecenia)
     return parser
 
 
@@ -341,6 +348,7 @@ POLECENIA = {
     "sales": polecenie_sales,
     "koszty": polecenie_koszty,
     "danaco-official-access": polecenie_danaco_official_access,
+    "verifier-token": polecenie_verifier_token,
 }
 
 
