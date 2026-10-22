@@ -14,6 +14,7 @@ export const LABELS = {
   current: "Bieżący",
   undo: "Cofnij",
   confirmation: "Potwierdzenie",
+  ownerPassword: "Hasło Danaco Official",
   risk: "Ryzyko",
   undoable: "Czy da się cofnąć",
   wasWillBe: "Było → będzie",
