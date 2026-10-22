@@ -126,6 +126,28 @@ async function przeladujKosz(kontekst, przegladarka) {
   return otworzKosz(przegladarka);
 }
 
+/* Kosz porcjami (usługa z `limit`/`offset`/`before`, 250 wpisów): pierwsza porcja 100, „Pokaż więcej” dociąga kolejne z tym samym `before`, na końcu listy przycisku nie ma. */
+async function scenariuszPorcjiKosza(przegladarka) {
+  await przygotuj({ kosz: "porcje" });
+  const { kontekst, strona, bledy } = await otworzKosz(przegladarka);
+  const wiersze = wierszeKosza(strona);
+  const przycisk = strona.locator('[data-akcja="trash-more"]');
+  const opis = () => strona.locator('[data-kosz="count-note"]').innerText().then((t) => t.replace(/\s+/g, " "));
+  await wiersze.first().waitFor({ timeout: 8000 });
+  wynik("kosz porcje: pierwsza porcja to 100 wpisów z opisem „100 najnowszych z 250”", (await wiersze.count()) === 100 && /100 najnowszych z 250/.test(await opis()), String(await wiersze.count()));
+  await przycisk.click();
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="kosz"] tr[data-row]').length === 200, null, { timeout: 8000 });
+  wynik("kosz porcje: druga porcja dopisuje wpisy bez powtórzeń („200 najnowszych z 250”)", /200 najnowszych z 250/.test(await opis()) && (await przycisk.count()) === 1);
+  await przycisk.click();
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="kosz"] tr[data-row]').length === 250, null, { timeout: 8000 });
+  wynik("kosz porcje: trzecia porcja kończy listę (250 wierszy), przycisku „Pokaż więcej” już nie ma", (await przycisk.count()) === 0 && (await wiersze.count()) === 250);
+  const zadania = (await licznik()).porcjeKosza || [];
+  const ostatnie = zadania.slice(-3);
+  wynik("kosz porcje: żądania mają limit 100 i offset 0, 100, 200, a kolejne odsyłają to samo `before`", ostatnie.length === 3 && ostatnie.every((z) => z.limit === 100) && ostatnie.map((z) => z.offset || 0).join() === "0,100,200" && !ostatnie[0].before && !!ostatnie[1].before && ostatnie[1].before === ostatnie[2].before, JSON.stringify(ostatnie));
+  wynik("kosz porcje: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function scenariuszAnulowaniaIOdmowyOproznienia(przegladarka) {
   await przygotuj();
   let { kontekst, strona, bledy } = await otworzKosz(przegladarka);
@@ -502,7 +524,7 @@ async function czekajNaSerwerProbny() {
   try {
     await czekajNaSerwerProbny();
     const wszystkie = {
-      scenariuszOproznieniaKosza, scenariuszAnulowaniaIOdmowyOproznienia, scenariuszOproznieniaKoszaWTelefonie, scenariuszStarszychKopii, scenariuszKopiiWTelefonie,
+      scenariuszOproznieniaKosza, scenariuszPorcjiKosza, scenariuszAnulowaniaIOdmowyOproznienia, scenariuszOproznieniaKoszaWTelefonie, scenariuszStarszychKopii, scenariuszKopiiWTelefonie,
       scenariuszWstrzymaniaPakietow, scenariuszBlokadyWstrzymania, scenariuszHistoriiInstalacji, scenariuszStanowHistorii, scenariuszAktualizacjiWTelefonie,
     };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {

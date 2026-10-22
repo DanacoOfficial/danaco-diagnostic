@@ -17,6 +17,7 @@ import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/deta
 import { section } from "../section/section.js";
 import { confirmAction } from "../confirm/confirm.js";
 import { areaEntryView, areaNamesList, areaSafeId } from "../alarmy/area-kit.js";
+import { TRASH_PORTION_MAX, TRASH_PORTION_REACH, trashPortionHasMore, trashPortionLoad, trashPortionLoaded, trashPortionText } from "./trash-model.js";
 
 /* ---------- Kosz (pakiet „obszary”, etap C3b): usunięte wpisy w `data-table` z filtrami, panelem szczegółów `?panel=`, przywracaniem i usuwaniem na stałe w jednym oknie potwierdzenia ----------
    Dane kosza trzyma `app.kosz` (odczyt `/api/kosz/lista`); szukanie po nazwie i katalogu źródłowym to `?q=`, filtry w `?f=`, sortowanie w `?sort=`. Konflikt nazw przy przywracaniu ma osobne okno
@@ -24,7 +25,6 @@ import { areaEntryView, areaNamesList, areaSafeId } from "../alarmy/area-kit.js"
 const TRASH_PAGE = 100;
 const TRASH_SIZE_BATCH = 40;
 const TRASH_URGENT_S = 3 * 3600;
-const TRASH_LIST_LIMIT_MS = 75000;
 const TRASH_RESTORE_LIMIT_MS = 3800000;
 // Serwer przyjmuje w jednym żądaniu do 100 wpisów i 16 KiB treści, więc większe zaznaczenie idzie paczkami.
 const TRASH_BATCH_ENTRIES = 100;
@@ -49,21 +49,30 @@ function trashName(path) {
 }
 
 /* ---------- Odczyt kosza i rozmiarów katalogów ---------- */
-async function trashLoad(serwer) {
+/* Lista kosza idzie porcjami (`kosz/trash-model.js`): pierwsza ma `TRASH_PAGE` wpisów, „Pokaż więcej” (`more`) dociąga kolejną od liczby wpisów na ekranie z tym samym `before`.
+   Odświeżenie (`more` fałszywe) czyta od początku tyle wpisów, ile było na ekranie (najwyżej porcja maksymalna), żeby po przywróceniu czy usunięciu lista nie wracała do pierwszej porcji. */
+async function trashLoad(serwer, more) {
   const kz = app.kosz;
   // Pierwsze wczytanie kosza trwa kilka sekund (setki tysięcy wpisów): „Szukaj w całym koszu” kliknięte w tym czasie ma uruchomić nowe zapytanie z tekstem, a odpowiedź na poprzednie zostaje odrzucona.
   if (kz.klucz !== serwer && kz.trwa !== serwer) kz.szukajWKoszu = "";
   const szukaj = kz.szukajWKoszu;
   if (kz.trwa === serwer && kz.trwaSzukanie === szukaj) return;
+  const sameList = kz.klucz === serwer && !!kz.dane && (kz.dane.szukaj || "") === szukaj;
+  const loaded = sameList ? trashPortionLoaded(kz.dane) : 0;
   kz.trwa = serwer;
   kz.trwaSzukanie = szukaj;
-  const w = await zapytaniePlikow("/api/kosz/lista", szukaj ? { serwer, szukaj } : { serwer }, TRASH_LIST_LIMIT_MS);
+  const w = more === true && sameList
+    ? await trashPortionLoad(zapytaniePlikow, serwer, kz.dane, { search: szukaj, limit: TRASH_PAGE })
+    : await trashPortionLoad(zapytaniePlikow, serwer, null, { search: szukaj, limit: Math.min(TRASH_PORTION_MAX, Math.max(TRASH_PAGE, loaded)) });
   if (kz.trwa !== serwer || kz.trwaSzukanie !== szukaj) return;
   kz.trwa = false;
   if (kz.klucz !== serwer) Object.assign(kz, { rozmiary: {}, zaznaczone: new Set(), limit: TRASH_PAGE, usuwany: null, usuwanieZaznaczonych: false, komunikat: null, oproznianie: null });
   kz.klucz = serwer;
-  kz.dane = w.ok ? w.dane : null;
-  kz.blad = w.ok ? null : w.blad;
+  if (more === true && sameList && !w.ok) kz.komunikat = { ok: false, tekst: w.error };
+  else {
+    kz.dane = w.ok ? w.data : null;
+    kz.blad = w.ok ? null : w.error;
+  }
   TRASH_FETCHED.set(serwer, Date.now());
   if (kz.dane) {
     const exist = new Set(kz.dane.wpisy.map((x) => x.sciezka));
@@ -329,22 +338,17 @@ function trashBulk(serwer, chosen) {
   return [button("Przywróć zaznaczone", "trash-bulk-restore", () => trashConfirmRestore(serwer, chosen)), button("Usuń na stałe", "trash-bulk-delete", () => trashConfirmDelete(serwer, chosen), "przycisk-niebezpieczny")];
 }
 
-/* Liczba wpisów na liście a liczba w nagłówku obszaru: gdy usługa zwróciła tylko część („N najnowsze z M”), strona to mówi i daje „Pokaż więcej” (ponowny odczyt listy z usługi). */
-function trashCountNote(serwer, d, shown, total) {
-  if (d.szukaj) {
-    const matched = Number.isFinite(d.pasuje) ? d.pasuje : null;
-    return h("p", { klasa: "area-kit-note", klucz: "kosz|wyniki" }, d.obcieto && matched !== null && matched > shown
-      ? "Pokazano " + ilosc(shown, "najnowszy", "najnowsze", "najnowszych") + " z " + matched + " pasujących do „" + d.szukaj + "” w całym koszu."
-      : "Wyniki szukania „" + d.szukaj + "” w całym koszu.");
-  }
-  const all = Math.max(Number.isFinite(d.pasuje) ? d.pasuje : 0, Number.isFinite(total) ? total : 0);
-  if (!d.obcieto && all <= shown) return null;
-  return h("p", { klasa: "area-kit-note", klucz: "kosz|obcieto", "data-kosz": "count-note" },
-    "Pokazano " + ilosc(shown, "najnowszy", "najnowsze", "najnowszych") + " z " + (all > shown ? all : "wielu") + " wpisów. Starsze znajdziesz przyciskiem „Szukaj w całym koszu”. ",
-    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "trash-more", opis: "Odczytuje listę kosza z usługi jeszcze raz.", onclick: () => trashLoad(serwer) }, "Pokaż więcej"));
+/* Opis listy z `total` usługi („100 najnowszych z 183”) i „Pokaż więcej”, gdy usługa ma kolejną porcję (`has_more`). Bez porcji w odpowiedzi (starszy pomocnik na serwerze) lista jest cała, więc przycisku nie ma. */
+function trashCountNote(serwer, d) {
+  const hasMore = trashPortionHasMore(d);
+  const text = trashPortionText(d);
+  if (!d.szukaj && !hasMore) return null;
+  return h("p", { klasa: "area-kit-note", klucz: "kosz|porcja", "data-kosz": "count-note" },
+    (d.szukaj ? "Wyniki szukania „" + d.szukaj + "” w całym koszu: " : "") + text + (hasMore ? (d.szukaj ? ". " : ". Starsze znajdziesz też przyciskiem „Szukaj w całym koszu”. ") : "."),
+    hasMore ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "trash-more", opis: "Dociąga kolejną porcję starszych wpisów kosza z usługi.", onclick: () => trashLoad(serwer, true) }, "Pokaż więcej") : null);
 }
 
-function trashList(serwer, d, entries, total) {
+function trashList(serwer, d, entries) {
   const kz = app.kosz;
   const rows = trashRows(entries);
   const unreadable = entries.length - rows.length;
@@ -368,7 +372,7 @@ function trashList(serwer, d, entries, total) {
     });
   };
   const list = filterList({
-    key: "kosz", items: rows, step: TRASH_PAGE, label: "Filtry kosza", text: (row) => row.w.nazwa + " " + row.w.zrodlo + " " + row.w.katalog_zrodlowy, emptyText: "Nic nie pasuje do filtrów.",
+    key: "kosz", items: rows, step: TRASH_PORTION_REACH, label: "Filtry kosza", text: (row) => row.w.nazwa + " " + row.w.zrodlo + " " + row.w.katalog_zrodlowy, emptyText: "Nic nie pasuje do filtrów.",
     dimensions: [
       { id: "rodzaj", label: "Rodzaj", value: (row) => row.w.typ, options: ["plik", "katalog", "dowiazanie"].filter((t) => rows.some((row) => row.w.typ === t)).map((t) => ({ value: t, label: { plik: "Pliki", katalog: "Katalogi", dowiazanie: "Dowiązania" }[t] })) },
       { id: "usuniete", label: "Usunięto", value: trashAge, options: [{ value: "dzis", label: "Ostatnia doba" }, { value: "tydzien", label: "Ostatni tydzień" }, { value: "starsze", label: "Starsze" }] },
@@ -384,13 +388,13 @@ function trashList(serwer, d, entries, total) {
     kz.szukajWKoszu ? h("p", { klucz: "kosz|najnowsze" }, h("button", {
       type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "trash-latest", onclick: () => { kz.szukajWKoszu = ""; trashLoad(serwer); },
     }, "Pokaż najnowsze wpisy")) : null,
-    trashCountNote(serwer, d, rows.length, total),
+    trashCountNote(serwer, d),
     unreadable ? h("p", { klasa: "area-kit-note", klucz: "kosz|nieczytelne" }, ilosc(unreadable, "wpis ma", "wpisy mają", "wpisów ma") + " w nazwie bajty spoza UTF-8, więc nie da się go przywrócić z tej strony; kosz usunie go sam.") : null,
     detailLayout(list, trashPanel(serwer, rows)),
   ];
 }
 
-function trashBody(serwer, d, total) {
+function trashBody(serwer, d) {
   const kz = app.kosz;
   const message = kz.komunikat ? h("p", { klasa: kz.komunikat.ok ? "okno-sukces" : "pole-blad", rola: kz.komunikat.ok ? "status" : "alert", klucz: "kom-kosza|" + kz.komunikat.tekst }, ikona(kz.komunikat.ok ? "ok" : "krytyczne"), h("span", null, kz.komunikat.tekst)) : null;
   if (d.dostepny === false) return [message, pustyKomunikat("Na tym serwerze nie ma kosza: usunięte pliki znikają od razu.", "info")];
@@ -399,7 +403,7 @@ function trashBody(serwer, d, total) {
       ? [pustyKomunikat("W całym koszu nic nie pasuje do „" + d.szukaj + "”.", "info"), h("p", { klucz: "najnowsze-w-koszu-puste" }, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { kz.szukajWKoszu = ""; trashLoad(serwer); } }, "Pokaż najnowsze wpisy"))]
       : pustyKomunikat("Kosz jest pusty.", "ok")];
   }
-  return [message, trashList(serwer, d, d.wpisy, total)];
+  return [message, trashList(serwer, d, d.wpisy)];
 }
 
 function trashEntry(serwer) {
@@ -415,14 +419,13 @@ function trashSection(ctx) {
   if (kz.klucz !== serwer && kz.trwa !== serwer) trashLoad(serwer);
   const entry = trashEntry(serwer);
   const d = entry.dane;
-  const total = ctx.st && ctx.st.kosz && Number.isFinite(ctx.st.kosz.wpisy) ? ctx.st.kosz.wpisy : null;
   return section({
     key: "kosz-wpisy", title: "Usunięte wpisy", subtitle: "Zaznacz wpisy, żeby przywrócić je na dawne miejsca albo usunąć na stałe jednym oknem. Kosz opróżnia się sam po terminie z kolumny „Zniknie za”.",
     actions: d && d.dostepny !== false && d.wpisy.length ? h("button", {
       type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "kosz|oproznij", "data-akcja": "trash-empty", "aria-disabled": kz.zajete ? "true" : null,
       opis: "Usuwa na stałe wszystko, co leży w koszu, jednym działaniem. Przed usunięciem pokaże skutki i poprosi o potwierdzenie.", onclick: () => { if (!kz.zajete) trashConfirmEmpty(serwer, d); },
     }, "Opróżnij kosz") : null,
-  }, areaEntryView("kosz", entry, { what: "wpisy kosza", emptyWhat: "wpisów kosza", height: 240, reload: () => trashLoad(serwer), render: (data) => trashBody(serwer, data, total) }));
+  }, areaEntryView("kosz", entry, { what: "wpisy kosza", emptyWhat: "wpisów kosza", height: 240, reload: () => trashLoad(serwer), render: (data) => trashBody(serwer, data) }));
 }
 
 export function trashAreaContent(ctx) {
