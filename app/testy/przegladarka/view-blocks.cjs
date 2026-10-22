@@ -693,6 +693,35 @@ async function scenariuszZastosujPoWpisaniu(przegladarka) {
   await kontekst.close();
 }
 
+/* ---------- D-1.1: powiadomienia (toast) — scalanie identycznych w oknie 5 s z licznikiem „×N” ---------- */
+const toasty = (strona) => strona.locator("#powiadomienia [data-powiadomienie]");
+const licznikToastu = (toast) => toast.locator("[data-powiadomienie-licznik]");
+
+async function scenariuszPowiadomien(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "sekcja");
+  const dodaj = strona.locator('[data-akcja="demo-add"]');
+  await dodaj.click();
+  await toasty(strona).first().waitFor({ timeout: 3000 });
+  wynik("powiadomienia: pierwsze powiadomienie nie ma licznika", (await toasty(strona).count()) === 1 && !(await licznikToastu(toasty(strona).first()).isVisible()));
+  await dodaj.click();
+  await strona.waitForFunction(() => /×2/.test((document.querySelector("#powiadomienia [data-powiadomienie-licznik]") || {}).textContent || ""), null, { timeout: 3000 });
+  wynik("powiadomienia: drugie identyczne w oknie 5 s scala się w jedno z licznikiem „×2”", (await toasty(strona).count()) === 1 && (await tekst(licznikToastu(toasty(strona).first()))) === "×2");
+  await dodaj.click();
+  await strona.waitForFunction(() => /×3/.test((document.querySelector("#powiadomienia [data-powiadomienie-licznik]") || {}).textContent || ""), null, { timeout: 3000 });
+  wynik("powiadomienia: trzecie podnosi licznik do „×3”, tekst powiadomienia zostaje jeden", (await toasty(strona).count()) === 1 && /Dodano przykładową pozycję\./.test(await tekst(toasty(strona).first())));
+  await dostepnosc(strona, "powiadomienia: z licznikiem (1366 px)");
+  await zrzutOkna(strona, "klocek-powiadomienie-licznik--1366");
+  // Okno scalania liczy się od ostatniego zdarzenia: po ponad 5 s ciszy to samo powiadomienie jest nowe (poprzednie jeszcze widać).
+  await pauza(5300);
+  await dodaj.click();
+  await strona.waitForFunction(() => document.querySelectorAll("#powiadomienia [data-powiadomienie]").length === 2, null, { timeout: 3000 });
+  const wszystkie = toasty(strona);
+  wynik("powiadomienia: po przerwie dłuższej niż 5 s identyczne powiadomienie jest nowe i bez licznika", (await wszystkie.count()) === 2 && (await tekst(licznikToastu(wszystkie.nth(0)))) === "×3" && !(await licznikToastu(wszystkie.nth(1)).isVisible()));
+  wynik("powiadomienia: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 /* ---------- Zrzuty „po” (DANACO_ZRZUTY): każda karta w 1366 i 400 px ---------- */
 async function scenariuszZrzutow(przegladarka) {
   if (!process.env.DANACO_ZRZUTY) return;
@@ -727,7 +756,7 @@ async function scenariuszZrzutow(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszKart, scenariuszTabeli, scenariuszListy, scenariuszPanelu, scenariuszZastosujPoWpisaniu, scenariuszZrzutow };
+    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszKart, scenariuszTabeli, scenariuszListy, scenariuszPanelu, scenariuszZastosujPoWpisaniu, scenariuszPowiadomien, scenariuszZrzutow };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));

@@ -43,6 +43,7 @@ Moduły komponentów (`../komponenty/*`) przez importy; `uruchomienie.js` jest o
 | `trasy.js` | adresy w części # (budowniczowie adresów), parametry po „?” (`karta`, `q`, `panel`, `strona`, `katalog`, `plik`…) i rozbiór tras na podstawie rejestru | administrator | tak |
 | `uruchomienie.js` | uruchomienie programu: przygotowanie strony i pierwszy cykl | administrator | tak |
 | `widoki.js` | router widoków: adres w części # na widok strony (`zbudujWidok`); widoki z pakietów na żądanie wskazuje rejestr tras (`lazyPackage`, `loader`, `intro`) | administrator | tak |
+| `powiadomienie-model.js` | scalanie identycznych powiadomień w oknie 5 s z licznikiem „×N” (D-1.1, bez DOM) | administrator | tak |
 | `odroczenie-rysowania.js` | bramka przerysowania (D-1.1, bez DOM): `odswiezWidok` w trakcie wciśnięcia przycisku myszy czeka na zwolnienie i idzie raz, po kliknięciu; limit 2 s, gdy zwolnienie nie nadejdzie | administrator | tak |
 | `uzgadnianie.js` | uzgadnianie drzewa DOM z zachowaniem fokusu, przewijania i podpowiedzi | administrator | tak |
 | `zarzadzanie.js` | wspólne dla obszarów zarządzania serwerem: odczyty, formularze i wstępy | administrator | tak |
