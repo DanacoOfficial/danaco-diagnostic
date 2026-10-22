@@ -17,7 +17,7 @@ import { entryView, safeEntryId } from "../alarmy/area-entry.js";
 import { zapytaniePlikow } from "../eksplorator/eksplorator.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { kontekstUruchomZadanie, nazwaZadania, zadaniaZStanu } from "../zadania/zadania.js";
-import { nadtytulTrasy } from "../obszary/obszary-model.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import {
   BR_MATRIX_DAYS, BR_MODES, BR_PERIODS, BR_TAB_LABELS, BR_TABS, brBackupTasks, brCanBrowse, brCrumbs, brFilterPoints, brHistoryRow,
   brJoinTasks, brLatestBySource, brMatrix, brNeedsOpening, brParentPath, brPeriod, brPointLabel, brRestorePaths, brRestoreTarget, brResultLabel, brSearchGroups, brSearchValid,
@@ -610,7 +610,7 @@ export function widokPrzywracania(t) {
   const tab = brTab(params.karta);
   const server = brServer(t);
   const base = {
-    tytul: "Przywracanie · " + BR_TAB_LABELS[tab] + (server ? " · " + server : ""), kicker: nadtytulTrasy("backup-restore"), h1: "Przywracanie",
+    tytul: "Przywracanie · " + BR_TAB_LABELS[tab] + (server ? " · " + server : ""), kicker: topicLabelOfRoute("backup-restore"), h1: "Przywracanie",
     lead: "Kopie zapasowe obu serwerów: oś czasu, przeglądanie zawartości, porównanie pliku z obecnym, szukanie we wszystkich kopiach i przywrócenie kilku plików jednym oknem.",
     tabs: brTabs(tab, server, params.panel),
   };

@@ -18,7 +18,7 @@ import { zapytaniePlikow } from "../eksplorator/eksplorator.js";
 import { KOMUNIKATY_BLEDOW, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
 import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
-import { nadtytulStanu } from "../obszary/obszary-model.js";
+import { topicLabelOfState } from "../../wspolne/route-registry.js";
 import {
   LOGIN_HISTORY_ORDERS,
   LOGIN_HISTORY_PERIODS,
@@ -375,7 +375,7 @@ export function loginHistoryView(t) {
   const resource = loginHistoryResource(server, filters, false);
   const data = loginHistoryShown(resource);
   const view = {
-    kicker: nadtytulStanu(t), h1: "Historia logowań",
+    kicker: topicLabelOfState(t), h1: "Historia logowań",
     lead: "Kto i skąd łączył się z serwerem: SSH, konsola i Diagnostic, a także użycie sudo i su. Dane pochodzą z dziennika systemu; strona niczego nie zmienia.",
     freshness: { at: resource.fetchedAt || loginHistoryLastFetch.get(server) || null, source: resource.fetchedAt || loginHistoryLastFetch.has(server) ? "auto" : "manual", connected: app.tryb === "na-zywo" },
     refresh: () => loginHistoryRefresh(server, filters),
