@@ -385,15 +385,17 @@ async function kontoProbne(przegladarka) {
     await tabelaWizyt.locator("tbody tr[data-row]").first().waitFor({ timeout: 60000 });
     wynik("odwiedziny: lista wizyt z adresami IP", (await tabelaWizyt.locator("tbody tr[data-row]").count()) === 3 && /203\.0\.113\./.test(await tabelaWizyt.innerText()));
     await strona.evaluate(() => { location.hash = "#/dodaj-serwer"; });
-    await strona.locator("#serwer-nowy-nazwa").fill("e2e-proba");
-    await strona.locator("#serwer-nowy-adres").fill("192.0.2.10");
-    await strona.locator("#serwer-nowy-adres").press("Enter");
-    // Wynik próby to komunikat błędu SSH; klucz do dopisania pokazuje usługa tylko wtedy, gdy konto SSH serwera ma jakikolwiek klucz
+    // Dodawanie serwera na klockach (C8): formularz `form` (pola `#form-server-add-<pole>`), „Zastosuj” → okno potwierdzenia, wynik w sekcji postępu.
+    await strona.locator("#form-server-add-nazwa").fill("e2e-proba");
+    await strona.locator("#form-server-add-adres").fill("192.0.2.10");
+    await strona.locator('[data-form-actions="server-add"] [data-akcja="apply"]').click();
+    await potwierdzOkno(strona, 30000);
+    // Wynik próby to postęp z błędem SSH; klucz do dopisania pokazuje usługa tylko wtedy, gdy konto SSH serwera ma jakikolwiek klucz
     // (konto bez kluczy w ~/.ssh nie ma czego pokazać — to stan środowiska, nie błąd wersji).
-    await strona.locator("[role=alert].pole-blad").first().waitFor({ timeout: 90000 });
-    wynik("dodawanie: serwer bez dostępu SSH kończy się komunikatem o logowaniu SSH", /SSH/.test(await strona.locator("[role=alert].pole-blad").first().innerText()));
-    if (await strona.locator(".serwery-dodawanie-klucz-publiczny pre").count()) {
-      wynik("dodawanie: pokazany klucz do dopisania jest kluczem publicznym", /^ssh-/.test(await strona.locator(".serwery-dodawanie-klucz-publiczny pre").innerText()));
+    await strona.locator('[data-widok="server-add"][data-wynik="blad"]').waitFor({ timeout: 90000 });
+    wynik("dodawanie: serwer bez dostępu SSH kończy się komunikatem o logowaniu SSH", /SSH/.test(await strona.locator('[data-widok="server-add"]').innerText()));
+    if (await strona.locator("pre.serwery-dodawanie-klucz").count()) {
+      wynik("dodawanie: pokazany klucz do dopisania jest kluczem publicznym", /^ssh-/.test(await strona.locator("pre.serwery-dodawanie-klucz").innerText()));
     } else {
       console.log("UWAGA konto SSH serwera nie ma klucza w ~/.ssh — klucza do dopisania nie ma czego pokazać (sprawdza to test przeglądarkowy z kluczem próbnym)");
     }
