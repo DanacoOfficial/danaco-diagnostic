@@ -144,11 +144,11 @@ export const HELP_QUEUE_STATES = [
 
 function helpQueue() {
   return section({ key: "pomoc-kolejka", level: "h3", title: "Kolejka napraw za zgodą" },
-    ...helpParagraphs(
+    h("div", { klasa: "pomoc-akapity", klucz: "akapity" }, helpParagraphs(
       "Na serwerze z włączoną kolejką system sam wykrywa problem i przygotowuje naprawę, ale żadnej nie wykonuje bez Twojej zgody. Przygotowane naprawy są w Centrum napraw, w tabeli „Do zatwierdzenia”; Pulpit pokazuje ich liczbę. Każda ma polecenie, kontrole skutku, sposób cofnięcia i ryzyko. Do zatwierdzenia nic nie zmienia się na serwerze.",
       "„Zatwierdź” otwiera okno skutków z poleceniem, kontrolami, cofnięciem i ryzykiem. „Zatwierdź zaznaczone” zatwierdza kilka napraw jednym oknem; naprawy o wysokim ryzyku zatwierdza się tylko osobno. „Odrzuć” wycofuje przygotowaną naprawę.",
       "Po wykonaniu usługa sprawdza skutek: naprawa jest „W toku”, dopóki kontrole nie potwierdzą skutku, potem „Zweryfikowana” albo „Nieudana”. Nieudana naprawa daje alarm krytyczny. Wynik kontroli jest w kolumnie „Weryfikacja” tabeli „W toku i ostatnie”. „Cofnij” przy naprawie zweryfikowanej albo nieudanej wykonuje cofnięcie z planu, o ile naprawa je ma.",
-      "Blok „Wymaga decyzji” wymienia problemy, dla których nie ma bezpiecznej naprawy, z powodem: brak uprawnień, brak procesu, który wolno zakończyć, ta sama przyczyna po nieudanej naprawie, wdrożenie dotyczące innego serwera albo odmowa przy zatwierdzaniu. Nie ma tam przycisków, bo to nie naprawa. Sekcja „Co jest przygotowywane” włącza i wyłącza poszczególne przygotowania na serwerze; wyłączenie niczego nie wykonuje."),
+      "Blok „Wymaga decyzji” wymienia problemy, dla których nie ma bezpiecznej naprawy, z powodem: brak uprawnień, brak procesu, który wolno zakończyć, ta sama przyczyna po nieudanej naprawie, wdrożenie dotyczące innego serwera albo odmowa przy zatwierdzaniu. Nie ma tam przycisków, bo to nie naprawa. Sekcja „Co jest przygotowywane” włącza i wyłącza poszczególne przygotowania na serwerze; wyłączenie niczego nie wykonuje.")),
     factList({ key: "stany-kolejki", label: "Stany naprawy w kolejce", items: HELP_QUEUE_STATES.map(([id, text, level, hint]) => ({ id, label: text, value: hint, state: { level, text } })) }));
 }
 
