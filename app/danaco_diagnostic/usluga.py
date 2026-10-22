@@ -44,6 +44,7 @@ from .terminal import Terminale
 from .trend import Trend
 from .ustawienia import SCIEZKA_USTAWIEN, Ustawienia
 from .uwierzytelnianie import Uwierzytelnianie
+from .verifier_token import VerifierTokenStore
 from .wyniki_maszyn import WynikiMaszyn
 from .odczyty_zarzadzania import OdczytySerwerow
 from .zadania_szczegoly import ZadaniaSerwerow
@@ -85,6 +86,8 @@ class Usluga:
         self.poprzednia: dict[str, Any] = {}
         self.trend = Trend(ustawienia.katalog_stanu)
         self.uwierzytelnianie = Uwierzytelnianie(ustawienia)
+        # Token weryfikatora (sesja tylko do odczytu, wydawana wyłącznie poleceniem `danaco-diagnostic verifier-token`): usługa czyta tylko skróty z katalogu stanu.
+        self.weryfikator = VerifierTokenStore(ustawienia.katalog_stanu)
         self.plik_sesji = ustawienia.katalog_stanu / NAZWA_PLIKU_SESJI
         if (wczytane := self.uwierzytelnianie.wczytaj_sesje(self.plik_sesji)):
             dziennik.info(f"sesje logowania przeniesione po ponownym uruchomieniu: {wczytane}")
