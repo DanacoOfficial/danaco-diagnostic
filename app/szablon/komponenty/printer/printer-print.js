@@ -26,7 +26,7 @@ import {
   printerServerPathError,
   printerUploadError,
 } from "./printer-model.js";
-import { printerBadge, printerFormField, printerSection, printerUnavailable } from "./printer-ui.js";
+import { printerBadge, printerFormField, printerUnavailable } from "./printer-ui.js";
 
 /* ---------- Drukowanie: nowy wydruk (plik, wariant, kopie, „Sprawdź”, „Drukuj”), zlecenie w toku i lista zleceń z anulowaniem ----------
    Wydruk i anulowanie idą przez okno `confirm`; lista zleceń to `filter-list` + `data-table` (zaznaczanie, wiersz rozwijany, działania w „Więcej ▾”). */
@@ -242,7 +242,7 @@ function printerJobsTable(visible) {
 
 function printerJobsSection() {
   const resource = printerData.queue;
-  return printerSection({
+  return section({
     key: "drukowanie-zlecenia", reference: printerData.queue, title: "Zlecenia", subtitle: "Bieżące i ostatnie zlecenia drukarki; anulować można tylko bieżące.", resource,
     resourceOptions: { what: "listę zleceń", emptyWhat: "zleceń", height: 160 },
     render: (data) => {

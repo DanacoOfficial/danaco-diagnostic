@@ -23,7 +23,7 @@ import {
   printerTimelineRows,
   printerVisibleFields,
 } from "./printer-model.js";
-import { printerBadge, printerCardAddress, printerSection } from "./printer-ui.js";
+import { printerBadge, printerCardAddress } from "./printer-ui.js";
 
 /* ---------- Konfiguracja: szukanie stron i pól (`?q=`), wybrana strona ustawień (`?strona=`), formularz `form` z paskiem akcji i oś czasu zmian ----------
    Formularz stoi na stanie `form-model` (licznik zmian, walidacja przy opuszczeniu pola, „Przywróć wartości”, ochrona przed utratą zmian); zapis to jedno okno `confirm`
@@ -73,7 +73,7 @@ function printerPagesNav(visible, query) {
 
 function printerPagesSection() {
   const resource = printerData.groups;
-  return printerSection({
+  return section({
     key: "konfiguracja-strony", reference: printerConfigReference(), title: "Strony", subtitle: "Szukaj po nazwie strony, grupie albo polu; wybór strony zapisuje się w adresie.", resource, resourceOptions: { what: "grupy ustawień", emptyWhat: "grup ustawień", height: 240 },
     render: (data) => {
       const index = printerPageIndex(data, printerPageFieldsMap());
@@ -125,7 +125,7 @@ function printerEditorSection() {
   const label = info ? info.label : path;
   const resource = printerPageResource(path);
   printerEnsure(resource, PAGE_MAX_AGE_MS);
-  return printerSection({ key: "konfiguracja-edytor", reference: printerConfigReference(), title: label, subtitle: path, resource, resourceOptions: { what: "ustawienia strony", emptyWhat: "ustawień tej strony", height: 240 },
+  return section({ key: "konfiguracja-edytor", reference: printerConfigReference(), title: label, subtitle: path, resource, resourceOptions: { what: "ustawienia strony", emptyWhat: "ustawień tej strony", height: 240 },
     render: (page) => {
       const locked = (info && info.locked) || page.locked === true || page.read_only === true;
       return [locked ? komunikat("info", "Ta strona jest chroniona: ustawień sieci, adresu, resetu fabrycznego i oprogramowania nie zmienia się z panelu.") : null, printerEditorForm(page, path, label, locked)];
@@ -141,7 +141,7 @@ function printerCurrentPage(path) {
 function printerTimelineSection() {
   const labels = new Map();
   for (const group of printerConfigGroups(printerData.groups.data)) for (const page of group.pages) labels.set(page.path, page.label);
-  return printerSection({
+  return section({
     key: "konfiguracja-historia", reference: printerConfigReference(), title: "Oś czasu zmian", subtitle: "Zmiany ustawień zapisane z panelu, od najnowszych; wiersz pokazuje, co się zmieniło.", resource: printerData.configHistory,
     resourceOptions: { what: "historię zmian", emptyWhat: "zmian ustawień z panelu", height: 160 },
     render: (data) => {

@@ -4,7 +4,7 @@ import { serviceConnected } from "../../wspolne/service-connection.js";
 import { serverActionDetails } from "../../wspolne/server-action.js";
 import { IKONY_POZIOMU } from "../../wspolne/oceny.js";
 import { adresObszaru, zmienParametryAdresu } from "../../wspolne/trasy.js";
-import { routeAddress } from "../../wspolne/route-registry.js";
+import { routeAddress, topicLabelOfState } from "../../wspolne/route-registry.js";
 import { dataTable } from "../data-table/data-table.js";
 import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
 import { factList } from "../fact-list/fact-list.js";
@@ -352,7 +352,7 @@ function scannerScansTable(visible, trash) {
     bulk: (chosen) => h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "skany|do-kosza", "data-akcja": "scans-trash-selected", "aria-disabled": trash.known && !trash.available ? "true" : null,
       opis: "Przenosi zaznaczone skany do kosza serwera jednym oknem potwierdzenia.", onclick: () => { if (!(trash.known && !trash.available)) scannerRemove(chosen); } }, "Do kosza (" + chosen.length + ")"),
     actions: (row) => ({
-      main: { label: "Podgląd", icon: "szewron", opis: "Pokazuje skan w panelu obok listy.", attrs: { "data-panel-opener": row.name }, onclick: () => openDetailPanel(row.name) },
+      main: { label: "Podgląd", rowClick: true, icon: "szewron", opis: "Pokazuje skan w panelu obok listy.", attrs: { "data-panel-opener": row.name }, onclick: () => openDetailPanel(row.name) },
       more: [
         { id: "download", label: "Pobierz", opis: "Pobiera plik skanu na ten komputer.", onclick: () => scannerDownload(row.name) },
         { id: "trash", label: "Do kosza", danger: true, opis: "Przenosi ten skan do kosza serwera po potwierdzeniu.", disabled: trash.known && !trash.available, reason: trash.reason || "Kosz serwera jest niedostępny.", onclick: () => scannerRemove([row]) },
@@ -532,7 +532,7 @@ function scannerContent(t) {
 export function scannerView(t) {
   const content = scannerContent(t);
   const more = (content.actions ? content.actions.more : []).concat([{ id: "open-printer", label: "Karta drukarki", href: routeAddress("printer"), opis: "Otwiera kartę Drukarka: przegląd, drukowanie, skanowanie, ustawienia i kopie." }]);
-  return Object.assign({ tytul: "Skaner", kicker: "Biuro", h1: "Skaner", lead: "Skanowanie na drukarce biurowej oraz zeskanowane dokumenty." },
+  return Object.assign({ tytul: "Skaner", kicker: topicLabelOfState(t), h1: "Skaner", lead: "Skanowanie na drukarce biurowej oraz zeskanowane dokumenty." },
     content, { actions: content.actions ? { main: content.actions.main, more } : null });
 }
 

@@ -111,7 +111,7 @@ const menuStrony = async (strona) => {
   await strona.keyboard.press("Escape");
   return pozycje;
 };
-// Okno zapisu to klocek confirm: czeka na otwarcie, hasło tylko dla plików chronionych (pole w treści okna), potwierdza i czeka na zamknięcie.
+// Okno zapisu to klocek confirm: czeka na otwarcie, hasło tylko dla plików chronionych (pole `password: true` klocka), potwierdza i czeka na zamknięcie.
 const czekajNaOknoZapisu = (strona) => strona.locator(OKNO + "[open]").waitFor({ timeout: 8000 });
 const trescOkna = async (strona) => (await strona.locator(OKNO).innerText()).replace(/\s+/g, " ");
 const anulujOkno = async (strona) => {
@@ -120,7 +120,7 @@ const anulujOkno = async (strona) => {
 };
 async function potwierdz(strona, haslo) {
   await czekajNaOknoZapisu(strona);
-  if (haslo !== null && (await strona.locator(OKNO + " #file-save-password").count())) await strona.locator(OKNO + " #file-save-password").fill(haslo || HASLO);
+  if (haslo !== null && (await strona.locator(OKNO + " [data-confirm=password-input]").count())) await strona.locator(OKNO + " [data-confirm=password-input]").fill(haslo || HASLO);
   await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
   await strona.locator(OKNO + ":not([open])").waitFor({ state: "attached", timeout: 8000 });
 }
@@ -232,7 +232,7 @@ async function scenariuszZapisu(przegladarka) {
   wynik("zapis: „Zapisz” otwiera okno potwierdzenia z różnicami, kopią w koszu i sumą", /Zapisać zmiany w pliku notatki\.txt\?/i.test(okno) && /\+1/.test(okno) && /trafi do kosza/.test(okno) && /Suma po zapisie/i.test(okno) && /Ryzyko niskie/i.test(okno) && /Czy da się cofnąć Tak/i.test(okno), okno.slice(0, 500));
   wynik("zapis: różnice w oknie pokazują dodany wiersz z oznaczeniem dla czytnika", (await strona.locator(OKNO + ' [data-confirm="diff"] [data-roznice=added]').count()) === 1 && /dodany wiersz/.test(await strona.locator(OKNO + " [data-roznice=added]").innerText()));
   wynik("zapis: okno ma podgląd „było → będzie” rozmiaru i przycisk „Zapisz”", (await strona.locator(OKNO + ' [data-confirm="preview"]').count()) === 1 && (await strona.locator(OKNO + ' [data-akcja="confirm"]').innerText()).trim().toLowerCase() === "zapisz");
-  wynik("zapis: bez hasła przy pliku niechronionym, plik jeszcze nie zapisany", (await strona.locator("#file-save-password").count()) === 0 && !((await licznik()).zapis));
+  wynik("zapis: bez hasła przy pliku niechronionym, plik jeszcze nie zapisany", (await strona.locator("[data-confirm=password-input]").count()) === 0 && !((await licznik()).zapis));
   await zrzut(strona, "zapis-1366");
   await anulujOkno(strona);
   wynik("zapis: anulowanie zostawia zmiany w edytorze i niczego nie wysyła", !((await licznik()).zapis) && (await strona.locator("[data-files-editor=unsaved]").count()) === 1);
@@ -285,15 +285,15 @@ async function scenariuszHasla(przegladarka) {
   await wpisz(strona, "127.0.0.1 localhost\n10.77.0.2 nexus\n");
   await strona.keyboard.press("Control+s");
   await czekajNaOknoZapisu(strona);
-  wynik("hasło: okno zapisu ma pole hasła i ryzyko wysokie", (await strona.locator(OKNO + ' [data-confirm="password"] input#file-save-password').count()) === 1 && /Ryzyko wysokie/i.test(await trescOkna(strona)));
+  wynik("hasło: okno zapisu ma pole hasła i ryzyko wysokie", (await strona.locator(OKNO + ' [data-confirm="password"] [data-confirm=password-input]').count()) === 1 && /Ryzyko wysokie/i.test(await trescOkna(strona)));
   await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
-  await strona.locator(OKNO + ' [data-confirm="error"]', { hasText: "Wpisz hasło" }).waitFor({ timeout: 8000 });
+  await strona.locator(OKNO + ' [data-confirm="password-missing"]').waitFor({ timeout: 8000 });
   wynik("hasło: zatwierdzenie bez hasła zostaje w oknie z podpowiedzią i niczego nie wysyła", !((await licznik()).zapis));
-  await strona.locator(OKNO + " #file-save-password").fill("zle");
+  await strona.locator(OKNO + " [data-confirm=password-input]").fill("zle");
   await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
   await strona.locator(OKNO + ' [data-confirm="error"]', { hasText: "Nieprawidłowe hasło" }).waitFor({ timeout: 8000 });
-  wynik("hasło: błędne hasło nie zapisuje, okno zostaje, pole hasła jest puste", !((await licznik()).zapis) && (await strona.locator(OKNO + " #file-save-password").inputValue()) === "");
-  await strona.locator(OKNO + " #file-save-password").fill(HASLO);
+  wynik("hasło: błędne hasło nie zapisuje, okno zostaje, pole hasła jest puste", !((await licznik()).zapis) && (await strona.locator(OKNO + " [data-confirm=password-input]").inputValue()) === "");
+  await strona.locator(OKNO + " [data-confirm=password-input]").fill(HASLO);
   await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
   await strona.locator(OKNO + ":not([open])").waitFor({ state: "attached", timeout: 8000 });
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
@@ -537,7 +537,7 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
     }
     await zrzut(strona, "edytor-" + szerokosc);
     await strona.keyboard.press("Control+s");
-    await strona.locator(OKNO + "[open] #file-save-password").waitFor({ timeout: 8000 });
+    await strona.locator(OKNO + "[open] [data-confirm=password-input]").waitFor({ timeout: 8000 });
     wynik(`okno zapisu ${szerokosc} px: mieści się w szerokości i wysokości ekranu`, await strona.locator(OKNO).evaluate((o) => { const r = o.getBoundingClientRect(); return r.left >= -1 && r.right <= window.innerWidth + 1 && r.top >= -1 && r.bottom <= window.innerHeight + 1; }));
     wynik(`okno zapisu ${szerokosc} px: przyciski w stopce są widoczne na ekranie bez przewijania strony`, await strona.locator(OKNO + " .okno-stopka button").evaluateAll((b) => b.length >= 2 && b.every((x) => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; })));
     if (szerokosc === 400) wynik("okno zapisu 400 px: przyciski mają co najmniej 24 px wysokości", await strona.locator(OKNO + " button").evaluateAll((b) => b.filter((x) => x.offsetParent).every((x) => x.getBoundingClientRect().height >= 24)));

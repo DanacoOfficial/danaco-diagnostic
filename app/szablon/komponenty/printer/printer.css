@@ -23,7 +23,6 @@
   .printer-poziom-pasek { flex: 1 1 4rem; min-width: 3rem; }
   .printer-poziom-wartosc { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; color: var(--tekst-silny); min-width: 2.75rem; }
   .printer-poziom-komorka { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 9rem; }
-  .printer-skrot, .printer-sciezka { overflow-wrap: anywhere; }
   .printer-kroki { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
   .printer-postep { font-weight: 600; }
   .printer-krok { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 16px; border: 1px solid var(--linia); border-left: 4px solid var(--linia-mocna); background: var(--powierzchnia); }

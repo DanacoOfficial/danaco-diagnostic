@@ -137,7 +137,7 @@ function backupsSessionsSection(ctx, k) {
       { id: "wynik", label: "Wynik", priority: 1, sortable: true, value: (row) => row.state, render: backupsStateBadge },
       { id: "blad", label: "Błąd", priority: 3, render: (row) => bladKopii(row.s.blad) },
     ],
-    actions: (row) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
+    actions: (row) => ({ main: { label: "Szczegóły", rowClick: true, icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) } }),
   });
   const list = filterList({
     key: "kopie", items: rows, step: 200, label: "Filtry kopii", text: (row) => (dataGodzina(row.s.rozpoczeto) || "") + " " + (row.s.stan || ""), emptyText: empty,

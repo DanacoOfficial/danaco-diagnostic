@@ -5,7 +5,7 @@ import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { nawiguj } from "../../wspolne/historia-przegladarki.js";
-import { routeAddress } from "../../wspolne/route-registry.js";
+import { routeAddress, topicLabelOfState } from "../../wspolne/route-registry.js";
 import { zParametrami, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
 import { blok } from "../blok/blok.js";
@@ -295,7 +295,7 @@ export function cloudView(t) {
   const tab = cloudTab(CLOUD_OVERVIEW_TABS, t && t.parametry ? t.parametry.karta : null);
   const label = CLOUD_OVERVIEW_TABS.find((x) => x.id === tab).label;
   const base = {
-    tytul: "Chmura" + (tab === "przeglad" ? "" : " · " + label), kicker: "Pliki", h1: "Chmura", lead: "OVH, Cloudflare, Hugging Face i magazyny sieciowe: stan, odnowienia, zajętość i koszty.",
+    tytul: "Chmura" + (tab === "przeglad" ? "" : " · " + label), kicker: topicLabelOfState(t), h1: "Chmura", lead: "OVH, Cloudflare, Hugging Face i magazyny sieciowe: stan, odnowienia, zajętość i koszty.",
     tabs: cloudOverviewTabs(tab), refresh: () => cloudLoadAll(true), freshness: cloudFreshnessFor(CLOUD_PROVIDER_IDS.map((id) => cloudState[id])),
     actions: { more: [{ id: "odswiez-dostawcow", label: "Odśwież u dostawców", hint: "Pyta API w granicach limitu", onclick: () => cloudLoadAll(true) }] },
   };
@@ -975,7 +975,7 @@ export function cloudProviderView(t) {
     }
   }
   const base = {
-    tytul: provider.label + (tab === tabs[0].id ? "" : " · " + tabs.find((x) => x.id === tab).label), kicker: "Pliki", h1: provider.label, lead: provider.lead,
+    tytul: provider.label + (tab === tabs[0].id ? "" : " · " + tabs.find((x) => x.id === tab).label), kicker: topicLabelOfState(t), h1: provider.label, lead: provider.lead,
     tabs: cloudProviderTabs(provider.id, tab), refresh: reload, freshness: cloudFreshnessFor([resource]), actions,
   };
   if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Chmura wymaga połączenia z usługą diagnostyki.")] });

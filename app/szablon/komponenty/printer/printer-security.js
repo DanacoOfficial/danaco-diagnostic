@@ -6,7 +6,7 @@ import { section } from "../section/section.js";
 import { printerConfirm, printerPasswordContext } from "./printer-actions.js";
 import { printerData, printerEnsure, printerFreshness, printerReload } from "./printer-data.js";
 import { PRINTER_PROTOCOLS, printerLockedPages } from "./printer-model.js";
-import { printerBadge, printerCardAddress, printerSection } from "./printer-ui.js";
+import { printerBadge, printerCardAddress } from "./printer-ui.js";
 
 /* ---------- Bezpieczeństwo (karta „haslo”): hasło administratora, strony chronione (tylko odczyt) i protokoły, którymi usługa łączy się z drukarką ----------
    Zmiana hasła jest w menu „Więcej ▾” szkieletu (czerwona), przez okno potwierdzenia; panel nigdy nie pokazuje ani nie przyjmuje hasła. */
@@ -23,7 +23,7 @@ function printerPasswordFacts(data) {
 }
 
 function printerPasswordSection() {
-  return printerSection({
+  return section({
     key: "bezpieczenstwo-haslo", reference: printerData.password, title: "Hasło administratora", subtitle: "Hasło logowania usługi do strony administracyjnej drukarki.", resource: printerData.password,
     resourceOptions: { what: "stan hasła", emptyWhat: "danych o haśle", height: 160 },
     render: (data) => [
@@ -34,7 +34,7 @@ function printerPasswordSection() {
 }
 
 function printerLockedSection() {
-  return printerSection({
+  return section({
     key: "bezpieczenstwo-chronione", reference: printerData.password, title: "Strony chronione", subtitle: "Ustawienia sieci, adresu, resetu fabrycznego i oprogramowania są tylko do odczytu: panel ich nie zmienia.", resource: printerData.groups,
     resourceOptions: { what: "listę stron", emptyWhat: "stron ustawień", height: 160 },
     render: (data) => {
@@ -44,10 +44,10 @@ function printerLockedSection() {
         columns: [
           { id: "strona", label: "Strona", priority: 1, main: true, sortable: true, value: (row) => row.label },
           { id: "grupa", label: "Grupa", priority: 2, sortable: true, value: (row) => row.group },
-          { id: "sciezka", label: "Adres w drukarce", priority: 3, value: (row) => row.path, render: (row) => h("span", { klasa: "mono printer-sciezka" }, row.path) },
+          { id: "sciezka", label: "Adres w drukarce", priority: 3, technical: true, title: (row) => row.path, value: (row) => row.path, render: (row) => h("span", { klasa: "mono" }, row.path) },
           { id: "stan", label: "Stan", priority: 1, value: () => "Tylko odczyt", render: () => printerBadge("info", "Tylko odczyt", "Panel pokazuje wartości, ale ich nie zapisuje.") },
         ],
-        actions: (row) => ({ main: { label: "Podgląd", icon: "szewron", opis: "Otwiera tę stronę w karcie Konfiguracja (tylko odczyt).", href: printerCardAddress("konfiguracja", { strona: row.path }) } }),
+        actions: (row) => ({ main: { label: "Podgląd", rowClick: true, icon: "szewron", opis: "Otwiera tę stronę w karcie Konfiguracja (tylko odczyt).", href: printerCardAddress("konfiguracja", { strona: row.path }) } }),
       });
     },
   });

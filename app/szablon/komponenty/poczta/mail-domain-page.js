@@ -1,5 +1,6 @@
 import { ilosc } from "../../wspolne/formatowanie.js";
 import { h } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfState } from "../../wspolne/route-registry.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
 import { dataTable } from "../data-table/data-table.js";
 import { factList } from "../fact-list/fact-list.js";
@@ -54,7 +55,7 @@ function mailDnsContent(data) {
 }
 
 export function mailDomainPage(t) {
-  const base = { tytul: "Domena pocztowa", kicker: "Biuro", h1: "Domena pocztowa", lead: null };
+  const base = { tytul: "Domena pocztowa", kicker: topicLabelOfState(t), h1: "Domena pocztowa", lead: null };
   if (!moznaZmieniacSerwery()) return Object.assign(base, { tresc: [komunikat("info", MAIL_OFFLINE)] });
   const overview = mailOverview();
   const row = overview.data ? mailDomainById(overview.data, t.id) : null;

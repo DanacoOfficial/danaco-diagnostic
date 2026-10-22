@@ -1,6 +1,7 @@
 import { CZAS, app } from "../../wspolne/stale.js";
 import { bajty } from "../../wspolne/formatowanie.js";
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfState } from "../../wspolne/route-registry.js";
 import { adresEdycji, adresObszaru, adresPlikow, zParametrami, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { wierszeRoznic } from "../../wspolne/roznice-model.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
@@ -30,7 +31,7 @@ import {
 
 /* ---------- Edytor plików w pakiecie na żądanie: szkielet strony (akcja główna „Zapisz”, „Więcej ▾”, karty otwartych plików na `page-tabs`), zapis w oknie `confirm`
    z różnicami, ryzykiem i sumą, wykrycie zmiany pliku na dysku, formatowanie JSON i YAML. Edytor kodu (CodeMirror) i szkic niezapisanych zmian zostają w programie głównym. ---------- */
-const EP = { klucz: null, pobieranieStanu: null, timer: null, timerKlucz: null, sprawdzanie: false, przywracanie: false, zapis: null, haslo: "", fokusHasla: false };
+const EP = { klucz: null, pobieranieStanu: null, timer: null, timerKlucz: null, sprawdzanie: false, przywracanie: false, zapis: null };
 const FILE_EDITOR_CONFIRM_ID = "okno-potwierdzenia";
 const FILE_EDITOR_SAVE_LABELS = { save: "Zapisz", create: "Utwórz plik", saveWithoutCopy: "Zapisz bez kopii", compareAndSave: "Porównaj i zapisz" };
 
@@ -174,7 +175,7 @@ async function odswiezPlik(t) {
 }
 
 /* ---------- Zapis: okno potwierdzenia z różnicami ----------
-   Okno `confirm` pokazuje ryzyko, „Czy da się cofnąć”, fakty i podgląd „było → będzie”. Różnice, wynik kontroli składni, ostrzeżenia i pole hasła (plik chroniony) dokładamy do jego treści
+   Okno `confirm` pokazuje ryzyko, „Czy da się cofnąć”, fakty i podgląd „było → będzie”. Różnice, wynik kontroli składni i ostrzeżenia dokładamy do jego treści
    (`fileEditorExtras`): klocek nie ma na to osobnego miejsca (zgłoszenie do klocka), a okno rysuje się od nowa przy błędzie i ponowieniu, więc obserwator dokłada je z powrotem. */
 function fileEditorExtras(build) {
   const dialog = id(FILE_EDITOR_CONFIRM_ID);
@@ -184,11 +185,6 @@ function fileEditorExtras(build) {
     const preview = body.querySelector(".confirm-changes");
     const wrapper = h("div", { klasa: "file-editor-extras", "data-confirm": "extras", klucz: "confirm|dodatki" }, build());
     if (preview) preview.before(wrapper); else body.appendChild(wrapper);
-    if (EP.fokusHasla) {
-      EP.fokusHasla = false;
-      const field = wrapper.querySelector('[data-confirm="password"] input');
-      if (field) field.focus();
-    }
   };
   place();
   const observer = new MutationObserver(place);
@@ -230,12 +226,6 @@ function fileEditorDiffNodes(z, nazwa) {
   ];
 }
 
-function fileEditorPasswordField(z) {
-  return h("div", { klasa: "pole okno-naprawy-haslo", klucz: "file-save-password", "data-confirm": "password" },
-    h("label", { for: "file-save-password" }, "Hasło Danaco Official (plik chroniony)"),
-    h("input", { type: "password", id: "file-save-password", name: "haslo", autocomplete: "current-password", required: "", wartosc: EP.haslo, oninput: (e) => { EP.haslo = e.target.value; z.haslo = e.target.value; } }));
-}
-
 function fileEditorFacts(t, p) {
   const s = podsumowaniePodgladu(p);
   return [
@@ -265,14 +255,13 @@ function fileEditorSaveReasons(z, p, bezKopii) {
 }
 
 /* Zapis po potwierdzeniu: sprawdza hasło i token podglądu, wysyła treść i zapamiętuje wynik w `z` (stan po zapisie ustawia `fileEditorAfterSave`). */
-async function fileEditorSaveRequest(z) {
+async function fileEditorSaveRequest(z, password) {
   const ed = app.edycja;
   const t = z.t;
   const haslo = wymagaHasla(z.p);
   if (!z.p.token) throw new Error("Podgląd zapisu wygasł. Zamknij okno i zapisz jeszcze raz.");
-  if (haslo && !EP.haslo) { EP.fokusHasla = true; throw new Error("Wpisz hasło Danaco Official do zapisu pliku chronionego."); }
   const cialo = { serwer: t.serwer, sciezka: t.sciezka, tresc: z.tresc, token: z.p.token };
-  if (haslo) cialo.haslo = EP.haslo;
+  if (haslo) cialo.haslo = password;
   if (wymagaZgodyBezKopii(z.p)) cialo.bez_kopii = true;
   z.zapisuje = true;
   ed.zapisywanie = true;
@@ -280,7 +269,7 @@ async function fileEditorSaveRequest(z) {
   ed.zapisywanie = false;
   z.zapisuje = false;
   if (!odp.ok) {
-    if (bladHasla(odp.kod)) { EP.haslo = ""; EP.fokusHasla = true; throw new Error(komunikatZapisu(odp.kod, odp.blad)); }
+    if (bladHasla(odp.kod)) throw new Error(komunikatZapisu(odp.kod, odp.blad));
     // Usługa zużywa podgląd po sprawdzeniu hasła, więc każdy inny błąd wymaga ponownego sprawdzenia zmian.
     z.p = Object.assign({}, z.p, { token: null });
     if (odp.kod === "plik-zmieniony") z.konflikt = true;
@@ -303,7 +292,6 @@ function fileEditorAfterSave(z) {
   const sciezkaSzkicu = "danaco-edytor-szkic|" + t.serwer + "|" + t.sciezka;
   try { window.sessionStorage.removeItem(sciezkaSzkicu); } catch (_) { /* szkic jest tylko wygodą */ }
   ed.szkic = null;
-  EP.haslo = "";
   const skrot = skrotSumy(w.suma);
   ed.komunikat = {
     ok: w.suma_zgodna === true,
@@ -347,7 +335,7 @@ async function fileEditorSaveConfirm(z) {
   const bezKopii = wymagaZgodyBezKopii(p);
   const haslo = wymagaHasla(p);
   const niebezpieczny = poziom === "wysokie" || z.przejeto || bezKopii;
-  const stop = fileEditorExtras(() => [fileEditorDiffNodes(z, nazwa), haslo ? fileEditorPasswordField(z) : null]);
+  const stop = fileEditorExtras(() => [fileEditorDiffNodes(z, nazwa)]);
   const ok = await confirmAction({
     verb: bezKopii ? FILE_EDITOR_SAVE_LABELS.saveWithoutCopy : (p.istnieje ? FILE_EDITOR_SAVE_LABELS.save : FILE_EDITOR_SAVE_LABELS.create),
     title: p.istnieje ? "Zapisać zmiany w pliku " + nazwa + "?" : "Utworzyć plik " + nazwa + "?", target: t.sciezka, danger: niebezpieczny,
@@ -355,7 +343,7 @@ async function fileEditorSaveConfirm(z) {
     reversible: bezKopii ? { value: "no", note: "Poprzednia wersja nie zostanie zachowana, więc zmiany nie da się cofnąć." }
       : (p.istnieje ? { value: "yes", note: "Poprzednia wersja trafia do kosza serwera; odzyskasz ją z kosza." } : { value: "yes", note: "Nowy plik usuniesz do kosza." }),
     facts: fileEditorFacts(t, p), preview: fileEditorPreviewRows(p),
-    onConfirm: () => fileEditorSaveRequest(z),
+    password: haslo, onConfirm: ({ password }) => fileEditorSaveRequest(z, password),
   });
   stop();
   EP.zapis = null;
@@ -384,7 +372,7 @@ export async function prepareFileSave(t, opcje) {
   }
   const o = opcje || {};
   const wersja = o.wersja !== undefined ? o.wersja : (ed.dane.zmieniono_ns === undefined ? null : ed.dane.zmieniono_ns);
-  const z = { t, tresc, p: null, przejeto: !!o.przejeto, wersja, poZapisie: o.poZapisie || null, zapisuje: false, konflikt: false, wynik: null, haslo: EP.haslo };
+  const z = { t, tresc, p: null, przejeto: !!o.przejeto, wersja, poZapisie: o.poZapisie || null, zapisuje: false, konflikt: false, wynik: null };
   EP.zapis = z;
   ed.komunikat = null;
   ukryjDymek();
@@ -635,7 +623,7 @@ export function fileEditorView(t) {
   const klucz = t.serwer + "|" + t.sciezka;
   const katalog = rodzicSciezki(t.sciezka);
   const nazwa = t.sciezka.slice(katalog === "/" ? 1 : katalog.length + 1);
-  const baza = { tytul: nazwa + " · " + t.serwer, kicker: "Pliki", h1: nazwa, lead: null, refresh: () => odswiezPlik(t), freshness: { at: ed.czas || null, source: "manual", connected: true } };
+  const baza = { tytul: nazwa + " · " + t.serwer, kicker: topicLabelOfState(t), h1: nazwa, lead: null, refresh: () => odswiezPlik(t), freshness: { at: ed.czas || null, source: "manual", connected: true } };
   if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Pliki są dostępne, gdy strona ma połączenie z usługą diagnostyki.")], refresh: false, freshness: false });
   if (ed.klucz !== klucz && ed.trwa !== klucz) { ed.czas = null; wczytajEdycje(t).then(() => { app.edycja.czas = Date.now(); }); }
   const zasob = zasobPliku(ed, t, klucz);
