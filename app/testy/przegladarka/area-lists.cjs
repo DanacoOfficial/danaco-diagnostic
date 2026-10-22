@@ -10,6 +10,7 @@ const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
 const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 const { pomoce } = require("./pomoce-config.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const KOD_BRAK_PRZEGLADARKI = 3;
@@ -127,7 +128,25 @@ async function scenariuszUslug(przegladarka) {
   wynik("usługi: przycisk „Restart” przy wierszu grupy otwiera to samo jedno okno potwierdzenia z 20 instancjami", /Uruchom ponownie: 20 usług/i.test(await tekst(okno(strona))) && (await licznik()).przygotuj === przed2.przygotuj);
   await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
   const pozycjeMenuGrupy = (await wiersz(strona, USLUGI, GRUPA).locator('[role="menuitem"]').allTextContents()).map((t) => t.trim());
-  wynik("usługi: menu „⋯” grupy ma nazwane pozycje dla wszystkich instancji", pozycjeMenuGrupy.some((t) => /Zatrzymaj — wszystkie \((18|19|20)\)/.test(t)), JSON.stringify(pozycjeMenuGrupy)); // liczba usług krytycznych (pomijanych) zależy od oceny z zaplecza: w C3a 2 z 20, po scaleniu z main 0
+  // Dane próbne: 20 instancji działa, żadna nie jest krytyczna, więc „Zatrzymaj — wszystkie” obejmuje wszystkie 20.
+  wynik("usługi: menu „⋯” grupy ma nazwane pozycje dla wszystkich instancji", pozycjeMenuGrupy.some((t) => /Zatrzymaj — wszystkie \(20\)/.test(t)), JSON.stringify(pozycjeMenuGrupy));
+  // Reguła interfejsu: usługa krytyczna jest pomijana w działaniu na grupie (tylko pojedynczo). Jedna instancja dostaje `krytyczna: true` w stanie próbnym testu (nie w kodzie produktu).
+  const stanBazowyUslug = JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));
+  const stanZKrytyczna = JSON.parse(JSON.stringify(stanBazowyUslug));
+  stanZKrytyczna.serwery[SERWER].uslugi.find((u) => u.jednostka === "danaco-praca-3.service").krytyczna = true;
+  const menuGrupy = () => wiersz(strona, USLUGI, GRUPA).locator('[role="menuitem"]').allTextContents().then((t) => t.map((x) => x.trim()));
+  const poczekajNaMenu = async (wzor) => { for (let i = 0; i < 30; i += 1) { if ((await menuGrupy()).some((t) => wzor.test(t))) return true; await pauza(300); } return false; };
+  await stub("/_stan", stanZKrytyczna);
+  await strona.locator("#przycisk-odswiez").click();
+  wynik("usługi: grupa z jedną usługą krytyczną — „Zatrzymaj — wszystkie” obejmuje 19 z 20", await poczekajNaMenu(/Zatrzymaj — wszystkie \(19\)/), JSON.stringify(await menuGrupy()));
+  await dtKlikAkcje(wiersz(strona, USLUGI, GRUPA).locator('[data-akcja="svc-grp-zatrzymaj-usluge"]'));
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  const oknoGrupy = await tekst(okno(strona));
+  wynik("usługi: okno zatrzymania grupy pomija usługę krytyczną z powodem „tylko pojedynczo”", /Pominie \(1\)/.test(oknoGrupy) && /danaco-praca-3\.service/.test(oknoGrupy) && /tylko pojedynczo/.test(oknoGrupy) && /19/.test(oknoGrupy), oknoGrupy.slice(0, 400));
+  await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
+  await stub("/_stan", stanBazowyUslug);
+  await strona.locator("#przycisk-odswiez").click();
+  await poczekajNaMenu(/Zatrzymaj — wszystkie \(20\)/);
   await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-clear"]`).first().click();
   await pauza(200);
 
