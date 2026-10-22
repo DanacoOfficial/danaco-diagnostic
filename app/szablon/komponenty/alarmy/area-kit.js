@@ -3,7 +3,7 @@ import { h } from "../../wspolne/drzewo-dom.js";
 import { zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
-import { entryResource, entryView, safeEntryId } from "./area-entry.js";
+import { readEntryResource, entryView, safeEntryId } from "./area-entry.js";
 import { bulkConfirm, bulkNamesList } from "./area-bulk.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
@@ -15,7 +15,7 @@ import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 const AREA_DIACRITICS = new RegExp("[\\u0300-\\u036f]", "g");
 
 /* Zasób z wpisu odczytu { dane, blad, trwa, pobrano }, widok zasobu i bezpieczny identyfikator wiersza: `area-entry.js` (osobny moduł, bo używają go też pakiety poza „obszarami”). */
-export const areaEntryResource = entryResource;
+export const areaEntryResource = readEntryResource;
 export const areaEntryView = entryView;
 export const areaSafeId = safeEntryId;
 

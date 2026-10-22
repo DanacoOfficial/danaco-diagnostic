@@ -2,6 +2,7 @@ import { CZAS, app } from "../../wspolne/stale.js";
 import { dataGodzina, ilosc, liczbaLub, ms, tablica, tekstLub, wiek } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { dataTable } from "../data-table/data-table.js";
+import { entryView } from "../alarmy/area-entry.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import {
   adresKontenera,
@@ -15,7 +16,7 @@ import {
 } from "../../wspolne/trasy.js";
 import { elementSciezki } from "../element-sciezki/element-sciezki.js";
 import { plakietka } from "../plakietka/plakietka.js";
-import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
+import { pustyKomunikat } from "../komunikat/komunikat.js";
 import { OBSZARY_ALARMOW } from "../../wspolne/dla-obszarow.js";
 import { adresZadania } from "../zadania/zadania.js";
 import { CZASY_WYCISZENIA_ALARMU } from "../alarmy-dzialania/alarmy-dzialania.js";
@@ -343,11 +344,10 @@ export function stanHistoriiNapraw() {
   if (app.tryb !== "na-zywo") return pustyKomunikat("Historia napraw jest dostępna, gdy strona ma połączenie z usługą diagnostyki.", "info");
   const d = app.dziennik;
   if (wpisyHistoriiNapraw() !== null) return null;
-  if (!d.blad || d.zapytanie !== zapytanieHistoriiNapraw(app.trasa)) return h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram historię napraw…");
-  return komunikat("uwaga", d.blad, h("button", {
-    type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", klucz: "historia-napraw|ponow", opis: OPISY.historiaNapraw.ponow,
-    onclick: () => { app.dziennik.pobrano = 0; app.dziennik.blad = null; odswiezWidok(); },
-  }, "Spróbuj ponownie"));
+  const failed = d.blad && d.zapytanie === zapytanieHistoriiNapraw(app.trasa);
+  return entryView("historia-napraw", { dane: null, blad: failed ? d.blad : null, trwa: true, pobrano: 0 }, {
+    what: "historię napraw", height: 160, reload: () => { app.dziennik.pobrano = 0; app.dziennik.blad = null; odswiezWidok(); },
+  });
 }
 
 /* Najnowsze naprawy (Pulpit): `data-table` bez zaznaczania; kolumna „Weryfikacja” tylko wtedy, gdy któryś wpis ma wynik kontroli skutku (naprawy spoza kolejki jej nie mają). */

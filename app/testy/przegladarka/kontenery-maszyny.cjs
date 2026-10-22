@@ -215,16 +215,16 @@ async function scenariuszWoluminow(przegladarka) {
   wynik("woluminy: „Odśwież” pobiera montowania jeszcze raz", (await licznik()).maszyny.odczytyMontowan === przed + 1);
 
   await przejdz(strona, KONTENERY + "/nexus-minio-1");
-  const sekcja = strona.locator('#widok section[aria-labelledby="blok-montowania-kontenera"]');
+  const sekcja = strona.locator('#widok [data-section="montowania-kontenera"]');
   await sekcja.locator(".kontenery-montowanie").first().waitFor({ timeout: 8000 });
   wynik("woluminy: karta kontenera ma sekcję z trzema montowaniami i ścieżkami do otwarcia", (await sekcja.locator(".kontenery-montowanie").count()) === 3 && (await sekcja.locator("[data-element-sciezki]").count()) === 3, await sekcja.innerText());
   await przejdz(strona, KONTENERY + "/nexus-migracja-1");
-  await strona.locator('#widok section[aria-labelledby="blok-montowania-kontenera"] .przyciszone').waitFor({ timeout: 8000 });
+  await strona.locator('#widok [data-section="montowania-kontenera"] .przyciszone').waitFor({ timeout: 8000 });
   wynik("woluminy: kontener bez montowań ma komunikat", /nie ma woluminów ani podłączonych katalogów/.test(await strona.locator("#widok").innerText()));
 
   await stub("/_scenariusz", { montowania: "blad", zarzadzanie: "ok" });
   await przejdz(strona, KONTENERY + "/nexus-api-1");
-  await strona.locator('#widok section[aria-labelledby="blok-montowania-kontenera"] button:text-is("Odśwież"), #widok section[aria-labelledby="blok-montowania-kontenera"] button[data-tekst="Odśwież"]').click();
+  await strona.locator('#widok [data-section="montowania-kontenera"] button:text-is("Odśwież"), #widok [data-section="montowania-kontenera"] button[data-tekst="Odśwież"]').click();
   await strona.waitForFunction(() => /Docker nie odpowiada/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("woluminy: błąd odczytu ma komunikat po polsku i zostawia poprzednie dane", /Docker nie odpowiada albo brak dostępu do jego gniazda/.test(await tekstWidoku(strona)) && (await strona.locator(".kontenery-montowanie").count()) > 0);
   wynik("woluminy: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
@@ -335,10 +335,10 @@ async function scenariuszWynikowMaszyny(przegladarka) {
   const panel = strona.locator(".panel-akcji");
   await panel.waitFor({ timeout: 8000 });
   wynik("wyniki: karta maszyny ma „Pobierz wyniki” i „Zatrzymaj maszynę”", JSON.stringify(await przyciski(panel)) === JSON.stringify(["Pobierz wyniki", "Zatrzymaj maszynę"]), (await przyciski(panel)).join("|"));
-  const praca = strona.locator('#widok section[aria-labelledby="blok-praca-w-maszynie"]');
+  const praca = strona.locator('#widok [data-section="praca-w-maszynie"]');
   wynik("wyniki: karta maszyny podaje polecenie pracy z identyfikatorem zadania", /sudo danaco-srodowisko --zadanie danaco-diagnostic linux shell/.test(await praca.innerText()), await praca.innerText());
   await przejdz(strona, MASZYNY + "/windows-1");
-  wynik("wyniki: karta cudzej maszyny nie ma sekcji pracy ani pobierania", (await strona.locator('#widok section[aria-labelledby="blok-praca-w-maszynie"]').count()) === 0 && !(await przyciski(strona.locator(".panel-akcji"))).includes("Pobierz wyniki"));
+  wynik("wyniki: karta cudzej maszyny nie ma sekcji pracy ani pobierania", (await strona.locator('#widok [data-section="praca-w-maszynie"]').count()) === 0 && !(await przyciski(strona.locator(".panel-akcji"))).includes("Pobierz wyniki"));
   wynik("wyniki: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }

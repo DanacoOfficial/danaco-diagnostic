@@ -14,6 +14,7 @@ import { adresZadania, nazwaZadania, zadaniaZStanu } from "../zadania/zadania.js
 import { formularzZarzadzania, pobierzOdczytZarzadzania, poleWyboru, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { POZIOMY_DZIENNIKA, pobierzDziennikSystemowy } from "../dzienniki/dzienniki.js";
 import { sekcjaSzczegolow } from "../szczegoly/szczegoly.js";
+import { entryView } from "../alarmy/area-entry.js";
 import { kontekstAkcjiUslugi, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 
 /* ---------- Usługi ---------- */
@@ -217,9 +218,7 @@ export function sekcjaDziennikaUslugi(ctx, u) {
     tresc = [pustyKomunikat("Dziennik usługi jest dostępny, gdy strona ma połączenie z usługą diagnostyki. W terminalu serwera pokaże go polecenie:", "info"),
       h("pre", { klasa: "blok-polecenia", klucz: "usluga|dziennik|polecenie" }, "journalctl -u " + u.jednostka + " -n 100")];
   } else if (!w.dane) {
-    tresc = w.blad
-      ? komunikat("uwaga", w.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "usluga|dziennik|ponow", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => pobierzDziennikUslugi(ctx.nazwa, u.jednostka) }, "Spróbuj ponownie"))
-      : h("p", { klasa: "ladowanie", rola: "status", klucz: "usluga|dziennik|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram dziennik usługi…");
+    tresc = entryView("dziennik-uslugi", { dane: null, blad: w.blad, trwa: !w.blad, pobrano: 0 }, { what: "dziennik usługi", height: 120, reload: () => pobierzDziennikUslugi(ctx.nazwa, u.jednostka) });
   } else if (!wpisy.length) {
     tresc = [w.blad ? komunikat("uwaga", w.blad + " Pokazuję dane sprzed chwili.") : null,
       pustyKomunikat("Usługa nie zapisała żadnego wpisu w dzienniku (" + nazwaPrzedzialu + ").", "info")];

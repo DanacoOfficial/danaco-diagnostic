@@ -259,14 +259,16 @@ async function scenariuszPrzejsc(przegladarka) {
   await strona.locator('[data-filter-list="uslugi-danaco-nexus"] [data-filter="stan.Dziala"]').click();
   if (await strona.locator('[data-filter-list="uslugi-danaco-nexus"] [data-akcja="list-more"]').count()) await strona.locator('[data-filter-list="uslugi-danaco-nexus"] [data-akcja="list-more"]').click();
   const wierszePrzed = await strona.locator('[data-table="uslugi-danaco-nexus"] tbody tr[data-row]').count();
-  const link = strona.locator('[data-table="uslugi-danaco-nexus"] a.tabela-nazwa-wiersza').nth(12);
+  const linki = strona.locator('[data-table="uslugi-danaco-nexus"] a.tabela-nazwa-wiersza');
+  await linki.first().waitFor({ timeout: 8000 });
+  const link = linki.nth(Math.min(12, (await linki.count()) - 1));
   await link.evaluate((a) => a.scrollIntoView({ block: "center" }));
   await strona.waitForTimeout(400);
   const przewinieciePrzed = await strona.evaluate(() => Math.round(window.scrollY));
   const nazwaUslugi = (await link.innerText()).trim();
   await link.click();
   await czekajNaTytul(strona, new RegExp("^" + nazwaUslugi.replace(/\./g, "\\.") + "$"));
-  wynik("przejścia: nazwa w tabeli otwiera szczegóły usługi", /USŁUGA · DANACO-NEXUS/i.test(await strona.locator(".k-kicker").first().innerText()));
+  wynik("przejścia: nazwa w tabeli otwiera szczegóły usługi (nadtytuł to zakładka „Serwery”)", /^Serwery$/i.test((await strona.locator(".k-kicker").first().innerText()).trim()), await strona.locator(".k-kicker").first().innerText());
   await strona.goBack();
   await czekajNaTytul(strona, /^Usługi$/);
   await strona.waitForTimeout(200);
@@ -617,6 +619,7 @@ async function scenariuszZarzadzaniaUslugami(przegladarka) {
   const glowna = (nazwa) => wiersz(nazwa).locator('[data-akcja="table-action"]').allTextContents().then((l) => l.map((t) => t.trim()));
   const przyciskiWiersza = async (nazwa) => JSON.stringify([await glowna(nazwa), await menuWiersza(nazwa)]);
 
+  await lista.locator("[data-filter]").first().waitFor({ timeout: 8000 });
   const etykietyFiltrow = (await lista.locator("[data-filter]").allTextContents()).map((t) => t.replace(/\s*\(\d+\)$/, "").trim());
   wynik("usługi: chipy stanu, grupy i ważności (Błąd, Zatrzymana, Działa, Główne, Dodatkowe)", ["Błąd", "Zatrzymana", "Działa", "Główne", "Dodatkowe"].every((e) => etykietyFiltrow.includes(e)), etykietyFiltrow.join(", "));
   await wybierzChip(/^Błąd/);
@@ -1229,8 +1232,7 @@ async function scenariuszZadan(przegladarka) {
   await strona.goto(plik("zywa.html", "#/"));
   await naZywo(strona);
   const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
-  const wiersze = (tabela) => strona.locator(`#${tabela} tbody tr:not(.tabela-wiersz-pusty)`);
-  const nazwyWierszy = (tabela) => strona.locator(`#${tabela} tbody tr:not(.tabela-wiersz-pusty) td.tabela-komorka-glowna .tabela-nazwa-wiersza`).allInnerTexts();
+  const wiersze = (klucz) => strona.locator(`[data-table="${klucz}"] tbody tr[data-row]`);
 
   const pulpit = await widok();
   wynik("zadania, pulpit: kafelek każdego serwera pokazuje liczbę zadań z błędem", (pulpit.match(/Zadania z błędem: 2/g) || []).length === 2, pulpit.slice(0, 300));
@@ -1288,11 +1290,11 @@ async function scenariuszZadan(przegladarka) {
   await strona.keyboard.press("Escape");
 
   await przejdz(strona, "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer");
-  await strona.locator("#tabela-przebiegi-zadania").waitFor({ timeout: 8000 });
+  await strona.locator('[data-table="przebiegi-zadania"]').waitFor({ timeout: 8000 });
   const szczegoly = await widok();
   wynik("zadania, szczegóły: tytuł, harmonogram i wynik", /danaco-aio-kopia/.test(await tytul(strona)) && /codziennie o 21:15 UTC \(23:15 w Polsce\)/.test(szczegoly) && /Błąd/.test(szczegoly), szczegoly.slice(0, 200));
   wynik("zadania, szczegóły: przyczyna błędu z kodem wyjścia", /Co poszło nie tak.*kod wyjścia 3/.test(szczegoly) && /To kopia zapasowa/.test(szczegoly));
-  wynik("zadania, szczegóły: historia ma trzy przebiegi z wynikami", (await wiersze("tabela-przebiegi-zadania").count()) === 3 && /Udany/.test(szczegoly) && /Bez wpisu o końcu/.test(szczegoly));
+  wynik("zadania, szczegóły: historia ma trzy przebiegi z wynikami", (await wiersze("przebiegi-zadania").count()) === 3 && /Udany/.test(szczegoly) && /Bez wpisu o końcu/.test(szczegoly));
   const dziennik = await strona.locator(".dziennik-zadania").innerText();
   wynik("zadania, szczegóły: dziennik ostatniego przebiegu z kolorami poziomów i bez sekretów", /pg_dump: error/.test(dziennik) && /password=•••/.test(dziennik) && !/hunter2/.test(dziennik)
     && (await strona.locator(".dziennik-zadania .tekst-krytyczne").count()) === 2 && (await strona.locator(".dziennik-zadania .tekst-uwaga").count()) === 1, dziennik.slice(0, 160));
@@ -1305,7 +1307,7 @@ async function scenariuszZadan(przegladarka) {
   wynik("zadania, szczegóły: link do alarmu zadania w powiązanych", alarmPowiazany >= 1);
 
   await przejdz(strona, "#/serwer/danaco-nexus/zadania/man-db.timer");
-  await strona.locator("#tabela-przebiegi-zadania").waitFor({ timeout: 8000 });
+  await strona.locator('[data-table="przebiegi-zadania"]').waitFor({ timeout: 8000 });
   await strona.locator(".panel-akcji button", { hasText: "Wyłącz zadanie" }).click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const wylaczenie = (await licznik()).ostatniePrzygotowanie;
@@ -1333,7 +1335,7 @@ async function scenariuszZadan(przegladarka) {
   wynik("zadania, szczegóły: błąd odczytu historii daje komunikat i przycisk „Spróbuj ponownie”", (await strona.getByRole("button", { name: "Spróbuj ponownie" }).count()) === 1);
   await stub("/_scenariusz", { zadania: "pusty" });
   await strona.getByRole("button", { name: "Spróbuj ponownie" }).click();
-  await strona.locator("#tabela-przebiegi-zadania").waitFor({ timeout: 10000 });
+  await strona.locator('[data-table="przebiegi-zadania"]').waitFor({ timeout: 10000 });
   wynik("zadania, szczegóły: zadanie bez przebiegów pokazuje pustą historię i pusty dziennik", /nie ma jeszcze żadnych przebiegów/.test(await widok()) && /Dziennik ostatniego przebiegu jest pusty/.test(await widok()));
   await stub("/_scenariusz", { zadania: "ok" });
 
@@ -1588,7 +1590,7 @@ async function scenariuszAktualizacji(przegladarka) {
 
   await stub("/_stan", stanZAktualizacjami((a) => { a.zmierzono = null; a.pakiety = []; a.liczby = { wszystkie: 0, bezpieczenstwa: 0, wstrzymane: 0 }; }));
   await strona.click("#przycisk-odswiez");
-  await strona.waitForFunction(() => /Sprawdzam, czy są aktualizacje/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
+  await strona.waitForFunction(() => /Wczytuję dane o aktualizacjach/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
   wynik("aktualizacje: przed pierwszym pomiarem strona mówi, że sprawdza, zamiast pokazywać zera", !/brak pakietów do aktualizacji/i.test(await tresc()) && (await widok.locator(".statystyki").count()) === 0);
 
   await stub("/_stan", stanZAktualizacjami((a, nexus) => { delete nexus.aktualizacje; }));
@@ -2745,7 +2747,7 @@ async function scenariuszPorzadkuProcesow(przegladarka) {
   const bezUslugi = await otworz(przegladarka);
   await bezUslugi.strona.goto(plik("offline.html", "#/serwer/danaco-nexus/procesy"));
   await bezUslugi.strona.waitForFunction(() => document.querySelector("#tytul-widoku"), null, { timeout: 8000 });
-  await bezUslugi.strona.waitForFunction(() => /Bez połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await bezUslugi.strona.waitForFunction(() => /Brak połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await bezUslugi.strona.locator("[data-table]").first().waitFor({ timeout: 20000 }).catch(() => null);
   const tekstOffline = (await bezUslugi.strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("procesy bez połączenia: lista nie jest pusta (karty albo wyjaśnienie)", /Do przejrzenia|Wyszukiwanie|Wczytuję obszar Procesy|dostępna, gdy strona ma połączenie|Lista nie jest jeszcze pobrana/.test(tekstOffline), tekstOffline.slice(430, 900) + " " + JSON.stringify(bezUslugi.bledy));

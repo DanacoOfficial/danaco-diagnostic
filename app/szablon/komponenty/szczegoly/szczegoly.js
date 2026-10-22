@@ -4,7 +4,6 @@ import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { adresAlarmu, adresGrupy, adresKontenera, adresMaszyny, adresProcesu, adresSesji, adresUslugi } from "../../wspolne/trasy.js";
 import { adresRodzica } from "../../wspolne/historia-przegladarki.js";
 import { pakietNaZadanieBlad, pakietNaZadanieGotowy, widokZPakietuNaZadanie, zaladujPakietNaZadanie } from "../../wspolne/pakiet-na-zadanie.js";
-import { blok } from "../blok/blok.js";
 import { section } from "../section/section.js";
 import { factList } from "../fact-list/fact-list.js";
 import { detailLayout } from "../detail-panel/detail-panel.js";
@@ -35,10 +34,9 @@ function powiazane(linki) {
     h("nav", { klasa: "szczegoly-powiazane", "aria-label": "Powiązane strony" }, l.map((x) => h("a", { href: x.adres, klucz: "powiazane|" + x.adres }, x.tekst, ikona("strzalka")))));
 }
 
-/* Sekcja z treścią rodzaju (używają jej też listy i obszary: dziennik usługi, montowania kontenera, praca w maszynie, czynności alarmu); zostaje na `blok` (id `blok-<klucz>`),
-   bo testy tych widoków odwołują się do `blok-*`; przejście na `section` razem z przebudową list (zgłoszenie do koordynatora). */
+/* Sekcja z treścią rodzaju (używają jej też listy i obszary: dziennik usługi, montowania kontenera, praca w maszynie, czynności alarmu): klocek `section` z kluczem `data-section=<klucz>`. */
 export function sekcjaSzczegolow(klucz, tytul, ...tresc) {
-  return blok({ klucz, tytul, klasaTytulu: "k-tytul-karty" }, ...tresc);
+  return section({ key: klucz, title: tytul }, ...tresc);
 }
 
 export function zapamietajWidziany(t, obiekt) {

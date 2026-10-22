@@ -7,7 +7,7 @@ import { resourceView } from "../resource-state/resource-state.js";
 /* ---------- Zasób z wpisu odczytu { dane, blad, trwa, pobrano } dla widoków na klockach (obszary serwera i strony Utrzymania) ----------
    Mały moduł osobno od `area-kit.js` (działania zbiorcze, filtry w adresie), bo korzystają z niego różne pakiety widoków, a wspólny moduł dwóch pakietów trafia do programu głównego.
    `area-kit.js` udostępnia te funkcje dalej pod nazwami `areaEntryResource`, `areaEntryView` i `areaSafeId`. */
-export function entryResource(entry, options) {
+export function readEntryResource(entry, options) {
   const opts = options || {};
   const hasData = entry.dane !== null && entry.dane !== undefined;
   const connected = app.tryb === "na-zywo";
@@ -23,7 +23,7 @@ export function entryResource(entry, options) {
 
 /* Widok zasobu z wpisu odczytu: opcje jak w `resourceView` (what, emptyWhat, height, render, nextStep) plus `reload` i `isEmpty`. */
 export function entryView(key, entry, options) {
-  const resource = entryResource(entry, options);
+  const resource = readEntryResource(entry, options);
   return resourceView(resource, Object.assign({ key, onRetry: resource.reload }, options));
 }
 

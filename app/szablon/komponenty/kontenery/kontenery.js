@@ -2,16 +2,16 @@ import { app } from "../../wspolne/stale.js";
 import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
 import { godzina, ilosc, pobierz, tablica, tekstLub } from "../../wspolne/formatowanie.js";
 import { h } from "../../wspolne/drzewo-dom.js";
-import { drugaLinia } from "../tabela/tabela.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { sciezkaPoprawna } from "../../wspolne/trasy.js";
 import { elementSciezki } from "../element-sciezki/element-sciezki.js";
 import { plakietka } from "../plakietka/plakietka.js";
-import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
+import { pustyKomunikat } from "../komunikat/komunikat.js";
 import { przyciskAkcji } from "../przycisk/przycisk.js";
 import { formularzZarzadzania, kontekstZarzadzania, pobierzOdczytZarzadzania, poleTekstowe, poleWyboru, wpisZarzadzania, wstepZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { KONTEKSTY_ZARZADZANIA, ODCZYTY_OBSZAROW } from "../../wspolne/rejestry-zarzadzania.js";
 import { sekcjaSzczegolow } from "../szczegoly/szczegoly.js";
+import { entryView } from "../alarmy/area-entry.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 
 /* ---------- Kontenery ---------- */
@@ -151,7 +151,7 @@ export function podlaczonyZasob(serwer, m, kluczKontenera) {
   const sciezka = sciezkaPoprawna(m.zrodlo)
     ? elementSciezki(serwer, m.zrodlo, { zwarty: true, rodzaj: m.plik === true ? "plik" : "katalog", etykieta: (m.rodzaj === "wolumin" ? "wolumin " : (m.plik === true ? "plik " : "katalog ")) + kluczKontenera, klucz: "montowanie|" + kluczKontenera + "|" + m.cel })
     : null;
-  return [h("span", { klasa: "tabela-nazwa-wiersza" }, opisMontowania(m)), sciezka || (m.rodzaj === "pamiec" ? drugaLinia("tylko w pamięci, znika razem z kontenerem", false) : null)];
+  return [h("span", { klasa: "tabela-nazwa-wiersza" }, opisMontowania(m)), sciezka || (m.rodzaj === "pamiec" ? h("span", { klasa: "tabela-druga-linia", klucz: "tylko-w-pamieci" }, "tylko w pamięci, znika razem z kontenerem") : null)];
 }
 
 export function sekcjaMontowanKontenera(ctx, c) {
@@ -235,7 +235,7 @@ export function sekcjaDziennikaKontenera(ctx, c) {
   const wiersze = w.dane ? tablica(w.dane.wiersze) : [];
   let tresc;
   if (app.tryb !== "na-zywo") tresc = pustyKomunikat("Dziennik kontenera jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", "info");
-  else if (!w.dane) tresc = w.blad ? komunikat("uwaga", w.blad) : h("p", { klasa: "ladowanie", rola: "status", klucz: "kontener|dziennik|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram dziennik kontenera…");
+  else if (!w.dane) tresc = entryView("dziennik-kontenera", { dane: null, blad: w.blad, trwa: !w.blad, pobrano: 0 }, { what: "dziennik kontenera", height: 120, reload: () => pobierzDziennikKontenera(ctx.nazwa, c.nazwa) });
   else if (!wiersze.length) tresc = h("p", { klasa: "przyciszone", klucz: "kontener|dziennik|pusty" }, f.szukaj.trim() ? "Żaden wiersz dziennika nie zawiera tego tekstu." : "Dziennik kontenera jest pusty.");
   else {
     tresc = h("pre", { klasa: "blok-polecenia dziennik-zadania", tabindex: "0", rola: "region", "aria-label": "Wiersze dziennika kontenera " + c.nazwa, klucz: "kontener|dziennik|wiersze" }, wiersze.map((x, i) => h("span", {
