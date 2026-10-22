@@ -5,6 +5,7 @@ import { adresObszaru, adresPlikow } from "../../wspolne/trasy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { blok } from "../blok/blok.js";
 import { dataTable } from "../data-table/data-table.js";
+import { listaStopniowa } from "../lista-stopniowa/lista-stopniowa.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
 import { odswiezListe, polaczSciezke, zapytaniePlikow } from "../eksplorator/eksplorator.js";
@@ -148,9 +149,14 @@ function dzialaniePunktuKopii(serwer, p, zam) {
 
 /* Punkty w kolejności z usługi (od najnowszego), bez sortowania w adresie: na stronie Kopie sort w adresie ma druga tabela („Ostatnie kopie”). */
 function tabelaPunktowKopii(serwer, punkty, zam, mozna) {
+  // Pierwsze 8 punktów (od najnowszego), reszta przez wspólne „Pokaż kolejne” (D-7: strona Kopie nie przekracza 3500 px).
+  return listaStopniowa({ klucz: "punkty-kopii-" + serwer, elementy: punkty.map((p) => ({ id: String(p.id), p })), start: 8, krok: 10, buduj: (widoczne) => tabelaPunktowKopiiWiersze(serwer, widoczne, zam, mozna) });
+}
+
+function tabelaPunktowKopiiWiersze(serwer, wiersze, zam, mozna) {
   return dataTable({
     key: "punkty-kopii", label: "Restore points", rowLabel: (row) => "punkt z " + (dataKopii(row.p.utworzono) || "nieznanej daty"),
-    rows: punkty.map((p) => ({ id: String(p.id), p })),
+    rows: wiersze,
     columns: [
       { id: "utworzono", label: "Kopia z", priority: 1, main: true, render: (row) => dataGodzina(row.p.utworzono) || "—" },
       { id: "rodzaj", label: "Rodzaj", priority: 2, render: (row) => rodzajPunktu(row.p.rodzaj) },

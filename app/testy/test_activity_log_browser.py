@@ -21,7 +21,7 @@ from .stan_probny import stan_zbiorczy, szczegoly_stron
 from .test_strona_przegladarka import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI, SZABLON, ZMIENNA_WLACZAJACA, _uruchom_scenariusze
 
 SCENARIUSZE = Path(__file__).resolve().parent / "przegladarka" / "activity-log.cjs"
-DOMYSLNE = {"sortuj": "time", "kierunek": "desc", "strona": "1", "na_stronie": "50"}
+DOMYSLNE = {"sortuj": "time", "kierunek": "desc", "strona": "1", "na_stronie": "15"}
 EKSPORT = {"eksport": "1", "sortuj": "time", "kierunek": "desc"}
 
 
@@ -31,10 +31,10 @@ def zapytanie(**pola: str) -> dict[str, str]:
 
 # Zapytania, które wysyła scenariusz (kolejność pól nie ma znaczenia: klucz to posortowany obiekt JSON).
 ZAPYTANIA_SCENARIUSZA: list[dict[str, str]] = [
-    zapytanie(), zapytanie(rodzaj="file"), zapytanie(rodzaj="file", wynik="failed"), zapytanie(rodzaj="printer", wynik="failed"), zapytanie(wynik="denied"),
+    zapytanie(), zapytanie(na_stronie="50"), zapytanie(rodzaj="file"),zapytanie(rodzaj="file", wynik="failed"), zapytanie(rodzaj="printer", wynik="failed"), zapytanie(wynik="denied"),
     zapytanie(osoba="server:danaco-server"), zapytanie(serwer="danaco-server"), zapytanie(q="biuro@"), zapytanie(od="2026-10-21"), zapytanie(od="2026-10-21", do="2026-10-21"),
-    zapytanie(rodzaj="trash", wynik="ok"), zapytanie(sortuj="result", kierunek="asc"), zapytanie(sortuj="result", kierunek="desc"), zapytanie(sortuj="time", kierunek="asc"),
-    zapytanie(sortuj="source", kierunek="asc"), zapytanie(na_stronie="25"), zapytanie(na_stronie="25", strona="2"), dict(EKSPORT), {**EKSPORT, "rodzaj": "file"},
+    zapytanie(rodzaj="trash", wynik="ok"), zapytanie(sortuj="result", kierunek="asc", na_stronie="50"), zapytanie(sortuj="result", kierunek="desc", na_stronie="50"), zapytanie(sortuj="time", kierunek="asc", na_stronie="50"),
+    zapytanie(sortuj="source", kierunek="asc", na_stronie="50"), zapytanie(strona="2"), zapytanie(strona="3"), dict(EKSPORT), {**EKSPORT, "rodzaj": "file"},
 ]
 
 
@@ -57,8 +57,10 @@ class TestOdpowiedziProbnych(unittest.TestCase):
             odpowiedzi = odpowiedzi_probne(Path(tmp))
         self.assertEqual(len(odpowiedzi), len(ZAPYTANIA_SCENARIUSZA) + 1)
         domyslna = odpowiedzi[klucz_zapytania(zapytanie())]
-        self.assertEqual((domyslna["razem"], len(domyslna["wpisy"]), domyslna["stron"], domyslna["serwery_bez_danych"]), (32, 32, 1, []))
-        self.assertEqual(len(odpowiedzi[klucz_zapytania(zapytanie(na_stronie="25", strona="2"))]["wpisy"]), 7)
+        self.assertEqual((domyslna["razem"], len(domyslna["wpisy"]), domyslna["stron"], domyslna["serwery_bez_danych"]), (32, 15, 3, []))
+        pelna = odpowiedzi[klucz_zapytania(zapytanie(na_stronie="50"))]
+        self.assertEqual((pelna["razem"], len(pelna["wpisy"]), pelna["stron"]), (32, 32, 1))
+        self.assertEqual(len(odpowiedzi[klucz_zapytania(zapytanie(strona="3"))]["wpisy"]), 2)
         self.assertEqual(odpowiedzi[klucz_zapytania(EKSPORT)]["razem"], 32)
         self.assertEqual(odpowiedzi["pusty"]["razem"], 0)
 

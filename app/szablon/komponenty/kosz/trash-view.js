@@ -17,12 +17,14 @@ import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/deta
 import { section } from "../section/section.js";
 import { confirmAction } from "../confirm/confirm.js";
 import { areaEntryView, areaNamesList, areaSafeId } from "../alarmy/area-kit.js";
-import { TRASH_PORTION_MAX, TRASH_PORTION_REACH, trashPortionHasMore, trashPortionLoad, trashPortionLoaded, trashPortionText } from "./trash-model.js";
+import { TRASH_PORTION_MAX, trashPortionHasMore, trashPortionLoad, trashPortionLoaded, trashPortionText } from "./trash-model.js";
 
 /* ---------- Kosz (pakiet „obszary”, etap C3b): usunięte wpisy w `data-table` z filtrami, panelem szczegółów `?panel=`, przywracaniem i usuwaniem na stałe w jednym oknie potwierdzenia ----------
    Dane kosza trzyma `app.kosz` (odczyt `/api/kosz/lista`); szukanie po nazwie i katalogu źródłowym to `?q=`, filtry w `?f=`, sortowanie w `?sort=`. Konflikt nazw przy przywracaniu ma osobne okno
    z trzema wyborami (`okno-kosza`). Wpisy z bajtami spoza UTF-8 w nazwie nie dają się wskazać w żądaniu, więc tylko je zliczamy. */
 const TRASH_PAGE = 100;
+// Wpisy pobrane z usługi (porcja `TRASH_PAGE`) widać po 30; „Pokaż kolejne” filtra odsłania resztę porcji, więc strona nie rośnie ponad 3500 px (D-7).
+const TRASH_SHOWN = 30;
 const TRASH_SIZE_BATCH = 40;
 const TRASH_URGENT_S = 3 * 3600;
 const TRASH_RESTORE_LIMIT_MS = 3800000;
@@ -372,7 +374,7 @@ function trashList(serwer, d, entries) {
     });
   };
   const list = filterList({
-    key: "kosz", items: rows, step: TRASH_PORTION_REACH, label: "Filtry kosza", text: (row) => row.w.nazwa + " " + row.w.zrodlo + " " + row.w.katalog_zrodlowy, emptyText: "Nic nie pasuje do filtrów.",
+    key: "kosz", items: rows, step: TRASH_SHOWN, label: "Filtry kosza", text: (row) => row.w.nazwa + " " + row.w.zrodlo + " " + row.w.katalog_zrodlowy, emptyText: "Nic nie pasuje do filtrów.",
     dimensions: [
       { id: "rodzaj", label: "Rodzaj", value: (row) => row.w.typ, options: ["plik", "katalog", "dowiazanie"].filter((t) => rows.some((row) => row.w.typ === t)).map((t) => ({ value: t, label: { plik: "Pliki", katalog: "Katalogi", dowiazanie: "Dowiązania" }[t] })) },
       { id: "usuniete", label: "Usunięto", value: trashAge, options: [{ value: "dzis", label: "Ostatnia doba" }, { value: "tydzien", label: "Ostatni tydzień" }, { value: "starsze", label: "Starsze" }] },

@@ -14,6 +14,7 @@ import {
 import { blok } from "../blok/blok.js";
 import { dataTable } from "../data-table/data-table.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { listaStopniowa } from "../lista-stopniowa/lista-stopniowa.js";
 import { potwierdzAkcje, stanOdczytu } from "../confirm-adapter/confirm-adapter.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { HOOK_LABELS } from "../../wspolne/labels.js";
@@ -130,10 +131,16 @@ function hooksGoHistory() {
   nawiguj(adresDanacoConfig("zasoby"));
 }
 
-function hooksInstalledRows(hooks, place) {
+/* Pierwsze 8 hooków, reszta przez wspólne „Pokaż kolejne” (D-7: karta Hooki nie przekracza 3500 px). */
+function hooksInstalledRows(hooks, place, server) {
+  return listaStopniowa({ klucz: "hooks-zainstalowane-" + server + "-" + (place || "polityka"), elementy: hooks.map((x, i) => Object.assign({}, x, { id: i + "|" + x.polecenie })), start: 8, krok: 10,
+    buduj: (widoczne) => hooksInstalledTable(widoczne, place) });
+}
+
+function hooksInstalledTable(rows, place) {
   return dataTable({
     key: "hooks-zainstalowane-" + (place || "polityka"), label: "Zainstalowane hooki", emptyText: "Brak hooków w tym miejscu.", rowLabel: (x) => x.zdarzenie_opis + ": " + x.polecenie,
-    rows: hooks.map((x, i) => Object.assign({}, x, { id: i + "|" + x.polecenie })),
+    rows,
     columns: [
       { id: "zdarzenie", label: "Zdarzenie", priority: 1, main: true, value: (x) => x.zdarzenie_opis, render: (x) => h("span", { title: x.zdarzenie }, x.zdarzenie_opis) },
       { id: "dopasowanie", label: "Dopasowanie", priority: 2, technical: true, value: (x) => x.matcher || "wszystko" },
@@ -167,7 +174,7 @@ function hooksInstalledSection(server, data) {
       h("span", { klasa: "config-hooks-do-prawej" }, change)),
     s.blad_polityki ? komunikat("uwaga", "Nie udało się odczytać polityki serwera " + server + ": " + s.blad_polityki, null) : null,
     place && !place.z_polityki ? komunikat("info", "To miejsce nie przejmuje hooków polityki serwera; działają w nim tylko hooki dodatkowe miejsca.", null) : null,
-    hooks.length ? hooksInstalledRows(hooks, place && place.id) : h("p", { klasa: "przyciszone", klucz: "hooks|zainstalowane-brak" }, "Brak hooków w tym miejscu."),
+    hooks.length ? hooksInstalledRows(hooks, place && place.id, server) : h("p", { klasa: "przyciszone", klucz: "hooks|zainstalowane-brak" }, "Brak hooków w tym miejscu."),
   ];
 }
 
@@ -178,9 +185,9 @@ function hooksStatsSection(server, data) {
   const groups = tablica(st.grupy);
   return [
     h("p", { klasa: "przyciszone", klucz: "hooks|wywolania-opis" }, "Z transkryptów sesji z 24 godzin (" + st.pliki + " plików" + (st.czesciowe ? ", odczyt częściowy" : "") + "). Klient zapisuje wywołanie tylko wtedy, gdy hook coś zwrócił albo zablokował, więc liczby to dolna granica."),
-    groups.length ? dataTable({
+    groups.length ? listaStopniowa({ klucz: "hooks-wywolania-" + server, elementy: groups.map((g) => Object.assign({}, g, { id: g.program + "|" + g.zdarzenie })), start: 8, krok: 10, buduj: (widoczne) => dataTable({
       key: "hooks-wywolania-" + server, label: "Wywołania hooków z 24 godzin", rowLabel: (g) => g.program + ": " + g.zdarzenie,
-      rows: groups.map((g) => Object.assign({}, g, { id: g.program + "|" + g.zdarzenie })),
+      rows: widoczne,
       columns: [
         { id: "program", label: "Program", priority: 1, main: true, technical: true, value: (g) => g.program },
         { id: "zdarzenie", label: "Zdarzenie", priority: 2, render: (g) => (data.zdarzenia || {})[g.zdarzenie] || g.zdarzenie },
@@ -190,7 +197,7 @@ function hooksStatsSection(server, data) {
         { id: "srednio", label: "Średnio", priority: 3, numeric: true, render: (g) => (g.czas_ms_sredni == null ? "—" : g.czas_ms_sredni + " ms") },
         { id: "najdluzej", label: "Najdłużej", priority: 3, numeric: true, render: (g) => (g.czas_ms_maks ? g.czas_ms_maks + " ms" : "—") },
       ],
-    }) : h("p", { klasa: "przyciszone", klucz: "hooks|wywolania-puste" }, "Brak zapisanych wywołań hooków w ostatnich 24 godzinach."),
+    }) }) : h("p", { klasa: "przyciszone", klucz: "hooks|wywolania-puste" }, "Brak zapisanych wywołań hooków w ostatnich 24 godzinach."),
   ];
 }
 
@@ -595,8 +602,8 @@ function hooksRulesList(data, raport) {
   return blok({ klucz: "config-hooks-lista", tytul: "Własne reguły", klasaTytulu: "k-tytul-karty",
     akcja: rules.length ? h("div", { klasa: "config-hooks-rzad" }, hooksTemplatePicker("lista"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", onclick: () => hooksSelect(null), opis: "Otwiera pusty formularz nowej reguły." }, "Nowa reguła")) : null },
-  rules.length ? dataTable({
-    key: "hooks-reguly", label: "Własne reguły hooków", rowLabel: (r) => r.name, rows: rules,
+  rules.length ? listaStopniowa({ klucz: "hooks-reguly", elementy: rules, start: 10, krok: 10, buduj: (widoczne) => dataTable({
+    key: "hooks-reguly", label: "Własne reguły hooków", rowLabel: (r) => r.name, rows: widoczne,
     columns: [
       { id: "stan", label: "Stan", priority: 1, render: (r) => {
         const logOnly = r.state === "log_only";
@@ -611,9 +618,10 @@ function hooksRulesList(data, raport) {
       { id: "trafienia", label: "24 h", priority: 3, numeric: true, render: (r) => String((counters[r.id] || {}).hits_24h || 0) },
     ],
     actions: (r) => ({ main: { label: "Edytuj", rowClick: true, onclick: () => hooksSelect(r), attrs: { "data-akcja": "hooks-select", "aria-current": hooksState.selected === r.id ? "true" : null }, opis: "Otwiera formularz tej reguły." } }),
-  }) : hooksEmptyRules(),
+  }) }) : hooksEmptyRules(),
   h("h3", { klasa: "k-etykieta", klucz: "hooks|stale-tytul" }, "Stałe"),
-  h("ul", { klasa: "config-hooks-stale", klucz: "hooks|stale" }, tablica(data.stale).map((s) => h("li", { klucz: "hooks|stala|" + s.id }, plakietka("neutralna", "Kod", "Zabezpieczenie w kodzie hooków; poza edytorem."), s.nazwa))));
+  listaStopniowa({ klucz: "hooks-stale", elementy: tablica(data.stale), start: 8, krok: 10,
+    buduj: (widoczne) => h("ul", { klasa: "config-hooks-stale", klucz: "hooks|stale" }, widoczne.map((s) => h("li", { klucz: "hooks|stala|" + s.id }, plakietka("neutralna", "Kod", "Zabezpieczenie w kodzie hooków; poza edytorem."), s.nazwa))) }));
 }
 
 function hooksStats(data) {
@@ -632,16 +640,16 @@ function hooksJournal() {
   const entry = hooksJournalEntry(hooksState.selected);
   const items = entry.dane ? tablica(entry.dane.wpisy) : [];
   return blok({ klucz: "config-hooks-dziennik", tytul: "Dziennik prób", klasaTytulu: "k-tytul-karty", podtytul: "Ostatnie trafienia reguły zapisane przez ocenę reguł (w trybie „Tylko dziennik” jako „zablokowałaby”)." },
-    entry.blad ? komunikat("uwaga", entry.blad, null) : (items.length ? dataTable({
+    entry.blad ? komunikat("uwaga", entry.blad, null) : (items.length ? listaStopniowa({ klucz: "hooks-dziennik-" + hooksState.selected, elementy: items.slice(0, 50).map((x, i) => Object.assign({}, x, { id: String(i) })), start: 10, krok: 10, buduj: (widoczne) => dataTable({
       key: "hooks-dziennik-" + hooksState.selected, label: "Dziennik prób reguły", rowLabel: (x) => (x.time || "") + " " + (x.account || ""),
-      rows: items.slice(0, 50).map((x, i) => Object.assign({}, x, { id: String(i) })),
+      rows: widoczne,
       columns: [
         { id: "czas", label: "Czas", priority: 1, main: true, render: (x) => x.time || "" },
         { id: "konto", label: "Konto", priority: 2, render: (x) => x.account || "" },
         { id: "wynik", label: "Wynik", priority: 1, render: (x) => x.result || x.decision || "" },
         { id: "szczegoly", label: "Szczegóły", priority: 3, technical: true, value: (x) => String(x.command || x.fragment || x.text || "").slice(0, 160) },
       ],
-    }) : h("p", { klasa: "przyciszone", klucz: "hooks|dziennik-pusty" }, "Brak wpisów dla tej reguły.")));
+    }) }) : h("p", { klasa: "przyciszone", klucz: "hooks|dziennik-pusty" }, "Brak wpisów dla tej reguły.")));
 }
 
 function hooksBanner(data, raport) {

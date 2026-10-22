@@ -94,6 +94,15 @@ async function anulujOproznienie(strona) {
   await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 5000 });
 }
 
+// Odsłania wszystkie pobrane wpisy kosza wspólnym „Pokaż kolejne” filtra listy (tabela pokazuje po 30).
+async function koszRozwinListe(strona) {
+  const dalej = strona.locator('[data-filter-list="kosz"] [data-akcja="list-more"]');
+  for (let i = 0; i < 20 && (await dalej.count()) > 0; i += 1) {
+    await dalej.first().click();
+    await strona.waitForTimeout(50);
+  }
+}
+
 async function scenariuszOproznieniaKosza(przegladarka) {
   await przygotuj();
   const { kontekst, strona, bledy } = await otworzKosz(przegladarka);
@@ -134,11 +143,18 @@ async function scenariuszPorcjiKosza(przegladarka) {
   const przycisk = strona.locator('[data-akcja="trash-more"]');
   const opis = () => strona.locator('[data-kosz="count-note"]').innerText().then((t) => t.replace(/\s+/g, " "));
   await wiersze.first().waitFor({ timeout: 8000 });
-  wynik("kosz porcje: pierwsza porcja to 100 wpisów z opisem „100 najnowszych z 250”", (await wiersze.count()) === 100 && /100 najnowszych z 250/.test(await opis()), String(await wiersze.count()));
+  // D-7: z pobranej porcji tabela pokazuje 30 wpisów, a wspólne „Pokaż kolejne” (`list-more`) odsłania resztę porcji.
+  wynik("kosz porcje: pierwsza porcja to 100 wpisów („100 najnowszych z 250”), z których tabela pokazuje 30", (await wiersze.count()) === 30 && /100 najnowszych z 250/.test(await opis()), String(await wiersze.count()));
+  await koszRozwinListe(strona);
+  wynik("kosz porcje: „Pokaż kolejne” odsłania całą pobraną porcję (100 wierszy)", (await wiersze.count()) === 100, String(await wiersze.count()));
   await przycisk.click();
+  await strona.waitForFunction(() => /200 najnowszych z 250/.test(document.querySelector('[data-kosz="count-note"]')?.textContent || ""), null, { timeout: 8000 });
+  await koszRozwinListe(strona);
   await strona.waitForFunction(() => document.querySelectorAll('[data-table="kosz"] tr[data-row]').length === 200, null, { timeout: 8000 });
   wynik("kosz porcje: druga porcja dopisuje wpisy bez powtórzeń („200 najnowszych z 250”)", /200 najnowszych z 250/.test(await opis()) && (await przycisk.count()) === 1);
   await przycisk.click();
+  await strona.waitForFunction(() => document.querySelectorAll('[data-akcja="trash-more"]').length === 0, null, { timeout: 8000 });
+  await koszRozwinListe(strona);
   await strona.waitForFunction(() => document.querySelectorAll('[data-table="kosz"] tr[data-row]').length === 250, null, { timeout: 8000 });
   wynik("kosz porcje: trzecia porcja kończy listę (250 wierszy), przycisku „Pokaż więcej” już nie ma", (await przycisk.count()) === 0 && (await wiersze.count()) === 250);
   const zadania = (await licznik()).porcjeKosza || [];

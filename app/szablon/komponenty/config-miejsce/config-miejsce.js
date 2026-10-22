@@ -42,7 +42,7 @@ function sekcjaZgodnosci(wiersz) {
   const z = wiersz.zgodnosc || {};
   const b = z.binarka;
   const klucz = "config-miejsce-zgodnosc-" + wiersz.serwer;
-  return section({ key: klucz, title: "Zgodność na serwerze " + wiersz.serwer, subtitle: tablica(z.powody).join(" · ") || null, actions: plakietkaStatusu(z.status) },
+  return section({ key: klucz, title: "Zgodność na serwerze " + wiersz.serwer, collapsible: true, collapsed: true, subtitle: tablica(z.powody).join(" · ") || null, actions: plakietkaStatusu(z.status) },
     h("p", { klasa: "przyciszone", klucz: klucz + "|podsumowanie" }, ilosc(wiersz.uruchomienia.razem, "uruchomienie", "uruchomienia", "uruchomień") + " w oknie, " + liczba(wiersz.uruchomienia.doba, 0) + " w dobie, " + liczba(wiersz.uruchomienia.trwajace, 0) + " trwa teraz"),
     b ? komunikat(b.zgodna === false ? "uwaga" : "info", ["Binarka: " + (opisBinarki(b).rodzaj || "nieznana") + (b.wersja ? " " + b.wersja : ""), b.powod, b.uwaga].filter(Boolean).join(" — ") + ".", null) : null,
     tabelaElementow(wiersz),
@@ -52,7 +52,7 @@ function sekcjaZgodnosci(wiersz) {
 function sekcjaKonfiguracji(dane, katalog) {
   const etykiety = etykietyPol(katalog.dane);
   const pary = splaszczPola(dane.pola).map(([sciezka, w], i) => ({ id: "pole-" + i, label: etykiety[sciezka] || sciezka, value: pokazWartosc(w) }));
-  return section({ key: "config-miejsce-pola", title: "Konfiguracja miejsca", subtitle: "Wartości z pliku miejsca w repozytorium. Zmienia się je przyciskiem „Zmień konfigurację”." }, factList({ key: "config-miejsce-pola", label: "Konfiguracja miejsca", items: pary }));
+  return section({ key: "config-miejsce-pola", title: "Konfiguracja miejsca", collapsible: true, collapsed: true, subtitle: "Wartości z pliku miejsca w repozytorium. Zmienia się je przyciskiem „Zmień konfigurację”." }, factList({ key: "config-miejsce-pola", label: "Konfiguracja miejsca", items: pary }));
 }
 
 function sekcjaTresci(dane) {
@@ -65,7 +65,7 @@ function sekcjaTresci(dane) {
 
 function sekcjaZlozonej(dane) {
   const z = dane.zlozone;
-  return section({ key: "config-miejsce-zlozona", title: "Konfiguracja złożona", subtitle: "Pliki, które Code CLI faktycznie wczytuje; powstają z pliku miejsca i profilu programem danaco-code-cli." },
+  return section({ key: "config-miejsce-zlozona", title: "Konfiguracja złożona", collapsible: true, collapsed: true, subtitle: "Pliki, które Code CLI faktycznie wczytuje; powstają z pliku miejsca i profilu programem danaco-code-cli." },
     dane.nieaktualne ? komunikat("uwaga", "Konfiguracja złożona jest nieaktualna: " + dane.nieaktualne, null) : null,
     z ? factList({ key: "config-miejsce-zlozona", label: "Konfiguracja złożona", items: [
       { id: "rewizja", label: "Rewizja repozytorium", value: z.rewizja }, { id: "wersja", label: "Wersja Claude", value: z.wersja_claude }, { id: "uzupelnic", label: "Do uzupełnienia", value: tablica(z.do_uzupelnienia).join(", ") || null },
@@ -120,7 +120,7 @@ export function widokMiejscaConfig(t) {
       katalog.dane ? sekcjaKonfiguracji(m.dane, katalog) : section({ key: "config-miejsce-pola", title: "Konfiguracja miejsca" }, resourceView(zasobKatalogu, { key: "config-miejsce-katalog", what: "katalog opcji", height: 160 })),
       m.dane.uklad === "dawny" ? sekcjaTresci(m.dane) : null,
       sekcjaZlozonej(m.dane),
-      section({ key: "config-miejsce-historia", title: "Ostatnie zmiany", actions: h("a", { klasa: "link-strzalka", href: adresDanacoConfig("historia") }, "Cała historia") }, listaZmian(m.dane.historia, r.dane && r.dane.serwer_zapisu, "Ta konfiguracja nie ma jeszcze zapisanych zmian.", "config-miejsce-zmiany")),
+      section({ key: "config-miejsce-historia", title: "Ostatnie zmiany", actions: h("a", { klasa: "link-strzalka", href: adresDanacoConfig("historia") }, "Cała historia") }, listaZmian(m.dane.historia, r.dane && r.dane.serwer_zapisu, "Ta konfiguracja nie ma jeszcze zapisanych zmian.", "config-miejsce-zmiany", 5)),
     ],
   });
 }

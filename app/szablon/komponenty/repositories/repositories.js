@@ -112,7 +112,7 @@ function reposNotes(data) {
 
 function reposList(data) {
   return filterList({
-    key: "repos-lista", items: reposByName(data.items), label: "Filtry repozytoriów", step: 25, text: reposSearchText, dimensions: reposFilterDimensions(data.serverNames), emptyText: "Nie znaleziono repozytoriów ani klonów.",
+    key: "repos-lista", items: reposByName(data.items), label: "Filtry repozytoriów", step: 15, text: reposSearchText, dimensions: reposFilterDimensions(data.serverNames), emptyText: "Nie znaleziono repozytoriów ani klonów.",
     render: (visible) => dataTable({
       key: "repos-tabela", label: "Repozytoria", rows: visible.map((item) => ({ id: item.id, item })), columns: reposListColumns(), defaultSort: "repozytorium", rowLabel: (r) => r.item.id,
       emptyText: "Żadne repozytorium nie pasuje do filtrów.", actions: (r) => reposCloneActions(r.item.id, r.item.clones[0] || null),

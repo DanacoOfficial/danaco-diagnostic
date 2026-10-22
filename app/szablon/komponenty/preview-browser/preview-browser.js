@@ -323,7 +323,7 @@ function previewButton(key, text, description, onClick, options) {
 
 /* ---------- Lista projektów i adresów: `filter-list` (szukanie, rodzaj) + `data-table` z wierszem rozwijanym ---------- */
 const PREVIEW_KINDS = [["production", "Produkcja"], ["staging", "Staging"], ["candidate", "Wydania"], ["site", "Pozostałe witryny"]];
-const PREVIEW_LIST_STEP = 40;
+const PREVIEW_LIST_STEP = 20;
 
 /* Identyfikator wiersza idzie do adresu (`?row=`), który nie dopuszcza znaku „|” z klucza adresu (`projekt|production`), więc zamiast niego stoi „:”. */
 function previewRowId(key) {

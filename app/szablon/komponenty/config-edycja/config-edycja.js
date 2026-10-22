@@ -148,7 +148,8 @@ function poleFormularza(opis, katalog, wartosci, poczatkowe) {
 
 function sekcjeFormularza(katalog, dane, wartosci, poczatkowe) {
   const { grupy } = grupujPola(katalog.dane);
-  const sekcje = grupy.map((g) => ({ id: g.id, title: g.tytul, fields: g.pola.flatMap((p) => poleFormularza(p, katalog, wartosci, poczatkowe)) }));
+  // Pierwsza grupa jest rozwinięta, pozostałe zwijają się pod nazwą grupy i liczbą pól (D-7: formularz nie przekracza 3500 px); grupa z błędem otwiera się sama.
+  const sekcje = grupy.map((g, i) => ({ id: g.id, title: g.tytul, advanced: i > 0, fields: g.pola.flatMap((p) => poleFormularza(p, katalog, wartosci, poczatkowe)) }));
   if (dane.uklad === "dawny") {
     const limit = (katalog.dane.limity || {}).sekcja_znakow || 40000;
     sekcje.push({ id: "tresc", title: "Treść sekcji", description: "Treść wpisuje właściciel. Wiersze zaczynające się od „# ” i od „>” należą do szkieletu sekcji i nie trafiają do instrukcji modelu; nagłówki w treści zaczynaj od „## ”.", advanced: true,

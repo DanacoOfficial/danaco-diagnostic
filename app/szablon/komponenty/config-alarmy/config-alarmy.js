@@ -3,6 +3,7 @@ import { liczba, tablica } from "../../wspolne/formatowanie.js";
 import { adresDanacoConfig } from "../../wspolne/trasy.js";
 import { liczbyNaruszen, naruszeniaPosortowane, serweryRaportu } from "../../wspolne/config-model.js";
 import { kartaAlarmu } from "../alarm/alarm.js";
+import { listaStopniowa } from "../lista-stopniowa/lista-stopniowa.js";
 import { dataTable } from "../data-table/data-table.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
@@ -17,7 +18,9 @@ function sekcjaNaruszen(raport) {
   const lista = naruszeniaPosortowane(raport.naruszenia);
   const l = liczbyNaruszen(lista);
   return section({ key: "config-naruszenia", title: "Naruszenia zasady Code CLI", subtitle: "Ten sam zestaw trafia na pulpit jako alarmy obszaru Danaco Config. Poziom zgodności ustawia właściciel w ustawieniach usługi; alarmy wersji są zawsze krytyczne." },
-    lista.length ? h("ul", { klasa: "config-alarmy-lista", klucz: "config-alarmy-lista", "data-lista": "config-alarmy" }, lista.map((n) => kartaAlarmu(alarmZNaruszenia(n), n.serwer, null, { zSerwerem: true, bezDzialan: true })))
+    // Pierwsze 10 naruszeń (najpoważniejsze na górze), reszta przez wspólne „Pokaż kolejne” (D-7: strona nie przekracza 3500 px).
+    lista.length ? listaStopniowa({ klucz: "config-alarmy-naruszenia", elementy: lista, start: 10, krok: 10,
+      buduj: (widoczne) => h("ul", { klasa: "config-alarmy-lista", klucz: "config-alarmy-lista", "data-lista": "config-alarmy" }, widoczne.map((n) => kartaAlarmu(alarmZNaruszenia(n), n.serwer, null, { zSerwerem: true, bezDzialan: true }))) })
       : pustyKomunikat("Brak naruszeń: uruchomienia zgadzają się z konfiguracją, a wersje Code CLI są w porządku.", "ok"),
     lista.length ? h("p", { klasa: "k-maly", klucz: "config-alarmy-podsumowanie" }, "Krytyczne: " + l.krytyczny + ", ostrzeżenia: " + l.ostrzezenie + ", informacje: " + l.informacja + ".") : null);
 }
@@ -60,7 +63,7 @@ function sekcjaKodu(raport) {
     const klucz = "config-kod-" + s;
     if (!kod.dostepne) return section({ key: klucz, title: s, level: "h3", subtitle: "przeszukanie jeszcze nie zakończone", collapsible: true, collapsed: true }, h("p", null, "Wynik przeszukania kodu pojawi się po pierwszym przebiegu (co 6 godzin)."));
     const razem = kod.tresc.length + kod.wywolania.length;
-    return section({ key: klucz, title: s, level: "h3", subtitle: razem ? razem + " projektów do przejrzenia" : "bez uwag", collapsible: true, collapsed: razem === 0 },
+    return section({ key: klucz, title: s, level: "h3", subtitle: razem ? razem + " projektów do przejrzenia" : "bez uwag", collapsible: true, collapsed: true },
       kod.ograniczony ? komunikat("info", "Przeszukanie przerwano po przekroczeniu limitu, więc wynik może być niepełny.", null) : null,
       h("h4", { klasa: "k-etykieta" }, "Instrukcja albo model zapisane w kodzie"), tabelaTresci(s, kod),
       h("h4", { klasa: "k-etykieta" }, "Wywołania Claude poza danaco-code-cli"), tabelaWywolan(s, kod));

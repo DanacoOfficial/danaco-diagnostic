@@ -47,11 +47,11 @@ function dzialaniaCofniecia(zmiana, serwerZapisu) {
 }
 
 /* Lista zmian (karta Historia zmian i strona miejsca): `klucz` odróżnia tabele na jednej stronie, `pusty` to tekst bez zmian. */
-export function listaZmian(zmiany, serwerZapisu, pusty, klucz) {
+export function listaZmian(zmiany, serwerZapisu, pusty, klucz, krok) {
   const k = klucz || "config-zmiany";
   const lista = tablica(zmiany).map((z) => Object.assign({}, z, { id: z.commit, rodzajAutora: opisAutora(z.autor).tekst }));
   return filterList({
-    key: k, items: lista, label: "Filtry zmian", step: 30, emptyText: pusty || "Nie ma jeszcze zapisanych zmian konfiguracji miejsc.", text: (z) => [z.commit, z.temat, z.rodzajAutora, tablica(z.miejsca).join(" ")].join(" "),
+    key: k, items: lista, label: "Filtry zmian", step: krok || 10, emptyText: pusty || "Nie ma jeszcze zapisanych zmian konfiguracji miejsc.", text: (z) => [z.commit, z.temat, z.rodzajAutora, tablica(z.miejsca).join(" ")].join(" "),
     dimensions: [{ id: "autor", label: "Autor", value: (z) => z.rodzajAutora, options: [...new Set(lista.map((z) => z.rodzajAutora))].map((value) => ({ value, label: value })) }],
     render: (widoczne) => dataTable({
       key: k + "-tabela", label: "Zmiany konfiguracji", rows: widoczne, rowLabel: (z) => "Zmiana " + z.commit, emptyText: pusty || "Nie ma jeszcze zapisanych zmian konfiguracji miejsc.",

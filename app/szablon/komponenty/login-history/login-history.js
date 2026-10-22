@@ -11,6 +11,7 @@ import { plakietka } from "../plakietka/plakietka.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { section } from "../section/section.js";
 import { dataTable } from "../data-table/data-table.js";
+import { listaStopniowa } from "../lista-stopniowa/lista-stopniowa.js";
 import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
 import { entryView, safeEntryId } from "../alarmy/area-entry.js";
 import { bulkConfirm } from "../alarmy/area-bulk.js";
@@ -205,7 +206,7 @@ const loginHistoryAccounts = (konta) => h("span", { klasa: "login-history-konta"
 /* ---------- Sekcje ---------- */
 function loginHistoryServicesSection(data) {
   const rows = tablica(data.podsumowanie && data.podsumowanie.uslugi).map((u) => ({ id: safeEntryId(u.usluga), u }));
-  return section({ key: "lh-uslugi", title: "Według usług", subtitle: "Udane i nieudane zdarzenia każdego źródła. Liczniki u góry strony obejmują SSH, konsolę i Diagnostic." },
+  return section({ key: "lh-uslugi", title: "Według usług", collapsible: true, collapsed: true, subtitle: "Udane i nieudane zdarzenia każdego źródła. Liczniki u góry strony obejmują SSH, konsolę i Diagnostic." },
     dataTable({
       key: "lh-uslugi", label: "Zdarzenia według usług", rows, emptyText: "Brak danych o usługach.", rowLabel: (x) => x.u.nazwa,
       columns: [
@@ -224,8 +225,9 @@ function loginHistorySourcesSection(server, data) {
     id: safeEntryId(z.adres, used), z, dane: { adres: z.adres, wlasny: !!z.wlasny, zablokowany: z.zablokowany || null, komentarz: loginHistorySourceComment(z) },
   }));
   return section({ key: "lh-zrodla", title: "Najczęstsze źródła nieudanych prób", subtitle: "Adresy z największą liczbą nieudanych prób w ostatnich 7 dniach. Adresy własne są pominięte." },
-    dataTable({
-      key: "lh-zrodla", label: "Źródła nieudanych prób logowania", rows, select: true, emptyText: "Brak nieudanych prób z adresów zewnętrznych w ostatnich 7 dniach.", rowLabel: (x) => x.z.adres,
+    // Pierwsze 8 adresów (z największą liczbą prób), reszta przez wspólne „Pokaż kolejne” (D-7: strona nie przekracza 3500 px).
+    listaStopniowa({ klucz: "lh-zrodla-" + server, elementy: rows, start: 8, krok: 10, buduj: (widoczne) => dataTable({
+      key: "lh-zrodla", label: "Źródła nieudanych prób logowania", rows: widoczne, select: true, emptyText: "Brak nieudanych prób z adresów zewnętrznych w ostatnich 7 dniach.", rowLabel: (x) => x.z.adres,
       columns: [
         { id: "adres", label: "Adres", priority: 1, main: true, render: (x) => loginHistoryAddressCell(x.z, "lh|zrodlo|" + x.z.adres) },
         { id: "nieudane24", label: "Nieudane · 24 h", priority: 1, numeric: true, render: (x) => loginHistoryNumber(x.z.nieudane_24h) },
@@ -237,7 +239,7 @@ function loginHistorySourcesSection(server, data) {
         : { main: { label: "Zablokuj adres", icon: "blokada", attrs: { "data-akcja": "lh-zablokuj", opis: OPISY.zarzadzanie.przyciski.zablokujAdres }, onclick: () => loginHistoryBlockOne(server, x.dane.adres, x.dane.komentarz) } }),
       bulk: (wybrane) => [h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: "lh|zablokuj-adresy", "data-akcja": "lh-zablokuj-adresy", opis: "Otwiera jedno okno zapory dla zaznaczonych adresów; adresy własne i już zablokowane są pomijane.",
         onclick: () => loginHistoryBlockMany(server, wybrane) }, "Zablokuj adresy")],
-    }));
+    }) }));
 }
 
 function loginHistoryNewAddressesSection(server, data) {

@@ -16,6 +16,7 @@ import { factList } from "../fact-list/fact-list.js";
 import { filterList } from "../filter-list/filter-list.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
+import { listaStopniowa } from "../lista-stopniowa/lista-stopniowa.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
@@ -37,7 +38,7 @@ import {
 const GIT_LIST_MAX_AGE_MS = 60000;
 const GIT_TAB_LABELS = { kolejka: "Do zatwierdzenia", zmiany: "Zmiany", historia: "Historia", galezie: "Gałęzie", porownanie: "Porównanie", czynnosci: "Czynności" };
 const GIT_DIFF_ROWS = 600;
-const GIT_HISTORY_PAGE = 60;
+const GIT_HISTORY_PAGE = 25;
 
 function gitResource() {
   const resource = createResource({ source: "manual" });
@@ -494,7 +495,9 @@ function gitQueueTab(server, repo, state) {
   if (!queue.baza) parts.push(komunikat("info", "Klon nie ma gałęzi głównej ani origin/main — liczby commitów nie da się policzyć.", null));
   if (!queue.pozycje.length) parts.push(section({ key: "git-kolejka-pusta", title: "Oczekuje na zatwierdzenie" },
     pustyKomunikat("Nic nie czeka na zatwierdzenie w tym klonie" + (queue.baza ? " (względem " + queue.baza + ")" : "") + ".")));
-  return parts.concat(gitRejectForms(server, repo, queue), queue.pozycje.map((item) => gitQueueItemSection(server, repo, item, queue)));
+  // Pierwsze 5 pozycji kolejki, reszta przez wspólne „Pokaż kolejne” (D-7: strona klonu nie przekracza 3500 px).
+  const items = listaStopniowa({ klucz: "git-kolejka-" + server + "." + repo, elementy: queue.pozycje, start: 5, krok: 5, buduj: (widoczne) => widoczne.map((item) => gitQueueItemSection(server, repo, item, queue)) });
+  return parts.concat(gitRejectForms(server, repo, queue), items);
 }
 
 /* Formularz commitu w pasku działań zbiorczych tabeli zmian: wiadomość, podpowiedź stopki i przycisk „Zatwierdź zaznaczone…”. */

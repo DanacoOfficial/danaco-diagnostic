@@ -35,7 +35,7 @@ function sekcjaMiejsc(raport) {
   if (serwery.length > 1) wymiary.push({ id: "serwer", label: "Serwer", value: (m) => m.serwer, options: serwery.map((value) => ({ value, label: value })) });
   return section({ key: "config-raport-miejsca", title: "Miejsca i ich zgodność", subtitle: "Nazwa miejsca prowadzi do porównania piętnastu elementów profilu z faktycznym uruchomieniem, z powodem przy każdym." },
     filterList({
-      key: "config-raport", items: wszystkie, label: "Filtry miejsc", step: 15, text: (m) => [m.funkcja, m.miejsce, m.konto, m.serwer, m.model].join(" "), dimensions: wymiary,
+      key: "config-raport", items: wszystkie, label: "Filtry miejsc", step: 10, text: (m) => [m.funkcja, m.miejsce, m.konto, m.serwer, m.model].join(" "), dimensions: wymiary,
       emptyText: wszystkie.length ? "Żadna pozycja nie pasuje do filtra." : "Rejestr miejsc jest pusty.",
       render: (widoczne) => dataTable({
         key: "config-raport-tabela", label: "Raport miejsc Code CLI", rows: widoczne, rowLabel: (m) => m.funkcja + " na " + m.serwer, emptyText: "Rejestr miejsc jest pusty.",
@@ -73,7 +73,7 @@ function opisLimitu(limit) {
 
 function sekcjaKont(raport) {
   const konta = tablica(raport.konta_claude).map((k) => Object.assign({ id: k.nazwa }, k));
-  return section({ key: "config-konta-claude", title: "Konta Claude właściciela", subtitle: "Rotacja konta płatnika: uruchomienie przechodzi na następne konto, gdy poprzednie osiągnie limit." },
+  return section({ key: "config-konta-claude", title: "Konta Claude właściciela", collapsible: true, collapsed: true, subtitle: "Rotacja konta płatnika: uruchomienie przechodzi na następne konto, gdy poprzednie osiągnie limit." },
     dataTable({
       key: "config-konta", label: "Konta Claude w rotacji", rows: konta, rowLabel: (k) => "Konto " + k.nazwa, emptyText: "Strona nie zna żadnego konta Claude w rotacji.",
       columns: [{ id: "konto", label: "Konto", priority: 1, main: true, value: (k) => k.nazwa }, { id: "stan", label: "Stan", priority: 1, value: (k) => k.odpoczywa_do || "", render: opisOdpoczynku }, { id: "limit", label: "Limit", priority: 2, value: (k) => opisLimitu(k.limit) || "", render: (k) => opisLimitu(k.limit) }],

@@ -11,6 +11,7 @@ import { plakietka } from "../plakietka/plakietka.js";
 import { section } from "../section/section.js";
 import { dataTable } from "../data-table/data-table.js";
 import { filterList } from "../filter-list/filter-list.js";
+import { listaStopniowa } from "../lista-stopniowa/lista-stopniowa.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { alarmyPosortowane, kartaAlarmu } from "../alarm/alarm.js";
 import { entryView, safeEntryId } from "../alarmy/area-entry.js";
@@ -242,7 +243,12 @@ function brFilterBar(params, server, sources) {
 
 function brPointsTable(visible, server, sources, emptyText) {
   const used = new Set();
-  const rows = [...visible].sort((a, b) => String(b.created).localeCompare(String(a.created))).map((p) => ({ id: safeEntryId(p.id, used), p }));
+  const all = [...visible].sort((a, b) => String(b.created).localeCompare(String(a.created))).map((p) => ({ id: safeEntryId(p.id, used), p }));
+  // Pierwsze 10 punktów (od najnowszego), reszta przez wspólne „Pokaż kolejne” (D-7: strona Kopie nie przekracza 3500 px); filtry nad tabelą działają na wszystkich punktach.
+  return listaStopniowa({ klucz: "br-punkty-" + server, elementy: all, start: 10, krok: 15, buduj: (rows) => brPointsTableRows(rows, server, sources, emptyText) });
+}
+
+function brPointsTableRows(rows, server, sources, emptyText) {
   return dataTable({
     key: "br-punkty", label: "Punkty kopii", rows, emptyText, rowLabel: (x) => brPointLabel(x.p, sources) + " z " + (dataGodzina(x.p.created) || "nieznanej daty"),
     columns: [

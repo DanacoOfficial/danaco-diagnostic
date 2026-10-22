@@ -168,7 +168,7 @@ function accountsListSection(ctx, d, konta) {
     actions: (row) => accountsRowActions(ctx, row), bulk: (chosen) => accountsBulk(ctx, chosen),
   });
   const list = filterList({
-    key: "konta", items: rows, step: 25, label: "Filtry kont", text: (row) => row.name + " " + tablica(row.k.grupy).join(" ") + " " + tekstLub(row.k.grupa_glowna, ""), emptyText: "Na tym serwerze nie ma kont użytkowników.",
+    key: "konta", items: rows, step: 20, label: "Filtry kont", text: (row) => row.name + " " + tablica(row.k.grupy).join(" ") + " " + tekstLub(row.k.grupa_glowna, ""), emptyText: "Na tym serwerze nie ma kont użytkowników.",
     dimensions: [
       { id: "stan", label: "Stan", value: (row) => (row.blocked ? "zablokowane" : "aktywne"), options: [{ value: "aktywne", label: "Aktywne" }, { value: "zablokowane", label: "Zablokowane" }] },
       { id: "logowanie", label: "Logowanie", value: (row) => (row.login ? "tak" : "nie"), options: [{ value: "tak", label: "Z logowaniem" }, { value: "nie", label: "Bez logowania" }] },

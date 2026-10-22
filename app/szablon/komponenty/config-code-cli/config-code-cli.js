@@ -10,6 +10,7 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
 import { filtrListy, filtry, pasujeDoTekstu } from "../filtry/filtry.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { listaStopniowa, ustawListe } from "../lista-stopniowa/lista-stopniowa.js";
 import { potwierdzAkcje } from "../confirm-adapter/confirm-adapter.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
@@ -495,7 +496,8 @@ function przejdzDoPozycji(id) {
   if (!cel) return;
   stanCodeCli.menu = "grupa:" + cel.grupa;
   if (cel.ukryta) stanCodeCli.ukryte = true;
-  odswiezWidok();
+  // Lista tematu pokazuje porcję pozycji, więc przejście do pozycji odsłania ją całą i dopiero wtedy przewija.
+  ustawListe("code-cli-lista|grupa:" + cel.grupa, "wszystkie", null);
   setTimeout(() => {
     const el = document.getElementById(idPozycji({ id }));
     if (!el) return;
@@ -736,7 +738,9 @@ export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
             h("input", { type: "checkbox", rola: "switch", id: "config-code-cli-ukryte", checked: stanCodeCli.ukryte ? true : null, onchange: (e) => { stanCodeCli.ukryte = e.target.checked; odswiezWidok(); } }),
             h("span", null, "Pokaż pozycje, których u nas się nie ustawia (" + ukrytych + ")"))),
         h("div", { klasa: "config-code-cli-naglowek-widoku", klucz: "code-cli|naglowek-widoku" }, h("h3", { klasa: "k-etykieta" }, tytulWidoku + " (" + pokazane.length + ")"), akcjeGrupowe(pokazane)),
-        pokazane.length ? h("ul", { klasa: "config-code-cli-lista-pozycji", klucz: "code-cli|lista|" + (wzorzec ? "szukaj" : stanCodeCli.menu) }, pokazane.map(pozycjaWidok))
+        // Pierwsze 8 pozycji tematu, reszta przez wspólne „Pokaż kolejne” (D-7: strona miejsca nie przekracza 3500 px); akcje grupowe i licznik obejmują wszystkie pasujące pozycje.
+        pokazane.length ? listaStopniowa({ klucz: "code-cli-lista|" + (wzorzec ? "szukaj" : stanCodeCli.menu), elementy: pokazane, start: 8, krok: 10,
+          buduj: (widoczne) => h("ul", { klasa: "config-code-cli-lista-pozycji", klucz: "code-cli|lista|" + (wzorzec ? "szukaj" : stanCodeCli.menu) }, widoczne.map(pozycjaWidok)) })
           : komunikat("info", stanCodeCli.menu === "uwaga" ? "Nic nie wymaga uwagi: każda pozycja do ustawienia ma wartość zalecaną." : "W tym widoku nie ma pozycji.", null),
         pasekDzialan(dane, wszystkie, serwerZapisu))));
 }
