@@ -64,6 +64,7 @@ async function scenariuszStrony(przegladarka) {
     && /Biuro/i.test(await tekst(strona.locator('.naglowek-nawigacja-link[data-temat="office"]'))));
   const liczby = await tekst(strona.locator("[data-przegladanie]"));
   wynik("strona: liczby stanu skanera, podajnika, skanów i miejsca", /Gotowy/.test(liczby) && /Dokumenty w podajniku/.test(liczby) && /6 Skany/i.test(liczby) && /\d+(,\d)?% Miejsce/i.test(liczby), liczby);
+  wynik("strona: jeden wskaźnik świeżości w nagłówku, sekcje bez własnego", (await strona.locator('[data-akcja="refresh"]').count()) === 1 && (await strona.locator('[data-akcja="section-refresh"]').count()) === 0);
   wynik("możliwości: sekcja zwinięta, rozwijana przyciskiem", (await strona.locator('[data-section="skaner-mozliwosci"]').getAttribute("data-zwinieta")) === "true");
   await strona.locator('[data-section="skaner-mozliwosci"] [data-akcja="section-toggle"]').click();
   const mozliwosci = await tekst(strona.locator('[data-section="skaner-mozliwosci"]'));
