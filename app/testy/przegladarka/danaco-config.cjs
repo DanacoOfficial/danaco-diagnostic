@@ -21,7 +21,7 @@ const KANCELARIA = DANE.stale.kancelaria;
 const adresMiejsca = (id, edycja) => "#/danaco-config/miejsce/" + encodeURIComponent(id) + (edycja ? "/edycja" : "");
 const wiersze = (strona, tabela) => strona.locator(`[data-table="${tabela}"] tbody tr.data-table-row`);
 const chip = (strona, lista, filtr) => strona.locator(`[data-filter-list="${lista}"] [data-filter="${filtr}"]`);
-const szukaj = (strona, lista) => strona.locator(`[data-filter-list="${lista}"] .filter-list-search-input`);
+const szukaj = (strona, lista) => strona.locator(`[data-filter-list="${lista}"] [data-akcja="list-search"]`);
 const potwierdzenie = (strona) => strona.locator("#okno-potwierdzenia[open]");
 const sekcja = (strona, klucz) => strona.locator(`[data-section="${klucz}"]`);
 const pole = (id) => "#form-config-edycja-" + id.replace(/[^a-zA-Z0-9_-]/g, "-");
@@ -43,9 +43,9 @@ async function scenariuszUruchomien(przegladarka) {
   await strona.locator('[data-table="config-uruchomienia-tabela"]').waitFor({ timeout: 15000 });
   const widok = await tekst(strona.locator("#widok"));
   wynik("uruchomienia: tytuł strony i nagłówek", (await strona.title()).includes("Danaco Config") && (await strona.locator("h1").innerText()) === "Danaco Config");
-  const karty = await strona.locator(".naglowek-strony-karty .page-tabs-tab").allInnerTexts();
-  wynik("uruchomienia: osiem kart w szkielecie strony, bieżąca to Uruchomienia", karty.length === 8 && /^Uruchomienia/.test(karty[0]) && (await strona.locator('.naglowek-strony-karty .page-tabs-tab[aria-current="page"]').innerText()) === "Uruchomienia", JSON.stringify(karty));
-  wynik("uruchomienia: licznik alarmów na karcie", (await tekst(strona.locator(".page-tabs-tab", { hasText: "Alarmy" }))).includes(String(DANE.raport.naruszenia.length)));
+  const karty = await strona.locator("[data-karta]").allInnerTexts();
+  wynik("uruchomienia: osiem kart w szkielecie strony, bieżąca to Uruchomienia", karty.length === 8 && /^Uruchomienia/.test(karty[0]) && (await strona.locator('[data-karta][aria-current="page"]').innerText()) === "Uruchomienia", JSON.stringify(karty));
+  wynik("uruchomienia: licznik alarmów na karcie", (await tekst(strona.locator("[data-karta]", { hasText: "Alarmy" }))).includes(String(DANE.raport.naruszenia.length)));
   const p = DANE.raport.podsumowanie;
   const statystyki = await tekst(strona.locator(".statystyki"));
   wynik("uruchomienia: liczby w skrócie", /miejsca/i.test(statystyki) && /działa inaczej/i.test(statystyki) && statystyki.includes(String(p.miejsc)), statystyki);
@@ -76,10 +76,10 @@ async function scenariuszUruchomien(przegladarka) {
   await chip(strona, "config-uruchomienia", "rejestr.nie").click();
   wynik("poza rejestrem: dwie pozycje (filtr „Poza rejestrem”)", (await wiersze(strona, "config-uruchomienia-tabela").count()) === 2);
   await wiersze(strona, "config-uruchomienia-tabela").first().locator('[data-akcja="table-toggle"]').click();
-  const szczegoly = await tekst(strona.locator(".data-table-detail"));
+  const szczegoly = await tekst(strona.locator("[data-detail]"));
   wynik("poza rejestrem: szczegóły ostatniego uruchomienia z poleceniem i powodami w wierszu rozwijanym (?row=)", /Polecenie/.test(szczegoly) && /Numer procesu/.test(szczegoly) && /Kategoria/.test(szczegoly) && /row=/.test(await strona.evaluate(() => location.hash)), szczegoly.slice(0, 300));
   await pauza(6500);
-  wynik("poza rejestrem: rozwinięcie przetrwało odświeżenie widoku", (await strona.locator('.data-table-row[data-rozwiniety="true"]').count()) >= 1);
+  wynik("poza rejestrem: rozwinięcie przetrwało odświeżenie widoku", (await strona.locator('[data-row][data-rozwiniety="true"]').count()) >= 1);
   await dostepnosc(strona, "uruchomienia 1366 px");
   await zrzut(strona, "danaco-config-uruchomienia");
   wynik("uruchomienia: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -91,12 +91,12 @@ async function scenariuszUruchomien(przegladarka) {
 async function scenariuszAlarmowIRaportu(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/danaco-config/alarmy");
-  await strona.locator(".config-alarmy-lista").waitFor({ timeout: 15000 });
-  const alarmy = await strona.locator(".config-alarmy-lista > li").allInnerTexts();
+  await strona.locator('[data-lista="config-alarmy"]').waitFor({ timeout: 15000 });
+  const alarmy = await strona.locator('[data-lista="config-alarmy"] > li').allInnerTexts();
   wynik("alarmy: tyle kart, ile naruszeń w raporcie", alarmy.length === DANE.raport.naruszenia.length, alarmy.length + " z " + DANE.raport.naruszenia.length);
-  wynik("alarmy: nazwa obszaru Danaco Config zamiast surowego „config”", (await tekst(strona.locator(".config-alarmy-lista"))).includes("Danaco Config") && !/Dotyczy: config/.test(await tekst(strona.locator(".config-alarmy-lista"))));
-  wynik("alarmy: karta wskazuje serwer i prowadzi do szczegółów", (await strona.locator('.config-alarmy-lista a.plakietka-rola', { hasText: "danaco-server" }).count()) >= 1 && (await strona.locator('.config-alarmy-lista a[href*="/alarmy/config"]').count()) === alarmy.length);
-  wynik("alarmy: rada nie odsyła do nieistniejących zakładek", !/Danaco Config › (Zgodność|Kod)\b/.test(await tekst(strona.locator(".config-alarmy-lista"))));
+  wynik("alarmy: nazwa obszaru Danaco Config zamiast surowego „config”", (await tekst(strona.locator('[data-lista="config-alarmy"]'))).includes("Danaco Config") && !/Dotyczy: config/.test(await tekst(strona.locator('[data-lista="config-alarmy"]'))));
+  wynik("alarmy: karta wskazuje serwer i prowadzi do szczegółów", (await strona.locator('[data-lista="config-alarmy"] a', { hasText: "danaco-server" }).count()) >= 1 && (await strona.locator('[data-lista="config-alarmy"] a[href*="/alarmy/config"]').count()) === alarmy.length);
+  wynik("alarmy: rada nie odsyła do nieistniejących zakładek", !/Danaco Config › (Zgodność|Kod)\b/.test(await tekst(strona.locator('[data-lista="config-alarmy"]'))));
   const kod = await tekst(strona.locator('[data-table="config-kod-tresc-danaco-nexus"]'));
   wynik("kod: treść zapisana w kodzie z przykładami (data-table w sekcji zwijanej)", /e-kancelaria/.test(kod) && /SYSTEM_PROMPT/.test(kod), kod);
   const wywolania = await tekst(strona.locator('[data-table="config-kod-wywolania-danaco-nexus"]'));
@@ -104,7 +104,7 @@ async function scenariuszAlarmowIRaportu(przegladarka) {
   wynik("wyjątki: pusty stan z objaśnieniem", /Brak zatwierdzonych wyjątków/.test(await tekst(strona.locator('[data-table="config-wyjatki"]'))));
   await dostepnosc(strona, "alarmy 1366 px");
   await zrzut(strona, "danaco-config-alarmy");
-  await strona.locator(".naglowek-strony-karty .page-tabs-tab", { hasText: "Raport" }).click();
+  await strona.locator("[data-karta]", { hasText: "Raport" }).click();
   await strona.locator('[data-table="config-raport-tabela"]').waitFor({ timeout: 10000 });
   wynik("raport: wszystkie miejsca obu serwerów", (await wiersze(strona, "config-raport-tabela").count()) === DANE.raport.podsumowanie.miejsc);
   const raport = await tekst(strona.locator('[data-table="config-raport-tabela"]'));
@@ -173,7 +173,7 @@ async function scenariuszKonfiguracji(przegladarka) {
   wynik("formularz: pola tylko do odczytu opisane z powodem", /12 pól|pól/.test(await tekst(sekcja(strona, "config-edycja-tylko-odczyt"))));
   await strona.locator(pole(ID + "-limity.czas_s")).fill("5");
   await strona.locator(pole(ID + "-limity.czas_s")).blur();
-  wynik("formularz: pole liczbowe poza zakresem pokazuje błąd pod polem (aria-invalid)", /10/.test(await tekst(strona.locator('[data-pole="limity.czas_s"] .form-error'))) && (await strona.locator(pole(ID + "-limity.czas_s")).getAttribute("aria-invalid")) === "true");
+  wynik("formularz: pole liczbowe poza zakresem pokazuje błąd pod polem (aria-invalid)", /10/.test(await tekst(strona.locator('[data-pole="limity.czas_s"] [role="alert"]'))) && (await strona.locator(pole(ID + "-limity.czas_s")).getAttribute("aria-invalid")) === "true");
   await strona.locator(pole(ID + "-limity.czas_s")).fill("900");
   await strona.locator(pole(ID + "-model")).selectOption("claude-sonnet-5-5");
   wynik("formularz: wysiłek ograniczony do dostępnych dla modelu", (await strona.locator(pole(ID + "-wysilek") + " option").allInnerTexts()).includes("high"));
@@ -196,7 +196,7 @@ async function scenariuszKonfiguracji(przegladarka) {
   await pauza(500);
   await strona.locator('[data-form-actions] [data-akcja="apply"]').click();
   await potwierdzenie(strona).waitFor({ timeout: 10000 }).catch(async (blad) => {
-    const stan = (await tekst(strona.locator("[data-form-actions]"))) + " | błędy pól: " + (await strona.locator(".form-error").allInnerTexts()).join(";") + " | błędy strony: " + JSON.stringify(bledy) + " | powiadomienia: " + (await tekst(strona.locator("#powiadomienia")))
+    const stan = (await tekst(strona.locator("[data-form-actions]"))) + " | błędy pól: " + (await strona.locator("[data-pole] [role='alert']").allInnerTexts()).join(";") + " | błędy strony: " + JSON.stringify(bledy) + " | powiadomienia: " + (await tekst(strona.locator("#powiadomienia")))
       + " | podgląd: " + (await strona.locator('[data-section="config-edycja-podglad"] [data-stan-zasobu]').first().getAttribute("data-stan-zasobu"));
     await strona.locator('[data-form-actions] [data-akcja="apply"]').click();
     await pauza(2000);
@@ -259,7 +259,7 @@ async function scenariuszMiejscaIHistorii(przegladarka) {
   const powodModelu = elementy.find((e) => /^Model/.test(e)) || "";
   wynik("miejsce: powód niezgodności modelu", /claude-sonnet-5-5/.test(powodModelu) && /claude-haiku-5-5/.test(powodModelu), powodModelu);
   wynik("miejsce: nagłówek z nazwą, okruszki i akcja zmiany", (await strona.locator("h1").innerText()) === "Asystent klienta e-kancelarii" && (await strona.locator(`a[href="${adresMiejsca(KANCELARIA, true)}"]`).count()) >= 1);
-  wynik("miejsce: konto i miejsce jako karty (page-tabs)", (await strona.locator(".config-miejsce-konta .page-tabs-tab").count()) >= 2);
+  wynik("miejsce: konto i miejsce jako karty (page-tabs)", (await strona.locator('[data-config="konta"] [data-karta]').count()) >= 2);
   const pola = await tekst(sekcja(strona, "config-miejsce-pola"));
   wynik("miejsce: pola z etykietami z katalogu opcji (fact-list)", /Model\s+claude-haiku-5-5/.test(pola) && /Konto systemowe\s+agent/.test(pola), pola.slice(0, 200));
   wynik("miejsce: sekcje treści z liczbą znaków", /Instrukcja.*Wypełniona, 39 znaków/.test(await tekst(sekcja(strona, "config-miejsce-tresc"))));
@@ -346,7 +346,7 @@ async function scenariuszStanow(przegladarka) {
   const pozaListy = await otworz(przegladarka, adresMiejsca(ID, true));
   const staryMcp = pozaListy.strona.locator('[data-pole^="narzedzia_mcp::"] input[type=checkbox]', { has: pozaListy.strona.locator("xpath=.") }).first();
   await pozaListy.strona.locator("[data-form]").waitFor({ timeout: 15000 });
-  const przelacznikSpoza = pozaListy.strona.locator('.form-field', { hasText: "stare-narzedzie (spoza listy opcji)" }).locator("input");
+  const przelacznikSpoza = pozaListy.strona.locator('[data-pole]', { hasText: "stare-narzedzie (spoza listy opcji)" }).locator("input");
   const licznikZmian = () => pozaListy.strona.locator("[data-form-actions] [data-zmiany]").getAttribute("data-zmiany");
   wynik("pole wyboru: zapisana wartość spoza listy opcji jest widoczna i zaznaczona, bez zmian w formularzu", (await przelacznikSpoza.isChecked()) && (await licznikZmian()) === "0");
   await przelacznikSpoza.click();
@@ -415,9 +415,9 @@ async function scenariuszHookow(przegladarka) {
   await strona.getByRole("button", { name: "danaco-nexus", exact: true }).click();
   await pauza(300);
   wynik("hooki: drugi serwer z komunikatem o niedostępnych wywołaniach", /Serwer nie odpowiada/.test(await tekst(strona.locator("#widok"))));
-  wynik("hooki: stan pusty własnych reguł z „Dodaj regułę” i szablonami", await strona.getByRole("button", { name: "Dodaj regułę" }).count() === 1 && await strona.locator(".config-hooks-szablon-przycisk").count() >= 5);
+  wynik("hooki: stan pusty własnych reguł z „Dodaj regułę” i szablonami", await strona.getByRole("button", { name: "Dodaj regułę" }).count() === 1 && await strona.locator('[data-akcja="hooks-szablon"]').count() >= 5);
   await zrzut(strona, "hooki-zainstalowane");
-  await strona.locator(".config-hooks-szablon-przycisk", { hasText: "Wymuszony push w git" }).click();
+  await strona.locator('[data-akcja="hooks-szablon"]', { hasText: "Wymuszony push w git" }).click();
   await pauza(400);
   const formularz = await tekst(strona.locator("#widok"));
   wynik("hooki: szablon wypełnia formularz w trybie „Tylko dziennik” z niezapisanymi zmianami",
@@ -435,8 +435,8 @@ async function scenariuszHookow(przegladarka) {
   wynik("hooki: „Historia i cofanie” otwiera historię z filtrem „Reguły hooków” w adresie", (await chip(strona, "config-historia-zasobow", "rodzaj.hook-rules").getAttribute("aria-pressed")) === "true"
     && !/narzędzia MCP — danaco-lex/.test(historia), historia.slice(0, 400));
   await wiersze(strona, "config-historia-zasobow-tabela").first().locator('[data-akcja="table-toggle"]').click();
-  await strona.locator(".config-historia-zasobow-roznice").waitFor({ timeout: 8000 });
-  wynik("hooki: historia pokazuje różnice zapisu w wierszu rozwijanym i przycisk cofnięcia", /git-push-force/.test(await tekst(strona.locator(".config-historia-zasobow-roznice"))) && (await strona.locator('[data-table="config-historia-zasobow-tabela"] [data-akcja="table-action"]', { hasText: "Cofnij" }).count()) === 1);
+  await strona.locator('[data-roznice="zapis"]').waitFor({ timeout: 8000 });
+  wynik("hooki: historia pokazuje różnice zapisu w wierszu rozwijanym i przycisk cofnięcia", /git-push-force/.test(await tekst(strona.locator('[data-roznice="zapis"]'))) && (await strona.locator('[data-table="config-historia-zasobow-tabela"] [data-akcja="table-action"]', { hasText: "Cofnij" }).count()) === 1);
   await strona.locator('[data-filter-list="config-historia-zasobow"] [data-akcja="list-clear"]').first().click();
   wynik("historia: wyczyszczenie filtra pokazuje zmiany wszystkich rodzajów", /narzędzia MCP — danaco-lex/.test(await tekst(strona.locator("#widok"))));
   await dostepnosc(strona, "historia zmian z filtrem");

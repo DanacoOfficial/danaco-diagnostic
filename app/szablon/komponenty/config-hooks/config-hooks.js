@@ -113,7 +113,7 @@ function hooksEmptyRules() {
     h("div", { klasa: "config-hooks-rzad" }, h("button", { type: "button", klasa: "przycisk okno-przycisk", onclick: () => hooksSelect(null), opis: "Otwiera pusty formularz nowej reguły." }, "Dodaj regułę"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: hooksGoHistory, opis: "Historia zapisów reguł: różnice każdej zmiany i cofnięcie przez okno potwierdzenia." }, "Historia i cofanie")),
     h("ul", { klasa: "config-hooks-szablony" }, HOOKS_TEMPLATES.map((t) => h("li", { klucz: "hooks|szablon|" + t.id },
-      h("button", { type: "button", klasa: "config-hooks-szablon-przycisk", onclick: () => hooksFromTemplate(t), opis: "Wypełnia formularz tym szablonem w trybie „Tylko dziennik”." },
+      h("button", { type: "button", klasa: "config-hooks-szablon-przycisk", "data-akcja": "hooks-szablon", "data-szablon": t.id, onclick: () => hooksFromTemplate(t), opis: "Wypełnia formularz tym szablonem w trybie „Tylko dziennik”." },
         h("span", { klasa: "config-hooks-nazwa" }, t.name), h("span", { klasa: "przyciszone" }, t.opis))))));
 }
 

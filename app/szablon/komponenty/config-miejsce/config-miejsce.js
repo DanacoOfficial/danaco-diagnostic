@@ -88,7 +88,7 @@ function pasekKont(raport, id, kontoMiejsca) {
     .sort((a, b) => Number(b.endsWith("-terminal")) - Number(a.endsWith("-terminal")) || a.localeCompare(b));
   // Karty konta i miejsca to adresy tras (`#/danaco-config/miejsce/<id>`), więc to ten sam klocek kart (`pageTabs`) co karty szkieletu.
   const wezel = (etykieta, pozycje, aktywnaId, klucz) => pageTabs({ label: etykieta, key: klucz, active: aktywnaId, items: pozycje.map((p) => ({ id: p.id, label: p.label, address: p.adres })) });
-  return h("div", { klasa: "config-miejsce-konta", klucz: "config-miejsce|konta" },
+  return h("div", { klasa: "config-miejsce-konta", klucz: "config-miejsce|konta", "data-config": "konta" },
     wezel("Konta", lista.map((k) => ({ id: k, label: k, adres: adresMiejscaConfig(miejscaKonta(k)[0]) })), biezace, "config-miejsce|konto"),
     wezel("Miejsca konta " + biezace, miejscaKonta(biezace).map((i) => ({ id: i, label: i.split("/").pop(), adres: adresMiejscaConfig(i) })), id, "config-miejsce|miejsce"));
 }

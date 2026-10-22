@@ -342,7 +342,7 @@ function sekcjaOpisuSesji(r) {
   const w = wpisZarzadzania(kluczOdczytuSesji(r.serwer, "sesja-opis", z.klucz));
   let tresc;
   if (!z.katalog_sesji) tresc = h("p", { klasa: "przyciszone" }, "Ta sesja nie ma katalogu sesji, więc nie ma też opisu.");
-  else if (w.dane) tresc = w.dane.tekst ? h("pre", { klasa: "sesje-claude-opis", tabindex: "0", rola: "region", "aria-label": "Opis sesji", klucz: "sesje-claude|opis" }, w.dane.tekst) : h("p", { klasa: "przyciszone" }, "Opis sesji jest pusty.");
+  else if (w.dane) tresc = w.dane.tekst ? h("pre", { klasa: "sesje-claude-opis", tabindex: "0", rola: "region", "aria-label": "Opis sesji", klucz: "sesje-claude|opis", "data-sesja": "opis" }, w.dane.tekst) : h("p", { klasa: "przyciszone" }, "Opis sesji jest pusty.");
   else if (w.trwa) tresc = h("p", { klasa: "ladowanie", rola: "status", klucz: "sesje-claude|opis|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram opis sesji…");
   else {
     tresc = [w.blad ? komunikat("uwaga", w.blad) : null, h("button", {
@@ -355,7 +355,7 @@ function sekcjaOpisuSesji(r) {
 
 function wpisPrzebiegu(w, i) {
   const rola = ROLE_PRZEBIEGU[w.rola] ? w.rola : "zdarzenie";
-  return h("li", { klasa: ["sesje-claude-wpis", "sesje-claude-wpis-" + rola, w.blad && "sesje-claude-wpis-blad"], klucz: "sesje-claude|wpis|" + i },
+  return h("li", { klasa: ["sesje-claude-wpis", "sesje-claude-wpis-" + rola, w.blad && "sesje-claude-wpis-blad"], klucz: "sesje-claude|wpis|" + i, "data-rola": rola, "data-blad": w.blad ? "true" : null },
     h("p", { klasa: "sesje-claude-wpis-naglowek" },
       h("span", { klasa: "sesje-claude-rola" }, ROLE_PRZEBIEGU[rola] + (w.nazwa ? ": " + w.nazwa : "")),
       w.podagent ? h("span", { klasa: "plakietka-rola tabela-pigulka-roli", opis: OPISY.stany.rodzajSesji.podagent }, "podagent") : null,
@@ -394,7 +394,7 @@ function sekcjaPrzebieguSesji(r) {
       przycisk("najnowsze", "Najnowsze", { kierunek: "wstecz" }, d.jest_dalej === true, "Przechodzi do najnowszych wpisów."),
       h("span", { klasa: "k-maly przyciszone", rola: "status", klucz: "sesje-claude|pozycja" }, w.trwa ? "Pobieram…" : "Transkrypt " + (bajty(d.rozmiar_b) || "—") + (Number.isFinite(d.rozmiar_b) && d.rozmiar_b > 0 ? ", pozycja " + Math.round((liczbaLub(d.poczatek, 0) / d.rozmiar_b) * 100) + "%" : "")),
     ]),
-    wpisy.length ? h("ol", { klasa: "sesje-claude-przebieg", "aria-label": "Przebieg rozmowy", klucz: "sesje-claude|przebieg" }, wpisy.map(wpisPrzebiegu))
+    wpisy.length ? h("ol", { klasa: "sesje-claude-przebieg", "aria-label": "Przebieg rozmowy", klucz: "sesje-claude|przebieg", "data-lista": "przebieg" }, wpisy.map(wpisPrzebiegu))
       : h("p", { klasa: "przyciszone" }, "W tym fragmencie nie ma pytań ani odpowiedzi."),
     h("p", { klasa: "k-maly" }, "Wywołania narzędzi są pokazane skrótowo, długie wyniki skrócone, a hasła i klucze zasłonięte znakami •••."));
 }

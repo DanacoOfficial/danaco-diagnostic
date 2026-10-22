@@ -17,7 +17,7 @@ function sekcjaNaruszen(raport) {
   const lista = naruszeniaPosortowane(raport.naruszenia);
   const l = liczbyNaruszen(lista);
   return section({ key: "config-naruszenia", title: "Naruszenia zasady Code CLI", subtitle: "Ten sam zestaw trafia na pulpit jako alarmy obszaru Danaco Config. Poziom zgodności ustawia właściciel w ustawieniach usługi; alarmy wersji są zawsze krytyczne." },
-    lista.length ? h("ul", { klasa: "config-alarmy-lista", klucz: "config-alarmy-lista" }, lista.map((n) => kartaAlarmu(alarmZNaruszenia(n), n.serwer, null, { zSerwerem: true, bezDzialan: true })))
+    lista.length ? h("ul", { klasa: "config-alarmy-lista", klucz: "config-alarmy-lista", "data-lista": "config-alarmy" }, lista.map((n) => kartaAlarmu(alarmZNaruszenia(n), n.serwer, null, { zSerwerem: true, bezDzialan: true })))
       : pustyKomunikat("Brak naruszeń: uruchomienia zgadzają się z konfiguracją, a wersje Code CLI są w porządku.", "ok"),
     lista.length ? h("p", { klasa: "k-maly", klucz: "config-alarmy-podsumowanie" }, "Krytyczne: " + l.krytyczny + ", ostrzeżenia: " + l.ostrzezenie + ", informacje: " + l.informacja + ".") : null);
 }
