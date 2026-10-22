@@ -218,7 +218,7 @@ async function posprzatajKosz(strona, serwer, nazwa) {
       pozostale.push(w.nazwa);
       await wyslij("/api/pliki/usun", { serwer: s, sciezka: r + "/" + w.nazwa, trwale: true });
     }
-    const wpisy = (await wyslij("/api/kosz/lista", { serwer: s })).wpisy || [];
+    const wpisy = (await wyslij("/api/kosz/lista", { serwer: s, szukaj: n })).wpisy || [];
     const doUsuniecia = wpisy.filter((w) => w.katalog_zrodlowy === r && w.nazwa.startsWith(n)).map((w) => w.sciezka);
     if (doUsuniecia.length) await wyslij("/api/kosz/usun", { serwer: s, wpisy: doUsuniecia });
     return { zKosza: doUsuniecia.length, katalogi: pozostale };
@@ -249,10 +249,17 @@ async function kosz(strona, serwer) {
     const wiersz = KOSZ_WIERSZE(strona, nazwa);
     await wiersz.first().waitFor({ timeout: 30000 });
     await strona.waitForFunction((n) => !/liczę…/.test([...document.querySelectorAll('[data-table="kosz"] tr[data-row]')].find((r) => r.textContent.includes(n))?.textContent || "liczę…"), nazwa, { timeout: 60000 });
+    // Wiersz tabeli pokazuje nazwę, rozmiar i termin zniknięcia; kolumna „Skąd” (priorytet 4) znika w wąskim kontenerze, więc katalog źródłowy sprawdzamy w panelu szczegółów wpisu.
     const opis = (await wiersz.first().innerText()).replace(/\s+/g, " ");
-    wynik(serwer + ": kosz pokazuje wpis ze ścieżką źródłową, rozmiarem i terminem zniknięcia", (await wiersz.count()) === 1 && NAZWY_KATALOGU_KOSZA[serwer].some((k) => opis.includes(k)) && /\d\s?(B|KiB)/.test(opis) && /za \d+/.test(opis), opis);
+    await wiersz.first().locator('[data-akcja="more"]').click();
+    await wiersz.first().locator('[role="menuitem"][data-akcja="details"]').click();
+    const panel = strona.locator('[data-detail-panel="kosz"][data-stan-panelu="open"]');
+    await panel.waitFor({ timeout: 30000 });
+    const opisPanelu = (await panel.innerText()).replace(/\s+/g, " ");
+    wynik(serwer + ": kosz pokazuje wpis ze ścieżką źródłową, rozmiarem i terminem zniknięcia", (await wiersz.count()) === 1 && NAZWY_KATALOGU_KOSZA[serwer].some((k) => opisPanelu.includes(k)) && /\d\s?(B|KiB)/.test(opis) && /za \d+/.test(opis), opis + " | panel: " + opisPanelu);
+    await panel.locator('[data-akcja="panel-close"]').click();
 
-    await wiersz.first().locator("a").first().click();
+    await wiersz.first().locator('a[data-kosz="name"]').click();
     await NAZWA(strona, "do-kosza.txt").waitFor({ timeout: 30000 });
     const banner = /tylko do odczytu/.test(await strona.locator("#widok").innerText()) && (await strona.locator(AKCJE_STRONY + ' [role="menuitem"][data-akcja="new-file"]').count()) === 0;
     await NAZWA(strona, "do-kosza.txt").click();
