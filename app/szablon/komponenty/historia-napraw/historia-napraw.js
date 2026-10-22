@@ -1,7 +1,7 @@
 import { CZAS, app } from "../../wspolne/stale.js";
-import { dataGodzina, ilosc, liczbaLub, tablica, tekstLub, wiek } from "../../wspolne/formatowanie.js";
+import { dataGodzina, ilosc, liczbaLub, ms, tablica, tekstLub, wiek } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
-import { drugaLinia, tabela } from "../tabela/tabela.js";
+import { dataTable } from "../data-table/data-table.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import {
   adresKontenera,
@@ -15,7 +15,6 @@ import {
 } from "../../wspolne/trasy.js";
 import { elementSciezki } from "../element-sciezki/element-sciezki.js";
 import { plakietka } from "../plakietka/plakietka.js";
-import { tabelaStopniowa } from "../lista-stopniowa/lista-stopniowa.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { OBSZARY_ALARMOW } from "../../wspolne/dla-obszarow.js";
 import { adresZadania } from "../zadania/zadania.js";
@@ -101,7 +100,7 @@ const POWODY_ZAMKNIECIA_TERMINALA = {
 
 const NAZWA_AKCJI_NIEZNANEJ = "Inne działanie";
 
-const HISTORIA_NAPRAW = { otwarte: new Set(), limit: 300, limitPulpitu: 5, maksPolecenia: 120, idTabeli: "tabela-naprawy" };
+const HISTORIA_NAPRAW = { otwarte: new Set(), limit: 300, limitPulpitu: 5, maksPolecenia: 120 };
 
 const OPISY_ODMOW_NAPRAW = { "zle-haslo": "złe hasło", "za-duzo-prob": "za dużo prób", "token-niewazny": "minął czas", "cel-zmienil-sie": "stan się zmienił", "proces-zakonczony": "proces już zakończony", "numer-przejety": "numer procesu przejął inny program", "brak-skutku": "bez skutku", "blad-wykonania": "nie udało się", "potwierdzenie-niezgodne": "dawne potwierdzenie wpisem (już niewymagane)" };
 
@@ -351,32 +350,27 @@ export function stanHistoriiNapraw() {
   }, "Spróbuj ponownie"));
 }
 
+/* Najnowsze naprawy (Pulpit): `data-table` bez zaznaczania; kolumna „Weryfikacja” tylko wtedy, gdy któryś wpis ma wynik kontroli skutku (naprawy spoza kolejki jej nie mają). */
 export function tabelaNapraw(o) {
   const wpisy = tablica(wpisyHistoriiNapraw()).filter((w) => w && typeof w === "object");
-  const wiersze = wpisy.map((w, i) => {
-    const n = o.zSerwerem ? serwerHistorii(w.serwer) : null;
-    return {
-      klucz: kluczWpisuNaprawy(w) + "|" + i,
-      komorki: {
-        czas: { tresc: [h("span", { klasa: "tabela-nazwa-wiersza" }, dataGodzina(w.czas) || "—"),
-          n ? h("a", { klasa: "tabela-druga-linia", href: adresObszaru(n, "naprawy"), opis: "Historia napraw serwera " + n }, n) : drugaLinia(o.zSerwerem && w.serwer ? w.serwer : null)] },
-        akcja: nazwaAkcji(w),
-        cel: { tresc: celNaprawy(w) },
-        wynik: { tresc: wynikNaprawy(w) },
-        weryfikacja: { tresc: w.przebieg && w.przebieg.podsumowanie ? plakietka(w.przebieg.podsumowanie.poziom, w.przebieg.podsumowanie.tekst, w.przebieg.podsumowanie.opis) : null },
-        zrodlo: { tresc: h("span", { klasa: w.zrodlo === "asystent" ? null : "mono tabela-mono" }, zrodloNaprawy(w)) },
-      },
-    };
+  const wiersze = wpisy.map((w, i) => ({ id: "n" + i, w, czas: ms(w.czas) }));
+  const zWeryfikacja = wiersze.some((x) => x.w.przebieg && x.w.przebieg.podsumowanie);
+  const kolumny = [
+    { id: "czas", label: "Czas", priority: 1, main: true, render: (x) => {
+      const n = o.zSerwerem ? serwerHistorii(x.w.serwer) : null;
+      return [h("span", { klucz: "czas" }, dataGodzina(x.w.czas) || "—"),
+        n ? h("a", { klasa: "historia-napraw-serwer", klucz: "serwer", href: adresObszaru(n, "naprawy"), opis: "Historia napraw serwera " + n }, n) : (o.zSerwerem && x.w.serwer ? h("span", { klasa: "historia-napraw-serwer", klucz: "serwer" }, x.w.serwer) : null)];
+    } },
+    { id: "akcja", label: "Naprawa", priority: 1, render: (x) => nazwaAkcji(x.w) },
+    { id: "wynik", label: "Wynik", priority: 1, render: (x) => wynikNaprawy(x.w) },
+  ];
+  if (zWeryfikacja) kolumny.push({ id: "weryfikacja", label: "Weryfikacja", priority: 2, render: (x) => (x.w.przebieg && x.w.przebieg.podsumowanie ? plakietka(x.w.przebieg.podsumowanie.poziom, x.w.przebieg.podsumowanie.tekst, x.w.przebieg.podsumowanie.opis) : "—") });
+  kolumny.push({ id: "cel", label: "Cel", priority: 2, render: (x) => celNaprawy(x.w) || "—" });
+  kolumny.push({ id: "zrodlo", label: "Źródło", priority: 4, render: (x) => h("span", { klasa: x.w.zrodlo === "asystent" ? null : "mono" }, zrodloNaprawy(x.w)) });
+  return dataTable({
+    key: o.id, label: "Historia napraw", columns: kolumny, rows: wiersze, emptyText: o.pusty,
+    rowLabel: (x) => nazwaAkcji(x.w) + " z " + (dataGodzina(x.w.czas) || "nieznanego czasu"),
   });
-  const tab = {
-    id: o.id, rejestr: "naprawy", etykieta: "Historia napraw", start: o.start, krok: 20,
-    kolumny: [
-      { id: "czas", naglowek: "Czas", glowna: true }, { id: "akcja", naglowek: "Naprawa" }, { id: "wynik", naglowek: "Wynik" }, { id: "weryfikacja", naglowek: "Weryfikacja", priorytet: 2 },
-      { id: "cel", naglowek: "Cel", priorytet: 2 }, { id: "zrodlo", naglowek: "Źródło", priorytet: 4 },
-    ],
-    wiersze, pusty: o.pusty,
-  };
-  return o.start ? h("div", { klucz: "lista|" + o.id, "data-lista": o.id }, tabelaStopniowa(tab)) : tabela(tab);
 }
 
 export function ocenaObszaruNaprawy(ctx) {

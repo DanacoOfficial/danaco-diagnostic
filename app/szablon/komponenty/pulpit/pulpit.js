@@ -207,7 +207,7 @@ function pulpitCoWymagaUwagi() {
 function pulpitOstatnieNaprawy() {
   if (app.tryb !== "na-zywo") return null;
   return section({ key: "ostatnie-naprawy", title: "Ostatnie naprawy", subtitle: "Pięć ostatnich napraw na serwerach.", actions: linkStrzalka("Historia czynności", routeAddress("activity-log"), "historia-czynnosci") },
-    stanHistoriiNapraw() || tabelaNapraw({ id: "tabela-ostatnie-naprawy", start: 0, zSerwerem: true, pusty: "W dzienniku nie ma jeszcze żadnych napraw." }));
+    stanHistoriiNapraw() || tabelaNapraw({ id: "ostatnie-naprawy", zSerwerem: true, pusty: "W dzienniku nie ma jeszcze żadnych napraw." }));
 }
 
 export function widokPulpit() {
