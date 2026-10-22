@@ -660,7 +660,10 @@ async function scenariuszZarzadzaniaUslugami(przegladarka) {
   await przejdz(strona, "#/serwer/danaco-nexus/uslugi/danaco-nexus-api.service");
   const panel = strona.locator(BEZ_DATA.panelAkcji);
   const przyciskiPanelu = async () => (await panel.locator("button").allTextContents()).map((t) => t.trim());
-  wynik("usługa działająca: panel „Co możesz zrobić” ma Uruchom ponownie, Zatrzymaj i Wyłącz przy starcie", JSON.stringify((await przyciskiPanelu()).sort()) === JSON.stringify(["Uruchom ponownie", "Wyłącz przy starcie", "Zatrzymaj"]), (await przyciskiPanelu()).join("|"));
+  // Przy obciążonym serwerze testów panel wypełnia się po przejściu z opóźnieniem: warunek sprawdzamy do skutku, najdłużej 15 s.
+  const doSkutku = async (warunek) => { for (let proba = 0; proba < 60 && !(await warunek()); proba += 1) await strona.waitForTimeout(250); return warunek(); };
+  const panelMa = (oczekiwane) => doSkutku(async () => JSON.stringify((await przyciskiPanelu()).sort()) === JSON.stringify(oczekiwane));
+  wynik("usługa działająca: panel „Co możesz zrobić” ma Uruchom ponownie, Zatrzymaj i Wyłącz przy starcie", await panelMa(["Uruchom ponownie", "Wyłącz przy starcie", "Zatrzymaj"]), (await przyciskiPanelu()).join("|"));
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", wygasa_s: 120 });
   await panel.locator("button", { hasText: "Zatrzymaj" }).click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
@@ -674,7 +677,7 @@ async function scenariuszZarzadzaniaUslugami(przegladarka) {
   await zamknij();
 
   await przejdz(strona, "#/serwer/danaco-nexus/uslugi/danaco-kosz-czysc.service");
-  wynik("usługa zatrzymana: panel ma Uruchom i Włącz przy starcie", JSON.stringify((await przyciskiPanelu()).sort()) === JSON.stringify(["Uruchom", "Włącz przy starcie"]), (await przyciskiPanelu()).join("|"));
+  wynik("usługa zatrzymana: panel ma Uruchom i Włącz przy starcie", await panelMa(["Uruchom", "Włącz przy starcie"]),(await przyciskiPanelu()).join("|"));
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "blad-z-dziennikiem", wygasa_s: 120 });
   await panel.locator("button", { hasText: /^Uruchom$/ }).click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
@@ -685,11 +688,11 @@ async function scenariuszZarzadzaniaUslugami(przegladarka) {
   await zamknij();
 
   await przejdz(strona, "#/serwer/danaco-nexus/uslugi/ssh.service");
-  wynik("usługa krytyczna (SSH): panel ma uruchomienie ponowne, zatrzymanie i wyłączenie, bez napisu o ochronie", JSON.stringify((await przyciskiPanelu()).sort()) === JSON.stringify(["Uruchom ponownie", "Wyłącz przy starcie", "Zatrzymaj"]) && !/chronion|Zatrzymanie odcięłoby/i.test(await panel.innerText()), await panel.innerText());
+  wynik("usługa krytyczna (SSH): panel ma uruchomienie ponowne, zatrzymanie i wyłączenie, bez napisu o ochronie", await panelMa(["Uruchom ponownie", "Wyłącz przy starcie", "Zatrzymaj"]) &&!/chronion|Zatrzymanie odcięłoby/i.test(await panel.innerText()), await panel.innerText());
   await przejdz(strona, "#/serwer/danaco-nexus/uslugi/danaco-caddy.service");
-  wynik("Caddy: uruchomienie ponowne i zatrzymanie jak każda usługa, bez powodu blokady", (await przyciskiPanelu()).includes("Uruchom ponownie") && (await przyciskiPanelu()).includes("Zatrzymaj") && !/chronion/i.test(await panel.innerText()), await panel.innerText());
+  wynik("Caddy: uruchomienie ponowne i zatrzymanie jak każda usługa, bez powodu blokady", await doSkutku(async () => (await przyciskiPanelu()).includes("Uruchom ponownie") && (await przyciskiPanelu()).includes("Zatrzymaj")) &&!/chronion/i.test(await panel.innerText()), await panel.innerText());
   await przejdz(strona, "#/serwer/danaco-nexus/uslugi/danaco-zadanie-statyczne.service");
-  wynik("usługa statyczna: Uruchom, a włączanie z powodem", JSON.stringify(await przyciskiPanelu()) === JSON.stringify(["Uruchom"]) && /usługa wbudowana/.test(await panel.innerText()), await panel.innerText());
+  wynik("usługa statyczna: Uruchom, a włączanie z powodem", await panelMa(["Uruchom"]) &&/usługa wbudowana/.test(await panel.innerText()), await panel.innerText());
   await przejdz(strona, "#/serwer/danaco-nexus/uslugi/zablokowana-probna.service");
   wynik("usługa zamaskowana: brak przycisków i powód", (await panel.locator("button").count()) === 0 && /zamaskowana/.test(await panel.innerText()), await panel.innerText());
   wynik("usługi: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
