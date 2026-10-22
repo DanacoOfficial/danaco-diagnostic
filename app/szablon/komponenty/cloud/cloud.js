@@ -1,4 +1,5 @@
 import { app } from "../../wspolne/stale.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { dataGodzina } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
@@ -81,9 +82,6 @@ const cloudState = {
   upload: { path: "", key: "", overwrite: false, attempted: false },
 };
 
-function cloudConnected() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
 
 const cloudClient = cloudApiClient({
   request: (path, o) => zadanieJson(app.adres, path, { metoda: o.method, cialo: o.body, limit: o.timeoutMs }).then((r) => ({ network: r.siec, timeout: r.przerwane, status: r.status, data: r.dane })),
@@ -99,7 +97,7 @@ function cloudHandleError(error) {
 
 /* Odczyt zasobu: raz na CLOUD_AUTO_MS (usługa i tak podaje wpis z pamięci); `force` pyta dostawcę od nowa w granicach limitu zapytań. */
 async function cloudFetch(resource, call, force) {
-  if (resource.loading || !cloudConnected()) return;
+  if (resource.loading || !serviceConnected()) return;
   if (!force && resource.fetchedAt && Date.now() - resource.fetchedAt < CLOUD_AUTO_MS) return;
   resource.loading = true;
   const result = await call(!!force);
@@ -290,7 +288,7 @@ function cloudOverviewTabs(tab) {
 
 function cloudFreshnessFor(resources) {
   const info = cloudFreshness(resources.map((r) => r.env));
-  return { at: info.at, source: "manual", connected: cloudConnected(), note: info.note };
+  return { at: info.at, source: "manual", connected: serviceConnected(), note: info.note };
 }
 
 export function cloudView(t) {
@@ -301,7 +299,7 @@ export function cloudView(t) {
     tabs: cloudOverviewTabs(tab), refresh: () => cloudLoadAll(true), freshness: cloudFreshnessFor(CLOUD_PROVIDER_IDS.map((id) => cloudState[id])),
     actions: { more: [{ id: "odswiez-dostawcow", label: "Odśwież u dostawców", hint: "Pyta API w granicach limitu", onclick: () => cloudLoadAll(true) }] },
   };
-  if (!cloudConnected()) return Object.assign(base, { tresc: [komunikat("info", "Chmura wymaga połączenia z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Chmura wymaga połączenia z usługą diagnostyki.")] });
   cloudLoadAll(false);
   const content = { przeglad: cloudOverviewTab, alarmy: cloudAlertsTab, koszty: cloudCostsTab, limity: cloudLimitsTab }[tab](t);
   return Object.assign(base, { statystyki: content.statystyki || null, tresc: content.tresc });
@@ -980,7 +978,7 @@ export function cloudProviderView(t) {
     tytul: provider.label + (tab === tabs[0].id ? "" : " · " + tabs.find((x) => x.id === tab).label), kicker: "Pliki", h1: provider.label, lead: provider.lead,
     tabs: cloudProviderTabs(provider.id, tab), refresh: reload, freshness: cloudFreshnessFor([resource]), actions,
   };
-  if (!cloudConnected()) return Object.assign(base, { tresc: [komunikat("info", "Chmura wymaga połączenia z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Chmura wymaga połączenia z usługą diagnostyki.")] });
   cloudLoad(provider.id, false);
   const content = { ovh: cloudOvhView, cloudflare: cloudCloudflareView, huggingface: cloudHuggingView, magazyny: cloudStorageView }[provider.id](t, tab);
   return Object.assign(base, { statystyki: content.statystyki || null, tresc: [h("div", { klasa: "cloud-tresc", klucz: "cloud|tresc|" + provider.id + "|" + tab }, content.tresc)] });

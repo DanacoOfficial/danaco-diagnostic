@@ -1,5 +1,7 @@
 import { bajty, dataGodzina, ilosc, liczba } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
+import { serverActionDetails } from "../../wspolne/server-action.js";
 import { IKONY_POZIOMU } from "../../wspolne/oceny.js";
 import { adresObszaru, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { routeAddress } from "../../wspolne/route-registry.js";
@@ -14,7 +16,7 @@ import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { section } from "../section/section.js";
 import { SCANNER_SERVER } from "./scanner-api.js";
 import { scannerConfirm, scannerRemoveContext, scannerStartContext } from "./scanner-actions.js";
-import { scannerClient, scannerConnected, scannerData, scannerEnsure, scannerFreshness, scannerHandleError, scannerRedraw, scannerReloadResource } from "./scanner-data.js";
+import { scannerClient, scannerData, scannerEnsure, scannerFreshness, scannerHandleError, scannerRedraw, scannerReloadResource } from "./scanner-data.js";
 import {
   SCANNER_AGE_BUCKETS,
   scannerAgeBucket,
@@ -40,7 +42,6 @@ import {
   scannerTaskSummary,
   scannerTrashView,
   scannerValidName,
-  scannerActionDetails,
 } from "./scanner-model.js";
 
 /* ---------- Skanowanie: możliwości skanera eSCL, formularz skanu, postęp zadania, zeskanowane dokumenty (szukanie, filtry, zaznaczanie, panel podglądu) i magazyn ----------
@@ -69,12 +70,12 @@ function scannerRunning() {
 function scannerSchedule() {
   clearTimeout(scannerState.timer);
   scannerState.timer = null;
-  if (scannerRunning() && scannerConnected()) scannerState.timer = setTimeout(() => scannerFetchTasks(), SCANNER_POLL_MS);
+  if (scannerRunning() && serviceConnected()) scannerState.timer = setTimeout(() => scannerFetchTasks(), SCANNER_POLL_MS);
 }
 
 async function scannerFetchTasks() {
   const resource = scannerData.tasks;
-  if (resource.pending || !scannerConnected()) return;
+  if (resource.pending || !serviceConnected()) return;
   await resource.reload();
   const running = scannerRunning();
   const progress = resource.data && resource.data.progress;
@@ -120,7 +121,7 @@ function scannerSetField(name, value) {
 }
 
 function scannerStarted(data) {
-  const details = scannerActionDetails(data);
+  const details = serverActionDetails(data);
   scannerState.tracking = { taskId: typeof details.id === "string" ? details.id : null, lastPhase: "preparing", dismissed: null };
   scannerState.wasRunning = true;
   scannerFetchTasks();
@@ -406,7 +407,7 @@ function scannerReadAsDataUrl(blob) {
 
 async function scannerLoadPreview() {
   const p = scannerState.preview;
-  if (!p.name || !scannerConnected()) return;
+  if (!p.name || !serviceConnected()) return;
   const key = p.name + "|" + p.page;
   if (p.key === key) return;
   Object.assign(p, { key, loading: true, url: null, message: null });
@@ -510,7 +511,7 @@ function scannerActions(running) {
 }
 
 function scannerContent(t) {
-  const connected = scannerConnected();
+  const connected = serviceConnected();
   const freshness = scannerFreshness(scannerData.scans);
   if (!connected) return { refresh: scannerReloadAll, freshness, tresc: [komunikat("info", "Skaner jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")], actions: null, statystyki: null };
   scannerApplyPanel(t && t.parametry ? t.parametry.panel : null);

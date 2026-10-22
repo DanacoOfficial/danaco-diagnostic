@@ -1,8 +1,9 @@
 import { h } from "../../wspolne/drzewo-dom.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
 import { adresKonfiguracji, zParametrami } from "../../wspolne/trasy.js";
 import { RODZAJE_ZMIAN, opisRodzajuZmiany, podsumujStan, przodkowie, sciezkaWzgledna } from "../../wspolne/konfiguracja-model.js";
-import { odczytKonfiguracji, polaczonyZRepozytorium, ponowOdczyt, uniewaznijKonfiguracje } from "../../wspolne/konfiguracja-dane.js";
+import { odczytKonfiguracji, ponowOdczyt, uniewaznijKonfiguracje } from "../../wspolne/konfiguracja-dane.js";
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
 import { dropForm, ensureForm, resetForm, validateForm } from "../../wspolne/form-model.js";
 import { unregisterLeaveGuard } from "../../wspolne/leave-guard.js";
@@ -59,7 +60,7 @@ function header(t, entry) {
   return {
     tytul: (t.sciezka ? t.sciezka + " · " : "") + "Repozytorium konfiguracji", kicker: "Konfiguracja", h1: "Repozytorium konfiguracji",
     lead: "Pliki konfiguracji i dokumentacji serwera z historią gita. Zmiany widać na czerwono i zielono, a zapis zatwierdza się w historii z opisem.",
-    refresh: () => uniewaznijKonfiguracje(t.serwer), freshness: { at: entry && entry.pobrano ? entry.pobrano : null, source: "manual", connected: polaczonyZRepozytorium() },
+    refresh: () => uniewaznijKonfiguracje(t.serwer), freshness: { at: entry && entry.pobrano ? entry.pobrano : null, source: "manual", connected: serviceConnected() },
     back: t.sciezka ? { address: adresKonfiguracji(t.serwer) } : undefined,
   };
 }
@@ -180,7 +181,7 @@ function repoCardContent(t, stan) {
 }
 
 export function widokKonfiguracji(t) {
-  if (!polaczonyZRepozytorium()) return Object.assign(header(t, null), { tresc: [komunikat("info", "Repozytorium konfiguracji jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(header(t, null), { tresc: [komunikat("info", "Repozytorium konfiguracji jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const entry = odczytKonfiguracji(t.serwer, "stan", {}, { maxWiekMs: WIEK_STANU_MS });
   const base = header(t, entry);
   if (!entry.dane) {

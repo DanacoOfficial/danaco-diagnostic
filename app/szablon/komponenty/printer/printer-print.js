@@ -1,14 +1,16 @@
 import { dataGodzina, liczba } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
+import { serverActionDetails } from "../../wspolne/server-action.js";
 import { dataTable } from "../data-table/data-table.js";
 import { factList } from "../fact-list/fact-list.js";
 import { filterList } from "../filter-list/filter-list.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { resourceView } from "../resource-state/resource-state.js";
 import { section } from "../section/section.js";
-import { PRINTER_UPLOAD_DIR, printerActionDetails } from "./printer-api.js";
+import { PRINTER_UPLOAD_DIR } from "./printer-api.js";
 import { printerConfirm, printerJobCancelContext, printerPrintContext } from "./printer-actions.js";
-import { printerClient, printerConnected, printerData, printerEnsure, printerFreshness, printerHandleError, printerRedraw, printerReload } from "./printer-data.js";
+import { printerClient, printerData, printerEnsure, printerFreshness, printerHandleError, printerRedraw, printerReload } from "./printer-data.js";
 import {
   PRINTER_FILE_TYPES,
   PRINTER_JOB_GROUPS,
@@ -97,7 +99,7 @@ async function printerValidate() {
 
 /* Zlecenie po wysłaniu: stan odpytywany co 3 s do stanu końcowego (najwyżej 200 razy), potem kolejka od nowa. */
 function printerStartJob(data) {
-  const details = printerActionDetails(data);
+  const details = serverActionDetails(data);
   const jobId = details.job_id;
   if (jobId === undefined || jobId === null) return;
   printerPrint.job = { id: jobId, info: printerJobInfo(details), error: null, checks: 0, failures: 0, polling: false };
@@ -112,7 +114,7 @@ function printerPollJob() {
   job.polling = true;
   setTimeout(async () => {
     job.polling = false;
-    if (printerPrint.job !== job || !printerConnected()) return;
+    if (printerPrint.job !== job || !serviceConnected()) return;
     const result = await printerClient.job(job.id);
     job.checks += 1;
     if (result.ok) Object.assign(job, { info: printerJobInfo(result.data), error: null });

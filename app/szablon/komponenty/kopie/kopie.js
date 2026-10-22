@@ -1,4 +1,4 @@
-import { app } from "../../wspolne/stale.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { dataGodzina, liczbaLub, tablica } from "../../wspolne/formatowanie.js";
 import { obszarPolaczony, obszarZPakietuLubBrak } from "../alarmy/area-load.js";
 import { pustyKomunikat } from "../komunikat/komunikat.js";
@@ -19,9 +19,7 @@ export function ocenaObszaruKopie(ctx) {
 }
 
 /* Strony wyników pobieranych na żądanie (starsze kopie, historia instalacji): kolejne strony dopisują się do listy bez powtórzeń. */
-export function odczytyNaZadanieDostepne() {
-  return !!(app.sesja && app.tryb === "na-zywo" && app.adres);
-}
+export const odczytyNaZadanieDostepne = serviceConnected;
 
 export function stronaOdczytu(klucz) {
   const w = wpisZarzadzania(klucz);

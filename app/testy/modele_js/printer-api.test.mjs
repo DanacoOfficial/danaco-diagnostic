@@ -1,7 +1,7 @@
 // Testy klienta API karty „Drukarka” z mockiem transportu w pamięci: ścieżki i treści żądań z kontraktu, błędy 503/502/501 i błędy usługi, akcje.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PRINTER_ACTIONS, PRINTER_OPTIONAL_CODES, PRINTER_SERVER, printerActionDetails, printerApiClient, printerError } from "../../szablon/komponenty/printer/printer-api.js";
+import { PRINTER_ACTIONS, PRINTER_OPTIONAL_CODES, PRINTER_SERVER, printerApiClient, printerError } from "../../szablon/komponenty/printer/printer-api.js";
 
 function fakeTransport(responses) {
   const calls = [];
@@ -92,8 +92,6 @@ test("akcje: nazwy i parametry z kontraktu; hasło nigdy nie jest parametrem; wy
   assert.deepEqual(PRINTER_ACTIONS.configApply("/hp/x", { A: null }), { akcja: "printer.config.apply", cel: { path: "/hp/x", changes: { A: null } } });
   assert.deepEqual(PRINTER_ACTIONS.configRevert("e1"), { akcja: "printer.config.revert", cel: { entry_id: "e1" } });
   assert.deepEqual(PRINTER_ACTIONS.passwordChange(), { akcja: "printer.password.change", cel: {} });
-  assert.equal(printerActionDetails({ ok: true, szczegoly: { job_id: 41, state: "pending" } }).job_id, 41);
-  assert.equal(printerActionDetails({ ok: true, job_id: 42 }).job_id, 42);
   assert.deepEqual(PRINTER_ACTIONS.jobCancel([101, 102]), { akcja: "printer.job.cancel", cel: { job_ids: [101, 102] } });
 });
 

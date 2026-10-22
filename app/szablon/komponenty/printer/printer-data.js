@@ -1,4 +1,5 @@
 import { app } from "../../wspolne/stale.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { bindResource, createResource } from "../../wspolne/resource-model.js";
@@ -15,9 +16,6 @@ export const PRINTER_STATUS_MAX_AGE_MS = 60000;
 export const PRINTER_HISTORY_MAX_AGE_MS = 300000;
 export const PRINTER_QUEUE_MAX_AGE_MS = 30000;
 
-export function printerConnected() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
 
 function printerUploadRequest(path, file, onProgress) {
   return new Promise((resolve) => {
@@ -99,16 +97,16 @@ export function printerKnownPages() {
 
 /* Pierwszy odczyt (stan idle) i odczyt starszego niż bufor; zasób w błędzie czeka na „Spróbuj ponownie”, żeby ponowne rysowanie nie pętliło odczytów. */
 export function printerEnsure(resource, maxAgeMs) {
-  if (!printerConnected() || resource.pending) return;
+  if (!serviceConnected() || resource.pending) return;
   if (resource.state === "idle") { resource.reload(); return; }
   const limit = maxAgeMs === undefined ? resource.maxAgeMs : maxAgeMs;
   if (limit && (resource.state === "ready" || resource.state === "empty") && Date.now() - (resource.fetchedAt || 0) > limit) resource.reload();
 }
 
 export function printerReload(resource) {
-  if (printerConnected() && !resource.pending) resource.reload();
+  if (serviceConnected() && !resource.pending) resource.reload();
 }
 
 export function printerFreshness(resource) {
-  return { at: resource.fetchedAt, source: resource.source, connected: printerConnected() && resource.state !== "offline" };
+  return { at: resource.fetchedAt, source: resource.source, connected: serviceConnected() && resource.state !== "offline" };
 }

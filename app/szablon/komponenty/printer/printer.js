@@ -1,5 +1,6 @@
-import { printerConnected, printerData, printerFreshness } from "./printer-data.js";
+import { printerData, printerFreshness } from "./printer-data.js";
 import { h } from "../../wspolne/drzewo-dom.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { PRINTER_CARDS, printerActiveCard, printerCardLabel } from "./printer-model.js";
 import { printerBackupsView } from "./printer-backups.js";
 import { printerConfigSetPath, printerConfigView } from "./printer-config.js";
@@ -29,7 +30,7 @@ export function printerView(t) {
     tytul: "Drukarka · " + printerCardLabel(card), kicker: "Biuro", h1: "Drukarka", lead: "Przegląd, drukowanie, skanowanie, ustawienia, kopie konfiguracji i bezpieczeństwo drukarki biurowej.",
     tabs: printerTabs(card),
   };
-  if (!printerConnected()) return Object.assign(base, { freshness: printerFreshness(printerData.status), tresc: printerOffline() });
+  if (!serviceConnected()) return Object.assign(base, { freshness: printerFreshness(printerData.status), tresc: printerOffline() });
   const content = PRINTER_CARD_VIEWS[card](t);
   return Object.assign(base, {
     refresh: content.refresh, freshness: content.freshness, actions: content.actions || null, statystyki: content.statystyki || null,
