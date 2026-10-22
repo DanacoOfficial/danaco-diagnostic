@@ -13,7 +13,7 @@ Karta „Drukarka” (`#/drukarka`, `#/drukarka/<karta>`): przegląd, drukowanie
 - Moduły importujące: żaden — komponent jest w pakiecie na żądanie `printer` (`skladanie_interfejsu.PAKIETY_NA_ZADANIE`), poza stroną główną; `wspolne/widoki.js` woła `printerView(t)` przez `wspolne/pakiet-na-zadanie.js`. Arkusz stylów idzie z pakietem (`arkusz` w `GET /api/pakiet`). Karta Skanowanie woła `scannerEmbedded` z pakietu `scanner` przez `pakietNaZadanieGotowy` (moduły skanera nie są importowane do tego pakietu: wspólny moduł dwóch pakietów trafiłby do strony głównej).
 - Publiczny interfejs (eksporty): `printerView(t)`.
 - Dane: `GET /api/printer/status` (pola `printer` z modelem, oprogramowaniem i czasem pracy oraz `counters`), `/status/history?hours=24`, `/backups`, `/restore-checklist`, `/presets`, `/jobs?id=<id>`, `/config/groups`, `/config/page?path=`, `/config/history`, `/password/status`, `POST /api/printer/print/validate`; plik do druku przez `POST /api/pliki/wyslij`. Odczyty, których usługa może jeszcze nie mieć (404 `nie-ma`, 501): `/queue` (kolejka i historia zleceń IPP), `/backups/schedule`, `/backups/compare?a=&b=` — widok pokazuje „jeszcze niedostępne”, nie błąd. Zmiany wyłącznie przez okno `confirm`, które po zgodzie woła `akcje/przygotuj` i `akcje/wykonaj`: `printer.backup.create|restore|delete`, `printer.print`, `printer.job.cancel` (`{ job_ids: [] }`), `printer.config.apply|revert`, `printer.password.change`.
-- Błędy kontraktu: `503 printer_unavailable`, `502 printer_auth`, `501 not_implemented` oraz błędy usługi w formacie `{kod, komunikat}` (`printer-api.js`, `printerError`).
+- Błędy kontraktu: `503 printer_unavailable`, `502 printer_auth`, `501 not_implemented` oraz błędy usługi w formacie `{kod, komunikat}` (`printer-api.js`, `printerError` przez wspólny `describeServiceError` z `wspolne/service-error.js`).
 - Punkty styku: klasy z przedrostkiem `printer-` należą wyłącznie do tego komponentu; z innych komponentów karta używa klocków (`section`, `fact-list`, `data-table`, `filter-list`, `detail-panel`, `form`, `form-actions`, `confirm`, `resource-state`, `page-tabs` przez szkielet), `wspolne/resource-model.js` i `form-model.js` oraz klas pól `form-*`.
 
 ## Wykaz
@@ -25,8 +25,8 @@ Karta „Drukarka” (`#/drukarka`, `#/drukarka/<karta>`): przegląd, drukowanie
 | `printer-api.js` | klient API `/api/printer/…` z wymiennym transportem, nazwy akcji, mapowanie błędów, odczyty opcjonalne | administrator | tak |
 | `printer-model.js` | dane widoków bez DOM: karty, poziomy, prognoza, kolejka, mapa pól, układ i wartości formularza, oś czasu, kopie, bezpieczeństwo (testy w `testy/modele_js/printer-model.test.mjs`) | administrator | tak |
 | `printer-data.js` | zasoby `Resource` karty, transport HTTP, odświeżanie z buforem | administrator | tak |
-| `printer-actions.js` | okno `confirm` z pętlą przygotuj → wykonaj i konteksty czynności | administrator | tak |
-| `printer-ui.js` | drobne elementy widoków: poziom, plakietka, adres karty, pole w stylu `form` | administrator | tak |
+| `printer-actions.js` | konteksty czynności i okno potwierdzenia przez wspólny `confirmServerAction` (`wspolne/confirm-server-action.js`; pętla przygotuj → wykonaj w `wspolne/server-action.js`) | administrator | tak |
+| `printer-ui.js` | drobne elementy widoków: poziom, plakietka, adres karty, pole w stylu `form`, `printerSection` (sekcja z własnym zasobem: wskaźnik świeżości tylko przy odczycie różniącym się od strony o ponad 60 s albo przy błędzie; po scaleniu D-1.1 zastąpi ją `Resource`) | administrator | tak |
 | `printer-overview.js` | karta Przegląd | administrator | tak |
 | `printer-print.js` | karta Drukowanie | administrator | tak |
 | `printer-scan.js` | karta Skanowanie (osadzenie pakietu `scanner`) | administrator | tak |

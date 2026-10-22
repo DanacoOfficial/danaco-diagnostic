@@ -327,6 +327,7 @@ async function sprawdzUkladEmail(strona, nazwa, szerokosc) {
   wynik(etykieta + "lista stron: " + (szerokosc < 900 ? "rozwijana lista" : "lista po lewej z zaznaczeniem"), szerokosc < 900
     ? (await strona.locator("#printer-strony-lista").isVisible()) && !(await strona.locator("[data-printer=pages-nav]").isVisible())
     : (await strona.locator('[data-strona][aria-current="true"]').innerText()).includes("Skanowanie do e-mail") && !(await strona.locator("#printer-strony-lista").isVisible()));
+  wynik(etykieta + "wskaźnik świeżości tylko w nagłówku strony, sekcje bez własnego", (await strona.locator('[data-akcja="refresh"]').count()) === 1 && (await strona.locator('[data-akcja="section-refresh"]').count()) === 0);
   wynik(etykieta + "bez poziomego przewijania", await bezNadmiaru(strona));
   await strona.locator('[data-pole="Subject"] input').fill("Nowy temat");
   await strona.locator('[data-pole="SubjectEditable"] input').uncheck();

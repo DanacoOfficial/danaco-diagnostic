@@ -15,7 +15,7 @@ Strona „Chmura” (`#/chmura`, `#/chmura/<dostawca>`): przegląd usług chmuro
 | `README.md` | ten opis | administrator | tak |
 | `cloud.css` | arkusz stylów komponentu | administrator | tak |
 | `cloud.js` | moduł ES: widoki przeglądu i dostawców, stan odczytów, akcje | administrator | tak |
-| `cloud-api.js` | klient API `/api/cloud/…` z wymiennym transportem, nazwy i cele akcji | administrator | tak |
+| `cloud-api.js` | klient API `/api/cloud/…` z wymiennym transportem, nazwy i cele akcji, opis błędu przez wspólny `describeServiceError` (`wspolne/service-error.js`) | administrator | tak |
 | `cloud-model.js` | dane widoków bez DOM: tony, odnowienia, formaty, kafelki, alarmy, koszty, limity, panel obiektów (testy: `testy/modele_js/cloud-*.test.mjs`) | administrator | tak |
 
 ## Sprzątanie
