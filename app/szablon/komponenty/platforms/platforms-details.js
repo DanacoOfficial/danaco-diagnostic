@@ -37,7 +37,7 @@ function twoLines(main, sub, mono) {
 }
 
 function detailsAction(address, label) {
-  return { main: { label: label || "Szczegóły", icon: "strzalka", href: address, rowClick: true } };
+  return { main: { label: label || "Szczegóły", icon: "strzalka", href: address, rowClick: true, navigation: true } };
 }
 
 /* ---------- Przegląd ---------- */

@@ -389,7 +389,7 @@ function previewDetailItems(row) {
 function previewListActions(row) {
   if (!row.item.available) return {};
   return {
-    main: { label: "Pokaż", icon: "strzalka", rowClick: true, opis: "Otwiera ten adres w podglądzie.", onclick: () => previewShowRow(row) },
+    main: { label: "Pokaż", icon: "strzalka", rowClick: true, navigation: true, opis: "Otwiera ten adres w podglądzie.", onclick: () => previewShowRow(row) },
     more: previewCanCompare(row) ? [{ id: "compare", label: "Porównaj z produkcją", onclick: () => previewCompare(row.group, row.item) }] : [],
   };
 }
