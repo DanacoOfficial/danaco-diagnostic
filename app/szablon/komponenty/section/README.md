@@ -6,7 +6,8 @@ Zastępuje `blok` i ręcznie pisane nagłówki `k-h2` / `k-tytul-karty`; stary `
 
 ## Kto korzysta
 - Widok przykładowy `komponenty/view-examples` (karta „Sekcja”).
-- Publiczny interfejs (eksporty): `section(options, ...treść)`; opcje: `key` (wymagany), `title`, `subtitle`, `level` (`h2` / `h3`), `actions`, `collapsible`, `collapsed`, `open` + `onToggle` (rozwinięcie sterowane z zewnątrz, np. z adresu), `resource`, `render`, `resourceOptions`, `freshness`, `refresh`.
+- Publiczny interfejs (eksporty): `section(options, ...treść)`; opcje: `key` (wymagany), `title`, `subtitle`, `level` (`h2` / `h3`), `actions`, `collapsible`, `collapsed`, `open` + `onToggle` (rozwinięcie sterowane z zewnątrz, np. z adresu), `resource`, `render`, `resourceOptions`, `freshness`, `refresh`, `reference` (D-1.1).
+- Wskaźnik świeżości (D-1.1): „odczyt sprzed N s” i ⟳ są w nagłówku strony. Sekcja z `resource` i `reference` (zasób albo opis świeżości, z którego pochodzi wskaźnik strony, albo `"page"` — odczyt stanu serwerów) pokazuje własny wskaźnik i ⟳ tylko wtedy, gdy jej odczyt różni się od odczytu strony o więcej niż 60 s albo się nie udał; treść i stany zasobu rysuje `resourceView` bez zmian. Bez `reference` sekcja zachowuje się jak dotąd (własny wskaźnik zawsze). Reguła bez DOM: `showOwnFreshness`, `referenceTime` w `wspolne/freshness-model.js`; zgodna z `printerSection` (D-2): `printerSection({ resource, reference, … })` ↔ `section({ resource, reference, … })`.
 - Zależności: `resource-state`, `freshness` (parametry `key` i `action` wskaźnika), `wspolne/resource-model.js`.
 - Punkty styku: klasy z przedrostkiem `section-` należą wyłącznie do tego komponentu; selektory testów: `data-section`, `data-zwinieta`, `data-akcja` (`section-toggle`, `section-refresh`).
 

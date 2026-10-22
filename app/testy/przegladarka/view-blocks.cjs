@@ -121,6 +121,52 @@ async function scenariuszPotwierdzenia(przegladarka) {
   await okno(strona).locator('[data-akcja="confirm"]').click();
   await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 4000 });
   wynik("potwierdzenie: ponowna próba po błędzie kończy się powodzeniem", /Wdrożenie: wykonane/.test((await wpisy(strona))[0] || ""));
+  // Okno z polem hasła (`password: true`): typ password, bez autouzupełniania, puste pole nie wykonuje akcji, błędne hasło zostaje w oknie z wyczyszczonym polem, poprawne przechodzi, wartość znika po zamknięciu.
+  await strona.locator('[data-akcja="demo-password"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  const poleHasla = okno(strona).locator('[data-confirm="password-input"]');
+  wynik("potwierdzenie z hasłem: pole ma typ password, wyłączone autouzupełnianie, etykietę „Hasło Danaco Official” i fokus",
+    (await poleHasla.getAttribute("type")) === "password" && (await poleHasla.getAttribute("autocomplete")) === "off" && /Hasło Danaco Official/i.test(await tekst(okno(strona).locator('[data-confirm="password"] label')))
+    && (await poleHasla.evaluate((el) => document.activeElement === el)));
+  await dostepnosc(strona, "potwierdzenie z hasłem: okno otwarte (1366 px)");
+  await zrzutOkna(strona, "klocek-potwierdzenie-pole-pw--1366");
+  await okno(strona).locator('[data-akcja="confirm"]').click();
+  await okno(strona).locator('[data-confirm="password-missing"]').waitFor({ timeout: 3000 });
+  wynik("potwierdzenie z hasłem: puste pole nie wykonuje akcji, pokazuje „To pole jest wymagane.” i zostaje z fokusem", (await okno(strona).evaluate((d) => d.open)) && (await poleHasla.getAttribute("aria-invalid")) === "true" && (await poleHasla.evaluate((el) => document.activeElement === el)));
+  await poleHasla.fill("zle-haslo");
+  wynik("potwierdzenie z hasłem: wpisanie zdejmuje komunikat o braku", (await okno(strona).locator('[data-confirm="password-missing"]').count()) === 0 && (await poleHasla.getAttribute("aria-invalid")) === null);
+  await poleHasla.press("Enter");
+  await strona.waitForFunction(() => document.querySelector("#okno-potwierdzenia").getAttribute("data-confirm-state") === "error", null, { timeout: 4000 });
+  wynik("potwierdzenie z hasłem: błędne hasło zostaje w oknie z powodem, pole jest puste i ma fokus", /Nie udało się: hasło jest nieprawidłowe\./.test(await tekst(okno(strona))) && (await poleHasla.inputValue()) === ""
+    && (await poleHasla.evaluate((el) => document.activeElement === el)));
+  await poleHasla.fill("poprawne-haslo");
+  await okno(strona).locator('[data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 4000 });
+  wynik("potwierdzenie z hasłem: poprawne hasło dociera do onConfirm, a dziennik nie zawiera wpisanej wartości", /Z hasłem: przyjęte/.test((await wpisy(strona))[0] || "") && !(await strona.locator("body").innerText()).includes("poprawne-haslo"), JSON.stringify(await wpisy(strona)));
+  await strona.locator('[data-akcja="demo-password"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  wynik("potwierdzenie z hasłem: po ponownym otwarciu pole jest puste (wartość nie przetrwała zamknięcia)", (await poleHasla.inputValue()) === "");
+  await poleHasla.fill("cos");
+  await strona.keyboard.press("Escape");
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 3000 });
+  await strona.waitForFunction(() => /Z hasłem: anulowane/.test((document.querySelector('[data-demo="confirm-log"] li') || {}).textContent || ""), null, { timeout: 3000 }).catch(() => null);
+  wynik("potwierdzenie z hasłem: Esc zamyka okno i czyści drzewo okna", (await okno(strona).locator("input").count()) === 0 && /Z hasłem: anulowane/.test((await wpisy(strona))[0] || ""));
+  // Dymek wskazany w oknie leży w oknie; po jego zamknięciu (`replaceChildren`) wraca do dokumentu i dalej pokazuje opisy na stronie (#33).
+  await strona.locator('[data-akcja="demo-apply"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  await strona.evaluate(() => document.querySelector('#okno-potwierdzenia [data-akcja="confirm-cancel"]').setAttribute("data-opis", "Opis przycisku w oknie."));
+  await okno(strona).locator('[data-akcja="confirm-cancel"]').hover();
+  await strona.waitForFunction(() => { const d = document.querySelector("#dymek"); return !!d && !d.hidden && !!d.closest("dialog"); }, null, { timeout: 3000 });
+  wynik("dymek: wskazany w oknie potwierdzenia leży w tym oknie i jest widoczny", true);
+  await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 3000 });
+  await pauza(100);
+  wynik("dymek: po zamknięciu okna element #dymek jest w dokumencie (w body) i ukryty", await strona.evaluate(() => { const d = document.querySelector("#dymek"); return !!d && d.parentNode === document.body && d.hidden === true; }));
+  await strona.evaluate(() => document.querySelector('[data-akcja="demo-apply"]').setAttribute("data-opis", "Opis przycisku na stronie."));
+  await strona.locator('[data-akcja="demo-apply"]').hover();
+  await strona.waitForFunction(() => { const d = document.querySelector("#dymek"); return !!d && !d.hidden && /Opis przycisku na stronie\./.test(d.textContent); }, null, { timeout: 3000 }).catch(() => null);
+  wynik("dymek: po zamknięciu okna opisy na stronie nadal się pokazują", await strona.evaluate(() => { const d = document.querySelector("#dymek"); return !!d && !d.hidden && /Opis przycisku na stronie\./.test(d.textContent) && d.parentNode === document.body; }));
+  await strona.mouse.move(1, 1);
   await strona.locator('[data-akcja="demo-mute"]').click();
   await strona.locator('[data-confirm="undo-toast"]').waitFor({ timeout: 3000 });
   wynik("potwierdzenie: akcja odwracalna wykonuje się bez okna i ma „Cofnij” w toaście", /Alarm wyciszony na godzinę/.test(await tekst(strona.locator('[data-confirm="undo-toast"]'))) && !(await okno(strona).evaluate((d) => d.open)) && /bez okna/.test((await wpisy(strona))[0] || ""));
@@ -136,6 +182,14 @@ async function scenariuszPotwierdzenia(przegladarka) {
   wynik("potwierdzenie (400 px): okno mieści się w ekranie", ramka.x >= 0 && ramka.x + ramka.width <= 401, JSON.stringify(ramka));
   if (process.env.DANACO_ZRZUTY) await telefon.strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, "klocek-potwierdzenie-okno--400.png") });
   await dostepnosc(telefon.strona, "potwierdzenie: okno (400 px)");
+  await telefon.strona.keyboard.press("Escape");
+  await telefon.strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 3000 });
+  await telefon.strona.locator('[data-akcja="demo-password"]').click();
+  await okno(telefon.strona).waitFor({ state: "visible", timeout: 5000 });
+  const ramkaHasla = await okno(telefon.strona).boundingBox();
+  wynik("potwierdzenie z hasłem (400 px): okno mieści się w ekranie, a pole hasła w oknie", ramkaHasla.x >= 0 && ramkaHasla.x + ramkaHasla.width <= 401 && (await okno(telefon.strona).locator('[data-confirm="password-input"]').isVisible()), JSON.stringify(ramkaHasla));
+  if (process.env.DANACO_ZRZUTY) await telefon.strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, "klocek-potwierdzenie-pole-pw--400.png") });
+  await dostepnosc(telefon.strona, "potwierdzenie z hasłem: okno (400 px)");
   await telefon.kontekst.close();
 }
 
@@ -221,7 +275,16 @@ async function scenariuszSekcji(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "sekcja");
   const klucze = await strona.locator("[data-section]").evaluateAll((el) => el.map((x) => x.getAttribute("data-section")));
-  wynik("sekcja: cztery sekcje w kolejności przykładu", klucze.join() === "przyklad-prosta,przyklad-zwijana,przyklad-zasob,przyklad-podrzedna", klucze.join());
+  wynik("sekcja: siedem sekcji w kolejności przykładu", klucze.join() === "przyklad-prosta,przyklad-zwijana,przyklad-zasob,przyklad-podrzedna,przyklad-ref-zgodna,przyklad-ref-stara,przyklad-ref-blad", klucze.join());
+  // Wskaźnik świeżości (D-1.1): jeden w nagłówku strony; sekcja z `reference` ma własny tylko przy różnicy > 60 s albo błędzie odczytu.
+  wynik("sekcja: w nagłówku strony jest jeden wskaźnik świeżości z ⟳, a wszystkich wskaźników jest cztery (strona, zasób bez reference, odczyt starszy, błąd)",
+    (await strona.locator('#widok .freshness:has([data-akcja="refresh"])').count()) === 1 && (await strona.locator("#widok .freshness").count()) === 4);
+  wynik("sekcja z reference: odczyt zgodny ze stroną (różnica < 60 s) nie ma własnego wskaźnika ani ⟳, a treść i stan zasobu są", (await sekcja(strona, "przyklad-ref-zgodna").locator(".freshness").count()) === 0
+    && (await sekcja(strona, "przyklad-ref-zgodna").locator("li").count()) === 2 && (await sekcja(strona, "przyklad-ref-zgodna").locator('[data-stan-zasobu="ready"]').count()) === 1);
+  wynik("sekcja z reference: odczyt starszy o > 60 s pokazuje własny wskaźnik i ⟳", (await sekcja(strona, "przyklad-ref-stara").locator(".freshness").count()) === 1 && (await sekcja(strona, "przyklad-ref-stara").locator('[data-akcja="section-refresh"]').count()) === 1
+    && /odczyt sprzed 5 min/.test(await tekst(sekcja(strona, "przyklad-ref-stara"))));
+  wynik("sekcja z reference: błąd odczytu zawsze pokazuje własny wskaźnik", (await sekcja(strona, "przyklad-ref-blad").locator(".freshness").count()) === 1 && (await sekcja(strona, "przyklad-ref-blad").locator('[data-stan-zasobu="error"]').count()) === 1);
+  wynik("sekcja bez reference: własny wskaźnik jak dotąd", (await sekcja(strona, "przyklad-zasob").locator(".freshness").count()) === 1);
   const prosta = sekcja(strona, "przyklad-prosta");
   wynik("sekcja: tytuł (h2), podtytuł i akcja po prawej", (await prosta.locator("h2.section-title").count()) === 1 && /Tytuł, podtytuł i akcje po prawej/.test(await tekst(prosta)) && (await prosta.locator('.section-tools [data-akcja="demo-add"]').count()) === 1);
   const zwijana = sekcja(strona, "przyklad-zwijana");
@@ -661,6 +724,182 @@ async function scenariuszPanelu(przegladarka) {
   await telefon.kontekst.close();
 }
 
+/* ---------- D-1.1: „Zastosuj” klikane zaraz po wpisaniu w pole ----------
+   Odtwarza zgłoszenie: pierwsze kliknięcie po wpisaniu nie otwierało okna, bo opuszczenie pola przerysowywało formularz między wciśnięciem a zwolnieniem przycisku myszy. */
+const otwarte = (strona) => okno(strona).waitFor({ state: "visible", timeout: 3000 }).then(() => true, () => false);
+const przyciskZastosuj = (strona) => strona.locator('[data-akcja="apply"]');
+
+async function wpiszIKliknijZastosuj(strona, selektor, tekstDoWpisania, nazwa) {
+  const kontrolka = strona.locator(selektor);
+  await kontrolka.click();
+  await strona.keyboard.press("End");
+  await strona.keyboard.type(tekstDoWpisania);
+  await strona.evaluate(() => { window.__przyciskZastosuj = document.querySelector('[data-akcja="apply"]'); });
+  await przyciskZastosuj(strona).click();
+  const otworzone = await otwarte(strona);
+  const ten = await strona.evaluate(() => window.__przyciskZastosuj === document.querySelector('[data-akcja="apply"]') && window.__przyciskZastosuj.isConnected);
+  wynik("zastosuj po wpisaniu: " + nazwa + " — pierwsze kliknięcie otwiera okno", otworzone, "okno otwarte: " + otworzone);
+  wynik("zastosuj po wpisaniu: " + nazwa + " — przycisk jest tym samym węzłem (opuszczenie pola go nie podmienia)", ten);
+  if (otworzone) {
+    await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
+    await czekajZamkniete(strona);
+  }
+  return otworzone;
+}
+
+async function scenariuszZastosujPoWpisaniu(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "formularz");
+  await wpiszIKliknijZastosuj(strona, "#form-example-scan-subject", " test", "pole tekstowe");
+  await strona.locator('[data-akcja="restore"]').click();
+  await strona.waitForFunction(() => document.querySelector("[data-form-actions] [data-zmiany]").getAttribute("data-zmiany") === "0", null, { timeout: 3000 });
+  await strona.locator('details[data-sekcja="advanced"] summary').click();
+  await wpiszIKliknijZastosuj(strona, "#form-example-scan-port", "1", "pole liczbowe");
+  await strona.locator('[data-akcja="restore"]').click();
+  await strona.waitForFunction(() => document.querySelector("[data-form-actions] [data-zmiany]").getAttribute("data-zmiany") === "0", null, { timeout: 3000 });
+  // Przerysowanie żądane w trakcie wciśnięcia przycisku (tu: zmiana innego pola z kodu) czeka na zwolnienie, a kliknięcie dochodzi do skutku.
+  await strona.locator("#form-example-scan-subject").click();
+  await strona.keyboard.press("End");
+  await strona.keyboard.type(" b");
+  const ramkaPrzycisku = await przyciskZastosuj(strona).boundingBox();
+  await strona.mouse.move(ramkaPrzycisku.x + ramkaPrzycisku.width / 2, ramkaPrzycisku.y + ramkaPrzycisku.height / 2);
+  await strona.mouse.down();
+  const przedWpisem = await tekst(licznik(strona));
+  await strona.evaluate(() => { const el = document.querySelector("#form-example-scan-port"); el.value = "2525"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+  await pauza(150);
+  const wTrakcie = await tekst(licznik(strona));
+  await strona.mouse.up();
+  const otworzoneWTrakcie = await otwarte(strona);
+  wynik("zastosuj po wpisaniu: przerysowanie w trakcie wciśnięcia czeka na zwolnienie (licznik bez zmiany), a okno się otwiera", otworzoneWTrakcie && wTrakcie === przedWpisem, "przed: " + przedWpisem + ", w trakcie: " + wTrakcie + ", okno: " + otworzoneWTrakcie);
+  if (otworzoneWTrakcie) {
+    const wiersze = (await okno(strona).locator(".confirm-change dt").allInnerTexts()).join("|");
+    wynik("zastosuj po wpisaniu: okno pokazuje też zmianę wpisaną w trakcie wciśnięcia", wiersze === "Temat|Port", wiersze);
+    await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
+    await czekajZamkniete(strona);
+  }
+  await strona.waitForFunction(() => /2 zmiany/.test(document.querySelector("[data-form-actions] [data-zmiany]").textContent), null, { timeout: 3000 }).catch(() => null);
+  wynik("zastosuj po wpisaniu: po zwolnieniu zaległe przerysowanie aktualizuje licznik", (await tekst(licznik(strona))) === "2 zmiany", await tekst(licznik(strona)));
+  await strona.locator('[data-akcja="restore"]').click();
+  await strona.waitForFunction(() => document.querySelector("[data-form-actions] [data-zmiany]").getAttribute("data-zmiany") === "0", null, { timeout: 3000 });
+  // Wpis, po którym pole jest błędne: opuszczenie pola pokazuje błąd pod nim, a „Zastosuj” ma sprawdzić pola i dać fokus błędnemu, nie zniknąć.
+  const temat = strona.locator("#form-example-scan-subject");
+  await temat.click();
+  await strona.keyboard.press("Control+A");
+  await strona.keyboard.press("Delete");
+  await przyciskZastosuj(strona).click();
+  await strona.locator("[data-pole='subject'] .form-error").waitFor({ timeout: 3000 });
+  wynik("zastosuj po wpisaniu: puste pole wymagane — kliknięcie pokazuje błąd i nie otwiera okna", !(await okno(strona).evaluate((d) => d.open)) && (await temat.evaluate((el) => document.activeElement === el)));
+  wynik("zastosuj po wpisaniu: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+/* ---------- D-1.1: powiadomienia (toast) — scalanie identycznych w oknie 5 s z licznikiem „×N” ---------- */
+const toasty = (strona) => strona.locator("#powiadomienia [data-powiadomienie]");
+const licznikToastu = (toast) => toast.locator("[data-powiadomienie-licznik]");
+
+async function scenariuszPowiadomien(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "sekcja");
+  const dodaj = strona.locator('[data-akcja="demo-add"]');
+  await dodaj.click();
+  await toasty(strona).first().waitFor({ timeout: 3000 });
+  wynik("powiadomienia: pierwsze powiadomienie nie ma licznika", (await toasty(strona).count()) === 1 && !(await licznikToastu(toasty(strona).first()).isVisible()));
+  await dodaj.click();
+  await strona.waitForFunction(() => /×2/.test((document.querySelector("#powiadomienia [data-powiadomienie-licznik]") || {}).textContent || ""), null, { timeout: 3000 });
+  wynik("powiadomienia: drugie identyczne w oknie 5 s scala się w jedno z licznikiem „×2”", (await toasty(strona).count()) === 1 && (await tekst(licznikToastu(toasty(strona).first()))) === "×2");
+  await dodaj.click();
+  await strona.waitForFunction(() => /×3/.test((document.querySelector("#powiadomienia [data-powiadomienie-licznik]") || {}).textContent || ""), null, { timeout: 3000 });
+  wynik("powiadomienia: trzecie podnosi licznik do „×3”, tekst powiadomienia zostaje jeden", (await toasty(strona).count()) === 1 && /Dodano przykładową pozycję\./.test(await tekst(toasty(strona).first())));
+  await dostepnosc(strona, "powiadomienia: z licznikiem (1366 px)");
+  await zrzutOkna(strona, "klocek-powiadomienie-licznik--1366");
+  // Okno scalania liczy się od ostatniego zdarzenia: po ponad 5 s ciszy to samo powiadomienie jest nowe (poprzednie jeszcze widać).
+  await pauza(5300);
+  await dodaj.click();
+  await strona.waitForFunction(() => document.querySelectorAll("#powiadomienia [data-powiadomienie]").length === 2, null, { timeout: 3000 });
+  const wszystkie = toasty(strona);
+  wynik("powiadomienia: po przerwie dłuższej niż 5 s identyczne powiadomienie jest nowe i bez licznika", (await wszystkie.count()) === 2 && (await tekst(licznikToastu(wszystkie.nth(0)))) === "×3" && !(await licznikToastu(wszystkie.nth(1)).isVisible()));
+  wynik("powiadomienia: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  const telefon = await otworzKarte(przegladarka, "sekcja", { szerokosc: 400, wysokosc: 800 });
+  await telefon.strona.locator('[data-akcja="demo-add"]').click();
+  await telefon.strona.locator('[data-akcja="demo-add"]').click();
+  await telefon.strona.waitForFunction(() => /×2/.test((document.querySelector("#powiadomienia [data-powiadomienie-licznik]") || {}).textContent || ""), null, { timeout: 3000 });
+  const toast = await telefon.strona.locator("#powiadomienia [data-powiadomienie]").first().boundingBox();
+  wynik("powiadomienia (400 px): powiadomienie z licznikiem mieści się w ekranie", toast.x >= 0 && toast.x + toast.width <= 401, JSON.stringify(toast));
+  await zrzutOkna(telefon.strona, "klocek-powiadomienie-licznik--400");
+  await dostepnosc(telefon.strona, "powiadomienia: z licznikiem (400 px)");
+  await telefon.kontekst.close();
+}
+
+/* ---------- D-1.1: menu boczne obszarów serwera — te same nagłówki grup na każdej stronie obszaru (rejestr tras) ---------- */
+async function scenariuszMenuObszarow(przegladarka) {
+  await ustaw();
+  const OCZEKIWANE = "Sprzęt|System|Łączność|Bezpieczeństwo|Utrzymanie";
+  for (const obszar of ["alarmy", "kosz", "uslugi", "dostep", "kopie", "procesor"]) {
+    const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/" + obszar);
+    await strona.locator("nav.obszary .obszary-grupa").first().waitFor({ timeout: 15000 });
+    const grupy = (await strona.locator("nav.obszary .obszary-grupa .obszary-grupa-tytul").allTextContents()).map((t) => t.trim().toLowerCase());
+    const oczekiwane = OCZEKIWANE.split("|").map((t) => t.toLowerCase());
+    wynik("menu obszarów (" + obszar + "): pięć grup z nagłówkami, w kolejności menu", grupy.join("|") === oczekiwane.join("|"), grupy.join("|"));
+    wynik("menu obszarów (" + obszar + "): pozycja bieżącego obszaru jest podświetlona w swojej grupie", (await strona.locator('nav.obszary .obszary-grupa a[aria-current="page"][data-obszar="' + obszar + '"]').count()) === 1);
+    wynik("menu obszarów (" + obszar + "): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+    await kontekst.close();
+  }
+  const grupaPozycji = async (strona, obszar) => strona.locator('nav.obszary [data-obszar="' + obszar + '"]').evaluate((el) => el.closest(".obszary-grupa").getAttribute("data-grupa"));
+  const { kontekst, strona } = await otworz(przegladarka, "#/serwer/danaco-nexus/alarmy");
+  await strona.locator("nav.obszary .obszary-grupa").first().waitFor({ timeout: 15000 });
+  const grupy = { kosz: await grupaPozycji(strona, "kosz"), alarmy: await grupaPozycji(strona, "alarmy"), sesje: await grupaPozycji(strona, "sesje"), witryny: await grupaPozycji(strona, "witryny") };
+  wynik("menu obszarów: Kosz i Alarmy w Utrzymaniu, Sesje w Systemie, Witryny w Łączności", grupy.kosz === "maintenance" && grupy.alarmy === "maintenance" && grupy.sesje === "system" && grupy.witryny === "connectivity", JSON.stringify(grupy));
+  await zrzutOkna(strona, "klocek-menu-obszarow-alarmy--1366");
+  await kontekst.close();
+  const telefon = await otworz(przegladarka, "#/serwer/danaco-nexus/kosz", { szerokosc: 400, wysokosc: 800 });
+  await telefon.strona.locator("nav.obszary").first().waitFor({ timeout: 15000 });
+  wynik("menu obszarów (400 px): brak przewijania w poziomie", await bezNadmiaru(telefon.strona));
+  await telefon.strona.locator("nav.obszary .obszary-rozwin").click();
+  await pauza(300);
+  wynik("menu obszarów (400 px): po rozwinięciu są nagłówki grup", (await telefon.strona.locator("nav.obszary .obszary-grupa .obszary-grupa-tytul").count()) === 5);
+  await zrzutOkna(telefon.strona, "klocek-menu-obszarow-kosz--400");
+  await dostepnosc(telefon.strona, "menu obszarów (400 px)");
+  await telefon.kontekst.close();
+}
+
+/* ---------- D-1.1: obszary serwera z pakietu na żądanie bez połączenia z usługą — „brak połączenia z usługą”, nie wieczne „Wczytuję obszar…” ---------- */
+async function scenariuszObszarowOffline(przegladarka) {
+  for (const [obszar, nazwa] of [["zapora", "Zapora"], ["konta", "Konta"], ["danaco-too", "Danaco Too"]]) {
+    const kontekst = await przegladarka.newContext({ viewport: { width: 1366, height: 900 } });
+    // Sesja zapisana w karcie, ale usługa nie odpowiada (nic nie nasłuchuje pod jej adresem): to stan, w którym obszar nie mógł się wczytać.
+    await kontekst.addInitScript(() => { try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak pamięci karty */ } });
+    const strona = await kontekst.newPage();
+    const bledy = [];
+    strona.on("pageerror", (blad) => bledy.push(String(blad.message)));
+    await strona.goto(P.plik("offline.html", "#/serwer/danaco-nexus/" + obszar));
+    await strona.locator("[data-stan-obszaru]").first().waitFor({ state: "attached", timeout: 15000 });
+    await pauza(1500);
+    if (process.env.DANACO_ZRZUTY) await strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, "diag-obszar-offline-" + obszar + ".png") });
+    wynik("obszar offline (" + obszar + "): komunikat jest widoczny", await strona.locator("[data-stan-obszaru]").first().isVisible());
+    const stan = await strona.locator("[data-stan-obszaru]").first().getAttribute("data-stan-obszaru");
+    const tresc = await tekst(strona.locator("#widok"));
+    wynik("obszar offline (" + obszar + "): jest stan „brak połączenia z usługą” z nazwą obszaru", stan === "offline" && /Brak połączenia z usługą: obszar .+ wczyta się/.test(tresc), "stan: " + stan + " | " + tresc.slice(0, 200));
+    wynik("obszar offline (" + obszar + "): nie ma nieskończonego „Wczytuję obszar…”", (await strona.locator("#widok .ladowanie").count()) === 0 && !/Wczytuję obszar/.test(tresc));
+    if (obszar === "zapora") {
+      await zrzutOkna(strona, "klocek-obszar-offline--1366");
+      await dostepnosc(strona, "obszar offline (1366 px)");
+    }
+    wynik("obszar offline (" + obszar + "): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+    await kontekst.close();
+  }
+  const telefon = await przegladarka.newContext({ viewport: { width: 400, height: 800 } });
+  await telefon.addInitScript(() => { try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak pamięci karty */ } });
+  const strona = await telefon.newPage();
+  await strona.goto(P.plik("offline.html", "#/serwer/danaco-nexus/zapora"));
+  await strona.locator("[data-stan-obszaru]").first().waitFor({ state: "attached", timeout: 15000 });
+  await pauza(800);
+  wynik("obszar offline (400 px): komunikat widoczny, bez przewijania w poziomie", (await strona.locator("[data-stan-obszaru]").first().isVisible()) && (await bezNadmiaru(strona)));
+  await zrzutOkna(strona, "klocek-obszar-offline--400");
+  await dostepnosc(strona, "obszar offline (400 px)");
+  await telefon.close();
+}
+
 /* ---------- Zrzuty „po” (DANACO_ZRZUTY): każda karta w 1366 i 400 px ---------- */
 async function scenariuszZrzutow(przegladarka) {
   if (!process.env.DANACO_ZRZUTY) return;
@@ -695,7 +934,7 @@ async function scenariuszZrzutow(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszKart, scenariuszTabeli, scenariuszTabeliEtapuD,scenariuszListy, scenariuszPanelu, scenariuszZrzutow };
+    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszKart, scenariuszTabeli, scenariuszTabeliEtapuD, scenariuszListy, scenariuszPanelu, scenariuszZastosujPoWpisaniu, scenariuszPowiadomien, scenariuszMenuObszarow, scenariuszObszarowOffline, scenariuszZrzutow };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));

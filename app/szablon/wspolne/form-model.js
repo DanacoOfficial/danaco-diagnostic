@@ -105,6 +105,13 @@ export function touchField(form, id) {
   return error;
 }
 
+/* Opuszczenie pola jak `touchField`, ale zwraca true tylko wtedy, gdy zmienił się błąd pod polem (czyli wygląd formularza): poprawny wpis nic nie zmienia na ekranie. */
+export function touchChangesView(form, id) {
+  const before = form.errors[id];
+  touchField(form, id);
+  return form.errors[id] !== before;
+}
+
 /* Zmiana wartości: pole już odwiedzone ocenia się na bieżąco, więc błąd znika, gdy wpis jest poprawny. */
 export function inputField(form, id, value) {
   setFieldValue(form, id, value);

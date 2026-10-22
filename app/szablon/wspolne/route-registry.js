@@ -44,9 +44,9 @@ const AREAS = [
   { id: "maszyny", title: "Maszyny wirtualne", group: "system", order: 5, description: "Działające maszyny wirtualne." },
   { id: "siec", title: "Sieć", group: "connectivity", order: 1.5, description: "Interfejsy i ruch sieciowy." },
   { id: "polaczenia", title: "Połączenia", group: "connectivity", order: 1, description: "Test SSH, tunelu, DNS, GitHub i Danaco Too." },
-  { id: "sesje", title: "Sesje Claude", topic: "agents", menuInto: "sessions" },
-  { id: "agenci", title: "Agenci i konta modelu", topic: "agents", menuInto: "sessions" },
-  { id: "kosz", title: "Kosz", topic: "files", order: 3, description: "Usunięte pliki i ich przywracanie." },
+  { id: "sesje", title: "Sesje Claude", topic: "agents", menuGroup: "system", menuInto: "sessions" },
+  { id: "agenci", title: "Agenci i konta modelu", topic: "agents", menuGroup: "system", menuInto: "sessions" },
+  { id: "kosz", title: "Kosz", topic: "files", menuGroup: "maintenance", order: 3, description: "Usunięte pliki i ich przywracanie." },
   { id: "kopie", title: "Kopie zapasowe", topic: "maintenance", order: 5, description: "Ostatnie przebiegi i zadania kopii." },
   { id: "aktualizacje", title: "Aktualizacje", group: "system", order: 7, description: "Poprawki systemu i instalacja." },
   { id: "dostep", title: "Dostęp", group: "security", order: 1, description: "Prawa dostępu i wzorzec do przywrócenia." },
@@ -54,7 +54,7 @@ const AREAS = [
   { id: "konta", title: "Konta", group: "security", order: 2, description: "Konta systemowe i grupy." },
   { id: "zapora", title: "Zapora", group: "security", order: 3, description: "Stan zapory i jej reguły." },
   { id: "dzienniki", title: "Dzienniki", topic: "maintenance", order: 4, description: "Dziennik systemowy z filtrami." },
-  { id: "witryny", title: "Witryny", topic: "witryny", order: 4, description: "Caddy i witryny serwera.", menuLabel: "Witryny Caddy" },
+  { id: "witryny", title: "Witryny", topic: "witryny", menuGroup: "connectivity", order: 4, description: "Caddy i witryny serwera.", menuLabel: "Witryny Caddy" },
   { id: "danaco-too", title: "Danaco Too", group: "system", order: 8, description: "Stan, wydania i dziennik Danaco Too." },
   { id: "trend", title: "Ostatnia godzina", group: "hardware", order: 5, description: "Procesor i pamięć co minutę." },
   { id: "centrum-napraw", title: "Centrum napraw", topic: "maintenance", order: 2, menuLabel: "Naprawy", description: "Gotowe naprawy i historia wykonanych.", covers: ["area:naprawy"] },
@@ -324,6 +324,39 @@ export const ROUTE_LIST = Object.values(routes);
 /* Identyfikatory obszarów serwera w kolejności wiążącej i identyfikatory kart trasy (adresy #/serwer/<serwer>/<obszar>, #/drukarka/<karta>). */
 export const AREA_IDS = AREAS.map((a) => a.id);
 
+/* ---------- Menu boczne obszarów serwera: nagłówki grup z jednego źródła (D-1.1) ----------
+   Każdy widok obszaru (Alarmy, Kosz, Usługi…) pokazuje to samo menu z nagłówkami Sprzęt, System, Łączność, Bezpieczeństwo, Utrzymanie. Grupa obszaru: `group` trasy, a bez niego `menuGroup`
+   z definicji obszaru (Kosz, Sesje, Agenci, Witryny stoją w grupie innej niż zakładka), a dla zakładki „Utrzymanie” grupa „Utrzymanie”; reszta to „System”. */
+export const AREA_MENU_GROUPS = SERVER_GROUPS.concat([{ id: "maintenance", label: "Utrzymanie" }]);
+
+export function areaMenuGroup(areaId) {
+  const area = AREAS.find((candidate) => candidate.id === areaId);
+  if (!area) return "system";
+  if (area.group) return area.group;
+  if (area.menuGroup) return area.menuGroup;
+  return area.topic === "maintenance" ? "maintenance" : "system";
+}
+
+/* Obszar scalony w menu z pozycją innego obszaru (np. Naprawy w Centrum napraw) nie ma własnej pozycji. */
+export function areaMergedIntoArea(areaId) {
+  const route = routes["area:" + areaId];
+  return !!route && typeof route.menuInto === "string" && route.menuInto.startsWith("area:");
+}
+
+function areaMenuOrder(areaId) {
+  const route = routes["area:" + areaId];
+  const order = route && route.menu && Number.isFinite(route.menu.order) ? route.menu.order : 99;
+  return order + (route && !route.group && route.topic !== "maintenance" ? 100 : 0);
+}
+
+/* Spis obszarów w grupach menu: grupy w kolejności `AREA_MENU_GROUPS`, w grupie obszary według `menu.order`; obszary scalone pomijane; puste grupy pomijane. `ids` — obszary w kolejności rejestru. */
+export function areaMenuGroups(ids) {
+  return AREA_MENU_GROUPS.map((group) => ({
+    id: group.id, label: group.label,
+    areas: ids.filter((id) => !areaMergedIntoArea(id) && areaMenuGroup(id) === group.id).sort((a, b) => areaMenuOrder(a) - areaMenuOrder(b)),
+  })).filter((group) => group.areas.length);
+}
+
 export function tabIds(routeId) {
   return routes[routeId].tabs.map((tab) => tab.id);
 }
@@ -466,6 +499,23 @@ export function parentAddress(state) {
 
 export function topicOfState(state) {
   return routeOfState(state).topic;
+}
+
+/* Nazwa zakładki A′ (`TOPICS.label`) według identyfikatora zakładki; pusty tekst, gdy zakładki nie ma. */
+function topicLabel(topicId) {
+  const topic = TOPICS.find((candidate) => candidate.id === topicId);
+  return topic ? topic.label : "";
+}
+
+/* Jedno źródło nadtytułów (kicker) wszystkich widoków: nazwa zakładki A′ dla stanu trasy (`app.trasa`) albo identyfikatora trasy (np. „dashboard”, „server”, „area:alarmy”);
+   pusty tekst, gdy trasa nie ma zakładki. */
+export function topicLabelOfState(state) {
+  return topicLabel(routeOfState(state).topic);
+}
+
+export function topicLabelOfRoute(routeId) {
+  const route = routes[routeId];
+  return route ? topicLabel(route.topic) : "";
 }
 
 /* Adres główny zakładki: jej pierwsza pozycja (pozycje serwera dostają podany serwer; bez serwera — pierwsza pozycja bez serwera albo Pulpit). */
