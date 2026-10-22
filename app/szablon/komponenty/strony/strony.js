@@ -138,6 +138,3 @@ export function widokStrony() {
 export function widokCelStrony(t) {
   return widokZPakietuNaZadanie(t, "stronyCelView", OPIS_CELU_STRONY, "platforms");
 }
-
-/* Szczegóły celu pobiera sam widok z pakietu (zasób z odświeżaniem); funkcja zostaje, bo wołają ją przy każdym rysowaniu `wspolne/rysowanie-widoku.js`. */
-export function pobierzSzczegolyStronGdyPotrzebne() {}

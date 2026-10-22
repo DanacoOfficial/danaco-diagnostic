@@ -22,7 +22,7 @@ import { moznaZmieniacSerwery } from "./serwery-dodawanie.js";
    Formularz na `form` + `form-actions` (nazwa, adres, konto SSH; walidacja jak w usłudze), „Zastosuj” otwiera okno potwierdzenia z ryzykiem i skutkiem, a dodanie idzie przez to okno.
    Postęp (sprawdzenie dostępu, instalacja, pierwszy odczyt) to sekcja z zasobem `Resource` (odczyt co 2 s, dopóki trwa), kroki to `fact-list` ze stanem. Przy braku dostępu SSH sekcja pokazuje
    klucz publiczny do skopiowania. Stan dodawania zostaje w `app.serwery`, bo czyta go też menu i strona serwera. */
-const SERVER_ADD_LABELS = { title: "Dodaj serwer", kicker: "Program", progress: "Postęp", key: "Klucz publiczny", another: "Dodaj kolejny", change: "Zmień dane", retry: "Spróbuj ponownie", open: "Otwórz serwer", name: "Nazwa", address: "Adres IP", account: "Konto SSH", data: "Dane serwera" };
+const SERVER_ADD_LABELS = { title: "Dodaj serwer", kicker: "Ustawienia", progress: "Postęp", key: "Klucz publiczny", another: "Dodaj kolejny", change: "Zmień dane", retry: "Spróbuj ponownie", open: "Otwórz serwer", name: "Nazwa", address: "Adres IP", account: "Konto SSH", data: "Dane serwera" };
 const SERVER_ADD_STEPS = [
   { id: "dostep", text: "Sprawdzenie dostępu", hint: "Połączenie SSH i uprawnienia konta na nowym serwerze." },
   { id: "instalacja", text: "Instalacja programu", hint: "Kopiowanie i uruchomienie usługi diagnostyki." },

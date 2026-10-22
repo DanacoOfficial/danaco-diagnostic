@@ -51,7 +51,7 @@ function platformRow(p) {
 function platformColumns() {
   return [
     { id: "name", label: "Platforma", priority: 1, main: true, sortable: true, value: (r) => r.name,
-      render: (r) => h("span", { klasa: "platforms-name-main" }, platformsPanelOpener(r.id, r.name)) },
+      render: (r) => h("span", { klasa: "platforms-name-main", "data-nazwa-glowna": "" }, platformsPanelOpener(r.id, r.name)) },
     { id: "state", label: "Stan", priority: 1, sortable: true, value: (r) => r.state.waga,
       render: (r) => h("span", { klasa: "platforms-state" }, plakietka(r.state.poziom, r.state.tekst, r.state.opis), tablica(r.p.powody)[0] ? h("span", { klasa: "platforms-sub" }, r.p.powody[0].tekst) : null) },
     { id: "pages", label: "Adresy", priority: 3, numeric: true, sortable: true, value: (r) => ratioValue(r.p.strony, "ok", "razem"), render: (r) => dash(r.counts.strony) },
@@ -208,7 +208,7 @@ function serviceRow(u) {
 function serviceColumns() {
   return [
     { id: "name", label: "Usługa", priority: 1, main: true, sortable: true, value: (r) => r.name,
-      render: (r) => h("span", { klasa: "platforms-name" }, h("span", { klasa: "platforms-name-main" }, r.name), h("span", { klasa: "platforms-sub mono" }, r.u.adres + " · " + r.u.protokol)) },
+      render: (r) => h("span", { klasa: "platforms-name" }, h("span", { klasa: "platforms-name-main", "data-nazwa-glowna": "" }, r.name), h("span", { klasa: "platforms-sub mono" }, r.u.adres + " · " + r.u.protokol)) },
     { id: "kind", label: "Rodzaj", priority: 3, sortable: true, value: (r) => r.kind, render: (r) => h("span", { klasa: "platforms-nowrap" }, r.kind) },
     { id: "platform", label: "Platforma", priority: 3, sortable: true, value: (r) => r.u.platforma_nazwa, render: (r) => (r.u.platforma_nazwa ? h("span", { klasa: "platforms-nowrap" }, r.u.platforma_nazwa) : "—") },
     { id: "state", label: "Stan", priority: 1, sortable: true, value: (r) => r.state.waga,

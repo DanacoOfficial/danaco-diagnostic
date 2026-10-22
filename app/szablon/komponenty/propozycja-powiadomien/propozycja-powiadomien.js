@@ -1,4 +1,5 @@
 import { app } from "../../wspolne/stale.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { tablica } from "../../wspolne/formatowanie.js";
 import { id } from "../../wspolne/drzewo-dom.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
@@ -31,7 +32,7 @@ export function ustawOdrzuceniePropozycji(odrzucona) {
 
 /* Tylko w zainstalowanej aplikacji, raz na uruchomienie, gdy ten sprzęt nie ma jeszcze powiadomień i nie zablokowano ich w przeglądarce. */
 export async function zaproponujPowiadomienia() {
-  if (PROPOZYCJA.sprawdzona || !app.sesja || !app.adres || app.tryb !== "na-zywo" || Date.now() - PROPOZYCJA.proba < ODSTEP_PROPOZYCJI_MS) return;
+  if (PROPOZYCJA.sprawdzona || !serviceConnected() || Date.now() - PROPOZYCJA.proba < ODSTEP_PROPOZYCJI_MS) return;
   if (!uruchomionoJakoAplikacje() || !powiadomieniaWPrzegladarce() || Notification.permission === "denied" || propozycjaOdrzucona()) { PROPOZYCJA.sprawdzona = true; return; }
   PROPOZYCJA.proba = Date.now();
   await pobierzTelefon(true);

@@ -88,10 +88,6 @@ export function stateCounts(lista) {
   return wynik;
 }
 
-export function platformServers(lista) {
-  return Array.from(new Set((lista || []).flatMap((p) => p.serwery || []))).sort();
-}
-
 const LEVEL_WEIGHTS = { critical: 3, warning: 2, unknown: 1, ok: 0 };
 
 /* Ocena jednego składnika platformy z jej powodów (najgorszy poziom) i liczników; `neutral`, gdy platforma nie ma tego składnika. */

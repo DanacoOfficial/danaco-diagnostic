@@ -272,7 +272,7 @@ async function scenariuszInstrukcjiWUstawieniach(przegladarka) {
   await okienko(strona).locator('[data-akcja="confirm-cancel"]').click();
   await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 3000 });
   await pauza(250);
-  const bledyInstrukcji = await strona.locator(`${OKNO} .ustawienia-asystenta-bledy li`).allInnerTexts();
+  const bledyInstrukcji = await strona.locator(`${OKNO} #ustawienia-asystenta-bledy li`).allInnerTexts();
   wynik("instrukcja: braki zostają wymienione pod polem", bledyInstrukcji.length === 2 && /znacznik/.test(bledyInstrukcji[0]) && /\{lista_napraw\}/.test(bledyInstrukcji[1]), JSON.stringify(bledyInstrukcji));
   await tekst.fill("Odpowiadaj krótko.\n" + domyslna);
   await zastosuj(strona, "instruction").click();
@@ -280,7 +280,7 @@ async function scenariuszInstrukcjiWUstawieniach(przegladarka) {
   await czekajNaStan(strona, /Zapisano instrukcję/);
   let l = (await licznik()).asystent;
   wynik("instrukcja: poprawna instrukcja zapisuje się z wersją, którą właściciel edytował",
-    l.zapisyInstrukcji.length === 2 && l.zapisyInstrukcji[1].wersja === "w000000000000000" && l.instrukcja.tekst.startsWith("Odpowiadaj krótko.") && !(await strona.locator(`${OKNO} .ustawienia-asystenta-bledy`).count()));
+    l.zapisyInstrukcji.length === 2 && l.zapisyInstrukcji[1].wersja === "w000000000000000" && l.instrukcja.tekst.startsWith("Odpowiadaj krótko.") && !(await strona.locator(`${OKNO} #ustawienia-asystenta-bledy`).count()));
   const wersje = () => wiersze(strona, "asystent-wersje");
   wynik("instrukcja: poprzednia treść trafia do historii wersji (domyślna)", (await wersje().count()) === 1 && /domyślna/.test(await wersje().first().innerText()));
   await dtKlikAkcje(wersje().first().locator('[data-akcja="table-action"]'));
@@ -375,7 +375,7 @@ async function scenariuszBlokuKodu(przegladarka) {
   await strona.locator("#asystent-panel").waitFor({ state: "visible", timeout: 8000 });
   await strona.waitForFunction(() => /usługa działa\./.test(document.querySelector("#asystent-rozmowa").textContent) && !Array.from(document.querySelectorAll("[data-asystent-zatrzymaj]")).some((b) => !b.hidden), null, { timeout: 10000 });
   const blok = await strona.evaluate(() => {
-    const kody = Array.from(document.querySelectorAll("#asystent-rozmowa pre.asystent-kod"));
+    const kody = Array.from(document.querySelectorAll("#asystent-rozmowa pre[data-kod]"));
     const k = kody[0];
     return k && { liczba: kody.length, tekst: k.querySelector("code").textContent, wAkapicie: !!k.closest("p"), fokus: k.getAttribute("tabindex"), nazwa: k.getAttribute("aria-label"), bialeZnaki: getComputedStyle(k).whiteSpace };
   });

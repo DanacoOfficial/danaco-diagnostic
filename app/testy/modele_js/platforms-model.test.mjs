@@ -44,9 +44,8 @@ test("sortowanie: stan (najgorszy pierwszy), nazwa, alarmy, najbliższy certyfik
   assert.equal(LISTA[0].id, "lex");
 });
 
-test("liczby stanów i lista serwerów", () => {
+test("liczby stanów", () => {
   assert.deepEqual(m.stateCounts(LISTA), { wszystkie: 5, critical: 1, warning: 1, unknown: 1, ok: 2 });
-  assert.deepEqual(m.platformServers(LISTA), ["danaco-nexus", "danaco-server"]);
   assert.deepEqual(m.stateCounts(null), { wszystkie: 0, critical: 0, warning: 0, unknown: 0, ok: 0 });
 });
 

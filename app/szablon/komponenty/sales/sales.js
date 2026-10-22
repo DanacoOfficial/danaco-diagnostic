@@ -19,7 +19,8 @@ import { dymek, pokazDymek, ukryjDymek } from "../dymek/dymek.js";
 import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
 import { przyciskCsv, zapiszPlikCsv } from "../odwiedziny/odwiedziny-adresy.js";
-import { keyedResource, metricsFacts, viewConnected } from "../odwiedziny/odwiedziny-zasoby.js";
+import { keyedResource, metricsFacts } from "../odwiedziny/odwiedziny-zasoby.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { salesApiClient } from "./sales-api.js";
 import {
   SALES_CSV_LIMIT, SALES_CSV_PAGE, SALES_EVENT_LABELS, SALES_EVENT_LEVELS, SALES_KINDS, SALES_LIST_PERIODS, SALES_PAGE_SIZES, SALES_PERIODS, SALES_PERIOD_NAMES, SALES_SORTS,
@@ -116,7 +117,7 @@ function salesAddress(filter, fields, tab) {
 
 /* ---------- Wspólne klocki ---------- */
 function salesSegment(options, current, label, onChange, key) {
-  return h("div", { klasa: "sales-segment", rola: "group", "aria-label": label, klucz: "sprzedaz|segment|" + key },
+  return h("div", { klasa: "sales-segment", "data-segment": key, rola: "group", "aria-label": label, klucz: "sprzedaz|segment|" + key },
     options.map(([value, text]) => h("button", {
       type: "button", klucz: "sprzedaz|" + key + "|" + value, "aria-pressed": String(current) === String(value) ? "true" : "false", onclick: () => onChange(String(value)),
     }, text)));
@@ -131,7 +132,7 @@ function salesSelect(id, label, options, value, onChange) {
 
 function salesModeBanner(data) {
   if (!data) return null;
-  if (data.tryb === "test") return h("div", { klucz: "sprzedaz|tryb-testowy", klasa: "sales-tryb" }, plakietka("uwaga", "Tryb testowy", "Klucz Stripe jest kluczem trybu testowego."), komunikat("uwaga", SALES_TEST_MODE_TEXT));
+  if (data.tryb === "test") return h("div", { klucz: "sprzedaz|tryb-testowy", klasa: "sales-tryb", "data-tryb-testowy": "" }, plakietka("uwaga", "Tryb testowy", "Klucz Stripe jest kluczem trybu testowego."), komunikat("uwaga", SALES_TEST_MODE_TEXT));
   if (data.tryb === "mieszany") return komunikat("uwaga", "W danych są obiekty trybu testowego i produkcyjnego naraz. Sprawdź klucz Stripe w karcie Źródła.");
   return null;
 }
@@ -354,7 +355,7 @@ function salesFilterBar(filter, list) {
 
 async function salesExportCsv(filter) {
   const state = salesState.csv;
-  if (state.running || !viewConnected()) return;
+  if (state.running || !serviceConnected()) return;
   Object.assign(state, { running: true, message: "", error: "" });
   salesRedraw();
   const rows = [];
@@ -403,7 +404,7 @@ function salesTransactionsContent(list, filter) {
     csv.message ? h("p", { klasa: "k-maly", rola: "status", klucz: "sprzedaz|csv|wynik" }, csv.message) : null,
     salesTransactionTable(list),
     list.razem ? h("div", { klasa: "sales-strony", klucz: "sprzedaz|stronicowanie" },
-      h("p", { klasa: "sales-strony-stan", "aria-live": "polite" }, "Transakcje " + from + "–" + to + " z " + list.razem),
+      h("p", { klasa: "sales-strony-stan", "data-strony-stan": "", "aria-live": "polite" }, "Transakcje " + from + "–" + to + " z " + list.razem),
       pageButton("Poprzednia", page - 1, "sprzedaz|poprzednia", "sales-poprzednia"), pageButton("Następna", page + 1, "sprzedaz|nastepna", "sales-nastepna"),
       salesSelect("na_stronie", "Na stronie", SALES_PAGE_SIZES.map((n) => [n, String(n)]), String(list.na_stronie), (v) => salesSetFilter({ na_stronie: v }))) : null),
   ];

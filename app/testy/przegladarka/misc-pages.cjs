@@ -30,13 +30,13 @@ async function scenariuszPomocy(przegladarka) {
   const rejestr = await import(pathToFileURL(path.join(__dirname, "..", "..", "szablon", "wspolne", "route-registry.js")).href);
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/pomoc");
   await naStronie(strona, "#/pomoc");
-  const karty = await strona.locator("#widok .page-tabs-tab").evaluateAll((el) => el.map((x) => x.getAttribute("data-karta")));
+  const karty = await strona.locator("#widok [data-karta]").evaluateAll((el) => el.map((x) => x.getAttribute("data-karta")));
   wynik("pomoc: rozdziały to karty strony (wszystkie, czytanie, kolory, naprawy, słowniczek, klawiatura)", karty.join() === "wszystkie,czytanie,kolory,naprawy,slowniczek,klawiatura", karty.join());
-  wynik("pomoc: bieżąca karta „Wszystkie” ma aria-current, a treść ma pięć sekcji", (await strona.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "wszystkie" && (await strona.locator("#widok [data-section]").count()) >= 5);
+  wynik("pomoc: bieżąca karta „Wszystkie” ma aria-current, a treść ma pięć sekcji", (await strona.locator('[data-karta][aria-current="page"]').getAttribute("data-karta")) === "wszystkie" && (await strona.locator("#widok [data-section]").count()) >= 5);
   wynik("pomoc: tytuł strony to „Pomoc”, a lead opisuje zawartość", (await strona.locator("#tytul-widoku").innerText()) === "Pomoc" && /kolorów, poziomów ryzyka/.test(await tekst(strona.locator("#widok"))));
   const tresc = await tekst(strona.locator("#widok"));
   wynik("pomoc: etykiety świeżości to „bieżący odczyt” i „brak połączenia” (bez „Na żywo”)", /bieżący odczyt/.test(tresc) && /brak połączenia/.test(tresc) && !/na żywo/i.test(tresc), tresc.slice(0, 300));
-  await strona.locator('.page-tabs-tab[data-karta="klawiatura"]').click();
+  await strona.locator('[data-karta="klawiatura"]').click();
   await naStronie(strona, "#/pomoc/klawiatura");
   const skroty = await strona.locator('[data-fact^="page-"]').evaluateAll((el) => el.map((x) => x.getAttribute("data-fact").replace("page-", "")));
   const oczekiwane = rejestr.ROUTE_LIST.filter((r) => r.shortcut).map((r) => r.shortcut).sort();
@@ -44,16 +44,22 @@ async function scenariuszPomocy(przegladarka) {
   const cyfry = await strona.locator('[data-fact^="topic-"]').evaluateAll((el) => el.map((x) => x.getAttribute("data-fact").replace("topic-", "")));
   wynik("pomoc: skróty „g” + cyfra to dziesięć zakładek (1–9 i 0)", cyfry.join() === rejestr.TOPICS.map((t) => t.shortcut).join(), cyfry.join());
   wynik("pomoc: opis skrótów podaje liczbę stron i cyfry zakładek", /jednej z 18 najczęstszych stron/.test(await tekst(strona.locator("#widok"))) && /1–9 albo 0/.test(await tekst(strona.locator("#widok"))));
-  await strona.locator('.page-tabs-tab[data-karta="naprawy"]').click();
+  await strona.locator('[data-karta="naprawy"]').click();
   await naStronie(strona, "#/pomoc/naprawy");
-  wynik("pomoc: naprawy to tabela z ryzykiem i cofnięciem", (await strona.locator('[data-table="pomoc-naprawy"] tbody tr[data-row]').count()) === 11 && (await strona.locator('[data-table="pomoc-naprawy"] .okno-naprawy-ryzyko').count()) === 11);
+  wynik("pomoc: naprawy to tabela z ryzykiem i cofnięciem (19 czynności, w tym 8 z napraw alarmów)", (await strona.locator('[data-table="pomoc-naprawy"] tbody tr[data-row]').count()) === 19 && (await strona.locator('[data-table="pomoc-naprawy"] .okno-naprawy-ryzyko').count()) === 19);
+  const kolejka = strona.locator('[data-section="pomoc-kolejka"]');
+  const stanyKolejki = await kolejka.locator('[data-fact]').evaluateAll((el) => el.map((x) => x.getAttribute("data-fact")));
+  wynik("pomoc: kolejka napraw za zgodą opisuje siedem stanów", stanyKolejki.join() === "ready,approved,running,verified,failed,reverted,withdrawn", stanyKolejki.join());
+  const opisKolejki = await tekst(kolejka);
+  wynik("pomoc: kolejka opisuje zatwierdzanie zbiorcze, weryfikację skutku, cofnięcie i „Wymaga decyzji”", /Zatwierdź zaznaczone/.test(opisKolejki) && /sprawdza skutek/.test(opisKolejki) && /„Cofnij”/.test(opisKolejki) && /Wymaga decyzji/.test(opisKolejki), opisKolejki.slice(0, 200));
+  wynik("pomoc: nadtytuł to „Ustawienia”", (await strona.locator(".k-kicker").first().innerText()).trim().toLowerCase() === "ustawienia");
   await strona.locator('[data-akcja="table-sort"][data-kolumna="name"]').click();
   wynik("pomoc: tabela napraw sortuje się po nazwie (?sort= w adresie)", /sort=name/.test(await hash(strona)));
   await dostepnosc(strona, "pomoc: naprawy (1366 px)");
   await zrzut(strona, "pomoc-naprawy--1366");
-  await strona.locator('.page-tabs-tab[data-karta="slowniczek"]').click();
+  await strona.locator('[data-karta="slowniczek"]').click();
   await naStronie(strona, "#/pomoc/slowniczek");
-  wynik("pomoc: słowniczek to lista faktów", (await strona.locator("#widok .fact-row").count()) >= 20);
+  wynik("pomoc: słowniczek to lista faktów", (await strona.locator("#widok [data-fact]").count()) >= 20);
   await strona.keyboard.press("?");
   await strona.locator("#okno-skrotow").waitFor({ state: "visible", timeout: 5000 });
   await strona.keyboard.press("Escape");
@@ -79,7 +85,7 @@ async function scenariuszBraku(przegladarka) {
   await zrzut(strona, "brak--1366");
   await dostepnosc(strona, "brak (1366 px)");
   await strona.locator('[data-akcja="more"]').click();
-  wynik("brak: „Więcej ▾” ma Pomoc", (await strona.locator('.action-menu-list [data-akcja="help"]').count()) === 1);
+  wynik("brak: „Więcej ▾” ma Pomoc", (await strona.locator('[role="menu"] [data-akcja="help"]').count()) === 1);
   await strona.keyboard.press("Escape");
   await przejdz(strona, "#/serwer/nie-ma-takiego");
   await strona.waitForFunction(() => /Nie ma takiej strony/.test((document.querySelector("#tytul-widoku") || {}).textContent || ""), null, { timeout: 8000 });
@@ -106,7 +112,8 @@ async function scenariuszProfilu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/profil");
   await strona.locator('[data-widok="profile"]').waitFor({ timeout: 10000 });
   await strona.locator('[data-form="profile-appearance"]').waitFor({ timeout: 10000 });
-  wynik("profil: szkielet strony ma Wstecz, świeżość ze ⟳ i trzy karty", (await strona.locator('a[data-akcja="back"]').count()) === 1 && (await strona.locator('.freshness [data-akcja="refresh"]').count()) === 1 && (await strona.locator("#widok .page-tabs-tab").count()) === 3);
+  wynik("profil: szkielet strony ma Wstecz, świeżość ze ⟳ i trzy karty", (await strona.locator('a[data-akcja="back"]').count()) === 1 && (await strona.locator('[data-stan-odczytu] [data-akcja="refresh"]').count()) === 1 && (await strona.locator("#widok [data-karta]").count()) === 3);
+  wynik("profil: nadtytuł to „Ustawienia”", (await strona.locator(".k-kicker").first().innerText()).trim().toLowerCase() === "ustawienia");
   wynik("profil: konto składa się z sekcji Wygląd, Hasło i Adres e-mail", (await strona.locator("#widok [data-section]").evaluateAll((el) => el.map((x) => x.getAttribute("data-section")))).join() === "profil-wyglad,profil-haslo,profil-email");
   wynik("profil: pasek akcji formularza ma licznik „Brak zmian” i wyłączone „Zastosuj”", /Brak zmian/.test(await tekst(strona.locator('[data-form-actions="profile-password"]'))) && (await zastosuj(strona, "profile-password").getAttribute("aria-disabled")) === "true");
   await pole(strona, "profile-appearance", "size").selectOption("125");
@@ -145,7 +152,7 @@ async function scenariuszProfilu(przegladarka) {
   wynik("profil: z dobrym kodem adres jest zapisany, a formularz wraca do kroku pierwszego", (await P.licznik()).emailZmiana.kod === "123456");
   await zrzut(strona, "profil-konto--1366");
   await dostepnosc(strona, "profil: konto (1366 px)");
-  await strona.locator('#widok .page-tabs-tab[data-karta="urzadzenia"]').click();
+  await strona.locator('#widok [data-karta="urzadzenia"]').click();
   await strona.locator('[data-table="profil-klucze"]').waitFor({ timeout: 8000 });
   wynik("profil: karta w adresie (?karta=urzadzenia), klucze i sesje w tabelach z działaniem „Usuń” i „Wyloguj”", /karta=urzadzenia/.test(await hash(strona)) && (await strona.locator('[data-table="profil-klucze"] [data-akcja="table-action"]').count()) === 1
     && (await strona.locator('[data-table="profil-sesje"] [data-akcja="table-action"]').count()) === 1);
@@ -160,7 +167,7 @@ async function scenariuszProfilu(przegladarka) {
   await zamknijOkno(strona);
   await zrzut(strona, "profil-urzadzenia--1366");
   await dostepnosc(strona, "profil: urządzenia (1366 px)");
-  await strona.locator('#widok .page-tabs-tab[data-karta="powiadomienia"]').click();
+  await strona.locator('#widok [data-karta="powiadomienia"]').click();
   await strona.locator('[data-section="profil-telefon"]').waitFor({ timeout: 8000 });
   await zrzut(strona, "profil-powiadomienia--1366");
   await dostepnosc(strona, "profil: powiadomienia (1366 px)");
@@ -171,7 +178,7 @@ async function scenariuszProfilu(przegladarka) {
   wynik("profil (400 px): brak przewijania w poziomie, pasek akcji formularza mieści się w ekranie", await bezNadmiaru(telefon.strona));
   await zrzut(telefon.strona, "profil-konto--400");
   await dostepnosc(telefon.strona, "profil: konto (400 px)");
-  await telefon.strona.locator('#widok .page-tabs-tab[data-karta="urzadzenia"]').click();
+  await telefon.strona.locator('#widok [data-karta="urzadzenia"]').click();
   await telefon.strona.locator('[data-table="profil-sesje"]').waitFor({ timeout: 8000 });
   wynik("profil (400 px): tabele urządzeń to karty bez przewijania w poziomie", await bezNadmiaru(telefon.strona));
   await zrzut(telefon.strona, "profil-urzadzenia--400");
@@ -186,6 +193,7 @@ async function scenariuszDodajSerwer(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/dodaj-serwer");
   await pole(strona, "server-add", "nazwa").waitFor({ timeout: 10000 }).catch(async (blad) => { throw new Error(blad.message.split("\n")[0] + " | widok: " + (await tekst(strona.locator("#widok"))).slice(0, 300) + " | błędy: " + JSON.stringify(bledy)); });
   wynik("dodaj serwer: szkielet strony ma Wstecz, okruszki i formularz z kontem danaco-official", (await strona.locator('a[data-akcja="back"]').count()) === 1 && (await pole(strona, "server-add", "konto").inputValue()) === "danaco-official");
+  wynik("dodaj serwer: nadtytuł to „Ustawienia”", (await strona.locator(".k-kicker").first().innerText()).trim().toLowerCase() === "ustawienia");
   await pole(strona, "server-add", "nazwa").fill("Zła Nazwa");
   await pole(strona, "server-add", "adres").fill("51.68.10.20");
   await strona.keyboard.press("Tab");
@@ -208,7 +216,7 @@ async function scenariuszDodajSerwer(przegladarka) {
   wynik("dodaj serwer (400 px): postęp i klucz bez przewijania w poziomie", await bezNadmiaru(telefon.strona));
   await zrzut(telefon.strona, "dodaj-serwer-klucz--400");
   await telefon.strona.locator('[data-akcja="more"]').click();
-  await telefon.strona.locator('.action-menu-list [data-akcja="change"]').click();
+  await telefon.strona.locator('[role="menu"] [data-akcja="change"]').click();
   await pole(telefon.strona, "server-add", "nazwa").waitFor({ timeout: 10000 });
   wynik("dodaj serwer (400 px): „Zmień dane” wraca do formularza z poprzednimi wartościami", (await pole(telefon.strona, "server-add", "nazwa").inputValue()) === "danaco-backup");
   wynik("dodaj serwer (400 px): formularz bez przewijania w poziomie", await bezNadmiaru(telefon.strona));
@@ -252,7 +260,7 @@ async function scenariuszStanuPolaczenia(przegladarka) {
   await offline.goto(P.plik("offline.html", "#/"));
   await offline.waitForFunction(() => /Brak połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   const stopkaOffline = (await offline.locator("#stopka-teksty p").getAttribute("data-opis")) || "";
-  wynik("stan połączenia: bez usługi plakietka mówi „Brak połączenia”, a świeżość przy tytule też", /Brak połączenia/.test(await tekst(offline.locator("#stan-polaczenia"))) && /brak połączenia/.test(await tekst(offline.locator("#widok .freshness"))) && /Brak połączenia: dane zapisane/.test(stopkaOffline), stopkaOffline);
+  wynik("stan połączenia: bez usługi plakietka mówi „Brak połączenia”, a świeżość przy tytule też", /Brak połączenia/.test(await tekst(offline.locator("#stan-polaczenia"))) && /brak połączenia/.test(await tekst(offline.locator("#widok [data-stan-odczytu]"))) && /Brak połączenia: dane zapisane/.test(stopkaOffline), stopkaOffline);
   await zrzut(offline, "stan-polaczenia-offline--1366");
   await bez.close();
   wynik("stan połączenia: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));

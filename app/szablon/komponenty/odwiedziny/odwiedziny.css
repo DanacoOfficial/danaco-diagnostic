@@ -7,7 +7,7 @@
   .odwiedziny-filtry-dodatkowe .odwiedziny-filtry { margin-top: 12px; }
   .odwiedziny-probka-slupek { background: var(--niebieski); opacity: 0.85; }
   .odwiedziny-udzial { display: grid; gap: 4px; min-width: 5rem; justify-items: end; --miernik-szerokosc: 100%; }
-  .odwiedziny-stopka { margin-top: 32px; }
+  .odwiedziny-stopka { margin-top: 16px; }
   .odwiedziny-metryki { margin: 16px 0; }
   section[data-section^="odw-"] { margin-top: 16px; }
   .odwiedziny-metryki .fact-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); column-gap: 24px; }
@@ -32,7 +32,7 @@
   @media (min-width: 1100px) { .odwiedziny-metryki .fact-list { grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 16px; } }
   .odwiedziny-kolumna { display: grid; align-content: start; gap: 0; min-width: 0; }
   .odwiedziny-kolumna .wykres-szeroki svg { height: 6.5rem; }
-  .odwiedziny-grupy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 32px; margin-top: 24px; }
+  .odwiedziny-grupy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 32px; margin-top: 8px; }
   @media (min-width: 1000px) { .odwiedziny-grupy { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   /* Rozwinięta grupa zajmuje całą szerokość, zwinięte stoją po dwie w rzędzie. */
   section[data-section^="odw-grupa-"] { margin-top: 0; gap: 4px; padding: 12px 0; border-top: 1px solid var(--linia); align-content: start; }

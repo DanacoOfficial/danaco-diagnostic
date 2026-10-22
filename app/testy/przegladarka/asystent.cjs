@@ -156,27 +156,27 @@ async function scenariuszZalacznikow(przegladarka) {
   const okno = await wybor;
   wynik("załączniki: „Dołącz plik” otwiera systemowy wybór pliku (wielu naraz)", okno.isMultiple());
   await okno.setFiles([{ name: "dziennik błędów.log", mimeType: "text/plain", buffer: Buffer.from("Blad: brak miejsca\n") }, { name: "zrzut.png", mimeType: "image/png", buffer: Buffer.from("\x89PNG\r\n\x1a\n0000", "binary") }]);
-  await strona.waitForFunction(() => document.querySelectorAll("#asystent-pasek .asystent-zalacznik[data-stan=gotowy]").length === 2, null, { timeout: 5000 });
-  const nazwy = await strona.locator("#asystent-pasek .asystent-zalacznik-nazwa").allInnerTexts();
+  await strona.waitForFunction(() => document.querySelectorAll("#asystent-pasek [data-zalacznik][data-stan=gotowy]").length === 2, null, { timeout: 5000 });
+  const nazwy = await strona.locator("#asystent-pasek [data-zalacznik-nazwa]").allInnerTexts();
   wynik("załączniki: pliki widać jako znaczniki z nazwami, a przycisk wysyłania pojawia się mimo pustego pola", nazwy.length === 2 && /dziennik błędów\.log/.test(nazwy[0]) && /zrzut\.png/.test(nazwy[1]) && await strona.locator("#asystent-wyslij-pasek").isVisible(), JSON.stringify(nazwy));
   let l = (await licznik()).asystent;
   wynik("załączniki: pliki idą do usługi osobnym żądaniem z nazwą w adresie i bez zmiany treści", l.pliki.length === 2 && l.pliki[0].nazwa === "dziennik błędów.log" && l.pliki[0].rozmiar === Buffer.byteLength("Blad: brak miejsca\n") && l.pliki[1].typ === "image/png", JSON.stringify(l.pliki));
   wynik("załączniki: drugi plik niesie identyfikator rozmowy założonej przy pierwszym", l.pliki[0].rozmowa === null && l.pliki[1].rozmowa === "0123456789abcdef", JSON.stringify(l.pliki.map((f) => f.rozmowa)));
-  await strona.locator("#asystent-pasek .asystent-zalacznik button").nth(1).click();
-  wynik("załączniki: przycisk „Usuń załącznik” zdejmuje plik z pytania", (await strona.locator("#asystent-pasek .asystent-zalacznik").count()) === 1 && await strona.evaluate(() => document.querySelector("#asystent-pasek .asystent-zalacznik button").getAttribute("aria-label") === "Usuń załącznik dziennik błędów.log"));
+  await strona.locator("#asystent-pasek [data-zalacznik] button").nth(1).click();
+  wynik("załączniki: przycisk „Usuń załącznik” zdejmuje plik z pytania", (await strona.locator("#asystent-pasek [data-zalacznik]").count()) === 1 && await strona.evaluate(() => document.querySelector("#asystent-pasek [data-zalacznik] button").getAttribute("aria-label") === "Usuń załącznik dziennik błędów.log"));
   const odrzucone = [["program.exe", "application/octet-stream", "MZ"], ["pusty.txt", "text/plain", ""], ["duzy.log", "text/plain", "x".repeat(1000001)]];
   await wejscie.setInputFiles(odrzucone.map(([name, mimeType, tresc]) => ({ name, mimeType, buffer: Buffer.from(tresc) })));
   await strona.waitForFunction(() => document.querySelectorAll("#powiadomienia .powiadomienie").length >= 3, null, { timeout: 5000 });
   const komunikaty = await strona.locator("#powiadomienia .powiadomienie").allInnerTexts();
   wynik("załączniki: typ niedozwolony, pusty i za duży plik są odrzucane na stronie z czytelnym powodem", /obrazy \(PNG/.test(komunikaty.join(" ")) && /jest pusty/.test(komunikaty.join(" ")) && /za duży/.test(komunikaty.join(" ")) && (await licznik()).asystent.pliki.length === 2, JSON.stringify(komunikaty));
-  wynik("załączniki: odrzucone pliki nie zostają w pytaniu", (await strona.locator("#asystent-pasek .asystent-zalacznik").count()) === 1);
+  wynik("załączniki: odrzucone pliki nie zostają w pytaniu", (await strona.locator("#asystent-pasek [data-zalacznik]").count()) === 1);
   await ustaw({ asystent_plik: "za-duzy" });
   const plikow = async () => ((await licznik()).asystent || { pliki: [] }).pliki.length;
   const przed413 = await plikow();
   await wejscie.setInputFiles({ name: "inny.log", mimeType: "text/plain", buffer: Buffer.from("x") });
   for (let i = 0; i < 50 && (await plikow()) === przed413; i += 1) await pauza(100);
   await pauza(400);
-  wynik("załączniki: odmowa usługi (413) usuwa znacznik i pokazuje komunikat po polsku", (await strona.locator("#asystent-pasek .asystent-zalacznik").count()) === 1, await strona.locator("#powiadomienia").innerText());
+  wynik("załączniki: odmowa usługi (413) usuwa znacznik i pokazuje komunikat po polsku", (await strona.locator("#asystent-pasek [data-zalacznik]").count()) === 1, await strona.locator("#powiadomienia").innerText());
   await ustaw();
   await strona.locator(POLE_PASKA).fill("Co jest w pliku?");
   await strona.keyboard.press("Enter");
@@ -184,7 +184,7 @@ async function scenariuszZalacznikow(przegladarka) {
   await czekajNaOdpowiedz(strona, "#asystent-rozmowa");
   l = (await licznik()).asystent;
   wynik("załączniki: pytanie wymienia przesłane pliki po nazwach z usługi", JSON.stringify(l.zapytania[0].zalaczniki) === JSON.stringify(["01-dziennik_b_d_w.log"]) && l.zapytania[0].rozmowa === "0123456789abcdef", JSON.stringify({ zalaczniki: l.zapytania[0].zalaczniki, rozmowa: l.zapytania[0].rozmowa }));
-  wynik("załączniki: wiadomość w rozmowie pokazuje, które pliki dołączono, a znaczniki znikają", /Załączniki: dziennik błędów\.log/.test(await strona.locator("#asystent-rozmowa").innerText()) && (await strona.locator(".asystent-zalacznik").count()) === 0);
+  wynik("załączniki: wiadomość w rozmowie pokazuje, które pliki dołączono, a znaczniki znikają", /Załączniki: dziennik błędów\.log/.test(await strona.locator("#asystent-rozmowa").innerText()) && (await strona.locator("[data-zalacznik]").count()) === 0);
   // Panel boczny też ma „+”, ale tylko z załącznikiem i zaznaczeniem.
   await strona.locator("#asystent-formularz [data-asystent-plus]").click();
   const pozycjePanelu = await strona.locator("#asystent-formularz [data-asystent-menu] button").allInnerTexts();
@@ -193,7 +193,7 @@ async function scenariuszZalacznikow(przegladarka) {
   await strona.locator("#asystent-formularz [data-asystent-menu]").waitFor({ state: "hidden" });
   const panelWejscie = strona.locator("#asystent-plik-wejscie");
   await panelWejscie.setInputFiles({ name: "stan.json", mimeType: "application/json", buffer: Buffer.from("{}") });
-  await strona.waitForFunction(() => document.querySelectorAll("#asystent-formularz .asystent-zalacznik[data-stan=gotowy]").length === 1, null, { timeout: 5000 });
+  await strona.waitForFunction(() => document.querySelectorAll("#asystent-formularz [data-zalacznik][data-stan=gotowy]").length === 1, null, { timeout: 5000 });
   wynik("załączniki: w panelu plik też trafia do rozmowy z jej identyfikatorem", (await licznik()).asystent.pliki.at(-1).rozmowa === "0123456789abcdef");
   wynik("załączniki: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
   await kontekst.close();
@@ -322,8 +322,8 @@ async function scenariuszPaneluStrumien(przegladarka) {
   await ustaw({ asystent_odpowiedz: "blad" });
   await strona.locator("#asystent-pole").fill("Trzecie pytanie");
   await strona.keyboard.press("Enter");
-  await strona.locator("#asystent-rozmowa .asystent-blad", { hasText: /nie dokończył odpowiedzi/ }).waitFor({ timeout: 5000 });
-  wynik("panel: błąd asystenta jest pokazany jako alert po polsku", (await strona.locator("#asystent-rozmowa .asystent-blad", { hasText: /nie dokończył odpowiedzi/ }).getAttribute("role")) === "alert");
+  await strona.locator("#asystent-rozmowa [data-asystent-blad]", { hasText: /nie dokończył odpowiedzi/ }).waitFor({ timeout: 5000 });
+  wynik("panel: błąd asystenta jest pokazany jako alert po polsku", (await strona.locator("#asystent-rozmowa [data-asystent-blad]", { hasText: /nie dokończył odpowiedzi/ }).getAttribute("role")) === "alert");
   await strona.locator("#asystent-uchwyt").focus();
   await strona.keyboard.press("ArrowLeft");
   const szerokosc = await strona.evaluate(() => Math.round(document.querySelector("#asystent-panel").getBoundingClientRect().width));
@@ -349,7 +349,7 @@ async function przeladuj(strona) {
   await strona.reload();
   await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
 }
-const pytaniaWPanelu = (strona) => strona.locator("#asystent-rozmowa .asystent-uzytkownik").allInnerTexts();
+const pytaniaWPanelu = (strona) => strona.locator("#asystent-rozmowa [data-wiadomosc=uzytkownik]").allInnerTexts();
 
 async function scenariuszPamieciRozmowy(przegladarka) {
   await ustaw();
@@ -370,7 +370,7 @@ async function scenariuszPamieciRozmowy(przegladarka) {
   wynik("pamięć rozmowy: historia jest czytana z usługi z sesją właściciela", l.odczytyRozmow.length === 1 && l.odczytyRozmow[0].rozmowa === "0123456789abcdef" && l.odczytyRozmow[0].autoryzacja === "Bearer sesja-testowa", JSON.stringify(l.odczytyRozmow));
   await strona.locator("#asystent-pole").fill("Drugie pytanie po przeładowaniu");
   await strona.keyboard.press("Enter");
-  await strona.waitForFunction(() => document.querySelectorAll("#asystent-rozmowa .asystent-uzytkownik").length === 2 && !document.querySelector("#asystent-rozmowa .ladowanie-kolko"), null, { timeout: 8000 });
+  await strona.waitForFunction(() => document.querySelectorAll("#asystent-rozmowa [data-wiadomosc=uzytkownik]").length === 2 && !document.querySelector("#asystent-rozmowa  [data-ladowanie]"), null, { timeout: 8000 });
   const zapytania = (await licznik()).asystent.zapytania;
   wynik("pamięć rozmowy: kolejne pytanie po przeładowaniu kontynuuje tę samą rozmowę", zapytania.length === 2 && zapytania[1].rozmowa === "0123456789abcdef", JSON.stringify(zapytania.map((q) => q.rozmowa)));
   await strona.locator("#przycisk-wyloguj").click();
@@ -379,7 +379,7 @@ async function scenariuszPamieciRozmowy(przegladarka) {
   // Skrypt próbny wpisuje sesję przy każdym wczytaniu strony, więc przeładowanie to ponowne zalogowanie tego samego właściciela.
   await przeladuj(strona);
   await strona.locator("#asystent-panel").waitFor({ state: "visible", timeout: 8000 });
-  await strona.waitForFunction(() => document.querySelectorAll("#asystent-rozmowa .asystent-uzytkownik").length === 2, null, { timeout: 8000 });
+  await strona.waitForFunction(() => document.querySelectorAll("#asystent-rozmowa [data-wiadomosc=uzytkownik]").length === 2, null, { timeout: 8000 });
   pytania = await pytaniaWPanelu(strona);
   wynik("pamięć rozmowy: po ponownym zalogowaniu wraca ta sama rozmowa", /Pierwsze pytanie/.test(pytania[0]) && /Drugie pytanie/.test(pytania[1]), JSON.stringify(pytania));
   await strona.locator("button[aria-label='Nowa rozmowa']").click();
@@ -422,7 +422,7 @@ async function scenariuszTrybow(przegladarka) {
   await czekajNaOdpowiedz(strona, "#asystent-rozmowa");
   await strona.locator("#asystent-pole").fill("Drugie pytanie");
   await strona.keyboard.press("Enter");
-  await strona.waitForFunction(() => document.querySelectorAll("#asystent-rozmowa .asystent-uzytkownik").length === 2 && !document.querySelector("#asystent-rozmowa .ladowanie-kolko") && Array.from(document.querySelectorAll("[data-asystent-zatrzymaj]")).every((x) => x.hidden), null, { timeout: 8000 });
+  await strona.waitForFunction(() => document.querySelectorAll("#asystent-rozmowa [data-wiadomosc=uzytkownik]").length === 2 && !document.querySelector("#asystent-rozmowa  [data-ladowanie]") && Array.from(document.querySelectorAll("[data-asystent-zatrzymaj]")).every((x) => x.hidden), null, { timeout: 8000 });
   await strona.locator("[data-asystent-tryb-glosowy]").click();
   await czekajNaFaze(strona, "slucha", 8000);
   s = await stanUkladu(strona);
@@ -442,7 +442,7 @@ async function scenariuszTrybow(przegladarka) {
   await p.zakonczRozmowe(strona);
   await strona.locator("#asystent-karta button[aria-label='Panel boczny']").click();
   s = await stanUkladu(strona);
-  const historia = await strona.locator("#asystent-rozmowa .asystent-uzytkownik").allInnerTexts();
+  const historia = await strona.locator("#asystent-rozmowa [data-wiadomosc=uzytkownik]").allInnerTexts();
   wynik("tryby: powrót do panelu bocznego zachowuje pełną historię", s.panel && !s.karta && historia.length === 2 && /Dlaczego Caddy/.test(historia[0]) && /Drugie pytanie/.test(historia[1]), JSON.stringify({ s, historia }));
   await strona.locator("#przycisk-asystent").click();
   s = await stanUkladu(strona);
@@ -517,7 +517,7 @@ async function scenariuszKontekstu(przegladarka) {
   wynik("kontekst: liczba znaków tekstu widoku i zaznaczenie zgadzają się z wysłanym obiektem", liczbaZ(przed["Tekst widoku"]) === wyslane.tekst.length && przed["Zaznaczenie"].includes(wyslane.zaznaczenie.replace(/\s+/g, " ").slice(0, 30)) && liczbaZ(przed["Zaznaczenie"].split("·")[1]) === wyslane.zaznaczenie.length,
     JSON.stringify({ przed, tekst: wyslane.tekst.length, zaznaczenie: wyslane.zaznaczenie }));
   wynik("kontekst: bez otwartego okna usługa nie dostaje pola okna", przed["Otwarte okno"] === "brak" && wyslane.okno === undefined);
-  await strona.waitForFunction(() => /Proponuję ją uruchomić ponownie/.test(document.querySelector("#asystent-transkrypcja").textContent) && !document.querySelector("#asystent-transkrypcja .ladowanie-kolko"), null, { timeout: 10000 });
+  await strona.waitForFunction(() => /Proponuję ją uruchomić ponownie/.test(document.querySelector("#asystent-transkrypcja").textContent) && !document.querySelector("#asystent-transkrypcja  [data-ladowanie]"), null, { timeout: 10000 });
   await p.zakonczRozmowe(strona);
   const przyciskNaprawy = strona.locator("#asystent-transkrypcja button", { hasText: "Uruchom ponownie usługę — danaco-nexus" });
   wynik("kontekst: propozycja naprawy z okna głosowego jest przyciskiem", (await przyciskNaprawy.count()) === 1);
@@ -914,9 +914,9 @@ async function scenariuszDostepnosci(przegladarka) {
   await sprawdz("asystent: pasek z otwartym menu „+”");
   await strona.keyboard.press("Escape");
   await strona.locator("#asystent-plik-wejscie").setInputFiles({ name: "dziennik.log", mimeType: "text/plain", buffer: Buffer.from("x") });
-  await strona.waitForFunction(() => document.querySelectorAll("#asystent-pasek .asystent-zalacznik[data-stan=gotowy]").length === 1);
+  await strona.waitForFunction(() => document.querySelectorAll("#asystent-pasek [data-zalacznik][data-stan=gotowy]").length === 1);
   await sprawdz("asystent: pasek ze znacznikiem załącznika");
-  await strona.locator("#asystent-pasek .asystent-zalacznik button").click();
+  await strona.locator("#asystent-pasek [data-zalacznik] button").click();
   await strona.locator(DYKTUJ_PASKA).click();
   await sprawdz("asystent: pasek w czasie dyktowania");
   await strona.locator(DYKTUJ_PASKA).click();
