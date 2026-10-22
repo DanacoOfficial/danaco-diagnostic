@@ -1,5 +1,9 @@
 @layer aplikacja {
   .kosz-etykieta-daty { display: inline-flex; align-items: center; gap: 8px; color: var(--tekst-2); font-size: 0.8125rem; }
+  /* Komórka nazwy wpisu (dawne `tabela-plikow-nazwa`): ikona i nazwa w jednej linii. */
+  .kosz-nazwa { display: inline-flex; align-items: center; gap: 10px; color: var(--tekst-silny); text-decoration: none; overflow-wrap: anywhere; }
+  a.kosz-nazwa:hover span { text-decoration: underline; }
+  .kosz-nazwa svg { width: 18px; height: 18px; flex: none; color: var(--tekst-2); }
   .kosz-skad { font-size: 0.8125rem; color: var(--tekst-2); }
   .kosz-lista-konfliktow { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
   .kosz-lista-konfliktow li { display: grid; gap: 2px; overflow-wrap: anywhere; }

@@ -14,5 +14,12 @@
   .eksplorator-wyniki { display: grid; gap: 12px; }
   /* Pole zaznaczenia w karcie wiersza (<560 px) nie może się ściskać w wierszu flex (zgłoszenie do klocka data-table: `flex: none` przy `.data-table-check`). */
   .eksplorator .data-table-check { flex: none; }
+  /* Komórka nazwy wpisu (dawne `tabela-plikow-nazwa`, `-cel-dowiazania`, `-krytyczny`): ikona i nazwa w jednej linii, cel dowiązania pod nazwą, ostrzeżenie o wpisie krytycznym. */
+  .eksplorator-nazwa { display: inline-flex; align-items: center; gap: 10px; color: var(--tekst-silny); text-decoration: none; overflow-wrap: anywhere; }
+  a.eksplorator-nazwa:hover span { text-decoration: underline; }
+  .eksplorator-nazwa svg { width: 18px; height: 18px; flex: none; color: var(--tekst-2); }
+  .eksplorator-cel-dowiazania { display: block; margin-left: 28px; color: var(--tekst-2); font-size: 0.75rem; overflow-wrap: anywhere; }
+  .eksplorator-krytyczny { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; padding: 8px 12px; background: var(--uwaga-tlo); color: var(--uwaga); border: 1px solid var(--uwaga-linia); font-size: 0.8125rem; font-weight: 600; text-align: left; white-space: normal; }
+  .eksplorator-krytyczny svg { flex: none; margin-top: 2px; }
   .eksplorator-podglad-obrazu { display: block; max-width: 100%; max-height: 75vh; margin: 8px 0 16px; border: 1px solid var(--linia); background: repeating-conic-gradient(var(--szachownica-ciemne) 0% 25%, var(--szachownica-jasne) 0% 50%) 0 0 / 16px 16px; }
 }
