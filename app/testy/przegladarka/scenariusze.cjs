@@ -2214,7 +2214,7 @@ async function scenariuszKont(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/konta"));
   await naZywo(strona);
-  const okno = strona.locator("#okno-akcji");
+  const okno = strona.locator("#okno-potwierdzenia");
   const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
   // Konta na klockach (etap C3b): `data-table="konta"`, działania w menu „⋯” wiersza, szczegóły w panelu `?panel=`, karty Grupy / Hasło / Nowe konto w `?karta=`.
@@ -2245,14 +2245,14 @@ async function scenariuszKont(przegladarka) {
 
   await wiersz("anna-kowalska").locator('[data-akcja="more"]').click();
   await strona.locator('[role="menu"]:not([hidden]) [role="menuitem"]', { hasText: "Zablokuj konto" }).click();
-  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
-  wynik("konta: blokada ma okno z pytaniem o konto", /Zablokować konto anna-kowalska/.test(await tekstOkna()) || /Wykonać akcję zablokuj-konto/.test(await tekstOkna()), await tekstOkna());
+  await okno.waitFor({ state: "visible", timeout: 10000 });
+  wynik("konta: blokada ma okno `confirm` z pytaniem o zablokowanie konta", /Zablokować konto\?/.test(await tekstOkna()), await tekstOkna());
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("konta: do usługi poszedł cel z nazwą konta", przygotowanie.akcja === "zablokuj-konto" && przygotowanie.cel.konto === "anna-kowalska" && przygotowanie.serwer === "danaco-nexus", JSON.stringify(przygotowanie));
   const odczyty = (await licznik()).odczytyZarzadzania;
-  await okno.locator("#okno-wykonaj").click();
-  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
-  wynik("konta: po wykonaniu okno pokazuje wynik, a strona pobiera listę od nowa", /Akcja została wykonana/.test(await tekstOkna()));
+  await okno.locator('[data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 10000 });
+  wynik("konta: po wykonaniu okno `confirm` się zamyka, a strona pobiera listę od nowa", !(await okno.evaluate((el) => el.open)));
   await strona.keyboard.press("Escape");
   await czekajNaLicznik((l) => l.odczytyZarzadzania > odczyty);
   wynik("konta: lista kont jest odświeżana po akcji", (await licznik()).odczytyZarzadzania > odczyty, String((await licznik()).odczytyZarzadzania) + " > " + odczyty);
@@ -2274,11 +2274,11 @@ async function scenariuszKont(przegladarka) {
   await wybierz("Grupa", "docker");
   const wykonaniaPrzed = (await licznik()).wykonaj;
   await dodaj.click();
-  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  await okno.waitFor({ state: "visible", timeout: 10000 });
   wynik("konta: grupa o szerokich uprawnieniach otwiera zwykłe okno, bez pola do wpisywania nazwy konta", (await okno.locator("input").count()) === 0 && !/wpisz/i.test(await tekstOkna()) && /Ryzyko/.test(await tekstOkna()));
   wynik("konta: samo otwarcie okna grupy nie wysyła żądania", (await licznik()).wykonaj === wykonaniaPrzed);
-  await okno.locator("#okno-wykonaj").click();
-  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  await okno.locator('[data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 10000 });
   wynik("konta: dodanie do grupy przeszło po zatwierdzeniu przyciskiem", (await licznik()).ostatniePrzygotowanie.cel.grupa === "docker" && (await licznik()).wykonaj === wykonaniaPrzed + 1);
   await strona.keyboard.press("Escape");
 
@@ -2304,10 +2304,10 @@ async function scenariuszKont(przegladarka) {
   await strona.getByLabel("Powłoka", { exact: true }).selectOption("/usr/sbin/nologin");
   wynik("konta: poprawna nazwa odblokowuje przycisk", (await zaloz.getAttribute("aria-disabled")) === null);
   await zaloz.click();
-  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  await okno.waitFor({ state: "visible", timeout: 10000 });
   const nowe = (await licznik()).ostatniePrzygotowanie;
   wynik("konta: założenie konta niesie nazwę i powłokę", nowe.akcja === "utworz-konto" && nowe.cel.konto === "nowy-uzytkownik" && nowe.cel.powloka === "/usr/sbin/nologin", JSON.stringify(nowe));
-  await okno.getByRole("button", { name: "Anuluj" }).click();
+  await okno.locator('[data-akcja="confirm-cancel"]').click();
 
   const bezOpisu = await dostepnoscBezOpisuWWidoku(strona);
   wynik("konta: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));

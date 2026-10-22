@@ -10,7 +10,6 @@ const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
 const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 const { pomoce } = require("./pomoce-config.cjs");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const KOD_BRAK_PRZEGLADARKI = 3;

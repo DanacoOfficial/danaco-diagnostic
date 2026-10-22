@@ -80,7 +80,7 @@ const dodajAlarmy = (alarmy) => zmienStan((stan) => { stan.serwery[SERWER].alarm
 const alarm = (id, poziom, obszar, tekst, cel) => ({ id, poziom, obszar, tekst, od: iso(Date.now() - 600000), cel: cel === undefined ? null : cel, rada: "Rada próbna." });
 
 /* Naprawy bez hasła idą przez okno klocka `confirm` (`#okno-potwierdzenia`); po wykonaniu kolejne kroki (cofnięcie, uruchomienie kopii) otwierają się jedno po drugim w takim samym oknie.
-   Czynność z hasłem Danaco Official adapter przekazuje dawnemu oknu naprawy (`#okno-akcji`), dopóki adapter nie zbiera hasła w `confirm`. */
+   Czynność z hasłem Danaco Official ma w tym samym oknie pole hasła (`password: true`). */
 async function otworzOkno(strona, przycisk) {
   const okno = strona.locator("#okno-potwierdzenia");
   await przycisk.click();
@@ -104,22 +104,6 @@ async function kolejneOkno(strona, przedPrzygotowaniami) {
 async function zamknijOkno(strona) {
   await strona.keyboard.press("Escape");
   await strona.locator("#okno-potwierdzenia").waitFor({ state: "hidden", timeout: 5000 });
-}
-/* Dawne okno naprawy (czynność z hasłem). */
-async function otworzOknoZHaslem(strona, przycisk) {
-  const okno = strona.locator("#okno-akcji");
-  await przycisk.click();
-  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
-  return okno;
-}
-async function wykonajWOknieZHaslem(strona, okno, haslo) {
-  if (haslo) await okno.locator("#okno-haslo").fill(haslo);
-  await okno.locator("#okno-wykonaj").click();
-  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
-}
-async function zamknijOknoZHaslem(strona) {
-  await strona.keyboard.press("Escape");
-  await strona.locator("#okno-akcji").waitFor({ state: "hidden", timeout: 5000 });
 }
 const ostatniePrzygotowanie = async () => (await licznik()).ostatniePrzygotowanie;
 
@@ -212,15 +196,17 @@ async function scenariuszDyskuKopiiIKonfiguracji(przegladarka) {
   const konfiguracja = await karta(strona, "Zgodność konfiguracji serwerów");
   await konfiguracja.locator("button", { hasText: "Przygotuj naprawę: services/code-cli" }).waitFor({ timeout: 15000 });
   wynik("konfiguracja: przycisk na każdy obszar z odczytu", JSON.stringify(await przyciski(konfiguracja)).includes("Przygotuj naprawę: layout/server"), (await przyciski(konfiguracja)).join("|"));
-  const oknoHasla = await otworzOknoZHaslem(strona, konfiguracja.locator("button", { hasText: "Przygotuj naprawę: layout/server" }));
+  const oknoHasla = await otworzOkno(strona, konfiguracja.locator("button", { hasText: "Przygotuj naprawę: layout/server" }));
   p = await ostatniePrzygotowanie();
   wynik("konfiguracja: obszar i serwer z klucza alarmu", p.akcja === "config-deploy-area" && p.cel.obszar === "layout/server" && p.serwer === SERWER, JSON.stringify(p));
-  wynik("konfiguracja: czynność z hasłem Danaco Official idzie dawnym oknem z polem hasła", await oknoHasla.locator("#okno-haslo").isVisible());
-  await wykonajWOknieZHaslem(strona, oknoHasla, "haslo-probne");
+  wynik("konfiguracja: czynność z hasłem Danaco Official ma w oknie `confirm` pole hasła (bez dawnego okna)", await oknoHasla.locator('[data-confirm="password-input"]').isVisible() && !(await strona.locator("#okno-akcji[open]").count()));
+  await oknoHasla.locator('[data-confirm="password-input"]').fill("haslo-probne");
+  const przedHaslem = await wykonajWOknie(strona, oknoHasla);
   const wykonania = (await licznik()).naprawyWykonania;
-  wynik("konfiguracja: wykonanie niesie hasło, a okno proponuje cofnięcie", wykonania[wykonania.length - 1].akcja === "config-deploy-area" && wykonania[wykonania.length - 1].haslo === true
-    && (await przyciski(oknoHasla.locator(".okno-naprawy-nastepne"))).includes("Przygotuj cofnięcie"));
-  await zamknijOknoZHaslem(strona);
+  wynik("konfiguracja: wykonanie niesie hasło", wykonania[wykonania.length - 1].akcja === "config-deploy-area" && wykonania[wykonania.length - 1].haslo === true);
+  await kolejneOkno(strona, przedHaslem);
+  wynik("konfiguracja: po wdrożeniu otwiera się okno cofnięcia", (await ostatniePrzygotowanie()).akcja === "config-deploy-restore");
+  await zamknijOkno(strona);
   wynik("dysk, kopia i konfiguracja: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
