@@ -5,7 +5,7 @@
    (tak działają `printerApiClient` i `scannerApiClient`). Czynność to `{ akcja, cel }` z kontraktu usługi (`/api/akcje/przygotuj`). */
 export const SERVER_ACTION_TEXTS = {
   notPrepared: "Usługa nie przygotowała tej czynności.",
-  needsPassword: "Ta czynność dotyka straży krytycznej i wymaga hasła Danaco Official. Wykonaj ją w oknie napraw",
+  needsPassword: "Ta czynność dotyczy chronionego obszaru serwera i wymaga hasła Danaco Official. Wykonaj ją w oknie napraw.",
   failed: "Czynność nie powiodła się.",
   done: "Czynność została wykonana.",
 };

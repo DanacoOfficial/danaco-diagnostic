@@ -68,6 +68,8 @@ test("runServerAction: brak tokenu, czynność z hasłem i zły klient to błęd
   await assert.rejects(runServerAction(bezTokenu, { akcja: "a" }), { message: SERVER_ACTION_TEXTS.notPrepared });
   const zHaslem = klient({ prepare: [{ ok: true, data: { token: "t", wymaga_hasla: true } }] });
   await assert.rejects(runServerAction(zHaslem, { akcja: "a" }), { message: SERVER_ACTION_TEXTS.needsPassword });
+  assert.equal(SERVER_ACTION_TEXTS.needsPassword, "Ta czynność dotyczy chronionego obszaru serwera i wymaga hasła Danaco Official. Wykonaj ją w oknie napraw.");
+  await assert.rejects(runServerAction(klient({ prepare: [{ ok: true, data: { token: "t", wymaga_hasla: true } }] }), { akcja: "a" }), { message: "Ta czynność dotyczy chronionego obszaru serwera i wymaga hasła Danaco Official. Wykonaj ją w oknie napraw." });
   assert.deepEqual(bezTokenu.wywolania.concat(zHaslem.wywolania).map((w) => w[0]), ["prepare", "prepare"]);
   await assert.rejects(runServerAction({}, { akcja: "a" }), /actionPrepare/);
   await assert.rejects(runServerAction(null, { akcja: "a" }), /actionExecute/);
