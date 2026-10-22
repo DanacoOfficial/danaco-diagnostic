@@ -203,7 +203,14 @@ async function koszPrzegladarka(strona, serwer) {
 }
 // Kosz na klockach (C3b): tabela `data-table="kosz"`, szukanie `list-search`, działania wiersza `trash-restore`, zbiorcze `trash-bulk-delete`, jedno okno potwierdzenia.
 const KOSZ_WIERSZE = (strona, fragment) => strona.locator('[data-table="kosz"] tr[data-row]', fragment ? { hasText: fragment } : {});
-const szukajWKoszu = (strona, tekst) => strona.locator('input[data-akcja="list-search"]').fill(tekst);
+// Działanie wiersza: widoczne wprost (≥1600 px) albo w menu „⋯” (data-table chowa akcje poniżej tej szerokości).
+async function koszAkcjaWiersza(wiersz, akcja) {
+  const wprost = wiersz.locator('button[data-akcja="' + akcja + '"], a[data-akcja="' + akcja + '"]').first();
+  if (await wprost.isVisible()) { await wprost.click(); return; }
+  await wiersz.locator('[data-akcja="more"]').click();
+  await wiersz.locator('[role="menuitem"][data-akcja="' + akcja + '"]').click();
+}
+const szukajWKoszu =(strona, tekst) => strona.locator('input[data-akcja="list-search"]').fill(tekst);
 // Sprzątanie bez udziału interfejsu: dokończone także po przerwanym teście. Usuwa tylko katalogi i wpisy kosza z nazwą próbną.
 async function posprzatajKosz(strona, serwer, nazwa) {
   const rodzic = KATALOGI_KOSZA[serwer];
@@ -267,7 +274,7 @@ async function kosz(strona, serwer) {
     wynik(serwer + ": podgląd zawartości wpisu jest tylko do odczytu", banner && (await tylkoDoOdczytu(strona)) && (await trescEdytora(strona)) === "zawartość próbna kosza\n");
     await strona.locator("#widok a", { hasText: "Wróć do kosza" }).click();
     await szukajWKoszu(strona, nazwa);
-    await KOSZ_WIERSZE(strona, nazwa).first().locator('[data-akcja="trash-restore"]').click();
+    await koszAkcjaWiersza(KOSZ_WIERSZE(strona, nazwa).first(), "trash-restore");
     await potwierdzOkno(strona, 60000);
     await strona.locator("#okno-kosza[open]").waitFor({ timeout: 60000 });
     await strona.locator("#okno-kosza button", { hasText: "Przywróć pod nową nazwą" }).click();
@@ -283,7 +290,7 @@ async function kosz(strona, serwer) {
     await doKosza(strona, nazwa + " (przywrócone");
     await koszPrzegladarka(strona, serwer);
     await szukajWKoszu(strona, nazwa);
-    await KOSZ_WIERSZE(strona, "(przywrócone").first().locator('[data-akcja="trash-restore"]').click();
+    await koszAkcjaWiersza(KOSZ_WIERSZE(strona, "(przywrócone").first(), "trash-restore");
     await potwierdzOkno(strona, 60000);
     await czekajNaTekst(strona, /Przywrócono „danaco-e2e-kosz-.*\(przywrócone/, "#widok", 120000);
     await strona.waitForFunction(() => ![...document.querySelectorAll('[data-table="kosz"] tr[data-row]')].some((r) => r.textContent.includes("(przywrócone")), null, { timeout: 60000 });
