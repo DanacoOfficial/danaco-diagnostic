@@ -8,8 +8,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from danaco_diagnostic.strona import wygeneruj
+
+from .stan_probny import stan_zbiorczy
 from .test_page_shell_browser import przygotuj_katalog_scenariuszy
-from .test_strona_przegladarka import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI, ZMIENNA_WLACZAJACA, _uruchom_scenariusze
+from .test_strona_przegladarka import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI, SZABLON, ZMIENNA_WLACZAJACA, _uruchom_scenariusze
 
 SCENARIUSZE = Path(__file__).resolve().parent / "przegladarka" / "view-blocks.cjs"
 
@@ -33,6 +36,8 @@ class TestViewBlocksInBrowser(unittest.TestCase):
             port = gniazdo.getsockname()[1]
             katalog = Path(tmp)
             przygotuj_katalog_scenariuszy(katalog, port)
+            # Strona bez połączenia z usługą (adres, pod którym nic nie nasłuchuje): scenariusz obszarów bez usługi.
+            (katalog / "offline.html").write_text(wygeneruj(stan_zbiorczy(["http://127.0.0.1:1"]), SZABLON), encoding="utf-8")
             kod, wyjscie = _uruchom_scenariusze([wezel, str(SCENARIUSZE), str(katalog), str(port)], srodowisko, katalog, gniazdo)
         if kod == KOD_BRAK_PRZEGLADARKI:
             self.skipTest("Brak przeglądarki Chromium dla Playwright (sprawdź PLAYWRIGHT_BROWSERS_PATH).")
