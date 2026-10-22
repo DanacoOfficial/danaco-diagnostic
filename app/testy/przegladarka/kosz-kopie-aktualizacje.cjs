@@ -7,6 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -201,7 +202,7 @@ const blokSesji = (strona) => strona.locator('[data-section="sesje-kopii"]');
 const wierszeSesji = (strona) => strona.locator('[data-table="kopie"] tr[data-row]');
 const blokDziennika = (strona) => strona.locator('[data-detail-panel="kopie"]');
 const przyciskStarszych = (strona) => strona.locator('[data-akcja="backups-older"]');
-const otworzDziennik = async (strona, wiersz) => { await wiersz.locator('[data-akcja="table-action"]').click(); };
+const otworzDziennik = async (strona, wiersz) => { await dtKlikAkcje(wiersz.locator('[data-akcja="table-action"]')); };
 
 async function scenariuszStarszychKopii(przegladarka) {
   await przygotuj({}, stanZKopiami());
