@@ -65,7 +65,7 @@ async function scenariuszListy(przegladarka) {
   wynik("lista: odczyty list sesji i dodatków z obu serwerów", ["danaco-nexus", "danaco-server"].every((s) => l.sesjeClaude.odczyty.some((o) => o.odczyt === "sesje-claude" && o.serwer === s) && l.sesje.odczyty.some((o) => o.odczyt === "sesje-dodatki" && o.serwer === s)), JSON.stringify(l.sesje.odczyty));
   const wUzyciu = await tekst(strona.locator(klucz("danaco-nexus", W_UZYCIU)));
   wynik("lista: sesja w użyciu — tytuł, stan, projekt, model, koszt, czas, pamięć i procesy (przy 1366 px widoczne w wierszu)", /Rozbudowa asystenta/.test(wUzyciu) && /Aktywna/.test(wUzyciu) && /nexus-ai/.test(wUzyciu) && /opus-5-5/.test(wUzyciu) && /\$12,35/.test(wUzyciu)
-    && /trwa 11 d/.test(wUzyciu) && /350\s*MiB/.test(wUzyciu) && /6 procesów/.test(wUzyciu) && /admin/.test(wUzyciu), wUzyciu);
+    && /trwa \d+ d/.test(wUzyciu) /* czas trwania liczony od stałej daty startu w danych próbnych, więc rośnie z dniem */ && /350\s*MiB/.test(wUzyciu) && /6 procesów/.test(wUzyciu) && /admin/.test(wUzyciu), wUzyciu);
   wynik("lista: sesja w użyciu ma „Zakończ”, a nie „Usuń”", (await strona.locator(klucz("danaco-nexus", W_UZYCIU) + " button", { hasText: "Zakończ" }).count()) === 1 && (await strona.locator(klucz("danaco-nexus", W_UZYCIU) + " button", { hasText: "Usuń" }).count()) === 0);
   const nested = strona.locator("#sessions-tabela tr.sessions-wiersz-podagent");
   wynik("drzewo: podagenci stoją pod swoją sesją (cztery wiersze zagnieżdżone), sierota osobno", (await nested.count()) === 4, String(await nested.count()));
