@@ -5,7 +5,7 @@ from functools import partial
 from typing import Any
 
 from . import connectivity_terminals
-from . import backup_restore_actions, cloud_actions, cloud_dns_actions, repair_queue_actions, config_accounts_akcje, config_akcje, dostepy_akcje, git_actions, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, orders_actions, printer_actions, releases_actions, repair_actions, danaco_code_cli_sessions, synchronizacja, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
+from . import api_direct_switch, backup_restore_actions, cloud_actions, cloud_dns_actions, repair_queue_actions, config_accounts_akcje, config_akcje, dostepy_akcje, git_actions, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, orders_actions, printer_actions, releases_actions, repair_actions, danaco_code_cli_sessions, synchronizacja, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -46,6 +46,8 @@ MODULY: dict[str, Any] = {
     **dict.fromkeys(backup_restore_actions.AKCJE, backup_restore_actions),
     # Kolejka przygotowanych napraw: odrzucenie pozycji, cofnięcie wykonanej naprawy i włącznik przygotowawcy (zatwierdzenie idzie akcją naprawy z `queue_id`).
     **dict.fromkeys(repair_queue_actions.AKCJE, repair_queue_actions),
+    # Przełącznik połączenia bezpośredniego z silnikiem (bez bramy API): tylko tu, zawsze z hasłem, tylko na serwerze otwartej strony.
+    **dict.fromkeys(api_direct_switch.AKCJE, api_direct_switch),
     # Strona „Chmura”: wysłanie pliku do zasobnika S3 i usunięcie obiektu (usunięcie po ponownym haśle).
     **dict.fromkeys(cloud_actions.AKCJE, cloud_actions),
     # Edycja DNS w Cloudflare (dodanie, zmiana, usunięcie, proxy): zawsze z hasłem, porównaniem przed/po, weryfikacją skutku i historią z cofnięciem.
@@ -56,7 +58,7 @@ SEKRETY: dict[str, Callable[[dict[str, Any], Any], str]] = {
     config_accounts_akcje.OAUTH_FINISH: config_accounts_akcje.waliduj_kod_logowania,
 }
 # Akcje, których hasło sprawdza tylko serwer strony: nie przechodzą kanałem podpisanym do drugiego serwera (tam hasła nikt by nie sprawdził).
-TYLKO_LOKALNIE = frozenset((*config_accounts_akcje.LOKALNE, *dostepy_akcje.LOKALNE, *cloud_actions.LOKALNE, *cloud_dns_actions.LOKALNE))
+TYLKO_LOKALNIE = frozenset((*api_direct_switch.LOKALNE, *config_accounts_akcje.LOKALNE, *dostepy_akcje.LOKALNE, *cloud_actions.LOKALNE, *cloud_dns_actions.LOKALNE))
 AKCJE = tuple(MODULY)
 WALIDATORY: dict[str, Callable[[Any], dict[str, Any]]] = {akcja: partial(modul.waliduj_cel, akcja) for akcja, modul in MODULY.items()}
 

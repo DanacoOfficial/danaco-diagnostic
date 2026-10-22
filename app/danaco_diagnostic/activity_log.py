@@ -94,7 +94,7 @@ AKCJE_ZRODEL = {
     "wdroz-konfiguracje-miejsca": "config", "wdroz-polityke-serwera": "config", "zastosuj-zmienne-danaco": "config", "synchronizuj-konfiguracje": "config",
     "rules-kill-switch": "config", "rule-resume": "config", "wroc-wersje-code-cli": "config", "przypnij-wersje-code-cli": "config",
     "zapisz-dostepy": "config", "wdroz-dostepy": "config", "zastosuj-dostepy": "config", "dostepy-klucze": "config",
-    "model-account-token-set": "config", "model-account-oauth-finish": "config",
+    "model-account-token-set": "config", "model-account-oauth-finish": "config", "api-direct-on": "config", "api-direct-off": "config",
 }
 ZMIANY_PANELU_CONFIG = frozenset({"zapisz-konfiguracje-miejsca", "zapisz-zasob-konfiguracji"})
 # Czynności z odwrotną w tym samym obszarze serwera: cofnięciem jest wykonanie odwrotnej czynności na tej samej stronie (obszar w `undo_ref.ref`).

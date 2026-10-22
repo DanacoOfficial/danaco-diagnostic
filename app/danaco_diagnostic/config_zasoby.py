@@ -31,7 +31,7 @@ from .uwierzytelnianie import BladAkcji
 ETYKIETY_RODZAJOW = {
     "instrukcja": "Instrukcja miejsca", "blok": "Blok wspólny instrukcji", "mcp": "Narzędzia MCP i programy", "polityka-serwera": "Polityka serwera",
     "nowe-miejsce": "Nowe miejsce", "podagenci": "Podagenci w tle", "hook-rules": "Reguły hooków", "limits": "Limity pracy",
-    "model-accounts": "Konta modelu", "dostepy": "Dostępy", "zmienne-danaco": "Zmienne Danaco",
+    "timeout-accounts": "Konta modelu", "dostepy": "Dostępy", "zmienne-danaco": "Zmienne Danaco",
 }
 DOMYSLNY_LIMIT_HISTORII = 30
 MAKS_LIMIT_HISTORII = 200
@@ -60,7 +60,7 @@ def _buduj(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy: dict[s
         return config_limits.zbuduj_limity(k, u, zadanie)
     if rodzaj == "hook-rules":
         return config_hooks.build_hooks(k, u, zadanie)
-    if rodzaj == "model-accounts":
+    if rodzaj == "timeout-accounts":
         return config_accounts.build_accounts(k, u, zadanie)
     if rodzaj == config_zmienne_danaco.RODZAJ:
         return config_zmienne_danaco.zbuduj_zmiane(k, u, zadanie)

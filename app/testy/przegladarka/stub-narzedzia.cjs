@@ -78,7 +78,7 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
     return true;
   }
   if (adres === "/api/model-accounts" && zadanie.method === "GET") {
-    const konto = (id, stan, u5, u7) => ({ id, etykieta: "@danaco-group.pl", stan, util_5h: u5, util_7d: u7, sprawdzono: new Date(Date.now() - 600000).toISOString(), wylaczone: false, maska: "sk-…abcd" });
+    const konto = (id, stan, u5, u7) => ({ id, etykieta: "@danaco-group.pl", stan, util_5h: u5, util_7d: u7, sprawdzono: new Date(Date.now() - 600000).toISOString(), maska: "sk-…abcd" });
     odpowiedz(zadanie, wynik, 200, { ok: true, serwer: "danaco-nexus", zaktualizowano: new Date(Date.now() - 600000).toISOString(), stare: false,
       konta: [konto("account-1", "ok", 12, 40), konto("account-2", "limited", 100, 98), konto("account-3", "invalid", null, null)] });
     return true;

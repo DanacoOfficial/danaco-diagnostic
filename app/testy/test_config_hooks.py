@@ -542,8 +542,8 @@ class AkcjeZHaslem(PodstawaAkcji):
 
     def test_liczba_akcji_panelu_wzrosla_z_59_do_61(self) -> None:
         # 59 wyjściowych + 2 (hooki, F-B2) + 4 (wydania, F-B4) + 7 (Centrum zleceń, F-B3) + 3 (konta modelu) + 2 (logowanie OAuth kont modelu) = 77.
-        self.assertEqual(len(modul_akcji.AKCJE), 125)  # +6: chmura (cloud.object.upload, cloud.object.delete; edycja DNS: cloud.dns.create, update, delete, proxy-toggle); +3: kolejka napraw (repair-dismiss, repair-undo, repair-preparer-toggle); +1: przywroc-z-kopii (strona Przywracanie); +11: naprawy etapu 2 (repair_actions.AKCJE); +8: strona Git (git-commit, git-merge, git-push, git-revert, git-reset, git-reject, git-unreject, git-fetch); +1: close-terminal (strona Terminale); +3: testuj-polaczenia, napraw-polaczenia, synchronizuj-konfiguracje; +4: ekran Dostępy (dostepy-klucze, zapisz-dostepy, wdroz-dostepy, zastosuj-dostepy); +1: zastosuj-zmienne-danaco; +10: drukarka (printer.*, w tym printer.scan.start i printer.scan.delete)
-        self.assertEqual(len(set(modul_akcji.AKCJE)), 125)
+        self.assertEqual(len(modul_akcji.AKCJE), 126)  # +2: przełącznik połączenia bezpośredniego (api-direct-on, api-direct-off); -1: usunięte odsłonięcie tokenu konta modelu (model-account-reveal); +6: chmura (cloud.object.upload, cloud.object.delete; edycja DNS: cloud.dns.create, update, delete, proxy-toggle); +3: kolejka napraw (repair-dismiss, repair-undo, repair-preparer-toggle); +1: przywroc-z-kopii (strona Przywracanie); +11: naprawy etapu 2 (repair_actions.AKCJE); +8: strona Git (git-commit, git-merge, git-push, git-revert, git-reset, git-reject, git-unreject, git-fetch); +1: close-terminal (strona Terminale); +3: testuj-polaczenia, napraw-polaczenia, synchronizuj-konfiguracje; +4: ekran Dostępy (dostepy-klucze, zapisz-dostepy, wdroz-dostepy, zastosuj-dostepy); +1: zastosuj-zmienne-danaco; +10: drukarka (printer.*, w tym printer.scan.start i printer.scan.delete)
+        self.assertEqual(len(set(modul_akcji.AKCJE)), 126)
         self.assertIn("rules-kill-switch", modul_akcji.AKCJE)
         self.assertIn("rule-resume", modul_akcji.AKCJE)
 

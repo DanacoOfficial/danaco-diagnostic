@@ -18,7 +18,7 @@ import { adresTerminala } from "../terminal/terminal.js";
 import { kluczTokenowGithub } from "./uwierzytelnienia-ladowanie.js";
 
 /* ---------- Uwierzytelnienia (pakiet na żądanie „obszary”): tokeny i klucze GitHub serwera z testem ważności (odczyt „tokeny-github”, bez wartości)
-   i konta modelu (GET /api/model-accounts: stan, zużycie, pomiar akcją model-account-check; odnowienie tokenu i przypięcie konta w widoku Konta modelu,
+   i konta modelu (GET /api/model-accounts: stan, zużycie, pomiar akcją model-account-check; odnowienie tokenu w widoku Konta modelu,
    przez istniejące okno z hasłem). Klasy z przedrostkiem „uwierzytelnienia-”. ---------- */
 const STANY_TOKENOW = { wazny: ["ok", "Ważny"], niewazny: ["krytyczne", "Nieważny"], blad: ["uwaga", "Błąd testu"] };
 const STANY_KONT_MODELU = { ok: ["ok", "Dostępne"], limited: ["uwaga", "Limit"], invalid: ["krytyczne", "Błąd tokenu"], disabled: ["neutralna", "Wyłączone"], error: ["uwaga", "Błąd"] };

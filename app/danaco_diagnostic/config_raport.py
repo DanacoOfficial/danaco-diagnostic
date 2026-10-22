@@ -11,7 +11,7 @@ import threading
 import time
 from typing import Any
 
-from . import config_kod, config_wersje, config_zmienne_danaco, etapy_code_cli
+from . import api_direct_switch, config_kod, config_wersje, config_zmienne_danaco, etapy_code_cli
 from .config_rejestr import Rejestr, czytaj_json, nieaktualne_zlozenie, stan_automatu, stan_zlozony, wczytaj_rejestr
 from .config_uruchomienia import RejestrUruchomien
 from .config_zgodnosc import ELEMENTY, STATUSY_ALARMOWE, ZNACZNIK_USTALA_APLIKACJA, ocen_uruchomienie, pola_oceny
@@ -295,15 +295,17 @@ def raport_serwera(u: Ustawienia, teraz: float | None = None, z_git: bool = Fals
     wiersze += [_wiersz_faktyczny(grupa, rejestr, u.serwer, teraz, zywe) for grupa in faktyczne.values()]
     wiersze.sort(key=lambda w: (w["id"] is None, w["projekt"], w["funkcja"]))
     wersje = config_wersje.widok(u, teraz)
+    brama_api = api_direct_switch.widok(teraz)
     kod = config_kod.naruszenia_kodu(config_kod.SkanerKodu(lambda: u, lambda: rejestr.wyjatki).odczytaj(), {m["projekt"] for m in rejestr.miejsca.values()})
     przechwytywanie = {k: v for k, v in statystyki_przechwytywania(u).items() if k != "zywe"}
     naruszenia = _naruszenia_uruchomien(u, wiersze, teraz) + _naruszenia_kodu(u, kod) + _naruszenia_przechwytywania(przechwytywanie)
     naruszenia += [{**n, "klucz": f"wersje:{n['klucz']}", "rodzaj": "wersje", "liczba": 1} for n in config_wersje.naruszenia(u, teraz)]
     naruszenia += config_zmienne_danaco.naruszenia(u)
+    naruszenia += [{**n, "klucz": f"brama:{n['klucz']}", "rodzaj": "brama", "liczba": 1} for n in api_direct_switch.naruszenia(teraz)]
     naruszenia.sort(key=lambda n: (POZIOMY[n["poziom"]], n["klucz"]))
     return {
         "serwer": u.serwer, "zebrano": iso(teraz), "rejestr": {"miejsc": len(rejestr.miejsca), "blad": rejestr.blad, "wyjatki": rejestr.wyjatki},
-        "miejsca": wiersze, "wersje": wersje, "kod": kod, "przechwytywanie": przechwytywanie, "naruszenia": naruszenia,
+        "miejsca": wiersze, "wersje": wersje, "brama_api": brama_api, "kod": kod, "przechwytywanie": przechwytywanie, "naruszenia": naruszenia,
         "uruchomienia": {
             "okno_dni": u.danaco_config.retencja_dni, "ograniczone": dziennik_uruchomien.odczyt_ograniczony, "razem": len(uruchomienia), "doba": sum(1 for x in uruchomienia if teraz - x["start"] <= OKNO_BIEZACE_S),
             "trwajace": sum(1 for x in uruchomienia if x["klucz"] in zywe),
@@ -344,7 +346,7 @@ def sekcja_stanu(k: Kontekst) -> dict[str, Any]:
 
 def polacz(raporty: dict[str, dict[str, Any] | None], bledy: dict[str, str]) -> dict[str, Any]:
     """Raporty serwerów w jeden kontrakt dla ekranu: wiersze wszystkich miejsc, wersje na serwerach, kod i naruszenia z oznaczeniem serwera."""
-    miejsca, naruszenia, wersje, kod, przechwytywanie = [], [], {}, {}, {}
+    miejsca, naruszenia, wersje, kod, przechwytywanie, brama_api = [], [], {}, {}, {}, {}
     wyjatki: dict[str, dict[str, Any]] = {}
     for serwer, raport in raporty.items():
         if raport is None:
@@ -352,6 +354,7 @@ def polacz(raporty: dict[str, dict[str, Any] | None], bledy: dict[str, str]) -> 
         miejsca += raport["miejsca"]
         naruszenia += [{**n, "serwer": serwer} for n in raport["naruszenia"]]
         wersje[serwer], kod[serwer], przechwytywanie[serwer] = raport["wersje"], raport["kod"], raport["przechwytywanie"]
+        brama_api[serwer] = raport.get("brama_api")
         for wyjatek in raport["rejestr"]["wyjatki"]:
             wyjatki[wyjatek["nazwa"]] = wyjatek
     naruszenia.sort(key=lambda n: (POZIOMY[n["poziom"]], n["serwer"], n["klucz"]))
@@ -362,5 +365,5 @@ def polacz(raporty: dict[str, dict[str, Any] | None], bledy: dict[str, str]) -> 
             "miejsc": len(miejsca), "zgodnych": zgodne, "niezgodnych": sum(1 for m in miejsca if m["zgodnosc"]["status"] == "niezgodne"),
             "poza_rejestrem": sum(1 for m in miejsca if m["zgodnosc"]["status"] == "poza-rejestrem"), "wyjatkow": len(wyjatki),
         },
-        "wersje": wersje, "kod": kod, "przechwytywanie": przechwytywanie, "wyjatki": list(wyjatki.values()), "naruszenia": naruszenia, "wersja_formatu": 1,
+        "wersje": wersje, "brama_api": brama_api, "kod": kod, "przechwytywanie": przechwytywanie, "wyjatki": list(wyjatki.values()), "naruszenia": naruszenia, "wersja_formatu": 1,
     }

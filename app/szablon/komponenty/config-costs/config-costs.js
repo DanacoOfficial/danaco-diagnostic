@@ -73,7 +73,7 @@ function trescKont() {
       ...tablica(d.alarmy).map((a) => komunikat(a.poziom === "krytyczne" ? "krytyczne" : "uwaga", a.tekst, null)),
       d.stare ? komunikat("uwaga", "Stan kont modelu jest starszy niż pół godziny.", null) : null,
       h("div", { klasa: "config-costs-konta", klucz: "konta|karty" }, tablica(d.konta).map(kartaKonta)),
-      h("p", { klasa: "k-maly", klucz: "konta|zarzadzanie" }, h("a", { href: adresKontModelu() }, "Zarządzaj kontami"), " — tokeny, organizacje i reguły przełączania kont."),
+      h("p", { klasa: "k-maly", klucz: "konta|zarzadzanie" }, h("a", { href: adresKontModelu() }, "Zarządzaj kontami"), " — stan, organizacje, etykiety i tokeny kont."),
       h("p", { klasa: "k-maly", klucz: "konta|stopka" }, ilosc(d.dostepne_konta, "wolne konto", "wolne konta", "wolnych kont") + " z " + tablica(d.konta).length + ". Odczyt " + (d.zaktualizowano ? czasZWiekiem(d.zaktualizowano) : "—") + " z serwera " + (d.host || "—") + "."),
     ];
   });

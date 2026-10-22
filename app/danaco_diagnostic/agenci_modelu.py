@@ -6,8 +6,8 @@ Odczyt na żądanie (`zarzadzanie-odczyt agenci-modelu`), bez zmian na serwerze.
 - `…/<nr>/przebieg.jsonl` — strumień Code CLI: zużycie (tokeny, koszt, tury) z wierszy `result`, a dla trwającego przebiegu
   z wiadomości `assistant` po ostatnim `result` (bez treści; plik czytany strumieniowo, wynik w pamięci podręcznej po rozmiarze i czasie);
 - `…/agenci-w-tle/dziennik.jsonl` — historia uruchomień i wznowień (bez tokenów);
-- `/etc/danaco/secrets/api/model-accounts/` — wyłącznie nazwy plików i czas zmiany (treści, czyli tokenów, program nie otwiera);
-- `<serwer>/danaco-cache/system/model-accounts/state.json` — pomiar zapasu kont (`danaco-model-accounts check`, plik 0644);
+- `/run/danaco-api-gateway/timeout-accounts.json` — pomiar zapasu kont w bramie API (plik 0644); z niego panel bierze też nazwy kont, bo magazyn
+  tokenów bramy (`/etc/danaco/secrets/api-gateway/accounts/`, właściciel danaco-api-gateway 0700/0600) jest dla panelu nieczytelny i panel go nie otwiera;
 - `/run/danaco-sessions/<zakres>` — znaczniki sesji miejsc (P6.1/P6.4/P6.5: konto, miejsce, pochodzenie, odblokowanie);
 - zakresy systemd `danaco-agent-*.scope` (`systemctl list-units`).
 """
@@ -24,13 +24,15 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from .costs import sciezka_stanu_kont
 from .kontekst import SRODOWISKO_POLECEN, Kontekst, iso
 
-KATALOG_TOKENOW = Path("/etc/danaco/secrets/api/model-accounts")
+# Magazyn tokenów bramy API: nieczytelny dla panelu, więc tylko informacyjny (panel go nie otwiera; nazwy kont idą ze stanu bramy).
+KATALOG_TOKENOW = Path("/etc/danaco/secrets/api-gateway/accounts")
 KATALOG_ZNACZNIKOW = Path("/run/danaco-sessions")
 NAZWA_KATALOGU_AGENTOW = "agenci-w-tle"
 NAZWA_DZIENNIKA = "dziennik.jsonl"
-WZOR_KONTA_MODELU = re.compile(r"^konto-[0-9]{1,3}$")
+WZOR_KONTA_MODELU = re.compile(r"^(?:account|konto)-[0-9]{1,3}$")
 WZOR_NUMERU = re.compile(r"^[0-9]{1,5}$")
 WZOR_SESJI = re.compile(r"^[0-9a-f]{8}-[0-9a-f-]{27}$")
 WZOR_ZAKRESU = re.compile(r"^danaco-agent-[A-Za-z0-9_.:-]+$")
@@ -62,7 +64,7 @@ class Zrodla:
 def zrodla_serwera(serwer: str) -> Zrodla:
     korzen = Path("/") / serwer
     return Zrodla(konta=korzen / "danaco-cache" / "accounts", tokeny=KATALOG_TOKENOW,
-                  stan_kont=korzen / "danaco-cache" / "system" / "model-accounts" / "state.json", znaczniki=KATALOG_ZNACZNIKOW)
+                  stan_kont=sciezka_stanu_kont(korzen), znaczniki=KATALOG_ZNACZNIKOW)
 
 
 def _skroc(wartosc: Any) -> Any:
@@ -252,28 +254,22 @@ def historia(katalog_kont: Path) -> list[dict[str, Any]]:
 
 # ---------- konta modelu ----------
 
-def konta_modelu(katalog_tokenow: Path, plik_stanu: Path) -> dict[str, Any]:
-    """Rejestr kont modelu: nazwy i czas zmiany plików (bez odczytu treści) oraz pomiar zapasu z `state.json`."""
-    pliki: dict[str, float] = {}
-    rejestr_dostepny = True
-    try:
-        with os.scandir(katalog_tokenow) as wpisy:
-            for wpis in wpisy:
-                if WZOR_KONTA_MODELU.match(wpis.name) and wpis.is_file(follow_symlinks=False):
-                    pliki[wpis.name] = wpis.stat(follow_symlinks=False).st_mtime
-    except OSError:
-        rejestr_dostepny = False
-    stan = _czytaj_json(plik_stanu) or {}
-    pomiary = stan.get("accounts") if isinstance(stan.get("accounts"), dict) else {}
-    nazwy = sorted(set(pliki) | {n for n in pomiary if isinstance(n, str) and WZOR_KONTA_MODELU.match(n)}, key=lambda n: int(n.split("-")[1]))
+def konta_modelu(plik_stanu: Path) -> dict[str, Any]:
+    """Konta modelu ze stanu bramy API (`timeout-accounts.json`): magazynu tokenów panel nie czyta, więc nazwy kont i ich obecność
+    („w_rejestrze”) pochodzą ze stanu, a „zmieniono” to czas ostatniego pomiaru konta."""
+    stan = _czytaj_json(plik_stanu)
+    pomiary = stan.get("accounts") if isinstance(stan, dict) and isinstance(stan.get("accounts"), dict) else {}
+    stan = stan or {}
+    nazwy = sorted((n for n in pomiary if isinstance(n, str) and WZOR_KONTA_MODELU.match(n)), key=lambda n: int(n.split("-")[1]))
     konta = []
     for nazwa in nazwy:
         pomiar = pomiary.get(nazwa) if isinstance(pomiary.get(nazwa), dict) else {}
-        wpis = {"nazwa": nazwa, "w_rejestrze": nazwa in pliki, "zmieniono": iso(pliki[nazwa]) if nazwa in pliki else None}
+        sprawdzono = pomiar.get("checked_at")
+        wpis = {"nazwa": nazwa, "w_rejestrze": True, "zmieniono": iso(sprawdzono) if isinstance(sprawdzono, (int, float)) else None}
         wpis.update({pole: pomiar.get(pole) for pole in POLA_STANU_KONTA})
         wpis["stan_opis"] = STANY_KONT.get(str(pomiar.get("state")), "brak pomiaru" if not pomiar else "nieznany")
         konta.append(wpis)
-    return {"rejestr_dostepny": rejestr_dostepny, "konta": konta, "nastepne": stan.get("next"), "prog": stan.get("threshold"),
+    return {"rejestr_dostepny": bool(pomiary), "konta": konta, "nastepne": stan.get("next"), "prog": stan.get("threshold"),
             "nieaktualny": stan.get("stale"), "zmierzono": stan.get("updated_at")}
 
 
@@ -334,7 +330,7 @@ def zbierz(zrodla: Zrodla, uruchom: Callable[..., subprocess.CompletedProcess] =
         "agenci": lista,
         "podsumowanie": podsumowanie(lista),
         "historia": historia(zrodla.konta),
-        "konta_modelu": konta_modelu(zrodla.tokeny, zrodla.stan_kont),
+        "konta_modelu": konta_modelu(zrodla.stan_kont),
         "znaczniki": znaczniki(zrodla.znaczniki),
         "systemd": zakresy_systemd(uruchom),
     }

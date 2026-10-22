@@ -84,7 +84,7 @@ function wierszeKontModelu(konta, pracujace) {
   return konta.map((k) => ({
     klucz: k.nazwa, klasa: k.w_rejestrze ? null : "tabela-problem",
     komorki: {
-      konto: { tresc: [h("span", { klasa: "mono tabela-nazwa-wiersza" }, k.nazwa), drugaLinia(k.w_rejestrze ? "w rejestrze od " + dataGodzina(k.zmieniono) : "brak pliku w rejestrze", true)] },
+      konto: { tresc: [h("span", { klasa: "mono tabela-nazwa-wiersza" }, k.nazwa), drugaLinia(k.zmieniono ? "zmierzono " + dataGodzina(k.zmieniono) : "brak pomiaru", true)] },
       stan: plakietka(POZIOMY_KONT[k.state] || "neutralna", tekstLub(k.stan_opis, "—")),
       okno5h: { tresc: [tekstLub(procent(Number.isFinite(k.util_5h) ? k.util_5h * 100 : NaN, 0), "—"), Number.isFinite(k.reset_5h) ? drugaLinia("odnowienie " + dataGodzina(new Date(k.reset_5h * 1000).toISOString()), true) : null] },
       okno7d: { tresc: [tekstLub(procent(Number.isFinite(k.util_7d) ? k.util_7d * 100 : NaN, 0), "—"), Number.isFinite(k.reset_7d) ? drugaLinia("odnowienie " + dataGodzina(new Date(k.reset_7d * 1000).toISOString()), true) : null] },
@@ -156,7 +156,7 @@ export function trescAgenci(ctx) {
         tabela({
           id: "tabela-konta-modelu", rejestr: "kontaModelu", etykieta: "Konta modelu serwera",
           kolumny: [{ id: "konto", naglowek: "Konto", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "okno5h", naglowek: "5 godzin" }, { id: "okno7d", naglowek: "7 dni" }, { id: "pracuja", naglowek: "Pracuje", liczba: true }],
-          wiersze: wierszeKontModelu(konta, p.pracuja_na_kontach_modelu || {}), pusty: km.rejestr_dostepny === false ? "Rejestr kont modelu jest niedostępny dla usługi." : "Brak kont modelu.",
+          wiersze: wierszeKontModelu(konta, p.pracuja_na_kontach_modelu || {}), pusty: km.rejestr_dostepny === false ? "Stan kont modelu z bramy API jest niedostępny dla usługi." : "Brak kont modelu.",
         })),
       blok({ klucz: "agenci-znaczniki", kicker: "Sesje miejsc", tytul: "Znaczniki sesji i zakresy systemd" },
         tabela({

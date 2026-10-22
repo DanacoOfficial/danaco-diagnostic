@@ -15,7 +15,7 @@ const AUTORZY = { wlasciciel: "właściciel", agent: "agent", "poza-panelem": "p
 const rozwinieteZasoby = new Set();
 // Filtr historii po rodzaju zmiany (przedrostek zakresu zatwierdzenia, np. „hook-rules/hooki”); „wszystkie” pokazuje całość.
 const RODZAJE_HISTORII = [["wszystkie", "Wszystkie"], ["hook-rules", "Reguły hooków"], ["instrukcja", "Instrukcje"], ["blok", "Bloki wspólne"], ["mcp", "Narzędzia MCP"],
-  ["polityka-serwera", "Polityka serwera"], ["podagenci", "Podagenci"], ["limits", "Limity pracy"], ["model-accounts", "Konta modelu"], ["dostepy", "Dostępy"], ["zmienne-danaco", "Zmienne Danaco"], ["nowe-miejsce", "Nowe miejsca"]];
+  ["polityka-serwera", "Polityka serwera"], ["podagenci", "Podagenci"], ["limits", "Limity pracy"], ["timeout-accounts", "Konta modelu"], ["dostepy", "Dostępy"], ["zmienne-danaco", "Zmienne Danaco"], ["nowe-miejsce", "Nowe miejsca"]];
 const filtrHistorii = { rodzaj: "wszystkie" };
 
 export function ustawRodzajHistorii(rodzaj) {

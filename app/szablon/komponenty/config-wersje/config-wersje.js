@@ -94,6 +94,43 @@ function blokSerwera(serwer, raport) {
     przyciskiWersji(serwer, w));
 }
 
+function kontekstBramyApi(serwer, wlacz) {
+  return {
+    serwer, akcja: wlacz ? "api-direct-on" : "api-direct-off", tytulSukcesu: wlacz ? "Połączenie bezpośrednie włączone" : "Połączenie bezpośrednie wyłączone",
+    tytulBledu: "Nie zmieniono przełącznika", cel: {}, kicker: "Brama API", tytul: wlacz ? "Włączyć połączenie bezpośrednie z silnikiem?" : "Wyłączyć połączenie bezpośrednie?",
+    przycisk: wlacz ? "Włącz połączenie bezpośrednie" : "Wyłącz połączenie bezpośrednie", fakty: [["Serwer", serwer]],
+    coSieStanie: wlacz ? ["Zapora przestanie odrzucać połączenia z API dostawcy, a nowe sesje przestaną być kierowane przez bramę API."]
+      : ["Zapora znów odrzuci połączenia z API dostawcy poza bramą, a nowe sesje pójdą przez bramę API."],
+    ryzyko: wlacz ? { poziom: "wysokie", powod: "Omija bramę API, czyli jedyną drogę do modelu pod kontrolą Danaco Official." } : { poziom: "srednie", powod: "Trwające sesje bezpośrednie stracą połączenie." },
+    cofniecie: wlacz ? "Przycisk „Wyłącz połączenie bezpośrednie” przywraca zaporę i wymóg bramy." : "Przycisk „Włącz połączenie bezpośrednie” przywraca stan sprzed zmiany.", ostrzezenia: [],
+    poSukcesie: uniewaznijDaneConfig,
+  };
+}
+
+function blokBramy(serwer, raport) {
+  const b = (raport.brama_api || {})[serwer];
+  const klucz = "config-brama-" + serwer;
+  if (!b) return blok({ klucz, tytul: "Brama API · " + serwer, klasaTytulu: "k-tytul-karty" }, komunikat("uwaga", "Serwer nie przekazał stanu przełącznika połączenia bezpośredniego.", null));
+  if (b.dostepne === false) return blok({ klucz, tytul: "Brama API · " + serwer, klasaTytulu: "k-tytul-karty" }, komunikat("info", b.powod || "Brak stanu przełącznika.", null));
+  const bezposrednio = b.direct_requested === true;
+  return blok({ klucz, tytul: "Brama API · " + serwer, klasaTytulu: "k-tytul-karty",
+    podtytul: bezposrednio ? "Połączenie bezpośrednie z silnikiem jest włączone" : "Wszystko idzie wyłącznie przez bramę API" },
+    b.nieswiezy ? komunikat("uwaga", "Stan przełącznika nie był odświeżany od ponad trzech minut (sprawdź danaco-api-direct-enforce.timer).", null) : null,
+    b.consistent === false ? komunikat("uwaga", "Zapora albo ustawienia sesji nie zgadzają się ze stanem przełącznika; timer naprawia to co minutę.", null) : null,
+    faktySzczegolow([
+      ["Połączenie z silnikiem", plakietka(bezposrednio ? "krytyczne" : "ok", bezposrednio ? "Bezpośrednie (poza bramą)" : "Tylko przez bramę API", null), null],
+      ["Zapora bramy", plakietka(b.firewall_active ? "ok" : (bezposrednio ? "uwaga" : "krytyczne"), b.firewall_active ? "Aktywna" : "Zdjęta", null), null],
+      ["Stan z", czasZWiekiem(b.checked_at ? new Date(b.checked_at * 1000).toISOString() : null)],
+    ]),
+    h("div", { klasa: "config-wersje-przyciski", klucz: "config-brama|przyciski|" + serwer },
+      przyciskAkcji({
+        klucz: "config-brama|przelacz|" + serwer, tekst: bezposrednio ? "Wyłącz połączenie bezpośrednie" : "Włącz połączenie bezpośrednie", dostepna: true, maly: true,
+        wariant: bezposrednio ? "przycisk" : "przycisk-niebezpieczny",
+        opis: "Jedyne miejsce, w którym można zmienić to ustawienie. Wymaga potwierdzenia w oknie i ponownego hasła Danaco Official; dotyczy tego serwera.",
+        dziala: () => otworzOknoAkcji(kontekstBramyApi(serwer, !bezposrednio)),
+      })));
+}
+
 export function trescWersji(raport) {
-  return serweryRaportu(raport).map((s) => blokSerwera(s, raport));
+  return serweryRaportu(raport).flatMap((s) => [blokSerwera(s, raport), blokBramy(s, raport)]);
 }

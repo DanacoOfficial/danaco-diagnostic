@@ -128,7 +128,7 @@ PODAGENCI = {
     "model_domyslny": {"ogolny": "claude-sonnet-5-5", "weryfikator": "claude-opus-5-5"},
     "model_wymuszony": {"weryfikator": "claude-opus-5-5"},
     "polecenie_code_cli": "/usr/local/sbin/danaco-code-cli",
-    "katalog_tokenow_kont": "/etc/danaco/secrets/api/model-accounts",
+    "katalog_tokenow_kont": "/etc/danaco/secrets/api-gateway/accounts",
     "limit_jednoczesnych": 8,
     "czas_pracy_s": 7200,
     "podglad_krokow": 12,

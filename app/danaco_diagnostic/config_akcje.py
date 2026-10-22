@@ -81,7 +81,7 @@ def _zmiana_pola(roznica: dict[str, Any]) -> str:
 
 def wymaga_hasla(ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> bool:
     """Zapis i cofnięcie zmiany reguł hooków dotykającej straży krytycznej (`criticality: guard`) wymagają ponownego hasła Danaco Official;
-    zapis i cofnięcie reguł kont modelu (`model-accounts`) — zawsze."""
+    zapis i cofnięcie konfiguracji kont modelu (`timeout-accounts`) — zawsze."""
     if akcja == ZAPISZ_ZASOB and str(cel.get("zakres", "")).startswith(f"{config_accounts.RODZAJ}/"):
         return True
     if akcja == COFNIJ and config_zasoby.zakres_zatwierdzenia(ustawienia, cel["commit"]) in (f"{config_accounts.RODZAJ}/{config_accounts.IDENTYFIKATOR}", "dostepy/dostepy"):

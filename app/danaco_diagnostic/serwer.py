@@ -1587,7 +1587,7 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, **dostepy_akcje.odczyt(self.usluga.ustawienia)})
 
     def _konta_modelu_odczyt(self) -> None:
-        """Widok „Konta modelu”: stan, organizacje, maski tokenów (bez tokenów — pełny token daje tylko akcja z hasłem) i reguły przełączania kont."""
+        """Widok „Konta modelu”: stan z pomiaru bramy API, organizacje, maski tokenów (pełnego tokenu panel nie odczytuje), etykiety kont."""
         self._wymagaj_sesji(aktywnosc=False)
         self._json({"ok": True, **config_accounts.read_accounts(self.usluga.ustawienia)})
 
