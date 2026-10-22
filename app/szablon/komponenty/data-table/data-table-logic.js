@@ -122,6 +122,15 @@ export function dataTableIsDestructive(item) {
   return Boolean(item) && (item.danger === true || (typeof item.label === "string" && DESTRUCTIVE_LABEL.test(item.label.trim())));
 }
 
+/* Blokada akcji głównej: `disabled: true` albo `attrs["aria-disabled"] === "true"`. Powód (`reason`, tekst) jest widoczny w `title` i dla czytnika (`aria-describedby`);
+   bez `reason` blokada nie ma powodu (`reason: null`). */
+export function dataTableBlockedState(main) {
+  if (!main) return { blocked: false, reason: null };
+  const blocked = main.disabled === true || Boolean(main.attrs && main.attrs["aria-disabled"] === "true");
+  const reason = blocked && typeof main.reason === "string" && main.reason.trim() ? main.reason.trim() : null;
+  return { blocked, reason };
+}
+
 /* Czynność zmieniająca stan (nie niszcząca, ale nie do wykonania przypadkowym kliknięciem wiersza): przywracanie, opróżnianie, uruchamianie (też „Uruchom ponownie”), restart, zastosowanie, zatwierdzenie,
    wykonanie, wdrożenie, nadpisanie, zapis, wysłanie, naprawa. Etykieta pasuje od początku, z polskimi znakami i bez; cały wyraz (po nim nie stoi litera ani cyfra). */
 const STATE_CHANGING_LABEL = new RegExp("^(?:przywr[oó][cć]|opr[oó][zż]nij|uruchom|restartuj|zrestartuj|zastosuj|zatwierd[zź]|wykonaj|wdr[oó][zż]|nadpisz|zapisz|wy[sś]lij|napraw)(?![\\p{L}\\p{N}])", "iu");

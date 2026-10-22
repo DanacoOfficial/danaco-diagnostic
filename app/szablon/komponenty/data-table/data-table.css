@@ -50,6 +50,8 @@
   .data-table-table .data-table-cell-actions { width: 1%; white-space: nowrap; text-align: right; }
   .data-table-actions { display: inline-flex; align-items: center; gap: 8px; }
   .data-table-action svg { width: 16px; height: 16px; }
+  .data-table-action[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
+  .data-table-reason { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .data-table-detail > td { padding: 0; background: var(--powierzchnia-2); border-bottom: 1px solid var(--linia); }
   .data-table-detail-body { padding: 8px 16px 20px 56px; min-width: 0; }
   .data-table-empty { padding: 20px 16px; color: var(--tekst-2); }
