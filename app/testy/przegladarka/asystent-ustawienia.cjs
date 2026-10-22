@@ -4,6 +4,7 @@
 // Dodatkowo blok kodu w odpowiedzi asystenta (asystMarkdown). Każdy scenariusz ustawia własny scenariusz mocka i otwiera własną kartę. Selektory po atrybutach `data-*` i identyfikatorach klocków:
 // pole `#form-<formularz>-<pole>`, pasek akcji `[data-form-actions]`, tabela `[data-table]`, fakty `[data-fact]`, stan okna `[data-ustawienia="stan"]`.
 const p = require("./asystent-pomoce.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const { wynik, licznik, ustaw, pauza, zrzut, zrodloAxe, naruszeniaAxe, otworz, PLUS_PASKA } = p;
 const OKNO = "#ustawienia-asystenta";
@@ -209,7 +210,7 @@ async function scenariuszRozmowWUstawieniach(przegladarka) {
     JSON.stringify(l.usunieteRozmowy));
   wynik("rozmowy: komunikat mówi, że zniknęła też pamięć modelu i załączniki", /pamięcią modelu i załącznikami/.test(await stanOkna(strona)));
   wynik("rozmowy: „Usuń wszystkie” jest nieaktywne, dopóki trwa odpowiedź w jednej z rozmów", await strona.locator(`${OKNO} [data-akcja="conversations-remove-all"]`).isDisabled());
-  await wierszeRozmow().nth(1).locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wierszeRozmow().nth(1).locator('[data-akcja="table-action"]'));
   await strona.locator(OKNO).waitFor({ state: "hidden" });
   await strona.locator("#asystent-panel").waitFor({ state: "visible" });
   await strona.waitForFunction(() => /Odpowiedź na: Dlaczego Caddy/.test(document.querySelector("#asystent-rozmowa").textContent), null, { timeout: 5000 });
@@ -282,7 +283,7 @@ async function scenariuszInstrukcjiWUstawieniach(przegladarka) {
     l.zapisyInstrukcji.length === 2 && l.zapisyInstrukcji[1].wersja === "w000000000000000" && l.instrukcja.tekst.startsWith("Odpowiadaj krótko.") && !(await strona.locator(`${OKNO} .ustawienia-asystenta-bledy`).count()));
   const wersje = () => wiersze(strona, "asystent-wersje");
   wynik("instrukcja: poprzednia treść trafia do historii wersji (domyślna)", (await wersje().count()) === 1 && /domyślna/.test(await wersje().first().innerText()));
-  await wersje().first().locator('[data-akcja="table-action"]').click();
+  await dtKlikAkcje(wersje().first().locator('[data-akcja="table-action"]'));
   const podglad = strona.locator(`${OKNO} [data-podglad="tekst"]`);
   await podglad.waitFor({ state: "visible", timeout: 5000 });
   wynik("instrukcja: podgląd wersji jest tylko do odczytu i ma jej treść", (await podglad.getAttribute("readonly")) !== null && (await podglad.inputValue()) === domyslna);
