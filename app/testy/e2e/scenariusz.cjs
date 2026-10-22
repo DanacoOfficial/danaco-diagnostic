@@ -378,19 +378,18 @@ async function kontoProbne(przegladarka) {
     }
     await strona.evaluate(() => { location.hash = "#/odwiedziny?grupa=wszystkie&okres=7"; });
     await czekajNaTekst(strona, /Google \(wyszukiwarka\)/, "#widok", 90000);
-    // Liczby u góry Odwiedzin to fakty (klocek fact-list): etykieta w `dt`, wartość w tekście faktu (po C6).
+    // Liczby u góry Odwiedzin to lista faktów (C6): etykieta w `dt`, wartość w `.fact-text`.
     await strona.locator(BEZ_DATA.metryki + " [data-fact]").first().waitFor({ timeout: 60000 });
-    const liczbyOdwiedzin = Object.fromEntries(await strona.locator(BEZ_DATA.metryki + " [data-fact]").evaluateAll((fakty) => fakty.map((f) => [
-      (f.querySelector("dt")?.textContent || "").trim(), (f.querySelector(BEZ_DATA.faktTekst)?.textContent || "").replace(/\s/g, "")])));
+    const liczbyOdwiedzin = Object.fromEntries(await strona.locator(BEZ_DATA.metryki + " [data-fact]").evaluateAll((fakty) => fakty.map((k) => [
+      (k.querySelector("dt")?.textContent || "").trim(), (k.querySelector(BEZ_DATA.faktTekst)?.textContent || "").trim()])));
     wynik("odwiedziny: trzy wizyty ludzi z dziennika próbnego, jedna z Google, żadnej niepewnej",
       liczbyOdwiedzin["Odwiedziny"] === "3" && liczbyOdwiedzin["Unikalni goście"] === "3" && liczbyOdwiedzin["Niepewni"] === "0", JSON.stringify(liczbyOdwiedzin));
     await strona.screenshot({ path: path.join(zrzuty, "e2e-odwiedziny.png"), fullPage: true });
     for (const w of WIDOKI_FUNKCJI) await widokFunkcji(strona, w);
     await strona.evaluate(() => { location.hash = "#/odwiedziny/wizyty?grupa=wszystkie&okres=7"; });
-    const wizyty = strona.locator('[data-table="odw-wizyty"] tbody tr[data-row]');
-    await wizyty.first().waitFor({ timeout: 60000 });
-    wynik("odwiedziny: lista wizyt z adresami IP", (await wizyty.count()) === 3 && /203\.0\.113\./.test(await strona.locator('[data-table="odw-wizyty"]').innerText()));
-    // Dodawanie serwera na klockach form (C8): pole `#form-server-add-<pole>`, „Zastosuj” otwiera okno potwierdzenia.
+    const tabelaWizyt = strona.locator('[data-table="odw-wizyty"]');
+    await tabelaWizyt.locator("tbody tr[data-row]").first().waitFor({ timeout: 60000 });
+    wynik("odwiedziny: lista wizyt z adresami IP", (await tabelaWizyt.locator("tbody tr[data-row]").count()) === 3 && /203\.0\.113\./.test(await tabelaWizyt.innerText()));
     await strona.evaluate(() => { location.hash = "#/dodaj-serwer"; });
     await strona.locator("#form-server-add-nazwa").fill("e2e-proba");
     await strona.locator("#form-server-add-adres").fill("192.0.2.10");
