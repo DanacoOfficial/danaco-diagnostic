@@ -1,8 +1,5 @@
 @layer aplikacja {
   .config-podglad-zasobu-ryzyko { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--tekst-silny); }
-  .config-podglad-zasobu-roznice { display: grid; grid-template-columns: minmax(10rem, max-content) 1fr; gap: 6px 16px; margin: 0; font-size: 0.875rem; overflow-wrap: anywhere; }
-  .config-podglad-zasobu-roznice dt { color: var(--tekst-silny); font-weight: 600; }
-  .config-podglad-zasobu-roznice dd { margin: 0; color: var(--tekst); }
   .config-podglad-zasobu-bylo { color: var(--tekst-2); }
   .config-podglad-zasobu-lista { display: grid; gap: 6px; margin: 0; padding: 0 0 0 1.25rem; font-size: 0.875rem; color: var(--tekst); overflow-wrap: anywhere; }
   .config-podglad-zasobu-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

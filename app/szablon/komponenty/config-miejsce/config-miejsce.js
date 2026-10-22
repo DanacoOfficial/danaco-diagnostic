@@ -4,6 +4,7 @@ import { adresDanacoConfig, adresMiejscaConfig } from "../../wspolne/trasy.js";
 import { ETYKIETY_KATEGORII, etykietaElementu, etykietyPol, opisBinarki, pokazWartosc, splaszczPola } from "../../wspolne/config-model.js";
 import { katalogConfig, miejsceConfig, pobierzKatalog, pobierzMiejsce, pobierzRaport, raportConfig } from "../../wspolne/config-dane.js";
 import { czasZWiekiem, plakietkaStatusu, plakietkaWyniku } from "../../wspolne/elementy-config.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { dataTable } from "../data-table/data-table.js";
 import { factList } from "../fact-list/fact-list.js";
 import { komunikat } from "../komunikat/komunikat.js";
@@ -15,7 +16,7 @@ import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 import { section } from "../section/section.js";
 import { listaZmian } from "../config-zmiany/config-zmiany.js";
 import { sekcjaCodeCli } from "../config-code-cli/config-code-cli.js";
-import { composeMenuItems, naglowekConfig, polaczonyZUsluga } from "../zakladka-config/zakladka-config.js";
+import { composeMenuItems, naglowekConfig } from "../zakladka-config/zakladka-config.js";
 
 /* ---------- Strona miejsca Code CLI: konto i miejsce jako karty (`page-tabs`, `?karta=` w pasku kont), zgodność na serwerze (data-table), konfiguracja i treść (fact-list, section),
    historia (data-table z filter-list) i stany odczytów (Resource) ---------- */
@@ -87,15 +88,14 @@ function pasekKont(raport, id, kontoMiejsca) {
     .sort((a, b) => Number(b.endsWith("-terminal")) - Number(a.endsWith("-terminal")) || a.localeCompare(b));
   // Karty konta i miejsca to adresy tras (`#/danaco-config/miejsce/<id>`), więc to ten sam klocek kart (`pageTabs`) co karty szkieletu.
   const wezel = (etykieta, pozycje, aktywnaId, klucz) => pageTabs({ label: etykieta, key: klucz, active: aktywnaId, items: pozycje.map((p) => ({ id: p.id, label: p.label, address: p.adres })) });
-  return h("div", { klasa: "config-miejsce-konta", klucz: "config-miejsce|konta" },
+  return h("div", { klasa: "config-miejsce-konta", klucz: "config-miejsce|konta", "data-config": "konta" },
     wezel("Konta", lista.map((k) => ({ id: k, label: k, adres: adresMiejscaConfig(miejscaKonta(k)[0]) })), biezace, "config-miejsce|konto"),
     wezel("Miejsca konta " + biezace, miejscaKonta(biezace).map((i) => ({ id: i, label: i.split("/").pop(), adres: adresMiejscaConfig(i) })), id, "config-miejsce|miejsce"));
 }
 
 export function widokMiejscaConfig(t) {
   const baza = naglowekConfig(t.id, null);
-  baza.kicker = "Miejsce Code CLI";
-  if (!polaczonyZUsluga()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   const r = raportConfig();
   const m = miejsceConfig(t.id);
   const katalog = katalogConfig();

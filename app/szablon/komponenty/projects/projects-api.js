@@ -1,3 +1,5 @@
+import { describeServiceError } from "../../wspolne/service-error.js";
+
 /* ---------- Projekty i Repozytoria: klient API z wymiennym transportem ----------
    Transport to `{ request(path, { method, timeoutMs }) }` zwracający obietnicę `{ network, timeout, status, data }`; strona podaje transport HTTP usługi, a testy w Node mock w pamięci.
    Wszystkie trasy to odczyty (`GET /api/projects`, `/api/projects/detail`, `/api/repositories`, `/api/repositories/detail`); żadna nie zmienia stanu. */
@@ -11,16 +13,10 @@ const PROJECTS_ERRORS = {
   "program-przestarzaly": "Na drugim serwerze działa starsza wersja programu, która nie zna tego odczytu.",
 };
 
+const PROJECTS_ERROR_OPTIONS = { codes: PROJECTS_ERRORS, notFound: "Usługa diagnostyki nie ma jeszcze tej strony (starsza wersja programu)." };
+
 export function projectsError(response) {
-  if (!response || !response.network) {
-    return { code: "network", text: response && response.timeout ? "Usługa diagnostyki nie odpowiedziała na czas." : "Nie udało się połączyć z usługą diagnostyki." };
-  }
-  const data = response.data && typeof response.data === "object" && !Array.isArray(response.data) ? response.data : {};
-  const code = typeof data.kod === "string" ? data.kod : null;
-  if (code && PROJECTS_ERRORS[code] && !data.komunikat) return { code, text: PROJECTS_ERRORS[code] };
-  if (typeof data.komunikat === "string" && data.komunikat) return { code: code || "service", text: data.komunikat };
-  if (response.status === 404) return { code: "not_found", text: "Usługa diagnostyki nie ma jeszcze tej strony (starsza wersja programu)." };
-  return { code: code || "unexpected", text: "Usługa diagnostyki zwróciła odpowiedź, której strona nie rozumie (HTTP " + response.status + ")." };
+  return describeServiceError(response, PROJECTS_ERROR_OPTIONS);
 }
 
 function projectsResult(response) {

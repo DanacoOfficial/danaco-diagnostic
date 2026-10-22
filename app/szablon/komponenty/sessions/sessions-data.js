@@ -2,6 +2,7 @@ import { app } from "../../wspolne/stale.js";
 import { pobierz } from "../../wspolne/formatowanie.js";
 import { pobierzOdczytZarzadzania, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { kolejnoscSerwerow, wylaczony } from "../../wspolne/serwery.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { ODCZYT_SESJI_CLAUDE, kluczListySesjiClaude, wierszeSesjiClaude } from "../sesje-claude/sesje-claude.js";
 import { sessionsBuild } from "./sessions-model.js";
 
@@ -13,10 +14,6 @@ const SESSIONS_READ_EXTRAS = "sesje-dodatki";
 const SESSIONS_READ_STEPS = "sesje-kroki";
 export const SESSIONS_MAX_AGE_MS = 60000;
 
-export function sessionsConnected() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
-
 export function sessionsServers() {
   return kolejnoscSerwerow().filter((name) => !wylaczony(pobierz(app.stan, "serwery", name)));
 }
@@ -27,7 +24,7 @@ function sessionsExtrasKey(server) {
 
 /* Pobiera listy i dodatki wszystkich serwerów, gdy są starsze niż minuta (albo na żądanie); wołane przy każdym rysowaniu widoku. */
 export function sessionsEnsure(force) {
-  if (!sessionsConnected()) return;
+  if (!serviceConnected()) return;
   for (const server of sessionsServers()) {
     for (const [read, key] of [[ODCZYT_SESJI_CLAUDE, kluczListySesjiClaude(server)], [SESSIONS_READ_EXTRAS, sessionsExtrasKey(server)]]) {
       const entry = wpisZarzadzania(key);
@@ -91,7 +88,7 @@ export function sessionsStepsSupported(item) {
 }
 
 export function sessionsLoadSteps(item, force) {
-  if (!sessionsConnected() || !sessionsStepsSupported(item)) return;
+  if (!serviceConnected() || !sessionsStepsSupported(item)) return;
   const entry = sessionsStepsEntry(item);
   if (entry.trwa || (!force && entry.pobrano && Date.now() - entry.pobrano < SESSIONS_MAX_AGE_MS)) return;
   pobierzOdczytZarzadzania(item.server, SESSIONS_READ_STEPS, item.kind === "agent" ? { agent: item.id } : { session: item.id }, sessionsStepsKey(item));

@@ -1,9 +1,5 @@
 @layer aplikacja {
   .config-accounts-tresc { display: grid; gap: 20px; padding-block: 20px 48px; }
-  .config-accounts-przewijanie { overflow-x: auto; }
-  .config-accounts-tabela { width: 100%; border-collapse: collapse; font-size: .875rem; }
-  .config-accounts-tabela th, .config-accounts-tabela td { padding: 8px 12px 8px 0; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--linia); }
-  .config-accounts-tabela tbody th { display: grid; gap: 4px; justify-items: start; }
   .config-accounts-nazwa { font-weight: 600; color: var(--tekst-silny); }
   .config-accounts-okno { display: grid; grid-template-columns: minmax(4rem, 1fr) 3rem; gap: 8px; align-items: center; min-width: 8rem; }
   .config-accounts-liczba { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -11,7 +7,6 @@
   .config-accounts-maska { white-space: nowrap; }
   .config-accounts-token { display: block; padding: 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-faktow); background: var(--powierzchnia-2); overflow-wrap: anywhere; user-select: all; }
   .config-accounts-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
-  .config-accounts-tabela .config-accounts-przyciski { margin: 0; }
   .config-accounts-logowanie, .config-accounts-reczny { display: grid; gap: 12px; margin-block: 0 12px; }
   .config-accounts-etykieta-pole { display: grid; gap: 12px; margin-block: 0 12px; padding-bottom: 12px; border-bottom: 1px solid var(--linia); }
   .config-accounts-kroki { margin: 0 0 12px; padding-left: 1.25rem; }
@@ -24,6 +19,6 @@
     .config-accounts-regula { grid-template-columns: minmax(0, 1fr); }
   }
   @media (forced-colors: active) {
-    .config-accounts-tabela th, .config-accounts-tabela td, .config-accounts-regula, .config-accounts-token, .config-accounts-etykieta-pole { border-color: CanvasText; }
+    .config-accounts-regula, .config-accounts-token, .config-accounts-etykieta-pole { border-color: CanvasText; }
   }
 }

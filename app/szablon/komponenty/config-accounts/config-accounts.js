@@ -1,9 +1,9 @@
-import { app } from "../../wspolne/stale.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { liczba, tablica } from "../../wspolne/formatowanie.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { dataTable } from "../data-table/data-table.js";
 import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
 import { filterList } from "../filter-list/filter-list.js";
@@ -39,17 +39,13 @@ const WZOR_ETYKIETY = /^(?:@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,78}[A-Za-z0-9])?|[A-Za
 const WZOR_KODU_LOGOWANIA = /^[A-Za-z0-9_~.-]{10,512}(?:#[A-Za-z0-9_-]{16,128})?$/;
 const stanRegul = { baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0 };
 
-function kontaModeluPolaczony() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
-
 function serwerStrony() {
   const d = wpisZasobu(SCIEZKA).dane;
   return (d && d.serwer) || SERWER_ZAPISU_KONT;
 }
 
 export function pobierzKontaModelu(t) {
-  if (!t || t.widok !== "konta-modelu" || !kontaModeluPolaczony()) return;
+  if (!t || t.widok !== "konta-modelu" || !serviceConnected()) return;
   pobierzZasob(SCIEZKA, Date.now() - wpisZasobu(SCIEZKA).pobrano > 60000);
 }
 
@@ -467,9 +463,9 @@ export function widokKontModelu() {
     lead: "Stan, organizacje i tokeny kont modelu oraz reguły ich przełączania.",
     // Akcja główna w stałym miejscu szkieletu (okno potwierdzenia), odświeżanie i świeżość szkieletu strony.
     actions: { main: { id: "measure", label: "Zmierz teraz", variant: "przycisk-obrys", opis: "Mierzy wszystkie konta teraz (okno potwierdzenia).", onclick: () => potwierdzAkcje(kontekstPomiaru()) } },
-    refresh: odswiez, freshness: { at: wpisZasobu(SCIEZKA).pobrano || null, source: "manual", connected: kontaModeluPolaczony() },
+    refresh: odswiez, freshness: { at: wpisZasobu(SCIEZKA).pobrano || null, source: "manual", connected: serviceConnected() },
   };
-  if (!kontaModeluPolaczony()) return Object.assign(naglowek, { tresc: [komunikat("info", "Konta modelu są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(naglowek, { tresc: [komunikat("info", "Konta modelu są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const wpis = wpisZasobu(SCIEZKA);
   const zasob = zasobZWpisu(wpis, odswiez);
   if (!wpis.dane) return Object.assign(naglowek, { tresc: [resourceView(zasob, { key: "konta-modelu", what: "konta modelu", emptyWhat: "kont modelu", height: 240 })] });

@@ -1,20 +1,24 @@
 import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, tablica } from "../../wspolne/formatowanie.js";
-import { blok } from "../blok/blok.js";
+import { hasData, resourceFreshness } from "../../wspolne/resource-model.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
+import { dataTable } from "../data-table/data-table.js";
+import { factList } from "../fact-list/fact-list.js";
+import { filterList } from "../filter-list/filter-list.js";
 import { komunikat } from "../komunikat/komunikat.js";
-import { drugaLinia, linkWiersza, tabela } from "../tabela/tabela.js";
+import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
+import { resourceView } from "../resource-state/resource-state.js";
+import { section } from "../section/section.js";
+import { PROJECTS_MAX_AGE_MS, projectsActionLink, projectsAge, projectsBadge, projectsClient, projectsExternalLink, projectsFactItems, projectsFetch, projectsResource, projectsTime } from "../projects/projects-ui.js";
 import {
-  PROJECTS_MAX_AGE_MS, projectsActionLink, projectsAge, projectsBadge, projectsClient, projectsConnected, projectsDisabledAction, projectsExternalLink, projectsFacts, projectsFetch,
-  projectsFilterBar, projectsQuery, projectsResource, projectsTime, projectsWaiting,
-} from "../projects/projects-ui.js";
-import {
-  REPOS_SORTS, REPOS_TABS, reposCiInfo, reposDetailTab, reposDivergenceText, reposEditorAddress, reposExplorerAddress, reposFilter, reposFilterOptions, reposFormatFilter,
-  reposGitAddress, reposNormalize, reposNormalizeItem, reposParseFilter, reposParseSort, reposPullState, reposRepositoryAddress, reposShortSha, reposSort, reposStateInfo, reposStats,
+  REPOS_TABS, reposByName, reposCiInfo, reposDetailTab, reposDivergenceText, reposEditorAddress, reposExplorerAddress, reposFilterDimensions, reposGitAddress, reposNormalize, reposNormalizeItem,
+  reposPullState, reposRepositoryAddress, reposSearchText, reposShortSha, reposStateInfo, reposStateRank, reposStats,
 } from "./repositories-model.js";
 
 /* ---------- Repozytoria: lista `#/repozytoria` i szczegóły `#/repozytoria/:id` (karty w `?karta=`) ----------
    Repozytoria konta DanacoGroup z GitHuba (gałąź domyślna, ostatni commit, otwarte PR, stan CI) połączone z lokalnymi klonami na serwerach (gałąź, rozjazd z origin,
-   niezatwierdzone zmiany). Strona tylko czyta; czynności git robi strona Git (`#/git/<repo>`), do której prowadzi link przy każdym klonie. */
+   niezatwierdzone zmiany). Lista to `filter-list` z `data-table`, stany ładowania i błędu daje `Resource`. Strona tylko czyta; czynności git robi strona Git (`#/git/<repo>`),
+   do której prowadzi działanie główne przy każdym klonie. */
 const reposState = { list: projectsResource(), details: new Map() };
 
 function reposLoadList(force) {
@@ -40,39 +44,62 @@ function reposCiBadge(ci, key) {
   return projectsBadge(info.level, info.label, ci && ci.total ? ci.total + " sprawdzeń, " + (ci.failed || 0) + " nieudanych." : "Repozytorium nie ma przebiegów CI dla ostatniego commita.", key);
 }
 
-/* Linki klonu: Git, Edytor i Eksplorator; bez pliku opisu w klonie Edytor jest nieaktywny z powodem. */
-function reposCloneLinks(repoId, clone, key) {
+/* Komórka z wartością i podpisem pod nią. */
+function reposStacked(main, sub) {
+  return h("span", { klasa: "projects-wersja" }, main, sub ? h("span", { klasa: "projects-podpis" }, sub) : null);
+}
+
+/* „Działania” klonu: główne „Git” (strona Git tego klonu), w menu Edytor (bez pliku README nieaktywny z powodem) i Eksplorator. */
+function reposCloneActions(repoId, clone) {
+  if (!clone) return {};
   const editor = reposEditorAddress(clone);
-  return h("span", { klasa: "projects-linki", klucz: key },
-    projectsActionLink("Git", reposGitAddress(repoId, clone), "Strona Git tego klonu: historia, zmiany i zatwierdzanie.", key + "|git"),
-    editor ? projectsActionLink("Edytor", editor, "Otwiera plik opisu klonu (README) w Edytorze.", key + "|edytor") : projectsDisabledAction("Edytor", "Klon nie ma pliku README, który Edytor mógłby otworzyć.", key + "|edytor"),
-    projectsActionLink("Eksplorator", reposExplorerAddress(clone), "Otwiera katalog klonu w Eksploratorze plików.", key + "|eksplorator"));
+  return {
+    main: { label: "Git", icon: "strzalka", href: reposGitAddress(repoId, clone), opis: "Strona Git tego klonu: historia, zmiany i zatwierdzanie.", attrs: { "data-akcja": "table-action", "data-link": "git" } },
+    more: [
+      editor ? { id: "repo-edytor", label: "Edytor README", href: editor, opis: "Otwiera plik opisu klonu (README) w Edytorze." }
+        : { id: "repo-edytor", label: "Edytor README", disabled: true, reason: "Klon nie ma pliku README, który Edytor mógłby otworzyć." },
+      { id: "repo-eksplorator", label: "Eksplorator katalogu", href: reposExplorerAddress(clone), opis: "Otwiera katalog klonu w Eksploratorze plików." },
+    ],
+  };
 }
 
 /* ---------- Lista ---------- */
-function reposListRows(items) {
-  return items.map((item) => {
-    const github = item.github;
-    const commit = github && github.last_commit;
-    const first = item.clones[0];
-    const states = item.clones.map((c) => c.state);
-    return {
-      klucz: item.id,
-      komorki: {
-        repozytorium: { tresc: h("span", { klasa: "projects-nazwa" }, linkWiersza(item.id, reposRepositoryAddress(item.id), "Szczegóły repozytorium " + item.id),
-          drugaLinia(github ? github.description : (item.local_only ? "tylko lokalne, bez GitHuba" : null), false)) },
-        commit: commit ? { tresc: h("span", { klasa: "projects-wersja" }, h("span", { klasa: "projects-commit" }, h("span", { klasa: "mono" }, reposShortSha(commit.sha)), " " + commit.subject),
-          drugaLinia((item.default_branch || "") + (commit.time ? " · " + projectsAge(commit.time) : ""), false)) } : (item.default_branch ? item.default_branch : null),
-        pr: github ? { tresc: github.open_prs ? projectsBadge("info", String(github.open_prs), ilosc(github.open_prs, "otwarty PR", "otwarte PR", "otwartych PR")) : h("span", { klasa: "k-maly" }, "0") } : null,
-        ci: github ? { tresc: reposCiBadge(item.ci, "ci|" + item.id) } : null,
-        klony: item.clones.length ? { tresc: h("span", { klasa: "projects-wersja" }, h("span", { klasa: "projects-wiersz-plakietek" }, reposStateBadge(item.worst_state, "stan|" + item.id),
-          states.length > 1 ? h("span", { klasa: "k-maly" }, states.length + " klony") : null),
-          drugaLinia([item.dirty_total ? ilosc(item.dirty_total, "zmiana", "zmiany", "zmian") : null, first && first.upstream !== undefined ? reposDivergenceText(first) : null].filter(Boolean).join(" · "), false)) }
-          : { tresc: reposStateBadge("none", "stan|" + item.id) },
-        linki: first ? { tresc: reposCloneLinks(item.id, first, "linki|" + item.id) } : null,
-      },
-    };
-  });
+function reposListColumns() {
+  return [
+    { id: "repozytorium", label: "Repozytorium", priority: 1, main: true, sortable: true, value: (r) => r.item.id,
+      render: (r) => h("span", { klasa: "projects-nazwa" }, h("a", { klasa: "projects-link", href: reposRepositoryAddress(r.item.id), "data-akcja": "repository-open", etykieta: "Szczegóły repozytorium " + r.item.id }, r.item.id),
+        h("span", { klasa: "projects-podpis" }, r.item.github ? r.item.github.description : (r.item.local_only ? "tylko lokalne, bez GitHuba" : null))) },
+    { id: "klony", label: "Klony", priority: 1, sortable: true, value: (r) => reposStateRank(r.item.worst_state), render: (r) => {
+      const item = r.item;
+      const first = item.clones[0];
+      if (!item.clones.length) return reposStateBadge("none", "stan|" + item.id);
+      return h("span", { klasa: "projects-wersja" }, h("span", { klasa: "projects-wiersz-plakietek" }, reposStateBadge(item.worst_state, "stan|" + item.id), item.clones.length > 1 ? h("span", { klasa: "k-maly" }, item.clones.length + " klony") : null),
+        h("span", { klasa: "projects-podpis" }, [item.dirty_total ? ilosc(item.dirty_total, "zmiana", "zmiany", "zmian") : null, first && first.upstream !== undefined ? reposDivergenceText(first) : null].filter(Boolean).join(" · ")));
+    } },
+    { id: "ci", label: "CI", priority: 2, render: (r) => (r.item.github ? reposCiBadge(r.item.ci, "ci|" + r.item.id) : null) },
+    { id: "pr", label: "PR", priority: 2, sortable: true, numeric: true, value: (r) => r.item.open_prs,
+      render: (r) => (r.item.github ? (r.item.github.open_prs ? projectsBadge("info", String(r.item.github.open_prs), ilosc(r.item.github.open_prs, "otwarty PR", "otwarte PR", "otwartych PR")) : h("span", { klasa: "k-maly" }, "0")) : null) },
+    { id: "commit", label: "Ostatni commit", priority: 3, sortable: true, value: (r) => r.item.pushed_at, render: (r) => {
+      const commit = r.item.github && r.item.github.last_commit;
+      if (!commit) return r.item.default_branch || null;
+      return reposStacked(h("span", { klasa: "projects-commit" }, h("span", { klasa: "mono" }, reposShortSha(commit.sha)), " " + commit.subject), (r.item.default_branch || "") + (commit.time ? " · " + projectsAge(commit.time) : ""));
+    } },
+  ];
+}
+
+/* Szczegół w wierszu rozwijanym: fakty z GitHuba i lista klonów z serwerami. */
+function reposListExpand(row) {
+  const item = row.item;
+  const github = item.github;
+  return [
+    factList({ key: "repozytorium-" + row.id, label: "Szczegóły: " + item.id, items: [
+      { id: "github", label: "GitHub", value: github ? github.full_name : "brak (repozytorium tylko lokalne)", mono: true }, { id: "galaz", label: "Gałąź domyślna", value: item.default_branch, mono: true },
+      { id: "wypchniecie", label: "Ostatnie wypchnięcie", value: github && github.pushed_at ? projectsTime(github.pushed_at) : null },
+      { id: "klony", label: "Klony", value: item.clones.length ? item.clones.map((c) => c.server + ": " + c.path).join("\n") : "brak klonu na żadnym serwerze", mono: true },
+      { id: "projekty", label: "Projekty", value: item.projects && item.projects.length ? item.projects.join(", ") : null },
+    ] }),
+    h("p", { klasa: "projects-linki", klucz: "repo|linki|" + row.id }, linkStrzalka("Strona repozytorium", reposRepositoryAddress(item.id), "strona")),
+  ];
 }
 
 function reposNotes(data) {
@@ -82,26 +109,30 @@ function reposNotes(data) {
   return notes;
 }
 
-export function repositoriesView(t) {
+function reposList(data) {
+  return filterList({
+    key: "repos-lista", items: reposByName(data.items), label: "Filtry repozytoriów", step: 25, text: reposSearchText, dimensions: reposFilterDimensions(data.serverNames), emptyText: "Nie znaleziono repozytoriów ani klonów.",
+    render: (visible) => dataTable({
+      key: "repos-tabela", label: "Repozytoria", rows: visible.map((item) => ({ id: item.id, item })), columns: reposListColumns(), defaultSort: "repozytorium", rowLabel: (r) => r.item.id,
+      emptyText: "Żadne repozytorium nie pasuje do filtrów.", actions: (r) => reposCloneActions(r.item.id, r.item.clones[0] || null),
+      expand: { what: "szczegóły repozytorium", height: 160, load: () => Promise.resolve({ ready: true }), render: (r) => reposListExpand(r) },
+    }),
+  });
+}
+
+export function repositoriesView() {
   const resource = reposState.list;
   const base = {
-    tytul: "Repozytoria", kicker: "Agenci · Repozytoria", h1: "Repozytoria", lead: "Repozytoria DanacoGroup z GitHuba i ich lokalne klony na serwerach: gałąź, commit, PR, CI i rozjazd z originem.",
-    refresh: () => reposLoadList(true), freshness: { at: resource.fetchedAt || null, source: "manual", connected: projectsConnected() },
+    tytul: "Repozytoria", kicker: "Agenci", h1: "Repozytoria", lead: "Repozytoria DanacoGroup z GitHuba i ich lokalne klony na serwerach: gałąź, commit, PR, CI i rozjazd z originem.",
+    refresh: () => reposLoadList(true), freshness: Object.assign(resourceFreshness(resource), { connected: serviceConnected() }),
   };
-  if (!projectsConnected()) return Object.assign(base, { tresc: [komunikat("info", "Repozytoria są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Repozytoria są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   reposLoadList(false);
-  const waiting = projectsWaiting(resource, "repozytoria", () => reposLoadList(true), "repos|lista");
-  if (waiting) return Object.assign(base, { tresc: [waiting] });
+  const retry = () => reposLoadList(true);
+  const options = { key: "repos", what: "listę repozytoriów", emptyWhat: "repozytoriów", height: 240, onRetry: retry };
+  if (!hasData(resource)) return Object.assign(base, { tresc: [resourceView(resource, options)] });
   const data = reposNormalize(resource.data);
-  const query = projectsQuery(t);
-  const filter = reposParseFilter(query.filtr);
-  const sortId = reposParseSort(query.sort);
-  const visible = reposSort(reposFilter(data.items, query), sortId);
   const stats = reposStats(data.items);
-  const bar = projectsFilterBar({
-    key: "repos", search: "Szukaj repozytorium, commitu, katalogu", query, filter, options: reposFilterOptions(data.items, data.serverNames), sorts: REPOS_SORTS, sort: sortId,
-    format: reposFormatFilter, stateLabel: "Pokaż",
-  });
   return Object.assign(base, {
     statystyki: [
       { etykieta: "Repozytoria", wartosc: stats.repositories, kontekst: stats.clones + " klonów na serwerach" },
@@ -109,15 +140,8 @@ export function repositoriesView(t) {
       { etykieta: "Rozjazd", wartosc: stats.diverged, kontekst: "klon i origin różnią się" },
       { etykieta: "Otwarte PR", wartosc: stats.openPrs, kontekst: stats.ciFailed ? stats.ciFailed + " z CI, które nie przechodzi" : "CI przechodzi" },
     ],
-    tresc: [h("div", { klasa: "projects-tresc", klucz: "repos|tresc" }, reposNotes(data), bar, blok({ klucz: "repos-lista" }, tabela({
-      id: "repos-tabela", rejestr: "repozytoriaLista", etykieta: "Repozytoria", zaznaczanie: { nazwa: "repozytoria" },
-      kolumny: [
-        { id: "repozytorium", naglowek: "Repozytorium", glowna: true }, { id: "klony", naglowek: "Klony" }, { id: "ci", naglowek: "CI", priorytet: 2 }, { id: "pr", naglowek: "PR", priorytet: 2 },
-        { id: "commit", naglowek: "Ostatni commit", priorytet: 3 }, { id: "linki", naglowek: "Przejdź do", priorytet: 3, akcja: true },
-      ],
-      wiersze: reposListRows(visible),
-      pusty: data.items.length ? "Żadne repozytorium nie pasuje do filtrów." : "Nie znaleziono repozytoriów ani klonów.",
-    })))],
+    tresc: [h("div", { klasa: "projects-tresc", klucz: "repos|tresc" }, reposNotes(data),
+      section({ key: "repos-lista", title: "Repozytoria i klony", subtitle: "Nazwa prowadzi do szczegółów; „Git” otwiera stronę Git pierwszego klonu." }, resourceView(resource, Object.assign({}, options, { render: () => reposList(data) }))))],
   });
 }
 
@@ -130,7 +154,7 @@ function reposDetailTabs(id, active) {
 function reposOverview(item) {
   const github = item.github;
   const commit = github && github.last_commit;
-  const blocks = [blok({ klucz: "repos-fakty", tytul: "Podsumowanie" }, projectsFacts("repos|fakty", [
+  const items = projectsFactItems([
     ["GitHub", github ? github.full_name : "brak (repozytorium tylko lokalne)", "mono"],
     ["Opis", github ? github.description : null],
     ["Widoczność", github ? (github.private ? "prywatne" : "publiczne") + (github.archived ? ", zarchiwizowane" : "") : null],
@@ -142,67 +166,65 @@ function reposOverview(item) {
     ["Otwarte PR", github && Number.isFinite(github.open_prs) ? String(github.open_prs) : null],
     ["Projekty", item.projects && item.projects.length ? item.projects.join(", ") : null],
     ["Klony", item.clones.length ? item.clones.map((c) => c.server + ": " + c.path).join("\n") : "brak klonu na żadnym serwerze", "mono"],
-  ]), github && github.url ? h("p", { klasa: "projects-linki", klucz: "repos|linki" }, projectsExternalLink(github.url, "Otwórz na GitHubie", "gh"), projectsActionLink("Git", reposGitAddress(item.id, item.clones[0] || null), "Strona Git tego repozytorium.", "git")) : null)];
+  ]);
+  const blocks = [section({ key: "repos-fakty", title: "Podsumowanie" }, factList({ key: "repozytorium-podsumowanie", label: "Podsumowanie repozytorium " + item.id, items }),
+    github && github.url ? h("p", { klasa: "projects-linki", klucz: "repos|linki" }, projectsExternalLink(github.url, "Otwórz na GitHubie", "gh"), projectsActionLink("Git", reposGitAddress(item.id, item.clones[0] || null), "Strona Git tego repozytorium.", "link|git")) : null)];
   if (item.github_error && !github) blocks.unshift(komunikat("uwaga", "GitHub: " + (item.github_error.message || item.github_error) + " Widać tylko dane lokalnych klonów."));
   return blocks;
 }
 
-function reposDirtySamples(clone) {
-  if (!clone.dirty_count) return null;
+/* Pliki zmienione w klonie i gałęzie przed originem: treść wiersza rozwijanego klonu. */
+function reposCloneExpand(clone) {
   const samples = tablica(clone.samples);
-  return h("details", { klasa: "projects-szczegoly", klucz: "repos|zmiany|" + clone.server + "|" + clone.path },
-    h("summary", null, ilosc(clone.dirty_count, "zmiana", "zmiany", "zmian") + (clone.untracked ? ", w tym " + clone.untracked + " nieśledzonych" : "")),
-    h("ul", { klasa: "projects-lista-plikow" }, samples.map((s, i) => h("li", { klucz: "plik|" + i }, h("span", { klasa: "mono" }, s.xy + " " + s.path)))),
-    samples.length < clone.dirty_count ? h("p", { klasa: "k-maly" }, "Pokazano " + samples.length + " z " + clone.dirty_count + " zmian.") : null);
-}
-
-function reposBranchesInfo(clone) {
   const branches = tablica(clone.branches_unpushed);
-  if (!branches.length) return null;
-  return h("details", { klasa: "projects-szczegoly", klucz: "repos|galezie|" + clone.server + "|" + clone.path },
-    h("summary", null, "Gałęzie przed originem: " + (clone.branches_unpushed_total || branches.length)),
-    h("ul", { klasa: "projects-lista-plikow" }, branches.map((b, i) => h("li", { klucz: "galaz|" + i }, h("span", { klasa: "mono" }, b.branch),
-      " — " + (b.reason === "no-upstream" ? "bez upstreamu" : b.reason === "gone" ? "upstream usunięty" : "+" + b.ahead + " −" + b.behind)))));
+  const blocks = [];
+  if (clone.dirty_count) {
+    blocks.push(h("div", { klasa: "projects-szczegoly", klucz: "repos|zmiany|" + clone.server + "|" + clone.path },
+      h("p", null, ilosc(clone.dirty_count, "zmiana", "zmiany", "zmian") + (clone.untracked ? ", w tym " + clone.untracked + " nieśledzonych" : "")),
+      h("ul", { klasa: "projects-lista-plikow" }, samples.map((s, i) => h("li", { klucz: "plik|" + i }, h("span", { klasa: "mono" }, s.xy + " " + s.path)))),
+      samples.length < clone.dirty_count ? h("p", { klasa: "k-maly" }, "Pokazano " + samples.length + " z " + clone.dirty_count + " zmian.") : null));
+  }
+  if (branches.length) {
+    blocks.push(h("div", { klasa: "projects-szczegoly", klucz: "repos|galezie|" + clone.server + "|" + clone.path },
+      h("p", null, "Gałęzie przed originem: " + (clone.branches_unpushed_total || branches.length)),
+      h("ul", { klasa: "projects-lista-plikow" }, branches.map((b, i) => h("li", { klucz: "galaz|" + i }, h("span", { klasa: "mono" }, b.branch),
+        " — " + (b.reason === "no-upstream" ? "bez upstreamu" : b.reason === "gone" ? "upstream usunięty" : "+" + b.ahead + " −" + b.behind))))));
+  }
+  return blocks.length ? blocks : h("p", { klasa: "k-maly" }, "Klon nie ma niezatwierdzonych zmian ani gałęzi przed originem.");
 }
 
 function reposClones(item) {
-  return [blok({ klucz: "repos-klony", tytul: "Lokalne klony", podtytul: "Stan odczytany z git bez sieci: rozjazd liczy się względem ostatnio pobranego origin." }, tabela({
-    id: "repos-tabela-klonow", rejestr: "repozytoriaKlony", etykieta: "Lokalne klony repozytorium", zaznaczanie: false,
-    kolumny: [
-      { id: "klon", naglowek: "Klon", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "galaz", naglowek: "Gałąź", priorytet: 2 }, { id: "rozjazd", naglowek: "Względem origin", priorytet: 2 },
-      { id: "zmiany", naglowek: "Zmiany", priorytet: 2 }, { id: "commit", naglowek: "Commit", priorytet: 3 }, { id: "pobrano", naglowek: "Pobrano", priorytet: 4 }, { id: "linki", naglowek: "Przejdź do", priorytet: 3, akcja: true },
-    ],
-    wiersze: item.clones.map((c) => ({
-      klucz: c.server + "|" + c.path,
-      komorki: {
-        klon: { tresc: h("span", { klasa: "projects-wersja" }, h("span", { klasa: "tabela-nazwa-wiersza" }, c.server), drugaLinia(c.path, true)) },
-        stan: { tresc: h("span", { klasa: "projects-wersja" }, reposStateBadge(c.state, "stan|" + c.server + "|" + c.path), c.operation ? drugaLinia("trwa: " + c.operation, false) : null,
-          c.error || c.blocked ? drugaLinia(c.error || c.blocked, false) : null) },
-        galaz: { tresc: h("span", { klasa: "projects-wersja" }, h("span", { klasa: "mono" }, c.branch || "odłączona"), drugaLinia(c.default_branch && c.default_branch !== c.branch ? "domyślna: " + c.default_branch : null, false)) },
-        rozjazd: c.error ? null : reposDivergenceText(c),
-        zmiany: c.dirty_count === null || c.dirty_count === undefined ? null : { tresc: h("span", { klasa: "projects-wersja" }, String(c.dirty_count), reposDirtySamples(c)) },
-        commit: c.head ? { tresc: h("span", { klasa: "projects-wersja" }, h("span", { klasa: "projects-commit" }, h("span", { klasa: "mono" }, reposShortSha(c.head.sha)), " " + c.head.subject),
-          drugaLinia(projectsAge(c.head.time), false), reposBranchesInfo(c)) } : null,
-        pobrano: projectsTime(c.fetched),
-        linki: { tresc: reposCloneLinks(item.id, c, "linki|" + c.server + "|" + c.path) },
-      },
-    })),
-    pusty: "Żaden serwer nie ma lokalnego klonu tego repozytorium.",
-  }))];
+  return [section({ key: "repos-klony", title: "Lokalne klony", subtitle: "Stan odczytany z git bez sieci: rozjazd liczy się względem ostatnio pobranego origin." },
+    dataTable({
+      key: "repos-klony", label: "Lokalne klony repozytorium", rowLabel: (r) => r.c.server + " " + r.c.path, emptyText: "Żaden serwer nie ma lokalnego klonu tego repozytorium.",
+      rows: item.clones.map((c) => ({ id: c.server + ":" + c.path, c })),
+      columns: [
+        { id: "klon", label: "Klon", priority: 1, main: true, render: (r) => reposStacked(h("strong", null, r.c.server), h("span", { klasa: "mono" }, r.c.path)) },
+        { id: "stan", label: "Stan", priority: 1, render: (r) => reposStacked(reposStateBadge(r.c.state, "stan|" + r.c.server + "|" + r.c.path), r.c.operation ? "trwa: " + r.c.operation : (r.c.error || r.c.blocked || null)) },
+        { id: "galaz", label: "Gałąź", priority: 2, render: (r) => reposStacked(h("span", { klasa: "mono" }, r.c.branch || "odłączona"), r.c.default_branch && r.c.default_branch !== r.c.branch ? "domyślna: " + r.c.default_branch : null) },
+        { id: "rozjazd", label: "Względem origin", priority: 2, render: (r) => (r.c.error ? null : reposDivergenceText(r.c)) },
+        { id: "zmiany", label: "Zmiany", priority: 2, numeric: true, render: (r) => (r.c.dirty_count === null || r.c.dirty_count === undefined ? null : String(r.c.dirty_count)) },
+        { id: "commit", label: "Commit", priority: 3, render: (r) => (r.c.head ? reposStacked(h("span", { klasa: "projects-commit" }, h("span", { klasa: "mono" }, reposShortSha(r.c.head.sha)), " " + r.c.head.subject), projectsAge(r.c.head.time)) : null) },
+        { id: "pobrano", label: "Pobrano", priority: 4, render: (r) => projectsTime(r.c.fetched) },
+      ],
+      actions: (r) => reposCloneActions(item.id, r.c),
+      expand: { what: "szczegóły klonu", height: 120, load: () => Promise.resolve({ ready: true }), render: (r) => reposCloneExpand(r.c) },
+    }))];
 }
 
 function reposPulls(item) {
   const prs = item.github ? tablica(item.github.pull_requests) : [];
-  return [blok({ klucz: "repos-pr", tytul: "Otwarte pull requesty", podtytul: item.github && item.github.url ? undefined : "Dane GitHuba są niedostępne." }, tabela({
-    id: "repos-tabela-pr", rejestr: "repozytoriaPr", etykieta: "Otwarte pull requesty", zaznaczanie: false,
-    kolumny: [{ id: "pr", naglowek: "PR", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "ci", naglowek: "CI", priorytet: 2 }, { id: "galezie", naglowek: "Gałęzie", priorytet: 2 }, { id: "autor", naglowek: "Autor", priorytet: 3 }, { id: "zmieniono", naglowek: "Zmieniono", priorytet: 3 }],
-    wiersze: prs.map((pr) => ({ klucz: String(pr.number), komorki: {
-      pr: { tresc: h("span", { klasa: "projects-wersja" }, projectsExternalLink(pr.url, "#" + pr.number + " " + pr.title), null) },
-      stan: { tresc: projectsBadge(reposPullState(pr).level, reposPullState(pr).label) }, ci: pr.ci ? { tresc: reposCiBadge(pr.ci, "ci|pr|" + pr.number) } : null,
-      galezie: { tresc: h("span", { klasa: "mono" }, pr.head + " → " + pr.base) }, autor: pr.author, zmieniono: projectsTime(pr.updated),
-    } })),
-    pusty: "Repozytorium nie ma otwartych pull requestów.",
-  }))];
+  return [section({ key: "repos-pr", title: "Otwarte pull requesty", subtitle: item.github && item.github.url ? undefined : "Dane GitHuba są niedostępne." },
+    dataTable({
+      key: "repos-pr", label: "Otwarte pull requesty", rowLabel: (r) => "#" + r.pr.number, emptyText: "Repozytorium nie ma otwartych pull requestów.", rows: prs.map((pr) => ({ id: String(pr.number), pr })),
+      columns: [
+        { id: "pr", label: "PR", priority: 1, main: true, render: (r) => projectsExternalLink(r.pr.url, "#" + r.pr.number + " " + r.pr.title) },
+        { id: "stan", label: "Stan", priority: 1, render: (r) => projectsBadge(reposPullState(r.pr).level, reposPullState(r.pr).label) },
+        { id: "ci", label: "CI", priority: 2, render: (r) => (r.pr.ci ? reposCiBadge(r.pr.ci, "ci|pr|" + r.pr.number) : null) },
+        { id: "galezie", label: "Gałęzie", priority: 2, render: (r) => h("span", { klasa: "mono" }, r.pr.head + " → " + r.pr.base) },
+        { id: "autor", label: "Autor", priority: 3, render: (r) => r.pr.author }, { id: "zmieniono", label: "Zmieniono", priority: 3, render: (r) => projectsTime(r.pr.updated) },
+      ],
+    }))];
 }
 
 function reposCi(item) {
@@ -210,32 +232,38 @@ function reposCi(item) {
   const checks = github ? tablica(github.ci_checks) : [];
   const runs = github ? tablica(github.runs) : [];
   const concl = (c, s) => (c === "success" ? ["ok", "Udany"] : c === "failure" || c === "timed_out" || c === "error" ? ["krytyczne", "Nieudany"] : s && s !== "completed" ? ["uwaga", "W toku"] : ["neutralna", c || "—"]);
+  const result = (c, s) => projectsBadge(concl(c, s)[0], concl(c, s)[1]);
   return [
-    blok({ klucz: "repos-ci-commit", tytul: "CI ostatniego commita", podtytul: github && github.last_commit ? reposShortSha(github.last_commit.sha) + " " + github.last_commit.subject : null }, tabela({
-      id: "repos-tabela-ci", rejestr: "repozytoriaCi", etykieta: "Sprawdzenia CI ostatniego commita", zaznaczanie: false,
-      kolumny: [{ id: "nazwa", naglowek: "Sprawdzenie", glowna: true }, { id: "wynik", naglowek: "Wynik" }],
-      wiersze: checks.map((c, i) => ({ klucz: i + "|" + c.name, komorki: { nazwa: { tresc: c.url ? projectsExternalLink(c.url, c.name) : h("span", { klasa: "tabela-nazwa-wiersza" }, c.name) }, wynik: { tresc: projectsBadge(concl(c.conclusion, c.status)[0], concl(c.conclusion, c.status)[1]) } } })),
-      pusty: "Ostatni commit nie ma przebiegów CI ani statusów.",
-    })),
-    blok({ klucz: "repos-przebiegi", tytul: "Ostatnie przebiegi Actions" }, tabela({
-      id: "repos-tabela-przebiegow", rejestr: "repozytoriaPrzebiegi", etykieta: "Ostatnie przebiegi GitHub Actions", zaznaczanie: false,
-      kolumny: [{ id: "nazwa", naglowek: "Workflow", glowna: true }, { id: "wynik", naglowek: "Wynik" }, { id: "galaz", naglowek: "Gałąź", priorytet: 2 }, { id: "zdarzenie", naglowek: "Zdarzenie", priorytet: 3 }, { id: "czas", naglowek: "Czas", priorytet: 2 }],
-      wiersze: runs.map((r) => ({ klucz: String(r.id), komorki: { nazwa: { tresc: r.url ? projectsExternalLink(r.url, r.name || "workflow") : (r.name || "workflow") }, wynik: { tresc: projectsBadge(concl(r.conclusion, r.status)[0], concl(r.conclusion, r.status)[1]) },
-        galaz: { tresc: h("span", { klasa: "mono" }, r.branch || "—") }, zdarzenie: r.event, czas: projectsTime(r.time) } })),
-      pusty: "Repozytorium nie ma przebiegów GitHub Actions.",
-    })),
+    section({ key: "repos-ci-commit", title: "CI ostatniego commita", subtitle: github && github.last_commit ? reposShortSha(github.last_commit.sha) + " " + github.last_commit.subject : null },
+      dataTable({
+        key: "repos-ci", label: "Sprawdzenia CI ostatniego commita", rowLabel: (r) => r.c.name, emptyText: "Ostatni commit nie ma przebiegów CI ani statusów.", rows: checks.map((c, i) => ({ id: i + "|" + c.name, c })),
+        columns: [
+          { id: "nazwa", label: "Sprawdzenie", priority: 1, main: true, render: (r) => (r.c.url ? projectsExternalLink(r.c.url, r.c.name) : r.c.name) },
+          { id: "wynik", label: "Wynik", priority: 1, render: (r) => result(r.c.conclusion, r.c.status) },
+        ],
+      })),
+    section({ key: "repos-przebiegi", title: "Ostatnie przebiegi Actions" },
+      dataTable({
+        key: "repos-przebiegi", label: "Ostatnie przebiegi GitHub Actions", rowLabel: (r) => r.r.name || "workflow", emptyText: "Repozytorium nie ma przebiegów GitHub Actions.", rows: runs.map((r) => ({ id: String(r.id), r })),
+        columns: [
+          { id: "nazwa", label: "Workflow", priority: 1, main: true, render: (x) => (x.r.url ? projectsExternalLink(x.r.url, x.r.name || "workflow") : (x.r.name || "workflow")) },
+          { id: "wynik", label: "Wynik", priority: 1, render: (x) => result(x.r.conclusion, x.r.status) }, { id: "galaz", label: "Gałąź", priority: 2, render: (x) => h("span", { klasa: "mono" }, x.r.branch || "—") },
+          { id: "zdarzenie", label: "Zdarzenie", priority: 3, render: (x) => x.r.event }, { id: "czas", label: "Czas", priority: 2, render: (x) => projectsTime(x.r.time) },
+        ],
+      })),
   ];
 }
 
 export function repositoryView(t) {
   const id = t.id;
-  const base = { tytul: id, okruszek: id, kicker: "Agenci · Repozytorium", h1: id, lead: "Stan repozytorium na GitHubie i w lokalnych klonach.", refresh: () => reposLoadDetail(id, true) };
-  if (!projectsConnected()) return Object.assign(base, { tresc: [komunikat("info", "Repozytorium jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  const base = { tytul: id, okruszek: id, kicker: "Agenci", h1: id, lead: "Stan repozytorium na GitHubie i w lokalnych klonach.", refresh: () => reposLoadDetail(id, true) };
+  if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Repozytorium jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const resource = reposDetailResource(id);
   reposLoadDetail(id, false);
-  Object.assign(base, { freshness: { at: resource.fetchedAt || null, source: "manual", connected: true } });
-  const waiting = projectsWaiting(resource, "repozytorium", () => reposLoadDetail(id, true), "repos|szczegoly|" + id);
-  if (waiting) return Object.assign(base, { tresc: [waiting] });
+  const retry = () => reposLoadDetail(id, true);
+  Object.assign(base, { freshness: Object.assign(resourceFreshness(resource), { connected: true }) });
+  const options = { key: "repos-szczegoly|" + id, what: "repozytorium", emptyWhat: "danych repozytorium", height: 240, onRetry: retry };
+  if (!hasData(resource)) return Object.assign(base, { tresc: [resourceView(resource, options)] });
   const item = reposNormalizeItem(resource.data.repository);
   const tab = reposDetailTab(t.parametry ? t.parametry.karta : null);
   const content = { przeglad: () => reposOverview(item), klony: () => reposClones(item), pr: () => reposPulls(item), ci: () => reposCi(item) }[tab]();
@@ -255,6 +283,6 @@ export function repositoryView(t) {
       { etykieta: "Otwarte PR", wartosc: Number.isFinite(item.open_prs) ? item.open_prs : "—" },
       { etykieta: "CI", wartosc: reposCiInfo(item.ci).label, slowna: true, kontekst: "ostatni commit" },
     ],
-    tresc: [h("div", { klasa: "projects-tresc", klucz: "repos|tresc|" + tab }, content)],
+    tresc: [h("div", { klasa: "projects-tresc", klucz: "repos|tresc|" + tab }, resourceView(resource, Object.assign({}, options, { render: () => content })))],
   });
 }

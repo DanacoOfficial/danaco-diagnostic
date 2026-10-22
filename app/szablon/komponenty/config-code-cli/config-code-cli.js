@@ -395,7 +395,7 @@ function kontrolka(p, w, biezaca, blokada, idOpisu) {
     return [etykieta, h("textarea", Object.assign({ klasa: "config-code-cli-tekst-wielowierszowy", rows: p.typ === "json" ? "4" : "8", spellcheck: "false", wartosc: surowa, oninput: zmiana }, wspolne))];
   }
   return [etykieta, h("input", Object.assign({
-    type: p.typ === "liczba" ? "number" : "text", klasa: "config-code-cli-pole", autocomplete: "off", spellcheck: "false", wartosc: surowa, oninput: zmiana,
+    type: p.typ === "liczba" ? "number" : "text", klasa: "config-code-cli-pole", "data-code-cli": "pole", autocomplete: "off", spellcheck: "false", wartosc: surowa, oninput: zmiana,
     min: p.typ === "liczba" ? p.min ?? null : null, max: p.typ === "liczba" ? p.max ?? null : null, inputmode: p.typ === "liczba" ? "numeric" : null,
   }, wspolne))];
 }
@@ -477,7 +477,7 @@ function pasekDzialan(dane, pozycje, serwerZapisu) {
   const bledne = pozycje.filter((x) => stanCodeCli.zmiany.has(x.p.id) && bladWartosci(x.p, stanCodeCli.zmiany.get(x.p.id))).length;
   const mozna = liczba > 0 && bledne === 0 && !stanCodeCli.trwaPodglad;
   return [h("div", { klasa: "config-code-cli-dzialania", klucz: "code-cli|dzialania" },
-    h("p", { klasa: "config-code-cli-stan-zmian", "aria-live": "polite" }, liczba ? "Zmiany Code CLI do sprawdzenia: " + liczba + "." + (bledne ? " Popraw " + ilosc(bledne, "pozycję", "pozycje", "pozycji") + " z błędem." : "") : "Brak zmian w pozycjach Code CLI."),
+    h("p", { klasa: "config-code-cli-stan-zmian", "data-code-cli": "stan-zmian", "aria-live": "polite" }, liczba ? "Zmiany Code CLI do sprawdzenia: " + liczba + "." + (bledne ? " Popraw " + ilosc(bledne, "pozycję", "pozycje", "pozycji") + " z błędem." : "") : "Brak zmian w pozycjach Code CLI."),
     h("div", { klasa: "config-code-cli-przyciski" },
       h("button", { type: "button", klasa: "przycisk okno-przycisk", klucz: "code-cli|podglad-przycisk", disabled: mozna ? null : true, opis: "Sprawdza zmiany z katalogiem i składa konfigurację na próbę, niczego nie zapisując.", onclick: () => podgladZmianCodeCli(dane, zmianyDoWyslania(pozycje), poziomyDoWyslania(pozycje), pozycje) },
         stanCodeCli.trwaPodglad ? "Przygotowuję podgląd…" : "Podgląd zmian"),
@@ -599,7 +599,7 @@ function pozycjaWidok(x) {
   const blad = (stanCodeCli.zmiany.has(p.id) ? bladWartosci(p, w) : null) || (stanCodeCli.bladPozycji && stanCodeCli.bladPozycji.id === p.id ? "Kontrola odrzuciła tę wartość: " + stanCodeCli.bladPozycji.tekst : null);
   const decyzja = ETYKIETY_DECYZJI[p.decyzja];
   const jakZalecana = rowne(wartoscDoWyslania(p, w), wartoscDoWyslania(p, start));
-  return h("li", { klasa: ["config-code-cli-pozycja", zmieniona && "config-code-cli-pozycja-zmieniona", blokada && "config-code-cli-pozycja-zablokowana"], klucz: "code-cli|pozycja|" + p.id, id: idPozycji(p) },
+  return h("li", { klasa: ["config-code-cli-pozycja", zmieniona && "config-code-cli-pozycja-zmieniona", blokada && "config-code-cli-pozycja-zablokowana"], klucz: "code-cli|pozycja|" + p.id, id: idPozycji(p), "data-code-cli": "pozycja" },
     h("div", { klasa: "config-code-cli-wiersz" },
       h("div", { klasa: "config-code-cli-etykieta" },
         h("span", { klasa: "config-code-cli-co" }, p.co_robi || p.nazwa),
@@ -621,8 +621,8 @@ function pozycjaWidok(x) {
         }, "Usuń"))),
     objasnienie(p, w, idOpisu),
     p.wspolna !== undefined && p.wspolna !== null
-      ? h("p", { klasa: "config-code-cli-poziomy", klucz: "code-cli|wspolna|" + p.id }, "Ustawiona dla wszystkich miejsc (zmienne wspólne, profile/zmienne-wspolne.json): ", h("strong", null, String(p.wspolna)), ". Zmiana tutaj nadpisze ją tylko w tym miejscu; zasadą nadrzędną miejsca być nie może.")
-      : poziom ? h("p", { klasa: "config-code-cli-poziomy", klucz: "code-cli|poziomy|" + p.id }, poziomWidok(p, poziom, blokada)) : null,
+      ? h("p", { klasa: "config-code-cli-poziomy", "data-code-cli": "poziomy", klucz: "code-cli|wspolna|" + p.id }, "Ustawiona dla wszystkich miejsc (zmienne wspólne, profile/zmienne-wspolne.json): ", h("strong", null, String(p.wspolna)), ". Zmiana tutaj nadpisze ją tylko w tym miejscu; zasadą nadrzędną miejsca być nie może.")
+      : poziom ? h("p", { klasa: "config-code-cli-poziomy", "data-code-cli": "poziomy", klucz: "code-cli|poziomy|" + p.id }, poziomWidok(p, poziom, blokada)) : null,
     blokada ? h("p", { klasa: "config-code-cli-powod" }, blokada) : null,
     blokada && p.zrodlo_id && indeksPozycji.has(p.zrodlo_id) ? h("p", { klasa: "config-code-cli-zrodlo", klucz: "code-cli|zrodlo|" + p.id }, h("button", {
       type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|zrodlo-przycisk|" + p.id, etykieta: "Przejdź do pola: " + p.zrodlo_nazwa,
@@ -631,7 +631,7 @@ function pozycjaWidok(x) {
     EDYTORY_ZASOBOW[p.plik + "|" + p.sciezka] ? h("p", { klasa: "config-code-cli-podpowiedz", klucz: "code-cli|edytor|" + p.id },
       "Tę wartość można też zmienić w oknie edycji " + EDYTORY_ZASOBOW[p.plik + "|" + p.sciezka] + " w zakładce Danaco Config.") : null,
     p.start_uwaga ? h("p", { klasa: "config-code-cli-powod" }, p.start_uwaga) : null,
-    blad ? h("p", { klasa: "config-code-cli-blad", rola: "alert" }, blad) : null);
+    blad ? h("p", { klasa: "config-code-cli-blad", "data-code-cli": "blad", rola: "alert" }, blad) : null);
 }
 
 /* Zmiana wielu pozycji jednym kliknięciem (zalecane w grupie, włącz/wyłącz wszystkie): ta sama reguła co `ustaw`, jedno odświeżenie widoku. */
@@ -682,7 +682,7 @@ function blokadyGrupowe(lista) {
 
 function menuWidok(pozycje, grupy, tytuly, aktywne) {
   const przycisk = (id, tekst, opis, liczba, uwag) => h("button", {
-    type: "button", klasa: ["config-code-cli-menu-pozycja", aktywne === id && "config-code-cli-menu-aktywna"], klucz: "code-cli|menu|" + id, "aria-current": aktywne === id ? "true" : null, opis,
+    type: "button", klasa: ["config-code-cli-menu-pozycja", aktywne === id && "config-code-cli-menu-aktywna"], klucz: "code-cli|menu|" + id, "data-code-cli": "menu-pozycja", "aria-current": aktywne === id ? "true" : null, opis,
     onclick: () => { stanCodeCli.menu = id; odswiezWidok(); },
   }, h("span", null, tekst), h("span", { klasa: "config-code-cli-licznik" }, String(liczba)), uwag ? plakietka("uwaga", String(uwag), "Pozycje wymagające uwagi w tej grupie.") : null);
   return h("nav", { klasa: "config-code-cli-menu", "aria-label": "Grupy ustawień Code CLI", klucz: "code-cli|menu" },
@@ -723,7 +723,7 @@ export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
   const zablokowanych = wszystkie.filter((x) => x.blokada).length;
   return blok(podstawa,
     dane.uklad === "dawny" ? komunikat("uwaga", "Miejsce czeka na przeniesienie do nowego układu; pozycje Code CLI są tylko do odczytu.", null) : null,
-    h("p", { klasa: "config-code-cli-podsumowanie", klucz: "code-cli|podsumowanie", "aria-live": "polite" },
+    h("p", { klasa: "config-code-cli-podsumowanie", "data-code-cli": "podsumowanie", klucz: "code-cli|podsumowanie", "aria-live": "polite" },
       "Pozycji Code CLI w tym miejscu: " + wszystkie.length + ((dane.pola || {}).konto ? " (konto " + dane.pola.konto + ")" : "") + ". "
         + (pokazane.length ? "Pasujące pozycje: " + pokazane.length + "." : "Żadna pozycja nie pasuje.")
         + " Można tu ustawić " + (wszystkie.length - zablokowanych) + ", a " + zablokowanych + " ma blokadę z podanym powodem."),

@@ -63,7 +63,7 @@ export function trescHistoriiZasobow(raport) {
         { id: "zakres", label: "Zakres", priority: 3, value: (z) => z.zakres || "", render: (z) => [z.zakres ? plakietka("info", z.zakres, null) : plakietka("neutralna", "poza panelem", "Zmiana zrobiona poza panelem."), z.cofniete ? plakietka("neutralna", "cofnięta", null) : null] },
       ],
       actions: (z) => ({ main: z.mozna_cofnac ? { label: "Cofnij", icon: "szewron", attrs: { "aria-disabled": serwerZapisu ? null : "true" }, opis: "Otwiera okno potwierdzenia cofnięcia tej zmiany.", onclick: () => { if (serwerZapisu) potwierdzAkcje(kontekstCofnieciaZasobu(serwerZapisu, z)); else powiadom("Brak serwera zapisu konfiguracji.", "info"); } } : null }),
-      expand: { what: "różnice zmiany", height: 160, load: (z) => odczytajRoznice(z.pelny), render: (z, dane) => [h("pre", { klasa: "config-historia-zasobow-roznice", tabindex: "0", "aria-label": "Różnice zmiany " + z.commit }, dane.roznice || ""),
+      expand: { what: "różnice zmiany", height: 160, load: (z) => odczytajRoznice(z.pelny), render: (z, dane) => [h("pre", { klasa: "config-historia-zasobow-roznice", "data-roznice": "zapis", tabindex: "0", "aria-label": "Różnice zmiany " + z.commit }, dane.roznice || ""),
         dane.przyciete ? h("p", { klasa: "przyciszone" }, "Różnice zostały przycięte do 64 KB.") : null, z.mozna_cofnac ? null : h("p", { klasa: "przyciszone" }, z.powod_blokady || "")] },
     }),
   }))];

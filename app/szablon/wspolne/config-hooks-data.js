@@ -4,6 +4,7 @@ import { odswiezWidok } from "./rysowanie-widoku.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi } from "../komponenty/okno-naprawy/okno-naprawy.js";
 import { wylogujLokalnie } from "../komponenty/logowanie/logowanie.js";
 import { pobierzZasob, wpisZasobu } from "./config-zasoby-dane.js";
+import { serviceConnected } from "./service-connection.js";
 
 /* ---------- Karta „Hooki”: adresy API, słowniki etykiet i wywołania walidacji, prób i odczytu wyniku ---------- */
 export const HOOKS_PATH = "/api/danaco-config/hooki";
@@ -35,10 +36,6 @@ export function hooksNewRule() {
     id: "", name: "", label: "{tool}: ", event: "PreToolUse", tool: "Bash", pattern: { type: "program", values: [] }, release: [], conditions: { join: "and", rows: [] },
     scope: { servers: [], agents: "all" }, action: { type: "block", timeout_s: 5 }, state: "log_only", order: 100, criticality: "normal",
   };
-}
-
-function hooksConnected() {
-  return !!app.sesja && app.tryb === "na-zywo" && !!app.adres;
 }
 
 /* Odczyt karty (reguły, schemat, stan wykonania); pamięć odczytów wspólna z pozostałymi edytorami konfiguracji. */
@@ -105,7 +102,7 @@ function hooksFailure(r) {
 }
 
 async function hooksRequest(path, body, limit) {
-  if (!hooksConnected()) return { ok: false, blad: "Brak połączenia z usługą diagnostyki.", kod: null };
+  if (!serviceConnected()) return { ok: false, blad: "Brak połączenia z usługą diagnostyki.", kod: null };
   const r = await zadanieJson(app.adres, path, body === undefined ? { limit } : { metoda: "POST", cialo: body, limit });
   return r.siec && r.dane && r.dane.ok === true ? { ok: true, dane: r.dane } : hooksFailure(r);
 }

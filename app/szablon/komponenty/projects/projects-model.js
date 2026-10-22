@@ -1,22 +1,7 @@
 /* ---------- Projekty: dane widoków bez DOM i bez importów (testy w node: testy/modele_js/projects-model.test.mjs) ----------
    Odpowiedź `GET /api/projects` (projekty obu serwerów) i `GET /api/projects/detail` zamieniana jest na wpisy listy z polami pochodnymi (kandydat, podsumowanie usług, tekst do szukania),
-   a stan filtrów, szukania i sortowania żyje w adresie (`?q=`, `?filtr=stan:z-kandydatem,serwer:danaco-nexus`, `?sort=wydanie`). Nazwy najwyższego poziomu mają przedrostek „projects”,
+   a stan szukania, filtrów i sortowania żyje w adresie (`?q=`, `?f=kandydat.tak,serwer.danaco-nexus`, `?sort=wydanie`) i obsługują go klocki `filter-list` i `data-table`. Nazwy najwyższego poziomu mają przedrostek „projects”,
    bo moduły pakietu są sklejane w jeden skrypt. */
-export const PROJECTS_STATE_FILTERS = [
-  { id: "wszystkie", label: "Wszystkie" },
-  { id: "z-kandydatem", label: "Z kandydatem" },
-  { id: "usluga-stoi", label: "Usługa nie działa" },
-  { id: "bez-wydan", label: "Bez wydań" },
-  { id: "aktywne-sesje", label: "Aktywne sesje" },
-];
-
-export const PROJECTS_SORTS = [
-  { id: "nazwa", label: "Nazwa" },
-  { id: "wydanie", label: "Ostatnie wydanie" },
-  { id: "sesje", label: "Sesje" },
-  { id: "serwer", label: "Serwer" },
-];
-
 export const PROJECT_TABS = [
   { id: "przeglad", label: "Przegląd" },
   { id: "wydania", label: "Wydania" },
@@ -102,26 +87,11 @@ export function projectsAddress(item, ambiguous) {
   return ambiguous && ambiguous.has(item.id) ? base + "?serwer=" + encodeURIComponent(item.server) : base;
 }
 
-/* ---------- Filtry w adresie ---------- */
-export function projectsParseFilter(text) {
-  const result = { stan: "wszystkie", serwer: "wszystkie" };
-  for (const part of String(text || "").split(",")) {
-    const [name, value] = part.split(":");
-    if (name === "stan" && PROJECTS_STATE_FILTERS.some((f) => f.id === value)) result.stan = value;
-    if (name === "serwer" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/.test(value || "")) result.serwer = value;
-  }
-  return result;
-}
-
-export function projectsFormatFilter(filter) {
-  const parts = [];
-  if (filter.stan && filter.stan !== "wszystkie") parts.push("stan:" + filter.stan);
-  if (filter.serwer && filter.serwer !== "wszystkie") parts.push("serwer:" + filter.serwer);
-  return parts.join(",");
-}
-
-export function projectsParseSort(text) {
-  return PROJECTS_SORTS.some((s) => s.id === text) ? text : "nazwa";
+/* ---------- Filtry listy (klocek `filter-list`: szukanie `?q=` i wymiary `?f=wymiar.wartość`) ---------- */
+/* Wartość filtra bezpieczna w adresie (`?f=`): litery, cyfry, „_” i „-”, do 40 znaków. */
+export function projectsToken(value) {
+  const plain = String(value === null || value === undefined || value === "" ? "brak" : value).replace(/\u0142/g, "l").replace(/\u0141/g, "L").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return plain.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 40) || "brak";
 }
 
 export function projectsMatchesState(item, state) {
@@ -134,32 +104,23 @@ export function projectsMatchesState(item, state) {
   }
 }
 
-export function projectsFilter(items, query) {
-  const text = projectsNormalizeText(query.q).trim();
-  const words = text.split(/\s+/).filter(Boolean);
-  const filter = projectsParseFilter(query.filtr);
-  return items.filter((item) => projectsMatchesState(item, filter.stan) && (filter.serwer === "wszystkie" || item.server === filter.serwer)
-    && words.every((w) => item.search_text.includes(w)));
+/* Tekst, w którym szuka pole „Szukaj”: skrót bez polskich znaków i tytuł z diakrytykami. */
+export function projectsSearchText(item) {
+  return item.search_text + " " + String(item.title || "").toLowerCase();
 }
 
-export function projectsSort(items, sortId) {
-  const byName = (a, b) => a.id.localeCompare(b.id, "pl") || a.server.localeCompare(b.server, "pl");
-  const list = items.slice();
-  switch (sortId) {
-    case "wydanie": return list.sort((a, b) => (b.last_release_time || "").localeCompare(a.last_release_time || "") || byName(a, b));
-    case "sesje": return list.sort((a, b) => projectsNumber(b.sessions_summary.active) - projectsNumber(a.sessions_summary.active)
-      || projectsNumber(b.sessions_summary.count) - projectsNumber(a.sessions_summary.count) || byName(a, b));
-    case "serwer": return list.sort((a, b) => a.server.localeCompare(b.server, "pl") || byName(a, b));
-    default: return list.sort(byName);
-  }
+/* Wymiary filtra: cztery cechy (każda z jedną opcją, bo cechy mogą się nakładać) i serwer. */
+export function projectsFilterDimensions(serverNames) {
+  const flag = (id, label, state, optionLabel) => ({ id, label, value: (i) => (projectsMatchesState(i, state) ? "tak" : "nie"), options: [{ value: "tak", label: optionLabel }] });
+  return [
+    flag("kandydat", "Kandydat", "z-kandydatem", "Z kandydatem"), flag("uslugi", "Usługi", "usluga-stoi", "Nie działają"), flag("wydania", "Wydania", "bez-wydan", "Bez wydań"), flag("sesje", "Sesje", "aktywne-sesje", "Aktywne"),
+    { id: "serwer", label: "Serwer", value: (i) => projectsToken(i.server), options: (serverNames || []).map((s) => ({ value: projectsToken(s), label: s })) },
+  ];
 }
 
-export function projectsFilterOptions(items, serverNames) {
-  const stateCounts = (state) => items.filter((i) => projectsMatchesState(i, state)).length;
-  return {
-    stan: PROJECTS_STATE_FILTERS.map((f) => ({ wartosc: f.id, tekst: f.label, liczba: stateCounts(f.id) })),
-    serwer: [{ wartosc: "wszystkie", tekst: "Wszystkie", liczba: items.length }].concat((serverNames || []).map((s) => ({ wartosc: s, tekst: s, liczba: items.filter((i) => i.server === s).length }))),
-  };
+/* Kolejność domyślna listy: nazwa, potem serwer. */
+export function projectsByName(items) {
+  return items.slice().sort((a, b) => a.id.localeCompare(b.id, "pl") || a.server.localeCompare(b.server, "pl"));
 }
 
 export function projectsStats(items) {

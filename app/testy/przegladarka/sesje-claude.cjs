@@ -172,7 +172,7 @@ async function scenariuszListy(przegladarka) {
   wynik("szukanie po ścieżce projektu", szukane.length === 1 && /Pytanie numer 1/.test(szukane[0]), szukane.join(" | ").slice(0, 300));
   await filtry.locator('[data-akcja="list-search"]').fill("nie-ma-takiej-sesji");
   await pauza(300);
-  wynik("szukanie bez wyników: komunikat pustej listy", (await wiersze(strona).count()) === 0 && (await listaFiltrow(strona).locator(".filter-list-empty").count()) === 1);
+  wynik("szukanie bez wyników: komunikat pustej listy", (await wiersze(strona).count()) === 0 && (await listaFiltrow(strona).locator("p", { hasText: "Nic nie pasuje" }).count()) === 1, await listaFiltrow(strona).innerText());
   await filtry.locator('[data-akcja="list-clear"]').first().click();
   await pauza(250);
   wynik("czyszczenie filtra przywraca listę", (await wiersze(strona).count()) === przedKontem);
@@ -192,7 +192,7 @@ async function scenariuszTelefonu(przegladarka) {
   await strona.goto(plik("zywa.html", `${OBSZAR}/${DLUGA}`));
   await strona.locator("h1", { hasText: "Pytanie numer 1" }).waitFor({ timeout: 10000 });
   await strona.locator("button", { hasText: "Pokaż najnowsze" }).click();
-  await strona.locator(".sesje-claude-przebieg li").first().waitFor({ timeout: 10000 });
+  await strona.locator('[data-lista="przebieg"] > li').first().waitFor({ timeout: 10000 });
   wynik("telefon 400 px: szczegóły z przebiegiem bez poziomego przewijania", await bezNadmiaru(strona));
   await zrzut(strona, "szczegoly-400");
   wynik("telefon: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -289,7 +289,7 @@ async function scenariuszSzczegolow(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await czekajNaListe(strona);
-  await wiersz(strona, "Pytanie numer 1 o porządek sesji").locator("a.tabela-nazwa-wiersza").click();
+  await wiersz(strona, "Pytanie numer 1 o porządek sesji").locator('a[data-akcja="session-open"]').click();
   await strona.locator("h1", { hasText: "Pytanie numer 1" }).waitFor({ timeout: 10000 });
   wynik("szczegóły: adres sesji zapisanej", await strona.evaluate(() => location.hash) === `${OBSZAR}/${DLUGA}`, await strona.evaluate(() => location.hash));
   const glowna = await tekst(strona.locator("#widok"));
@@ -300,31 +300,31 @@ async function scenariuszSzczegolow(przegladarka) {
     && (await strona.locator(`a[href="#/serwer/${SERWER}/pliki/${encodeURIComponent("/danaco-nexus/danaco-projects/danaco-diagnostic/repozytorium")}"]`).count()) === 1);
 
   await strona.locator("button", { hasText: "Pokaż opis" }).click();
-  const opis = strona.locator(".sesje-claude-opis");
+  const opis = strona.locator('[data-sesja="opis"]');
   await opis.waitFor({ timeout: 10000 });
   const tekstOpisu = await opis.innerText();
   wynik("opis: README bez komentarzy i podpowiedzi szablonu", /## Cel/.test(tekstOpisu) && !/<!--|uzupełnia agent|co zrobione/.test(tekstOpisu), tekstOpisu.slice(0, 200));
 
   await strona.locator("button", { hasText: "Pokaż najnowsze" }).click();
-  const wpisy = strona.locator(".sesje-claude-przebieg li");
+  const wpisy = strona.locator('[data-lista="przebieg"] > li');
   await wpisy.first().waitFor({ timeout: 10000 });
-  const najnowsze = await strona.locator(".sesje-claude-przebieg").innerText();
+  const najnowsze = await strona.locator('[data-lista="przebieg"]').innerText();
   wynik("przebieg: najnowsze wpisy z rolami i skrótem narzędzia", /Pytanie numer 6/.test(najnowsze) && /Narzędzie: Bash/.test(najnowsze) && /Przegląd katalogu 6/.test(najnowsze), najnowsze.slice(0, 300));
   wynik("przebieg: na końcu rozmowy „Dalsze” jest niedostępne", await strona.locator("button", { hasText: "Dalsze" }).getAttribute("aria-disabled") === "true");
   await strona.locator("button", { hasText: "Wcześniejsze" }).click();
-  await strona.waitForFunction(() => !/Pytanie numer 6/.test(document.querySelector(".sesje-claude-przebieg").textContent), null, { timeout: 10000 }).catch(() => null);
-  const wczesniejsze = await strona.locator(".sesje-claude-przebieg").innerText();
+  await strona.waitForFunction(() => !/Pytanie numer 6/.test(document.querySelector('[data-lista="przebieg"]').textContent), null, { timeout: 10000 }).catch(() => null);
+  const wczesniejsze = await strona.locator('[data-lista="przebieg"]').innerText();
   wynik("przebieg: „Wcześniejsze” pokazuje starsze wpisy", !/Pytanie numer 6/.test(wczesniejsze) && /numer [45]/.test(wczesniejsze), wczesniejsze.slice(0, 200));
   await strona.locator("button", { hasText: "Od początku" }).click();
-  await strona.waitForFunction(() => /Pytanie numer 1 o/.test(document.querySelector(".sesje-claude-przebieg").textContent), null, { timeout: 10000 }).catch(() => null);
-  const poczatek = await strona.locator(".sesje-claude-przebieg").innerText();
+  await strona.waitForFunction(() => /Pytanie numer 1 o/.test(document.querySelector('[data-lista="przebieg"]').textContent), null, { timeout: 10000 }).catch(() => null);
+  const poczatek = await strona.locator('[data-lista="przebieg"]').innerText();
   wynik("przebieg: „Od początku” zaczyna od pierwszego pytania", /Pytanie numer 1 o/.test(poczatek), poczatek.slice(0, 200));
   wynik("przebieg: hasło w treści zasłonięte", /Pytanie numer 2/.test(poczatek) && poczatek.includes("•••") && !poczatek.includes(SEKRET), poczatek.slice(0, 300));
   wynik("przebieg: na początku rozmowy „Wcześniejsze” jest niedostępne", await strona.locator("button", { hasText: "Wcześniejsze" }).getAttribute("aria-disabled") === "true");
   await strona.locator("button", { hasText: "Dalsze" }).click();
-  await strona.waitForFunction(() => !/Pytanie numer 1 o/.test(document.querySelector(".sesje-claude-przebieg").textContent), null, { timeout: 10000 }).catch(() => null);
-  const druga = await strona.locator(".sesje-claude-przebieg").innerText();
-  wynik("przebieg: „Dalsze” pokazuje kolejne wpisy z oznaczonym błędem narzędzia", /Pytanie numer 3/.test(druga) && (await strona.locator(".sesje-claude-wpis-blad").count()) === 1, druga.slice(0, 200));
+  await strona.waitForFunction(() => !/Pytanie numer 1 o/.test(document.querySelector('[data-lista="przebieg"]').textContent), null, { timeout: 10000 }).catch(() => null);
+  const druga = await strona.locator('[data-lista="przebieg"]').innerText();
+  wynik("przebieg: „Dalsze” pokazuje kolejne wpisy z oznaczonym błędem narzędzia", /Pytanie numer 3/.test(druga) && (await strona.locator('[data-lista="przebieg"] > li[data-blad="true"]').count()) === 1, druga.slice(0, 200));
   await dostepnosc(strona, "szczegóły sesji 1366 px");
   await zrzut(strona, "szczegoly-1366");
   const l = await licznik();

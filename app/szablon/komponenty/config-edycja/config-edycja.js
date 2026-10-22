@@ -21,8 +21,9 @@ import { resourceView } from "../resource-state/resource-state.js";
 import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 import { section } from "../section/section.js";
 import { widokRoznic } from "../roznice/roznice.js";
-import { composeMenuItems, naglowekConfig, polaczonyZUsluga } from "../zakladka-config/zakladka-config.js";
+import { composeMenuItems, naglowekConfig } from "../zakladka-config/zakladka-config.js";
 import { errorReason } from "../../wspolne/resource-model.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 
 /* ---------- Zmiana konfiguracji miejsca: formularz `form` z paskiem `form-actions` (pola z katalogu opcji), podgląd liczony sam po zmianie pola (ryzyko, „było → będzie”, różnice złożonych plików)
    i zapis jednym oknem potwierdzenia (`confirm`); lista miejsc do zmiany to `data-table` z `filter-list`. ---------- */
@@ -213,8 +214,7 @@ function sekcjaTylkoDoOdczytu(tylko) {
 
 export function widokEdycjiConfig(t) {
   const baza = naglowekConfig("Zmiana konfiguracji", null);
-  baza.kicker = "Miejsce Code CLI";
-  if (!polaczonyZUsluga()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   const m = miejsceConfig(t.id);
   const katalogCalosci = katalogConfig();
   if (!m.dane || !katalogCalosci.dane) {

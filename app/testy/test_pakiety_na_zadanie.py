@@ -42,8 +42,8 @@ class PakietyNaZadanie(unittest.TestCase):
         self.assertIn('lazyPackage: "sessions", loader: "sessionView"', self.strona)
         self.assertIn("function akcjeHurtoweSesji(", self.strona)
         self.assertIn("function wierszeSesjiClaude(", self.strona)
-        self.assertIn(".sessions-fakty", self.arkusze["sessions"])
-        self.assertNotIn(".sessions-fakty", self.strona)
+        self.assertIn(".sessions-tresc", self.arkusze["sessions"])
+        self.assertNotIn(".sessions-tresc", self.strona)
         # Odnośniki z obszarów „Sesje Claude” (C3a: link „Sesje obu serwerów”) i „Agenci i konta modelu” do nowej strony są w pakiecie „obszary”.
         self.assertIn('"Sesje obu serwerów", "#/sesje"', self.pakiety["obszary"])
         # Obszar „Agenci i konta modelu” jest od B0 etapu B w pakiecie „obszary” (razem z odnośnikiem do podagentów).
