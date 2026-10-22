@@ -29,6 +29,7 @@ from .kontekst import BladZrodla, Kontekst, iso, liczba_z_nazwa, unix_z_iso
 from .kraje import nazwa_kraju, nazwa_miasta
 from .oczyszczanie import oczysc_tekst
 from .odwiedziny_klasyfikacja import SiecWlasna
+from .paging import PagingError, read_before, read_window
 from .uwierzytelnianie import BladAkcji
 
 ODCZYT = "logowania"
@@ -42,6 +43,9 @@ OKRESY_S = {"1h": 3600, "6h": 6 * 3600, "24h": 86400, "7d": 7 * 86400, "30d": 30
 POLA_SORTOWANIA = ("czas", "usluga", "konto", "metoda", "adres", "wynik")
 KIERUNKI = ("malejaco", "rosnaco")
 NA_STRONE = (25, 50, 100)
+DOMYSLNY_LIMIT_OKNA = 50  # porcje `limit`/`offset`: domyślny rozmiar, największy rozmiar i największy koniec okna
+MAKS_LIMIT_OKNA = 200
+MAKS_KONIEC_OKNA = 20_000
 DOBA_S = 86400
 OKNO_PODSUMOWANIA_S = 7 * DOBA_S
 OKNO_NOWYCH_ADRESOW_S = 30 * DOBA_S
@@ -143,7 +147,7 @@ def _czas(wartosc: Any, pole: str) -> float | None:
 
 def waliduj_parametry(parametry: dict[str, Any] | None) -> dict[str, Any]:
     p = parametry or {}
-    nieznane = set(p) - {"okres", "od", "do", "usluga", "wynik", "konto", "adres", "sortuj", "kierunek", "strona", "na_stronie"}
+    nieznane = set(p) - {"okres", "od", "do", "usluga", "wynik", "konto", "adres", "sortuj", "kierunek", "strona", "na_stronie", "limit", "offset", "before"}
     if nieznane:
         raise _zle("Nieznane parametry odczytu historii logowań: " + ", ".join(sorted(str(n) for n in nieznane)) + ".")
     okres = p.get("okres", "7d")
@@ -175,12 +179,24 @@ def waliduj_parametry(parametry: dict[str, Any] | None) -> dict[str, Any]:
     na_stronie = p.get("na_stronie", 50)
     if isinstance(na_stronie, bool) or na_stronie not in NA_STRONE:
         raise _zle("Liczba wierszy na stronie musi być jedną z: " + ", ".join(str(n) for n in NA_STRONE) + ".")
+    try:
+        okno = read_window(p, max_limit=MAKS_LIMIT_OKNA, max_end=MAKS_KONIEC_OKNA, default_limit=DOMYSLNY_LIMIT_OKNA)
+        przed = read_before(p.get("before"))
+    except PagingError as blad:
+        raise _zle(str(blad)) from blad
+    if okno is not None and ("strona" in p or "na_stronie" in p):
+        raise _zle("Pola strona i na_stronie nie łączą się z polami limit i offset; użyj jednego sposobu.")
     return {"okres": okres, "od": od, "do": do, "usluga": usluga, "wynik": wynik, "konto": konto.strip(), "adres": adres.strip(),
-            "sortuj": sortuj, "kierunek": kierunek, "strona": strona, "na_stronie": na_stronie}
+            "sortuj": sortuj, "kierunek": kierunek, "strona": strona, "na_stronie": na_stronie, "okno": okno, "before": przed}
 
 
 def _zakres_listy(w: dict[str, Any], teraz: float) -> tuple[float, float]:
+    """Początek i koniec listy. `before` (chwila odniesienia z poprzedniej porcji) zastępuje „teraz”, więc nowe zdarzenia nie przesuwają porcji."""
     koniec = w["do"] if w["do"] is not None else teraz
+    if w["before"] is not None:
+        koniec = min(koniec, w["before"])
+    if w["okno"] is not None:
+        koniec = float(int(koniec))  # `before` ma dokładność do sekundy: kolejna porcja musi obejmować dokładnie ten sam przedział co poprzednia
     poczatek = w["od"] if w["od"] is not None else koniec - OKRESY_S[w["okres"]]
     return poczatek, koniec
 
@@ -766,10 +782,17 @@ def odczytaj(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
     geo = _geo(k)
     wybrane = filtruj(zdarzenia, w, od, do)
     razem = len(wybrane)
-    stron = max(1, -(-razem // w["na_stronie"]))
-    strona = min(w["strona"], stron)
-    poczatek = (strona - 1) * w["na_stronie"]
-    wiersze = [wiersz_listy(z, wlasna, wlasciciel, geo) for z in wybrane[poczatek:poczatek + w["na_stronie"]]]
+    if w["okno"] is not None:
+        rozmiar, poczatek = w["okno"]
+        lista = {"total": razem, "razem": razem, "offset": poczatek, "limit": rozmiar, "has_more": poczatek + rozmiar < razem, "before": iso(do)}
+    else:
+        rozmiar = w["na_stronie"]
+        stron = max(1, -(-razem // rozmiar))
+        strona = min(w["strona"], stron)
+        poczatek = (strona - 1) * rozmiar
+        lista = {"razem": razem, "strona": strona, "na_stronie": rozmiar, "stron": stron, "total": razem, "offset": poczatek, "limit": rozmiar,
+                 "has_more": poczatek + rozmiar < razem, "before": iso(do)}
+    lista["wiersze"] = [wiersz_listy(z, wlasna, wlasciciel, geo) for z in wybrane[poczatek:poczatek + rozmiar]]
     ostrzezenia: list[str] = []
     if not zdarzenia and os.geteuid() != 0:
         ostrzezenia.append("Dziennik systemowy może być odczytany tylko częściowo: usługa nie działa z uprawnieniami administratora.")
@@ -786,7 +809,7 @@ def odczytaj(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
         "serwer": k.ustawienia.serwer, "pobrano": iso(teraz), "zakres": {"od": iso(od), "do": iso(do), "okres": w["okres"]},
         "filtr": {pole: w[pole] for pole in ("usluga", "wynik", "konto", "adres", "sortuj", "kierunek")}, "blokady": opis_blokad(blokady),
         "zrodla": [{"usluga": u, "nazwa": NAZWY_USLUG[u], **stan["zrodla"][u]} for u in USLUGI], "podsumowanie": podsum,
-        "lista": {"wiersze": wiersze, "razem": razem, "strona": strona, "na_stronie": w["na_stronie"], "stron": stron},
+        "lista": lista,
         "lokalizacja": {"dostepna": geo is not None, "podpis": "IP geolocation by DB-IP" if geo is not None else None, "adres": "https://db-ip.com" if geo is not None else None},
         "ostrzezenia": ostrzezenia,
     }
