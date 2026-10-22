@@ -312,7 +312,7 @@ function salesTransactionTable(list) {
       { id: "time", label: "Czas", priority: 1, main: true, value: (r) => r.t.ts, render: (r) => salesPanelOpener(r.id, salesWhen(r.t.ts)) },
       { id: "product", label: "Produkt", priority: 1, value: (r) => r.t.produkt, render: (r) => h("span", { klasa: "sales-kwota sales-lewo" }, r.t.produkt, h("span", { klasa: "sales-sub" }, r.t.rodzaj === "subskrypcja" ? "subskrypcja" : "jednorazowa")) },
       { id: "platform", label: "Platforma", priority: 2, value: (r) => r.t.platforma_nazwa },
-      { id: "customer", label: "Klient", priority: 3, value: (r) => r.t.klient, render: (r) => h("span", { klasa: "mono" }, r.t.klient) },
+      { id: "customer", label: "Klient", priority: 3, technical: true, value: (r) => r.t.klient, render: (r) => h("span", { klasa: "mono" }, r.t.klient) },
       { id: "status", label: "Status", priority: 1, value: (r) => r.t.status_nazwa, render: (r) => h("span", { klasa: "sales-kwota sales-lewo" }, plakietka(SALES_STATUS_LEVELS[r.t.status] || "neutralna", r.t.status_nazwa), r.t.blad ? h("span", { klasa: "sales-sub" }, r.t.blad) : null) },
       { id: "amount", label: "Kwota", priority: 1, numeric: true, value: (r) => r.t.kwota_pln, render: (r) => salesAmountCell(r.t) },
     ],
@@ -444,7 +444,7 @@ function salesEventsTable(events) {
       { id: "time", label: "Czas", priority: 1, sortable: true, value: (r) => r.e.ts, render: (r) => salesWhen(r.e.ts) },
       { id: "product", label: "Produkt", priority: 1, sortable: true, value: (r) => r.e.produkt },
       { id: "platform", label: "Platforma", priority: 2, sortable: true, value: (r) => r.e.platforma_nazwa },
-      { id: "customer", label: "Klient", priority: 3, value: (r) => r.e.klient, render: (r) => h("span", { klasa: "mono" }, r.e.klient) },
+      { id: "customer", label: "Klient", priority: 3, technical: true, value: (r) => r.e.klient, render: (r) => h("span", { klasa: "mono" }, r.e.klient) },
       { id: "amount", label: "Kwota", priority: 2, numeric: true, sortable: true, value: (r) => r.e.kwota_pln, render: (r) => (r.e.kwota_pln === null || r.e.kwota_pln === undefined ? "—" : salesPln(r.e.kwota_pln) + (r.e.rodzaj === "odnowiona" ? "" : " / mies.")) },
     ],
   });

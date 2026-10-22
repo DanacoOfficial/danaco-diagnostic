@@ -638,7 +638,7 @@ function tabelaHostow(d, t, wiersze, plik) {
           { id: "guests", label: "Goście", priority: 2, numeric: true, sortable: true, value: (w) => w.goscie, render: (w) => dash(w.goscie) },
           { id: "views", label: "Odsłony", priority: 2, numeric: true, sortable: true, value: (w) => w.odslony, render: (w) => dash(w.odslony) },
         ],
-        actions: (w) => ({ main: w.w.ma_dane ? { label: "Odwiedziny", icon: "strzalka", href: adresOdwiedzin("przeglad", Object.assign({}, t.filtr, { witryna: w.host })) } : null }),
+        actions: (w) => ({ main: w.w.ma_dane ? { label: "Odwiedziny", icon: "strzalka", rowClick: true, href: adresOdwiedzin("przeglad", Object.assign({}, t.filtr, { witryna: w.host })) } : null }),
         expand: { what: "szczegółów hosta", height: 120, load: (w) => Promise.resolve(w), render: (w) => factList({ key: "odw-host-" + w.id, label: "Szczegóły: " + w.host, items: faktyHosta(w) }) },
       }),
     }));
