@@ -23,10 +23,8 @@ const LIMITY_TRAS = {
 };
 const WYJATKI = {};
 // Pomiar na integration/wave-2 (40b3b9bf), 1366 px, dane próbne serwera API; wpis znika, gdy część poprawi trasę (test sam o to prosi).
-const ZGLOSZONE = {
-  "#/serwer/danaco-nexus/dzienniki": { czesc: "D-4", zmierzono: 8118, powod: "lista wpisów dziennika bez ograniczenia na start; porcja „Pokaż kolejne” albo przewijana lista" },
-  "#/serwer/danaco-nexus/logowania": { czesc: "D-4", zmierzono: 5832, powod: "Historia logowań: wszystkie sekcje i długa lista zdarzeń bez porcji" },
-};
+// Po D-4 (porcje z usługi, #79) Dzienniki (3023 px) i Historia logowań (3416 px) mieszczą się w limicie, więc lista jest pusta.
+const ZGLOSZONE = {};
 const SZABLON_REJESTRU = path.join(__dirname, "..", "..", "szablon", "wspolne", "route-registry.js");
 let TRASY = [];
 let nieudane = 0;
