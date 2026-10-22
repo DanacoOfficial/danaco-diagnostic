@@ -357,6 +357,8 @@ class Obsluga(BaseHTTPRequestHandler):
     _tresc_wstepna: bytes | None = None
     _tresc_odczytana: bool = False
     _token_niewazny: bool = False
+    _powod_dziennika: str | None = None
+    _uzycie_zapisane: bool = False
 
     def log_message(self, *_: Any) -> None:
         return
@@ -410,6 +412,7 @@ class Obsluga(BaseHTTPRequestHandler):
         if self._weryfikator is not None and typ.startswith("application/json"):
             status, tresc = self._filtr_weryfikatora(status, tresc)
         self._kod_odpowiedzi = int(status)
+        self._zapisz_uzycie_tokenu(int(status))
         try:
             self.send_response(status)
             self.send_header("Content-Type", typ)
@@ -2013,14 +2016,20 @@ class Obsluga(BaseHTTPRequestHandler):
         self._blad("brak-dostepu", "Konto próbne (dowody) tylko odczytuje widoki; ta czynność wymaga logowania właściciela.")
         return True
 
-    def _dziennik_weryfikatora(self, sciezka: str, kod: int, powod: str | None = None, grant: Grant | None = None) -> None:
-        """Każde użycie tokenu weryfikatora (także odrzucone) trafia do dziennika akcji, czyli do Historii czynności: czas, ścieżka, kod HTTP. Bez tokenu i nagłówków."""
+    def _zapisz_uzycie_tokenu(self, kod: int) -> None:
+        """Każde użycie tokenu weryfikatora (także odrzucone i z nieważnym tokenem) trafia do dziennika akcji, czyli do Historii czynności: czas, ścieżka, kod HTTP;
+        bez tokenu i nagłówków. Zapis idzie PRZED wysłaniem odpowiedzi (`_wyslij`), więc klient, który dostał odpowiedź, ma już ślad w dzienniku; raz na żądanie."""
+        if self._uzycie_zapisane or not (self._weryfikator is not None or self._token_niewazny or self._powod_dziennika):
+            return
+        self._uzycie_zapisane = True
+        powod = self._powod_dziennika or ("token-niewazny" if self._token_niewazny else None)
         wynik = f"odmowa:{powod}" if powod else ("ok" if kod < 400 else f"blad:{kod}")
-        identyfikator = grant.id if grant is not None else "nieznany"
+        identyfikator = self._weryfikator.id if self._weryfikator is not None else "nieznany"
         dziennik.akcja("info" if wynik == "ok" else "ostrzezenie", zdarzenie=ZDARZENIE_WERYFIKATORA, zrodlo=self.zrodlo()[:64], wynik=wynik,
-                       komunikat=f"weryfikator {identyfikator}, {self.command} HTTP {kod}", cel={"sciezka": sciezka[:300], "metoda": self.command, "kod_http": kod})
+                       komunikat=f"weryfikator {identyfikator}, {self.command} HTTP {kod}",
+                       cel={"sciezka": urlsplit(self.path).path[:300], "metoda": self.command, "kod_http": kod})
 
-    def _odrzuc_tresc(self) -> None:
+    def _odrzuc_tresc_weryfikatora(self) -> None:
         """Wczytuje (do 1 MiB) i odrzuca treść odrzucanego żądania: zamknięcie połączenia z nieprzeczytanymi danymi mogłoby zerwać odpowiedź 403."""
         dlugosc = self.headers.get("Content-Length", "")
         if not self._tresc_odczytana and _liczba_ascii(dlugosc):
@@ -2029,9 +2038,10 @@ class Obsluga(BaseHTTPRequestHandler):
                 self.rfile.read(min(int(dlugosc), 1024 * 1024))
 
     def _odmowa_weryfikatora(self, sciezka: str, kod: str, komunikat: str, grant: Grant | None) -> None:
-        self._odrzuc_tresc()
+        """Odmowa dla tokenu: powód idzie do dziennika (`_zapisz_uzycie_tokenu` w `_wyslij`), odpowiedź bez nagłówków CORS."""
+        self._powod_dziennika = kod
+        self._odrzuc_tresc_weryfikatora()
         self._blad(kod, komunikat, cors=False)
-        self._dziennik_weryfikatora(sciezka, self._kod_odpowiedzi or 0, kod, grant)
 
     def _odmow_weryfikatora(self, sciezka: str) -> bool:
         """Żądanie z tokenem weryfikatora (`Authorization: Bearer dvt1.…`): True, gdy odpowiedź odmowna już poszła.
@@ -2099,23 +2109,14 @@ class Obsluga(BaseHTTPRequestHandler):
             return
         if self._weryfikator is None and self.command not in ("GET", "POST"):
             # HEAD, PUT, PATCH i DELETE obsługuje tylko sesja weryfikatora (odpowiedź 403 albo odczyt bez treści); dla pozostałych bez zmian.
-            if self._token_niewazny:
-                self._dziennik_weryfikatora(sciezka, int(HTTPStatus.NOT_IMPLEMENTED), "token-niewazny", None)
+            self._zapisz_uzycie_tokenu(int(HTTPStatus.NOT_IMPLEMENTED))
             self.send_error(HTTPStatus.NOT_IMPLEMENTED, f"Unsupported method ({self.command!r})")
-            return
-        if self._weryfikator is None:
-            if not self._token_niewazny:
-                self._obsluz_trase(sciezka)
-                return
-            try:
-                self._obsluz_trase(sciezka)
-            finally:
-                self._dziennik_weryfikatora(sciezka, self._kod_odpowiedzi or 0, "token-niewazny", None)
             return
         try:
             self._obsluz_trase(sciezka)
         finally:
-            self._dziennik_weryfikatora(sciezka, self._kod_odpowiedzi or 0, None, self._weryfikator)
+            # Zwykle zapis poszedł już w `_wyslij`; tu tylko obsługa, która nie wysłała odpowiedzi (przerwane połączenie).
+            self._zapisz_uzycie_tokenu(self._kod_odpowiedzi or 0)
 
     def _obsluz_trase(self, sciezka: str) -> None:
         metoda = "GET" if self.command == "HEAD" else self.command
