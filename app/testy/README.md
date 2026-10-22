@@ -205,6 +205,8 @@ od razu (`serve_forever(poll_interval=0.02)`), zamiast czekać domyślne 0,5 s p
 | `test_zarzadzanie_poczta.py` | testy: zarzadzanie poczta | danaco-official | tak |
 | `test_zarzadzanie_uslugami.py` | testy: zarzadzanie uslugami | danaco-official | tak |
 | `test_printer_config.py` | testy: edytor konfiguracji drukarki i zmiana hasła administratora (mock klienta EWS) | danaco-official | tak |
+| `test_verifier_token.py` | testy: token weryfikatora (wydanie, 256 bitów, skrót w magazynie, wygaśnięcie po 30 min, odwołanie, polecenie lokalne i odmowa innych kont, GET/HEAD, 403 `verifier-read-only` dla POST/PUT/PATCH/DELETE i każdej trasy POST spoza listy odczytów, odmowa spoza 127.0.0.1 i przez gniazdo Caddy, trasy GET spoza listy, brak sekretów i maska e-maila, dziennik użycia w Historii czynności bez tokenu, atrapy sprawdzające, że trasy POST z listy wywołują tylko odczyty) | danaco-official | tak |
+| `test_verifier_token_przegladarka.py` | test przeglądarkowy tokenu (z `DANACO_TESTY_PRZEGLADARKA=1`, na nexusie): usługa próbna z prawdziwymi trasami, token wydany poleceniem lokalnym, scenariusz `przegladarka/verifier-token.cjs`, odwołanie i ekran logowania | danaco-official | tak |
 | `test_printer_actions.py` | testy: akcje `printer.*` w oknie potwierdzenia (walidacja celu, opis, wykonanie, zadania w tle kopii z audytem, druk tylko z katalogu plików drukarki, import kopii bez zmiany źródła) i trasy integracji | danaco-official | tak |
 
 ## Testy a obciążenie serwera

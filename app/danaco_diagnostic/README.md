@@ -225,6 +225,9 @@ w `README.md` katalogu diagnostyki.
 | `dostepy_akcje.py` | ekran „Dostępy”: odczyt, podgląd (rodzaj `dostepy`), akcje `dostepy-klucze`, `zapisz-dostepy` (hasło, klucze po obu stronach, jedno zatwierdzenie) i `wdroz-dostepy` (kroki z modelu) | danaco-official | tak |
 | `config_accounts_akcje.py` | Akcje widoku „Konta modelu”: odsłonięcie tokenu, zapis nowego tokenu, logowanie OAuth nowego tokenu i pomiar kont na żądanie. | danaco-official | tak |
 | `config_accounts_oauth.py` | Logowanie OAuth nowego tokenu konta modelu (jak setup-token klienta Code CLI) bez wychodzenia z panelu poza stronę logowania dostawcy modelu. | danaco-official | tak |
+| `verifier_token.py` | token weryfikatora tylko do odczytu: magazyn skrótów SHA-256 w katalogu stanu (0600), wydanie (256 bitów, najwyżej 30 min), odwołanie, sprawdzenie ważności i polecenie lokalne `verifier-token issue|revoke|list` (root albo konto usługi; bez trasy HTTP) | danaco-official | tak |
+| `verifier_policy.py` | zasady sesji z tokenem: tylko GET i HEAD, tylko 127.0.0.1 i ::1, lista tras GET, jawna lista tras POST będących czystymi odczytami z uzasadnieniem (`POST_READ_ROUTES`) i dozwolone odczyty zarządzania | danaco-official | tak |
+| `verifier_redaction.py` | filtr odpowiedzi JSON dla sesji z tokenem: maskowanie pól i wzorców sekretów (bez zasłaniania identyfikatorów), maska e-maila w profilu; błąd filtra = odmowa | danaco-official | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; `__pycache__` nie powstaje (`PYTHONDONTWRITEBYTECODE=1`).

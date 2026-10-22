@@ -356,6 +356,7 @@ class Obsluga(BaseHTTPRequestHandler):
     _kod_odpowiedzi: int | None = None
     _tresc_wstepna: bytes | None = None
     _tresc_odczytana: bool = False
+    _token_niewazny: bool = False
 
     def log_message(self, *_: Any) -> None:
         return
@@ -2047,8 +2048,10 @@ class Obsluga(BaseHTTPRequestHandler):
         magazyn = getattr(self.usluga, "weryfikator", None)
         grant = magazyn.check(klucz) if magazyn is not None else None
         if grant is None:
-            self._odmowa_weryfikatora(sciezka, "sesja-wygasla", "Zaloguj się na stronie diagnostyki.", None)
-            return True
+            # Nieznany, wygasły albo odwołany token nie daje dostępu, ale nie psuje tras bez sesji (strona wysyła klucz sesji w każdym żądaniu, także w /api/zdrowie):
+            # dalej jak przy każdym nieważnym kluczu (trasa z sesją kończy się 401 `sesja-wygasla`), a próba trafia do dziennika.
+            self._token_niewazny = True
+            return False
         self._weryfikator = grant
         if self.command == "POST" and verifier_policy.post_read_route(sciezka):
             return self._odmow_odczytu_post(sciezka, grant)
@@ -2096,10 +2099,18 @@ class Obsluga(BaseHTTPRequestHandler):
             return
         if self._weryfikator is None and self.command not in ("GET", "POST"):
             # HEAD, PUT, PATCH i DELETE obsługuje tylko sesja weryfikatora (odpowiedź 403 albo odczyt bez treści); dla pozostałych bez zmian.
+            if self._token_niewazny:
+                self._dziennik_weryfikatora(sciezka, int(HTTPStatus.NOT_IMPLEMENTED), "token-niewazny", None)
             self.send_error(HTTPStatus.NOT_IMPLEMENTED, f"Unsupported method ({self.command!r})")
             return
         if self._weryfikator is None:
-            self._obsluz_trase(sciezka)
+            if not self._token_niewazny:
+                self._obsluz_trase(sciezka)
+                return
+            try:
+                self._obsluz_trase(sciezka)
+            finally:
+                self._dziennik_weryfikatora(sciezka, self._kod_odpowiedzi or 0, "token-niewazny", None)
             return
         try:
             self._obsluz_trase(sciezka)

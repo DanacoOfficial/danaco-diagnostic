@@ -339,6 +339,16 @@ class TestMetodIAdresu(SerwerZTokenem):
         status, _, dane = self.zapytanie("GET", "/api/stan", naglowki=naglowek(nowy))
         self.assertEqual((status, json.loads(dane)["kod"]), (401, "sesja-wygasla"))
 
+    def test_niewazny_token_nie_psuje_tras_bez_sesji_ale_trafia_do_dziennika(self) -> None:
+        # Strona wysyła klucz sesji w każdym żądaniu, także w /api/zdrowie, którego sprawdzenie przy ekranie logowania musi się udać.
+        self.magazyn.revoke(None)
+        status, _, dane = self.zapytanie("GET", "/api/zdrowie", naglowki=naglowek(self.token))
+        self.assertEqual((status, json.loads(dane)["ok"]), (200, True))
+        self.assertEqual(self.zapytanie("HEAD", "/api/stan", naglowki=naglowek(self.token))[0], 501)
+        self.assertEqual(self.zapytanie("GET", "/api/stan", naglowki=naglowek(self.token))[0], 401)
+        self.assertEqual([(w["cel"]["sciezka"], w["cel"]["kod_http"], w["wynik"]) for w in self.wpisy_tokenu()],
+                         [("/api/zdrowie", 200, "odmowa:token-niewazny"), ("/api/stan", 501, "odmowa:token-niewazny"), ("/api/stan", 401, "odmowa:token-niewazny")])
+
     def test_zwykla_sesja_i_metody_bez_tokenu_bez_zmian(self) -> None:
         sesja = self.zaloguj()
         self.assertEqual(self.zapytanie("GET", "/api/stan", naglowki={"Origin": "null", "Authorization": "Bearer " + sesja})[0], 200)
@@ -381,7 +391,7 @@ class TestDziennika(SerwerZTokenem):
         wpisy = self.wpisy_tokenu()
         self.assertEqual([(w["cel"]["sciezka"], w["cel"]["metoda"], w["cel"]["kod_http"], w["wynik"]) for w in wpisy], [
             ("/api/stan", "GET", 200, "ok"), ("/api/profil", "GET", 200, "ok"), ("/api/akcje/wykonaj", "POST", 403, "odmowa:verifier-read-only"),
-            ("/api/pliki/plik", "GET", 403, "odmowa:verifier-route-denied"), ("/api/stan", "GET", 401, "odmowa:sesja-wygasla")])
+            ("/api/pliki/plik", "GET", 403, "odmowa:verifier-route-denied"), ("/api/stan", "GET", 401, "odmowa:token-niewazny")])
         self.assertTrue(all(w["czas"].endswith("Z") and w["zrodlo"] == "127.0.0.1" for w in wpisy))
         self.assertTrue(all(self.opis["id"] in w["komunikat"] for w in wpisy[:4]))
 

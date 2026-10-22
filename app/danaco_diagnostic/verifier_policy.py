@@ -1,7 +1,7 @@
 """Zasady sesji z tokenem weryfikatora: dozwolone metody, adresy źródłowe i trasy odczytu.
 
 Sesja z tokenem tylko odczytuje: metody GET i HEAD, połączenie bezpośrednie z 127.0.0.1 albo ::1 (adres z gniazda TCP, nie z nagłówka) i trasy z listy
-poniżej. Lista jest zamknięta: nowa trasa jest dla weryfikatora niedostępna, dopóki jej tu nie dopisać. Zamknięte są odczyty treści plików, wiadomości,
+poniżej; jedyny wyjątek od „tylko GET i HEAD” to jawna lista tras POST będących czystymi odczytami (`POST_READ_ROUTES`, każda z uzasadnieniem). Lista jest zamknięta: nowa trasa jest dla weryfikatora niedostępna, dopóki jej tu nie dopisać. Zamknięte są odczyty treści plików, wiadomości,
 obiektów magazynów, skanów i rozmów asystenta oraz ramka podglądu przeglądarki, bo ich zawartość nie przechodzi przez filtr pól (`verifier_redaction`).
 """
 
