@@ -625,7 +625,7 @@ function tabelaHostow(d, t, wiersze, plik) {
   });
   const obecne = KATEGORIE_HOSTOW.filter(([id]) => wiersze.some((w) => w.kategoria === id));
   const dash = (x) => (x === null ? brakDanych() : liczba(x, 0));
-  return section({ key: "odw-hosty", title: "Witryny i hosty", subtitle: "Odwiedziny, goście i odsłony każdej witryny z aliasami; usługi i hosty techniczne w zwijanych wierszach.", actions: csv },
+  return section({ key: "odw-hosty", title: "Witryny i hosty", subtitle: "Odwiedziny, goście i odsłony każdej witryny razem z aliasami.", actions: csv },
     filterList({
       key: "odw-hosty", items: wiersze, step: 3, label: "Filtry hostów", text: (w) => w.host, emptyText: "Brak witryn z ruchem w tym okresie.",
       dimensions: [{ id: "kategoria", label: "Rodzaj", value: (w) => w.kategoria, options: obecne.map(([value, label]) => ({ value, label })) }],

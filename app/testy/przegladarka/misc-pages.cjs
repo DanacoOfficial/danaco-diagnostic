@@ -46,7 +46,13 @@ async function scenariuszPomocy(przegladarka) {
   wynik("pomoc: opis skrótów podaje liczbę stron i cyfry zakładek", /jednej z 18 najczęstszych stron/.test(await tekst(strona.locator("#widok"))) && /1–9 albo 0/.test(await tekst(strona.locator("#widok"))));
   await strona.locator('.page-tabs-tab[data-karta="naprawy"]').click();
   await naStronie(strona, "#/pomoc/naprawy");
-  wynik("pomoc: naprawy to tabela z ryzykiem i cofnięciem", (await strona.locator('[data-table="pomoc-naprawy"] tbody tr[data-row]').count()) === 11 && (await strona.locator('[data-table="pomoc-naprawy"] .okno-naprawy-ryzyko').count()) === 11);
+  wynik("pomoc: naprawy to tabela z ryzykiem i cofnięciem (19 czynności, w tym 8 z napraw alarmów)", (await strona.locator('[data-table="pomoc-naprawy"] tbody tr[data-row]').count()) === 19 && (await strona.locator('[data-table="pomoc-naprawy"] .okno-naprawy-ryzyko').count()) === 19);
+  const kolejka = strona.locator('[data-section="pomoc-kolejka"]');
+  const stanyKolejki = await kolejka.locator('[data-fact]').evaluateAll((el) => el.map((x) => x.getAttribute("data-fact")));
+  wynik("pomoc: kolejka napraw za zgodą opisuje siedem stanów", stanyKolejki.join() === "ready,approved,running,verified,failed,reverted,withdrawn", stanyKolejki.join());
+  const opisKolejki = await tekst(kolejka);
+  wynik("pomoc: kolejka opisuje zatwierdzanie zbiorcze, weryfikację skutku, cofnięcie i „Wymaga decyzji”", /Zatwierdź zaznaczone/.test(opisKolejki) && /sprawdza skutek/.test(opisKolejki) && /„Cofnij”/.test(opisKolejki) && /Wymaga decyzji/.test(opisKolejki), opisKolejki.slice(0, 200));
+  wynik("pomoc: nadtytuł to „Ustawienia”", (await strona.locator(".k-kicker").first().innerText()).trim().toLowerCase() === "ustawienia");
   await strona.locator('[data-akcja="table-sort"][data-kolumna="name"]').click();
   wynik("pomoc: tabela napraw sortuje się po nazwie (?sort= w adresie)", /sort=name/.test(await hash(strona)));
   await dostepnosc(strona, "pomoc: naprawy (1366 px)");
@@ -107,6 +113,7 @@ async function scenariuszProfilu(przegladarka) {
   await strona.locator('[data-widok="profile"]').waitFor({ timeout: 10000 });
   await strona.locator('[data-form="profile-appearance"]').waitFor({ timeout: 10000 });
   wynik("profil: szkielet strony ma Wstecz, świeżość ze ⟳ i trzy karty", (await strona.locator('a[data-akcja="back"]').count()) === 1 && (await strona.locator('.freshness [data-akcja="refresh"]').count()) === 1 && (await strona.locator("#widok .page-tabs-tab").count()) === 3);
+  wynik("profil: nadtytuł to „Ustawienia”", (await strona.locator(".k-kicker").first().innerText()).trim().toLowerCase() === "ustawienia");
   wynik("profil: konto składa się z sekcji Wygląd, Hasło i Adres e-mail", (await strona.locator("#widok [data-section]").evaluateAll((el) => el.map((x) => x.getAttribute("data-section")))).join() === "profil-wyglad,profil-haslo,profil-email");
   wynik("profil: pasek akcji formularza ma licznik „Brak zmian” i wyłączone „Zastosuj”", /Brak zmian/.test(await tekst(strona.locator('[data-form-actions="profile-password"]'))) && (await zastosuj(strona, "profile-password").getAttribute("aria-disabled")) === "true");
   await pole(strona, "profile-appearance", "size").selectOption("125");
@@ -186,6 +193,7 @@ async function scenariuszDodajSerwer(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/dodaj-serwer");
   await pole(strona, "server-add", "nazwa").waitFor({ timeout: 10000 }).catch(async (blad) => { throw new Error(blad.message.split("\n")[0] + " | widok: " + (await tekst(strona.locator("#widok"))).slice(0, 300) + " | błędy: " + JSON.stringify(bledy)); });
   wynik("dodaj serwer: szkielet strony ma Wstecz, okruszki i formularz z kontem danaco-official", (await strona.locator('a[data-akcja="back"]').count()) === 1 && (await pole(strona, "server-add", "konto").inputValue()) === "danaco-official");
+  wynik("dodaj serwer: nadtytuł to „Ustawienia”", (await strona.locator(".k-kicker").first().innerText()).trim().toLowerCase() === "ustawienia");
   await pole(strona, "server-add", "nazwa").fill("Zła Nazwa");
   await pole(strona, "server-add", "adres").fill("51.68.10.20");
   await strona.keyboard.press("Tab");
