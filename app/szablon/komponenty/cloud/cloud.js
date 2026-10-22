@@ -213,7 +213,7 @@ function cloudOverviewStats() {
   const tone = (n, bad) => (n > 0 ? bad : "ok");
   return [
     { etykieta: "Alarmy", wartosc: alerts.length, plakietka: critical ? plakietka("krytyczne", critical + " krytycznych", null) : (alerts.length ? plakietka("uwaga", "Do przejrzenia", null) : plakietka("ok", "Brak", null)),
-      opis: "Alarmy ze wszystkich wczytanych dostawców: odnowienia, zajętość magazynów, stan usług.", adres: zParametrami(routeAddress("cloud"), { karta: "alarmy" }) },
+      opis: "Alarmy ze wszystkich wczytanych dostawców: odnowienia, zajętość magazynów, stan usług. Lista jest na karcie „Alarmy”." },
     { etykieta: "Odnowienia", wartosc: renewals, plakietka: plakietka(tone(renewals, "uwaga"), renewals ? "Wygasają" : "Brak", null), opis: "Usługi i domeny OVH, które wygasły albo wygasną w ciągu 30 dni." },
     { etykieta: "Najpełniejszy magazyn", wartosc: fullest === null ? "—" : cloudPercent(fullest), slowna: true, plakietka: fullest === null ? null : plakietka(cloudUsageTone(fullest), fullest >= 90 ? "Prawie pełny" : (fullest >= 85 ? "Zapełnia się" : "W normie"), null),
       opis: "Najwyższa zajętość spośród udziałów OVH i zamontowanych magazynów sieciowych." },
