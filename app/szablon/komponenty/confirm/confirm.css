@@ -14,6 +14,7 @@
   .confirm-before { color: var(--krytyczne); text-decoration: line-through; text-decoration-thickness: 1px; }
   .confirm-after { color: var(--ok); font-weight: 600; }
   .confirm-arrow { color: var(--tekst-2); }
+  .confirm-password { max-width: 24rem; }
   /* Toast akcji odwracalnej: w kontenerze powiadomień, z przyciskiem „Cofnij”. */
   .confirm-toast { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--powierzchnia); border: 1px solid var(--linia); border-left: 3px solid var(--ok-wyp); box-shadow: var(--cien-2); font-weight: 600; color: var(--tekst-silny); }
   .confirm-toast svg { flex: none; }

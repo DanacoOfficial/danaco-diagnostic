@@ -15,11 +15,12 @@ import { resourceView } from "../resource-state/resource-state.js";
 import { factList } from "../fact-list/fact-list.js";
 import { dataTable } from "../data-table/data-table.js";
 import { filterList } from "../filter-list/filter-list.js";
-import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
+import { detailLayout, detailPanel } from "../detail-panel/detail-panel.js";
 import { ladnyMaks, wykres } from "../wykres/wykres.js";
 import { WAGA_STANU_STRONY, celeStron, certyfikatTekst, czasOdpowiedziTekst, sekcjeStron, stanCeluStrony, werdyktStron } from "./strony.js";
 import { witrynyLinkiAkcjaTeraz, witrynyLinkiCelu } from "../witryny/witryny.js";
 import { keyedResource, metricsFacts } from "../odwiedziny/odwiedziny-zasoby.js";
+import { platformsPanelOpener } from "../platforms/platforms-elements.js";
 
 /* ---------- Strony i usługi firmy (#/strony) i szczegóły pozycji (#/strony/<id>): widoki w pakiecie na żądanie „platforms” ----------
    Lista: metryki jako `fact-list`, filtry (szukanie, stan, grupa, serwer) w adresie, `data-table` z wierszem rozwijanym (`?row=`) i panelem szczegółów (`?panel=`); problemy na początku, pozycje
@@ -67,14 +68,25 @@ function sitesLead(e) {
   return e.nieaktualny ? lead + " Wynik jest nieaktualny: serwer, który sprawdza, nie odpowiada." : lead;
 }
 
+/* Nazwa celu poczty „host, port 25 (poczta przychodząca)” skrócona do „host · 25 SMTP”; opis portu zostaje w drugiej linii i w panelu. */
+const SITES_PORT_PROTOCOLS = { 25: "SMTP", 465: "SMTPS", 587: "SMTP", 993: "IMAPS", 143: "IMAP", 995: "POP3S", 110: "POP3" };
+
+function sitesShortName(name) {
+  const m = /^(.+?), port (\d+)(?: \((.+)\))?$/.exec(String(name));
+  if (!m) return { name, desc: null };
+  const protocol = SITES_PORT_PROTOCOLS[m[2]];
+  return { name: m[1] + " · " + m[2] + (protocol ? " " + protocol : ""), desc: m[3] || null };
+}
+
 /* Wiersz tabeli: wartości do sortowania i wyświetlania wyliczone raz z celu (id wiersza to id celu). */
 function sitesRow(e) {
   const w = e.glowny;
   const [level, text] = stanCeluStrony(e);
   const availability = w && w.dostepnosc && typeof w.dostepnosc === "object" ? w.dostepnosc : {};
   const number = (x) => (Number.isFinite(x) ? x : null);
+  const short = sitesShortName(tekstLub(e.cel.nazwa, e.id));
   return {
-    id: e.id, e, level, text, name: tekstLub(e.cel.nazwa, e.id), kind: sitesKind(e.cel), group: e.cel.grupa || "witryny", server: tekstLub(e.cel.serwer, "—"),
+    id: e.id, e, level, text, name: short.name, desc: short.desc, kind: sitesKind(e.cel), group: e.cel.grupa || "witryny", server: tekstLub(e.cel.serwer, "—"),
     rank: (e.cel.grupa === "testowe" ? 10 : 0) + (e.krytyczny ? 0 : (e.stan === "blad" ? 1 : WAGA_STANU_STRONY[e.stan] + 1)),
     responseMs: w ? number(w.czas_ms) : null, certificateDays: w ? number(w.certyfikat_dni) : null,
     h24: number(availability.h24), d7: number(availability.d7), d30: number(availability.d30),
@@ -191,7 +203,7 @@ function sitesRelated(e) {
 function sitesColumns() {
   return [
     { id: "name", label: "Nazwa", priority: 1, sortable: true, main: true, value: (row) => row.name,
-      render: (row) => h("span", { klasa: "platforms-name" }, h("span", { klasa: "platforms-name-main" }, row.name), h("span", { klasa: "platforms-sub" }, row.kind + " · " + row.server)) },
+      render: (row) => h("span", { klasa: "platforms-name" }, h("span", { klasa: "platforms-name-main" }, platformsPanelOpener(row.id, row.name)), h("span", { klasa: "platforms-sub" }, row.kind + " · " + row.server + (row.desc ? " · " + row.desc : ""))) },
     { id: "state", label: "Stan", priority: 1, sortable: true, value: (row) => row.rank,
       render: (row) => h("span", { klasa: "platforms-state" }, plakietka(row.level, row.text), row.e.nieaktualny ? h("span", { klasa: "platforms-sub", opis: "Wynik pochodzi sprzed kilku minut: serwer, który sprawdza, nie odpowiada." }, "nieaktualne") : null) },
     { id: "response", label: "Odpowiedź", priority: 3, sortable: true, numeric: true, value: (row) => row.responseMs, render: (row) => sitesDash(czasOdpowiedziTekst(row.e.glowny)) },
@@ -205,7 +217,6 @@ function sitesColumns() {
 function sitesActions(row) {
   const open = sitesOpenItem(row.e);
   return {
-    main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) },
     more: [{ id: "open-page", label: "Otwórz jako stronę", href: adresCelu(row.id) }, sitesCheckNowItem(row.e), open].filter(Boolean),
   };
 }
@@ -240,7 +251,7 @@ function sitesPanel(rows) {
       const details = sitesDetailsResource(row.id);
       const check = witrynyLinkiAkcjaTeraz(row.e);
       return {
-        title: row.name, kicker: row.kind + " · " + row.server, pageHref: adresCelu(row.id),
+        title: row.name, kicker: row.kind + " · " + row.server + (row.desc ? " · " + row.desc : ""), pageHref: adresCelu(row.id),
         actions: [check.powod ? null : { id: "check-now", label: check.wpis.trwa ? "Sprawdzam…" : "Sprawdź teraz", onclick: check.uruchom }, sitesOpenItem(row.e) ? { id: "open-site", label: "Otwórz stronę", onclick: sitesOpenItem(row.e).onclick } : null].filter(Boolean),
         facts: sitesStateFacts(row.e, details.data).concat(sitesAvailabilityFacts(row.e)), related: sitesRelated(row.e),
       };
@@ -278,12 +289,12 @@ export function stronyListaView() {
     })
     : pustyKomunikat("Nie ma jeszcze żadnych wyników sprawdzania.", "info");
   return {
-    tytul: "Strony i usługi", kicker: "Danaco Group · Infrastruktura", h1: "Strony i usługi", lead, znakWodny: true,
+    tytul: "Strony i usługi", kicker: "Witryny", h1: "Strony i usługi", lead, znakWodny: true,
     actions: { more: [{ id: "platforms", label: "Platformy", href: routeAddress("platforms") }, { id: "company-services", label: "Usługi firmy", href: routeAddress("company-services") }] },
     tresc: [
       warnings.length ? h("div", { klasa: "komunikaty", klucz: "ostrzezenia-stron" }, warnings.map((o) => komunikat("uwaga", o.serwer + ": " + o.tekst))) : null,
       metrics,
-      section({ key: "strony-lista", title: "Wszystkie pozycje", subtitle: "Problemy na początku, pozycje testowe na końcu. „Szczegóły” otwierają panel obok listy." }, detailLayout(list, rows.length ? sitesPanel(rows) : null)),
+      section({ key: "strony-lista", title: "Wszystkie pozycje", subtitle: "Problemy na początku, pozycje testowe na końcu. Nazwa pozycji otwiera panel obok listy." }, detailLayout(list, rows.length ? sitesPanel(rows) : null)),
     ],
   };
 }

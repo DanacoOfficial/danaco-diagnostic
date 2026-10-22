@@ -9,10 +9,10 @@ export const GRUPY_ODWIEDZIN = [["witryny", "Witryny"], ["uslugi", "Usługi"], [
 
 export const KTO_ODWIEDZIN = [["ludzie", "Ludzie"], ["niepewni", "Niepewni"], ["uzytkownicy", "Zalogowani"], ["roboty", "Roboty"], ["proby", "Próby"], ["wszyscy", "Wszyscy"]];
 
-export const FILTR_PUSTY_ODWIEDZIN = { okres: "7", od: "", do: "", grupa: "witryny", witryna: "", kto: "ludzie", q: "", kraj: "", miasto: "", ip: "", zrodlo: "", sciezka: "", strona: "1", wlasciwosc: "" };
+export const FILTR_PUSTY_ODWIEDZIN = { okres: "7", od: "", do: "", grupa: "witryny", witryna: "", kto: "ludzie", q: "", kraj: "", miasto: "", ip: "", zrodlo: "", sciezka: "", strona: "1", wlasciwosc: "", sekcje: "" };
 
 export const POLA_FILTRU = {
-  przeglad: ["okres", "od", "do", "grupa", "witryna"],
+  przeglad: ["okres", "od", "do", "grupa", "witryna", "sekcje"],
   wizyty: ["okres", "od", "do", "grupa", "witryna", "kto", "q", "kraj", "miasto", "ip", "zrodlo", "sciezka", "strona"],
   google: ["okres", "od", "do", "wlasciwosc"],
 };
@@ -31,6 +31,7 @@ export function filtrZAdresu(zapytanie) {
   if (!KTO_ODWIEDZIN.some((k) => k[0] === f.kto)) f.kto = FILTR_PUSTY_ODWIEDZIN.kto;
   if (!WZOR_DATY.test(f.od) || !WZOR_DATY.test(f.do)) { f.od = ""; f.do = ""; }
   if (!/^[1-9]\d{0,3}$/.test(f.strona)) f.strona = "1";
+  if (!/^[a-z]+(,[a-z]+)*$/.test(f.sekcje)) f.sekcje = "";
   return f;
 }
 

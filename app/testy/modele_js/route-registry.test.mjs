@@ -336,3 +336,48 @@ test("test dostępności tras bierze listę tras z rejestru (każda trasa i kart
     for (const karta of trasa.tabs || []) if (!trasa.queryTabs) assert.ok(adresy.some((a) => a.route === trasa.id && a.tab === karta.id), trasa.id + ":" + karta.id);
   }
 });
+
+test("menu obszarów serwera: pięć grup z nagłówkami z jednego źródła, także Alarmy i Kosz (Utrzymanie)", async () => {
+  const reg = await import("../../szablon/wspolne/route-registry.js");
+  const groups = reg.areaMenuGroups(reg.AREA_IDS);
+  assert.deepEqual(groups.map((g) => g.label), ["Sprzęt", "System", "Łączność", "Bezpieczeństwo", "Utrzymanie"]);
+  const byId = Object.fromEntries(groups.map((g) => [g.id, g.areas]));
+  assert.deepEqual(byId.maintenance, ["alarmy", "centrum-napraw", "dzienniki", "kopie", "kosz"]);
+  assert.ok(byId.system.includes("sesje") && byId.system.includes("agenci"));
+  assert.ok(byId.connectivity.includes("witryny"));
+  // Obszar scalony (Naprawy w Centrum napraw) nie ma własnej pozycji, a każdy inny obszar jest w dokładnie jednej grupie.
+  const all = groups.flatMap((g) => g.areas);
+  assert.ok(!all.includes("naprawy"));
+  assert.equal(new Set(all).size, all.length);
+  assert.equal(all.length, reg.AREA_IDS.length - 1);
+  assert.deepEqual(["alarmy", "kosz", "uslugi", "dostep", "procesor", "witryny", "sesje", "nie-ma"].map(reg.areaMenuGroup), ["maintenance", "maintenance", "system", "security", "hardware", "connectivity", "system", "system"]);
+  assert.deepEqual(reg.AREA_MENU_GROUPS.map((g) => g.id), ["hardware", "system", "connectivity", "security", "maintenance"]);
+});
+
+test("menu obszarów z rejestru daje to samo co spis w komponencie obszary (jedno źródło)", async () => {
+  const reg = await import("../../szablon/wspolne/route-registry.js");
+  const model = await import("../../szablon/komponenty/obszary/obszary-model.js");
+  const fromModel = model.grupySpisuObszarow(reg.AREA_IDS).map((g) => ({ id: g.id, label: g.label, areas: g.obszary }));
+  assert.deepEqual(reg.areaMenuGroups(reg.AREA_IDS), fromModel);
+});
+
+test("nadtytuł z rejestru: nazwa zakładki A′ dla stanu trasy i dla identyfikatora trasy, pusty tekst bez zakładki", async () => {
+  const reg = await import("../../szablon/wspolne/route-registry.js");
+  assert.equal(reg.topicLabelOfRoute("dashboard"), "Pulpit");
+  assert.equal(reg.topicLabelOfRoute("server"), "Serwery");
+  assert.equal(reg.topicLabelOfRoute("area:alarmy"), "Utrzymanie");
+  assert.equal(reg.topicLabelOfRoute("area:kosz"), "Pliki");
+  assert.equal(reg.topicLabelOfRoute("area:witryny"), "Witryny");
+  assert.equal(reg.topicLabelOfRoute("nie-ma-takiej"), "");
+  assert.equal(reg.topicLabelOfState({ widok: "pulpit" }), "Pulpit");
+  assert.equal(reg.topicLabelOfState({ widok: "serwer", serwer: "danaco-nexus" }), "Serwery");
+  assert.equal(reg.topicLabelOfState({ widok: "obszar", serwer: "danaco-nexus", obszar: "alarmy" }), "Utrzymanie");
+  assert.equal(reg.topicLabelOfState({ widok: "obszar", serwer: "danaco-nexus", obszar: "uslugi" }), "Serwery");
+  assert.equal(reg.topicLabelOfState({ widok: "obszar", obszar: "nie-ma" }), "");
+  assert.equal(reg.topicLabelOfState(null), "");
+  // Każda trasa z zakładką dostaje etykietę dokładnie z TOPICS.
+  for (const route of reg.ROUTE_LIST) {
+    const topic = reg.TOPICS.find((t) => t.id === route.topic);
+    assert.equal(reg.topicLabelOfRoute(route.id), topic ? topic.label : "", route.id);
+  }
+});

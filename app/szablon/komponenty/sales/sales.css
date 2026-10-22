@@ -2,7 +2,13 @@
   .sales-tresc { display: grid; gap: 32px; }
   .sales-tresc .blok { margin-top: 0; }
   .sales-metryki { margin: 24px 0; }
-  .sales-metryki .fact-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); column-gap: 24px; }
+  .sales-metryki .fact-list { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; }
+  @media (max-width: 900px) { .sales-metryki .fact-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .sales-metryki .fact-list { grid-template-columns: minmax(0, 1fr); } }
+  /* Legenda wykresu: ikony 22 × 6 px (reguła „.wykres-szeroki svg” nie może rozciągać ich do wysokości wykresu). */
+  .wykres-szeroki .wykres-legenda svg { height: 6px; }
+  a.sales-open { text-decoration: underline; text-decoration-color: var(--linia-mocna); text-underline-offset: 3px; white-space: normal; }
+  .sales-wiecej { margin-top: 8px; }
   .sales-metryki .fact-row { grid-template-columns: minmax(0, 1fr); gap: 2px; border-top: 1px solid var(--linia); }
   .sales-sterowanie { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; width: 100%; }
   .sales-segment { display: inline-flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); overflow: hidden; background: var(--powierzchnia); }
@@ -22,6 +28,10 @@
   .sales-kwota { display: grid; justify-items: end; min-width: 0; }
   .sales-kwota.sales-lewo { justify-items: start; }
   .sales-sub { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--tekst-2); overflow-wrap: break-word; }
+  .sales-open { margin: 0; padding: 4px 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--tekst-silny); text-align: left; cursor: pointer; white-space: nowrap; }
+  .sales-open:hover { text-decoration: underline; }
+  .sales-open:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  @media (pointer: coarse) { .sales-open { min-height: 44px; } }
   .sales-lista { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
   .sales-strony { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
   .sales-strony-stan { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; }
