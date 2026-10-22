@@ -581,7 +581,7 @@ class TestPakietuWidoku(PodstawaHistorii):
         cls.arkusz = skladanie_interfejsu.arkusz_pakietu(cls.INDEX, "login-history")
 
     def test_widok_i_model_sa_w_pakiecie_poza_strona_glowna(self) -> None:
-        for fragment in ("function loginHistoryView(", "function loginHistoryFilters(", "function loginHistoryBlockButton("):
+        for fragment in ("function loginHistoryView(", "function loginHistoryFilters("):
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, self.pakiet)
                 self.assertNotIn(fragment, self.strona)

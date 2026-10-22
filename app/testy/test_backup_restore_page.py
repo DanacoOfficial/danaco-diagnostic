@@ -34,8 +34,8 @@ class TestStronyPrzywracania(unittest.TestCase):
         self.assertRegex(self.pakiet, r"return \{[^}]*blokiKopii[^}]*\};")
 
     def test_arkusz_komponentu_idzie_z_pakietem(self) -> None:
-        self.assertIn(".backup-restore-punkt", self.arkusz)
-        self.assertNotIn(".backup-restore-punkt", self.strona)
+        self.assertIn(".backup-restore-serwery", self.arkusz)
+        self.assertNotIn(".backup-restore-serwery", self.strona)
         self.assertNotIn("/*", self.arkusz)
 
     def test_nazwy_najwyzszego_poziomu_maja_przedrostek_br(self) -> None:
