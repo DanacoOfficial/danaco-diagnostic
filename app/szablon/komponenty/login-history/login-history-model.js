@@ -181,19 +181,6 @@ export function loginHistoryTiles(summary) {
   ];
 }
 
-export function loginHistoryPageSummary(list) {
-  const l = list && typeof list === "object" ? list : {};
-  const total = Number.isFinite(l.razem) ? l.razem : 0;
-  const size = Number.isFinite(l.na_stronie) ? l.na_stronie : LOGIN_HISTORY_PAGE_SIZE;
-  const count = Array.isArray(l.wiersze) ? l.wiersze.length : 0;
-  if (!total || !count) return "Brak zdarzeń";
-  const from = (l.strona - 1) * size + 1;
-  return "Zdarzenia " + from + "–" + (from + count - 1) + " z " + total;
-}
-
-export function loginHistoryPageCount(list) {
-  return list && Number.isFinite(list.stron) ? Math.max(1, list.stron) : 1;
-}
 
 /* Gdzie adres jest już zablokowany: `blocked` to `{ fail2ban: [więzienia], zapora: tak/nie }` z odczytu albo null. */
 export function loginHistoryBlockedWhere(blocked) {

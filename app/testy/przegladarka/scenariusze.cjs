@@ -2410,33 +2410,33 @@ async function scenariuszDziennikow(przegladarka) {
   const czyscPowiadomienia = () => strona.evaluate(() => document.querySelector("#powiadomienia").replaceChildren());
   const wiersze = () => strona.locator('[data-table="dzienniki"] tr[data-row]').count();
   await strona.waitForFunction(() => /wpis próbny numer 1/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
-  wynik("dzienniki: po wejściu pierwsza strona wpisów z ostatniej godziny, na liście 25 z 100 wierszy i „Pokaż kolejne 25”", (await wiersze()) === 25 && /Strona 1/.test(await widok()) && /Widoczne 25 z 100/.test(await widok()) && (await strona.locator('[data-akcja="list-more"]').count()) === 1);
+  const komunikatyPorcji = async () => (await strona.locator('[data-klucz="dziennik|opis-porcji"]').innerText()).trim();
+  wynik("dzienniki: po wejściu pierwsza porcja 100 najnowszych wpisów, na liście 25 wierszy i „Pokaż kolejne 25”", (await wiersze()) === 25 && /Widoczne 25 z 100/.test(await widok()) && (await strona.locator('[data-akcja="list-more"]').count()) === 1 && (await komunikatyPorcji()) === "100 najnowszych", await komunikatyPorcji());
   const wysokoscDzienniki = await strona.evaluate(() => document.documentElement.scrollHeight);
   wynik("dzienniki: strona przy 1366 px nie wyższa niż 3500 px", wysokoscDzienniki <= 3500, String(wysokoscDzienniki));
+  const pierwsze = (await licznik()).ostatniOdczytZarzadzania;
+  wynik("dzienniki: żądanie niesie domyślne filtry i limit pierwszej porcji", pierwsze.odczyt === "dziennik" && pierwsze.parametry.przedzial === "1h" && pierwsze.parametry.poziom === 7 && pierwsze.parametry.limit === 100 && pierwsze.parametry.strona === undefined, JSON.stringify(pierwsze));
   await strona.locator('[data-akcja="list-more"]').click();
   await strona.waitForFunction(() => document.querySelectorAll('[data-table="dzienniki"] tr[data-row]').length === 50, null, { timeout: 5000 });
-  wynik("dzienniki: „Pokaż kolejne” doczytuje z pobranej strony bez nowego żądania do usługi", (await licznik()).ostatniOdczytZarzadzania.parametry.strona === 1);
-  const pierwsze = (await licznik()).ostatniOdczytZarzadzania;
-  wynik("dzienniki: żądanie niesie domyślne filtry", pierwsze.odczyt === "dziennik" && pierwsze.parametry.przedzial === "1h" && pierwsze.parametry.poziom === 7 && pierwsze.parametry.strona === 1, JSON.stringify(pierwsze));
+  wynik("dzienniki: „Pokaż kolejne” doczytuje z pobranej porcji bez nowego żądania do usługi", (await licznik()).ostatniOdczytZarzadzania.parametry.offset === undefined);
   wynik("dzienniki: kod HTML we wpisie jest tekstem, nie elementem", (await strona.locator('[data-table="dzienniki"] img').count()) === 0 && /<img src=x onerror=window.__xss=1>/.test(await widok()) && (await strona.evaluate(() => window.__xss)) === undefined);
   wynik("dzienniki: plakietki poziomów i maskowana treść", (await strona.locator('[data-table="dzienniki"] .plakietka-krytyczne').count()) > 0 && /password=•••/.test(await widok()));
 
-  await strona.locator('button:text-is("Starsze"), button[data-tekst="Starsze"]').click();
-  await strona.waitForFunction(() => /Strona 2/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  await strona.locator('[data-akcja="logs-older"]').click();
+  await strona.waitForFunction(() => /200 najnowszych/.test(document.querySelector('[data-klucz="dziennik|opis-porcji"]').textContent), null, { timeout: 10000 });
   const druga = (await licznik()).ostatniOdczytZarzadzania;
-  wynik("dzienniki: druga strona powtarza kotwicę czasu pierwszej", druga.parametry.strona === 2 && typeof druga.parametry.kotwica === "string", JSON.stringify(druga));
-  wynik("dzienniki: na drugiej stronie są wpisy (rozwinięte porcje zostają) i wolno wrócić", (await wiersze()) === 50 && (await strona.locator('button:text-is("Nowsze"), button[data-tekst="Nowsze"]').getAttribute("aria-disabled")) === null);
-  await strona.locator('button:text-is("Starsze"), button[data-tekst="Starsze"]').click();
-  await strona.waitForFunction(() => /Strona 3/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
-  wynik("dzienniki: ostatnia strona nie ma „Starsze”", (await wiersze()) === 30 && (await strona.locator('button:text-is("Starsze"), button[data-tekst="Starsze"]').getAttribute("aria-disabled")) === "true");
+  wynik("dzienniki: kolejna porcja niesie przesunięcie 100, ten sam zakres i zamrożony koniec przedziału", druga.parametry.offset === 100 && druga.parametry.limit === 100 && typeof druga.parametry.before === "string" && druga.parametry.przedzial === "1h" && druga.parametry.strona === undefined, JSON.stringify(druga));
+  await strona.locator('[data-akcja="logs-older"]').click();
+  await strona.waitForFunction(() => /Wszystkie: 230/.test(document.querySelector('[data-klucz="dziennik|opis-porcji"]').textContent), null, { timeout: 10000 });
+  wynik("dzienniki: po ostatniej porcji opis „Wszystkie: 230” i brak przycisku starszych wpisów", (await strona.locator('[data-akcja="logs-older"]').count()) === 0);
 
   await strona.getByLabel("Jednostka (puste: cały system)", { exact: true }).fill("ssh.service");
   await strona.getByLabel("Poziom", { exact: true }).selectOption("3");
   await strona.getByLabel("Szukany tekst", { exact: true }).fill("próbny");
   await strona.locator('button:text-is("Pokaż dziennik"), button[data-tekst="Pokaż dziennik"]').click();
-  await strona.waitForFunction(() => /Strona 1/.test(document.querySelector("#widok").textContent) && !/wpis próbny numer 1\b/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  await strona.waitForFunction(() => /100 najnowszych|Wszystkie: \d+/.test((document.querySelector('[data-klucz="dziennik|opis-porcji"]') || { textContent: "" }).textContent) && !/wpis próbny numer 1\b/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   const filtr = (await licznik()).ostatniOdczytZarzadzania.parametry;
-  wynik("dzienniki: filtry jednostki, poziomu i tekstu idą do usługi", filtr.jednostka === "ssh.service" && filtr.poziom === 3 && filtr.szukaj === "próbny" && filtr.strona === 1, JSON.stringify(filtr));
+  wynik("dzienniki: filtry jednostki, poziomu i tekstu idą do usługi", filtr.jednostka === "ssh.service" && filtr.poziom === 3 && filtr.szukaj === "próbny" && filtr.limit === 100, JSON.stringify(filtr));
   wynik("dzienniki: wyniki spełniają filtr", (await strona.locator('[data-table="dzienniki"] tr[data-row] td.data-table-main').count()) > 0 && (await strona.locator('[data-table="dzienniki"] tr[data-row] .plakietka:not(.plakietka-krytyczne)').count()) === 0);
 
   await strona.locator('[data-filter="poziom.blad"]').click();

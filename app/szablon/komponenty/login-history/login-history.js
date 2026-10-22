@@ -8,6 +8,7 @@ import { serviceConnected } from "../../wspolne/service-connection.js";
 import { LIMIT_ZARZADZANIA_MS, kontekstZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { section } from "../section/section.js";
 import { dataTable } from "../data-table/data-table.js";
 import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
@@ -39,12 +40,13 @@ import {
   loginHistoryNotices,
   loginHistoryOrder,
   loginHistoryOrderChange,
-  loginHistoryPageCount,
-  loginHistoryPageSummary,
+  loginHistoryPortionHasMore,
+  loginHistoryPortionLoad,
+  loginHistoryPortionRequest,
+  loginHistoryPortionText,
   loginHistoryParams,
   loginHistoryPlace,
   loginHistoryProvider,
-  loginHistoryRequest,
   loginHistoryResourceKey,
   loginHistoryResultView,
   loginHistoryServiceName,
@@ -61,7 +63,8 @@ import {
 const LOGIN_HISTORY_MAX_AGE_MS = 60000;
 const LOGIN_HISTORY_DEBOUNCE_MS = 450;
 const LOGIN_HISTORY_MAX_RESOURCES = 12;
-const LOGIN_HISTORY_VISIBLE_ROWS = 20;
+const LOGIN_HISTORY_VISIBLE_ROWS = 10;
+const LOGIN_HISTORY_FIRST_PORTION = 100;
 const loginHistoryShownRows = new Map();
 const loginHistoryResources = new Map();
 const loginHistoryLastData = new Map();
@@ -76,7 +79,7 @@ function loginHistoryOnRoute() {
 
 async function loginHistoryFetch(resource, filters) {
   resource.loading = true;
-  const result = await zapytaniePlikow("/api/zarzadzanie/odczyt", { serwer: resource.server, odczyt: LOGIN_HISTORY_READ, parametry: loginHistoryRequest(filters) }, LIMIT_ZARZADZANIA_MS);
+  const result = await zapytaniePlikow("/api/zarzadzanie/odczyt", { serwer: resource.server, odczyt: LOGIN_HISTORY_READ, parametry: loginHistoryPortionRequest(filters, { limit: LOGIN_HISTORY_FIRST_PORTION }) }, LIMIT_ZARZADZANIA_MS);
   resource.loading = false;
   resource.fetchedAt = Date.now();
   if (result.ok) {
@@ -243,7 +246,7 @@ function loginHistoryNewAddressesSection(server, data) {
   const used = new Set();
   const rows = list.map((n) => ({ id: safeEntryId(n.adres, used), n, bezUdanych: n.failed > 0 && n.ok === 0 }));
   const more = Number.isFinite(summary.nowe_adresy_razem) && summary.nowe_adresy_razem > list.length ? " Pokazano " + list.length + " z " + summary.nowe_adresy_razem + "." : "";
-  return section({ key: "lh-nowe", title: "Nowe adresy", subtitle: loginHistoryNewAddressNote(summary.porownanie_adresow) + " Z udanym logowaniem najpierw." + more },
+  return section({ key: "lh-nowe", title: "Nowe adresy", collapsible: true, collapsed: true, subtitle: loginHistoryNewAddressNote(summary.porownanie_adresow) + " Z udanym logowaniem najpierw." + more },
     dataTable({
       key: "lh-nowe", label: "Nowe adresy w logowaniach", rows, emptyText: "W ostatniej dobie nie pojawił się żaden nowy adres.", rowLabel: (x) => x.n.adres,
       columns: [
@@ -301,18 +304,33 @@ function loginHistoryFilterBar(server, filters) {
       h("button", { type: "button", klasa: "filtry-znacznik-usun", "aria-label": "Usuń filtr: " + a.text, opis: "Usuwa ten filtr; pozostałe zostają.", onclick: () => apply(a.reset) }, "×")))) : null);
 }
 
-function loginHistoryPager(filters, list) {
-  const pages = loginHistoryPageCount(list);
-  const go = (page) => { loginHistoryApply(loginHistoryChange(filters, { page })); window.scrollTo(0, 0); };
-  const button = (text, target, key) => h("button", {
-    type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: key, disabled: target < 1 || target > pages ? true : null, opis: "Przechodzi do innej strony listy zdarzeń.", onclick: () => go(target),
-  }, text);
-  return h("div", { klasa: "login-history-strony", klucz: "lh|strony" },
-    h("p", { klasa: "login-history-numer", klucz: "numer", "aria-live": "polite" }, loginHistoryPageSummary(list) + (pages > 1 ? " · strona " + list.strona + " z " + pages : "")),
-    button("Poprzednia", filters.page - 1, "lh|poprzednia"), button("Następna", filters.page + 1, "lh|nastepna"));
+/* Starsze zdarzenia doczytuje usługa porcjami (`loginHistoryPortionLoad`): te same filtry, `before` z pierwszej porcji; porcja dokłada się do danych zasobu. */
+const loginHistoryMore = { busy: false };
+
+async function loginHistoryLoadOlder(server, filters) {
+  const resource = loginHistoryResource(server, filters, false);
+  if (loginHistoryMore.busy || resource.loading || !resource.data) return;
+  loginHistoryMore.busy = true;
+  odswiezWidok();
+  const result = await loginHistoryPortionLoad(zapytaniePlikow, server, filters, resource.data, {});
+  loginHistoryMore.busy = false;
+  if (result.ok) {
+    const shownKey = server + "|" + JSON.stringify(filters);
+    loginHistoryShownRows.set(shownKey, (loginHistoryShownRows.get(shownKey) || LOGIN_HISTORY_VISIBLE_ROWS) + LOGIN_HISTORY_VISIBLE_ROWS);
+    resource.data = result.data;
+  } else powiadom(result.error, "blad");
+  odswiezWidok();
 }
 
-/* Panel zdarzenia (`?panel=`): wszystkie dane zdarzenia i czynności na adresie i koncie. */
+function loginHistoryPager(server, filters, data) {
+  return h("div", { klasa: "login-history-strony", klucz: "lh|porcje" },
+    h("p", { klasa: "login-history-numer", klucz: "numer", rola: "status", "aria-live": "polite" }, loginHistoryPortionText(data)),
+    loginHistoryPortionHasMore(data) ? h("button", {
+      type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "lh|starsze", "data-akcja": "lh-starsze", "aria-disabled": loginHistoryMore.busy ? "true" : null,
+      opis: "Dokłada z serwera kolejną porcję starszych zdarzeń z tego samego przedziału. Niczego nie zmienia na serwerze.", onclick: () => loginHistoryLoadOlder(server, filters),
+    }, loginHistoryMore.busy ? "Pobieram…" : "Pokaż starsze z serwera") : null);
+}
+
 function loginHistoryPanel(server, filters, row) {
   const hidden = loginHistoryAccountHidden(row);
   const revealed = hidden && loginHistoryRevealed.has(row.id);
@@ -333,7 +351,7 @@ function loginHistoryListSection(server, filters, data) {
   const list = data.lista || {};
   const used = new Set();
   const rows = tablica(list.wiersze).map((w) => Object.assign({ id: safeEntryId(w.id, used) }, { w }));
-  /* Strona usługi ma do 50 zdarzeń; strona pokazuje pierwsze 20, „Pokaż kolejne” doczytuje z pobranej strony (porcje z usługi dojdą z #79). */
+  /* Pierwsza porcja z usługi to 100 zdarzeń; strona pokazuje pierwsze 20, „Pokaż kolejne” odsłania resztę porcji, a „Pokaż starsze z serwera” pobiera następną. */
   const shownKey = server + "|" + JSON.stringify(filters);
   const shown = Math.min(rows.length, loginHistoryShownRows.get(shownKey) || LOGIN_HISTORY_VISIBLE_ROWS);
   const more = shown < rows.length
@@ -358,7 +376,7 @@ function loginHistoryListSection(server, filters, data) {
   });
   const panel = detailPanel({ key: "lh-lista", items: rows, getId: (x) => x.id, render: (x) => loginHistoryPanel(server, filters, x.w) });
   return section({ key: "lh-lista", title: "Zdarzenia", subtitle: "Najnowsze na górze. „Szczegóły” pokazują wszystkie dane zdarzenia; kolejność i filtry ustawia pasek nad listą." },
-    loginHistoryFilterBar(server, filters), detailLayout([table, more, rows.length || list.razem ? loginHistoryPager(filters, list) : null], panel));
+    loginHistoryFilterBar(server, filters), detailLayout([table, more, rows.length || list.razem ? loginHistoryPager(server, filters, data) : null], panel));
 }
 
 function loginHistoryLicense(data) {

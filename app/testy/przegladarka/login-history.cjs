@@ -105,7 +105,7 @@ async function scenariuszPodsumowania(przegladarka) {
     && /^11\s*Udane · 7 dni/.test(kafelki[2]) && /^13\s*Nieudane · 7 dni/.test(kafelki[3]) && /^6\s*Nowe adresy/.test(kafelki[4]), JSON.stringify(kafelki));
   const odczyt = await ostatniOdczyt();
   wynik("podsumowanie: odczyt idzie przez zarządzanie serwerem z filtrami domyślnymi", odczyt.serwer === "danaco-nexus" && odczyt.odczyt === "logowania" && odczyt.parametry.usluga === "dostep"
-    && odczyt.parametry.okres === "7d" && odczyt.parametry.sortuj === "czas" && odczyt.parametry.kierunek === "malejaco" && odczyt.parametry.na_stronie === 50, JSON.stringify(odczyt));
+    && odczyt.parametry.okres === "7d" && odczyt.parametry.sortuj === "czas" && odczyt.parametry.kierunek === "malejaco" && odczyt.parametry.limit === 100 && odczyt.parametry.na_stronie === undefined, JSON.stringify(odczyt));
   const uslugi = await tekstyKolumny(strona, "lh-uslugi", "usluga");
   wynik("podsumowanie: tabela usług ma pięć źródeł", uslugi.length === 5 && /^SSH/.test(uslugi[0]) && /^sudo/.test(uslugi[3]), JSON.stringify(uslugi));
   wynik("podsumowanie: podpis lokalizacji adresów DB-IP", (await klucz(strona, "lh|licencja").innerText()).includes("IP geolocation by DB-IP"));
@@ -165,6 +165,7 @@ async function scenariuszZrodelIBlokady(przegladarka) {
   wynik("źródła: akcja zbiorcza ma jedno okno potwierdzenia z obydwoma adresami, a zablokowany jest pominięty z powodem", /Obejmie[\s\S]*192\.0\.2\.60/.test(tekstOkna) && tekstOkna.includes("2001:db8::5")
     && /Pominie \(1\)[\s\S]*198\.51\.100\.7 — [^;]*zablokowany/.test(tekstOkna), tekstOkna.slice(0, 400).replace(/\s+/g, " "));
   await potwierdzenie.getByRole("button", { name: "Anuluj" }).first().click();
+  await strona.locator('[data-section="lh-nowe"] [data-akcja="section-toggle"]').click();
   const nowe = await tekstyKolumny(strona, "lh-nowe", "adres");
   wynik("nowe adresy: z udanym logowaniem najpierw, adresy własne pominięte", nowe.length === 6 && nowe[0].startsWith("203.0.113.55") && nowe[1].startsWith("203.0.113.77") && nowe[2].startsWith("198.51.100.8")
     && !nowe.some((a) => a.includes("10.77.0.2")), JSON.stringify(nowe));
@@ -184,13 +185,21 @@ async function scenariuszListyIFiltrow(przegladarka) {
   const uslugi = new Set(await tekstyKolumny(strona, "lh-lista", "service"));
   wynik("lista: domyślnie logowania dostępu (SSH, Diagnostic, Konsola), bez sudo i su", uslugi.has("SSH") && uslugi.has("Diagnostic") && uslugi.has("Konsola") && !uslugi.has("sudo") && !uslugi.has("su"), [...uslugi].join(","));
   const czasy = await tekstyKolumny(strona, "lh-lista", "time");
-  wynik("lista: podsumowanie strony i pierwsza kolumna z czasem", /Zdarzenia 1–\d+ z \d+/.test(await klucz(strona, "lh|strony").innerText()) && czasy.length > 10, (await klucz(strona, "lh|strony").innerText()));
+  wynik("lista: podsumowanie strony i pierwsza kolumna z czasem", /\d+ najnowsz|Wszystkie: \d+/.test(await klucz(strona, "lh|porcje").innerText()) && czasy.length >= 5, (await klucz(strona, "lh|porcje").innerText()));
   const wysokoscLogowan = await strona.evaluate(() => document.documentElement.scrollHeight);
-  wynik("lista: strona przy 1366 px nie wyższa niż 3500 px (pierwsze 20 zdarzeń z pobranej strony)", wysokoscLogowan <= 3500 && czasy.length <= 20, wysokoscLogowan + " px, " + czasy.length + " wierszy");
-  if (czasy.length === 20 && (await strona.locator('[data-akcja="list-more"]').count()) === 1) {
+  console.log("WYSOKOSCI " + JSON.stringify(await strona.evaluate(() => [...document.querySelectorAll("#widok [data-section], #widok .statystyki")].map((s) => (s.getAttribute("data-section") || "statystyki") + ":" + Math.round(s.getBoundingClientRect().height)))));
+  wynik("lista: strona przy 1366 px nie wyższa niż 3500 px (pierwsze 10 zdarzeń z pobranej porcji)", wysokoscLogowan <= 3500 && czasy.length <= 10, wysokoscLogowan + " px, " + czasy.length + " wierszy");
+  if (czasy.length === 10 && (await strona.locator('[data-akcja="list-more"]').count()) === 1) {
     await strona.locator('[data-akcja="list-more"]').click();
-    await strona.waitForFunction(() => document.querySelectorAll("[data-table='lh-lista'] tbody tr[data-row]").length > 20, null, { timeout: 5000 });
+    await strona.waitForFunction(() => document.querySelectorAll("[data-table='lh-lista'] tbody tr[data-row]").length > 10, null, { timeout: 5000 });
     wynik("lista: „Pokaż kolejne” doczytuje zdarzenia z pobranej strony bez nowego odczytu", true);
+  }
+  if ((await strona.locator('[data-akcja="lh-starsze"]').count()) === 1) {
+    const przed = (await tekstyKolumny(strona, "lh-lista", "time")).length;
+    await strona.locator('[data-akcja="lh-starsze"]').click();
+    await strona.waitForFunction((n) => document.querySelectorAll("[data-table='lh-lista'] tbody tr[data-row]").length > n, przed, { timeout: 8000 });
+    const kolejna = (await czekajNaOdczyt((o) => o.parametry.offset >= 100, "kolejna porcja")).parametry;
+    wynik("lista: „Pokaż starsze z serwera” prosi o następną porcję z przesunięciem i zamrożonym końcem przedziału", kolejna.offset >= 100 && typeof kolejna.before === "string" && kolejna.strona === undefined, JSON.stringify(kolejna));
   }
   await strona.locator('[data-klucz="lh|wybor|usluga"]').selectOption("sudo");
   await strona.waitForFunction(() => (location.hash.split("?")[1] || "").includes("usluga=sudo"));
@@ -224,7 +233,7 @@ async function scenariuszListyIFiltrow(przegladarka) {
   const poKoncie = await czekajNaOdczyt((o) => o.parametry.sortuj === "konto" && o.parametry.kierunek === "rosnaco", "kolejność po koncie rosnąco");
   await pauza(300);
   let konta2 = await tekstyKolumny(strona, "lh-lista", "account");
-  wynik("kolejność: konto rosnąco, odczyt po stronie usługi, parametr w adresie", konta2.length > 3 && JSON.stringify(konta2) === JSON.stringify([...konta2].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), "pl"))) && poKoncie.parametry.strona === 1, konta2.slice(0, 5).join(","));
+  wynik("kolejność: konto rosnąco, odczyt po stronie usługi, parametr w adresie", konta2.length > 3 && JSON.stringify(konta2) === JSON.stringify([...konta2].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), "pl"))) && poKoncie.parametry.limit === 100, konta2.slice(0, 5).join(","));
   await kolejnosc.selectOption("-konto");
   await strona.waitForFunction(() => (location.hash.split("?")[1] || "").includes("sort=-konto"));
   await czekajNaOdczyt((o) => o.parametry.sortuj === "konto" && o.parametry.kierunek === "malejaco", "kolejność po koncie malejąco");
