@@ -9,7 +9,6 @@ import { filterList } from "../filter-list/filter-list.js";
 import { potwierdzAkcje, stanOdczytu } from "../confirm-adapter/confirm-adapter.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
-import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { section } from "../section/section.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
 
@@ -62,7 +61,7 @@ export function trescHistoriiZasobow(raport) {
         { id: "autor", label: "Autor", priority: 2, value: (z) => z.autor, render: (z) => plakietka("neutralna", AUTORZY[z.autor] || z.autor, null) },
         { id: "zakres", label: "Zakres", priority: 3, value: (z) => z.zakres || "", render: (z) => [z.zakres ? plakietka("info", z.zakres, null) : plakietka("neutralna", "poza panelem", "Zmiana zrobiona poza panelem."), z.cofniete ? plakietka("neutralna", "cofnięta", null) : null] },
       ],
-      actions: (z) => ({ main: z.mozna_cofnac ? { label: "Cofnij", icon: "szewron", attrs: { "aria-disabled": serwerZapisu ? null : "true" }, opis: "Otwiera okno potwierdzenia cofnięcia tej zmiany.", onclick: () => { if (serwerZapisu) potwierdzAkcje(kontekstCofnieciaZasobu(serwerZapisu, z)); else powiadom("Brak serwera zapisu konfiguracji.", "info"); } } : null }),
+      actions: (z) => (!z.mozna_cofnac ? {} : (serwerZapisu ? { main: { label: "Cofnij", icon: "szewron", opis: "Otwiera okno potwierdzenia cofnięcia tej zmiany.", onclick: () => potwierdzAkcje(kontekstCofnieciaZasobu(serwerZapisu, z)) } } : { more: [{ id: "revert", label: "Cofnij", disabled: true, reason: "Brak serwera zapisu konfiguracji.", opis: "Otwiera okno potwierdzenia cofnięcia tej zmiany." }] })),
       expand: { what: "różnice zmiany", height: 160, load: (z) => odczytajRoznice(z.pelny), render: (z, dane) => [h("pre", { klasa: "config-historia-zasobow-roznice", "data-roznice": "zapis", tabindex: "0", "aria-label": "Różnice zmiany " + z.commit }, dane.roznice || ""),
         dane.przyciete ? h("p", { klasa: "przyciszone" }, "Różnice zostały przycięte do 64 KB.") : null, z.mozna_cofnac ? null : h("p", { klasa: "przyciszone" }, z.powod_blokady || "")] },
     }),

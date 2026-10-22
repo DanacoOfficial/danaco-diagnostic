@@ -1,4 +1,5 @@
 import { h } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { bajty, ilosc, tablica } from "../../wspolne/formatowanie.js";
 import { adresObszaru, adresPlikow, adresSesji, zParametrami } from "../../wspolne/trasy.js";
@@ -165,7 +166,7 @@ export function sessionsView(t) {
   const params = t && t.parametry ? t.parametry : {};
   const tab = sessionsParseTab(params.karta);
   const base = {
-    tytul: "Sesje" + (tab === "drzewo" ? "" : " · " + SESSIONS_TABS.find((x) => x.id === tab).label), kicker: "Agenci", h1: "Sesje", lead: "Sesje Code CLI i podagenci obu serwerów: stan, projekt, model, koszt i czynności.",
+    tytul: "Sesje" + (tab === "drzewo" ? "" : " · " + SESSIONS_TABS.find((x) => x.id === tab).label), kicker: topicLabelOfRoute("sessions"), h1: "Sesje", lead: "Sesje Code CLI i podagenci obu serwerów: stan, projekt, model, koszt i czynności.",
     refresh: () => sessionsEnsure(true), freshness: { at: sessionsFetchedAt(), source: "manual", connected: serviceConnected() },
   };
   if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Sesje są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
@@ -283,7 +284,7 @@ export function sessionView(t) {
   const id = t.id;
   const server = t.parametry && t.parametry.serwer ? t.parametry.serwer : null;
   const kind = sessionsKindOfId(id);
-  const base = { tytul: id, okruszek: id, kicker: "Agenci", h1: id, h1Dlugi: true, lead: "Metadane, podagenci i ostatnie kroki.", refresh: () => sessionsEnsure(true) };
+  const base = { tytul: id, okruszek: id, kicker: topicLabelOfRoute("session"), h1: id, h1Dlugi: true, lead: "Metadane, podagenci i ostatnie kroki.", refresh: () => sessionsEnsure(true) };
   if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Sesja jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
   sessionsEnsure(false);
   Object.assign(base, { freshness: { at: sessionsFetchedAt(), source: "manual", connected: true } });
@@ -299,7 +300,7 @@ export function sessionView(t) {
   const terminal = item.dir && item.dir.startsWith("/") ? { id: "terminal", label: "Terminal", href: adresTerminala(item.server, { katalog: item.dir }), opis: "Otwiera terminal serwera w katalogu roboczym sesji (nic nie uruchamia)." } : null;
   const kindLabel = sessionsKindLabel(item);
   return Object.assign(base, {
-    tytul: item.title, okruszek: item.title, h1: item.title, kicker: "Agenci", lead: kindLabel + (item.subtitle ? " — " + item.subtitle : "") + ".", plakietka: sessionsStateBadge(item),
+    tytul: item.title, okruszek: item.title, h1: item.title, kicker: topicLabelOfRoute("session"), lead: kindLabel + (item.subtitle ? " — " + item.subtitle : "") + ".", plakietka: sessionsStateBadge(item),
     refresh: () => { sessionsEnsure(true); sessionsLoadSteps(item, true); },
     actions: { main: terminal, more: actions },
     statystyki: [

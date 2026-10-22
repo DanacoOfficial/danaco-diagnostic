@@ -38,11 +38,12 @@ function roznicaZmiany(zmiana, dane) {
     dane.przyciete ? h("p", { klasa: "k-maly" }, "Różnice przycięto do 64 KB.") : null);
 }
 
-function dzialanieCofniecia(zmiana, serwerZapisu) {
-  if (zmiana.cofniete || zmiana.cofnieto_commit) return null;
-  const mozna = zmiana.mozna_cofnac === true && !!serwerZapisu;
-  return { label: "Cofnij", icon: "szewron", attrs: { "data-akcja-zmiany": "revert", "aria-disabled": mozna ? null : "true" }, opis: "Cofa tę zmianę i sprawdza konfigurację próbnym uruchomieniem Code CLI. Wymaga potwierdzenia w oknie.",
-    onclick: () => { if (mozna) potwierdzAkcje(kontekstCofniecia(serwerZapisu, zmiana)); else powiadom(zmiana.powod_blokady || "Brak serwera zapisu konfiguracji.", "info"); } };
+/* Cofnięcie: akcja główna tylko gdy zmianę da się cofnąć; w przeciwnym razie pozycja „Cofnij” w menu „⋯” jest nieaktywna i podaje powód (akcja główna data-table nie pokazuje powodu blokady). */
+function dzialaniaCofniecia(zmiana, serwerZapisu) {
+  if (zmiana.cofniete || zmiana.cofnieto_commit) return {};
+  const opis = "Cofa tę zmianę i sprawdza konfigurację próbnym uruchomieniem Code CLI. Wymaga potwierdzenia w oknie.";
+  if (zmiana.mozna_cofnac === true && serwerZapisu) return { main: { label: "Cofnij", icon: "szewron", attrs: { "data-akcja-zmiany": "revert" }, opis, onclick: () => potwierdzAkcje(kontekstCofniecia(serwerZapisu, zmiana)) } };
+  return { more: [{ id: "revert", label: "Cofnij", disabled: true, reason: zmiana.powod_blokady || "Brak serwera zapisu konfiguracji.", opis }] };
 }
 
 /* Lista zmian (karta Historia zmian i strona miejsca): `klucz` odróżnia tabele na jednej stronie, `pusty` to tekst bez zmian. */
@@ -62,7 +63,7 @@ export function listaZmian(zmiany, serwerZapisu, pusty, klucz) {
         { id: "miejsca", label: "Miejsca i pliki", priority: 3, value: (z) => tablica(z.miejsca).join(", "), render: (z) => [tablica(z.miejsca).length ? tablica(z.miejsca).map((m, i) => [i ? ", " : "", h("a", { href: adresMiejscaConfig(m), klucz: "zmiana|" + z.commit + "|m|" + m }, m)]) : "Pliki spoza miejsc", " · " + ilosc(tablica(z.pliki).length, "plik", "pliki", "plików")] },
         { id: "stan", label: "Stan", priority: 2, value: (z) => (z.cofniete ? "cofnięta" : (z.cofnieto_commit ? "cofnięcie" : "")), render: (z) => (z.cofniete ? plakietka("neutralna", "Cofnięta", "Ta zmiana została już cofnięta.") : (z.cofnieto_commit ? plakietka("neutralna", "Cofnięcie", "Ta zmiana sama cofa zmianę " + z.cofnieto_commit.slice(0, 7) + ".") : null)) },
       ],
-      actions: (z) => ({ main: dzialanieCofniecia(z, serwerZapisu) }),
+      actions: (z) => dzialaniaCofniecia(z, serwerZapisu),
       expand: { what: "różnice zmiany", height: 160, load: (z) => odczytajRozniceZmiany(z.commit), render: (z, dane) => roznicaZmiany(z, dane) },
     }),
   });

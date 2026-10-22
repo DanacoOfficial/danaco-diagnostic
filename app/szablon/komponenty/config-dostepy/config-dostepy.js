@@ -1,4 +1,5 @@
 import { app } from "../../wspolne/stale.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { tablica } from "../../wspolne/formatowanie.js";
 import { pobierzZasob, podgladZasobu, uniewaznijZasoby, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
@@ -403,7 +404,7 @@ function dostepyTresc(d) {
 
 export function widokDostepow() {
   const naglowek = {
-    tytul: "Dostępy", kicker: "Konfiguracja", h1: "Dostępy",
+    tytul: "Dostępy", kicker: topicLabelOfRoute("access"), h1: "Dostępy",
     lead: "Kto i czym łączy się z serwerami i z komputerem właściciela. Zmień pola, sprawdź skutki i zastosuj jednym przyciskiem.",
     refresh: dostepyOdswiez, freshness: { at: wpisZasobu(SCIEZKA_DOSTEPOW).pobrano || null, source: "manual", connected: serviceConnected() },
   };

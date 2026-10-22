@@ -5,7 +5,7 @@ import { cyklTeraz } from "../../wspolne/komunikacja.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
 import { createResource, hasData, loadResource, resourceFreshness } from "../../wspolne/resource-model.js";
-import { routeAddress } from "../../wspolne/route-registry.js";
+import { routeAddress, topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { zParametrami, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { kolejnoscSerwerow, wylaczony } from "../../wspolne/serwery.js";
 import { serviceConnected } from "../../wspolne/service-connection.js";
@@ -385,7 +385,7 @@ function gitClonesSection(rows) {
       render: (visible) => dataTable({
         key: "git-klony", label: "Klony git", rows: visible.map((r) => ({ id: r.serwer + "." + r.id, r })), columns: gitCloneColumns(), rowLabel: (w) => w.r.nazwa, select: true, emptyText: "Żaden klon nie pasuje do filtrów.",
         bulk: (chosen) => gitButton("bulk-fetch", "Pobierz zmiany", "Pobiera zmiany z GitHuba do zaznaczonych klonów (jedno okno potwierdzenia dla wszystkich).", () => gitFetchSeries(chosen.map((w) => w.r))),
-        actions: ({ r }) => ({ main: { label: "Otwórz", icon: "szewron", href: gitRepoAddress(r.serwer, r.id, r.oczekuje ? "kolejka" : "zmiany"), opis: "Otwiera stronę klonu." },
+        actions: ({ r }) => ({ main: { label: "Otwórz", icon: "szewron", rowClick: true, href: gitRepoAddress(r.serwer, r.id, r.oczekuje ? "kolejka" : "zmiany"), opis: "Otwiera stronę klonu." },
           more: [{ id: "clone-fetch", label: "Pobierz zmiany", opis: "Pobiera zmiany z GitHuba do tego klonu, po potwierdzeniu.", onclick: () => gitFetchWindow(r.serwer, r.id) }] }),
       }),
     }));
@@ -402,7 +402,7 @@ export function gitListView() {
   const servers = gitServers();
   const loaded = servers.map((name) => gitState.lists.get(name)).filter(Boolean);
   const base = {
-    tytul: "Git", kicker: "Agenci", h1: "Git", lead: "Klony projektów i agentów na obu serwerach: zmiany, historia i zatwierdzanie commitów.",
+    tytul: "Git", kicker: topicLabelOfRoute("git"), h1: "Git", lead: "Klony projektów i agentów na obu serwerach: zmiany, historia i zatwierdzanie commitów.",
     refresh: () => gitEnsureLists(true), freshness: { at: loaded.length ? Math.min(...loaded.map((r) => r.fetchedAt || Date.now())) : null, source: "manual", connected },
   };
   if (!connected) return Object.assign(base, { tresc: [komunikat("info", "Git jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
@@ -716,7 +716,7 @@ function gitTabsFor(server, repo, tab, state) {
 }
 
 function gitInvalidRepo(t, waiting, path) {
-  const base = { tytul: "Git", kicker: "Agenci", h1: waiting ? "Git" : "Nie ma takiego klonu", lead: "Klon git na obu serwerach." };
+  const base = { tytul: "Git", kicker: topicLabelOfRoute("git"), h1: waiting ? "Git" : "Nie ma takiego klonu", lead: "Klon git na obu serwerach." };
   if (waiting) return Object.assign(base, { tresc: [gitWaiting("git|szukaj-klonu")] });
   return Object.assign(base, {
     tresc: [komunikat("krytyczne", path ? "Nie znaleziono klonu git w katalogu " + path + "." : "Adres „" + (t && t.repo) + "” nie wskazuje klonu git. Poprawny ma postać <serwer>.<klon>.",
@@ -754,7 +754,7 @@ export function gitRepoView(t) {
   const resources = { kolejka: state.queue, zmiany: state.status, historia: state.history.values().next().value || state.branches, galezie: state.branches, porownanie: state.branches, czynnosci: state.journal };
   const info = (state.queue.data && state.queue.data.klon) || (state.status.data && state.status.data.klon) || null;
   const base = {
-    tytul: "Git · " + (info ? info.nazwa : repo) + " · " + GIT_TAB_LABELS[tab], kicker: "Agenci", h1: info ? info.nazwa : repo, okruszek: info ? info.nazwa : repo,
+    tytul: "Git · " + (info ? info.nazwa : repo) + " · " + GIT_TAB_LABELS[tab], kicker: topicLabelOfRoute("git-repo"), h1: info ? info.nazwa : repo, okruszek: info ? info.nazwa : repo,
     lead: info ? info.rodzaj_opis + " na serwerze " + server + ": " + info.sciezka : "Klon git na serwerze " + server + ".",
     refresh: () => gitInvalidate(key),
     freshness: Object.assign(resourceFreshness(resources[tab]), { connected }), tabs: false,

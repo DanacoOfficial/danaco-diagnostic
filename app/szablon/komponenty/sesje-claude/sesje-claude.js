@@ -1,4 +1,5 @@
 import { app } from "../../wspolne/stale.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
 import { bajty, dataGodzina, ilosc, liczbaLub, pobierz, tablica, tekstLub } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
@@ -401,7 +402,7 @@ function sekcjaPrzebieguSesji(r) {
 
 export function widokSesjiZapisanej(t, ctx) {
   const zapisane = listaSesjiZapisanych(t.serwer);
-  const kicker = "Agenci";
+  const kicker = topicLabelOfRoute("area:sesje");
   if (!zapisane) {
     const w = app.zarzadzanie[kluczListySesjiClaude(t.serwer)];
     const uwaga = !serviceConnected() ? komunikat("info", "Szczegóły sesji zapisanej są dostępne, gdy strona ma połączenie z usługą diagnostyki i jesteś zalogowany.")

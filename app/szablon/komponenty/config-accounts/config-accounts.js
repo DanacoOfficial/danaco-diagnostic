@@ -1,4 +1,5 @@
 import { h } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { liczba, tablica } from "../../wspolne/formatowanie.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
@@ -203,7 +204,7 @@ function tabelaKont(d) {
         { id: "agenci", label: "Agenci", priority: 2, sortable: true, numeric: true, value: (k) => k.agenci, render: (k) => String(k.agenci) },
         { id: "token", label: "Token", priority: 4, value: (k) => k.maska || "", render: (k) => h("code", { klasa: "config-accounts-maska" }, k.maska || "—") },
       ],
-      actions: (k) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": k.id }, onclick: () => openDetailPanel(k.id) }, more: dzialaniaKonta(k) }),
+      actions: (k) => ({ main: { label: "Szczegóły", icon: "szewron", rowClick: true, attrs: { "data-panel-opener": k.id }, onclick: () => openDetailPanel(k.id) }, more: dzialaniaKonta(k) }),
     }),
   });
   const panel = detailPanel({
@@ -459,7 +460,7 @@ function tresc(d) {
 
 export function widokKontModelu() {
   const naglowek = {
-    tytul: "Konta modelu", kicker: "Agenci", h1: "Konta modelu",
+    tytul: "Konta modelu", kicker: topicLabelOfRoute("model-accounts"), h1: "Konta modelu",
     lead: "Stan, organizacje i tokeny kont modelu oraz reguły ich przełączania.",
     // Akcja główna w stałym miejscu szkieletu (okno potwierdzenia), odświeżanie i świeżość szkieletu strony.
     actions: { main: { id: "measure", label: "Zmierz teraz", variant: "przycisk-obrys", opis: "Mierzy wszystkie konta teraz (okno potwierdzenia).", onclick: () => potwierdzAkcje(kontekstPomiaru()) } },

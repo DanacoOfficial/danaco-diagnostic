@@ -1,4 +1,5 @@
 import { h } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { ilosc, tablica } from "../../wspolne/formatowanie.js";
 import { hasData, resourceFreshness } from "../../wspolne/resource-model.js";
 import { serviceConnected } from "../../wspolne/service-connection.js";
@@ -131,7 +132,7 @@ function projectsList(data) {
 export function projectsView() {
   const resource = projectsState.list;
   const base = {
-    tytul: "Projekty", kicker: "Agenci", h1: "Projekty", lead: "Wersja produkcji, kandydaci ze stagingu, adresy, usługi i sesje projektów obu serwerów.",
+    tytul: "Projekty", kicker: topicLabelOfRoute("projects"), h1: "Projekty", lead: "Wersja produkcji, kandydaci ze stagingu, adresy, usługi i sesje projektów obu serwerów.",
     refresh: () => projectsLoadList(true), freshness: Object.assign(resourceFreshness(resource), { connected: serviceConnected() }),
   };
   if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Projekty są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
@@ -164,7 +165,7 @@ function projectsPreviewSection(project) {
         { id: "adres", label: "Adres", priority: 2, render: (r) => (r.url ? h("span", { klasa: "mono projects-adres" }, r.url) : null) },
         { id: "uwagi", label: "Uwagi", priority: 2, render: (r) => (r.reason ? h("span", { klasa: "projects-podpis projects-powod" }, r.reason) : null) },
       ],
-      actions: (r) => ({ main: r.href ? { label: "Otwórz podgląd", icon: "strzalka", href: r.href, opis: "Otwiera " + r.url + " w wbudowanej przeglądarce panelu.", attrs: { "data-akcja": "table-action", "data-podglad": r.id } } : null }),
+      actions: (r) => ({ main: r.href ? { label: "Otwórz podgląd", icon: "strzalka", rowClick: true, href: r.href, opis: "Otwiera " + r.url + " w wbudowanej przeglądarce panelu.", attrs: { "data-akcja": "table-action", "data-podglad": r.id } } : null }),
     }));
 }
 
@@ -301,7 +302,7 @@ function projectsResolveServer(t, id) {
 
 export function projectView(t) {
   const id = t.id;
-  const base = { tytul: id, okruszek: id, kicker: "Agenci", h1: id, lead: "Wersja produkcji, wydania, kandydaci, usługi i sesje projektu.", refresh: () => null };
+  const base = { tytul: id, okruszek: id, kicker: topicLabelOfRoute("project"), h1: id, lead: "Wersja produkcji, wydania, kandydaci, usługi i sesje projektu.", refresh: () => null };
   if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Projekt jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   const resolved = projectsResolveServer(t, id);
   if (resolved.server === null) {

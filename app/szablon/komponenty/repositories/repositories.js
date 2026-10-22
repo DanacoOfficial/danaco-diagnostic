@@ -1,4 +1,5 @@
 import { h } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { ilosc, tablica } from "../../wspolne/formatowanie.js";
 import { hasData, resourceFreshness } from "../../wspolne/resource-model.js";
 import { serviceConnected } from "../../wspolne/service-connection.js";
@@ -123,7 +124,7 @@ function reposList(data) {
 export function repositoriesView() {
   const resource = reposState.list;
   const base = {
-    tytul: "Repozytoria", kicker: "Agenci", h1: "Repozytoria", lead: "Repozytoria DanacoGroup z GitHuba i ich lokalne klony na serwerach: gałąź, commit, PR, CI i rozjazd z originem.",
+    tytul: "Repozytoria", kicker: topicLabelOfRoute("repositories"), h1: "Repozytoria", lead: "Repozytoria DanacoGroup z GitHuba i ich lokalne klony na serwerach: gałąź, commit, PR, CI i rozjazd z originem.",
     refresh: () => reposLoadList(true), freshness: Object.assign(resourceFreshness(resource), { connected: serviceConnected() }),
   };
   if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Repozytoria są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
@@ -256,7 +257,7 @@ function reposCi(item) {
 
 export function repositoryView(t) {
   const id = t.id;
-  const base = { tytul: id, okruszek: id, kicker: "Agenci", h1: id, lead: "Stan repozytorium na GitHubie i w lokalnych klonach.", refresh: () => reposLoadDetail(id, true) };
+  const base = { tytul: id, okruszek: id, kicker: topicLabelOfRoute("repository"), h1: id, lead: "Stan repozytorium na GitHubie i w lokalnych klonach.", refresh: () => reposLoadDetail(id, true) };
   if (!serviceConnected()) return Object.assign(base, { tresc: [komunikat("info", "Repozytorium jest dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const resource = reposDetailResource(id);
   reposLoadDetail(id, false);
