@@ -21,10 +21,10 @@ const SERWER = "danaco-nexus";
 const BAZA = `#/serwer/${SERWER}/konfiguracja`;
 const adres = (sciezka, parametry) => BAZA + (sciezka ? "/" + encodeURIComponent(sciezka) : "") + (parametry ? "?" + parametry : "");
 const tabela = (strona, klucz) => strona.locator(`[data-table="${klucz}"]`);
-const wiersze = (strona, klucz) => tabela(strona, klucz).locator("tr.data-table-row");
+const wiersze = (strona, klucz) => tabela(strona, klucz).locator("tr[data-row]");
 const sekcja = (strona, klucz) => strona.locator(`[data-section="${klucz}"]`);
 const okno = (strona) => strona.locator("#okno-potwierdzenia[open]");
-const karta = (strona, nazwa) => strona.locator(".page-tabs-tab", { hasText: nazwa });
+const karta = (strona, nazwa) => strona.locator("[data-karta]", { hasText: nazwa });
 const pasek = (strona) => strona.locator("[data-form-actions]");
 const tresc = (strona) => strona.locator("textarea[name=tresc]");
 
@@ -36,14 +36,14 @@ async function otworzPlik(przegladarka, sciezka, parametry, opcje) {
 
 /* Otwiera menu „⋯” wiersza i wybiera pozycję o danym `data-akcja`. */
 async function zMenuWiersza(wiersz, akcja) {
-  await wiersz.locator(".action-menu-toggle").click();
+  await wiersz.locator("[data-akcja=more]").click();
   await wiersz.locator(`[data-akcja="${akcja}"]`).click();
 }
 
 /* Pozycja z menu „Więcej” szkieletu strony. */
 async function zMenuStrony(strona, akcja) {
-  await strona.locator(".naglowek-strony-akcje .action-menu-toggle").click();
-  await strona.locator(`.naglowek-strony-akcje [data-akcja="${akcja}"]`).click();
+  await strona.locator(".naglowek-strony-akcje [data-akcja=more]").click();
+  await strona.locator(`[data-akcja="${akcja}"]`).click();
 }
 
 /* Zatwierdza otwarte okno potwierdzenia i czeka, aż się zamknie. */
@@ -59,9 +59,9 @@ async function potwierdz(strona, przycisk) {
 async function scenariuszPrzegladu(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka, BAZA);
-  await strona.locator(".konfiguracja-drzewo-lista").waitFor({ timeout: 15000 });
+  await strona.locator("[data-config-tree=list]").waitFor({ timeout: 15000 });
   wynik("repozytorium: tytuł i nagłówek", (await strona.title()).includes("Repozytorium konfiguracji") && /Repozytorium konfiguracji/.test(await strona.locator("h1").innerText()));
-  const statystyki = await tekst(strona.locator(".statystyki"));
+  const statystyki = await tekst(strona.locator("[data-przegladanie]"));
   wynik("repozytorium: gałąź, niezatwierdzone zmiany i ostatnie zatwierdzenie", /main/.test(statystyki) && /3\s+Niezatwierdzone/i.test(statystyki) && /Zmiana wartości w danych/.test(statystyki), statystyki);
   wynik("repozytorium: ostrzeżenie o niezatwierdzonych zmianach", /niezatwierdzone zmiany \(3\)/.test(await tekst(strona.locator("#widok"))));
   wynik("repozytorium: pozycja w menu stron", await (async () => {
@@ -72,21 +72,21 @@ async function scenariuszPrzegladu(przegladarka) {
     return ok;
   })());
   wynik("repozytorium: szkielet strony (Wstecz, okruszki, świeżość, akcja główna) i trzy karty w adresie", (await strona.locator('[data-akcja="back"]').count()) === 1 && (await strona.locator(".naglowek-strony-okruszki li").count()) >= 2
-    && (await strona.locator('[data-akcja="refresh"]').count()) === 1 && (await strona.locator('.naglowek-strony-akcje [data-akcja="new-file"]').count()) === 1
-    && (await strona.locator(".page-tabs-tab").allInnerTexts()).join() === "Przegląd,Historia,Wdrożenie" && (await strona.locator('.page-tabs-tab[aria-current="page"]').innerText()) === "Przegląd");
-  wynik("drzewo: katalog z liczbą plików i plik główny z oznaczeniem zmiany", /danaco-server-config\s*12/.test(await tekst(strona.locator(".konfiguracja-drzewo"))) && (await strona.locator('.konfiguracja-drzewo-plik[href$="README.md"] .konfiguracja-drzewo-zmiana').count()) === 1);
-  const katalogu = strona.locator(".konfiguracja-drzewo-katalog", { hasText: "danaco-server-config" });
+    && (await strona.locator('[data-akcja="refresh"]').count()) === 1 && (await strona.locator('[data-akcja="new-file"]').count()) === 1
+    && (await strona.locator("[data-karta]").allInnerTexts()).join() === "Przegląd,Historia,Wdrożenie" && (await strona.locator('[data-karta][aria-current="page"]').innerText()) === "Przegląd");
+  wynik("drzewo: katalog z liczbą plików i plik główny z oznaczeniem zmiany", /danaco-server-config\s*12/.test(await tekst(strona.locator("[data-config-tree=tree]"))) && (await strona.locator('[data-config-tree=file][href$="README.md"] [data-config-tree=change]').count()) === 1);
+  const katalogu = strona.locator("[data-config-tree=folder]", { hasText: "danaco-server-config" });
   wynik("drzewo: katalog zwinięty z aria-expanded", (await katalogu.getAttribute("aria-expanded")) === "false");
   await katalogu.click();
-  wynik("drzewo: rozwinięcie pokazuje podkatalogi", (await katalogu.getAttribute("aria-expanded")) === "true" && (await strona.locator(".konfiguracja-drzewo-katalog", { hasText: /^\s*rules/ }).count()) === 1);
-  await strona.locator(".konfiguracja-drzewo-pole").fill("zywy");
-  const wyniki = await strona.locator(".konfiguracja-drzewo-plik").allInnerTexts();
+  wynik("drzewo: rozwinięcie pokazuje podkatalogi", (await katalogu.getAttribute("aria-expanded")) === "true" && (await strona.locator("[data-config-tree=folder]", { hasText: /^\s*rules/ }).count()) === 1);
+  await strona.locator("[data-akcja=tree-search]").fill("zywy");
+  const wyniki = await strona.locator("[data-config-tree=file]").allInnerTexts();
   wynik("drzewo: wyszukiwanie po ścieżce pokazuje pełne ścieżki", wyniki.length === 1 && /rules\/zywy\.conf/.test(wyniki[0]), JSON.stringify(wyniki));
-  await strona.locator(".konfiguracja-drzewo-pole").fill("takiego-nie-ma");
-  wynik("drzewo: wyszukiwanie bez wyniku", /Żaden plik nie pasuje/.test(await tekst(strona.locator(".konfiguracja-drzewo"))));
-  await strona.locator(".konfiguracja-drzewo-pole").fill("");
+  await strona.locator("[data-akcja=tree-search]").fill("takiego-nie-ma");
+  wynik("drzewo: wyszukiwanie bez wyniku", /Żaden plik nie pasuje/.test(await tekst(strona.locator("[data-config-tree=tree]"))));
+  await strona.locator("[data-akcja=tree-search]").fill("");
   await strona.locator('[data-akcja="tree-changed"]').click();
-  wynik("drzewo: przełącznik „Tylko zmienione” zostawia trzy pliki ze zmianami", (await strona.locator(".konfiguracja-drzewo-plik").count()) === 3);
+  wynik("drzewo: przełącznik „Tylko zmienione” zostawia trzy pliki ze zmianami", (await strona.locator("[data-config-tree=file]").count()) === 3);
   await strona.locator('[data-akcja="tree-changed"]').click();
   const stan = await tekst(sekcja(strona, "config-repo-state"));
   wynik("stan repozytorium: katalog, gałąź, ostatnie zatwierdzenie i odnośnik do strony Git", /Katalog/.test(stan) && /Gałąź\s+main/.test(stan) && /Zmiana wartości w danych/.test(stan)
@@ -99,9 +99,9 @@ async function scenariuszPrzegladu(przegladarka) {
   await strona.locator('[data-filter-list="config-repo-changes"] [data-filter="rodzaj.zmieniony"]').click();
   wynik("niezatwierdzone: wybór rodzaju zawęża listę i trafia do adresu", (await wiersze(strona, "config-repo-changes").count()) < 3 && /f=rodzaj\.zmieniony/.test(await strona.evaluate(() => location.hash)));
   await strona.locator('[data-akcja="list-clear"]').first().click();
-  await wiersze(strona, "config-repo-changes").first().locator(".data-table-toggle").click();
-  await strona.locator("tr.data-table-detail .roznice-wiersz").first().waitFor({ timeout: 10000 });
-  wynik("niezatwierdzone: wiersz rozwija różnice pliku i zapisuje się w adresie", /row=/.test(await strona.evaluate(() => location.hash)) && (await strona.locator("tr.data-table-detail .roznice-wiersz-dodany").count()) >= 1);
+  await wiersze(strona, "config-repo-changes").first().locator("[data-akcja=table-toggle]").click();
+  await strona.locator("tr[data-detail] [data-roznice]").first().waitFor({ timeout: 10000 });
+  wynik("niezatwierdzone: wiersz rozwija różnice pliku i zapisuje się w adresie", /row=/.test(await strona.evaluate(() => location.hash)) && (await strona.locator("tr[data-detail] [data-roznice=added]").count()) >= 1);
   await dostepnosc(strona, "repozytorium 1366 px");
   await zrzut(strona, "repozytorium-konfiguracji");
   await karta(strona, "Historia").click();
@@ -110,9 +110,9 @@ async function scenariuszPrzegladu(przegladarka) {
   const historia = await wiersze(strona, "config-repo-history-repo").count();
   wynik("historia repozytorium: zatwierdzenia z autorem i tematem w tabeli", historia === Math.min(wpisow, 15) && /Zmiana wartości w danych/.test(await tekst(wiersze(strona, "config-repo-history-repo").first())), String(historia));
   wynik("historia repozytorium: karta w adresie", /karta=historia/.test(await strona.evaluate(() => location.hash)));
-  await wiersze(strona, "config-repo-history-repo").first().locator(".data-table-toggle").click();
-  await strona.locator(".konfiguracja-historia-pliki a").first().waitFor({ timeout: 10000 });
-  wynik("historia repozytorium: wiersz rozwija pliki zatwierdzenia z liczbą wierszy i odnośnikiem do różnic", /\+1 −1/.test(await tekst(strona.locator(".konfiguracja-historia-pliki").first())) && (await strona.locator('.konfiguracja-historia-pliki a[href*="karta=roznice"]').count()) >= 1);
+  await wiersze(strona, "config-repo-history-repo").first().locator("[data-akcja=table-toggle]").click();
+  await strona.locator("[data-config-history=files] a").first().waitFor({ timeout: 10000 });
+  wynik("historia repozytorium: wiersz rozwija pliki zatwierdzenia z liczbą wierszy i odnośnikiem do różnic", /\+1 −1/.test(await tekst(strona.locator("[data-config-history=files]").first())) && (await strona.locator('[data-config-history=files] a[href*="karta=roznice"]').count()) >= 1);
   await zrzut(strona, "repozytorium-konfiguracji-historia");
   wynik("repozytorium: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -123,39 +123,39 @@ async function scenariuszPrzegladu(przegladarka) {
 async function scenariuszPliku(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworzPlik(przegladarka, S.dokumentacja);
-  await strona.locator(".konfiguracja-plik-tresc").waitFor({ timeout: 15000 });
-  const zawartosc = await tekst(strona.locator(".konfiguracja-plik-tresc"));
+  await strona.locator("[data-config-file=content]").waitFor({ timeout: 15000 });
+  const zawartosc = await tekst(strona.locator("[data-config-file=content]"));
   wynik("plik: treść z roboczej wersji", /Dostęp SSH tylko kluczem/.test(zawartosc) && /Zasady serwera/.test(zawartosc), zawartosc);
   wynik("plik: ostrzeżenie o niezatwierdzonych zmianach z odnośnikiem do różnic", /niezatwierdzone zmiany/.test(await tekst(strona.locator("[data-karta-pliku]"))) && (await strona.locator('[data-karta-pliku] a[href*="karta=roznice"]').count()) === 1);
-  wynik("plik: pięć kart w szkielecie, bieżąca to Treść", (await strona.locator(".page-tabs-tab").allInnerTexts()).join() === "Treść,Różnice,Historia,Wdrożenie,Edycja" && (await strona.locator('.page-tabs-tab[aria-current="page"]').innerText()) === "Treść");
-  wynik("plik: Wstecz prowadzi do repozytorium, a akcja główna to Edytuj", (await strona.locator('[data-akcja="back"]').getAttribute("href")) === BAZA && (await strona.locator('.naglowek-strony-akcje [data-akcja="edit-file"]').count()) === 1);
+  wynik("plik: pięć kart w szkielecie, bieżąca to Treść", (await strona.locator("[data-karta]").allInnerTexts()).join() === "Treść,Różnice,Historia,Wdrożenie,Edycja" && (await strona.locator('[data-karta][aria-current="page"]').innerText()) === "Treść");
+  wynik("plik: Wstecz prowadzi do repozytorium, a akcja główna to Edytuj", (await strona.locator('[data-akcja="back"]').getAttribute("href")) === BAZA && (await strona.locator('[data-akcja="edit-file"]').count()) === 1);
   wynik("plik: fakty o pliku w liście faktów", /Rozmiar/.test(await tekst(strona.locator('[data-fact="size"]'))) && (await strona.locator('[data-fact="places"]').count()) === 1);
-  wynik("plik: drzewo rozwija katalogi wskazanego pliku i zaznacza go", (await strona.locator('.konfiguracja-drzewo-plik[aria-current="page"]').count()) === 1 && (await strona.locator('.konfiguracja-drzewo-plik[aria-current="page"]').innerText()).includes("zasady-serwera.md"));
+  wynik("plik: drzewo rozwija katalogi wskazanego pliku i zaznacza go", (await strona.locator('[data-config-tree=file][aria-current="page"]').count()) === 1 && (await strona.locator('[data-config-tree=file][aria-current="page"]').innerText()).includes("zasady-serwera.md"));
   await karta(strona, "Różnice").click();
-  await strona.locator(".roznice-wiersz-dodany").first().waitFor({ timeout: 10000 });
-  const dodany = await tekst(strona.locator(".roznice-wiersz-dodany").first());
+  await strona.locator("[data-roznice=added]").first().waitFor({ timeout: 10000 });
+  const dodany = await tekst(strona.locator("[data-roznice=added]").first());
   wynik("różnice: dodany wiersz na zielono ze znakiem „+” i opisem dla czytnika", /\+/.test(dodany) && /dodany wiersz/.test(dodany) && /Dostęp SSH tylko kluczem/.test(dodany), dodany);
-  wynik("różnice: licznik zmian i brak „null” w numerach wierszy", /\+1 −0 w 1 zmianie/.test(await tekst(strona.locator(".roznice-liczby"))) && !/null/.test(await tekst(strona.locator(".roznice-tabela"))));
-  const wierszyPrzed = await strona.locator(".roznice-wiersz").count();
+  wynik("różnice: licznik zmian i brak „null” w numerach wierszy", /\+1 −0 w 1 zmianie/.test(await tekst(strona.locator("[data-roznice-summary]"))) && !/null/.test(await tekst(strona.locator("[data-roznice-table]"))));
+  const wierszyPrzed = await strona.locator("[data-roznice]").count();
   await strona.locator('[data-akcja="diff-full"]').click();
-  await strona.waitForFunction((n) => document.querySelectorAll(".roznice-wiersz").length > n, wierszyPrzed, { timeout: 10000 });
-  wynik("różnice: przełącznik pokazuje cały plik", (await strona.locator(".roznice-wiersz").count()) > wierszyPrzed && (await strona.locator('[data-akcja="diff-full"]').getAttribute("aria-pressed")) === "true");
+  await strona.waitForFunction((n) => document.querySelectorAll("[data-roznice]").length > n, wierszyPrzed, { timeout: 10000 });
+  wynik("różnice: przełącznik pokazuje cały plik", (await strona.locator("[data-roznice]").count()) > wierszyPrzed && (await strona.locator('[data-akcja="diff-full"]').getAttribute("aria-pressed")) === "true");
   await karta(strona, "Historia").click();
   await wiersze(strona, "config-repo-history-file").first().waitFor({ timeout: 10000 });
   const wpisy = await wiersze(strona, "config-repo-history-file").allInnerTexts();
   wynik("historia pliku: zatwierdzenia dotyczące tylko tego pliku", wpisy.length === DANE.historie[S.dokumentacja].wpisy.length && wpisy.length === 2 && /Konta administracyjne i sekrety/.test(wpisy[0]) && /Dodanie zasad serwera/.test(wpisy[1]), JSON.stringify(wpisy.map((w) => w.slice(0, 80))));
-  await wiersze(strona, "config-repo-history-file").first().locator(".data-table-toggle").click();
-  await strona.locator("tr.data-table-detail .roznice-wiersz-usuniety").first().waitFor({ timeout: 10000 });
-  const rozwiniete = await tekst(strona.locator("tr.data-table-detail"));
+  await wiersze(strona, "config-repo-history-file").first().locator("[data-akcja=table-toggle]").click();
+  await strona.locator("tr[data-detail] [data-roznice=removed]").first().waitFor({ timeout: 10000 });
+  const rozwiniete = await tekst(strona.locator("tr[data-detail]"));
   wynik("historia pliku: wiersz rozwija różnice zatwierdzenia (opis, usunięte i dodane wiersze)", /Zmiana wprowadzona zatwierdzeniem/.test(rozwiniete) && /dwa konta administracyjne/.test(rozwiniete), rozwiniete.slice(0, 300));
   await dtKlikAkcje(wiersze(strona, "config-repo-history-file").first().locator('a[data-akcja="hist-diff"]'));
-  await strona.locator(".roznice-wiersz-dodany").first().waitFor({ timeout: 10000 });
+  await strona.locator("[data-roznice=added]").first().waitFor({ timeout: 10000 });
   const zatwierdzenie = await tekst(strona.locator("[data-karta-pliku]"));
-  wynik("różnice zatwierdzenia: opis, dodane i usunięte wiersze", /Zmiana wprowadzona zatwierdzeniem/.test(zatwierdzenie) && (await strona.locator(".roznice-wiersz-usuniety").count()) >= 1 && /dwa konta administracyjne/.test(zatwierdzenie), zatwierdzenie.slice(0, 300));
+  wynik("różnice zatwierdzenia: opis, dodane i usunięte wiersze", /Zmiana wprowadzona zatwierdzeniem/.test(zatwierdzenie) && (await strona.locator("[data-roznice=removed]").count()) >= 1 && /dwa konta administracyjne/.test(zatwierdzenie), zatwierdzenie.slice(0, 300));
   await karta(strona, "Historia").click();
   await wiersze(strona, "config-repo-history-file").nth(1).waitFor({ timeout: 10000 });
   await zMenuWiersza(wiersze(strona, "config-repo-history-file").nth(1), "hist-content");
-  await strona.locator(".konfiguracja-plik-tresc").waitFor({ timeout: 10000 });
+  await strona.locator("[data-config-file=content]").waitFor({ timeout: 10000 });
   const stara = await tekst(strona.locator("[data-karta-pliku]"));
   wynik("treść w starszej wersji: baner z rewizją i brak późniejszych wierszy", /Widzisz plik w rewizji/.test(stara) && !/Hasła trzymamy/.test(stara) && /jedno konto administracyjne/.test(stara) && (await karta(strona, "Edycja").count()) === 0, stara.slice(0, 300));
   await dostepnosc(strona, "plik 1366 px");
@@ -163,7 +163,7 @@ async function scenariuszPliku(przegladarka) {
   await kontekst.close();
 
   const naZywo = await otworzPlik(przegladarka, S.na_zywo);
-  await naZywo.strona.locator(".konfiguracja-plik-ryzyka").waitFor({ timeout: 10000 });
+  await naZywo.strona.locator("[data-config-file=risks]").waitFor({ timeout: 10000 });
   const zywy = await tekst(naZywo.strona.locator("[data-karta-pliku]"));
   wynik("plik dowiązany do systemu: ryzyko „Zmienia system od razu” i plik na serwerze", /Zmienia system od razu/.test(zywy) && /zywy\.conf \(dowiązanie: zmiana działa od razu\)/.test(zywy), zywy.slice(0, 400));
   await naZywo.kontekst.close();
@@ -204,7 +204,7 @@ async function scenariuszEdycji(przegladarka) {
   await strona.locator('[data-section="config-repo-edit-result"]').waitFor({ timeout: 15000 });
   const zapisano = await tekst(strona.locator('[data-section="config-repo-edit-result"]'));
   wynik("zapis: zatwierdzenie na gałęzi, bez wypchnięcia, z wynikiem testów i wdrożenia", /Zapisano plik i zatwierdzono zmianę/.test(zapisano) && /nic nie wypchnięto/.test(zapisano) && /Testy zaliczone/.test(zapisano) && /Zakończone powodzeniem/.test(zapisano), zapisano.slice(0, 500));
-  wynik("zapis: wyjście wdrożenia i testów widoczne", /wdroz /.test(zapisano) || (await strona.locator(".konfiguracja-wdrozenie-wyjscie").count()) >= 1);
+  wynik("zapis: wyjście wdrożenia i testów widoczne", /wdroz /.test(zapisano) || (await strona.locator("[data-config-deploy=output]").count()) >= 1);
   const l = await licznik();
   const zapis = l.config.konfiguracja.find((x) => x.operacja === "zapisz");
   wynik("zapis: do usługi poszedł znacznik wersji, opis, testy i wdrożenie", zapis && zapis.sciezka === S.ustawienia && zapis.komunikat === "Dopisanie zmiennej w" && zapis.testy === true && zapis.wdroz === true && /^1760000000\d{3}-1-1-1$/.test(zapis.zmieniono_ns), JSON.stringify(zapis));
@@ -272,15 +272,15 @@ async function scenariuszEdycji(przegladarka) {
   await usuwany.kontekst.close();
 
   const nowy = await otworz(przegladarka, BAZA);
-  await nowy.strona.locator(".konfiguracja-drzewo-lista").waitFor({ timeout: 15000 });
-  await nowy.strona.locator('.naglowek-strony-akcje [data-akcja="new-file"]').click();
+  await nowy.strona.locator("[data-config-tree=list]").waitFor({ timeout: 15000 });
+  await nowy.strona.locator('[data-akcja="new-file"]').click();
   await nowy.strona.locator("input[name=path]").fill("../zle");
   await nowy.strona.locator('[data-akcja="new-file-next"]').click();
   wynik("nowy plik: zła ścieżka daje błąd pod polem i nie zmienia adresu", /Podaj ścieżkę względną/.test(await tekst(nowy.strona.locator('[data-pole="path"]'))) && !/karta=edycja/.test(await nowy.strona.evaluate(() => location.hash)));
   await nowy.strona.locator("input[name=path]").fill(S.katalog + "/nowy-plik.conf");
   await nowy.strona.locator('[data-akcja="new-file-next"]').click();
   await tresc(nowy.strona).waitFor({ timeout: 10000 });
-  wynik("nowy plik: dobra ścieżka otwiera pustą edycję z opisem „Nowy plik”", (await tresc(nowy.strona).inputValue()) === "" && (await nowy.strona.locator("input[name=komunikat]").inputValue()) === "Nowy plik " + S.katalog + "/nowy-plik.conf" && (await nowy.strona.locator(".page-tabs-tab").count()) === 0);
+  wynik("nowy plik: dobra ścieżka otwiera pustą edycję z opisem „Nowy plik”", (await tresc(nowy.strona).inputValue()) === "" && (await nowy.strona.locator("input[name=komunikat]").inputValue()) === "Nowy plik " + S.katalog + "/nowy-plik.conf" && (await nowy.strona.locator("[data-karta]").count()) === 0);
   await nowy.kontekst.close();
 }
 
@@ -328,8 +328,8 @@ async function scenariuszWdrozenia(przegladarka) {
   await wiersz.waitFor({ timeout: 15000 });
   wynik("wdrożenie: katalog z narzędziem wdrożenia, trzynastoma testami i planem „Nie sprawdzono”", /Nie sprawdzono/.test(await tekst(wiersz)) && /\b13\b/.test(await tekst(wiersz)) && /Jest/.test(await tekst(wiersz)));
   await dtKlikAkcje(wiersz.locator('[data-akcja="deploy-plan"]'));
-  await strona.locator("tr.data-table-detail .konfiguracja-wdrozenie-wynik").waitFor({ timeout: 15000 });
-  const plan = await tekst(strona.locator("tr.data-table-detail"));
+  await strona.locator("tr[data-detail] [data-config-deploy=result]").waitFor({ timeout: 15000 });
+  const plan = await tekst(strona.locator("tr[data-detail]"));
   wynik("plan: wynik z wyjściem narzędzia, wiersz rozwinięty w adresie, plakietka „Zgodne”", /Zakończone powodzeniem/.test(plan) && /Plan wdrożenia/.test(plan) && /row=/.test(await strona.evaluate(() => location.hash)) && /Zgodne/.test(await tekst(wiersz)), plan);
   wynik("plan: do usługi poszedł tryb „sprawdz” bez okna potwierdzenia", (await licznik()).config.konfiguracja.some((x) => x.operacja === "wdroz" && x.tryb === "sprawdz") && (await okno(strona).count()) === 0);
   await zMenuWiersza(wiersz, "deploy-run");
@@ -338,23 +338,23 @@ async function scenariuszWdrozenia(przegladarka) {
   wynik("wdrożenie: okno z planem, ostrzeżeniem o zmianie systemu, czerwonym przyciskiem i bez pola do zaznaczenia", /Wdrożyć katalog/.test(potwierdzenie) && /Plan/.test(potwierdzenie) && /zmienia działający system/.test(potwierdzenie) && (await okno(strona).locator('[data-akcja="confirm"].przycisk-niebezpieczny').count()) === 1 && (await okno(strona).locator("input").count()) === 0, potwierdzenie);
   await zrzut(strona, "repozytorium-konfiguracji-wdrozenie-potwierdzenie");
   await potwierdz(strona);
-  await strona.locator("tr.data-table-detail .konfiguracja-wdrozenie-wynik", { hasText: "Wdrożenie" }).waitFor({ timeout: 15000 });
-  wynik("wdrożenie: wynik z wyjściem i czasem, plan wraca do „Nie sprawdzono”", (await strona.locator("tr.data-table-detail .konfiguracja-wdrozenie-wyjscie").count()) === 1 && /Nie sprawdzono/.test(await tekst(wiersz)));
+  await strona.locator("tr[data-detail] [data-config-deploy=result]", { hasText: "Wdrożenie" }).waitFor({ timeout: 15000 });
+  wynik("wdrożenie: wynik z wyjściem i czasem, plan wraca do „Nie sprawdzono”", (await strona.locator("tr[data-detail] [data-config-deploy=output]").count()) === 1 && /Nie sprawdzono/.test(await tekst(wiersz)));
   await ustaw({ konfiguracja_wdroz: "nieudane" });
   await strona.reload();
   const po = wiersze(strona, "config-repo-deploy").filter({ hasText: S.katalog });
   await po.waitFor({ timeout: 15000 });
   await zMenuWiersza(po, "deploy-run");
   await potwierdz(strona);
-  await strona.locator("tr.data-table-detail .konfiguracja-wdrozenie-wynik", { hasText: "Zakończone błędem" }).waitFor({ timeout: 15000 });
-  const blad = await tekst(strona.locator("tr.data-table-detail"));
+  await strona.locator("tr[data-detail] [data-config-deploy=result]", { hasText: "Zakończone błędem" }).waitFor({ timeout: 15000 });
+  const blad = await tekst(strona.locator("tr[data-detail]"));
   wynik("wdrożenie nieudane: kod błędu i wyjście narzędzia zamiast ogólnego komunikatu", /Zakończone błędem \(kod 3\)/.test(blad) && /nie można zapisać pliku docelowego/.test(blad), blad);
-  await strona.locator("tr.data-table-detail details.konfiguracja-wdrozenie-zestaw summary").click();
-  await strona.locator("tr.data-table-detail details .konfiguracja-wdrozenie-opcja", { hasText: "skladnia" }).locator("input").check();
+  await strona.locator("tr[data-detail] details[data-config-deploy=set] summary").click();
+  await strona.locator("tr[data-detail] details [data-config-deploy=option]", { hasText: "skladnia" }).locator("input").check();
   await zMenuWiersza(po, "deploy-tests");
   await potwierdz(strona);
-  await strona.locator("tr.data-table-detail .konfiguracja-wdrozenie-wynik", { hasText: "Testy" }).waitFor({ timeout: 15000 });
-  wynik("testy: wynik z poleceniem i wyjściem", /Testy zaliczone/.test(await tekst(strona.locator("tr.data-table-detail"))));
+  await strona.locator("tr[data-detail] [data-config-deploy=result]", { hasText: "Testy" }).waitFor({ timeout: 15000 });
+  wynik("testy: wynik z poleceniem i wyjściem", /Testy zaliczone/.test(await tekst(strona.locator("tr[data-detail]"))));
   const l = await licznik();
   const testy = l.config.konfiguracja.find((x) => x.operacja === "testy");
   wynik("testy: do usługi poszła nazwa wybranego testu", testy && testy.nazwy && testy.nazwy.join() === "skladnia", JSON.stringify(testy));
@@ -364,8 +364,8 @@ async function scenariuszWdrozenia(przegladarka) {
   await trzeci.waitFor({ timeout: 15000 });
   await zMenuWiersza(trzeci, "deploy-tests");
   await potwierdz(strona);
-  await strona.locator("tr.data-table-detail .konfiguracja-wdrozenie-wynik", { hasText: "Testy nie przeszły" }).waitFor({ timeout: 15000 });
-  wynik("testy nieudane: wyjście niezaliczonego testu od razu rozwinięte", /NIEZALICZONY wykaz/.test(await tekst(strona.locator("tr.data-table-detail"))));
+  await strona.locator("tr[data-detail] [data-config-deploy=result]", { hasText: "Testy nie przeszły" }).waitFor({ timeout: 15000 });
+  wynik("testy nieudane: wyjście niezaliczonego testu od razu rozwinięte", /NIEZALICZONY wykaz/.test(await tekst(strona.locator("tr[data-detail]"))));
   await dostepnosc(strona, "wdrożenie i testy 1366 px");
   await zrzut(strona, "repozytorium-konfiguracji-wdrozenie");
   wynik("wdrożenie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -387,7 +387,7 @@ async function scenariuszStanow(przegladarka) {
   wynik("repozytorium niedostępne: komunikat usługi i ponowienie", /nie ma repozytorium konfiguracji/.test(await tekst(strona.locator("#widok"))));
   await ustaw();
   await strona.locator("button", { hasText: "Spróbuj ponownie" }).first().click();
-  await strona.locator(".konfiguracja-drzewo-lista").waitFor({ timeout: 15000 });
+  await strona.locator("[data-config-tree=list]").waitFor({ timeout: 15000 });
   wynik("repozytorium niedostępne: ponowienie przywraca widok", true);
   await kontekst.close();
   const zly = await otworz(przegladarka, BAZA + "/" + encodeURIComponent("../etc/passwd"));

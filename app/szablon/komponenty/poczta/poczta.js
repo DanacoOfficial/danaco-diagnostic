@@ -39,7 +39,7 @@ function mailActions(tab, overview, cloudflare) {
 }
 
 export function widokPoczta(t) {
-  const base = { tytul: "Poczta", kicker: "Serwer pocztowy", h1: "Poczta", lead: null };
+  const base = { tytul: "Poczta", kicker: "Biuro", h1: "Poczta", lead: null };
   if (!moznaZmieniacSerwery()) return Object.assign(base, { tresc: [komunikat("info", MAIL_OFFLINE)] });
   const tab = mailTab(t.parametry ? t.parametry.karta : null);
   const overview = mailOverview();

@@ -112,7 +112,7 @@ function mailMissingAccount(overview) {
 }
 
 export function mailAccountPage(t) {
-  const base = { tytul: "Konto pocztowe", kicker: "Konto pocztowe", h1: "Konto pocztowe", lead: null };
+  const base = { tytul: "Konto pocztowe", kicker: "Biuro", h1: "Konto pocztowe", lead: null };
   if (!moznaZmieniacSerwery()) return Object.assign(base, { tresc: [komunikat("info", MAIL_OFFLINE)] });
   const overview = mailOverview();
   const row = overview.data ? mailAccountById(overview.data, t.id) : null;

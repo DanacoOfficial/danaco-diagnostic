@@ -6,7 +6,7 @@ Obszar „Kopie”: stan kopii zapasowych, starsze sesje i dziennik sesji kopii.
 ## Kto korzysta
 - Moduły importujące: `komponenty/aktualizacje/aktualizacje.js`, `wspolne/rejestr-obszarow.js`.
 - Widok (`backups-view.js`) jest w pakiecie na żądanie „obszary” i stoi na blokach `data-table` (sesje kopii), `filter-list`, `detail-panel` (dziennik sesji) i `resource-state`; bez połączenia z usługą zostaje lista punktów kopii z zapisanego stanu.
-- Publiczny interfejs (eksporty): `ocenaObszaruKopie`, `odczytyNaZadanieDostepne`, `stronaOdczytu`, `pobierzStroneOdczytu`, `trescKopie`.
+- Publiczny interfejs (eksporty): `ocenaObszaruKopie`, `odczytyNaZadanieDostepne` (alias wspólnego `serviceConnected`; zostaje dla `aktualizacje/updates-view.js`, do zamiany w części D-4), `stronaOdczytu`, `pobierzStroneOdczytu`, `trescKopie`.
 - Punkty styku: klasy z przedrostkiem `kopie-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

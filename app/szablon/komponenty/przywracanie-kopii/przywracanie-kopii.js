@@ -4,6 +4,7 @@ import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import { adresObszaru, adresPlikow } from "../../wspolne/trasy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { blok } from "../blok/blok.js";
+import { dataTable } from "../data-table/data-table.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
 import { odswiezListe, polaczSciezke, zapytaniePlikow } from "../eksplorator/eksplorator.js";
@@ -133,25 +134,30 @@ function panelZamontowanejKopii(serwer, zam, bezczynnosc) {
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: zajete, onclick: () => odmontujPunkt(serwer, false) }, kp.zajete === "odmontuj" ? "Chwileczkę…" : "Odmontuj"))));
 }
 
-function wierszPunktuKopii(serwer, p, zam, mozna) {
+/* Działanie przy punkcie: „Otwórz” dla zamontowanego, „Przeglądaj” (montuje tylko do odczytu) dla pozostałych; wyłączone, gdy trwa inna czynność, punkt jest uszkodzony albo zamontowany jest inny. */
+function dzialaniePunktuKopii(serwer, p, zam) {
   const kp = app.kopie;
-  const jestZamontowany = !!(zam && zam.id === p.id);
-  let akcja = null;
-  if (mozna) {
-    if (jestZamontowany) {
-      akcja = h("a", { klasa: "link-akcji", href: adresPlikow(serwer, zam.woluminy && zam.woluminy.length === 1 ? zam.katalog + "/" + zam.woluminy[0] : zam.katalog) }, "Otwórz");
-    } else {
-      const inny = !!zam;
-      akcja = h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly" + (inny ? " przycisk-obrys" : ""), disabled: kp.zajete || p.uszkodzony || inny ? true : null,
-        opis: p.uszkodzony ? "Ten punkt jest uszkodzony, więc nie można go przeglądać." : (inny ? "Najpierw odmontuj kopię, która jest teraz zamontowana." : "Montuje punkt tylko do odczytu i otwiera go w eksploratorze plików."),
-        onclick: () => montujPunkt(serwer, p) }, kp.zajete === "montuj|" + p.id ? "Montuję…" : "Przeglądaj");
-    }
-  }
-  return h("tr", { klucz: "punkt-kopii|" + p.id },
-    h("td", { klasa: "przywracanie-kopii-kol-data" }, dataGodzina(p.utworzono) || "—", h("span", { klasa: "przyciszone przywracanie-kopii-rodzaj-w-dacie" }, rodzajPunktu(p.rodzaj))),
-    h("td", { klasa: "przywracanie-kopii-kol-rodzaj" }, rodzajPunktu(p.rodzaj)),
-    h("td", null, p.uszkodzony ? plakietka("krytyczne", "Uszkodzony") : plakietka("ok", "Sprawny"), jestZamontowany ? [" ", plakietka("info", "Zamontowany")] : null),
-    h("td", { klasa: "tabela-plikow-kol-akcje przywracanie-kopii-kol-akcje uprawnienia-kol-akcje" }, akcja));
+  if (zam && zam.id === p.id) return { main: { label: "Otwórz", href: adresPlikow(serwer, zam.woluminy && zam.woluminy.length === 1 ? zam.katalog + "/" + zam.woluminy[0] : zam.katalog) } };
+  const inny = !!zam;
+  return { main: {
+    label: kp.zajete === "montuj|" + p.id ? "Montuję…" : "Przeglądaj", attrs: { "data-akcja": "restore-point-mount", disabled: kp.zajete || p.uszkodzony || inny ? true : null },
+    opis: p.uszkodzony ? "Ten punkt jest uszkodzony, więc nie można go przeglądać." : (inny ? "Najpierw odmontuj kopię, która jest teraz zamontowana." : "Montuje punkt tylko do odczytu i otwiera go w eksploratorze plików."),
+    onclick: () => montujPunkt(serwer, p),
+  } };
+}
+
+/* Punkty w kolejności z usługi (od najnowszego), bez sortowania w adresie: na stronie Kopie sort w adresie ma druga tabela („Ostatnie kopie”). */
+function tabelaPunktowKopii(serwer, punkty, zam, mozna) {
+  return dataTable({
+    key: "punkty-kopii", label: "Restore points", rowLabel: (row) => "punkt z " + (dataKopii(row.p.utworzono) || "nieznanej daty"),
+    rows: punkty.map((p) => ({ id: String(p.id), p })),
+    columns: [
+      { id: "utworzono", label: "Kopia z", priority: 1, main: true, render: (row) => dataGodzina(row.p.utworzono) || "—" },
+      { id: "rodzaj", label: "Rodzaj", priority: 2, render: (row) => rodzajPunktu(row.p.rodzaj) },
+      { id: "stan", label: "Stan", priority: 1, render: (row) => [row.p.uszkodzony ? plakietka("krytyczne", "Uszkodzony") : plakietka("ok", "Sprawny"), zam && zam.id === row.p.id ? [" ", plakietka("info", "Zamontowany")] : null] },
+    ],
+    actions: mozna ? (row) => dzialaniePunktuKopii(serwer, row.p, zam) : null,
+  });
 }
 
 export function blokPunktowKopii(ctx) {
@@ -170,11 +176,7 @@ export function blokPunktowKopii(ctx) {
   if (k.wczytywanie === true) tresc = h("p", { klasa: "ladowanie", rola: "status", klucz: "punkty-kopii-wczytywanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję restore points…");
   else if (k.punkty_odczytane === false) tresc = komunikat("uwaga", "Nie udało się odczytać listy restore pointów. Spróbuj za kilka minut, lista odświeża się co 10 minut.");
   else if (!punkty.length) tresc = pustyKomunikat("Nie ma jeszcze żadnego restore pointu.", "info");
-  else {
-    tresc = h("div", { klasa: "tabela-plikow-ramka", klucz: "punkty-kopii-tabela", tabindex: "0", rola: "group", "aria-label": "Restore points" }, h("table", { klasa: "tabela-plikow przywracanie-kopii-tabela", "aria-label": "Restore points" },
-      h("thead", null, h("tr", null, h("th", { scope: "col" }, "Kopia z"), h("th", { scope: "col", klasa: "przywracanie-kopii-kol-rodzaj" }, "Rodzaj"), h("th", { scope: "col" }, "Stan"), h("th", { scope: "col", klasa: "tabela-plikow-kol-akcje przywracanie-kopii-kol-akcje uprawnienia-kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
-      h("tbody", null, punkty.map((p) => wierszPunktuKopii(serwer, p, zam, mozna)))));
-  }
+  else tresc = h("div", { klucz: "punkty-kopii-tabela" }, tabelaPunktowKopii(serwer, punkty, zam, mozna));
   return blok({ klucz: "punkty-kopii", tytul: "Restore points", klasaTytulu: "k-tytul-karty",
     podtytul: "Z punktu możesz obejrzeć serwer takim, jaki był w dniu kopii, i przywrócić pojedynczy plik albo katalog. Punkt jest otwierany tylko do odczytu." },
   h("p", { klucz: "punkty-opis" }, k.punkty_odczytane === false || k.wczytywanie === true ? "" : opisDostepnychPunktow(punkty, tablica(k.zadania))),

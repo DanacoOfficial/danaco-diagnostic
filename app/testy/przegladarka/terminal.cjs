@@ -114,7 +114,7 @@ async function kliknijTerminal(strona) {
 /* Akcje terminala stoją w szkielecie strony: główna („Kopiuj” albo „Nowy terminal”) i „Więcej ▾” (wklejanie, zamknięcie). */
 async function zMenuStrony(strona, akcja) {
   await strona.locator(AKCJE + ' [data-akcja="more"]').click();
-  await strona.locator(AKCJE + ' .action-menu-item[data-akcja="' + akcja + '"]').click();
+  await strona.locator(AKCJE + ' [data-akcja="' + akcja + '"]').click();
 }
 const kopiuj = (strona) => strona.locator(AKCJE + ' [data-akcja="terminal-copy"]').click();
 const wklej = (strona) => zMenuStrony(strona, "terminal-paste");
@@ -209,7 +209,7 @@ async function scenariuszPracy(przegladarka) {
 
   wynik("szkielet: akcja główna „Kopiuj” jest aktywna po połączeniu", await strona.locator(AKCJE + ' [data-akcja="terminal-copy"]').isEnabled());
   await strona.locator(AKCJE + ' [data-akcja="more"]').click();
-  const pozycje = await strona.locator(AKCJE + " .action-menu-item").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
+  const pozycje = await strona.locator(AKCJE + " [role=menuitem]").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
   wynik("szkielet: „Więcej ▾” ma Wklej i Zamknij terminal", pozycje.includes("terminal-paste") && pozycje.includes("terminal-close"), pozycje.join(","));
   await strona.keyboard.press("Escape");
 
@@ -244,13 +244,13 @@ async function scenariuszPaneluStron(przegladarka) {
 async function scenariuszSamouczka(przegladarka) {
   await ustaw();
   const { kontekst, strona, naruszeniaCsp, bledy } = await wejdzDoTerminala(przegladarka);
-  const grupy = await strona.locator(".samouczek-lista h3.section-title").allInnerTexts();
+  const grupy = await strona.locator("[data-samouczek=list] h3.section-title").allInnerTexts();
   wynik("samouczek: grupy poleceń i skróty klawiszowe", ["Poruszanie się", "Pliki", "Procesy", "Usługi systemd", "Dzienniki (journalctl)", "Dyski", "Sieć", "Skróty klawiszowe"].every((g) => grupy.includes(g)), grupy.join(", "));
-  wynik("samouczek: pierwsza grupa jest rozwinięta, reszta zwinięta", await strona.evaluate(() => { const g = Array.from(document.querySelectorAll(".samouczek-lista > [data-section]")); return g.filter((x) => x.getAttribute("data-zwinieta") === "false").length >= 1 && g.some((x) => x.getAttribute("data-zwinieta") === "true"); }));
-  const przelacznik = strona.locator(".samouczek-lista [data-section] .section-toggle", { hasText: "Poruszanie się" });
-  const otwarta = await strona.evaluate(() => Array.from(document.querySelectorAll(".samouczek-lista > [data-section]")).find((x) => /Poruszanie/.test(x.textContent)).getAttribute("data-zwinieta") === "false");
+  wynik("samouczek: pierwsza grupa jest rozwinięta, reszta zwinięta", await strona.evaluate(() => { const g = Array.from(document.querySelectorAll("[data-samouczek=list] > [data-section]")); return g.filter((x) => x.getAttribute("data-zwinieta") === "false").length >= 1 && g.some((x) => x.getAttribute("data-zwinieta") === "true"); }));
+  const przelacznik = strona.locator("[data-samouczek=list] [data-section] .section-toggle", { hasText: "Poruszanie się" });
+  const otwarta = await strona.evaluate(() => Array.from(document.querySelectorAll("[data-samouczek=list] > [data-section]")).find((x) => /Poruszanie/.test(x.textContent)).getAttribute("data-zwinieta") === "false");
   if (!otwarta) await przelacznik.click();
-  await strona.locator(".samouczek-polecenie", { hasText: "Zawartość katalogu" }).click();
+  await strona.locator("[data-samouczek=command]", { hasText: "Zawartość katalogu" }).click();
   await czekajNaEkran(strona, /\$ ls -lah/);
   let l = await licznik();
   wynik("samouczek: kliknięcie wstawia polecenie do terminala", /ls -lah/.test(wpisanoWSzczegolach(l)), JSON.stringify(wpisanoWSzczegolach(l)));
@@ -260,16 +260,16 @@ async function scenariuszSamouczka(przegladarka) {
   await czekajNaEkran(strona, /-bash: ls: polecenie nie istnieje/);
   wynik("samouczek: Enter uruchamia wstawione polecenie", true);
 
-  const polecenia = await strona.evaluate(() => Array.from(document.querySelectorAll(".samouczek-polecenie code")).map((c) => c.textContent));
+  const polecenia = await strona.evaluate(() => Array.from(document.querySelectorAll("[data-samouczek=command] code")).map((c) => c.textContent));
   wynik("samouczek: polecenia ogólne (systemctl, journalctl, df, docker, kosz)", ["systemctl --failed", "journalctl --disk-usage", "df -h", "ss -tulpn"].every((p) => polecenia.some((x) => x.includes(p))), `${polecenia.length} pozycji`);
   wynik("samouczek: polecenia właściwe dla serwera z jego stanu (usługi z błędem, kontenery, kosz)", polecenia.some((p) => /^systemctl status \S+ --no-pager$/.test(p)) && polecenia.some((p) => /^docker logs --tail 100 \S+$/.test(p)) && polecenia.some((p) => /^ls -lat \/\S+ \| head -20$/.test(p)) && polecenia.some((p) => /^sudo -u ".*systemctl show -p User.*validate --config/.test(p)), polecenia.slice(0, 12).join(" | "));
   wynik("samouczek: bez poleceń programów, których nie ma na serwerach (wg)", !polecenia.some((p) => /\bwg\b/.test(p)) && polecenia.some((p) => /^ip -br address show dev /.test(p)), polecenia.filter((p) => /\bwg\b|show dev/.test(p)).join(" | "));
-  wynik("samouczek: polecenia zmieniające stan mają znacznik", (await strona.locator(".samouczek-znacznik").count()) > 5);
-  wynik("samouczek: etykiety bez długich opisów", (await strona.locator(".samouczek-etykieta").allInnerTexts()).every((e) => e.length < 90));
+  wynik("samouczek: polecenia zmieniające stan mają znacznik", (await strona.locator("[data-samouczek=tag]").count()) > 5);
+  wynik("samouczek: etykiety bez długich opisów", (await strona.locator("[data-samouczek=label]").allInnerTexts()).every((e) => e.length < 90));
 
   await zamknijTerminal(strona);
   await czekajNaStan(strona, "zamkniety");
-  wynik("samouczek: po zamknięciu terminala przyciski są nieaktywne", await strona.evaluate(() => Array.from(document.querySelectorAll(".samouczek-polecenie")).every((b) => b.disabled)));
+  wynik("samouczek: po zamknięciu terminala przyciski są nieaktywne", await strona.evaluate(() => Array.from(document.querySelectorAll("[data-samouczek=command]")).every((b) => b.disabled)));
   wynik("konsola: bez naruszeń polityki treści i błędów", naruszeniaCsp.length === 0 && bledy.length === 0, naruszeniaCsp.concat(bledy).join(" | "));
   await kontekst.close();
 }
@@ -298,11 +298,11 @@ async function scenariuszSchowka(przegladarka) {
   await strona.keyboard.press("Control+Shift+KeyV");
   await czekajNaEkran(strona, /wklejone-z-schowka echo wklejone-z-schowka|echo wklejone-z-schowka.*echo wklejone-z-schowka/);
   wynik("wklejanie: skrót Ctrl+Shift+V wkleja ze schowka", true);
-  await strona.locator(".terminal-klawisze button", { hasText: "Ctrl+C" }).click();
+  await strona.locator("[data-terminal=keys] button", { hasText: "Ctrl+C" }).click();
   await czekajNaEkran(strona, /\^C\s*\n\$/);
   l = await licznik();
   wynik("klawisze pomocnicze: Ctrl+C z przycisku dochodzi do powłoki", wpisanoWSzczegolach(l).endsWith("\x03"));
-  await strona.locator(".terminal-klawisze button", { hasText: "↑" }).click();
+  await strona.locator("[data-terminal=keys] button", { hasText: "↑" }).click();
   // Wejście idzie do usługi osobnym żądaniem po kliknięciu, a strzałka nie zostawia śladu na ekranie powłoki próbnej.
   await czekajAz(async () => wpisanoWSzczegolach(await licznik()).endsWith("\x1b[A"), 8000);
   l = await licznik();
@@ -339,7 +339,7 @@ async function scenariuszRozmiaru(przegladarka) {
   const przed = (await licznik()).terminal.otworz[0];
   wynik("1366 px: bez przewijania poziomego", await bezNadmiaru(strona));
   const wyglad = await strona.evaluate(() => {
-    const uklad = document.querySelector(".terminal-uklad");
+    const uklad = document.querySelector("[data-terminal=page]");
     const kolumny = getComputedStyle(uklad).gridTemplateColumns.split(" ").length;
     return { kolumny, gospodarz: document.querySelector("#terminal-gospodarz").getBoundingClientRect().height };
   });
@@ -360,8 +360,8 @@ async function scenariuszRozmiaru(przegladarka) {
   wynik("400 px: bez przewijania poziomego", await bezNadmiaru(strona));
   const telefon = await strona.evaluate(() => {
     const g = document.querySelector("#terminal-gospodarz").getBoundingClientRect();
-    const przyciski = Array.from(document.querySelectorAll(".terminal-pasek button, .terminal-klawisze button, .samouczek-lista .section-toggle")).map((b) => b.getBoundingClientRect());
-    return { szerokosc: g.width, lewa: g.left, kolumny: getComputedStyle(document.querySelector(".terminal-uklad")).gridTemplateColumns.split(" ").length, wysokosc: Math.min(...przyciski.map((b) => b.height)), wystaje: przyciski.some((b) => b.right > window.innerWidth + 1) };
+    const przyciski = Array.from(document.querySelectorAll("[data-terminal=bar] button, [data-terminal=keys] button, [data-samouczek=list] .section-toggle")).map((b) => b.getBoundingClientRect());
+    return { szerokosc: g.width, lewa: g.left, kolumny: getComputedStyle(document.querySelector("[data-terminal=page]")).gridTemplateColumns.split(" ").length, wysokosc: Math.min(...przyciski.map((b) => b.height)), wystaje: przyciski.some((b) => b.right > window.innerWidth + 1) };
   });
   wynik("400 px: terminal na całą szerokość z marginesem, samouczek pod spodem", telefon.kolumny === 1 && telefon.lewa >= 8 && telefon.szerokosc > 300 && telefon.szerokosc <= 400 && !telefon.wystaje, JSON.stringify(telefon));
   wynik("400 px: przyciski i nagłówki grup mają co najmniej 36 px wysokości", telefon.wysokosc >= 36, String(telefon.wysokosc));

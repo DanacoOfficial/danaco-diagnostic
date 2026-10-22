@@ -1,7 +1,7 @@
 // Testy klienta API strony „Skaner” z mockiem transportu w pamięci: ścieżki i parametry odczytów, pliki binarne, błędy kontraktu (503, 409, 422, 404) i nazwy akcji.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SCANNER_ACTIONS, SCANNER_SERVER, scannerActionDetails, scannerApiClient, scannerError } from "../../szablon/komponenty/scanner/scanner-api.js";
+import { SCANNER_ACTIONS, SCANNER_SERVER, scannerApiClient, scannerError } from "../../szablon/komponenty/scanner/scanner-api.js";
 
 function fakeTransport(responses) {
   const calls = [];
@@ -72,8 +72,6 @@ test("akcje: nazwy z kontraktu usługi i cele bez dodatkowych pól", () => {
   assert.equal(SCANNER_SERVER, "danaco-server");
   assert.deepEqual(SCANNER_ACTIONS.start({ source: "adf" }), { akcja: "printer.scan.start", cel: { source: "adf" } });
   assert.deepEqual(SCANNER_ACTIONS.remove(["a.pdf", "b.jpg"]), { akcja: "printer.scan.delete", cel: { names: ["a.pdf", "b.jpg"] } });
-  assert.deepEqual(scannerActionDetails({ ok: true, szczegoly: { id: "t1" }, komunikat: "x" }), { ok: true, szczegoly: { id: "t1" }, komunikat: "x", id: "t1" });
-  assert.deepEqual(scannerActionDetails(null), {});
 });
 
 test("akcje serwera: przygotowanie i wykonanie idą POST-em z serwerem, akcją, celem i tokenem; błąd usługi dostaje polski komunikat", async () => {

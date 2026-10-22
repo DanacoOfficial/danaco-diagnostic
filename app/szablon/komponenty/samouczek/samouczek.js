@@ -142,15 +142,15 @@ function terminalSamouczek(ts, st) {
   const gotowy = terminalDziala(ts);
   const grupy = terminalGrupySamouczka(st).map((g) => section({ key: "samouczek-" + g.id, level: "h3", title: g.tytul, collapsible: true, collapsed: !terminalGrupaOtwarta(g.id, g.otwarta) },
     h("div", { klasa: "samouczek-pozycje", klucz: "pozycje|" + g.id }, g.pozycje.map((p, i) => h("button", {
-      type: "button", klasa: "samouczek-polecenie", klucz: "samouczek|" + g.id + "|" + i, "aria-disabled": gotowy ? null : "true", disabled: gotowy ? null : true,
+      type: "button", klasa: "samouczek-polecenie", "data-samouczek": "command", klucz: "samouczek|" + g.id + "|" + i, "aria-disabled": gotowy ? null : "true", disabled: gotowy ? null : true,
       opis: SAMOUCZEK_ETYKIETY.insertHint,
       onclick: () => terminalWstaw(ts, p.polecenie),
-    }, h("span", { klasa: "samouczek-etykieta" }, p.etykieta, p.zmienia ? h("span", { klasa: "samouczek-znacznik" }, SAMOUCZEK_ETYKIETY.changes) : null), h("code", null, p.polecenie))))));
+    }, h("span", { klasa: "samouczek-etykieta", "data-samouczek": "label" }, p.etykieta, p.zmienia ? h("span", { klasa: "samouczek-znacznik", "data-samouczek": "tag" }, SAMOUCZEK_ETYKIETY.changes) : null), h("code", null, p.polecenie))))));
   grupy.push(section({ key: "samouczek-skroty", level: "h3", title: SAMOUCZEK_ETYKIETY.shortcuts, collapsible: true, collapsed: true },
     factList({ key: "samouczek-skroty", label: SAMOUCZEK_ETYKIETY.shortcuts, items: TERMINAL_SKROTY.map(([klawisze, opis], i) => ({ id: "skrot-" + i, label: h("kbd", null, klawisze), value: opis })) })));
   return h("section", { klasa: "samouczek", klucz: "samouczek", "data-widok": "samouczek", "aria-labelledby": "samouczek-naglowek" },
     h("h2", { klasa: "k-h3", id: "samouczek-naglowek" }, SAMOUCZEK_ETYKIETY.title),
-    h("div", { klasa: "samouczek-lista", klucz: "samouczek|lista" }, grupy));
+    h("div", { klasa: "samouczek-lista", "data-samouczek": "list", klucz: "samouczek|lista" }, grupy));
 }
 
 /* Wybór konsoli dla nowego terminala: włączone konsole z modelu dostępów (GET /api/dostepy); wybór trafia do adresu (?konsola=) i do otwarcia terminala. */
@@ -210,7 +210,7 @@ function terminalZamknijZPotwierdzeniem(ts, t) {
 }
 
 export function widokTerminal(t) {
-  const baza = { tytul: "Terminal · " + t.serwer, kicker: t.serwer, h1: "Terminal", lead: null };
+  const baza = { tytul: "Terminal · " + t.serwer, kicker: "Serwery", h1: "Terminal", lead: null };
   if (!terminalDostepny()) return Object.assign(baza, { tresc: [komunikat("info", "Terminal jest dostępny po zalogowaniu, gdy strona ma połączenie z usługą diagnostyki.")], refresh: false, freshness: false });
   const wpis = pobierz(app.stan, "serwery", t.serwer);
   if (t.serwer !== app.stan.serwer_akcji && wylaczony(wpis)) {
@@ -228,7 +228,7 @@ export function widokTerminal(t) {
   const pasek = h("div", { klasa: "terminal-pasek", klucz: "terminal-pasek", "data-terminal": "bar" },
     resourceView(zasob, { key: "terminal", what: "stanu terminala", emptyWhat: "działającego terminala", height: 80, onRetry: () => zasob.reload(), nextStep: { label: "Otwórz nowy terminal", onclick: () => terminalNowy(t.serwer) }, render: terminalStanSesji }),
     zasob.state === "empty" ? terminalStanSesji(zasob.data) : null);
-  const klawisze = h("div", { klasa: "terminal-klawisze", klucz: "terminal-klawisze", rola: "group", "aria-label": "Klawisze pomocnicze" }, TERMINAL_KLAWISZE.map(([nazwa, kod, opis]) => h("button", {
+  const klawisze = h("div", { klasa: "terminal-klawisze", "data-terminal": "keys", klucz: "terminal-klawisze", rola: "group", "aria-label": "Klawisze pomocnicze" }, TERMINAL_KLAWISZE.map(([nazwa, kod, opis]) => h("button", {
     type: "button", klasa: "przycisk terminal-przycisk przycisk-obrys przycisk-maly", klucz: "klawisz|" + nazwa, disabled: terminalDziala(ts) ? null : true, opis, "data-akcja": "terminal-key",
     onclick: () => { ts.instancja.wyslij(kod); ts.instancja.fokus(); },
   }, nazwa)));

@@ -1,14 +1,16 @@
 import { dataGodzina, liczba } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
+import { serverActionDetails } from "../../wspolne/server-action.js";
 import { dataTable } from "../data-table/data-table.js";
 import { factList } from "../fact-list/fact-list.js";
 import { filterList } from "../filter-list/filter-list.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { resourceView } from "../resource-state/resource-state.js";
 import { section } from "../section/section.js";
-import { PRINTER_UPLOAD_DIR, printerActionDetails } from "./printer-api.js";
+import { PRINTER_UPLOAD_DIR } from "./printer-api.js";
 import { printerConfirm, printerJobCancelContext, printerPrintContext } from "./printer-actions.js";
-import { printerClient, printerConnected, printerData, printerEnsure, printerFreshness, printerHandleError, printerRedraw, printerReload } from "./printer-data.js";
+import { printerClient, printerData, printerEnsure, printerFreshness, printerHandleError, printerRedraw, printerReload } from "./printer-data.js";
 import {
   PRINTER_FILE_TYPES,
   PRINTER_JOB_GROUPS,
@@ -24,7 +26,7 @@ import {
   printerServerPathError,
   printerUploadError,
 } from "./printer-model.js";
-import { printerBadge, printerFormField, printerUnavailable } from "./printer-ui.js";
+import { printerBadge, printerFormField, printerSection, printerUnavailable } from "./printer-ui.js";
 
 /* ---------- Drukowanie: nowy wydruk (plik, wariant, kopie, „Sprawdź”, „Drukuj”), zlecenie w toku i lista zleceń z anulowaniem ----------
    Wydruk i anulowanie idą przez okno `confirm`; lista zleceń to `filter-list` + `data-table` (zaznaczanie, wiersz rozwijany, działania w „Więcej ▾”). */
@@ -97,7 +99,7 @@ async function printerValidate() {
 
 /* Zlecenie po wysłaniu: stan odpytywany co 3 s do stanu końcowego (najwyżej 200 razy), potem kolejka od nowa. */
 function printerStartJob(data) {
-  const details = printerActionDetails(data);
+  const details = serverActionDetails(data);
   const jobId = details.job_id;
   if (jobId === undefined || jobId === null) return;
   printerPrint.job = { id: jobId, info: printerJobInfo(details), error: null, checks: 0, failures: 0, polling: false };
@@ -112,7 +114,7 @@ function printerPollJob() {
   job.polling = true;
   setTimeout(async () => {
     job.polling = false;
-    if (printerPrint.job !== job || !printerConnected()) return;
+    if (printerPrint.job !== job || !serviceConnected()) return;
     const result = await printerClient.job(job.id);
     job.checks += 1;
     if (result.ok) Object.assign(job, { info: printerJobInfo(result.data), error: null });
@@ -240,8 +242,8 @@ function printerJobsTable(visible) {
 
 function printerJobsSection() {
   const resource = printerData.queue;
-  return section({
-    key: "drukowanie-zlecenia", title: "Zlecenia", subtitle: "Bieżące i ostatnie zlecenia drukarki; anulować można tylko bieżące.", resource,
+  return printerSection({
+    key: "drukowanie-zlecenia", reference: printerData.queue, title: "Zlecenia", subtitle: "Bieżące i ostatnie zlecenia drukarki; anulować można tylko bieżące.", resource,
     resourceOptions: { what: "listę zleceń", emptyWhat: "zleceń", height: 160 },
     render: (data) => {
       const queue = printerQueueJobs(data);

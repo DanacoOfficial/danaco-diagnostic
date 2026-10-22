@@ -25,7 +25,7 @@ import {
   printerTrayLevel,
   printerHistorySeries,
 } from "./printer-model.js";
-import { printerBadge, printerCardAddress, printerLevel, printerTone, printerUnavailable } from "./printer-ui.js";
+import { printerBadge, printerCardAddress, printerLevel, printerSection, printerTone, printerUnavailable } from "./printer-ui.js";
 
 /* ---------- Przegląd (karta „stan”): stan, liczniki, alarmy, materiały z prognozą, podajniki, kolejka zleceń i historia doby ----------
    Jeden zasób stanu (`status`) bramkuje całą kartę (jeden szkielet, jeden błąd z „Spróbuj ponownie”, stare dane przy błędzie); historia doby i kolejka mają własne zasoby w sekcjach. */
@@ -116,8 +116,8 @@ function printerTraysSection(status) {
 /* Kolejka zleceń: wspólna dla Przeglądu (tylko bieżące) i Drukowania (wszystkie, z anulowaniem) — tu wersja podglądowa. */
 function printerQueueSection() {
   const resource = printerData.queue;
-  return section({
-    key: "przeglad-kolejka", title: "Kolejka zadań", subtitle: "Zlecenia drukarki według IPP (Get-Jobs).", resource,
+  return printerSection({
+    key: "przeglad-kolejka", reference: printerData.status, title: "Kolejka zadań", subtitle: "Zlecenia drukarki według IPP (Get-Jobs).", resource,
     actions: h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: printerCardAddress("drukowanie"), "data-akcja": "queue-manage", klucz: "kolejka|zarzadzaj", opis: "Otwiera kartę Drukowanie: historia wydruków i anulowanie zleceń." }, "Zarządzaj"),
     resourceOptions: { what: "kolejkę zleceń", emptyWhat: "zleceń w kolejce", height: 120 },
     render: (data) => {
@@ -142,8 +142,8 @@ function printerQueueSection() {
 
 function printerHistorySection() {
   const resource = printerData.history;
-  return section({
-    key: "przeglad-historia", title: "Historia doby", resource, resourceOptions: { what: "historię stanu", emptyWhat: "odczytów z doby", height: 240 },
+  return printerSection({
+    key: "przeglad-historia", reference: printerData.status, title: "Historia doby", resource, resourceOptions: { what: "historię stanu", emptyWhat: "odczytów z doby", height: 240 },
     render: (data) => {
       const series = printerHistorySeries(data);
       if (series.times.length < 2) return h("p", { klasa: "printer-brak", klucz: "historia|krotka", "data-stan": "brak" }, "Historia stanu jest jeszcze za krótka, żeby narysować wykres.");

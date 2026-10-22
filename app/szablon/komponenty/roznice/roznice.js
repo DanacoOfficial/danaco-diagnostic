@@ -26,15 +26,15 @@ function skocz(klucz, kierunek, poczatki) {
 function wierszRoznicy(w, i, klucz, poczatki) {
   const znak = { "+": "+", "-": "−", "=": " " }[w.t];
   if (w.t === "@") {
-    return h("tr", { klasa: "roznice-wiersz roznice-wiersz-blok", klucz: klucz + "|w|" + i }, h("td", { colspan: "4" }, w.x));
+    return h("tr", { klasa: "roznice-wiersz roznice-wiersz-blok", "data-roznice": "hunk", klucz: klucz + "|w|" + i }, h("td", { colspan: "4" }, w.x));
   }
   if (w.t === "~") {
     const ukryte = Number.isFinite(w.ukryte) ? w.ukryte : 0;
-    return h("tr", { klasa: "roznice-wiersz roznice-wiersz-ukryty", klucz: klucz + "|w|" + i }, h("td", { colspan: "4" }, "… " + ilosc(ukryte, "wiersz bez zmian", "wiersze bez zmian", "wierszy bez zmian") + " …"));
+    return h("tr", { klasa: "roznice-wiersz roznice-wiersz-ukryty", "data-roznice": "skipped", klucz: klucz + "|w|" + i }, h("td", { colspan: "4" }, "… " + ilosc(ukryte, "wiersz bez zmian", "wiersze bez zmian", "wierszy bez zmian") + " …"));
   }
   const zmiana = poczatki.indexOf(i);
   return h("tr", {
-    klasa: ["roznice-wiersz", w.t === "+" && "roznice-wiersz-dodany", w.t === "-" && "roznice-wiersz-usuniety"], klucz: klucz + "|w|" + i,
+    klasa: ["roznice-wiersz", w.t === "+" && "roznice-wiersz-dodany", w.t === "-" && "roznice-wiersz-usuniety"], "data-roznice": w.t === "+" ? "added" : (w.t === "-" ? "removed" : "context"), klucz: klucz + "|w|" + i,
     "data-roznice-zmiana": zmiana >= 0 ? String(i) : null, tabindex: zmiana >= 0 ? "-1" : null,
   },
   h("td", { klasa: "roznice-numer", "aria-hidden": "true" }, w.s === undefined || w.s === null ? "" : String(w.s)),
@@ -54,7 +54,7 @@ export function widokRoznic(o) {
   const idTabeli = o.klucz.replace(/[^a-z0-9-]/gi, "-") + "-tabela";
   return h("div", { klasa: "roznice", klucz: o.klucz },
     h("div", { klasa: "roznice-pasek", klucz: o.klucz + "|pasek" },
-      h("p", { klasa: "roznice-liczby" },
+      h("p", { klasa: "roznice-liczby", "data-roznice-summary": "" },
         h("span", { klasa: "roznice-liczba-dodanych" }, "+" + s.dodane), " ", h("span", { klasa: "roznice-liczba-usunietych" }, "−" + s.usuniete),
         " w ", ilosc(s.zmian, "zmianie", "zmianach", "zmianach")),
       poczatki.length > 1 ? h("div", { klasa: "roznice-nawigacja", rola: "group", "aria-label": "Przejście między zmianami" },
@@ -62,6 +62,6 @@ export function widokRoznic(o) {
         h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", opis: "Przewija do następnej serii zmian w tej różnicy.", onclick: () => skocz(idTabeli, 1, poczatki) }, "Następna zmiana", ikona("strzalka")),
         h("span", { klasa: "roznice-polozenie", id: idTabeli + "-polozenie", "aria-live": "polite" })) : null),
     h("div", { klasa: "roznice-przewijanie", id: idTabeli, tabindex: "0", rola: "region", "aria-label": o.etykieta || "Różnice w pliku" },
-      h("table", { klasa: "roznice-tabela" }, h("caption", { klasa: "tylko-czytnik" }, o.etykieta || "Różnice w pliku"), h("tbody", null, widoczne.map((w, i) => wierszRoznicy(w, i, o.klucz, poczatki))))),
+      h("table", { klasa: "roznice-tabela", "data-roznice-table": "" }, h("caption", { klasa: "tylko-czytnik" }, o.etykieta || "Różnice w pliku"), h("tbody", null, widoczne.map((w, i) => wierszRoznicy(w, i, o.klucz, poczatki))))),
     wiersze.length > MAKS_WIERSZY ? h("p", { klasa: "roznice-uwaga", klucz: o.klucz + "|obciete" }, "Pokazano pierwsze " + MAKS_WIERSZY + " z " + wiersze.length + " wierszy.") : null);
 }

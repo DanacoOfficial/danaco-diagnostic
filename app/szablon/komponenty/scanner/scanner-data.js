@@ -1,4 +1,5 @@
 import { app } from "../../wspolne/stale.js";
+import { serviceConnected } from "../../wspolne/service-connection.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { bindResource, createResource } from "../../wspolne/resource-model.js";
@@ -14,9 +15,6 @@ export const SCANNER_STATUS_MAX_AGE_MS = 30000;
 export const SCANNER_SCANS_MAX_AGE_MS = 60000;
 export const SCANNER_TASKS_MAX_AGE_MS = 10000;
 
-export function scannerConnected() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
 
 function scannerBinaryRequest(path, o) {
   const controller = new AbortController();
@@ -83,16 +81,16 @@ export const scannerData = {
 
 /* Pierwszy odczyt (stan idle) i odczyt starszego niż bufor; zasób w błędzie czeka na „Spróbuj ponownie”, żeby ponowne rysowanie nie pętliło odczytów. */
 export function scannerEnsure(resource) {
-  if (!scannerConnected() || resource.pending) return;
+  if (!serviceConnected() || resource.pending) return;
   if (resource.state === "idle") { resource.reload(); return; }
   if (resource.maxAgeMs && (resource.state === "ready" || resource.state === "empty") && Date.now() - (resource.fetchedAt || 0) > resource.maxAgeMs) resource.reload();
 }
 
 export function scannerReloadResource(resource) {
-  if (scannerConnected() && !resource.pending) return resource.reload();
+  if (serviceConnected() && !resource.pending) return resource.reload();
   return Promise.resolve(resource);
 }
 
 export function scannerFreshness(resource) {
-  return { at: resource.fetchedAt, source: resource.source, connected: scannerConnected() && resource.state !== "offline" };
+  return { at: resource.fetchedAt, source: resource.source, connected: serviceConnected() && resource.state !== "offline" };
 }

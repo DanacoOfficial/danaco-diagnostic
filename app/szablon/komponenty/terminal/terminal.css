@@ -4,7 +4,6 @@
   .terminal-pasek { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
   .terminal-stan { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
   .terminal-komunikat { color: var(--tekst-2); font-size: 0.875rem; overflow-wrap: anywhere; }
-  .terminal-pasek .terminal-rzad-przyciskow { gap: 8px; }
   .terminal-gospodarz { height: clamp(320px, 62vh, 780px); border: 1px solid var(--linia-mocna); background: var(--paper); min-width: 0; }
   .terminal-klawisze { display: flex; flex-wrap: wrap; gap: 6px; }
   .terminal-klawisze .terminal-przycisk { min-width: 44px; padding: 0 10px; font-family: var(--kroj-mono); letter-spacing: 0; text-transform: none; }

@@ -1,5 +1,8 @@
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { resourceFreshness } from "../../wspolne/resource-model.js";
 import { routeAddress } from "../../wspolne/route-registry.js";
+import { resourceView } from "../resource-state/resource-state.js";
+import { section } from "../section/section.js";
 import { zParametrami } from "../../wspolne/trasy.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { miernik } from "../miernik/miernik.js";
@@ -24,6 +27,25 @@ export function printerLevel(level, label, threshold) {
 
 export function printerBadge(level, text, hint) {
   return plakietka(printerTone(level), text, hint || null);
+}
+
+/* Sekcja z własnym zasobem: wskaźnik świeżości jest w nagłówku strony (`reference` to zasób, z którego pochodzi), a sekcja pokazuje własny tylko wtedy,
+   gdy jej odczyt różni się od odczytu strony o więcej niż minutę albo się nie udał (wtedy jest przy nim „Spróbuj ponownie”). */
+const PRINTER_FRESHNESS_DIFF_MS = 60000;
+
+export function printerSection(options) {
+  const resource = options.resource;
+  const rest = Object.assign({}, options);
+  delete rest.reference;
+  if (!resource) return section(rest);
+  const own = resourceFreshness(resource);
+  const page = options.reference ? resourceFreshness(options.reference) : null;
+  const differs = resource.state === "error" || !page || !Number.isFinite(own.at) || !Number.isFinite(page.at) || Math.abs(own.at - page.at) > PRINTER_FRESHNESS_DIFF_MS;
+  if (differs) return section(rest);
+  delete rest.resource;
+  delete rest.resourceOptions;
+  delete rest.render;
+  return section(rest, resourceView(resource, Object.assign({ key: options.key }, options.resourceOptions, { render: options.render || (() => []) })));
 }
 
 /* Karta bez połączenia z usługą: jedyny komunikat, reszta karty się nie rysuje. */

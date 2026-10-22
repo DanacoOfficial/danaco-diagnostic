@@ -30,7 +30,6 @@ import {
 
 /* ---------- Edytor plików w pakiecie na żądanie: szkielet strony (akcja główna „Zapisz”, „Więcej ▾”, karty otwartych plików na `page-tabs`), zapis w oknie `confirm`
    z różnicami, ryzykiem i sumą, wykrycie zmiany pliku na dysku, formatowanie JSON i YAML. Edytor kodu (CodeMirror) i szkic niezapisanych zmian zostają w programie głównym. ---------- */
-const PAKIET_EDYTORA = "file-editor";
 const EP = { klucz: null, pobieranieStanu: null, timer: null, timerKlucz: null, sprawdzanie: false, przywracanie: false, zapis: null, haslo: "", fokusHasla: false };
 const FILE_EDITOR_CONFIRM_ID = "okno-potwierdzenia";
 const FILE_EDITOR_SAVE_LABELS = { save: "Zapisz", create: "Utwórz plik", saveWithoutCopy: "Zapisz bez kopii", compareAndSave: "Porównaj i zapisz" };
@@ -548,7 +547,7 @@ function awaryjnePoleEdycji(t, klucz, nazwa, tylkoOdczyt) {
 }
 
 function plakietkaEdytora(tekst, klasa, opis) {
-  return h("span", { klasa: ["file-editor-badge", klasa], opis: opis || null }, tekst);
+  return h("span", { klasa: ["file-editor-badge", klasa], "data-files-editor": klasa.replace("file-editor-", ""), opis: opis || null }, tekst);
 }
 
 function komunikatyEdycji(t, ed, tryb, nazwa) {
@@ -636,7 +635,7 @@ export function fileEditorView(t) {
   const klucz = t.serwer + "|" + t.sciezka;
   const katalog = rodzicSciezki(t.sciezka);
   const nazwa = t.sciezka.slice(katalog === "/" ? 1 : katalog.length + 1);
-  const baza = { tytul: nazwa + " · " + t.serwer, kicker: t.serwer + " · " + katalog, h1: nazwa, lead: null, refresh: () => odswiezPlik(t), freshness: { at: ed.czas || null, source: "manual", connected: true } };
+  const baza = { tytul: nazwa + " · " + t.serwer, kicker: "Pliki", h1: nazwa, lead: null, refresh: () => odswiezPlik(t), freshness: { at: ed.czas || null, source: "manual", connected: true } };
   if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Pliki są dostępne, gdy strona ma połączenie z usługą diagnostyki.")], refresh: false, freshness: false });
   if (ed.klucz !== klucz && ed.trwa !== klucz) { ed.czas = null; wczytajEdycje(t).then(() => { app.edycja.czas = Date.now(); }); }
   const zasob = zasobPliku(ed, t, klucz);
@@ -700,7 +699,7 @@ export function fileEditorView(t) {
   return Object.assign(baza, {
     tabs: opisKart(t, karty), actions: fileEditorShellActions(t, ed, tryb, karty, katalog, nazwa, zapisuje, rodzaj),
     tresc: [h("div", { klasa: "edycja-pliku", klucz: "edycja|" + klucz, "data-files-editor": "page" },
-      h("p", { klasa: "przyciszone file-editor-stan-pliku", klucz: "stan-pliku-wiersz", "data-files-editor": "status" }, ed.dane.nowy ? "Nowy plik" : bajty(ed.dane.rozmiar), ed.zmienione ? [" · ", h("span", { klasa: "edytor-niezapisane" }, "niezapisane zmiany")] : null,
+      h("p", { klasa: "przyciszone file-editor-stan-pliku", klucz: "stan-pliku-wiersz", "data-files-editor": "status" }, ed.dane.nowy ? "Nowy plik" : bajty(ed.dane.rozmiar), ed.zmienione ? [" · ", h("span", { klasa: "edytor-niezapisane", "data-files-editor": "unsaved" }, "niezapisane zmiany")] : null,
         tryb.tylko ? [" · ", plakietkaEdytora("Tylko do odczytu", "file-editor-badge-readonly", tryb.opis)] : null,
         chroniony && !tryb.tylko ? [" · ", plakietkaEdytora("Chroniony hasłem", "file-editor-badge-protected", "Zapis tego pliku wymaga ponownego podania hasła.")] : null),
       ed.dane.kopia ? infoKopia(t.serwer, ed.dane.kopia) : ed.dane.kosz ? komunikat("info", "To jest kosz, tylko do odczytu. Żeby zmienić plik, najpierw przywróć go.", h("p", null, h("a", { href: adresObszaru(t.serwer, "kosz") }, "Wróć do kosza"))) : null,

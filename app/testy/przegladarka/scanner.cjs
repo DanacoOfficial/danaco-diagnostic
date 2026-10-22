@@ -62,7 +62,7 @@ async function scenariuszStrony(przegladarka) {
   wynik("strona: Wstecz prowadzi do karty Drukarka", (await strona.locator('[data-akcja="back"]').getAttribute("href")) === "#/drukarka");
   wynik("nawigacja: temat Biuro w nagłówku oznaczony jako bieżący", (await strona.locator('.naglowek-nawigacja-link[data-temat="office"]').getAttribute("aria-current")) === "page"
     && /Biuro/i.test(await tekst(strona.locator('.naglowek-nawigacja-link[data-temat="office"]'))));
-  const liczby = await tekst(strona.locator(".statystyki"));
+  const liczby = await tekst(strona.locator("[data-przegladanie]"));
   wynik("strona: liczby stanu skanera, podajnika, skanów i miejsca", /Gotowy/.test(liczby) && /Dokumenty w podajniku/.test(liczby) && /6 Skany/i.test(liczby) && /\d+(,\d)?% Miejsce/i.test(liczby), liczby);
   wynik("możliwości: sekcja zwinięta, rozwijana przyciskiem", (await strona.locator('[data-section="skaner-mozliwosci"]').getAttribute("data-zwinieta")) === "true");
   await strona.locator('[data-section="skaner-mozliwosci"] [data-akcja="section-toggle"]').click();
@@ -111,8 +111,8 @@ async function scenariuszStrony(przegladarka) {
   wynik("skanowanie: powiadomienie o rozpoczęciu w tle", /Skanowanie rozpoczęte w tle/.test(await toast(strona)));
   const postep = strona.locator('[data-section="skaner-postep"]');
   await postep.waitFor({ timeout: 10000 });
-  wynik("postęp: sekcja z czterema krokami i plakietką „W toku”", (await postep.locator(".skaner-krok").count()) === 4 && /W toku/.test(await tekst(postep)), await tekst(postep));
-  wynik("postęp: przycisk „Skanuj” zablokowany w trakcie zadania", (await strona.locator("#skaner-skanuj").getAttribute("aria-disabled")) === "true" && (await strona.locator('.naglowek-strony-akcje [data-akcja="scan"]').getAttribute("aria-disabled")) === "true");
+  wynik("postęp: sekcja z czterema krokami i plakietką „W toku”", (await postep.locator("[data-krok]").count()) === 4 && /W toku/.test(await tekst(postep)), await tekst(postep));
+  wynik("postęp: przycisk „Skanuj” zablokowany w trakcie zadania", (await strona.locator("#skaner-skanuj").getAttribute("aria-disabled")) === "true" && (await strona.locator('[data-akcja="scan"]').getAttribute("aria-disabled")) === "true");
   await strona.waitForFunction(() => /Przyjęcie zadania — trwa/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   const przyjecie = await tekst(postep);
   wynik("postęp: przyjęcie zadania z odliczaniem do limitu 120 s", /Przyjęcie zadania — trwa/.test(przyjecie) && /\d+ s z 120 s/.test(przyjecie) && (await postep.locator("progress").getAttribute("max")) === "120", przyjecie);
@@ -124,7 +124,7 @@ async function scenariuszStrony(przegladarka) {
   wynik("postęp: zakończenie z plakietką, wszystkie kroki gotowe i podsumowaniem", /Zakończone/.test(koniec) && (await postep.locator('[data-stan-kroku="done"]').count()) === 4, koniec);
   wynik("postęp: po zakończeniu przycisk „Skanuj” znów działa", (await strona.locator("#skaner-skanuj").getAttribute("aria-disabled")) === null);
   await zaczekajNaListe(strona, 7);
-  wynik("postęp: nowy skan na liście zaraz po zakończeniu zadania", (await liczbaWierszy(strona)) === 7 && /7 Skany/i.test(await tekst(strona.locator(".statystyki"))), await tekst(strona.locator(".statystyki")));
+  wynik("postęp: nowy skan na liście zaraz po zakończeniu zadania", (await liczbaWierszy(strona)) === 7 && /7 Skany/i.test(await tekst(strona.locator("[data-przegladanie]"))), await tekst(strona.locator("[data-przegladanie]")));
   await postep.locator('[data-akcja="scan-show-result"]').click();
   await strona.waitForFunction(() => /[?&]q=\d{8}-\d{6}/.test(location.hash), null, { timeout: 5000 });
   await zaczekajNaListe(strona, 1);
@@ -146,7 +146,7 @@ async function scenariuszBleduZadania(przegladarka) {
   await strona.locator("#skaner-zrodlo").waitFor({ timeout: 15000 });
   await strona.selectOption("#skaner-zrodlo", "adf");
   await strona.locator("#skaner-dwustronnie").check();
-  await otworzOkno(strona, strona.locator('.naglowek-strony-akcje [data-akcja="scan"]'));
+  await otworzOkno(strona, strona.locator('[data-akcja="scan"]'));
   const dialog = await tekst(okno(strona));
   wynik("błąd zadania: okno z podajnikiem i dwustronnym skanem", /Włóż dokumenty do podajnika/.test(dialog) && /podajnik dokumentów/i.test(dialog) && /Dwustronnie.*tak/.test(dialog), dialog.slice(0, 400));
   await zatwierdz(strona);
@@ -238,7 +238,7 @@ async function scenariuszListy(przegladarka) {
   wynik("kosz: jedna akcja printer.scan.delete z listą nazw", p.akcja === "printer.scan.delete" && JSON.stringify(p.cel.names) === JSON.stringify(zaznaczone) && (await dziennikSkanera()).prepared.filter((x) => x.akcja === "printer.scan.delete").length === 1, JSON.stringify(p));
   wynik("kosz: powiadomienie z wynikiem", /Przeniesiono do kosza serwera: 2\./.test(await toast(strona)), await toast(strona));
   await zaczekajNaListe(strona, 4);
-  wynik("kosz: lista i liczniki odświeżone po usunięciu", (await liczbaWierszy(strona)) === 4 && /4 Skany/i.test(await tekst(strona.locator(".statystyki"))) && (await nazwyWierszy(strona)).every((n) => !zaznaczone.includes(n)));
+  wynik("kosz: lista i liczniki odświeżone po usunięciu", (await liczbaWierszy(strona)) === 4 && /4 Skany/i.test(await tekst(strona.locator("[data-przegladanie]"))) && (await nazwyWierszy(strona)).every((n) => !zaznaczone.includes(n)));
   wynik("kosz: wykonana jedna akcja", (await dziennikSkanera()).executed.length === 1);
   wynik("lista: bez przycisku „Pokaż kolejne” przy krótkiej liście", (await strona.locator('[data-akcja="list-more"]').count()) === 0);
   const wiersz = (await nazwyWierszy(strona))[0];
@@ -259,9 +259,9 @@ async function scenariuszPodgladu(przegladarka) {
   const pdf3 = await strona.evaluate(() => Array.from(document.querySelectorAll('[data-table="skany"] tbody tr[data-row]')).find((tr) => /\.pdf/.test(tr.getAttribute("data-row")) && /\b3\b/.test(tr.querySelector("td[data-etykieta='Strony']").textContent)).getAttribute("data-row"));
   wynik("podgląd: kolumna „Strony” pokazuje liczbę stron PDF", /\b3\b/.test(await tekst(wierszSkanu(strona, pdf3))), pdf3);
   await dtKlikAkcje(wierszSkanu(strona, jpg).locator('[data-akcja="table-action"]'));
-  const obraz = strona.locator(".skaner-podglad-obraz");
+  const obraz = strona.locator("[data-scanner=preview-image]");
   await obraz.waitFor({ timeout: 10000 });
-  await strona.waitForFunction(() => { const i = document.querySelector(".skaner-podglad-obraz"); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 });
+  await strona.waitForFunction(() => { const i = document.querySelector("[data-scanner=preview-image]"); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 });
   const wymiary = await obraz.evaluate((i) => [i.naturalWidth, i.naturalHeight, i.src.slice(0, 22)]);
   wynik("podgląd JPEG: obraz z adresem data: w panelu obok listy", wymiary[0] === 240 && wymiary[1] === 340 && wymiary[2] === "data:image/jpeg;base64", JSON.stringify(wymiary));
   wynik("podgląd: nazwa pliku w tytule panelu i w adresie ?panel=", (await tekst(strona.locator('[data-detail-panel="skany"] .detail-panel-title'))).includes(jpg) && (await adres(strona)).includes("panel=" + encodeURIComponent(jpg)), await adres(strona));
@@ -270,18 +270,18 @@ async function scenariuszPodgladu(przegladarka) {
   wynik("podgląd JPEG: jedno pobranie obrazu strony 1", zadania.length === 1 && /preview\?page=1/.test(zadania[0]), zadania.join(", "));
   await zrzut(strona, "skaner-podglad-jpeg");
   await dtKlikAkcje(wierszSkanu(strona, pdf3).locator('[data-akcja="table-action"]'));
-  await strona.locator(".skaner-numer-strony", { hasText: "Strona 1 z 3" }).waitFor({ timeout: 10000 });
-  await strona.waitForFunction(() => { const i = document.querySelector(".skaner-podglad-obraz"); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 });
+  await strona.locator("[data-scanner=page-number]", { hasText: "Strona 1 z 3" }).waitFor({ timeout: 10000 });
+  await strona.waitForFunction(() => { const i = document.querySelector("[data-scanner=preview-image]"); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 });
   wynik("podgląd PDF: strona 1 z 3 i przyciski stron", (await strona.locator("#skaner-poprzednia").getAttribute("aria-disabled")) === "true" && (await strona.locator("#skaner-nastepna").getAttribute("aria-disabled")) === null);
   await strona.locator("#skaner-nastepna").click();
-  await strona.locator(".skaner-numer-strony", { hasText: "Strona 2 z 3" }).waitFor({ timeout: 10000 });
+  await strona.locator("[data-scanner=page-number]", { hasText: "Strona 2 z 3" }).waitFor({ timeout: 10000 });
   await strona.locator("#skaner-nastepna").click();
-  await strona.locator(".skaner-numer-strony", { hasText: "Strona 3 z 3" }).waitFor({ timeout: 10000 });
+  await strona.locator("[data-scanner=page-number]", { hasText: "Strona 3 z 3" }).waitFor({ timeout: 10000 });
   wynik("podgląd PDF: ostatnia strona blokuje „Następna strona”", (await strona.locator("#skaner-nastepna").getAttribute("aria-disabled")) === "true");
   const poStronach = (await dziennikSkanera()).requests.filter((r) => /preview/.test(r) && r.includes(pdf3));
   wynik("podgląd PDF: osobne pobranie każdej strony (page=1, 2, 3)", poStronach.map((r) => /page=(\d)/.exec(r)[1]).join() === "1,2,3", poStronach.join(", "));
   await strona.locator("#skaner-poprzednia").click();
-  await strona.locator(".skaner-numer-strony", { hasText: "Strona 2 z 3" }).waitFor({ timeout: 10000 });
+  await strona.locator("[data-scanner=page-number]", { hasText: "Strona 2 z 3" }).waitFor({ timeout: 10000 });
   wynik("podgląd PDF: „Poprzednia strona” wraca o jedną", true);
   await dostepnosc(strona, "skaner podgląd PDF 1366 px");
   await zrzut(strona, "skaner-podglad-pdf");
@@ -296,7 +296,7 @@ async function scenariuszPodgladu(przegladarka) {
   wynik("pobranie: pozycja „Pobierz” w menu wiersza pobiera właściwy plik", pobranieZListy.suggestedFilename() === jpg);
   wynik("podgląd: Esc zamyka panel i usuwa ?panel= z adresu", !/panel=/.test(await adres(strona)));
   await strona.evaluate((n) => { location.hash = "#/skaner?panel=" + encodeURIComponent(n); }, pdf3);
-  await strona.locator(".skaner-numer-strony", { hasText: "Strona 1 z 3" }).waitFor({ timeout: 10000 });
+  await strona.locator("[data-scanner=page-number]", { hasText: "Strona 1 z 3" }).waitFor({ timeout: 10000 });
   wynik("podgląd: adres z ?panel= otwiera panel (także po odświeżeniu)", true);
   await strona.goBack();
   await strona.waitForFunction(() => !document.querySelector("[data-detail-panel]"));
@@ -357,8 +357,8 @@ async function scenariuszBledow(przegladarka) {
   await o.strona.locator('[data-section="skaner-formularz"] [data-stan-zasobu="error"]').waitFor({ timeout: 15000 });
   const tresc = await tekst(widok(o.strona));
   wynik("błędy: 503 — komunikat o komputerze lub skanerze w formularzu i na liście", (tresc.match(/Komputer biurowy albo drukarka nie odpowiada/g) || []).length >= 2, tresc.slice(0, 400));
-  wynik("błędy: stan skanera „Brak odpowiedzi” i brak przycisku skanowania", /Brak odpowiedzi/.test(await tekst(o.strona.locator(".statystyki"))) && (await o.strona.locator("#skaner-skanuj").count()) === 0);
-  wynik("błędy: główna akcja „Skanuj” zablokowana bez możliwości skanera", (await o.strona.locator('.naglowek-strony-akcje [data-akcja="scan"]').getAttribute("aria-disabled")) === "true");
+  wynik("błędy: stan skanera „Brak odpowiedzi” i brak przycisku skanowania", /Brak odpowiedzi/.test(await tekst(o.strona.locator("[data-przegladanie]"))) && (await o.strona.locator("#skaner-skanuj").count()) === 0);
+  wynik("błędy: główna akcja „Skanuj” zablokowana bez możliwości skanera", (await o.strona.locator('[data-akcja="scan"]').getAttribute("aria-disabled")) === "true");
   await dostepnosc(o.strona, "skaner błąd 503 1366 px");
   await P.stub("/_scenariusz", { skaner: "ok", przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok" });
   await o.strona.locator('[data-section="skaner-formularz"] [data-akcja="retry"]').click();
@@ -369,7 +369,7 @@ async function scenariuszBledow(przegladarka) {
   o = await otworzSkaner(przegladarka);
   await o.strona.locator('[data-filter-list="skaner-skany"] .filter-list-empty').waitFor({ timeout: 15000 });
   const pusty = await tekst(widok(o.strona));
-  wynik("pusta lista: podpowiedź i licznik zerowy", /Nie ma jeszcze zeskanowanych dokumentów/.test(pusty) && /0 Skany/i.test(await tekst(o.strona.locator(".statystyki"))));
+  wynik("pusta lista: podpowiedź i licznik zerowy", /Nie ma jeszcze zeskanowanych dokumentów/.test(pusty) && /0 Skany/i.test(await tekst(o.strona.locator("[data-przegladanie]"))));
   wynik("pusta lista: magazyn bez najstarszego skanu", /brak skanów/.test(await tekst(o.strona.locator('[data-section="skaner-magazyn"]'))));
   wynik("błędy: brak błędów skryptu", o.bledy.length === 0, JSON.stringify(o.bledy));
   await o.kontekst.close();
@@ -383,7 +383,7 @@ async function scenariuszLinkuZDrukarki(przegladarka) {
   await o.strona.locator(".naglowek-strony-akcje [data-akcja='more']").click();
   wynik("przejście: pozycja „Skanowanie” w menu „Więcej” przeglądu prowadzi na kartę Skanowanie", (await o.strona.locator('[data-akcja="open-scanner"]').getAttribute("href")) === "#/drukarka?karta=skanowanie");
   await o.strona.keyboard.press("Escape");
-  await o.strona.locator('.page-tabs-tab[data-karta="skanowanie"]').click();
+  await o.strona.locator('[data-karta="skanowanie"]').click();
   await o.strona.locator("#skaner-zrodlo").waitFor({ timeout: 20000 });
   await o.strona.locator(".naglowek-strony-akcje [data-akcja='more']").click();
   await o.strona.locator('[data-akcja="open-scanner"]').click();
@@ -418,7 +418,7 @@ async function scenariuszTelefonu(przegladarka) {
   await zrzut(o.strona, "skaner-telefon");
   await dtKlikAkcje(wiersze(o.strona).first().locator('[data-akcja="table-action"]'));
   await o.strona.locator('[data-detail-panel="skany"]').waitFor({ timeout: 10000 });
-  await o.strona.waitForFunction(() => { const i = document.querySelector(".skaner-podglad-obraz"); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 });
+  await o.strona.waitForFunction(() => { const i = document.querySelector("[data-scanner=preview-image]"); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 });
   wynik("telefon 400 px: panel podglądu na pełnym ekranie (okno z pułapką fokusu)", (await o.strona.locator('[data-detail-panel="skany"]').getAttribute("role")) === "dialog");
   await sprawdz("z podglądem");
   await dostepnosc(o.strona, "skaner podgląd 400 px");

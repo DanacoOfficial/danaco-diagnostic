@@ -67,8 +67,6 @@ export function bladKopii(tekst) {
   return /snapshot overflow/i.test(tekst) ? "Zabrakło miejsca na migawkę dysku w trakcie kopiowania." : tekst;
 }
 
-export const LIMIT_EDYCJI_B = 2 * 1024 * 1024;
-
 /* Widok katalogu z pakietu „files” (rejestr tras wskazuje widok „pliki”; do czasu załadowania pakietu szkielet strony z komunikatem). */
 export function widokPliki(t) {
   return widokZPakietuNaZadanie(t, "filesView", { h1: "Pliki", lead: null, noConnection: "Pliki są dostępne, gdy strona ma połączenie z usługą diagnostyki." }, PAKIET_PLIKOW);

@@ -399,7 +399,7 @@ function filesNewEntryRow(t) {
 export function filesView(t) {
   const pl = app.pliki;
   const key = t.serwer + "|" + t.sciezka;
-  const base = { tytul: "Pliki · " + t.serwer, kicker: t.serwer, h1: "Pliki", lead: null, refresh: () => pobierzListe(t.serwer, t.sciezka) };
+  const base = { tytul: "Pliki · " + t.serwer, kicker: "Pliki", h1: "Pliki", lead: null, refresh: () => pobierzListe(t.serwer, t.sciezka) };
   if (!moznaZmieniacSerwery()) return Object.assign(base, { tresc: [komunikat("info", "Pliki są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   if (pl.klucz !== key) {
     if (pl.klucz && pl.klucz.split("|")[0] !== t.serwer) pl.komunikat = null;

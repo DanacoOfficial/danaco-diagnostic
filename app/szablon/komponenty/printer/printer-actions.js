@@ -1,8 +1,7 @@
-import { app } from "../../wspolne/stale.js";
 import { bajty, dataGodzina } from "../../wspolne/formatowanie.js";
+import { confirmServerAction } from "../../wspolne/confirm-server-action.js";
+import { runServerAction, serverActionFromContext } from "../../wspolne/server-action.js";
 import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
-import { confirmAction } from "../confirm/confirm.js";
-import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { PRINTER_ACTIONS, PRINTER_SERVER } from "./printer-api.js";
 import { printerClient, printerData, printerHandleError, printerPageResource, printerReload } from "./printer-data.js";
 import { printerFormChanges } from "./printer-model.js";
@@ -10,59 +9,19 @@ import { printerFormChanges } from "./printer-model.js";
 /* ---------- Drukarka: czynności przez jedno okno potwierdzenia (`confirm`) ----------
    Każda zmiana stanu otwiera okno klocka `confirm` (czasownik na przycisku, ryzyko, „Czy da się cofnąć”, „było → będzie”); dopiero po zgodzie okno woła usługę:
    `akcje/przygotuj` (token i ocena) i od razu `akcje/wykonaj`. Błąd usługi zostaje w oknie z komunikatem, a ten sam przycisk próbuje jeszcze raz.
-   Działania zbiorcze (kilka kopii, kilka zleceń) to jedno okno i jedna pętla czynności. Zgłoszenie do klocka `confirm`: ta sama pętla przygotuj → wykonaj
-   jest też w skanerze (osobna kopia w pakiecie `scanner`); wspólny `confirmServerAction` zastąpiłby obie. */
-const PRINTER_RESULT_FALLBACK = "Czynność została wykonana.";
-
-function printerActionError(error) {
-  const code = error && error.code;
-  const text = code && KOMUNIKATY_BLEDOW[code] ? KOMUNIKATY_BLEDOW[code] : error.text;
-  return Object.assign(new Error(text), { code });
-}
+   Działania zbiorcze (kilka kopii, kilka zleceń) to jedno okno i jedna pętla czynności; pętlę przygotuj → wykonaj i okno daje wspólny `confirmServerAction`
+   (`wspolne/confirm-server-action.js`), tu są tylko klient Drukarki, teksty błędów i konteksty czynności. */
 
 /* Przygotowanie i wykonanie jednej czynności serwera; zwraca odpowiedź usługi (`komunikat`, `szczegoly`). */
-export async function printerRunAction(action) {
-  const prepared = await printerClient.actionPrepare(action);
-  if (!prepared.ok) { printerHandleError(prepared.error); throw printerActionError(prepared.error); }
-  const data = prepared.data;
-  if (!data || typeof data.token !== "string") throw new Error("Usługa nie przygotowała tej czynności.");
-  if (data.wymaga_hasla === true) throw new Error("Ta czynność dotyka straży krytycznej i wymaga hasła Danaco Official. Wykonaj ją w oknie napraw");
-  const done = await printerClient.actionExecute(data.token);
-  if (!done.ok) { printerHandleError(done.error); throw printerActionError(done.error); }
-  return done.data;
-}
-
-function printerDetailsText(data) {
-  return data && typeof data.komunikat === "string" && data.komunikat ? data.komunikat : PRINTER_RESULT_FALLBACK;
+export function printerRunAction(action) {
+  return runServerAction(printerClient, action, { errorTexts: KOMUNIKATY_BLEDOW, onError: printerHandleError });
 }
 
 /* Okno potwierdzenia czynności. Kontekst: tytul, przycisk (czasownik), fakty [[etykieta, wartość, "mono"?]], coSieStanie [zdania], ostrzezenia [zdania], ryzyko { poziom, powod },
    odwracalne ("yes" | "partly" | "no") z cofniecie (zdanie), podglad [{ label, before, after }], danger, akcje (lista { akcja, cel } wykonywana po kolei w jednym oknie),
-   poSukcesie (odpowiedzi usługi). Zwraca obietnicę: true po wykonaniu, false po „Anuluj”. */
+   tytulSukcesu (tekst powiadomienia, gdy usługa nie podała komunikatu), poSukcesie (odpowiedzi usługi). Zwraca obietnicę: true po wykonaniu, false po „Anuluj”. */
 export function printerConfirm(context) {
-  const actions = context.akcje || [{ akcja: context.akcja, cel: context.cel }];
-  const facts = (context.fakty || []).slice();
-  if (context.coSieStanie && context.coSieStanie.length) facts.push(["Co się stanie", context.coSieStanie.join(" ")]);
-  if (context.ostrzezenia && context.ostrzezenia.length) facts.push(["Uwaga", context.ostrzezenia.join(" ")]);
-  const results = [];
-  const level = context.ryzyko && context.ryzyko.poziom ? context.ryzyko.poziom : "srednie";
-  return confirmAction({
-    verb: context.przycisk, title: context.tytul, target: context.cel_opis || null, facts, preview: context.podglad || [],
-    danger: context.danger === true || level === "wysokie",
-    risk: { level, reason: context.ryzyko ? context.ryzyko.powod : null },
-    reversible: { value: context.odwracalne || "no", note: context.cofniecie || null },
-    onConfirm: async () => {
-      // Po błędzie ten sam przycisk ponawia tylko niewykonane czynności (wykonane zostają w `results`).
-      for (let index = results.length; index < actions.length; index += 1) results.push(await printerRunAction(actions[index]));
-    },
-  }).then((confirmed) => {
-    if (!confirmed) return false;
-    // Dziennik napraw i czynności odczytuje się od nowa przy następnym wejściu.
-    app.dziennik.pobrano = 0;
-    powiadom(results.length === 1 ? printerDetailsText(results[0]) : (context.tytulSukcesu || PRINTER_RESULT_FALLBACK), "ok");
-    if (typeof context.poSukcesie === "function") context.poSukcesie(results.length === 1 ? results[0] : results);
-    return true;
-  });
+  return confirmServerAction(Object.assign({ client: printerClient, errorTexts: KOMUNIKATY_BLEDOW, onError: printerHandleError }, serverActionFromContext(context)));
 }
 
 /* ---------- Konteksty czynności ---------- */
