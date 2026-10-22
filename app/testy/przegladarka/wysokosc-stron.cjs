@@ -24,7 +24,6 @@ const LIMITY_TRAS = {
 const WYJATKI = {};
 // Pomiar na integration/wave-2 (40b3b9bf), 1366 px, dane próbne serwera API; wpis znika, gdy część poprawi trasę (test sam o to prosi).
 const ZGLOSZONE = {
-  "#/pomoc": { czesc: "D-3", zmierzono: 10402, powod: "(8725 na wave-2, 10402 na ui/d-3-sites-stats-settings) wszystkie rozdziały na jednej stronie; rozdziały jako karty albo wyjątek z uzasadnieniem" },
   "#/serwer/danaco-nexus/dzienniki": { czesc: "D-4", zmierzono: 8118, powod: "lista wpisów dziennika bez ograniczenia na start; porcja „Pokaż kolejne” albo przewijana lista" },
   "#/serwer/danaco-nexus/logowania": { czesc: "D-4", zmierzono: 5832, powod: "Historia logowań: wszystkie sekcje i długa lista zdarzeń bez porcji" },
 };
