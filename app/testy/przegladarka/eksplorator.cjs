@@ -572,7 +572,7 @@ async function scenariuszSzukaniaIOdczytu(przegladarka) {
   await czekajNaNazwy(strona, ["a.txt"]);
   const pasek = await strona.locator(".naglowek-strony-akcje").innerText();
   const menuKosza = await (async () => { await wiersz(strona, "a.txt").locator('[data-akcja="more"]').click(); return wiersz(strona, "a.txt").locator(".action-menu-item").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja"))); })();
-  wynik("kosz: podgląd katalogu z kosza jest tylko do odczytu", /tylko do odczytu/.test(await strona.locator("#widok").innerText()) && !/Wyślij pliki|Nowy katalog|Nowy plik/i.test(pasek) && JSON.stringify(menuKosza) === JSON.stringify(["edit", "download"]), JSON.stringify(menuKosza));
+  wynik("kosz: podgląd katalogu z kosza jest tylko do odczytu", /tylko do odczytu/.test(await strona.locator("#widok").innerText()) && !/Wyślij pliki|Nowy katalog|Nowy plik/i.test(pasek) && JSON.stringify(menuKosza) === JSON.stringify(["table-action", "edit", "download"]), JSON.stringify(menuKosza));
   await strona.keyboard.press("Escape");
   wynik("kosz: wiersz z kosza ma „Podgląd” zamiast „Edytuj”", /Podgląd/i.test(await (async () => { await wiersz(strona, "a.txt").locator('[data-akcja="more"]').click(); return wiersz(strona, "a.txt").locator('.action-menu-item[data-akcja="edit"]').innerText(); })()));
   await strona.keyboard.press("Escape");

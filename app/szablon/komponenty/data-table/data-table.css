@@ -78,6 +78,9 @@
     .data-table-table .data-table-group-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; padding: 8px 12px; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia-2); }
     .data-table-table .data-table-group-row td { background: none; border: 0; }
     .data-table-table .data-table-group-cell { flex: 1 1 auto; }
+    .data-table-table .data-table-actions .action-menu-list { left: 0; right: auto; }
+    .data-table-table .data-table-actions .action-menu-toggle-compact { min-width: 44px; min-height: 44px; }
+    .data-table-table .data-table-group-row .data-table-actions .action-menu-list { left: auto; right: 0; }
     .data-table-table .data-table-group-row { flex-wrap: nowrap; gap: 12px; }
     .data-table-table .data-table-group-row .data-table-cell-select { flex: 0 0 auto; width: auto; padding: 0; }
     .data-table-table .data-table-group-row .data-table-group-cell { min-width: 0; }
