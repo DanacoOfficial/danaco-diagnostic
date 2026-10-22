@@ -731,6 +731,29 @@ async function scenariuszPowiadomien(przegladarka) {
   await kontekst.close();
 }
 
+/* ---------- D-1.1: menu boczne obszarów serwera — te same nagłówki grup na każdej stronie obszaru (rejestr tras) ---------- */
+async function scenariuszMenuObszarow(przegladarka) {
+  await ustaw();
+  const OCZEKIWANE = "Sprzęt|System|Łączność|Bezpieczeństwo|Utrzymanie";
+  for (const obszar of ["alarmy", "kosz", "uslugi", "dostep", "kopie", "procesor"]) {
+    const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/" + obszar);
+    await strona.locator("nav.obszary .obszary-grupa").first().waitFor({ timeout: 15000 });
+    const grupy = (await strona.locator("nav.obszary .obszary-grupa .obszary-grupa-tytul").allTextContents()).map((t) => t.trim().toLowerCase());
+    const oczekiwane = OCZEKIWANE.split("|").map((t) => t.toLowerCase());
+    wynik("menu obszarów (" + obszar + "): pięć grup z nagłówkami, w kolejności menu", grupy.join("|") === oczekiwane.join("|"), grupy.join("|"));
+    wynik("menu obszarów (" + obszar + "): pozycja bieżącego obszaru jest podświetlona w swojej grupie", (await strona.locator('nav.obszary .obszary-grupa a[aria-current="page"][data-obszar="' + obszar + '"]').count()) === 1);
+    wynik("menu obszarów (" + obszar + "): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+    await kontekst.close();
+  }
+  const grupaPozycji = async (strona, obszar) => strona.locator('nav.obszary [data-obszar="' + obszar + '"]').evaluate((el) => el.closest(".obszary-grupa").getAttribute("data-grupa"));
+  const { kontekst, strona } = await otworz(przegladarka, "#/serwer/danaco-nexus/alarmy");
+  await strona.locator("nav.obszary .obszary-grupa").first().waitFor({ timeout: 15000 });
+  const grupy = { kosz: await grupaPozycji(strona, "kosz"), alarmy: await grupaPozycji(strona, "alarmy"), sesje: await grupaPozycji(strona, "sesje"), witryny: await grupaPozycji(strona, "witryny") };
+  wynik("menu obszarów: Kosz i Alarmy w Utrzymaniu, Sesje w Systemie, Witryny w Łączności", grupy.kosz === "maintenance" && grupy.alarmy === "maintenance" && grupy.sesje === "system" && grupy.witryny === "connectivity", JSON.stringify(grupy));
+  await zrzutOkna(strona, "klocek-menu-obszarow-alarmy--1366");
+  await kontekst.close();
+}
+
 /* ---------- Zrzuty „po” (DANACO_ZRZUTY): każda karta w 1366 i 400 px ---------- */
 async function scenariuszZrzutow(przegladarka) {
   if (!process.env.DANACO_ZRZUTY) return;
@@ -765,7 +788,7 @@ async function scenariuszZrzutow(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszKart, scenariuszTabeli, scenariuszListy, scenariuszPanelu, scenariuszZastosujPoWpisaniu, scenariuszPowiadomien, scenariuszZrzutow };
+    const wszystkie = { scenariuszZasobu, scenariuszPotwierdzenia, scenariuszFormularza, scenariuszSekcji, scenariuszFaktow, scenariuszKafelkow, scenariuszKart, scenariuszTabeli, scenariuszListy, scenariuszPanelu, scenariuszZastosujPoWpisaniu, scenariuszPowiadomien, scenariuszMenuObszarow, scenariuszZrzutow };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
