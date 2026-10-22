@@ -1,13 +1,13 @@
 @layer aplikacja {
   .kosz-etykieta-daty { display: inline-flex; align-items: center; gap: 8px; color: var(--tekst-2); font-size: 0.8125rem; }
-  /* Nazwy i ścieżki w tabeli kosza: jedna linia z obcięciem, pełna wartość w `title`; wąski ekran (karty) zawija je w całości. */
-  [data-table="kosz"] .tabela-plikow-nazwa { max-width: 24rem; min-width: 0; }
-  [data-table="kosz"] .tabela-plikow-nazwa > span, [data-table="kosz"] .kosz-skad { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
-  [data-table="kosz"] .kosz-skad { max-width: 22rem; font-size: 0.8125rem; color: var(--tekst-2); }
-  [data-table="kosz"] .data-table-main .data-table-value { max-width: 100%; }
-  @media (max-width: 559px) {
-    [data-table="kosz"] .tabela-plikow-nazwa { max-width: 100%; }
-    [data-table="kosz"] .tabela-plikow-nazwa > span, [data-table="kosz"] .kosz-skad { white-space: normal; overflow-wrap: anywhere; }
+  .kosz-skad { font-size: 0.8125rem; color: var(--tekst-2); }
+  /* Nazwy i ścieżki w tabeli kosza: jedna linia z obcięciem (kolumny „Nazwa” i „Skąd” zajmują resztę szerokości, więc tabela mieści się w ramce), pełna wartość w `title`.
+     Poniżej 560 px wiersz jest kartą i wartości zawijają się w całości. */
+  @container data-table (min-width: 560px) {
+    [data-table="kosz"] td[data-etykieta="Nazwa"], [data-table="kosz"] td[data-etykieta="Skąd"] { width: 28%; max-width: 0; overflow: hidden; white-space: nowrap; overflow-wrap: normal; }
+    [data-table="kosz"] td[data-etykieta="Nazwa"] .data-table-value, [data-table="kosz"] td[data-etykieta="Skąd"] .data-table-value { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    [data-table="kosz"] .tabela-plikow-nazwa { display: flex; max-width: 100%; min-width: 0; overflow-wrap: normal; }
+    [data-table="kosz"] .tabela-plikow-nazwa > span, [data-table="kosz"] .kosz-skad { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
   }
   .kosz-lista-konfliktow { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
   .kosz-lista-konfliktow li { display: grid; gap: 2px; overflow-wrap: anywhere; }
