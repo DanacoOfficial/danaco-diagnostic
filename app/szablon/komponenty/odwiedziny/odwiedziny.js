@@ -17,6 +17,7 @@ import {
   zakres,
 } from "../../wspolne/formatowanie.js";
 import { h, ikona, s } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { dymek, pokazDymek, ukryjDymek } from "../dymek/dymek.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { rozbierzAdres, segment } from "../../wspolne/trasy.js";
@@ -936,7 +937,7 @@ function trescWizyt(d, t) {
 
 /* Karta wizyty (#/odwiedziny/wizyty/<id>) */
 export function widokWizytyOdwiedzin(t) {
-  const naglowek = { tytul: "Wizyta", kicker: "Statystyka", h1: "Wizyta", tabs: false };
+  const naglowek = { tytul: "Wizyta", kicker: topicLabelOfRoute("visit"), h1: "Wizyta", tabs: false };
   const z = zasobWizyty(t.id);
   naglowek.refresh = () => z.reload();
   naglowek.freshness = resourceFreshness(z);
@@ -1029,7 +1030,7 @@ export function widokOdwiedziny(t) {
   const f = t.filtr;
   const nazwy = { przeglad: "Odwiedziny", wizyty: "Wizyty", google: "Google" };
   const naglowek = {
-    tytul: nazwy[t.podwidok], kicker: "Statystyka", h1: nazwy[t.podwidok], tabs: kartyOdwiedzin(t),
+    tytul: nazwy[t.podwidok], kicker: topicLabelOfRoute("visits"), h1: nazwy[t.podwidok], tabs: kartyOdwiedzin(t),
     akcjePasma: [sterowanieOdwiedzin(t)],
   };
   if (f.okres === "wlasny" && (!f.od || !f.do)) {

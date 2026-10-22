@@ -2,7 +2,7 @@ import { CZAS, app } from "../../wspolne/stale.js";
 import { dataGodzina, godzina, ilosc, liczba, liczbaLub, ms, pobierz, procent, tablica, tekstLub, wiek, wiekOd, zKropka } from "../../wspolne/formatowanie.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { adresCelu, adresStron } from "../../wspolne/trasy.js";
-import { routeAddress } from "../../wspolne/route-registry.js";
+import { routeAddress, topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { STATE_LABELS } from "../../wspolne/labels.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
@@ -290,7 +290,7 @@ export function stronyListaView() {
     })
     : pustyKomunikat("Nie ma jeszcze żadnych wyników sprawdzania.", "info");
   return {
-    tytul: "Strony i usługi", kicker: "Witryny", h1: "Strony i usługi", lead, znakWodny: true,
+    tytul: "Strony i usługi", kicker: topicLabelOfRoute("sites"), h1: "Strony i usługi", lead, znakWodny: true,
     actions: { more: [{ id: "platforms", label: "Platformy", href: routeAddress("platforms") }, { id: "company-services", label: "Usługi firmy", href: routeAddress("company-services") }] },
     tresc: [
       warnings.length ? h("div", { klasa: "komunikaty", klucz: "ostrzezenia-stron" }, warnings.map((o) => komunikat("uwaga", o.serwer + ": " + o.tekst))) : null,
@@ -377,7 +377,7 @@ export function stronyCelView(t) {
   const open = sitesOpenItem(e);
   const more = [open, ...witrynyLinkiCelu(c).map((l) => ({ id: l.id, label: l.label, href: l.href }))].filter(Boolean);
   return {
-    tytul: c.nazwa, kicker: "Witryny", h1: c.nazwa, h1Dlugi: c.nazwa.length > 28, plakietka: plakietka(level, text), lead: sitesLead(e),
+    tytul: c.nazwa, kicker: topicLabelOfRoute("site"), h1: c.nazwa, h1Dlugi: c.nazwa.length > 28, plakietka: plakietka(level, text), lead: sitesLead(e),
     refresh: () => details.reload(),
     actions: { main: { id: "check-now", label: check.wpis.trwa ? "Sprawdzam…" : "Sprawdź teraz", disabled: !!check.powod, opis: check.powod ? "Niedostępne: " + check.powod : "Sprawdza tę pozycję od razu. Wynik nie zmienia historii dostępności ani alarmów.", onclick: check.uruchom }, more },
     tresc: [

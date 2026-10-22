@@ -2,6 +2,7 @@ import { bajty, dataGodzina, liczba, mnoga, procent, tablica, tekstLub } from ".
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
 import { STATE_LABELS } from "../../wspolne/labels.js";
 import { resourceFreshness } from "../../wspolne/resource-model.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { section } from "../section/section.js";
 import { resourceView } from "../resource-state/resource-state.js";
 import { factList } from "../fact-list/fact-list.js";
@@ -182,7 +183,7 @@ export function platformsView() {
   const resource = platformResource("lista", platformsListPath());
   const wszystkie = resource.data ? tablica(resource.data.platformy) : [];
   return {
-    tytul: "Platformy", kicker: "Witryny", h1: "Platformy", lead: resource.data ? platformsLead(wszystkie) : "Platformy firmy jako całość: dostępność z zewnątrz, usługi, kontenery, bazy, certyfikaty, wersje i alarmy.",
+    tytul: "Platformy", kicker: topicLabelOfRoute("platforms"), h1: "Platformy", lead: resource.data ? platformsLead(wszystkie) : "Platformy firmy jako całość: dostępność z zewnątrz, usługi, kontenery, bazy, certyfikaty, wersje i alarmy.",
     refresh: () => resource.reload(), freshness: resourceFreshness(resource),
     actions: { more: [{ id: "company-services", label: "Usługi firmy", href: companyServicesAddress() }, { id: "sites", label: "Strony i usługi", href: "#/strony" }] },
     tresc: [resourceView(resource, { key: "platformy", what: "platform", emptyWhat: "platform", height: 240, render: platformsContent })],
@@ -266,7 +267,7 @@ export function companyServicesView() {
     else lead = liczby.warning ? "Wymaga uwagi: " + wszystkie.filter((u) => u.stan === "warning").map((u) => u.nazwa).join(", ") + "." : "Wszystkie usługi firmy działają bez zastrzeżeń.";
   }
   return {
-    tytul: "Usługi firmy", kicker: "Witryny", h1: "Usługi firmy", lead, refresh: () => resource.reload(), freshness: resourceFreshness(resource),
+    tytul: "Usługi firmy", kicker: topicLabelOfRoute("company-services"), h1: "Usługi firmy", lead, refresh: () => resource.reload(), freshness: resourceFreshness(resource),
     actions: { more: [{ id: "platforms", label: "Platformy", href: listAddress() }, { id: "sites", label: "Strony i usługi", href: "#/strony" }] },
     tresc: [resourceView(resource, { key: "uslugi-firmy", what: "usług firmy", emptyWhat: "usług", height: 240, render: servicesContent })],
   };
