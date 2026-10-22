@@ -6,7 +6,7 @@ import { section } from "../section/section.js";
 import { printerConfirm, printerPasswordContext } from "./printer-actions.js";
 import { printerData, printerEnsure, printerFreshness, printerReload } from "./printer-data.js";
 import { PRINTER_PROTOCOLS, printerLockedPages } from "./printer-model.js";
-import { printerBadge, printerCardAddress } from "./printer-ui.js";
+import { printerBadge, printerCardAddress, printerSection } from "./printer-ui.js";
 
 /* ---------- Bezpieczeństwo (karta „haslo”): hasło administratora, strony chronione (tylko odczyt) i protokoły, którymi usługa łączy się z drukarką ----------
    Zmiana hasła jest w menu „Więcej ▾” szkieletu (czerwona), przez okno potwierdzenia; panel nigdy nie pokazuje ani nie przyjmuje hasła. */
@@ -23,8 +23,8 @@ function printerPasswordFacts(data) {
 }
 
 function printerPasswordSection() {
-  return section({
-    key: "bezpieczenstwo-haslo", title: "Hasło administratora", subtitle: "Hasło logowania usługi do strony administracyjnej drukarki.", resource: printerData.password,
+  return printerSection({
+    key: "bezpieczenstwo-haslo", reference: printerData.password, title: "Hasło administratora", subtitle: "Hasło logowania usługi do strony administracyjnej drukarki.", resource: printerData.password,
     resourceOptions: { what: "stan hasła", emptyWhat: "danych o haśle", height: 160 },
     render: (data) => [
       factList({ key: "haslo", label: "Hasło administratora", items: printerPasswordFacts(data) }),
@@ -34,8 +34,8 @@ function printerPasswordSection() {
 }
 
 function printerLockedSection() {
-  return section({
-    key: "bezpieczenstwo-chronione", title: "Strony chronione", subtitle: "Ustawienia sieci, adresu, resetu fabrycznego i oprogramowania są tylko do odczytu: panel ich nie zmienia.", resource: printerData.groups,
+  return printerSection({
+    key: "bezpieczenstwo-chronione", reference: printerData.password, title: "Strony chronione", subtitle: "Ustawienia sieci, adresu, resetu fabrycznego i oprogramowania są tylko do odczytu: panel ich nie zmienia.", resource: printerData.groups,
     resourceOptions: { what: "listę stron", emptyWhat: "stron ustawień", height: 160 },
     render: (data) => {
       const pages = printerLockedPages(data).map((p) => Object.assign({ id: p.path }, p));

@@ -18,7 +18,7 @@ import {
   printerChecklistItems,
   printerScheduleInfo,
 } from "./printer-model.js";
-import { printerBadge } from "./printer-ui.js";
+import { printerBadge, printerSection } from "./printer-ui.js";
 
 /* ---------- Kopie: harmonogram, kopie konfiguracji (szukanie, źródło, zaznaczanie, porównanie dwóch kopii w panelu) i lista kontrolna po reinstalacji ----------
    Przywrócenie i usunięcie są w menu „Więcej ▾” wiersza (czerwone), każde przez okno potwierdzenia; usunięcie kilku kopii to jedno okno. */
@@ -105,8 +105,8 @@ function printerBackupsTable(visible) {
 
 function printerBackupsSection() {
   const resource = printerData.backups;
-  return section({
-    key: "kopie-lista", title: "Kopie konfiguracji", subtitle: "Zaznacz dwie kopie, żeby je porównać; przywrócenie i usunięcie są w menu „Więcej ▾” wiersza.", resource,
+  return printerSection({
+    key: "kopie-lista", reference: printerData.backups, title: "Kopie konfiguracji", subtitle: "Zaznacz dwie kopie, żeby je porównać; przywrócenie i usunięcie są w menu „Więcej ▾” wiersza.", resource,
     resourceOptions: { what: "listę kopii", emptyWhat: "kopii konfiguracji", height: 160, nextStep: { label: "Zrób pierwszą kopię", onclick: () => printerConfirm(printerBackupCreateContext()) } },
     render: (data) => filterList({
       key: "kopie-lista", label: "Filtry kopii", items: printerBackups(data), step: 10, emptyText: "Nie ma jeszcze żadnej kopii konfiguracji. Zrób pierwszą przyciskiem „Zrób kopię”.",
@@ -119,8 +119,8 @@ function printerBackupsSection() {
 
 function printerChecklistSection() {
   const resource = printerData.checklist;
-  return section({
-    key: "kopie-lista-kontrolna", title: "Lista kontrolna", subtitle: "Po reinstalacji albo awarii komputera biurowego: konta, udziały, reguły zapory i przekierowania portów. Zaznaczenia zostają tylko w tej karcie przeglądarki.",
+  return printerSection({
+    key: "kopie-lista-kontrolna", reference: printerData.backups, title: "Lista kontrolna", subtitle: "Po reinstalacji albo awarii komputera biurowego: konta, udziały, reguły zapory i przekierowania portów. Zaznaczenia zostają tylko w tej karcie przeglądarki.",
     resource, resourceOptions: { what: "listę kontrolną", emptyWhat: "kroków listy kontrolnej", height: 160 },
     render: (data) => {
       const items = printerChecklistItems(data);
