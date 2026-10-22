@@ -352,7 +352,7 @@ function scannerScansTable(visible, trash) {
     bulk: (chosen) => h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "skany|do-kosza", "data-akcja": "scans-trash-selected", "aria-disabled": trash.known && !trash.available ? "true" : null,
       opis: "Przenosi zaznaczone skany do kosza serwera jednym oknem potwierdzenia.", onclick: () => { if (!(trash.known && !trash.available)) scannerRemove(chosen); } }, "Do kosza (" + chosen.length + ")"),
     actions: (row) => ({
-      main: { label: "Podgląd", icon: "szewron", opis: "Pokazuje skan w panelu obok listy.", attrs: { "data-panel-opener": row.name }, onclick: () => openDetailPanel(row.name) },
+      main: { label: "Podgląd", rowClick: true, icon: "szewron", opis: "Pokazuje skan w panelu obok listy.", attrs: { "data-panel-opener": row.name }, onclick: () => openDetailPanel(row.name) },
       more: [
         { id: "download", label: "Pobierz", opis: "Pobiera plik skanu na ten komputer.", onclick: () => scannerDownload(row.name) },
         { id: "trash", label: "Do kosza", danger: true, opis: "Przenosi ten skan do kosza serwera po potwierdzeniu.", disabled: trash.known && !trash.available, reason: trash.reason || "Kosz serwera jest niedostępny.", onclick: () => scannerRemove([row]) },

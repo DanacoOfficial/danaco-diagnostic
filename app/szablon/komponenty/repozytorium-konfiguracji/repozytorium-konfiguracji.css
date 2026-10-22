@@ -3,7 +3,6 @@
   .repozytorium-konfiguracji-uklad .section { margin-top: 0; }
   .repozytorium-konfiguracji-uklad .konfiguracja-drzewo .section-title { font-size: 1.125rem; }
   .repozytorium-konfiguracji-panel { display: grid; gap: 32px; min-width: 0; }
-  .repozytorium-konfiguracji-sciezka { overflow-wrap: anywhere; }
   .repozytorium-konfiguracji-przyciski { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   @media (max-width: 899px) {
     .repozytorium-konfiguracji-uklad { grid-template-columns: minmax(0, 1fr); }

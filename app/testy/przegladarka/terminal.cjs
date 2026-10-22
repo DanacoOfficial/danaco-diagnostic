@@ -149,6 +149,7 @@ async function scenariuszPracy(przegladarka) {
   await czekajNaStan(strona, "dziala");
   wynik("otwarcie: adres trasy terminala", await strona.evaluate(() => location.hash) === ADRES_TERMINALA);
   wynik("otwarcie: plakietka „Połączono”", /Połączono/.test(await tekstPlakietki(strona)));
+  wynik("otwarcie: trasa terminala bez wskaźnika świeżości i ⟳ (stan pokazuje plakietka)", (await strona.locator('[data-akcja="refresh"]').count()) === 0 && !/odczyt (sprzed|ręczny)|bieżący odczyt/.test(await strona.locator("#widok").innerText()));
   let l = await licznik();
   wynik("otwarcie: żądanie z serwerem i rozmiarem okna", l.terminal.otworz.length === 1 && l.terminal.otworz[0].serwer === SERWER && l.terminal.otworz[0].kolumny >= 20 && l.terminal.otworz[0].wiersze >= 5
     && l.terminal.otworz[0].autoryzacja === "Bearer sesja-testowa", JSON.stringify(l.terminal.otworz));

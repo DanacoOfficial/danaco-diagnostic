@@ -44,10 +44,10 @@ function printerLockedSection() {
         columns: [
           { id: "strona", label: "Strona", priority: 1, main: true, sortable: true, value: (row) => row.label },
           { id: "grupa", label: "Grupa", priority: 2, sortable: true, value: (row) => row.group },
-          { id: "sciezka", label: "Adres w drukarce", priority: 3, value: (row) => row.path, render: (row) => h("span", { klasa: "mono printer-sciezka" }, row.path) },
+          { id: "sciezka", label: "Adres w drukarce", priority: 3, technical: true, title: (row) => row.path, value: (row) => row.path, render: (row) => h("span", { klasa: "mono" }, row.path) },
           { id: "stan", label: "Stan", priority: 1, value: () => "Tylko odczyt", render: () => printerBadge("info", "Tylko odczyt", "Panel pokazuje wartości, ale ich nie zapisuje.") },
         ],
-        actions: (row) => ({ main: { label: "Podgląd", icon: "szewron", opis: "Otwiera tę stronę w karcie Konfiguracja (tylko odczyt).", href: printerCardAddress("konfiguracja", { strona: row.path }) } }),
+        actions: (row) => ({ main: { label: "Podgląd", rowClick: true, icon: "szewron", opis: "Otwiera tę stronę w karcie Konfiguracja (tylko odczyt).", href: printerCardAddress("konfiguracja", { strona: row.path }) } }),
       });
     },
   });

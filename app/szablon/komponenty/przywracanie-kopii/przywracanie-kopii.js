@@ -137,7 +137,7 @@ function panelZamontowanejKopii(serwer, zam, bezczynnosc) {
 /* Działanie przy punkcie: „Otwórz” dla zamontowanego, „Przeglądaj” (montuje tylko do odczytu) dla pozostałych; wyłączone, gdy trwa inna czynność, punkt jest uszkodzony albo zamontowany jest inny. */
 function dzialaniePunktuKopii(serwer, p, zam) {
   const kp = app.kopie;
-  if (zam && zam.id === p.id) return { main: { label: "Otwórz", href: adresPlikow(serwer, zam.woluminy && zam.woluminy.length === 1 ? zam.katalog + "/" + zam.woluminy[0] : zam.katalog) } };
+  if (zam && zam.id === p.id) return { main: { label: "Otwórz", rowClick: true, href: adresPlikow(serwer, zam.woluminy && zam.woluminy.length === 1 ? zam.katalog + "/" + zam.woluminy[0] : zam.katalog) } };
   const inny = !!zam;
   return { main: {
     label: kp.zajete === "montuj|" + p.id ? "Montuję…" : "Przeglądaj", attrs: { "data-akcja": "restore-point-mount", disabled: kp.zajete || p.uszkodzony || inny ? true : null },

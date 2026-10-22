@@ -324,7 +324,7 @@ function filesList(t, d, ro, key, rows, listName) {
     render: (visible) => dataTable({
       key, label: listName, defaultSort: "nazwa", rows: visible, select: true, rowLabel: (row) => row.wpis.nazwa, emptyText: "Brak pozycji.", columns,
       actions: (row) => ({
-        main: { label: "Właściwości", icon: "info", attrs: { "data-panel-opener": row.id, "data-files": "properties" }, onclick: () => openDetailPanel(row.id) },
+        main: { label: "Właściwości", rowClick: true, icon: "info", attrs: { "data-panel-opener": row.id, "data-files": "properties" }, onclick: () => openDetailPanel(row.id) },
         more: filesRowMenu(t, row, ro, d),
       }),
       bulk: (picked) => filesBulkButtons(t, picked, ro, d),
