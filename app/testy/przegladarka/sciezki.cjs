@@ -195,7 +195,7 @@ async function scenariuszElementuWUsludze(przegladarka) {
 
 async function scenariuszWitrynIDyskow(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/witryny");
-  await rozwinWiersz(strona, "witryny-caddy");
+  await rozwinWiersz(strona, "witryny-caddy", "Caddyfile");
   const el = element(strona, "/etc/caddy/Caddyfile");
   await el.waitFor({ timeout: 8000 });
   const przelacznik = el.locator("summary");
@@ -208,7 +208,9 @@ async function scenariuszWitrynIDyskow(przegladarka) {
   await el.locator('.element-sciezki-lista [data-dzialanie-sciezki="podglad"]').focus();
   await strona.keyboard.press("Escape");
   wynik("witryny: Escape zwija menu i oddaje fokus przełącznikowi", !(await el.locator(".element-sciezki-lista").isVisible()) && await przelacznik.evaluate((s) => s === document.activeElement));
+  await rozwinWiersz(strona, "witryny-caddy", "stara.caddy");
   wynik("witryny: katalog plików witryny z działaniami katalogu", (await element(strona, "/srv/dane/projekt").locator('[data-dzialanie-sciezki="terminal"]').count()) === 1);
+  await rozwinWiersz(strona, "witryny-caddy", "Caddyfile");
   await przelacznik.click();
   await el.locator('[data-dzialanie-sciezki="eksplorator"]').click();
   await wierszPliku(strona, "Caddyfile").waitFor({ timeout: 8000 });
@@ -221,7 +223,7 @@ async function scenariuszWitrynIDyskow(przegladarka) {
   await strona.waitForFunction(() => /W tym katalogu nie ma nie-ma\.txt/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("eksplorator z ?plik=: brakujący plik daje komunikat zamiast zaznaczenia", (await zaznaczone(strona).count()) === 0);
   await przejdz(strona, "#/serwer/danaco-nexus/witryny");
-  await rozwinWiersz(strona, "witryny-caddy");
+  await rozwinWiersz(strona, "witryny-caddy", "Caddyfile");
   await element(strona, "/etc/caddy/Caddyfile").locator("summary").click();
   await element(strona, "/etc/caddy/Caddyfile").locator('[data-dzialanie-sciezki="podglad"]').click();
   await strona.locator(".cm-line").first().waitFor({ timeout: 8000 });
@@ -253,7 +255,7 @@ async function scenariuszTelefonu(przegladarka) {
   wynik("telefon: szczegóły usługi bez przewijania w poziomie", await bezNadmiaru(strona));
   for (const trasa of ["#/serwer/danaco-nexus/witryny", "#/serwer/danaco-nexus/dyski", "#/serwer/danaco-nexus/dostep?karta=ssh", PROCES]) {
     await przejdz(strona, trasa);
-    if (/\/witryny$/.test(trasa)) await rozwinWiersz(strona, "witryny-caddy");
+    if (/\/witryny$/.test(trasa)) await rozwinWiersz(strona, "witryny-caddy", "Caddyfile");
     await strona.waitForFunction(() => document.querySelectorAll("#widok [data-element-sciezki]").length > 0, null, { timeout: 8000 });
     const zwarty = strona.locator("#widok .element-sciezki-zwarty summary").first();
     if (await zwarty.count()) await zwarty.click();
@@ -354,7 +356,7 @@ async function scenariuszDostepnosci(przegladarka) {
     let naruszenia = await naruszeniaAxe(strona, axe, ZAKRES_ELEMENTOW);
     wynik(`dostępność ${szerokosc} px: szczegóły usługi z elementem ścieżki`, naruszenia.length === 0, naruszenia.join("; "));
     await przejdz(strona, "#/serwer/danaco-nexus/witryny");
-    await rozwinWiersz(strona, "witryny-caddy");
+    await rozwinWiersz(strona, "witryny-caddy", "Caddyfile");
     await element(strona, "/etc/caddy/Caddyfile").locator("summary").click();
     naruszenia = await naruszeniaAxe(strona, axe, ZAKRES_ELEMENTOW);
     wynik(`dostępność ${szerokosc} px: tabela witryn z rozwiniętą ścieżką`, naruszenia.length === 0, naruszenia.join("; "));

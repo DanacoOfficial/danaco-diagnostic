@@ -125,7 +125,8 @@ async function scenariuszUslug(przegladarka) {
   await okno(strona).waitFor({ state: "visible", timeout: 5000 });
   wynik("usługi: przycisk „Restart” przy wierszu grupy otwiera to samo jedno okno potwierdzenia z 20 instancjami", /Uruchom ponownie: 20 usług/i.test(await tekst(okno(strona))) && (await licznik()).przygotuj === przed2.przygotuj);
   await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
-  wynik("usługi: menu „⋯” grupy ma nazwane pozycje dla wszystkich instancji", (await wiersz(strona, USLUGI, GRUPA).locator('[role="menuitem"]').allTextContents()).some((t) => /Zatrzymaj — wszystkie \(18\)/.test(t.trim())));
+  const pozycjeMenuGrupy = (await wiersz(strona, USLUGI, GRUPA).locator('[role="menuitem"]').allTextContents()).map((t) => t.trim());
+  wynik("usługi: menu „⋯” grupy ma nazwane pozycje dla wszystkich instancji", pozycjeMenuGrupy.some((t) => /Zatrzymaj — wszystkie \(18\)/.test(t)), JSON.stringify(pozycjeMenuGrupy));
   await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-clear"]`).first().click();
   await pauza(200);
 

@@ -575,7 +575,7 @@ async function scenariuszTerminalaIWlasciwosci(przegladarka) {
         const r = (el) => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; };
         const rusza = [document.querySelector("#asystent-karta"), document.querySelector("#asystent-pasek"), document.querySelector("#asystent-pasek-zwiniety")].find((e) => !e.hidden);
         const samouczek = document.querySelector(".samouczek");
-        return { okno: r(rusza), terminal: r(document.querySelector("#terminal-gospodarz")), samouczek: samouczek ? r(samouczek) : null, poczatekSamouczka: samouczek ? r(samouczek.querySelector(".samouczek-lista .section-header") || samouczek.firstElementChild) : null };
+        return { okno: r(rusza), terminal: r(document.querySelector("#terminal-gospodarz")), samouczek: samouczek ? r(samouczek) : null, poczatekSamouczka: samouczek ? r(samouczek.querySelector("#samouczek-naglowek") || samouczek.firstElementChild) : null };
       });
       wynik(`terminal (${szerokosc} px, ${opis}): okno asystenta nie zasłania pola terminala`, !przecinaSie(m.okno, m.terminal), JSON.stringify(m));
       // Samouczek to wysoka kolumna przewijana razem ze stroną, więc pływający asystent może zakryć jego dolny kawałek (można go przesunąć albo zwinąć); początek kolumny musi zostać odsłonięty.

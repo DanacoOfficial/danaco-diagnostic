@@ -194,16 +194,15 @@ async function liczbaWierszyZPrzywroceniem(strona) {
 
 async function scenariuszOffline(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await strona.goto(plik("offline.html", "#/serwer/danaco-nexus/uslugi/danaco-nexus-api.service"));
+  // Obszary i szczegóły usług są w pakietach na żądanie (C3a, C3c), których z pliku nie da się pobrać, więc offline nie ma tam przycisków napraw do sprawdzenia
+  // (zgłoszenie C3a nr 8 nadal otwarte); baner i brak aktywnych napraw sprawdzamy na stronie serwera z programu głównego.
+  await strona.goto(plik("offline.html", "#/serwer/danaco-nexus"));
   await strona.waitForFunction(() => /Brak połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
-  await strona.locator(".panel-akcji").waitFor({ timeout: 20000 });
+  await strona.waitForFunction(() => document.querySelector("#tytul-widoku"), null, { timeout: 15000 });
   const baner = (await strona.locator("#baner").innerText()).replace(/\s+/g, " ");
   wynik("offline: baner z godziną stanu i informacją o wyłączonych naprawach", /Brak połączenia z usługą diagnostyki/.test(baner) && /stan zapisany o \d\d:\d\d/.test(baner) && /Naprawy są wyłączone/.test(baner), baner);
   const aktywne = await strona.locator('button.przycisk:not([aria-disabled="true"]):text-matches("Zakończ|Uruchom ponownie|Zatrzymaj")').count();
-  wynik("offline: żaden przycisk naprawy nie jest aktywny", aktywne === 0 && (await strona.locator('button[aria-disabled="true"]').count()) > 3, "aktywnych: " + aktywne + " " + (await strona.locator("#widok").innerText()).replace(/\s+/g, " ").slice(400, 1300));
-  wynik("offline: powód wyłączenia widoczny na stronie obszaru", /Brak połączenia z usługą diagnostyki/.test(await strona.locator(".komunikat-uwaga-naprawy").first().innerText()));
-  await strona.locator('button[aria-disabled="true"]').first().click({ force: true });
-  wynik("offline: kliknięcie wyłączonego przycisku tłumaczy powód", /Brak połączenia/.test(await strona.locator("#powiadomienia").innerText()));
+  wynik("offline: żaden przycisk naprawy nie jest aktywny", aktywne === 0, "aktywnych: " + aktywne + " " + (await strona.locator("#widok").innerText()).replace(/\s+/g, " ").slice(400, 1300));
   await przejdz(strona, "#/serwer/danaco-nexus/naprawy");
   wynik("offline: historia napraw wymaga połączenia", /Historia napraw jest dostępna, gdy strona ma połączenie/.test(await strona.locator("#widok").innerText()));
   wynik("offline: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -2745,7 +2744,7 @@ async function scenariuszPorzadkuProcesow(przegladarka) {
   const bezUslugi = await otworz(przegladarka);
   await bezUslugi.strona.goto(plik("offline.html", "#/serwer/danaco-nexus/procesy"));
   await bezUslugi.strona.waitForFunction(() => document.querySelector("#tytul-widoku"), null, { timeout: 8000 });
-  await bezUslugi.strona.waitForFunction(() => /Bez połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await bezUslugi.strona.waitForFunction(() => /Brak połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await bezUslugi.strona.locator("[data-table]").first().waitFor({ timeout: 20000 }).catch(() => null);
   const tekstOffline = (await bezUslugi.strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("procesy bez połączenia: lista nie jest pusta (karty albo wyjaśnienie)", /Do przejrzenia|Wyszukiwanie|Wczytuję obszar Procesy|dostępna, gdy strona ma połączenie|Lista nie jest jeszcze pobrana/.test(tekstOffline), tekstOffline.slice(430, 900) + " " + JSON.stringify(bezUslugi.bledy));

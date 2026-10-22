@@ -164,6 +164,8 @@ async function eksplorator(strona, serwer) {
   const zniknal = await strona.waitForFunction((n) => !(document.querySelector(".data-table")?.textContent || "").includes(n), path.basename(PROBA), { timeout: 30000 }).then(() => true, () => false);
   wynik(serwer + ": usunięcie katalogu próbnego", zniknal);
   await strona.evaluate(([s]) => { location.hash = "#/serwer/" + s + "/pliki/" + encodeURIComponent("/etc"); }, [serwer]);
+  // Lista plików pokazuje porcję wpisów („Pokaż kolejne”), więc plik wskazujemy szukaniem po nazwie.
+  await strona.locator('input[data-akcja="list-search"]').fill("hostname");
   await NAZWA(strona, "hostname").click();
   await czekajNaEdytor(strona);
   wynik(serwer + ": odczyt /etc/hostname", (await trescEdytora(strona)).trim().length > 0);
