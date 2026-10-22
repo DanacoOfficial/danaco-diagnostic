@@ -27,7 +27,6 @@ import { pobierzDaneConfig } from "./config-dane.js";
 import { pobierzZPakietuNaZadanie } from "./pakiet-na-zadanie.js";
 import { bezpiecznie } from "./rejestr-obszarow.js";
 import { kolejnoscSerwerow, wylaczony } from "./serwery.js";
-import { pobierzSzczegolyStronGdyPotrzebne } from "../komponenty/strony/strony.js";
 import { przewinDoWskazanegoPliku } from "../komponenty/eksplorator/eksplorator.js";
 import { zamontujEdytor } from "../komponenty/edytor/edytor.js";
 import { zamontujTerminal } from "../komponenty/terminal/terminal.js";
@@ -142,7 +141,6 @@ export function rysujWidok(o) {
   zamontujTerminal(t);
   przewinDoWskazanegoPliku(t);
   pobierzDziennikGdyPotrzebny(t);
-  pobierzSzczegolyStronGdyPotrzebne(t);
   pobierzDostepGdyPotrzebny(t);
   pobierzSzczegolyZadania(t);
   pobierzObszarZarzadzania(t);
