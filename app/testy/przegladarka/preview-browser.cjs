@@ -36,10 +36,25 @@ async function startHarness() {
 }
 
 const view = (page) => page.locator("#widok");
-const item = (page, key) => page.locator(`li[data-klucz="preview|item|${key}"]`);
-const button = (page, kind, key) => page.locator(`button[data-klucz="preview|${kind}|${key}"]`);
+const LIST = '[data-section="przegladarka-lista"]';
+const rowId = (key) => key.replace(/\|/g, ":");
+const row = (page, key) => page.locator(`[data-table="przegladarka"] tr[data-row="${rowId(key)}"]`);
+const rows = (page) => page.locator('[data-table="przegladarka"] tr[data-row]');
 const status = (page, id) => page.locator(`p[data-klucz="preview|status|${id}"]`);
+const panes = (page) => page.locator("[data-pane-view]");
 const addressField = (page) => page.locator("#preview-address");
+
+/* Lista adresów zwija się po wyborze adresu: przed działaniem na wierszu trzeba ją rozwinąć. */
+async function openList(page) {
+  if ((await page.locator(LIST).getAttribute("data-zwinieta")) === "true") await page.locator(`${LIST} [data-akcja="section-toggle"]`).click();
+  await page.locator(`${LIST}[data-zwinieta="false"]`).waitFor({ timeout: 5000 });
+}
+const rowAction = async (page, key) => { await openList(page); return row(page, key).locator('[data-akcja="table-action"]'); };
+const compare = async (page, key) => {
+  await openList(page);
+  await row(page, key).locator('[data-akcja="more"]').click();
+  await page.locator('.action-menu-list [data-akcja="compare"]').click();
+};
 
 async function frameOf(page, id) {
   const element = await page.locator(`iframe[data-preview-pane="${id}"]`).elementHandle({ timeout: 20000 });
@@ -51,9 +66,9 @@ async function until(page, label, predicate, argument, timeout) {
   try {
     await page.waitForFunction(predicate, argument, { timeout: timeout || 15000 });
   } catch (error) {
-    const dump = await page.locator(".preview-browser-view").innerText().catch(() => "?");
+    const dump = await page.locator("[data-preview-view]").innerText().catch(() => "?");
     const frames = await page.evaluate(() => Array.from(document.querySelectorAll("iframe")).map((f) => f.dataset.previewPane + ":" + (f.getAttribute("src") || "").slice(0, 90) + ":" + f.style.width)).catch(() => []);
-    const messages = await page.evaluate(() => (window.__komunikaty || []).join(" ; ") + " | obrazy: " + Array.from(document.querySelectorAll("img.preview-browser-shot")).map((i) => i.naturalWidth + "x" + i.naturalHeight).join(",")).catch(() => "?");
+    const messages = await page.evaluate(() => (window.__komunikaty || []).join(" ; ") + " | obrazy: " + Array.from(document.querySelectorAll("img[data-shot]")).map((i) => i.naturalWidth + "x" + i.naturalHeight).join(",")).catch(() => "?");
     throw new Error(label + ": " + String(error.message).split("\n")[0] + " | podgląd: " + dump.replace(/\s+/g, " ").slice(0, 900) + " | ramki: " + frames.join(" ; ") + " | komunikaty: " + messages.slice(0, 600));
   }
 }
@@ -68,7 +83,7 @@ async function openPage(browser, route, options) {
   };
   const opened = await otworz(browser, route || "#/przegladarka", own);
   try {
-    await opened.strona.locator(".preview-browser-list").waitFor({ timeout: 20000 });
+    await opened.strona.locator(LIST).waitFor({ timeout: 20000 });
   } catch (error) {
     const content = await opened.strona.locator("#widok").innerText().catch(() => "?");
     throw new Error(String(error.message).split("\n")[0] + " | błędy: " + JSON.stringify(opened.bledy) + " | widok: " + content.replace(/\s+/g, " ").slice(0, 400));
@@ -77,7 +92,7 @@ async function openPage(browser, route, options) {
 }
 
 async function show(page, key, id) {
-  await button(page, "show", key).click();
+  await (await rowAction(page, key)).click();
   const frame = await frameOf(page, id || "left");
   await frame.waitForSelector("#heading", { timeout: 20000 });
   return frame;
@@ -88,27 +103,42 @@ async function scenarioList(browser) {
   await ustaw({ preview_browser: "ok" });
   const { kontekst, strona, bledy } = await openPage(browser);
   wynik("lista: nagłówek i tytuł strony", (await strona.locator("h1").textContent()).trim() === "Przeglądarka" && (await strona.title()).includes("Przeglądarka"), await strona.title());
-  const production = await tekst(item(strona, PROD));
+  wynik("lista: sekcja „Projekty i adresy” z filtrem rodzaju i tabelą", (await strona.locator(`${LIST} [data-filter-list="przegladarka"]`).count()) === 1 && (await strona.locator(`${LIST} [data-table="przegladarka"]`).count()) === 1
+    && (await strona.locator(`${LIST} [data-wymiar="rodzaj"] [data-filter]`).count()) === 3);
+  const production = await tekst(row(strona, PROD));
   wynik("lista: produkcja z hostem i plakietką", /Produkcja/.test(production) && /Na produkcji/.test(production) && /prod\.example\.pl/.test(production), production);
-  const candidate = await tekst(item(strona, CANDIDATE));
+  const candidate = await tekst(row(strona, CANDIDATE));
   wynik("lista: kandydat na stagingu z wersją, datą i hostem", /Wydanie bbbb2222/.test(candidate) && /Na stagingu/.test(candidate) && /05\.10\.2026/.test(candidate) && /test\.example\.pl/.test(candidate), candidate);
-  wynik("lista: kandydat na stagingu ma „Pokaż” i „Porównaj”", (await button(strona, "show", CANDIDATE).count()) === 1 && (await button(strona, "compare", CANDIDATE).count()) === 1);
-  const noUrl = await tekst(item(strona, NO_URL));
-  wynik("lista: kandydat poza stagingiem bez przycisków i z powodem", /Kandydat/.test(noUrl) && /nie jest teraz na stagingu/.test(noUrl) && (await button(strona, "show", NO_URL).count()) === 0, noUrl);
-  const failed = await tekst(item(strona, FAILED));
+  wynik("lista: kandydat na stagingu ma „Pokaż” i „Porównaj”", (await row(strona, CANDIDATE).locator('[data-akcja="table-action"]').count()) === 1 && (await row(strona, CANDIDATE).locator('[data-akcja="more"]').count()) === 1);
+  const noUrl = await tekst(row(strona, NO_URL));
+  wynik("lista: kandydat poza stagingiem bez przycisków i z powodem", /Kandydat/.test(noUrl) && /nie jest teraz na stagingu/.test(noUrl) && (await row(strona, NO_URL).locator('[data-akcja="table-action"]').count()) === 0, noUrl);
+  const failed = await tekst(row(strona, FAILED));
   wynik("lista: nieudane wydanie z powodem", /Nieudany/.test(failed) && /nie przeszło testu na stagingu/.test(failed), failed);
-  wynik("lista: staging nie dubluje kandydata z tym samym adresem", (await item(strona, "danaco-test|staging").count()) === 0);
-  const others = await tekst(strona.locator('section[data-klucz="preview|group|other"]'));
-  wynik("lista: pozostałe witryny z oznaczeniem hasła", /hp\.example\.pl/.test(others) && /redir\.example\.pl/.test(others) && /Hasło/.test(others), others);
-  wynik("lista: dane zatrute pokazane jako tekst, bez wykonania", /<img src=x onerror=window\.__xss=1>/.test(await tekst(strona.locator('section[data-klucz="preview|group|danaco-poisoned"]'))) && (await strona.evaluate(() => window.__xss)) === undefined);
+  wynik("lista: staging nie dubluje kandydata z tym samym adresem", (await row(strona, "danaco-test|staging").count()) === 0);
+  const hp = await tekst(row(strona, "other|hp.example.pl"));
+  const redir = await tekst(row(strona, "other|redir.example.pl"));
+  wynik("lista: pozostałe witryny z oznaczeniem hasła", /Pozostałe witryny/.test(hp) && /Hasło/.test(hp) && /redir\.example\.pl/.test(redir), hp);
+  wynik("lista: dane zatrute pokazane jako tekst, bez wykonania", /<img src=x onerror=window\.__xss=1>/.test(await tekst(row(strona, "danaco-poisoned|x1"))) && (await strona.locator(`${LIST} img`).count()) === 0 && (await strona.evaluate(() => window.__xss)) === undefined);
+  wynik("lista: bez uwag do listy, gdy widać wszystkie wydania i adresy", (await strona.locator(`${LIST} [data-preview-notes]`).count()) === 0);
   wynik("lista: pusty podgląd z podpowiedzią", /Wybierz projekt z listy/.test(await tekst(view(strona))));
-  await strona.locator("#preview-search").fill("bbbb");
-  await strona.waitForFunction(() => document.querySelectorAll(".preview-browser-group").length === 1);
-  wynik("lista: filtr po wersji zostawia jeden projekt", /danaco-test/.test(await tekst(strona.locator(".preview-browser-group"))));
-  await strona.locator("#preview-search").fill("nic-takiego");
-  await strona.waitForFunction(() => /Nic nie pasuje/.test(document.querySelector("#widok").textContent));
-  wynik("lista: brak wyników z komunikatem", true);
-  await strona.locator("#preview-search").fill("");
+  const total = await rows(strona).count();
+  await strona.locator('[data-akcja="list-search"]').fill("bbbb");
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="przegladarka"] tr[data-row]').length === 1);
+  wynik("lista: szukanie po wersji zostawia jeden adres (stan w adresie ?q=)", /danaco-test/.test(await tekst(rows(strona).first())) && /q=bbbb/.test(strona.url()), strona.url());
+  await strona.locator('[data-akcja="list-search"]').fill("nic-takiego");
+  await strona.waitForFunction(() => /Nic nie pasuje do filtrów/.test(document.querySelector("#widok").textContent));
+  wynik("lista: brak wyników z komunikatem", (await rows(strona).count()) === 0);
+  await strona.locator('[data-akcja="list-clear"]').first().click();
+  await strona.waitForFunction((n) => document.querySelectorAll('[data-table="przegladarka"] tr[data-row]').length === n, total);
+  await strona.locator('[data-filter="rodzaj.production"]').click();
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="przegladarka"] tr[data-row]').length > 0 && Array.from(document.querySelectorAll('[data-table="przegladarka"] tr[data-row]')).every((r) => /Produkcja/.test(r.textContent)));
+  wynik("lista: filtr rodzaju „Produkcja” zostawia same produkcje", /rodzaj\.production/.test(decodeURIComponent(strona.url())), strona.url());
+  await strona.locator('[data-akcja="list-clear"]').first().click();
+  await strona.waitForFunction((n) => document.querySelectorAll('[data-table="przegladarka"] tr[data-row]').length === n, total);
+  await row(strona, PROD).locator('[data-akcja="table-toggle"]').click();
+  await strona.locator(`[data-table="przegladarka"] tr[data-detail="${rowId(PROD)}"]`).waitFor({ timeout: 5000 });
+  wynik("lista: wiersz rozwija szczegóły adresu", /https:\/\/prod\.example\.pl/.test(await tekst(strona.locator(`[data-table="przegladarka"] tr[data-detail="${rowId(PROD)}"]`))) && /row=danaco-test%3Aproduction|row=danaco-test:production/.test(strona.url()), strona.url());
+  await row(strona, PROD).locator('[data-akcja="table-toggle"]').click();
   wynik("lista: bez poziomego przewijania przy 1366 px", await bezNadmiaru(strona));
   await dostepnosc(strona, "przeglądarka lista 1366 px");
   await zrzut(strona, "preview-browser-list");
@@ -172,16 +202,16 @@ async function scenarioFrame(browser) {
 async function scenarioCompare(browser) {
   await ustaw({ preview_browser: "ok" });
   const { kontekst, strona, bledy } = await openPage(browser);
-  await button(strona, "compare", CANDIDATE).click();
+  await compare(strona, CANDIDATE);
   const left = await frameOf(strona, "left");
   const right = await frameOf(strona, "right");
   await left.waitForSelector("#heading", { timeout: 20000 });
   await right.waitForSelector("#heading", { timeout: 20000 });
   wynik("porównanie: produkcja po lewej, kandydat po prawej", (await left.locator("#heading").textContent()) === "Produkcja danaco-test" && (await right.locator("#heading").textContent()) === "Kandydat bbbb2222");
   wynik("porównanie: adres strony niesie projekt i kandydata", /projekt=danaco-test/.test(strona.url()) && /kandydat=2026-10-05-bbbb2222/.test(strona.url()), strona.url());
-  wynik("porównanie: dwa panele z własnym kodem odpowiedzi", (await strona.locator(".preview-browser-pane").count()) === 2);
-  await until(strona, "porównanie: kody odpowiedzi obu paneli", () => { const s = document.querySelectorAll(".preview-browser-status"); return s.length === 2 && /HTTP 200/.test(s[0].textContent) && /HTTP 200/.test(s[1].textContent); });
-  await until(strona, "porównanie: tytuł strony od skryptu synchronizacji", () => /Tytuł strony/.test(document.querySelectorAll(".preview-browser-pane")[1].textContent));
+  wynik("porównanie: dwa panele z własnym kodem odpowiedzi", (await panes(strona).count()) === 2);
+  await until(strona, "porównanie: kody odpowiedzi obu paneli", () => { const s = document.querySelectorAll('p[data-klucz^="preview|status|"]'); return s.length === 2 && /HTTP 200/.test(s[0].textContent) && /HTTP 200/.test(s[1].textContent); });
+  await until(strona, "porównanie: tytuł strony od skryptu synchronizacji", () => /Tytuł strony/.test(document.querySelectorAll("[data-pane-view]")[1].textContent));
   const fraction = (frame) => frame.evaluate(() => { const max = document.documentElement.scrollHeight - innerHeight; return max > 0 ? window.scrollY / max : -1; });
   await left.evaluate(() => window.scrollTo(0, Math.round((document.documentElement.scrollHeight - innerHeight) / 2)));
   await pauza(600);
@@ -193,8 +223,8 @@ async function scenarioCompare(browser) {
   wynik("porównanie: bez przewijania razem druga ramka stoi", Math.abs((await fraction(right)) - 0.5) < 0.06);
   await zrzut(strona, "preview-browser-compare");
   await strona.locator('button[data-klucz="preview|end-compare"]').click();
-  await strona.waitForFunction(() => document.querySelectorAll(".preview-browser-pane").length === 1);
-  wynik("porównanie: powrót do jednego podglądu", (await strona.locator(".preview-browser-pane").count()) === 1);
+  await strona.waitForFunction(() => document.querySelectorAll("[data-pane-view]").length === 1);
+  wynik("porównanie: powrót do jednego podglądu", (await panes(strona).count()) === 1);
   wynik("porównanie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -226,8 +256,8 @@ async function scenarioShot(browser) {
   const { kontekst, strona, bledy } = await openPage(browser);
   await show(strona, PROD);
   await strona.locator('button[data-klucz="preview|mode|shot"]').click();
-  const image = strona.locator("img.preview-browser-shot");
-  await until(strona, "zrzut: obraz", () => !!document.querySelector("img.preview-browser-shot"), null, 90000);
+  const image = strona.locator("img[data-shot]");
+  await until(strona, "zrzut: obraz", () => !!document.querySelector("img[data-shot]"), null, 90000);
   const size = () => image.evaluate((el) => ({ w: el.naturalWidth, h: el.naturalHeight, data: el.src.slice(0, 22) }));
   let measured = await size();
   wynik("zrzut: obraz PNG 1366×900 z przeglądarki bezgłowej (laptop)", measured.w === 1366 && measured.h === 900 && measured.data === "data:image/png;base64,", JSON.stringify(measured));
@@ -235,7 +265,7 @@ async function scenarioShot(browser) {
   wynik("zrzut: kod odpowiedzi i czas zrzutu", /HTTP 200/.test(line) && /Zrzut: .* · 1366×900 px/.test(line), line);
   wynik("zrzut: tryb Zrzut zaznaczony, Ramka nie", (await strona.locator('button[data-klucz="preview|mode|shot"]').getAttribute("aria-pressed")) === "true" && (await strona.locator('button[data-klucz="preview|mode|frame"]').getAttribute("aria-pressed")) === "false");
   await strona.locator("#preview-width").selectOption("phone");
-  await until(strona, "zrzut: telefon", () => { const i = document.querySelector("img.preview-browser-shot"); return !!i && i.naturalWidth === 400; }, null, 40000);
+  await until(strona, "zrzut: telefon", () => { const i = document.querySelector("img[data-shot]"); return !!i && i.naturalWidth === 400; }, null, 40000);
   measured = await size();
   wynik("zrzut: telefon daje obraz 400×800", measured.w === 400 && measured.h === 800, JSON.stringify(measured));
   await zrzut(strona, "preview-browser-shot");
@@ -313,9 +343,9 @@ async function scenarioBlockedFrame(browser) {
   await harness.setXfo(true);
   try {
     const { kontekst, strona, bledy } = await openPage(browser);
-    await button(strona, "show", PROD).click();
-    await strona.locator("img.preview-browser-shot").waitFor({ timeout: 90000 });
-    const pane = await tekst(strona.locator(".preview-browser-pane").first());
+    await (await rowAction(strona, PROD)).click();
+    await strona.locator("img[data-shot]").waitFor({ timeout: 90000 });
+    const pane = await tekst(panes(strona).first());
     wynik("blokada: nagłówek dołożony przed usługą przełącza na zrzut z wyjaśnieniem", /Pokazuję zrzut zamiast ramki/.test(pane) && /X-Frame-Options/.test(pane), pane.slice(0, 300));
     wynik("blokada: ramki nie ma, jest obraz", (await strona.locator("iframe").count()) === 0);
     await zrzut(strona, "preview-browser-blocked-frame");
@@ -342,12 +372,12 @@ async function scenarioAddress(browser) {
   opened = await openPage(browser, "#/przegladarka?projekt=danaco-test");
   frame = await frameOf(opened.strona, "left");
   await frame.waitForSelector("#heading", { timeout: 20000 });
-  wynik("adres: ?projekt= otwiera produkcję projektu", (await frame.locator("#heading").textContent()) === "Produkcja danaco-test" && (await opened.strona.locator(".preview-browser-pane").count()) === 1);
+  wynik("adres: ?projekt= otwiera produkcję projektu", (await frame.locator("#heading").textContent()) === "Produkcja danaco-test" && (await panes(opened.strona).count()) === 1);
   await opened.kontekst.close();
   opened = await openPage(browser, "#/przegladarka?projekt=danaco-test&kandydat=2026-10-05-bbbb2222");
   const right = await frameOf(opened.strona, "right");
   await right.waitForSelector("#heading", { timeout: 20000 });
-  wynik("adres: ?projekt=&kandydat= otwiera porównanie", (await right.locator("#heading").textContent()) === "Kandydat bbbb2222" && (await opened.strona.locator(".preview-browser-pane").count()) === 2);
+  wynik("adres: ?projekt=&kandydat= otwiera porównanie", (await right.locator("#heading").textContent()) === "Kandydat bbbb2222" && (await panes(opened.strona).count()) === 2);
   await opened.kontekst.close();
   opened = await openPage(browser, "#/przegladarka?projekt=danaco-test&kandydat=2026-10-06-cccc3333");
   await opened.strona.waitForFunction(() => /nie jest teraz na stagingu/.test(document.querySelector("#widok").textContent), null, { timeout: 15000 });
@@ -374,8 +404,8 @@ async function scenarioErrors(browser) {
   wynik("błąd: usługa niedostępna daje komunikat z ponowieniem", (await page.getByRole("button", { name: "Spróbuj ponownie" }).count()) === 1);
   await ustaw({ preview_browser: "ok" });
   await page.getByRole("button", { name: "Spróbuj ponownie" }).click();
-  await page.locator(".preview-browser-list").waitFor({ timeout: 20000 });
-  wynik("błąd: ponowienie wczytuje listę", true);
+  await page.locator(LIST).waitFor({ timeout: 20000 });
+  wynik("błąd: ponowienie wczytuje listę", (await rows(page).count()) > 0);
   await context.close();
 }
 
@@ -383,11 +413,12 @@ async function scenarioErrors(browser) {
 async function scenarioPhone(browser) {
   await ustaw({ preview_browser: "ok" });
   const { kontekst, strona, bledy } = await openPage(browser, "#/przegladarka", { szerokosc: 400, wysokosc: 800 });
-  wynik("telefon: lista zwinięta, przełącznik widoczny", !(await strona.locator(".preview-browser-list-body").isVisible()) && (await strona.locator(".preview-browser-list-toggle").isVisible()));
-  await strona.locator(".preview-browser-list-toggle").click();
-  await strona.locator(".preview-browser-list-body").waitFor({ state: "visible" });
-  wynik("telefon: przełącznik rozwija listę (aria-expanded)", (await strona.locator(".preview-browser-list-toggle").getAttribute("aria-expanded")) === "true");
-  await button(strona, "show", PROD).click();
+  wynik("telefon: lista adresów rozwinięta, a przełącznik sekcji ma aria-expanded", (await strona.locator(`${LIST} [data-akcja="section-toggle"]`).getAttribute("aria-expanded")) === "true" && (await rows(strona).first().isVisible()));
+  wynik("telefon: bez poziomego przewijania z listą adresów", await bezNadmiaru(strona));
+  await zrzut(strona, "preview-browser-phone-list");
+  await (await rowAction(strona, PROD)).click();
+  await strona.locator(`${LIST}[data-zwinieta="true"]`).waitFor({ timeout: 5000 });
+  wynik("telefon: po wyborze adresu lista się zwija", (await strona.locator(`${LIST} [data-akcja="section-toggle"]`).getAttribute("aria-expanded")) === "false");
   const frame = await frameOf(strona, "left");
   await frame.waitForSelector("#heading", { timeout: 20000 });
   await pauza(500);
@@ -414,7 +445,7 @@ async function scenarioPhone(browser) {
 async function scenarioAccessibility(browser) {
   await ustaw({ preview_browser: "ok" });
   const { kontekst, strona, bledy } = await openPage(browser);
-  await button(strona, "compare", CANDIDATE).click();
+  await compare(strona, CANDIDATE);
   const frame = await frameOf(strona, "right");
   await frame.waitForSelector("#heading", { timeout: 20000 });
   await pauza(800);
