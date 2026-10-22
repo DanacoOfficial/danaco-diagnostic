@@ -17,7 +17,7 @@ Moduły komponentów (`../komponenty/*`) przez importy; `uruchomienie.js` jest o
 | `formatowanie.js` | formatowanie liczb, bajtów, czasu i dat w strefie Europe/Warsaw | administrator | tak |
 | `historia-przegladarki.js` | historia przeglądarki: przewinięcie, listy i filtry każdego wpisu; stos tras aplikacji, `wstecz()` i `wGore()` (skróty Alt+← i `u`) | administrator | tak |
 | `komunikacja.js` | komunikacja z usługą diagnostyki: pobieranie stanu i cykl odświeżania | administrator | tak |
-| `service-connection.js` | wspólny predykat połączenia strony z usługą (`serviceConnected()`, `isServiceConnected(state)`); zastępuje lokalne `printerConnected`, `cloudConnected`, `viewConnected` i ich kopie | administrator | tak |
+| `service-connection.js` | wspólny predykat połączenia strony z usługą (`serviceConnected(state = app)`); zastępuje lokalne `printerConnected`, `cloudConnected`, `viewConnected` i ich kopie | administrator | tak |
 | `service-error.js` | wspólny opis błędu odpowiedzi usługi (`describeServiceError(response, options)` z tablicą komunikatów kodów); zastępuje `cloudError`, `printerError`, `scannerError`, `previewError`, `projectsError`, `salesError` | administrator | tak |
 | `server-action.js` | czynność serwera bez DOM: pętla przygotuj → wykonaj (`runServerAction`), fakty okna, tekst sukcesu, przejście ze starego kontekstu Drukarki i Skanera (`serverActionFromContext`) | administrator | tak |
 | `confirm-server-action.js` | `confirmServerAction(spec)`: okno klocka `confirm`, a po zgodzie czynność serwera i komunikat wyniku (K14); zastępuje `printerConfirm` i `scannerConfirm` | administrator | tak |
@@ -86,8 +86,7 @@ Stan list (`list-state.js`) idzie wyłącznie po „?”, a adresy tras w częś
 Trzy zestawy zastępują kopie w komponentach (zamiana należy do części, która jest właścicielem komponentu). Nazwy najwyższego poziomu są unikalne w całej stronie; moduły są zwykłymi modułami ES.
 
 ### Połączenie z usługą (`service-connection.js`)
-- `serviceConnected()` → `boolean`: tryb „na żywo”, sesja i adres usługi (`app.tryb === "na-zywo" && !!app.sesja && !!app.adres`), czytane przy każdym wywołaniu.
-- `isServiceConnected(state)` → `boolean`: ta sama reguła dla podanego obiektu (testy w Node).
+- `serviceConnected(state = app)` → `boolean`: tryb „na żywo”, sesja i adres usługi (`state.tryb === "na-zywo" && !!state.sesja && !!state.adres`), czytane przy każdym wywołaniu; bez argumentu dotyczy stanu strony (`app`), z argumentem podanego obiektu (testy w Node).
 - Zamiana: `function printerConnected() { return app.tryb === … }` → `import { serviceConnected } from "../../wspolne/service-connection.js";` i `serviceConnected()` w miejscu wywołań (albo `export const printerConnected = serviceConnected;`, gdy inny moduł importuje starą nazwę).
 
 ### Opis błędu odpowiedzi (`service-error.js`)
