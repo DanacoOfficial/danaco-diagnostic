@@ -23,6 +23,7 @@ const WIDOKI = {
   "strona-cel-poczta": "#/strony/" + id("poczta:mail.danaco-nexus.pl:587"),
   "odwiedziny": "#/odwiedziny",
   "odwiedziny-host": "#/odwiedziny?row=danaco-nexus.pl",
+  "odwiedziny-grupy": "#/odwiedziny?sekcje=zrodla,odwiedzajacy,bledy,roboty",
   "odwiedziny-filtr": "#/odwiedziny?f=kategoria.testowe",
   "wizyty": "#/odwiedziny/wizyty",
   "wizyty-panel": "#/odwiedziny/wizyty?panel=" + id("danaco-nexus:1"),
@@ -68,6 +69,14 @@ async function zrzuty(przegladarka) {
       await pauza(600);
       await strona.mouse.move(1, 1);
       await zrzut(strona, `${nazwa}--${szerokosc}`);
+      // Tabele mieszczą się w oknie: bez przewijania poziomego strony i bez tabel szerszych od swojego pojemnika.
+      const nadmiar = await strona.evaluate(() => {
+        const okno = document.documentElement.clientWidth;
+        const tabele = Array.from(document.querySelectorAll("#widok table")).filter((t) => t.offsetParent !== null)
+          .filter((t) => t.getBoundingClientRect().right > okno + 1 || t.scrollWidth > (t.parentElement || t).clientWidth + 1).map((t) => (t.getAttribute("aria-label") || "tabela"));
+        return { strona: document.documentElement.scrollWidth - okno, tabele };
+      });
+      wynik(`zrzuty ${szerokosc}: ${nazwa} bez przewijania poziomego i wystających tabel`, nadmiar.strona <= 0 && nadmiar.tabele.length === 0, JSON.stringify(nadmiar));
       if (process.env.DANACO_AXE === "1") await dostepnosc(strona, `${nazwa} ${szerokosc}`);
     }
     wynik(`zrzuty ${szerokosc}: brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy.slice(0, 4)));

@@ -6,7 +6,7 @@ import { resourceView } from "../resource-state/resource-state.js";
 
 /* ---------- Sekcja strony: tytuł, podtytuł, akcje po prawej, zwijanie, własny zasób i własna świeżość ----------
    `section(options, ...treść)`; opcje: key (wymagany), title, subtitle, level ("h2" albo "h3"), actions (węzły po prawej), collapsible (tytuł jest przyciskiem `aria-expanded`),
-   collapsed (stan początkowy zwiniętej sekcji), resource + render + resourceOptions (treść rysuje `resourceView`; `render(dane)` zwraca węzły), freshness (opis dla wskaźnika sekcji;
+   collapsed (stan początkowy zwiniętej sekcji), open + onToggle (sterowanie z zewnątrz, np. stanem w adresie: `open` jest prawdą o rozwinięciu, a kliknięcie tytułu woła `onToggle(nowyStan)` zamiast zapisu w pamięci modułu), resource + render + resourceOptions (treść rysuje `resourceView`; `render(dane)` zwraca węzły), freshness (opis dla wskaźnika sekcji;
    przy `resource` pochodzi z zasobu, a przycisk ⟳ woła `resource.reload`). Stan zwinięcia pamięta moduł, więc odświeżenie widoku go nie zmienia. Zastępuje `blok` i ręczne nagłówki.
    Wskaźnik świeżości sekcji ma `data-akcja="section-refresh"`: ⟳ szkieletu strony (`refresh`) zostaje jeden na stronę. */
 const SECTION_COLLAPSED = new Map();
@@ -16,6 +16,7 @@ function sectionId(key) {
 }
 
 function sectionCollapsed(options) {
+  if (typeof options.open === "boolean") return !options.open;
   return SECTION_COLLAPSED.has(options.key) ? SECTION_COLLAPSED.get(options.key) : options.collapsed === true;
 }
 
@@ -25,7 +26,11 @@ function sectionTitle(options, collapsed, ids) {
   return h(level, { klasa: "section-title", id: ids.title },
     h("button", {
       type: "button", klasa: "section-toggle", "aria-expanded": collapsed ? "false" : "true", "aria-controls": ids.body, "data-akcja": "section-toggle", klucz: "przelacznik",
-      onclick: () => { SECTION_COLLAPSED.set(options.key, !collapsed); odswiezWidok(); },
+      onclick: () => {
+        if (options.onToggle) { options.onToggle(collapsed); return; }
+        SECTION_COLLAPSED.set(options.key, !collapsed);
+        odswiezWidok();
+      },
     }, ikona("szewron", "section-chevron"), h("span", null, options.title)));
 }
 

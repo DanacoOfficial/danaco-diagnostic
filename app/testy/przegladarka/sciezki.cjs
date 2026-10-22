@@ -78,6 +78,16 @@ async function przejdz(strona, trasa) {
 }
 const hash = (strona) => strona.evaluate(() => location.hash);
 const element = (strona, sciezka) => strona.locator(`[data-element-sciezki="${sciezka}"]`);
+// Witryny i Dyski na klockach (C6, C3a): elementy ścieżek leżą w rozwinięciu wiersza tabeli (`?row=`, jedno naraz), więc najpierw rozwijany jest wiersz, który je ma.
+async function rozwinWiersz(strona, tabela, fragment) {
+  const wiersz = strona.locator(`#widok [data-table^="${tabela}"] tr[data-row]`, fragment ? { hasText: fragment } : {}).first();
+  await wiersz.waitFor({ timeout: 8000 });
+  if ((await wiersz.getAttribute("data-rozwiniety")) !== "true") await wiersz.locator('[data-akcja="table-toggle"]').click();
+  await strona.locator("#widok tr[data-detail] .fact-list").first().waitFor({ timeout: 8000 });
+  await strona.waitForFunction(() => { const e = document.querySelector("#widok tr[data-detail] [data-element-sciezki]"); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, null, { timeout: 8000 }).catch(async () => {
+    console.log("DIAG rozwinWiersz: element ścieżki niewidoczny — " + await strona.evaluate(() => { const e = document.querySelector("#widok [data-element-sciezki]"); if (!e) return "brak elementu; detail=" + document.querySelectorAll("#widok tr[data-detail]").length; const ch = []; for (let n = e; n && n !== document.body; n = n.parentElement) { const s = getComputedStyle(n); const r = n.getBoundingClientRect(); ch.push(n.tagName + "." + (n.className || "") + "[" + s.display + "," + s.visibility + "," + Math.round(r.width) + "x" + Math.round(r.height) + (n.hidden ? ",hidden" : "") + "]"); } return ch.join(" < "); }));
+  });
+}
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 // Audyt obejmuje elementy tej paczki (element ścieżki, formularz operacji na zaznaczonych, pasek zaznaczonych); resztę widoków sprawdza scenariusze.cjs.
 async function naruszeniaAxe(strona, axe, zakres) {
@@ -188,6 +198,7 @@ async function scenariuszElementuWUsludze(przegladarka) {
 
 async function scenariuszWitrynIDyskow(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/witryny");
+  await rozwinWiersz(strona, "witryny-caddy", "Caddyfile");
   const el = element(strona, "/etc/caddy/Caddyfile");
   await el.waitFor({ timeout: 8000 });
   const przelacznik = el.locator("summary");
@@ -200,7 +211,9 @@ async function scenariuszWitrynIDyskow(przegladarka) {
   await el.locator('.element-sciezki-lista [data-dzialanie-sciezki="podglad"]').focus();
   await strona.keyboard.press("Escape");
   wynik("witryny: Escape zwija menu i oddaje fokus przełącznikowi", !(await el.locator(".element-sciezki-lista").isVisible()) && await przelacznik.evaluate((s) => s === document.activeElement));
+  await rozwinWiersz(strona, "witryny-caddy", "stara.caddy");
   wynik("witryny: katalog plików witryny z działaniami katalogu", (await element(strona, "/srv/dane/projekt").locator('[data-dzialanie-sciezki="terminal"]').count()) === 1);
+  await rozwinWiersz(strona, "witryny-caddy", "Caddyfile");
   await przelacznik.click();
   await el.locator('[data-dzialanie-sciezki="eksplorator"]').click();
   await wierszPliku(strona, "Caddyfile").waitFor({ timeout: 8000 });
@@ -213,6 +226,7 @@ async function scenariuszWitrynIDyskow(przegladarka) {
   await strona.waitForFunction(() => /W tym katalogu nie ma nie-ma\.txt/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("eksplorator z ?plik=: brakujący plik daje komunikat zamiast zaznaczenia", (await zaznaczone(strona).count()) === 0);
   await przejdz(strona, "#/serwer/danaco-nexus/witryny");
+  await rozwinWiersz(strona, "witryny-caddy", "Caddyfile");
   await element(strona, "/etc/caddy/Caddyfile").locator("summary").click();
   await element(strona, "/etc/caddy/Caddyfile").locator('[data-dzialanie-sciezki="podglad"]').click();
   await strona.locator(".cm-line").first().waitFor({ timeout: 8000 });
@@ -244,6 +258,7 @@ async function scenariuszTelefonu(przegladarka) {
   wynik("telefon: szczegóły usługi bez przewijania w poziomie", await bezNadmiaru(strona));
   for (const trasa of ["#/serwer/danaco-nexus/witryny", "#/serwer/danaco-nexus/dyski", "#/serwer/danaco-nexus/dostep?karta=ssh", PROCES]) {
     await przejdz(strona, trasa);
+    if (/\/witryny$/.test(trasa)) await rozwinWiersz(strona, "witryny-caddy", "Caddyfile");
     await strona.waitForFunction(() => document.querySelectorAll("#widok [data-element-sciezki]").length > 0, null, { timeout: 8000 });
     const zwarty = strona.locator("#widok .element-sciezki-zwarty summary").first();
     if (await zwarty.count()) await zwarty.click();
@@ -344,6 +359,7 @@ async function scenariuszDostepnosci(przegladarka) {
     let naruszenia = await naruszeniaAxe(strona, axe, ZAKRES_ELEMENTOW);
     wynik(`dostępność ${szerokosc} px: szczegóły usługi z elementem ścieżki`, naruszenia.length === 0, naruszenia.join("; "));
     await przejdz(strona, "#/serwer/danaco-nexus/witryny");
+    await rozwinWiersz(strona, "witryny-caddy", "Caddyfile");
     await element(strona, "/etc/caddy/Caddyfile").locator("summary").click();
     naruszenia = await naruszeniaAxe(strona, axe, ZAKRES_ELEMENTOW);
     wynik(`dostępność ${szerokosc} px: tabela witryn z rozwiniętą ścieżką`, naruszenia.length === 0, naruszenia.join("; "));
