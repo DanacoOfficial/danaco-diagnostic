@@ -184,7 +184,7 @@ function scannerFormView(caps) {
 function scannerFormSection() {
   const resource = scannerData.caps;
   return section({
-    key: "skaner-formularz", title: "Nowy skan", subtitle: "Ustawienia zależą od możliwości skanera. Skanowanie wymaga potwierdzenia w oknie.", resource,
+    key: "skaner-formularz", reference: scannerData.scans, title: "Nowy skan", subtitle: "Ustawienia zależą od możliwości skanera. Skanowanie wymaga potwierdzenia w oknie.", resource,
     resourceOptions: { what: "możliwości skanera", emptyWhat: "możliwości skanera", height: 240 },
     render: () => {
       const caps = scannerCurrentCaps();
@@ -196,7 +196,7 @@ function scannerFormSection() {
 
 function scannerCapabilitiesSection() {
   return section({
-    key: "skaner-mozliwosci", title: "Możliwości skanera", subtitle: "Odczyt z samego skanera (eSCL).", collapsible: true, collapsed: true, resource: scannerData.caps,
+    key: "skaner-mozliwosci", reference: scannerData.scans, title: "Możliwości skanera", subtitle: "Odczyt z samego skanera (eSCL).", collapsible: true, collapsed: true, resource: scannerData.caps,
     resourceOptions: { what: "możliwości skanera", emptyWhat: "możliwości skanera", height: 160 },
     render: () => {
       const rows = scannerCapabilityRows(scannerCurrentCaps());
@@ -364,7 +364,7 @@ function scannerScansTable(visible, trash) {
 function scannerListSection() {
   const resource = scannerData.scans;
   return section({
-    key: "skaner-lista", title: "Zeskanowane dokumenty", subtitle: "Szukanie, filtry i sortowanie; zaznacz skany, żeby przenieść je do kosza jednym oknem. Szukanie i otwarty podgląd są w adresie strony.", resource,
+    key: "skaner-lista", reference: scannerData.scans, title: "Zeskanowane dokumenty", subtitle: "Szukanie, filtry i sortowanie; zaznacz skany, żeby przenieść je do kosza jednym oknem. Szukanie i otwarty podgląd są w adresie strony.", resource,
     resourceOptions: { what: "listę skanów", emptyWhat: "zeskanowanych dokumentów", height: 160 },
     render: (data) => {
       const all = scannerScans(data.scans);
