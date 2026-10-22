@@ -38,14 +38,15 @@ OPERACJE_DO_ODCZYTU = frozenset({"lista", "tekst", "szukaj", "katalog-terminala"
                                  "wlasciwosci-odczyt", "wlasciwosci-rozmiar", "wlasciwosci-suma", "punkt-stan", "punkt-przywroc-podglad", "punkt-porownaj",
                                  *sorted(backup_restore.READ_OPERATIONS),
                                  "konfig-stan", "konfig-pliki", "konfig-plik", "konfig-historia", "konfig-zmiana", "konfig-roznica", "konfig-sprawdz",
-                                 "edytor-stan", "edytor-przygotuj", "wspolne-szukaj"})
+                                 "edytor-stan", "edytor-przygotuj", "wspolne-szukaj", "edytor-duzy-stan", "edytor-duzy-czytaj", "edytor-duzy-szukaj", "edytor-duzy-wiersz"})
 MAKS_BLAD_B = 4096
 ZNACZNIK_NIEZNANEJ_OPERACJI = b"invalid choice"
 # Operacje długie i przerywane przez usługę po czasie: zabicie klienta `systemd-run` nie zatrzymuje jednostki, więc na tym serwerze
 # jednostka dostaje `RuntimeMaxSec` równe limitowi usługi i systemd kończy ją sam. Na innych serwerach operacja przerywa się po
 # własnym terminie (krótszym od limitu usługi), bo połączenie SSH zamknięte przez usługę nie kończy programu na drugim końcu.
 OPERACJE_Z_LIMITEM_JEDNOSTKI = frozenset({"przenies", "kopiuj", "spakuj", "wlasciwosci-rozmiar", "wlasciwosci-suma", "punkt-montuj", "punkt-przywroc",
-                                          "kopie-szukaj", "kopie-przywroc", "konfig-zapisz", "konfig-usun", "konfig-cofnij", "konfig-wdroz", "konfig-testy", "edytor-zapisz"})
+                                          "kopie-szukaj", "kopie-przywroc", "konfig-zapisz", "konfig-usun", "konfig-cofnij", "konfig-wdroz", "konfig-testy", "edytor-zapisz",
+                                          "edytor-duzy-szukaj", "edytor-duzy-wiersz", "edytor-duzy-przygotuj", "edytor-duzy-zapisz"})
 
 
 @dataclass
@@ -204,7 +205,12 @@ class PlikiSerwerow:
         """Przekazuje `rozmiar` bajtów ze `zrodlo` (treść żądania HTTP) do operacji `wyslij` na serwerze."""
         if rozmiar < 0 or rozmiar > MAKS_WYSYLANIE_B:
             raise BladAkcji("za-duzy", "Plik jest za duży (limit 4 GB).")
-        proces = self._proces(serwer, "wyslij", {"katalog": katalog, "nazwa": nazwa, "rozmiar": rozmiar, "nadpisz": nadpisz})
+        return self.strumien(serwer, "wyslij", {"katalog": katalog, "nazwa": nazwa, "rozmiar": rozmiar, "nadpisz": nadpisz}, rozmiar, zrodlo, czas_s)
+
+    def strumien(self, serwer: str, operacja: str, parametry: dict[str, Any], rozmiar: int, zrodlo: IO[bytes], czas_s: float) -> dict[str, Any]:
+        """Przekazuje `rozmiar` bajtów ze `zrodlo` jako dane operacji (po wierszu parametrów) i zwraca jej wynik JSON; w pamięci jest najwyżej jeden blok
+        po 1 MiB. Operacje z `OPERACJE_Z_LIMITEM_JEDNOSTKI` dostają limit życia jednostki równy `czas_s`."""
+        proces = self._proces(serwer, operacja, parametry, czas_s)
         assert proces.stdin is not None and proces.stdout is not None and proces.stderr is not None
         bledy: list[bytes] = []
         czytnik = threading.Thread(target=lambda: bledy.append(proces.stderr.read()), daemon=True)  # type: ignore[union-attr]
