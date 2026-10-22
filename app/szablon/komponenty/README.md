@@ -6,7 +6,7 @@ modułem ES (gdy ma własną logikę), opisem i — gdy ma stałe znaczniki w `i
 montujące w `index.html`.
 
 Kolejność wpisów `<link rel="stylesheet">` w `index.html` ma znaczenie: reguły komponentów leżą w jednej warstwie, więc przy równej specyficzności
-wygrywa arkusz wpisany później. Komponent rozszerzający element podstawowy (np. `kosz` rozszerza `tabela-plikow`) stoi po nim; obecna kolejność
+wygrywa arkusz wpisany później. Komponent rozszerzający element podstawowy stoi po nim; obecna kolejność
 odtwarza kolejność reguł dawnego, jednoplikowego arkusza. Zmianę wyglądu cudzego elementu zapisuje się zmienną CSS (np. `--przycisk-wyrownanie`),
 nie regułą na cudzej klasie.
 
@@ -145,7 +145,6 @@ nie regułą na cudzej klasie.
 | `symbole-ikon/` | Zestaw symboli ikon SVG wstawianych odwołaniem. | administrator | tak |
 | `szczegoly/` | Strony szczegółów (proces, usługa, kontener, maszyna, sesja, alarm, grupa) i panel szczegółów obok list (`?panel=`, „Otwórz jako stronę”); widoki w pakiecie „szczegoly”, pomoce wspólne w programie głównym. | administrator | tak |
 | `tabela/` | Tabela danych z priorytetami kolumn, trybem kart na wąskim ekranie i nawigacją strzałkami. | administrator | tak |
-| `tabela-plikow/` | Tabela plików i wpisów z kolumnami nazwy, daty, uprawnień, liczby i działań. | administrator | tak |
 | `telefon/` | Instalacja aplikacji na telefonie i powiadomienia z przeglądarki; sekcja widoku (`phone-view.js`) w pakiecie „profile”. | administrator | tak |
 | `terminal/` | Terminal w przeglądarce: połączenie, klawisze dodatkowe i wznawianie sesji. | administrator | tak |
 | `tresc/` | Obszar treści strony, w którym rysowany jest widok. | administrator | tak |
