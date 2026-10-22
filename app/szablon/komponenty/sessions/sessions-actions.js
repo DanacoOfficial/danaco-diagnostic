@@ -85,7 +85,7 @@ export function sessionsTableActions(item, extras) {
   more.push(details);
   const main = takeover
     ? { label: "Przejmij", icon: "strzalka", href: takeover.href, attrs: { "data-akcja": "table-action", "data-przejmij": "" }, opis: "Otwiera terminal serwera " + item.server + " i wstawia polecenie przejęcia bez wykonania; uruchamiasz je klawiszem Enter." }
-    : { label: "Szczegóły", icon: "szewron", href: sessionsDetailAddress(item), opis: "Otwiera stronę " + (item.kind === "agent" ? "podagenta" : "sesji") + "." };
+    : { label: "Szczegóły", icon: "szewron", rowClick: true, href: sessionsDetailAddress(item), opis: "Otwiera stronę " + (item.kind === "agent" ? "podagenta" : "sesji") + "." };
   return { main, more };
 }
 

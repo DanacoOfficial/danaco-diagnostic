@@ -1,4 +1,5 @@
 import { app } from "../../wspolne/stale.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
 import { adresKosztow, adresZlecen, zmienParametryAdresu } from "../../wspolne/trasy.js";
@@ -426,7 +427,7 @@ function tabelaZlecen(d, wszystkie) {
         { id: "postep", label: "Postęp", priority: 3, value: (z) => (z.budzet_usd ? z.koszt_usd / z.budzet_usd : 0), render: postepZespoluZlec },
         { id: "koszt", label: "Koszt / budżet", priority: 2, sortable: true, numeric: true, value: (z) => z.koszt_usd, render: (z) => usdZlec(z.koszt_usd) + (z.budzet_usd ? " / " + usdZlec(z.budzet_usd) : "") },
       ],
-      actions: (z) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": z.id }, onclick: () => openDetailPanel(z.id) }, more: pozycjeRuchow(z, d) }),
+      actions: (z) => ({ main: { label: "Szczegóły", icon: "szewron", rowClick: true, attrs: { "data-panel-opener": z.id }, onclick: () => openDetailPanel(z.id) }, more: pozycjeRuchow(z, d) }),
       bulk: (wybrane) => [przyciskZbiorczyZlec("wstrzymaj", "Wstrzymaj zaznaczone", wybrane, d), przyciskZbiorczyZlec("wznow", "Wznów zaznaczone", wybrane, d), przyciskZbiorczyZlec("zatrzymaj", "Zatrzymaj zaznaczone", wybrane, d)],
       expand: { what: "role i przebieg zlecenia", height: 160, load: (z) => Promise.resolve(z.id), render: (z) => {
         const aktualne = tablica(daneZlec() && daneZlec().zlecenia).find((x) => x.id === z.id) || z;
@@ -520,7 +521,7 @@ function tabelaAgentowZlec(d) {
         { id: "konto-modelu", label: "Konto modelu", priority: 3, sortable: true, value: (a) => a.konto_modelu || "—" },
         { id: "koszt", label: "Koszt", priority: 2, sortable: true, numeric: true, value: (a) => a.koszt_usd, render: (a) => usdZlec(a.koszt_usd) },
       ],
-      actions: (a) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": a.id }, onclick: () => openDetailPanel(a.id) }, more: dzialaniaAgentaZlec(a, d) }),
+      actions: (a) => ({ main: { label: "Szczegóły", icon: "szewron", rowClick: true, attrs: { "data-panel-opener": a.id }, onclick: () => openDetailPanel(a.id) }, more: dzialaniaAgentaZlec(a, d) }),
       bulk: (wybrani) => h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "data-akcja": "bulk-stop-agents", onclick: () => {
         const kandydaci = wybrani.filter(pracujacyZlec);
         if (!d.silnik || !kandydaci.length) { powiadom(d.silnik ? "Żaden z zaznaczonych agentów nie pracuje." : BRAK_KOLEJKI_ZLEC, "info"); return; }
@@ -620,7 +621,7 @@ export function widokZlecen(t) {
   const zadana = t && t.parametry ? t.parametry.karta : null;
   stanZlec.karta = KARTY_ZLEC.some(([id]) => id === zadana) ? zadana : "zlecenia";
   const naglowek = {
-    tytul: "Centrum zleceń", kicker: "Agenci", h1: "Centrum zleceń",
+    tytul: "Centrum zleceń", kicker: topicLabelOfRoute("orders"), h1: "Centrum zleceń",
     lead: "Agenci w tle i zespoły: stan, koszt bieżący, wiadomości, zatrzymanie i sprawy czekające na Danaco Official.",
     refresh: odswiezZlec, freshness: Object.assign(resourceFreshness(zasobZlec), { source: "auto", connected: serviceConnected() }), tabs: false,
   };

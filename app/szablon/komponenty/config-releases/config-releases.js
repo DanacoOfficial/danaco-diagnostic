@@ -1,4 +1,5 @@
 import { app } from "../../wspolne/stale.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
@@ -327,7 +328,7 @@ function testWydan(w) {
 
 export function widokWydania() {
   const naglowek = {
-    tytul: "Wydania", kicker: "Ustawienia", h1: "Wydania",
+    tytul: "Wydania", kicker: topicLabelOfRoute("releases"), h1: "Wydania",
     lead: "Staging i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem.",
     // Odświeżanie i świeżość szkieletu strony: odczyt na żądanie przyciskiem ⟳ (stan wydań).
     refresh: odswiezWydania, freshness: Object.assign(resourceFreshness(zasobWydan), { connected: serviceConnected() }),

@@ -1,4 +1,5 @@
 import { h } from "../../wspolne/drzewo-dom.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { liczba, tablica } from "../../wspolne/formatowanie.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { czasZWiekiem } from "../../wspolne/elementy-config.js";
@@ -70,7 +71,7 @@ function ukryjToken() {
 
 function kontekstOdsloniecia(konto) {
   return {
-    serwer: serwerStrony(), akcja: "model-account-reveal", cel: { konto }, haslo: true, kicker: KONTA_MODELU_KICKER, tytul: "Pokazać pełny token?", przycisk: "Pokaż token", tytulSukcesu: "Token odsłonięty", tytulBledu: "Nie odsłonięto tokenu",
+    serwer: serwerStrony(), akcja: "model-account-reveal", cel: { konto }, kicker: KONTA_MODELU_KICKER, tytul: "Pokazać pełny token?", przycisk: "Pokaż token", tytulSukcesu: "Token odsłonięty", tytulBledu: "Nie odsłonięto tokenu",
     fakty: [["Konto", konto]], coSieStanie: ["Token pojawi się w tym widoku z przyciskiem kopiowania na minutę."],
     ryzyko: { poziom: "wysokie", powod: "Pełny token daje dostęp do konta modelu." }, cofniecie: "Gdy token wyciekł, wymień go przyciskiem „Nowy token”.", ostrzezenia: [],
     poSukcesie: (dane) => {
@@ -115,7 +116,7 @@ function kontekstStartuOauth(konto) {
 
 function kontekstKoncaOauth(konto, przebieg, kod) {
   return {
-    serwer: serwerStrony(), akcja: "model-account-oauth-finish", cel: { konto, przebieg }, sekret: kod, haslo: true, kicker: KONTA_MODELU_KICKER, tytul: "Utworzyć i zapisać nowy token?", przycisk: "Utwórz i zapisz token", tytulSukcesu: "Token zapisany", tytulBledu: "Nie zapisano tokenu",
+    serwer: serwerStrony(), akcja: "model-account-oauth-finish", cel: { konto, przebieg }, sekret: kod, kicker: KONTA_MODELU_KICKER, tytul: "Utworzyć i zapisać nowy token?", przycisk: "Utwórz i zapisz token", tytulSukcesu: "Token zapisany", tytulBledu: "Nie zapisano tokenu",
     fakty: [["Konto", konto]], coSieStanie: ["Kod zostanie wymieniony na token, sprawdzony jednym zapytaniem do API i zapisany we wszystkich kopiach na obu serwerach; wynik pokaże każdą kopię osobno."],
     ryzyko: { poziom: "wysokie", powod: "Błędny token odetnie konto od pracy; restart asystenta Lex chwilowo przerwie jego usługę." }, cofniecie: "Poprzedni token trzeba wkleić ponownie.", ostrzezenia: [],
     poSukcesie: (dane) => { zapamietajRaportZapisu(konto, dane); zamknijNowyToken(); odswiez(); },
@@ -124,7 +125,7 @@ function kontekstKoncaOauth(konto, przebieg, kod) {
 
 function kontekstNowegoTokenu(konto, token) {
   return {
-    serwer: serwerStrony(), akcja: "model-account-token-set", cel: { konto }, sekret: token, haslo: true, kicker: KONTA_MODELU_KICKER, tytul: "Zapisać nowy token?", przycisk: "Zapisz token", tytulSukcesu: "Token zapisany", tytulBledu: "Nie zapisano tokenu",
+    serwer: serwerStrony(), akcja: "model-account-token-set", cel: { konto }, sekret: token, kicker: KONTA_MODELU_KICKER, tytul: "Zapisać nowy token?", przycisk: "Zapisz token", tytulSukcesu: "Token zapisany", tytulBledu: "Nie zapisano tokenu",
     fakty: [["Konto", konto]], coSieStanie: ["Pomocnik sprawdzi token jednym zapytaniem do API i zapisze go atomowo; nowy token działa od następnego zapytania."],
     ryzyko: { poziom: "wysokie", powod: "Błędny token odetnie konto od pracy." }, cofniecie: "Poprzedni token trzeba wkleić ponownie.", ostrzezenia: [],
     poSukcesie: (dane) => { zapamietajRaportZapisu(konto, dane); odswiez(); },
@@ -203,7 +204,7 @@ function tabelaKont(d) {
         { id: "agenci", label: "Agenci", priority: 2, sortable: true, numeric: true, value: (k) => k.agenci, render: (k) => String(k.agenci) },
         { id: "token", label: "Token", priority: 4, value: (k) => k.maska || "", render: (k) => h("code", { klasa: "config-accounts-maska" }, k.maska || "—") },
       ],
-      actions: (k) => ({ main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": k.id }, onclick: () => openDetailPanel(k.id) }, more: dzialaniaKonta(k) }),
+      actions: (k) => ({ main: { label: "Szczegóły", icon: "szewron", rowClick: true, attrs: { "data-panel-opener": k.id }, onclick: () => openDetailPanel(k.id) }, more: dzialaniaKonta(k) }),
     }),
   });
   const panel = detailPanel({
@@ -459,7 +460,7 @@ function tresc(d) {
 
 export function widokKontModelu() {
   const naglowek = {
-    tytul: "Konta modelu", kicker: "Agenci", h1: "Konta modelu",
+    tytul: "Konta modelu", kicker: topicLabelOfRoute("model-accounts"), h1: "Konta modelu",
     lead: "Stan, organizacje i tokeny kont modelu oraz reguły ich przełączania.",
     // Akcja główna w stałym miejscu szkieletu (okno potwierdzenia), odświeżanie i świeżość szkieletu strony.
     actions: { main: { id: "measure", label: "Zmierz teraz", variant: "przycisk-obrys", opis: "Mierzy wszystkie konta teraz (okno potwierdzenia).", onclick: () => potwierdzAkcje(kontekstPomiaru()) } },

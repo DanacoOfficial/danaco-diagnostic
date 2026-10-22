@@ -284,7 +284,7 @@ export function trescKonfiguracji(raport) {
           { id: "tresc", label: "Treść", priority: 3, value: (m) => Object.values(m.sekcje).length, render: (m) => { const s = Object.values(m.sekcje); return s.length ? s.filter((x) => x.wypelniona).length + " z " + s.length + " sekcji" : null; } },
           { id: "status", label: "Zgodność", priority: 2, value: (m) => m.status, render: (m) => plakietkaStatusu(m.status) },
         ],
-        actions: (m) => ({ main: { label: "Zmień konfigurację", icon: "szewron", href: adresMiejscaConfig(m.id, true), opis: "Otwiera formularz zmiany konfiguracji tego miejsca." } }),
+        actions: (m) => ({ main: { label: "Zmień konfigurację", icon: "szewron", navigation: true, rowClick: true, href: adresMiejscaConfig(m.id, true), opis: "Otwiera formularz zmiany konfiguracji tego miejsca." } }),
       }),
     }));
 }

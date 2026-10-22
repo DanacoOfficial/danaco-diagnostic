@@ -42,7 +42,6 @@
   .config-hooks-pasek { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--powierzchnia); border: 1px solid var(--linia-mocna); border-radius: var(--promien-faktow); box-shadow: var(--cien-karty); }
   .config-hooks-niezapisane { background: var(--uwaga-tlo); color: var(--uwaga); border: 1px solid var(--uwaga-linia); padding: 4px 12px; border-radius: var(--promien-pigulki); font-weight: 600; font-size: 0.8125rem; }
   .config-hooks-mono { font-family: var(--kroj-mono); font-size: 0.8125rem; }
-  .config-hooks-polecenie { overflow-wrap: anywhere; }
   .config-hooks-opis { color: var(--tekst-2); font-size: 0.8125rem; min-width: 220px; }
   .config-hooks-pole-wyboru { min-width: min(100%, 360px); }
   .config-hooks-pusto { display: grid; gap: 12px; padding: 16px; border: 1px dashed var(--linia-mocna); border-radius: var(--promien-faktow); }

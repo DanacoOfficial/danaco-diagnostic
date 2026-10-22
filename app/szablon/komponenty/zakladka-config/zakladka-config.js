@@ -1,4 +1,5 @@
 import { app } from "../../wspolne/stale.js";
+import { topicLabelOfRoute } from "../../wspolne/route-registry.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { liczba } from "../../wspolne/formatowanie.js";
 import { adresDanacoConfig } from "../../wspolne/trasy.js";
@@ -27,7 +28,7 @@ const TRESCI_KART = {
 /* Nagłówek widoków Danaco Config: okruszki, ⟳ i świeżość raportu daje szkielet strony (odczyt raportu na żądanie przyciskiem ⟳ z obu serwerów). */
 export function naglowekConfig(h1, lead) {
   return {
-    tytul: h1, kicker: "Konfiguracja", h1, lead,
+    tytul: h1, kicker: topicLabelOfRoute("config"), h1, lead,
     refresh: () => pobierzRaport(true), freshness: { at: raportConfig().pobrano || null, source: "manual", connected: serviceConnected() },
   };
 }
