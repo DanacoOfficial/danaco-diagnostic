@@ -120,6 +120,35 @@ async function scenariuszPotwierdzenia(przegladarka) {
   await okno(strona).locator('[data-akcja="confirm"]').click();
   await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 4000 });
   wynik("potwierdzenie: ponowna próba po błędzie kończy się powodzeniem", /Wdrożenie: wykonane/.test((await wpisy(strona))[0] || ""));
+  // Okno z polem hasła (`password: true`): typ password, bez autouzupełniania, puste pole nie wykonuje akcji, błędne hasło zostaje w oknie z wyczyszczonym polem, poprawne przechodzi, wartość znika po zamknięciu.
+  await strona.locator('[data-akcja="demo-password"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  const poleHasla = okno(strona).locator('[data-confirm="password-input"]');
+  wynik("potwierdzenie z hasłem: pole ma typ password, wyłączone autouzupełnianie, etykietę „Hasło Danaco Official” i fokus",
+    (await poleHasla.getAttribute("type")) === "password" && (await poleHasla.getAttribute("autocomplete")) === "off" && /Hasło Danaco Official/i.test(await tekst(okno(strona).locator('[data-confirm="password"] label')))
+    && (await poleHasla.evaluate((el) => document.activeElement === el)));
+  await dostepnosc(strona, "potwierdzenie z hasłem: okno otwarte (1366 px)");
+  await okno(strona).locator('[data-akcja="confirm"]').click();
+  await okno(strona).locator('[data-confirm="password-missing"]').waitFor({ timeout: 3000 });
+  wynik("potwierdzenie z hasłem: puste pole nie wykonuje akcji, pokazuje „To pole jest wymagane.” i zostaje z fokusem", (await okno(strona).evaluate((d) => d.open)) && (await poleHasla.getAttribute("aria-invalid")) === "true" && (await poleHasla.evaluate((el) => document.activeElement === el)));
+  await poleHasla.fill("zle-haslo");
+  wynik("potwierdzenie z hasłem: wpisanie zdejmuje komunikat o braku", (await okno(strona).locator('[data-confirm="password-missing"]').count()) === 0 && (await poleHasla.getAttribute("aria-invalid")) === null);
+  await poleHasla.press("Enter");
+  await strona.waitForFunction(() => document.querySelector("#okno-potwierdzenia").getAttribute("data-confirm-state") === "error", null, { timeout: 4000 });
+  wynik("potwierdzenie z hasłem: błędne hasło zostaje w oknie z powodem, pole jest puste i ma fokus", /Nie udało się: hasło jest nieprawidłowe\./.test(await tekst(okno(strona))) && (await poleHasla.inputValue()) === ""
+    && (await poleHasla.evaluate((el) => document.activeElement === el)));
+  await poleHasla.fill("poprawne-haslo");
+  await okno(strona).locator('[data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 4000 });
+  wynik("potwierdzenie z hasłem: poprawne hasło dociera do onConfirm, a dziennik nie zawiera wpisanej wartości", /Z hasłem: przyjęte/.test((await wpisy(strona))[0] || "") && !(await strona.locator("body").innerText()).includes("poprawne-haslo"), JSON.stringify(await wpisy(strona)));
+  await strona.locator('[data-akcja="demo-password"]').click();
+  await okno(strona).waitFor({ state: "visible", timeout: 5000 });
+  wynik("potwierdzenie z hasłem: po ponownym otwarciu pole jest puste (wartość nie przetrwała zamknięcia)", (await poleHasla.inputValue()) === "");
+  await poleHasla.fill("cos");
+  await strona.keyboard.press("Escape");
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 3000 });
+  await strona.waitForFunction(() => /Z hasłem: anulowane/.test((document.querySelector('[data-demo="confirm-log"] li') || {}).textContent || ""), null, { timeout: 3000 }).catch(() => null);
+  wynik("potwierdzenie z hasłem: Esc zamyka okno i czyści drzewo okna", (await okno(strona).locator("input").count()) === 0 && /Z hasłem: anulowane/.test((await wpisy(strona))[0] || ""));
   await strona.locator('[data-akcja="demo-mute"]').click();
   await strona.locator('[data-confirm="undo-toast"]').waitFor({ timeout: 3000 });
   wynik("potwierdzenie: akcja odwracalna wykonuje się bez okna i ma „Cofnij” w toaście", /Alarm wyciszony na godzinę/.test(await tekst(strona.locator('[data-confirm="undo-toast"]'))) && !(await okno(strona).evaluate((d) => d.open)) && /bez okna/.test((await wpisy(strona))[0] || ""));

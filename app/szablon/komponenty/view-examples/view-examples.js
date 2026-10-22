@@ -115,6 +115,15 @@ function exampleDeploy() {
   }).then((ok) => { exampleDeployFailures = 1; exampleLogLine("Wdrożenie: " + (ok ? "wykonane" : "anulowane")); });
 }
 
+// Okno z polem hasła Danaco Official: przykładowa usługa przyjmuje tylko hasło „poprawne-haslo”; wynik w dzienniku nie zawiera wpisanej wartości.
+function examplePassword() {
+  confirmAction({
+    verb: "Wykonaj", title: "Zmienić konto modelu?", target: "konto-2", password: true,
+    risk: { level: "srednie", reason: "Czynność dotyczy chronionego obszaru serwera." }, reversible: { value: "yes" },
+    onConfirm: ({ password }) => examplesPause(300).then(() => { if (password !== "poprawne-haslo") throw new Error("hasło jest nieprawidłowe"); }),
+  }).then((ok) => exampleLogLine("Z hasłem: " + (ok ? "przyjęte" : "anulowane")));
+}
+
 function exampleMute() {
   undoableAction({ message: "Alarm wyciszony na godzinę", run: () => examplesPause(100).then(() => "alarm-1"), undo: () => examplesPause(100), undoneMessage: "Wyciszenie cofnięte" })
     .then(() => exampleLogLine("Wyciszenie: wykonane bez okna"));
@@ -126,7 +135,8 @@ function exampleCardConfirm() {
       h("div", { klasa: "view-examples-bar", klucz: "potw|pasek" },
         examplesButton("Usuń serwer…", exampleDelete, "potw|usun", { "data-akcja": "demo-delete" }),
         examplesButton("Zastosuj zmiany…", exampleApply, "potw|zastosuj", { "data-akcja": "demo-apply" }),
-        examplesButton("Wdróż (z błędem)…", exampleDeploy, "potw|wdroz", { "data-akcja": "demo-deploy" }))),
+        examplesButton("Wdróż (z błędem)…", exampleDeploy, "potw|wdroz", { "data-akcja": "demo-deploy" }),
+        examplesButton("Z hasłem…", examplePassword, "potw|haslo", { "data-akcja": "demo-password" }))),
     blok({ klucz: "potw-cofnij", tytul: "Akcja odwracalna", klasaTytulu: "k-tytul-karty", podtytul: "Bez okna: akcja wykonuje się od razu, a toast ma „Cofnij”." },
       h("div", { klasa: "view-examples-bar", klucz: "potw|pasek2" }, examplesButton("Wycisz alarm", exampleMute, "potw|wycisz", { "data-akcja": "demo-mute" }))),
     blok({ klucz: "potw-wynik", tytul: "Wyniki", klasaTytulu: "k-tytul-karty" },

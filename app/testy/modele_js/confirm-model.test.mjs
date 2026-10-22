@@ -56,3 +56,14 @@ test("toast akcji odwracalnej: wymaga run i undo, ma komunikat, „Cofnij” i c
   assert.equal(c.undoToastSpec({ run: () => 1, undo: () => 2, ms: 3000, undoneMessage: "Wyciszenie zdjęte" }).ms, 3000);
   assert.equal(c.undoToastSpec({ run: () => 1, undo: () => 2 }).message, "Wykonano");
 });
+
+test("okno z hasłem (`password: true`) wymaga onConfirm i ma etykietę „Hasło Danaco Official”", () => {
+  assert.throws(() => c.normalizeConfirm({ verb: "Wykonaj", password: true }), /onConfirm/);
+  const spec = c.normalizeConfirm({ verb: "Wykonaj", password: true, onConfirm: () => 1 });
+  assert.equal(spec.password, true);
+  assert.equal(spec.passwordLabel, "Hasło Danaco Official");
+  // Tylko wartość `true` włącza pole; bez opcji okno działa jak dotąd.
+  assert.equal(c.normalizeConfirm({ verb: "Wykonaj", password: "tak", onConfirm: () => 1 }).password, false);
+  assert.equal(c.normalizeConfirm({ verb: "Wykonaj" }).password, false);
+  assert.equal(c.normalizeConfirm({ verb: "Wykonaj", onConfirm: () => 1 }).password, false);
+});
