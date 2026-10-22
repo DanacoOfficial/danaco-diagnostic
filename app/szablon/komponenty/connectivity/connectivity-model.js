@@ -2,7 +2,6 @@
    Moduł nie importuje niczego z programu głównego, więc działa w testach Node (`testy/modele_js/connectivity-model.test.mjs`). */
 export const CONNECTIVITY_TUNNEL_TABS = ["wireguard", "ssh", "klucze", "komputer", "test"];
 export const CONNECTIVITY_TERMINAL_TABS = ["terminale", "multipleksery"];
-export const CONNECTIVITY_SORTS = [["najstarsze", "Najstarsze"], ["najnowsze", "Najnowsze"], ["serwer", "Serwer"], ["konto", "Konto"], ["bezczynnosc", "Bezczynność"]];
 
 const CONNECTIVITY_PEER_STATES = {
   ok: { tone: "ok", text: "Połączony", hint: "Uzgodnienie WireGuard jest świeże." },
@@ -106,25 +105,9 @@ export function connectivityTerminalRows(results) {
   return rows;
 }
 
-export function connectivityFilterTerminals(rows, filter) {
-  const text = String((filter && filter.text) || "").trim().toLowerCase();
-  const server = filter && filter.server && filter.server !== "wszystkie" ? filter.server : null;
-  return rows.filter((t) => {
-    if (server && t.serwer !== server && t.cel !== server) return false;
-    if (!text) return true;
-    return [t.id, t.id_krotki, t.serwer, t.cel, t.konto, t.urzadzenie, t.jednostka, t.typ, t.stan].some((v) => typeof v === "string" && v.toLowerCase().includes(text));
-  });
-}
-
-export function connectivitySortTerminals(rows, sort) {
-  const age = (t) => (Number.isFinite(t.czas_s) ? t.czas_s : -1);
-  const idle = (t) => (Number.isFinite(t.bezczynny_s) ? t.bezczynny_s : -1);
-  const text = (a, b) => String(a || "").localeCompare(String(b || ""), "pl");
-  const order = {
-    najstarsze: (a, b) => age(b) - age(a), najnowsze: (a, b) => age(a) - age(b), serwer: (a, b) => text(a.serwer, b.serwer) || text(a.cel, b.cel) || age(b) - age(a),
-    konto: (a, b) => text(a.konto, b.konto) || age(b) - age(a), bezczynnosc: (a, b) => idle(b) - idle(a),
-  };
-  return rows.slice().sort(order[sort] || order.najstarsze);
+/* Tekst, w którym szuka lista terminali (`filter-list`): identyfikatory, serwery, konto, urządzenie, jednostka, rodzaj i stan. */
+export function connectivityTerminalText(t) {
+  return t ? [t.id, t.id_krotki, t.serwer, t.cel, t.konto, t.urzadzenie, t.jednostka, t.typ, t.stan].filter((v) => typeof v === "string").join(" ") : "";
 }
 
 export function connectivityTerminalCounts(rows) {

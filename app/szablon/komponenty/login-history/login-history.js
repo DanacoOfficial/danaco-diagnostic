@@ -11,9 +11,8 @@ import { plakietka } from "../plakietka/plakietka.js";
 import { section } from "../section/section.js";
 import { dataTable } from "../data-table/data-table.js";
 import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
-import { confirmAction } from "../confirm/confirm.js";
-import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { entryView, safeEntryId } from "../alarmy/area-entry.js";
+import { bulkConfirm } from "../alarmy/area-bulk.js";
 import { powodBlokadyNapraw } from "../przycisk/przycisk.js";
 import { zapytaniePlikow } from "../eksplorator/eksplorator.js";
 import { KOMUNIKATY_BLEDOW, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
@@ -154,28 +153,15 @@ function loginHistoryBlockOne(server, address, comment) {
 
 /* Blokada kilku adresów jednym oknem: pozycje, których nie wolno blokować (adres własny, już zablokowany, serwer zablokowany), są pominięte z powodem; ponowienie po błędzie powtarza tylko nieudane. */
 function loginHistoryBlockMany(server, rows) {
-  const items = rows.map((r) => ({ r, reason: loginHistoryBlockReasonFor(server, r.dane.adres, r.dane.wlasny, r.dane.zablokowany) }));
-  const todo = items.filter((x) => !x.reason);
-  const skipped = items.filter((x) => x.reason);
-  if (!todo.length) { powiadom("Żaden z zaznaczonych adresów nie pozwala na blokadę: " + (skipped[0] ? skipped[0].reason : "nic nie zaznaczono") + ".", "info"); return; }
-  const done = new Set();
-  confirmAction({
-    verb: "Zablokuj adresy", title: "Zablokować zaznaczone adresy w zaporze?", target: todo.length + " adresów", danger: true,
-    facts: [["Obejmie", todo.map((x) => x.r.dane.adres).join(", ")], ["Co się stanie", "Zapora odrzuci cały ruch przychodzący z tych adresów, także do SSH i witryn."]]
-      .concat(skipped.length ? [["Pominie (" + skipped.length + ")", skipped.map((x) => x.r.dane.adres + " — " + x.reason).join("; ")]] : []),
+  bulkConfirm({
+    verb: "Zablokuj adresy", title: "Zablokować zaznaczone adresy w zaporze?", noun: "adresów", danger: true,
+    items: rows.map((r) => ({
+      id: r.id, label: r.dane.adres, skip: loginHistoryBlockReasonFor(server, r.dane.adres, r.dane.wlasny, r.dane.zablokowany),
+      run: () => wykonajNaprawe(server, "zablokuj-adres-w-zaporze", { adres: r.dane.adres, komentarz: r.dane.komentarz }),
+    })),
+    effects: ["Zapora odrzuci cały ruch przychodzący z tych adresów, także do SSH i witryn."],
     risk: { level: "srednie", reason: "Blokada obejmuje cały ruch z adresu." }, reversible: { value: "yes", note: "Usuń regułę w tabeli zapory." },
-    onConfirm: async () => {
-      const failures = [];
-      for (const x of todo.filter((y) => !done.has(y.r.id))) {
-        const wynik = await wykonajNaprawe(server, "zablokuj-adres-w-zaporze", { adres: x.r.dane.adres, komentarz: x.r.dane.komentarz });
-        if (wynik && wynik.ok) done.add(x.r.id); else failures.push(x.r.dane.adres + " — " + ((wynik && wynik.komunikat) || "błąd"));
-      }
-      if (failures.length) throw new Error("nieudane " + failures.length + " z " + todo.length + ": " + failures.slice(0, 3).join("; ") + (failures.length > 3 ? " …" : ""));
-    },
-  }).then((ok) => {
-    if (!ok) return;
-    powiadom("Zablokowano adresy: " + todo.length + ".", "ok");
-    if (loginHistoryOnRoute()) loginHistoryRefresh(server, loginHistoryFilters(app.trasa.parametry));
+    done: () => { if (loginHistoryOnRoute()) loginHistoryRefresh(server, loginHistoryFilters(app.trasa.parametry)); },
   });
 }
 
