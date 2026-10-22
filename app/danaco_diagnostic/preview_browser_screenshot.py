@@ -30,6 +30,10 @@ REMOTE_WORK_DIR = "/dev/shm"
 TOTAL_TIMEOUT_S = 60.0
 CHROME_TIMEOUT_S = 35
 LOCK_WAIT_S = 20
+EXIT_LOCK_TIMEOUT = 99  # flock -E: inny zrzut trzymał blokadę dłużej niż LOCK_WAIT_S
+EXIT_NO_FILE_CREATED = 97  # mktemp nie utworzył pliku wyniku
+EXIT_CHROME_TIMEOUT = 96  # Chrome przerwany przez `timeout` (124) albo `-k` (137), brak pliku
+EXIT_NO_OUTPUT = 95  # Chrome zakończył się bez pliku wynikowego
 MAX_IMAGE_B = 8 * 1024 * 1024
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 SCREENSHOT_URL = re.compile(r"^https?://[A-Za-z0-9.\[\]:-]{1,100}/api/preview-browser/frame/[A-Za-z0-9_-]{20,400}\.[A-Za-z0-9_-]{43}/[^\x00-\x20\x7f'\"`\\]{0,1900}$")
@@ -75,14 +79,20 @@ def remote_command(url: str, width: int) -> str:
         raise ScreenshotError("dane-niepoprawne", "Szerokość zrzutu to 400 albo 1366 px.")
     if not SCREENSHOT_URL.match(url):
         raise ScreenshotError("adres-niepoprawny", "Adres zrzutu musi wskazywać proxy podglądu Diagnostic.")
-    file = f"{REMOTE_WORK_DIR}/danaco-diagnostic-preview-browser-{width}.png"
-    # Bez własnego katalogu profilu: Chrome zakłada tymczasowy profil w krótkim TMPDIR i sam go usuwa po zrzucie (stały profil w /dev/shm kończył zrzut bez pliku).
-    chrome = shlex.join([
+    # Własny plik wyniku na każde uruchomienie (`mktemp`, usuwany po zrzucie): nie ma starego pliku do odczytania po nieudanym zrzucie ani konfliktu praw do pliku innego konta,
+    # a katalog nie narasta. Chrome nie dostaje własnego katalogu profilu: zakłada tymczasowy w krótkim TMPDIR i sam go usuwa (stały profil w /dev/shm kończył zrzut bez pliku).
+    before = shlex.join([
         "env", "-u", "DISPLAY", "TMPDIR=/tmp", "timeout", "-k", "3", str(CHROME_TIMEOUT_S), REMOTE_CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
-        "--disk-cache-size=1", "--lang=pl-PL", f"--window-size={width},{WIDTHS[width]}", "--virtual-time-budget=6000", f"--screenshot={file}", url,
+        "--disk-cache-size=1", "--lang=pl-PL", f"--window-size={width},{WIDTHS[width]}", "--virtual-time-budget=6000",
     ])
-    script = f": > {shlex.quote(file)}; {chrome} >/dev/null 2>&1; cat {shlex.quote(file)}"
-    return shlex.join(["flock", "-w", str(LOCK_WAIT_S), f"{REMOTE_WORK_DIR}/danaco-diagnostic-preview-browser.lock", "sh", "-c", script])
+    chrome = f'{before} "--screenshot=$f" {shlex.quote(url)}'
+    # Kody wyjścia odróżniają przyczyny (flock: -E 99 przy przekroczeniu czasu oczekiwania na blokadę); kod Chrome idzie na stderr jako `chrome=<kod>` (bez adresu z biletem).
+    script = (
+        f'f=$(mktemp -p {REMOTE_WORK_DIR} danaco-diagnostic-preview-browser-XXXXXX.png) || exit {EXIT_NO_FILE_CREATED}; trap \'rm -f "$f"\' EXIT; '
+        f'{chrome} >/dev/null 2>&1; rc=$?; '
+        f'if [ ! -s "$f" ]; then echo "chrome=$rc" >&2; if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then exit {EXIT_CHROME_TIMEOUT}; fi; exit {EXIT_NO_OUTPUT}; fi; cat "$f"'
+    )
+    return shlex.join(["flock", "-w", str(LOCK_WAIT_S), "-E", str(EXIT_LOCK_TIMEOUT), f"{REMOTE_WORK_DIR}/danaco-diagnostic-preview-browser.lock", "sh", "-c", script])
 
 
 def png_size(png: bytes) -> tuple[int, int]:
@@ -111,6 +121,16 @@ def take_screenshot(peer: Sasiad, url: str, width: int, run: Callable[..., Any] 
         raise ScreenshotError("serwer-niedostepny", f"Brak połączenia SSH z serwerem {peer.serwer}.")
     if result.returncode == 127:
         raise ScreenshotError("narzedzie-niedostepne", f"Na serwerze {peer.serwer} nie ma polecenia potrzebnego do zrzutu (flock albo chrome).")
+    if result.returncode == EXIT_LOCK_TIMEOUT:
+        raise ScreenshotError("terminal-limit", "Na nexusie trwają inne zrzuty. Spróbuj za chwilę.")
+    if result.returncode == EXIT_CHROME_TIMEOUT:
+        raise ScreenshotError("limit-czasu", "Zrzut strony przekroczył limit czasu.")
+    if result.returncode == EXIT_NO_FILE_CREATED:
+        raise ScreenshotError("blad-wykonania", "Na nexusie nie udało się utworzyć pliku wynikowego zrzutu.")
+    if result.returncode == EXIT_NO_OUTPUT:
+        match = re.search(rb"chrome=(\d{1,3})", bytes(result.stderr or b""))
+        detail = f" (kod wyjścia przeglądarki: {match.group(1).decode()})" if match else ""
+        raise ScreenshotError("blad-wykonania", f"Przeglądarka na nexusie nie wykonała zrzutu{detail}.")
     png = bytes(result.stdout[:MAX_IMAGE_B + 1])
     if len(png) > MAX_IMAGE_B:
         raise ScreenshotError("za-duzy", "Zrzut jest większy niż dozwolone 8 MiB.")
