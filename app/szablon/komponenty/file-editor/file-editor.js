@@ -547,7 +547,7 @@ function awaryjnePoleEdycji(t, klucz, nazwa, tylkoOdczyt) {
 }
 
 function plakietkaEdytora(tekst, klasa, opis) {
-  return h("span", { klasa: ["file-editor-badge", klasa], opis: opis || null }, tekst);
+  return h("span", { klasa: ["file-editor-badge", klasa], "data-files-editor": klasa.replace("file-editor-", ""), opis: opis || null }, tekst);
 }
 
 function komunikatyEdycji(t, ed, tryb, nazwa) {
@@ -699,7 +699,7 @@ export function fileEditorView(t) {
   return Object.assign(baza, {
     tabs: opisKart(t, karty), actions: fileEditorShellActions(t, ed, tryb, karty, katalog, nazwa, zapisuje, rodzaj),
     tresc: [h("div", { klasa: "edycja-pliku", klucz: "edycja|" + klucz, "data-files-editor": "page" },
-      h("p", { klasa: "przyciszone file-editor-stan-pliku", klucz: "stan-pliku-wiersz", "data-files-editor": "status" }, ed.dane.nowy ? "Nowy plik" : bajty(ed.dane.rozmiar), ed.zmienione ? [" · ", h("span", { klasa: "edytor-niezapisane" }, "niezapisane zmiany")] : null,
+      h("p", { klasa: "przyciszone file-editor-stan-pliku", klucz: "stan-pliku-wiersz", "data-files-editor": "status" }, ed.dane.nowy ? "Nowy plik" : bajty(ed.dane.rozmiar), ed.zmienione ? [" · ", h("span", { klasa: "edytor-niezapisane", "data-files-editor": "unsaved" }, "niezapisane zmiany")] : null,
         tryb.tylko ? [" · ", plakietkaEdytora("Tylko do odczytu", "file-editor-badge-readonly", tryb.opis)] : null,
         chroniony && !tryb.tylko ? [" · ", plakietkaEdytora("Chroniony hasłem", "file-editor-badge-protected", "Zapis tego pliku wymaga ponownego podania hasła.")] : null),
       ed.dane.kopia ? infoKopia(t.serwer, ed.dane.kopia) : ed.dane.kosz ? komunikat("info", "To jest kosz, tylko do odczytu. Żeby zmienić plik, najpierw przywróć go.", h("p", null, h("a", { href: adresObszaru(t.serwer, "kosz") }, "Wróć do kosza"))) : null,

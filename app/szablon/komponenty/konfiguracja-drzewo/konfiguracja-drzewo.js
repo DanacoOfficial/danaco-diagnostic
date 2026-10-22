@@ -33,21 +33,21 @@ function przelaczKatalog(sciezka) {
 function odznakaZmiany(rodzaj) {
   if (!rodzaj) return null;
   const o = opisRodzajuZmiany(rodzaj);
-  return h("span", { klasa: "konfiguracja-drzewo-zmiana konfiguracja-drzewo-zmiana-" + o.poziom, opis: o.tekst + " (niezatwierdzone)", etykieta: o.tekst }, "●");
+  return h("span", { klasa: "konfiguracja-drzewo-zmiana konfiguracja-drzewo-zmiana-" + o.poziom, "data-config-tree": "change", opis: o.tekst + " (niezatwierdzone)", etykieta: o.tekst }, "●");
 }
 
 function pozycjaPliku(serwer, sciezka, wybrana, zmiany, pelnaSciezka) {
   return h("li", { klucz: "drzewo|plik|" + sciezka, klasa: "konfiguracja-drzewo-pozycja" },
-    h("a", { klasa: "konfiguracja-drzewo-wiersz konfiguracja-drzewo-plik", href: adresKonfiguracji(serwer, sciezka), "aria-current": sciezka === wybrana ? "page" : null, opis: pelnaSciezka ? null : sciezka },
+    h("a", { klasa: "konfiguracja-drzewo-wiersz konfiguracja-drzewo-plik", "data-config-tree": "file", href: adresKonfiguracji(serwer, sciezka), "aria-current": sciezka === wybrana ? "page" : null, opis: pelnaSciezka ? null : sciezka },
       ikona("plik"), h("span", { klasa: "konfiguracja-drzewo-nazwa" }, pelnaSciezka ? sciezka : nazwaPliku(sciezka)), odznakaZmiany(zmiany.get(sciezka))));
 }
 
 function listaWezlow(serwer, wezel, wybrana, zmiany) {
-  return h("ul", { klasa: "konfiguracja-drzewo-lista", klucz: "drzewo|lista|" + wezel.sciezka }, dzieciPosortowane(wezel).map((d) => {
+  return h("ul", { klasa: "konfiguracja-drzewo-lista", "data-config-tree": "list", klucz: "drzewo|lista|" + wezel.sciezka }, dzieciPosortowane(wezel).map((d) => {
     if (!d.katalog) return pozycjaPliku(serwer, d.sciezka, wybrana, zmiany, false);
     const jestOtwarty = otwarteKatalogi.has(d.sciezka);
     return h("li", { klucz: "drzewo|katalog|" + d.sciezka, klasa: "konfiguracja-drzewo-pozycja" },
-      h("button", { type: "button", klasa: "konfiguracja-drzewo-wiersz konfiguracja-drzewo-katalog", "aria-expanded": jestOtwarty ? "true" : "false", onclick: () => przelaczKatalog(d.sciezka), opis: d.sciezka },
+      h("button", { type: "button", klasa: "konfiguracja-drzewo-wiersz konfiguracja-drzewo-katalog", "data-config-tree": "folder", "aria-expanded": jestOtwarty ? "true" : "false", onclick: () => przelaczKatalog(d.sciezka), opis: d.sciezka },
         ikona("szewron", jestOtwarty ? "konfiguracja-drzewo-szewron konfiguracja-drzewo-szewron-otwarty" : "konfiguracja-drzewo-szewron"), ikona("katalog"),
         h("span", { klasa: "konfiguracja-drzewo-nazwa" }, d.nazwa), h("span", { klasa: "konfiguracja-drzewo-liczba" }, String(liczbaPlikow(d)))),
       jestOtwarty ? listaWezlow(serwer, d, wybrana, zmiany) : null);
@@ -59,7 +59,7 @@ function wynikiSzukania(serwer, sciezki, wybrana, zmiany) {
   if (!razem) return h("p", { klasa: "konfiguracja-drzewo-pusto", klucz: "drzewo|brak-wynikow" }, "Żaden plik nie pasuje do wyszukiwania.");
   return [
     h("p", { klasa: "k-maly", klucz: "drzewo|liczba-wynikow", "aria-live": "polite" }, razem > MAKS_WYNIKOW_SZUKANIA ? "Pokazano " + MAKS_WYNIKOW_SZUKANIA + " z " + razem + " pasujących plików. Zawęź wyszukiwanie." : ilosc(razem, "pasujący plik", "pasujące pliki", "pasujących plików") + "."),
-    h("ul", { klasa: "konfiguracja-drzewo-lista", klucz: "drzewo|wyniki" }, wyniki.map((s) => pozycjaPliku(serwer, s, wybrana, zmiany, true))),
+    h("ul", { klasa: "konfiguracja-drzewo-lista", "data-config-tree": "list", klucz: "drzewo|wyniki" }, wyniki.map((s) => pozycjaPliku(serwer, s, wybrana, zmiany, true))),
   ];
 }
 
@@ -88,7 +88,7 @@ export function drzewoPlikow(serwer, wybrana, zmianyStanu, opcje) {
   const wpis = odczytKonfiguracji(serwer, "pliki", { rewizja: "robocza" }, { maxWiekMs: 60000 });
   const zmiany = new Map(tablica(zmianyStanu).map((z) => [z.sciezka, z.rodzaj]));
   const zasob = entryResource(wpis, () => ponowOdczyt(serwer, "pliki", { rewizja: "robocza" }), (dane) => !tablica(dane.pliki).length);
-  return h("nav", { klasa: "konfiguracja-drzewo", "aria-label": "Pliki repozytorium", klucz: "drzewo" },
+  return h("nav", { klasa: "konfiguracja-drzewo", "data-config-tree": "tree", "aria-label": "Pliki repozytorium", klucz: "drzewo" },
     section({ key: "config-repo-tree", title: "Pliki", subtitle: wpis.dane ? ilosc(wpis.dane.pliki.length, "plik", "pliki", "plików") : null, collapsible: true, collapsed: !!(opcje && opcje.collapsed) },
       resourceView(zasob, { key: "config-repo-tree", what: "listę plików", emptyWhat: "plików w repozytorium", height: 320, render: (lista) => zawartoscDrzewa(serwer, lista, wybrana, zmiany) })));
 }

@@ -29,11 +29,11 @@ function deployState(server, name) {
 
 export function wynikWdrozenia(w, klucz) {
   const o = wynikPolecenia(w);
-  return h("div", { klasa: "konfiguracja-wdrozenie-wynik", klucz },
+  return h("div", { klasa: "konfiguracja-wdrozenie-wynik", "data-config-deploy": "result", klucz },
     h("div", { klasa: "konfiguracja-wdrozenie-wiersz" }, plakietka(o.poziom, o.tekst, null),
       h("span", { klasa: "k-maly" }, (w.tryb === "wdroz" ? "Wdrożenie" : "Plan wdrożenia") + (Number.isFinite(w.czas_s) ? " · " + liczba(w.czas_s, 1) + " s" : ""))),
     tablica(w.niezatwierdzone).length ? komunikat("uwaga", "Wdrożenie obejmuje niezatwierdzone zmiany plików: " + w.niezatwierdzone.join(", ") + ".", null) : null,
-    w.wyjscie ? h("pre", { klasa: "konfiguracja-wdrozenie-wyjscie", tabindex: "0", "aria-label": "Wyjście narzędzia wdrożenia" }, w.wyjscie) : null,
+    w.wyjscie ? h("pre", { klasa: "konfiguracja-wdrozenie-wyjscie", "data-config-deploy": "output", tabindex: "0", "aria-label": "Wyjście narzędzia wdrożenia" }, w.wyjscie) : null,
     w.obcieto ? h("p", { klasa: "k-maly" }, "Wyjście obcięto do ostatnich 16 KiB.") : null);
 }
 
@@ -42,11 +42,11 @@ export function wynikTestow(t, klucz) {
   if (!t) return null;
   const katalogi = Array.isArray(t.katalogi) ? t.katalogi : [t];
   const uruchomienia = katalogi.flatMap((k) => tablica(k.uruchomienia));
-  return h("div", { klasa: "konfiguracja-wdrozenie-wynik", klucz },
+  return h("div", { klasa: "konfiguracja-wdrozenie-wynik", "data-config-deploy": "result", klucz },
     h("div", { klasa: "konfiguracja-wdrozenie-wiersz" }, plakietka(t.ok ? "ok" : "krytyczne", t.ok ? "Testy zaliczone" : "Testy nie przeszły", null),
       h("span", { klasa: "k-maly" }, ilosc(uruchomienia.length, "test", "testy", "testów"))),
     uruchomienia.map((u, i) => rozwijanyBlok(klucz + "|u|" + i, [h("span", { klasa: "mono" }, u.polecenie || "test " + (i + 1)), plakietka(u.kod === 0 ? "ok" : "krytyczne", u.kod === 0 ? "OK" : "Kod " + u.kod, null)],
-      h("pre", { klasa: "konfiguracja-wdrozenie-wyjscie", tabindex: "0", "aria-label": "Wyjście testu" }, u.wyjscie || "(bez wyjścia)"), !t.ok && u.kod !== 0)));
+      h("pre", { klasa: "konfiguracja-wdrozenie-wyjscie", "data-config-deploy": "output", tabindex: "0", "aria-label": "Wyjście testu" }, u.wyjscie || "(bez wyjścia)"), !t.ok && u.kod !== 0)));
 }
 
 /* Rozwija wiersz katalogu w adresie (`?row=`), żeby wynik czynności było widać od razu. */
@@ -135,10 +135,10 @@ async function testCatalogs(server, catalogs, picked) {
 function testPicker(catalog, s) {
   const names = tablica(catalog.testy);
   if (names.length < 2) return null;
-  return h("details", { klasa: "konfiguracja-wdrozenie-zestaw", klucz: "wdrozenie|testy|" + catalog.nazwa, open: s.pickerOpen ? "" : null, ontoggle: (e) => { s.pickerOpen = e.target.open; } },
+  return h("details", { klasa: "konfiguracja-wdrozenie-zestaw", "data-config-deploy": "set", klucz: "wdrozenie|testy|" + catalog.nazwa, open: s.pickerOpen ? "" : null, ontoggle: (e) => { s.pickerOpen = e.target.open; } },
     h("summary", null, "Wybór testów (" + (s.picked.size ? "wybrane " + s.picked.size : "wszystkie " + names.length) + ")"),
     h("p", { klasa: "k-maly" }, s.picked.size ? "Wybrane: " + [...s.picked].join(", ") + "." : "Bez zaznaczenia uruchomię wszystkie testy katalogu."),
-    h("div", { klasa: "konfiguracja-wdrozenie-opcje" }, names.map((n) => h("label", { klasa: "konfiguracja-wdrozenie-opcja", klucz: "wdrozenie|test|" + catalog.nazwa + "|" + n },
+    h("div", { klasa: "konfiguracja-wdrozenie-opcje" }, names.map((n) => h("label", { klasa: "konfiguracja-wdrozenie-opcja", "data-config-deploy": "option", klucz: "wdrozenie|test|" + catalog.nazwa + "|" + n },
       h("input", { type: "checkbox", checked: s.picked.has(n) ? true : null, onchange: (e) => { if (e.target.checked) s.picked.add(n); else s.picked.delete(n); odswiezWidok(); } }), h("span", null, n)))));
 }
 

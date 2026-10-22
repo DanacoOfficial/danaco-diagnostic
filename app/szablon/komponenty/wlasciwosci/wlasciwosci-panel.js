@@ -124,7 +124,7 @@ function filesPropsSum(d, state, serwer, sciezka) {
   return {
     id: "sha", label: "SHA-256", mono: !!done, copy: done ? done.sha256 : null,
     value: filesPropsCounting(state, "sum", "Policz sumę SHA-256", "Liczę sumę…", start, (s) => h("span", { klasa: "wlasciwosci-kolumna" },
-      h("span", { klasa: "mono okno-mono wlasciwosci-suma" }, s.sha256),
+      h("span", { klasa: "mono okno-mono wlasciwosci-suma", "data-files-props": "sum" }, s.sha256),
       s.zmienil_sie ? h("span", { klasa: "wlasciwosci-uwaga" }, ikona("uwaga"), "Plik zmieniał się w trakcie liczenia, więc suma może nie odpowiadać jego obecnej treści.") : null)),
   };
 }

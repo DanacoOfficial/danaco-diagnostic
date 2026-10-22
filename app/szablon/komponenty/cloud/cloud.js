@@ -164,7 +164,7 @@ function cloudProviderAddress(id, params) {
 
 function cloudMeterRow(percent, text, key, thresholds) {
   const tone = cloudUsageTone(percent, thresholds && thresholds.ostrzezenie, thresholds && thresholds.krytyczny);
-  return h("div", { klasa: "cloud-zajetosc", klucz: key },
+  return h("div", { klasa: "cloud-zajetosc", "data-cloud": "usage", klucz: key },
     h("span", { klasa: "cloud-zajetosc-pasek" }, miernik({ wartosc: Number.isFinite(percent) ? percent : NaN, maks: 100, poziom: cloudMeterLevel(tone), progi: [thresholds ? thresholds.ostrzezenie : 85, thresholds ? thresholds.krytyczny : 90],
       etykieta: "Zajętość " + (Number.isFinite(percent) ? cloudPercent(percent) : "nieznana") })),
     h("span", { klasa: "cloud-zajetosc-wartosc" }, Number.isFinite(percent) ? cloudPercent(percent) : "—"),
@@ -178,7 +178,7 @@ function cloudAlertRowPlain(alert, index) {
 
 function cloudAlertRow(alert, index, plain) {
   const provider = cloudProvider(alert.dostawca);
-  return h("li", { klasa: "cloud-alarm cloud-alarm-" + cloudAlertTone(alert.poziom), klucz: "cloud|alarm|" + alert.id + "|" + index },
+  return h("li", { klasa: "cloud-alarm cloud-alarm-" + cloudAlertTone(alert.poziom), "data-cloud-alert": alert.poziom, klucz: "cloud|alarm|" + alert.id + "|" + index },
     plakietka(cloudAlertTone(alert.poziom), cloudAlertLabel(alert.poziom), null),
     h("span", { klasa: "cloud-alarm-tekst" }, alert.tekst),
     plain === true ? null : h("a", { klasa: "link-strzalka cloud-alarm-link", href: routeAddress("cloud-provider", { provider: alert.dostawca }) }, provider ? provider.label : alert.dostawca, ikona("strzalka")));
@@ -192,8 +192,8 @@ function cloudTile(provider, t) {
   const stateBadge = summary.state === "ladowanie" ? plakietka("neutralna", "Wczytuję", null)
     : (summary.state === "blad" ? plakietka("krytyczne", "Błąd odczytu", summary.error) : (summary.state === "nieaktualne" ? plakietka("uwaga", "Nieaktualne", "Pokazuję ostatni odczyt z pamięci.")
       : (summary.worst === "krytyczny" ? plakietka("krytyczne", "Wymaga reakcji", null) : (summary.worst === "ostrzezenie" ? plakietka("uwaga", "Wymaga uwagi", null) : plakietka("ok", "W normie", null)))));
-  return h("article", { klasa: "cloud-kafel", klucz: "cloud|kafel|" + provider.id, "aria-labelledby": "cloud-kafel-" + provider.id },
-    h("div", { klasa: "cloud-kafel-naglowek" }, h("h2", { klasa: "cloud-kafel-tytul", id: "cloud-kafel-" + provider.id }, provider.label), stateBadge),
+  return h("article", { klasa: "cloud-kafel", "data-cloud-tile": provider.id, klucz: "cloud|kafel|" + provider.id, "aria-labelledby": "cloud-kafel-" + provider.id },
+    h("div", { klasa: "cloud-kafel-naglowek" }, h("h2", { klasa: "cloud-kafel-tytul", "data-cloud": "tile-title", id: "cloud-kafel-" + provider.id }, provider.label), stateBadge),
     h("p", { klasa: "k-maly" }, provider.lead),
     summary.facts.length ? h("dl", { klasa: "cloud-fakty" }, summary.facts.map(([label, value]) => [h("dt", { klucz: "cloud|f|" + provider.id + "|" + label + "|t" }, label), h("dd", { klucz: "cloud|f|" + provider.id + "|" + label + "|d" }, value)])) : null,
     summary.alerts ? h("p", { klasa: "k-maly" }, "Alarmy: " + summary.alerts) : null,
@@ -269,7 +269,7 @@ function cloudLimitsTab() {
           { id: "odrzucone", naglowek: "Odrzucone", liczba: true, priorytet: 2 }, { id: "odczyt", naglowek: "Ostatni odczyt", priorytet: 3 }],
         wiersze: rows.map((r) => ({ klucz: r.id, komorki: {
           dostawca: r.label,
-          okno: { tresc: h("span", { klasa: "cloud-zajetosc" }, h("span", { klasa: "cloud-zajetosc-pasek" }, miernik({ wartosc: r.used, maks: r.perMinute, poziom: cloudMeterLevel(r.tone), etykieta: "Zapytania w oknie: " + r.used + " z " + r.perMinute })),
+          okno: { tresc: h("span", { klasa: "cloud-zajetosc", "data-cloud": "usage" }, h("span", { klasa: "cloud-zajetosc-pasek" }, miernik({ wartosc: r.used, maks: r.perMinute, poziom: cloudMeterLevel(r.tone), etykieta: "Zapytania w oknie: " + r.used + " z " + r.perMinute })),
             h("span", { klasa: "cloud-zajetosc-wartosc" }, r.used + " / " + r.perMinute)) },
           zostalo: { tresc: plakietka(r.tone, String(r.left), r.left === 0 ? "Limit wyczerpany; odblokuje się za " + r.resetIn + " s." : "Tyle zapytań zostało w bieżącym oknie.") },
           razem: cloudCount(r.total), odrzucone: cloudCount(r.denied), odczyt: r.lastRead ? dataGodzina(r.lastRead) : "—" } })),
@@ -489,9 +489,9 @@ function cloudDnsForm(zone, form) {
     h("input", Object.assign({ type: "text", id: "cloud-dns-" + name, wartosc: v[name], autocomplete: "off", spellcheck: "false", "aria-invalid": errors[name] ? "true" : null, "aria-describedby": describedBy(name, hint ? "cloud-dns-" + name + "-podpowiedz" : null),
       oninput: (e) => { v[name] = e.target.value; } }, options || {})),
     hint ? h("span", { klasa: "pole-podpowiedz", id: "cloud-dns-" + name + "-podpowiedz" }, hint) : null, message(name));
-  return h("form", { klasa: "cloud-formularz cloud-formularz-dns", klucz: "cloud|dns|formularz", novalidate: true, "aria-label": edit ? "Zmiana rekordu DNS" : "Nowy rekord DNS",
+  return h("form", { klasa: "cloud-formularz cloud-formularz-dns", "data-cloud": "dns-form", klucz: "cloud|dns|formularz", novalidate: true, "aria-label": edit ? "Zmiana rekordu DNS" : "Nowy rekord DNS",
     onsubmit: (e) => { e.preventDefault(); cloudDnsSubmit(zone, form); } },
-  h("h3", { klasa: "cloud-podtytul cloud-formularz-tytul" }, edit ? "Zmiana rekordu " + form.record.typ + " " + form.record.nazwa : "Nowy rekord DNS"),
+  h("h3", { klasa: "cloud-podtytul cloud-formularz-tytul", "data-cloud": "dns-form-title" }, edit ? "Zmiana rekordu " + form.record.typ + " " + form.record.nazwa : "Nowy rekord DNS"),
   h("div", { klasa: "pole", klucz: "cloud|dns|pole|typ" }, h("label", { for: "cloud-dns-typ" }, "Typ"),
     h("select", { id: "cloud-dns-typ", disabled: edit ? true : null, onchange: (e) => { v.typ = e.target.value; if (!cloudDnsProxiable(v.typ)) v.proxy = false; odswiezWidok(); } },
       CLOUD_DNS_TYPES.map((x) => h("option", { value: x, selected: x === v.typ ? true : null, klucz: "cloud|dns|typ|" + x }, x)))),
@@ -550,7 +550,7 @@ function cloudZoneDetail(zone, t) {
   const form = cloudState.dns.form && cloudState.dns.form.zoneId === zone.id ? cloudState.dns.form : null;
   const selected = cloudState.dns.selected;
   const tableRows = filtered.map((r) => ({ klucz: r.id || (r.typ + "|" + r.nazwa + "|" + r.wartosc.slice(0, 40)), komorki: {
-    wybor: r.id ? h("input", { type: "checkbox", klasa: "cloud-pole-wyboru", "aria-label": "Zaznacz rekord " + r.typ + " " + r.nazwa, checked: selected === r.id ? true : null,
+    wybor: r.id ? h("input", { type: "checkbox", klasa: "cloud-pole-wyboru", "data-cloud": "select", "aria-label": "Zaznacz rekord " + r.typ + " " + r.nazwa, checked: selected === r.id ? true : null,
       onchange: (e) => { cloudState.dns.selected = e.target.checked ? r.id : null; odswiezWidok(); } }) : "",
     typ: r.typ, nazwa: { tresc: r.nazwa }, wartosc: { tresc: h("span", { klasa: "mono cloud-wartosc" }, r.wartosc + (r.priorytet !== null && r.priorytet !== undefined ? " (priorytet " + r.priorytet + ")" : "")) },
     proxy: r.proxy === null ? "—" : plakietka(r.proxy ? "ok" : "info", r.proxy ? "Włączone" : "Wyłączone", r.proxy ? "Ruch przechodzi przez Cloudflare." : "Ruch idzie bezpośrednio do serwera."), ttl: String(r.ttl),
@@ -641,7 +641,7 @@ function cloudCloudflareTraffic(env) {
   const total = Object.values(week.kody).reduce((a, b) => a + b, 0);
   const cached = week.zapytania ? Math.round((week.z_pamieci * 1000) / week.zapytania) / 10 : null;
   return [
-    h("div", { klucz: "cloud|ruch|stat", klasa: "cloud-statystyki" }, [["Żądania dziś (UTC)", cloudCount(traffic.dzisiaj.zapytania)], ["Żądania 7 dni", cloudCount(week.zapytania)], ["Z pamięci podręcznej", cached === null ? "—" : cloudPercent(cached)],
+    h("div", { klucz: "cloud|ruch|stat", klasa: "cloud-statystyki", "data-cloud": "traffic-stats" }, [["Żądania dziś (UTC)", cloudCount(traffic.dzisiaj.zapytania)], ["Żądania 7 dni", cloudCount(week.zapytania)], ["Z pamięci podręcznej", cached === null ? "—" : cloudPercent(cached)],
       ["Wysłane dane 7 dni", cloudBytes(week.bajty)], ["Zagrożenia 7 dni", cloudCount(week.zagrozenia)]].map(([label, value]) => h("div", { klasa: "cloud-stat", klucz: "cloud|ruch|" + label }, h("span", { klasa: "cloud-stat-wartosc" }, value || "—"), h("span", { klasa: "k-etykieta" }, label)))),
     blok({ klucz: "cloud-cf-kody", tytul: "Kody odpowiedzi", podtytul: "Ostatnie 7 dni, wszystkie strefy." },
       h("ul", { klasa: "cloud-lista cloud-lista-prosta" }, Object.entries(week.kody).map(([group, count]) => h("li", { klasa: "cloud-kod", klucz: "cloud|kod|" + group },
@@ -812,7 +812,7 @@ function cloudObjectsTable(t, bucket, prefix, data) {
   const rows = folders.map((f) => ({ klucz: "d|" + f.nazwa, komorki: {
     wybor: "", nazwa: { tresc: [ikona("katalog"), " ", linkWiersza(cloudObjectName(f.nazwa) + "/", cloudProviderAddress("huggingface", { karta: "obiekty", panel: cloudPanelFor(bucket, f.nazwa) }), "Otwiera katalog " + f.nazwa + ".")] },
     rozmiar: "—", zmiana: "—", akcja: "" } })).concat(files.map((f) => ({ klucz: "f|" + f.klucz, komorki: {
-    wybor: h("input", { type: "checkbox", klasa: "cloud-pole-wyboru", "aria-label": "Zaznacz obiekt " + f.klucz, checked: cloudState.selected.has(f.klucz) ? true : null, disabled: !cloudState.selected.has(f.klucz) && cloudState.selected.size >= CLOUD_MAX_DELETE_BATCH ? true : null,
+    wybor: h("input", { type: "checkbox", klasa: "cloud-pole-wyboru", "data-cloud": "select", "aria-label": "Zaznacz obiekt " + f.klucz, checked: cloudState.selected.has(f.klucz) ? true : null, disabled: !cloudState.selected.has(f.klucz) && cloudState.selected.size >= CLOUD_MAX_DELETE_BATCH ? true : null,
       onchange: (e) => { if (e.target.checked) cloudState.selected.add(f.klucz); else cloudState.selected.delete(f.klucz); odswiezWidok(); } }),
     nazwa: { tresc: [cloudObjectName(f.klucz), drugaLinia(f.klucz, true)] }, rozmiar: cloudBytes(f.rozmiar_b), zmiana: f.zmieniono ? dataGodzina(f.zmieniono) : "—",
     akcja: h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", opis: "Pobiera obiekt do tego komputera (link jednorazowy).", "aria-label": "Pobierz obiekt " + f.klucz, onclick: () => cloudDownload(bucket, f.klucz) }, "Pobierz") } })));
@@ -835,7 +835,7 @@ function cloudHuggingObjects(env, t) {
   const select = h("div", { klasa: "pole cloud-wybor-zasobnika", klucz: "cloud|wybor-zasobnika" }, h("label", { for: "cloud-zasobnik" }, "Zasobnik"),
     h("select", { id: "cloud-zasobnik", onchange: (e) => { cloudState.selected.clear(); nawiguj(cloudProviderAddress("huggingface", { karta: "obiekty", panel: e.target.value + "/" })); } },
       buckets.map((b) => h("option", { value: b, selected: b === bucket ? true : null, klucz: "cloud|zasobnik|" + b }, b))));
-  const header = h("nav", { klasa: "cloud-okruszki", "aria-label": "Ścieżka w zasobniku", klucz: "cloud|okruszki" }, h("ol", null, crumbs.map((c, i) => h("li", { klucz: "cloud|okruszek|" + i },
+  const header = h("nav", { klasa: "cloud-okruszki", "data-cloud": "crumbs", "aria-label": "Ścieżka w zasobniku", klucz: "cloud|okruszki" }, h("ol", null, crumbs.map((c, i) => h("li", { klucz: "cloud|okruszek|" + i },
     i === crumbs.length - 1 ? h("span", { "aria-current": "page" }, c.label) : h("a", { href: cloudProviderAddress("huggingface", { karta: "obiekty", panel: cloudPanelFor(bucket, c.prefix) }) }, c.label)))));
   const waiting = cloudWaiting(resource, "obiekty zasobnika " + bucket, "obiekty");
   let list;

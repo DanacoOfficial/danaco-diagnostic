@@ -444,12 +444,12 @@ function scannerPreviewNode(scan) {
   const p = scannerState.preview;
   const pages = scan && scan.pages ? scan.pages : 1;
   const body = p.loading ? h("p", { klasa: "ladowanie", rola: "status", klucz: "skaner|podglad|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję podgląd…")
-    : (p.url ? h("img", { klasa: "skaner-podglad-obraz", klucz: "skaner|podglad|obraz|" + p.key, src: p.url, alt: "Podgląd strony " + p.page + " skanu " + p.name })
+    : (p.url ? h("img", { klasa: "skaner-podglad-obraz", "data-scanner": "preview-image", klucz: "skaner|podglad|obraz|" + p.key, src: p.url, alt: "Podgląd strony " + p.page + " skanu " + p.name })
       : (p.message ? komunikat(p.tone, p.message) : null));
   return h("div", { klasa: "skaner-podglad-opakowanie", klucz: "skaner|podglad", "data-podglad": p.name },
     pages > 1 ? h("div", { klasa: "skaner-rzad skaner-strony", klucz: "skaner|panel|strony", rola: "group", "aria-label": "Strony skanu" },
       h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", id: "skaner-poprzednia", "data-akcja": "preview-prev", "aria-disabled": p.page <= 1 ? "true" : null, onclick: () => { if (p.page > 1) scannerGoToPage(p.page - 1); } }, "Poprzednia strona"),
-      h("span", { klasa: "skaner-numer-strony", rola: "status" }, "Strona " + p.page + " z " + pages),
+      h("span", { klasa: "skaner-numer-strony", "data-scanner": "page-number", rola: "status" }, "Strona " + p.page + " z " + pages),
       h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", id: "skaner-nastepna", "data-akcja": "preview-next", "aria-disabled": p.page >= pages ? "true" : null, onclick: () => { if (p.page < pages) scannerGoToPage(p.page + 1); } }, "Następna strona")) : null,
     h("div", { klasa: "skaner-podglad", klucz: "skaner|panel|tresc", tabindex: "0", rola: "region", etykieta: "Podgląd strony skanu" }, body));
 }

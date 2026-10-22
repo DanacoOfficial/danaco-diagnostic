@@ -103,7 +103,7 @@ function fileCommitDetail(path, rev, data) {
 function repoCommitDetail(server, rev, change) {
   const files = tablica(change.pliki);
   if (!files.length) return pustyKomunikat("To zatwierdzenie nie zmieniło żadnego pliku.", "info");
-  return h("ul", { klasa: "konfiguracja-historia-pliki", klucz: "hist|lista-plikow|" + rev, "aria-label": "Pliki zatwierdzenia " + rev.slice(0, 7) },
+  return h("ul", { klasa: "konfiguracja-historia-pliki", "data-config-history": "files", klucz: "hist|lista-plikow|" + rev, "aria-label": "Pliki zatwierdzenia " + rev.slice(0, 7) },
     files.map((p) => h("li", { klucz: "hist|plik|" + rev + "|" + p.sciezka }, h("a", { href: adresKonfiguracji(server, p.sciezka, { karta: "roznice", rewizja: rev }) }, p.sciezka), h("span", { klasa: "k-maly" }, " +" + (p.dodane ?? 0) + " −" + (p.usuniete ?? 0)))));
 }
 

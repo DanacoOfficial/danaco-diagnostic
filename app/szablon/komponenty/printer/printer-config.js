@@ -65,7 +65,7 @@ function printerPagesNav(visible, query) {
     h("select", { id: "printer-strony-lista", klasa: "form-control", "data-akcja": "page-select", onchange: (e) => { if (e.target.value) printerSelectPage(e.target.value, query); } },
       h("option", { value: "", selected: current ? null : true, klucz: "strony|wybor|brak" }, "Wybierz stronę"),
       groups.map((g) => h("optgroup", { label: g.label, klucz: "strony|wybor|" + g.id }, g.pages.map((page) => h("option", { value: page.path, selected: page.path === current ? true : null, klucz: "strony|wybor|" + page.path }, page.label + (page.locked ? " (tylko odczyt)" : "")))))));
-  return [picker, h("nav", { klasa: "printer-strony", "aria-label": "Strony ustawień drukarki", klucz: "strony" },
+  return [picker, h("nav", { klasa: "printer-strony", "data-printer": "pages-nav", "aria-label": "Strony ustawień drukarki", klucz: "strony" },
     groups.map((g) => h("section", { klasa: "printer-strony-grupa", klucz: "strony|" + g.id, "aria-labelledby": "printer-strony-" + g.id, "data-grupa": g.id },
       h("h3", { klasa: "printer-grupa-tytul", id: "printer-strony-" + g.id }, g.label), h("ul", null, g.pages.map((page) => printerPageButton(page, current, query)))))
   )];

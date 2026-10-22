@@ -66,20 +66,20 @@ async function przejdz(strona, trasa) {
 }
 const hash = (strona) => strona.evaluate(() => decodeURIComponent(location.hash));
 // Tabela plików: wiersze po atrybucie data-row (nazwa wpisu), akcje po data-akcja.
-const wiersze = (strona) => strona.locator(".data-table-row");
-const wiersz = (strona, nazwa) => strona.locator('.data-table-row[data-row="' + nazwa + '"]');
+const wiersze = (strona) => strona.locator("[data-row]");
+const wiersz = (strona, nazwa) => strona.locator('[data-row="' + nazwa + '"]');
 const nazwyWierszy = (strona) => wiersze(strona).evaluateAll((w) => w.map((x) => x.getAttribute("data-row")));
-const czekajNaTabele = (strona) => strona.locator(".data-table-row").first().waitFor({ timeout: 8000 });
+const czekajNaTabele = (strona) => strona.locator("[data-row]").first().waitFor({ timeout: 8000 });
 const czekajNaNazwy = (strona, oczekiwane) => doczekaj(async () => JSON.stringify(await nazwyWierszy(strona)) === JSON.stringify(oczekiwane));
 const zaznacz = (strona, nazwy) => nazwy.reduce((poprzedni, nazwa) => poprzedni.then(() => wiersz(strona, nazwa).locator('input[data-akcja="table-select"]').check()), Promise.resolve());
 // Menu „⋯” wiersza i menu „Więcej ▾” szkieletu strony.
 async function wMenuWiersza(strona, nazwa, akcja) {
   await wiersz(strona, nazwa).locator('[data-akcja="more"]').click();
-  return wiersz(strona, nazwa).locator('.action-menu-item[data-akcja="' + akcja + '"]');
+  return wiersz(strona, nazwa).locator('[data-akcja="' + akcja + '"]');
 }
 async function wMenuStrony(strona, akcja) {
   await strona.locator('.naglowek-strony-akcje [data-akcja="more"]').click();
-  return strona.locator('.naglowek-strony-akcje .action-menu-item[data-akcja="' + akcja + '"]');
+  return strona.locator('[data-akcja="' + akcja + '"]');
 }
 // Okno potwierdzenia (klocek confirm).
 const okno = (strona) => strona.locator("#okno-potwierdzenia");
@@ -116,14 +116,14 @@ async function scenariuszListy(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, KORZEN);
   await czekajNaTabele(strona);
   wynik("pliki: katalog główny, katalogi w kolejności nazw", JSON.stringify(await nazwyWierszy(strona)) === JSON.stringify(["danaco-nexus", "etc", "srv"]), JSON.stringify(await nazwyWierszy(strona)));
-  wynik("pliki: lista na data-table z zaznaczaniem i kolumną Działania", (await strona.locator(".data-table").count()) === 1 && (await strona.locator('input[data-akcja="table-select-all"]').count()) === 1
+  wynik("pliki: lista na data-table z zaznaczaniem i kolumną Działania", (await strona.locator("[data-table]").count()) === 1 && (await strona.locator('input[data-akcja="table-select-all"]').count()) === 1
     && (await strona.locator('th.data-table-cell-actions').count()) === 1);
-  wynik("pliki: akcja główna szkieletu to „Wyślij pliki”", /Wyślij pliki/i.test(await strona.locator('.naglowek-strony-akcje [data-akcja="files-upload"]').innerText()));
+  wynik("pliki: akcja główna szkieletu to „Wyślij pliki”", /Wyślij pliki/i.test(await strona.locator('[data-akcja="files-upload"]').innerText()));
   await strona.locator('.naglowek-strony-akcje [data-akcja="more"]').click();
-  const pozycje = await strona.locator(".naglowek-strony-akcje .action-menu-item").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
+  const pozycje = await strona.locator(".naglowek-strony-akcje [role=menuitem]").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
   wynik("pliki: „Więcej ▾” ma nowy katalog i plik, szukanie, przejście i kosz (w korzeniu bez „W górę”)", JSON.stringify(pozycje) === JSON.stringify(["new-directory", "new-file", "search-deep", "go-to", "trash-area"]), JSON.stringify(pozycje));
   await strona.keyboard.press("Escape");
-  await strona.locator('.data-table-row[data-row="etc"] a[data-files="name"]').click();
+  await strona.locator('[data-row="etc"] a[data-files="name"]').click();
   await czekajNaNazwy(strona, ["caddy", "hosts", "logo.png", "obraz.bin"]);
   wynik("pliki: wejście do katalogu zmienia adres i ścieżkę", (await hash(strona)).endsWith("/pliki//etc") && /etc/.test(await strona.locator('[data-files="path"]').innerText()), await hash(strona));
   await zrzut(strona, "lista-1366");
@@ -156,16 +156,16 @@ async function scenariuszListy(przegladarka) {
   const glowna = wiersz(strona, "hosts").locator('[data-akcja="table-action"]');
   wynik("pliki: akcja główna wiersza to „Właściwości”", /Właściwości/i.test(await glowna.innerText()) && (await glowna.getAttribute("aria-label")) === "Właściwości: hosts");
   await wiersz(strona, "hosts").locator('[data-akcja="more"]').click();
-  const menu = await wiersz(strona, "hosts").locator(".action-menu-item").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
+  const menu = await wiersz(strona, "hosts").locator("[role=menuitem]").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
   wynik("pliki: menu wiersza pliku (edycja, pobranie, uprawnienia, nazwa, kopiowanie, przenoszenie, ZIP, kosz)", JSON.stringify(menu) === JSON.stringify(["edit", "download", "permissions", "rename", "copy", "move", "zip", "trash"]), JSON.stringify(menu));
   await strona.keyboard.press("Escape");
   await wiersz(strona, "caddy").locator('[data-akcja="more"]').click();
-  const menuKatalogu = await wiersz(strona, "caddy").locator(".action-menu-item").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
+  const menuKatalogu = await wiersz(strona, "caddy").locator("[role=menuitem]").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
   wynik("pliki: menu wiersza katalogu bez pobrania i edycji", JSON.stringify(menuKatalogu) === JSON.stringify(["permissions", "rename", "copy", "move", "zip", "trash"]), JSON.stringify(menuKatalogu));
   await strona.keyboard.press("Escape");
 
   // „W górę” z menu strony i okruszki ścieżki.
-  await strona.locator('.data-table-row[data-row="caddy"] a[data-files="name"]').click();
+  await strona.locator('[data-row="caddy"] a[data-files="name"]').click();
   await czekajNaNazwy(strona, ["Caddyfile"]);
   await (await wMenuStrony(strona, "up")).click();
   await czekajNaNazwy(strona, ["caddy", "hosts", "logo.png", "obraz.bin"]);
@@ -189,7 +189,7 @@ async function scenariuszTelefonu(przegladarka) {
   wynik("pliki 400 px: pole zaznaczenia ma co najmniej 24 px", pole.w >= 24 && pole.h >= 24, JSON.stringify(pole));
   const etykiety = await w.evaluate((wiersz) => [...wiersz.querySelectorAll("td[data-etykieta]")].map((td) => getComputedStyle(td, "::before").content));
   wynik("pliki 400 px: wiersz jako karta z etykietami daty i rozmiaru", etykiety.includes('"Zmieniono"') && etykiety.includes('"Rozmiar"'), JSON.stringify(etykiety));
-  await strona.locator('.naglowek-strony-akcje [data-akcja="files-upload"]').waitFor({ state: "visible", timeout: 5000 });
+  await strona.locator('[data-akcja="files-upload"]').waitFor({ state: "visible", timeout: 5000 });
   wynik("pliki 400 px: pasek akcji szkieletu (Wyślij pliki, Więcej) widoczny", (await strona.locator('.naglowek-strony-akcje [data-akcja="more"]').isVisible()));
   await zrzut(strona, "lista-400");
   await w.locator('[data-akcja="more"]').click();
@@ -208,7 +208,7 @@ async function scenariuszTelefonu(przegladarka) {
   wynik("pliki 400 px: po zamknięciu panelu fokus wraca na „Właściwości”", await strona.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-panel-opener") === "hosts"));
   await zaznacz(strona, ["hosts", "logo.png"]);
   await strona.locator('[data-zaznaczone="2"]').waitFor({ timeout: 5000 });
-  const zbiorcze = await strona.locator(".data-table-bulk").evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, w: r.width, ekran: window.innerWidth }; });
+  const zbiorcze = await strona.locator("[data-zaznaczone]").evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, w: r.width, ekran: window.innerWidth }; });
   wynik("pliki 400 px: pasek działań zbiorczych mieści się na ekranie", zbiorcze.x >= 0 && zbiorcze.x + zbiorcze.w <= zbiorcze.ekran + 1 && (await bezNadmiaru(strona)), JSON.stringify(zbiorcze));
   await zrzut(strona, "zbiorcze-400");
   const axe = zrodloAxe();
@@ -225,7 +225,7 @@ async function scenariuszTelefonu(przegladarka) {
 async function scenariuszCzynnosci(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, ETC);
   await czekajNaTabele(strona);
-  await strona.locator('.data-table-row[data-row="hosts"] a[data-files="name"]').click();
+  await strona.locator('[data-row="hosts"] a[data-files="name"]').click();
   await strona.locator(".cm-content").waitFor({ timeout: 8000 });
   wynik("pliki: nazwa pliku otwiera edytor", (await hash(strona)).includes("/edycja/"), await hash(strona));
   await przejdz(strona, ETC);
@@ -264,7 +264,7 @@ async function scenariuszCzynnosci(przegladarka) {
   wynik("pliki: usunięcie do kosza po potwierdzeniu", (await licznik()).usunietyPlik === "/etc/hosts.stary" && /Przeniesiono do kosza: hosts\.stary/.test(await komunikatPlikow(strona)));
 
   // Wpis poza koszem: usługa odmawia kosza, więc strona prosi osobno o trwałe usunięcie.
-  await strona.locator('.data-table-row[data-row="caddy"] a[data-files="name"]').click();
+  await strona.locator('[data-row="caddy"] a[data-files="name"]').click();
   await czekajNaNazwy(strona, ["Caddyfile"]);
   await (await wMenuWiersza(strona, "Caddyfile", "trash")).click();
   await czekajNaOkno(strona);
@@ -333,8 +333,8 @@ async function scenariuszWlasciwosci(przegladarka) {
 
   // Suma SHA-256 na żądanie, z kopiowaniem.
   await panel(strona).locator('[data-akcja="files-props-sum"]').click();
-  await panel(strona).locator(".wlasciwosci-suma").waitFor({ timeout: 8000 });
-  wynik("właściwości: suma SHA-256 po kliknięciu, z kopiowaniem", (await panel(strona).locator(".wlasciwosci-suma").innerText()) === sha256("n\n") && (await fakt(strona, "sha").locator('[data-klucz="kopiuj"]').count()) === 1);
+  await panel(strona).locator("[data-files-props=sum]").waitFor({ timeout: 8000 });
+  wynik("właściwości: suma SHA-256 po kliknięciu, z kopiowaniem", (await panel(strona).locator("[data-files-props=sum]").innerText()) === sha256("n\n") && (await fakt(strona, "sha").locator('[data-klucz="kopiuj"]').count()) === 1);
   // Historia na żądanie: pusta, potem po zmianie nazwy z panelu.
   await panel(strona).locator('[data-akcja="files-props-history"]').click();
   await strona.waitForFunction(() => /Brak zapisanych zmian/.test((document.querySelector('[data-detail-panel="pliki"]') || {}).textContent || ""), null, { timeout: 8000 });
@@ -420,8 +420,8 @@ async function scenariuszZbiorczych(przegladarka) {
   await czekajNaTabele(strona);
   await zaznacz(strona, ["hosts", "logo.png"]);
   await strona.locator('[data-zaznaczone="2"]').waitFor({ timeout: 5000 });
-  const przyciski = await strona.locator(".data-table-bulk-buttons [data-akcja]").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
-  wynik("zbiorcze: pasek z liczbą zaznaczonych i działaniami (pobierz, kosz, kopiuj, przenieś, ZIP, uprawnienia)", /Zaznaczone: 2/.test(await strona.locator(".data-table-bulk-count").innerText())
+  const przyciski = await strona.locator("[data-zaznaczone] [data-akcja]").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
+  wynik("zbiorcze: pasek z liczbą zaznaczonych i działaniami (pobierz, kosz, kopiuj, przenieś, ZIP, uprawnienia)", /Zaznaczone: 2/.test(await strona.locator("[data-zaznaczone] [role=status]").innerText())
     && JSON.stringify(przyciski.filter((a) => a.startsWith("files-"))) === JSON.stringify(["files-bulk-download", "files-bulk-trash", "files-bulk-copy", "files-bulk-move", "files-bulk-zip", "files-bulk-permissions"]), JSON.stringify(przyciski));
   await zrzut(strona, "zbiorcze-1366");
 
@@ -440,7 +440,7 @@ async function scenariuszZbiorczych(przegladarka) {
   await czekajNaKomunikat(strona, /Skopiowano do \/srv\/dane: 2 z 2/);
   const kopie = await operacje();
   wynik("zbiorcze: kopiowanie wpis po wpisie przez te same żądania", kopie.length === 2 && kopie.every((o) => o.rodzaj === "kopiuj" && o.katalog === "/srv/dane" && o.konflikt === "zapytaj"), JSON.stringify(kopie));
-  wynik("zbiorcze: po operacji zaznaczenie i formularz znikają", (await strona.locator(".data-table-bulk").count()) === 0 && (await strona.locator('[data-files="operation-form"]').count()) === 0);
+  wynik("zbiorcze: po operacji zaznaczenie i formularz znikają", (await strona.locator("[data-zaznaczone]").count()) === 0 && (await strona.locator('[data-files="operation-form"]').count()) === 0);
 
   // Konflikt nazwy: domyślnie pomija, „Zapisz pod nową nazwą” zapisuje obok.
   await zaznacz(strona, ["hosts"]);
@@ -505,7 +505,7 @@ async function scenariuszZbiorczych(przegladarka) {
   await strona.locator('input[data-akcja="table-select-all"]').check();
   wynik("zbiorcze: zaznacz wszystkie", (await strona.locator('input[data-akcja="table-select"]:checked').count()) === (await strona.locator('input[data-akcja="table-select"]').count()));
   await strona.locator('[data-akcja="table-clear-selection"]').click();
-  wynik("zbiorcze: „Odznacz” czyści zaznaczenie", (await strona.locator(".data-table-bulk").count()) === 0);
+  wynik("zbiorcze: „Odznacz” czyści zaznaczenie", (await strona.locator("[data-zaznaczone]").count()) === 0);
   const axe = zrodloAxe();
   if (axe !== null) {
     await zaznacz(strona, ["hosts"]);
@@ -559,7 +559,7 @@ async function scenariuszSzukaniaIOdczytu(przegladarka) {
 
   // Wskazany plik w adresie (?plik=) jest zaznaczony i przewinięty; nieistniejący daje komunikat.
   await przejdz(strona, DANE + "?plik=notatki.txt");
-  await strona.locator('.data-table-row[data-row="notatki.txt"][data-zaznaczony="true"]').waitFor({ timeout: 8000 });
+  await strona.locator('[data-row="notatki.txt"][data-zaznaczony="true"]').waitFor({ timeout: 8000 });
   wynik("adres: ?plik= zaznacza wpis w eksploratorze", (await strona.locator('input[data-akcja="table-select"]:checked').count()) === 1);
   await przejdz(strona, ETC + "?plik=nie-ma.txt");
   await czekajNaNazwy(strona, ["caddy", "hosts", "logo.png", "obraz.bin"]);
@@ -570,10 +570,10 @@ async function scenariuszSzukaniaIOdczytu(przegladarka) {
   await przejdz(strona, trasaKosza);
   await czekajNaNazwy(strona, ["a.txt"]);
   const pasek = await strona.locator(".naglowek-strony-akcje").innerText();
-  const menuKosza = await (async () => { await wiersz(strona, "a.txt").locator('[data-akcja="more"]').click(); return wiersz(strona, "a.txt").locator(".action-menu-item").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja"))); })();
+  const menuKosza = await (async () => { await wiersz(strona, "a.txt").locator('[data-akcja="more"]').click(); return wiersz(strona, "a.txt").locator("[role=menuitem]").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja"))); })();
   wynik("kosz: podgląd katalogu z kosza jest tylko do odczytu", /tylko do odczytu/.test(await strona.locator("#widok").innerText()) && !/Wyślij pliki|Nowy katalog|Nowy plik/i.test(pasek) && JSON.stringify(menuKosza) === JSON.stringify(["edit", "download"]), JSON.stringify(menuKosza));
   await strona.keyboard.press("Escape");
-  wynik("kosz: wiersz z kosza ma „Podgląd” zamiast „Edytuj”", /Podgląd/i.test(await (async () => { await wiersz(strona, "a.txt").locator('[data-akcja="more"]').click(); return wiersz(strona, "a.txt").locator('.action-menu-item[data-akcja="edit"]').innerText(); })()));
+  wynik("kosz: wiersz z kosza ma „Podgląd” zamiast „Edytuj”", /Podgląd/i.test(await (async () => { await wiersz(strona, "a.txt").locator('[data-akcja="more"]').click(); return wiersz(strona, "a.txt").locator('[data-akcja="edit"]').innerText(); })()));
   await strona.keyboard.press("Escape");
   wynik("szukanie i odczyt: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();

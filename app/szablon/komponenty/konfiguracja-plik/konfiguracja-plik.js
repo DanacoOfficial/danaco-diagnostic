@@ -109,8 +109,8 @@ function contentCard(server, path, revision) {
           { id: "catalog", label: "Katalog z narzędziami", value: p.katalog || null, mono: true }, { id: "check", label: "Kontrola składni", value: p.rodzaj_kontroli || null },
           { id: "places", label: "Na serwerze", value: places.length ? places.map((m) => m.plik_na_serwerze + " (" + (m.tryb === "dowiazanie" ? "dowiązanie: zmiana działa od razu" : "kopia przy wdrożeniu") + ")").join("; ") : null, mono: true },
         ] }),
-        risks.length ? h("ul", { klasa: "konfiguracja-plik-ryzyka", klucz: "plik|ryzyka" }, risks.map((r, i) => h("li", { klucz: "plik|ryzyko|" + i }, plakietka(opisRyzyka(r.rodzaj).poziom, opisRyzyka(r.rodzaj).tekst, null), " ", r.opis || ""))) : null,
-        p.tresc === "" ? pustyKomunikat("Plik jest pusty.", "info") : h("pre", { klasa: "konfiguracja-plik-tresc", tabindex: "0", "aria-label": "Treść pliku " + nazwaPliku(path), klucz: "plik|tresc|" + (revision || "robocza") }, p.tresc),
+        risks.length ? h("ul", { klasa: "konfiguracja-plik-ryzyka", "data-config-file": "risks", klucz: "plik|ryzyka" }, risks.map((r, i) => h("li", { klucz: "plik|ryzyko|" + i }, plakietka(opisRyzyka(r.rodzaj).poziom, opisRyzyka(r.rodzaj).tekst, null), " ", r.opis || ""))) : null,
+        p.tresc === "" ? pustyKomunikat("Plik jest pusty.", "info") : h("pre", { klasa: "konfiguracja-plik-tresc", "data-config-file": "content", tabindex: "0", "aria-label": "Treść pliku " + nazwaPliku(path), klucz: "plik|tresc|" + (revision || "robocza") }, p.tresc),
       ];
     },
   });

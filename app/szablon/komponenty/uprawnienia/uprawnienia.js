@@ -241,7 +241,7 @@ function tabelaAcl(u, wiersze, klucz, domyslne) {
       const w = row.w;
       return w.usuniety || !w.istnieje
         ? { main: { label: w.usuniety ? "Przywróć" : "Cofnij", attrs: { klucz: klucz + "|cofnij|" + w.rodzaj + "|" + w.nazwa }, onclick: () => { bezOperacjiAcl(u, w.rodzaj, w.nazwa, domyslne); rysujWlasciwosci(); } } }
-        : { main: { label: "Usuń", attrs: { klucz: klucz + "|usun|" + w.rodzaj + "|" + w.nazwa }, onclick: () => { usunWpisAcl(u, w.rodzaj, w.nazwa, domyslne); rysujWlasciwosci(); } } };
+        : { main: { label: "Usuń", danger: true, attrs: { klucz: klucz + "|usun|" + w.rodzaj + "|" + w.nazwa }, onclick: () => { usunWpisAcl(u, w.rodzaj, w.nazwa, domyslne); rysujWlasciwosci(); } } };
     },
   }));
 }
