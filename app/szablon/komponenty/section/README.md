@@ -6,7 +6,7 @@ Zastępuje `blok` i ręcznie pisane nagłówki `k-h2` / `k-tytul-karty`; stary `
 
 ## Kto korzysta
 - Widok przykładowy `komponenty/view-examples` (karta „Sekcja”).
-- Publiczny interfejs (eksporty): `section(options, ...treść)`; opcje: `key` (wymagany), `title`, `subtitle`, `level` (`h2` / `h3`), `actions`, `collapsible`, `collapsed`, `resource`, `render`, `resourceOptions`, `freshness`, `refresh`.
+- Publiczny interfejs (eksporty): `section(options, ...treść)`; opcje: `key` (wymagany), `title`, `subtitle`, `level` (`h2` / `h3`), `actions`, `collapsible`, `collapsed`, `open` + `onToggle` (rozwinięcie sterowane z zewnątrz, np. z adresu), `resource`, `render`, `resourceOptions`, `freshness`, `refresh`.
 - Zależności: `resource-state`, `freshness` (parametry `key` i `action` wskaźnika), `wspolne/resource-model.js`.
 - Punkty styku: klasy z przedrostkiem `section-` należą wyłącznie do tego komponentu; selektory testów: `data-section`, `data-zwinieta`, `data-akcja` (`section-toggle`, `section-refresh`).
 

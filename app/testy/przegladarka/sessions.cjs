@@ -357,7 +357,8 @@ async function scenariuszBledow(przegladarka) {
 async function scenariuszOdnosnika(przegladarka) {
   await ustaw({ sesje: "ok" });
   const o = await otworz(przegladarka, "#/serwer/danaco-nexus/sesje");
-  const link = o.strona.locator('a[href="#/sesje"]', { hasText: "Sesje obu serwerów" });
+  // Obszar na klockach (C3a): odnośnik w nagłówku sekcji „Sesje Claude” nazywa się „Sesje obu serwerów”.
+  const link = o.strona.locator('[data-section="sesje"] a[href="#/sesje"]', { hasText: "Sesje obu serwerów" });
   await link.waitFor({ timeout: 15000 });
   wynik("obszar Sesje Claude: odnośnik „Sesje obu serwerów” do nowej strony", (await link.count()) === 1);
   await link.click();

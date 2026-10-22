@@ -75,7 +75,8 @@ async function scenariuszKopii(przegladarka) {
   wynik("oś czasu: dni w macierzy mają kropkę przy istniejącej kopii i kreskę przy braku", (await macierz.locator("td.backup-restore-jest").count()) >= 10 && (await macierz.locator("td.backup-restore-brak").count()) >= 10);
   const dni = await strona.locator("li.backup-restore-dzien").count();
   wynik("oś czasu: punkty pogrupowane w dni od najnowszego", dni >= 5, String(dni));
-  wynik("oś czasu: punkt z godziną, typem i rozmiarem", /Baza Danaco AiO/.test(await tekst(strona.locator("li.backup-restore-punkt").first())) || /Obraz maszyny/.test(await tekst(strona.locator("li.backup-restore-punkt").first())));
+  const pierwszyPunkt = await tekst(strona.locator("li.backup-restore-punkt").first());
+  wynik("oś czasu: punkt z godziną, typem i rozmiarem", /^\d\d:\d\d\s/.test(pierwszyPunkt) && /\d\s?(B|KiB|MiB|GiB)\b/.test(pierwszyPunkt) && /(Baza|Obraz|Nextcloud|pliki|Kopia)/i.test(pierwszyPunkt), pierwszyPunkt.slice(0, 200)); // najnowszy punkt zależy od pory dnia (punkty obrazu liczone od „teraz”, reszta ze stałych danych), więc nie wskazujemy konkretnego źródła
   wynik("oś czasu: uszkodzony punkt obrazu jest oznaczony i nie ma przeglądania", /Uszkodzony/.test(await tekst(strona.locator('li[data-klucz="br|punkt|veeam:dead0000-9679-4a79-938e-2e8b3bc149fc"]'))) && /Nie do przeglądania/.test(await tekst(strona.locator('li[data-klucz="br|punkt|veeam:dead0000-9679-4a79-938e-2e8b3bc149fc"]'))));
   const wszystkie = await strona.locator("li.backup-restore-punkt").count();
   await strona.locator('select[data-klucz="br|filtr|zrodlo"]').selectOption("aio-baza");

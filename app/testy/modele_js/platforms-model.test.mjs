@@ -124,3 +124,13 @@ test("trasy w rejestrze: lista, platforma z kartą w zapytaniu i usługi firmy m
   assert.ok(menu.includes("platforms") && menu.includes("company-services"));
   assert.deepEqual(r.TOPICS.find((t) => t.id === "witryny").label, "Witryny");
 });
+
+test("skrót wydania do tabeli: data i 7 znaków skrótu, bez zmiany wartości bez daty", () => {
+  assert.equal(m.releaseShort("2026-10-15-9a618988"), "2026-10-15-9a61898");
+  assert.equal(m.releaseShort("20261017-f60baa8"), "20261017-f60baa8");
+  assert.equal(m.releaseShort("2026-10-14-4fe8c284"), "2026-10-14-4fe8c28");
+  assert.equal(m.releaseShort("fac5fe72"), "fac5fe7");
+  assert.equal(m.releaseShort("wydanie-testowe"), "wydanie-testowe");
+  assert.equal(m.releaseShort(""), null);
+  assert.equal(m.releaseShort(null), null);
+});

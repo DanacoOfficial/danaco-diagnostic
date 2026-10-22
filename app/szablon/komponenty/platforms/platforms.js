@@ -7,17 +7,17 @@ import { resourceView } from "../resource-state/resource-state.js";
 import { factList } from "../fact-list/fact-list.js";
 import { dataTable } from "../data-table/data-table.js";
 import { filterList } from "../filter-list/filter-list.js";
-import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
+import { detailLayout, detailPanel } from "../detail-panel/detail-panel.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { metricsFacts } from "../odwiedziny/odwiedziny-zasoby.js";
 import {
   listAddress, platformAddress, companyServicesAddress, platformLinks, stateCounts, countsSummary, SERVICE_KINDS, sortPlatforms, sortServices, platformSearchText, serviceSearchText,
-  ratingComponents, PLATFORM_STATES, COMPONENT_BADGE_LEVELS, platformState,
+  ratingComponents, PLATFORM_STATES, COMPONENT_BADGE_LEVELS, platformState, releaseShort,
 } from "./platforms-model.js";
 import { platformResource, platformsListPath, companyServicesPath } from "./platforms-data.js";
-import { certificateBadge, certificateText, RATING_LABELS } from "./platforms-elements.js";
+import { certificateBadge, certificateText, platformsPanelOpener, RATING_LABELS } from "./platforms-elements.js";
 import { platformDetailsView } from "./platforms-details.js";
 
 /* ---------- Platformy (#/platformy) i Usługi firmy (#/uslugi-firmy): widoki w pakiecie na żądanie „platforms” ----------
@@ -51,20 +51,39 @@ function platformRow(p) {
 function platformColumns() {
   return [
     { id: "name", label: "Platforma", priority: 1, main: true, sortable: true, value: (r) => r.name,
-      render: (r) => h("span", { klasa: "platforms-name-main" }, r.name) },
+      render: (r) => h("span", { klasa: "platforms-name-main" }, platformsPanelOpener(r.id, r.name)) },
     { id: "state", label: "Stan", priority: 1, sortable: true, value: (r) => r.state.waga,
       render: (r) => h("span", { klasa: "platforms-state" }, plakietka(r.state.poziom, r.state.tekst, r.state.opis), tablica(r.p.powody)[0] ? h("span", { klasa: "platforms-sub" }, r.p.powody[0].tekst) : null) },
-    { id: "servers", label: "Serwery", priority: 3, sortable: true, value: (r) => r.servers, render: (r) => dash(r.servers) },
-    { id: "pages", label: "Adresy", priority: 2, numeric: true, sortable: true, value: (r) => ratioValue(r.p.strony, "ok", "razem"), render: (r) => dash(r.counts.strony) },
+    { id: "pages", label: "Adresy", priority: 3, numeric: true, sortable: true, value: (r) => ratioValue(r.p.strony, "ok", "razem"), render: (r) => dash(r.counts.strony) },
     { id: "units", label: "Usługi", priority: 2, numeric: true, sortable: true, value: (r) => ratioValue(r.p.uslugi, "dziala", "razem"), render: (r) => dash(r.counts.uslugi) },
-    { id: "containers", label: "Kontenery", priority: 4, numeric: true, sortable: true, value: (r) => ratioValue(r.p.kontenery, "dziala", "razem"), render: (r) => dash(r.counts.kontenery) },
-    { id: "databases", label: "Bazy", priority: 3, numeric: true, sortable: true, value: (r) => ratioValue(r.p.bazy, "ok", "razem"),
-      render: (r) => (r.p.bazy.razem ? h("span", { klasa: "platforms-name" }, r.counts.bazy, r.p.bazy.rozmiar_b !== null ? h("span", { klasa: "platforms-sub" }, bajty(r.p.bazy.rozmiar_b) + (r.p.bazy.rozmiar_niepelny ? "+" : "")) : null) : "—") },
-    { id: "certificate", label: "Certyfikat", priority: 2, numeric: true, sortable: true, value: (r) => r.certificateDays, render: (r) => dash(r.p.certyfikat ? certificateBadge(r.p.certyfikat) : null) },
+    { id: "alarms", label: "Alarmy", priority: 3, numeric: true, sortable: true, value: (r) => r.alarmWeight, render: (r) => alarmBadges(r.p.alarmy || {}) },
     { id: "version", label: "Wersja", priority: 4, sortable: true, value: (r) => (r.p.wersja ? r.p.wersja.wydanie : null),
-      render: (r) => (r.p.wersja && r.p.wersja.wydanie ? h("span", { klasa: "platforms-name" }, r.p.wersja.wydanie, r.p.wersja.zbudowano ? h("span", { klasa: "platforms-sub" }, dataGodzina(r.p.wersja.zbudowano)) : null) : "—") },
-    { id: "alarms", label: "Alarmy", priority: 2, sortable: true, value: (r) => r.alarmWeight, render: (r) => dash(alarmCountsText(r.p.alarmy || {})) },
+      render: (r) => (r.p.wersja && r.p.wersja.wydanie
+        ? h("span", { klasa: "platforms-name platforms-nowrap" }, h("span", { klasa: "mono", title: r.p.wersja.wydanie }, releaseShort(r.p.wersja.wydanie)), r.p.wersja.zbudowano ? h("span", { klasa: "platforms-sub" }, dataGodzina(r.p.wersja.zbudowano)) : null)
+        : "—") },
   ];
+}
+
+/* Kolumny ukryte w tabeli (zostają w wierszu rozwijanym i w panelu): serwery, kontenery, bazy, certyfikat, pełna wersja. */
+function platformExtraItems(r) {
+  const p = r.p;
+  return [
+    { id: "servers", label: "Serwery", value: r.servers || null },
+    { id: "pages", label: "Adresy", value: r.counts.strony }, { id: "units", label: "Usługi", value: r.counts.uslugi },
+    { id: "alarms", label: "Alarmy", value: alarmCountsText(p.alarmy || {}) || "brak" },
+    { id: "containers", label: "Kontenery", value: r.counts.kontenery },
+    { id: "databases", label: "Bazy", value: r.counts.bazy, hint: p.bazy.razem && p.bazy.rozmiar_b !== null ? bajty(p.bazy.rozmiar_b) + (p.bazy.rozmiar_niepelny ? "+" : "") : null },
+    { id: "certificate", label: "Certyfikat", value: p.certyfikat ? certificateText(p.certyfikat.min_dni) : null, hint: p.certyfikat ? p.certyfikat.host : null },
+    { id: "release", label: "Wersja produkcji", value: p.wersja ? p.wersja.wydanie : null, mono: true },
+  ];
+}
+
+/* Alarmy platformy jako plakietki z liczbą (krytyczne, ostrzeżenia); pełny opis w podpowiedzi i dla czytnika. */
+function alarmBadges(a) {
+  const text = alarmCountsText(a);
+  if (!text) return "—";
+  return h("span", { klasa: "platforms-alarms platforms-nowrap", title: text },
+    a.krytyczny ? plakietka("krytyczne", String(a.krytyczny)) : null, a.ostrzezenie ? plakietka("uwaga", String(a.ostrzezenie)) : null, h("span", { klasa: "tylko-czytnik" }, text));
 }
 
 function ratingItems(p) {
@@ -74,7 +93,6 @@ function ratingItems(p) {
 function platformActions(row) {
   const links = platformLinks(row.p);
   return {
-    main: { label: "Szczegóły", icon: "szewron", attrs: { "data-panel-opener": row.id }, onclick: () => openDetailPanel(row.id) },
     more: [{ id: "open-page", label: "Otwórz jako stronę", href: platformAddress(row.id) }, links.project ? { id: "project", label: "Projekt", href: links.project } : null,
       links.browser ? { id: "browser", label: "Przeglądarka", href: links.browser } : null, links.visits ? { id: "visits", label: "Odwiedziny platformy", href: links.visits } : null].filter(Boolean),
   };
@@ -144,7 +162,7 @@ function platformsContent(d) {
       key: "platformy", items: rows, step: LIST_STEP, label: "Filtry platform", text: (r) => platformSearchText(r.p), emptyText: "Żadna platforma nie pasuje do filtrów.",
       dimensions: [{ id: "stan", label: "Stan", value: (r) => r.p.stan, options: stany }],
       render: (visible) => dataTable({ key: "platformy", label: "Platformy firmy", rows: visible, columns: platformColumns(), rowLabel: (r) => r.name, actions: platformActions, emptyText: "Żadna platforma nie pasuje do filtrów.",
-        expand: { what: "oceny składników", height: 160, load: (r) => Promise.resolve(r), render: (r) => factList({ key: "platforma-ocena-" + r.id, label: "Ocena składników: " + r.name, items: [{ id: "description", label: "Opis", value: r.p.opis }].concat(ratingItems(r.p)) }) } }),
+        expand: { what: "oceny składników", height: 160, load: (r) => Promise.resolve(r), render: (r) => factList({ key: "platforma-ocena-" + r.id, label: "Ocena składników: " + r.name, items: [{ id: "description", label: "Opis", value: r.p.opis }].concat(platformExtraItems(r), ratingItems(r.p)) }) } }),
     })
     : pustyKomunikat("Brak platform w danych serwerów.", "info");
   return [
@@ -155,7 +173,7 @@ function platformsContent(d) {
       stateMetric("Wymaga uwagi", liczby.warning, "uwaga", PLATFORM_STATES.warning.opis), { etykieta: "Brak danych", wartosc: String(liczby.unknown), opis: PLATFORM_STATES.unknown.opis },
       d.wygenerowano ? { etykieta: "Odczyt", wartosc: czasZWiekiem(d.wygenerowano) } : null,
     ], "platforms-metrics"),
-    section({ key: "platformy-lista", title: "Platformy firmy", subtitle: "Najgorszy stan na początku. „Szczegóły” otwierają panel obok listy, strzałka rozwija ocenę składników." }, detailLayout(list, rows.length ? platformPanel(rows) : null)),
+    section({ key: "platformy-lista", title: "Platformy firmy", subtitle: "Najgorszy stan na początku. Nazwa platformy otwiera panel obok listy, strzałka rozwija ocenę składników." }, detailLayout(list, rows.length ? platformPanel(rows) : null)),
     unassignedSection(d.nieprzypisane || {}),
   ];
 }
@@ -191,22 +209,22 @@ function serviceColumns() {
   return [
     { id: "name", label: "Usługa", priority: 1, main: true, sortable: true, value: (r) => r.name,
       render: (r) => h("span", { klasa: "platforms-name" }, h("span", { klasa: "platforms-name-main" }, r.name), h("span", { klasa: "platforms-sub mono" }, r.u.adres + " · " + r.u.protokol)) },
-    { id: "kind", label: "Rodzaj", priority: 2, sortable: true, value: (r) => r.kind },
-    { id: "platform", label: "Platforma", priority: 2, sortable: true, value: (r) => r.u.platforma_nazwa, render: (r) => dash(r.u.platforma_nazwa) },
+    { id: "kind", label: "Rodzaj", priority: 3, sortable: true, value: (r) => r.kind, render: (r) => h("span", { klasa: "platforms-nowrap" }, r.kind) },
+    { id: "platform", label: "Platforma", priority: 3, sortable: true, value: (r) => r.u.platforma_nazwa, render: (r) => (r.u.platforma_nazwa ? h("span", { klasa: "platforms-nowrap" }, r.u.platforma_nazwa) : "—") },
     { id: "state", label: "Stan", priority: 1, sortable: true, value: (r) => r.state.waga,
       render: (r) => h("span", { klasa: "platforms-state" }, plakietka(r.state.poziom, r.state.tekst, r.state.opis), tablica(r.u.powody)[0] ? h("span", { klasa: "platforms-sub" }, r.u.powody[0].tekst) : null) },
     { id: "h24", label: "24 godz.", priority: 3, numeric: true, sortable: true, value: (r) => r.h24, render: (r) => dash(serviceAvailabilityText(r.h24)) },
-    { id: "d7", label: "7 dni", priority: 3, numeric: true, sortable: true, value: (r) => r.d7, render: (r) => dash(serviceAvailabilityText(r.d7)) },
-    { id: "d30", label: "30 dni", priority: 4, numeric: true, sortable: true, value: (r) => r.d30, render: (r) => dash(serviceAvailabilityText(r.d30)) },
     { id: "certificate", label: "Certyfikat", priority: 2, numeric: true, sortable: true, value: (r) => r.certificateDays, render: (r) => dash(r.u.certyfikat ? certificateBadge(r.u.certyfikat) : null) },
-    { id: "response", label: "Odpowiedź", priority: 3, numeric: true, sortable: true, value: (r) => (Number.isFinite(r.u.odpowiedz_ms) ? r.u.odpowiedz_ms : null), render: (r) => dash(Number.isFinite(r.u.odpowiedz_ms) ? liczba(r.u.odpowiedz_ms, 0) + " ms" : null) },
-    { id: "checkers", label: "Sprawdza", priority: 4, sortable: true, value: (r) => r.checkers, render: (r) => dash(r.checkers) },
+    { id: "response", label: "Odpowiedź", priority: 4, numeric: true, sortable: true, value: (r) => (Number.isFinite(r.u.odpowiedz_ms) ? r.u.odpowiedz_ms : null), render: (r) => dash(Number.isFinite(r.u.odpowiedz_ms) ? liczba(r.u.odpowiedz_ms, 0) + " ms" : null) },
   ];
 }
 
 function serviceDetailItems(r) {
   const u = r.u;
   return [
+    { id: "kind", label: "Rodzaj", value: r.kind },
+    { id: "d7", label: "Dostępność, 7 dni", value: serviceAvailabilityText(r.d7) }, { id: "d30", label: "Dostępność, 30 dni", value: serviceAvailabilityText(r.d30) },
+    { id: "checkers", label: "Sprawdza", value: r.checkers || null },
     ...tablica(u.cele).map((c) => ({ id: "cel-" + c.id, label: "Adres " + c.nazwa, value: targetStateText(c), href: "#/strony/" + encodeURIComponent(c.id), linkLabel: "Monitoring" })),
     ...tablica(u.uslugi).map((x) => ({ id: "jednostka-" + x.serwer + "-" + x.jednostka, label: "Usługa serwera", value: x.jednostka + " (" + x.serwer + ") — " + (x.stan === "dziala" ? "działa" : tekstLub(x.stan, "brak danych")), mono: true })),
     u.platforma ? { id: "platforma", label: "Platforma", value: u.platforma_nazwa, href: platformAddress(u.platforma), linkLabel: "Platforma" } : null,
