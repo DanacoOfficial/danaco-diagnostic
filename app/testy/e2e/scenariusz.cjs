@@ -372,15 +372,18 @@ async function kontoProbne(przegladarka) {
     }
     await strona.evaluate(() => { location.hash = "#/odwiedziny?grupa=wszystkie&okres=7"; });
     await czekajNaTekst(strona, /Google \(wyszukiwarka\)/, "#widok", 90000);
-    const liczbyOdwiedzin = Object.fromEntries(await strona.locator(".statystyki-statystyka").evaluateAll((kafle) => kafle.map((k) => [
-      (k.querySelector(".k-etykieta")?.textContent || "").trim(), (k.querySelector(".k-liczba")?.textContent || "").trim()])));
+    // Liczby u góry Odwiedzin to lista faktów (C6): etykieta w `dt`, wartość w `.fact-text`.
+    await strona.locator(".odwiedziny-metryki [data-fact]").first().waitFor({ timeout: 60000 });
+    const liczbyOdwiedzin = Object.fromEntries(await strona.locator(".odwiedziny-metryki [data-fact]").evaluateAll((fakty) => fakty.map((k) => [
+      (k.querySelector("dt")?.textContent || "").trim(), (k.querySelector(".fact-text")?.textContent || "").trim()])));
     wynik("odwiedziny: trzy wizyty ludzi z dziennika próbnego, jedna z Google, żadnej niepewnej",
       liczbyOdwiedzin["Odwiedziny"] === "3" && liczbyOdwiedzin["Unikalni goście"] === "3" && liczbyOdwiedzin["Niepewni"] === "0", JSON.stringify(liczbyOdwiedzin));
     await strona.screenshot({ path: path.join(zrzuty, "e2e-odwiedziny.png"), fullPage: true });
     for (const w of WIDOKI_FUNKCJI) await widokFunkcji(strona, w);
     await strona.evaluate(() => { location.hash = "#/odwiedziny/wizyty?grupa=wszystkie&okres=7"; });
-    await strona.locator("#tabela-wizyty tbody tr").first().waitFor({ timeout: 60000 });
-    wynik("odwiedziny: lista wizyt z adresami IP", (await strona.locator("#tabela-wizyty tbody tr").count()) === 3 && /203\.0\.113\./.test(await strona.locator("#tabela-wizyty").innerText()));
+    const tabelaWizyt = strona.locator('[data-table="odw-wizyty"]');
+    await tabelaWizyt.locator("tbody tr[data-row]").first().waitFor({ timeout: 60000 });
+    wynik("odwiedziny: lista wizyt z adresami IP", (await tabelaWizyt.locator("tbody tr[data-row]").count()) === 3 && /203\.0\.113\./.test(await tabelaWizyt.innerText()));
     await strona.evaluate(() => { location.hash = "#/dodaj-serwer"; });
     await strona.locator("#serwer-nowy-nazwa").fill("e2e-proba");
     await strona.locator("#serwer-nowy-adres").fill("192.0.2.10");

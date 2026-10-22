@@ -213,3 +213,97 @@ test("trasa Historii logowań w rejestrze: adres, temat, grupa, pakiet na żąda
   assert.equal(rejestr.parentAddress(stan), "#/serwer/danaco-server");
   assert.ok(rejestr.menuRoutes("serwery", "security").some((p) => p.route.id === "login-history" && p.label === "Historia logowań"));
 });
+
+/* ---------- Porcje listy zdarzeń ---------- */
+function portionRows(from, to) {
+  const rows = [];
+  for (let i = from; i <= to; i += 1) rows.push({ id: "id" + String(i).padStart(4, "0"), czas: "2026-10-21T10:00:00Z", usluga: "ssh", konto: "admin", wynik: "ok" });
+  return rows;
+}
+
+/* Zastępnik usługi: `total` zdarzeń od najnowszych; odpowiada jak `login_history.odczytaj` w trybie porcji. */
+function portionService(total, calls) {
+  return async (url, body, timeoutMs) => {
+    calls.push({ url, body, timeoutMs });
+    const p = body.parametry;
+    const offset = p.offset || 0;
+    const rows = portionRows(offset + 1, Math.min(total, offset + p.limit));
+    return { ok: true, dane: { serwer: body.serwer, lista: { wiersze: rows, razem: total, total, offset, limit: p.limit, has_more: offset + p.limit < total, before: p.before || "2026-10-21T12:00:00Z" } } };
+  };
+}
+
+test("parametry porcji: filtry jak w odczycie, ale limit, offset i before zamiast strony", () => {
+  const filters = m.loginHistoryFilters({ usluga: "ssh", wynik: "failed", okres: "24h", konto: "admin", sort: "-konto", strona: "4" });
+  assert.deepEqual(m.loginHistoryPortionRequest(filters, {}), { okres: "24h", usluga: "ssh", wynik: "failed", konto: "admin", adres: "", sortuj: "konto", kierunek: "malejaco", limit: 50 });
+  assert.deepEqual(m.loginHistoryPortionRequest(filters, { limit: 25, offset: 75, before: "2026-10-21T12:00:00Z" }), {
+    okres: "24h", usluga: "ssh", wynik: "failed", konto: "admin", adres: "", sortuj: "konto", kierunek: "malejaco", limit: 25, offset: 75, before: "2026-10-21T12:00:00Z",
+  });
+  assert.equal(m.loginHistoryPortionRequest(filters, { limit: 5000 }).limit, m.LOGIN_HISTORY_PORTION_MAX);
+  assert.equal(m.loginHistoryPortionRequest(filters, { limit: 10, offset: 0, before: "" }).offset, undefined);
+  assert.equal(m.loginHistoryRequest(filters).strona, 4);
+});
+
+test("kolejne porcje składają się na całą listę zdarzeń bez powtórzeń", async () => {
+  const calls = [];
+  const read = portionService(120, calls);
+  const filters = m.loginHistoryFilters({});
+  const first = await m.loginHistoryPortionLoad(read, "danaco-nexus", filters, null, {});
+  assert.deepEqual([first.ok, first.fetched, first.data.lista.loaded, calls[0].url, calls[0].body.odczyt, calls[0].body.serwer], [true, true, 50, "/api/zarzadzanie/odczyt", "logowania", "danaco-nexus"]);
+  assert.equal(calls[0].body.parametry.before, undefined);
+  assert.equal(m.loginHistoryPortionText(first.data), "50 najnowszych z 120");
+  const second = await m.loginHistoryPortionLoad(read, "danaco-nexus", filters, first.data, {});
+  assert.deepEqual([calls[1].body.parametry.offset, calls[1].body.parametry.before], [50, "2026-10-21T12:00:00Z"]);
+  const third = await m.loginHistoryPortionLoad(read, "danaco-nexus", filters, second.data, {});
+  assert.equal(third.data.lista.loaded, 120);
+  assert.equal(m.loginHistoryPortionHasMore(third.data), false);
+  assert.equal(m.loginHistoryPortionText(third.data), "Wszystkie: 120");
+  assert.deepEqual(third.data.lista.wiersze.map((x) => x.id), portionRows(1, 120).map((x) => x.id));
+  const done = await m.loginHistoryPortionLoad(read, "danaco-nexus", filters, third.data, {});
+  assert.deepEqual([done.fetched, done.data === third.data, calls.length], [false, true, 3]);
+});
+
+test("porcja po pierwszej stronie w trybie stron: offset z liczby wierszy, before z odpowiedzi", async () => {
+  const calls = [];
+  const read = portionService(80, calls);
+  const page = { lista: { wiersze: portionRows(1, 50), razem: 80, total: 80, strona: 1, na_stronie: 50, stron: 2, offset: 0, limit: 50, has_more: true, before: "2026-10-21T11:59:00Z" } };
+  const next = await m.loginHistoryPortionLoad(read, "s", m.loginHistoryFilters({}), page, {});
+  assert.deepEqual([calls[0].body.parametry.offset, calls[0].body.parametry.before, next.data.lista.loaded], [50, "2026-10-21T11:59:00Z", 80]);
+});
+
+test("lista sięga 20000 zdarzeń, ostatnia porcja jest krótsza", async () => {
+  const calls = [];
+  const read = portionService(50000, calls);
+  let data = null;
+  for (let i = 0; i < 120; i += 1) {
+    const r = await m.loginHistoryPortionLoad(read, "s", m.loginHistoryFilters({}), data, { limit: 200 });
+    data = r.data;
+    if (!r.fetched) break;
+  }
+  assert.equal(data.lista.loaded, m.LOGIN_HISTORY_PORTION_REACH);
+  assert.equal(calls.length, 100);
+});
+
+test("błąd usługi wraca z komunikatem i kodem", async () => {
+  const bad = async () => ({ ok: false, blad: "Pole limit musi być liczbą całkowitą od 1 do 200.", kod: "zle-zadanie" });
+  assert.deepEqual(await m.loginHistoryPortionLoad(bad, "s", m.loginHistoryFilters({}), null, {}), { ok: false, error: "Pole limit musi być liczbą całkowitą od 1 do 200.", code: "zle-zadanie" });
+  const r = await m.loginHistoryPortionLoad(async () => ({ ok: false }), "s", m.loginHistoryFilters({}), null, {});
+  assert.match(r.error, /kolejnych zdarzeń/);
+});
+
+test("scalanie porcji pomija powtórzone zdarzenia i nie zmienia poprzedniej odpowiedzi", () => {
+  const previous = { lista: { wiersze: portionRows(1, 3) } };
+  const merged = m.loginHistoryPortionMerge(previous, { serwer: "s", lista: { wiersze: portionRows(3, 5), total: 5, has_more: false } });
+  assert.deepEqual(merged.lista.wiersze.map((x) => x.id), ["id0001", "id0002", "id0003", "id0004", "id0005"]);
+  assert.deepEqual([merged.lista.loaded, merged.lista.total, merged.serwer, previous.lista.wiersze.length], [5, 5, "s", 3]);
+  assert.equal(m.loginHistoryPortionMerge(null, null).lista.loaded, 0);
+});
+
+test("opis liczby zdarzeń: formy liczebnika, cała lista i brak zdarzeń", () => {
+  const text = (loaded, total, more) => m.loginHistoryPortionText({ lista: { wiersze: portionRows(1, loaded), total, has_more: more } });
+  assert.equal(text(1, 9, true), "1 najnowsze z 9");
+  assert.equal(text(3, 9, true), "3 najnowsze z 9");
+  assert.equal(text(50, 183, true), "50 najnowszych z 183");
+  assert.equal(text(7, 7, false), "Wszystkie: 7");
+  assert.equal(m.loginHistoryPortionText({ lista: { wiersze: [], total: 0 } }), "Brak zdarzeń");
+  assert.equal(m.loginHistoryPortionText(null), "Brak zdarzeń");
+});

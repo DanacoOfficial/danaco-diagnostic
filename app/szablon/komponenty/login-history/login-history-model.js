@@ -270,6 +270,76 @@ export function loginHistoryNotices(data) {
   return notices;
 }
 
+/* ---------- Porcje listy zdarzeń ----------
+   Odczyt `logowania` przyjmuje `limit` i `offset` zamiast `strona` i `na_stronie` (nie łączy się z nimi) oraz `before` (koniec przedziału zamrożony na chwili pierwszej porcji, więc nowe zdarzenia
+   nie przesuwają starszych). Lista w odpowiedzi ma `total`, `has_more`, `offset`, `limit` i `before` (w trybie stron te pola też są, obok `razem`, `strona`, `na_stronie`, `stron`). */
+export const LOGIN_HISTORY_PORTION_SIZE = 50;
+export const LOGIN_HISTORY_PORTION_MAX = 200;
+export const LOGIN_HISTORY_PORTION_REACH = 20000;
+
+/* Parametry odczytu porcji dla filtrów: jak `loginHistoryRequest`, ale z `limit`, `offset` i `before` zamiast `strona` i `na_stronie`. */
+export function loginHistoryPortionRequest(filters, options) {
+  const o = options && typeof options === "object" ? options : {};
+  const request = Object.assign({}, loginHistoryRequest(filters));
+  delete request.strona;
+  delete request.na_stronie;
+  request.limit = Number.isInteger(o.limit) ? Math.min(LOGIN_HISTORY_PORTION_MAX, Math.max(1, o.limit)) : LOGIN_HISTORY_PORTION_SIZE;
+  if (Number.isInteger(o.offset) && o.offset > 0) request.offset = Math.min(LOGIN_HISTORY_PORTION_REACH, o.offset);
+  if (typeof o.before === "string" && o.before) request.before = o.before;
+  return request;
+}
+
+export function loginHistoryPortionLoaded(data) {
+  return data && data.lista && Array.isArray(data.lista.wiersze) ? data.lista.wiersze.length : 0;
+}
+
+export function loginHistoryPortionHasMore(data) {
+  return !!data && !!data.lista && data.lista.has_more === true;
+}
+
+/* Odpowiedź usługi z dopisanymi zdarzeniami poprzednich porcji (bez powtórzeń po `id`); `lista.loaded` to liczba zdarzeń na ekranie. */
+export function loginHistoryPortionMerge(previous, response) {
+  const next = response && typeof response === "object" ? response : {};
+  const known = new Set();
+  const rows = [];
+  for (const list of [previous && previous.lista && Array.isArray(previous.lista.wiersze) ? previous.lista.wiersze : [], next.lista && Array.isArray(next.lista.wiersze) ? next.lista.wiersze : []]) {
+    for (const row of list) {
+      if (row && typeof row.id === "string") {
+        if (known.has(row.id)) continue;
+        known.add(row.id);
+      }
+      rows.push(row);
+    }
+  }
+  return Object.assign({}, next, { lista: Object.assign({}, next.lista, { wiersze: rows, loaded: rows.length }) });
+}
+
+/* „50 najnowszych z 183”; gdy wszystkie zdarzenia są na ekranie — „Wszystkie: 7”. */
+export function loginHistoryPortionText(data) {
+  const loaded = loginHistoryPortionLoaded(data);
+  const total = data && data.lista && Number.isInteger(data.lista.total) ? data.lista.total : null;
+  if (!loaded) return "Brak zdarzeń";
+  if (total === null ? !loginHistoryPortionHasMore(data) : loaded >= total) return "Wszystkie: " + loaded;
+  const form = loaded === 1 ? "najnowsze" : (loaded % 10 >= 2 && loaded % 10 <= 4 && (loaded % 100 < 12 || loaded % 100 > 14) ? "najnowsze" : "najnowszych");
+  return loaded + " " + form + (total === null ? "" : " z " + total);
+}
+
+/* Pobranie porcji: pierwszej (`previous` puste) albo kolejnej (offset z liczby zdarzeń na ekranie, `before` z poprzedniej odpowiedzi). `read` to funkcja wysyłająca żądanie
+   (`zapytaniePlikow`: `{ ok, dane }` albo `{ ok: false, blad, kod }`). Wynik: `{ ok: true, data, fetched }` albo `{ ok: false, error, code }`. Gdy nie ma czego doczytać, żądanie nie jest wysyłane. */
+export async function loginHistoryPortionLoad(read, server, filters, previous, options) {
+  const o = options && typeof options === "object" ? options : {};
+  const hasPrevious = !!previous && !!previous.lista && Array.isArray(previous.lista.wiersze);
+  if (hasPrevious && !loginHistoryPortionHasMore(previous)) return { ok: true, data: previous, fetched: false };
+  const offset = hasPrevious ? loginHistoryPortionLoaded(previous) : 0;
+  const limit = Math.min(Number.isInteger(o.limit) ? o.limit : LOGIN_HISTORY_PORTION_SIZE, LOGIN_HISTORY_PORTION_REACH - offset); // lista sięga najwyżej 20000 zdarzeń
+  if (limit < 1) return { ok: true, data: previous, fetched: false };
+  const before = hasPrevious ? (previous.lista.before || "") : "";
+  const parameters = loginHistoryPortionRequest(filters, { limit, offset, before });
+  const result = await read("/api/zarzadzanie/odczyt", { serwer: server, odczyt: LOGIN_HISTORY_READ, parametry: parameters }, Number.isFinite(o.timeoutMs) ? o.timeoutMs : 100000);
+  if (!result || !result.ok) return { ok: false, error: (result && result.blad) || "Nie udało się pobrać kolejnych zdarzeń.", code: result ? result.kod : undefined };
+  return { ok: true, data: loginHistoryPortionMerge(hasPrevious ? previous : null, result.dane), fetched: true };
+}
+
 export function loginHistoryNewAddressNote(comparison) {
   const days = comparison && Number.isFinite(comparison.dni) ? comparison.dni : 30;
   const oldest = comparison && comparison.najstarszy_wpis ? comparison.najstarszy_wpis : null;
