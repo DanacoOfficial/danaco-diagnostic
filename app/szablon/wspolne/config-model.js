@@ -1,5 +1,3 @@
-import { matchSegments, routeStateFromMatch } from "./route-registry.js";
-
 /* ---------- Danaco Config: model widoków (czysta logika bez DOM; testy w node) ---------- */
 export const KARTY_CONFIG = [
   { id: "uruchomienia", tekst: "Uruchomienia", opis: "Co naprawdę uruchomiono: każde użycie Claude na serwerach, także krótkie." },
@@ -44,12 +42,6 @@ export const ETYKIETY_KATEGORII = {
 };
 
 export const ETYKIETY_RODZAJOW_BINARKI = { "code-cli": "Code CLI", "aplikacja-claude": "Aplikacja Claude", inna: "Inna binarka" };
-
-/* ---------- Adresy widoków: część po „danaco-config” ---------- */
-export function rozbierzTraseConfig(cz, brak) {
-  const match = matchSegments(cz);
-  return match && match.route.view.startsWith("danaco-config") ? routeStateFromMatch(match) : brak;
-}
 
 /* ---------- Zgodność i uruchomienia ---------- */
 export function opisStatusu(status) {

@@ -5,7 +5,6 @@ export const GIT_TRAILER = "Co-Authored-By: Danaco Code CLI <support@danaco-grou
 export const GIT_TABS = ["kolejka", "zmiany", "historia", "galezie", "porownanie", "czynnosci"];
 export const GIT_KIND_LABELS = { zmieniony: "Zmieniony", nowy: "Nowy", usuniety: "Usunięty", przeniesiony: "Przeniesiony", konflikt: "Konflikt" };
 export const GIT_KIND_TONES = { zmieniony: "info", nowy: "ok", usuniety: "krytyczne", przeniesiony: "info", konflikt: "krytyczne" };
-export const GIT_KIND_CODES = { zmieniony: "M", nowy: "A", usuniety: "D", przeniesiony: "R", konflikt: "U" };
 export const GIT_QUEUE_STATES = { gotowa: "Gotowa", "wymaga-rebase": "Wymaga aktualizacji", odrzucona: "Odrzucona" };
 export const GIT_QUEUE_TONES = { gotowa: "ok", "wymaga-rebase": "uwaga", odrzucona: "krytyczne" };
 export const GIT_ACTION_LABELS = {
