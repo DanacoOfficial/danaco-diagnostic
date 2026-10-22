@@ -359,7 +359,7 @@ function trashList(serwer, d, entries) {
       key: "kosz", label: "Usunięte wpisy", rows: visible, select: true, defaultSort: "-usunieto", rowLabel: (row) => "wpis " + row.w.nazwa, emptyText: "Nic nie pasuje do filtrów.",
       columns: [
         { id: "nazwa", label: "Nazwa", priority: 1, main: true, sortable: true, technical: true, title: (row) => row.w.nazwa, value: (row) => row.w.nazwa.toLocaleLowerCase("pl"), render: (row) => trashNameCell(serwer, row.w) },
-        { id: "skad", label: "Skąd", priority: 3, sortable: true, technical: true, title: (row) => row.w.katalog_zrodlowy, value: (row) => row.w.katalog_zrodlowy.toLocaleLowerCase("pl"), render: (row) => h("span", { klasa: "mono okno-mono kosz-skad", "data-kosz": "source" }, row.w.katalog_zrodlowy) },
+        { id: "skad", label: "Skąd", priority: 4, sortable: true, technical: true, title: (row) => row.w.katalog_zrodlowy, value: (row) => row.w.katalog_zrodlowy.toLocaleLowerCase("pl"), render: (row) => h("span", { klasa: "mono okno-mono kosz-skad", "data-kosz": "source" }, row.w.katalog_zrodlowy) },
         { id: "usunieto", label: "Usunięto", priority: 2, sortable: true, numeric: true, value: (row) => row.deleted, render: (row) => dataGodzina(row.w.usunieto) || "—" },
         { id: "rozmiar", label: "Rozmiar", priority: 3, sortable: true, numeric: true, value: (row) => { const s = trashSize(row.w); return Number.isFinite(s) ? s : null; }, render: (row) => trashSizeText(row.w) },
         { id: "zniknie", label: "Zniknie za", priority: 2, sortable: true, numeric: true, value: (row) => row.expiry.at, render: (row) => (row.expiry.urgent ? plakietka("uwaga", row.expiry.text, "Wpis zniknie z kosza w ciągu 3 godzin.") : row.expiry.text) },

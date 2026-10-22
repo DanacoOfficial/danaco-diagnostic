@@ -148,6 +148,23 @@ async function scenariuszPorcjiKosza(przegladarka) {
   await kontekst.close();
 }
 
+/* Układ tabeli Kosza przy szerokościach pośrednich (wartości techniczne `technical: true` obcinane, kolumna „Skąd” znika na węższym kontenerze): tabela mieści się w kontenerze, strona nie przewija się w poziomie. */
+async function scenariuszUkladuKosza(przegladarka) {
+  await przygotuj({ kosz: "porcje" });
+  for (const szerokosc of [720, 820, 1000, 1240, 1366, 1600]) {
+    const { kontekst, strona, bledy } = await otworzKosz(przegladarka, szerokosc);
+    await wierszeKosza(strona).first().waitFor({ timeout: 8000 });
+    const miary = await strona.evaluate(() => {
+      const tabela = document.querySelector('[data-table="kosz"] table');
+      const kontener = document.querySelector('[data-table="kosz"]');
+      return { tabela: Math.ceil(tabela.getBoundingClientRect().right), kontener: Math.floor(kontener.getBoundingClientRect().right), strona: document.documentElement.scrollWidth, okno: window.innerWidth };
+    });
+    wynik("kosz układ " + szerokosc + " px: tabela w kontenerze, bez przewijania w poziomie", miary.tabela <= miary.kontener + 1 && miary.strona <= miary.okno + 1, JSON.stringify(miary));
+    wynik("kosz układ " + szerokosc + " px: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+    await kontekst.close();
+  }
+}
+
 async function scenariuszAnulowaniaIOdmowyOproznienia(przegladarka) {
   await przygotuj();
   let { kontekst, strona, bledy } = await otworzKosz(przegladarka);
@@ -524,7 +541,7 @@ async function czekajNaSerwerProbny() {
   try {
     await czekajNaSerwerProbny();
     const wszystkie = {
-      scenariuszOproznieniaKosza, scenariuszPorcjiKosza, scenariuszAnulowaniaIOdmowyOproznienia, scenariuszOproznieniaKoszaWTelefonie, scenariuszStarszychKopii, scenariuszKopiiWTelefonie,
+      scenariuszOproznieniaKosza, scenariuszPorcjiKosza, scenariuszUkladuKosza, scenariuszAnulowaniaIOdmowyOproznienia, scenariuszOproznieniaKoszaWTelefonie, scenariuszStarszychKopii, scenariuszKopiiWTelefonie,
       scenariuszWstrzymaniaPakietow, scenariuszBlokadyWstrzymania, scenariuszHistoriiInstalacji, scenariuszStanowHistorii, scenariuszAktualizacjiWTelefonie,
     };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
