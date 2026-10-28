@@ -141,7 +141,7 @@ class TestUstawien(PrzypadekZKatalogiem):
     def test_pliki_startowe_serwerow_maja_poprawne_ustawienia_stron(self) -> None:
         katalog = Path(__file__).resolve().parents[2] / "diagnostic-config"
         for nazwa in ("danaco-nexus", "danaco-server"):
-            u = z_slownika(json.loads((katalog / f"ustawienia-{nazwa}.json").read_text(encoding="utf-8")))
+            u = z_slownika(json.loads((katalog / f"settings-{nazwa}.json").read_text(encoding="utf-8")))
             self.assertTrue(u.strony.wlaczone, nazwa)
 
     def test_odwiedziny_domyslnie_wylaczone_i_katalog_danych_poza_programem(self) -> None:
@@ -184,7 +184,7 @@ class TestUstawien(PrzypadekZKatalogiem):
 
     def test_pliki_startowe_serwerow_sa_poprawne(self) -> None:
         katalog = Path(__file__).resolve().parents[2] / "diagnostic-config"
-        for plik in sorted(katalog.glob("ustawienia-*.json")):
+        for plik in sorted(katalog.glob("settings-*.json")):
             with self.subTest(plik=plik.name):
                 settings.wczytaj(plik)
         self.assertTrue(settings.wczytaj(katalog / "settings-danaco-nexus.json").odwiedziny.wlaczone)

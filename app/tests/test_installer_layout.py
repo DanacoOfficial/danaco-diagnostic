@@ -236,7 +236,7 @@ class TestNazwyPlikuUstawien(PrzypadekZKatalogiem):
 class TestPlikowStartowychUkladu(unittest.TestCase):
     def pliki(self) -> dict[str, dict]:
         katalog = APLIKACJA.parent / "diagnostic-config"
-        return {p.stem.removeprefix("ustawienia-"): json.loads(p.read_text(encoding="utf-8")) for p in katalog.glob("ustawienia-*.json")}
+        return {p.stem.removeprefix("settings-"): json.loads(p.read_text(encoding="utf-8")) for p in katalog.glob("settings-*.json")}
 
     def test_serwery_danaco_maja_program_w_katalogu_uslug_a_dziennik_akcji_w_katalogu_dziennikow(self) -> None:
         for serwer in ("danaco-nexus", "danaco-server"):
