@@ -647,8 +647,10 @@ def podglad(argumenty: argparse.Namespace) -> None:
 
 # Pola ustawień znane danej wersji: najwyższy poziom oraz zbiory `X_POLA` i `POLA_X` (pola zagnieżdżonego obiektu `x`; `POLA_STRON` dotyczy `strony`).
 ZNANE_POLA = (
-    "import json,sys; sys.path.insert(0, sys.argv[1]); import danaco_diagnostic.settings as u; m={'': sorted(u.POLA_NAJWYZSZEGO_POZIOMU)}; "
-    "alias={'stron': 'strony'}\n"
+    "import json,sys; sys.path.insert(0, sys.argv[1])\n"
+    "try:\n    import danaco_diagnostic.settings as u\n"
+    "except ImportError:\n    import danaco_diagnostic.ustawienia as u\n"
+    "m={'': sorted(u.POLA_NAJWYZSZEGO_POZIOMU)}; alias={'stron': 'strony'}\n"
     "for n,v in vars(u).items():\n"
     "    if n != 'POLA_NAJWYZSZEGO_POZIOMU' and isinstance(v,(set,frozenset)) and v and all(isinstance(x,str) for x in v):\n"
     "        k = n[:-5] if n.endswith('_POLA') else (n[5:] if n.startswith('POLA_') else None)\n"

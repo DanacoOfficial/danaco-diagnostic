@@ -292,7 +292,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--ustawienia", default=None, help=f"plik ustawień (domyślnie {SCIEZKA_USTAWIEN}; dla danaco-official-access plik pochodny {SCIEZKA_DOSTEPU_KOMPUTERA})")
     polecenia = parser.add_subparsers(dest="polecenie", required=True)
-    polecenia.add_parser("serve", help="uruchamia usługę (zbieranie stanu, API HTTP, generowanie strony)")
+    polecenia.add_parser("serve", aliases=["usluga"], help="uruchamia usługę (zbieranie stanu, API HTTP, generowanie strony)")
     stan = polecenia.add_parser("stan", help="jednorazowo wypisuje stan serwera jako JSON")
     stan.add_argument("--zbiorczy", action="store_true", help="dołącz stan drugiego serwera (stan zbiorczy)")
     strona = polecenia.add_parser("strona", help="jednorazowo generuje index.html")
@@ -334,6 +334,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
 
 POLECENIA = {
     "serve": polecenie_usluga,
+    "usluga": polecenie_usluga,
     "stan": polecenie_stan,
     "strona": polecenie_strona,
     "wykonaj-podpisane": polecenie_wykonaj_podpisane,
