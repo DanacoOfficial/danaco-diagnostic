@@ -99,7 +99,7 @@ class TestUstawienKolejkiNapraw(PrzypadekZKatalogiem):
         from pathlib import Path
 
         katalog = Path(__file__).resolve().parents[2] / "diagnostic-config"
-        pliki = sorted(katalog.glob("ustawienia-*.json")) if katalog.is_dir() else []
+        pliki = sorted(katalog.glob("settings-*.json")) if katalog.is_dir() else []
         for plik in pliki:
             dane = json.loads(plik.read_text(encoding="utf-8"))
             with self.subTest(plik=plik.name):

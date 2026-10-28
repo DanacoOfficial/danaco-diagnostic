@@ -23,15 +23,15 @@ MODUL_HASLA_SERWERA = Path("/danaco-server/danaco-config/danaco-server-config/gu
 
 
 def pliki_startowe() -> dict[str, dict]:
-    """Zawartość wszystkich plików `ustawienia-<nazwa>.json` pod kluczem `<nazwa>`."""
+    """Zawartość wszystkich plików `settings-<nazwa>.json` pod kluczem `<nazwa>`."""
     return {
-        plik.stem.removeprefix("ustawienia-"): json.loads(plik.read_text(encoding="utf-8"))
-        for plik in sorted(KATALOG_KONFIGURACJI.glob("ustawienia-*.json"))
+        plik.stem.removeprefix("settings-"): json.loads(plik.read_text(encoding="utf-8"))
+        for plik in sorted(KATALOG_KONFIGURACJI.glob("settings-*.json"))
     }
 
 
 def pliki_serwerow() -> dict[str, dict]:
-    return {nazwa: dane for nazwa, dane in pliki_startowe().items() if nazwa != "nowy-serwer"}
+    return {nazwa: dane for nazwa, dane in pliki_startowe().items() if nazwa != "new-server"}
 
 
 class TestPlikowStartowychSerwerow(PrzypadekZKatalogiem):
@@ -67,7 +67,7 @@ class TestPlikowStartowychSerwerow(PrzypadekZKatalogiem):
             self.assertEqual(u_serwera[nazwa], u_nexusa[nazwa], nazwa)
 
     def test_plik_serwera_naprawczego_przyjmuje_hasla_i_wydaje_polecenia(self) -> None:
-        z_pliku = settings.wczytaj(KATALOG_KONFIGURACJI / f"ustawienia-{SERWER_NAPRAWCZY}.json")
+        z_pliku = settings.wczytaj(KATALOG_KONFIGURACJI / f"settings-{SERWER_NAPRAWCZY}.json")
         self.assertTrue(z_pliku.serwer_wydaje_polecenia)
         self.assertEqual(z_pliku.haslo_modul, MODUL_HASLA_SERWERA)
         modul = zapisz_modul_hasla(self.katalog)
@@ -78,7 +78,7 @@ class TestPlikowStartowychSerwerow(PrzypadekZKatalogiem):
     def test_pozostale_serwery_przyjmuja_polecenia_od_serwera_naprawczego(self) -> None:
         for nazwa in SERWERY_DANACO - {SERWER_NAPRAWCZY}:
             with self.subTest(nazwa):
-                u = settings.wczytaj(KATALOG_KONFIGURACJI / f"ustawienia-{nazwa}.json")
+                u = settings.wczytaj(KATALOG_KONFIGURACJI / f"settings-{nazwa}.json")
                 self.assertFalse(u.serwer_wydaje_polecenia)
                 mozliwe, powod, _ = Uwierzytelnianie(u).dostepnosc()
                 self.assertFalse(mozliwe)

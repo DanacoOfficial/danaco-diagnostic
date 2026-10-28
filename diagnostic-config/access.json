@@ -106,7 +106,7 @@
       "pomocnik": "/usr/local/sbin/danaco-diagnostic",
       "siec_zrodel": "danaco-vrack-serwery",
       "cel_klucza": "danaco-official-pc",
-      "ustawienia_pomocnika": "/etc/danaco/diagnostic/danaco-official-access.json"
+      "ustawienia_pomocnika": "/danaco-nexus/danaco-services/danaco-diagnostic/config/danaco-official-access.json"
     },
     "wpisy": [
       {

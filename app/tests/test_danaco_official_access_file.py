@@ -54,7 +54,7 @@ class TestZawartosciPliku(PodstawaPliku):
         self.assertNotIn("sekret-poczty", tekst)
 
     def test_prawdziwe_ustawienia_startowe_serwerow_daja_plik_bez_sekretow(self) -> None:
-        for sciezka in sorted(KATALOG_KONFIGURACJI.glob("ustawienia-*.json")):
+        for sciezka in sorted(KATALOG_KONFIGURACJI.glob("settings-*.json")):
             with self.subTest(plik=sciezka.name):
                 u = z_slownika(json.loads(sciezka.read_text(encoding="utf-8")))
                 dane = json.loads(plik_dostepu.tresc(u))
