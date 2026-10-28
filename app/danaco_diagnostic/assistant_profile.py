@@ -175,7 +175,11 @@ def wczytaj(code_cli: Path, miejsce: str, uruchom: Callable[..., subprocess.Comp
     """Pobiera wiersz polecenia miejsca; każdy problem kończy się `BladMiejsca` z opisem dla użytkownika i dla dziennika."""
     if not WZOR_MIEJSCA.match(miejsce):
         raise _blad_danych(miejsce, "nazwa miejsca nie ma postaci projekt/miejsce")
+    # Dowiązanie (np. /usr/local/sbin/danaco-code-cli) uruchamia launcher w trybie programu o nazwie dowiązania,
+    # więc próba na sucho i późniejszy start idą przez sam plik launchera.
     launcher = LAUNCHER.name in (Path(code_cli).name, Path(code_cli).resolve().name)
+    if launcher:
+        code_cli = Path(code_cli).resolve()
     command = [str(code_cli), CHECK_FLAG, miejsce] if launcher else [str(code_cli), "command", miejsce]
     try:
         wynik = uruchom(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,

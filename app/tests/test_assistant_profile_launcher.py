@@ -19,13 +19,13 @@ class TestLauncherSymlink(unittest.TestCase):
             assistant_profile.wczytaj(code_cli, "code-cli/danaco-diagnostic-agent", uruchom=run)
         return captured[0]
 
-    def test_symlink_to_launcher_uses_check_flag(self):
+    def test_symlink_to_launcher_runs_launcher_file_with_check_flag(self):
         with tempfile.TemporaryDirectory() as root:
             target = Path(root) / assistant_profile.LAUNCHER.name
             target.write_text("")
             link = Path(root) / "danaco-code-cli"
             link.symlink_to(target)
-            self.assertEqual(self._command(link), [str(link), assistant_profile.CHECK_FLAG, "code-cli/danaco-diagnostic-agent"])
+            self.assertEqual(self._command(link), [str(target.resolve()), assistant_profile.CHECK_FLAG, "code-cli/danaco-diagnostic-agent"])
 
     def test_other_program_uses_command_subcommand(self):
         with tempfile.TemporaryDirectory() as root:
