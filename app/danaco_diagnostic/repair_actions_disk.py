@@ -121,9 +121,9 @@ def load_config(k: Kontekst) -> dict[str, Any]:
     try:
         data = json.loads((k.korzen / CONFIG).read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
-        raise refusal("cel-niedozwolony", "Nie da się odczytać konfiguracji czyszczenia /danaco-nexus/danaco-services/danaco-diagnostic/config/disk-usage.json.") from error
+        raise refusal("cel-niedozwolony", f"Nie da się odczytać konfiguracji czyszczenia {k.korzen / CONFIG}.") from error
     if not isinstance(data, dict):
-        raise refusal("cel-niedozwolony", "Konfiguracja czyszczenia /danaco-nexus/danaco-services/danaco-diagnostic/config/disk-usage.json jest uszkodzona.")
+        raise refusal("cel-niedozwolony", f"Konfiguracja czyszczenia {k.korzen / CONFIG} jest uszkodzona.")
     return data
 
 
