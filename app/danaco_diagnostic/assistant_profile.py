@@ -175,7 +175,7 @@ def wczytaj(code_cli: Path, miejsce: str, uruchom: Callable[..., subprocess.Comp
     """Pobiera wiersz polecenia miejsca; każdy problem kończy się `BladMiejsca` z opisem dla użytkownika i dla dziennika."""
     if not WZOR_MIEJSCA.match(miejsce):
         raise _blad_danych(miejsce, "nazwa miejsca nie ma postaci projekt/miejsce")
-    launcher = Path(code_cli).name == LAUNCHER.name
+    launcher = LAUNCHER.name in (Path(code_cli).name, Path(code_cli).resolve().name)
     command = [str(code_cli), CHECK_FLAG, miejsce] if launcher else [str(code_cli), "command", miejsce]
     try:
         wynik = uruchom(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,

@@ -407,7 +407,10 @@ def zainstaluj(wersja: Path, wyjscie: str | None = None, przerwij: bool = True) 
     (wołający wraca wtedy do poprzedniej wersji)."""
     serwery = serwery_produkcji()
     info(f"Produkcja: wersja {wersja.name} na {NAZWA_SERWERA}" + (" i " + ", ".join(serwery) if serwery else "") + "…")
-    polecenie = ["sudo", "-n", str(wersja / "app" / "danaco-diagnostic-install"), "--wersja", wersja.name]
+    instalator = wersja / "app" / "danaco-diagnostic-install"
+    if not instalator.exists() and (wersja / "app" / "danaco-diagnostic-zainstaluj").exists():
+        instalator = wersja / "app" / "danaco-diagnostic-zainstaluj"
+    polecenie = ["sudo", "-n", str(instalator), "--wersja", wersja.name]
     if wyjscie:
         polecenie += ["--wyjscie", wyjscie]
     for alias in serwery:
