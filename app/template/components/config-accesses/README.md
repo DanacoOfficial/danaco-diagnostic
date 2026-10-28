@@ -7,7 +7,8 @@ asystent panelu (konto, pełne uprawnienia bez `/haslo`, dostęp do drugiego ser
 (`danaco-server-config/diagnostic/access.json`, `accesses.py`), a bez modelu z wartości startowych programu (`diagnostic-config/access.json`).
 Podgląd (rodzaj `dostepy` w `podglad-zasobu`) liczy się sam chwilę po każdej zmianie pola i pokazuje skutki w plikach konfiguracji w pasku zmian
 przypiętym na dole. Jeden przycisk „Zastosuj…” (akcja `zastosuj-dostepy`, jedno hasło Danaco Official) zapisuje zmianę i wdraża ją po kolei na serwerach;
-postęp (etapy i kroki) ekran pokazuje na żywo, odpytując odczyt, i sam wraca do nowego stanu po zakończeniu. Rozwinięte sekcje zostają rozwinięte po przerysowaniu.
+postęp (etapy i kroki) ekran pokazuje na bieżąco, odpytując odczyt, i sam wraca do nowego stanu po zakończeniu. Rozwinięte sekcje zostają rozwinięte po przerysowaniu.
+Użyte klocki: `resource-state`, `section`, `data-table` (konta komputera, klucze SSH), `confirm` z wyjątkiem „Zastosuj…” (wymaga hasła, więc idzie dawnym oknem akcji — zgłoszenie do klocka `confirm`).
 
 ## Kto korzysta
 - Moduły importujące: żaden — komponent jest w pakiecie na żądanie `narzedzia` (`skladanie_interfejsu.PAKIETY_NA_ZADANIE`); `common/views.js` i `common/on-demand-package.js`

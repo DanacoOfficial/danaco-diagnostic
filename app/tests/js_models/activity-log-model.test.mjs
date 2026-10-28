@@ -39,6 +39,15 @@ test("adres z filtra pomija wartości puste i domyślne, a odczyt adresu zwraca 
   assert.deepEqual(m.czynnosciFiltrZAdresu(zapytanie), f);
 });
 
+test("rozmiar strony: domyślnie 15 czynności (D-7), inny rozmiar trafia do adresu i wraca z niego", () => {
+  assert.equal(m.CZYNNOSCI_FILTR_PUSTY.na_stronie, "15");
+  assert.deepEqual(m.CZYNNOSCI_NA_STRONIE, ["15", "50", "100", "200"]);
+  assert.equal(m.czynnosciFiltrZAdresu("na_stronie=25").na_stronie, "15");
+  const pelna = Object.assign({}, m.CZYNNOSCI_FILTR_PUSTY, { na_stronie: "50" });
+  assert.equal(m.czynnosciZapytanieAdresu(pelna), "na_stronie=50");
+  assert.deepEqual(m.czynnosciFiltrZAdresu("na_stronie=50"), pelna);
+});
+
 test("zapytanie do usługi: filtry, sortowanie, strona i identyfikatory czynności z nazw na stronie", () => {
   const f = Object.assign({}, m.CZYNNOSCI_FILTR_PUSTY, { rodzaj: "file", q: "zapis", strona: "2", na_stronie: "25", sortuj: "server", kierunek: "asc", panel: "x" });
   const p = new URLSearchParams(m.czynnosciZapytanieApi(f, NAZWY, false));
@@ -46,7 +55,7 @@ test("zapytanie do usługi: filtry, sortowanie, strona i identyfikatory czynnoś
   assert.equal(p.has("panel"), false);
   const eksport = new URLSearchParams(m.czynnosciZapytanieApi(f, NAZWY, true));
   assert.deepEqual(Object.fromEntries(eksport), { rodzaj: "file", q: "zapis", q_akcje: "pliki-zapisz", sortuj: "server", kierunek: "asc", eksport: "1" });
-  assert.equal(m.czynnosciZapytanieApi(m.CZYNNOSCI_FILTR_PUSTY, NAZWY, false), "?sortuj=time&kierunek=desc&strona=1&na_stronie=50");
+  assert.equal(m.czynnosciZapytanieApi(m.CZYNNOSCI_FILTR_PUSTY, NAZWY, false), "?sortuj=time&kierunek=desc&strona=1&na_stronie=15");
 });
 
 test("szukanie po czytelnej nazwie obejmuje też nazwy zdarzeń i ma limit", () => {

@@ -12,6 +12,9 @@ const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR
 const KOD_BRAK_PRZEGLADARKI = 3;
 const ZRZUTY = process.env.DANACO_ZRZUTY || katalog;
 const SERWER = "danaco-nexus";
+const STAN = '[data-terminal="state"]';
+const OKNO = "#okno-potwierdzenia";
+const AKCJE = ".header-strony-akcje";
 const ADRES_TERMINALA = `#/serwer/${SERWER}/terminal`;
 let nieudane = 0;
 
@@ -76,13 +79,13 @@ const czekajNaEkran = async (strona, wzorzec, limit) => {
 const ETYKIETY_STANOW = { dziala: /Połączono/, wznawianie: /Wznawiam/, zamkniety: /Zamknięty/, blad: /Nie otwarto/, laczenie: /Łączę/ };
 const czekajNaStan = async (strona, stan, limit) => {
   try {
-    await strona.waitForFunction(([x, w]) => { const el = document.querySelector(".terminal-stan .badge"); return !!el && new RegExp(w).test(el.textContent); }, [stan, ETYKIETY_STANOW[stan].source], { timeout: limit || 10000 });
+    await strona.waitForFunction(([x, w]) => { const el = document.querySelector('[data-terminal="state"] .badge'); return !!el && new RegExp(w).test(el.textContent); }, [stan, ETYKIETY_STANOW[stan].source], { timeout: limit || 10000 });
   } catch (blad) {
-    throw new Error(`terminal nie przeszedł w stan „${stan}”; plakietka: ${JSON.stringify(await strona.locator(".terminal-stan").innerText().catch(() => null))}`);
+    throw new Error(`terminal nie przeszedł w stan „${stan}”; plakietka: ${JSON.stringify(await strona.locator(STAN).innerText().catch(() => null))}`);
   }
 };
 const identyfikatory = async () => (await licznik()).terminal.wyjscie.map((w) => w.id);
-const tekstPlakietki = (strona) => strona.locator(".terminal-stan .badge").innerText();
+const tekstPlakietki = (strona) => strona.locator(STAN + " .badge").innerText();
 // Chromium nie zachowuje pewnie sessionStorage stron file:// przy przeładowaniu, więc pamięć karty przechodzi przez window.name (jak w scenarios.cjs).
 const PREFIKS_PAMIECI_KARTY = "danaco-test-pamiec-karty:";
 const stronyZOdtwarzaniemPamieci = new WeakSet();
@@ -104,8 +107,22 @@ const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.s
 
 /* Terminal stoi w menu „Więcej ▾” szkieletu strony serwera: otwiera menu i wybiera pozycję. */
 async function kliknijTerminal(strona) {
-  await strona.locator('[data-akcja="more"]').click();
+  await strona.locator(AKCJE + ' [data-akcja="more"]').click();
   await strona.locator(`a[href="${ADRES_TERMINALA}"]`).click();
+}
+
+/* Akcje terminala stoją w szkielecie strony: główna („Kopiuj” albo „Nowy terminal”) i „Więcej ▾” (wklejanie, zamknięcie). */
+async function zMenuStrony(strona, akcja) {
+  await strona.locator(AKCJE + ' [data-akcja="more"]').click();
+  await strona.locator(AKCJE + ' [data-akcja="' + akcja + '"]').click();
+}
+const kopiuj = (strona) => strona.locator(AKCJE + ' [data-akcja="terminal-copy"]').click();
+const wklej = (strona) => zMenuStrony(strona, "terminal-paste");
+// Zamknięcie terminala wymaga okna potwierdzenia (klocek confirm).
+async function zamknijTerminal(strona) {
+  await zMenuStrony(strona, "terminal-close");
+  await strona.locator(OKNO + "[open]").waitFor({ timeout: 5000 });
+  await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
 }
 
 async function wejdzDoTerminala(przegladarka, opcje = {}) {
@@ -124,7 +141,7 @@ async function scenariuszPracy(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy, naruszeniaCsp } = await otworz(przegladarka, { trasa: `#/serwer/${SERWER}` });
   // Terminal stoi w menu „Więcej ▾” szkieletu strony serwera.
-  await strona.locator('[data-akcja="more"]').click();
+  await strona.locator(AKCJE + ' [data-akcja="more"]').click();
   const przycisk = strona.locator(`a[href="${ADRES_TERMINALA}"]`);
   wynik("strona serwera: pozycja Terminal w menu Więcej jest widoczna z opisem", await przycisk.isVisible() && /terminal/i.test(await przycisk.innerText()) && (await przycisk.getAttribute("data-opis")).length > 20,
     JSON.stringify([await przycisk.count(), await przycisk.isVisible(), await przycisk.innerText(), await przycisk.getAttribute("data-opis")]));
@@ -132,6 +149,7 @@ async function scenariuszPracy(przegladarka) {
   await czekajNaStan(strona, "dziala");
   wynik("otwarcie: adres trasy terminala", await strona.evaluate(() => location.hash) === ADRES_TERMINALA);
   wynik("otwarcie: plakietka „Połączono”", /Połączono/.test(await tekstPlakietki(strona)));
+  wynik("otwarcie: trasa terminala bez wskaźnika świeżości i ⟳ (stan pokazuje plakietka)", (await strona.locator('[data-akcja="refresh"]').count()) === 0 && !/odczyt (sprzed|ręczny)|bieżący odczyt/.test(await strona.locator("#widok").innerText()));
   let l = await licznik();
   wynik("otwarcie: żądanie z serwerem i rozmiarem okna", l.terminal.otworz.length === 1 && l.terminal.otworz[0].serwer === SERWER && l.terminal.otworz[0].kolumny >= 20 && l.terminal.otworz[0].wiersze >= 5
     && l.terminal.otworz[0].autoryzacja === "Bearer sesja-testowa", JSON.stringify(l.terminal.otworz));
@@ -190,6 +208,12 @@ async function scenariuszPracy(przegladarka) {
   await czekajNaEkran(strona, /^wiersz 1$/m);
   wynik("przewijanie: Shift+PageUp przewija historię terminala do pierwszego wiersza wyniku", true);
 
+  wynik("szkielet: akcja główna „Kopiuj” jest aktywna po połączeniu", await strona.locator(AKCJE + ' [data-akcja="terminal-copy"]').isEnabled());
+  await strona.locator(AKCJE + ' [data-akcja="more"]').click();
+  const pozycje = await strona.locator(AKCJE + " [role=menuitem]").evaluateAll((p) => p.map((x) => x.getAttribute("data-akcja")));
+  wynik("szkielet: „Więcej ▾” ma Wklej i Zamknij terminal", pozycje.includes("terminal-paste") && pozycje.includes("terminal-close"), pozycje.join(","));
+  await strona.keyboard.press("Escape");
+
   wynik("konsola: bez naruszeń polityki treści", naruszeniaCsp.length === 0, naruszeniaCsp.join(" | "));
   wynik("konsola: bez błędów strony", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
@@ -221,13 +245,13 @@ async function scenariuszPaneluStron(przegladarka) {
 async function scenariuszSamouczka(przegladarka) {
   await ustaw();
   const { kontekst, strona, naruszeniaCsp, bledy } = await wejdzDoTerminala(przegladarka);
-  const grupy = await strona.locator(".tutorial-grupa > summary").allInnerTexts();
+  const grupy = await strona.locator("[data-samouczek=list] h3.section-title").allInnerTexts();
   wynik("samouczek: grupy poleceń i skróty klawiszowe", ["Poruszanie się", "Pliki", "Procesy", "Usługi systemd", "Dzienniki (journalctl)", "Dyski", "Sieć", "Skróty klawiszowe"].every((g) => grupy.includes(g)), grupy.join(", "));
-  wynik("samouczek: pierwsza grupa jest rozwinięta, reszta zwinięta", await strona.evaluate(() => { const g = Array.from(document.querySelectorAll(".tutorial-grupa")); return g.filter((x) => x.open).length >= 1 && g.some((x) => !x.open); }));
-  await strona.locator(".tutorial-grupa > summary", { hasText: "Poruszanie się" }).click().catch(() => {});
-  const otwarta = await strona.evaluate(() => Array.from(document.querySelectorAll(".tutorial-grupa")).find((x) => /Poruszanie/.test(x.textContent)).open);
-  if (!otwarta) await strona.locator(".tutorial-grupa > summary", { hasText: "Poruszanie się" }).click();
-  await strona.locator(".tutorial-polecenie", { hasText: "Zawartość katalogu" }).click();
+  wynik("samouczek: pierwsza grupa jest rozwinięta, reszta zwinięta", await strona.evaluate(() => { const g = Array.from(document.querySelectorAll("[data-samouczek=list] > [data-section]")); return g.filter((x) => x.getAttribute("data-zwinieta") === "false").length >= 1 && g.some((x) => x.getAttribute("data-zwinieta") === "true"); }));
+  const przelacznik = strona.locator("[data-samouczek=list] [data-section] .section-toggle", { hasText: "Poruszanie się" });
+  const otwarta = await strona.evaluate(() => Array.from(document.querySelectorAll("[data-samouczek=list] > [data-section]")).find((x) => /Poruszanie/.test(x.textContent)).getAttribute("data-zwinieta") === "false");
+  if (!otwarta) await przelacznik.click();
+  await strona.locator("[data-samouczek=command]", { hasText: "Zawartość katalogu" }).click();
   await czekajNaEkran(strona, /\$ ls -lah/);
   let l = await licznik();
   wynik("samouczek: kliknięcie wstawia polecenie do terminala", /ls -lah/.test(wpisanoWSzczegolach(l)), JSON.stringify(wpisanoWSzczegolach(l)));
@@ -237,16 +261,16 @@ async function scenariuszSamouczka(przegladarka) {
   await czekajNaEkran(strona, /-bash: ls: polecenie nie istnieje/);
   wynik("samouczek: Enter uruchamia wstawione polecenie", true);
 
-  const polecenia = await strona.evaluate(() => Array.from(document.querySelectorAll(".tutorial-polecenie code")).map((c) => c.textContent));
+  const polecenia = await strona.evaluate(() => Array.from(document.querySelectorAll("[data-samouczek=command] code")).map((c) => c.textContent));
   wynik("samouczek: polecenia ogólne (systemctl, journalctl, df, docker, kosz)", ["systemctl --failed", "journalctl --disk-usage", "df -h", "ss -tulpn"].every((p) => polecenia.some((x) => x.includes(p))), `${polecenia.length} pozycji`);
   wynik("samouczek: polecenia właściwe dla serwera z jego stanu (usługi z błędem, kontenery, kosz)", polecenia.some((p) => /^systemctl status \S+ --no-pager$/.test(p)) && polecenia.some((p) => /^docker logs --tail 100 \S+$/.test(p)) && polecenia.some((p) => /^ls -lat \/\S+ \| head -20$/.test(p)) && polecenia.some((p) => /^sudo -u ".*systemctl show -p User.*validate --config/.test(p)), polecenia.slice(0, 12).join(" | "));
   wynik("samouczek: bez poleceń programów, których nie ma na serwerach (wg)", !polecenia.some((p) => /\bwg\b/.test(p)) && polecenia.some((p) => /^ip -br address show dev /.test(p)), polecenia.filter((p) => /\bwg\b|show dev/.test(p)).join(" | "));
-  wynik("samouczek: polecenia zmieniające stan mają znacznik", (await strona.locator(".tutorial-znacznik").count()) > 5);
-  wynik("samouczek: etykiety bez długich opisów", (await strona.locator(".tutorial-etykieta").allInnerTexts()).every((e) => e.length < 90));
+  wynik("samouczek: polecenia zmieniające stan mają znacznik", (await strona.locator("[data-samouczek=tag]").count()) > 5);
+  wynik("samouczek: etykiety bez długich opisów", (await strona.locator("[data-samouczek=label]").allInnerTexts()).every((e) => e.length < 90));
 
-  await strona.locator("button", { hasText: "Zamknij terminal" }).click();
+  await zamknijTerminal(strona);
   await czekajNaStan(strona, "zamkniety");
-  wynik("samouczek: po zamknięciu terminala przyciski są nieaktywne", await strona.evaluate(() => Array.from(document.querySelectorAll(".tutorial-polecenie")).every((b) => b.disabled)));
+  wynik("samouczek: po zamknięciu terminala przyciski są nieaktywne", await strona.evaluate(() => Array.from(document.querySelectorAll("[data-samouczek=command]")).every((b) => b.disabled)));
   wynik("konsola: bez naruszeń polityki treści i błędów", naruszeniaCsp.length === 0 && bledy.length === 0, naruszeniaCsp.concat(bledy).join(" | "));
   await kontekst.close();
 }
@@ -259,27 +283,27 @@ async function scenariuszSchowka(przegladarka) {
   await strona.keyboard.type("echo schowek-probny");
   await strona.keyboard.press("Enter");
   await czekajNaEkran(strona, /\nschowek-probny\s*\n\$/);
-  await strona.locator("button", { hasText: /^Kopiuj$/ }).click();
+  await kopiuj(strona);
   await strona.locator(".notification-blad").first().waitFor({ timeout: 4000 });
   wynik("kopiowanie: bez zaznaczenia strona mówi, co zrobić", /Zaznacz tekst/.test(await strona.locator(".notification-blad").first().innerText()));
   const ramka = await strona.locator("#terminal-gospodarz").boundingBox();
   await strona.mouse.click(ramka.x + 80, ramka.y + 12, { clickCount: 3 });
-  await strona.locator("button", { hasText: /^Kopiuj$/ }).click();
+  await kopiuj(strona);
   await strona.waitForFunction(() => /Skopiowano/.test(document.querySelector("#powiadomienia").textContent));
   wynik("kopiowanie: zaznaczony tekst trafia do schowka", /Zażółć gęślą jaźń/.test(await strona.evaluate(() => navigator.clipboard.readText())));
   await strona.evaluate(() => navigator.clipboard.writeText("echo wklejone-z-schowka"));
-  await strona.locator("button", { hasText: /^Wklej$/ }).click();
+  await wklej(strona);
   await czekajNaEkran(strona, /\$ echo wklejone-z-schowka/);
   let l = await licznik();
   wynik("wklejanie: przycisk wkleja tekst ze schowka bez Entera", /echo wklejone-z-schowka/.test(wpisanoWSzczegolach(l)) && !/echo wklejone-z-schowka[\r\n]/.test(wpisanoWSzczegolach(l)));
   await strona.keyboard.press("Control+Shift+KeyV");
   await czekajNaEkran(strona, /wklejone-z-schowka echo wklejone-z-schowka|echo wklejone-z-schowka.*echo wklejone-z-schowka/);
   wynik("wklejanie: skrót Ctrl+Shift+V wkleja ze schowka", true);
-  await strona.locator(".terminal-klawisze button", { hasText: "Ctrl+C" }).click();
+  await strona.locator("[data-terminal=keys] button", { hasText: "Ctrl+C" }).click();
   await czekajNaEkran(strona, /\^C\s*\n\$/);
   l = await licznik();
   wynik("klawisze pomocnicze: Ctrl+C z przycisku dochodzi do powłoki", wpisanoWSzczegolach(l).endsWith("\x03"));
-  await strona.locator(".terminal-klawisze button", { hasText: "↑" }).click();
+  await strona.locator("[data-terminal=keys] button", { hasText: "↑" }).click();
   // Wejście idzie do usługi osobnym żądaniem po kliknięciu, a strzałka nie zostawia śladu na ekranie powłoki próbnej.
   await czekajAz(async () => wpisanoWSzczegolach(await licznik()).endsWith("\x1b[A"), 8000);
   l = await licznik();
@@ -293,7 +317,7 @@ async function scenariuszCtrlCPrzyZapchaniu(przegladarka) {
   await ustaw({ terminal_wejscie: "zapchane" });
   const { kontekst, strona } = await wejdzDoTerminala(przegladarka);
   await strona.evaluate(() => navigator.clipboard.writeText("w".repeat(20000)));
-  await strona.locator("button", { hasText: /^Wklej$/ }).click();
+  await wklej(strona);
   await pauza(1500);
   wynik("zapchane wejście: wklejenie czeka w kolejce, usługa niczego nie przyjęła", wpisanoWSzczegolach(await licznik()) === "");
   await strona.keyboard.press("Control+C");
@@ -316,7 +340,7 @@ async function scenariuszRozmiaru(przegladarka) {
   const przed = (await licznik()).terminal.otworz[0];
   wynik("1366 px: bez przewijania poziomego", await bezNadmiaru(strona));
   const wyglad = await strona.evaluate(() => {
-    const uklad = document.querySelector(".terminal-uklad");
+    const uklad = document.querySelector("[data-terminal=page]");
     const kolumny = getComputedStyle(uklad).gridTemplateColumns.split(" ").length;
     return { kolumny, gospodarz: document.querySelector("#terminal-gospodarz").getBoundingClientRect().height };
   });
@@ -337,8 +361,8 @@ async function scenariuszRozmiaru(przegladarka) {
   wynik("400 px: bez przewijania poziomego", await bezNadmiaru(strona));
   const telefon = await strona.evaluate(() => {
     const g = document.querySelector("#terminal-gospodarz").getBoundingClientRect();
-    const przyciski = Array.from(document.querySelectorAll(".terminal-pasek button, .terminal-klawisze button, .tutorial-grupa > summary")).map((b) => b.getBoundingClientRect());
-    return { szerokosc: g.width, lewa: g.left, kolumny: getComputedStyle(document.querySelector(".terminal-uklad")).gridTemplateColumns.split(" ").length, wysokosc: Math.min(...przyciski.map((b) => b.height)), wystaje: przyciski.some((b) => b.right > window.innerWidth + 1) };
+    const przyciski = Array.from(document.querySelectorAll("[data-terminal=bar] button, [data-terminal=keys] button, [data-samouczek=list] .section-toggle")).map((b) => b.getBoundingClientRect());
+    return { szerokosc: g.width, lewa: g.left, kolumny: getComputedStyle(document.querySelector("[data-terminal=page]")).gridTemplateColumns.split(" ").length, wysokosc: Math.min(...przyciski.map((b) => b.height)), wystaje: przyciski.some((b) => b.right > window.innerWidth + 1) };
   });
   wynik("400 px: terminal na całą szerokość z marginesem, samouczek pod spodem", telefon.kolumny === 1 && telefon.lewa >= 8 && telefon.szerokosc > 300 && telefon.szerokosc <= 400 && !telefon.wystaje, JSON.stringify(telefon));
   wynik("400 px: przyciski i nagłówki grup mają co najmniej 36 px wysokości", telefon.wysokosc >= 36, String(telefon.wysokosc));
@@ -354,21 +378,21 @@ async function scenariuszRozmiaru(przegladarka) {
 async function scenariuszBledowIZamkniecia(przegladarka) {
   await ustaw({ terminal_otwarcie: "limit" });
   let otwarta = await otworz(przegladarka, { trasa: ADRES_TERMINALA });
-  await otwarta.strona.locator(".terminal-stan").waitFor({ timeout: 10000 });
+  await otwarta.strona.locator(STAN).waitFor({ timeout: 10000 });
   await czekajNaStan(otwarta.strona, "blad");
-  wynik("limit terminali: plakietka i komunikat usługi", /Nie otwarto/.test(await tekstPlakietki(otwarta.strona)) && /działają już 3 terminale/.test(await otwarta.strona.locator(".terminal-komunikat").innerText()));
+  wynik("limit terminali: plakietka i komunikat usługi", /Nie otwarto/.test(await tekstPlakietki(otwarta.strona)) && /działają już 3 terminale/.test(await otwarta.strona.locator('[data-stan-zasobu="error"]').innerText()));
   await ustaw({ terminal_otwarcie: null });
-  await otwarta.strona.locator("button", { hasText: "Otwórz nowy terminal" }).click();
+  await otwarta.strona.locator('[data-stan-zasobu="error"] [data-akcja="retry"]').click();
   await czekajNaStan(otwarta.strona, "dziala");
   wynik("limit terminali: „Otwórz nowy terminal” otwiera terminal, gdy miejsce się zwolniło", /Połączono/.test(await tekstPlakietki(otwarta.strona)));
   await otwarta.kontekst.close();
 
   await ustaw({ terminal_pakiet: "brak" });
   otwarta = await otworz(przegladarka, { trasa: ADRES_TERMINALA });
-  await otwarta.strona.locator("text=Terminal się nie wczytał.").waitFor({ timeout: 10000 });
-  wynik("brak pakietu: komunikat i przycisk ponowienia", await otwarta.strona.locator("button", { hasText: "Spróbuj jeszcze raz" }).isVisible());
+  await otwarta.strona.locator("text=Terminal się nie wczytał").first().waitFor({ timeout: 10000 });
+  wynik("brak pakietu: komunikat i przycisk ponowienia", await otwarta.strona.locator('[data-stan-zasobu="error"] [data-akcja="retry"]').isVisible());
   await ustaw({ terminal_pakiet: null });
-  await otwarta.strona.locator("button", { hasText: "Spróbuj jeszcze raz" }).click();
+  await otwarta.strona.locator('[data-stan-zasobu="error"] [data-akcja="retry"]').click();
   await czekajNaStan(otwarta.strona, "dziala");
   wynik("brak pakietu: po ponowieniu terminal działa", true);
   await otwarta.kontekst.close();
@@ -386,11 +410,11 @@ async function scenariuszBledowIZamkniecia(przegladarka) {
   await strona.keyboard.type("x");
   await pauza(300);
   wynik("koniec powłoki: terminal nie wysyła już znaków", (await licznik()).terminal.wejscie.length === wejscieZamknietego);
-  await strona.locator("button", { hasText: "Otwórz nowy terminal" }).click();
+  await strona.locator('[data-akcja="next-step"]').click();
   await czekajNaStan(strona, "dziala");
   const l = await licznik();
   wynik("koniec powłoki: nowy terminal to nowe żądanie otwarcia, z pustym ekranem", l.terminal.otworz.length === 2 && !/exit/.test(await ekran(strona)));
-  await strona.locator("button", { hasText: "Zamknij terminal" }).click();
+  await zamknijTerminal(strona);
   await czekajNaStan(strona, "zamkniety");
   await czekajNaEkran(strona, /Terminal został zamknięty/);
   wynik("zamknięcie przyciskiem: usługa dostaje żądanie, ekran pokazuje komunikat", (await licznik()).terminal.zamknij.length === 1 && /Terminal został zamknięty/.test(await ekran(strona)));
@@ -420,7 +444,7 @@ async function scenariuszWznowienia(przegladarka) {
 
   await strona.locator('a[href="#/serwer/danaco-nexus"]').first().click().catch(async () => { await strona.evaluate(() => { location.hash = "#/serwer/danaco-nexus"; }); });
   await strona.waitForFunction(() => location.hash === "#/serwer/danaco-nexus");
-  await strona.locator('[data-akcja="more"]').click();
+  await strona.locator(AKCJE + ' [data-akcja="more"]').click();
   wynik("powrót do serwera: pozycja menu pokazuje otwarty terminal", /terminal \(otwarty\)/i.test(await strona.locator('a[href="' + ADRES_TERMINALA + '"]').innerText()));
   const wczesniej = (await identyfikatory()).pop();
   await strona.locator(`a[href="${ADRES_TERMINALA}"]`).click();

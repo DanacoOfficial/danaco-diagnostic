@@ -1,43 +1,15 @@
 import { CZAS, app } from "../../common/stale.js";
-import {
-  bajty,
-  dataGodzina,
-  ilosc,
-  liczba,
-  liczbaLub,
-  pobierz,
-  procent,
-  tablica,
-  tekstLub,
-  wiek,
-  wiekOd,
-} from "../../common/formatting.js";
-import { h, id, ikona } from "../../common/dom-tree.js";
-import { drugaLinia, linkWiersza } from "../table/table.js";
+import { serviceConnected } from "../../common/service-connection.js";
+import { trescObszaruZPakietu } from "../../common/on-demand-package.js";
+import { ilosc, liczbaLub, pobierz, tablica, tekstLub } from "../../common/formatting.js";
+import { h, id } from "../../common/dom-tree.js";
 import { OPISY } from "../../common/descriptions.js";
-import { adresObszaru, adresProcesu, adresSesji, adresUslugi } from "../../common/routes.js";
-import { elementSciezki } from "../path-element/path-element.js";
-import { plakietka } from "../badge/badge.js";
-import { tabelaStopniowa } from "../stepped-list/stepped-list.js";
-import { filtrListy, filtry, pasujeDoTekstu, pustyPoFiltrze, zmienFiltr } from "../filters/filters.js";
-import { blok } from "../block/block.js";
-import { linkStrzalka } from "../arrow-link/arrow-link.js";
-import { komunikat, niedostepna, pustyKomunikat } from "../message/message.js";
 import { niemozliwoscWKomorce, przyciskAkcji } from "../button/button.js";
-import { ETYKIETY_RYZYKA, KATEGORIE_PROCESOW, ROLE_PROCESOW, komorkaGrupy, notatkaNapraw } from "../../common/for-areas.js";
-import {
-  STANY_SESJI_CLAUDE,
-  komorkaProjektu,
-  nazwaProjektu,
-  plakietkaWaznosci,
-  wymiaryProjektuIWaznosci,
-  zgodneZWymiarami,
-} from "../services/services.js";
-import { formularzZarzadzania, pobierzOdczytZarzadzania, poleTekstowe, poleWyboru, wpisZarzadzania } from "../../common/management.js";
+import { ETYKIETY_RYZYKA, KATEGORIE_PROCESOW } from "../../common/for-areas.js";
+import { formularzZarzadzania, pobierzOdczytZarzadzania, wpisZarzadzania } from "../../common/management.js";
 import { zapytaniePlikow } from "../explorer/explorer.js";
 import { odswiezWidok } from "../../common/view-rendering.js";
 import { zachowajTylkoZywe } from "../../common/communication.js";
-import { wykonajNaprawe, zaznaczanie } from "../bulk-selection/bulk-selection.js";
 import { kontekstZakonczProces, otworzOknoAkcji } from "../repair-window/repair-window.js";
 
 /* ---------- Procesy: ryzyko, opis zakończenia, przyciski, komórki ---------- */
@@ -86,72 +58,6 @@ export function przyciskProcesu(p, ctx, nadrzedny, klucz, opcje) {
   });
 }
 
-/* Znacznik procesu, który należy do grupy ocenionej przez porządek procesów (pozostałość po sesji albo bezczynna grupa). */
-function znacznikPorzadku(p) {
-  const z = p && p.porzadek;
-  if (!z || typeof z !== "object") return null;
-  const sesja = z.sesja ? " Sesja: " + z.sesja + "." : "";
-  if (z.stan === "pozostalosc") return plakietka("uwaga", "Pozostałość po sesji", OPISY.stanyGrup.pozostalosc + " Grupa: " + tekstLub(z.nazwa, "procesy") + "." + sesja);
-  if (z.stan === "bezczynna") return plakietka("neutralna", "Bezczynny", OPISY.stanyGrup.bezczynna + " Grupa: " + tekstLub(z.nazwa, "procesy") + "." + sesja);
-  return null;
-}
-
-function komorkaProcesu(p, nazwa, bezStanu) {
-  const polecenie = typeof p.polecenie === "string" && p.polecenie && p.polecenie !== p.nazwa && p.polecenie !== "[" + p.nazwa + "]" ? p.polecenie : null;
-  const druga = "PID " + p.pid + (polecenie ? " · " + polecenie : "");
-  const znacznikStanu = !bezStanu && ["D", "T"].includes(p.stan)
-    ? plakietka(p.stan === "D" ? "uwaga" : "neutralna", p.stan === "D" ? "Czeka na dysk" : "Wstrzymany", OPISY.stany.proces[p.stan])
-    : null;
-  return {
-    tresc: [
-      p.start !== undefined && p.start !== null ? linkWiersza(tekstLub(p.nazwa, "proces"), adresProcesu(nazwa, p), null) : h("span", { klasa: "table-nazwa-wiersza" }, tekstLub(p.nazwa, "proces")),
-      znacznikStanu ? " " : null, znacznikStanu,
-      znacznikPorzadku(p) ? " " : null, znacznikPorzadku(p),
-      drugaLinia(druga, true, polecenie ? "Polecenie: " + (p.polecenie_pelne || polecenie) : null),
-    ],
-  };
-}
-
-function komorkaPamieciProcesu(p, bezSwapu) {
-  const ram = bajty(p.pamiec_b) || "—";
-  if (bezSwapu || !(Number(p.swap_b) > 0)) return ram;
-  return [ram, h("span", { klasa: "table-pod-wartoscia", opis: "Tyle danych tego procesu system przeniósł do pamięci zapasowej na dysku (swap)." }, "swap " + bajty(p.swap_b))];
-}
-
-function pigulkaRoli(p) {
-  const r = ROLE_PROCESOW[p.rola];
-  return r ? h("span", { klasa: "badge-rola table-pigulka-roli" }, r) : h("span", { klasa: "brak" }, "—");
-}
-
-// Procesy budowania, renderowania czy wyszukiwania żyją kilkadziesiąt sekund i co chwilę pojawiają się nowe o tej samej nazwie:
-// kliknięty numer zwykle już nie istnieje, choć na liście stoi kolejny proces tego samego programu.
-const PROG_KROTKIEGO_PROCESU_S = 120;
-const OPIS_KROTKIEGO_PROCESU = " To krótki proces: takie procesy często kończą się same, zanim lista się odświeży, a na ich miejscu pojawiają się nowe tego samego programu (z innym numerem PID). Żeby przestały się pojawiać, trzeba zatrzymać to, co je uruchamia (kolumna „Należy do”).";
-
-function procesKrotki(p) {
-  const od = Date.parse(p.od);
-  return Number.isFinite(od) && (Date.now() - od) / 1000 < PROG_KROTKIEGO_PROCESU_S;
-}
-
-export function wierszProcesu(p, ctx, prefiks, opcje) {
-  const o = opcje || {};
-  return {
-    klucz: p.pid + ":" + p.start, klasa: p.stan === "D" ? "table-problem" : null,
-    komorki: {
-      proces: komorkaProcesu(p, ctx.nazwa),
-      pamiec: komorkaPamieciProcesu(p, o.swap),
-      swap: Number(p.swap_b) > 0 ? bajty(p.swap_b) : "0",
-      cpu: procent(p.cpu_proc),
-      grupa: komorkaGrupy(p.grupa),
-      rola: pigulkaRoli(p),
-      od: { tresc: wiekOd(p.od), opis: p.od ? "Proces działa od " + dataGodzina(p.od) + "." + (procesKrotki(p) ? OPIS_KROTKIEGO_PROCESU : "") : null },
-      uzytkownik: p.uzytkownik,
-      pid: { tresc: h("span", { klasa: "mono table-mono" }, String(p.pid)) },
-      akcja: przyciskProcesu(p, ctx, false, prefiks + "|" + p.pid + ":" + p.start + "|akcja"),
-    },
-  };
-}
-
 /* Wszystkie procesy znane ze stanu serwera, scalone po kluczu pid-start (strona szczegółów procesu). */
 export function wszystkieProcesy(st) {
   const mapa = new Map();
@@ -182,7 +88,7 @@ export function znajdzProcesPoPid(st, pid) {
 }
 
 /* ---------- Procesy wymagające uwagi ---------- */
-function procesyDoPrzejrzenia(st) {
+export function procesyDoPrzejrzenia(st) {
   const p = pobierz(st, "procesy") || {};
   const wynik = [];
   for (const kat of KATEGORIE_PROCESOW) {
@@ -205,15 +111,6 @@ export function ocenaObszaruProcesy(ctx) {
 /* ---------- Porządek procesów i sesji: grupy, sesje, pozostałości ---------- */
 const ODSWIEZANIE_PORZADKU_MS = 15000;
 
-const FILTRY_PORZADKU = {
-  wszystkie: () => true,
-  pozostalosci: (g) => g.pozostalosc === true,
-  bezczynne: (g) => g.stan === "bezczynna" && g.pozostalosc !== true,
-  przegladarki: (g) => g.rodzaj === "przegladarka",
-  sesje: (g) => g.rodzaj === "sesja" || g.rodzaj === "procesy-sesji",
-  uslugi: (g) => g.rodzaj === "usluga" || g.rodzaj === "kontener",
-};
-
 export const STANY_GRUP = { pozostalosc: ["uwaga", "Pozostałość"], pracuje: ["ok", "Pracuje"], bezczynna: ["neutralna", "Bezczynna"], obserwowana: ["info", "Za krótko obserwowana"] };
 
 export function podsumowaniePorzadku(st) {
@@ -229,7 +126,7 @@ const OBSZARY_Z_PROCESAMI = ["procesy", "procesor", "pamiec"];
 const zywotnosc = { serwer: null, pobrano: 0, trwa: false };
 
 export function odswiezZywotnoscProcesow(t, wymus) {
-  if (!t || t.widok !== "obszar" || !OBSZARY_Z_PROCESAMI.includes(t.obszar) || app.tryb !== "na-zywo" || !app.adres || !app.sesja) return;
+  if (!t || t.widok !== "obszar" || !OBSZARY_Z_PROCESAMI.includes(t.obszar) || !serviceConnected()) return;
   if (zywotnosc.trwa || (!wymus && zywotnosc.serwer === t.serwer && Date.now() - zywotnosc.pobrano < ODSWIEZANIE_ZYWOTNOSCI_MS)) return;
   const serwer = t.serwer;
   zywotnosc.trwa = true;
@@ -242,7 +139,7 @@ export function odswiezZywotnoscProcesow(t, wymus) {
 }
 
 export function pobierzPorzadekGdyPotrzebny(t) {
-  if (t.widok !== "obszar" || t.obszar !== "procesy" || app.tryb !== "na-zywo" || !app.adres || !app.sesja) return;
+  if (t.widok !== "obszar" || t.obszar !== "procesy" || !serviceConnected()) return;
   const po = app.porzadek;
   if (po.klucz !== t.serwer) Object.assign(po, { klucz: t.serwer, dane: null, blad: null, pobrano: 0, trwa: false });
   if (po.trwa || Date.now() - po.pobrano < ODSWIEZANIE_PORZADKU_MS) return;
@@ -258,299 +155,12 @@ export function pobierzPorzadekGdyPotrzebny(t) {
   });
 }
 
-/* ---------- Zaznaczanie hurtowe procesów: zakończenie wielu naraz (prośba SIGTERM, po 10 s SIGKILL), ochrona procesów krytycznych, podgląd drzewa ---------- */
-const POZIOMY_RYZYKA = ["niskie", "srednie", "wysokie"];
-
-export function elementProcesu(p, serwer, etykieta) {
-  const nazwa = (etykieta || tekstLub(p.nazwa, "proces")) + " (PID " + p.pid + ")";
-  let powod = null;
-  if (!mozeZakonczyc(p)) powod = tekstLub(p.niemozliwe, "Tego procesu nie da się zakończyć sygnałem.");
-  else if (p.krytyczny) powod = "Proces krytyczny dla serwera — kończy się go tylko pojedynczo, przyciskiem przy procesie, z pełnym opisem skutku.";
-  return { id: p.pid + ":" + p.start, etykieta: nazwa, dostepny: !powod, powod, dane: { p, serwer } };
-}
-
-function drzewoProcesow(pozycje, wszystkie) {
-  const zaznaczone = new Set(pozycje.map((e) => e.dane.p.pid));
-  const potomkowie = (pid) => wszystkie.filter((x) => x && x.ppid === pid && x.pid !== pid);
-  const wezel = (p, glebokosc, klucz) => {
-    const dzieci = glebokosc < 3 ? potomkowie(p.pid) : [];
-    const brakujace = Math.max(0, liczbaLub(p.potomne, 0) - dzieci.length);
-    return h("li", { klucz },
-      h("span", null, tekstLub(p.nazwa, "proces") + " (PID " + p.pid + ")"),
-      glebokosc === 0 && p.ppid ? h("span", { klasa: "bulk-selection-przyciszone" }, " ← rodzic: " + tekstLub(p.rodzic_nazwa, "?") + " (PID " + p.ppid + ")") : null,
-      glebokosc > 0 && zaznaczone.has(p.pid) ? h("span", { klasa: "bulk-selection-przyciszone" }, " — też zaznaczony") : null,
-      dzieci.length || brakujace ? h("ul", { klasa: "bulk-selection-drzewo" },
-        dzieci.slice(0, 8).map((d, i) => wezel(d, glebokosc + 1, klucz + "|" + i)),
-        dzieci.length > 8 || brakujace ? h("li", { klasa: "bulk-selection-przyciszone" }, "+ " + (Math.max(0, dzieci.length - 8) + brakujace) + " potomnych spoza listy") : null) : null);
-  };
-  const korzenie = pozycje.map((e) => e.dane.p).filter((p) => !zaznaczone.has(p.ppid));
-  return [
-    h("h3", { klasa: "bulk-selection-podtytul" }, "Drzewo procesów"),
-    h("ul", { klasa: "bulk-selection-drzewo" }, korzenie.slice(0, 15).map((p, i) => wezel(p, 0, "d|" + i))),
-    h("p", { klasa: "bulk-selection-przyciszone" }, "Procesy potomne nie są kończone razem z rodzicem przez stronę: zwykle kończą się same, gdy zniknie rodzic. Zaznacz je, jeśli mają zniknąć na pewno."),
-  ];
-}
-
-export function akcjaZakonczProcesy(serwer, wszystkie) {
-  return {
-    id: "zakoncz", tekst: "Zakończ", niszczaca: true, rownolegle: 4, tytul: "Zakończyć zaznaczone procesy?", przycisk: "Zakończ procesy", pytanie: "Zakończenie procesów na serwerze " + serwer,
-    opis: "Kończy zaznaczone procesy: najpierw prośba o zamknięcie (SIGTERM), po 10 s zakończenie siłą (SIGKILL). Procesy krytyczne są pomijane.",
-    ryzyko: (poz) => POZIOMY_RYZYKA[Math.max(0, ...poz.map((e) => POZIOMY_RYZYKA.indexOf(ryzykoProcesu(e.dane.p).poziom)))],
-    coSieStanie: ["Każdy proces dostanie prośbę o zamknięcie (SIGTERM); jeśli po 10 sekundach nadal działa, zostanie zakończony siłą (SIGKILL).",
-      "Sygnał idzie przez uchwyt procesu (pidfd), więc nie trafi w inny program o tym samym numerze.", "Procesy krytyczne dla serwera nie są objęte działaniem hurtowym."],
-    cofniecie: "Nie. Zakończonych procesów nie da się wznowić; usługa albo kontener wstanie sam tylko wtedy, gdy ma to ustawione.",
-    podglad: (poz) => drzewoProcesow(poz, wszystkie || poz.map((e) => e.dane.p)),
-    wykonaj: (el) => wykonajNaprawe(el.dane.serwer, "zakoncz-proces", { pid: el.dane.p.pid, start: el.dane.p.start }),
-  };
-}
-
-export function zaznaczanieProcesow(klucz, serwer, procesy, wszystkie, etykiety) {
-  return zaznaczanie(klucz, {
-    etykieta: "procesy", elementy: procesy.map((p, i) => elementProcesu(p, serwer, etykiety ? etykiety[i] : null)), akcje: [akcjaZakonczProcesy(serwer, wszystkie)],
-  });
-}
-
-function elementGrupy(g, serwer) {
-  return {
-    id: g.id, etykieta: tekstLub(g.nazwa, "grupa") + " (" + ilosc(liczbaLub(g.procesy, 0), "proces", "procesy", "procesów") + ", " + (bajty(g.pamiec_b) || "—") + ")",
-    dostepny: !!(g.pozostalosc && g.mozna_zakonczyc), dane: { g, serwer },
-    powod: g.pozostalosc ? tekstLub(g.powod_pominiecia, "Tę grupę kończy się pojedynczo, przy procesach.") : "To nie jest pozostałość po sesji — jej procesy kończy się w tabeli procesów.",
-  };
-}
-
-function zaznaczanieGrup(klucz, elementy) {
-  return zaznaczanie(klucz, {
-    etykieta: "grupy procesów", elementy,
-    akcje: [{
-      id: "zakoncz-pozostalosci", tekst: "Zakończ pozostałości", niszczaca: true, tytul: "Zakończyć zaznaczone pozostałości?", przycisk: "Zakończ pozostałości",
-      opis: "Kończy wszystkie procesy zaznaczonych grup pozostałych po zakończonych sesjach (SIGTERM, po 10 s SIGKILL).", ryzyko: "niskie",
-      coSieStanie: ["Dla każdej grupy usługa jeszcze raz sprawdzi, że to nadal pozostałość, i zakończy jej procesy (SIGTERM, po 10 s SIGKILL).", "Procesów żywej sesji nie ruszy."],
-      cofniecie: "Nie. Zakończonych procesów nie da się przywrócić.", rownolegle: 2,
-      wykonaj: async (el) => {
-        // Przygotowanie zapisuje plan grupy, więc każda grupa idzie osobnym przygotowaniem i wykonaniem.
-        return wykonajNaprawe(el.dane.serwer, "zakoncz-pozostalosci", { grupa: el.dane.g.id });
-      },
-    }],
-  });
-}
-
-function kontekstZakonczPozostalosci(g, serwer) {
-  const wszystkie = !g;
-  return {
-    serwer, akcja: "zakoncz-pozostalosci", cel: wszystkie ? { wszystkie: true } : { grupa: g.id },
-    tytul: wszystkie ? "Zakończyć wszystkie pozostałości?" : "Zakończyć pozostałość?", przycisk: "Zakończ pozostałości",
-    fakty: [["Serwer", serwer], ["Co", wszystkie ? "wszystkie pozostałości po sesjach" : g.nazwa], ["Procesów", g ? String(g.procesy) : null], ["Pamięć", g ? bajty(g.pamiec_b) : null]],
-    coSieStanie: ["Każdy proces pozostałości dostanie prośbę o zakończenie, a po 10 sekundach — jeśli nadal działa — zostanie zakończony siłą.", "Strona jeszcze raz sprawdzi, że to te same procesy i że nadal są pozostałością. Procesów żywej sesji nie ruszy."],
-    ryzyko: { poziom: "niskie", powod: "To procesy po zakończonej sesji i nikt na nie nie czeka." },
-    cofniecie: "Nie. Zakończonych procesów nie da się przywrócić.",
-    ostrzezenia: [],
-  };
-}
-
-function przyciskPozostalosci(g, ctx, duzy) {
-  if (!g.pozostalosc) return h("span", { klasa: "brak" }, "—");
-  if (!g.mozna_zakonczyc) {
-    return h("span", { klasa: "button-blokada table-blokada", klucz: "porzadek|" + g.id + "|blokada", opis: tekstLub(g.powod_pominiecia, "Zbiorczo nie ma tu czego kończyć. Poszczególne procesy grupy kończysz osobno, przyciskiem przy procesie.") }, ikona("blokada"), "Tylko pojedynczo");
-  }
-  return przyciskAkcji({
-    klucz: "porzadek|" + g.id + "|akcja", tekst: "Zakończ pozostałość", maly: !duzy, wSiatce: !duzy, wariant: duzy ? "button-niebezpieczny" : null,
-    dostepna: !ctx.blokada, powodBlokady: ctx.blokada, etykietaDostepna: "Zakończ pozostałość: " + g.nazwa + ", " + ilosc(g.procesy, "proces", "procesy", "procesów"),
-    opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : "Pokaże, co dokładnie zostanie zakończone (numery procesów i pamięć), a potem poprosi o potwierdzenie w oknie.",
-    dziala: () => otworzOknoAkcji(kontekstZakonczPozostalosci(g, ctx.nazwa)),
-  });
-}
-
-/* Druga linia komórki grupy: sesja, do której grupa należy, i jej stan; dla grup bez sesji (usługi, kontenery) opis grupy. */
-function opisSesjiGrupy(g) {
-  const sesja = g.sesja;
-  const stan = g.stan_sesji;
-  if (!stan) return { tekst: tekstLub(g.opis, null), opis: tekstLub(g.opis, null) };
-  const bezSesji = {
-    ssh: g.serwer_sesji ? "Sesja z serwera " + g.serwer_sesji + " (połączenie SSH)" : "Sesja z innego serwera lub komputera (połączenie SSH)",
-    reczna: "Uruchomiona ręcznie", nieznana: "Sesja nieznana",
-  }[stan];
-  let tekst = bezSesji;
-  if (!tekst) {
-    const ostatni = sesja && sesja.ostatnia_aktywnosc ? wiekOd(sesja.ostatnia_aktywnosc) : null;
-    const stanTekst = stan === "bezczynna" && Number.isFinite(sesja && sesja.bezczynna_od_s) ? "bezczynna od " + wiek(sesja.bezczynna_od_s)
-      : (stan === "zakonczona" ? "zakończona" + (ostatni ? " " + ostatni + " temu" : "") : (STANY_SESJI_CLAUDE[stan] || [null, ""])[1].toLowerCase());
-    tekst = "Sesja " + stanTekst + (sesja && sesja.nazwa ? " · „" + sesja.nazwa + "”" : "");
-  }
-  const pelny = [tekstLub(g.opis, null), (OPISY.stanySesjiClaude[stan] || null), sesja && sesja.cel ? "Cel sesji: " + sesja.cel : null].filter(Boolean).join(" ");
-  return { tekst, opis: pelny };
-}
-
-function nazwaGrupyZLinkiem(g, ctx) {
-  if (g.rodzaj === "usluga") return linkWiersza(g.nazwa, adresUslugi(ctx.nazwa, g.nazwa));
-  if (g.rodzaj === "sesja" && g.sesja && Number.isFinite(g.sesja.pid) && g.sesja.start !== undefined && g.sesja.start !== null) return linkWiersza(g.nazwa, adresSesji(ctx.nazwa, { pid: g.sesja.pid, start: g.sesja.start }));
-  return h("span", { klasa: "table-nazwa-wiersza" }, tekstLub(g.nazwa, "Grupa"));
-}
-
-function plakietkaStanuGrupy(g) {
-  const m = STANY_GRUP[g.stan] || ["neutralna", String(g.stan)];
-  let tekst = m[1];
-  if (g.stan === "bezczynna" && Number.isFinite(g.bezczynna_od_s)) tekst += " od " + (g.bezczynna_co_najmniej ? "co najmniej " : "") + wiek(g.bezczynna_od_s);
-  const dodatek = g.stan === "pozostalosc" && g.powod ? " " + g.powod : "";
-  const zuzycie = Number.isFinite(g.cpu_od_startu_proc) ? " Średnio " + procent(g.cpu_od_startu_proc, 2) + " procesora od uruchomienia." : "";
-  return plakietka(m[0], tekst, (OPISY.stanyGrup[g.stan] || "") + dodatek + zuzycie);
-}
-
-function wierszGrupyProcesow(g, ctx) {
-  const sesja = opisSesjiGrupy(g);
-  return {
-    klucz: g.id, klasa: g.pozostalosc ? "table-problem" : null,
-    komorki: {
-      grupa: { tresc: [nazwaGrupyZLinkiem(g, ctx), drugaLinia(sesja.tekst, false, sesja.opis), g.powod && g.rodzaj !== "usluga" && g.rodzaj !== "kontener" ? drugaLinia(g.powod, false, g.powod) : null] },
-      stan: { tresc: plakietkaStanuGrupy(g) },
-      pamiec: { tresc: [bajty(g.pamiec_b) || "—", h("span", { klasa: "table-pod-wartoscia" }, ilosc(liczbaLub(g.procesy, 0), "proces", "procesy", "procesów"))] },
-      projekt: { tresc: komorkaProjektu(g.projekt) },
-      waznosc: { tresc: plakietkaWaznosci(g.waznosc) },
-      akcja: przyciskPozostalosci(g, ctx, false),
-    },
-  };
-}
-
-function blokPorzadku(ctx) {
-  const naglowek = {
-    klucz: "porzadek", tytul: "Porządek procesów i sesji", klasaTytulu: "k-tytul-karty",
-    podtytul: "Procesy pogrupowane tak, żeby było widać, do której sesji należą, czy pracują, czy są bezczynne i które zostały po zakończonej sesji.",
-  };
-  const po = app.porzadek;
-  if (app.tryb !== "na-zywo") return blok(naglowek, pustyKomunikat("Ta lista jest dostępna, gdy strona ma połączenie z usługą diagnostyki.", "info"));
-  if (!app.sesja) return blok(naglowek, pustyKomunikat("Zaloguj się, żeby zobaczyć grupy procesów i ich sesje.", "info"));
-  const dane = po.klucz === ctx.nazwa ? po.dane : null;
-  if (!dane) {
-    return blok(naglowek, po.blad
-      ? komunikat("uwaga", po.blad, h("button", { type: "button", klasa: "button table-przycisk button-obrys button-maly", onclick: () => { po.pobrano = 0; odswiezWidok(); } }, "Spróbuj ponownie"))
-      : h("p", { klasa: "loading", rola: "status", klucz: "porzadek-ladowanie" }, h("span", { klasa: "loading-kolko" }), "Pobieram grupy procesów…"));
-  }
-  const grupy = tablica(dane.grupy).filter((g) => g && typeof g === "object" && typeof g.id === "string");
-  const klucz = ctx.nazwa + "|porzadek";
-  const listy = ["tabela-porzadek"];
-  const f = filtrListy(klucz);
-  const filtr = FILTRY_PORZADKU[f.grupa] || FILTRY_PORZADKU.wszystkie;
-  const widoczne = grupy.filter(filtr).filter((g) => zgodneZWymiarami(g, f))
-    .filter((g) => pasujeDoTekstu([g.nazwa, g.opis, nazwaProjektu(g.projekt), g.sesja && g.sesja.nazwa, g.sesja && g.sesja.cel].filter(Boolean).join(" "), f.tekst));
-  const pozostalosci = grupy.filter(FILTRY_PORZADKU.pozostalosci);
-  const doZakonczenia = pozostalosci.filter((g) => g.mozna_zakonczyc);
-  const procesyPozostalosci = pozostalosci.reduce((a, g) => a + liczbaLub(g.procesy, 0), 0);
-  const pamiecPozostalosci = pozostalosci.reduce((a, g) => a + liczbaLub(g.pamiec_b, 0), 0);
-  const elementyGrup = widoczne.map((g) => elementGrupy(g, ctx.nazwa));
-  const zg = zaznaczanieGrup(ctx.nazwa + "|zh-porzadek", elementyGrup);
-  const zbiorczo = doZakonczenia.length
-    ? przyciskAkcji({
-      klucz: "porzadek|wszystkie|akcja", tekst: "Zakończ wszystkie pozostałości (" + doZakonczenia.length + ")", maly: false, wSiatce: false, wariant: "button-niebezpieczny",
-      dostepna: !ctx.blokada, powodBlokady: ctx.blokada, etykietaDostepna: "Zakończ wszystkie pozostałości po sesjach: " + ilosc(doZakonczenia.length, "grupa", "grupy", "grup"),
-      opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : "Pokaże listę wszystkich procesów pozostałości, a potem poprosi o potwierdzenie w oknie.",
-      dziala: () => otworzOknoAkcji(kontekstZakonczPozostalosci(null, ctx.nazwa)),
-    }) : null;
-  return blok(naglowek,
-    po.blad ? komunikat("uwaga", po.blad + " Pokazuję dane sprzed chwili.") : null,
-    pozostalosci.length
-      ? h("p", { klasa: "message-uwaga-naprawy", klucz: "porzadek-podsumowanie" }, ikona("uwaga"), "Pozostałości po sesjach: " + ilosc(pozostalosci.length, "grupa", "grupy", "grup") + ", " + ilosc(procesyPozostalosci, "proces", "procesy", "procesów") + ", " + (bajty(pamiecPozostalosci) || "—") + " pamięci.")
-      : pustyKomunikat("Żaden proces nie został po zakończonej sesji.", "ok"),
-    zbiorczo ? h("p", { klasa: "header-strony-akcje-pasma", klucz: "porzadek-zbiorczo" }, zbiorczo) : null,
-    filtry({
-      klucz, listy, etykieta: "Rodzaj grup", szukaj: "Szukaj grupy, sesji albo projektu", wymiary: wymiaryProjektuIWaznosci(grupy),
-      grupy: [
-        { wartosc: "wszystkie", tekst: "Wszystkie", liczba: grupy.length },
-        { wartosc: "pozostalosci", tekst: "Pozostałości", liczba: pozostalosci.length, opis: OPISY.stanyGrup.pozostalosc },
-        { wartosc: "bezczynne", tekst: "Bezczynne", liczba: grupy.filter(FILTRY_PORZADKU.bezczynne).length, opis: OPISY.stanyGrup.bezczynna },
-        { wartosc: "przegladarki", tekst: "Przeglądarki", liczba: grupy.filter(FILTRY_PORZADKU.przegladarki).length, opis: "Przeglądarki bez okna uruchamiane przez Playwright dla sesji Claude." },
-        { wartosc: "sesje", tekst: "Sesje i ich procesy", liczba: grupy.filter(FILTRY_PORZADKU.sesje).length },
-        { wartosc: "uslugi", tekst: "Usługi i kontenery", liczba: grupy.filter(FILTRY_PORZADKU.uslugi).length },
-      ],
-    }),
-    zg.pasek(),
-    h("div", { klucz: "lista|tabela-porzadek", "data-lista": "tabela-porzadek" }, tabelaStopniowa({
-      id: "tabela-porzadek", rejestr: "porzadek", etykieta: "Grupy procesów i ich sesje", start: 10, krok: 20,
-      kolumny: [
-        zg.kolumna, { id: "grupa", naglowek: "Grupa i sesja", glowna: true, opisRef: "kolumny.porzadek.grupa" }, { id: "stan", naglowek: "Stan" },
-        { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2 }, { id: "waznosc", naglowek: "Ważność", priorytet: 3 }, { id: "projekt", naglowek: "Projekt", priorytet: 3 },
-        { id: "akcja", naglowek: "Działanie", akcja: true },
-      ],
-      wiersze: widoczne.map((g, i) => { const w = wierszGrupyProcesow(g, ctx); w.komorki.wybor = zg.komorka(elementyGrup[i]); return w; }), pusty: grupy.length ? pustyPoFiltrze(klucz, listy, "Żadna grupa nie pasuje do filtra.") : "Brak grup procesów.",
-    })));
-}
-
-export function trescProcesy(ctx) {
-  const st = ctx.st;
-  const p = st.procesy;
-  const brak = niedostepna(p);
-  if (brak || !p || typeof p !== "object") return { statystyki: [], tresc: [brak || komunikat("uwaga", "Brak danych o procesach.")] };
-  const wszystkie = procesyDoPrzejrzenia(st);
-  const klucz = ctx.nazwa + "|procesy";
-  const f = filtrListy(klucz);
-  const listy = ["tabela-procesy"];
-  const widoczne = wszystkie.filter((x) => f.grupa === "wszystkie" || f.grupa === x.kategoria.id);
-  const wiersze = widoczne.map(({ kategoria, p: x }) => {
-    const kat = plakietka(kategoria.poziom, kategoria.pojedyncza, OPISY.procesy[kategoria.id]);
-    if (kategoria.id === "zombie") {
-      const r = x.rodzic && typeof x.rodzic === "object" ? x.rodzic : null;
-      return {
-        klucz: "zombie:" + x.pid, klasa: "table-problem",
-        komorki: {
-          proces: { tresc: [h("span", { klasa: "table-nazwa-wiersza" }, tekstLub(x.nazwa, "proces")), drugaLinia("PID " + x.pid, true, OPISY.stany.proces.Z)] },
-          rodzaj: { tresc: kat },
-          pamiec: { tresc: r ? [bajty(r.pamiec_b) || "—", h("span", { klasa: "table-pod-wartoscia" }, "program nadrzędny")] : null, opis: OPISY.procesy.nadrzedny },
-          grupa: r ? { tresc: [r.start !== undefined ? linkWiersza(tekstLub(r.nazwa, "proces"), adresProcesu(ctx.nazwa, r)) : r.nazwa, h("span", { klasa: "table-pod-wartoscia" }, "nadrzędny, PID " + r.pid)], opis: OPISY.procesy.nadrzedny } : h("span", { klasa: "brak" }, "nieznany"),
-          od: { tresc: wiekOd(x.od), opis: x.od ? "Proces czeka na odebranie od " + dataGodzina(x.od) + "." : null },
-          uzytkownik: r ? r.uzytkownik : null,
-          akcja: r ? przyciskProcesu(r, ctx, true, "tabela-procesy|zombie:" + x.pid + "|akcja") : h("span", { klasa: "brak" }, "—"),
-        },
-      };
-    }
-    const w = wierszProcesu(x, ctx, "tabela-procesy");
-    w.klucz = kategoria.id + ":" + x.pid + ":" + x.start;
-    w.klasa = kategoria.poziom === "uwaga" ? "table-problem" : null;
-    w.komorki.proces = komorkaProcesu(x, ctx.nazwa, true);
-    w.komorki.rodzaj = { tresc: kat, opis: tekstLub(x.powod, OPISY.procesy[kategoria.id]) };
-    return w;
-  });
-  // Zakończony, nieodebrany (zombie) proces kończy się przez jego program nadrzędny, więc w zaznaczeniu stoi rodzic.
-  const celeUwagi = widoczne.map(({ kategoria, p: x }) => (kategoria.id === "zombie" ? (x.rodzic && typeof x.rodzic === "object" && x.rodzic.start !== undefined ? x.rodzic : null) : x));
-  const zu = zaznaczanieProcesow(klucz + "|zh", ctx.nazwa, celeUwagi.filter(Boolean), celeUwagi.filter(Boolean),
-    widoczne.filter((_, i) => celeUwagi[i]).map(({ kategoria, p: x }) => (kategoria.id === "zombie" ? "nadrzędny zakończonego " + tekstLub(x.nazwa, "procesu") + ": " + tekstLub(x.rodzic.nazwa, "proces") : null)));
-  wiersze.forEach((w, i) => { const c = celeUwagi[i]; w.komorki.wybor = c ? zu.komorka(elementProcesu(c, ctx.nazwa)) : h("span", { klasa: "brak" }, "—"); });
-  const liczby = Object.fromEntries(KATEGORIE_PROCESOW.map((k) => [k.id, wszystkie.filter((x) => x.kategoria.id === k.id).length]));
-  return {
-    statystyki: [
-      { etykieta: "Procesów", wartosc: liczba(p.liczba, 0) },
-      { etykieta: "Wątków", wartosc: liczba(p.watki, 0), opis: OPISY.zasoby.watkiProcesow },
-      ...(podsumowaniePorzadku(st) ? [{
-        etykieta: "Pozostałości po sesjach", wartosc: String(podsumowaniePorzadku(st).grupy), kontekst: podsumowaniePorzadku(st).grupy ? ilosc(podsumowaniePorzadku(st).procesy, "proces", "procesy", "procesów") + ", " + (bajty(podsumowaniePorzadku(st).pamiec_b) || "—") : "nic nie zostało",
-        plakietka: podsumowaniePorzadku(st).grupy ? plakietka("uwaga", "Do zakończenia") : null, opis: OPISY.stanyGrup.pozostalosc,
-      }] : []),
-    ].concat(KATEGORIE_PROCESOW.map((k) => ({
-      etykieta: k.mnoga, wartosc: String(liczby[k.id]), opis: OPISY.procesy[k.id],
-      adres: liczby[k.id] ? adresObszaru(ctx.nazwa, "procesy") : null, dziala: liczby[k.id] ? () => zmienFiltr(klucz, listy, { grupa: k.id }) : null,
-    }))),
-    tresc: [notatkaNapraw(ctx), blokPorzadku(ctx), blok({ klucz: "procesy", tytul: "Procesy wymagające uwagi", klasaTytulu: "k-tytul-karty" },
-      filtry({
-        klucz, listy, etykieta: "Rodzaj procesów",
-        grupy: [{ wartosc: "wszystkie", tekst: "Wszystkie do przejrzenia", liczba: wszystkie.length }].concat(KATEGORIE_PROCESOW.map((k) => ({ wartosc: k.id, tekst: k.mnoga, liczba: liczby[k.id], opis: OPISY.procesy[k.id] }))),
-      }),
-      zu.pasek(),
-      h("div", { klucz: "lista|tabela-procesy", "data-lista": "tabela-procesy" }, tabelaStopniowa({
-        id: "tabela-procesy", rejestr: "procesy", etykieta: "Procesy wymagające uwagi", start: 10, krok: 20,
-        kolumny: [
-          zu.kolumna, { id: "proces", naglowek: "Proces", glowna: true }, { id: "rodzaj", naglowek: "Rodzaj", opisRef: "kolumny.procesy.rodzaj" }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2 },
-          { id: "grupa", naglowek: "Należy do", priorytet: 3, klasa: "table-kol-grupa" }, { id: "od", naglowek: "Od kiedy", priorytet: 3 }, { id: "uzytkownik", naglowek: "Użytkownik", priorytet: 4 },
-          { id: "akcja", naglowek: "Działanie", akcja: true },
-        ],
-        wiersze, pusty: wszystkie.length ? pustyPoFiltrze(klucz, listy, "Brak takich procesów.") : [ikona("ok"), " Wszystkie procesy działają, jak powinny (" + ilosc(liczbaLub(p.liczba, 0), "proces", "procesy", "procesów") + " na serwerze)."],
-      })),
-      h("p", { klasa: "header-strony-akcje-pasma", klucz: "linki-procesow" },
-        linkStrzalka("Największe procesy według pamięci", adresObszaru(ctx.nazwa, "pamiec", "procesy")),
-        linkStrzalka("Najbardziej zajęte procesy", adresObszaru(ctx.nazwa, "procesor")))), blokListyProcesow(ctx)],
-  };
-}
+/* Treść obszaru jest w pakiecie „obszary” (`processes-view.js`, etap C3a); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
+export function trescProcesy(ctx) { return trescObszaruZPakietu(ctx, "trescProcesyWidok", "Procesy", "procesy"); }
 
 /* ---------- Procesy: pełna lista na żądanie z wyszukiwaniem, przedrostek „procesy-lista” ---------- */
 /* Stan serwera niesie tylko procesy wymagające uwagi i największe, więc pełną listę strona pobiera osobnym odczytem po kliknięciu „Pokaż procesy”. Wyszukiwanie robi usługa, a polecenia mają zasłonięte sekrety. */
 const ODCZYT_LISTY_PROCESOW = "procesy-lista";
-
-const ID_TABELI_LISTY_PROCESOW = "tabela-procesy-lista";
 
 const FORMULARZ_LISTY_PROCESOW = { szukaj: "", jadro: "nie" };
 
@@ -576,21 +186,24 @@ Object.assign(OPISY.zarzadzanie.pola, {
   rodzajProcesow: "Wątki jądra to wewnętrzne zadania systemu. Nie są programami i nie da się ich zakończyć, więc domyślnie lista ich nie pokazuje.",
 });
 
-function wpisListyProcesow(serwer) {
+export function wpisListyProcesow(serwer) {
   return wpisZarzadzania(serwer + "|" + ODCZYT_LISTY_PROCESOW);
 }
 
-function pobierzListeProcesow(serwer) {
-  const f = formularzZarzadzania("procesy-lista|" + serwer, FORMULARZ_LISTY_PROCESOW);
+export function formularzListyProcesow(serwer) {
+  return formularzZarzadzania("procesy-lista|" + serwer, FORMULARZ_LISTY_PROCESOW);
+}
+
+export function pobierzListeProcesow(serwer) {
+  const f = formularzListyProcesow(serwer);
   const w = wpisListyProcesow(serwer);
   if (w.trwa) return;
-  delete app.ui.listy[ID_TABELI_LISTY_PROCESOW];
   w.parametry = { szukaj: f.szukaj.trim(), jadro: f.jadro === "tak" };
   pobierzOdczytZarzadzania(serwer, ODCZYT_LISTY_PROCESOW, w.parametry, serwer + "|" + ODCZYT_LISTY_PROCESOW);
   odswiezWidok();
 }
 
-function wyczyscListeProcesow(serwer) {
+export function wyczyscListeProcesow(serwer) {
   Object.assign(formularzZarzadzania("procesy-lista|" + serwer, FORMULARZ_LISTY_PROCESOW), FORMULARZ_LISTY_PROCESOW);
   const szukaj0 = id("zarz-procesy-lista-szukaj");
   const rodzaj = id("zarz-procesy-lista-rodzaj");
@@ -601,7 +214,7 @@ function wyczyscListeProcesow(serwer) {
 
 /* Po każdej naprawie strona zeruje czas pobrania wpisów zarządzania: lista pobrana wcześniej mogła się zmienić (zakończony proces), więc
    odświeża się sama z tymi samymi parametrami. */
-function odswiezListeProcesowPoNaprawie(serwer, w) {
+export function odswiezListeProcesowPoNaprawie(serwer, w) {
   if (w.dane && w.pobrano === 0 && !w.trwa && w.parametry) {
     setTimeout(() => pobierzOdczytZarzadzania(serwer, ODCZYT_LISTY_PROCESOW, w.parametry, serwer + "|" + ODCZYT_LISTY_PROCESOW), 0);
   }
@@ -612,73 +225,3 @@ export function procesZListy(serwer, idProcesu) {
   return d ? tablica(d.procesy).find((p) => p && typeof p === "object" && p.pid + "-" + p.start === idProcesu) || null : null;
 }
 
-function wierszeListyProcesow(ctx, procesy, z) {
-  return procesy.filter((p) => p && typeof p === "object" && Number.isFinite(p.pid) && p.start !== undefined && p.start !== null).map((p) => {
-    const wiersz = wierszProcesu(p, ctx, ID_TABELI_LISTY_PROCESOW);
-    wiersz.komorki.wybor = z.komorka(elementProcesu(p, ctx.nazwa));
-    wiersz.komorki.katalog = p.katalog_roboczy ? { tresc: elementSciezki(ctx.nazwa, p.katalog_roboczy, { zwarty: true, etykieta: "katalog roboczy procesu " + tekstLub(p.nazwa, "bez nazwy"), klucz: "procesy-lista" }) } : null;
-    return wiersz;
-  });
-}
-
-function tabelaListyProcesow(ctx, d) {
-  const szukano = tekstLub(d.szukaj, "");
-  const puste = d.razem
-    ? ["Żaden proces nie pasuje do wyszukiwania. ", h("button", { type: "button", klasa: "arrow-link", opis: OPISY.zarzadzanie.przyciski.wyczyscListeProcesow, onclick: () => wyczyscListeProcesow(ctx.nazwa) }, "Wyczyść wyszukiwanie")]
-    : "Nie znaleziono żadnych procesów.";
-  const poprawne = tablica(d.procesy).filter((p) => p && typeof p === "object" && Number.isFinite(p.pid) && p.start !== undefined && p.start !== null);
-  const z = zaznaczanieProcesow(ctx.nazwa + "|zh-lista", ctx.nazwa, poprawne, poprawne);
-  return [z.pasek(), tabelaStopniowa({
-    id: ID_TABELI_LISTY_PROCESOW, rejestr: "zarzadzanie", etykieta: "Procesy serwera " + ctx.nazwa + (szukano ? " pasujące do „" + szukano + "”" : ""), start: 25, krok: 50,
-    kolumny: [
-      z.kolumna, { id: "proces", naglowek: "Proces", glowna: true, opisRef: "zarzadzanie.kolumny.procesyLista.proces" },
-      { id: "uzytkownik", naglowek: "Konto", priorytet: 2, opisRef: "zarzadzanie.kolumny.procesyLista.uzytkownik" },
-      { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2, opisRef: "zarzadzanie.kolumny.procesyLista.pamiec" },
-      { id: "grupa", naglowek: "Należy do", priorytet: 3, klasa: "table-kol-grupa", opisRef: "zarzadzanie.kolumny.procesyLista.grupa" },
-      { id: "od", naglowek: "Od kiedy", priorytet: 3, opisRef: "zarzadzanie.kolumny.procesyLista.od" },
-      { id: "katalog", naglowek: "Katalog roboczy", priorytet: 4, opisRef: "zarzadzanie.kolumny.procesyLista.katalog" },
-      { id: "akcja", naglowek: "Działanie", akcja: true, opisRef: "zarzadzanie.kolumny.procesyLista.akcja" },
-    ],
-    wiersze: wierszeListyProcesow(ctx, poprawne, z), pusty: puste,
-  })];
-}
-
-function wynikListyProcesow(ctx, w) {
-  const d = w.dane;
-  const ponow = h("button", { type: "button", klasa: "button table-przycisk button-obrys button-maly", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => pobierzListeProcesow(ctx.nazwa) }, "Spróbuj ponownie");
-  if (!d) {
-    if (w.trwa) return h("p", { klasa: "loading", rola: "status", klucz: "procesy-lista|ladowanie" }, h("span", { klasa: "loading-kolko" }), "Pobieram listę procesów…");
-    if (w.blad) return komunikat("uwaga", w.blad, ponow);
-    return h("p", { klasa: "k-maly management-form-k-maly", klucz: "procesy-lista|wstep" }, "Lista nie jest jeszcze pobrana. Wpisz, czego szukasz, albo od razu kliknij „Pokaż procesy”.");
-  }
-  const podsumowanie = "Pokazano " + d.pokazano + " z " + ilosc(d.pasuje, "pasującego procesu", "pasujących procesów", "pasujących procesów") + " (na serwerze jest ich " + d.razem + "). Pobrano " + (dataGodzina(d.pobrano) || "przed chwilą") + ".";
-  return [
-    w.blad ? komunikat("uwaga", w.blad + " Pokazuję dane sprzed chwili.", ponow) : null,
-    d.ucieto ? komunikat("info", "Lista jest ucięta do " + d.pokazano + " procesów zajmujących najwięcej pamięci. Zawęż wyszukiwanie, żeby zobaczyć pozostałe.") : null,
-    w.trwa ? h("p", { klasa: "loading", rola: "status", klucz: "procesy-lista|odswiezanie" }, h("span", { klasa: "loading-kolko" }), "Odświeżam listę…") : h("p", { klasa: "k-maly management-form-k-maly", klucz: "procesy-lista|podsumowanie", "aria-live": "polite" }, podsumowanie),
-    h("div", { klucz: "lista|" + ID_TABELI_LISTY_PROCESOW, "data-lista": ID_TABELI_LISTY_PROCESOW }, tabelaListyProcesow(ctx, d)),
-    h("p", { klasa: "k-maly management-form-k-maly", klucz: "procesy-lista|maska" }, "Hasła, tokeny i klucze w poleceniach są zasłonięte znakami •••."),
-  ];
-}
-
-function blokListyProcesow(ctx) {
-  const serwer = ctx.nazwa;
-  const w = wpisListyProcesow(serwer);
-  const f = formularzZarzadzania("procesy-lista|" + serwer, FORMULARZ_LISTY_PROCESOW);
-  let powod = null;
-  if (app.tryb !== "na-zywo") powod = "Lista procesów jest dostępna, gdy strona ma połączenie z usługą diagnostyki.";
-  else if (w.trwa) powod = "Lista jest właśnie pobierana.";
-  odswiezListeProcesowPoNaprawie(serwer, w);
-  return blok({ klucz: "procesy-lista", kicker: "Wszystkie procesy", tytul: "Wyszukiwanie procesów", podtytul: "Pełna lista procesów serwera pobierana na żądanie, z możliwością zakończenia wybranego procesu." },
-    h("form", {
-      klasa: "management-form", novalidate: true, autocomplete: "off", rola: "search", etykieta: "Wyszukiwanie procesów serwera " + serwer, klucz: "procesy-lista|formularz",
-      onsubmit: (e) => { e.preventDefault(); if (!powod) pobierzListeProcesow(serwer); },
-    },
-    poleTekstowe({ klucz: "procesy-lista-szukaj", etykieta: "Szukaj procesu", wartosc: f.szukaj, maks: 100, opis: OPISY.zarzadzanie.pola.szukajProcesow, podpowiedz: "Nazwa, konto, polecenie albo PID", zmiana: (v) => { f.szukaj = v; } }),
-    poleWyboru({ klucz: "procesy-lista-rodzaj", etykieta: "Pokaż", wartosc: f.jadro, opcje: [["nie", "Programy"], ["tak", "Programy i wątki jądra"]], opis: OPISY.zarzadzanie.pola.rodzajProcesow, zmiana: (v) => { f.jadro = v; } }),
-    przyciskAkcji({
-      klucz: "procesy-lista|szukaj", tekst: w.trwa ? "Pobieram…" : (w.dane ? "Szukaj" : "Pokaż procesy"), maly: false, wariant: "button-obrys", dostepna: !powod, powodBlokady: powod,
-      etykietaDostepna: "Pobierz listę procesów serwera " + serwer, opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski.szukajProcesow, dziala: () => pobierzListeProcesow(serwer),
-    })),
-    h("div", { klucz: "procesy-lista|wynik", klasa: "processes-lista-wynik" }, wynikListyProcesow(ctx, w)));
-}

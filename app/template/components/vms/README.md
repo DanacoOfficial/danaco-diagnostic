@@ -14,6 +14,7 @@ Obszar „Maszyny wirtualne”: strefy, start w strefie i pobranie wyników prze
 | `README.md` | ten opis | administrator | tak |
 | `vms.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
 | `vms.js` | moduł ES komponentu | administrator | tak |
+| `vms-view.js` | widok obszaru „Maszyny wirtualne” (pakiet „obszary”): strefy jako fakty, lista maszyn, „Pobierz”, zatrzymanie | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.

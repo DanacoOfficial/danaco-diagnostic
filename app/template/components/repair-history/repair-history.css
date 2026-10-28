@@ -26,8 +26,8 @@
   }
   .repair-history-element { display: grid; justify-items: start; gap: var(--odstep-1); min-width: 0; }
   .repair-history-sciezka { max-width: 100%; color: var(--tekst-silny); font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .repair-history-serwer { display: block; color: var(--tekst-2); font-size: 0.8125rem; }
   .repair-history-dopisek { margin: var(--odstep-3) 0 0; color: var(--tekst-2); font-size: 0.8125rem; }
-  .repair-history-linki-pulpitu { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--odstep-2) var(--odstep-6); margin-top: var(--odstep-5); }
   @media (max-width: 599px) {
     .repair-history-link, .repair-history-przelacznik { min-height: 44px; }
   }

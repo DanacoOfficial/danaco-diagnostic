@@ -44,9 +44,9 @@ const AREAS = [
   { id: "maszyny", title: "Maszyny wirtualne", group: "system", order: 5, description: "Działające maszyny wirtualne." },
   { id: "siec", title: "Sieć", group: "connectivity", order: 1.5, description: "Interfejsy i ruch sieciowy." },
   { id: "polaczenia", title: "Połączenia", group: "connectivity", order: 1, description: "Test SSH, tunelu, DNS, GitHub i Danaco Too." },
-  { id: "sesje", title: "Sesje Claude", topic: "agents", menuInto: "sessions" },
-  { id: "agenci", title: "Agenci i konta modelu", topic: "agents", menuInto: "sessions" },
-  { id: "kosz", title: "Kosz", topic: "files", order: 3, description: "Usunięte pliki i ich przywracanie." },
+  { id: "sesje", title: "Sesje Claude", topic: "agents", menuGroup: "system", menuInto: "sessions" },
+  { id: "agenci", title: "Agenci i konta modelu", topic: "agents", menuGroup: "system", menuInto: "sessions" },
+  { id: "kosz", title: "Kosz", topic: "files", menuGroup: "maintenance", order: 3, description: "Usunięte pliki i ich przywracanie." },
   { id: "kopie", title: "Kopie zapasowe", topic: "maintenance", order: 5, description: "Ostatnie przebiegi i zadania kopii." },
   { id: "aktualizacje", title: "Aktualizacje", group: "system", order: 7, description: "Poprawki systemu i instalacja." },
   { id: "dostep", title: "Dostęp", group: "security", order: 1, description: "Prawa dostępu i wzorzec do przywrócenia." },
@@ -54,7 +54,7 @@ const AREAS = [
   { id: "konta", title: "Konta", group: "security", order: 2, description: "Konta systemowe i grupy." },
   { id: "zapora", title: "Zapora", group: "security", order: 3, description: "Stan zapory i jej reguły." },
   { id: "dzienniki", title: "Dzienniki", topic: "maintenance", order: 4, description: "Dziennik systemowy z filtrami." },
-  { id: "witryny", title: "Witryny", topic: "witryny", order: 4, description: "Caddy i witryny serwera.", menuLabel: "Witryny Caddy" },
+  { id: "witryny", title: "Witryny", topic: "witryny", menuGroup: "connectivity", order: 4, description: "Caddy i witryny serwera.", menuLabel: "Witryny Caddy" },
   { id: "danaco-too", title: "Danaco Too", group: "system", order: 8, description: "Stan, wydania i dziennik Danaco Too." },
   { id: "trend", title: "Ostatnia godzina", group: "hardware", order: 5, description: "Procesor i pamięć co minutę." },
   { id: "centrum-napraw", title: "Centrum napraw", topic: "maintenance", order: 2, menuLabel: "Naprawy", description: "Gotowe naprawy i historia wykonanych.", covers: ["area:naprawy"] },
@@ -143,7 +143,7 @@ DEFINITIONS.push(
     shortcut: "v", menu: { description: "Podgląd produkcji i stagingu.", order: 4, label: "Przeglądarka" }, key: () => "przegladarka", example: {} },
   { id: "sites", pattern: "/strony", title: "Strony", parent: "dashboard", topic: "witryny", view: "strony", menu: { description: "Czy strony firmy działają.", order: 1 }, key: () => "strony", example: {} },
   { id: "site", pattern: "/strony/:id", title: (p) => p.id, parent: "sites", topic: "witryny", view: "cel-strony", leaf: "h1", key: (p) => "cel-strony|" + p.id, example: { id: "danaco-group-pl" } },
-  { id: "visits", pattern: "/odwiedziny", title: "Analityka", parent: "dashboard", topic: "statistics", view: "odwiedziny", defaultTab: "przeglad", tabField: "podwidok",
+  { id: "visits", pattern: "/odwiedziny", title: "Odwiedziny", parent: "dashboard", topic: "statistics", view: "odwiedziny", defaultTab: "przeglad", tabField: "podwidok",
     menu: { order: 1 },
     tabs: [{ id: "przeglad", label: "Przegląd", segment: "", explicit: false, menu: { label: "Odwiedziny", description: "Odwiedziny, goście i źródła ruchu.", order: 1 } },
       { id: "wizyty", label: "Wizyty", segment: "wizyty", menu: { label: "Wizyty", description: "Pojedyncze wizyty i eksport.", order: 2 } },
@@ -279,11 +279,11 @@ const INTRODUCTIONS = {
   sessions: { h1: "Sesje", lead: "Sesje i podagenci obu serwerów.", noConnection: "Sesje są dostępne po połączeniu z usługą diagnostyki." },
   "preview-browser": { h1: "Przeglądarka", lead: "Podgląd produkcji i stagingu projektów bez wychodzenia z Diagnostic.", noConnection: "Przeglądarka jest dostępna, gdy strona ma połączenie z usługą diagnostyki." },
   session: { h1: "Sesja", lead: "Sesja albo podagent.", noConnection: "Sesja jest dostępna po połączeniu z usługą diagnostyki." },
-  visits: { h1: "Analityka", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+  visits: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   sales: { h1: "Sprzedaż", lead: "Przychód i subskrypcje platform firmy." },
   analytics: { h1: "Analityka", lead: "Odwiedziny i sprzedaż razem." },
   cloud: { h1: "Chmura", lead: "OVH, Cloudflare, Hugging Face i magazyny sieciowe.", noConnection: "Chmura wymaga połączenia z usługą diagnostyki." },
-  visit: { h1: "Analityka", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
+  visit: { h1: "Odwiedziny", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.", noConnection: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
 };
 /* Poczta (pakiet „poczta”) i Repozytorium konfiguracji (pakiet „konfiguracja”): widoki dostępne tylko z połączeniem, więc poza stroną główną. */
 const MAIL_NO_CONNECTION = "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.";
@@ -294,6 +294,8 @@ Object.assign(INTRODUCTIONS, {
   "mail-domain": { h1: "Domena pocztowa", lead: null, noConnection: MAIL_NO_CONNECTION },
   mailbox: { h1: "Skrzynka", lead: null, noConnection: MAIL_NO_CONNECTION },
   terminal: { h1: "Terminal", lead: null, noConnection: "Terminal jest dostępny po zalogowaniu, gdy strona ma połączenie z usługą diagnostyki." },
+  "add-server": { h1: "Dodaj serwer", lead: "Podłącz kolejny serwer: program sprawdzi dostęp SSH, zainstaluje diagnostykę i pobierze pierwszy odczyt.", noConnection: "Serwery można dodawać, gdy strona ma połączenie z usługą diagnostyki." },
+  profile: { h1: "Profil", lead: null, noConnection: "Profil jest dostępny po zalogowaniu, gdy strona ma połączenie z usługą diagnostyki." },
   components: { h1: "Klocki widoków", lead: "Przykłady użycia wspólnych klocków widoków: jedna karta na klocek.", noConnection: "Przykłady klocków są dostępne, gdy strona ma połączenie z usługą diagnostyki." },
   "config-repository": { h1: "Repozytorium konfiguracji", lead: "Pliki konfiguracji i dokumentacji serwera z historią gita. Zmiany widać na czerwono i zielono, a zapis zatwierdza się w historii z opisem.",
     noConnection: "Repozytorium konfiguracji jest dostępne, gdy strona ma połączenie z usługą diagnostyki." },
@@ -302,6 +304,7 @@ Object.assign(INTRODUCTIONS, {
 const VIEW_PACKAGES = {
   visits: ["narzedzia", "widokOdwiedziny"], visit: ["narzedzia", "widokWizytyOdwiedzin"],
   mail: ["poczta", "widokPoczta"], "mail-account": ["poczta", "widokKontaPoczty"], "mail-domain": ["poczta", "widokDomenyPoczty"], mailbox: ["poczta", "widokSkrzynki"],
+  "add-server": ["server-add", "serverAddView"], profile: ["profile", "profileView"],
   "config-repository": ["konfiguracja", "widokKonfiguracji"], components: ["examples", "viewExamplesView"], terminal: ["terminal", "widokTerminal"],
 };
 for (const [routeId, introduction] of Object.entries(INTRODUCTIONS)) {
@@ -320,6 +323,39 @@ export const ROUTE_LIST = Object.values(routes);
 
 /* Identyfikatory obszarów serwera w kolejności wiążącej i identyfikatory kart trasy (adresy #/serwer/<serwer>/<obszar>, #/drukarka/<karta>). */
 export const AREA_IDS = AREAS.map((a) => a.id);
+
+/* ---------- Menu boczne obszarów serwera: nagłówki grup z jednego źródła (D-1.1) ----------
+   Każdy widok obszaru (Alarmy, Kosz, Usługi…) pokazuje to samo menu z nagłówkami Sprzęt, System, Łączność, Bezpieczeństwo, Utrzymanie. Grupa obszaru: `group` trasy, a bez niego `menuGroup`
+   z definicji obszaru (Kosz, Sesje, Agenci, Witryny stoją w grupie innej niż zakładka), a dla zakładki „Utrzymanie” grupa „Utrzymanie”; reszta to „System”. */
+export const AREA_MENU_GROUPS = SERVER_GROUPS.concat([{ id: "maintenance", label: "Utrzymanie" }]);
+
+export function areaMenuGroup(areaId) {
+  const area = AREAS.find((candidate) => candidate.id === areaId);
+  if (!area) return "system";
+  if (area.group) return area.group;
+  if (area.menuGroup) return area.menuGroup;
+  return area.topic === "maintenance" ? "maintenance" : "system";
+}
+
+/* Obszar scalony w menu z pozycją innego obszaru (np. Naprawy w Centrum napraw) nie ma własnej pozycji. */
+export function areaMergedIntoArea(areaId) {
+  const route = routes["area:" + areaId];
+  return !!route && typeof route.menuInto === "string" && route.menuInto.startsWith("area:");
+}
+
+function areaMenuOrder(areaId) {
+  const route = routes["area:" + areaId];
+  const order = route && route.menu && Number.isFinite(route.menu.order) ? route.menu.order : 99;
+  return order + (route && !route.group && route.topic !== "maintenance" ? 100 : 0);
+}
+
+/* Spis obszarów w grupach menu: grupy w kolejności `AREA_MENU_GROUPS`, w grupie obszary według `menu.order`; obszary scalone pomijane; puste grupy pomijane. `ids` — obszary w kolejności rejestru. */
+export function areaMenuGroups(ids) {
+  return AREA_MENU_GROUPS.map((group) => ({
+    id: group.id, label: group.label,
+    areas: ids.filter((id) => !areaMergedIntoArea(id) && areaMenuGroup(id) === group.id).sort((a, b) => areaMenuOrder(a) - areaMenuOrder(b)),
+  })).filter((group) => group.areas.length);
+}
 
 export function tabIds(routeId) {
   return routes[routeId].tabs.map((tab) => tab.id);
@@ -463,6 +499,23 @@ export function parentAddress(state) {
 
 export function topicOfState(state) {
   return routeOfState(state).topic;
+}
+
+/* Nazwa zakładki A′ (`TOPICS.label`) według identyfikatora zakładki; pusty tekst, gdy zakładki nie ma. */
+function topicLabel(topicId) {
+  const topic = TOPICS.find((candidate) => candidate.id === topicId);
+  return topic ? topic.label : "";
+}
+
+/* Jedno źródło nadtytułów (kicker) wszystkich widoków: nazwa zakładki A′ dla stanu trasy (`app.trasa`) albo identyfikatora trasy (np. „dashboard”, „server”, „area:alarmy”);
+   pusty tekst, gdy trasa nie ma zakładki. */
+export function topicLabelOfState(state) {
+  return topicLabel(routeOfState(state).topic);
+}
+
+export function topicLabelOfRoute(routeId) {
+  const route = routes[routeId];
+  return route ? topicLabel(route.topic) : "";
 }
 
 /* Adres główny zakładki: jej pierwsza pozycja (pozycje serwera dostają podany serwer; bez serwera — pierwsza pozycja bez serwera albo Pulpit). */

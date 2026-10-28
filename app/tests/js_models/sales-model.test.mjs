@@ -80,7 +80,7 @@ test("kafelki przeglądu: wartości, kontekst i porównanie", () => {
   assert.equal(by["Przychód"].zmiana, "+231%");
   assert.equal(by["Transakcje"].wartosc, "7");
   assert.equal(nbsp(by["Średni koszyk"].wartosc), "93,17 zł");
-  assert.equal(by["Zwroty"].kontekst, "2 zwrotów");
+  assert.equal(by["Zwroty"].kontekst, "2 zwroty");
   assert.equal(by["Nieudane płatności"].wartosc, "1");
   assert.equal(by["Nowe subskrypcje"].zmiana, null);
   assert.equal(by["Odnowione"].zmiana, "bez zmian");
@@ -168,4 +168,8 @@ test("konwersja: pusta wartość to kreska, a nie zero", () => {
   assert.equal(nbsp(m.salesConversionText({ konwersja_proc: 7.5 })), "7,50%");
   assert.equal(m.salesShareText(12), "12%");
   assert.equal(m.salesShareText(undefined), "0%");
+});
+
+test("odmiana liczby zwrotów: 1 zwrot, 2 zwroty, 5 zwrotów, 12 zwrotów, 22 zwroty", () => {
+  assert.deepEqual([0, 1, 2, 4, 5, 11, 12, 14, 21, 22, 25].map(m.salesReturnsWord), ["zwrotów", "zwrot", "zwroty", "zwroty", "zwrotów", "zwrotów", "zwrotów", "zwrotów", "zwrotów", "zwroty", "zwrotów"]);
 });

@@ -1,30 +1,25 @@
-import { app } from "../../common/stale.js";
-import { dataGodzina, ms, tablica, tekstLub, wiek } from "../../common/formatting.js";
+import { serviceConnected } from "../../common/service-connection.js";
+import { dataGodzina, ms, tekstLub } from "../../common/formatting.js";
 import { h, ikona } from "../../common/dom-tree.js";
 import { OPISY } from "../../common/descriptions.js";
-import { adresObszaru, idAlarmu } from "../../common/routes.js";
+import { idAlarmu } from "../../common/routes.js";
 import { plakietka } from "../badge/badge.js";
-import { tabelaStopniowa } from "../stepped-list/stepped-list.js";
-import { blok } from "../block/block.js";
-import { linkStrzalka } from "../arrow-link/arrow-link.js";
-import { komunikat, pustyKomunikat } from "../message/message.js";
+import { komunikat } from "../message/message.js";
 import { przyciskAkcji } from "../button/button.js";
-import { ETYKIETY_ALARMOW } from "../alarm/alarm.js";
-import { OBSZARY_ALARMOW, POZIOM_PLAKIETKI } from "../../common/for-areas.js";
 import { akcjeUslugi, uslugi, zadanieTimera } from "../services/services.js";
 import { kontekstUruchomZadanie, nazwaZadania } from "../tasks/tasks.js";
 import { skroconyTekst } from "../repair-history/repair-history.js";
-import { formularzZarzadzania, pobierzOdczytZarzadzania, poleWyboru, wpisZarzadzania } from "../../common/management.js";
+import { pobierzOdczytZarzadzania, wpisZarzadzania } from "../../common/management.js";
 import { kolejnoscSerwerow, kontekstSerwera } from "../../common/servers.js";
 import { sekcjaSzczegolow } from "../details/details.js";
-import { odswiezWidok } from "../../common/view-rendering.js";
 import { kontekstAkcjiUslugi, otworzOknoAkcji } from "../repair-window/repair-window.js";
 import { przyciskiNaprawyAlarmu } from "../repair-actions/repair-actions-loading.js";
 import { przyciskiNaprawyKolejki } from "../repair-center/repair-center-loading.js";
 
-/* ---------- Alarmy: wyciszanie, szybkie działania, historia i informacje na Pulpicie, przedrostek „alarmy-dzialania-” ----------
-   Wyciszenie trzyma serwer alarmu (pole `wyciszony`), historię zapisuje każdy serwer sam. */
-const ALARMY_DZIALANIA = { otwarte: new Set(), odczyt: "alarmy-historia", odswiezanieMs: 60000, maksInformacjiNaPulpicie: 3, idTabeli: "tabela-historia-alarmow" };
+/* ---------- Alarmy: wyciszanie i szybkie działania, przedrostek „alarmy-dzialania-” ----------
+   Wyciszenie trzyma serwer alarmu (pole `wyciszony`), historię zapisuje każdy serwer sam; widok historii (data-table z filtrami) jest w pakiecie „obszary” (`alerts/alarms-view.js`),
+   tutaj zostaje jej pobieranie (`pobierzHistorieAlarmowGdyPotrzebna`). */
+const ALARMY_DZIALANIA = { otwarte: new Set(), odczyt: "alarmy-historia", odswiezanieMs: 60000 };
 
 export const CZASY_WYCISZENIA_ALARMU = [
   { na: "1h", tekst: "1 godz.", opis: "1 godzinę" },
@@ -40,22 +35,6 @@ Object.assign(OPISY, {
     zdejmij: "Przywraca powiadomienia o tym alarmie. Wymaga potwierdzenia.",
     wyciszony: "Ten alarm jest wyciszony: nie wysyła e-maila ani powiadomienia na telefon do podanej chwili. Wyciszenie można zdjąć w karcie alarmu.",
     uruchomUsluge: "Uruchamia zatrzymaną usługę, której dotyczy alarm. Wymaga potwierdzenia.",
-    filtrSerwer: "Serwer, którego minione alarmy są pokazane.",
-    filtrRodzaj: "Pokazuje tylko minione alarmy wybranego rodzaju, np. dysk, usługa albo zadanie.",
-    wyczysc: "Przywraca bieżący serwer i wszystkie rodzaje alarmów.",
-    ponow: "Pobiera historię alarmów jeszcze raz. Niczego nie zmienia na serwerze.",
-  },
-});
-
-Object.assign(OPISY.kolumny, {
-  alarmyHistoria: {
-    od: "Kiedy alarm się pojawił.",
-    do: "Kiedy alarm minął, czyli przestał być widoczny na liście alarmów.",
-    czas: "Jak długo alarm trwał.",
-    serwer: "Serwer, na którym wystąpił alarm.",
-    rodzaj: "Czego dotyczył alarm: dysk, usługa, zadanie i tak dalej.",
-    poziom: "Waga alarmu w chwili, gdy trwał. Zmiana poziomu kończy jeden alarm i zaczyna drugi.",
-    opis: "Co się działo, według ostatniego opisu alarmu.",
   },
 });
 
@@ -77,7 +56,7 @@ function kluczAlarmuDzialan(nazwa, a) {
   return "alarmy-dzialania|" + nazwa + "|" + idAlarmu(a);
 }
 
-function kontekstWyciszeniaAlarmu(a, serwer, czas) {
+export function kontekstWyciszeniaAlarmu(a, serwer, czas) {
   return {
     serwer, akcja: "wycisz-alarm", cel: { alarm: a.id, na: czas.na }, kicker: "Alarm", tytul: "Wyciszyć alarm?", przycisk: "Wycisz alarm",
     tytulSukcesu: "Alarm wyciszony", tytulBledu: "Nie wyciszono alarmu",
@@ -89,7 +68,7 @@ function kontekstWyciszeniaAlarmu(a, serwer, czas) {
   };
 }
 
-function kontekstZdjeciaWyciszeniaAlarmu(a, serwer) {
+export function kontekstZdjeciaWyciszeniaAlarmu(a, serwer) {
   const w = wyciszenieAlarmu(a);
   return {
     serwer, akcja: "zdejmij-wyciszenie-alarmu", cel: { alarm: a.id }, kicker: "Alarm", tytul: "Zdjąć wyciszenie alarmu?", przycisk: "Zdejmij wyciszenie",
@@ -189,123 +168,20 @@ export function alarmyDzialaniaSekcja(a, nazwa, st) {
         : null));
 }
 
-/* Historia minionych alarmów: odczyt z każdego dostępnego serwera, jedna lista, filtr serwera i rodzaju. */
-function alarmyDzialaniaSerweryHistorii() {
+/* Historia minionych alarmów: odczyt z każdego dostępnego serwera (widok w pakiecie „obszary”). */
+export function alarmyDzialaniaSerweryHistorii() {
   return kolejnoscSerwerow().filter((n) => { const c = kontekstSerwera(n); return !c.wylaczony && !c.niedostepny; });
 }
 
-function alarmyDzialaniaKluczOdczytu(serwer) {
+export function alarmyDzialaniaKluczOdczytu(serwer) {
   return serwer + "|" + ALARMY_DZIALANIA.odczyt;
 }
 
 export function pobierzHistorieAlarmowGdyPotrzebna(t) {
-  if (!t || t.widok !== "obszar" || t.obszar !== "alarmy" || !app.sesja || app.tryb !== "na-zywo" || !app.adres) return;
+  if (!t || t.widok !== "obszar" || t.obszar !== "alarmy" || !serviceConnected()) return;
   for (const n of alarmyDzialaniaSerweryHistorii()) {
     const klucz = alarmyDzialaniaKluczOdczytu(n);
     const w = wpisZarzadzania(klucz);
     if (!w.trwa && Date.now() - w.pobrano >= ALARMY_DZIALANIA.odswiezanieMs) pobierzOdczytZarzadzania(n, ALARMY_DZIALANIA.odczyt, {}, klucz);
   }
-}
-
-function alarmyDzialaniaFiltr(ctx) {
-  return formularzZarzadzania("alarmy-historia|" + ctx.nazwa, { serwer: ctx.nazwa, rodzaj: "wszystkie" });
-}
-
-function alarmyDzialaniaZmienFiltr(f, zmiana) {
-  Object.assign(f, zmiana);
-  delete app.ui.listy[ALARMY_DZIALANIA.idTabeli];
-  odswiezWidok();
-}
-
-function alarmyDzialaniaWpisyHistorii(serwery) {
-  const wpisy = [];
-  for (const n of serwery) {
-    const dane = wpisZarzadzania(alarmyDzialaniaKluczOdczytu(n)).dane;
-    for (const x of tablica(dane && dane.wpisy)) {
-      if (x && typeof x === "object" && ms(x.od) !== null && ms(x.do) !== null) wpisy.push(Object.assign({}, x, { serwer: n }));
-    }
-  }
-  return wpisy.sort((x, y) => ms(y.do) - ms(x.do));
-}
-
-function alarmyDzialaniaCzasTrwania(w) {
-  const sekundy = (ms(w.do) - ms(w.od)) / 1000;
-  return sekundy < 60 ? "poniżej minuty" : wiek(sekundy);
-}
-
-function alarmyDzialaniaTabela(wpisy, zSerwerem) {
-  const kolumny = [
-    { id: "od", naglowek: "Początek", glowna: true }, { id: "do", naglowek: "Koniec" }, { id: "czas", naglowek: "Czas trwania", priorytet: 2 },
-    { id: "opis", naglowek: "Opis", szeroka: true }, ...(zSerwerem ? [{ id: "serwer", naglowek: "Serwer", priorytet: 2 }] : []),
-    { id: "poziom", naglowek: "Poziom", priorytet: 3 }, { id: "rodzaj", naglowek: "Rodzaj", priorytet: 4 },
-  ];
-  const wiersze = wpisy.map((w, i) => ({
-    klucz: w.serwer + "|" + w.id + "|" + w.od + "|" + i,
-    komorki: {
-      od: dataGodzina(w.od) || "—", do: dataGodzina(w.do) || "—", czas: alarmyDzialaniaCzasTrwania(w),
-      serwer: { tresc: h("a", { href: adresObszaru(w.serwer, "alarmy") }, w.serwer) },
-      rodzaj: OBSZARY_ALARMOW[w.obszar] || tekstLub(w.obszar, "—"),
-      poziom: plakietka(POZIOM_PLAKIETKI[w.poziom] || "neutralna", ETYKIETY_ALARMOW[w.poziom] || "Alarm"),
-      opis: { tresc: h("span", { klasa: "alert-actions-opis" }, tekstLub(w.tekst, "Alarm bez opisu.")) },
-    },
-  }));
-  return h("div", { klucz: "lista|" + ALARMY_DZIALANIA.idTabeli, "data-lista": ALARMY_DZIALANIA.idTabeli }, tabelaStopniowa({
-    id: ALARMY_DZIALANIA.idTabeli, rejestr: "alarmyHistoria", etykieta: "Historia alarmów", start: 10, krok: 20, kolumny, wiersze, pusty: "Brak minionych alarmów.",
-  }));
-}
-
-export function alarmyDzialaniaHistoria(ctx) {
-  if (app.tryb !== "na-zywo") return pustyKomunikat("Historia alarmów jest dostępna, gdy strona ma połączenie z usługą diagnostyki.", "info");
-  const serwery = alarmyDzialaniaSerweryHistorii();
-  const odczyty = serwery.map((n) => [n, wpisZarzadzania(alarmyDzialaniaKluczOdczytu(n))]);
-  const ponow = h("button", {
-    type: "button", klasa: "button button-obrys button-maly", klucz: "alarmy-dzialania|ponow", opis: OPISY.alarmyDzialania.ponow,
-    onclick: () => { for (const [, w] of odczyty) { w.pobrano = 0; w.blad = null; } odswiezWidok(); },
-  }, "Spróbuj ponownie");
-  if (!odczyty.some(([, w]) => w.dane)) {
-    const blad = odczyty.find(([, w]) => w.blad);
-    return blad
-      ? komunikat("uwaga", "Nie udało się pobrać historii alarmów: " + blad[1].blad, ponow)
-      : h("p", { klasa: "loading", rola: "status", klucz: "alarmy-dzialania|ladowanie" }, h("span", { klasa: "loading-kolko" }), "Pobieram historię alarmów…");
-  }
-  const f = alarmyDzialaniaFiltr(ctx);
-  const wszystkie = alarmyDzialaniaWpisyHistorii(serwery);
-  const rodzaje = [...new Set(wszystkie.map((w) => w.obszar).filter((o) => typeof o === "string"))].sort((x, y) => String(OBSZARY_ALARMOW[x] || x).localeCompare(String(OBSZARY_ALARMOW[y] || y), "pl"));
-  if (f.rodzaj !== "wszystkie" && !rodzaje.includes(f.rodzaj)) rodzaje.push(f.rodzaj);
-  const widoczne = wszystkie.filter((w) => (f.serwer === "wszystkie" || w.serwer === f.serwer) && (f.rodzaj === "wszystkie" || w.obszar === f.rodzaj));
-  const aktywny = f.serwer !== ctx.nazwa || f.rodzaj !== "wszystkie";
-  const bledne = odczyty.filter(([, w]) => w.blad).map(([n]) => n);
-  return [
-    bledne.length ? komunikat("uwaga", "Nie udało się odświeżyć historii z serwera " + bledne.join(", ") + ". Pokazuję dane sprzed chwili albo bez tego serwera.", ponow) : null,
-    h("div", { klasa: "alert-actions-filtry", klucz: "alarmy-dzialania|filtry", rola: "group", "aria-label": "Filtry historii alarmów" },
-      poleWyboru({
-        klucz: "alarmy-historia-serwer", etykieta: "Serwer", wartosc: f.serwer, opis: OPISY.alarmyDzialania.filtrSerwer,
-        opcje: serwery.map((n) => [n, n]).concat([["wszystkie", "Wszystkie serwery"]]), zmiana: (v) => alarmyDzialaniaZmienFiltr(f, { serwer: v }),
-      }),
-      poleWyboru({
-        klucz: "alarmy-historia-rodzaj", etykieta: "Rodzaj alarmu", wartosc: f.rodzaj, opis: OPISY.alarmyDzialania.filtrRodzaj,
-        opcje: [["wszystkie", "Wszystkie rodzaje"]].concat(rodzaje.map((o) => [o, tekstLub(OBSZARY_ALARMOW[o], o)])), zmiana: (v) => alarmyDzialaniaZmienFiltr(f, { rodzaj: v }),
-      }),
-      aktywny ? h("div", { klasa: "alert-actions-przyciski", klucz: "przyciski" }, h("button", {
-        type: "button", klasa: "arrow-link", opis: OPISY.alarmyDzialania.wyczysc, onclick: () => alarmyDzialaniaZmienFiltr(f, { serwer: ctx.nazwa, rodzaj: "wszystkie" }),
-      }, "Wyczyść filtry")) : null),
-    !widoczne.length && aktywny
-      ? h("p", { klasa: "message-pusty", klucz: "alarmy-dzialania|pusty" }, ikona("info"), "Brak minionych alarmów pasujących do filtra. ", h("button", {
-        type: "button", klasa: "arrow-link", opis: OPISY.alarmyDzialania.wyczysc, onclick: () => alarmyDzialaniaZmienFiltr(f, { serwer: ctx.nazwa, rodzaj: "wszystkie" }),
-      }, "Wyczyść filtry"))
-      : alarmyDzialaniaTabela(widoczne, f.serwer === "wszystkie"),
-    h("p", { klasa: "alert-actions-nota", klucz: "alarmy-dzialania|nota" }, "Alarmy, które trwają teraz, są na liście powyżej. Historia obejmuje ostatnie 30 dni i najwyżej 500 alarmów z każdego serwera."),
-  ];
-}
-
-/* Pulpit: informacje (alarmy bez pilności) w osobnym bloku, także gdy są poważniejsze problemy. */
-export function alarmyDzialaniaInformacje(informacje) {
-  if (!informacje.length) return null;
-  const pokazane = informacje.slice(0, ALARMY_DZIALANIA.maksInformacjiNaPulpicie);
-  const serwery = [...new Set(informacje.map((x) => x.serwer).filter(Boolean))];
-  return blok({ klucz: "informacje-pulpit", kicker: "Informacje", tytul: "Do wiadomości", podtytul: "Zdarzenia bez pilności, np. usługa, która przez chwilę nie działała. Nie wymagają reakcji." },
-    h("ul", { klasa: "alerts", klucz: "informacje" }, pokazane.map((x, i) => x.wezel(i))),
-    informacje.length > pokazane.length
-      ? h("p", { klasa: "alerts-linki", klucz: "linki-informacji" }, serwery.map((n) => linkStrzalka("Wszystkie alarmy " + n, adresObszaru(n, "alarmy"), "informacje|" + n)))
-      : null);
 }

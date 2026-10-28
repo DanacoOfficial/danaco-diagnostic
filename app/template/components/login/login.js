@@ -104,9 +104,9 @@ export function kluczeDostepuWPrzegladarce() {
 }
 
 function polaLogowania(etykieta, idPola, typ, autouzupelnianie) {
-  return h("div", { klasa: "field" },
-    h("label", { for: idPola }, etykieta),
-    h("input", { id: idPola, type: typ, autocomplete: autouzupelnianie, inputmode: typ === "text" ? "numeric" : null }));
+  return h("div", { klasa: "form-field", "data-pole": idPola },
+    h("label", { klasa: "form-label", for: idPola }, etykieta),
+    h("input", { id: idPola, type: typ, klasa: "form-control", autocomplete: autouzupelnianie, inputmode: typ === "text" ? "numeric" : null }));
 }
 
 export function rysujLogowanie() {
@@ -120,7 +120,7 @@ export function rysujLogowanie() {
   const stan = opisPolaczeniaLogowania();
   const blad = (krok === "haslo" && app.hasloZablokowane && !app.bladLogowania ? KOMUNIKATY_BLEDOW["haslo-zablokowane"] : app.bladLogowania);
   const trwa = app.logowanieTrwa;
-  const bladWezel = h("p", { klasa: "field-blad", id: "logowanie-blad", rola: "alert", hidden: blad ? null : true }, ikona("krytyczne"), h("span", { id: "logowanie-blad-tekst" }, blad || ""));
+  const bladWezel = h("p", { klasa: "form-error", id: "logowanie-blad", rola: "alert", hidden: blad ? null : true }, ikona("krytyczne"), h("span", { id: "logowanie-blad-tekst" }, blad || ""));
   const naglowek = (tytul) => h("div", null, h("p", { klasa: "k-kicker" }, "Stan serwerów Danaco"), h("h1", { klasa: "k-h2", id: "logowanie-tytul" }, tytul));
   let tresc;
   if (krok === "drugi") {
@@ -129,7 +129,7 @@ export function rysujLogowanie() {
       naglowek("Potwierdź, że to Ty"),
       l.klucz ? h("p", null, h("button", { type: "button", klasa: "button login-przycisk", id: "logowanie-klucz", disabled: trwa ? true : null, opis: OPISY.przyciski.kluczDostepu, onclick: () => { zalogujKluczem(); } }, "Twarz lub odcisk palca")) : null,
       l.kodEmail && !l.kodWyslany ? h("p", null, h("button", { type: "button", klasa: l.klucz ? "przycisk login-przycisk button-obrys" : "przycisk login-przycisk", id: "logowanie-wyslij-kod", disabled: trwa ? true : null, opis: OPISY.przyciski.kodEmail, onclick: () => { wyslijKod(); } }, "Wyślij kod na " + (l.email || "e-mail"))) : null,
-      l.kodWyslany ? h("form", { id: "formularz-logowania", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); zalogujKodem(); } },
+      l.kodWyslany ? h("form", { klasa: "form", id: "formularz-logowania", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); zalogujKodem(); } },
         polaLogowania("Kod z e-maila (" + (l.email || "") + ")", "logowanie-kod", "text", "one-time-code"),
         bladWezel,
         h("p", null, h("button", { type: "submit", klasa: "button login-przycisk", id: "logowanie-zaloguj", disabled: trwa ? true : null, opis: OPISY.przyciski.zaloguj }, trwa ? "Sprawdzam kod…" : "Zaloguj się"))) : bladWezel,
@@ -139,7 +139,7 @@ export function rysujLogowanie() {
   } else if (krok === "reset") {
     tresc = [
       naglowek("Nowe hasło"),
-      h("form", { id: "formularz-logowania", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); ustawZapomniane(); } },
+      h("form", { klasa: "form", id: "formularz-logowania", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); ustawZapomniane(); } },
         app.logowanie.bezKodu ? null : polaLogowania("Kod z e-maila (" + (app.logowanie.email || "") + ")", "logowanie-kod", "text", "one-time-code"),
         polaLogowania("Nowe hasło", "logowanie-nowe", "password", "new-password"),
         polaLogowania("Powtórz nowe hasło", "logowanie-powtorz", "password", "new-password"),
@@ -158,7 +158,7 @@ export function rysujLogowanie() {
   } else {
     tresc = [
       naglowek("Zaloguj się"),
-      h("form", { id: "formularz-logowania", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); zaloguj(); } },
+      h("form", { klasa: "form", id: "formularz-logowania", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); zaloguj(); } },
         h("input", { type: "text", klasa: "tylko-czytnik", autocomplete: "username", value: "wlasciciel", readonly: true, tabindex: "-1", "aria-hidden": "true" }),
         polaLogowania("Hasło", "logowanie-haslo", "password", "current-password"),
         bladWezel,

@@ -6,15 +6,15 @@ Strony „Sprzedaż” (`#/sprzedaz`, karty Przegląd, Transakcje, Subskrypcje, 
 ## Kto korzysta
 - Moduły importujące: żaden — komponent jest w pakiecie na żądanie `sales` (`skladanie_interfejsu.PAKIETY_NA_ZADANIE`), poza stroną główną; `common/views.js` woła `salesView(t)` i `analyticsView(t)` przez `common/on-demand-package.js`. Trasy `sales` i `analytics` są w `common/route-registry.js`.
 - Publiczny interfejs (eksporty): `salesView`, `analyticsView`.
-- Dane: `GET /api/sales/overview|transactions|subscriptions|sources|conversion` (odczyt Stripe tylko do odczytu wykonuje usługa na serwerze z kluczem; opis w `danaco_diagnostic/sales.py`). Stan filtrów w adresie: `?okres=`, `?platforma=`, `?status=`, `?rodzaj=`, `?produkt=`, `?q=`, `?sortuj=`, `?strona=`, `?na_stronie=`, `?panel=`.
-- Punkty styku: klasy z przedrostkiem `sales-` należą wyłącznie do tego komponentu; z innych komponentów strona używa tylko ich funkcji (`blok`, `tabela`, `plakietka`, `miernik`, `komunikat`) i klas filtrów (`filtry-*`, `pole-szukaj`). Nazwy najwyższego poziomu mają przedrostek `sales`, bo pakiety są sklejane w jeden skrypt.
+- Dane: `GET /api/sales/overview|transactions|subscriptions|sources|conversion` (odczyt Stripe tylko do odczytu wykonuje usługa na serwerze z kluczem; opis w `danaco_diagnostic/sales.py`). Stan w adresie: `?okres=`, `?platforma=`, `?status=`, `?rodzaj=`, `?produkt=`, `?q=`, `?sortuj=`, `?strona=`, `?na_stronie=`, `?panel=` (szczegóły transakcji w `detail-panel`), `?row=` i `?sort=` (tabele `data-table`).
+- Punkty styku: klasy z przedrostkiem `sales-` należą wyłącznie do tego komponentu; metryki to `fact-list`, tabele `data-table` (wiersz rozwijany), szczegóły transakcji `detail-panel`, karty `page-tabs`, stany ładowania i błędu `Resource`; filtry transakcji to pola `filtry-*` z `pole-szukaj`. Nazwy najwyższego poziomu mają przedrostek `sales`, bo pakiety są sklejane w jeden skrypt.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
 | `sales.css` | arkusz stylów komponentu (idzie z pakietem, nie ze stroną główną) | administrator | tak |
-| `sales.js` | moduł ES: widoki kart i Analityki, pobieranie zasobów, wykres, eksport CSV | administrator | tak |
+| `sales.js` | moduł ES: widoki kart i Analityki na klockach, zasoby `Resource` na klucz, wykres, eksport CSV | administrator | tak |
 | `sales-api.js` | klient API `/api/sales/…` z wymiennym transportem i mapowaniem błędów | administrator | tak |
 | `sales-model.js` | dane widoków bez DOM: kwoty, zmiany procentowe, filtry w adresie, kafelki, wykres, CSV, świeżość (testy w `testy/modele_js/sales-*.test.mjs`) | administrator | tak |
 

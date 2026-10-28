@@ -1,4 +1,5 @@
 @layer aplikacja {
-  .config-launches-lista { display: grid; gap: 8px; }
   .config-launches-powody { display: grid; gap: 4px; margin: 8px 0 0; padding-left: 18px; color: var(--tekst); }
+  .config-launches-link { color: var(--tekst-silny); font-weight: 600; }
+  .config-launches-druga { font-weight: 400; }
 }

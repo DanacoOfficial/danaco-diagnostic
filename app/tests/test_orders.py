@@ -503,7 +503,7 @@ class Interfejs(unittest.TestCase):
         css = (katalog / "config-orders.css").read_text(encoding="utf-8")
         self.assertNotIn("!important", css)
         self.assertNotRegex(css, r"#[0-9a-fA-F]{3,8}\b")
-        self.assertIn("var(--linia)", css)
+        self.assertIn("var(--tekst-silny)", css)
         self.assertTrue((katalog / "README.md").is_file())
 
     def test_strona_glowna_nie_zawiera_kodu_komponentu(self) -> None:
@@ -511,8 +511,8 @@ class Interfejs(unittest.TestCase):
         strona = interface_assembly.zloz_szablon(szablon)
         self.assertNotIn("function widokZlecen", strona)
         # Arkusz komponentu pakietu na żądanie idzie z pakietem „narzedzia”, nie ze stroną główną.
-        self.assertNotIn("config-orders-statystyki", strona)
-        self.assertIn("config-orders-statystyki", interface_assembly.arkusz_pakietu(szablon, "narzedzia"))
+        self.assertNotIn("config-orders-tresc", strona)
+        self.assertIn("config-orders-tresc", interface_assembly.arkusz_pakietu(szablon, "narzedzia"))
 
 
 if __name__ == "__main__":

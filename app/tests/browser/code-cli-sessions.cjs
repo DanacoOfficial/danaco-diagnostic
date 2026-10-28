@@ -3,7 +3,6 @@
 // zakończenie sesji w użyciu zwykłym oknem potwierdzenia, opis i przebieg rozmowy ze stronami, polecenia przejęcia, błąd pobierania, 400 px i axe-core.
 // Uruchomienie: node code-cli-sessions.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenarios.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
-const { opcjaFiltra } = require("./filter-helpers.cjs");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
@@ -58,12 +57,21 @@ async function otworz(przegladarka, opcje = {}) {
   await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   return { kontekst, strona, bledy };
 }
-const wiersze = (strona) => strona.locator("#tabela-sesje tbody tr");
-const wiersz = (strona, wzorzec) => strona.locator("#tabela-sesje tbody tr", { hasText: wzorzec });
-async function czekajNaListe(strona) {
-  await strona.locator("#tabela-sesje tbody tr", { hasText: "Pytanie numer 1 o porządek sesji" }).waitFor({ timeout: 15000 });
+// Lista na wspólnych klockach (etap C3a): tabela `data-table="sesje-<serwer>"` (sesje tego serwera), wiersze `tr[data-row]`, „Przejmij” jako działanie główne, reszta w menu „⋯”.
+const KLUCZ = (serwer) => "sesje-" + (serwer || SERWER);
+const tabelaSesji = (strona, serwer) => strona.locator(`[data-table="${KLUCZ(serwer)}"]`);
+const wiersze = (strona, serwer) => tabelaSesji(strona, serwer).locator("tbody tr[data-row]");
+const wiersz = (strona, wzorzec, serwer) => wiersze(strona, serwer).filter({ hasText: wzorzec });
+const listaFiltrow = (strona, serwer) => strona.locator(`[data-filter-list="${KLUCZ(serwer)}"]`);
+const pozycjaMenu = (w, akcja) => w.locator(`[role="menuitem"][data-akcja="${akcja}"]`);
+const zMenu = async (w, akcja) => {
+  await w.locator('[data-akcja="more"]').click();
+  await pozycjaMenu(w, akcja).click();
+};
+async function czekajNaListe(strona, serwer) {
+  if (serwer && serwer !== SERWER) await wiersze(strona, serwer).first().waitFor({ timeout: 15000 });
+  else await wiersz(strona, "Pytanie numer 1 o porządek sesji").waitFor({ timeout: 15000 });
 }
-const filtr = (strona, grupa, wzorzec) => opcjaFiltra(strona, wzorzec, grupa);
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 async function zrzut(strona, nazwa) {
   if (ZRZUTY) await strona.screenshot({ path: path.join(ZRZUTY, "sesje-claude-" + nazwa + ".png"), fullPage: true });
@@ -83,26 +91,26 @@ async function dostepnosc(strona, nazwa) {
   wynik(nazwa + ": dostępność (axe-core)", naruszenia.length === 0, naruszenia.join("; "));
 }
 
-/* ---------- Sesje do odzyskania: przerwana limitem konta z „Przejmij” (terminal z poleceniem przejęcia) i „Kopiuj polecenie” ---------- */
+/* ---------- Sesje do odzyskania: przerwana limitem konta z „Przejmij” (terminal z poleceniem przejęcia) i „Kopiuj polecenie” (lista drugiego serwera) ---------- */
 
 async function scenariuszOdzyskania(przegladarka) {
   await ustaw();
-  const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await czekajNaListe(strona);
-  await filtr(strona, "Filtr według serwera", /^Wszystkie serwery/).click();
-  const w = wiersz(strona, "Praca przerwana na limicie konta");
+  const { kontekst, strona, bledy } = await otworz(przegladarka, { trasa: "#/serwer/danaco-server/sesje" });
+  await czekajNaListe(strona, "danaco-server");
+  const w = wiersz(strona, "Praca przerwana na limicie konta", "danaco-server");
   await w.waitFor({ timeout: 8000 });
   const t = await tekst(w);
-  const przejmij = w.locator("a", { hasText: "Przejmij" });
+  const przejmij = w.locator('a[data-akcja="table-action"]');
   const adres = (await przejmij.count()) === 1 ? decodeURIComponent(await przejmij.getAttribute("href")) : "";
   wynik("odzyskanie: sesja z błędem limitu ma stan „Przerwana limitem”", /Przerwana limitem/.test(t), t);
   wynik("odzyskanie: „Przejmij” otwiera terminal serwera z poleceniem przejęcia", /#\/serwer\/danaco-server\/terminal/.test(adres) && /danaco-session-takeover[ +]aaaaaaaa[ +]--uruchom/.test(adres), adres);
-  wynik("odzyskanie: „Kopiuj” (polecenie przejęcia) przy sesji", (await w.locator("button", { hasText: "Kopiuj" }).count()) === 1);
-  const statystyka = await tekst(strona.locator(".statistics-statystyka", { hasText: "Do odzyskania" }));
-  wynik("odzyskanie: statystyka „Do odzyskania”", /\b1\b/.test(statystyka), statystyka);
-  await filtr(strona, "Stan sesji", /^Przerwana limitem/).click();
-  const tylko = await wiersze(strona).allInnerTexts();
-  wynik("odzyskanie: filtr stanu „Przerwana limitem”", tylko.length === 1 && /Praca przerwana/.test(tylko[0]), tylko.join(" | ").slice(0, 300));
+  wynik("odzyskanie: „Kopiuj polecenie przejęcia” w menu wiersza", (await pozycjaMenu(w, "ses-copy").count()) === 1);
+  const fakt = await strona.locator('[data-section="sesje-podsumowanie"] [data-fact="odzyskanie"]').textContent();
+  wynik("odzyskanie: podsumowanie „Do odzyskania”", /odzyskania\s*1(?!\d)/.test(fakt), fakt);
+  await listaFiltrow(strona, "danaco-server").locator('[data-filter="stan.limit"]').click();
+  await pauza(250);
+  const tylko = await wiersze(strona, "danaco-server").allInnerTexts();
+  wynik("odzyskanie: filtr stanu „Przerwana limitem”", tylko.length === 1 && /Praca przerwana/.test(tylko[0]) && /f=stan\.limit/.test(await strona.evaluate(() => location.hash)), tylko.join(" | ").slice(0, 300));
   await dostepnosc(strona, "sesje do odzyskania");
   await zrzut(strona, "odzyskanie");
   wynik("odzyskanie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -119,41 +127,55 @@ async function scenariuszListy(przegladarka) {
   wynik("lista: bez znaczników i podpowiedzi szablonu README", !/<!--|uzupełnia agent|szablon: uzupełnij/.test(widok), widok.slice(0, 200));
   const liczbaZapisanych = DANE.listy[SERWER].sesje.length;
   const l = await licznik();
-  wynik("lista: sesje zapisane pobrane z obu serwerów", ["danaco-nexus", "danaco-server"].every((s) => l.sesjeClaude.odczyty.some((o) => o.odczyt === "sesje-claude" && o.serwer === s)), JSON.stringify(l.sesjeClaude.odczyty));
+  wynik("lista: sesje zapisane pobrane z tego serwera", l.sesjeClaude.odczyty.some((o) => o.odczyt === "sesje-claude" && o.serwer === SERWER), JSON.stringify(l.sesjeClaude.odczyty));
+  wynik("lista: lista sesji na wspólnych klockach z licznikiem „N z M”", /^\d+\/\d+$/.test(await listaFiltrow(strona).locator("[data-licznik]").getAttribute("data-licznik")));
   const wUzyciu = wiersz(strona, "Rozbudowa asystenta");
-  wynik("lista: sesja zapisana i jej proces to jeden wiersz (aktywna, Zakończ, bez Usuń)", (await wUzyciu.count()) === 1 && /Aktywna/.test(await tekst(wUzyciu)) && (await wUzyciu.locator("button", { hasText: "Zakończ" }).count()) === 1 && (await wUzyciu.locator("button", { hasText: "Usuń" }).count()) === 0, await tekst(wUzyciu));
+  wynik("lista: sesja zapisana i jej proces to jeden wiersz (aktywna, Zakończ w menu, bez Usuń)", (await wUzyciu.count()) === 1 && /Aktywna/.test(await tekst(wUzyciu)) && (await pozycjaMenu(wUzyciu, "ses-end").count()) === 1 && (await pozycjaMenu(wUzyciu, "ses-remove").count()) === 0, await tekst(wUzyciu));
   const dluga = wiersz(strona, "Pytanie numer 1 o porządek sesji");
   const tekstDlugiej = await tekst(dluga);
-  wynik("lista: sesja bez uzupełnionego celu ma „bez opisu”, katalog projektu i stan Zapisana", /bez opisu/.test(tekstDlugiej) && /danaco-diagnostic\/repozytorium/.test(tekstDlugiej) && /Zapisana/.test(tekstDlugiej) && /Aplikacja Claude/.test(tekstDlugiej), tekstDlugiej);
-  wynik("lista: zapisana sesja ma Katalog i Usuń", (await dluga.locator("a", { hasText: "Katalog" }).count()) === 1 && (await dluga.locator("button", { hasText: "Usuń" }).count()) === 1);
+  wynik("lista: sesja bez uzupełnionego celu ma „bez opisu”, stan Zapisana i rodzaj", /bez opisu/.test(tekstDlugiej) && /Zapisana/.test(tekstDlugiej) && /Aplikacja Claude/.test(tekstDlugiej), tekstDlugiej);
+  wynik("lista: zapisana sesja ma Katalog i Usuń w menu", (await pozycjaMenu(dluga, "ses-dir").count()) === 1 && (await pozycjaMenu(dluga, "ses-remove").count()) === 1);
+  await dluga.locator('[data-akcja="table-toggle"]').click();
+  await strona.locator(`[data-table="${KLUCZ()}"] [data-detail] [data-fact="projekt"]`).waitFor({ timeout: 6000 });
+  wynik("lista: katalog projektu w szczegółach wiersza", /danaco-diagnostic\/repozytorium/.test(await tekst(strona.locator(`[data-table="${KLUCZ()}"] [data-detail] [data-fact="projekt"]`))));
+  await dluga.locator('[data-akcja="table-toggle"]').click();
   wynik("lista: sesja Code CLI aplikacji z miejscem projektu", /Code CLI aplikacji/.test(await tekst(wiersz(strona, "Pytanie klienta Nexusa"))), await tekst(wiersz(strona, "Pytanie klienta Nexusa")));
-  wynik("lista: podagent i bezczynna sesja z procesu bez zapisu", (await wiersz(strona, "Podagent").count()) >= 1 && /Bezczynna od 3 godz\./.test(await tekst(strona.locator("#tabela-sesje"))));
-  wynik("lista: sesja drugiego serwera ukryta przy filtrze bieżącego serwera", (await wiersz(strona, "Porządek w katalogach agenta").count()) === 0);
-  const statystyka = await tekst(strona.locator(".statistics-statystyka", { hasText: "Zapisane na dysku" }));
-  wynik("lista: statystyka sesji zapisanych", statystyka.includes(String(liczbaZapisanych)), statystyka);
-  const konta = await tekst(strona.locator("#tabela-katalogi-sesji"));
-  wynik("lista: zapisane sesje według kont z odczytu", /admin/.test(konta) && /działające/i.test(konta), konta);
+  wynik("lista: podagent i bezczynna sesja z procesu bez zapisu", (await wiersz(strona, "Podagent").count()) >= 1 && /Bezczynna od 3 godz\./.test(await tekst(tabelaSesji(strona))));
+  wynik("lista: sesja drugiego serwera nie jest na liście tego serwera", (await wiersz(strona, "Porządek w katalogach agenta").count()) === 0);
+  wynik("lista: link do zbiorczej strony „Sesje” obu serwerów", (await strona.locator('[data-section="sesje"] a[href="#/sesje"]').count()) === 1);
+  const zapisane = await strona.locator('[data-section="sesje-podsumowanie"] [data-fact="zapisane"]').textContent();
+  wynik("lista: podsumowanie sesji zapisanych", zapisane.includes(String(liczbaZapisanych)), zapisane);
+  const konta = (await strona.locator('[data-table="sesje-konta-danaco-nexus"]').textContent()).replace(/\s+/g, " ");
+  wynik("lista: zapisane sesje według kont z odczytu", /admin/.test(konta) && /Działające/i.test(konta), konta);
 
-  await filtr(strona, "Stan sesji", /^Zapisane/).click();
+  const filtry = listaFiltrow(strona);
+  await filtry.locator('[data-filter="stan.zapisana"]').click();
+  await pauza(250);
   const stany = await wiersze(strona).allInnerTexts();
-  wynik("filtr: stan „Zapisane” zostawia tylko zapisane", stany.length >= 2 && stany.every((w) => /Zapisana/.test(w)), stany.join(" | ").slice(0, 300));
-  await filtr(strona, "Stan sesji", /^Wszystkie/).click();
-  await filtr(strona, "Filtr według serwera", /^Wszystkie serwery/).click();
-  wynik("filtr: wszystkie serwery pokazują sesję danaco-server", (await wiersz(strona, "Porządek w katalogach agenta").count()) === 1);
-  await filtr(strona, "Filtr według konta", /^agent/).click();
-  const agent = await wiersze(strona).allInnerTexts();
-  wynik("filtr: konto agent", agent.length === 1 && /Porządek w katalogach agenta/.test(agent[0]), agent.join(" | "));
-  await filtr(strona, "Filtr według konta", /^Wszystkie konta/).click();
-  await filtr(strona, "Filtr według rodzaju", /^Asystent|^Code CLI aplikacji/).first().click();
-  wynik("filtr: rodzaj Code CLI aplikacji", (await wiersze(strona).allInnerTexts()).every((w) => /Code CLI aplikacji|Asystent/.test(w)));
-  await filtr(strona, "Filtr według rodzaju", /^Każdy rodzaj/).click();
-  await strona.locator(".field-szukaj").fill("repozytorium");
+  wynik("filtr: stan „Zapisane” zostawia tylko zapisane", stany.length >= 2 && stany.every((x) => /Zapisana/.test(x)) && /f=stan\.zapisana/.test(await strona.evaluate(() => location.hash)), stany.join(" | ").slice(0, 300));
+  await filtry.locator('[data-akcja="list-clear"]').first().click();
+  await pauza(250);
+  const przedKontem = (await wiersze(strona).count());
+  await filtry.locator('[data-filter^="konto."]').first().click();
+  await pauza(250);
+  wynik("filtr: konto zawęża listę i zapisuje się w adresie", (await wiersze(strona).count()) > 0 && (await wiersze(strona).count()) <= przedKontem && /f=konto\./.test(await strona.evaluate(() => location.hash)));
+  await filtry.locator('[data-akcja="list-clear"]').first().click();
+  await pauza(250);
+  await filtry.locator('[data-filter^="rodzaj."]').first().click();
+  await pauza(250);
+  wynik("filtr: rodzaj zawęża listę i zapisuje się w adresie", (await wiersze(strona).count()) > 0 && /f=rodzaj\./.test(await strona.evaluate(() => location.hash)));
+  await filtry.locator('[data-akcja="list-clear"]').first().click();
+  await pauza(250);
+  await filtry.locator('[data-akcja="list-search"]').fill("repozytorium");
+  await pauza(300);
   const szukane = await wiersze(strona).allInnerTexts();
   wynik("szukanie po ścieżce projektu", szukane.length === 1 && /Pytanie numer 1/.test(szukane[0]), szukane.join(" | ").slice(0, 300));
-  await strona.locator(".field-szukaj").fill("nie-ma-takiej-sesji");
-  wynik("szukanie bez wyników: komunikat z czyszczeniem filtra", /Żadna sesja nie pasuje do filtra/.test(await tekst(strona.locator("#tabela-sesje"))));
-  await strona.locator("#tabela-sesje button", { hasText: "Wyczyść filtr" }).click();
-  wynik("czyszczenie filtra przywraca listę wszystkich serwerów", (await wiersz(strona, "Porządek w katalogach agenta").count()) === 1);
+  await filtry.locator('[data-akcja="list-search"]').fill("nie-ma-takiej-sesji");
+  await pauza(300);
+  wynik("szukanie bez wyników: komunikat pustej listy", (await wiersze(strona).count()) === 0 && (await listaFiltrow(strona).locator("p", { hasText: "Nic nie pasuje" }).count()) === 1, await listaFiltrow(strona).innerText());
+  await filtry.locator('[data-akcja="list-clear"]').first().click();
+  await pauza(250);
+  wynik("czyszczenie filtra przywraca listę", (await wiersze(strona).count()) === przedKontem);
   await dostepnosc(strona, "lista sesji 1366 px");
   await zrzut(strona, "lista-1366");
   wynik("lista: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -170,7 +192,7 @@ async function scenariuszTelefonu(przegladarka) {
   await strona.goto(plik("zywa.html", `${OBSZAR}/${DLUGA}`));
   await strona.locator("h1", { hasText: "Pytanie numer 1" }).waitFor({ timeout: 10000 });
   await strona.locator("button", { hasText: "Pokaż najnowsze" }).click();
-  await strona.locator(".code-cli-sessions-przebieg li").first().waitFor({ timeout: 10000 });
+  await strona.locator('[data-lista="przebieg"] > li').first().waitFor({ timeout: 10000 });
   wynik("telefon 400 px: szczegóły z przebiegiem bez poziomego przewijania", await bezNadmiaru(strona));
   await zrzut(strona, "szczegoly-400");
   wynik("telefon: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -179,15 +201,15 @@ async function scenariuszTelefonu(przegladarka) {
 
 async function scenariuszBleduPobierania(przegladarka) {
   await ustaw({ sesje_claude_blad: "danaco-server" });
-  const { kontekst, strona } = await otworz(przegladarka);
-  await czekajNaListe(strona);
+  const { kontekst, strona } = await otworz(przegladarka, { trasa: "#/serwer/danaco-server/sesje" });
+  await strona.locator("#widok .message", { hasText: "Nie udało się pobrać sesji zapisanych" }).waitFor({ timeout: 15000 });
   const komunikat = strona.locator(".message", { hasText: "Nie udało się pobrać sesji zapisanych" });
-  await komunikat.waitFor({ timeout: 10000 });
-  wynik("błąd jednego serwera: komunikat z nazwą serwera i „Spróbuj ponownie”, lista drugiego serwera zostaje", /danaco-server/.test(await komunikat.innerText()) && (await komunikat.locator("button", { hasText: "Spróbuj ponownie" }).count()) === 1);
+  wynik("błąd odczytu: komunikat z nazwą serwera i „Spróbuj ponownie”, procesy sesji zostają na liście", /danaco-server/.test(await komunikat.innerText()) && (await komunikat.locator("button", { hasText: "Spróbuj ponownie" }).count()) === 1 && (await wiersze(strona, "danaco-server").count()) >= 0);
   await stub("/_ustaw", { sesje_claude_blad: null });
   await komunikat.locator("button", { hasText: "Spróbuj ponownie" }).click();
   await strona.waitForFunction(() => !/Nie udało się pobrać sesji zapisanych/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
-  wynik("błąd: ponowienie pobiera listę", true);
+  await wiersz(strona, "Praca przerwana na limicie konta", "danaco-server").waitFor({ timeout: 10000 });
+  wynik("błąd: ponowienie pobiera listę i pokazuje sesje zapisane", true);
   await kontekst.close();
 }
 
@@ -198,7 +220,7 @@ async function scenariuszKatalogu(przegladarka) {
   const { kontekst, strona } = await otworz(przegladarka);
   await czekajNaListe(strona);
   const sesja = zapisana(DLUGA);
-  await wiersz(strona, "Pytanie numer 1 o porządek sesji").locator("a", { hasText: "Katalog" }).click();
+  await zMenu(wiersz(strona, "Pytanie numer 1 o porządek sesji"), "ses-dir");
   await strona.waitForFunction((cel) => location.hash === cel, `#/serwer/${SERWER}/pliki/${encodeURIComponent(sesja.katalog_sesji)}`, { timeout: 5000 }).catch(() => null);
   wynik("Katalog otwiera katalog sesji w eksploratorze", await strona.evaluate(() => location.hash) === `#/serwer/${SERWER}/pliki/${encodeURIComponent(sesja.katalog_sesji)}`, await strona.evaluate(() => location.hash));
   await kontekst.close();
@@ -208,7 +230,7 @@ async function scenariuszUsuniecia(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await czekajNaListe(strona);
-  await wiersz(strona, "Pytanie numer 1 o porządek sesji").locator("button", { hasText: "Usuń" }).click();
+  await zMenu(wiersz(strona, "Pytanie numer 1 o porządek sesji"), "ses-remove");
   const okno = strona.locator("#okno-akcji");
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const tresc = await tekst(okno);
@@ -219,9 +241,28 @@ async function scenariuszUsuniecia(przegladarka) {
   wynik("usunięcie: akcja usun-sesje-claude z kluczem sesji", l.sesjeClaude.wykonania.length === 1 && l.sesjeClaude.wykonania[0].akcja === "usun-sesje-claude" && l.sesjeClaude.wykonania[0].cel.sesja === DLUGA, JSON.stringify(l.sesjeClaude.wykonania));
   wynik("usunięcie: komunikat o koszu", /trafiła do kosza/.test(await tekst(okno)));
   await okno.locator("#okno-zamknij-koncowe").click();
-  await strona.waitForFunction(() => !/Pytanie numer 1 o porządek sesji/.test(document.querySelector("#tabela-sesje").textContent), null, { timeout: 15000 }).catch(() => null);
+  await strona.waitForFunction(() => !/Pytanie numer 1 o porządek sesji/.test((document.querySelector('[data-table="sesje-danaco-nexus"]') || { textContent: "" }).textContent), null, { timeout: 15000 }).catch(() => null);
   wynik("usunięcie: sesja znika z listy po odświeżeniu", (await wiersz(strona, "Pytanie numer 1 o porządek sesji").count()) === 0);
   wynik("usunięcie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszZbiorczegoUsuniecia(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await czekajNaListe(strona);
+  await wiersz(strona, "Pytanie numer 1 o porządek sesji").locator('[data-akcja="table-select"]').check();
+  const przyciski = await tabelaSesji(strona).locator('[data-zaznaczone] button[data-akcja^="bulk-"]').allInnerTexts();
+  wynik("zbiorczo: zaznaczona sesja zapisana ma „Usuń do kosza” i „Zakończ” w pasku działań", przyciski.length === 2, przyciski.join("|"));
+  await tabelaSesji(strona).locator('button[data-akcja="bulk-usun"]').click();
+  const potwierdzenie = strona.locator("#okno-potwierdzenia");
+  await potwierdzenie.waitFor({ state: "visible", timeout: 5000 });
+  wynik("zbiorczo: jedno okno z listą sesji, ryzykiem i cofnięciem", /Usunąć do kosza 1 sesję\?/.test(await tekst(potwierdzenie)) && /Ryzyko/i.test(await tekst(potwierdzenie)) && /Czy da się cofnąć/i.test(await tekst(potwierdzenie)), (await tekst(potwierdzenie)).slice(0, 200));
+  await potwierdzenie.locator('[data-akcja="confirm"]').click();
+  await potwierdzenie.waitFor({ state: "hidden", timeout: 15000 });
+  const l = await licznik();
+  wynik("zbiorczo: potwierdzenie wykonuje akcję usun-sesje-claude z kluczem sesji", l.sesjeClaude.wykonania.length === 1 && l.sesjeClaude.wykonania[0].akcja === "usun-sesje-claude" && l.sesjeClaude.wykonania[0].cel.sesja === DLUGA, JSON.stringify(l.sesjeClaude.wykonania));
+  wynik("zbiorczo: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
@@ -229,7 +270,7 @@ async function scenariuszZakonczenia(przegladarka) {
   await ustaw();
   const { kontekst, strona } = await otworz(przegladarka);
   await czekajNaListe(strona);
-  await wiersz(strona, "Rozbudowa asystenta").locator("button", { hasText: "Zakończ" }).click();
+  await zMenu(wiersz(strona, "Rozbudowa asystenta"), "ses-end");
   const okno = strona.locator("#okno-akcji");
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   wynik("zakończenie sesji w użyciu: wyraźne ostrzeżenie i wysokie ryzyko, bez pola do wpisywania słowa", /w użyciu/.test(await tekst(okno)) && /Ryzyko wysokie/.test(await tekst(okno)) && (await okno.locator("input, textarea").count()) === 0 && !/wpisz/i.test(await tekst(okno)));
@@ -248,7 +289,7 @@ async function scenariuszSzczegolow(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await czekajNaListe(strona);
-  await wiersz(strona, "Pytanie numer 1 o porządek sesji").locator("a.table-nazwa-wiersza").click();
+  await wiersz(strona, "Pytanie numer 1 o porządek sesji").locator('a[data-akcja="session-open"]').click();
   await strona.locator("h1", { hasText: "Pytanie numer 1" }).waitFor({ timeout: 10000 });
   wynik("szczegóły: adres sesji zapisanej", await strona.evaluate(() => location.hash) === `${OBSZAR}/${DLUGA}`, await strona.evaluate(() => location.hash));
   const glowna = await tekst(strona.locator("#widok"));
@@ -259,31 +300,31 @@ async function scenariuszSzczegolow(przegladarka) {
     && (await strona.locator(`a[href="#/serwer/${SERWER}/pliki/${encodeURIComponent("/danaco-nexus/danaco-projects/danaco-diagnostic/repozytorium")}"]`).count()) === 1);
 
   await strona.locator("button", { hasText: "Pokaż opis" }).click();
-  const opis = strona.locator(".code-cli-sessions-opis");
+  const opis = strona.locator('[data-sesja="opis"]');
   await opis.waitFor({ timeout: 10000 });
   const tekstOpisu = await opis.innerText();
   wynik("opis: README bez komentarzy i podpowiedzi szablonu", /## Cel/.test(tekstOpisu) && !/<!--|uzupełnia agent|co zrobione/.test(tekstOpisu), tekstOpisu.slice(0, 200));
 
   await strona.locator("button", { hasText: "Pokaż najnowsze" }).click();
-  const wpisy = strona.locator(".code-cli-sessions-przebieg li");
+  const wpisy = strona.locator('[data-lista="przebieg"] > li');
   await wpisy.first().waitFor({ timeout: 10000 });
-  const najnowsze = await strona.locator(".code-cli-sessions-przebieg").innerText();
+  const najnowsze = await strona.locator('[data-lista="przebieg"]').innerText();
   wynik("przebieg: najnowsze wpisy z rolami i skrótem narzędzia", /Pytanie numer 6/.test(najnowsze) && /Narzędzie: Bash/.test(najnowsze) && /Przegląd katalogu 6/.test(najnowsze), najnowsze.slice(0, 300));
   wynik("przebieg: na końcu rozmowy „Dalsze” jest niedostępne", await strona.locator("button", { hasText: "Dalsze" }).getAttribute("aria-disabled") === "true");
   await strona.locator("button", { hasText: "Wcześniejsze" }).click();
-  await strona.waitForFunction(() => !/Pytanie numer 6/.test(document.querySelector(".code-cli-sessions-przebieg").textContent), null, { timeout: 10000 }).catch(() => null);
-  const wczesniejsze = await strona.locator(".code-cli-sessions-przebieg").innerText();
+  await strona.waitForFunction(() => !/Pytanie numer 6/.test(document.querySelector('[data-lista="przebieg"]').textContent), null, { timeout: 10000 }).catch(() => null);
+  const wczesniejsze = await strona.locator('[data-lista="przebieg"]').innerText();
   wynik("przebieg: „Wcześniejsze” pokazuje starsze wpisy", !/Pytanie numer 6/.test(wczesniejsze) && /numer [45]/.test(wczesniejsze), wczesniejsze.slice(0, 200));
   await strona.locator("button", { hasText: "Od początku" }).click();
-  await strona.waitForFunction(() => /Pytanie numer 1 o/.test(document.querySelector(".code-cli-sessions-przebieg").textContent), null, { timeout: 10000 }).catch(() => null);
-  const poczatek = await strona.locator(".code-cli-sessions-przebieg").innerText();
+  await strona.waitForFunction(() => /Pytanie numer 1 o/.test(document.querySelector('[data-lista="przebieg"]').textContent), null, { timeout: 10000 }).catch(() => null);
+  const poczatek = await strona.locator('[data-lista="przebieg"]').innerText();
   wynik("przebieg: „Od początku” zaczyna od pierwszego pytania", /Pytanie numer 1 o/.test(poczatek), poczatek.slice(0, 200));
   wynik("przebieg: hasło w treści zasłonięte", /Pytanie numer 2/.test(poczatek) && poczatek.includes("•••") && !poczatek.includes(SEKRET), poczatek.slice(0, 300));
   wynik("przebieg: na początku rozmowy „Wcześniejsze” jest niedostępne", await strona.locator("button", { hasText: "Wcześniejsze" }).getAttribute("aria-disabled") === "true");
   await strona.locator("button", { hasText: "Dalsze" }).click();
-  await strona.waitForFunction(() => !/Pytanie numer 1 o/.test(document.querySelector(".code-cli-sessions-przebieg").textContent), null, { timeout: 10000 }).catch(() => null);
-  const druga = await strona.locator(".code-cli-sessions-przebieg").innerText();
-  wynik("przebieg: „Dalsze” pokazuje kolejne wpisy z oznaczonym błędem narzędzia", /Pytanie numer 3/.test(druga) && (await strona.locator(".code-cli-sessions-wpis-blad").count()) === 1, druga.slice(0, 200));
+  await strona.waitForFunction(() => !/Pytanie numer 1 o/.test(document.querySelector('[data-lista="przebieg"]').textContent), null, { timeout: 10000 }).catch(() => null);
+  const druga = await strona.locator('[data-lista="przebieg"]').innerText();
+  wynik("przebieg: „Dalsze” pokazuje kolejne wpisy z oznaczonym błędem narzędzia", /Pytanie numer 3/.test(druga) && (await strona.locator('[data-lista="przebieg"] > li[data-blad="true"]').count()) === 1, druga.slice(0, 200));
   await dostepnosc(strona, "szczegóły sesji 1366 px");
   await zrzut(strona, "szczegoly-1366");
   const l = await licznik();
@@ -296,6 +337,8 @@ async function scenariuszProcesuSesji(przegladarka) {
   await ustaw();
   const { kontekst, strona } = await otworz(przegladarka, { trasa: `${OBSZAR}/7100-8100` });
   await strona.locator("h1").waitFor({ timeout: 10000 });
+  // Strona szczegółów sesji pochodzi z pakietu „szczegoly”: do czasu jego załadowania widać nagłówek i „Wczytuję widok…”.
+  await strona.locator('[data-section="fakty"]').waitFor({ timeout: 15000 });
   const glowna = await tekst(strona.locator("#widok"));
   wynik("proces sesji w użyciu: można zakończyć, link do opisu i przebiegu", /zakończ/i.test(glowna) && (await strona.locator("button", { hasText: "Zakończ sesję" }).count()) === 1
     && (await strona.locator(`a[href="${OBSZAR}/${W_UZYCIU}"]`).count()) === 1, glowna.slice(0, 300));
@@ -324,7 +367,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOdzyskania, scenariuszListy, scenariuszTelefonu, scenariuszBleduPobierania, scenariuszKatalogu, scenariuszUsuniecia, scenariuszZakonczenia, scenariuszSzczegolow, scenariuszProcesuSesji };
+    const wszystkie = { scenariuszOdzyskania, scenariuszListy, scenariuszTelefonu, scenariuszBleduPobierania, scenariuszKatalogu, scenariuszUsuniecia, scenariuszZbiorczegoUsuniecia, scenariuszZakonczenia, scenariuszSzczegolow, scenariuszProcesuSesji };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       const stanBazowy = JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));

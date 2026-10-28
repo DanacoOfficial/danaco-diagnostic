@@ -7,6 +7,7 @@ nie mają okna: `undoableAction` wykonuje je od razu i daje „Cofnij” w toaś
 ## Kto korzysta
 - Widok przykładowy `components/view-examples` (pakiet na żądanie „examples”); klocki `form-actions` (okno „Zastosuj” z podglądem zmian) i `tile-group` (naprawa zaznaczonych).
 - Publiczny interfejs (eksporty): `confirmAction(spec)` → obietnica `true`/`false`, `undoableAction(spec)`, `confirmIsOpen()`.
+- Hasło Danaco Official (D-1.1): `confirmAction({ …, password: true, onConfirm: async ({ password }) => … })` dodaje pole typu password (`autocomplete="off"`, wymagane, Enter w polu potwierdza); `onConfirm` dostaje `{ password }`, a bez opcji dostaje `{}`. Opcja wymaga `onConfirm`. Wartość żyje tylko w stanie okna: znika po każdym zamknięciu (potwierdzenie, „Anuluj”, Esc) i po nieudanej próbie (fokus wraca do pustego pola); puste pole nie wywołuje `onConfirm`. Pole ma `data-confirm="password-input"`, kontener `data-confirm="password"`.
 - Model bez DOM: `common/confirm-model.js` (`normalizeConfirm`, `changeRows`, `describeChange`, `undoToastSpec`); etykiety: `LABELS` w `common/labels.js`.
 - Punkty styku: klasy z przedrostkiem `confirm-` należą wyłącznie do tego komponentu; okno ma stały kontener `#okno-potwierdzenia`, stan w `data-confirm-state` (`open`, `busy`, `error`), przyciski w `data-akcja` (`confirm`, `confirm-cancel`, `confirm-close`, `undo`).
 

@@ -3,15 +3,12 @@ import { zadanieJson } from "./communication.js";
 import { odswiezWidok } from "./view-rendering.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi } from "../components/repair-window/repair-window.js";
 import { wylogujLokalnie } from "../components/login/login.js";
+import { serviceConnected } from "./service-connection.js";
 
 /* ---------- Danaco Config: odczyty edytorów instrukcji, MCP, polityki serwera, nowego miejsca, historii i publikacji ---------- */
 const LIMIT_ODCZYTU_MS = 30000;
 const LIMIT_PODGLADU_MS = 400000;
 const pamiecZasobow = new Map();
-
-function polaczonyZasoby() {
-  return !!app.sesja && app.tryb === "na-zywo" && !!app.adres;
-}
 
 /* Wpis pamięci odczytu: `{dane, blad, kod, trwa, pobrano}`; klucz wskazuje odczyt (adres z parametrami). */
 export function wpisZasobu(sciezka) {
@@ -28,7 +25,7 @@ function opisBledu(r) {
 /* Odczyt `sciezka` (adres z parametrami); powtórne wywołania bez `wymus` nie pobierają danych drugi raz. */
 export async function pobierzZasob(sciezka, wymus) {
   const wpis = wpisZasobu(sciezka);
-  if (wpis.trwa || (!wymus && wpis.pobrano) || !polaczonyZasoby()) return;
+  if (wpis.trwa || (!wymus && wpis.pobrano) || !serviceConnected()) return;
   wpis.trwa = true;
   const r = await zadanieJson(app.adres, sciezka, { limit: LIMIT_ODCZYTU_MS });
   wpis.trwa = false;

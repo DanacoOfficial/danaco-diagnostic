@@ -24,19 +24,27 @@ from .service_permissions import moze_zmieniac_wlasciciela
 from .app import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .app import PLIKI as PLIKI_APLIKACJI
 from . import cloud_routes, connectivity_routes, preview_browser_routes
-from . import activity_log, zip_archive as archiwum_zip, assistant as asystent, backup_restore, config_accounts, costs, danaco_too, accesses_actions as dostepy_akcje, repair_history as historia_napraw, path_history as historia_sciezki, syntax_check as kontrola_skladni, copying as kopiowanie, trash_entries as kosz_wpisy, vms as maszyny, orders, platforms_routes, printer_routes, projects_routes, backup_points as punkty_kopii, releases, interface_assembly as skladanie_interfejsu, config_deployment as wdrozenie_konfiguracji, properties as wlasciwosci
+from . import activity_log, zip_archive as archiwum_zip, assistant as asystent, backup_restore, config_accounts, costs, danaco_too, accesses_actions as dostepy_akcje, repair_history as historia_napraw, path_history as historia_sciezki, syntax_check as kontrola_skladni, copying as kopiowanie, trash_entries as kosz_wpisy, vms as maszyny, orders, paging, platforms_routes, printer_routes, projects_routes, backup_points as punkty_kopii, releases, interface_assembly as skladanie_interfejsu, config_deployment as wdrozenie_konfiguracji, properties as wlasciwosci
 from .assistant_attachments import MAKS_ZALACZNIKA_B
 from .assistant import przygotuj_zapytanie
 from .log import dziennik
+from .file_editor_chunked_service import ID_PATTERN as WZOR_SESJI_EDYTORA
+from .file_editor_chunked_service import MAX_CHUNK_B
 from .server_files import LIMIT_OPERACJI_S, zamknij_wyjscia
 from .permissions_previews import POLA_ZMIANY, WAZNOSC_S
 from .page import NAZWA_SZABLONU
 from .authentication import ROLA_DOWODY, BladAkcji
+from . import verifier_policy, verifier_redaction
+from .verifier_token import EVENT_NAME as ZDARZENIE_WERYFIKATORA, Grant, looks_like_token
 
 MAKS_TRESC_B = 16 * 1024
 # Zapis pliku tekstowego z eksploratora: do 2 MiB tekstu, w JSON nawet kilka razy więcej przez znaki ucieczki.
 # Caddy przepuszcza w tej trasie 12 MB (12 000 000 B); limit usługi jest mniejszy, więc odmowę zawsze daje usługa z czytelnym komunikatem.
 MAKS_TRESC_ZAPISU_B = 11 * 1000 * 1000
+# Edytor plików w trybie porcjowym (/api/file-editor/chunked/*): treść JSON do 48 KiB (lista do 200 łat; Caddy przepuszcza tam 64 KB), a porcja nowej treści
+# (/api/file-editor/chunked/chunk) to surowe bajty UTF-8 do 8 MiB, dla których Caddy ma osobny limit 9 MiB (porcja i zapas na nagłówki).
+MAKS_TRESC_PORCJOWEGO_B = 48 * 1024
+MAKS_PORCJA_EDYTORA_B = MAX_CHUNK_B
 # Caddy przepuszcza w trasach asystenta pytania i mowy 64 KB (65 536 B), więc pytanie z opisem ekranu musi się w tym zmieścić;
 # nagranie do rozpoznania ma w Caddy osobny limit 8 MB (8 000 000 B), a usługa przyjmuje mniej, żeby odmowę dawała ona, a nie Caddy.
 MAKS_TRESC_ASYSTENTA_B = 60 * 1000
@@ -145,6 +153,11 @@ STATUSY_BLEDOW = {
     "akcje-niedostepne": HTTPStatus.SERVICE_UNAVAILABLE,
     "blad-wykonania": HTTPStatus.INTERNAL_SERVER_ERROR,
     "zrodlo-niedozwolone": HTTPStatus.FORBIDDEN,
+    # Token weryfikatora (sesja tylko do odczytu, tylko z 127.0.0.1): metoda zmieniająca stan, obce źródło, trasa spoza listy odczytów, błąd filtra pól.
+    verifier_policy.ERROR_READ_ONLY: HTTPStatus.FORBIDDEN,
+    verifier_policy.ERROR_LOCAL_ONLY: HTTPStatus.FORBIDDEN,
+    verifier_policy.ERROR_ROUTE_DENIED: HTTPStatus.FORBIDDEN,
+    verifier_policy.ERROR_REDACTION: HTTPStatus.INTERNAL_SERVER_ERROR,
     "stan-niegotowy": HTTPStatus.SERVICE_UNAVAILABLE,
     "nie-ma": HTTPStatus.NOT_FOUND,
     "zla-metoda": HTTPStatus.METHOD_NOT_ALLOWED,
@@ -264,6 +277,15 @@ STATUSY_BLEDOW = {
     "cofniecie-niemozliwe": HTTPStatus.CONFLICT,
     "przywrocenie-nieudane": HTTPStatus.INTERNAL_SERVER_ERROR,
     "dowiazanie": HTTPStatus.CONFLICT,
+    # Edytor plików w trybie porcjowym (pliki do 1 GiB).
+    "file-critical": HTTPStatus.CONFLICT,
+    "hard-links": HTTPStatus.CONFLICT,
+    "not-utf8": HTTPStatus.CONFLICT,
+    "session-limit": HTTPStatus.TOO_MANY_REQUESTS,
+    "session-busy": HTTPStatus.CONFLICT,
+    "chunk-out-of-order": HTTPStatus.CONFLICT,
+    "chunk-too-large": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+    "upload-incomplete": HTTPStatus.CONFLICT,
     # Strona „Chmura”: dostawcy chmury (OVH, Cloudflare, Hugging Face S3).
     "chmura-brak-danych": HTTPStatus.SERVICE_UNAVAILABLE,
     "chmura-odmowa": HTTPStatus.BAD_GATEWAY,
@@ -344,6 +366,14 @@ class Obsluga(BaseHTTPRequestHandler):
     timeout = LIMIT_CZASU_POLACZENIA_S
     server_version = "danaco-diagnostic"
     sys_version = ""
+    # Sesja z tokenem weryfikatora tego żądania (ustawia `_odmow_weryfikatora`) i kod ostatniej odpowiedzi (do dziennika użycia tokenu).
+    _weryfikator: Grant | None = None
+    _kod_odpowiedzi: int | None = None
+    _tresc_wstepna: bytes | None = None
+    _tresc_odczytana: bool = False
+    _token_niewazny: bool = False
+    _powod_dziennika: str | None = None
+    _uzycie_zapisane: bool = False
 
     def log_message(self, *_: Any) -> None:
         return
@@ -386,7 +416,18 @@ class Obsluga(BaseHTTPRequestHandler):
             ("Access-Control-Max-Age", "600"),
         ]
 
+    def _filtr_weryfikatora(self, status: HTTPStatus, tresc: bytes) -> tuple[HTTPStatus, bytes]:
+        """Odpowiedź JSON dla sesji weryfikatora przechodzi przez filtr pól sekretnych; gdy filtra nie da się zastosować, odpowiedzi nie ma (fail closed)."""
+        try:
+            return status, verifier_redaction.redact_json_bytes(tresc, urlsplit(self.path).path)
+        except verifier_redaction.RedactionError:
+            return _blad_json(verifier_policy.ERROR_REDACTION, "Odpowiedź nie dała się przefiltrować, więc nie została wysłana do weryfikatora.")
+
     def _wyslij(self, status: HTTPStatus, tresc: bytes, typ: str = "application/json; charset=utf-8", dodatkowe: list[tuple[str, str]] | None = None, cors: bool = True) -> None:
+        if self._weryfikator is not None and typ.startswith("application/json"):
+            status, tresc = self._filtr_weryfikatora(status, tresc)
+        self._kod_odpowiedzi = int(status)
+        self._zapisz_uzycie_tokenu(int(status))
         try:
             self.send_response(status)
             self.send_header("Content-Type", typ)
@@ -399,12 +440,17 @@ class Obsluga(BaseHTTPRequestHandler):
             for nazwa, wartosc in (self._naglowki_cors() if cors else []) + (dodatkowe or []):
                 self.send_header(nazwa, wartosc)
             self.end_headers()
-            self.wfile.write(tresc)
+            if self.command != "HEAD":
+                self.wfile.write(tresc)
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             return
 
     def _wyslij_strumien(self, plik: Any, rozmiar: int, typ: str, dodatkowe: list[tuple[str, str]] | None = None) -> None:
         """Odpowiedź 200 z treścią czytaną z otwartego pliku po 1 MiB (duże pliki bez wczytywania do pamięci); `rozmiar` trafia do Content-Length."""
+        if self._weryfikator is not None:
+            # Treść plików nie przechodzi przez filtr pól, więc sesja weryfikatora jej nie dostaje (lista tras ich też nie przepuszcza).
+            self._blad(verifier_policy.ERROR_ROUTE_DENIED, "Token weryfikatora nie odczytuje treści plików.")
+            return
         try:
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", typ)
@@ -431,10 +477,16 @@ class Obsluga(BaseHTTPRequestHandler):
         typ = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if typ != "application/json":
             raise BladAkcji("zle-zadanie", "Żądanie musi mieć typ application/json.")
-        dlugosc = self.headers.get("Content-Length", "")
-        if not _liczba_ascii(dlugosc) or int(dlugosc) > maks_b:
-            raise BladAkcji("zle-zadanie", f"Żądanie jest puste albo zbyt duże (limit {maks_b // 1024} KiB).")
-        surowe = self.rfile.read(int(dlugosc))
+        if self._tresc_wstepna is not None:
+            # Treść POST sesji weryfikatora została już wczytana i sprawdzona (`_odmow_weryfikatora`): obsługa dostaje dokładnie tę samą.
+            if len(self._tresc_wstepna) > maks_b:
+                raise BladAkcji("zle-zadanie", f"Żądanie jest puste albo zbyt duże (limit {maks_b // 1024} KiB).")
+            surowe = self._tresc_wstepna
+        else:
+            dlugosc = self.headers.get("Content-Length", "")
+            if not _liczba_ascii(dlugosc) or int(dlugosc) > maks_b:
+                raise BladAkcji("zle-zadanie", f"Żądanie jest puste albo zbyt duże (limit {maks_b // 1024} KiB).")
+            surowe = self.rfile.read(int(dlugosc))
         try:
             dane = json.loads(surowe)
         except ValueError as blad:
@@ -462,7 +514,10 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _zalogowany(self, aktywnosc: bool) -> bool:
         """True przy ważnej sesji; False tylko dla narzędzi lokalnych (127.0.0.1 bez Origin i bez sesji).
-        Każde inne żądanie bez ważnej sesji kończy się odmową `sesja-wygasla`."""
+        Każde inne żądanie bez ważnej sesji kończy się odmową `sesja-wygasla`.
+        Sesja z tokenem weryfikatora (sprawdzona w `_odmow_weryfikatora`: adres, metoda, trasa) jest ważna w tym żądaniu; nic nie przedłuża."""
+        if self._weryfikator is not None:
+            return True
         klucz = self._klucz_sesji()
         if not self.przez_caddy and klucz is None and self.headers.get("Origin") is None and self.zrodlo() == "127.0.0.1":
             return False
@@ -776,6 +831,62 @@ class Obsluga(BaseHTTPRequestHandler):
             self.usluga.po_zmianie_kosza(serwer, czekaj=False)
         self._json({"ok": True, **wynik})
 
+    # --- edytor plików w trybie porcjowym: odczyt fragmentów, szukanie i sesja zapisu z porcjami (pliki do 1 GiB) ---------------
+
+    def _porcjowy_zadanie(self, serwer_wymagany: bool = True) -> tuple[dict[str, Any], str]:
+        zadanie = self._zadanie_akcji("edytor-plikow-porcjowy", MAKS_TRESC_PORCJOWEGO_B)
+        self._wymagaj_sesji(aktywnosc=True)
+        serwer = zadanie.get("serwer")
+        if not isinstance(serwer, str) and serwer_wymagany:
+            raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
+        return zadanie, serwer if isinstance(serwer, str) else ""
+
+    def _porcjowy_odczyt(self, operacja: str) -> None:
+        zadanie, serwer = self._porcjowy_zadanie()
+        usluga = self.usluga.edytor_porcjowy
+        self._json({"ok": True, **{"open": usluga.open, "read": usluga.read, "search": usluga.search, "line": usluga.line}[operacja](serwer, zadanie)})
+
+    def _porcjowy_zacznij(self) -> None:
+        zadanie, serwer = self._porcjowy_zadanie()
+        self._json({"ok": True, **self.usluga.edytor_porcjowy.begin(serwer, zadanie, self.zrodlo())})
+
+    def _porcjowy_porcja(self) -> None:
+        """Porcja nowej treści łaty jako surowe bajty (`application/octet-stream`); sesja zapisu, numer porcji i numer łaty są w adresie. Sesja jest
+        sprawdzana przed odczytem treści, żeby niezalogowany nie kazał czytać 8 MiB."""
+        self._sprawdz_zrodlo_post()
+        self._wymagaj_sesji(aktywnosc=True)
+        zapytanie = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
+        sesja, numer, lata = zapytanie.get("sesja", ""), zapytanie.get("numer", ""), zapytanie.get("lata", "")
+        if not WZOR_SESJI_EDYTORA.match(sesja) or not _liczba_ascii(numer) or not _liczba_ascii(lata) or len(numer) > 9 or len(lata) > 4:
+            raise BladAkcji("zle-zadanie", "Adres porcji musi zawierać sesję, numer porcji i numer zmiany.")
+        typ = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        dlugosc = self.headers.get("Content-Length", "")
+        if typ != "application/octet-stream":
+            raise BladAkcji("zle-zadanie", "Porcja musi mieć typ application/octet-stream.")
+        if not _liczba_ascii(dlugosc) or int(dlugosc) == 0:
+            raise BladAkcji("zle-zadanie", "Porcja jest pusta.")
+        if int(dlugosc) > MAKS_PORCJA_EDYTORA_B:
+            raise BladAkcji("za-duzy", f"Porcja jest za duża (limit {MAKS_PORCJA_EDYTORA_B // (1024 * 1024)} MiB).")
+        dane = self.rfile.read(int(dlugosc))
+        if len(dane) != int(dlugosc):
+            raise BladAkcji("przerwane", "Przesyłanie porcji zostało przerwane.")
+        self._json({"ok": True, **self.usluga.edytor_porcjowy.chunk(sesja, int(numer), int(lata), dane, self.zrodlo())})
+
+    def _porcjowy_przygotuj(self) -> None:
+        zadanie, _ = self._porcjowy_zadanie(serwer_wymagany=False)
+        self._json({"ok": True, **self.usluga.edytor_porcjowy.prepare(zadanie.get("sesja"), self.zrodlo())})
+
+    def _porcjowy_zapisz(self) -> None:
+        zadanie, serwer = self._porcjowy_zadanie()
+        wynik = self.usluga.edytor_porcjowy.save(serwer, zadanie, self.zrodlo())
+        if isinstance(wynik.get("kopia"), dict):
+            self.usluga.po_zmianie_kosza(serwer, czekaj=False)
+        self._json({"ok": True, **wynik})
+
+    def _porcjowy_anuluj(self) -> None:
+        zadanie, _ = self._porcjowy_zadanie(serwer_wymagany=False)
+        self._json({"ok": True, **self.usluga.edytor_porcjowy.cancel(zadanie.get("sesja"), self.zrodlo())})
+
     # --- repozytorium plików (katalogi wspólne z ustawień) ----------------------------------------------------
 
     def _wspolne_zadanie(self, aktywnosc: bool) -> dict[str, Any]:
@@ -1015,6 +1126,12 @@ class Obsluga(BaseHTTPRequestHandler):
     def _kosz_lista(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("kosz")
         parametry = {"szukaj": zadanie["szukaj"]} if "szukaj" in zadanie else {}
+        try:  # porcje listy: błędne `limit`, `offset` i `before` kończą się 400 jeszcze przed połączeniem z serwerem
+            paging.read_window(zadanie, max_limit=kosz_wpisy.MAKS_LIMIT_PORCJI, max_end=kosz_wpisy.MAKS_WPISOW_LISTY, default_limit=kosz_wpisy.DOMYSLNY_LIMIT_PORCJI)
+            paging.read_before(zadanie.get("before"))
+        except paging.PagingError as blad:
+            raise BladAkcji("zle-zadanie", str(blad)) from blad
+        parametry.update({pole: zadanie[pole] for pole in paging.PARAMETERS if zadanie.get(pole) is not None})
         self._json({"ok": True, **self.usluga.pliki.json(serwer, "kosz-lista", parametry, czas_s=LIMIT_KOSZA_S)})
 
     def _kosz_rozmiar(self) -> None:
@@ -1851,6 +1968,12 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/file-editor/prepare"): self._edytor_przygotuj,
             ("POST", "/api/file-editor/save"): self._edytor_zapisz,
             ("POST", "/api/file-editor/format"): self._edytor_formatuj,
+            **{("POST", "/api/file-editor/chunked/" + operacja): partial(self._porcjowy_odczyt, operacja) for operacja in ("open", "read", "search", "line")},
+            ("POST", "/api/file-editor/chunked/begin"): self._porcjowy_zacznij,
+            ("POST", "/api/file-editor/chunked/chunk"): self._porcjowy_porcja,
+            ("POST", "/api/file-editor/chunked/prepare"): self._porcjowy_przygotuj,
+            ("POST", "/api/file-editor/chunked/save"): self._porcjowy_zapisz,
+            ("POST", "/api/file-editor/chunked/cancel"): self._porcjowy_anuluj,
             ("POST", "/api/shared-files/overview"): self._wspolne_przeglad,
             ("POST", "/api/shared-files/search"): self._wspolne_szukaj,
             ("POST", "/api/shared-files/favorite"): self._wspolne_ulubiony,
@@ -1976,6 +2099,87 @@ class Obsluga(BaseHTTPRequestHandler):
         self._blad("brak-dostepu", "Konto próbne (dowody) tylko odczytuje widoki; ta czynność wymaga logowania właściciela.")
         return True
 
+    def _zapisz_uzycie_tokenu(self, kod: int) -> None:
+        """Każde użycie tokenu weryfikatora (także odrzucone i z nieważnym tokenem) trafia do dziennika akcji, czyli do Historii czynności: czas, ścieżka, kod HTTP;
+        bez tokenu i nagłówków. Zapis idzie PRZED wysłaniem odpowiedzi (`_wyslij`), więc klient, który dostał odpowiedź, ma już ślad w dzienniku; raz na żądanie."""
+        if self._uzycie_zapisane or not (self._weryfikator is not None or self._token_niewazny or self._powod_dziennika):
+            return
+        self._uzycie_zapisane = True
+        powod = self._powod_dziennika or ("token-niewazny" if self._token_niewazny else None)
+        wynik = f"odmowa:{powod}" if powod else ("ok" if kod < 400 else f"blad:{kod}")
+        identyfikator = self._weryfikator.id if self._weryfikator is not None else "nieznany"
+        dziennik.akcja("info" if wynik == "ok" else "ostrzezenie", zdarzenie=ZDARZENIE_WERYFIKATORA, zrodlo=self.zrodlo()[:64], wynik=wynik,
+                       komunikat=f"weryfikator {identyfikator}, {self.command} HTTP {kod}",
+                       cel={"sciezka": urlsplit(self.path).path[:300], "metoda": self.command, "kod_http": kod})
+
+    def _odrzuc_tresc_weryfikatora(self) -> None:
+        """Wczytuje (do 1 MiB) i odrzuca treść odrzucanego żądania: zamknięcie połączenia z nieprzeczytanymi danymi mogłoby zerwać odpowiedź 403."""
+        dlugosc = self.headers.get("Content-Length", "")
+        if not self._tresc_odczytana and _liczba_ascii(dlugosc):
+            self._tresc_odczytana = True
+            with contextlib.suppress(OSError, ValueError):
+                self.rfile.read(min(int(dlugosc), 1024 * 1024))
+
+    def _odmowa_weryfikatora(self, sciezka: str, kod: str, komunikat: str, grant: Grant | None) -> None:
+        """Odmowa dla tokenu: powód idzie do dziennika (`_zapisz_uzycie_tokenu` w `_wyslij`), odpowiedź bez nagłówków CORS."""
+        self._powod_dziennika = kod
+        self._odrzuc_tresc_weryfikatora()
+        self._blad(kod, komunikat, cors=False)
+
+    def _odmow_weryfikatora(self, sciezka: str) -> bool:
+        """Żądanie z tokenem weryfikatora (`Authorization: Bearer dvt1.…`): True, gdy odpowiedź odmowna już poszła.
+
+        Kolejność: 1) adres z gniazda TCP musi być 127.0.0.1 albo ::1, a połączenie bezpośrednie (przez gniazdo Caddy nigdy: tam adres pochodzi z nagłówka,
+        którego wiarygodność zależy od konfiguracji Caddy); 2) token musi być ważny (skrót, odwołanie, najwyżej 30 min); 3) metoda tylko GET i HEAD;
+        4) trasa z listy odczytów. Dopiero potem zwykła obsługa, z `_weryfikator` ustawionym dla filtra odpowiedzi i dziennika."""
+        klucz = self._klucz_sesji()
+        if not looks_like_token(klucz):
+            return False
+        if self.przez_caddy or not verifier_policy.source_allowed(self.client_address[0] if self.client_address else None):
+            self._odmowa_weryfikatora(sciezka, verifier_policy.ERROR_LOCAL_ONLY, "Token weryfikatora działa tylko z tego samego serwera (127.0.0.1).", None)
+            return True
+        magazyn = getattr(self.usluga, "weryfikator", None)
+        grant = magazyn.check(klucz) if magazyn is not None else None
+        if grant is None:
+            # Nieznany, wygasły albo odwołany token nie daje dostępu, ale nie psuje tras bez sesji (strona wysyła klucz sesji w każdym żądaniu, także w /api/zdrowie):
+            # dalej jak przy każdym nieważnym kluczu (trasa z sesją kończy się 401 `sesja-wygasla`), a próba trafia do dziennika.
+            self._token_niewazny = True
+            return False
+        self._weryfikator = grant
+        if self.command == "POST" and verifier_policy.post_read_route(sciezka):
+            return self._odmow_odczytu_post(sciezka, grant)
+        if not verifier_policy.method_allowed(self.command):
+            self._odmowa_weryfikatora(sciezka, verifier_policy.ERROR_READ_ONLY, "Token weryfikatora tylko odczytuje (GET, HEAD); ta czynność zmienia stan.", grant)
+            return True
+        if not verifier_policy.route_allowed(sciezka):
+            self._odmowa_weryfikatora(sciezka, verifier_policy.ERROR_ROUTE_DENIED, "Token weryfikatora nie ma dostępu do tej trasy.", grant)
+            return True
+        return False
+
+    def _odmow_odczytu_post(self, sciezka: str, grant: Grant) -> bool:
+        """Trasa POST z listy czystych odczytów (`verifier_policy.POST_READ_ROUTES`): treść JSON jest wczytywana tu, sprawdzana (dozwolony `odczyt`, ścieżki poza katalogiem
+        punktu kopii) i przekazywana obsłudze bez ponownego czytania. True, gdy odpowiedź odmowna już poszła."""
+        typ = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        dlugosc = self.headers.get("Content-Length", "")
+        if typ != "application/json" or not _liczba_ascii(dlugosc) or int(dlugosc) > verifier_policy.MAKS_TRESC_POST_B:
+            self._odmowa_weryfikatora(sciezka, "zle-zadanie", "Żądanie musi mieć typ application/json i długość do 64 KiB.", grant)
+            return True
+        surowe = self.rfile.read(int(dlugosc))
+        self._tresc_odczytana = True
+        try:
+            dane = json.loads(surowe)
+        except ValueError:
+            self._odmowa_weryfikatora(sciezka, "zle-zadanie", "Treść żądania nie jest poprawnym JSON.", grant)
+            return True
+        kod = verifier_policy.post_body_error(sciezka, dane)
+        if kod is not None:
+            komunikat = ("Token weryfikatora nie ma dostępu do tej ścieżki." if kod == verifier_policy.ERROR_ROUTE_DENIED
+                         else "Token weryfikatora tylko odczytuje; ten odczyt nie jest dozwolony.")
+            self._odmowa_weryfikatora(sciezka, kod, komunikat, grant)
+            return True
+        self._tresc_wstepna = surowe
+        return False
+
     def _obsluz(self) -> None:
         sciezka = urlsplit(self.path).path
         if self._przez_proxy() and not self.przez_caddy:
@@ -1984,8 +2188,23 @@ class Obsluga(BaseHTTPRequestHandler):
         if self.przez_caddy and sciezka == "/api/wewnetrzne/akcja":
             self._blad("zrodlo-niedozwolone", "To polecenie można wysłać tylko z drugiego serwera.", cors=False)
             return
+        if self._odmow_weryfikatora(sciezka):
+            return
+        if self._weryfikator is None and self.command not in ("GET", "POST"):
+            # HEAD, PUT, PATCH i DELETE obsługuje tylko sesja weryfikatora (odpowiedź 403 albo odczyt bez treści); dla pozostałych bez zmian.
+            self._zapisz_uzycie_tokenu(int(HTTPStatus.NOT_IMPLEMENTED))
+            self.send_error(HTTPStatus.NOT_IMPLEMENTED, f"Unsupported method ({self.command!r})")
+            return
+        try:
+            self._obsluz_trase(sciezka)
+        finally:
+            # Zwykle zapis poszedł już w `_wyslij`; tu tylko obsługa, która nie wysłała odpowiedzi (przerwane połączenie).
+            self._zapisz_uzycie_tokenu(self._kod_odpowiedzi or 0)
+
+    def _obsluz_trase(self, sciezka: str) -> None:
+        metoda = "GET" if self.command == "HEAD" else self.command
         trasy = self._trasy()
-        obsluga = trasy.get((self.command, sciezka)) or printer_routes.trasa_prefiksowa(self, self.command, sciezka) or preview_browser_routes.prefix_route(self, self.command, sciezka)
+        obsluga = trasy.get((metoda, sciezka)) or printer_routes.trasa_prefiksowa(self, metoda, sciezka) or preview_browser_routes.prefix_route(self, metoda, sciezka)
         if obsluga is None:
             if any(s == sciezka for _, s in trasy):
                 self._blad("zla-metoda", "Ta ścieżka nie obsługuje tej metody.")
@@ -2006,6 +2225,20 @@ class Obsluga(BaseHTTPRequestHandler):
         self._obsluz()
 
     def do_POST(self) -> None:
+        self._obsluz()
+
+    # HEAD, PUT, PATCH i DELETE obsługuje wyłącznie sesja tokenu weryfikatora (HEAD: odczyt bez treści; pozostałe: 403 `verifier-read-only`);
+    # dla innych żądań `_obsluz` zostawia dotychczasową odpowiedź 501.
+    def do_HEAD(self) -> None:
+        self._obsluz()
+
+    def do_PUT(self) -> None:
+        self._obsluz()
+
+    def do_PATCH(self) -> None:
+        self._obsluz()
+
+    def do_DELETE(self) -> None:
         self._obsluz()
 
     def do_OPTIONS(self) -> None:

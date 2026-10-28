@@ -1,19 +1,7 @@
 @layer aplikacja {
-  .configuration-history-lista { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-  .configuration-history-pozycja { display: grid; gap: 8px; min-width: 0; padding: 14px 16px; border: 1px solid var(--linia); background: var(--powierzchnia); }
-  .configuration-history-glowa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .configuration-history-skrot { padding: 1px 8px; border-radius: var(--promien-pola); background: var(--powierzchnia-chlodna); color: var(--tekst-silny); }
-  .configuration-history-temat { margin: 0; color: var(--tekst-silny); font-weight: 600; overflow-wrap: anywhere; }
-  .configuration-history-akcje { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .configuration-history-pliki { display: grid; gap: 4px; flex: 1 1 100%; margin: 4px 0 0; padding: 0; list-style: none; font: 0.8125rem/1.5 var(--kroj-mono); overflow-wrap: anywhere; }
-  .configuration-history-cofanie { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--uwaga-linia); background: var(--uwaga-tlo); color: var(--tekst-silny); }
-  .configuration-history-opcja { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 0.9375rem; }
-  .configuration-history-opcja input { width: 18px; height: 18px; flex: none; accent-color: var(--przycisk-tlo); }
-  .configuration-history-ryzyka { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--krytyczne-linia); background: var(--krytyczne-tlo); }
-  .configuration-history-ryzyka ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-  .configuration-history-przyciski { display: flex; flex-wrap: wrap; gap: 8px; }
+  .configuration-history-temat { display: grid; gap: 4px; justify-items: start; min-width: 0; color: var(--tekst-silny); font-weight: 600; overflow-wrap: anywhere; }
+  .configuration-history-druga { color: var(--tekst-2); font-size: 0.8125rem; font-weight: 400; font-family: var(--kroj-mono); }
+  .configuration-history-pliki { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font: 0.8125rem/1.5 var(--kroj-mono); overflow-wrap: anywhere; }
   .configuration-history-wiecej { display: flex; justify-content: center; padding-top: 12px; }
-  @media (forced-colors: active) {
-    .configuration-history-pozycja, .configuration-history-cofanie, .configuration-history-ryzyka { border-color: CanvasText; }
-  }
 }

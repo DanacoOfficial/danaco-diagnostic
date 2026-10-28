@@ -2,77 +2,78 @@ import { h } from "../../common/dom-tree.js";
 import { ilosc, liczba, tablica } from "../../common/formatting.js";
 import { adresDanacoConfig, adresMiejscaConfig } from "../../common/routes.js";
 import { ETYKIETY_KATEGORII, etykietaElementu, etykietyPol, opisBinarki, pokazWartosc, splaszczPola } from "../../common/config-model.js";
-import { katalogConfig, miejsceConfig, pobierzKatalog, pobierzMiejsce, raportConfig } from "../../common/config-data.js";
-import { bladPobierania, czasZWiekiem, ladowanie, plakietkaStatusu, plakietkaWyniku } from "../../common/elements-config.js";
-import { blok } from "../block/block.js";
+import { katalogConfig, miejsceConfig, pobierzKatalog, pobierzMiejsce, pobierzRaport, raportConfig } from "../../common/config-data.js";
+import { czasZWiekiem, plakietkaStatusu, plakietkaWyniku } from "../../common/elements-config.js";
+import { serviceConnected } from "../../common/service-connection.js";
+import { dataTable } from "../data-table/data-table.js";
+import { factList } from "../fact-list/fact-list.js";
 import { komunikat } from "../message/message.js";
 import { plakietka } from "../badge/badge.js";
+import { pageTabs } from "../page-tabs/page-tabs.js";
+import { stanOdczytu, zasobZWpisu } from "../confirm-adapter/confirm-adapter.js";
+import { resourceView } from "../resource-state/resource-state.js";
 import { rozwijanyBlok } from "../expandable-block/expandable-block.js";
-import { tabela } from "../table/table.js";
-import { faktySzczegolow } from "../details/details.js";
+import { section } from "../section/section.js";
 import { listaZmian } from "../config-changes/config-changes.js";
 import { sekcjaCodeCli } from "../config-code-cli/config-code-cli.js";
-import { composeMenuItems, naglowekConfig, polaczonyZUsluga } from "../config-tab/config-tab.js";
+import { composeMenuItems, naglowekConfig } from "../config-tab/config-tab.js";
 
+/* ---------- Strona miejsca Code CLI: konto i miejsce jako karty (`page-tabs`, `?karta=` w pasku kont), zgodność na serwerze (data-table), konfiguracja i treść (fact-list, section),
+   historia (data-table z filter-list) i stany odczytów (Resource) ---------- */
 function tabelaElementow(wiersz) {
-  const elementy = tablica((wiersz.zgodnosc || {}).elementy);
+  const elementy = tablica((wiersz.zgodnosc || {}).elementy).map((e) => Object.assign({ id: e.element }, e));
   if (!elementy.length) return h("p", { klasa: "przyciszone", klucz: "miejsce|bez-elementow|" + wiersz.serwer }, "Dla tego uruchomienia nie porównywano elementów profilu: grupa nie ma miejsca w rejestrze.");
-  return tabela({
-    id: "tabela-config-zgodnosc-" + wiersz.serwer, rejestr: "configZgodnosc", etykieta: "Elementy profilu, serwer " + wiersz.serwer,
-    kolumny: [{ id: "element", naglowek: "Element", glowna: true }, { id: "wynik", naglowek: "Wynik" }, { id: "powod", naglowek: "Powód" }],
-    wiersze: elementy.map((e) => ({ klucz: e.element, komorki: { element: { tresc: h("span", { klasa: "table-nazwa-wiersza" }, etykietaElementu(e.element)) }, wynik: { tresc: plakietkaWyniku(e.wynik) }, powod: e.powod } })),
+  return dataTable({
+    key: "config-zgodnosc-" + wiersz.serwer, label: "Elementy profilu, serwer " + wiersz.serwer, rows: elementy, rowLabel: (e) => etykietaElementu(e.element), emptyText: "Brak elementów.",
+    columns: [{ id: "element", label: "Element", priority: 1, main: true, value: (e) => etykietaElementu(e.element) }, { id: "wynik", label: "Wynik", priority: 1, value: (e) => e.wynik, render: (e) => plakietkaWyniku(e.wynik) }, { id: "powod", label: "Powód", priority: 2, value: (e) => e.powod || "" }],
   });
 }
 
 function faktyUruchomienia(u) {
   const bin = opisBinarki(u.binarka);
-  return faktySzczegolow([
-    ["Początek", czasZWiekiem(u.start)], ["Koniec", u.koniec ? czasZWiekiem(u.koniec) : "trwa"], ["Numer procesu", u.pid === undefined ? null : String(u.pid)], ["Kategoria", ETYKIETY_KATEGORII[u.kategoria] || u.kategoria],
-    ["Tryb", u.tryb], ["Model", u.model], ["Wysiłek", u.wysilek], ["Binarka", bin ? bin.rodzaj + (bin.wersja ? " " + bin.wersja : "") : null], ["Katalog roboczy", u.katalog_roboczy, null, "mono"], ["Polecenie", u.polecenie, null, "mono"],
-  ]);
+  return factList({ key: "uruchomienie-miejsca", label: "Ostatnie ocenione uruchomienie", items: [
+    { id: "start", label: "Początek", value: czasZWiekiem(u.start) }, { id: "koniec", label: "Koniec", value: u.koniec ? czasZWiekiem(u.koniec) : "trwa" }, { id: "pid", label: "Numer procesu", value: u.pid === undefined ? null : String(u.pid) },
+    { id: "kategoria", label: "Kategoria", value: ETYKIETY_KATEGORII[u.kategoria] || u.kategoria }, { id: "tryb", label: "Tryb", value: u.tryb }, { id: "model", label: "Model", value: u.model }, { id: "wysilek", label: "Wysiłek", value: u.wysilek },
+    { id: "binarka", label: "Binarka", value: bin ? bin.rodzaj + (bin.wersja ? " " + bin.wersja : "") : null }, { id: "katalog", label: "Katalog roboczy", value: u.katalog_roboczy, mono: true }, { id: "polecenie", label: "Polecenie", value: u.polecenie, mono: true },
+  ] });
 }
 
-function blokZgodnosci(wiersz) {
+function sekcjaZgodnosci(wiersz) {
   const z = wiersz.zgodnosc || {};
   const b = z.binarka;
-  const klucz = "config-miejsce-zgodnosc|" + wiersz.serwer;
-  return blok({ klucz, tytul: "Zgodność na serwerze " + wiersz.serwer, klasaTytulu: "k-tytul-karty", podtytul: tablica(z.powody).join(" · ") || null },
-    h("div", { klasa: "config-profile-podsumowanie", klucz: klucz + "|podsumowanie" }, plakietkaStatusu(z.status),
-      h("span", { klasa: "przyciszone" }, ilosc(wiersz.uruchomienia.razem, "uruchomienie", "uruchomienia", "uruchomień") + " w oknie, " + liczba(wiersz.uruchomienia.doba, 0) + " w dobie, " + liczba(wiersz.uruchomienia.trwajace, 0) + " trwa teraz")),
+  const klucz = "config-miejsce-zgodnosc-" + wiersz.serwer;
+  return section({ key: klucz, title: "Zgodność na serwerze " + wiersz.serwer, collapsible: true, collapsed: true, subtitle: tablica(z.powody).join(" · ") || null, actions: plakietkaStatusu(z.status) },
+    h("p", { klasa: "przyciszone", klucz: klucz + "|podsumowanie" }, ilosc(wiersz.uruchomienia.razem, "uruchomienie", "uruchomienia", "uruchomień") + " w oknie, " + liczba(wiersz.uruchomienia.doba, 0) + " w dobie, " + liczba(wiersz.uruchomienia.trwajace, 0) + " trwa teraz"),
     b ? komunikat(b.zgodna === false ? "uwaga" : "info", ["Binarka: " + (opisBinarki(b).rodzaj || "nieznana") + (b.wersja ? " " + b.wersja : ""), b.powod, b.uwaga].filter(Boolean).join(" — ") + ".", null) : null,
     tabelaElementow(wiersz),
     z.ocenione_uruchomienie ? rozwijanyBlok(klucz + "|ostatnie", "Ostatnie ocenione uruchomienie", faktyUruchomienia(z.ocenione_uruchomienie), false) : null);
 }
 
-function blokKonfiguracji(dane, katalog) {
+function sekcjaKonfiguracji(dane, katalog) {
   const etykiety = etykietyPol(katalog.dane);
-  const pary = splaszczPola(dane.pola).map(([sciezka, w]) => [etykiety[sciezka] || sciezka, pokazWartosc(w)]);
-  return blok({ klucz: "config-miejsce-pola", tytul: "Konfiguracja miejsca", klasaTytulu: "k-tytul-karty", podtytul: "Wartości z pliku miejsca w repozytorium. Zmienia się je przyciskiem „Zmień konfigurację”." }, faktySzczegolow(pary));
+  const pary = splaszczPola(dane.pola).map(([sciezka, w], i) => ({ id: "pole-" + i, label: etykiety[sciezka] || sciezka, value: pokazWartosc(w) }));
+  return section({ key: "config-miejsce-pola", title: "Konfiguracja miejsca", collapsible: true, collapsed: true, subtitle: "Wartości z pliku miejsca w repozytorium. Zmienia się je przyciskiem „Zmień konfigurację”." }, factList({ key: "config-miejsce-pola", label: "Konfiguracja miejsca", items: pary }));
 }
 
-function blokKatalogOpcji(katalog) {
-  return blok({ klucz: "config-miejsce-pola", tytul: "Konfiguracja miejsca", klasaTytulu: "k-tytul-karty" },
-    katalog.blad ? bladPobierania(katalog.blad, () => pobierzKatalog(true), "config-miejsce|blad-katalogu") : ladowanie("Wczytuję katalog opcji…", "config-miejsce|ladowanie-katalogu"));
-}
-
-function blokTresciMiejsca(dane) {
+function sekcjaTresci(dane) {
   const sekcje = tablica(dane.sekcje);
-  return blok({ klucz: "config-miejsce-tresc", tytul: "Treść", klasaTytulu: "k-tytul-karty", podtytul: "Instrukcje i opisy miejsca. Treść wpisuje właściciel; agent przygotowuje tylko strukturę." },
+  return section({ key: "config-miejsce-tresc", title: "Treść", subtitle: "Instrukcje i opisy miejsca. Treść wpisuje właściciel; agent przygotowuje tylko strukturę." },
     h("div", { klasa: "config-profile-sekcje" }, sekcje.map((s) => rozwijanyBlok("config-miejsce-sekcja|" + dane.id + "|" + s.sekcja, [s.etykieta,
       plakietka(s.wypelniona ? "ok" : "neutralna", s.wypelniona ? "Wypełniona, " + ilosc(s.znaki, "znak", "znaki", "znaków") : "Pusta", s.opis)],
     s.tresc ? h("pre", { klasa: "config-profile-tresc-sekcji", tabindex: "0", "aria-label": "Treść sekcji " + s.etykieta }, s.tresc) : h("p", { klasa: "przyciszone" }, s.opis), false))));
 }
 
-function blokZlozonej(dane) {
+function sekcjaZlozonej(dane) {
   const z = dane.zlozone;
-  return blok({ klucz: "config-miejsce-zlozona", tytul: "Konfiguracja złożona", klasaTytulu: "k-tytul-karty", podtytul: "Pliki, które Code CLI faktycznie wczytuje; powstają z pliku miejsca i profilu programem danaco-code-cli." },
+  return section({ key: "config-miejsce-zlozona", title: "Konfiguracja złożona", collapsible: true, collapsed: true, subtitle: "Pliki, które Code CLI faktycznie wczytuje; powstają z pliku miejsca i profilu programem danaco-code-cli." },
     dane.nieaktualne ? komunikat("uwaga", "Konfiguracja złożona jest nieaktualna: " + dane.nieaktualne, null) : null,
-    z ? faktySzczegolow([
-      ["Rewizja repozytorium", z.rewizja], ["Wersja Claude", z.wersja_claude], ["Do uzupełnienia", tablica(z.do_uzupelnienia).join(", ") || null], ["Zmienione pliki", tablica(z.zmienione_pliki).join(", ") || null],
-    ]) : komunikat("info", "Miejsce nie ma jeszcze konfiguracji złożonej na tym serwerze.", null));
+    z ? factList({ key: "config-miejsce-zlozona", label: "Konfiguracja złożona", items: [
+      { id: "rewizja", label: "Rewizja repozytorium", value: z.rewizja }, { id: "wersja", label: "Wersja Claude", value: z.wersja_claude }, { id: "uzupelnic", label: "Do uzupełnienia", value: tablica(z.do_uzupelnienia).join(", ") || null },
+      { id: "zmienione", label: "Zmienione pliki", value: tablica(z.zmienione_pliki).join(", ") || null },
+    ] }) : komunikat("info", "Miejsce nie ma jeszcze konfiguracji złożonej na tym serwerze.", null));
 }
 
-/* Zakładki kont i miejsc konta: właściciel wybiera konto, potem jego miejsce (terminal, aplikacja…), i od razu ma konfigurację Code CLI tego miejsca. */
+/* Karty kont i miejsc konta: właściciel wybiera konto, potem jego miejsce (terminal, aplikacja…), i od razu ma konfigurację Code CLI tego miejsca. */
 const KOLEJNOSC_KONT = ["danaco-official", "danaco-agent", "danaco-diagnostic"];
 
 function pasekKont(raport, id, kontoMiejsca) {
@@ -85,23 +86,20 @@ function pasekKont(raport, id, kontoMiejsca) {
   const lista = [...new Set(konta.values())].sort((a, b) => pozycja(a) - pozycja(b) || a.localeCompare(b));
   const miejscaKonta = (k) => [...konta].filter(([, kk]) => kk === k).map(([i]) => i)
     .sort((a, b) => Number(b.endsWith("-terminal")) - Number(a.endsWith("-terminal")) || a.localeCompare(b));
-  const zakladka = (tekst, adres, aktywna, klucz) => h("a", { klasa: ["config-profile-zakladka", aktywna && "config-profile-zakladka-aktywna"], href: adres, "aria-current": aktywna ? "page" : null, klucz }, tekst);
-  return h("div", { klasa: "config-profile-konta", klucz: "config-miejsce|konta" },
-    h("nav", { klasa: "config-profile-zakladki", "aria-label": "Konta" }, lista.map((k) => zakladka(k, adresMiejscaConfig(miejscaKonta(k)[0]), k === biezace, "config-miejsce|konto|" + k))),
-    h("nav", { klasa: "config-profile-zakladki config-profile-zakladki-miejsc", "aria-label": "Miejsca konta " + biezace },
-      miejscaKonta(biezace).map((i) => zakladka(i.split("/").pop(), adresMiejscaConfig(i), i === id, "config-miejsce|miejsce|" + i))));
+  // Karty konta i miejsca to adresy tras (`#/danaco-config/miejsce/<id>`), więc to ten sam klocek kart (`pageTabs`) co karty szkieletu.
+  const wezel = (etykieta, pozycje, aktywnaId, klucz) => pageTabs({ label: etykieta, key: klucz, active: aktywnaId, items: pozycje.map((p) => ({ id: p.id, label: p.label, address: p.adres })) });
+  return h("div", { klasa: "config-profile-konta", klucz: "config-miejsce|konta", "data-config": "konta" },
+    wezel("Konta", lista.map((k) => ({ id: k, label: k, adres: adresMiejscaConfig(miejscaKonta(k)[0]) })), biezace, "config-miejsce|konto"),
+    wezel("Miejsca konta " + biezace, miejscaKonta(biezace).map((i) => ({ id: i, label: i.split("/").pop(), adres: adresMiejscaConfig(i) })), id, "config-miejsce|miejsce"));
 }
 
 export function widokMiejscaConfig(t) {
   const baza = naglowekConfig(t.id, null);
-  baza.kicker = "Miejsce Code CLI";
-  if (!polaczonyZUsluga()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   const r = raportConfig();
   const m = miejsceConfig(t.id);
   const katalog = katalogConfig();
-  if (!m.dane) {
-    return Object.assign(baza, { tresc: [m.blad ? bladPobierania(m.blad, () => pobierzMiejsce(t.id, true), "config-miejsce|blad") : ladowanie("Wczytuję miejsce…", "config-miejsce|ladowanie")] });
-  }
+  if (!m.dane) return Object.assign(baza, { tresc: [stanOdczytu(m, () => pobierzMiejsce(t.id, true), "miejsce", "config-miejsce")] });
   const wiersze = r.dane ? tablica(r.dane.miejsca).filter((x) => x.id === t.id) : [];
   const nazwa = (m.dane.pola || {}).nazwa || t.id;
   baza.h1 = nazwa;
@@ -111,17 +109,18 @@ export function widokMiejscaConfig(t) {
   // Akcja główna „Zmień konfigurację”, a złożenie miejsc na serwerach w menu „Więcej ▾” szkieletu strony.
   baza.actions = { main: { id: "change-config", label: "Zmień konfigurację", href: adresMiejscaConfig(t.id, true), opis: "Otwiera formularz zmiany konfiguracji tego miejsca z podglądem i zapisem po potwierdzeniu." },
     more: composeMenuItems(tablica(opisPol.serwery)) };
+  const zasobKatalogu = zasobZWpisu(katalog, () => pobierzKatalog(true));
   return Object.assign(baza, {
     tresc: [
       m.blad ? komunikat("uwaga", m.blad + " Pokazuję dane sprzed chwili.", null) : null,
       r.dane ? pasekKont(r.dane, t.id, (m.dane.pola || {}).konto) : null,
       katalog.dane ? sekcjaCodeCli(m.dane, katalog.dane, r.dane && r.dane.serwer_zapisu) : null,
-      r.dane ? (wiersze.length ? wiersze.map(blokZgodnosci) : blok({ klucz: "config-miejsce-bez-uruchomien", tytul: "Zgodność", klasaTytulu: "k-tytul-karty" }, komunikat("info", "Raport nie zawiera tego miejsca: nie działa na serwerach z raportu i nie było uruchamiane.", null)))
-        : ladowanie("Wczytuję zgodność miejsca…", "config-miejsce|zgodnosc"),
-      katalog.dane ? blokKonfiguracji(m.dane, katalog) : blokKatalogOpcji(katalog),
-      m.dane.uklad === "dawny" ? blokTresciMiejsca(m.dane) : null,
-      blokZlozonej(m.dane),
-      blok({ klucz: "config-miejsce-historia", tytul: "Ostatnie zmiany", klasaTytulu: "k-tytul-karty", link: { tekst: "Cała historia", adres: adresDanacoConfig("historia") } }, listaZmian(m.dane.historia, r.dane && r.dane.serwer_zapisu, "Ta konfiguracja nie ma jeszcze zapisanych zmian.")),
+      r.dane ? (wiersze.length ? wiersze.map(sekcjaZgodnosci) : section({ key: "config-miejsce-bez-uruchomien", title: "Zgodność" }, komunikat("info", "Raport nie zawiera tego miejsca: nie działa na serwerach z raportu i nie było uruchamiane.", null)))
+        : stanOdczytu(r, () => pobierzRaport(true), "raport zgodności miejsca", "config-miejsce-zgodnosc"),
+      katalog.dane ? sekcjaKonfiguracji(m.dane, katalog) : section({ key: "config-miejsce-pola", title: "Konfiguracja miejsca" }, resourceView(zasobKatalogu, { key: "config-miejsce-katalog", what: "katalog opcji", height: 160 })),
+      m.dane.uklad === "dawny" ? sekcjaTresci(m.dane) : null,
+      sekcjaZlozonej(m.dane),
+      section({ key: "config-miejsce-historia", title: "Ostatnie zmiany", actions: h("a", { klasa: "arrow-link", href: adresDanacoConfig("historia") }, "Cała historia") }, listaZmian(m.dane.historia, r.dane && r.dane.serwer_zapisu, "Ta konfiguracja nie ma jeszcze zapisanych zmian.", "config-miejsce-zmiany", 5)),
     ],
   });
 }

@@ -1,17 +1,19 @@
 import { h, id, ikona } from "../../common/dom-tree.js";
-import { LABELS } from "../../common/labels.js";
+import { LABELS, MESSAGES } from "../../common/labels.js";
 import { describeChange, normalizeConfirm, undoToastSpec } from "../../common/confirm-model.js";
 import { ryzykoPlakietka } from "../../common/for-areas.js";
 import { errorReason } from "../../common/resource-model.js";
-import { ukryjDymek } from "../tooltip/tooltip.js";
+import { przywrocDymek, ukryjDymek } from "../tooltip/tooltip.js";
 import { powiadom } from "../notification/notification.js";
 
 /* ---------- Jedno okno potwierdzenia dla każdej zmiany stanu ----------
    `confirmAction({ verb, title, target, risk: { level, reason }, reversible: { value: "yes" | "partly" | "no", note }, preview: [{ label, before, after }], facts, danger, onConfirm })`
    zwraca obietnicę: true po potwierdzeniu (i po udanym `onConfirm`, jeśli podano), false po „Anuluj”, Esc albo zamknięciu. Okno pokazuje czasownik na przycisku i „Anuluj”, ryzyko,
    „Czy da się cofnąć” i podgląd „było → będzie”. Akcja o wysokim ryzyku (albo `danger`) ma czerwony przycisk i fokus startuje na „Anuluj”; po zamknięciu fokus wraca na wywołujący element.
-   Błąd `onConfirm` zostaje w oknie z komunikatem, a ten sam przycisk próbuje jeszcze raz. Akcje odwracalne jednym kliknięciem nie mają okna: `undoableAction` wykonuje je od razu i daje „Cofnij” w toaście. */
-const CONFIRM = { spec: null, resolve: null, opener: null, busy: false, error: null, result: false, ignoreClose: 0 };
+   Błąd `onConfirm` zostaje w oknie z komunikatem, a ten sam przycisk próbuje jeszcze raz.
+   `password: true` dodaje field „Hasło Danaco Official” (typ password, autouzupełnianie wyłączone, wymagane; Enter w polu potwierdza): `onConfirm` dostaje `{ password }`, a wartość jest czyszczona po każdym zamknięciu
+   okna i po nieudanej próbie (wtedy fokus wraca do pola). Opcja wymaga `onConfirm`; hasło nie trafia do adresu, `localStorage` ani do dziennika. Akcje odwracalne jednym kliknięciem nie mają okna: `undoableAction` wykonuje je od razu i daje „Cofnij” w toaście. */
+const CONFIRM = { spec: null, resolve: null, opener: null, busy: false, error: null, result: false, ignoreClose: 0, password: "", passwordMissing: false };
 
 function confirmDialog() {
   return id("okno-potwierdzenia");
@@ -49,20 +51,58 @@ async function confirmRun() {
   const spec = CONFIRM.spec;
   if (CONFIRM.busy || !spec) return;
   if (!spec.onConfirm) { confirmFinish(true); return; }
+  if (spec.password && !CONFIRM.password) {
+    CONFIRM.passwordMissing = true;
+    confirmRender();
+    confirmFocusPassword();
+    return;
+  }
   CONFIRM.busy = true;
   CONFIRM.error = null;
+  CONFIRM.passwordMissing = false;
   confirmRender();
   try {
-    await spec.onConfirm();
+    await spec.onConfirm(spec.password ? { password: CONFIRM.password } : {});
     CONFIRM.busy = false;
     confirmFinish(true);
   } catch (error) {
     CONFIRM.busy = false;
     CONFIRM.error = errorReason(error);
+    // Po nieudanej próbie hasło nie zostaje w oknie: kolejna próba wymaga wpisania go jeszcze raz.
+    if (spec.password) CONFIRM.password = "";
     confirmRender();
+    if (spec.password) { confirmFocusPassword(); return; }
     const retry = confirmDialog().querySelector('[data-akcja="confirm"]');
     if (retry) retry.focus();
   }
+}
+
+function confirmFocusPassword() {
+  const field = confirmDialog().querySelector('[data-confirm="password-input"]');
+  if (field) field.focus();
+}
+
+/* Pole hasła Danaco Official (`password: true`): typ password, bez autouzupełniania; wartość żyje tylko w stanie okna (`CONFIRM.password`) i trafia do `onConfirm({ password })`. */
+function confirmPasswordField(spec) {
+  if (!spec.password) return null;
+  const missing = CONFIRM.passwordMissing;
+  return h("div", { klasa: "field confirm-password", klucz: "confirm|haslo", "data-confirm": "password" },
+    h("label", { for: "okno-potwierdzenia-haslo" }, spec.passwordLabel),
+    h("input", {
+      type: "password", id: "okno-potwierdzenia-haslo", name: "haslo", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false", required: "", "data-confirm": "password-input",
+      "aria-invalid": missing ? "true" : null, "aria-describedby": missing ? "okno-potwierdzenia-haslo-blad" : null, readonly: CONFIRM.busy ? "" : null, wartosc: CONFIRM.password,
+      oninput: (event) => {
+        CONFIRM.password = event.target.value;
+        if (!CONFIRM.passwordMissing) return;
+        CONFIRM.passwordMissing = false;
+        event.target.removeAttribute("aria-invalid");
+        event.target.removeAttribute("aria-describedby");
+        const hint = id("okno-potwierdzenia-haslo-blad");
+        if (hint) hint.remove();
+      },
+      onkeydown: (event) => { if (event.key === "Enter") { event.preventDefault(); confirmRun(); } },
+    }),
+    missing ? h("p", { klasa: "field-blad", id: "okno-potwierdzenia-haslo-blad", rola: "alert", "data-confirm": "password-missing" }, MESSAGES.required) : null);
 }
 
 function confirmRender() {
@@ -79,7 +119,7 @@ function confirmRender() {
     h("div", { klasa: "window-tresc" },
       spec.target ? h("p", { klasa: "confirm-target", "data-confirm": "target" }, spec.target) : null,
       spec.facts.length ? h("dl", { klasa: "window-fakty", klucz: "confirm|fakty" }, spec.facts.map((fact) => [h("dt", null, fact[0]), h("dd", { klasa: fact[2] === "mono" ? "mono window-mono" : null }, String(fact[1]))])) : null,
-      confirmAssessment(spec), confirmChanges(spec.preview),
+      confirmAssessment(spec), confirmChanges(spec.preview), confirmPasswordField(spec),
       CONFIRM.error ? h("p", { klasa: "field-blad", rola: "alert", klucz: "confirm|blad", "data-confirm": "error" }, ikona("krytyczne"), h("span", null, "Nie udało się: " + CONFIRM.error + ".")) : null),
     h("div", { klasa: "window-stopka" },
       CONFIRM.busy ? h("span", { klasa: "window-odliczanie", rola: "status" }, LABELS.working) : null,
@@ -91,7 +131,11 @@ function confirmClosed() {
   const resolve = CONFIRM.resolve;
   const result = CONFIRM.result;
   const opener = CONFIRM.opener;
-  Object.assign(CONFIRM, { spec: null, resolve: null, opener: null, busy: false, error: null, result: false });
+  // Hasło znika ze stanu razem z oknem (także po „Anuluj”, Esc i zamknięciu), a field znika z drzewa w `replaceChildren` poniżej.
+  Object.assign(CONFIRM, { spec: null, resolve: null, opener: null, busy: false, error: null, result: false, password: "", passwordMissing: false });
+  // Dymek pokazany na elemencie okna leży w oknie: wraca do dokumentu, zanim `replaceChildren` go stąd wyrzuci (#33).
+  ukryjDymek();
+  przywrocDymek();
   confirmDialog().replaceChildren();
   confirmDialog().removeAttribute("data-confirm-state");
   confirmDialog().removeAttribute("aria-busy");
@@ -116,10 +160,13 @@ export function confirmAction(spec) {
   CONFIRM.busy = false;
   CONFIRM.error = null;
   CONFIRM.result = false;
+  CONFIRM.password = "";
+  CONFIRM.passwordMissing = false;
   const promise = new Promise((resolve) => { CONFIRM.resolve = resolve; });
   confirmRender();
   dialog.showModal();
-  const first = dialog.querySelector(normalized.danger ? '[data-akcja="confirm-cancel"]' : '[data-akcja="confirm"]');
+  // Okno z hasłem zaczyna od pola hasła (bez niego „Potwierdź” nic nie zrobi); akcja niszcząca zawsze zaczyna od „Anuluj”.
+  const first = dialog.querySelector(normalized.danger ? '[data-akcja="confirm-cancel"]' : (normalized.password ? '[data-confirm="password-input"]' : '[data-akcja="confirm"]'));
   if (first) first.focus();
   return promise;
 }

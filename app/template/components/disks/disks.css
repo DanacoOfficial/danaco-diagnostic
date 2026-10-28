@@ -3,5 +3,4 @@
   .disks-zdrowie-znacznik { white-space: nowrap; }
   .disks-zdrowie-powody { display: grid; gap: var(--odstep-1); margin: var(--odstep-2) 0 0; padding-left: var(--odstep-5); color: var(--tekst-2); font-size: 0.8125rem; }
   .disks-pomiar-nawigacja { justify-content: flex-start; margin: var(--odstep-3) 0; }
-  [data-dopasowanie="karty"] .disks-pomiar-dzialania { display: grid; grid-template-columns: 1fr; justify-content: stretch; width: 100%; }
 }

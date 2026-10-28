@@ -1,13 +1,16 @@
 import { app } from "../../common/stale.js";
+import { topicLabelOfRoute } from "../../common/route-registry.js";
 import { h } from "../../common/dom-tree.js";
 import { liczba } from "../../common/formatting.js";
 import { adresDanacoConfig } from "../../common/routes.js";
 import { KARTY_CONFIG, liczbyNaruszen, serweryRaportu } from "../../common/config-model.js";
 import { pobierzRaport, raportConfig } from "../../common/config-data.js";
-import { bladPobierania, czasZWiekiem, ladowanie } from "../../common/elements-config.js";
+import { czasZWiekiem } from "../../common/elements-config.js";
+import { serviceConnected } from "../../common/service-connection.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
 import { komunikat } from "../message/message.js";
-import { otworzOknoAkcji } from "../repair-window/repair-window.js";
+import { potwierdzAkcje, zasobZWpisu } from "../confirm-adapter/confirm-adapter.js";
+import { resourceView } from "../resource-state/resource-state.js";
 import { trescUruchomien } from "../config-launches/config-launches.js";
 import { trescAlarmow } from "../config-alerts/config-alerts.js";
 import { trescRaportu } from "../config-report/config-report.js";
@@ -22,15 +25,11 @@ const TRESCI_KART = {
   hooki: hooksCardContent,
 };
 
-export function polaczonyZUsluga() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
-
 /* Nagłówek widoków Danaco Config: okruszki, ⟳ i świeżość raportu daje szkielet strony (odczyt raportu na żądanie przyciskiem ⟳ z obu serwerów). */
 export function naglowekConfig(h1, lead) {
   return {
-    tytul: h1, kicker: "Agenci i Config · Code CLI", h1, lead,
-    refresh: () => pobierzRaport(true), freshness: { at: raportConfig().pobrano || null, source: "manual", connected: polaczonyZUsluga() },
+    tytul: h1, kicker: topicLabelOfRoute("config"), h1, lead,
+    refresh: () => pobierzRaport(true), freshness: { at: raportConfig().pobrano || null, source: "manual", connected: serviceConnected() },
   };
 }
 
@@ -49,8 +48,8 @@ export function composeMenuItems(lista) {
   const akcyjny = app.stan && app.stan.serwer_akcji;
   const serwery = [...new Set(lista || [])].sort((a, b) => (b === akcyjny) - (a === akcyjny) || a.localeCompare(b));
   return serwery.flatMap((s) => [
-    { id: "compose-" + s, label: "Złóż ponownie na " + s, hint: "Zmienione miejsca", opis: "Wysyła albo pobiera zmiany i składa ponownie nieaktualne miejsca na serwerze " + s + "; najpierw okno skutków.", onclick: () => otworzOknoAkcji(composeContext(s, false)) },
-    { id: "compose-all-" + s, label: "Złóż wszystkie na " + s, hint: "Także bez wykrytej zmiany", opis: "Składa od nowa wszystkie miejsca serwera " + s + ", także bez wykrytej zmiany; najpierw okno skutków.", onclick: () => otworzOknoAkcji(composeContext(s, true)) },
+    { id: "compose-" + s, label: "Złóż ponownie na " + s, hint: "Zmienione miejsca", opis: "Wysyła albo pobiera zmiany i składa ponownie nieaktualne miejsca na serwerze " + s + "; najpierw okno skutków.", onclick: () => potwierdzAkcje(composeContext(s, false)) },
+    { id: "compose-all-" + s, label: "Złóż wszystkie na " + s, hint: "Także bez wykrytej zmiany", opis: "Składa od nowa wszystkie miejsca serwera " + s + ", także bez wykrytej zmiany; najpierw okno skutków.", onclick: () => potwierdzAkcje(composeContext(s, true)) },
   ]);
 }
 
@@ -98,11 +97,11 @@ function composeContext(serwer, wszystkie) {
 export function widokZakladkiConfig(t) {
   const karta = KARTY_CONFIG.find((k) => k.id === t.karta) || KARTY_CONFIG[0];
   const baza = naglowekConfig("Danaco Config", "Czy Claude na serwerach działa tak, jak mówi jego konfiguracja, i zmiana tej konfiguracji z gotowych list wyboru.");
-  if (!polaczonyZUsluga()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   const r = raportConfig();
   const tabs = configTabs(karta.id, r.dane);
   if (!r.dane) {
-    const zawartosc = r.blad ? bladPobierania(r.blad, () => pobierzRaport(true), "config|blad") : ladowanie("Zbieram raport z obu serwerów. Pierwszy raport może potrwać kilkanaście sekund…", "config|ladowanie");
+    const zawartosc = resourceView(zasobZWpisu(r, () => pobierzRaport(true)), { key: "config-raport", what: "raport z obu serwerów (pierwszy raport może potrwać kilkanaście sekund)", height: 240 });
     return Object.assign(baza, { tabs, tresc: [zawartosc] });
   }
   return Object.assign(baza, {

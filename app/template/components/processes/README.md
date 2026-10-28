@@ -14,6 +14,8 @@ Obszar „Procesy”: procesy wymagające uwagi, porządek procesów i sesji, pe
 | `README.md` | ten opis | administrator | tak |
 | `processes.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
 | `processes.js` | moduł ES komponentu | administrator | tak |
+| `processes-view.js` | widok obszaru „Procesy” (pakiet „obszary”): karty Do przejrzenia, Grupy i sesje, Wyszukiwanie | administrator | tak |
+| `process-rows.js` | wiersze, kolumny i działania list procesów (Procesy, Procesor, Pamięć) | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.

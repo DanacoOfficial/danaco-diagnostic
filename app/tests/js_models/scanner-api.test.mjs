@@ -1,7 +1,7 @@
 // Testy klienta API strony „Skaner” z mockiem transportu w pamięci: ścieżki i parametry odczytów, pliki binarne, błędy kontraktu (503, 409, 422, 404) i nazwy akcji.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SCANNER_ACTIONS, SCANNER_SERVER, scannerActionDetails, scannerApiClient, scannerError } from "../../template/components/scanner/scanner-api.js";
+import { SCANNER_ACTIONS, SCANNER_SERVER, scannerApiClient, scannerError } from "../../template/components/scanner/scanner-api.js";
 
 function fakeTransport(responses) {
   const calls = [];
@@ -72,6 +72,17 @@ test("akcje: nazwy z kontraktu usługi i cele bez dodatkowych pól", () => {
   assert.equal(SCANNER_SERVER, "danaco-server");
   assert.deepEqual(SCANNER_ACTIONS.start({ source: "adf" }), { akcja: "printer.scan.start", cel: { source: "adf" } });
   assert.deepEqual(SCANNER_ACTIONS.remove(["a.pdf", "b.jpg"]), { akcja: "printer.scan.delete", cel: { names: ["a.pdf", "b.jpg"] } });
-  assert.deepEqual(scannerActionDetails({ ok: true, szczegoly: { id: "t1" }, komunikat: "x" }), { ok: true, szczegoly: { id: "t1" }, komunikat: "x", id: "t1" });
-  assert.deepEqual(scannerActionDetails(null), {});
+});
+
+test("akcje serwera: przygotowanie i wykonanie idą POST-em z serwerem, akcją, celem i tokenem; błąd usługi dostaje polski komunikat", async () => {
+  const t = fakeTransport({
+    "/api/akcje/przygotuj": ok({ ok: true, token: "tok-1", ryzyko: "niskie" }),
+    "/api/akcje/wykonaj": { network: true, timeout: false, status: 410, data: { ok: false, kod: "token-niewazny", komunikat: "Token wygasł." } },
+  });
+  const client = scannerApiClient(t);
+  const prepared = await client.actionPrepare(SCANNER_ACTIONS.remove(["a.pdf"]));
+  assert.deepEqual(prepared, { ok: true, data: { ok: true, token: "tok-1", ryzyko: "niskie" } });
+  assert.deepEqual(t.calls[0], { path: "/api/akcje/przygotuj", method: "POST", kind: "json" });
+  const done = await client.actionExecute("tok-1");
+  assert.deepEqual(done, { ok: false, error: { code: "token-niewazny", text: "Token wygasł." } });
 });

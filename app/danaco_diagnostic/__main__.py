@@ -1,4 +1,4 @@
-"""Polecenia programu: serve, stan, strona, wykonaj-podpisane, pliki, poczta, zadania-szczegoly, zarzadzanie-odczyt, sprawdz, aktualizuj, odwiedziny, sales, asystent."""
+"""Polecenia programu: serve, stan, strona, wykonaj-podpisane, pliki, poczta, zadania-szczegoly, zarzadzanie-odczyt, sprawdz, aktualizuj, odwiedziny, sales, asystent, verifier-token."""
 
 import argparse
 import functools
@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
-from . import updates as aktualizacje, assistant_process as asystent_proces, backup_restore, danaco_official_access_file, explorer as eksplorator, file_editor, git_repository as git_repozytorium, terminal_directory as katalog_terminala, trash_entries as kosz_wpisy, management_reads as odczyty_zarzadzania, backup_points as punkty_kopii, configuration_repository as repozytorium_konfiguracji, shared_files, permissions as uprawnienia, properties as wlasciwosci, task_details as zadania_szczegoly, mail_management as zarzadzanie_poczta
+from . import updates as aktualizacje, assistant_process as asystent_proces, backup_restore, danaco_official_access_file, explorer as eksplorator, file_editor, file_editor_chunked, git_repository as git_repozytorium, terminal_directory as katalog_terminala, trash_entries as kosz_wpisy, management_reads as odczyty_zarzadzania, backup_points as punkty_kopii, configuration_repository as repozytorium_konfiguracji, shared_files, permissions as uprawnienia, properties as wlasciwosci, task_details as zadania_szczegoly, mail_management as zarzadzanie_poczta
 from . import official_addresses as modul_adresow
 from . import visits as modul_odwiedzin
 from . import state as modul_stanu
@@ -26,6 +26,7 @@ from .page import Strona
 from .service import Usluga
 from .settings import SCIEZKA_USTAWIEN, BladUstawien, Ustawienia, wczytaj
 from .authentication import BladAkcji, Uwierzytelnianie
+from . import verifier_token
 
 KOD_BLEDU_USTAWIEN = 78
 
@@ -117,9 +118,9 @@ def polecenie_pliki(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> in
     kosz = kosz_wpisy.zasady_serwera(ustawienia.rm_kosz, ustawienia.kosz)
     autor = ustawienia.konfiguracja_git
     konfiguracja = repozytorium_konfiguracji.Konfiguracja(str(ustawienia.repozytorium_konfiguracji), git_repozytorium.Autor(autor.autor_nazwa, autor.autor_email), ustawienia.serwer)
-    wykonawca = shared_files.wykonawca(file_editor.wykonawca(backup_restore.wykonawca(repozytorium_konfiguracji.wykonawca(katalog_terminala.wykonawca(punkty_kopii.wykonawca(wlasciwosci.wykonawca(
+    wykonawca = shared_files.wykonawca(file_editor_chunked.wykonawca(file_editor.wykonawca(backup_restore.wykonawca(repozytorium_konfiguracji.wykonawca(katalog_terminala.wykonawca(punkty_kopii.wykonawca(wlasciwosci.wykonawca(
         uprawnienia.wykonawca(functools.partial(kosz_wpisy.wykonaj, glowny_kosz=ustawienia.kosz), uprawnienia.Zasady.z_ustawien(ustawienia)),
-        ustawienia.kosz), ustawienia), ustawienia.kosz), konfiguracja), ustawienia), ustawienia.kosz))
+        ustawienia.kosz), ustawienia), ustawienia.kosz), konfiguracja), ustawienia), ustawienia.kosz), ustawienia.kosz))
     return eksplorator.main(argumenty.operacja, _parametry_z_wejscia(), kosz, wykonawca)
 
 
@@ -241,6 +242,11 @@ def polecenie_code_cli_sessions_dry_run(ustawienia: Ustawienia, argumenty: argpa
     return 0
 
 
+def polecenie_verifier_token(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    """Token weryfikatora tylko do odczytu: wydanie, odwołanie i wykaz (root albo konto usługi; opis w `verifier_token.py`)."""
+    return verifier_token.run(ustawienia, argumenty)
+
+
 def polecenie_sprawdz(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
     bledy = 0
     for poziom, tekst in sprawdz_instalacje(ustawienia):
@@ -300,7 +306,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     pliki = polecenia.add_parser("pliki", help="operacja eksploratora plików (JSON z parametrami; wynik JSON na stdout)")
     pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij", "szukaj",
                                        "kosz-lista", "kosz-rozmiar", "kosz-przywroc", "kosz-usun", "kosz-oproznij", *uprawnienia.OPERACJE, *wlasciwosci.OPERACJE, *punkty_kopii.OPERACJE, *backup_restore.OPERATIONS,
-                                       katalog_terminala.OPERACJA, *repozytorium_konfiguracji.OPERACJE, *file_editor.OPERACJE, *shared_files.OPERACJE))
+                                       katalog_terminala.OPERACJA, *repozytorium_konfiguracji.OPERACJE, *file_editor.OPERACJE, *file_editor_chunked.OPERATIONS, *shared_files.OPERACJE))
     pliki.add_argument("parametry", choices=("-",), help="myślnik: parametry operacji (obiekt JSON) są pierwszym wierszem standardowego wejścia")
     poczta = polecenia.add_parser("poczta", help="operacja zarządzania pocztą na serwerze pocztowym (JSON z parametrami; wynik JSON na stdout)")
     poczta.add_argument("operacja", choices=(*zarzadzanie_poczta.OPERACJE, "zalacznik"))
@@ -322,6 +328,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     komputer.add_argument("port")
     asystent = polecenia.add_parser("asystent", help="proces asystenta AI (Claude Code na koncie właściciela); uruchamia go usługa przez systemd-run")
     asystent.add_argument("parametry", choices=("-",), help="myślnik: parametry są pierwszym wierszem standardowego wejścia, token drugim")
+    verifier_token.add_parser(polecenia)
     return parser
 
 
@@ -341,6 +348,7 @@ POLECENIA = {
     "sales": polecenie_sales,
     "koszty": polecenie_koszty,
     "danaco-official-access": polecenie_danaco_official_access,
+    "verifier-token": polecenie_verifier_token,
 }
 
 

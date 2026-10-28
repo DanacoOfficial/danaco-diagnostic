@@ -157,3 +157,22 @@ test("ochrona przed utratą zmian: wpisy rejestru, pytanie i odrzucenie", () => 
   assert.equal(guard.hasUnsavedChanges(), false);
   guard.setLeaveAsker((proceed) => proceed());
 });
+
+test("opuszczenie pola przerysowuje formularz tylko wtedy, gdy zmienił się błąd pod polem", () => {
+  const form = f.createForm("blur", SECTIONS(), { name: "Alfa", mail: "", port: 587 });
+  // Poprawny wpis: błędu nie było i nie ma, więc ekran się nie zmienia (przycisk „Zastosuj” nie jest ruszany w połowie kliknięcia).
+  f.inputField(form, "name", "Beta");
+  assert.equal(f.touchChangesView(form, "name"), false);
+  assert.equal(form.touched.name, true);
+  // Wpis błędny w polu jeszcze nieodwiedzonym: błąd pojawia się dopiero przy opuszczeniu pola, więc przerysowanie jest potrzebne.
+  f.inputField(form, "port", 99999);
+  assert.equal(form.errors.port, undefined);
+  assert.equal(f.touchChangesView(form, "port"), true);
+  assert.ok(form.errors.port);
+  // Ten sam błąd po ponownym opuszczeniu pola: bez zmiany.
+  assert.equal(f.touchChangesView(form, "port"), false);
+  // Pole odwiedzone ocenia się na bieżąco, więc poprawka zdejmuje błąd już przy wpisie, a opuszczenie pola nic nie zmienia.
+  f.inputField(form, "port", 587);
+  assert.equal(form.errors.port, undefined);
+  assert.equal(f.touchChangesView(form, "port"), false);
+});

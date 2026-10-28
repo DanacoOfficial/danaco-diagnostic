@@ -1,14 +1,19 @@
 import { app } from "../../common/stale.js";
+import { topicLabelOfRoute } from "../../common/route-registry.js";
 import { h, ikona } from "../../common/dom-tree.js";
 import { tablica } from "../../common/formatting.js";
 import { pobierzZasob, podgladZasobu, uniewaznijZasoby, wpisZasobu } from "../../common/config-resources-data.js";
-import { bladPobierania, ladowanie } from "../../common/elements-config.js";
 import { pokazWartosc } from "../../common/config-model.js";
 import { odswiezWidok } from "../../common/view-rendering.js";
+import { serviceConnected } from "../../common/service-connection.js";
+import { dataTable } from "../data-table/data-table.js";
+import { filterList } from "../filter-list/filter-list.js";
+import { potwierdzAkcje, zasobZWpisu } from "../confirm-adapter/confirm-adapter.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
 import { komunikat } from "../message/message.js";
-import { otworzOknoAkcji } from "../repair-window/repair-window.js";
 import { plakietka } from "../badge/badge.js";
+import { resourceView } from "../resource-state/resource-state.js";
+import { section } from "../section/section.js";
 
 /* ---------- Dostępy: terminal panelu, asystent panelu, komputer właściciela i konta techniczne automatów ----------
    Model leży w danaco-config (danaco-server-config/diagnostic/access.json); strona zmienia tylko pola wyboru. Każda zmiana pola sama liczy podgląd
@@ -37,12 +42,8 @@ function dostepyOtwarte(klucz, domyslnie) {
     ontoggle: (e) => { stanDostepow.otwarte.delete(klucz); stanDostepow.otwarte.delete("-" + klucz); stanDostepow.otwarte.add(e.target.open ? klucz : "-" + klucz); } };
 }
 
-function dostepyPolaczone() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
-
 export function pobierzDostepy(t) {
-  if (!t || t.widok !== "dostepy" || !dostepyPolaczone()) return;
+  if (!t || t.widok !== "dostepy" || !serviceConnected()) return;
   pobierzZasob(SCIEZKA_DOSTEPOW, Date.now() - wpisZasobu(SCIEZKA_DOSTEPOW).pobrano > 60000);
 }
 
@@ -151,7 +152,7 @@ function kontekstZastosowaniaDostepow(d, p) {
   };
 }
 
-function dostepyPilnujZadania(d) {
+function dostepySledzZadanie(d) {
   const z = d.zadanie;
   const trwa = !!z && z.stan === "trwa";
   if (trwa && !stanDostepow.odpytywanie) {
@@ -181,12 +182,8 @@ function dostepyPoleKonta(id, etykieta, wartosc, ustaw, podpowiedzi, opis) {
 }
 
 function dostepyKarta(o, ...tresc) {
-  return h("section", { klasa: "config-accesses-karta" + (o.szeroka ? " config-accesses-karta-szeroka" : ""), klucz: "karta|" + o.klucz, "aria-labelledby": "dostepy-" + o.klucz },
-    h("header", { klasa: "config-accesses-karta-naglowek" },
-      h("span", { klasa: "config-accesses-karta-ikona", "aria-hidden": "true" }, ikona(o.ikona || "ustawienia", "config-dostepy-ikona")),
-      h("div", null, h("h2", { klasa: "k-tytul-karty", id: "dostepy-" + o.klucz }, o.tytul), o.podtytul ? h("p", { klasa: "przyciszone k-maly" }, o.podtytul) : null),
-      o.stan || null),
-    ...tresc);
+  return h("div", { klasa: "config-accesses-karta" + (o.szeroka ? " config-accesses-karta-szeroka" : ""), klucz: "karta|" + o.klucz },
+    section({ key: "dostepy-" + o.klucz, title: o.tytul, subtitle: o.podtytul || null, actions: o.stan || null }, ...tresc));
 }
 
 function dostepyRozwijane(klucz, tytul, liczba, ...tresc) {
@@ -226,6 +223,33 @@ function dostepyKartaAsystenta(d) {
       dostepyPoleKonta("config-dostepy-konto-asystenta", "Konto asystenta", a.konto, (v) => { a.konto = v; }, [d.wlasciciel.konto], "Konto miejsca asystenta i ustawień panelu.")));
 }
 
+/* Konta z dostępem do komputera: `data-table` z `filter-list`; dostęp to trzy segmenty (stały, po /haslo, brak), zmiana wiersza jest oznaczona i liczy się do pasku zmian. */
+function tabelaKontKomputera(konta) {
+  const wiersze = konta.map((k) => Object.assign({ id: k.serwer + "/" + k.konto }, k));
+  return filterList({
+    key: "dostepy-komputer", items: wiersze, label: "Filtry kont komputera", step: 10, emptyText: "Brak kont z dostępem do komputera.", text: (k) => k.konto + " " + k.serwer + " " + k.rodzaj,
+    dimensions: [{ id: "serwer", label: "Serwer", value: (k) => k.serwer, options: [...new Set(wiersze.map((k) => k.serwer))].map((value) => ({ value, label: value })) }],
+    render: (widoczne) => dataTable({
+      key: "dostepy-komputer-tabela", label: "Konta z dostępem do komputera", rows: widoczne, rowLabel: (k) => "Konto " + k.konto + " na " + k.serwer, emptyText: "Brak kont z dostępem do komputera.",
+      columns: [
+        { id: "konto", label: "Konto", priority: 1, main: true, sortable: true, value: (k) => k.konto, render: (k) => h("code", null, k.konto) },
+        { id: "serwer", label: "Serwer", priority: 2, sortable: true, value: (k) => k.serwer }, { id: "rodzaj", label: "Rodzaj", priority: 3, value: (k) => k.rodzaj, render: (k) => h("span", { klasa: "k-maly" }, k.rodzaj) },
+        { id: "dostep", label: "Dostęp", priority: 1, value: (k) => stanDostepow.konta[k.id] || "", render: (k) => (k.asystent ? h("span", { klasa: "k-maly" }, "z karty asystenta") : [
+          h("div", { klasa: "config-accesses-segmenty", role: "radiogroup", "aria-label": "Dostęp do komputera: " + k.konto + " na " + k.serwer },
+            DOSTEPY_KOMPUTERA.map(([w, n]) => h("label", { klasa: "config-accesses-segment" + (stanDostepow.konta[k.id] === w ? " config-accesses-wybrany" : ""), klucz: "seg|" + w },
+              h("input", { type: "radio", name: "pc|" + k.id, value: w, checked: stanDostepow.konta[k.id] === w ? true : null, onchange: () => { stanDostepow.konta[k.id] = w; dostepyZmieniono(); } }), n))),
+          stanDostepow.konta[k.id] !== stanDostepow.kontaPoczatek[k.id] ? plakietka("info", "zmieniono", null) : null,
+          tablica(k.dorazne).map((x, i) => h("span", { klasa: "k-maly config-accesses-dorazne", klucz: "dor|" + i }, plakietka("info", "doraźnie", "Dostęp po /haslo w sesji " + x.sesja + (x.wygasa ? " do " + x.wygasa : "") + "."), " " + x.sesja + (x.wygasa ? " do " + x.wygasa : ""))),
+        ]) },
+        { id: "acl", label: "ACL", priority: 2, value: (k) => (k.acl === null || k.acl === undefined ? "" : String(k.acl)), render: (k) => {
+          const rozbieznosc = k.acl !== null && k.acl !== undefined && k.acl !== (k.dostep === "tak" || k.dostep === "haslo");
+          return k.acl === null || k.acl === undefined ? h("span", { klasa: "przyciszone k-maly" }, "—") : (rozbieznosc ? plakietka("uwaga", "rozbieżność", "ACL na dysku różni się od pc-access.tsv; wyrówna ją wdrożenie.") : plakietka("ok", k.acl ? "odczyt" : "brak", null));
+        } },
+      ],
+    }),
+  });
+}
+
 function dostepyKartaKomputera(d) {
   const kk = d.konta_komputera;
   const dopisz = tablica(d.komputer_dopisz);
@@ -234,21 +258,7 @@ function dostepyKartaKomputera(d) {
   const stale = konta.filter((k) => (k.asystent ? k.dostep === "tak" : stanDostepow.konta[k.serwer + "/" + k.konto] === "tak")).length;
   return dostepyKarta({ klucz: "komputer", ikona: "blokada", tytul: "Komputer właściciela", szeroka: true,
     podtytul: kk ? "Wspólny klucz " + kk.klucz + ". Dostęp sprawdzany przed każdym połączeniem (pc-access.tsv)." : null, stan: plakietka("info", stale + " ze stałym dostępem", null) },
-    konta.length ? h("div", { klasa: "config-accesses-przewijanie", klucz: "komputer|konta" }, h("table", { klasa: "config-accesses-tabela" },
-      h("thead", null, h("tr", null, ...["Konto", "Serwer", "Rodzaj", "Dostęp", "ACL"].map((n) => h("th", { scope: "col", klucz: "kk|" + n }, n)))),
-      h("tbody", null, konta.map((k) => {
-        const klucz = k.serwer + "/" + k.konto;
-        const rozbieznosc = k.acl !== null && k.acl !== undefined && k.acl !== (k.dostep === "tak" || k.dostep === "haslo");
-        return h("tr", { klucz: "konto-pc|" + klucz + "|" + stanDostepow.numer, klasa: !k.asystent && stanDostepow.konta[klucz] !== stanDostepow.kontaPoczatek[klucz] ? "config-accesses-zmienione" : null },
-          h("th", { scope: "row" }, h("code", null, k.konto)), h("td", null, k.serwer), h("td", { klasa: "k-maly" }, k.rodzaj),
-          h("td", null, k.asystent ? h("span", { klasa: "k-maly" }, "z karty asystenta") : h("div", { klasa: "config-accesses-segmenty", role: "radiogroup", "aria-label": "Dostęp do komputera: " + k.konto + " na " + k.serwer },
-            DOSTEPY_KOMPUTERA.map(([w, n]) => h("label", { klasa: "config-accesses-segment" + (stanDostepow.konta[klucz] === w ? " config-accesses-wybrany" : ""), klucz: "seg|" + w },
-              h("input", { type: "radio", name: "pc|" + klucz, value: w, checked: stanDostepow.konta[klucz] === w ? true : null, onchange: () => { stanDostepow.konta[klucz] = w; dostepyZmieniono(); } }), n))),
-            tablica(k.dorazne).map((x, i) => h("span", { klasa: "k-maly config-accesses-dorazne", klucz: "dor|" + i }, plakietka("info", "doraźnie", "Dostęp po /haslo w sesji " + x.sesja + (x.wygasa ? " do " + x.wygasa : "") + "."),
-              " " + x.sesja + (x.wygasa ? " do " + x.wygasa : "")))),
-          h("td", null, k.acl === null || k.acl === undefined ? h("span", { klasa: "przyciszone k-maly" }, "—")
-            : rozbieznosc ? plakietka("uwaga", "rozbieżność", "ACL na dysku różni się od pc-access.tsv; wyrówna ją wdrożenie.") : plakietka("ok", k.acl ? "odczyt" : "brak", null)));
-      })))) : null,
+    konta.length ? tabelaKontKomputera(konta) : null,
     dopisz.length ? dostepyRozwijane("dopisz", "Wiersz klucza na komputerze (administrators_authorized_keys)", null,
       h("p", { klasa: "k-maly" }, "Dopisz na komputerze (PowerShell jako administrator) do C:\\ProgramData\\ssh\\administrators_authorized_keys:"),
       h("pre", { klasa: "config-accesses-dopisz", tabindex: "0" }, dopisz.join("\n"))) : null);
@@ -297,11 +307,19 @@ function dostepyPolecenia(d) {
 }
 
 function dostepyKlucze(d) {
-  return h("div", { klasa: "config-accesses-przewijanie" }, h("table", { klasa: "config-accesses-tabela", klucz: "klucze|tabela" },
-    h("thead", null, h("tr", null, ...["Klucz", "Z → do", "Konto celu", "Stan"].map((n) => h("th", { scope: "col", klucz: "kl|" + n }, n)))),
-    h("tbody", null, tablica(d.klucze).map((k) => h("tr", { klucz: "klucz|" + k.id },
-      h("th", { scope: "row" }, h("code", null, k.id)), h("td", { klasa: "k-maly" }, k.zrodlo + " → " + k.cel), h("td", null, h("code", null, k.konto)),
-      h("td", null, k.stan === "jest" ? plakietka("ok", "w rejestrze", null) : plakietka("info", "do wygenerowania", "Powstanie przy zastosowaniu na " + k.zrodlo + ".")))))));
+  return filterList({
+    key: "dostepy-klucze", items: tablica(d.klucze), label: "Filtry kluczy SSH", step: 10, emptyText: "Brak kluczy SSH.", text: (k) => [k.id, k.zrodlo, k.cel, k.konto].join(" "),
+    dimensions: [{ id: "stan", label: "Stan", value: (k) => k.stan, options: [{ value: "jest", label: "W rejestrze" }, { value: "do-wygenerowania", label: "Do wygenerowania" }] }],
+    render: (widoczne) => dataTable({
+      key: "dostepy-klucze-tabela", label: "Klucze SSH", rows: widoczne, rowLabel: (k) => "Klucz " + k.id, emptyText: "Brak kluczy SSH.",
+      columns: [
+        { id: "id", label: "Klucz", priority: 1, main: true, sortable: true, value: (k) => k.id, render: (k) => h("code", null, k.id) },
+        { id: "droga", label: "Z → do", priority: 2, value: (k) => k.zrodlo + " → " + k.cel, render: (k) => h("span", { klasa: "k-maly" }, k.zrodlo + " → " + k.cel) },
+        { id: "konto", label: "Konto celu", priority: 3, sortable: true, value: (k) => k.konto, render: (k) => h("code", null, k.konto) },
+        { id: "stan", label: "Stan", priority: 1, sortable: true, value: (k) => k.stan, render: (k) => (k.stan === "jest" ? plakietka("ok", "w rejestrze", null) : plakietka("info", "do wygenerowania", "Powstanie przy zastosowaniu na " + k.zrodlo + ".")) },
+      ],
+    }),
+  });
 }
 
 /* ---------- postęp i wynik zastosowania ---------- */
@@ -325,12 +343,11 @@ function dostepyPostep(d) {
   if (z.zapis) etapy.push(dostepyEtap("Zapis w danaco-config", z.zapis.stan, z.zapis.stan === "ok" ? "Jedno zatwierdzenie, klucze założone." : null, [], "zapis"));
   const serwery = tablica(z.serwery).length ? tablica(z.serwery) : dostepyKolejnosc(d).map((s) => ({ serwer: s, stan: "czeka", kroki: [] }));
   for (const s of serwery) etapy.push(dostepyEtap(s.serwer, s.stan, s.stan === "trwa" ? s.biezacy : s.komunikat, s.kroki, "serwer|" + s.serwer));
-  return h("section", { klasa: "config-accesses-postep config-accesses-postep-" + z.stan, klucz: "postep|" + z.id, "aria-live": "polite", "aria-labelledby": "dostepy-postep" },
-    h("header", { klasa: "config-accesses-karta-naglowek" },
-      h("span", { klasa: "config-accesses-karta-ikona", "aria-hidden": "true" }, ikona(trwa ? "odswiez" : z.stan === "ok" ? "ok" : "krytyczne", "config-dostepy-ikona")),
-      h("div", null, h("h2", { klasa: "k-tytul-karty", id: "dostepy-postep" }, trwa ? "Zastosowanie trwa…" : z.stan === "ok" ? "Dostępy zastosowane" : "Zastosowanie przerwane"),
-        h("p", { klasa: "przyciszone k-maly" }, trwa ? "Strona odświeża postęp sama. Możesz ją zamknąć; wynik zostanie na tym ekranie." : (z.komunikat || "") + (z.do ? " · " + z.do.replace("T", " ").replace("Z", " UTC") : "")))),
-    h("ol", { klasa: "config-accesses-etapy" }, etapy));
+  return h("div", { klasa: "config-accesses-postep config-accesses-postep-" + z.stan, klucz: "postep|" + z.id, "aria-live": "polite" },
+    section({ key: "dostepy-postep", title: trwa ? "Zastosowanie trwa…" : z.stan === "ok" ? "Dostępy zastosowane" : "Zastosowanie przerwane",
+      subtitle: trwa ? "Strona odświeża postęp sama. Możesz ją zamknąć; wynik zostanie na tym ekranie." : (z.komunikat || "") + (z.do ? " · " + z.do.replace("T", " ").replace("Z", " UTC") : ""),
+      actions: plakietka(trwa ? "info" : z.stan === "ok" ? "ok" : "krytyczne", trwa ? "trwa" : z.stan === "ok" ? "gotowe" : "przerwane", null) },
+    h("ol", { klasa: "config-accesses-etapy" }, etapy)));
 }
 
 /* ---------- pasek zmian: przypięty na dole, jeden przycisk ---------- */
@@ -343,7 +360,7 @@ function dostepyPasek(d) {
     return h("div", { klasa: "config-accesses-ponow", klucz: "ponow" },
       h("span", { klasa: "przyciszone k-maly" }, "Bez zmian. Model jest zapisany w danaco-config."),
       h("button", { type: "button", klasa: "button button-maly button-obrys", disabled: d.ten_serwer_zapisuje ? null : true,
-        onclick: () => otworzOknoAkcji(kontekstZastosowaniaDostepow(d, null)) }, "Wdróż ponownie na " + dostepyKolejnosc(d).join(" → ") + "…"));
+        onclick: () => potwierdzAkcje(kontekstZastosowaniaDostepow(d, null)) }, "Wdróż ponownie na " + dostepyKolejnosc(d).join(" → ") + "…"));
   }
   const wygaslo = p && Date.now() > stanDostepow.wygasaO;
   const ryzyko = p && p.ryzyko && p.ryzyko.poziom;
@@ -370,12 +387,12 @@ function dostepyPasek(d) {
       wygaslo ? h("button", { type: "button", klasa: "button", onclick: dostepyPodglad }, "Przelicz ponownie")
         : h("button", { type: "button", klasa: "button", disabled: gotowe ? null : true, opis: "Jedno okno z hasłem: zapis i wdrożenie po kolei na " + dostepyKolejnosc(d).join(" → ") + ".",
           // Pole tekstowe zmienia stan bez przerysowania (fokus zostaje), więc przycisk sprawdza aktualny podgląd w chwili kliknięcia.
-          onclick: () => { if (stanDostepow.podglad && !stanDostepow.liczy) otworzOknoAkcji(kontekstZastosowaniaDostepow(d, stanDostepow.podglad)); } }, "Zastosuj…")));
+          onclick: () => { if (stanDostepow.podglad && !stanDostepow.liczy) potwierdzAkcje(kontekstZastosowaniaDostepow(d, stanDostepow.podglad)); } }, "Zastosuj…")));
 }
 
 function dostepyTresc(d) {
   dostepyPrzygotuj(d);
-  dostepyPilnujZadania(d);
+  dostepySledzZadanie(d);
   return [
     d.zrodlo === "wartosci-startowe" ? komunikat("info", "W danaco-config nie ma jeszcze modelu dostępów (" + d.plik + "). Ekran pokazuje wartości startowe programu; pierwsze „Zastosuj” utworzy model.", null) : null,
     dostepyPostep(d),
@@ -387,19 +404,20 @@ function dostepyTresc(d) {
 
 export function widokDostepow() {
   const naglowek = {
-    tytul: "Dostępy", kicker: "Agenci i Config", h1: "Dostępy",
+    tytul: "Dostępy", kicker: topicLabelOfRoute("access"), h1: "Dostępy",
     lead: "Kto i czym łączy się z serwerami i z komputerem właściciela. Zmień pola, sprawdź skutki i zastosuj jednym przyciskiem.",
-    refresh: dostepyOdswiez, freshness: { at: wpisZasobu(SCIEZKA_DOSTEPOW).pobrano || null, source: "manual", connected: dostepyPolaczone() },
+    refresh: dostepyOdswiez, freshness: { at: wpisZasobu(SCIEZKA_DOSTEPOW).pobrano || null, source: "manual", connected: serviceConnected() },
   };
-  if (!dostepyPolaczone()) return Object.assign(naglowek, { tresc: [komunikat("info", "Dostępy są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(naglowek, { tresc: [komunikat("info", "Dostępy są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const wpis = wpisZasobu(SCIEZKA_DOSTEPOW);
-  if (!wpis.dane) return Object.assign(naglowek, { tresc: [wpis.blad ? bladPobierania(wpis.blad, dostepyOdswiez, "dostepy|blad") : ladowanie("Wczytuję model dostępów…", "dostepy|ladowanie")] });
+  const zasob = zasobZWpisu(wpis, dostepyOdswiez);
+  if (!wpis.dane) return Object.assign(naglowek, { tresc: [resourceView(zasob, { key: "dostepy", what: "model dostępów", emptyWhat: "modelu dostępów", height: 240 })] });
   const d = wpis.dane;
   const brak = tablica(d.klucze).filter((k) => k.stan !== "jest").length;
   const z = d.zadanie;
   return Object.assign(naglowek, {
     skrot: kartaSkrotu([["Model", d.zrodlo === "repozytorium" ? "w danaco-config" : "wartości startowe"], ["Klucze do wygenerowania", String(brak)],
       ["Ostatnie zastosowanie", !z ? "—" : z.stan === "trwa" ? "trwa" : z.stan === "ok" ? "udane" : "przerwane"]], "Dostępy"),
-    tresc: [h("div", { klasa: "config-accesses-tresc", klucz: "dostepy|tresc" }, dostepyTresc(d))],
+    tresc: [resourceView(zasob, { key: "dostepy", what: "model dostępów", height: 240, render: () => h("div", { klasa: "config-accesses-tresc", klucz: "dostepy|tresc" }, dostepyTresc(d)) })],
   });
 }

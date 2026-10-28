@@ -202,8 +202,9 @@ async function scenariuszEdytora(przegladarka) {
   await ustaw();
   const trasa = "/#/serwer/" + SERWER + "/pliki/" + encodeURIComponent("/etc");
   const { kontekst, strona, bledy } = await otworz(przegladarka, { trasa });
-  await strona.locator(".files-table").waitFor({ timeout: 8000 });
-  await strona.locator(".files-table tr", { hasText: "hosts" }).locator("a", { hasText: "Edytuj" }).click();
+  await strona.locator("tr[data-row]").first().waitFor({ timeout: 8000 });
+  await strona.locator('tr[data-row="hosts"] [data-akcja="more"]').click();
+  await strona.locator('tr[data-row="hosts"] [role="menuitem"][data-akcja="edit"]').click();
   await strona.locator(".cm-content").waitFor({ timeout: 8000 });
   await strona.locator(".cm-content").click();
   await strona.keyboard.press("Control+End");
@@ -214,9 +215,9 @@ async function scenariuszEdytora(przegladarka) {
   const przed = await zablokowana(strona, "edytor");
   wynik("edytor: niezapisany tekst jest nietknięty", /10\.77\.0\.2 nexus/.test(await strona.locator(".cm-line").evaluateAll((w) => w.map((x) => x.textContent).join("\n"))));
   await strona.keyboard.press("Control+s");
-  // Zapis jest czynnością z potwierdzeniem: podgląd różnic, hasło dla pliku w /etc i dopiero „Zapisz plik”.
-  await strona.locator("#file-save-dialog[open] #file-save-password").fill("haslo-testowe-1234");
-  await strona.locator("#file-save-confirm").click();
+  // Zapis jest czynnością z potwierdzeniem (okno confirm): różnice, hasło dla pliku w /etc i dopiero „Zapisz”.
+  await strona.locator("#okno-potwierdzenia[open] [data-confirm=password-input]").fill("haslo-testowe-1234");
+  await strona.locator('#okno-potwierdzenia [data-akcja="confirm"]').click();
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   await przeladowanoPo(strona, "edytor", przed);
   wynik("edytor: trasa edycji zostaje ta sama", (await hash(strona)) === trasaEdycji);
@@ -241,15 +242,15 @@ async function scenariuszTerminala(przegladarka) {
   await ustaw();
   const adres = `#/serwer/${SERWER}/terminal`;
   const { kontekst, strona, bledy } = await otworz(przegladarka, { trasa: `/#/serwer/${SERWER}` });
-  await strona.locator('[data-akcja="more"]').click();
+  await strona.locator('.naglowek-strony-akcje [data-akcja="more"]').click();
   await strona.locator(`a[href="${adres}"]`).click();
-  await strona.waitForFunction(() => /Połączono/.test((document.querySelector(".terminal-stan .badge") || {}).textContent || ""), null, { timeout: 10000 });
+  await strona.waitForFunction(() => /Połączono/.test((document.querySelector('[data-terminal="state"] .badge') || {}).textContent || ""), null, { timeout: 10000 });
   await strona.evaluate(() => { window.__stara = true; });
   const przed = await zablokowana(strona, "terminal");
-  wynik("terminal: powłoka nadal działa", /Połączono/.test(await strona.locator(".terminal-stan .badge").innerText()));
+  wynik("terminal: powłoka nadal działa", /Połączono/.test(await strona.locator('[data-terminal="state"] .badge').innerText()));
   await strona.keyboard.type("exit");
   await strona.keyboard.press("Enter");
-  await strona.waitForFunction(() => /Zamknięty/.test((document.querySelector(".terminal-stan .badge") || {}).textContent || ""), null, { timeout: 10000 });
+  await strona.waitForFunction(() => /Zamknięty/.test((document.querySelector('[data-terminal="state"] .badge') || {}).textContent || ""), null, { timeout: 10000 });
   await przeladowanoPo(strona, "terminal", przed);
   wynik("terminal: trasa zostaje ta sama", (await hash(strona)) === adres);
   wynik("terminal: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -378,6 +379,9 @@ async function scenariuszPowiadomienPoAktualizacji(przegladarka) {
   await strona.locator("#propozycja-powiadomien").waitFor({ state: "visible", timeout: 10000 });
   wynik("propozycja: zainstalowana aplikacja pyta o powiadomienia", /Włączyć powiadomienia o alarmach na tym urządzeniu\?/.test(await strona.locator("#propozycja-powiadomien").innerText()) && await strona.getByRole("button", { name: "Włącz" }).isVisible() && await strona.getByRole("button", { name: "Nie teraz" }).isVisible());
   await strona.getByRole("button", { name: "Włącz" }).click();
+  // „Włącz” otwiera okno potwierdzenia (ryzyko, „Czy da się cofnąć”); subskrypcja idzie do usługi dopiero po potwierdzeniu.
+  await strona.locator("#okno-potwierdzenia").waitFor({ state: "visible", timeout: 5000 });
+  await strona.locator('#okno-potwierdzenia [data-akcja="confirm"]').click();
   await strona.waitForFunction(() => /Powiadomienia włączone na tym urządzeniu/.test(document.querySelector("#powiadomienia").textContent), null, { timeout: 8000 });
   const zapis = (await licznik()).subskrypcja;
   wynik("propozycja: „Włącz” wysyła subskrypcję do usługi i zamyka propozycję", !!zapis && zapis.subskrypcja.endpoint.startsWith("https://fcm.googleapis.com/") && !(await propozycjaWidoczna(strona)));

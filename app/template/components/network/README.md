@@ -13,6 +13,7 @@ Obszar „Sieć”: interfejsy, drogi i role.
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
 | `network.js` | moduł ES komponentu | administrator | tak |
+| `network-view.js` | widok obszaru „Sieć” (pakiet „obszary”): połączenia, sąsiedzi, tunel, monitoring | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.

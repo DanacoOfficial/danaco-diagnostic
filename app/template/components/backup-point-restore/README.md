@@ -5,7 +5,7 @@ Okno przywracania plików z punktu kopii: zamontowana kopia, różnice i przywr�
 
 ## Kto korzysta
 - Moduły importujące: `components/editor/editor.js`, `components/explorer/explorer.js`, `components/repair-history/repair-history.js`, `components/backups/backups.js`, `components/properties/properties.js`.
-- Publiczny interfejs (eksporty): `dataKopii`, `etykietaKopii`, `blokPunktowKopii`, `infoKopia`, `otworzPrzywracanie`.
+- Publiczny interfejs (eksporty): `dataKopii`, `etykietaKopii`, `blokPunktowKopii` (lista restore points w `data-table`, bez sortowania w adresie), `infoKopia`, `otworzPrzywracanie`.
 - Punkty styku: klasy z przedrostkiem `przywracanie-kopii-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

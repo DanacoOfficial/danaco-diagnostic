@@ -1,25 +1,25 @@
 import { CZAS, app } from "../../common/stale.js";
-import { dataGodzina, liczbaLub, tablica } from "../../common/formatting.js";
-import { h, id } from "../../common/dom-tree.js";
-import { OPISY } from "../../common/descriptions.js";
+import { liczbaLub, tablica } from "../../common/formatting.js";
+import { id } from "../../common/dom-tree.js";
 import { nawiguj } from "../../common/browser-history.js";
-import { blok } from "../block/block.js";
-import { komunikat } from "../message/message.js";
-import { dzialanieProfilu, komunikatProfilu, przyciskProfilu } from "../profile/profile.js";
 import { AKTUALIZACJA, sprawdzWersjeProgramu } from "../new-version/new-version.js";
 import { ustawOdrzuceniePropozycji } from "../notifications-proposal/notifications-proposal.js";
 import { odswiezWidok } from "../../common/view-rendering.js";
-import { bladZOdpowiedzi } from "../repair-window/repair-window.js";
-import { b64DoBufora, buforDoB64, nazwaUrzadzenia } from "../login/login.js";
+import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi } from "../repair-window/repair-window.js";
+import { b64DoBufora, buforDoB64, nazwaUrzadzenia, wylogujLokalnie } from "../login/login.js";
 import { zadanieJson } from "../../common/communication.js";
 
-/* ---------- Telefon i powiadomienia ---------- */
+/* ---------- Telefon i powiadomienia: część programu głównego (etap C8) ----------
+   Tu zostaje to, czego program potrzebuje od uruchomienia: rejestracja skryptu powiadomień, zdarzenia instalacji aplikacji, ciche odnowienie subskrypcji, odczyt urządzeń z powiadomieniami
+   i czynności (włączenie, wyłączenie, próba, instalacja) wołane także z propozycji powiadomień. Widok sekcji „Telefon i powiadomienia” (tabela urządzeń, przyciski przez repair potwierdzenia)
+   jest w pakiecie na żądanie „profile” (`phone-view.js`). Czynności kończą się powodzeniem z tekstem wyniku albo wyjątkiem z powodem (repair potwierdzenia pokazuje go przy przycisku). */
 const APLIKACJA = { zdarzenieInstalacji: null };
 // To urządzenie miało włączone powiadomienia: strona odnawia je sama, gdy przeglądarka zmieni albo zgubi subskrypcję
 // (Edge na Windows i Chrome robią to bez zdarzenia pushsubscriptionchange, a stary adres usługa push odrzuca kodem 410).
 const KLUCZ_URZADZENIA_Z_POWIADOMIENIAMI = "danaco-diagnostic-powiadomienia-na-urzadzeniu";
 const ODSTEP_ODNOWIENIA_MS = 10 * 60 * 1000;
 const ODNOWIENIE = { ostatnio: 0, trwa: false };
+const ODCZYT_TELEFONU = { obietnica: null };
 
 function zapamietajUrzadzenie(wlaczone) {
   try {
@@ -45,7 +45,7 @@ export function powiadomieniaWPrzegladarce() {
   return skryptPowiadomienPrzegladarki() && "PushManager" in window && "Notification" in window;
 }
 
-function jestIos() {
+export function jestIos() {
   return /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
@@ -82,6 +82,22 @@ export function przygotujInstalacjeAplikacji() {
   });
 }
 
+/* Czy przeglądarka zgłosiła możliwość instalacji aplikacji (button „Zainstaluj” w sekcji powiadomień). */
+export function mozliwaInstalacjaAplikacji() {
+  return !!APLIKACJA.zdarzenieInstalacji && !uruchomionoJakoAplikacje();
+}
+
+/* Instalacja aplikacji: repair przeglądarki; zwraca true, gdy właściciel się zgodził. */
+export async function zainstalujAplikacje() {
+  const zdarzenie = APLIKACJA.zdarzenieInstalacji;
+  if (!zdarzenie) return false;
+  APLIKACJA.zdarzenieInstalacji = null;
+  zdarzenie.prompt();
+  const wybor = await zdarzenie.userChoice;
+  odswiezWidok();
+  return wybor.outcome === "accepted";
+}
+
 async function identyfikatorSubskrypcji(adres) {
   const skrot = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(adres));
   return Array.from(new Uint8Array(skrot).slice(0, 12), (bajt) => bajt.toString(16).padStart(2, "0")).join("");
@@ -98,23 +114,31 @@ async function subskrypcjaTegoUrzadzenia() {
   }
 }
 
-export async function pobierzTelefon(sila) {
+/* Odczyt urządzeń z powiadomieniami; równoległe wywołania dostają ten sam wynik (obietnica), a błąd zostaje w `app.telefon.blad`. */
+export function pobierzTelefon(sila) {
   const t = app.telefon;
-  if (!app.sesja || !app.adres || t.trwa || (!sila && t.dane && Date.now() - t.pobrano < 30000)) return;
+  if (!app.sesja || !app.adres) return Promise.resolve();
+  if (ODCZYT_TELEFONU.obietnica) return ODCZYT_TELEFONU.obietnica;
+  if (!sila && t.dane && Date.now() - t.pobrano < 30000) return Promise.resolve();
   t.trwa = true;
-  const r = await zadanieJson(app.adres, "/api/profil/powiadomienia", { limit: CZAS.limitStan });
-  if (r.siec && r.dane && r.dane.ok === true) {
-    const subskrypcja = await subskrypcjaTegoUrzadzenia();
-    t.biezacy = subskrypcja ? await identyfikatorSubskrypcji(subskrypcja.endpoint) : null;
-    t.dane = r.dane;
-    if (tablica(r.dane.urzadzenia).some((u) => u.id === t.biezacy)) id("propozycja-powiadomien").hidden = true;
-    t.blad = null;
-    t.pobrano = Date.now();
-  } else {
-    t.blad = bladZOdpowiedzi(r).komunikat;
-  }
-  t.trwa = false;
-  if (app.trasa && app.trasa.widok === "profil") odswiezWidok();
+  const obietnica = (async () => {
+    const r = await zadanieJson(app.adres, "/api/profil/powiadomienia", { limit: CZAS.limitStan });
+    const biezacy = app.telefon;
+    if (r.siec && r.dane && r.dane.ok === true) {
+      const subskrypcja = await subskrypcjaTegoUrzadzenia();
+      biezacy.biezacy = subskrypcja ? await identyfikatorSubskrypcji(subskrypcja.endpoint) : null;
+      biezacy.dane = r.dane;
+      if (tablica(r.dane.urzadzenia).some((u) => u.id === biezacy.biezacy)) id("propozycja-powiadomien").hidden = true;
+      biezacy.blad = null;
+      biezacy.pobrano = Date.now();
+    } else {
+      biezacy.blad = bladZOdpowiedzi(r).komunikat;
+    }
+    biezacy.trwa = false;
+    if (app.trasa && app.trasa.widok === "profil") odswiezWidok();
+  })().finally(() => { ODCZYT_TELEFONU.obietnica = null; app.telefon.trwa = false; });
+  ODCZYT_TELEFONU.obietnica = obietnica;
+  return obietnica;
 }
 
 async function utworzSubskrypcje(klucz, odrzuconyIdentyfikator) {
@@ -165,44 +189,48 @@ export async function odnowPowiadomieniaPoCichu() {
   }
 }
 
+/* Zapytanie POST o zmianę profilu: dane przy powodzeniu, wyjątek z powodem przy błędzie; wygaśnięcie sesji wylogowuje. */
+export async function zmianaProfilu(sciezka, cialo) {
+  const r = await zadanieJson(app.adres, sciezka, { metoda: "POST", cialo, limit: CZAS.limitAkcja });
+  if (r.siec && r.dane && r.dane.ok === true) return r.dane;
+  if (r.siec && r.dane && r.dane.kod === "sesja-wygasla") {
+    wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]);
+    throw new Error(KOMUNIKATY_BLEDOW["sesja-wygasla"]);
+  }
+  throw new Error(bladZOdpowiedzi(r).komunikat);
+}
+
+
+/* Włączenie powiadomień na tym urządzeniu: zgoda przeglądarki, subskrypcja i zapis w usłudze; wynik `{ ok, tekst }` (propozycja powiadomień pokazuje go w toaście, sekcja w oknie potwierdzenia). */
 export async function wlaczPowiadomienia() {
   const t = app.telefon;
-  const pr = app.profil;
-  if (t.zajete || pr.zajete) return;
-  pr.komunikaty.powiadomienia = null;
-  if (!powiadomieniaWPrzegladarce()) {
-    pr.komunikaty.powiadomienia = { ok: false, tekst: "Ta przeglądarka nie obsługuje powiadomień." };
-    odswiezWidok();
-    return;
-  }
+  if (t.zajete) return { ok: false, tekst: "Poprzednia czynność jeszcze trwa." };
+  if (!powiadomieniaWPrzegladarce()) return { ok: false, tekst: "Ta przeglądarka nie obsługuje powiadomień." };
   t.zajete = "wlacz-powiadomienia";
   odswiezWidok();
-  let subskrypcja = null;
-  let blad = null;
-  const zgoda = await Notification.requestPermission();
-  if (zgoda !== "granted") {
-    blad = zgoda === "denied" ? "Powiadomienia są zablokowane. Zezwól na nie dla tej strony w ustawieniach przeglądarki." : "Nie zezwolono na powiadomienia.";
-  } else if (!t.dane || !t.dane.klucz_publiczny) {
-    blad = "Powiadomienia nie są jeszcze gotowe na serwerze. Spróbuj za chwilę.";
-  } else {
+  try {
+    const zgoda = await Notification.requestPermission();
+    if (zgoda !== "granted") return { ok: false, tekst: zgoda === "denied" ? "Powiadomienia są zablokowane. Zezwól na nie dla tej strony w ustawieniach przeglądarki." : "Nie zezwolono na powiadomienia." };
+    if (!t.dane || !t.dane.klucz_publiczny) return { ok: false, tekst: "Powiadomienia nie są jeszcze gotowe na serwerze. Spróbuj za chwilę." };
+    let subskrypcja;
     try {
       subskrypcja = await utworzSubskrypcje(t.dane.klucz_publiczny);
     } catch (wyjatek) {
       console.warn("subskrypcja push", wyjatek);
-      blad = "Nie udało się włączyć powiadomień na tym urządzeniu. Spróbuj jeszcze raz.";
+      return { ok: false, tekst: "Nie udało się włączyć powiadomień na tym urządzeniu. Spróbuj jeszcze raz." };
     }
-  }
-  t.zajete = null;
-  if (!subskrypcja) {
-    pr.komunikaty.powiadomienia = { ok: false, tekst: blad };
-    odswiezWidok();
-    return;
-  }
-  await dzialanieProfilu("powiadomienia", "/api/profil/powiadomienia/subskrypcja", { subskrypcja: subskrypcja.toJSON(), nazwa: nazwaUrzadzenia() }, () => {
+    try {
+      await zmianaProfilu("/api/profil/powiadomienia/subskrypcja", { subskrypcja: subskrypcja.toJSON(), nazwa: nazwaUrzadzenia() });
+    } catch (blad) {
+      return { ok: false, tekst: blad.message };
+    }
     zapamietajUrzadzenie(true);
-    pobierzTelefon(true);
-    return "Powiadomienia włączone na tym urządzeniu.";
-  });
+    await pobierzTelefon(true);
+    return { ok: true, tekst: "Powiadomienia włączone na tym urządzeniu." };
+  } finally {
+    app.telefon.zajete = null;
+    odswiezWidok();
+  }
 }
 
 async function wylaczPowiadomieniaTegoUrzadzenia() {
@@ -210,15 +238,14 @@ async function wylaczPowiadomieniaTegoUrzadzenia() {
   if (subskrypcja) await subskrypcja.unsubscribe();
   zapamietajUrzadzenie(false);
   app.telefon.biezacy = null;
-  odswiezWidok();
 }
 
-async function usunPowiadomienia(u) {
-  const wynik = await dzialanieProfilu("powiadomienia", "/api/profil/powiadomienia/usun", { id: u.id }, () => {
-    pobierzTelefon(true);
-    return "Powiadomienia wyłączone na urządzeniu „" + u.nazwa + "”.";
-  });
-  if (wynik && u.id === app.telefon.biezacy) await wylaczPowiadomieniaTegoUrzadzenia();
+/* Wyłączenie powiadomień na urządzeniu z listy; gdy to bieżące urządzenie, wyłącza też subskrypcję w przeglądarce. Zwraca tekst wyniku. */
+export async function usunPowiadomieniaUrzadzenia(u) {
+  await zmianaProfilu("/api/profil/powiadomienia/usun", { id: u.id });
+  if (u.id === app.telefon.biezacy) await wylaczPowiadomieniaTegoUrzadzenia();
+  await pobierzTelefon(true);
+  return "Powiadomienia wyłączone na urządzeniu „" + u.nazwa + "”.";
 }
 
 function opisProby(w) {
@@ -231,71 +258,9 @@ function opisProby(w) {
   return czesci.join(" ");
 }
 
-function wyslijProbnePowiadomienie() {
-  dzialanieProfilu("powiadomienia", "/api/profil/powiadomienia/proba", {}, (w) => {
-    pobierzTelefon(true);
-    return opisProby(w);
-  });
-}
-
-async function zainstalujAplikacje() {
-  const zdarzenie = APLIKACJA.zdarzenieInstalacji;
-  if (!zdarzenie) return;
-  APLIKACJA.zdarzenieInstalacji = null;
-  zdarzenie.prompt();
-  const wybor = await zdarzenie.userChoice;
-  if (wybor.outcome === "accepted") app.profil.komunikaty.aplikacja = { ok: true, tekst: "Aplikacja zainstalowana." };
-  odswiezWidok();
-}
-
-function instrukcjaDlaIos() {
-  return h("div", { klasa: "profile-formularz-profilu", klucz: "telefon|ios" },
-    h("p", { klucz: "telefon|ios-tytul" }, h("strong", null, "Na iPhonie dodaj stronę do ekranu początkowego:")),
-    h("ol", { klasa: "phone-kroki", klucz: "telefon|ios-kroki" },
-      h("li", null, "W Safari dotknij „Udostępnij”."),
-      h("li", null, "Wybierz „Dodaj do ekranu początkowego”."),
-      h("li", null, "Otwórz „Diagnostyka” z ekranu i włącz powiadomienia tutaj.")));
-}
-
-export function blokTelefon() {
-  const t = app.telefon;
-  const d = t.dane;
-  const urzadzenia = tablica(d && d.urzadzenia);
-  const wTymUrzadzeniu = urzadzenia.some((u) => u.id === t.biezacy);
-  const naIosWPrzegladarce = jestIos() && !uruchomionoJakoAplikacje();
-  const moznaWlaczyc = powiadomieniaWPrzegladarce() && !wTymUrzadzeniu && !naIosWPrzegladarce;
-  let tresc;
-  if (t.blad && !d) {
-    tresc = [komunikat("krytyczne", t.blad)];
-  } else if (!d) {
-    tresc = [h("p", { klasa: "loading", rola: "status", klucz: "telefon|ladowanie" }, h("span", { klasa: "loading-kolko" }), "Wczytuję powiadomienia…")];
-  } else if (!d.dostepne) {
-    tresc = [komunikat("uwaga", "Powiadomienia nie są jeszcze gotowe na serwerze.")];
-  } else {
-    tresc = [
-      urzadzenia.length
-        ? h("ul", { klasa: "profile-lista-profilu", klucz: "telefon|urzadzenia" }, urzadzenia.map((u) => h("li", { klucz: "telefon|urzadzenie|" + u.id },
-          h("div", null, h("strong", null, u.nazwa), u.id === t.biezacy ? h("span", { klasa: "przyciszone" }, " · to urządzenie") : null,
-            h("span", { klasa: "przyciszone" }, " · włączone " + (dataGodzina(u.dodano) || "—") + (u.ostatnio ? " · ostatnie powiadomienie " + dataGodzina(u.ostatnio) : ""))),
-          przyciskProfilu("push-" + u.id, "Usuń", () => usunPowiadomienia(u), { obrys: true, maly: true, opis: OPISY.przyciski.usunPowiadomienia }))))
-        : h("p", { klucz: "telefon|bez-urzadzen" }, "Powiadomienia nie są włączone na żadnym urządzeniu."),
-      tablica(d.wygasle).length
-        ? komunikat("uwaga", "Wygasły powiadomienia na: " + tablica(d.wygasle).map((w) => "„" + w.nazwa + "” (" + (dataGodzina(w.kiedy) || "—") + ", kod " + w.status + ")").join(", ")
-          + ". Usługa przeglądarki odrzuciła subskrypcję. Otwórz tę stronę na tym urządzeniu: odnowi je sama, a jeśli nie, kliknij „Włącz powiadomienia na tym urządzeniu”.")
-        : null,
-      !naIosWPrzegladarce && !powiadomieniaWPrzegladarce()
-        ? h("p", { klucz: "telefon|brak-obslugi" }, "Tej przeglądarki nie da się użyć do powiadomień. Otwórz stronę pod adresem https w Chrome, Edge, Firefox albo Safari.")
-        : null,
-      komunikatProfilu("powiadomienia"),
-      moznaWlaczyc || urzadzenia.length
-        ? h("div", { klasa: "button-rzad", klucz: "telefon|przyciski" },
-          moznaWlaczyc ? przyciskProfilu("wlacz-powiadomienia", "Włącz powiadomienia na tym urządzeniu", () => wlaczPowiadomienia(), { opis: OPISY.przyciski.wlaczPowiadomienia }) : null,
-          urzadzenia.length ? przyciskProfilu("proba-powiadomienia", "Wyślij próbne powiadomienie", () => wyslijProbnePowiadomienie(), { obrys: true, opis: OPISY.przyciski.probnePowiadomienie }) : null)
-        : null,
-    ];
-  }
-  const instalacja = APLIKACJA.zdarzenieInstalacji && !uruchomionoJakoAplikacje()
-    ? h("p", { klucz: "telefon|instalacja" }, przyciskProfilu("zainstaluj-aplikacje", "Zainstaluj aplikację", () => zainstalujAplikacje(), { obrys: true, opis: OPISY.przyciski.zainstalujAplikacje }))
-    : null;
-  return blok({ klucz: "profil-telefon", tytul: "Telefon i powiadomienia" }, naIosWPrzegladarce ? instrukcjaDlaIos() : null, tresc, komunikatProfilu("aplikacja"), instalacja);
+/* Próbne powiadomienie na wszystkie urządzenia z włączonymi powiadomieniami; zwraca opis wyniku. */
+export async function wyslijProbnePowiadomienie() {
+  const wynik = await zmianaProfilu("/api/profil/powiadomienia/proba", {});
+  await pobierzTelefon(true);
+  return opisProby(wynik);
 }

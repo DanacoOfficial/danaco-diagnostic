@@ -392,7 +392,7 @@ class TestBrakuAutomatycznegoWykonania(PodstawaKolejki):
         self.assertEqual(kn.pozycje(self.u)[0]["state"], "ready")
 
     def test_moduly_przygotowujace_nie_importuja_akcji_ani_wykonania(self) -> None:
-        for nazwa in ("repair_queue.py", "repair_preparers.py"):
+        for nazwa in ("repair_queue.py", "repair_preparers.py", "repair_preparers_stage2.py", "repair_preflight.py"):
             drzewo = ast.parse((KOD / nazwa).read_text(encoding="utf-8"))
             zaimportowane = {a.name.split(".")[0] for w in ast.walk(drzewo) if isinstance(w, ast.Import) for a in w.names}
             zaimportowane |= {w.module.split(".")[0] if w.level == 0 else (w.module or "") for w in ast.walk(drzewo) if isinstance(w, ast.ImportFrom) and w.module}

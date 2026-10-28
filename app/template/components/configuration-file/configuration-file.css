@@ -1,15 +1,7 @@
 @layer aplikacja {
-  .configuration-file-sciezka { font-family: var(--kroj-mono); font-size: 1rem; overflow-wrap: anywhere; }
-  .configuration-file-karty { border-bottom: 1px solid var(--linia-mocna); }
-  .configuration-file-karty ul { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0; padding: 0; list-style: none; }
-  .configuration-file-karta {
-    display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; margin-bottom: -1px; border-bottom: 3px solid transparent;
-    color: var(--tekst-2); font: 600 0.9375rem/1.2 var(--kroj-tresci); text-decoration: none;
-  }
-  .configuration-file-karta:hover { color: var(--tekst-silny); border-bottom-color: var(--linia-mocna); }
-  .configuration-file-karta:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
-  .configuration-file-karta[aria-current="page"] { color: var(--tekst-silny); border-bottom-color: var(--zloto-linia); }
-  .configuration-file-tresc-karty { display: grid; gap: 12px; min-width: 0; padding-top: 4px; --przycisk-wyrownanie: start; }
+  .konfiguracja-plik { display: grid; gap: 16px; min-width: 0; }
+  .konfiguracja-plik-naglowek { display: grid; gap: 4px; min-width: 0; }
+  .configuration-file-sciezka { margin: 0; font: 600 1.0625rem/1.35 var(--kroj-mono); color: var(--naglowek); overflow-wrap: anywhere; }
   .configuration-file-ryzyka { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--tekst); overflow-wrap: anywhere; }
   .configuration-file-tresc {
     max-height: 42rem; margin: 0; padding: 14px 16px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia-chlodna);
@@ -17,7 +9,6 @@
   }
   .configuration-file-tresc:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
   @media (forced-colors: active) {
-    .configuration-file-karta[aria-current="page"] { border-bottom-color: Highlight; }
     .configuration-file-tresc { border-color: CanvasText; }
   }
 }

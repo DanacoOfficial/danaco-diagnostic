@@ -1,138 +1,101 @@
 import { h } from "../../common/dom-tree.js";
-import { dataGodzina, ilosc, liczba, tekstLub, wiekOd } from "../../common/formatting.js";
+import { ilosc, liczba, tekstLub, wiekOd } from "../../common/formatting.js";
 import { adresMiejscaConfig } from "../../common/routes.js";
-import {
-  ETYKIETY_KATEGORII, STATUSY_ZGODNOSCI, binarkaWiersza, filtrujMiejsca, kluczWiersza, liczbyStatusow, opisBinarki, opisPrzechwytywania, serweryRaportu, sortujMiejsca,
-} from "../../common/config-model.js";
+import { ETYKIETY_KATEGORII, STATUSY_ZGODNOSCI, binarkaWiersza, kluczWiersza, liczbyStatusow, opisBinarki, opisPrzechwytywania, serweryRaportu, sortujMiejsca } from "../../common/config-model.js";
 import { czasZWiekiem, plakietkaStatusu } from "../../common/elements-config.js";
-import { blok } from "../block/block.js";
-import { filtry, filtrListy, pustyPoFiltrze } from "../filters/filters.js";
+import { dataTable } from "../data-table/data-table.js";
+import { factList } from "../fact-list/fact-list.js";
+import { filterList } from "../filter-list/filter-list.js";
 import { komunikat } from "../message/message.js";
 import { plakietka } from "../badge/badge.js";
-import { rozwijanyBlok } from "../expandable-block/expandable-block.js";
-import { tabelaStopniowa } from "../stepped-list/stepped-list.js";
-import { drugaLinia, linkWiersza, tabela } from "../table/table.js";
-import { faktySzczegolow } from "../details/details.js";
+import { section } from "../section/section.js";
 
-const KLUCZ_FILTRU_URUCHOMIEN = "config-uruchomienia";
+/* ---------- Karta „Uruchomienia”: wychwytywanie uruchomień (data-table), uruchomienia według miejsc (filter-list + data-table z wierszem rozwijanym ocenionego uruchomienia) ---------- */
+function drugaLiniaUrz(tekst) {
+  return tekst ? h("span", { klasa: "przyciszone k-maly config-uruchomienia-druga" }, tekst) : null;
+}
 
-const ID_TABELI_URUCHOMIEN = "tabela-config-uruchomienia";
+function wierszeOgraniczone(raport, serwery) {
+  return serwery.filter((s) => raport.serwery[s] && !["zdarzenia+skan"].includes((raport.przechwytywanie[s] || {}).tryb));
+}
 
 function wierszPrzechwytywania(raport, serwer) {
   const wpis = raport.serwery[serwer];
-  const p = raport.przechwytywanie[serwer];
-  if (!wpis) {
-    return { klucz: serwer, komorki: { serwer: { tresc: h("span", { klasa: "table-nazwa-wiersza" }, serwer) }, tryb: { tresc: plakietka("neutralna", "Brak raportu", (raport.niedostepne || {})[serwer] || "Serwer nie przekazał raportu.") } } };
-  }
-  const tryb = opisPrzechwytywania(p);
-  const u = wpis.uruchomienia || {};
-  return {
-    klucz: serwer,
-    komorki: {
-      serwer: { tresc: h("span", { klasa: "table-nazwa-wiersza" }, serwer) },
-      tryb: { tresc: plakietka(tryb.poziom, tryb.tekst, tryb.opis) },
-      razem: { tresc: [liczba(u.razem, 0), drugaLinia(u.ograniczone ? "najnowsze, dziennik obcięty" : "z " + (u.okno_dni || 30) + " dni", false),
-        p && p.odrzucone_przez_limit > 0 ? drugaLinia("nie zapisano: " + liczba(p.odrzucone_przez_limit, 0), false, "Uruchomienia odrzucone, bo plik doby dziennika osiągnął limit rozmiaru (liczone od startu usługi).") : null] },
-      doba: liczba(u.doba, 0),
-      trwajace: liczba(u.trwajace, 0),
-      nieodczytane: { tresc: liczba(p && p.nieodczytane_zdarzenia, 0), opis: "Zdarzenia startu procesu, których proces zniknął przed odczytem. Rosną przy bardzo krótkich procesach i dużym obciążeniu." },
-      zebrano: { tresc: wiekOd(wpis.zebrano) ? wiekOd(wpis.zebrano) + " temu" : null, opis: wpis.zebrano ? "Raport zebrany " + dataGodzina(wpis.zebrano) + "." : null },
-    },
-  };
+  return { id: serwer, serwer, wpis, p: raport.przechwytywanie[serwer], tryb: wpis ? opisPrzechwytywania(raport.przechwytywanie[serwer]) : null, powod: (raport.niedostepne || {})[serwer] };
 }
 
-function blokPrzechwytywania(raport) {
+function sekcjaPrzechwytywania(raport) {
   const serwery = serweryRaportu(raport);
-  const ograniczone = serwery.filter((s) => raport.serwery[s] && !["zdarzenia+skan"].includes((raport.przechwytywanie[s] || {}).tryb));
-  return blok({ klucz: "config-przechwytywanie", tytul: "Wychwytywanie uruchomień", klasaTytulu: "k-tytul-karty", podtytul: "Każde uruchomienie Claude na serwerze trafia do dziennika niezależnie od rejestru miejsc, także sesje właściciela i procesy trwające kilka sekund." },
+  const ograniczone = wierszeOgraniczone(raport, serwery);
+  return section({ key: "config-przechwytywanie", title: "Wychwytywanie uruchomień", subtitle: "Każde uruchomienie Claude na serwerze trafia do dziennika niezależnie od rejestru miejsc, także sesje właściciela i procesy trwające kilka sekund." },
     ograniczone.length ? komunikat("uwaga", "Wychwytywanie działa w ograniczonym trybie na: " + ograniczone.join(", ") + ". Krótkie uruchomienia mogą nie trafić do dziennika.", null) : null,
-    tabela({
-      id: "tabela-config-przechwytywanie", rejestr: "configPrzechwytywanie", etykieta: "Wychwytywanie uruchomień na serwerach",
-      kolumny: [
-        { id: "serwer", naglowek: "Serwer", glowna: true }, { id: "tryb", naglowek: "Tryb" }, { id: "razem", naglowek: "W oknie", liczba: true }, { id: "doba", naglowek: "Doba", liczba: true },
-        { id: "trwajace", naglowek: "Trwają", liczba: true }, { id: "nieodczytane", naglowek: "Nieodczytane", liczba: true, priorytet: 2 }, { id: "zebrano", naglowek: "Zebrano", priorytet: 3 },
+    dataTable({
+      key: "config-przechwytywanie", label: "Wychwytywanie uruchomień na serwerach", rows: serwery.map((s) => wierszPrzechwytywania(raport, s)), rowLabel: (w) => "Serwer " + w.serwer, emptyText: "Raport nie zawiera żadnego serwera.",
+      columns: [
+        { id: "serwer", label: "Serwer", priority: 1, main: true, value: (w) => w.serwer },
+        { id: "tryb", label: "Tryb", priority: 1, value: (w) => (w.tryb ? w.tryb.tekst : "Brak raportu"), render: (w) => (w.tryb ? plakietka(w.tryb.poziom, w.tryb.tekst, w.tryb.opis) : plakietka("neutralna", "Brak raportu", w.powod || "Serwer nie przekazał raportu.")) },
+        { id: "razem", label: "W oknie", priority: 1, numeric: true, value: (w) => (w.wpis ? (w.wpis.uruchomienia || {}).razem : null),
+          render: (w) => (w.wpis ? [liczba((w.wpis.uruchomienia || {}).razem, 0), h("br", null), drugaLiniaUrz((w.wpis.uruchomienia || {}).ograniczone ? "najnowsze, dziennik obcięty" : "z " + ((w.wpis.uruchomienia || {}).okno_dni || 30) + " dni"),
+            w.p && w.p.odrzucone_przez_limit > 0 ? [h("br", null), drugaLiniaUrz("nie zapisano: " + liczba(w.p.odrzucone_przez_limit, 0))] : null] : null) },
+        { id: "doba", label: "Doba", priority: 1, numeric: true, value: (w) => (w.wpis ? (w.wpis.uruchomienia || {}).doba : null), render: (w) => (w.wpis ? liczba((w.wpis.uruchomienia || {}).doba, 0) : null) },
+        { id: "trwajace", label: "Trwają", priority: 1, numeric: true, value: (w) => (w.wpis ? (w.wpis.uruchomienia || {}).trwajace : null), render: (w) => (w.wpis ? liczba((w.wpis.uruchomienia || {}).trwajace, 0) : null) },
+        { id: "nieodczytane", label: "Nieodczytane", priority: 2, numeric: true, value: (w) => (w.p ? w.p.nieodczytane_zdarzenia : null), render: (w) => (w.p ? liczba(w.p.nieodczytane_zdarzenia, 0) : null) },
+        { id: "zebrano", label: "Zebrano", priority: 3, value: (w) => (w.wpis ? w.wpis.zebrano : ""), render: (w) => (w.wpis && wiekOd(w.wpis.zebrano) ? wiekOd(w.wpis.zebrano) + " temu" : null) },
       ],
-      wiersze: serwery.map((s) => wierszPrzechwytywania(raport, s)),
-      pusty: "Raport nie zawiera żadnego serwera.",
     }));
 }
 
 function komorkaMiejsca(m) {
-  const nazwa = m.id ? linkWiersza(m.funkcja, adresMiejscaConfig(m.id)) : h("span", { klasa: "table-nazwa-wiersza" }, m.funkcja);
-  return [nazwa, drugaLinia(m.id || ETYKIETY_KATEGORII[m.rodzaj] || m.rodzaj, !!m.id)];
+  const nazwa = m.miejsce ? h("a", { klasa: "config-uruchomienia-link", href: adresMiejscaConfig(m.miejsce) }, m.funkcja) : h("span", null, m.funkcja);
+  return [nazwa, h("br", null), drugaLiniaUrz(m.miejsce || ETYKIETY_KATEGORII[m.rodzaj] || m.rodzaj)];
 }
 
-function wierszMiejsca(m) {
-  const bin = binarkaWiersza(m);
-  const status = (m.zgodnosc || {}).status;
-  return {
-    klucz: kluczWiersza(m),
-    komorki: {
-      miejsce: { tresc: komorkaMiejsca(m) },
-      serwer: { tresc: [m.serwer, drugaLinia(m.konto, true)] },
-      binarka: bin.rodzaj ? { tresc: [bin.rodzaj, drugaLinia(bin.wersja, true)], opis: bin.etap ? "Etap wersji miejsca: " + bin.etap + "." : null } : null,
-      model: m.model ? { tresc: [m.model, drugaLinia(m.wysilek ? "wysiłek: " + m.wysilek : null, false)] } : null,
-      ostatnie: { tresc: m.ostatnie_uzycie ? wiekOd(m.ostatnie_uzycie) + " temu" : null, opis: m.ostatnie_uzycie ? "Ostatnie użycie: " + dataGodzina(m.ostatnie_uzycie) + "." : null },
-      uruchomienia: { tresc: [liczba(m.uruchomienia.razem, 0), drugaLinia(m.uruchomienia.doba + " w dobie" + (m.uruchomienia.trwajace ? ", " + m.uruchomienia.trwajace + " trwa" : ""), false)] },
-      status: { tresc: plakietkaStatusu(status), opis: ((m.zgodnosc || {}).powody || []).slice(0, 3).join("; ") || null },
-    },
-  };
-}
-
-function kolumnyUruchomien() {
+function faktyOcenionegoUruchomienia(m) {
+  const z = m.zgodnosc || {};
+  const u = z.ocenione_uruchomienie;
+  if (!u) return h("p", { klasa: "przyciszone" }, "Brak szczegółów uruchomienia.");
+  const bin = opisBinarki(u.binarka);
   return [
-    { id: "miejsce", naglowek: "Miejsce", glowna: true }, { id: "serwer", naglowek: "Serwer i konto", priorytet: 2 }, { id: "binarka", naglowek: "Binarka", priorytet: 3 }, { id: "model", naglowek: "Model", priorytet: 3 },
-    { id: "ostatnie", naglowek: "Ostatnie użycie", priorytet: 2 }, { id: "uruchomienia", naglowek: "Uruchomienia", liczba: true }, { id: "status", naglowek: "Zgodność" },
+    (z.powody || []).length ? h("ul", { klasa: "config-launches-powody" }, z.powody.map((p, i) => h("li", { klucz: "powod|" + i }, p))) : null,
+    factList({ key: "uruchomienie-" + kluczWiersza(m), label: "Ostatnie ocenione uruchomienie", items: [
+      { id: "start", label: "Początek", value: czasZWiekiem(u.start) }, { id: "koniec", label: "Koniec", value: u.koniec ? czasZWiekiem(u.koniec) : "trwa" }, { id: "pid", label: "Numer procesu", value: u.pid === undefined ? null : String(u.pid) },
+      { id: "kategoria", label: "Kategoria", value: ETYKIETY_KATEGORII[u.kategoria] || u.kategoria }, { id: "tryb", label: "Tryb", value: u.tryb }, { id: "model", label: "Model", value: u.model }, { id: "wysilek", label: "Wysiłek", value: u.wysilek },
+      { id: "binarka", label: "Binarka", value: bin ? bin.rodzaj + (bin.wersja ? " " + bin.wersja : "") + " (" + tekstLub(u.binarka.sciezka, "—") + ")" : null }, { id: "projekt", label: "Projekt", value: u.projekt }, { id: "jednostka", label: "Jednostka", value: u.jednostka },
+      { id: "katalog", label: "Katalog roboczy", value: u.katalog_roboczy, mono: true }, { id: "polecenie", label: "Polecenie", value: u.polecenie, mono: true },
+      { id: "liczba", label: "Liczba uruchomień", value: ilosc(m.uruchomienia.razem, "uruchomienie", "uruchomienia", "uruchomień") },
+    ] }),
   ];
 }
 
-function blokListy(raport) {
-  const f = filtrListy(KLUCZ_FILTRU_URUCHOMIEN);
-  const wszystkie = raport.miejsca || [];
-  const liczby = liczbyStatusow(wszystkie);
-  const grupy = [{ wartosc: "wszystkie", tekst: "Wszystkie", liczba: liczby.wszystkie }].concat(Object.keys(STATUSY_ZGODNOSCI).filter((s) => liczby[s]).map((s) => ({ wartosc: s, tekst: STATUSY_ZGODNOSCI[s].tekst, liczba: liczby[s], opis: STATUSY_ZGODNOSCI[s].opis })));
+function sekcjaListy(raport) {
+  const wszystkie = sortujMiejsca(raport.miejsca || []).map((m) => Object.assign({}, m, { miejsce: m.id, id: kluczWiersza(m).replace(/[^A-Za-z0-9_.:@/+-]/g, "_"), status: (m.zgodnosc || {}).status || "nieoceniane", wRejestrze: m.id ? "tak" : "nie" }));
+  const liczby = liczbyStatusow(raport.miejsca || []);
   const serwery = serweryRaportu(raport);
-  const wiersze = sortujMiejsca(filtrujMiejsca(wszystkie, { grupa: f.grupa, serwer: f.serwer, konto: f.konto, tekst: f.tekst })).map(wierszMiejsca);
-  // Wymiar „Konto”: miejsca każdego konta systemowego osobno (każde miejsce ma pełny katalog pozycji Code CLI).
   const konta = [...new Set(wszystkie.map((m) => m.konto).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), "pl"));
-  const wymiarKont = konta.length > 1
-    ? [{ pole: "konto", etykieta: "Konto", opcje: [{ wartosc: "wszystkie", tekst: "Wszystkie konta" }].concat(konta.map((k) => ({ wartosc: k, tekst: k + " (" + wszystkie.filter((m) => m.konto === k).length + ")" }))) }]
-    : [];
-  return blok({ klucz: "config-uruchomienia", tytul: "Uruchomienia według miejsc", klasaTytulu: "k-tytul-karty", podtytul: "Uruchomienia z ostatnich " + (((raport.serwery[serwery[0]] || {}).uruchomienia || {}).okno_dni || 30) + " dni, zebrane w grupy: miejsce z rejestru albo ten sam proces, konto i jednostka." },
-    filtry({
-      klucz: KLUCZ_FILTRU_URUCHOMIEN, etykieta: "Zgodność uruchomień", grupy, listy: [ID_TABELI_URUCHOMIEN], szukaj: "Szukaj miejsca, konta albo modelu",
-      wymiary: (serwery.length > 1 ? [{ pole: "serwer", etykieta: "Serwer", opcje: [{ wartosc: "wszystkie", tekst: "Oba serwery" }].concat(serwery.map((s) => ({ wartosc: s, tekst: s }))) }] : []).concat(wymiarKont),
-    }),
-    tabelaStopniowa({
-      id: ID_TABELI_URUCHOMIEN, rejestr: "configUruchomienia", etykieta: "Uruchomienia według miejsc", kolumny: kolumnyUruchomien(), wiersze, start: 15, krok: 15,
-      pusty: wszystkie.length ? pustyPoFiltrze(KLUCZ_FILTRU_URUCHOMIEN, [ID_TABELI_URUCHOMIEN], "Żadna pozycja nie pasuje do filtra.") : "W okresie przechwytywania nie było żadnego uruchomienia Claude.",
+  const wymiary = [{ id: "zgodnosc", label: "Zgodność uruchomień", value: (m) => m.status, options: Object.keys(STATUSY_ZGODNOSCI).filter((s) => liczby[s]).map((value) => ({ value, label: STATUSY_ZGODNOSCI[value].tekst })) }];
+  if (serwery.length > 1) wymiary.push({ id: "serwer", label: "Serwer", value: (m) => m.serwer, options: serwery.map((value) => ({ value, label: value })) });
+  if (konta.length > 1) wymiary.push({ id: "konto", label: "Konto", value: (m) => m.konto, options: konta.map((value) => ({ value, label: value })) });
+  wymiary.push({ id: "rejestr", label: "Rejestr", value: (m) => m.wRejestrze, options: [{ value: "tak", label: "W rejestrze" }, { value: "nie", label: "Poza rejestrem" }] });
+  return section({ key: "config-uruchomienia", title: "Uruchomienia według miejsc", subtitle: "Uruchomienia z ostatnich " + (((raport.serwery[serwery[0]] || {}).uruchomienia || {}).okno_dni || 30) + " dni, zebrane w grupy: miejsce z rejestru albo ten sam proces, konto i jednostka." },
+    filterList({
+      key: "config-uruchomienia", items: wszystkie, label: "Filtry uruchomień", step: 15, text: (m) => [m.funkcja, m.miejsce, m.konto, m.serwer, m.model, m.projekt].join(" "), dimensions: wymiary,
+      emptyText: wszystkie.length ? "Żadna pozycja nie pasuje do filtra." : "W okresie przechwytywania nie było żadnego uruchomienia Claude.",
+      render: (widoczne) => dataTable({
+        key: "config-uruchomienia-tabela", label: "Uruchomienia według miejsc", rows: widoczne, rowLabel: (m) => m.funkcja + " na " + m.serwer, emptyText: "Brak uruchomień.",
+        columns: [
+          { id: "miejsce", label: "Miejsce", priority: 1, main: true, sortable: true, value: (m) => m.funkcja, render: komorkaMiejsca },
+          { id: "serwer", label: "Serwer i konto", priority: 2, sortable: true, value: (m) => m.serwer, render: (m) => [m.serwer, h("br", null), drugaLiniaUrz(m.konto)] },
+          { id: "binarka", label: "Binarka", priority: 3, value: (m) => binarkaWiersza(m).rodzaj || "", render: (m) => { const b = binarkaWiersza(m); return b.rodzaj ? [b.rodzaj, h("br", null), drugaLiniaUrz(b.wersja)] : null; } },
+          { id: "model", label: "Model", priority: 3, sortable: true, value: (m) => m.model || "", render: (m) => (m.model ? [m.model, h("br", null), drugaLiniaUrz(m.wysilek ? "wysiłek: " + m.wysilek : null)] : null) },
+          { id: "ostatnie", label: "Ostatnie użycie", priority: 2, sortable: true, value: (m) => m.ostatnie_uzycie || "", render: (m) => (m.ostatnie_uzycie ? wiekOd(m.ostatnie_uzycie) + " temu" : null) },
+          { id: "uruchomienia", label: "Uruchomienia", priority: 1, sortable: true, numeric: true, value: (m) => m.uruchomienia.razem, render: (m) => [liczba(m.uruchomienia.razem, 0), h("br", null), drugaLiniaUrz(m.uruchomienia.doba + " w dobie" + (m.uruchomienia.trwajace ? ", " + m.uruchomienia.trwajace + " trwa" : ""))] },
+          { id: "status", label: "Zgodność", priority: 1, sortable: true, value: (m) => m.status, render: (m) => plakietkaStatusu((m.zgodnosc || {}).status) },
+        ],
+        expand: { what: "szczegóły uruchomienia", height: 120, load: (m) => Promise.resolve(m.id), render: (m) => faktyOcenionegoUruchomienia(m) },
+      }),
     }));
 }
 
-function szczegolyUruchomienia(m) {
-  const z = m.zgodnosc || {};
-  const u = z.ocenione_uruchomienie;
-  const klucz = "config-pozarejestrem|" + kluczWiersza(m);
-  const podsumowanie = [h("span", null, m.funkcja), h("span", { klasa: "przyciszone" }, m.konto + " · " + m.serwer), plakietkaStatusu(z.status)];
-  if (!u) return rozwijanyBlok(klucz, podsumowanie, h("p", null, "Brak szczegółów uruchomienia."), false);
-  const bin = opisBinarki(u.binarka);
-  const fakty = faktySzczegolow([
-    ["Początek", czasZWiekiem(u.start)], ["Koniec", u.koniec ? czasZWiekiem(u.koniec) : "trwa"], ["Numer procesu", u.pid === undefined ? null : String(u.pid)], ["Kategoria", ETYKIETY_KATEGORII[u.kategoria] || u.kategoria],
-    ["Tryb", u.tryb], ["Model", u.model], ["Wysiłek", u.wysilek], ["Binarka", bin ? bin.rodzaj + (bin.wersja ? " " + bin.wersja : "") + " (" + tekstLub(u.binarka.sciezka, "—") + ")" : null],
-    ["Projekt", u.projekt], ["Jednostka", u.jednostka], ["Katalog roboczy", u.katalog_roboczy, null, "mono"], ["Polecenie", u.polecenie, null, "mono"],
-    ["Liczba uruchomień", ilosc(m.uruchomienia.razem, "uruchomienie", "uruchomienia", "uruchomień")],
-  ]);
-  const powody = (z.powody || []).length ? h("ul", { klasa: "config-launches-powody" }, z.powody.map((p, i) => h("li", { klucz: klucz + "|p|" + i }, p))) : null;
-  return rozwijanyBlok(klucz, podsumowanie, [powody, fakty], false);
-}
-
-function blokPozaRejestrem(raport) {
-  const poza = sortujMiejsca((raport.miejsca || []).filter((m) => !m.id));
-  if (!poza.length) return null;
-  return blok({ klucz: "config-poza-rejestrem", tytul: "Uruchomienia poza rejestrem", klasaTytulu: "k-tytul-karty", podtytul: "Claude uruchomiony bez miejsca w rejestrze: sesje właściciela, aplikacje i usługi. Rozwiń pozycję, żeby zobaczyć ostatnie uruchomienie." },
-    h("div", { klasa: "config-launches-lista" }, poza.map(szczegolyUruchomienia)));
-}
-
 export function trescUruchomien(raport) {
-  return [blokPrzechwytywania(raport), blokListy(raport), blokPozaRejestrem(raport)];
+  return [sekcjaPrzechwytywania(raport), sekcjaListy(raport)];
 }

@@ -5,7 +5,8 @@ przez właściciela (okno z poleceniem, kontrolami i cofnięciem). Każdy przygo
 w `repair_queue.preparers.<id>`; zwraca listę propozycji dla problemów, które widzi w tym stanie, a kolejka sama dba o deduplikację, wygasanie i ponowne przygotowanie.
 
 Etap 1 obejmuje wiersze 1, 2, 3, 9, 10, 11, 12, 13, 15, 16, 17, 18 i 22 z rozdz. 6 audytu napraw (na istniejących akcjach). Nowe akcje (Veeam, ograniczanie zapisu, zombie,
-wybór procesu przy braku pamięci, sprzątanie dysku, wdrożenie konfiguracji) dochodzą w etapie 2.
+wybór procesu przy braku pamięci, sprzątanie dysku, wdrożenie konfiguracji) obejmuje etap 2 w `repair_preparers_stage2` (wiersze 4, 5, 6, 7, 8, 14, 19 i 20 oraz Caddy,
+zakończenie procesu i przywrócenie dostępu); przygotowawca może zwrócić też `Decyzja` („Wymaga decyzji”, gdy bezpiecznej naprawy nie ma).
 """
 
 import fnmatch
@@ -15,14 +16,14 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import caddy_read as caddy_odczyt, units as jednostki, containers as kontenery, containers_actions as kontenery_akcje, critical as krytyczne, connections as polaczenia, directory_check as porzadek, repair_queue, tasks as zadania, services_management as zarzadzanie_uslugami
+from . import caddy_read as caddy_odczyt, units as jednostki, containers as kontenery, containers_actions as kontenery_akcje, critical as krytyczne, connections as polaczenia, directory_check as porzadek, repair_preflight, repair_queue, tasks as zadania, services_management as zarzadzanie_uslugami
 from . import session_processes as modul_sesji
 from .alerts import kontener_z_bledem
 from .context import BladZrodla, czas_trwania, unix_z_iso
-from .repair_queue import Propozycja
+from .repair_queue import Decyzja, Propozycja
 from .authentication import BladAkcji
 
-Przygotowawca = Callable[[Any, dict[str, Any], dict[str, Any]], list[Propozycja]]
+Przygotowawca = Callable[[Any, dict[str, Any], dict[str, Any]], list[Propozycja | Decyzja]]
 PRZYGOTOWAWCY: dict[str, Przygotowawca] = {}
 
 # Nazwy akcji istniejących w katalogu napraw (stałe modułów odczytu albo litery wprost: moduł nie importuje wykonania).
@@ -404,9 +405,12 @@ def site_backend_restart(k: Any, stan: dict[str, Any], opcje: dict[str, Any]) ->
 
 
 @przygotowawca("tunnel_restart")
-def tunnel_restart(k: Any, stan: dict[str, Any], opcje: dict[str, Any]) -> list[Propozycja]:
+def tunnel_restart(k: Any, stan: dict[str, Any], opcje: dict[str, Any]) -> list[Propozycja | Decyzja]:
     """Naprawa tunelu `napraw-polaczenia` (restart interfejsu WireGuard i ponowny test połączenia), gdy jest alarm sieci tunelu (ostrzeżenie albo krytyczny), a drugi serwer
-    odpowiada przez SSH (inaczej nie ma jak sprawdzić skutku). Nic nie przygotowuje dla alarmów informacyjnych (np. komputer właściciela wyłączony)."""
+    odpowiada przez SSH (inaczej nie ma jak sprawdzić skutku). Nic nie przygotowuje dla alarmów informacyjnych (np. komputer właściciela wyłączony).
+
+    Kontrola uprawnień przed przygotowaniem (audyt 3.3, 7.5 E0): restart tunelu zaczyna się od `networkctl reload`, które na danaco-server kończyło się odmową polkit.
+    Gdy konto usługi nie ma uprawnienia, zamiast naprawy, która nie ma szans, powstaje pozycja „Wymaga decyzji” z powodem."""
     interfejs = k.ustawienia.siec.wireguard
     if not interfejs:
         return []
@@ -414,6 +418,12 @@ def tunnel_restart(k: Any, stan: dict[str, Any], opcje: dict[str, Any]) -> list[
                   and str(a.get("id", "")).split(":")[1:2] and str(a["id"]).split(":")[1].startswith(interfejs)), None)
     if alarm is None or not any(s.get("osiagalny") for s in _lista(_slownik(stan.get("siec")).get("sasiedzi"))):
         return []
+    kontrola = repair_preflight.przeladowanie_sieci(k)
+    if not kontrola.ok:
+        return [Decyzja(
+            preparer="tunnel_restart", server=k.ustawienia.serwer, problem=str(alarm.get("tekst") or f"Tunel {interfejs} nie działa poprawnie."), reason=str(kontrola.powod),
+            name="Napraw tunel", kind="siec", area="polaczenia", alarm_id=alarm["id"], cause="tunel-brak-uprawnien",
+        )]
     return [Propozycja(
         preparer="tunnel_restart", server=k.ustawienia.serwer, action=AKCJA_NAPRAWA_POLACZEN, target={"polaczenie": "tunel"}, name="Napraw tunel", kind="siec", area="polaczenia",
         problem=str(alarm.get("tekst") or f"Tunel {interfejs} nie działa poprawnie."), alarm_id=alarm["id"], cause=f"tunel:{alarm['poziom']}",
@@ -650,3 +660,8 @@ def timer_enable(k: Any, stan: dict[str, Any], opcje: dict[str, Any]) -> list[Pr
             ),
         ))
     return wynik
+
+
+# Etap 2 (nowe akcje: Veeam, sprzątanie dysku, zombie, ograniczenie zapisu, pamięć, wdrożenie konfiguracji, Caddy, procesy, dostęp) rejestruje się w tym samym rejestrze
+# `PRZYGOTOWAWCY`; import na końcu, bo moduł korzysta z definicji powyżej.
+from . import repair_preparers_stage2  # noqa: E402, F401

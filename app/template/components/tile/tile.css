@@ -14,18 +14,21 @@
   .tile-lista-obszarow { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: clamp(12px, 1.6vw, 24px); }
   .tile-lista-obszarow > li { display: flex; min-width: 0; }
   .tile-lista-obszarow .tile { min-height: 9.5rem; flex: 1; }
-  .tile-lista-serwerow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: clamp(16px, 2vw, 32px); margin-top: 32px; }
-  .tile-serwera { gap: 16px; }
+  /* Karty serwerów i kafelek „Strony i usługi” w jednej siatce: równe kolumny i równa wysokość wiersza; mierniki układają się w 2×2, gdy karta jest wąska. */
+  .tile-lista-serwerow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: clamp(16px, 2vw, 24px); margin-top: 32px; align-items: stretch; }
+  .kafelek-lista-serwerow > .kafelek { height: 100%; }
+  .tile-serwera { gap: 16px; container-type: inline-size; }
   .tile-lista-stron { margin-top: clamp(16px, 2vw, 32px); }
   .tile-stron { gap: 16px; }
-  .tile-stron .tile-nazwa-serwera { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+  .tile-lista-serwerow .kafelek-gora { min-height: 3.5rem; }
+  .kafelek-stron .tile-nazwa-serwera { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
   .tile-stron .tile-nazwa-serwera svg { width: 20px; height: 20px; color: var(--tekst-2); }
   .tile-serwera .tile-nazwa-serwera { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
   .tile-serwera .tile-nazwa-serwera svg { width: 20px; height: 20px; color: var(--tekst-2); }
   .tile-werdykt { display: flex; align-items: center; gap: 10px; font: 400 clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem)/1.15 var(--kroj-naglowka); letter-spacing: -0.015em; }
   .tile-werdykt svg { width: 0.9em; height: 0.9em; }
   .tile-mierniki { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-  @media (max-width: 599px) {
+  @container (max-width: 30rem) {
     .tile-mierniki { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   .tile-mini-miernik { display: grid; gap: 6px; min-width: 0; }

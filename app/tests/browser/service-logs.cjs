@@ -7,6 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -15,7 +16,7 @@ const KOD_BRAK_PRZEGLADARKI = 3;
 const LISTA = "#/serwer/danaco-nexus/uslugi";
 const SSH = "#/serwer/danaco-nexus/uslugi/ssh.service";
 const ZNACZNIKI_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const ZAKRES_PACZKI = "#widok [data-lista=\"tabela-uslugi-niewczytane\"], #widok section[aria-labelledby=\"blok-dziennik-uslugi\"], #widok section[aria-labelledby=\"blok-niewczytana\"], #widok .logs-formularz, #widok #tabela-dziennik";
+const ZAKRES_PACZKI = "#widok [data-table=\"uslugi-danaco-nexus\"], #widok [data-section=\"dziennik-uslugi\"], #widok [data-section=\"niewczytana\"], #widok .logs-formularz, #widok [data-table='dzienniki']";
 let nieudane = 0;
 
 function wynik(nazwa, ok, szczegoly) {
@@ -69,7 +70,7 @@ const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.s
 const nazwyWTabeli = (strona, idTabeli) => strona.locator(`#${idTabeli} tbody td.table-komorka-glowna a`).allInnerTexts().then((l) => l.map((t) => t.trim()));
 const wierszTabeli = (strona, idTabeli, nazwa) => strona.locator(`#${idTabeli} tr`, { has: strona.locator(`a:text-is("${nazwa}")`) });
 const przyciskiWiersza = (strona, idTabeli, nazwa) => wierszTabeli(strona, idTabeli, nazwa).locator("button").allTextContents().then((l) => l.map((t) => t.trim()));
-const sekcjaDziennika = (strona) => strona.locator('#widok section[aria-labelledby="blok-dziennik-uslugi"]');
+const sekcjaDziennika = (strona) => strona.locator('#widok [data-section=\"dziennik-uslugi\"]');
 const wierszeDziennika = (strona) => sekcjaDziennika(strona).locator(".task-log .task-log-wiersz");
 async function naruszeniaAxe(strona, axe) {
   await strona.mouse.move(4, 300);
@@ -79,43 +80,58 @@ async function naruszeniaAxe(strona, axe) {
     .violations.map((v) => v.id + " " + v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")), [ZNACZNIKI_AXE, ZAKRES_PACZKI]);
 }
 
-/* ---------- Lista: usługi niewczytane jako osobna grupa z „Uruchom” i „Włącz przy starcie”, na obu serwerach ---------- */
+/* ---------- Lista: usługi niewczytane w tej samej liście (grupa „Niewczytane”) z „Start” i „Włącz przy starcie”, na obu serwerach ---------- */
+// Lista na wspólnych klockach (etap C3a): tabela `data-table="uslugi-<serwer>"`, wiersze `tr[data-row=<jednostka>]`, działanie główne `table-action`, reszta w menu „⋯”.
+const KLUCZ_USLUG = "uslugi-danaco-nexus";
+const tabelaUslug = (strona, klucz) => strona.locator(`[data-table="${klucz || KLUCZ_USLUG}"]`);
+const idUslug = (strona, klucz) => tabelaUslug(strona, klucz).locator("tbody tr[data-row]").evaluateAll((el) => el.map((x) => x.getAttribute("data-row")));
+const wierszUslugi = (strona, id, klucz) => tabelaUslug(strona, klucz).locator(`tbody tr[data-row="${id}"]`);
+const glownaUslugi = (wiersz) => wiersz.locator('[data-akcja="table-action"]').allTextContents().then((l) => l.map((t) => t.trim()));
+const menuUslugi = (wiersz) => wiersz.locator('[role="menuitem"]').evaluateAll((el) => el.map((x) => x.getAttribute("data-akcja")).filter((a) => a && a !== "svc-journal" && a !== "table-action"));
+const zMenuUslugi = async (wiersz, akcja) => {
+  await wiersz.locator('[data-akcja="more"]').click();
+  await wiersz.locator(`[role="menuitem"][data-akcja="${akcja}"]`).click();
+};
+const NIEWCZYTANE = ["danaco-nexus-valkey-przedsionek.service", "mariadb.service", "netavark-firewalld-reload.service"];
 
 async function scenariuszUslugNiewczytanych(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, LISTA);
-  await strona.locator("#tabela-uslugi-niewczytane").waitFor({ timeout: 8000 });
-  const glowne = await nazwyWTabeli(strona, "tabela-uslugi");
-  const niewczytane = await nazwyWTabeli(strona, "tabela-uslugi-niewczytane");
-  wynik("lista: niewczytane w osobnej grupie, nie w głównej tabeli",
-    JSON.stringify(niewczytane) === JSON.stringify(["danaco-nexus-valkey-przedsionek.service", "mariadb.service", "netavark-firewalld-reload.service"]) && !glowne.some((n) => niewczytane.includes(n)),
-    niewczytane.join(", "));
-  const blok = strona.locator('#widok section[aria-labelledby="blok-uslugi-niewczytane"]');
-  wynik("lista: grupa ma nagłówek i wyjaśnienie z liczbą usług", /Usługi niewczytane/.test(await blok.locator("h2").innerText()) && /nic ich nie uruchomiło \(3\)/.test(await blok.innerText()));
-  wynik("lista: wyłączona ma „Uruchom” i „Włącz przy starcie”", JSON.stringify(await przyciskiWiersza(strona, "tabela-uslugi-niewczytane", "mariadb.service")) === JSON.stringify(["Uruchom", "Włącz przy starcie"]),
-    (await przyciskiWiersza(strona, "tabela-uslugi-niewczytane", "mariadb.service")).join("|"));
-  wynik("lista: włączona ma „Uruchom” i „Wyłącz przy starcie”", JSON.stringify(await przyciskiWiersza(strona, "tabela-uslugi-niewczytane", "netavark-firewalld-reload.service")) === JSON.stringify(["Uruchom", "Wyłącz przy starcie"]));
-  wynik("lista: kolumna „Przy starcie” po polsku", /Wyłączona/.test(await wierszTabeli(strona, "tabela-uslugi-niewczytane", "mariadb.service").innerText()) && /Włączona/.test(await wierszTabeli(strona, "tabela-uslugi-niewczytane", "netavark-firewalld-reload.service").innerText()));
+  await tabelaUslug(strona).waitFor({ timeout: 8000 });
+  const lista = strona.locator(`[data-filter-list="${KLUCZ_USLUG}"]`);
+  const wszystkie = await idUslug(strona);
+  wynik("lista: niewczytane są w tej samej tabeli co pozostałe usługi (chip grupy „Niewczytane” z liczbą 3)", (await lista.locator('[data-filter="grupa.niewczytane"]').innerText()).includes("(3)") && wszystkie.length > 0 && wszystkie.length <= 20, wszystkie.length + " " + (await lista.locator('[data-filter="grupa.niewczytane"]').innerText()));
+  await lista.locator('[data-filter="grupa.niewczytane"]').click();
+  await pauza(250);
+  const niewczytane = await idUslug(strona);
+  wynik("lista: filtr „Grupa: Niewczytane” zostawia trzy usługi i zapisuje filtr w adresie", JSON.stringify([...niewczytane].sort()) === JSON.stringify([...NIEWCZYTANE].sort()) && /f=grupa\.niewczytane/.test(await hash(strona)), niewczytane.join(", ") + " " + await hash(strona));
+  const maria = wierszUslugi(strona, "mariadb.service");
+  wynik("lista: wyłączona ma „Start” i „Włącz przy starcie”", JSON.stringify([await glownaUslugi(maria), await menuUslugi(maria)]) === JSON.stringify([["Start"], ["svc-wlacz-usluge-przy-starcie"]]), JSON.stringify([await glownaUslugi(maria), await menuUslugi(maria)]));
+  const netavark = wierszUslugi(strona, "netavark-firewalld-reload.service");
+  wynik("lista: włączona ma „Start” i „Wyłącz przy starcie”", JSON.stringify([await glownaUslugi(netavark), await menuUslugi(netavark)]) === JSON.stringify([["Start"], ["svc-wylacz-usluge-przy-starcie"]]), JSON.stringify([await glownaUslugi(netavark), await menuUslugi(netavark)]));
+  await maria.locator('[data-akcja="table-toggle"]').click();
+  await strona.locator(`[data-table="${KLUCZ_USLUG}"] [data-detail] [data-fact="start"]`).first().waitFor({ timeout: 6000 });
+  wynik("lista: szczegóły niewczytanej mają wiersz „Uruchamia się przy starcie” i plik jednostki", (await strona.locator(`[data-table="${KLUCZ_USLUG}"] [data-detail] [data-fact="plik"]`).count()) === 1);
+  await maria.locator('[data-akcja="table-toggle"]').click();
   await zrzut(strona, "lista-1366");
 
-  await strona.locator(".field-szukaj").fill("maria");
-  await strona.waitForFunction(() => document.querySelectorAll("#tabela-uslugi-niewczytane tbody td.table-komorka-glowna a").length === 1, null, { timeout: 5000 });
-  wynik("lista: szukanie obejmuje niewczytane", JSON.stringify(await nazwyWTabeli(strona, "tabela-uslugi-niewczytane")) === JSON.stringify(["mariadb.service"]) && (await nazwyWTabeli(strona, "tabela-uslugi")).length === 0);
-  await strona.locator(".field-szukaj").fill("");
-  await strona.locator(".filters select.filters-lista").first().evaluate((s) => {
-    s.value = [...s.options].find((x) => x.textContent.startsWith("Działające")).value;
-    s.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  await pauza(200);
-  const zapamietany = await strona.evaluate(() => { try { return JSON.parse(localStorage.getItem("danaco-diagnostic-filtry") || "{}"); } catch (_) { return {}; } });
-  wynik("filtry: wybór filtra zapisuje się w przeglądarce (wraca w nowej karcie i po ponownym wejściu)",
-    Object.entries(zapamietany).some(([k, v]) => /\|uslugi$/.test(k) && v && v.grupa === "dzialajace"), JSON.stringify(zapamietany).slice(0, 200));
-  wynik("lista: filtr „Działające” ukrywa niewczytane z komunikatem i „Wyczyść filtr”", (await nazwyWTabeli(strona, "tabela-uslugi-niewczytane")).length === 0
-    && /Żadna usługa niewczytana nie pasuje do filtra/.test(await blok.innerText()) && (await blok.locator("button", { hasText: "Wyczyść filtr" }).count()) === 1);
-  await blok.locator("button", { hasText: "Wyczyść filtr" }).click();
-  await strona.waitForFunction(() => document.querySelectorAll("#tabela-uslugi-niewczytane tbody td.table-komorka-glowna a").length === 3, null, { timeout: 5000 });
+  await lista.locator('[data-akcja="list-clear"]').first().click();
+  await pauza(250);
+  await lista.locator('[data-akcja="list-search"]').fill("maria");
+  await pauza(300);
+  wynik("lista: szukanie obejmuje niewczytane", JSON.stringify(await idUslug(strona)) === JSON.stringify(["mariadb.service"]) && /q=maria/.test(await hash(strona)), await hash(strona));
+  await lista.locator('[data-akcja="list-clear"]').first().click();
+  await pauza(250);
+  await lista.locator('[data-filter="stan.Dziala"]').click();
+  await pauza(250);
+  wynik("lista: filtr stanu „Działa” ukrywa niewczytane, a „Wyczyść” je przywraca", !(await idUslug(strona)).some((n) => NIEWCZYTANE.includes(n)) && /f=stan\.Dziala/.test(await hash(strona)));
+  await lista.locator('[data-akcja="list-clear"]').first().click();
+  await pauza(250);
+  wynik("lista: po „Wyczyść” wracają wszystkie usługi", (await idUslug(strona)).length === wszystkie.length && (await idUslug(strona)).join() === wszystkie.join());
 
   const okno = strona.locator("#okno-akcji");
-  await wierszTabeli(strona, "tabela-uslugi-niewczytane", "mariadb.service").locator("button", { hasText: "Włącz przy starcie" }).click();
+  await lista.locator('[data-akcja="list-search"]').fill("maria");
+  await pauza(300);
+  await zMenuUslugi(wierszUslugi(strona, "mariadb.service"), "svc-wlacz-usluge-przy-starcie");
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("akcja: „Włącz przy starcie” idzie przez okno potwierdzenia z nazwą usługi", przygotowanie && przygotowanie.akcja === "wlacz-usluge-przy-starcie" && przygotowanie.cel.jednostka === "mariadb.service" && przygotowanie.serwer === "danaco-nexus"
@@ -126,15 +142,18 @@ async function scenariuszUslugNiewczytanych(przegladarka) {
   await strona.keyboard.press("Escape");
 
   await przejdz(strona, "#/serwer/danaco-server/uslugi");
-  await strona.locator("#tabela-uslugi-niewczytane").waitFor({ timeout: 8000 });
-  await wierszTabeli(strona, "tabela-uslugi-niewczytane", "mariadb.service").locator("button", { hasText: /^Uruchom$/ }).click();
+  await tabelaUslug(strona, "uslugi-danaco-server").waitFor({ timeout: 8000 });
+  await strona.locator('[data-filter-list="uslugi-danaco-server"] [data-akcja="list-search"]').fill("maria");
+  await pauza(300);
+  await dtKlikAkcje(wierszUslugi(strona, "mariadb.service", "uslugi-danaco-server").locator('[data-akcja="table-action"]'));
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const zdalne = (await licznik()).ostatniePrzygotowanie;
-  wynik("danaco-server: niewczytane i „Uruchom” przez mechanizm zdalny (serwer w akcji)", zdalne && zdalne.akcja === "uruchom-usluge" && zdalne.serwer === "danaco-server" && zdalne.cel.jednostka === "mariadb.service", JSON.stringify(zdalne));
+  wynik("danaco-server: niewczytane i „Start” przez mechanizm zdalny (serwer w akcji)", zdalne && zdalne.akcja === "uruchom-usluge" && zdalne.serwer === "danaco-server" && zdalne.cel.jednostka === "mariadb.service", JSON.stringify(zdalne));
   await strona.keyboard.press("Escape");
 
   await przejdz(strona, "#/serwer/danaco-nexus/uslugi/mariadb.service");
   const panel = strona.locator(".action-panel");
+  await panel.waitFor({ timeout: 15000 });
   const przyciski = (await panel.locator("button").allTextContents()).map((t) => t.trim());
   wynik("karta niewczytanej: wyjaśnienie i panel z „Uruchom” i „Włącz przy starcie”", /Usługa poza pamięcią systemu/.test(await strona.locator("#widok").innerText())
     && JSON.stringify(przyciski) === JSON.stringify(["Uruchom", "Włącz przy starcie"]), przyciski.join("|"));
@@ -179,7 +198,7 @@ async function scenariuszDziennikaUslugi(przegladarka) {
   wynik("dziennik: błąd pobierania z komunikatem i „Spróbuj ponownie”", /Brak połączenia SSH/.test(await sekcjaDziennika(strona).innerText()) && (await sekcjaDziennika(strona).locator("button", { hasText: "Spróbuj ponownie" }).count()) === 1);
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok" });
   await sekcjaDziennika(strona).locator("button", { hasText: "Spróbuj ponownie" }).click();
-  await strona.waitForFunction(() => /nie zapisała żadnego wpisu/.test(document.querySelector('section[aria-labelledby="blok-dziennik-uslugi"]').textContent), null, { timeout: 8000 });
+  await strona.waitForFunction(() => /nie zapisała żadnego wpisu/.test(document.querySelector('[data-section=\"dziennik-uslugi\"]').textContent), null, { timeout: 8000 });
   wynik("dziennik: ponowienie po błędzie usuwa komunikat", (await sekcjaDziennika(strona).locator(".message").count()) === 0);
 
   await przejdz(strona, "#/serwer/danaco-server/uslugi/ssh.service");
@@ -198,14 +217,14 @@ async function scenariuszFiltraDziennikow(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/dzienniki?jednostka=danaco-diagnostic.service");
   const pole = strona.locator("#zarz-jednostka-dziennika");
   let l = await czekajNaLicznik((x) => odczytDziennika(x, "danaco-nexus", "danaco-diagnostic.service"));
-  await strona.locator("#tabela-dziennik tbody tr").first().waitFor({ timeout: 8000 });
+  await strona.locator("[data-table='dzienniki'] tr[data-row]").first().waitFor({ timeout: 8000 });
   wynik("Dzienniki: pierwsze wejście z ?jednostka= ustawia pole i pobiera wpisy tej jednostki", (await pole.inputValue()) === "danaco-diagnostic.service" && odczytDziennika(l, "danaco-nexus", "danaco-diagnostic.service"));
 
   await przejdz(strona, "#/serwer/danaco-nexus/dzienniki?jednostka=ssh.service");
   l = await czekajNaLicznik((x) => odczytDziennika(x, "danaco-nexus", "ssh.service"));
-  await strona.waitForFunction(() => Array.from(document.querySelectorAll("#tabela-dziennik tbody tr")).every((w) => /ssh\.service/.test(w.textContent)), null, { timeout: 8000 });
+  await strona.waitForFunction(() => Array.from(document.querySelectorAll("[data-table='dzienniki'] tr[data-row]")).every((w) => /ssh\.service/.test(w.textContent)), null, { timeout: 8000 });
   wynik("Dzienniki: kolejne wejście z innym ?jednostka= pobiera ponownie", (await pole.inputValue()) === "ssh.service" && odczytDziennika(l, "danaco-nexus", "ssh.service"));
-  const linkiZrodla = await strona.locator("#tabela-dziennik tbody a").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
+  const linkiZrodla = await strona.locator("[data-table='dzienniki'] tr[data-row] a[href*='/uslugi/']").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
   wynik("Dzienniki: źródło wpisu prowadzi do strony usługi", linkiZrodla.length > 0 && linkiZrodla.every((h) => h === "#/serwer/danaco-nexus/uslugi/ssh.service"), linkiZrodla.slice(0, 2).join(", "));
   await zrzut(strona, "dzienniki-1366");
 
@@ -266,11 +285,11 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
   const axe = zrodloAxe();
   for (const szerokosc of [400, 1366]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, LISTA, { szerokosc });
-    await strona.locator("#tabela-uslugi-niewczytane").waitFor({ timeout: 8000 });
-    await strona.locator('#widok section[aria-labelledby="blok-uslugi-niewczytane"]').scrollIntoViewIfNeeded();
+    await strona.locator('[data-table="uslugi-danaco-nexus"] tbody tr[data-row]').first().waitFor({ timeout: 8000 });
+    await strona.locator('[data-table="uslugi-danaco-nexus"]').scrollIntoViewIfNeeded();
     if (szerokosc === 400) await zrzut(strona, "lista-400");
     wynik(`${szerokosc} px: lista z niewczytanymi bez przewijania w poziomie`, await bezNadmiaru(strona));
-    const male = await strona.locator("#tabela-uslugi-niewczytane button").evaluateAll((p) => p.filter((x) => x.getBoundingClientRect().height < 24).length);
+    const male = await strona.locator('[data-table="uslugi-danaco-nexus"] button').evaluateAll((p) => p.filter((x) => x.getBoundingClientRect().height < 24 && x.offsetParent !== null).length);
     wynik(`${szerokosc} px: przyciski niewczytanych mają co najmniej 24 px`, male === 0, String(male));
     if (axe) {
       const naruszenia = await naruszeniaAxe(strona, axe);
@@ -291,7 +310,7 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
       wynik(`dostępność ${szerokosc} px: karta usługi niewczytanej`, naruszenia.length === 0, naruszenia.join("; "));
     }
     await przejdz(strona, "#/serwer/danaco-nexus/dzienniki?jednostka=ssh.service");
-    await strona.locator("#tabela-dziennik tbody tr").first().waitFor({ timeout: 8000 });
+    await strona.locator("[data-table='dzienniki'] tr[data-row]").first().waitFor({ timeout: 8000 });
     wynik(`${szerokosc} px: Dzienniki z filtrem bez przewijania w poziomie`, await bezNadmiaru(strona));
     if (axe) {
       const naruszenia = await naruszeniaAxe(strona, axe);

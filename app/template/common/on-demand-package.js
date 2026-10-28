@@ -1,10 +1,12 @@
 import { app } from "./stale.js";
+import { serviceConnected } from "./service-connection.js";
 import { zadanieJson } from "./communication.js";
 import { ladowanie } from "./elements-config.js";
 import { odswiezWidok } from "./view-rendering.js";
 import { komunikat } from "../components/message/message.js";
 import { bladPobierania } from "./elements-config.js";
 import { h } from "./dom-tree.js";
+import { areaOfflineText, packageStatus, viewOfflineText } from "./pakiet-model.js";
 
 /* ---------- Pakiety na żądanie: widoki spoza strony głównej (budżet bajtów strony, B5 planu części B) ----------
    Strona jest jednym plikiem, a jej moduły dzielą jeden zakres, więc pakiet nie może być osobnym programem: usługa (`GET /api/pakiet`) składa z modułów widoku funkcję
@@ -14,10 +16,6 @@ export const SYMBOLE_PAKIETOW = {};
 const pakietyNaZadanie = new Map();
 const FUNKCJE_POBIERANIA = { wydania: "pobierzWydania", koszty: "pobierzKoszty", zlecenia: "pobierzZlecenia", "konta-modelu": "pobierzKontaModelu", dostepy: "pobierzDostepy" };
 const PAKIET_NARZEDZI = "narzedzia";
-
-function polaczonyPakiety() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
 
 export function pakietNaZadanieGotowy(nazwa) {
   const wpis = pakietyNaZadanie.get(nazwa);
@@ -60,7 +58,7 @@ function wstawArkuszPakietu(nazwa, arkusz) {
 export async function zaladujPakietNaZadanie(nazwa) {
   const wpis = pakietyNaZadanie.get(nazwa);
   // Po błędzie kolejna próba dopiero po 15 s, żeby ponowne rysowanie widoku nie powtarzało pobierania w pętli.
-  if ((wpis && (wpis.trwa || wpis.api || (wpis.blad && Date.now() - wpis.czas < 15000))) || !polaczonyPakiety()) return;
+  if ((wpis && (wpis.trwa || wpis.api || (wpis.blad && Date.now() - wpis.czas < 15000))) || !serviceConnected()) return;
   const nowy = { trwa: true, api: null, blad: null, czas: Date.now() };
   pakietyNaZadanie.set(nazwa, nowy);
   const odp = await zadanieJson(app.adres, "/api/pakiet?nazwa=" + encodeURIComponent(nazwa), { limit: 60000 });
@@ -87,11 +85,11 @@ export async function zaladujPakietNaZadanie(nazwa) {
 export function widokZPakietuNaZadanie(t, funkcja, opis, pakiet = PAKIET_NARZEDZI) {
   const api = pakietNaZadanieGotowy(pakiet);
   if (api) return api[funkcja](t);
-  if (polaczonyPakiety()) zaladujPakietNaZadanie(pakiet);
+  if (serviceConnected()) zaladujPakietNaZadanie(pakiet);
   const wpis = pakietyNaZadanie.get(pakiet);
   return {
     tytul: opis.h1, h1: opis.h1, lead: opis.lead,
-    tresc: [!polaczonyPakiety() ? komunikat("info", opis.noConnection || opis.h1 + " jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", null)
+    tresc: [packageStatus({ connected: serviceConnected(), ready: false, error: wpis && wpis.blad }) === "offline" ? komunikat("info", viewOfflineText(opis.h1, opis.noConnection), null)
       : (wpis && wpis.blad ? komunikat("krytyczne", wpis.blad, null) : ladowanie("Wczytuję widok…", "pakiet|ladowanie|" + funkcja))],
   };
 }
@@ -109,6 +107,9 @@ export function trescObszaruZPakietu(ctx, funkcja, nazwa, klucz) {
   if (api) return api[funkcja](ctx);
   zaladujPakietNaZadanie("obszary");
   const blad = pakietNaZadanieBlad("obszary");
-  return { tresc: [blad ? bladPobierania("Nie udało się wczytać obszaru " + nazwa + ": " + blad, () => ponowPakietNaZadanie("obszary"), klucz + "|pakiet-blad")
-    : h("div", { klucz: klucz + "|pakiet" }, ladowanie("Wczytuję obszar " + nazwa + "…", klucz + "|pakiet-ladowanie"))] };
+  const stan = packageStatus({ connected: serviceConnected(), ready: false, error: blad });
+  // Bez połączenia z usługą pakiet nie zacznie się ładować, więc zamiast wiecznego „Wczytuję obszar…” jest stan „brak połączenia z usługą”.
+  if (stan === "offline") return { tresc: [h("div", { klucz: klucz + "|pakiet-offline", "data-stan-obszaru": "offline" }, komunikat("info", areaOfflineText(nazwa), null))] };
+  return { tresc: [stan === "error" ? bladPobierania("Nie udało się wczytać obszaru " + nazwa + ": " + blad, () => ponowPakietNaZadanie("obszary"), klucz + "|pakiet-blad")
+    : h("div", { klucz: klucz + "|pakiet", "data-stan-obszaru": "loading" }, ladowanie("Wczytuję obszar " + nazwa + "…", klucz + "|pakiet-ladowanie"))] };
 }

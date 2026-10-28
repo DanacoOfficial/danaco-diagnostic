@@ -6,14 +6,12 @@
   .properties-zakladka[aria-selected="true"] { color: var(--tekst-silny); border-bottom-color: var(--niebieski); }
   .properties-panel { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
   .properties-fakty { align-items: start; }
-  .properties-w-wierszu { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
   .properties-kolumna { display: grid; gap: 6px; justify-items: start; min-width: 0; }
   .properties-kopiowanie { display: inline-flex; align-items: center; gap: 8px; }
   .properties-suma { overflow-wrap: anywhere; }
   .properties-uwaga { display: inline-flex; gap: 8px; align-items: flex-start; font-weight: 400; color: var(--uwaga); }
   .properties-blad { display: inline-flex; gap: 8px; align-items: flex-start; font-weight: 400; color: var(--krytyczne); }
   .properties-uwaga svg { margin-top: 2px; flex: none; }
-  .properties-przycisk-nazwa { text-transform: none; letter-spacing: normal; white-space: normal; text-align: left; height: auto; }
   .properties-schowek { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; opacity: 0; }
   .properties-wynik, .properties-konflikt { display: grid; gap: 12px; }
   .properties-historia { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
@@ -22,12 +20,6 @@
   .properties-wpis-gora { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
   .properties-wpis-gora .properties-przyciszone { font-size: 0.8125rem; }
   .properties-stan { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 600; }
-  .properties-stan-ok { color: var(--ok); }
-  .properties-stan-uwaga { color: var(--uwaga); }
-  .properties-stan-blad { color: var(--krytyczne); }
-  .properties-wpis-pola { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 14px; margin: 0; font-size: 0.8125rem; }
-  .properties-wpis-pola dt { color: var(--tekst-2); }
-  .properties-wpis-pola dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   @media (max-width: 599px) {
     .properties-zakladki { padding-inline: 12px; gap: 0; }
     .properties-zakladka { padding-inline: 8px; }

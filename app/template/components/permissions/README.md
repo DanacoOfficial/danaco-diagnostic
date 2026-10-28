@@ -5,6 +5,7 @@ Karta uprawnień pliku i katalogu: bity, właściciel, grupa i zmiana rekurencyj
 
 ## Kto korzysta
 - Moduły importujące: `components/backup-point-restore/backup-point-restore.js`, `components/properties/properties.js`.
+- Wpisy ACL („Wpisy ACL” i „Domyślne wpisy ACL”) to `data-table` bez sortowania i zaznaczania (okno rysuje się samo przez `rysujWlasciwosci`); „Usuń” jest działaniem głównym z `danger: true`.
 - Publiczny interfejs (eksporty): `upr`, `ustawUprawnienia`, `bityWpisu`, `nowyStanUprawnien`, `jedenWpisUpr`, `pytanieOZamknieciuUpr`, `stopkaUpr`, `przyciskUpr`, `opisMigawki`, `widokEdycjiUpr`, `widokPodgladuUpr`, `widokWynikuUpr`.
 - Punkty styku: klasy z przedrostkiem `uprawnienia-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 

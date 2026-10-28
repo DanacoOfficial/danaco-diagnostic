@@ -1,8 +1,9 @@
 @layer aplikacja {
   .configuration-repository-uklad { display: grid; grid-template-columns: minmax(15rem, 21rem) minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 24px; }
-  .configuration-repository-panel { display: grid; gap: 8px; min-width: 0; }
-  .configuration-repository-zmiany { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-  .configuration-repository-zmiany li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; overflow-wrap: anywhere; }
+  .configuration-repository-uklad .section { margin-top: 0; }
+  .repozytorium-konfiguracji-uklad .konfiguracja-drzewo .section-title { font-size: 1.125rem; }
+  .configuration-repository-panel { display: grid; gap: 32px; min-width: 0; }
+  .configuration-repository-przyciski { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   @media (max-width: 899px) {
     .configuration-repository-uklad { grid-template-columns: minmax(0, 1fr); }
   }

@@ -241,7 +241,8 @@ class TestAkcjiWyciszania(PodstawaAkcji):
         self.zbierz(stan_z_pelnym_dyskiem())
         ryzyko = self.przygotuj(alert_mutes.WYCISZ, {"alarm": ID_DYSKU, "na": "1h"})["ryzyko"]
         szablon = zloz_szablon(Path(__file__).resolve().parents[1] / "template" / "index.html")
-        pomoc = re.search(r'naprawa\("Wycisz alarm", "[^"]*", "([a-z]+)"', szablon)
+        # Pomoc (etap C8) ma naprawy w tabeli danych: ["identyfikator", "Nazwa", "opis", "ryzyko", "cofnięcie"].
+        pomoc = re.search(r'\["mute-alarm", "Wycisz alarm", "[^"]*", "([a-z]+)"', szablon)
         self.assertIsNotNone(pomoc)
         self.assertEqual(pomoc.group(1), ryzyko)
 

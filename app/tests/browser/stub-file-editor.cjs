@@ -3,6 +3,7 @@
 // Warianty (POST /_ustaw): scenariusz.edytor_suma = "niezgodna" (suma po zapisie różni się), scenariusz.edytor_stan = "blad" (odczyt stanu kończy się błędem),
 // scenariusz.edytor_sprawdzanie_s (odstęp sprawdzania zmiany pliku), scenariusz.wspolne = "blad" (przegląd kończy się błędem) albo "pusty" (bez katalogów).
 const crypto = require("crypto");
+const duzyStub = require("./stub-file-editor-chunked.cjs");
 
 const HASLO = "haslo-testowe-1234";
 const tokeny = new Map();
@@ -15,6 +16,7 @@ const ochrona = (s) => (s.startsWith("/etc/") ? "etc" : (s.endsWith("/settings.j
 const nazwa = (s) => s.slice(s.lastIndexOf("/") + 1);
 
 function zeruj() {
+  duzyStub.zeruj();
   tokeny.clear();
   ulubione = [];
   wyslane = [];
@@ -87,6 +89,13 @@ function obsluzEdytor(zadanie, wynik, adres, cialo, pomocnicy) {
   const wersja = (sciezka) => (typeof pliki.pliki[sciezka] === "string" ? String(czasPliku[sciezka] || 1) : null);
   if (adres === "/api/file-editor/state") {
     l.stan += 1;
+    if (duzyStub.ma(s)) {
+      const duzy = duzyStub.plik(s);
+      const odp = { ok: true, sciezka: s, istnieje: true, zmieniono_ns: String(duzy.wersja), rozmiar: duzy.buf.length, suma: null, zapis: { mozliwy: true, powod: null, opis: null }, ochrona: ochrona(s),
+        wymaga_hasla: ochrona(s) !== null, sprawdzanie_s: scenariusz.edytor_sprawdzanie_s || 15 };
+      odp.zmienione = "zmieniono_ns" in cialo ? cialo.zmieniono_ns !== odp.zmieniono_ns : null;
+      return odpowiedz(zadanie, wynik, 200, odp) || true;
+    }
     if (scenariusz.edytor_stan === "blad") return odpowiedz(zadanie, wynik, 502, { ok: false, kod: "program-przestarzaly", komunikat: "Na serwerze danaco-nexus jest starsza wersja programu, która nie zna tej operacji." }) || true;
     const istnieje = typeof pliki.pliki[s] === "string";
     const odp = { ok: true, sciezka: s, istnieje, zmieniono_ns: wersja(s), rozmiar: istnieje ? pliki.pliki[s].length : null, suma: istnieje ? sha(pliki.pliki[s]) : null, zapis: zapisMozliwy(s, scenariusz),
@@ -234,9 +243,10 @@ function obsluzWyslanie(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
 }
 
 function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
+  if (adres.startsWith("/api/file-editor/chunked/")) return duzyStub.obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy);
   if (adres.startsWith("/api/file-editor/")) return obsluzEdytor(zadanie, wynik, adres, cialo, pomocnicy);
   if (adres.startsWith("/api/shared-files/")) return obsluzWspolne(zadanie, wynik, adres, cialo, pomocnicy);
   return obsluzWyslanie(zadanie, wynik, adres, cialo, tresc, pomocnicy);
 }
 
-module.exports = { obsluz, zeruj, HASLO, KATALOGI };
+module.exports = { obsluz, zeruj, HASLO, KATALOGI, roznice, duzy: duzyStub };

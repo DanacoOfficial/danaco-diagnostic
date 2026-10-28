@@ -1,3 +1,5 @@
+import { describeServiceError } from "../../common/service-error.js";
+
 /* ---------- Przeglądarka: klient API `/api/preview-browser/…` z wymiennym transportem ----------
    Transport to obiekt `{ request(path, { method, body, timeoutMs }) }`; zwraca obietnicę `{ network, timeout, status, data }`. Strona podaje transport HTTP usługi,
    a testy w Node mock w pamięci. Poświadczeń basic-auth strona nigdy nie widzi: dokłada je proxy po stronie serwera. */
@@ -18,17 +20,9 @@ const PREVIEW_ERRORS = {
   "bilet-niewazny": "Bilet podglądu wygasł. Odśwież podgląd.",
 };
 
-export function previewError(response) {
-  if (!response || !response.network) {
-    return { code: "network", text: response && response.timeout ? "Usługa diagnostyki nie odpowiedziała na czas." : "Nie udało się połączyć z usługą diagnostyki." };
-  }
-  const data = response.data && typeof response.data === "object" && !Array.isArray(response.data) ? response.data : {};
-  const code = typeof data.kod === "string" ? data.kod : null;
-  if (code && PREVIEW_ERRORS[code]) return { code, text: PREVIEW_ERRORS[code] };
-  if (typeof data.komunikat === "string" && data.komunikat) return { code: code || "service", text: data.komunikat };
-  if (response.status === 404) return { code: "not_found", text: "Usługa diagnostyki nie ma jeszcze modułu Przeglądarka." };
-  return { code: code || "unexpected", text: "Usługa diagnostyki zwróciła odpowiedź, której strona nie rozumie (HTTP " + response.status + ")." };
-}
+const PREVIEW_ERROR_OPTIONS = { codes: PREVIEW_ERRORS, tableFirst: true, notFound: "Usługa diagnostyki nie ma jeszcze modułu Przeglądarka." };
+
+export const previewError = (response) => describeServiceError(response, PREVIEW_ERROR_OPTIONS);
 
 function previewResult(response) {
   const good = response && response.network && response.status >= 200 && response.status < 300 && response.data && typeof response.data === "object" && response.data.ok === true;

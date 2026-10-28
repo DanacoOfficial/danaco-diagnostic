@@ -1,9 +1,16 @@
-import { h } from "../../common/dom-tree.js";
 import { ilosc } from "../../common/formatting.js";
 import { plakietka } from "../badge/badge.js";
+import { h } from "../../common/dom-tree.js";
+import { openDetailPanel } from "../detail-panel/detail-panel.js";
 import { COMPONENT_BADGE_LEVELS } from "./platforms-model.js";
 
+/* Nazwa pozycji jako przycisk otwierający panel boczny (zamiast osobnego przycisku „Szczegóły” w wierszu). */
+export function platformsPanelOpener(id, text) {
+  return h("button", { type: "button", klasa: "platforms-open", "data-akcja": "table-action", "data-panel-opener": id, etykieta: "Szczegóły: " + text, onclick: () => openDetailPanel(id) }, text);
+}
+
 /* ---------- Platformy: drobne elementy wspólne dla listy, szczegółów i usług firmy ---------- */
+/* Listy faktów składa klocek `fact-list`; tu zostają nazwy stanów i plakietki oceny. */
 export const UNIT_STATE_LABELS = { dziala: "Działa", awaria: "Awaria", zatrzymana: "Zatrzymana", uruchamia: "Uruchamia się", zatrzymuje: "Zatrzymuje się" };
 
 export const CONTAINER_STATE_LABELS = { dziala: "Działa", zatrzymany: "Zatrzymany", restartuje: "Restartuje się", wstrzymany: "Wstrzymany", inny: "Inny stan" };
@@ -27,11 +34,4 @@ export function certificateBadge(certyfikat) {
 /* Ocena składnika (critical, warning, unknown, ok, neutral) jako plakietka; `tekst` zastępuje domyślną nazwę oceny. */
 export function ratingBadge(ocena, tekst, opis) {
   return plakietka(COMPONENT_BADGE_LEVELS[ocena] || "neutralna", tekst || RATING_LABELS[ocena] || RATING_LABELS.unknown, opis || null);
-}
-
-/* Szkielet tabeli „klucz → wartość” w bloku (dl); puste wartości są pomijane. */
-export function factsList(klucz, wiersze) {
-  const pozycje = wiersze.filter((w) => w && w[1] !== null && w[1] !== undefined && w[1] !== "");
-  if (!pozycje.length) return null;
-  return h("dl", { klasa: "platforms-facts", klucz }, pozycje.map((w) => h("div", { klucz: klucz + "|" + w[0], opis: w[2] || null }, h("dt", null, w[0]), h("dd", null, w[1]))));
 }

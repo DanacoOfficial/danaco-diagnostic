@@ -60,6 +60,8 @@ class PodstawaAkcji(PodstawaUwierzytelniania):
         zalozenie = mock.patch("danaco_diagnostic.actions.dziennik", self.dziennik)
         zalozenie.start()
         self.addCleanup(zalozenie.stop)
+        # Kod odpowiedzi `pkcheck` (kontrola uprawnień przed przygotowaniem tunelu): 0 — polkit zezwala; testy odmowy ustawiają 1 albo 2. Konto testu nie jest rootem.
+        self.pkcheck_rc = 0
         self.stan_uslugi = {"InvocationID": "aaa", "ActiveState": "active", "SubState": "running", "LoadState": "loaded", "Description": "Usługa próbna", "Result": "success"}
         self.po_restarcie = {"InvocationID": "bbb", "ActiveState": "active", "SubState": "running"}
         self.restart_zaplanowany = False
@@ -88,6 +90,8 @@ class PodstawaAkcji(PodstawaUwierzytelniania):
             return (0, "active\n") if self.restart_zaplanowany else (3, "inactive\n")
         if argv[0] == "systemd-run":
             return 0, ""
+        if argv[0] == "pkcheck":
+            return self.pkcheck_rc, ""
         return 1, ""
 
     def przygotuj(self, akcja: str, cel: dict[str, Any] | None = None, serwer: str = "danaco-nexus", zrodlo: str = "10.0.0.1") -> dict[str, Any]:
@@ -593,6 +597,80 @@ class TestAkcjiNaDrugimSerwerze(PodstawaAkcji):
         wynik = self.wykonaj(przygotowanie["token"])
         self.assertEqual(wynik["komunikat"], "Serwer danaco-server uruchomi się ponownie.")
         self.assertEqual(len(self.sasiedzi.wyslane), 2)
+
+
+class TestHaslaDlaAkcjiNaDrugimSerwerze(PodstawaAkcji):
+    """Ponowne hasło dla akcji wysokiego ryzyka (np. wdrożenie konfiguracji) obowiązuje także wtedy, gdy cel jest na drugim serwerze: wymaganie zgłasza serwer docelowy."""
+
+    CEL_WDROZENIA = {"obszar": "systemd"}
+    OPIS = TestAkcjiNaDrugimSerwerze.OPIS
+
+    def odpowiedzi_zdalne(self, wymaga_hasla: bool | None) -> None:
+        opis = dict(self.OPIS) if wymaga_hasla is None else {**self.OPIS, "wymaga_hasla": wymaga_hasla}
+        self.sasiedzi.odpowiedzi.append(opis)
+
+    def wykonaj_w_sesji(self, token: str, haslo: str | None = None) -> dict[str, Any]:
+        return self.akcje.wykonaj({"token": token, "haslo": haslo}, "10.0.0.1", zalogowany=True, zatwierdzil="sesja strony")
+
+    def test_serwer_docelowy_zglasza_wymaganie_hasla_a_okno_dostaje_pole_wymaga_hasla(self) -> None:
+        self.odpowiedzi_zdalne(True)
+        przygotowanie = self.przygotuj("config-deploy-area", self.CEL_WDROZENIA, serwer="danaco-server")
+        self.assertIs(przygotowanie["wymaga_hasla"], True)
+
+    def test_zalogowana_sesja_bez_hasla_nie_wykonuje_akcji_na_drugim_serwerze(self) -> None:
+        self.odpowiedzi_zdalne(True)
+        token = self.przygotuj("config-deploy-area", self.CEL_WDROZENIA, serwer="danaco-server")["token"]
+        self.assertEqual(self.kod_bledu(self.wykonaj_w_sesji, token), "haslo-wymagane")
+        self.assertEqual(len(self.sasiedzi.wyslane), 1)  # tylko przygotowanie: polecenie wykonania nie wyszło
+        self.assertFalse(any(t["tryb"] == "wykonaj" for _, t, _ in self.sasiedzi.wyslane))
+
+    def test_zle_haslo_w_zalogowanej_sesji_jest_odrzucone_a_dobre_wykonuje_akcje_zdalnie(self) -> None:
+        self.odpowiedzi_zdalne(True)
+        token = self.przygotuj("config-deploy-area", self.CEL_WDROZENIA, serwer="danaco-server")["token"]
+        self.assertEqual(self.kod_bledu(self.wykonaj_w_sesji, token, "zle-haslo-xx"), "zle-haslo")
+        self.assertEqual(len(self.sasiedzi.wyslane), 1)
+        self.odpowiedzi_zdalne(True)
+        self.sasiedzi.odpowiedzi.append({"ok": True, "komunikat": "Wdrożono obszar systemd.", "szczegoly": {}})
+        token = self.przygotuj("config-deploy-area", self.CEL_WDROZENIA, serwer="danaco-server")["token"]
+        wynik = self.wykonaj_w_sesji(token, HASLO_PROBNE)
+        self.assertEqual(wynik["komunikat"], "Wdrożono obszar systemd.")
+        self.assertEqual(self.sasiedzi.wyslane[-1][1]["tryb"], "wykonaj")
+        self.assertTrue(any("zdarzenie=haslo" in t and "wynik=ok" in t for _, t in self.wpisy))
+
+    def test_akcja_bez_wymagania_hasla_na_drugim_serwerze_dziala_z_sama_sesja_jak_dotad(self) -> None:
+        self.odpowiedzi_zdalne(False)
+        self.sasiedzi.odpowiedzi.append({"ok": True, "komunikat": "Proces zakończony.", "szczegoly": {}})
+        przygotowanie = self.przygotuj("zakoncz-proces", {"pid": 5, "start": "99"}, serwer="danaco-server")
+        self.assertIs(przygotowanie["wymaga_hasla"], False)
+        self.assertEqual(self.wykonaj_w_sesji(przygotowanie["token"])["komunikat"], "Proces zakończony.")
+
+    def test_starszy_serwer_bez_pola_wymaga_hasla_ma_to_samo_wymaganie_policzone_na_serwerze_akcji(self) -> None:
+        self.odpowiedzi_zdalne(None)
+        przygotowanie = self.przygotuj("config-deploy-area", self.CEL_WDROZENIA, serwer="danaco-server")
+        self.assertIs(przygotowanie["wymaga_hasla"], True)
+        self.assertEqual(self.kod_bledu(self.wykonaj_w_sesji, przygotowanie["token"]), "haslo-wymagane")
+        self.odpowiedzi_zdalne(None)
+        self.assertIs(self.przygotuj("zakoncz-proces", {"pid": 5, "start": "99"}, serwer="danaco-server")["wymaga_hasla"], False)
+
+    def test_wymaganie_hasla_dla_celu_lokalnego_dziala_jak_dotad(self) -> None:
+        with mock.patch.object(self.akcje, "przygotuj_lokalnie", return_value=dict(self.OPIS, wymaga_hasla=True)):
+            token = self.przygotuj("config-deploy-area", self.CEL_WDROZENIA)["token"]
+        self.assertEqual(self.kod_bledu(self.wykonaj_w_sesji, token), "haslo-wymagane")
+
+    def test_bez_sesji_haslo_jest_wymagane_jak_dotad_takze_dla_celu_zdalnego(self) -> None:
+        self.odpowiedzi_zdalne(False)
+        token = self.przygotuj("zakoncz-proces", {"pid": 5, "start": "99"}, serwer="danaco-server")["token"]
+        self.assertEqual(self.kod_bledu(self.akcje.wykonaj, {"token": token, "haslo": None}, "10.0.0.1"), "zle-zadanie")
+
+    def test_serwer_docelowy_dopisuje_wymaganie_hasla_do_opisu_przygotowania_na_zlecenie(self) -> None:
+        ustawienia = ustawienia_probne(self.katalog, serwer="danaco-server", serwer_akcji="danaco-nexus", katalog_stanu=str(self.katalog / "stan-odbiorcy"))
+        uw = Uwierzytelnianie(ustawienia, self.zegar, self.zegar_unix)
+        odbiorca = Akcje(ustawienia, uw, FalszywiSasiedzi(), wykonawca=self.wykonawca, sciezka_zrzutu_pamieci=str(self.katalog / "drop_odbiorcy"))
+        with mock.patch.object(odbiorca, "przygotuj_lokalnie", side_effect=lambda akcja, cel: dict(self.OPIS)):
+            tresc, podpis = self.uw.podpisz({"akcja": "config-deploy-area", "cel": self.CEL_WDROZENIA, "tryb": "przygotuj"})
+            self.assertIs(odbiorca.wykonaj_podpisane(tresc, podpis, "10.77.0.2")["wymaga_hasla"], True)
+            tresc, podpis = self.uw.podpisz({"akcja": "zakoncz-proces", "cel": {"pid": 5, "start": "99"}, "tryb": "przygotuj"})
+            self.assertIs(odbiorca.wykonaj_podpisane(tresc, podpis, "10.77.0.2")["wymaga_hasla"], False)
 
 
 class TestPoleceniaPodpisanego(PodstawaAkcji):

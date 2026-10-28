@@ -1,3 +1,5 @@
+import { describeServiceError } from "../../common/service-error.js";
+
 /* ---------- Chmura: klient API `/api/cloud/…` z wymiennym transportem ----------
    Transport to obiekt `{ request(path, { method, body, timeoutMs }) }` zwracający obietnicę `{ network, timeout, status, data }`. Strona podaje transport HTTP usługi,
    a testy w Node (tests/js_models/cloud-api.test.mjs) mock w pamięci. Klucze dostawców nigdy nie trafiają do strony: usługa czyta je z plików i zwraca same dane usług. */
@@ -13,16 +15,10 @@ const CLOUD_ERRORS = {
   "sesja-wygasla": "Sesja wygasła. Zaloguj się ponownie.",
 };
 
+const CLOUD_ERROR_OPTIONS = { codes: CLOUD_ERRORS, notFound: "Usługa diagnostyki nie ma jeszcze strony Chmura." };
+
 export function cloudError(response) {
-  if (!response || !response.network) {
-    return { code: "network", text: response && response.timeout ? "Usługa diagnostyki nie odpowiedziała na czas." : "Nie udało się połączyć z usługą diagnostyki." };
-  }
-  const data = response.data && typeof response.data === "object" && !Array.isArray(response.data) ? response.data : {};
-  const code = typeof data.kod === "string" ? data.kod : null;
-  if (typeof data.komunikat === "string" && data.komunikat) return { code: code || "service", text: data.komunikat };
-  if (code && CLOUD_ERRORS[code]) return { code, text: CLOUD_ERRORS[code] };
-  if (response.status === 404) return { code: "not_found", text: "Usługa diagnostyki nie ma jeszcze strony Chmura." };
-  return { code: code || "unexpected", text: "Usługa diagnostyki zwróciła odpowiedź, której strona nie rozumie (HTTP " + response.status + ")." };
+  return describeServiceError(response, CLOUD_ERROR_OPTIONS);
 }
 
 function cloudOk(response) {

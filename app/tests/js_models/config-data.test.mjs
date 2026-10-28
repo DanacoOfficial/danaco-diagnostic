@@ -8,7 +8,8 @@ globalThis.__zaslepkiConfig = stan;
 
 const MODULY = {
   "./stale.js": "export const app = globalThis.__zaslepkiConfig.app;",
-  "./communication.js": "export const zadanieJson = (adres, sciezka, opcje) => new Promise((rozwiaz) => globalThis.__zaslepkiConfig.zadania.push({ sciezka, rozwiaz }));",
+  "./service-connection.js": "export const serviceConnected = () => { const a = globalThis.__zaslepkiConfig.app; return a.tryb === 'na-zywo' && !!a.sesja && !!a.adres; };",
+  "./communication.js":"export const zadanieJson = (adres, sciezka, opcje) => new Promise((rozwiaz) => globalThis.__zaslepkiConfig.zadania.push({ sciezka, rozwiaz }));",
   "./view-rendering.js": "export const odswiezWidok = () => { const s = globalThis.__zaslepkiConfig; s.odswiezenia += 1; if (s.poOdswiezeniu) s.poOdswiezeniu(); };",
   "../components/repair-window/repair-window.js": "export const KOMUNIKATY_BLEDOW = { 'sesja-wygasla': 'Sesja wygasła.' }; export const bladZOdpowiedzi = (r) => ({ komunikat: 'Błąd ' + r.status, pomoc: null, kod: null });",
   "../components/login/login.js": "export const wylogujLokalnie = () => {};",

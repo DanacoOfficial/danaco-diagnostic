@@ -72,6 +72,8 @@ ZDARZENIA_POMIJANE = frozenset({"przygotuj", "start"})
 ZDARZENIA_LOGOWANIA = {
     "logowanie": "logowanie", "wylogowanie": "wylogowanie", "kod-email": "kod-email", "urzadzenie": "urzadzenie-logowania", "zmiana-hasla": "zmiana-hasla",
     "zmiana-email": "zmiana-email", "reset-hasla": "reset-hasla", "blokada-hasla": "blokada-hasla",
+    # Każde użycie tokenu weryfikatora (sesji tylko do odczytu), także odrzucone, oraz jego wydanie i odwołanie poleceniem lokalnym.
+    "token-weryfikatora": "token-weryfikatora",
 }
 AKCJA_POLECENIA_PODPISANEGO = "polecenie-podpisane"
 AKCJA_POWIADOMIEN = "powiadomienia-push"

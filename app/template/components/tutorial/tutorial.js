@@ -1,9 +1,15 @@
 import { app } from "../../common/stale.js";
 import { liczba, pobierz, tablica } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
+import { topicLabelOfState } from "../../common/route-registry.js";
 import { adresSerwera, zmienParametryAdresu } from "../../common/routes.js";
+import { createResource } from "../../common/resource-model.js";
 import { plakietka } from "../badge/badge.js";
+import { section } from "../section/section.js";
+import { factList } from "../fact-list/fact-list.js";
 import { komunikat } from "../message/message.js";
+import { confirmAction } from "../confirm/confirm.js";
+import { resourceView } from "../resource-state/resource-state.js";
 import { stanSerweraPoNazwie } from "../../common/for-areas.js";
 import { dyskiPosortowane } from "../disks/disks.js";
 import { problemUslugi, uslugi } from "../services/services.js";
@@ -76,7 +82,7 @@ function terminalGrupySamouczka(st) {
     { etykieta: "Katalog wyżej", polecenie: "cd .." }, { etykieta: "Poprzedni katalog", polecenie: "cd -" }, { etykieta: "Szukaj pliku po nazwie", polecenie: "find . -iname '*nazwa*'" },
     { etykieta: "Wyczyść ekran", polecenie: "clear" }] });
   grupy.push({ id: "pliki", tytul: "Pliki", pozycje: [
-    { etykieta: "Początek pliku", polecenie: "head -n 30 plik" }, { etykieta: "Koniec pliku", polecenie: "tail -n 50 plik" }, { etykieta: "Śledź plik na żywo", polecenie: "tail -f plik" },
+    { etykieta: "Początek pliku", polecenie: "head -n 30 plik" }, { etykieta: "Koniec pliku", polecenie: "tail -n 50 plik" }, { etykieta: "Śledź plik na bieżąco", polecenie: "tail -f plik" },
     { etykieta: "Przeglądaj plik", polecenie: "less plik" }, { etykieta: "Szukaj tekstu w plikach", polecenie: "grep -rn 'tekst' ." }, { etykieta: "Rozmiary w katalogu", polecenie: "du -sh * | sort -h" },
     { etykieta: "Szczegóły pliku", polecenie: "stat plik" }, { etykieta: "Kopiuj", polecenie: "cp -a źródło cel", zmienia: true }, { etykieta: "Przenieś lub zmień nazwę", polecenie: "mv źródło cel", zmienia: true },
     { etykieta: "Edytuj plik", polecenie: "nano plik", zmienia: true },
@@ -93,7 +99,7 @@ function terminalGrupySamouczka(st) {
   }
   grupy.push({ id: "procesy", tytul: "Procesy", pozycje: [
     { etykieta: "Największe procesy (pamięć)", polecenie: "ps aux --sort=-%mem | head -15" }, { etykieta: "Największe procesy (procesor)", polecenie: "ps aux --sort=-%cpu | head -15" },
-    { etykieta: "Podgląd na żywo", polecenie: "htop" }, { etykieta: "Obciążenie serwera", polecenie: "uptime" }, { etykieta: "Znajdź proces po nazwie", polecenie: "pgrep -a nazwa" },
+    { etykieta: "Podgląd bieżący", polecenie: "htop" }, { etykieta: "Obciążenie serwera", polecenie: "uptime" }, { etykieta: "Znajdź proces po nazwie", polecenie: "pgrep -a nazwa" },
     { etykieta: "Zakończ proces", polecenie: "kill PID", zmienia: true }, { etykieta: "Zakończ proces siłą", polecenie: "kill -9 PID", zmienia: true }] });
   grupy.push({ id: "uslugi", tytul: "Usługi systemd", pozycje: [
     { etykieta: "Usługi z błędem", polecenie: "systemctl --failed" }, { etykieta: "Stan usługi", polecenie: "systemctl status nazwa.service --no-pager" }, { etykieta: "Plik jednostki", polecenie: "systemctl cat nazwa.service" },
@@ -129,23 +135,23 @@ function terminalGrupaOtwarta(idGrupy, domyslnie) {
   return idGrupy in TERMINALE.otwarte ? TERMINALE.otwarte[idGrupy] : !!domyslnie;
 }
 
+/* Samouczek (etap C8) na klockach: każda grupa poleceń to zwijana `section` (pierwsza rozwinięta; stan zwinięcia pamięta klocek), polecenie to przycisk wstawiający tekst do terminala
+   bez uruchamiania, a skróty klawiszowe to `fact-list`. Klasy `samouczek-polecenie`, `samouczek-etykieta` i `samouczek-znacznik` zostają dla przycisków poleceń. */
+const SAMOUCZEK_ETYKIETY = { title: "Samouczek poleceń", shortcuts: "Skróty klawiszowe", changes: "zmienia", insertHint: "Wstawia polecenie do terminala bez uruchamiania. Uruchomisz je klawiszem Enter, po sprawdzeniu i poprawieniu nazw." };
+
 function terminalSamouczek(ts, st) {
   const gotowy = terminalDziala(ts);
-  const grupy = terminalGrupySamouczka(st).map((g) => h("details", {
-    klasa: "tutorial-grupa", klucz: "samouczek|" + g.id, open: terminalGrupaOtwarta(g.id, g.otwarta) ? true : null, ontoggle: (e) => { TERMINALE.otwarte[g.id] = e.target.open; },
-  },
-    h("summary", null, g.tytul),
-    h("div", { klasa: "tutorial-pozycje" }, g.pozycje.map((p, i) => h("button", {
-      type: "button", klasa: "tutorial-polecenie", klucz: "samouczek|" + g.id + "|" + i, "aria-disabled": gotowy ? null : "true", disabled: gotowy ? null : true,
-      opis: "Wstawia polecenie do terminala bez uruchamiania. Uruchomisz je klawiszem Enter, po sprawdzeniu i poprawieniu nazw.",
+  const grupy = terminalGrupySamouczka(st).map((g) => section({ key: "samouczek-" + g.id, level: "h3", title: g.tytul, collapsible: true, collapsed: !terminalGrupaOtwarta(g.id, g.otwarta) },
+    h("div", { klasa: "tutorial-pozycje", klucz: "pozycje|" + g.id }, g.pozycje.map((p, i) => h("button", {
+      type: "button", klasa: "tutorial-polecenie", "data-samouczek": "command", klucz: "samouczek|" + g.id + "|" + i, "aria-disabled": gotowy ? null : "true", disabled: gotowy ? null : true,
+      opis: SAMOUCZEK_ETYKIETY.insertHint,
       onclick: () => terminalWstaw(ts, p.polecenie),
-    }, h("span", { klasa: "tutorial-etykieta" }, p.etykieta, p.zmienia ? h("span", { klasa: "tutorial-znacznik" }, "zmienia") : null), h("code", null, p.polecenie))))));
-  grupy.push(h("details", { klasa: "tutorial-grupa", klucz: "samouczek|skroty", open: terminalGrupaOtwarta("skroty", false) ? true : null, ontoggle: (e) => { TERMINALE.otwarte.skroty = e.target.open; } },
-    h("summary", null, "Skróty klawiszowe"),
-    h("dl", { klasa: "tutorial-skroty" }, TERMINAL_SKROTY.map(([klawisze, opis]) => [h("dt", { klucz: "skrot|" + klawisze }, h("kbd", null, klawisze)), h("dd", { klucz: "skrot-opis|" + klawisze }, opis)]))));
-  return h("section", { klasa: "tutorial", klucz: "samouczek", "aria-labelledby": "samouczek-naglowek" },
-    h("h2", { klasa: "k-h3", id: "samouczek-naglowek" }, "Samouczek poleceń"),
-    h("div", { klasa: "tutorial-lista" }, grupy));
+    }, h("span", { klasa: "tutorial-etykieta", "data-samouczek": "label" }, p.etykieta, p.zmienia ? h("span", { klasa: "tutorial-znacznik", "data-samouczek": "tag" }, SAMOUCZEK_ETYKIETY.changes) : null), h("code", null, p.polecenie))))));
+  grupy.push(section({ key: "samouczek-skroty", level: "h3", title: SAMOUCZEK_ETYKIETY.shortcuts, collapsible: true, collapsed: true },
+    factList({ key: "samouczek-skroty", label: SAMOUCZEK_ETYKIETY.shortcuts, items: TERMINAL_SKROTY.map(([klawisze, opis], i) => ({ id: "skrot-" + i, label: h("kbd", null, klawisze), value: opis })) })));
+  return h("section", { klasa: "tutorial", klucz: "samouczek", "data-widok": "samouczek", "aria-labelledby": "samouczek-naglowek" },
+    h("h2", { klasa: "k-h3", id: "samouczek-naglowek" }, SAMOUCZEK_ETYKIETY.title),
+    h("div", { klasa: "tutorial-lista", "data-samouczek": "list", klucz: "samouczek|lista" }, grupy));
 }
 
 /* Wybór konsoli dla nowego terminala: włączone konsole z modelu dostępów (GET /api/dostepy); wybór trafia do adresu (?konsola=) i do otwarcia terminala. */
@@ -153,54 +159,85 @@ function wyborKonsoli(t) {
   pobierzZasob("/api/dostepy", false);
   const d = wpisZasobu("/api/dostepy").dane;
   const konsole = d && Array.isArray(d.konsole) ? d.konsole.filter((k) => k.wlaczona) : [];
-  if (konsole.length < 2) return [];
-  return konsole.map((k) => h("button", { type: "button", klasa: "button terminal-przycisk button-obrys button-maly", klucz: "konsola|" + k.id,
-    opis: "Otwiera nowy terminal z konsolą " + k.etykieta + " (" + k.polecenie.join(" ") + ").", onclick: () => { zmienParametryAdresu({ konsola: k.id }); terminalNowy(t.serwer); } }, k.etykieta));
+  return konsole.length < 2 ? [] : konsole;
+}
+
+/* Sesja terminala jako zasób (`Resource`): łączenie i wczytywanie pakietu to „loading”, wznawianie połączenia „refreshing”, działający terminal „ready”,
+   błąd otwarcia „error” z „Spróbuj ponownie” (nowy terminal), zamknięty albo przejęty w innym oknie „empty” z następnym krokiem „Otwórz nowy terminal”. */
+function terminalZasobSesji(ts, t) {
+  const resource = createResource({ source: "manual" });
+  resource.reload = () => { if (ts.pakiet === "blad") { ts.pakiet = null; odswiezWidok(); } else terminalNowy(t.serwer); };
+  const [poziom, tekstStanu] = terminalPoziomStanu(ts);
+  const dane = { poziom, tekstStanu, katalog: ts.katalog, konsola: ts.konsola, id: ts.id, komunikat: ts.komunikat };
+  if (ts.pakiet === "blad") { resource.state = "error"; resource.error = { message: "Terminal się nie wczytał", code: null }; return resource; }
+  if (ts.pakiet !== "gotowy") { resource.state = "loading"; return resource; }
+  switch (ts.stan) {
+    case "dziala": resource.data = dane; resource.state = "ready"; break;
+    case "wznawianie": resource.data = dane; resource.state = "refreshing"; break;
+    case "blad": resource.data = Object.assign({}, dane, { komunikat: null }); resource.state = "error"; resource.error = { message: (ts.komunikat || "terminal się nie otworzył").replace(/\.+$/, ""), code: null }; break;
+    case "zamkniety": case "przejety": resource.data = dane; resource.state = "empty"; break;
+    default: resource.state = ts.id && ts.stan === "laczenie" ? "refreshing" : "loading"; if (resource.state === "refreshing") resource.data = dane;
+  }
+  return resource;
+}
+
+function terminalStanSesji(dane) {
+  return h("div", { klasa: "terminal-stan", klucz: "terminal-stan", rola: "status", "data-terminal": "state" }, plakietka(dane.poziom, dane.tekstStanu, null), dane.komunikat ? h("span", { klasa: "terminal-komunikat" }, dane.komunikat) : null,
+    dane.katalog && dane.id ? h("span", { klasa: "terminal-komunikat", klucz: "terminal-katalog" }, "Katalog startowy: " + dane.katalog) : null,
+    dane.konsola && dane.id ? h("span", { klasa: "terminal-komunikat", klucz: "terminal-konsola" }, "Konsola: " + dane.konsola) : null);
+}
+
+/* Akcje szkieletu: główna to „Kopiuj” (działający terminal) albo „Otwórz nowy terminal” (zamknięty); w „Więcej ▾” wklejanie, wybór konsoli, katalog domowy i zamknięcie przez okno potwierdzenia. */
+function terminalAkcje(t, ts, zakonczony) {
+  const konsole = zakonczony ? wyborKonsoli(t) : [];
+  const wiecej = [];
+  if (ts.pakiet === "gotowy") wiecej.push({ id: "terminal-paste", label: "Wklej", disabled: !terminalDziala(ts), reason: "Terminal jeszcze nie działa.", onclick: () => terminalWklej(ts), opis: "Wkleja do terminala tekst ze schowka (Ctrl+Shift+V)." });
+  for (const k of konsole) wiecej.push({ id: "terminal-console-" + k.id, label: "Konsola: " + k.etykieta, onclick: () => { zmienParametryAdresu({ konsola: k.id }); terminalNowy(t.serwer); }, opis: "Otwiera nowy terminal z konsolą " + k.etykieta + " (" + k.polecenie.join(" ") + ")." });
+  if (zakonczony && t.parametry && t.parametry.katalog) wiecej.push({ id: "terminal-home", label: "Otwórz w katalogu domowym", onclick: () => { zmienParametryAdresu({ katalog: null }); terminalNowy(t.serwer); }, opis: "Otwiera nową powłokę w katalogu domowym konta zamiast w katalogu z odnośnika." });
+  if (!zakonczony && ts.id) wiecej.push({ id: "terminal-close", label: "Zamknij terminal", danger: true, onclick: () => terminalZamknijZPotwierdzeniem(ts, t), opis: "Kończy powłokę i wszystkie procesy uruchomione w tym terminalu." });
+  const main = zakonczony
+    ? { id: "terminal-new", label: "Nowy terminal", ikona: "plus", onclick: () => terminalNowy(t.serwer), opis: "Otwiera nową powłokę na tym serwerze." }
+    : { id: "terminal-copy", label: "Kopiuj", disabled: !ts.instancja, reason: "Terminal jeszcze się nie wczytał.", onclick: () => terminalKopiuj(ts), opis: "Kopiuje do schowka tekst zaznaczony w terminalu (Ctrl+Shift+C)." };
+  return { main, more: wiecej };
+}
+
+function terminalZamknijZPotwierdzeniem(ts, t) {
+  return confirmAction({
+    verb: "Zamknij terminal", title: "Zamknąć terminal?", target: t.serwer, danger: true,
+    risk: { level: "wysokie", reason: "Kończy powłokę i wszystkie programy uruchomione w tym terminalu (także długie zadania)." },
+    reversible: { value: "no", note: "Zamkniętego terminala nie da się wznowić; otworzysz nowy, bez poprzedniego ekranu." },
+    facts: [["Serwer", t.serwer], ["Katalog startowy", ts.katalog]],
+  }).then((ok) => { if (ok) terminalZamknijNaZyczenie(ts); return ok; });
 }
 
 export function widokTerminal(t) {
-  const baza = { tytul: "Terminal · " + t.serwer, kicker: t.serwer, h1: "Terminal", lead: null };
-  if (!terminalDostepny()) return Object.assign(baza, { tresc: [komunikat("info", "Terminal jest dostępny po zalogowaniu, gdy strona ma połączenie z usługą diagnostyki.")] });
+  const baza = { tytul: "Terminal · " + t.serwer, kicker: topicLabelOfState(t), h1: "Terminal", lead: null };
+  if (!terminalDostepny()) return Object.assign(baza, { tresc: [komunikat("info", "Terminal jest dostępny po zalogowaniu, gdy strona ma połączenie z usługą diagnostyki.")], refresh: false, freshness: false });
   const wpis = pobierz(app.stan, "serwery", t.serwer);
   if (t.serwer !== app.stan.serwer_akcji && wylaczony(wpis)) {
-    return Object.assign(baza, { tresc: [komunikat("info", "Serwer " + t.serwer + " jest oznaczony jako wyłączony, więc terminal jest niedostępny.", h("p", null, h("a", { href: adresSerwera(t.serwer) }, "Wróć do serwera")))] });
+    return Object.assign(baza, { tresc: [komunikat("info", "Serwer " + t.serwer + " jest oznaczony jako wyłączony, więc terminal jest niedostępny.", h("p", null, h("a", { href: adresSerwera(t.serwer) }, "Wróć do serwera")))], refresh: false, freshness: false });
   }
   przygotujTerminal(t);
   const ts = terminalSerwera(t.serwer);
   const st = stanSerweraPoNazwie(t.serwer);
   baza.lead = "Konsola na serwerze " + t.serwer + ", na koncie z ekranu Dostępy. Polecenia działają od razu. Terminal zamyka się po 60 minutach bez wpisywania i bez wyjścia programu (długie zadania mogą działać), po 12 godzinach i po wylogowaniu.";
-  if (!ts) return Object.assign(baza, { tresc: [] });
-  if (ts.pakiet === "blad") {
-    return Object.assign(baza, { tresc: [komunikat("uwaga", "Terminal się nie wczytał.", h("p", { klasa: "button-rzad terminal-rzad-przyciskow" },
-      h("button", { type: "button", klasa: "button terminal-przycisk button-maly", onclick: () => { ts.pakiet = null; odswiezWidok(); } }, "Spróbuj jeszcze raz")))] });
-  }
-  const [poziom, tekstStanu] = terminalPoziomStanu(ts);
+  if (!ts) return Object.assign(baza, { tresc: [], refresh: false, freshness: false });
   const zakonczony = ts.stan === "zamkniety" || ts.stan === "blad" || ts.stan === "przejety";
-  const pasek = h("div", { klasa: "terminal-pasek", klucz: "terminal-pasek" },
-    h("div", { klasa: "terminal-stan", klucz: "terminal-stan", rola: "status" }, plakietka(poziom, tekstStanu, null), ts.komunikat ? h("span", { klasa: "terminal-komunikat" }, ts.komunikat) : null,
-      ts.katalog && ts.id ? h("span", { klasa: "terminal-komunikat", klucz: "terminal-katalog" }, "Katalog startowy: " + ts.katalog) : null,
-      ts.konsola && ts.id ? h("span", { klasa: "terminal-komunikat", klucz: "terminal-konsola" }, "Konsola: " + ts.konsola) : null),
-    h("div", { klasa: "button-rzad terminal-rzad-przyciskow", klucz: "terminal-przyciski" },
-      h("button", { type: "button", klasa: "button terminal-przycisk button-obrys button-maly", disabled: ts.instancja ? null : true, opis: "Kopiuje do schowka tekst zaznaczony w terminalu (Ctrl+Shift+C).", onclick: () => terminalKopiuj(ts) }, "Kopiuj"),
-      h("button", { type: "button", klasa: "button terminal-przycisk button-obrys button-maly", disabled: terminalDziala(ts) ? null : true, opis: "Wkleja do terminala tekst ze schowka (Ctrl+Shift+V).", onclick: () => terminalWklej(ts) }, "Wklej"),
-      zakonczony
-        ? h("button", { type: "button", klasa: "button terminal-przycisk button-maly", opis: "Otwiera nową powłokę na tym serwerze.", onclick: () => terminalNowy(t.serwer) }, "Otwórz nowy terminal")
-        : null,
-      ...(zakonczony ? wyborKonsoli(t) : []),
-      zakonczony && t.parametry && t.parametry.katalog
-        ? h("button", { type: "button", klasa: "button terminal-przycisk button-obrys button-maly", opis: "Otwiera nową powłokę w katalogu domowym konta zamiast w katalogu z odnośnika.", onclick: () => { zmienParametryAdresu({ katalog: null }); terminalNowy(t.serwer); } }, "Otwórz w katalogu domowym")
-        : null,
-      zakonczony ? null
-        : h("button", { type: "button", klasa: "button terminal-przycisk button-obrys button-maly", disabled: ts.id ? null : true, opis: "Kończy powłokę i wszystkie procesy uruchomione w tym terminalu.", onclick: () => terminalZamknijNaZyczenie(ts) }, "Zamknij terminal")));
-  const klawisze = h("div", { klasa: "terminal-klawisze", klucz: "terminal-klawisze", rola: "group", "aria-label": "Klawisze pomocnicze" }, TERMINAL_KLAWISZE.map(([nazwa, kod, opis]) => h("button", {
-    type: "button", klasa: "button terminal-przycisk button-obrys button-maly", klucz: "klawisz|" + nazwa, disabled: terminalDziala(ts) ? null : true, opis,
+  const zasob = terminalZasobSesji(ts, t);
+  // ⟳ szkieletu ponawia połączenie tylko wtedy, gdy terminal się nie otworzył albo nie wczytał; działający terminal nie ma czego odczytywać od nowa.
+  Object.assign(baza, { actions: terminalAkcje(t, ts, zakonczony), refresh: zasob.state === "error" ? () => zasob.reload() : false, freshness: false });
+  const pasek = h("div", { klasa: "terminal-pasek", klucz: "terminal-pasek", "data-terminal": "bar" },
+    resourceView(zasob, { key: "terminal", what: "stanu terminala", emptyWhat: "działającego terminala", height: 80, onRetry: () => zasob.reload(), nextStep: { label: "Otwórz nowy terminal", onclick: () => terminalNowy(t.serwer) }, render: terminalStanSesji }),
+    zasob.state === "empty" ? terminalStanSesji(zasob.data) : null);
+  const klawisze = h("div", { klasa: "terminal-klawisze", "data-terminal": "keys", klucz: "terminal-klawisze", rola: "group", "aria-label": "Klawisze pomocnicze" }, TERMINAL_KLAWISZE.map(([nazwa, kod, opis]) => h("button", {
+    type: "button", klasa: "button terminal-przycisk button-obrys button-maly", klucz: "klawisz|" + nazwa, disabled: terminalDziala(ts) ? null : true, opis, "data-akcja": "terminal-key",
     onclick: () => { ts.instancja.wyslij(kod); ts.instancja.fokus(); },
   }, nazwa)));
   const gospodarz = ts.pakiet === "gotowy"
     ? h("div", { id: "terminal-gospodarz", klasa: "terminal-gospodarz", klucz: "terminal-gospodarz|" + t.serwer, rola: "group", "aria-label": "Terminal serwera " + t.serwer, "data-bez-dzieci": "" })
-    : h("p", { klasa: "loading", rola: "status", klucz: "terminal-laduje" }, h("span", { klasa: "loading-kolko" }), "Wczytuję terminal…");
+    : null;
   return Object.assign(baza, {
-    tresc: [h("div", { klasa: "terminal-uklad", klucz: "terminal-uklad" },
+    tresc: [h("div", { klasa: "terminal-uklad", klucz: "terminal-uklad", "data-terminal": "page" },
       h("div", { klasa: "terminal-glowne", klucz: "terminal-glowne" }, terminalInnyKatalog(t, ts), pasek, gospodarz, klawisze),
       terminalSamouczek(ts, st))],
   });

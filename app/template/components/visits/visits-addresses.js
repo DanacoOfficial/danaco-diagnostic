@@ -1,6 +1,5 @@
 import { h } from "../../common/dom-tree.js";
 import { segment } from "../../common/routes.js";
-import { matchSegments, routeStateFromMatch } from "../../common/route-registry.js";
 
 /* ---------- Odwiedziny w programie głównym: filtry i adresy tras (#/odwiedziny…), eksport CSV. Widoki (visits.js) są w pakiecie na żądanie „narzedzia”. ---------- */
 export const OKRESY_ODWIEDZIN = [["dzis", "Dziś"], ["wczoraj", "Wczoraj"], ["7", "7 dni"], ["30", "30 dni"], ["90", "90 dni"], ["wlasny", "Własny"]];
@@ -9,10 +8,10 @@ export const GRUPY_ODWIEDZIN = [["witryny", "Witryny"], ["uslugi", "Usługi"], [
 
 export const KTO_ODWIEDZIN = [["ludzie", "Ludzie"], ["niepewni", "Niepewni"], ["uzytkownicy", "Zalogowani"], ["roboty", "Roboty"], ["proby", "Próby"], ["wszyscy", "Wszyscy"]];
 
-export const FILTR_PUSTY_ODWIEDZIN = { okres: "7", od: "", do: "", grupa: "witryny", witryna: "", kto: "ludzie", q: "", kraj: "", miasto: "", ip: "", zrodlo: "", sciezka: "", strona: "1", wlasciwosc: "" };
+export const FILTR_PUSTY_ODWIEDZIN = { okres: "7", od: "", do: "", grupa: "witryny", witryna: "", kto: "ludzie", q: "", kraj: "", miasto: "", ip: "", zrodlo: "", sciezka: "", strona: "1", wlasciwosc: "", sekcje: "" };
 
 export const POLA_FILTRU = {
-  przeglad: ["okres", "od", "do", "grupa", "witryna"],
+  przeglad: ["okres", "od", "do", "grupa", "witryna", "sekcje"],
   wizyty: ["okres", "od", "do", "grupa", "witryna", "kto", "q", "kraj", "miasto", "ip", "zrodlo", "sciezka", "strona"],
   google: ["okres", "od", "do", "wlasciwosc"],
 };
@@ -31,6 +30,7 @@ export function filtrZAdresu(zapytanie) {
   if (!KTO_ODWIEDZIN.some((k) => k[0] === f.kto)) f.kto = FILTR_PUSTY_ODWIEDZIN.kto;
   if (!WZOR_DATY.test(f.od) || !WZOR_DATY.test(f.do)) { f.od = ""; f.do = ""; }
   if (!/^[1-9]\d{0,3}$/.test(f.strona)) f.strona = "1";
+  if (!/^[a-z]+(,[a-z]+)*$/.test(f.sekcje)) f.sekcje = "";
   return f;
 }
 
@@ -44,12 +44,6 @@ export function adresOdwiedzin(podwidok, filtr, id) {
   const sciezka = "#/odwiedziny" + (podwidok === "przeglad" ? "" : "/" + podwidok) + (id ? "/" + segment(id) : "");
   const zapytanie = p.toString();
   return zapytanie ? sciezka + "?" + zapytanie : sciezka;
-}
-
-export function rozbierzOdwiedziny(cz, zapytanie, brak) {
-  const match = matchSegments(cz);
-  if (!match || !match.route.view.startsWith("odwiedziny")) return brak;
-  return Object.assign(routeStateFromMatch(match), { filtr: filtrZAdresu(zapytanie) });
 }
 
 /* Eksport do pliku CSV: średniki i UTF-8 z BOM, żeby polski arkusz kalkulacyjny otworzył plik bez importu. */

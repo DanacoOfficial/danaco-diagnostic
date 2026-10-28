@@ -14,6 +14,7 @@ Obszar „Pamięć”: wykorzystanie pamięci i wymiany, procesy zajmujące pami
 | `README.md` | ten opis | administrator | tak |
 | `memory.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
 | `memory.js` | moduł ES komponentu | administrator | tak |
+| `memory-view.js` | widok page „Pamięć” (pakiet „obszary”): grupy, największe procesy, swap | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.

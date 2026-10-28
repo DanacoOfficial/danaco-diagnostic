@@ -8,6 +8,9 @@ import { zadanieJson } from "../../common/communication.js";
 import { ASYST, asystWidok } from "../assistant/assistant.js";
 import { PASEK_WIERZCH } from "../top-bar/top-bar.js";
 import { ustawieniaAsystentaWartosc } from "../assistant-settings/assistant-settings.js";
+import { LABELS } from "../../common/labels.js";
+import { hasUnsavedChanges } from "../../common/leave-guard.js";
+import { confirmAction } from "../confirm/confirm.js";
 
 /* ---------- Nowa wersja programu ---------- */
 const WERSJA_STRONY = "{{VERSION}}";
@@ -28,7 +31,7 @@ function wersjaStronyZnana() {
 
 /* Czynności, których przeładowanie by zniszczyło: niezapisany plik, otwarte okno, trwające wysyłanie, terminal i rozmowa z asystentem. */
 function czynnoscBlokujacaPrzeladowanie() {
-  if (edycjaNiezapisana() || document.querySelector("dialog[open]")) return true;
+  if (edycjaNiezapisana() || hasUnsavedChanges() || document.querySelector("dialog[open]")) return true;
   if (app.pliki.wysylanie || app.pliki.zajete || app.kosz.zajete || app.edycja.zapisywanie || app.profil.zajete || app.telefon.zajete || app.serwery.zajete || app.poczta.zajete || app.logowanieTrwa) return true;
   for (const ts of TERMINALE.mapa.values()) if (!ts.zakonczony && !ts.usuniety) return true;
   if (ASYST.trwa || ASYST.glos.faza || ASYST.glos.aktywna || PASEK_WIERZCH.okno || ASYST.mowca || ASYST.dyktowanie.stan !== "bezczynne" || (ASYST.audio && !ASYST.audio.paused && !ASYST.audio.ended)) return true;
@@ -62,12 +65,24 @@ function przeladujNaNowaWersje() {
   location.reload();
 }
 
+/* Przycisk „Odśwież teraz”: gdy nic nie trwa, przeładowuje od razu; gdy przeładowanie zniszczyłoby niezapisaną pracę (formularz, plik, terminal, rozmowa), pyta w oknie potwierdzenia
+   z ryzykiem i informacją, że zmian nie da się odzyskać. */
+function przeladujPrzyciskiem(wersja) {
+  const przeladuj = () => { zapamietajProbePrzeladowania(wersja); przeladujNaNowaWersje(); };
+  if (!czynnoscBlokujacaPrzeladowanie()) { przeladuj(); return; }
+  confirmAction({
+    verb: LABELS.refresh, title: "Odświeżyć stronę teraz?", target: "Nowa wersja programu", danger: true,
+    risk: { level: "srednie", reason: "Strona ma niezapisaną pracę albo trwającą czynność (formularz, plik, terminal lub rozmowę z asystentem); odświeżenie ją przerwie." },
+    reversible: { value: "no", note: "Niezapisanych zmian i trwającej rozmowy nie da się odzyskać." },
+    preview: [{ label: "Wersja programu", before: "bieżąca", after: "nowa" }],
+  }).then((ok) => { if (ok) przeladuj(); });
+}
+
 function sprobujPrzeladowac(przyciskiem) {
   const wersja = AKTUALIZACJA.docelowa;
   if (!wersja) { pokazNowaWersje(false); return; }
   if (przyciskiem) {
-    zapamietajProbePrzeladowania(wersja);
-    przeladujNaNowaWersje();
+    przeladujPrzyciskiem(wersja);
     return;
   }
   if (czynnoscBlokujacaPrzeladowanie()) { pokazNowaWersje(true); return; }

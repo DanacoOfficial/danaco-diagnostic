@@ -12,8 +12,6 @@ import { stanSerweraPoNazwie } from "../../common/for-areas.js";
 
 /* ---------- Centrum napraw w programie głównym: propozycje napraw ze stanu serwera i ocena kafla; widok obszaru (repair-center.js) jest w pakiecie
    na żądanie „obszary” (`GET /api/pakiet?nazwa=obszary`), bo strona główna ma budżet bajtów. ---------- */
-const PROG_PAMIECI_DOSTEPNEJ = 0.1;
-
 function propozycja(o) {
   return { ...o, id: o.akcja + "|" + JSON.stringify(o.cel) };
 }

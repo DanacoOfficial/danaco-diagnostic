@@ -6,12 +6,17 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
 const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR_TIMED|ERR_EMPTY|ERR_INCOMPLETE|ERR_NETWORK/;
 const KOD_BRAK_PRZEGLADARKI = 3;
 const POLACZENIA = "#/serwer/danaco-nexus/polaczenia";
+// Połączenia i Automatyzacje na klockach (etap C3a): tabele `data-table` z kluczem `<obszar>-<serwer>`, wiersze `tr[data-row]`, działania w kolumnie „Działania”.
+const TABELA_POLACZEN = '[data-table="polaczenia-danaco-nexus"]';
+const TABELA_SYNCHRONIZACJI = '[data-table="automatyzacje-synchronizacja-danaco-nexus"]';
+const TABELA_AUTOMATYZACJI = '[data-table="automatyzacje-danaco-nexus"]';
 const ZNACZNIKI_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 let nieudane = 0;
 
@@ -61,14 +66,14 @@ async function naruszeniaAxe(strona, axe, zakres) {
 
 async function scenariuszPolaczen(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, POLACZENIA);
-  const tabela = strona.locator("#tabela-polaczen");
+  const tabela = strona.locator(TABELA_POLACZEN);
   await tabela.waitFor({ timeout: 10000 });
-  const wiersze = tabela.locator("tbody tr");
+  const wiersze = tabela.locator("tr[data-row]");
   wynik("połączenia: test na żywo przy wejściu, 8 połączeń w tabeli", (await wiersze.count()) === 8 && (await licznik()).narzedzia.testy === 1, String(await wiersze.count()));
   const tunel = wiersze.filter({ hasText: "Tunel danaco-vrack" });
-  wynik("połączenia: niedziałający tunel ma stan, wynik i przycisk Napraw", /Nie działa/.test(await tunel.innerText()) && (await tunel.getByRole("button", { name: /Napraw: Tunel/ }).count()) === 1, await tunel.innerText());
+  wynik("połączenia: niedziałający tunel ma stan, wynik i przycisk Napraw", /Nie działa/.test(await tunel.innerText()) && (await tunel.locator('[data-akcja="table-action"][aria-label^="Napraw: Tunel"]').count()) === 1, await tunel.innerText());
   const komputer = wiersze.filter({ hasText: "Komputer właściciela" });
-  wynik("połączenia: połączenie bez automatu ma radę zamiast przycisku", /WireGuard/.test(await komputer.innerText()) && (await komputer.getByRole("button").count()) === 0);
+  wynik("połączenia: połączenie bez automatu ma radę zamiast przycisku", /WireGuard/.test(await komputer.innerText()) && (await komputer.locator('[data-akcja="table-action"]').count()) === 0);
   await zrzut(strona, "polaczenia-przed");
   await strona.getByRole("button", { name: "Napraw wszystkie" }).click();
   const okno = strona.locator("#okno-akcji");
@@ -83,7 +88,7 @@ async function scenariuszPolaczen(przegladarka) {
   wynik("napraw wszystkie: wynik z dziennikiem kroków test → naprawa → ponowny test", /Naprawiono 2 połączenia/.test(poWykonaniu) && /Test: Tunel/.test(poWykonaniu) && /Naprawa \(/.test(poWykonaniu) && /Ponowny test/.test(poWykonaniu), poWykonaniu.slice(0, 500));
   await zrzut(strona, "polaczenia-wynik");
   await okno.locator("#okno-zamknij-koncowe").click();
-  await strona.waitForFunction(() => !/Nie działa/.test(document.querySelector("#tabela-polaczen").innerText), null, { timeout: 8000 }).catch(() => {});
+  await strona.waitForFunction((s) => !/Nie działa/.test(document.querySelector(s).innerText), TABELA_POLACZEN, { timeout: 8000 }).catch(() => {});
   const tekst = await strona.locator("#widok").innerText();
   wynik("po naprawie: ponowny test strony i blok „Ostatnia naprawa” z dziennikiem", (await licznik()).narzedzia.testy === 2 && /Ostatnia naprawa/.test(tekst) && /Ponowny test: Tunel/.test(tekst) && !/Nie działa/.test(await tabela.innerText()), String((await licznik()).narzedzia.testy));
   wynik("połączenia: brak błędów konsoli", bledy.length === 0, bledy.join(" | "));
@@ -98,24 +103,30 @@ async function scenariuszBleduTestu(przegladarka) {
   wynik("błąd testu: komunikat z powodem i radą, przycisk Napraw wszystkie niedostępny", /nie odpowiedział na polecenie/.test(tekst) && (await strona.getByRole("button", { name: "Napraw wszystkie" }).getAttribute("aria-disabled")) === "true", tekst.slice(0, 300));
   await stub("/_ustaw", { polaczenia: "dziala" });
   await strona.getByRole("button", { name: /Testuj ponownie/ }).click();
-  await strona.locator("#tabela-polaczen").waitFor({ timeout: 8000 });
+  await strona.locator(TABELA_POLACZEN).waitFor({ timeout: 8000 });
   wynik("błąd testu: „Testuj ponownie” pobiera wynik od nowa", !/Test się nie udał/.test(await strona.locator("#widok").innerText()));
   await kontekst.close();
 }
 
 async function scenariuszUwierzytelnien(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/uwierzytelnienia");
-  const tabela = strona.locator("#tabela-tokenow-github");
+  // Uwierzytelnienia na klockach (etap C3b): karty GitHub i Konta modelu (`?karta=modelu`), tabele `data-table`, szczegóły w panelu `?panel=`.
+  const tabela = strona.locator('[data-table="uwierzytelnienia-github"]');
   await tabela.waitFor({ timeout: 10000 });
-  wynik("uwierzytelnienia: lista tokenów bez testu („Nie testowano”)", (await tabela.locator("tbody tr").count()) === 3 && /Nie testowano/.test(await tabela.innerText()));
+  wynik("uwierzytelnienia: lista tokenów bez testu („Nie testowano”)", (await tabela.locator("tr[data-row]").count()) === 3 && /Nie testowano/.test(await tabela.innerText()));
   await strona.getByRole("button", { name: /Testuj ważność/ }).click();
-  await strona.waitForFunction(() => /Nieważny/.test(document.querySelector("#tabela-tokenow-github").innerText), null, { timeout: 8000 });
+  await strona.waitForFunction(() => /Nieważny/.test(document.querySelector('[data-table="uwierzytelnienia-github"]').innerText), null, { timeout: 8000 });
   const t = await tabela.innerText();
-  wynik("uwierzytelnienia: test ważności — ważne, nieważny gh z odnowieniem w terminalu", /Ważny/.test(t) && /danaco-bot/.test(t) && (await tabela.locator('a:has-text("Odnów w terminalu")').count()) === 1, t.replace(/\s+/g, " ").slice(0, 400));
-  const odnow = decodeURIComponent(await tabela.locator('a:has-text("Odnów w terminalu")').getAttribute("href"));
+  wynik("uwierzytelnienia: test ważności — ważne i nieważne poświadczenia", /Ważny/.test(t) && /danaco-bot/.test(t), t.replace(/\s+/g, " ").slice(0, 400));
+  await dtKlikAkcje(tabela.locator("tr[data-row]", { hasText: "Nieważny" }).locator('[data-akcja="table-action"]'));
+  const panel = strona.locator('[data-detail-panel="uwierzytelnienia-github"]');
+  await panel.waitFor({ timeout: 5000 });
+  wynik("uwierzytelnienia: panel nieważnego gh ma odnowienie w terminalu", (await panel.locator('a:has-text("Odnów w terminalu")').count()) === 1, (await panel.innerText()).replace(/\s+/g, " ").slice(0, 300));
+  const odnow = decodeURIComponent(await panel.locator('a:has-text("Odnów w terminalu")').getAttribute("href"));
   wynik("uwierzytelnienia: odnowienie gh przez terminal (polecenie bez wykonania)", /terminal\?wstaw=gh[ +]auth[ +]refresh/.test(odnow), odnow);
   wynik("uwierzytelnienia: wartości tokenów nie trafiają na stronę", !/ghp_|gho_|PRIVATE KEY/.test(await strona.locator("#widok").innerText()));
-  const konta = strona.locator("#tabela-kont-modelu-uwierzytelnienia");
+  await strona.evaluate(() => { location.hash = "#/serwer/danaco-nexus/uwierzytelnienia?karta=modelu"; });
+  const konta = strona.locator('[data-table="uwierzytelnienia-model"]');
   await konta.waitFor({ timeout: 8000 });
   const tk = await konta.innerText();
   wynik("uwierzytelnienia: konta modelu ze stanem tokenu (dostępne, limit, błąd tokenu)", /Dostępne/.test(tk) && /Limit/.test(tk) && /Błąd tokenu/.test(tk), tk.replace(/\s+/g, " ").slice(0, 300));
@@ -168,7 +179,8 @@ async function scenariuszDostepow(przegladarka) {
   await strona.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => b.textContent === "Zastosuj…" && !b.disabled), null, { timeout: 8000 });
   await zrzut(strona, "dostepy-zmiany");
   await zastosuj.click();
-  await strona.locator("#okno-akcji #okno-wykonaj").waitFor({ timeout: 8000 });
+  // Okno zastosowania dostępów to klocek confirm (confirm-adapter): pole hasła i przycisk zatwierdzenia w `#okno-potwierdzenia`.
+  await strona.locator("#okno-potwierdzenia[open] [data-akcja=\"confirm\"]").waitFor({ timeout: 8000 });
   const l = await licznik();
   wynik("dostępy: jedno okno z hasłem — akcja zastosuj-dostepy z propozycją", l.ostatniePrzygotowanie.akcja === "zastosuj-dostepy" && l.ostatniePrzygotowanie.cel.propozycja === "a".repeat(32), JSON.stringify(l.ostatniePrzygotowanie));
   await zrzut(strona, "dostepy");
@@ -178,15 +190,16 @@ async function scenariuszDostepow(przegladarka) {
 
 async function scenariuszAutomatyzacji(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/automatyzacje");
-  const tabela = strona.locator("#tabela-synchronizacji");
+  const tabela = strona.locator(TABELA_SYNCHRONIZACJI);
   await tabela.waitFor({ timeout: 10000 });
-  await strona.waitForFunction(() => /Do synchronizacji/.test(document.querySelector("#tabela-synchronizacji").innerText), null, { timeout: 8000 });
+  await strona.waitForFunction((s) => /Do synchronizacji/.test(document.querySelector(s).innerText), TABELA_SYNCHRONIZACJI, { timeout: 8000 });
   const t = await tabela.innerText();
   wynik("automatyzacje: synchronizacja obu serwerów (+/− GitHub, miejsca do złożenia, stan)", /danaco-nexus/.test(t) && /danaco-server/.test(t) && /\+0 \/ −2/.test(t) && /Zgodny/.test(t), t.replace(/\s+/g, " ").slice(0, 300));
-  const harm = strona.locator("#tabela-automatyzacji");
+  const harm = strona.locator(TABELA_AUTOMATYZACJI);
   const th = await harm.innerText();
-  wynik("automatyzacje: naprawy i synchronizacje z harmonogramem (rodzaj, włącz/wyłącz, uruchom)", /Synchronizacja/.test(th) && /Kopia/.test(th) && /Naprawa/.test(th) && (await harm.locator("button", { hasText: "Wyłącz" }).count()) >= 1, th.replace(/\s+/g, " ").slice(0, 300));
-  await harm.locator("tr", { hasText: "danaco-kosz-czysc" }).locator("button", { hasText: "Wyłącz" }).click();
+  wynik("automatyzacje: naprawy i synchronizacje z harmonogramem (rodzaj, włącz/wyłącz, uruchom)", /Synchronizacja/.test(th) && /Kopia/.test(th) && /Naprawa/.test(th) && (await harm.locator('tr[data-row] [data-akcja="more"]').count()) >= 1, th.replace(/\s+/g, " ").slice(0, 300));
+  await harm.locator('tr[data-row="danaco-kosz-czysc.timer"] [data-akcja="more"]').click();
+  await strona.locator('.action-menu-open [role="menuitem"][data-akcja="tsk-wylacz-zadanie"]').click();
   await strona.locator("#okno-akcji #okno-wykonaj").waitFor({ timeout: 8000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("automatyzacje: wyłączenie harmonogramu przez okno skutków (wylacz-zadanie)", przygotowanie.akcja === "wylacz-zadanie" && przygotowanie.cel.jednostka === "danaco-kosz-czysc.timer", JSON.stringify(przygotowanie));
@@ -194,7 +207,7 @@ async function scenariuszAutomatyzacji(przegladarka) {
   await strona.getByRole("button", { name: "Sprawdź GitHub" }).click();
   await pauza(300);
   wynik("automatyzacje: „Sprawdź GitHub” odświeża stan zdalny na każdym serwerze", (await licznik()).narzedzia.synchronizacje.filter((s) => s.pobierz).length === 2);
-  await tabela.locator("tr", { hasText: "danaco-nexus" }).getByRole("button", { name: /Synchronizuj/ }).click();
+  await dtKlikAkcje(tabela.locator("tr[data-row]", { hasText: "danaco-nexus" }).locator('[data-akcja="table-action"]', { hasText: /Synchronizuj/ }));
   const okno = strona.locator("#okno-akcji");
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 8000 });
   wynik("synchronizacja: okno skutków z planem i punktem powrotu", /Pobierz 2 nowych/.test(await okno.innerText()) && /abc1234/.test(await okno.innerText()));
@@ -203,7 +216,7 @@ async function scenariuszAutomatyzacji(przegladarka) {
   const po = await okno.innerText();
   wynik("synchronizacja: dziennik kroków i nowe zatwierdzenie", /Pobrano 2 zatwierdzeń/.test(po) && /Złożono: danaco-lex\/agent/.test(po), po.replace(/\s+/g, " ").slice(0, 300));
   await okno.locator("#okno-zamknij-koncowe").click();
-  await strona.waitForFunction(() => !/Do synchronizacji/.test(document.querySelector("#tabela-synchronizacji").innerText), null, { timeout: 8000 }).catch(() => {});
+  await strona.waitForFunction((s) => !/Do synchronizacji/.test(document.querySelector(s).innerText), TABELA_SYNCHRONIZACJI, { timeout: 8000 }).catch(() => {});
   wynik("synchronizacja: po wykonaniu serwer jest zgodny", !/Do synchronizacji/.test(await tabela.innerText()));
   await zrzut(strona, "automatyzacje");
   wynik("automatyzacje: brak błędów konsoli", bledy.length === 0, bledy.join(" | "));
@@ -275,17 +288,17 @@ async function scenariuszKontroliSkladni(przegladarka) {
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("klucz: {{");
   await strona.keyboard.press("Control+s");
-  const okno = strona.locator("#file-save-dialog");
-  await okno.locator("#file-save-confirm").waitFor({ timeout: 8000 });
+  const okno = strona.locator("#okno-potwierdzenia");
+  await okno.locator('[data-akcja="confirm"]').waitFor({ timeout: 8000 });
   const t = await okno.innerText();
   wynik("edytor: błąd składni przed zapisem — podgląd z wierszem i komunikatem, ryzyko wysokie, zapis wstrzymany", /Kontrola składni \(yaml\) zgłosiła błąd w wierszu 2/.test(t) && /niezamknięty nawias/.test(t) && /Ryzyko wysokie/.test(t)
     && !((await licznik()).zapis), t.replace(/\s+/g, " ").slice(0, 300));
   await zrzut(strona, "edytor-skladnia");
-  await okno.getByRole("button", { name: "Anuluj" }).click();
+  await okno.locator('[data-akcja="confirm-cancel"]').click();
   wynik("edytor: „Anuluj” zostawia zmiany niezapisane", !((await licznik()).zapis) && (await strona.locator(".editor-niezapisane").count()) === 1);
   await strona.keyboard.press("Control+s");
-  await okno.locator("#file-save-password").fill("haslo-testowe-1234");
-  await okno.locator("#file-save-confirm").click();
+  await okno.locator("[data-confirm=password-input]").fill("haslo-testowe-1234");
+  await okno.locator('[data-akcja="confirm"]').click();
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: zapis mimo błędu składni jest świadomy (po podglądzie i potwierdzeniu)", /klucz: \{\{/.test((await licznik()).zapis.tresc));
   wynik("edytor: brak błędów konsoli", bledy.length === 0, bledy.join(" | "));
@@ -294,9 +307,9 @@ async function scenariuszKontroliSkladni(przegladarka) {
 
 async function scenariuszTelefonuIDostepnosci(przegladarka) {
   const axe = zrodloAxe();
-  for (const [szerokosc, schemat, trasa, tabela] of [[1366, "light", POLACZENIA, "#tabela-polaczen"], [390, "light", POLACZENIA, "#tabela-polaczen"], [1366, "dark", POLACZENIA, "#tabela-polaczen"],
-    [1366, "light", "#/serwer/danaco-nexus/uwierzytelnienia", "#tabela-tokenow-github"], [390, "dark", "#/serwer/danaco-nexus/uwierzytelnienia", "#tabela-tokenow-github"],
-    [1366, "light", "#/serwer/danaco-nexus/automatyzacje", "#tabela-automatyzacji"], [390, "light", "#/serwer/danaco-nexus/automatyzacje", "#tabela-synchronizacji"]]) {
+  for (const [szerokosc, schemat, trasa, tabela] of [[1366, "light", POLACZENIA, TABELA_POLACZEN], [390, "light", POLACZENIA, TABELA_POLACZEN], [1366, "dark", POLACZENIA, TABELA_POLACZEN],
+    [1366, "light", "#/serwer/danaco-nexus/uwierzytelnienia", '[data-table="uwierzytelnienia-github"]'], [390, "dark", "#/serwer/danaco-nexus/uwierzytelnienia", '[data-table="uwierzytelnienia-github"]'],
+    [1366, "light", "#/serwer/danaco-nexus/automatyzacje", TABELA_AUTOMATYZACJI], [390, "light", "#/serwer/danaco-nexus/automatyzacje", TABELA_SYNCHRONIZACJI]]) {
     const { kontekst, strona } = await otworz(przegladarka, trasa, { szerokosc, schemat });
     await strona.locator(tabela).waitFor({ timeout: 10000 });
     wynik(`${trasa} ${szerokosc} px ${schemat}: bez przewijania w poziomie`, await bezNadmiaru(strona));

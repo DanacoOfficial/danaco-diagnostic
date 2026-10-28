@@ -4,7 +4,7 @@
 Blok z wierszami dziennika (wynik zadania, usługi, kontenera) o stałej wysokości z przewijaniem.
 
 ## Kto korzysta
-- Komponent bez własnego modułu JavaScript: znaczniki z klasami `dziennik-zadania-*` budują moduły `components/updates/updates.js`, `components/containers/containers.js`, `components/backups/backups.js`, `components/services/services.js`, `components/tasks/tasks.js`.
+- Komponent bez własnego modułu JavaScript: znaczniki z klasami `dziennik-zadania-*` budują moduły `components/updates/updates-view.js` (etap C3a: dziennik zadania instalacji), `components/containers/containers.js`, `components/backups/backups.js`, `components/services/services.js`, `components/tasks/tasks.js`.
 - Punkty styku: klasy z przedrostkiem `dziennik-zadania-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

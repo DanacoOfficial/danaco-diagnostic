@@ -214,20 +214,30 @@ def _proposal(k: Kontekst, process: procesy.Proces, by_pid: dict[int, procesy.Pr
     return None, "zwykły proces użytkownika, który nie jest sierotą, zapomnianym ani wstrzymanym: wymaga decyzji właściciela"
 
 
-def select_memory_consumer(k: Kontekst, parameters: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Największy i rosnący proces z próbek pamięci oraz propozycja naprawy. Niczego nie zmienia na serwerze (odczyt)."""
+def record_memory_sample(k: Kontekst, table: list[procesy.Proces]) -> None:
+    """Dopisuje próbkę pamięci procesów (najwyżej jedna na 20 s): wzrost procesu widać dopiero po kilku próbkach, więc przygotowawca kolejki dopisuje je stale."""
+    _record_sample(k, table)
+
+
+def select_memory_consumer(k: Kontekst, parameters: dict[str, Any] | None = None, table: list[procesy.Proces] | None = None) -> dict[str, Any]:
+    """Największy i rosnący proces z próbek pamięci oraz propozycja naprawy. Niczego nie zmienia na serwerze (odczyt).
+
+    `table` to tabela procesów z tej samej próbki stanu (już sklasyfikowana: sieroty, zapomniane); bez niej odczyt czyta cały `/proc` od nowa."""
     options = parameters or {}
     min_mib = options.get("min_mib", MEMORY_DEFAULT_MIN_MIB)
     top = options.get("top", 5)
     if isinstance(min_mib, bool) or not isinstance(min_mib, int) or not 1 <= min_mib <= 1048576 or isinstance(top, bool) or not isinstance(top, int) or not 1 <= top <= 20:
         raise BladAkcji("zle-zadanie", "Parametry min_mib (1–1048576) i top (1–20) muszą być liczbami całkowitymi z tych zakresów.")
-    try:
-        table = procesy.odczytaj_tabele(k)
-    except OSError as error:
-        raise BladAkcji("blad-wykonania", "Nie udało się odczytać listy procesów z systemu.") from error
-    by_pid = {p.pid: p for p in table}
-    procesy.klasyfikuj_podstawowo(k, table, by_pid)
-    procesy.zastosuj_ostatnie_powody(k, table)
+    if table is None:
+        try:
+            table = procesy.odczytaj_tabele(k)
+        except OSError as error:
+            raise BladAkcji("blad-wykonania", "Nie udało się odczytać listy procesów z systemu.") from error
+        by_pid = {p.pid: p for p in table}
+        procesy.klasyfikuj_podstawowo(k, table, by_pid)
+        procesy.zastosuj_ostatnie_powody(k, table)
+    else:
+        by_pid = {p.pid: p for p in table}
     _record_sample(k, table)
     candidates = []
     for process in table:

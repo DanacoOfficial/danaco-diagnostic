@@ -42,8 +42,9 @@ BRAK_LACZNOSCI = "brak-lacznosci"
 MAKS_TRESC_PUSH = 240
 CZAS_ZYCIA_PUSH_S = 12 * 3600
 
-# Obszary, w których awarię potwierdza już źródło alarmu (kolejne nieudane próby), i obszary z powiadomieniem o powrocie.
-OBSZARY_POTWIERDZONE = ("strony", "kontrola")
+# Obszary, w których awarię potwierdza już źródło alarmu (kolejne nieudane próby), i obszary z powiadomieniem o powrocie. Obszar `naprawa` to alarm krytyczny
+# `naprawa-nieudana` (kolejka napraw): porażka naprawy zatwierdzonej przez właściciela jest faktem, nie chwilowym skokiem, więc idzie od razu, bez karencji 180 s.
+OBSZARY_POTWIERDZONE = ("strony", "kontrola", "naprawa")
 OBSZARY_Z_POWROTEM = ("strony", "kontrola", BRAK_LACZNOSCI)
 PREFIKS_ZBIORCZEGO_STRON = "strony:serwer-"
 

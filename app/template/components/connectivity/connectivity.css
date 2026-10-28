@@ -1,19 +1,9 @@
 @layer aplikacja {
-  .connectivity-tresc { display: grid; gap: 48px; }
-  .connectivity-tresc .block { margin-top: 0; }
-  .connectivity-fakty { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 16px 24px; margin: 0; padding: 16px; border: 1px solid var(--linia); background: var(--powierzchnia-chlodna); }
-  .connectivity-fakty dt { color: var(--tekst-2); font-size: 0.8125rem; }
-  .connectivity-fakty dd { margin: 4px 0 0; overflow-wrap: anywhere; color: var(--tekst-silny); font-weight: 600; }
+  .connectivity-tresc { display: grid; gap: 48px; min-width: 0; }
   .connectivity-druga-linia { display: block; margin-top: 2px; color: var(--tekst-2); font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .connectivity-link { color: var(--tekst-silny); font-weight: 600; overflow-wrap: anywhere; }
   .connectivity-adres { font-size: 0.8125rem; overflow-wrap: anywhere; }
   .connectivity-transfer { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .connectivity-lista { display: grid; gap: 2px; margin: 4px 0 0; padding-left: 16px; font-size: 0.8125rem; overflow-wrap: anywhere; }
-  .connectivity-filtry { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-bottom: 16px; }
-  .connectivity-pole { display: grid; gap: 4px; min-width: 0; }
-  .connectivity-pole-szukaj { flex: 1 1 16rem; }
-  .connectivity-pole-szukaj .field-szukaj-opakowanie { max-width: none; }
-  .connectivity-pole-etykieta { color: var(--tekst-2); font-size: 0.8125rem; }
-  .connectivity-licznik { margin-left: auto; color: var(--tekst-2); font-size: 0.8125rem; }
-  .connectivity-przyciski { display: flex; flex-wrap: wrap; gap: 8px; }
   .connectivity-dalej { margin: 8px 0 0; }
 }

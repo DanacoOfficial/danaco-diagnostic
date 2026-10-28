@@ -14,6 +14,7 @@ Sesje Claude: procesy ze stanu, sesje zapisane na dysku, opis i przebieg rozmowy
 | `README.md` | ten opis | administrator | tak |
 | `code-cli-sessions.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
 | `code-cli-sessions.js` | moduł ES komponentu | administrator | tak |
+| `sessions-view.js` | widok obszaru „Sesje Claude” (pakiet „obszary”): sesje serwera, link do #/sesje | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.

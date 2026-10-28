@@ -1,20 +1,5 @@
 @layer aplikacja {
-  .configuration-editing { display: grid; gap: 14px; min-width: 0; }
-  .configuration-editing-tekst {
-    width: 100%; min-height: 16rem; padding: 12px 16px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia);
-    color: var(--tekst-silny); font: 400 0.8125rem/1.55 var(--kroj-mono); tab-size: 4; resize: vertical;
-  }
-  .configuration-editing-tekst:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
-  .configuration-editing-pole { max-width: none; }
-  .configuration-editing-opcje { display: grid; gap: 4px; }
-  .configuration-editing-opcja { display: flex; align-items: flex-start; gap: 10px; min-height: 32px; font-size: 0.9375rem; overflow-wrap: anywhere; }
-  .configuration-editing-opcja input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--przycisk-tlo); }
+  .configuration-editing { display: grid; gap: 16px; min-width: 0; }
   .configuration-editing-ryzyka { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--tekst); overflow-wrap: anywhere; }
-  .configuration-editing-ostrzezenie { display: grid; gap: 10px; padding: 12px 16px; border: 1px solid var(--krytyczne-linia); background: var(--krytyczne-tlo); color: var(--tekst-silny); }
-  .configuration-editing-ostrzezenie p { margin: 0; }
-  .configuration-editing-sprawdzenie, .configuration-editing-wynik { display: grid; gap: 10px; min-width: 0; }
-  .configuration-editing-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  @media (forced-colors: active) {
-    .configuration-editing-tekst, .configuration-editing-ostrzezenie { border-color: CanvasText; }
-  }
+  .configuration-editing textarea.form-textarea { min-height: 14rem; }
 }

@@ -1,25 +1,30 @@
 @layer aplikacja {
-  .file-editor-tabs { margin-top: 12px; overflow-x: auto; border-bottom: 1px solid var(--linia-mocna); }
-  .file-editor-tab-list { display: flex; gap: 4px; min-width: max-content; margin: 0; padding: 0; list-style: none; }
-  .file-editor-tab { display: inline-flex; align-items: stretch; border: 1px solid var(--linia); border-bottom: 0; background: var(--powierzchnia-chlodna); }
-  .file-editor-tab a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; max-width: 16rem; padding: 0 4px 0 12px; color: var(--tekst); font-size: 0.8125rem; text-decoration: none; }
-  .file-editor-tab a:hover { color: var(--tekst-silny); text-decoration: underline; }
-  .file-editor-tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .file-editor-tab-dot { color: var(--zloto); }
-  .file-editor-tab-active { background: var(--powierzchnia); border-color: var(--linia-mocna); box-shadow: inset 0 3px 0 var(--zloto); font-weight: 600; }
-  .file-editor-tab-close { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--tekst-2); cursor: pointer; }
-  .file-editor-tab-close:hover { color: var(--krytyczne); }
-  .file-editor-tab-close:focus-visible, .file-editor-tab a:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
-  .file-editor-tab-close svg { width: 14px; height: 14px; }
   .file-editor-badge { display: inline-block; padding: 2px 10px; border: 1px solid var(--linia-mocna); background: var(--powierzchnia-chlodna); color: var(--tekst-silny); font-size: 0.75rem; font-weight: 600; }
   .file-editor-badge-readonly, .file-editor-badge-protected { border-color: var(--uwaga-linia); background: var(--uwaga-tlo); color: var(--uwaga); }
-  #file-save-dialog form { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
-  #file-save-dialog .window-tresc { min-height: 0; }
-  #file-save-dialog .differences-przewijanie { max-height: min(24rem, 42vh); }
-  #file-save-dialog .field-wyboru { display: flex; gap: 10px; align-items: flex-start; font-size: 0.875rem; }
-  #file-save-dialog .field-wyboru input { margin-top: 4px; min-width: 18px; min-height: 18px; }
+  .file-editor-stan-pliku { margin: 0 0 12px; }
+  .file-editor-stan, .file-editor-binarny { margin-top: 16px; }
+  /* Okno zapisu (klocek confirm) z różnicami: szersze, a wiersze różnic przewijane w ramce. */
+  .confirm-window.file-editor-confirm { width: min(56rem, calc(100vw - 24px)); }
+  .file-editor-extras { display: grid; gap: 12px; min-width: 0; }
+  .file-editor-extras .field-wyboru { display: flex; gap: 10px; align-items: flex-start; font-size: 0.875rem; }
+  .file-editor-diff { min-width: 0; }
+  .file-editor-diff .differences-przewijanie { max-height: min(22rem, 40vh); }
+  /* Tryb porcjowy (pliki powyżej 2 MiB): pasek nawigacji, szukania i przejścia do wiersza, podgląd szesnastkowy. */
+  .file-editor-badge-chunked { border-color: var(--linia-mocna); }
+  .file-editor-chunked-pasek { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: flex-end; margin: 12px 0 0; }
+  .file-editor-chunked-pasek > .przycisk-rzad { flex: 1 1 100%; }
+  .file-editor-chunked-formularz { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 0; }
+  .file-editor-chunked-field { display: grid; gap: 2px; font-size: 0.75rem; color: var(--tekst-2); }
+  .file-editor-chunked-field input { box-sizing: border-box; min-width: 9rem; padding: 6px 8px; border: 1px solid var(--linia-mocna); background: var(--powierzchnia); color: var(--tekst-silny); font: inherit; font-size: 0.875rem; }
+  .file-editor-chunked-field-szerokie input { min-width: 15rem; }
+  .file-editor-chunked-wielkosc { display: flex; gap: 6px; align-items: center; font-size: 0.8125rem; }
+  .file-editor-chunked-zakres { align-self: center; margin-left: 8px; }
+  .file-editor-chunked-hex { margin: 0; padding: 16px; width: 100%; max-height: 65vh; overflow: auto; background: var(--powierzchnia); color: var(--tekst-silny); font: 400 0.8125rem/1.55 var(--kroj-mono); white-space: pre; }
+  .file-editor-chunked .edytor-ramka .edytor-pliku { min-height: 55vh; }
   @media (max-width: 599px) {
-    .file-editor-tab a { max-width: 11rem; }
-    #file-save-dialog .differences-pasek { align-items: flex-start; }
+    .file-editor-diff .differences-pasek { align-items: flex-start; }
+    .file-editor-chunked-field input, .file-editor-chunked-field-szerokie input { min-width: 0; width: 100%; }
+    .file-editor-chunked-formularz { align-items: stretch; }
+    .file-editor-chunked-field { flex: 1 1 8rem; }
   }
 }

@@ -3,6 +3,8 @@
 ## Cel
 Zakładka „Uruchomienia” w Danaco Config: stan wychwytywania uruchomień Claude na obu serwerach, lista grup uruchomień z filtrami (zgodność, serwer, wyszukiwanie) i szczegóły uruchomień spoza rejestru miejsc.
 
+Klocki (etap C2): `section`, `data-table` (wychwytywanie na serwerach i grupy uruchomień) z `filter-list` (filtry w adresie `?f=`, wyszukiwanie `?q=`) i wierszem rozwijanym ocenionego uruchomienia (`?row=`).
+
 ## Kto korzysta
 - Moduły importujące: `components/config-tab`.
 - Publiczny interfejs (eksporty): `trescUruchomien(raport)`.

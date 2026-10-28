@@ -47,7 +47,6 @@ export const app = {
   nr: 0,
   historiaTras: createRouteHistory(),
   dziennik: { wpisy: null, pobrano: 0, blad: null, trwa: false },
-  stronySzczegoly: { id: null, dane: null, pobrano: 0, blad: null, trwa: false },
   dostep: {},
   zarzadzanie: {},
   formularze: {},
@@ -61,26 +60,20 @@ export const app = {
   bladLogowania: null,
   logowanieTrwa: false,
   logowanie: { krok: "haslo" },
-  profil: { dane: null, trwa: false, blad: null, pobrano: 0, formularz: {}, komunikaty: {}, zajete: null },
+  profil: { dane: null, trwa: false, blad: null, pobrano: 0, formularz: {}, zajete: null },
   telefon: { dane: null, trwa: false, blad: null, pobrano: 0, biezacy: null, zajete: null },
   pliki: { klucz: null, dane: null, blad: null, trwa: false, zajete: null, komunikat: null, zmianaNazwy: null, usuwany: null, nowy: null, wysylanie: null, zastap: null, przejdz: null,
-    zaznaczone: new Set(), usuwanieZaznaczonych: false, bezKosza: null, szukanie: { wzor: "", trwa: false, wynik: null, blad: null }, zbiorcza: null, wskazany: null, przewinDo: null },
+    zaznaczone: new Set(), usuwanieZaznaczonych: false, szukanie: { wzor: "", trwa: false, wynik: null, blad: null }, zbiorcza: null, wskazany: null, przewinDo: null },
   kosz: { klucz: null, dane: null, blad: null, trwa: false, zajete: null, komunikat: null, wzor: "", skad: "", od: "", do: "", sortuj: "usunieto", malejaco: null, limit: 100,
     zaznaczone: new Set(), usuwany: null, usuwanieZaznaczonych: false, rozmiary: {}, rozmiaryTrwa: false, konflikt: null, oproznianie: null },
   kopie: { serwer: null, stan: null, blad: null, trwa: false, pobrano: 0, zajete: null, komunikat: null },
   poczta: nowaPoczta(),
-  edycja: { klucz: null, dane: null, blad: null, trwa: false, tresc: "", zapisywanie: false, komunikat: null, podglad: null, pakiet: null, instancja: null, zmienione: false, konflikt: false, wyjscie: null, pytanieZapisu: null, separator: "\n", zgodaSeparator: false, szkic: null },
-  serwery: { formularz: { konto: "danaco-official" }, dodawanie: null, blad: null, zajete: false, pobrano: false, czasomierz: null, usuwany: null, bladUsuwania: null },
+  edycja: { klucz: null, dane: null, blad: null, trwa: false, tresc: "", zapisywanie: false, komunikat: null, podglad: null, pakiet: null, instancja: null, zmienione: false, konflikt: false, wyjscie: null, separator: "\n", zgodaSeparator: false, szkic: null },
+  serwery: { formularz: { konto: "danaco-official" }, dodawanie: null, blad: null, zajete: false, pobrano: false, czasomierz: null, usuwany: null },
   odwiedziny: { zasoby: new Map(), ostatnie: {}, eksport: { trwa: false, wynik: "", blad: "" } },
   petla: null,
 };
 
 export function nowaPoczta() {
-  return {
-    dane: null, blad: null, trwa: false, pobrano: false, szukaj: "", formularz: null, numerFormularza: 0, zajete: null, komunikat: null, haslo: null, usuwanie: null,
-    dns: {},
-    cf: { dane: null, blad: null, trwa: false, pobrano: false, formularz: null, zajete: null, komunikat: null, usuwanie: null },
-    skrzynka: { konto: null, foldery: null, bladFolderow: null, trwaFolderow: false, kluczListy: null, lista: null, bladListy: null, trwaListy: false, kluczWiadomosci: null, wiadomosc: null,
-      bladWiadomosci: null, trwaWiadomosci: false, szukaj: "", jakoTekst: false },
-  };
+  return { zajete: null };
 }

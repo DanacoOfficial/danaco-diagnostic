@@ -7,13 +7,13 @@ from unittest import mock
 from danaco_diagnostic import repair_preparers as rp
 from danaco_diagnostic import repair_queue as rq
 from danaco_diagnostic.context import Kontekst
-from danaco_diagnostic.repair_queue import Propozycja
+from danaco_diagnostic.repair_queue import Decyzja, Propozycja
 from danaco_diagnostic.authentication import BladAkcji
 
 from .base import PrzypadekZKatalogiem, ustawienia_probne
 
 T0 = 1_790_000_000.0
-POLECENIA_ODCZYTU = (("journalctl",), ("systemctl", "show"), ("ss",))
+POLECENIA_ODCZYTU = (("journalctl",), ("systemctl", "show"), ("ss",), ("pkcheck",))
 
 
 def usluga(nazwa: str = "danaco-x.service", **pola: Any) -> dict[str, Any]:
@@ -66,13 +66,27 @@ class PodstawaPrzygotowawcow(PrzypadekZKatalogiem):
         return propozycja
 
 
+ETAP_1 = {
+    "service_start", "service_crashloop_stop", "task_retry", "ekancelaria_component_restart", "site_backend_restart", "tunnel_restart", "container_start", "container_unhealthy_restart",
+    "container_loop_stop", "orphans_end", "security_updates_install", "reboot_after_update", "machine_stop", "timer_enable",
+}
+ETAP_2 = {
+    "backup_job_start", "veeam_agent_restart", "disk_cleanup", "cache_cleanup", "zombie_reap", "io_throttle", "memory_consumer_action", "config_deploy", "caddy_reload", "process_end",
+    "access_restore",
+}
+# Domyślnie wyłączone (audyt 7.2): obciążają dyski albo zmieniają pliki systemowe, więc właściciel włącza je świadomie.
+WYLACZONE_DOMYSLNIE = {"backup_job_start", "config_deploy"}
+
+
 class TestRejestruPrzygotowawcow(PodstawaPrzygotowawcow):
     def test_etap_1_ma_czternastu_przygotowawcow_znanych_ustawieniom(self) -> None:
-        self.assertEqual(len(rp.PRZYGOTOWAWCY), 14)
         from danaco_diagnostic.settings import PRZYGOTOWAWCY_KOLEJKI
 
+        self.assertEqual(set(rp.PRZYGOTOWAWCY), ETAP_1 | ETAP_2)
         self.assertTrue(set(rp.PRZYGOTOWAWCY) <= set(PRZYGOTOWAWCY_KOLEJKI))
-        self.assertTrue(all(PRZYGOTOWAWCY_KOLEJKI[i] for i in rp.PRZYGOTOWAWCY))
+        self.assertEqual({i for i in rp.PRZYGOTOWAWCY if not PRZYGOTOWAWCY_KOLEJKI[i]}, WYLACZONE_DOMYSLNIE)
+        # Jedyny znany ustawieniom przygotowawca bez kodu to złożenie konfiguracji Code CLI (wiersz 21 audytu, poza zakresem).
+        self.assertEqual(set(PRZYGOTOWAWCY_KOLEJKI) - set(rp.PRZYGOTOWAWCY), {"config_render"})
 
     def test_przygotowawcy_wolani_przez_kolejke_to_ci_z_rejestru(self) -> None:
         self.assertIs(rq.PrzygotowanieNapraw().przygotowawcy(), rp.PRZYGOTOWAWCY)
@@ -303,6 +317,32 @@ class TestTunelu(PodstawaPrzygotowawcow):
         self.assertIsNone(p.plan["undo"])
         self.assertIn("danaco-vrack", p.plan["command"])
         self.assertEqual([(k["settle_s"], k["deadline_s"]) for k in p.plan["verify"]], [(6, 60), (6, 60)])
+
+    def test_preflight_sprawdza_uprawnienie_polkit_przez_pkcheck_bez_zmian_w_systemie(self) -> None:
+        with mock.patch("danaco_diagnostic.repair_preflight.os.geteuid", return_value=1000):
+            self.jedna("tunnel_restart", self.stan())
+        (polecenie,) = [p for p in self.polecenia if p[0] == "pkcheck"]
+        self.assertEqual(polecenie[:3], ["pkcheck", "--action-id", "org.freedesktop.network1.reload"])
+        self.assertEqual(polecenie[3], "--process")
+        self.assertTrue(all(p[0] == "pkcheck" for p in self.polecenia))
+
+    def test_brak_uprawnienia_do_przeladowania_sieci_daje_wymaga_decyzji_zamiast_naprawy(self) -> None:
+        self.odpowiedzi[("pkcheck",)] = (2, "")
+        with mock.patch("danaco_diagnostic.repair_preflight.os.geteuid", return_value=1000):
+            (d,) = self.przygotuj("tunnel_restart", self.stan())
+        self.assertIsInstance(d, Decyzja)
+        self.assertEqual((d.preparer, d.server, d.alarm_id, d.area, d.name), ("tunnel_restart", self.u.serwer, "siec:danaco-vrack:ostrzezenie", "polaczenia", "Napraw tunel"))
+        self.assertIn("org.freedesktop.network1.reload", d.reason)
+        self.assertIn("administrator serwera", d.reason)
+        self.assertEqual(d.problem, "Połączenie sieciowe danaco-vrack jest wyłączone.")
+
+    def test_root_i_nierozstrzygajaca_kontrola_nie_blokuja_naprawy(self) -> None:
+        with mock.patch("danaco_diagnostic.repair_preflight.os.geteuid", return_value=0):
+            self.assertIsInstance(self.jedna("tunnel_restart", self.stan()), Propozycja)
+        self.assertFalse([p for p in self.polecenia if p[0] == "pkcheck"])
+        self.odpowiedzi[("pkcheck",)] = (127, "pkcheck: command error")
+        with mock.patch("danaco_diagnostic.repair_preflight.os.geteuid", return_value=1000):
+            self.assertIsInstance(self.jedna("tunnel_restart", self.stan()), Propozycja)
 
     def test_alarm_o_peerze_serwera_tez_dotyczy_tunelu(self) -> None:
         stan = self.stan()

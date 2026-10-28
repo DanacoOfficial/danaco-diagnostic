@@ -31,9 +31,12 @@ from zoneinfo import ZoneInfo
 from . import explorer as eksplorator
 from .explorer import FLAGI_KATALOGU, KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU, BladPliku, Katalog, Tozsamosc, ZasadyKosza, przemianuj_bez_nadpisania
 from .trash import czas_z_nazwy, rozmiar_drzewa, termin_z_czasomierza, zajetosc
+from .paging import PagingError, read_before, read_window
 
 NAZWA_WPISU = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d+-\d+_(?P<nazwa>.+)$", re.S)
 MAKS_WPISOW_LISTY = 5000
+MAKS_LIMIT_PORCJI = 500  # porcje `limit`/`offset`: największy rozmiar i domyślny rozmiar (koniec okna sięga najwyżej `MAKS_WPISOW_LISTY`)
+DOMYSLNY_LIMIT_PORCJI = 100
 MAKS_DLUGOSC_SZUKANIA = 200
 LIMIT_LISTY_S = 20.0
 LIMIT_ROZMIARU_S = 15.0
@@ -281,13 +284,21 @@ def _nazwy_wpisow_kosza(korzenie: list[Korzen]) -> Iterator[tuple[Korzen, tuple[
                 continue
 
 
-def lista(glowny: Path | None, zasady: ZasadyKosza, szukaj: str | None = None) -> dict[str, Any]:
+def lista(glowny: Path | None, zasady: ZasadyKosza, szukaj: str | None = None, okno: tuple[int, int] | None = None, przed: float | None = None) -> dict[str, Any]:
     """Najnowsze wpisy kosza (do `MAKS_WPISOW_LISTY`), nowsze pierwsze. Kosz bywa większy niż lista, więc zamiast pierwszych wpisów w kolejności
     odczytu katalogu zostają te o największym czasie usunięcia (kopiec o stałym rozmiarze, bez sortowania całego kosza). `szukaj` zawęża
-    do wpisów, w których nazwie jest podany tekst (bez rozróżniania wielkości liter), w całym koszu."""
+    do wpisów, w których nazwie jest podany tekst (bez rozróżniania wielkości liter), w całym koszu.
+
+    Porcje: `okno` to para `(limit, offset)` (bez niej odpowiedź obejmuje całą listę jak dotąd), a `przed` — chwila odniesienia, po której usunięte
+    wpisy nie wchodzą do listy, żeby nowe usunięcia nie przesuwały kolejnych porcji. Kolejność przy równym czasie usunięcia rozstrzyga ścieżka wpisu.
+    Odpowiedź ma zawsze `total` (liczba wpisów pasujących do `szukaj` i `przed`), `has_more`, `offset`, `limit` i `before`. W porcji `obcieto` znaczy,
+    że odczyt przerwał limit czasu albo pasujących wpisów jest więcej niż lista sięga (`MAKS_WPISOW_LISTY`)."""
     korzenie = znajdz_korzenie(glowny)
     if zasady.program is None or not korzenie:
-        return {"dostepny": False, "wpisy": [], "korzenie": []}
+        return {"dostepny": False, "wpisy": [], "korzenie": [], "total": 0, "has_more": False, "offset": 0, "limit": okno[0] if okno else None, "before": None}
+    teraz = time.time()
+    przed = float(int(teraz)) if przed is None and okno is not None else przed
+    pojemnosc = MAKS_WPISOW_LISTY if okno is None else okno[1] + okno[0]
     termin = time.monotonic() + LIMIT_LISTY_S
     wiek_s = _wiek_wpisu_s()
     nastepne = nastepne_czyszczenie()
@@ -299,16 +310,21 @@ def lista(glowny: Path | None, zasady: ZasadyKosza, szukaj: str | None = None) -
         if time.monotonic() > termin:
             obcieto = True
             break
+        if przed is not None and czas > przed:
+            continue
         if wzorzec is not None and wzorzec not in nazwa.casefold():
             continue
         pasuje += 1
-        pozycja = (czas, pasuje, korzen, wzgledna, element, nazwa)
-        if len(kopiec) < MAKS_WPISOW_LISTY:
+        pozycja = (czas, element.path, korzen, wzgledna, element, nazwa)  # ścieżka rozstrzyga równy czas usunięcia (ta sama kolejność przy każdym odczycie)
+        if len(kopiec) < pojemnosc:
             heapq.heappush(kopiec, pozycja)
-        elif czas > kopiec[0][0]:
+        elif (czas, element.path) > (kopiec[0][0], kopiec[0][1]):
             heapq.heapreplace(kopiec, pozycja)
     wpisy: list[dict[str, Any]] = []
-    for czas, _, korzen, wzgledna, element, nazwa in sorted(kopiec, key=lambda x: (x[0], x[1]), reverse=True):
+    uporzadkowane = sorted(kopiec, key=lambda x: (x[0], x[1]), reverse=True)
+    if okno is not None:
+        uporzadkowane = uporzadkowane[okno[1]:okno[1] + okno[0]]
+    for czas, _, korzen, wzgledna, element, nazwa in uporzadkowane:
         try:
             st = element.stat(follow_symlinks=False)
         except OSError:
@@ -330,9 +346,14 @@ def lista(glowny: Path | None, zasady: ZasadyKosza, szukaj: str | None = None) -
                 wpis["cel"] = None
         eksplorator._oczysc_wpis(wpis)
         wpisy.append(wpis)
-    return {"dostepny": True, "wpisy": wpisy, "obcieto": obcieto or pasuje > len(wpisy), "pasuje": pasuje, "szukaj": szukaj or None,
-            "korzenie": [k.sciezka for k in korzenie],
-            "teraz": _iso(time.time()), "nastepne_czyszczenie": _iso(nastepne) if nastepne is not None else None}
+    przesuniecie = okno[1] if okno is not None else 0
+    dosiegalne = min(pasuje, MAKS_WPISOW_LISTY)
+    wynik = {"dostepny": True, "wpisy": wpisy, "obcieto": obcieto or pasuje > (len(wpisy) if okno is None else MAKS_WPISOW_LISTY), "pasuje": pasuje, "szukaj": szukaj or None,
+             "korzenie": [k.sciezka for k in korzenie],
+             "teraz": _iso(teraz), "nastepne_czyszczenie": _iso(nastepne) if nastepne is not None else None,
+             "total": pasuje, "has_more": okno is not None and przesuniecie + len(uporzadkowane) < dosiegalne, "offset": przesuniecie, "limit": okno[0] if okno is not None else None,
+             "before": _iso(przed if przed is not None else teraz)}
+    return wynik
 
 
 def rozmiary(parametry: dict[str, Any], glowny: Path | None) -> dict[str, Any]:
@@ -1069,7 +1090,12 @@ def wykonaj(operacja: str, parametry: Any, zasady: ZasadyKosza, wejscie: BinaryI
             szukaj = parametry.get("szukaj")
             if szukaj is not None and (not isinstance(szukaj, str) or len(szukaj) > MAKS_DLUGOSC_SZUKANIA):
                 raise BladPliku("dane-niepoprawne", "Niepoprawny tekst wyszukiwania.")
-            return lista(glowny_kosz, zasady, szukaj.strip() if isinstance(szukaj, str) and szukaj.strip() else None)
+            try:
+                okno = read_window(parametry, max_limit=MAKS_LIMIT_PORCJI, max_end=MAKS_WPISOW_LISTY, default_limit=DOMYSLNY_LIMIT_PORCJI)
+                przed = read_before(parametry.get("before"))
+            except PagingError as blad:
+                raise BladPliku("dane-niepoprawne", str(blad)) from blad
+            return lista(glowny_kosz, zasady, szukaj.strip() if isinstance(szukaj, str) and szukaj.strip() else None, okno, przed)
         if operacja == "kosz-rozmiar":
             return rozmiary(parametry, glowny_kosz)
         if operacja == "kosz-przywroc":

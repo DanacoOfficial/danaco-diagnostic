@@ -13,7 +13,8 @@ Instalacja aplikacji na telefonie i powiadomienia z przeglądarki.
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
 | `phone.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
-| `phone.js` | moduł ES komponentu | administrator | tak |
+| `phone.js` | program główny: skrypt powiadomień, instalacja aplikacji, odnowienie subskrypcji, odczyt urządzeń i czynności (włącz, wyłącz, próba, instalacja) | administrator | tak |
+| `phone-view.js` | sekcja „Telefon i powiadomienia” (etap C8; pakiet „profile”): zasób `Resource`, `data-table` urządzeń, czynności przez `confirm` | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.

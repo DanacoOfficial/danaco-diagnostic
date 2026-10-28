@@ -1,6 +1,7 @@
 import { TYTUL_APLIKACJI, app } from "./stale.js";
 import { h, id } from "./dom-tree.js";
 import { uzgodnijZawartosc } from "./negotiation.js";
+import { createRedrawGate } from "./odroczenie-rysowania.js";
 import { odswiezDymek, ukryjDymek } from "../components/tooltip/tooltip.js";
 import { dopasujTabele, normalizujSiatki } from "../components/table/table.js";
 import { rozbierzAdres } from "./routes.js";
@@ -16,7 +17,7 @@ import { stanSerwera } from "./for-areas.js";
 import { odswiezZywotnoscProcesow, pobierzPorzadekGdyPotrzebny } from "../components/processes/processes.js";
 import { pobierzDziennikiUslugGdyPotrzebne } from "../components/services/services.js";
 import { pobierzSesjeClaude } from "../components/code-cli-sessions/code-cli-sessions.js";
-import { widokBrak } from "../components/trash/trash.js";
+import { notFoundView } from "../components/not-found/not-found.js";
 import { zbudujWidok } from "./views.js";
 import { pobierzDostepGdyPotrzebny } from "../components/access/access.js";
 import { pobierzSzczegolyZadania } from "../components/tasks/tasks.js";
@@ -27,7 +28,6 @@ import { pobierzDaneConfig } from "./config-data.js";
 import { pobierzZPakietuNaZadanie } from "./on-demand-package.js";
 import { bezpiecznie } from "./areas-registry.js";
 import { kolejnoscSerwerow, wylaczony } from "./servers.js";
-import { pobierzSzczegolyStronGdyPotrzebne } from "../components/pages/pages.js";
 import { przewinDoWskazanegoPliku } from "../components/explorer/explorer.js";
 import { zamontujEdytor } from "../components/editor/editor.js";
 import { zamontujTerminal } from "../components/terminal/terminal.js";
@@ -106,7 +106,7 @@ export function rysujWidok(o) {
   rysujNawigacje();
   const t = app.trasa || rozbierzAdres(location.hash);
   app.trasa = t;
-  const w = bezpiecznie("widok", () => zbudujWidok(t), Object.assign(widokBrak(t), { h1: "Nie udało się pokazać tej strony", lead: "Odśwież stronę. Jeśli problem wraca, zgłoś go administratorowi." }));
+  const w = bezpiecznie("widok", () => zbudujWidok(t), Object.assign(notFoundView(t), { h1: "Nie udało się pokazać tej strony", lead: "Odśwież stronę. Jeśli problem wraca, zgłoś go administratorowi." }));
   const kontener = id("widok");
   const klucz = t.klucz + (app.stan ? "" : "|bez-stanu|" + app.tryb);
   const wezly = zlozWidok(w);
@@ -142,7 +142,6 @@ export function rysujWidok(o) {
   zamontujTerminal(t);
   przewinDoWskazanegoPliku(t);
   pobierzDziennikGdyPotrzebny(t);
-  pobierzSzczegolyStronGdyPotrzebne(t);
   pobierzDostepGdyPotrzebny(t);
   pobierzSzczegolyZadania(t);
   pobierzObszarZarzadzania(t);
@@ -155,6 +154,13 @@ export function rysujWidok(o) {
   pobierzZPakietuNaZadanie(t);
 }
 
+/* Przerysowanie bez zmiany strony czeka, aż wskaźnik zostanie zwolniony: odświeżenie w połowie kliknięcia (np. po opuszczeniu pola formularza) przesuwało przycisk spod wskaźnika
+   i pierwsze kliknięcie ginęło. Kliknięcie robi swoje, a zaległe przerysowanie idzie zaraz po nim (`odroczenie-rysowania.js`). */
+const bramkaRysowania = createRedrawGate({ redraw: () => rysujWidok({ nowaStrona: false }) });
+document.addEventListener("pointerdown", () => bramkaRysowania.press(), true);
+for (const zdarzenie of ["pointerup", "pointercancel"]) document.addEventListener(zdarzenie, () => bramkaRysowania.release(), true);
+window.addEventListener("blur", () => bramkaRysowania.release());
+
 export function odswiezWidok() {
-  rysujWidok({ nowaStrona: false });
+  bramkaRysowania.request();
 }

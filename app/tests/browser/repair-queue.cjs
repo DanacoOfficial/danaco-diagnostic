@@ -3,12 +3,12 @@
 // Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym.
 // Uruchomienie: node repair-queue.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenarios.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
-const { opcjaFiltra } = require("./filter-helpers.cjs");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
 
+const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
 const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR_TIMED|ERR_EMPTY|ERR_INCOMPLETE|ERR_NETWORK/;
@@ -19,8 +19,11 @@ const CENTRUM = `#/serwer/${SERWER}/centrum-napraw`;
 const ALARMY = `#/serwer/${SERWER}/alarmy`;
 const ID_USLUGI_ALARMU = "usluga:danaco-zapis-kontrola.service:ostrzezenie";
 const ZNACZNIKI_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const TABELA = "#tabela-kolejka-do-zatwierdzenia";
-const PRZEBIEGI = "#tabela-kolejka-przebiegi";
+const TABELA = '[data-table="kolejka-do-zatwierdzenia"]';
+const PRZEBIEGI = '[data-table="kolejka-przebiegi"]';
+const PANEL = '[data-detail-panel="kolejka-napraw"]';
+const chip = (strona, wymiarWartosc) => strona.locator(`[data-filter="${wymiarWartosc}"]`);
+const wyczysc = (strona) => strona.locator('[data-akcja="list-clear"]').first();
 let nieudane = 0;
 
 function wynik(nazwa, ok, szczegoly) {
@@ -161,8 +164,20 @@ async function otworz(przegladarka, trasa, opcje = {}) {
   await czekajNaWidok(strona);
   return { kontekst, strona, bledy };
 }
-const wiersze = (strona, tabela = TABELA) => strona.locator(`${tabela} tbody tr:not(.table-wiersz-pusty)`);
-const wiersz = (strona, fragment, tabela = TABELA) => strona.locator(`${tabela} tbody tr`, { hasText: fragment });
+const wiersze = (strona, tabela = TABELA) => strona.locator(`${tabela} tbody tr[data-row]`);
+const wiersz = (strona, fragment, tabela = TABELA) => strona.locator(`${tabela} tbody tr[data-row]`, { hasText: fragment });
+const akcja = (strona, fragment, idAkcji, tabela = TABELA) => wiersz(strona, fragment, tabela).locator(`[data-akcja="${idAkcji}"]`);
+/* Pozycja z menu „⋯” wiersza: otwiera menu i klika pozycję o danym `data-akcja`. */
+async function zMenuWiersza(strona, fragment, idAkcji, tabela = TABELA) {
+  const w = wiersz(strona, fragment, tabela);
+  await w.locator(".action-menu-toggle").click();
+  await w.locator(`[data-akcja="${idAkcji}"]`).click();
+}
+async function otworzOknoPotwierdzenia(strona) {
+  const okno = strona.locator("#okno-potwierdzenia");
+  await okno.waitFor({ state: "visible", timeout: 8000 });
+  return okno;
+}
 const tekstStrony = (strona) => strona.locator("#widok").innerText();
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 async function czekajNaTabele(strona) {
@@ -199,43 +214,49 @@ async function scenariuszListyIFiltrow(przegladarka) {
   wynik("lista: sekcja „W toku i ostatnie” ma pozycje w toku, zweryfikowaną, nieudaną i wycofaną", await wiersze(strona, PRZEBIEGI).count() === 4, String(await wiersze(strona, PRZEBIEGI).count()));
   wynik("lista: nie ma dawnej listy propozycji", !/Naprawy do wykonania/.test(tekst));
 
-  await opcjaFiltra(strona, "Ryzyko wysokie").click();
-  await pauza(200);
-  wynik("filtr ryzyka „wysokie” zostawia jedną naprawę", await wiersze(strona).count() === 1 && /Uruchom serwer ponownie/.test(await wiersze(strona).first().innerText()));
-  await strona.locator(".filters-wyczysc").click();
-  await opcjaFiltra(strona, DRUGI_SERWER).click();
-  await pauza(200);
+  const czekajNaWiersze = (n) => strona.waitForFunction(([t, ile]) => document.querySelectorAll(`${t} tbody tr[data-row]`).length === ile, [TABELA, n], { timeout: 5000 });
+  await chip(strona, "ryzyko.wysokie").click();
+  await czekajNaWiersze(1);
+  wynik("filtr ryzyka „wysokie” zostawia jedną naprawę, a stan jest w adresie", await wiersze(strona).count() === 1 && /Uruchom serwer ponownie/.test(await wiersze(strona).first().innerText()) && /f=ryzyko\.wysokie/.test(await strona.evaluate(() => location.hash)));
+  await wyczysc(strona).click();
+  await chip(strona, "serwer." + DRUGI_SERWER).click();
+  await czekajNaWiersze(1);
   wynik("filtr serwera pokazuje naprawę tylko tego serwera", await wiersze(strona).count() === 1 && /server-web-1/.test(await wiersze(strona).first().innerText()));
-  await strona.locator(".filters-wyczysc").click();
-  await opcjaFiltra(strona, "Kontener").click();
-  await pauza(200);
+  await wyczysc(strona).click();
+  await chip(strona, "rodzaj.kontener").click();
+  await czekajNaWiersze(2);
   wynik("filtr rodzaju „Kontener” pokazuje dwie naprawy kontenerów", await wiersze(strona).count() === 2, String(await wiersze(strona).count()));
-  await strona.locator(".filters-wyczysc").click();
-  await opcjaFiltra(strona, "Nieudana").click();
+  await wyczysc(strona).click();
+  await chip(strona, "stan.failed").click();
+  await strona.locator(PRZEBIEGI).waitFor({ timeout: 5000 });
   await pauza(200);
   wynik("filtr stanu „Nieudana”: lista do zatwierdzenia pusta, przebiegi mają jeden wiersz", (await strona.locator(TABELA).count()) === 0 && await wiersze(strona, PRZEBIEGI).count() === 1
     && /Żadna gotowa naprawa nie pasuje do filtra/.test(await tekstStrony(strona)));
-  await strona.locator(".filters-wyczysc").click();
-  await opcjaFiltra(strona, "Ryzyko").click();
-  await pauza(200);
-  wynik("sortowanie „Ryzyko” stawia naprawę o najwyższym ryzyku na początku", /Uruchom serwer ponownie/.test(await wiersze(strona).first().innerText()), await wiersze(strona).first().innerText());
-  await strona.locator(".filters-wyczysc").click();
-  await strona.locator("#widok").getByLabel("Szukaj naprawy").fill("nexus-api-1");
-  await pauza(300);
-  wynik("szukanie po tekście znajduje naprawę kontenera", await wiersze(strona).count() === 1 && /Restart kontenera/.test(await wiersze(strona).first().innerText()));
-  await strona.locator(".filters-wyczysc").click();
+  await wyczysc(strona).click();
+  await czekajNaWiersze(4);
+  await strona.locator(`${TABELA} [data-akcja="table-sort"][data-kolumna="ryzyko"]`).click();
+  await strona.waitForFunction(() => /sort=ryzyko/.test(location.hash), null, { timeout: 5000 });
+  wynik("sortowanie kolumny „Ryzyko” stawia naprawę o najwyższym ryzyku na początku, a kolumna jest w adresie", /Uruchom serwer ponownie/.test(await wiersze(strona).first().innerText()), await wiersze(strona).first().innerText());
+  await strona.evaluate(() => { location.hash = location.hash.replace(/[?&]sort=[^&]*/, ""); });
+  await czekajNaWiersze(4);
+  await strona.locator('[data-filter-list="kolejka-napraw"] input[type=search]').fill("nexus-api-1");
+  await czekajNaWiersze(1);
+  wynik("szukanie po tekście znajduje naprawę kontenera", await wiersze(strona).count() === 1 && /Restart kontenera/.test(await wiersze(strona).first().innerText()) && /q=nexus-api-1/.test(await strona.evaluate(() => location.hash)));
+  await wyczysc(strona).click();
+  await czekajNaWiersze(4);
 
-  const pierwszy = wiersz(strona, "Uruchom usługę");
-  await pierwszy.locator("button", { hasText: "Szczegóły" }).click();
-  const panel = strona.locator("#repair-queue-panel");
+  await zMenuWiersza(strona, "Uruchom usługę", "kolejka-szczegoly");
+  const panel = strona.locator(PANEL);
   await panel.waitFor({ timeout: 5000 });
   const szczegoly = await panel.innerText();
   wynik("szczegóły: polecenie, warunki, kontrola skutku, cofnięcie i ryzyko", ["Polecenie", "Warunki", "Kontrola skutku", "Cofnięcie", "Ryzyko"].every((e) => szczegoly.includes(e)) && /ActiveState: active/.test(szczegoly), szczegoly.replace(/\s+/g, " ").slice(0, 200));
+  wynik("szczegóły: pozycja jest w adresie (`?panel=`), a panel ma działania „Zatwierdź” i „Odrzuć”", new RegExp("panel=" + POZYCJA_USLUGI).test(await strona.evaluate(() => location.hash))
+    && await panel.locator('[data-akcja="kolejka-panel-zatwierdz"]').count() === 1 && await panel.locator('[data-akcja="kolejka-panel-odrzuc"]').count() === 1);
   await pauza(5500);
-  wynik("odświeżenie stanu nie zamyka panelu szczegółów", await panel.isVisible() && (await pierwszy.locator("button", { hasText: "Ukryj szczegóły" }).count()) === 1);
+  wynik("odświeżenie stanu nie zamyka panelu szczegółów", await panel.isVisible());
   await zrzut(strona, "panel-1366");
-  await panel.locator("button", { hasText: "Zamknij" }).click();
-  wynik("„Zamknij” chowa panel szczegółów", (await strona.locator("#repair-queue-panel").count()) === 0);
+  await panel.locator('[data-akcja="panel-close"]').click();
+  wynik("„Zamknij” chowa panel szczegółów i czyści adres", (await strona.locator(PANEL).count()) === 0 && !/panel=/.test(await strona.evaluate(() => location.hash)));
   await zrzut(strona, "lista-1366");
   wynik("lista: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
@@ -264,7 +285,7 @@ async function scenariuszZatwierdzeniaPojedynczego(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, CENTRUM);
   await czekajNaTabele(strona);
   const okno = strona.locator("#okno-akcji");
-  await wiersz(strona, "Uruchom usługę").locator("button", { hasText: /^Zatwierdź$/ }).click();
+  await dtKlikAkcje(akcja(strona, "Uruchom usługę", "kolejka-zatwierdz"));
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("zatwierdzenie: okno przygotowuje dokładnie tę naprawę z identyfikatorem pozycji", przygotowanie.akcja === "uruchom-usluge" && przygotowanie.serwer === SERWER
@@ -287,7 +308,7 @@ async function scenariuszZatwierdzeniaPojedynczego(przegladarka) {
     p.run = { started_at: iso(1), action_finished_at: iso(0), finished_at: null, message: "Usługa uruchomiona.", effect: "ok", checks: [], baseline: {}, verify_until: iso(-10) };
     s.running.push(p);
   });
-  await strona.waitForFunction((fragment) => ![...document.querySelectorAll("#tabela-kolejka-do-zatwierdzenia tbody tr")].some((r) => r.textContent.includes(fragment)), "danaco-zapis-kontrola.service", { timeout: 12000 });
+  await strona.waitForFunction((fragment) => ![...document.querySelectorAll('[data-table="kolejka-do-zatwierdzenia"] tbody tr[data-row]')].some((r) => r.textContent.includes(fragment)), "danaco-zapis-kontrola.service", { timeout: 12000 });
   wynik("po zatwierdzeniu naprawa znika z „Do zatwierdzenia” i jest w toku", /W toku/.test(await wiersz(strona, "danaco-zapis-kontrola.service", PRZEBIEGI).innerText()));
   wynik("zatwierdzenie: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
@@ -298,24 +319,22 @@ async function scenariuszZatwierdzeniaZbiorczego(przegladarka) {
   await ustawKolejke();
   const { kontekst, strona, bledy } = await otworz(przegladarka, CENTRUM);
   await czekajNaTabele(strona);
-  const polaWysokiego = wiersz(strona, "Uruchom serwer ponownie").locator("input[type=checkbox]");
-  wynik("zbiorczo: naprawy o wysokim ryzyku nie da się zaznaczyć", await polaWysokiego.isDisabled());
-  await wiersz(strona, "Uruchom usługę").locator("input[type=checkbox]").click();
-  await wiersz(strona, "nexus-api-1").locator("input[type=checkbox]").click();
-  const pasek = strona.locator(".bulk-selection-pasek").first();
-  wynik("zbiorczo: pasek pokazuje dwie zaznaczone pozycje", /Zaznaczono 2/.test(await pasek.innerText()), await pasek.innerText());
-  await pasek.locator("button", { hasText: "Zatwierdź zaznaczone" }).click();
-  const okno = strona.locator("#okno-zaznaczania");
-  await okno.locator("#zaznaczanie-hurtowe-potwierdz").waitFor({ timeout: 8000 });
+  const wszystkieWiersze = await wiersze(strona).count();
+  await wiersz(strona, "Uruchom usługę").locator('input[data-akcja="table-select"]').check();
+  await wiersz(strona, "nexus-api-1").locator('input[data-akcja="table-select"]').check();
+  await wiersz(strona, "Uruchom serwer ponownie").locator('input[data-akcja="table-select"]').check();
+  const pasek = strona.locator(`${TABELA} .data-table-bulk`);
+  wynik("zbiorczo: pasek tabeli pokazuje trzy zaznaczone pozycje", wszystkieWiersze === 4 && (await pasek.getAttribute("data-zaznaczone")) === "3", await pasek.innerText());
+  await pasek.locator('[data-akcja="kolejka-zatwierdz-zaznaczone"]').click();
+  const okno = await otworzOknoPotwierdzenia(strona);
   const tekst = await okno.innerText();
-  wynik("zbiorczo: jedno okno z poleceniem, kontrolą, cofnięciem i ryzykiem każdej naprawy",
-    /systemctl start danaco-zapis-kontrola\.service/.test(tekst) && /docker restart nexus-api-1/.test(tekst) && (tekst.match(/Kontrola:/g) || []).length === 2 && (tekst.match(/Cofnięcie:/g) || []).length >= 2
-    && /Ryzyko niskie/i.test(tekst) && /Ryzyko średnie/i.test(tekst), tekst.replace(/\s+/g, " ").slice(0, 300));
-  wynik("zbiorczo: okno nie obejmuje naprawy o wysokim ryzyku", !/systemctl reboot/.test(tekst));
+  wynik("zbiorczo: jedno okno z poleceniem, kontrolą, cofnięciem i ryzykiem każdej zatwierdzanej naprawy",
+    /Zatwierdzić zaznaczone naprawy\?/.test(tekst) && /systemctl start danaco-zapis-kontrola\.service/.test(tekst) && /docker restart nexus-api-1/.test(tekst) && (tekst.match(/Kontrola: /g) || []).length === 2 && (tekst.match(/Cofnięcie: /g) || []).length === 2
+    && /Ryzyko niskie/i.test(tekst) && /Ryzyko średnie/i.test(tekst), tekst.replace(/\s+/g, " ").slice(0, 400));
+  wynik("zbiorczo: naprawa o wysokim ryzyku jest pominięta z powodem i nie wchodzi do okna", /Pominie \(1\)/.test(tekst) && /Wysokie ryzyko: zatwierdź osobno/.test(tekst) && !/systemctl reboot/.test(tekst) && /2 napraw/.test(tekst), tekst.replace(/\s+/g, " ").slice(0, 400));
   await zrzut(strona, "okno-zbiorcze");
-  await okno.locator("#zaznaczanie-hurtowe-potwierdz").click();
-  await okno.locator("#zaznaczanie-hurtowe-zamknij").waitFor({ timeout: 15000 });
-  wynik("zbiorczo: podsumowanie — dwie udane", /udane 2/.test(await okno.innerText()), await okno.innerText());
+  await okno.locator('[data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 15000 });
   const l = await licznik();
   const wykonania = l.wykonania || [];
   wynik("zbiorczo: dwa wykonania w trybie zbiorczym z identyfikatorami pozycji",
@@ -325,7 +344,7 @@ async function scenariuszZatwierdzeniaZbiorczego(przegladarka) {
 
   await stub("/_ustaw", { przygotuj: "cel-zmienil-sie" });
   await strona.locator(TABELA).waitFor({ timeout: 8000 });
-  await wiersz(strona, "Uruchom serwer ponownie").locator("button", { hasText: /^Zatwierdź$/ }).click();
+  await dtKlikAkcje(akcja(strona, "Uruchom serwer ponownie", "kolejka-zatwierdz"));
   const poOdmowie = strona.locator("#okno-akcji");
   await poOdmowie.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   wynik("odmowa usługi przy zatwierdzaniu pokazuje tytuł błędu i komunikat usługi", /Naprawa się nie udała/.test(await poOdmowie.innerText()) && /Komunikat usługi dla kodu cel-zmienil-sie/.test(await poOdmowie.innerText()), (await poOdmowie.innerText()).replace(/\s+/g, " ").slice(0, 160));
@@ -346,10 +365,17 @@ async function scenariuszCofnijIOdrzuc(przegladarka) {
   wynik("przebiegi: stany Zweryfikowana, Nieudana i Wycofana z kolumną „Weryfikacja”",
     /Zweryfikowana/.test(await zweryfikowana.innerText()) && /Potwierdzona/.test(await zweryfikowana.innerText()) && /Nieudana/.test(await nieudana.innerText()) && /Nadal działają 2 procesy/.test(await nieudana.innerText())
     && /Wycofana/.test(await wycofana.innerText()) && /Odrzucona/.test(await wycofana.innerText()));
-  wynik("„Cofnij” jest przy naprawie zweryfikowanej z cofnięciem, a przy nieudanej bez cofnięcia jest wyłączone", (await zweryfikowana.locator("button", { hasText: "Cofnij" }).getAttribute("aria-disabled")) === null
-    && (await nieudana.locator("button", { hasText: "Cofnij" }).getAttribute("aria-disabled")) === "true" && (await wycofana.locator("button", { hasText: "Cofnij" }).count()) === 0);
+  const cofnij = (w) => w.locator('[data-akcja="kolejka-cofnij"]');
+  wynik("„Cofnij” jest przy naprawie zweryfikowanej z cofnięciem; nieudana i wycofana bez cofnięcia mają zamiast niego „Szczegóły”", (await cofnij(zweryfikowana).count()) === 1
+    && (await cofnij(nieudana).count()) === 0 && (await cofnij(wycofana).count()) === 0 && (await nieudana.locator('[data-akcja="kolejka-szczegoly"]').count()) === 1);
+  await dtKlikAkcje(nieudana.locator('[data-akcja="kolejka-szczegoly"]'));
+  await strona.locator(PANEL).waitFor({ timeout: 5000 });
+  const panelNieudanej = await strona.locator(PANEL).innerText();
+  wynik("szczegóły nieudanej naprawy: powód porażki, wynik kontroli i powód braku cofnięcia", /Nadal działają 2 procesy/.test(panelNieudanej) && /Niespełniona: Pozostałości/.test(panelNieudanej) && /Zakończonych procesów nie da się wznowić/.test(panelNieudanej)
+    && (await strona.locator(`${PANEL} [data-akcja="kolejka-panel-cofnij"]`).count()) === 0, panelNieudanej.replace(/\s+/g, " ").slice(0, 300));
+  await strona.locator('[data-akcja="panel-close"]').click();
   const okno = strona.locator("#okno-akcji");
-  await zweryfikowana.locator("button", { hasText: "Cofnij" }).click();
+  await dtKlikAkcje(cofnij(zweryfikowana));
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("„Cofnij” przygotowuje akcję cofnięcia pozycji", przygotowanie.akcja === "repair-undo" && przygotowanie.serwer === SERWER && przygotowanie.cel.kolejka === POZYCJA_ZADANIA && przygotowanie.queue_id === undefined, JSON.stringify(przygotowanie));
@@ -357,7 +383,7 @@ async function scenariuszCofnijIOdrzuc(przegladarka) {
   await zrzut(strona, "okno-cofniecia");
   wynik("„Cofnij”: wykonanie kończy się wynikiem w oknie", await potwierdzOkno(strona, "Naprawa cofnięta"));
 
-  await wiersz(strona, "nexus-api-1").locator("button", { hasText: "Odrzuć" }).click();
+  await zMenuWiersza(strona, "nexus-api-1", "kolejka-odrzuc");
   const l = await czekajNaLicznik((x) => x.ostatnieWykonanie && (x.wykonania || []).some((w) => w.akcja === "repair-dismiss"));
   const odrzucenie = (l.wykonania || []).find((w) => w.akcja === "repair-dismiss");
   wynik("„Odrzuć” wysyła akcję odrzucenia z identyfikatorem pozycji i nie wykonuje naprawy", !!odrzucenie && odrzucenie.cel.kolejka === POZYCJA_KONTENERA && !(l.wykonania || []).some((w) => w.akcja === "restartuj-kontener"), JSON.stringify(l.wykonania));
@@ -371,7 +397,7 @@ async function scenariuszOdmowyBezSesji(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, CENTRUM);
   await czekajNaTabele(strona);
   await stub("/_ustaw", { przygotuj: "sesja-wygasla" });
-  await wiersz(strona, "Uruchom usługę").locator("button", { hasText: /^Zatwierdź$/ }).click();
+  await dtKlikAkcje(akcja(strona, "Uruchom usługę", "kolejka-zatwierdz"));
   await strona.locator("#logowanie").waitFor({ state: "visible", timeout: 10000 });
   wynik("zatwierdzenie po wygaśnięciu sesji: strona wraca do logowania z wyjaśnieniem", /Sesja wygasła/.test(await strona.locator("#logowanie").innerText()));
   const l = await licznik();
@@ -381,14 +407,14 @@ async function scenariuszOdmowyBezSesji(przegladarka) {
   await stub("/_ustaw", { przygotuj: "ok" });
   const druga = await otworz(przegladarka, CENTRUM);
   await czekajNaTabele(druga.strona);
-  await wiersz(druga.strona, "Uruchom usługę").locator("input[type=checkbox]").click();
-  await wiersz(druga.strona, "nexus-api-1").locator("input[type=checkbox]").click();
+  await wiersz(druga.strona, "Uruchom usługę").locator('input[data-akcja="table-select"]').check();
+  await wiersz(druga.strona, "nexus-api-1").locator('input[data-akcja="table-select"]').check();
   await stub("/_ustaw", { przygotuj: "sesja-wygasla" });
-  await druga.strona.locator(".bulk-selection-pasek").first().locator("button", { hasText: "Zatwierdź zaznaczone" }).click();
-  const okno = druga.strona.locator("#okno-zaznaczania");
-  await okno.locator("#zaznaczanie-hurtowe-potwierdz").click();
-  await okno.locator("#zaznaczanie-hurtowe-zamknij").waitFor({ timeout: 15000 });
-  wynik("zbiorczo bez sesji: obie naprawy nieudane, bez wykonania", /nieudane 2/.test(await okno.innerText()) && ((await licznik()).wykonania || []).length === 0, (await okno.innerText()).replace(/\s+/g, " ").slice(0, 200));
+  await druga.strona.locator('[data-akcja="kolejka-zatwierdz-zaznaczone"]').click();
+  const okno = await otworzOknoPotwierdzenia(druga.strona);
+  await okno.locator('[data-akcja="confirm"]').click();
+  await okno.locator('[data-confirm="error"]').waitFor({ timeout: 15000 });
+  wynik("zbiorczo bez sesji: obie naprawy nieudane, okno zostaje z błędem, bez wykonania", /nieudane 2 z 2/.test(await okno.innerText()) && ((await licznik()).wykonania || []).length === 0, (await okno.innerText()).replace(/\s+/g, " ").slice(0, 300));
   wynik("odmowa bez sesji: brak błędów skryptu", [...bledy, ...druga.bledy].length === 0, [...bledy, ...druga.bledy].join(" | "));
   await druga.kontekst.close();
 }
@@ -397,12 +423,14 @@ async function scenariuszOdmowyBezSesji(przegladarka) {
 async function scenariuszKartyAlarmuIPulpitu(przegladarka) {
   await ustawKolejke();
   const { kontekst, strona, bledy } = await otworz(przegladarka, ALARMY);
-  const karta = strona.locator("#widok li.alarm", { hasText: "danaco-zapis-kontrola.service" });
+  // Alarm w tabeli obszaru: przycisk „Zatwierdź naprawę” jest w wierszu (kolumna „Działania”), gdy alarm ma pozycję kolejki.
+  const karta = strona.locator("#widok tr[data-row]", { hasText: "danaco-zapis-kontrola.service" });
   await karta.waitFor({ timeout: 8000 });
-  const przyciski = await karta.locator("button").evaluateAll((p) => p.map((x) => x.textContent.trim()));
-  wynik("karta alarmu: „Zatwierdź naprawę: Uruchom usługę” zamiast zwykłego „Uruchom usługę”", przyciski.includes("Zatwierdź naprawę: Uruchom usługę") && !przyciski.includes("Uruchom usługę"), przyciski.join("|"));
+  const przyciski = await karta.locator("button, a").evaluateAll((p) => p.map((x) => x.textContent.trim()));
+  const glowne = await karta.locator('[data-akcja="table-action"]').evaluateAll((p) => p.map((x) => x.textContent.trim()));
+  wynik("wiersz alarmu: „Zatwierdź naprawę” zamiast „Szczegóły” jako działanie główne (Szczegóły są w menu „⋯”)", glowne.length === 1 && glowne[0] === "Zatwierdź naprawę" && przyciski.includes("Szczegóły") && (await karta.locator(`[data-naprawa="${POZYCJA_USLUGI}"]`).count()) === 1, przyciski.join("|"));
   const okno = strona.locator("#okno-akcji");
-  await karta.locator("button", { hasText: "Zatwierdź naprawę: Uruchom usługę" }).click();
+  await dtKlikAkcje(karta.locator(`[data-naprawa="${POZYCJA_USLUGI}"]`));
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("karta alarmu: przycisk otwiera okno zatwierdzenia tej pozycji kolejki", przygotowanie.akcja === "uruchom-usluge" && przygotowanie.queue_id === POZYCJA_USLUGI && przygotowanie.serwer === SERWER, JSON.stringify(przygotowanie));
@@ -418,7 +446,7 @@ async function scenariuszKartyAlarmuIPulpitu(przegladarka) {
     for (const a of stan.serwery[SERWER].alarmy) if (a.id === ID_USLUGI_ALARMU) a.naprawa = { id: p.id, state: "running", name: p.name };
   });
   await karta.locator(".badge", { hasText: "Naprawa w toku" }).waitFor({ timeout: 12000 });
-  wynik("karta alarmu: przy naprawie w toku jest plakietka zamiast przycisku", (await karta.locator("button", { hasText: "Zatwierdź naprawę" }).count()) === 0);
+  wynik("wiersz alarmu: przy naprawie w toku jest plakietka zamiast przycisku", (await karta.locator("[data-naprawa]").count()) === 0 && (await karta.getAttribute("data-row-state")) === "busy");
 
   await przejdzPulpit(strona);
   const skrot = await strona.locator("aside.header-strony-skrot").innerText();
@@ -432,20 +460,21 @@ async function scenariuszHistoriiNapraw(przegladarka) {
   await ustawKolejke();
   await stub("/_ustaw", { dziennikKolejka: true });
   const { kontekst, strona, bledy } = await otworz(przegladarka, `#/serwer/${SERWER}/naprawy`);
-  await strona.locator("#tabela-naprawy").waitFor({ timeout: 10000 });
-  const naglowki = await strona.locator("#tabela-naprawy thead th").evaluateAll((l) => l.map((x) => x.textContent.trim()).filter(Boolean));
+  const tabelaH = '[data-table="naprawy"]';
+  await strona.locator(tabelaH).waitFor({ timeout: 10000 });
+  const naglowki = await strona.locator(tabelaH + " thead th").evaluateAll((l) => l.map((x) => x.textContent.trim()).filter(Boolean));
   wynik("historia: jest kolumna „Weryfikacja”", naglowki.includes("Weryfikacja"), naglowki.join("|"));
-  const wierszKolejki = strona.locator("#tabela-naprawy tbody tr", { hasText: "Potwierdzona" });
+  const wierszKolejki = strona.locator(tabelaH + " tr[data-row]", { hasText: "Potwierdzona" });
   wynik("historia: naprawa z kolejki ma wynik weryfikacji „Potwierdzona”", await wierszKolejki.count() === 1);
-  await strona.getByLabel("Pochodzi z kolejki").selectOption("1");
-  await czekajNaLicznik((l) => (l.zapytaniaDziennika || []).some((z) => /kolejka=1/.test(z)));
+  // Filtr „Z kolejki” działa w przeglądarce (chip `kolejka.tak`), bez nowego zapytania do usługi.
+  await strona.locator('[data-filter="kolejka.tak"]').click();
   await pauza(300);
-  wynik("historia: filtr „Pochodzi z kolejki: Tak” pyta usługę o kolejkę i zostawia jeden wiersz", ((await licznik()).zapytaniaDziennika || []).some((z) => /kolejka=1/.test(z)) && await strona.locator("#tabela-naprawy tbody tr:not(.table-wiersz-pusty)").count() === 1);
-  await strona.getByLabel("Pochodzi z kolejki").selectOption("0");
-  await czekajNaLicznik((l) => (l.zapytaniaDziennika || []).some((z) => /kolejka=0/.test(z)));
+  wynik("historia: filtr „Z kolejki” zostawia jeden wiersz i zapisuje się w adresie", await strona.locator(tabelaH + " tr[data-row]").count() === 1 && (await strona.evaluate(() => location.hash)).includes("kolejka.tak"));
+  await strona.locator('[data-filter="kolejka.tak"]').click();
+  await strona.locator('[data-filter="kolejka.nie"]').click();
   await pauza(300);
-  wynik("historia: filtr „Pochodzi z kolejki: Nie” nie pokazuje naprawy z kolejki", (await strona.locator("#tabela-naprawy tbody tr", { hasText: "Potwierdzona" }).count()) === 0);
-  await strona.locator("#tabela-naprawy").scrollIntoViewIfNeeded();
+  wynik("historia: filtr „Pozostałe” nie pokazuje naprawy z kolejki", (await strona.locator(tabelaH + " tr[data-row]", { hasText: "Potwierdzona" }).count()) === 0);
+  await strona.locator(tabelaH).scrollIntoViewIfNeeded();
   await zrzut(strona, "historia-1366");
   wynik("historia: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
@@ -456,13 +485,14 @@ async function scenariuszPrzelacznikow(przegladarka) {
   await ustawKolejke();
   const { kontekst, strona, bledy } = await otworz(przegladarka, CENTRUM);
   await czekajNaTabele(strona);
-  await strona.locator("summary", { hasText: "Co jest przygotowywane" }).click();
-  const tabela = "#tabela-kolejka-przygotowawcy";
+  wynik("przełączniki: sekcja „Przygotowywanie napraw” jest domyślnie zwinięta", (await strona.locator('[data-akcja="section-toggle"]', { hasText: "Przygotowywanie napraw" }).getAttribute("aria-expanded")) === "false");
+  await strona.locator('[data-akcja="section-toggle"]', { hasText: "Przygotowywanie napraw" }).click();
+  const tabela = '[data-table="kolejka-przygotowawcy"]';
   await strona.locator(tabela).waitFor({ timeout: 5000 });
   wynik("przełączniki: lista pokazuje przygotowawców z ich stanem", await wiersze(strona, tabela).count() === 3 && /Wyłączony/.test(await wiersz(strona, "Ponowne uruchomienie zadania z błędem", tabela).innerText())
     && /Zmienione ręcznie/.test(await wiersz(strona, "Ponowne uruchomienie zadania z błędem", tabela).innerText()));
   const okno = strona.locator("#okno-akcji");
-  await wiersz(strona, "Uruchomienie usługi, która padła", tabela).locator("button", { hasText: "Wyłącz" }).click();
+  await dtKlikAkcje(akcja(strona, "Uruchomienie usługi, która padła", "kolejka-przelacz", tabela));
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("przełączniki: wyłączenie idzie przez okno z akcją przełącznika", przygotowanie.akcja === "repair-preparer-toggle" && przygotowanie.cel.przygotowawca === "service_start" && przygotowanie.cel.wlaczony === false
@@ -473,6 +503,76 @@ async function scenariuszPrzelacznikow(przegladarka) {
   await kontekst.close();
 }
 
+/* ---------- „Wymaga decyzji” i alarm nieudanej naprawy ---------- */
+const POWOD_TUNELU = "Konto usługi diagnostyki nie ma uprawnienia polkit org.freedesktop.network1.reload, więc „networkctl reload” kończy się odmową. Uprawnienie musi nadać administrator serwera.";
+const POWOD_PAMIECI = "Nie ma procesu, który można bezpiecznie zaproponować do zakończenia albo restartu; zostaje decyzja właściciela.";
+const ID_ALARMU_PORAZKI = `naprawa:${POZYCJA_NIEUDANA}:krytyczny`;
+function dodajDecyzje(stan) {
+  const s = stan.serwery[SERWER].repair_queue;
+  s.decisions = [
+    { id: "dec-aaaaaaaaaaaa", preparer: "tunnel_restart", server: SERWER, name: "Napraw tunel", problem: "Połączenie sieciowe danaco-vrack jest wyłączone.", reason: POWOD_TUNELU, kind: "siec", area: "polaczenia", alarm_id: "siec:danaco-vrack:ostrzezenie", since: iso(12) },
+    { id: "dec-bbbbbbbbbbbb", preparer: "memory_consumer_action", server: SERWER, name: "Zwolnij pamięć", problem: "Zostało mało wolnej pamięci RAM: 4%.", reason: POWOD_PAMIECI, kind: "pamiec", area: "pamiec", alarm_id: "pamiec:dostepna:krytyczny", since: iso(8) },
+  ];
+  stan.serwery[SERWER].alarmy.push({
+    id: ID_ALARMU_PORAZKI, poziom: "krytyczny", obszar: "naprawa", cel: POZYCJA_NIEUDANA, od: iso(5),
+    tekst: "Naprawa „Zakończ pozostałości” na serwerze danaco-nexus nie powiodła się: Nadal działają 2 procesy. Problem: Po zakończonych sesjach zostało 11 procesów.",
+    rada: "Sprawdź przebieg i kontrole skutku w Centrum napraw (pozycja w sekcji „W toku i ostatnie”). System nie ponowi jej sam: kolejna propozycja pojawi się po godzinie albo po zmianie przyczyny i znów będzie czekać na Twoje zatwierdzenie.",
+  });
+}
+async function scenariuszWymagaDecyzji(przegladarka) {
+  await ustawKolejke(dodajDecyzje);
+  const { kontekst, strona, bledy } = await otworz(przegladarka, CENTRUM);
+  await czekajNaTabele(strona);
+  const lista = strona.locator("ul.centrum-napraw-lista li");
+  const decyzje = lista.filter({ hasText: "Połączenie sieciowe danaco-vrack jest wyłączone." });
+  const tekst = await tekstStrony(strona);
+  wynik("decyzje: blok „Wymaga decyzji” ma obie decyzje z kolejki z powodem", /Wymaga decyzji/.test(tekst) && await decyzje.count() === 1 && /networkctl reload/.test(await decyzje.innerText())
+    && /zostaje decyzja właściciela/.test(await lista.filter({ hasText: "Zostało mało wolnej pamięci RAM" }).innerText()), (await lista.allInnerTexts()).join(" | ").slice(0, 300));
+  const bez = await strona.locator(".statistics-statystyka", { hasText: "Bez automatu" }).first().innerText();
+  wynik("decyzje: statystyka „Bez automatu” liczy te wiersze", Number((bez.match(/\d+/) || ["-1"])[0]) === await lista.count(), bez.replace(/\s+/g, " "));
+  wynik("decyzje: przejście prowadzi do obszaru Połączenia", (await decyzje.locator("a").first().getAttribute("href")).endsWith(`#/serwer/${SERWER}/connections`));
+  wynik("decyzje: nie mają przycisku zatwierdzenia ani pola w tabeli do zatwierdzenia", (await decyzje.locator("button").count()) === 0 && !/Połączenie sieciowe danaco-vrack/.test(await wiersze(strona).allInnerTexts().then((x) => x.join(" "))));
+  wynik("decyzje: nic nie zostało przygotowane ani wykonane", (await licznik()).przygotuj === 0 && ((await licznik()).wykonania || []).length === 0);
+  await strona.locator("#widok h2", { hasText: "Wymaga decyzji" }).scrollIntoViewIfNeeded();
+  await zrzut(strona, "wymaga-decyzji-1366");
+  wynik("decyzje: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
+  await kontekst.close();
+
+  const alarm = await otworz(przegladarka, ALARMY);
+  const karta = alarm.strona.locator("#widok tr[data-row]", { hasText: "Naprawa „Zakończ pozostałości”" });
+  await karta.waitFor({ timeout: 8000 });
+  await karta.locator('[data-akcja="table-toggle"]').click();
+  const szczegolyAlarmu = alarm.strona.locator("#widok tr.data-table-detail");
+  await szczegolyAlarmu.locator("a", { hasText: "Otwórz" }).waitFor({ timeout: 8000 });
+  const odnosnik = szczegolyAlarmu.locator("a", { hasText: "Otwórz" }).first();
+  const tekstAlarmu = (await karta.innerText()) + " " + (await szczegolyAlarmu.innerText());
+  wynik("alarm nieudanej naprawy: wiersz krytyczny prowadzi do Centrum napraw", /Krytyczny/.test(await karta.innerText()) && /Centrum napraw/.test(await szczegolyAlarmu.innerText()) && (await odnosnik.getAttribute("href")).endsWith(`#/serwer/${SERWER}/centrum-napraw`), tekstAlarmu.replace(/\s+/g, " ").slice(0, 300));
+  wynik("alarm nieudanej naprawy: rada nie obiecuje automatycznej próby", /nie ponowi jej sam/.test(tekstAlarmu) && (await karta.locator('[data-akcja="table-action"], [data-naprawa]').filter({ hasText: /Zatwierdź|Napraw|Uruchom/ }).count()) === 0);
+  await karta.scrollIntoViewIfNeeded();
+  await zrzut(alarm.strona, "alarm-nieudanej-naprawy-1366");
+  wynik("alarm nieudanej naprawy: brak błędów skryptu", alarm.bledy.length === 0, alarm.bledy.join(" | "));
+  await alarm.kontekst.close();
+
+  const axe = zrodloAxe();
+  for (const szerokosc of [1366, 400]) {
+    await ustawKolejke(dodajDecyzje);
+    const telefon = await otworz(przegladarka, CENTRUM, { szerokosc });
+    await czekajNaTabele(telefon.strona);
+    wynik(`decyzje ${szerokosc} px: brak poziomego przewijania`, await bezNadmiaru(telefon.strona));
+    wynik(`decyzje ${szerokosc} px: powód jest widoczny`, await telefon.strona.locator("ul.centrum-napraw-lista li", { hasText: "networkctl reload" }).first().isVisible());
+    if (szerokosc === 400) {
+      await telefon.strona.locator("#widok h2", { hasText: "Wymaga decyzji" }).scrollIntoViewIfNeeded();
+      await zrzut(telefon.strona, "wymaga-decyzji-400");
+    }
+    if (axe) {
+      const naruszenia = await naruszeniaAxe(telefon.strona, axe);
+      wynik(`dostępność ${szerokosc} px: Centrum napraw z decyzjami`, naruszenia.length === 0, naruszenia.join("; "));
+    }
+    wynik(`decyzje ${szerokosc} px: brak błędów skryptu`, telefon.bledy.length === 0, telefon.bledy.join(" | "));
+    await telefon.kontekst.close();
+  }
+}
+
 /* ---------- Telefon i dostępność ---------- */
 async function scenariuszTelefonuIDostepnosci(przegladarka) {
   const axe = zrodloAxe();
@@ -480,17 +580,18 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
     await ustawKolejke();
     const { kontekst, strona, bledy } = await otworz(przegladarka, CENTRUM, { szerokosc });
     await czekajNaTabele(strona);
-    await wiersz(strona, "Uruchom usługę").locator("button", { hasText: "Szczegóły" }).click();
-    await strona.locator("#repair-queue-panel").waitFor({ timeout: 5000 });
+    wynik(`${szerokosc} px: „Zatwierdź” jest widoczne w wierszu`, (await akcja(strona, "Uruchom usługę", "kolejka-zatwierdz").count()) === 1);
+    await zMenuWiersza(strona, "Uruchom usługę", "kolejka-szczegoly");
+    await strona.locator(PANEL).waitFor({ timeout: 5000 });
     await zrzut(strona, `centrum-${szerokosc}`);
     wynik(`${szerokosc} px: brak poziomego przewijania`, await bezNadmiaru(strona));
-    wynik(`${szerokosc} px: „Zatwierdź” i „Odrzuć” są widoczne w wierszu`, await wiersz(strona, "Uruchom usługę").locator("button", { hasText: /^Zatwierdź$/ }).isVisible() && await wiersz(strona, "Uruchom usługę").locator("button", { hasText: /^Odrzuć$/ }).isVisible());
+    wynik(`${szerokosc} px: panel szczegółów ma polecenie i działania`, /systemctl start danaco-zapis-kontrola\.service/.test(await strona.locator(PANEL).innerText()) && await strona.locator(`${PANEL} [data-akcja="kolejka-panel-odrzuc"]`).isVisible());
     if (axe) {
       const naruszenia = await naruszeniaAxe(strona, axe);
       wynik(`dostępność ${szerokosc} px: Centrum napraw z kolejką`, naruszenia.length === 0, naruszenia.join("; "));
     }
     if (szerokosc === 1366) {
-      await wiersz(strona, "Uruchom usługę").locator("button", { hasText: /^Zatwierdź$/ }).click();
+      await dtKlikAkcje(akcja(strona, "Uruchom usługę", "kolejka-zatwierdz"));
       await strona.locator("#okno-akcji #okno-wykonaj").waitFor({ timeout: 10000 });
       if (axe) {
         const naruszenia = await naruszeniaAxe(strona, axe).catch((e) => ["błąd axe: " + e.message]);
@@ -528,7 +629,7 @@ async function czekajNaSerwerProbny() {
     await czekajNaSerwerProbny();
     const wszystkie = {
       scenariuszListyIFiltrow, scenariuszKolejkiWylaczonej, scenariuszZatwierdzeniaPojedynczego, scenariuszZatwierdzeniaZbiorczego, scenariuszCofnijIOdrzuc,
-      scenariuszOdmowyBezSesji, scenariuszKartyAlarmuIPulpitu, scenariuszHistoriiNapraw, scenariuszPrzelacznikow, scenariuszTelefonuIDostepnosci,
+      scenariuszOdmowyBezSesji, scenariuszKartyAlarmuIPulpitu, scenariuszHistoriiNapraw, scenariuszPrzelacznikow, scenariuszWymagaDecyzji, scenariuszTelefonuIDostepnosci,
     };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;

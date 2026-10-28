@@ -123,7 +123,11 @@ class PodstawaSerwera(PodstawaUwierzytelniania):
             if tresc is not None:
                 cialo = json.dumps(tresc).encode()
                 wysylane.setdefault("Content-Type", "application/json")
-            polaczenie.request(metoda, sciezka, body=cialo, headers=wysylane)
+            try:
+                polaczenie.request(metoda, sciezka, body=cialo, headers=wysylane)
+            except (BrokenPipeError, ConnectionResetError):
+                # Serwer może odrzucić zbyt dużą treść (413) przed jej odczytem; odpowiedź zwykle jest już w gnieździe.
+                pass
             odpowiedz = polaczenie.getresponse()
             return odpowiedz.status, {k.lower(): v for k, v in odpowiedz.getheaders()}, odpowiedz.read()
         finally:
@@ -724,6 +728,20 @@ class TestKoszaWApi(PodstawaSerwera):
         status, _, dane = self.json("POST", "/api/kosz/rozmiar", {"serwer": "danaco-server", "sciezki": ["/kosz/x"]}, self.naglowki)
         self.assertEqual((status, dane["rozmiary"]), (200, {"/kosz/x": 5}))
         self.assertEqual(self.usluga.pliki.json.call_args.args[:3], ("danaco-server", "kosz-rozmiar", {"sciezki": ["/kosz/x"]}))
+
+    def test_lista_przekazuje_porcje_na_serwer(self) -> None:
+        self.usluga.pliki.json.return_value = {"dostepny": True, "wpisy": [], "total": 0, "has_more": False}
+        zadanie = {"serwer": "danaco-server", "szukaj": "raport", "limit": 50, "offset": 100, "before": "2026-10-07T12:30:00Z"}
+        status, _, dane = self.json("POST", "/api/kosz/lista", zadanie, self.naglowki)
+        self.assertEqual((status, dane["total"], dane["has_more"]), (200, 0, False))
+        self.assertEqual(self.usluga.pliki.json.call_args.args[:3], ("danaco-server", "kosz-lista", {"szukaj": "raport", "limit": 50, "offset": 100, "before": "2026-10-07T12:30:00Z"}))
+
+    def test_lista_z_blednymi_parametrami_porcji_to_400_bez_odczytu(self) -> None:
+        for dodatek in ({"limit": 0}, {"limit": 501}, {"limit": "5"}, {"limit": True}, {"offset": -1}, {"offset": "0"}, {"limit": 100, "offset": 4950}, {"before": "wczoraj"}):
+            with self.subTest(dodatek=dodatek):
+                status, _, dane = self.json("POST", "/api/kosz/lista", {"serwer": "danaco-server", **dodatek}, self.naglowki)
+                self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+        self.usluga.pliki.json.assert_not_called()
 
     def test_przywracanie_wpisuje_do_dziennika_jeden_wpis_na_paczke(self) -> None:
         self.usluga.pliki.json.return_value = {"wyniki": [

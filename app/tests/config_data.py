@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import actions, explorer, config_actions, config_history, config_directory, config_code, config_report, config_versions, config_write
+from danaco_diagnostic import actions, api_direct_switch, explorer, config_actions, config_history, config_directory, config_code, config_report, config_versions, config_write
 from danaco_diagnostic.config_launches import RejestrUruchomien
 from danaco_diagnostic.explorer import BladPliku
 
@@ -156,9 +156,17 @@ class _Sprzet:
             ustawienia = dataclasses.replace(s.u, danaco_config=dataclasses.replace(s.u.danaco_config, katalogi_kodu=(projekty,)))
             config_code.SkanerKodu(lambda u=ustawienia: u, lambda: [], zegar=lambda: self.teraz).skanuj()
 
+    def raport_z_bramy(self, serwer: Serwer, bezposrednio: bool) -> dict[str, Any]:
+        """Raport serwera z kopią stanu przełącznika połączenia bezpośredniego (`api_direct_switch.STATUS_COPY`) zapisaną tak, jak robi to program roota."""
+        plik = serwer.katalog / "api-direct-status.json"
+        zapisz_json(plik, {"direct_requested": bezposrednio, "firewall_active": not bezposrednio, "consistent": True, "checked_at": int(self.teraz) - 30})
+        with mock.patch.object(api_direct_switch, "STATUS_COPY", plik):
+            return config_report.raport_serwera(serwer.u, self.teraz, z_git=True)
+
     def raport(self) -> dict[str, Any]:
+        # Brama API: danaco-nexus tylko przez bramę (przycisk „Włącz…”), danaco-server z włączonym połączeniem bezpośrednim (przycisk „Wyłącz…”).
         wynik = config_report.polacz({
-            SERWER_ZAPISU: config_report.raport_serwera(self.a.u, self.teraz, z_git=True), DRUGI_SERWER: config_report.raport_serwera(self.b.u, self.teraz, z_git=True),
+            SERWER_ZAPISU: self.raport_z_bramy(self.a, False), DRUGI_SERWER: self.raport_z_bramy(self.b, True),
         }, {})
         wynik.update(wygenerowano=_iso(self.teraz, 0), serwer_zapisu=SERWER_ZAPISU, konta_claude=[
             {"nazwa": "konto-1", "odpoczywa_do": None, "limit": None},
@@ -173,6 +181,13 @@ def _opis(opis: Any) -> dict[str, Any]:
 
 def _wynik_akcji(wynik: dict[str, Any]) -> dict[str, Any]:
     return json.loads(json.dumps(wynik))
+
+
+def _brama(serwer: Serwer, bezposrednio: bool, funkcja: Any, akcja: str) -> Any:
+    """Przygotowanie albo wykonanie akcji przełącznika bramy API prawdziwym kodem; program roota (`poza_sandbox`) zastąpiony stanem `bezposrednio` (bez zmiany zapory)."""
+    stan = {"direct_requested": bezposrednio, "firewall_active": not bezposrednio, "consistent": True}
+    with mock.patch.object(api_direct_switch, "stan", return_value=stan), mock.patch.object(api_direct_switch.poza_sandbox, "uruchom", return_value=(0, "")):
+        return funkcja(serwer.k, serwer.u, akcja, {})
 
 
 def dane_danaco_config(katalog: Path, teraz: float) -> dict[str, Any]:
@@ -211,6 +226,8 @@ def _dane_danaco_config(katalog: Path, teraz: float) -> dict[str, Any]:
         "wdroz-konfiguracje-miejsca": _opis(config_actions.przygotuj(b.k, b.u, "wdroz-konfiguracje-miejsca", {"miejsce": IDENTYFIKATOR})),
         "wroc-wersje-code-cli": _opis(config_versions.przygotuj(b.k, b.u, "wroc-wersje-code-cli", {"etap": "produkcja"})),
         "przypnij-wersje-code-cli": _opis(config_versions.przygotuj(a.k, a.u, "przypnij-wersje-code-cli", {"wersja": "2.1.299"})),
+        "api-direct-on": _opis(_brama(a, False, api_direct_switch.przygotuj, "api-direct-on")),
+        "api-direct-off": _opis(_brama(b, True, api_direct_switch.przygotuj, "api-direct-off")),
     }
     wyniki = {
         "zapisz-konfiguracje-miejsca": _wynik_akcji(config_actions.wykonaj(a.k, a.u, "zapisz-konfiguracje-miejsca", {"miejsce": IDENTYFIKATOR, "propozycja": podglady[0]["odpowiedz"]["propozycja"]})),
@@ -219,6 +236,8 @@ def _dane_danaco_config(katalog: Path, teraz: float) -> dict[str, Any]:
         "wdroz-konfiguracje-miejsca": {"komunikat": f"Pobrano konfigurację i złożono miejsce {IDENTYFIKATOR} na serwerze {DRUGI_SERWER}.", "szczegoly": {"skladanie": f"{IDENTYFIKATOR}: zastosowane"}},
         "wroc-wersje-code-cli": _wynik_akcji(config_versions.wykonaj(b.k, b.u, "wroc-wersje-code-cli", {"etap": "produkcja"})),
         "przypnij-wersje-code-cli": _wynik_akcji(config_versions.wykonaj(a.k, a.u, "przypnij-wersje-code-cli", {"wersja": "2.1.299"})),
+        "api-direct-on": _wynik_akcji(_brama(a, True, api_direct_switch.wykonaj, "api-direct-on")),
+        "api-direct-off": _wynik_akcji(_brama(b, False, api_direct_switch.wykonaj, "api-direct-off")),
     }
     return normalizuj({
         "stale": {"identyfikator": IDENTYFIKATOR, "kancelaria": MIEJSCE_KANCELARII, "obsluga": MIEJSCE_OBSLUGI, "serwer_zapisu": SERWER_ZAPISU, "drugi_serwer": DRUGI_SERWER, "pierwszy_commit": pierwszy["pelny"]},

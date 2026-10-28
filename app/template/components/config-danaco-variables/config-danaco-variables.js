@@ -1,9 +1,10 @@
 import { h } from "../../common/dom-tree.js";
 import { tablica } from "../../common/formatting.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../common/config-resources-data.js";
-import { bladPobierania, ladowanie } from "../../common/elements-config.js";
 import { odswiezWidok } from "../../common/view-rendering.js";
 import { blok } from "../block/block.js";
+import { dataTable } from "../data-table/data-table.js";
+import { stanOdczytu } from "../confirm-adapter/confirm-adapter.js";
 import { blokPodgladuZasobu } from "../config-resource-preview/config-resource-preview.js";
 import { komunikat } from "../message/message.js";
 
@@ -122,20 +123,18 @@ function opisWykonania(z) {
   return "Wykonanie: program czyta wartość przy każdym uruchomieniu";
 }
 
-function wierszZmiennej(z) {
-  return h("tr", { klucz: "zmienne|wiersz|" + z.nazwa },
-    h("th", { scope: "row" }, h("code", null, z.nazwa), h("div", { klasa: "przyciszone k-maly" }, z.program + " · " + z.typ)),
-    h("td", null, h("div", null, z.opis), z.skutek ? h("div", { klasa: "przyciszone k-maly" }, "Skutek: " + z.skutek) : null,
-      h("div", { klasa: "przyciszone k-maly" }, opisWykonania(z))),
-    h("td", null, h("code", null, pokazWartoscZmiennej(z, z.domyslna))),
-    h("td", null, poleWartosciZmiennej(z)));
-}
-
 function tabelaZakladki(zakladka, lista) {
   return blok({ klucz: "config-zmienne-danaco-zakladka|" + zakladka, tytul: zakladka + " (" + lista.length + ")", klasaTytulu: "k-tytul-karty" },
-    h("table", { klasa: "config-danaco-variables-tabela", klucz: "zmienne|tabela|" + zakladka + "|" + stanZmiennych.numer },
-      h("thead", null, h("tr", null, h("th", { scope: "col" }, "Zmienna"), h("th", { scope: "col" }, "Opis, skutek i wykonanie"), h("th", { scope: "col" }, "Domyślna"), h("th", { scope: "col" }, "Wartość"))),
-      h("tbody", null, lista.map(wierszZmiennej))));
+    dataTable({
+      key: "zmienne-" + zakladka + "-" + stanZmiennych.numer, label: "Zmienne: " + zakladka, rowLabel: (z) => z.nazwa, rows: lista.map((z) => Object.assign({}, z, { id: z.nazwa })),
+      columns: [
+        { id: "zmienna", label: "Zmienna", priority: 1, main: true, render: (z) => [h("code", null, z.nazwa), h("div", { klasa: "przyciszone k-maly" }, z.program + " · " + z.typ)] },
+        { id: "opis", label: "Opis, skutek i wykonanie", priority: 2, render: (z) => [h("div", null, z.opis), z.skutek ? h("div", { klasa: "przyciszone k-maly" }, "Skutek: " + z.skutek) : null,
+          h("div", { klasa: "przyciszone k-maly" }, opisWykonania(z))] },
+        { id: "domyslna", label: "Domyślna", priority: 3, render: (z) => h("code", null, pokazWartoscZmiennej(z, z.domyslna)) },
+        { id: "wartosc", label: "Wartość", priority: 1, render: poleWartosciZmiennej },
+      ],
+    }));
 }
 
 function tabeleZmiennych(dane) {
@@ -194,6 +193,6 @@ function formularzZmiennych(dane, serwerZapisu) {
 export function trescZmiennychDanaco(raport) {
   const wpis = wpisZasobu(SCIEZKA_ZMIENNYCH);
   pobierzZasob(SCIEZKA_ZMIENNYCH, false);
-  if (!wpis.dane) return [wpis.blad ? bladPobierania(wpis.blad, () => pobierzZasob(SCIEZKA_ZMIENNYCH, true), "zmienne|blad") : ladowanie("Wczytuję zmienne Danaco…", "zmienne|ladowanie")];
+  if (!wpis.dane) return [stanOdczytu(wpis, () => pobierzZasob(SCIEZKA_ZMIENNYCH, true), "zmienne Danaco", "zmienne")];
   return formularzZmiennych(wpis.dane, raport.serwer_zapisu);
 }

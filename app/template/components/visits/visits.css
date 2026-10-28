@@ -7,25 +7,51 @@
   .visits-filtry-dodatkowe .visits-filtry { margin-top: 12px; }
   .visits-probka-slupek { background: var(--niebieski); opacity: 0.85; }
   .visits-udzial { display: grid; gap: 4px; min-width: 5rem; justify-items: end; --miernik-szerokosc: 100%; }
-  .visits-stopka { margin-top: 32px; }
-  .visits-karta-wazne { display: grid; gap: 16px; padding: 20px; margin: 24px 0; border: 1px solid var(--linia); background: var(--powierzchnia); }
-  .visits-karta-wazne dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 16px 24px; margin: 0; }
-  .visits-karta-wazne dt { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tekst-2); }
-  .visits-karta-wazne dd { margin: 4px 0 0; font-weight: 500; color: var(--tekst-silny); overflow-wrap: anywhere; }
-  .visits-co-liczymy summary, .visits-filtry-zwijane > summary { cursor: pointer; font-weight: 600; width: fit-content; max-width: 100%; min-height: 44px; display: flex; align-items: center; }
-  .visits-co-liczymy ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
-  .visits-uslugi-domeny { margin-top: 6px; }
-  .visits-uslugi-domeny summary { cursor: pointer; font-weight: 600; width: fit-content; max-width: 100%; min-height: 32px; display: flex; align-items: center; }
-  .visits-sekcja-hostow > summary { cursor: pointer; font-weight: 600; width: fit-content; max-width: 100%; min-height: 44px; display: flex; align-items: center; }
-  .visits-uslugi-domeny ul, .visits-sekcja-hostow > ul { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 4px; overflow-wrap: anywhere; }
-  .visits-sekcja-hostow { margin-top: 8px; }
+  .visits-stopka { margin-top: 16px; }
+  .odwiedziny-metryki { margin: 16px 0; }
+  section[data-section^="odw-"] { margin-top: 16px; }
+  .odwiedziny-metryki .fact-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); column-gap: 24px; }
+  .odwiedziny-metryki .fact-row { grid-template-columns: minmax(0, 1fr); gap: 2px; border-top: 1px solid var(--linia); }
+  .visits-co-liczymy { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+  .visits-filtry-zwijane > summary { cursor: pointer; font-weight: 600; width: fit-content; max-width: 100%; min-height: 44px; display: flex; align-items: center; }
   .visits-filtry-zwijane > .visits-sterowanie-reszta { margin-top: 12px; display: grid; gap: 16px; }
   .visits-sterowanie-reszta { display: grid; gap: 16px; }
-  .visits-sciezka-wizyty { display: grid; }
-  .visits-sciezka-wizyty li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid var(--linia); }
-  .visits-sciezka-wizyty li:first-child { border-top: 1px solid var(--linia-tusz); }
-  .visits-sciezka-wizyty .visits-godzina-kroku { color: var(--tekst-2); flex: none; }
-  .visits-sciezka-wizyty .visits-adres-kroku { overflow-wrap: anywhere; min-width: 0; flex: 1 1 12rem; }
-  .visits-sciezka-wizyty li.visits-z-bledem .visits-adres-kroku { color: var(--krytyczne); }
-  .visits-wlasciwosc-google .visits-mono { overflow-wrap: anywhere; }
+  .odwiedziny-kto { display: grid; gap: 2px; min-width: 0; }
+  .odwiedziny-nazwa { font-weight: 600; color: var(--tekst-silny); overflow-wrap: break-word; }
+  .odwiedziny-sub { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--tekst-2); overflow-wrap: break-word; }
+  .odwiedziny-kroki { margin: 0; padding-left: 20px; display: grid; gap: 2px; font-weight: 400; }
+  .visits-adres-kroku { overflow-wrap: anywhere; min-width: 0; }
+  .odwiedziny-wiecej, .odwiedziny-strony { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+  .odwiedziny-wiecej-stan, .odwiedziny-strony-stan { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; }
+  .visits-mono { overflow-wrap: anywhere; }
+  /* Legenda wykresu: ikony 22 × 6 px (reguła „.chart-szeroki svg” nie może rozciągać ich do wysokości wykresu). */
+  .chart-szeroki .chart-legenda svg { height: 6px; }
+  /* Przegląd jest krótki: filtry w jednym rzędzie, metryki w jednym rzędzie, wykres z „Najważniejszym” obok siebie, grupy zestawień jako wąskie, zwinięte wiersze. */
+  .visits-sterowanie .visits-filtry { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+  .visits-sterowanie .visits-filtry > * { flex: 0 1 auto; }
+  @media (min-width: 1100px) { .odwiedziny-metryki .fact-list { grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 16px; } }
+  .odwiedziny-kolumna { display: grid; align-content: start; gap: 0; min-width: 0; }
+  .odwiedziny-kolumna .chart-szeroki svg { height: 6.5rem; }
+  .odwiedziny-grupy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 32px; margin-top: 8px; }
+  @media (min-width: 1000px) { .odwiedziny-grupy { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* Rozwinięta grupa zajmuje całą szerokość, zwinięte stoją po dwie w rzędzie. */
+  section[data-section^="odw-grupa-"] { margin-top: 0; gap: 4px; padding: 12px 0; border-top: 1px solid var(--linia); align-content: start; }
+  section[data-section^="odw-grupa-"][data-zwinieta="false"] { grid-column: 1 / -1; padding-bottom: 24px; }
+  section[data-section^="odw-grupa-"] .section-title { font-size: 1.125rem; margin: 0; }
+  section[data-section^="odw-grupa-"] .section-subtitle { margin: 0; }
+  .odwiedziny-nowrap { white-space: nowrap; }
+  .odwiedziny-open { margin: 0; padding: 4px 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--tekst-silny); text-align: left; cursor: pointer; white-space: nowrap; }
+  .odwiedziny-open:hover { text-decoration: underline; }
+  .odwiedziny-open:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  @media (pointer: coarse) { .odwiedziny-open { min-height: 44px; } }
+  .odwiedziny-segment { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); overflow: hidden; background: var(--powierzchnia); }
+  .odwiedziny-segment button {
+    min-height: 40px; padding: 0 16px; border: 0; border-right: 1px solid var(--linia-mocna); background: transparent; color: var(--tekst-silny);
+    font: 600 0.875rem/1.2 var(--kroj-tresci); cursor: pointer;
+  }
+  .odwiedziny-segment button:last-child { border-right: 0; }
+  .odwiedziny-segment button:hover { background: var(--powierzchnia-3); }
+  .odwiedziny-segment button[aria-pressed="true"] { background: var(--przycisk-tlo); color: var(--przycisk-tekst); }
+  .odwiedziny-segment button:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+  @media (pointer: coarse) { .odwiedziny-segment button { min-height: 44px; } }
 }

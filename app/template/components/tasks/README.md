@@ -13,6 +13,7 @@ Obszar „Zadania”: zadania zaplanowane (timery systemd), przebiegi i dziennik
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
 | `tasks.js` | moduł ES komponentu | administrator | tak |
+| `tasks-view.js` | widok obszaru „Zadania” (pakiet „obszary”): jedna lista zadań, uruchom/włącz/wyłącz zbiorczo | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.

@@ -1,6 +1,7 @@
 import { h } from "../../common/dom-tree.js";
 import { komunikat } from "../message/message.js";
 import { panelObszarow } from "../areas/areas.js";
+import { topicLabelOfState } from "../../common/route-registry.js";
 import { plakietkaObszaru } from "../../common/for-areas.js";
 import { PODWIDOKI_PAMIECI_NAZWY } from "../memory/memory.js";
 import { bezpiecznie, obszarPoId, ocenyObszarow } from "../../common/areas-registry.js";
@@ -17,7 +18,7 @@ export function widokObszar(t) {
     : { statystyki: [], tresc: [] };
   return {
     tytul: (o.id === "pamiec" && t.podwidok !== "grupy" ? PODWIDOKI_PAMIECI_NAZWY[t.podwidok] + " · " : "") + o.tytul + " · " + t.serwer,
-    kicker: t.serwer, h1: o.tytul, lead: o.lead, plakietka: oc ? plakietkaObszaru(oc) : null,
+    kicker: topicLabelOfState(t), h1: o.tytul, lead: o.lead, plakietka: oc ? plakietkaObszaru(oc) : null,
     panel: panelObszarow(t.serwer, o.id, oceny),
     statystyki: wynik.statystyki,
     tresc: [h("div", { klasa: "block", klucz: "uwagi" }, uwagiOStanieSerwera(ctx))].concat(ctx.st ? wynik.tresc : []),

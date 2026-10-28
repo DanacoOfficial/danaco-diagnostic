@@ -6,9 +6,12 @@
   .git-oczekuje-nazwa { font-weight: 700; }
   .git-rozjazd { font-family: var(--kroj-mono); font-size: .8125rem; white-space: nowrap; }
   .git-pozycja-pasek { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
-  .git-fakty { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 20px; margin: 12px 0; }
-  .git-fakty dt { font-size: .75rem; color: var(--tekst-2); }
-  .git-fakty dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .git-komorka { display: grid; gap: 2px; min-width: 0; }
+  .git-podpis { color: var(--tekst-2); font-size: .8125rem; font-weight: 400; overflow-wrap: anywhere; }
+  .git-link { display: inline-block; min-height: 24px; line-height: 24px; overflow-wrap: anywhere; font-weight: 600; color: var(--tekst-silny); text-decoration: underline; text-underline-offset: 3px; }
+  .git-tresc .data-table-check, .git-tresc .data-table-toggle { flex: none; }
+  .git-tresc .data-table-bulk-buttons { flex: 1 1 24rem; }
+  .git-tresc .data-table-bulk .git-formularz { flex: 1 1 24rem; margin-top: 0; }
   .git-podglad-przelacznik { margin: 8px 0; }
   .git-formularz { display: grid; gap: 12px; margin-top: 16px; }
   .git-pole-tekst { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); font: inherit; resize: vertical; }
@@ -70,7 +73,6 @@
   .git-sk-slowo { color: var(--niebieski-tekst); font-weight: 600; }
   @media (max-width: 700px) {
     .git-diff-przelaczniki { margin-left: 0; }
-    .git-fakty { grid-template-columns: minmax(0, 1fr); }
   }
   @media (forced-colors: active) {
     .git-diff, .git-diff-polowa, .git-historia-wiersz, .git-odnosnik { border-color: CanvasText; }

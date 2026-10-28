@@ -8,7 +8,7 @@ from typing import Any
 
 from .log import dziennik
 from .context import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, unix_z_iso, zakoncz_zdanie
-from . import alert_history as historia_alarmow, alert_mutes as wyciszenia_alarmow, tasks as zadania
+from . import alert_history as historia_alarmow, repair_queue, alert_mutes as wyciszenia_alarmow, tasks as zadania
 from .services import opis_wyniku
 from .disk_health import OPERACJE_ODBUDOWY
 
@@ -711,8 +711,25 @@ class Zbieracz:
             poziom = "krytyczny" if wpis["wynik"] != "success" and swieza else "ostrzezenie"
             self.dodaj(poziom, "powiadomienie", jednostka, _tekst_powiadomienia(jednostka, wpis["wynik"]), jednostka, wpis["od"], rada=rada)
 
+    def naprawy(self) -> None:
+        """Naprawa z kolejki napraw, która się nie udała (stan `failed`, ostatnia doba, bez cofnięcia ani późniejszej udanej naprawy tego celu): alarm krytyczny `naprawa-nieudana`.
+
+        Obszar `naprawa` jest w `OBSZARY_POTWIERDZONE` powiadomień, więc e-mail i push idą od razu, bez karencji 180 s: porażka naprawy zatwierdzonej przez właściciela nie czeka na
+        kolejną próbkę. Alarm znika po cofnięciu naprawy, po udanej kolejnej naprawie tego celu albo po dobie. Alarm dotyczy kolejki tego serwera (każdy serwer ma własną)."""
+        for p in repair_queue.nieudane_do_alarmu(self.k.ustawienia, self.k.teraz_unix()):
+            run = p.get("run") or {}
+            powod = str(run.get("failure") or run.get("message") or "Naprawa zakończyła się niepowodzeniem.")
+            powod = powod if len(powod) <= 300 else powod[:299].rstrip() + "…"
+            cofniecie = " Naprawę można tam od razu cofnąć." if repair_queue.mozna_cofnac(p) is None else ""
+            problem = f" Problem: {zakoncz_zdanie(str(p['problem']))}" if p.get("problem") else ""
+            self.dodaj(
+                "krytyczny", "naprawa", p["id"], f"Naprawa „{p['name']}” na serwerze {p['server']} nie powiodła się: {zakoncz_zdanie(powod)}{problem}", p["id"], p.get("updated_at"),
+                rada="Sprawdź przebieg i kontrole skutku w Centrum napraw (pozycja w sekcji „W toku i ostatnie”)." + cofniecie
+                     + " System nie ponowi jej sam: kolejna propozycja pojawi się po godzinie albo po zmianie przyczyny i znów będzie czekać na Twoje zatwierdzenie.",
+            )
+
     def zbierz(self) -> list[dict[str, Any]]:
-        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.strony, self.kontrole, self.danaco_config, self.zadania, self.aktualizacje, self.powiadomienia, self.zdrowie_dyskow):
+        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.strony, self.kontrole, self.danaco_config, self.zadania, self.aktualizacje, self.powiadomienia, self.zdrowie_dyskow, self.naprawy):
             try:
                 regula()
             except Exception as blad:  # noqa: BLE001 — błąd jednej reguły nie może zgasić pozostałych alarmów

@@ -3,6 +3,7 @@ import { zadanieJson } from "./communication.js";
 import { odswiezWidok } from "./view-rendering.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi } from "../components/repair-window/repair-window.js";
 import { wylogujLokalnie } from "../components/login/login.js";
+import { serviceConnected } from "./service-connection.js";
 
 /* ---------- Danaco Config: odczyty z usługi i pamięć podręczna widoków ---------- */
 const LIMIT_RAPORTU_MS = 100000;
@@ -41,10 +42,6 @@ export function zmianaConfig(commit) {
   return pamiec.zmiany.get(commit);
 }
 
-function polaczony() {
-  return !!app.sesja && app.tryb === "na-zywo" && !!app.adres;
-}
-
 function zapiszOdpowiedz(wpis, r) {
   wpis.trwa = false;
   wpis.pobrano = Date.now();
@@ -62,7 +59,7 @@ function zapiszOdpowiedz(wpis, r) {
 }
 
 async function wczytaj(wpis, sciezka, limit) {
-  if (wpis.trwa || !polaczony()) return;
+  if (wpis.trwa || !serviceConnected()) return;
   wpis.trwa = true;
   const r = await zadanieJson(app.adres, sciezka, { limit });
   zapiszOdpowiedz(wpis, r);
@@ -155,7 +152,7 @@ export function uniewaznijDaneConfig() {
 }
 
 export function pobierzDaneConfig(t) {
-  if (!t || !polaczony() || typeof t.widok !== "string" || !t.widok.startsWith("danaco-config")) return;
+  if (!t || !serviceConnected() || typeof t.widok !== "string" || !t.widok.startsWith("danaco-config")) return;
   pobierzRaport(false);
   if (t.widok === "danaco-config-miejsce") {
     pobierzMiejsce(t.id, false);

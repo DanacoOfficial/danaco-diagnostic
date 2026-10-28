@@ -6,6 +6,8 @@
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+// Selektory elementów bez atrybutu data-* (zgłoszone właścicielom komponentów); w stronie ten sam obiekt jest dostępny jako BEZ_DATA.
+const { BEZ_DATA, wstrzyknijBezData } = require("../browser/selektory-bez-data.cjs");
 
 const [, , katalog, port, zrzuty] = process.argv;
 const ADRES = `http://127.0.0.1:${port}`;
@@ -57,31 +59,49 @@ async function tylkoDoOdczytu(strona) {
 // Zapis pliku jest czynnością z potwierdzeniem: skrót Ctrl+S i przycisk „Zapisz” otwierają podgląd zmian, a plik trafia na serwer dopiero po „Zapisz plik”
 // albo „Utwórz plik” (plik poza /etc bez hasła). Wersja bez okna potwierdzenia zapisuje od razu, więc brak okna nie jest błędem.
 // Zapis nadpisujący istniejący plik w /tmp (serwer nie ma tam kosza) wymaga zaznaczenia „Zapisz bez kopii poprzedniej wersji”.
+// Zapis pliku to okno confirm (#okno-potwierdzenia): zgoda na brak kopii w koszu to osobny, czerwony przycisk „Zapisz bez kopii” (ten sam data-akcja="confirm").
 async function potwierdzZapis(strona) {
-  const okno = strona.locator("#file-save-confirm");
+  const okno = strona.locator("#okno-potwierdzenia[open]");
   if (!(await okno.waitFor({ timeout: 10000 }).then(() => true, () => false))) return;
-  const bezKopii = strona.locator("#file-save-no-copy");
-  if ((await bezKopii.count()) > 0) await bezKopii.check();
-  await strona.locator("#file-save-confirm:not([disabled])").click();
+  await strona.locator('#okno-potwierdzenia [data-akcja="confirm"]').click();
 }
 async function zapiszKlawiszem(strona) {
   await strona.keyboard.press("Control+s");
   await potwierdzZapis(strona);
 }
 
+/* Eksplorator na wspólnych klockach (c4): lista to data-table (wiersz po nazwie wpisu, działania w menu „⋯”), akcje strony w szkielecie („Więcej ▾”),
+   a każda czynność zmieniająca stan przechodzi przez okno potwierdzenia (#okno-potwierdzenia). */
+const LISTA = "[data-table]";
+const OKNO = "#okno-potwierdzenia";
+const AKCJE_STRONY = BEZ_DATA.stronaAkcje;
+const WIERSZ = (strona, nazwa) => strona.locator(`tr[data-row="${nazwa}"]`);
+const NAZWA = (strona, nazwa) => WIERSZ(strona, nazwa).locator('a[data-files="name"]');
+async function zMenuStrony(strona, akcja) {
+  const pozycja = strona.locator(AKCJE_STRONY + ' [role="menuitem"][data-akcja="' + akcja + '"]');
+  if (!(await pozycja.isVisible())) await strona.locator(AKCJE_STRONY + ' [data-akcja="more"]').click();
+  await pozycja.click();
+}
+async function zMenuWiersza(strona, nazwa, akcja) {
+  await WIERSZ(strona, nazwa).locator('[data-akcja="more"]').click();
+  await WIERSZ(strona, nazwa).locator('[role="menuitem"][data-akcja="' + akcja + '"]').click();
+}
+const potwierdzOkno = async (strona, czas = 30000) => {
+  await strona.locator(OKNO + "[open]").waitFor({ timeout: czas });
+  await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
+};
+const czekajNaListe = (strona) => strona.locator("tr[data-row], [data-stan-zasobu=\"empty\"]").first().waitFor({ timeout: 30000 });
+
 async function eksplorator(strona, serwer) {
   await strona.evaluate(([s, p]) => { location.hash = "#/serwer/" + s + "/pliki/" + encodeURIComponent(p); }, [serwer, "/tmp"]);
-  await strona.locator(".files-table, .message-pusty").first().waitFor({ timeout: 30000 });
-  await strona.locator("button", { hasText: "Nowy katalog" }).click();
-  await strona.locator(".explorer-nowy-wpis input").fill(path.basename(PROBA));
-  await strona.locator(".explorer-nowy-wpis input").press("Enter");
-  await czekajNaTekst(strona, new RegExp(path.basename(PROBA)), ".files-table");
+  await czekajNaListe(strona);
+  await nowyKatalog(strona, path.basename(PROBA));
   wynik(serwer + ": nowy katalog w /tmp", true);
-  await strona.locator(".files-table a", { hasText: path.basename(PROBA) }).click();
-  await czekajNaTekst(strona, /Katalog jest pusty/);
-  await strona.locator("button", { hasText: "Nowy plik" }).click();
-  await strona.locator(".explorer-nowy-wpis input").fill("notatka.txt");
-  await strona.locator(".explorer-nowy-wpis input").press("Enter");
+  await NAZWA(strona, path.basename(PROBA)).click();
+  await strona.locator("[data-stan-zasobu=\"empty\"]").waitFor({ timeout: 30000 });
+  await zMenuStrony(strona, "new-file");
+  await strona.locator("[data-files=\"new-entry\"] input").fill("notatka.txt");
+  await strona.locator("[data-files=\"new-entry\"] input").press("Enter");
   await czekajNaEdytor(strona);
   await wpisz(strona, "pierwsza linia\nzażółć gęślą jaźń\n");
   await zapiszKlawiszem(strona);
@@ -91,87 +111,106 @@ async function eksplorator(strona, serwer) {
   await czekajNaEdytor(strona);
   wynik(serwer + ": treść po ponownym odczycie się zgadza", (await trescEdytora(strona)) === "pierwsza linia\nzażółć gęślą jaźń\n");
   await wpisz(strona, "druga wersja\n");
-  await strona.locator("button", { hasText: "Zapisz" }).click();
+  await strona.locator(BEZ_DATA.stronaAkcje + ' [data-akcja="save-file"]').click();
   await potwierdzZapis(strona);
   await czekajNaTekst(strona, /Zapisano/);
-  await strona.locator("a", { hasText: "Zamknij" }).click();
-  await strona.locator(".files-table").waitFor({ timeout: 30000 });
-  const wiersz = strona.locator(".files-table tr", { hasText: "notatka.txt" });
-  await wiersz.locator("button", { hasText: "Zmień nazwę" }).click();
-  await strona.locator(".files-table input.field-plikow").fill("notatka-2.txt");
-  await strona.locator(".files-table input.field-plikow").press("Enter");
-  await czekajNaTekst(strona, /notatka-2\.txt/, ".files-table");
+  await zMenuStrony(strona, "to-directory");
+  await czekajNaListe(strona);
+  await zMenuWiersza(strona, "notatka.txt", "rename");
+  await strona.locator('input[data-klucz="nowa-nazwa|notatka.txt"]').fill("notatka-2.txt");
+  await strona.locator('input[data-klucz="nowa-nazwa|notatka.txt"]').press("Enter");
+  await potwierdzOkno(strona);
+  await czekajNaTekst(strona, /notatka-2\.txt/, LISTA);
   wynik(serwer + ": zmiana nazwy", true);
-  await strona.locator('input[type="file"][data-klucz^="wyslij-pole"]').setInputFiles({ name: "wyslany.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(3 * 1024 * 1024, 7) });
+  await strona.locator('input[data-files="upload-input"]').setInputFiles({ name: "wyslany.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(3 * 1024 * 1024, 7) });
+  await potwierdzOkno(strona);
   await czekajNaTekst(strona, /Wysłano wyslany\.bin/, "#widok", 120000);
-  const wiersz3 = await strona.locator(".files-table tr", { hasText: "wyslany.bin" }).innerText();
+  const wiersz3 = await WIERSZ(strona, "wyslany.bin").innerText();
   wynik(serwer + ": wysłanie pliku 3 MiB", /\b3([,.]0+)?\s*MiB/.test(wiersz3), wiersz3.replace(/\s+/g, " "));
   const pobranie = strona.waitForEvent("download", { timeout: 60000 });
-  await strona.locator(".files-table tr", { hasText: "wyslany.bin" }).locator("button", { hasText: "Pobierz" }).click();
+  await zMenuWiersza(strona, "wyslany.bin", "download");
   const plik = await (await pobranie).path();
   const dane = fs.readFileSync(plik);
   wynik(serwer + ": pobranie zwraca te same bajty", dane.length === 3 * 1024 * 1024 && dane.every((b) => b === 7), "rozmiar " + dane.length);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC", "base64");
-  await strona.locator('input[type="file"][data-klucz^="wyslij-pole"]').setInputFiles({ name: "obrazek.png", mimeType: "image/png", buffer: png });
+  await strona.locator('input[data-files="upload-input"]').setInputFiles({ name: "obrazek.png", mimeType: "image/png", buffer: png });
+  await potwierdzOkno(strona);
   await czekajNaTekst(strona, /Wysłano obrazek\.png/, "#widok", 60000);
-  await strona.locator(".files-table a", { hasText: "obrazek.png" }).click();
-  const obraz = await strona.locator("img.explorer-podglad-obrazu").waitFor({ timeout: 30000 }).then(() => strona.locator("img.explorer-podglad-obrazu").evaluate((i) => i.naturalWidth), () => 0);
+  await NAZWA(strona, "obrazek.png").click();
+  const obraz = await strona.locator("img" + BEZ_DATA.obrazPodglad).waitFor({ timeout: 30000 }).then(() => strona.locator("img" + BEZ_DATA.obrazPodglad).evaluate((i) => i.naturalWidth), () => 0);
   wynik(serwer + ": podgląd obrazu", obraz === 1);
   await strona.locator("a", { hasText: "Wróć do katalogu" }).click();
-  await strona.locator(".files-table").waitFor({ timeout: 30000 });
-  await strona.locator('.explorer-idz-do input[aria-label="Szukaj w tym katalogu"]').fill("NOTATKA");
-  await strona.locator('.explorer-idz-do input[aria-label="Szukaj w tym katalogu"]').press("Enter");
-  const znalezione = await czekajNaTekst(strona, /notatka-2\.txt/, "#widok", 60000).then(() => true, () => false);
+  await czekajNaListe(strona);
+  await zMenuStrony(strona, "search-deep");
+  await strona.locator('[data-section="pliki-szukanie"] input').fill("NOTATKA");
+  await strona.locator('[data-section="pliki-szukanie"] input').press("Enter");
+  const znalezione = await czekajNaTekst(strona, /notatka-2\.txt/, '[data-files="search-results"]', 60000).then(() => true, () => false);
   wynik(serwer + ": szukanie pliku", znalezione);
-  await strona.locator("button", { hasText: "Wyczyść wyniki" }).click();
-  for (const nazwa of ["obrazek.png", "notatka-2.txt"]) await strona.locator(".files-table tr", { hasText: nazwa }).locator("input[type=checkbox]").check();
-  await strona.locator("button", { hasText: "Usuń zaznaczone" }).click();
-  await strona.locator("button", { hasText: "Usuń zaznaczone (2)" }).click();
+  await strona.locator('[data-akcja="files-search-close"]').click();
+  for (const nazwa of ["obrazek.png", "notatka-2.txt"]) await WIERSZ(strona, nazwa).locator('input[data-akcja="table-select"]').check();
+  await strona.locator('[data-akcja="files-bulk-trash"]').click();
   // Katalog próbny leży w /tmp, które na obu serwerach nie ma kosza: zbiorcze usunięcie jest dozwolone po ostrzeżeniu (trwałe), a pliki znikają.
-  const znikly = await strona.waitForFunction(() => !/obrazek\.png/.test(document.querySelector(".files-table")?.innerText || "x"), null, { timeout: 60000 }).then(() => true, () => false);
+  await potwierdzOkno(strona, 60000);
+  await strona.waitForFunction(() => /Usunąć trwale/.test((document.querySelector("#okno-potwierdzenia") || {}).textContent || ""), null, { timeout: 60000 }).catch(() => null);
+  if (await strona.locator(OKNO + "[open]").count()) await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
+  const znikly = await strona.waitForFunction(() => !/obrazek\.png/.test(document.querySelector("[data-table]")?.innerText || "x"), null, { timeout: 60000 }).then(() => true, () => false);
   wynik(serwer + ": usuwanie zaznaczonych poza koszem usuwa trwale po ostrzeżeniu", znikly);
-  await strona.locator(".explorer-sciezka a", { hasText: "tmp" }).click();
-  await strona.locator(".files-table").waitFor({ timeout: 30000 });
-  const katalogProby = strona.locator(".files-table tr", { hasText: path.basename(PROBA) });
-  await katalogProby.locator("button", { hasText: "Usuń" }).click();
-  await katalogProby.locator("button.button-niebezpieczny").click();
-  // Poza koszem pierwszy przycisk już jest „Usuń trwale” (z ostrzeżeniem w wierszu); gdy strona dopiero zapytała, drugi klik potwierdza.
-  const trwale = strona.locator("button", { hasText: "Usuń trwale" });
-  if (await trwale.count()) await trwale.first().click();
-  await czekajNaTekst(strona, /Usunięto na stałe/);
-  const zniknal = await strona.waitForFunction((n) => !(document.querySelector(".files-table")?.textContent || "").includes(n), path.basename(PROBA), { timeout: 30000 }).then(() => true, () => false);
+  // Ostatni człon ścieżki nie jest odnośnikiem: po usunięciu zaznaczonych strona może już stać w /tmp.
+  const wTmp = strona.locator("[data-files=\"path\"] a", { hasText: "tmp" });
+  if (await wTmp.count()) await wTmp.first().click();
+  await czekajNaListe(strona);
+  // Poza koszem usługa odmawia kosza, więc po pierwszym potwierdzeniu strona prosi osobno o trwałe usunięcie.
+  await zMenuWiersza(strona, path.basename(PROBA), "trash");
+  await potwierdzOkno(strona);
+  await strona.waitForFunction(() => /Usunąć trwale/.test((document.querySelector("#okno-potwierdzenia") || {}).textContent || ""), null, { timeout: 30000 }).catch(() => null);
+  if (await strona.locator(OKNO + "[open]").count()) await strona.locator(OKNO + ' [data-akcja="confirm"]').click();
+  await czekajNaTekst(strona, /Usunięto na stałe|Usunięto: \d+ \(w tym trwale/);
+  const zniknal = await strona.waitForFunction((n) => !(document.querySelector("[data-table]")?.textContent || "").includes(n), path.basename(PROBA), { timeout: 30000 }).then(() => true, () => false);
   wynik(serwer + ": usunięcie katalogu próbnego", zniknal);
   await strona.evaluate(([s]) => { location.hash = "#/serwer/" + s + "/pliki/" + encodeURIComponent("/etc"); }, [serwer]);
-  await strona.locator(".files-table a", { hasText: "hostname" }).click();
+  // Lista plików pokazuje porcję wpisów („Pokaż kolejne”), więc plik wskazujemy szukaniem po nazwie.
+  await strona.locator('input[data-akcja="list-search"]').fill("hostname");
+  await NAZWA(strona, "hostname").click();
   await czekajNaEdytor(strona);
   wynik(serwer + ": odczyt /etc/hostname", (await trescEdytora(strona)).trim().length > 0);
 }
 
 async function wKatalogu(strona, serwer, sciezka) {
   await strona.evaluate(([s, p]) => { location.hash = "#/serwer/" + s + "/pliki/" + encodeURIComponent(p); }, [serwer, sciezka]);
-  await strona.locator(".explorer-pasek").waitFor({ timeout: 30000 });
-  await strona.locator(".files-table, .message-pusty").first().waitFor({ timeout: 30000 });
+  await strona.locator(AKCJE_STRONY + ' [data-akcja="files-upload"]').waitFor({ timeout: 30000 });
+  await czekajNaListe(strona);
 }
 async function nowyKatalog(strona, nazwa) {
-  await strona.locator("button", { hasText: "Nowy katalog" }).click();
-  await strona.locator(".explorer-nowy-wpis input").fill(nazwa);
-  await strona.locator(".explorer-nowy-wpis input").press("Enter");
-  await czekajNaTekst(strona, new RegExp(nazwa.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), ".files-table");
+  await zMenuStrony(strona, "new-directory");
+  await strona.locator("[data-files=\"new-entry\"] input").fill(nazwa);
+  await strona.locator("[data-files=\"new-entry\"] input").press("Enter");
+  await potwierdzOkno(strona);
+  await czekajNaTekst(strona, new RegExp(nazwa.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), LISTA);
 }
 async function doKosza(strona, nazwa) {
-  const wiersze = strona.locator(".files-table tr", { hasText: nazwa });
+  const wiersze = strona.locator("tr[data-row]", { hasText: nazwa });
   const przed = await wiersze.count();
-  const wiersz = wiersze.first();
-  await wiersz.locator("button", { hasText: "Usuń" }).click();
-  await wiersz.locator("button.button-niebezpieczny").click();
+  const nazwaWiersza = await wiersze.first().getAttribute("data-row");
+  await zMenuWiersza(strona, nazwaWiersza, "trash");
+  await potwierdzOkno(strona);
   await czekajNaTekst(strona, /Przeniesiono do kosza/);
   // Komunikat z poprzedniego usunięcia mógł jeszcze wisieć: kolejna czynność rusza dopiero po odświeżeniu listy.
-  await strona.waitForFunction(([n, ile]) => [...document.querySelectorAll(".files-table tr")].filter((r) => r.textContent.includes(n)).length < ile, [nazwa, przed], { timeout: 30000 });
+  await strona.waitForFunction(([n, ile]) => [...document.querySelectorAll("tr[data-row]")].filter((r) => r.textContent.includes(n)).length < ile, [nazwa, przed], { timeout: 30000 });
 }
 async function koszPrzegladarka(strona, serwer) {
   await strona.evaluate(([s]) => { location.hash = "#/serwer/" + s + "/kosz"; }, [serwer]);
-  await strona.locator(".trash-tabela, #widok p", { hasText: /Wpisów|Kosz jest pusty/ }).first().waitFor({ timeout: 60000 });
+  await strona.locator('[data-table="kosz"], #widok [data-stan-zasobu="empty"]').first().waitFor({ timeout: 60000 });
 }
+// Kosz na klockach (C3b): tabela `data-table="kosz"`, szukanie `list-search`, działania wiersza `trash-restore`, zbiorcze `trash-bulk-delete`, jedno okno potwierdzenia.
+const KOSZ_WIERSZE = (strona, fragment) => strona.locator('[data-table="kosz"] tr[data-row]', fragment ? { hasText: fragment } : {});
+// Działanie wiersza: widoczne wprost (≥1600 px) albo w menu „⋯” (data-table chowa akcje poniżej tej szerokości).
+async function koszAkcjaWiersza(wiersz, akcja) {
+  const wprost = wiersz.locator('button[data-akcja="' + akcja + '"], a[data-akcja="' + akcja + '"]').first();
+  if (await wprost.isVisible()) { await wprost.click(); return; }
+  await wiersz.locator('[data-akcja="more"]').click();
+  await wiersz.locator('[role="menuitem"][data-akcja="' + akcja + '"]').click();
+}
+const szukajWKoszu =(strona, tekst) => strona.locator('input[data-akcja="list-search"]').fill(tekst);
 // Sprzątanie bez udziału interfejsu: dokończone także po przerwanym teście. Usuwa tylko katalogi i wpisy kosza z nazwą próbną.
 async function posprzatajKosz(strona, serwer, nazwa) {
   const rodzic = KATALOGI_KOSZA[serwer];
@@ -186,7 +225,7 @@ async function posprzatajKosz(strona, serwer, nazwa) {
       pozostale.push(w.nazwa);
       await wyslij("/api/pliki/usun", { serwer: s, sciezka: r + "/" + w.nazwa, trwale: true });
     }
-    const wpisy = (await wyslij("/api/kosz/lista", { serwer: s })).wpisy || [];
+    const wpisy = (await wyslij("/api/kosz/lista", { serwer: s, szukaj: n })).wpisy || [];
     const doUsuniecia = wpisy.filter((w) => w.katalog_zrodlowy === r && w.nazwa.startsWith(n)).map((w) => w.sciezka);
     if (doUsuniecia.length) await wyslij("/api/kosz/usun", { serwer: s, wpisy: doUsuniecia });
     return { zKosza: doUsuniecia.length, katalogi: pozostale };
@@ -198,11 +237,11 @@ async function kosz(strona, serwer) {
   try {
     await wKatalogu(strona, serwer, rodzic);
     await nowyKatalog(strona, nazwa);
-    await strona.locator(".files-table a", { hasText: nazwa }).click();
-    await czekajNaTekst(strona, /Katalog jest pusty/);
-    await strona.locator("button", { hasText: "Nowy plik" }).click();
-    await strona.locator(".explorer-nowy-wpis input").fill("do-kosza.txt");
-    await strona.locator(".explorer-nowy-wpis input").press("Enter");
+    await NAZWA(strona, nazwa).click();
+    await strona.locator("[data-stan-zasobu=\"empty\"]").waitFor({ timeout: 30000 });
+    await zMenuStrony(strona, "new-file");
+    await strona.locator("[data-files=\"new-entry\"] input").fill("do-kosza.txt");
+    await strona.locator("[data-files=\"new-entry\"] input").press("Enter");
     await czekajNaEdytor(strona);
     await wpisz(strona, "zawartość próbna kosza\n");
     await zapiszKlawiszem(strona);
@@ -213,52 +252,62 @@ async function kosz(strona, serwer) {
     wynik(serwer + ": katalog próbny usunięty do kosza i założony ponownie (konflikt nazw)", true);
 
     await koszPrzegladarka(strona, serwer);
-    await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill(nazwa);
-    const wiersz = strona.locator(".trash-tabela tbody tr", { hasText: nazwa });
+    await szukajWKoszu(strona, nazwa);
+    const wiersz = KOSZ_WIERSZE(strona, nazwa);
     await wiersz.first().waitFor({ timeout: 30000 });
-    await strona.waitForFunction((n) => !/liczę…/.test([...document.querySelectorAll(".trash-tabela tbody tr")].find((r) => r.textContent.includes(n))?.textContent || "liczę…"), nazwa, { timeout: 60000 });
+    await strona.waitForFunction((n) => !/liczę…/.test([...document.querySelectorAll('[data-table="kosz"] tr[data-row]')].find((r) => r.textContent.includes(n))?.textContent || "liczę…"), nazwa, { timeout: 60000 });
+    // Wiersz tabeli pokazuje nazwę, rozmiar i termin zniknięcia; kolumna „Skąd” (priorytet 4) znika w wąskim kontenerze, więc katalog źródłowy sprawdzamy w panelu szczegółów wpisu.
     const opis = (await wiersz.first().innerText()).replace(/\s+/g, " ");
-    wynik(serwer + ": kosz pokazuje wpis ze ścieżką źródłową, rozmiarem i terminem zniknięcia", (await wiersz.count()) === 1 && NAZWY_KATALOGU_KOSZA[serwer].some((k) => opis.includes(k)) && /\d\s?(B|KiB)/.test(opis) && /za \d+/.test(opis), opis);
+    await wiersz.first().locator('[data-akcja="more"]').click();
+    await wiersz.first().locator('[role="menuitem"][data-akcja="details"]').click();
+    const panel = strona.locator('[data-detail-panel="kosz"][data-stan-panelu="open"]');
+    await panel.waitFor({ timeout: 30000 });
+    const opisPanelu = (await panel.innerText()).replace(/\s+/g, " ");
+    wynik(serwer + ": kosz pokazuje wpis ze ścieżką źródłową, rozmiarem i terminem zniknięcia", (await wiersz.count()) === 1 && NAZWY_KATALOGU_KOSZA[serwer].some((k) => opisPanelu.includes(k)) && /\d\s?(B|KiB)/.test(opis) && /za \d+/.test(opis), opis + " | panel: " + opisPanelu);
+    await panel.locator('[data-akcja="panel-close"]').click();
 
-    await wiersz.first().locator("a.files-table-nazwa").click();
-    await strona.locator(".files-table a", { hasText: "do-kosza.txt" }).waitFor({ timeout: 30000 });
-    const banner = /tylko do odczytu/.test(await strona.locator("#widok").innerText()) && (await strona.locator("button", { hasText: "Nowy plik" }).count()) === 0;
-    await strona.locator(".files-table a", { hasText: "do-kosza.txt" }).click();
+    await wiersz.first().locator('a[data-kosz="name"]').click();
+    await NAZWA(strona, "do-kosza.txt").waitFor({ timeout: 30000 });
+    const banner = /tylko do odczytu/.test(await strona.locator("#widok").innerText()) && (await strona.locator(AKCJE_STRONY + ' [role="menuitem"][data-akcja="new-file"]').count()) === 0;
+    await NAZWA(strona, "do-kosza.txt").click();
     await czekajNaEdytor(strona);
     wynik(serwer + ": podgląd zawartości wpisu jest tylko do odczytu", banner && (await tylkoDoOdczytu(strona)) && (await trescEdytora(strona)) === "zawartość próbna kosza\n");
     await strona.locator("#widok a", { hasText: "Wróć do kosza" }).click();
-    await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill(nazwa);
-    await strona.locator(".trash-tabela tbody tr", { hasText: nazwa }).first().locator("button", { hasText: "Przywróć" }).click();
+    await szukajWKoszu(strona, nazwa);
+    await koszAkcjaWiersza(KOSZ_WIERSZE(strona, nazwa).first(), "trash-restore");
+    await potwierdzOkno(strona, 60000);
     await strona.locator("#okno-kosza[open]").waitFor({ timeout: 60000 });
     await strona.locator("#okno-kosza button", { hasText: "Przywróć pod nową nazwą" }).click();
     await czekajNaTekst(strona, /Przywrócono „danaco-e2e-kosz-/, "#widok", 120000);
     await wKatalogu(strona, serwer, rodzic);
-    const ponownie = strona.locator(".files-table a", { hasText: nazwa + " (przywrócone" });
+    const ponownie = strona.locator('[data-table] a[data-files="name"]', { hasText: nazwa + " (przywrócone" });
     await ponownie.first().click();
-    await strona.locator(".files-table a", { hasText: "do-kosza.txt" }).click();
+    await NAZWA(strona, "do-kosza.txt").click();
     await czekajNaEdytor(strona);
     wynik(serwer + ": przywrócenie pod nową nazwą, zawartość na miejscu", (await trescEdytora(strona)) === "zawartość próbna kosza\n");
 
     await wKatalogu(strona, serwer, rodzic);
     await doKosza(strona, nazwa + " (przywrócone");
     await koszPrzegladarka(strona, serwer);
-    await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill(nazwa);
-    await strona.locator(".trash-tabela tbody tr", { hasText: "(przywrócone" }).first().locator("button", { hasText: "Przywróć" }).click();
+    await szukajWKoszu(strona, nazwa);
+    await koszAkcjaWiersza(KOSZ_WIERSZE(strona, "(przywrócone").first(), "trash-restore");
+    await potwierdzOkno(strona, 60000);
     await czekajNaTekst(strona, /Przywrócono „danaco-e2e-kosz-.*\(przywrócone/, "#widok", 120000);
-    await strona.waitForFunction(() => ![...document.querySelectorAll(".trash-tabela tbody tr")].some((r) => r.textContent.includes("(przywrócone")), null, { timeout: 60000 });
+    await strona.waitForFunction(() => ![...document.querySelectorAll('[data-table="kosz"] tr[data-row]')].some((r) => r.textContent.includes("(przywrócone")), null, { timeout: 60000 });
     wynik(serwer + ": przywrócenie bez konfliktu jednym kliknięciem", (await strona.locator("#okno-kosza[open]").count()) === 0);
 
     await wKatalogu(strona, serwer, rodzic);
     await doKosza(strona, nazwa + " (przywrócone");
     await doKosza(strona, nazwa);
     await koszPrzegladarka(strona, serwer);
-    await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill(nazwa);
-    await strona.locator(".trash-tabela tbody tr", { hasText: nazwa }).first().waitFor({ timeout: 30000 });
-    await strona.locator('thead input[type="checkbox"]').check();
-    await strona.locator("button", { hasText: "Usuń z kosza na stałe" }).click();
-    await strona.locator("button", { hasText: /Usuń na stałe \(\d+\)/ }).click();
+    await szukajWKoszu(strona, nazwa);
+    await KOSZ_WIERSZE(strona, nazwa).first().waitFor({ timeout: 30000 });
+    const doZaznaczenia = await KOSZ_WIERSZE(strona, nazwa).count();
+    for (let i = 0; i < doZaznaczenia; i += 1) await KOSZ_WIERSZE(strona, nazwa).nth(i).locator('input[data-akcja="table-select"]').check();
+    await strona.locator('[data-akcja="trash-bulk-delete"]').click();
+    await potwierdzOkno(strona, 60000);
     await czekajNaTekst(strona, /Usunięto z kosza na stałe: \d+/, "#widok", 120000);
-    const znikly = await strona.waitForFunction((n) => ![...document.querySelectorAll(".trash-tabela tbody tr")].some((r) => r.textContent.includes(n)), nazwa, { timeout: 60000 }).then(() => true, () => false);
+    const znikly = await strona.waitForFunction((n) => ![...document.querySelectorAll('[data-table="kosz"] tr[data-row]')].some((r) => r.textContent.includes(n)), nazwa, { timeout: 60000 }).then(() => true, () => false);
     wynik(serwer + ": usunięcie wpisów z kosza na stałe po potwierdzeniu", znikly);
   } finally {
     const reszta = await posprzatajKosz(strona, serwer, nazwa).catch((b) => ({ blad: String(b.message) }));
@@ -268,7 +317,7 @@ async function kosz(strona, serwer) {
 
 // Widoki funkcji etapu B (F-B2…F-B5) tylko do odczytu: adres, tytuł h1, koniec ładowania bez komunikatu krytycznego i znacznik treści widoku.
 const WIDOKI_FUNKCJI = [
-  { adres: "#/danaco-config/hooki", h1: "Danaco Config", nazwa: "hooki", opis: "Hooki (Danaco Config): lista reguł do odczytu", znacznik: ".config-hooks" },
+  { adres: "#/danaco-config/hooki", h1: "Danaco Config", nazwa: "hooki", opis: "Hooki (Danaco Config): lista reguł do odczytu", znacznik: BEZ_DATA.configHooks },
   { adres: "#/zlecenia", h1: "Centrum zleceń", nazwa: "zlecenia", opis: "Centrum zleceń: stan agentów i zleceń" },
   { adres: "#/wydania", h1: "Wydania", nazwa: "wydania", opis: "Wydania: stan wydań (na serwerze bez projektu informacja)" },
   { adres: "#/koszty", h1: "Koszty i limity", nazwa: "koszty", opis: "Koszty i limity: konta modelu" },
@@ -278,9 +327,9 @@ async function widokFunkcji(strona, w, przedrostek = "") {
   await strona.evaluate((a) => { location.hash = a; }, w.adres);
   await strona.waitForFunction((t) => (document.querySelector("#widok h1")?.textContent || "").trim() === t, w.h1, { timeout: 60000 });
   // Treść widoków z pakietów na żądanie przychodzi po pobraniu pakietu i danych: koniec ładowania = brak elementu `.loading`.
-  await strona.waitForFunction(() => !document.querySelector("#widok .loading"), null, { timeout: 90000 });
+  await strona.waitForFunction(() => !document.querySelector("#widok " + BEZ_DATA.loading), null, { timeout: 90000 });
   if (w.znacznik) await strona.locator("#widok " + w.znacznik).first().waitFor({ timeout: 60000 });
-  const krytyczne = await strona.locator("#widok .message-krytyczne").allInnerTexts();
+  const krytyczne = await strona.locator("#widok " + BEZ_DATA.komunikatKrytyczne).allInnerTexts();
   const tekst = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik(przedrostek + w.opis, krytyczne.length === 0, (krytyczne.join(" | ") || tekst).slice(0, 160));
   await strona.screenshot({ path: path.join(zrzuty, "e2e-" + (przedrostek ? "konto-probne-" : "") + w.nazwa + ".png"), fullPage: true });
@@ -291,6 +340,7 @@ async function kontoProbne(przegladarka) {
   if (!fs.existsSync(plik)) { wynik("konto próbne: usługa próbna zapisała klucz", false, "brak pliku konto-probne"); return; }
   const klucz = fs.readFileSync(plik, "utf8").trim();
   const kontekst = await przegladarka.newContext({ viewport: { width: 1440, height: 900 }, locale: "pl-PL" });
+  await wstrzyknijBezData(kontekst);
   try {
     await kontekst.addInitScript((k) => { sessionStorage.setItem("danaco-diagnostic-sesja", k); }, klucz);
     const strona = await kontekst.newPage();
@@ -314,6 +364,7 @@ async function kontoProbne(przegladarka) {
 (async () => {
   const przegladarka = await chromium.launch();
   const kontekst = await przegladarka.newContext({ viewport: { width: 1440, height: 900 }, locale: "pl-PL", acceptDownloads: true });
+  await wstrzyknijBezData(kontekst);
   const strona = await kontekst.newPage();
   const bledy = [];
   strona.on("pageerror", (b) => bledy.push(b.message));
@@ -341,25 +392,31 @@ async function kontoProbne(przegladarka) {
     }
     await strona.evaluate(() => { location.hash = "#/odwiedziny?grupa=wszystkie&okres=7"; });
     await czekajNaTekst(strona, /Google \(wyszukiwarka\)/, "#widok", 90000);
-    const liczbyOdwiedzin = Object.fromEntries(await strona.locator(".statistics-statystyka").evaluateAll((kafle) => kafle.map((k) => [
-      (k.querySelector(".k-etykieta")?.textContent || "").trim(), (k.querySelector(".k-liczba")?.textContent || "").trim()])));
+    // Liczby u góry Odwiedzin to fakty (klocek fact-list): etykieta w `dt`, wartość w tekście faktu (po C6).
+    await strona.locator(BEZ_DATA.metryki + " [data-fact]").first().waitFor({ timeout: 60000 });
+    const liczbyOdwiedzin = Object.fromEntries(await strona.locator(BEZ_DATA.metryki + " [data-fact]").evaluateAll((fakty) => fakty.map((f) => [
+      (f.querySelector("dt")?.textContent || "").trim(), (f.querySelector(BEZ_DATA.faktTekst)?.textContent || "").replace(/\s/g, "")])));
     wynik("odwiedziny: trzy wizyty ludzi z dziennika próbnego, jedna z Google, żadnej niepewnej",
       liczbyOdwiedzin["Odwiedziny"] === "3" && liczbyOdwiedzin["Unikalni goście"] === "3" && liczbyOdwiedzin["Niepewni"] === "0", JSON.stringify(liczbyOdwiedzin));
     await strona.screenshot({ path: path.join(zrzuty, "e2e-odwiedziny.png"), fullPage: true });
     for (const w of WIDOKI_FUNKCJI) await widokFunkcji(strona, w);
     await strona.evaluate(() => { location.hash = "#/odwiedziny/wizyty?grupa=wszystkie&okres=7"; });
-    await strona.locator("#tabela-wizyty tbody tr").first().waitFor({ timeout: 60000 });
-    wynik("odwiedziny: lista wizyt z adresami IP", (await strona.locator("#tabela-wizyty tbody tr").count()) === 3 && /203\.0\.113\./.test(await strona.locator("#tabela-wizyty").innerText()));
+    const wizyty = strona.locator('[data-table="odw-wizyty"] tbody tr[data-row]');
+    await wizyty.first().waitFor({ timeout: 60000 });
+    wynik("odwiedziny: lista wizyt z adresami IP", (await wizyty.count()) === 3 && /203\.0\.113\./.test(await strona.locator('[data-table="odw-wizyty"]').innerText()));
+    // Dodawanie serwera na klockach form (C8): pole `#form-server-add-<field>`, „Zastosuj” otwiera okno potwierdzenia.
     await strona.evaluate(() => { location.hash = "#/dodaj-serwer"; });
-    await strona.locator("#serwer-nowy-nazwa").fill("e2e-proba");
-    await strona.locator("#serwer-nowy-adres").fill("192.0.2.10");
-    await strona.locator("#serwer-nowy-adres").press("Enter");
-    // Wynik próby to komunikat błędu SSH; klucz do dopisania pokazuje usługa tylko wtedy, gdy konto SSH serwera ma jakikolwiek klucz
+    // Dodawanie serwera na klockach (C8): formularz `form` (pola `#form-server-add-<field>`), „Zastosuj” → okno potwierdzenia, wynik w sekcji postępu.
+    await strona.locator("#form-server-add-nazwa").fill("e2e-proba");
+    await strona.locator("#form-server-add-adres").fill("192.0.2.10");
+    await strona.locator('[data-form-actions="server-add"] [data-akcja="apply"]').click();
+    await potwierdzOkno(strona, 30000);
+    // Wynik próby to postęp z błędem SSH; klucz do dopisania pokazuje usługa tylko wtedy, gdy konto SSH serwera ma jakikolwiek klucz
     // (konto bez kluczy w ~/.ssh nie ma czego pokazać — to stan środowiska, nie błąd wersji).
-    await strona.locator("[role=alert].field-blad").first().waitFor({ timeout: 90000 });
-    wynik("dodawanie: serwer bez dostępu SSH kończy się komunikatem o logowaniu SSH", /SSH/.test(await strona.locator("[role=alert].field-blad").first().innerText()));
-    if (await strona.locator(".server-addition-klucz-publiczny pre").count()) {
-      wynik("dodawanie: pokazany klucz do dopisania jest kluczem publicznym", /^ssh-/.test(await strona.locator(".server-addition-klucz-publiczny pre").innerText()));
+    await strona.locator('[data-widok="server-add"][data-wynik="blad"]').waitFor({ timeout: 90000 });
+    wynik("dodawanie: serwer bez dostępu SSH kończy się komunikatem o logowaniu SSH", /SSH/.test(await strona.locator('[data-widok="server-add"]').innerText()));
+    if (await strona.locator('[data-fact="key"] pre').count()) {
+      wynik("dodawanie: pokazany klucz do dopisania jest kluczem publicznym", /^ssh-/.test(await strona.locator('[data-fact="key"] pre').innerText()));
     } else {
       console.log("UWAGA konto SSH serwera nie ma klucza w ~/.ssh — klucza do dopisania nie ma czego pokazać (sprawdza to test przeglądarkowy z kluczem próbnym)");
     }

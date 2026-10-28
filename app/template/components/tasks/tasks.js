@@ -1,48 +1,28 @@
 import { CZAS, app } from "../../common/stale.js";
-import {
-  dataGodzina,
-  godzina,
-  ilosc,
-  pierwszaWielka,
-  pobierz,
-  tablica,
-  tekstLub,
-  wiek,
-  wiekOd,
-  zKropka,
-} from "../../common/formatting.js";
+import { serviceConnected } from "../../common/service-connection.js";
+import { trescObszaruZPakietu } from "../../common/on-demand-package.js";
+import { dataGodzina, godzina, ilosc, pierwszaWielka, pobierz, tablica, tekstLub, wiek, wiekOd, zKropka } from "../../common/formatting.js";
 import { h, ikona } from "../../common/dom-tree.js";
-import { drugaLinia, linkWiersza, tabela } from "../table/table.js";
+import { dataTable } from "../data-table/data-table.js";
 import { OPISY } from "../../common/descriptions.js";
 import { adresObszaru, sciezkaPoprawna, segment } from "../../common/routes.js";
 import { elementSciezki } from "../path-element/path-element.js";
 import { plakietka } from "../badge/badge.js";
-import { tabelaStopniowa } from "../stepped-list/stepped-list.js";
-import { filtrListy, filtry, pasujeDoTekstu, pustyPoFiltrze, zmienFiltr } from "../filters/filters.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
-import { blok } from "../block/block.js";
-import { komunikat, niedostepna, pustyKomunikat } from "../message/message.js";
+import { komunikat, pustyKomunikat } from "../message/message.js";
 import { przyciskAkcji } from "../button/button.js";
-import { notatkaNapraw } from "../../common/for-areas.js";
 import { powiazaniaZadania, uslugaZadania } from "../services/services.js";
 import { widokBrak } from "../trash/trash.js";
 import { kontekstSerwera } from "../../common/servers.js";
-import {
-  alarmyElementu,
-  faktySzczegolow,
-  sekcjaSzczegolow,
-  szkieletSzczegolow,
-  zapamietajWidziany,
-  zniknal,
-} from "../details/details.js";
+import { alarmyElementu, faktySzczegolow, sekcjaSzczegolow, szkieletSzczegolow, zapamietajWidziany, zniknal } from "../details/details.js";
 import { panelAkcji } from "../action-panel/action-panel.js";
 import { zapytaniePlikow } from "../explorer/explorer.js";
 import { odswiezWidok } from "../../common/view-rendering.js";
 import { otworzOknoAkcji } from "../repair-window/repair-window.js";
-import { wykonajNaprawe } from "../bulk-selection/bulk-selection.js";
+import { entryView } from "../alerts/area-entry.js";
 
 /* ---------- Zadania zaplanowane (timery systemd) ---------- */
-const STANY_WYNIKU_ZADANIA = {
+export const STANY_WYNIKU_ZADANIA = {
   sukces: ["ok", "Udane"], blad: ["krytyczne", "Błąd"], trwa: ["info", "Trwa teraz"], brak: ["neutralna", "Brak danych"],
 };
 
@@ -60,36 +40,22 @@ export function adresZadania(n, timer) {
   return adresObszaru(n, "zadania") + "/" + segment(timer);
 }
 
-function bladZadania(z) {
+export function bladZadania(z) {
   return z.wynik === "blad" && z.wlaczone === true;
 }
 
-function problemZadania(z) {
+export function problemZadania(z) {
   return bladZadania(z) || z.zalegle === true || z.timer_awaria === true;
 }
 
-function porownajZadania(a, b) {
-  return (problemZadania(b) ? 1 : 0) - (problemZadania(a) ? 1 : 0) || String(a.zadanie).localeCompare(String(b.zadanie));
-}
-
-function czasTrwaniaZadania(s) {
+export function czasTrwaniaZadania(s) {
   if (!Number.isFinite(s)) return null;
   return s < 1 ? "poniżej 1 s" : wiek(s);
 }
 
-function opisWyniku(z) {
+export function opisWyniku(z) {
   if (z.wynik === "blad") return z.komunikat ? "Błąd: " + z.komunikat : "Zadanie zakończyło się błędem.";
   return OPISY.zadania.stany[z.wynik] || null;
-}
-
-function plakietkaWynikuZadania(z) {
-  const m = STANY_WYNIKU_ZADANIA[z.wynik] || ["neutralna", String(z.wynik)];
-  return plakietka(m[0], m[1], opisWyniku(z));
-}
-
-function plakietkaWlaczeniaZadania(z) {
-  if (z.timer_awaria) return plakietka("krytyczne", "Timer stoi", OPISY.zadania.stany.timer);
-  return z.wlaczone ? plakietka("ok", "Włączone", OPISY.zadania.stany.wlaczone) : plakietka("neutralna", "Wyłączone", OPISY.zadania.stany.wylaczone);
 }
 
 export function ocenaObszaruZadania(ctx) {
@@ -117,7 +83,7 @@ export function liczbaZadanZBledem(st) {
   return zadaniaZStanu(st).filter(bladZadania).length;
 }
 
-const OPIS_ZADANIA_BEZ_URUCHOMIENIA = "Tego zadania nie można uruchomić z tej strony: nie ma usługi, którą można uruchomić.";
+export const OPIS_ZADANIA_BEZ_URUCHOMIENIA = "Tego zadania nie można uruchomić z tej strony: nie ma usługi, którą można uruchomić.";
 
 function przyciskUruchomZadania(z, ctx, opcje) {
   const o = opcje || {};
@@ -151,109 +117,8 @@ function przyciskZmianyZadania(z, ctx) {
   });
 }
 
-function wierszZadania(z, ctx) {
-  return {
-    klucz: z.zadanie, dane: z, klasa: bladZadania(z) ? "table-blad" : (problemZadania(z) ? "table-problem" : null),
-    komorki: {
-      zadanie: { tresc: [linkWiersza(nazwaZadania(z), adresZadania(ctx.nazwa, z.zadanie)), drugaLinia(tekstLub(z.opis, null))] },
-      harmonogram: { tresc: tekstLub(z.harmonogram, "—"), opis: "Harmonogram zadania: " + tekstLub(z.harmonogram, "nieznany") + "." },
-      wynik: { tresc: [plakietkaWynikuZadania(z), z.zalegle ? plakietka("uwaga", "Spóźnione", OPISY.zadania.stany.zalegle) : null, z.wynik === "blad" ? drugaLinia(z.komunikat, false, z.komunikat) : null] },
-      ostatnie: { tresc: [z.ostatnie ? dataGodzina(z.ostatnie) : "—", drugaLinia(Number.isFinite(z.czas_trwania_s) ? "trwało " + czasTrwaniaZadania(z.czas_trwania_s) : null)], opis: z.ostatnie ? "Ostatnie uruchomienie: " + dataGodzina(z.ostatnie) + "." : "Od startu serwera zadanie się nie uruchomiło." },
-      nastepne: { tresc: z.nastepne ? dataGodzina(z.nastepne) : "—", opis: z.nastepne ? "Następne uruchomienie: " + dataGodzina(z.nastepne) + "." : "Zadanie jest wyłączone, więc nie ma następnego uruchomienia." },
-      wlaczone: { tresc: plakietkaWlaczeniaZadania(z) },
-      akcja: przyciskUruchomZadania(z, ctx),
-    },
-  };
-}
-
-/* ---------- Zaznaczanie hurtowe zadań: uruchom teraz, włącz, wyłącz dla wielu naraz ---------- */
-function zaznaczanieZadan(serwer) {
-  return {
-    nazwa: "zadania", etykieta: (z) => nazwaZadania(z),
-    dostepny: (z) => (z.uruchom_mozliwe || z.zmiana_mozliwa ? true : "Tego zadania nie da się uruchomić ani przełączyć z tej strony."),
-    akcje: [
-      { id: "uruchom", tekst: "Uruchom teraz", rownolegle: 2, tytul: "Uruchomić zaznaczone zadania teraz?", przycisk: "Uruchom teraz", pytanie: "Uruchomienie zadań poza harmonogramem — serwer " + serwer,
-        opis: "Uruchamia zaznaczone zadania od razu, poza harmonogramem.", ryzyko: (poz) => (poz.some((e) => e.dane.kopia) ? "srednie" : "niskie"),
-        coSieStanie: ["Każde zadanie ruszy od razu pod nadzorem systemu; dłuższe zostaną w tle, a wynik pojawi się na ich stronach.", "Harmonogramy się nie zmieniają."],
-        cofniecie: "Uruchomionego zadania nie da się zatrzymać z tej strony.",
-        dostepnaDla: (el) => (el.dane.dziala_teraz ? "Zadanie właśnie trwa." : (el.dane.uruchom_mozliwe ? true : OPIS_ZADANIA_BEZ_URUCHOMIENIA)),
-        wykonaj: (el) => wykonajNaprawe(serwer, "uruchom-zadanie-teraz", { jednostka: el.dane.zadanie }) },
-      { id: "wlacz", tekst: "Włącz", rownolegle: 3, tytul: "Włączyć zaznaczone zadania?", przycisk: "Włącz zadania", pytanie: "Włączenie zadań — serwer " + serwer,
-        opis: "Włącza zaznaczone zadania: będą uruchamiać się według harmonogramu, także po starcie serwera.", ryzyko: "niskie",
-        coSieStanie: ["Zadania zaczną uruchamiać się według harmonogramu i będą włączane razem z serwerem."], cofniecie: "Tak: „Wyłącz”.",
-        dostepnaDla: (el) => (!el.dane.zmiana_mozliwa ? "Zadania nie da się przełączyć." : (el.dane.wlaczone ? "Zadanie jest już włączone." : true)),
-        wykonaj: (el) => wykonajNaprawe(serwer, "wlacz-zadanie", { jednostka: el.dane.zadanie }) },
-      { id: "wylacz", tekst: "Wyłącz", niszczaca: true, rownolegle: 3, tytul: "Wyłączyć zaznaczone zadania?", przycisk: "Wyłącz zadania", pytanie: "Wyłączenie zadań — serwer " + serwer,
-        opis: "Wyłącza zaznaczone zadania: przestaną uruchamiać się same, także po starcie serwera.", ryzyko: "srednie",
-        coSieStanie: ["Zadania przestaną uruchamiać się same, dopóki ich nie włączysz.", "Przebiegi, które właśnie trwają, dokończą się normalnie."], cofniecie: "Tak: „Włącz”.",
-        dostepnaDla: (el) => (!el.dane.zmiana_mozliwa ? "Zadania nie da się przełączyć." : (!el.dane.wlaczone ? "Zadanie jest już wyłączone." : true)),
-        wykonaj: (el) => wykonajNaprawe(serwer, "wylacz-zadanie", { jednostka: el.dane.zadanie }) },
-    ],
-  };
-}
-
-function tabelaZadan(id0, etykieta, lista, ctx, pusty) {
-  return h("div", { klucz: "lista|" + id0, "data-lista": id0 }, tabelaStopniowa({
-    id: id0, rejestr: "zadania", etykieta, start: 15, krok: 25, zaznaczanie: zaznaczanieZadan(ctx.nazwa),
-    kolumny: [
-      { id: "zadanie", naglowek: "Zadanie", glowna: true, opisRef: "zadania.kolumny.zadanie" }, { id: "harmonogram", naglowek: "Harmonogram", priorytet: 2, opisRef: "zadania.kolumny.harmonogram" },
-      { id: "wynik", naglowek: "Wynik", opisRef: "zadania.kolumny.wynik" }, { id: "ostatnie", naglowek: "Ostatnio", priorytet: 2, opisRef: "zadania.kolumny.ostatnie" },
-      { id: "nastepne", naglowek: "Następne", priorytet: 3, opisRef: "zadania.kolumny.nastepne" }, { id: "wlaczone", naglowek: "Timer", priorytet: 3, opisRef: "zadania.kolumny.wlaczone" },
-      { id: "akcja", naglowek: "Działanie", akcja: true, opisRef: "zadania.kolumny.akcja" },
-    ],
-    wiersze: lista.map((z) => wierszZadania(z, ctx)), pusty,
-  }));
-}
-
-export function trescZadania(ctx) {
-  const st = ctx.st;
-  if (!st.zadania || typeof st.zadania !== "object") return { statystyki: [], tresc: [pustyKomunikat("Ten serwer nie przekazał danych o zadaniach. Wymaga nowszej wersji diagnostyki.", "info")] };
-  const brak = niedostepna(st.zadania);
-  if (brak) return { statystyki: [], tresc: [brak] };
-  const wszystkie = zadaniaZStanu(st);
-  const klucz = ctx.nazwa + "|zadania";
-  const f = filtrListy(klucz);
-  const bledy = wszystkie.filter(bladZadania).length;
-  const spoznione = wszystkie.filter((z) => z.zalegle === true).length;
-  const problemy = wszystkie.filter(problemZadania).length;
-  const danaco = wszystkie.filter((z) => z.grupa === "danaco").length;
-  const pasuje = (z) => (f.grupa === "bledy" ? problemZadania(z) : (f.grupa === "danaco" ? z.grupa === "danaco" : true)) && pasujeDoTekstu(z.zadanie + " " + (z.opis || "") + " " + (z.harmonogram || ""), f.tekst);
-  const widoczne = wszystkie.filter(pasuje).sort(porownajZadania);
-  const wlasne = widoczne.filter((z) => z.grupa === "danaco");
-  const systemowe = widoczne.filter((z) => z.grupa !== "danaco");
-  const wymuszone = f.grupa === "bledy" || f.tekst.trim() !== "";
-  const systemoweOtwarte = wymuszone || f.systemowe === true;
-  const listy = ["tabela-zadania-danaco", "tabela-zadania-systemowe"];
-  const pustaDanaco = f.grupa === "wszystkie" && !f.tekst ? "Na tym serwerze nie ma zadań Danaco." : pustyPoFiltrze(klucz, listy, "Żadne zadanie nie pasuje do filtra.");
-  const blokSystemowych = f.grupa === "danaco" ? null : blok({ klucz: "zadania-systemowe", kicker: "System", tytul: "Zadania systemowe", klasaTytulu: "k-tytul-karty", podtytul: "Zadania systemu operacyjnego i zainstalowanych programów, np. aktualizacje, rotacja dzienników i sprawdzanie dysków." },
-    systemowe.length && !wymuszone ? h("button", {
-      type: "button", klasa: "button button-obrys button-maly", klucz: "zadania|systemowe|przelacznik", "aria-expanded": systemoweOtwarte ? "true" : "false", "aria-controls": "tabela-zadania-systemowe",
-      opis: OPISY.zadania.pokazSystemowe, onclick: () => zmienFiltr(klucz, listy, { systemowe: !systemoweOtwarte }),
-    }, (systemoweOtwarte ? "Ukryj zadania systemowe (" : "Pokaż zadania systemowe (") + systemowe.length + ")") : null,
-    systemowe.length && systemoweOtwarte ? tabelaZadan("tabela-zadania-systemowe", "Zadania systemowe serwera", systemowe, ctx, pustyPoFiltrze(klucz, listy, "Żadne zadanie systemowe nie pasuje do filtra.")) : null,
-    !systemowe.length ? pustyKomunikat("Brak zadań systemowych do pokazania.", "info") : null);
-  return {
-    statystyki: [
-      { etykieta: "Zadania", wartosc: String(wszystkie.length), kontekst: danaco + " Danaco", opis: OPISY.zadania.sekcja },
-      { etykieta: "Z błędem", wartosc: String(bledy), plakietka: bledy ? plakietka("krytyczne", "Błąd") : null, opis: OPISY.zadania.stany.blad },
-      { etykieta: "Spóźnione", wartosc: String(spoznione), plakietka: spoznione ? plakietka("uwaga", "Spóźnione") : null, opis: OPISY.zadania.stany.zalegle },
-      { etykieta: "Trwają teraz", wartosc: String(wszystkie.filter((z) => z.dziala_teraz).length), opis: OPISY.zadania.stany.trwa },
-      { etykieta: "Wyłączone", wartosc: String(wszystkie.filter((z) => !z.wlaczone).length), opis: OPISY.zadania.stany.wylaczone },
-    ],
-    tresc: [notatkaNapraw(ctx),
-      blok({ klucz: "zadania-danaco", kicker: "Danaco", tytul: "Zadania Danaco", klasaTytulu: "k-tytul-karty", podtytul: "Kopie, czyszczenie kosza, kontrole i certyfikaty. Nazwa zadania prowadzi do jego historii i dziennika." },
-        filtry({
-          klucz, listy, etykieta: "Filtr zadań", szukaj: "Szukaj zadania",
-          grupy: [
-            { wartosc: "wszystkie", tekst: "Wszystkie", liczba: wszystkie.length },
-            { wartosc: "bledy", tekst: "Wymagają uwagi", liczba: problemy, opis: "Pokazuje zadania z błędem w ostatnim przebiegu, spóźnione i z timerem, który przestał działać." },
-            { wartosc: "danaco", tekst: "Danaco", liczba: danaco, opis: "Pokazuje tylko zadania Danaco, bez systemowych." },
-          ],
-        }),
-        tabelaZadan("tabela-zadania-danaco", "Zadania Danaco", wlasne, ctx, pustaDanaco)),
-      blokSystemowych],
-  };
-}
+/* Treść obszaru jest w pakiecie „obszary” (`tasks-view.js`, etap C3a); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
+export function trescZadania(ctx) { return trescObszaruZPakietu(ctx, "trescZadanWidok", "Zadania", "zadania"); }
 
 export function kontekstUruchomZadanie(z, serwer) {
   const ostrzezenia = [];
@@ -283,7 +148,7 @@ export function kontekstZmianyZadania(z, serwer, akcja) {
 }
 
 export function pobierzSzczegolyZadania(t) {
-  if (t.widok !== "zadanie" || app.tryb !== "na-zywo" || !app.adres || !app.sesja) return;
+  if (t.widok !== "zadanie" || !serviceConnected()) return;
   const zd = app.zadania;
   const klucz = t.serwer + "|" + t.id;
   if (zd.klucz !== klucz) Object.assign(zd, { klucz, dane: null, blad: null, pobrano: 0, trwa: false });
@@ -302,34 +167,22 @@ export function pobierzSzczegolyZadania(t) {
 function przebiegiZadania(zd) {
   if (app.tryb !== "na-zywo") return pustyKomunikat("Historia i dziennik są dostępne, gdy strona ma połączenie z usługą diagnostyki.", "info");
   if (!zd.dane) {
-    return zd.blad
-      ? komunikat("uwaga", zd.blad, h("button", { type: "button", klasa: "button button-obrys button-maly", onclick: () => { zd.pobrano = 0; odswiezWidok(); } }, "Spróbuj ponownie"))
-      : h("p", { klasa: "loading", rola: "status", klucz: "zadanie-ladowanie" }, h("span", { klasa: "loading-kolko" }), "Pobieram historię przebiegów…");
+    return entryView("przebiegi-zadania", { dane: null, blad: zd.blad, trwa: !zd.blad, pobrano: 0 }, { what: "historię przebiegów", height: 120, reload: () => { zd.pobrano = 0; odswiezWidok(); } });
   }
   const przebiegi = tablica(zd.dane.przebiegi);
-  const wiersze = przebiegi.map((p) => {
-    const m = STANY_WYNIKU_PRZEBIEGU[p.wynik] || ["neutralna", "Nieznany"];
-    return {
-      klucz: p.id,
-      komorki: {
-        poczatek: { tresc: dataGodzina(p.poczatek) || "—", opis: p.poczatek ? "Początek przebiegu: " + dataGodzina(p.poczatek) + "." : null },
-        koniec: p.koniec ? dataGodzina(p.koniec) : (p.wynik === "trwa" ? "trwa" : "—"),
-        czas: Number.isFinite(p.czas_trwania_s) ? czasTrwaniaZadania(p.czas_trwania_s) : "—",
-        wynik: { tresc: plakietka(m[0], m[1], OPISY.zadania.przebiegi[p.wynik] || null) },
-        przyczyna: p.opis ? { tresc: p.opis } : "—",
-      },
-    };
-  });
+  const rows = przebiegi.map((p, i) => ({ id: String(p.id === undefined || p.id === null ? i : p.id), p }));
   return [
     zd.blad ? komunikat("uwaga", zd.blad + " Pokazuję dane sprzed chwili.") : null,
-    tabela({
-      id: "tabela-przebiegi-zadania", rejestr: "zadania", etykieta: "Ostatnie przebiegi zadania",
-      kolumny: [
-        { id: "poczatek", naglowek: "Początek", glowna: true, opisRef: "zadania.przebiegiKolumny.poczatek" }, { id: "koniec", naglowek: "Koniec", priorytet: 2, opisRef: "zadania.przebiegiKolumny.koniec" },
-        { id: "czas", naglowek: "Czas trwania", priorytet: 2, opisRef: "zadania.przebiegiKolumny.czas" }, { id: "wynik", naglowek: "Wynik", opisRef: "zadania.przebiegiKolumny.wynik" },
-        { id: "przyczyna", naglowek: "Przyczyna błędu", priorytet: 3, opisRef: "zadania.przebiegiKolumny.przyczyna" },
+    dataTable({
+      key: "przebiegi-zadania", label: "Ostatnie przebiegi zadania", rows, rowLabel: (x) => "przebieg z " + (dataGodzina(x.p.poczatek) || "nieznanego czasu"),
+      emptyText: "W dzienniku systemu nie ma jeszcze żadnych przebiegów tego zadania.",
+      columns: [
+        { id: "poczatek", label: "Początek", priority: 1, main: true, render: (x) => dataGodzina(x.p.poczatek) || "—" },
+        { id: "koniec", label: "Koniec", priority: 2, render: (x) => (x.p.koniec ? dataGodzina(x.p.koniec) : (x.p.wynik === "trwa" ? "trwa" : "—")) },
+        { id: "czas", label: "Czas trwania", priority: 2, render: (x) => (Number.isFinite(x.p.czas_trwania_s) ? czasTrwaniaZadania(x.p.czas_trwania_s) : "—") },
+        { id: "wynik", label: "Wynik", priority: 1, render: (x) => { const m = STANY_WYNIKU_PRZEBIEGU[x.p.wynik] || ["neutralna", "Nieznany"]; return plakietka(m[0], m[1], OPISY.zadania.przebiegi[x.p.wynik] || null); } },
+        { id: "przyczyna", label: "Przyczyna błędu", priority: 3, render: (x) => x.p.opis || "—" },
       ],
-      wiersze, pusty: "W dzienniku systemu nie ma jeszcze żadnych przebiegów tego zadania.",
     }),
   ];
 }
@@ -351,13 +204,13 @@ export function widokZadanie(t) {
   let z = zadaniaZStanu(ctx.st).find((x) => x.zadanie === t.id);
   const zn = z ? null : zniknal(t, "Wróć do listy zadań");
   if (z) zapamietajWidziany(t, z); else if (zn.ostatni) z = zn.ostatni.obiekt;
-  if (!z) return szkieletSzczegolow(t, { ctx, kicker: "Zadanie zaplanowane", h1: t.id.replace(/\.timer$/, ""), lead: null, uwaga: zn.uwaga, sekcje: [] });
+  if (!z) return szkieletSzczegolow(t, { ctx, h1: t.id.replace(/\.timer$/, ""), lead: null, uwaga: zn.uwaga, sekcje: [] });
   const zd = app.zadania.klucz === t.serwer + "|" + t.id ? app.zadania : { dane: null, blad: null };
   const zywe = !zn;
   const lead = [tekstLub(z.opis, null), z.harmonogram ? zKropka(pierwszaWielka(z.harmonogram)) : null].filter(Boolean).join(". ").replace(/\.\./g, ".");
   const m = STANY_WYNIKU_ZADANIA[z.wynik] || ["neutralna", String(z.wynik)];
   return szkieletSzczegolow(t, {
-    ctx, kicker: "Zadanie zaplanowane", h1: nazwaZadania(z), okruszek: nazwaZadania(z), lead, uwaga: zn ? zn.uwaga : null, plakietka: plakietka(m[0], m[1], opisWyniku(z)),
+    ctx, h1: nazwaZadania(z), okruszek: nazwaZadania(z), lead, uwaga: zn ? zn.uwaga : null, plakietka: plakietka(m[0], m[1], opisWyniku(z)),
     skrot: kartaSkrotu([
       ["Timer", z.wlaczone ? "włączony" : "wyłączony", OPISY.zadania.stany[z.wlaczone ? "wlaczone" : "wylaczone"]],
       ["Ostatnie uruchomienie", z.ostatnie ? dataGodzina(z.ostatnie) : null], ["Wynik", m[1]], ["Czas trwania", Number.isFinite(z.czas_trwania_s) ? czasTrwaniaZadania(z.czas_trwania_s) : null],

@@ -35,7 +35,12 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     # (odczyt, ocena kafla i ładowanie zostają w programie głównym, w plikach *-ladowanie.js; B0 etapu B: odzyskanie miejsca w budżecie bajtów).
     "obszary": ("components/danaco-too/danaco-too.js", "components/repair-center/repair-center.js", "components/repair-queue/repair-queue.js", "components/connections/connections.js",
                 "components/credentials/credentials.js", "components/automations/automations.js",
-                "components/firewall/firewall.js", "components/accounts/accounts.js", "components/model-agents/model-agents.js"),
+                "components/firewall/firewall.js", "components/accounts/accounts.js", "components/model-agents/model-agents.js",
+                # Etap C3b: widoki Alarmy, Dostęp, Dzienniki, Kosz, Kopie i Historia napraw na wspólnych klockach (ocena kafla i odczyty zostają w programie głównym).
+                "components/alerts/alarms-view.js", "components/access/access-view.js", "components/logs/logs-view.js", "components/trash/trash-view.js",
+                "components/backups/backups-view.js", "components/repair-history/repair-history-view.js",
+                # Etap C3a: listy obszarów na wspólnych klockach (usługi, kontenery, procesy, zadania, maszyny, aktualizacje, dyski, pamięć, procesor, sieć, sesje).
+                "components/services/services-view.js", "components/containers/containers-view.js", "components/processes/processes-view.js", "components/processor/cpu-view.js", "components/memory/memory-view.js", "components/tasks/tasks-view.js", "components/vms/vms-view.js", "components/updates/updates-view.js", "components/disks/disks-view.js", "components/network/network-view.js", "components/code-cli-sessions/sessions-view.js"),
     # Danaco Config: widoki zakładek, miejsca i edycji ze wszystkimi komponentami `config-*` (ładowane po wejściu na trasę `#/danaco-config…`).
     "config": (
         "components/config-tab/config-tab.js", "components/config-profile/config-profile.js", "components/config-editing/config-editing.js",
@@ -53,8 +58,9 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "activity-log": ("components/activity-log/activity-log.js",),
     # Strony „Tunel SSH” (`#/serwer/<serwer>/tunel`) i „Terminale” (`#/terminale`): widoki, klient API `/api/connectivity/…` i model danych.
     "connectivity": ("components/connectivity/connectivity.js",),
-    # Platformy firmy i usługi firmy (trasy `#/platformy`, `#/platformy/:id`, `#/uslugi-firmy`): listy, szczegóły platformy, model widoków i pobieranie danych API.
-    "platforms": ("components/platforms/platforms.js",),
+    # Witryny i ruch: platformy firmy i usługi firmy (trasy `#/platformy`, `#/platformy/:id`, `#/uslugi-firmy`), strony i usługi (`#/strony`, `#/strony/:id`) oraz obszar serwera „Witryny Caddy”:
+    # listy, szczegóły, model widoków i pobieranie danych API.
+    "platforms": ("components/platforms/platforms.js", "components/pages/strony-view.js", "components/sites/witryny-view.js"),
     # Strona „Skaner” (trasa `#/skaner`): możliwości skanera, formularz skanu, postęp zadania, lista skanów z podglądem i magazyn skanów.
     "scanner": ("components/scanner/scanner.js",),
     # Obszar serwera „Historia logowań” (trasa `#/serwer/<serwer>/logowania`): widok, model danych i arkusz stylów komponentu `login-history`.
@@ -63,8 +69,14 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "git": ("components/git/git.js",),
     # Strona „Sesje” (`#/sesje…`): zbiorczy widok sesji Code CLI i podagentów obu serwerów (lista, drzewo, szczegóły, działania zbiorcze).
     "sessions": ("components/sessions/sessions.js",),
+    # Strony szczegółów (proces, usługa, kontener, maszyna, sesja, alarm, grupa pamięci: `#/serwer/<serwer>/<obszar>/<id>`), panel szczegółów obok list (`?panel=`) i działania zbiorcze
+    # na alarmach Pulpitu (zatwierdzenie napraw, wyciszenie jednym oknem); pomoce wspólne z innymi widokami zostają w programie głównym (`components/details/details.js`).
+    "szczegoly": ("components/details/szczegoly-widoki.js", "components/pulpit/pulpit-akcje.js"),
     # Przyciski „Przygotuj naprawę” w karcie alarmu (kopia Veeam, zombie, dysk i kosz, zapis na dysk, pamięć, wdrożenie konfiguracji); ładowane przy pierwszym takim alarmie.
     "repairs": ("components/repair-actions/repair-actions.js",),
+    # Eksplorator plików (trasa `#/serwer/<serwer>/pliki/<ścieżka>`): pasek akcji, tabela z filtrami, Właściwości w panelu szczegółów i czynności w oknach potwierdzeń;
+    # żądania do usługi i lista katalogu zostają w programie głównym (`components/explorer/explorer.js`).
+    "files": ("components/explorer/eksplorator-widok.js",),
     # Edytor plików (trasa `#/serwer/<serwer>/edycja/<ścieżka>`): karty plików, podgląd różnic przed zapisem, zapis z potwierdzeniem, formatowanie.
     "file-editor": ("components/file-editor/file-editor.js",),
     # Repozytorium plików (trasa `#/pliki-wspolne`): katalogi wspólne, szukanie po nazwie i treści, ulubione, wysyłanie z limitem.
@@ -79,6 +91,11 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "terminal": ("components/tutorial/tutorial.js",),
     # Strona Przywracanie (`#/przywracanie`) i bloki obszaru Kopie zapasowe: oś czasu, przeglądanie, szukanie, przywracanie.
     "backup-restore": ("components/backup-restore/backup-restore.js",),
+    # Profil właściciela (trasa `#/profil`): konto (wygląd, hasło, adres e-mail), urządzenia do logowania i sesje, sekcja „Telefon i powiadomienia”; wielkość tekstu (`appearance.js`)
+    # i logika powiadomień przeglądarki (`phone.js`) zostają w programie głównym.
+    "profile": ("components/profile/profile.js",),
+    # Dodawanie serwera (trasa `#/dodaj-serwer`): formularz, postęp kroków i klucz publiczny; warunek zmian i akcje strony serwera zostają w programie głównym (`server-addition.js`).
+    "server-add": ("components/server-addition/server-add.js",),
     # Strona „Przeglądarka” (trasa `#/przegladarka…`): lista projektów i kandydatów, podgląd w ramce przez proxy, zrzut, porównanie; klient API `/api/przegladarka/…`.
     "preview-browser": ("components/preview-browser/preview-browser.js",),
     # Strony „Sprzedaż” (`#/sprzedaz…`) i „Analityka” (`#/analityka`): widoki, klient API `/api/sprzedaz/…` i model danych sprzedaży.

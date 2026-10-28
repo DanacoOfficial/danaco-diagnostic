@@ -12,6 +12,7 @@ const gitStub = require("./stub-git.cjs");
 const sesjeStub = require("./stub-sessions.cjs");
 const utrzymanieStub = require("./stub-trash-backups-updates.cjs");
 const maszynyStub = require("./stub-vms.cjs");
+const obszaryStub = require("./stub-obszary.cjs");
 const configStub = require("./stub-config.cjs");
 const platformsStub = require("./stub-platforms.cjs");
 const przywracanieStub = require("./stub-backup-restore.cjs");
@@ -902,7 +903,13 @@ function dziennikProbny(p) {
   }
   const strona = Number.isInteger(p.strona) ? p.strona : 1;
   const wybrane = wszystkie.filter((w) => (!p.jednostka || w.zrodlo === p.jednostka) && w.priorytet <= (Number.isInteger(p.poziom) ? p.poziom : 7) && (!p.szukaj || w.tekst.toLowerCase().includes(String(p.szukaj).toLowerCase())));
-  const koniec = p.kotwica || iso0(0);
+  const koniec = p.before || p.kotwica || iso0(0);
+  if (Number.isInteger(p.limit)) {
+    // Porcje (feature/list-paging): `limit`, `offset`, `before`; `total` jest null (jak w usłudze bez szukania tekstu w pełnym odczycie).
+    const offset = Number.isInteger(p.offset) ? p.offset : 0;
+    return { wpisy: wybrane.slice(offset, offset + p.limit), strona: null, jest_wiecej: wybrane.length > offset + p.limit, has_more: wybrane.length > offset + p.limit, offset, limit: p.limit, total: null,
+      before: koniec, kotwica: koniec, zakres: { od: iso0(60), do: koniec }, pobrano: iso0(0) };
+  }
   return { wpisy: wybrane.slice((strona - 1) * 100, strona * 100), strona, jest_wiecej: wybrane.length > strona * 100, kotwica: koniec, zakres: { od: iso0(60), do: koniec }, pobrano: iso0(0) };
 }
 function dziennikKontenera(p) {
@@ -1119,6 +1126,8 @@ function wykonanie(zadanie, wynik, cialo) {
 http.createServer((zadanie, wynik) => {
   if (zadanie.method === "OPTIONS") return odpowiedz(zadanie, wynik, 204, "");
   let tresc = "";
+  // Treść jako UTF-8 z dekoderem, który skleja znaki rozdzielone między kawałki (porcje edytora plików to tekst wielobajtowy).
+  zadanie.setEncoding("utf8");
   zadanie.on("data", (kawalek) => { tresc += kawalek; });
   zadanie.on("end", () => {
     let cialo = null;
@@ -1130,6 +1139,7 @@ http.createServer((zadanie, wynik) => {
     if (sesjeStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (utrzymanieStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (maszynyStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, stan: () => stan })) return;
+    if (obszaryStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (narzedziaStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (scannerMock.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (naprawyStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
@@ -1353,6 +1363,14 @@ http.createServer((zadanie, wynik) => {
         licznik.zmianaHasla = cialo;
         if (cialo && cialo.obecne === "dobre") return odpowiedz(zadanie, wynik, 200, { ok: true, wylogowane: 1 });
         return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "zle-haslo", komunikat: "Nieprawidłowe hasło." });
+      case "/api/profil/email/kod":
+        licznik.emailKod = cialo;
+        if (!cialo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cialo.email || "")) return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "email-niepoprawny", komunikat: "Podaj poprawny adres e-mail." });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, email: cialo.email });
+      case "/api/profil/email":
+        licznik.emailZmiana = cialo;
+        if (cialo && cialo.kod === "123456") return odpowiedz(zadanie, wynik, 200, { ok: true });
+        return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "kod-zly", komunikat: "Kod jest nieprawidłowy." });
       case "/api/profil/sesja/wyloguj":
         licznik.wylogowanaSesja = cialo && cialo.id;
         return odpowiedz(zadanie, wynik, 200, { ok: true });
@@ -1397,6 +1415,7 @@ http.createServer((zadanie, wynik) => {
       case "/api/pliki/tekst": {
         const s = cialo && cialo.sciezka;
         if (odmowaKopii(zadanie, wynik, s)) return;
+        if (edytorStub.duzy.ma(s)) return odpowiedz(zadanie, wynik, 413, { ok: false, kod: "za-duzy", komunikat: "Plik jest za duży do edycji na stronie (limit 2 MiB). Pobierz go." });
         if (pliki.pliki[s] === null) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-binarny", komunikat: "To nie jest plik tekstowy. Możesz go pobrać." });
         if (typeof pliki.pliki[s] !== "string") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
         return odpowiedz(zadanie, wynik, 200, oznaczKopie(s, Object.assign({ ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length }, s.startsWith("/danaco-nexus/danaco-trash/") ? { kosz: true } : {}, s.startsWith("/etc/sudoers") ? { krytyczny: true } : {})));

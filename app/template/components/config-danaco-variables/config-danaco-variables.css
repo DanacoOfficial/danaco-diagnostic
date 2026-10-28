@@ -1,7 +1,4 @@
 @layer aplikacja {
-  .config-danaco-variables-tabela { width: 100%; border-collapse: collapse; margin: 12px 0; }
-  .config-danaco-variables-tabela th, .config-danaco-variables-tabela td { padding: 6px 12px 6px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--linia); overflow-wrap: anywhere; }
-  .config-danaco-variables-tabela th[scope="row"] { min-width: 16rem; }
   .config-danaco-variables-wartosc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
   .config-danaco-variables-wartosc input[type="text"], .config-danaco-variables-wartosc input[type="number"] { min-width: 12rem; }
   .config-danaco-variables-domyslna, .config-danaco-variables-przelacznik { white-space: nowrap; }
@@ -10,11 +7,4 @@
   .config-danaco-variables-filtr { max-width: 24rem; }
   .config-danaco-variables-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
   .config-danaco-variables-zmiany { margin: 0; color: var(--tekst-silny); font-weight: 600; }
-  @media (max-width: 760px) {
-    .config-danaco-variables-tabela thead { display: none; }
-    .config-danaco-variables-tabela tr, .config-danaco-variables-tabela th, .config-danaco-variables-tabela td { display: block; }
-  }
-  @media (forced-colors: active) {
-    .config-danaco-variables-tabela th, .config-danaco-variables-tabela td { border-color: CanvasText; }
-  }
 }

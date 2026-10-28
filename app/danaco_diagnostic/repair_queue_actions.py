@@ -91,11 +91,20 @@ def _cofnij(k: Kontekst, ustawienia: Ustawienia, identyfikator: str, teraz: floa
     """Wykonuje akcję cofającą z planu pozycji i sprawdza jej skutek (ten sam kontrakt weryfikacji, własna lista kontroli); `reverted` dopiero po `passed`."""
     p = repair_queue.rozpocznij_cofniecie(ustawienia, identyfikator, teraz)
     cofniecie = p["plan"]["undo"]
-    akcja_cofajaca, cel_cofania = cofniecie["action"], cofniecie["target"]
+    akcja_cofajaca, cel_cofania = cofniecie["action"], dict(cofniecie["target"])
 
     def porazka(komunikat: str, kontrole: list[dict[str, Any]] | None = None) -> BladAkcji:
         repair_queue.zakoncz_cofniecie(ustawienia, identyfikator, False, kontrole or [], komunikat, k.teraz_unix(), akcja=akcja_cofajaca)
         return BladAkcji("blad-wykonania", komunikat)
+
+    # Cofnięcie nowych napraw wskazuje zapis przebiegu (kopie plików, poprzednie limity, wpisy kosza), którego numer znany jest dopiero po wykonaniu: akcja zwraca go
+    # w odczycie bazowym (`run.baseline`), a plan mówi tylko, z którego pola go wziąć (`target_from_baseline`).
+    pole_przebiegu = cofniecie.get("target_from_baseline")
+    if isinstance(pole_przebiegu, str):
+        wartosc = ((p.get("run") or {}).get("baseline") or {}).get(pole_przebiegu)
+        if not wartosc:
+            raise porazka("Nie ma zapisu przebiegu tej naprawy (wykonano ją bez zapisu albo zapis wygasł), więc nie da się jej cofnąć z tej strony.")
+        cel_cofania[pole_przebiegu] = wartosc
 
     if akcja_cofajaca.startswith("repair-") or k.wykonaj_akcje is None:
         raise porazka("Cofnięcia nie da się teraz wykonać z tej strony.")

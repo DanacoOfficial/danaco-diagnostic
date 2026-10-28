@@ -115,6 +115,15 @@ function exampleDeploy() {
   }).then((ok) => { exampleDeployFailures = 1; exampleLogLine("Wdrożenie: " + (ok ? "wykonane" : "anulowane")); });
 }
 
+// Okno z polem hasła Danaco Official: przykładowa usługa przyjmuje tylko hasło „poprawne-haslo”; wynik w dzienniku nie zawiera wpisanej wartości.
+function examplePassword() {
+  confirmAction({
+    verb: "Wykonaj", title: "Zmienić konto modelu?", target: "konto-2", password: true,
+    risk: { level: "srednie", reason: "Czynność dotyczy chronionego obszaru serwera." }, reversible: { value: "yes" },
+    onConfirm: ({ password }) => examplesPause(300).then(() => { if (password !== "poprawne-haslo") throw new Error("hasło jest nieprawidłowe"); }),
+  }).then((ok) => exampleLogLine("Z hasłem: " + (ok ? "przyjęte" : "anulowane")));
+}
+
 function exampleMute() {
   undoableAction({ message: "Alarm wyciszony na godzinę", run: () => examplesPause(100).then(() => "alarm-1"), undo: () => examplesPause(100), undoneMessage: "Wyciszenie cofnięte" })
     .then(() => exampleLogLine("Wyciszenie: wykonane bez okna"));
@@ -126,7 +135,8 @@ function exampleCardConfirm() {
       h("div", { klasa: "view-examples-bar", klucz: "potw|pasek" },
         examplesButton("Usuń serwer…", exampleDelete, "potw|usun", { "data-akcja": "demo-delete" }),
         examplesButton("Zastosuj zmiany…", exampleApply, "potw|zastosuj", { "data-akcja": "demo-apply" }),
-        examplesButton("Wdróż (z błędem)…", exampleDeploy, "potw|wdroz", { "data-akcja": "demo-deploy" }))),
+        examplesButton("Wdróż (z błędem)…", exampleDeploy, "potw|wdroz", { "data-akcja": "demo-deploy" }),
+        examplesButton("Z hasłem…", examplePassword, "potw|haslo", { "data-akcja": "demo-password" }))),
     blok({ klucz: "potw-cofnij", tytul: "Akcja odwracalna", klasaTytulu: "k-tytul-karty", podtytul: "Bez okna: akcja wykonuje się od razu, a toast ma „Cofnij”." },
       h("div", { klasa: "view-examples-bar", klucz: "potw|pasek2" }, examplesButton("Wycisz alarm", exampleMute, "potw|wycisz", { "data-akcja": "demo-mute" }))),
     blok({ klucz: "potw-wynik", tytul: "Wyniki", klasaTytulu: "k-tytul-karty" },
@@ -170,6 +180,28 @@ function exampleSectionList(data) {
   return h("ul", { klasa: "view-examples-list", klucz: "sekcja|lista" }, data.map((item) => h("li", { klucz: "sekcja|" + item.name }, item.name + " — " + item.state)));
 }
 
+/* Zasób o ustalonym czasie odczytu (do przykładów reguły „własny wskaźnik tylko przy różnicy > 60 s albo błędzie”). */
+function exampleResourceAt(state, at) {
+  const resource = createResource();
+  resource.state = state;
+  resource.data = EXAMPLE_SERVICES.slice(0, 2);
+  resource.fetchedAt = at;
+  resource.reload = () => examplesPause(200);
+  if (state === "error") resource.error = { message: "usługa nie odpowiada", code: null };
+  return resource;
+}
+
+function exampleReferenceSections() {
+  const now = Date.now();
+  const reference = exampleResourceAt("ready", now - 4000);
+  const options = { reference, render: exampleSectionList, resourceOptions: { what: "listę usług", emptyWhat: "usług", height: 120 } };
+  return [
+    section(Object.assign({ key: "przyklad-ref-zgodna", title: "Odczyt zgodny ze stroną", subtitle: "Czas odczytu różni się od czasu strony o mniej niż minutę, więc sekcja nie powtarza wskaźnika z nagłówka.", resource: exampleResourceAt("ready", now - 20000) }, options)),
+    section(Object.assign({ key: "przyklad-ref-stara", title: "Odczyt starszy niż strona", subtitle: "Czas odczytu różni się od czasu strony o ponad minutę, więc sekcja pokazuje własny wskaźnik i ⟳.", resource: exampleResourceAt("ready", now - 5 * 60000) }, options)),
+    section(Object.assign({ key: "przyklad-ref-blad", title: "Odczyt z błędem", subtitle: "Przy błędzie odczytu sekcja zawsze pokazuje własny wskaźnik.", resource: exampleResourceAt("error", now - 6000) }, options)),
+  ];
+}
+
 function exampleCardSection() {
   if (exampleSectionResource.state === "idle") exampleSectionResource.reload();
   return [
@@ -181,7 +213,7 @@ function exampleCardSection() {
     section({ key: "przyklad-zasob", title: "Sekcja z własnym zasobem", subtitle: "Własny stan, własna świeżość i własne odświeżenie (⟳) bez dotykania reszty strony.",
       resource: exampleSectionResource, render: exampleSectionList, resourceOptions: { what: "listę usług", emptyWhat: "usług", height: 120 } }),
     section({ key: "przyklad-podrzedna", title: "Sekcja podrzędna", level: "h3", subtitle: "Poziom nagłówka h3 dla sekcji zagnieżdżonej." }, examplesNote("Nagłówek h3.")),
-  ];
+  ].concat(exampleReferenceSections());
 }
 
 /* ----- Karta „Fakty” (fact-list) ----- */
@@ -272,7 +304,44 @@ function exampleCardTable() {
     },
   });
   return [section({ key: "tabela-uzycie", title: "Usługi", subtitle: "Sortowanie po nagłówku (?sort=), zaznaczanie z paskiem zbiorczym, kolumna „Działania” i wiersz rozwijany (?row=; Enter albo →)." }, table,
-    h("p", { klasa: "view-examples-note", klucz: "tabela|wynik", "data-demo": "table-log" }, exampleTableLog[0] || "Żadnej akcji nie wykonano."))];
+    h("p", { klasa: "view-examples-note", klucz: "tabela|wynik", "data-demo": "table-log" }, exampleTableLog[0] || "Żadnej akcji nie wykonano.")),
+  section({ key: "tabela-instancje", title: "Instancje usług", subtitle: "Grupowanie funkcją klucza (?grp=), wartość techniczna z obcięciem i pełną wartością w podpowiedzi, kolumna z samymi „—” ukryta, długa nazwa przy przełączniku rozwijania." }, exampleInstancesTable())];
+}
+
+/* Tabela instancji: groupBy (danaco-praca-N.service → danaco-praca-*), kolumna techniczna, pusta kolumna „Weryfikacja” i długa nazwa w pierwszej kolumnie z przełącznikiem. */
+const EXAMPLE_INSTANCE_ROWS = [
+  { id: "danaco-praca-1.service", name: "danaco-praca-1.service", state: "ok", stateText: "Działa", build: "2026-10-14-990814b4c5d6e7f8" },
+  { id: "danaco-praca-2.service", name: "danaco-praca-2.service", state: "uwaga", stateText: "Zatrzymana", build: "2026-10-14-990814b4c5d6e7f8" },
+  { id: "danaco-praca-3.service", name: "danaco-praca-3.service", state: "krytyczne", stateText: "Błąd", build: "2026-10-12-1234abcd0f9e8d7c" },
+  { id: "danaco-aio.service", name: "danaco-aio.service", state: "ok", stateText: "Działa", build: "fac5fe72" },
+  { id: "wstrzymana-usluga.service", name: "wstrzymana-usluga.service", state: "uwaga", stateText: "Zatrzymana", build: "2026-10-02-5e6f7a8b" },
+  { id: "zablokowana-usluga.service", name: "zablokowana-usluga.service", state: "ok", stateText: "Działa", build: "2026-10-20-9c8d7e6f" },
+  { id: "stara-usluga.service", name: "stara-usluga.service", state: "neutral", stateText: "Wyłączona", build: "2026-09-01-0a1b2c3d" },
+  { id: "mail.danaco-nexus.pl-port-993", name: "mail.danaco-nexus.pl, port 993 (odbieranie IMAP przez TLS, sprawdzane z zewnątrz)", state: "ok", stateText: "Działa", build: "2026-10-14-bc4eaacf" },
+];
+
+function exampleInstancesTable() {
+  return dataTable({
+    key: "instancje-przyklad", label: "Instancje usług", rows: EXAMPLE_INSTANCE_ROWS, select: true, rowLabel: (row) => row.name, emptyText: "Brak instancji.",
+    columns: [
+      { id: "instance", label: "Usługa", priority: 1, main: true, value: (row) => row.name },
+      { id: "state", label: "Stan", priority: 1, value: (row) => row.stateText, render: (row) => plakietka(row.state, row.stateText) },
+      { id: "build", label: "Kompilacja", priority: 2, technical: true, value: (row) => row.build },
+      { id: "check", label: "Weryfikacja", priority: 3, value: () => "—" },
+    ],
+    groupBy: { key: (row) => (/^danaco-praca-\d+\.service$/.test(row.id) ? "danaco-praca-*" : null), state: (row) => row.state,
+      actions: (key, rows) => ({ main: { label: "Uruchom grupę ponownie", onclick: (chosen) => exampleLogLineTable("Restart grupy " + key + ": " + chosen.length) } }) },
+    // Kliknięcie wiersza wykonuje tylko akcję z `rowClick: true`; „Usuń” (niszcząca) nie wykonuje się kliknięciem wiersza nawet z `rowClick`, a w menu jest ostatnia.
+    actions: (row) => (row.id === "stara-usluga.service"
+      ? { main: { label: "Usuń", icon: "zamknij", danger: true, rowClick: true, onclick: () => exampleLogLineTable("Usunięto: " + row.name) }, more: [{ id: "szczegoly-instancji", label: "Szczegóły", onclick: () => exampleLogLineTable("Szczegóły: " + row.name) }] }
+      : row.id === "zablokowana-usluga.service"
+        ? { main: { label: "Szczegóły", icon: "szewron", rowClick: true, disabled: true, reason: "Usługa jest w trakcie wdrożenia.", onclick: () => exampleLogLineTable("Szczegóły zablokowanej: " + row.name) } }
+      : row.id === "wstrzymana-usluga.service"
+        ? { main: { label: "Uruchom ponownie", icon: "odswiez", rowClick: true, navigation: true, onclick: () => exampleLogLineTable("Uruchomiono: " + row.name) } }
+        : { main: { label: "Dziennik", icon: "strzalka", rowClick: row.id !== "mail.danaco-nexus.pl-port-993", navigation: true, onclick: () => exampleLogLineTable("Dziennik: " + row.name) } }),
+    bulk: (chosen) => examplesButton("Uruchom ponownie zaznaczone", () => exampleLogLineTable("Restart zaznaczonych: " + chosen.map((row) => row.name).join(", ")), "instancje|restart-zaznaczonych", { "data-akcja": "demo-bulk-instancje" }),
+    expand: { what: "szczegóły usługi", height: 120, load: exampleDetailLoad, render: (row, data) => factList({ key: "instancja-" + row.id, label: "Szczegóły " + row.name, items: [{ id: "cmd", label: "Polecenie", value: data.command, mono: true }] }) },
+  });
 }
 
 function exampleLogLineTable(line) {

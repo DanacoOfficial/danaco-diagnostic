@@ -81,13 +81,16 @@ PLIKI_WSPOLNE_POLA = {"katalogi", "limit_wysylania_mb", "maks_ulubionych"}
 KATALOG_WSPOLNY_POLA = {"id", "nazwa", "serwer", "sciezka"}
 WZOR_ID_KATALOGU_WSPOLNEGO = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 # Przygotowawcy kolejki napraw (audyt napraw, rozdz. 6) z wartością startową włącznika; przełącznik z interfejsu zapisuje nadpisanie w danych kolejki.
-# Kopia zapasowa Veeam i wdrożenie konfiguracji są domyślnie wyłączone, bo ich realne akcje dochodzą w następnym etapie.
+# Kopia zapasowa Veeam i wdrożenie konfiguracji są domyślnie wyłączone (jak w przykładzie ustawień z audytu): obciążają dyski albo zmieniają pliki systemowe,
+# więc właściciel włącza je świadomie przełącznikiem w widoku. `config_render` czeka na przygotowawcę (wiersz 21 audytu).
+# `caddy_reload`, `process_end` i `access_restore` przygotowują akcje `przeladuj-caddy`, `zakoncz-proces` i `przywroc-dostep` (etap 2).
 PRZYGOTOWAWCY_KOLEJKI: dict[str, bool] = {
     "service_start": True, "service_crashloop_stop": True, "task_retry": True, "ekancelaria_component_restart": True, "site_backend_restart": True,
     "tunnel_restart": True, "container_start": True, "container_unhealthy_restart": True, "container_loop_stop": True, "orphans_end": True,
     "security_updates_install": True, "reboot_after_update": True, "machine_stop": True, "timer_enable": True,
     "backup_job_start": False, "veeam_agent_restart": True, "disk_cleanup": True, "cache_cleanup": True, "zombie_reap": True, "io_throttle": True,
     "memory_consumer_action": True, "config_deploy": False, "config_render": True,
+    "caddy_reload": True, "process_end": True, "access_restore": True,
 }
 # Opcje przygotowawców (poza `enabled`): nazwa → dozwolone opcje. Nieznana opcja przygotowawcy kończy się błędem ustawień.
 OPCJE_PRZYGOTOWAWCOW_KOLEJKI: dict[str, tuple[str, ...]] = {
@@ -624,6 +627,11 @@ class Ustawienia:
     @property
     def katalog_danych(self) -> Path:
         return self.wyjscie / "data"
+
+    @property
+    def katalog_edytora_duzego(self) -> Path:
+        """Pliki tymczasowe sesji zapisu dużego pliku (treść łat wysyłana porcjami); usługa sprząta je przy starcie i po wygaśnięciu sesji."""
+        return self.katalog_danych / "edytor-duzy"
 
     @property
     def serwer_wydaje_polecenia(self) -> bool:

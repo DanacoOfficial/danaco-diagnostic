@@ -136,6 +136,13 @@ export function salesActiveFilters(filter, platforms) {
 }
 
 /* ---------- Czas ---------- */
+/* Odmiana: 1 zwrot, 2 zwroty, 5 zwrotów. */
+export function salesReturnsWord(n) {
+  const k = Math.abs(n), j = k % 10, d = k % 100;
+  if (k === 1) return "zwrot";
+  return j >= 2 && j <= 4 && (d < 12 || d > 14) ? "zwroty" : "zwrotów";
+}
+
 export function salesWhen(ts) {
   return ts === null || ts === undefined ? "—" : WARSAW_SHORT.format(new Date(Number(ts) * 1000));
 }
@@ -160,7 +167,7 @@ export function salesTiles(period, mrr) {
     { etykieta: "Przychód", wartosc: salesPln(now.przychod), kontekst: "brutto, po zwrotach", zmiana: withChange(change.przychod), opis: "Suma udanych płatności w złotych (kwoty brutto, z VAT) minus zwroty wykonane w tym okresie." },
     { etykieta: "Transakcje", wartosc: salesCount(now.transakcje), kontekst: "udane płatności", zmiana: withChange(change.transakcje), opis: "Liczba udanych płatności, także późniejszych zwróconych w całości lub części." },
     { etykieta: "Średni koszyk", wartosc: now.sredni_koszyk === null ? null : salesPln(now.sredni_koszyk), kontekst: "przychód brutto ÷ transakcje", opis: "Przychód brutto przed zwrotami podzielony przez liczbę udanych płatności." },
-    { etykieta: "Zwroty", wartosc: salesPln(now.zwroty), kontekst: salesCount(now.zwroty_liczba) + " zwrotów", zmiana: withChange(change.zwroty), opis: "Kwota zwrotów wykonanych w tym okresie (także zwrotów płatności z wcześniejszych dni)." },
+    { etykieta: "Zwroty", wartosc: salesPln(now.zwroty), kontekst: salesCount(now.zwroty_liczba) + " " + salesReturnsWord(now.zwroty_liczba), zmiana: withChange(change.zwroty), opis: "Kwota zwrotów wykonanych w tym okresie (także zwrotów płatności z wcześniejszych dni)." },
     { etykieta: "Nieudane płatności", wartosc: salesCount(now.nieudane), kontekst: now.nieudane ? salesPln(now.nieudane_kwota) + " nieudanych prób" : "brak", zmiana: withChange(change.nieudane), opis: "Płatności odrzucone przez bank lub kartę; nie wchodzą do przychodu." },
     { etykieta: "Nowe subskrypcje", wartosc: salesCount(now.nowe), kontekst: now.mrr_nowe ? "+" + salesPln(now.mrr_nowe) + " MRR" : null, zmiana: withChange(change.nowe), opis: "Subskrypcje założone w tym okresie (także próbne)." },
     { etykieta: "Odnowione", wartosc: salesCount(now.odnowione), kontekst: "kolejne okresy rozliczeniowe", zmiana: withChange(change.odnowione), opis: "Udane płatności kolejnych okresów istniejących subskrypcji." },

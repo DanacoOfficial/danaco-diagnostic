@@ -6,13 +6,6 @@
     background: var(--powierzchnia); box-shadow: var(--cien-karty);
   }
   .config-accesses-karta-szeroka { grid-column: 1 / -1; }
-  .config-accesses-karta-naglowek { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; }
-  .config-accesses-karta-naglowek h2 { margin: 0; }
-  .config-accesses-karta-naglowek p { margin: 2px 0 0; }
-  .config-accesses-karta-ikona {
-    display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--info-tlo); color: var(--info);
-  }
-  .config-accesses-karta-ikona .config-accesses-ikona { width: 18px; height: 18px; }
   .config-accesses-etykieta { font-weight: 600; color: var(--tekst-silny); }
   .config-accesses-konto { font-size: .8125rem; padding: 2px 8px; border-radius: var(--promien-pigulki); background: var(--powierzchnia-2); }
 
@@ -71,7 +64,6 @@
   .config-accesses-przewijanie { overflow-x: auto; }
   .config-accesses-tabela { width: 100%; border-collapse: collapse; font-size: .875rem; }
   .config-accesses-tabela th, .config-accesses-tabela td { padding: 8px 12px 8px 0; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--linia); }
-  .config-accesses-tabela tr.config-accesses-zmienione { background: var(--niezapisane-tlo); }
   .config-accesses-tabela code { overflow-wrap: anywhere; }
   .config-accesses-tabela input[type="text"], .config-accesses-tabela select {
     min-height: 36px; padding: 6px 10px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola);
@@ -85,10 +77,7 @@
   /* postęp zastosowania */
   .config-accesses-postep-trwa { border-color: var(--info-linia); }
   .config-accesses-postep-ok { border-color: var(--ok-linia); }
-  .config-accesses-postep-ok .config-accesses-karta-ikona { background: var(--ok-tlo); color: var(--ok); }
   .config-accesses-postep-blad { border-color: var(--krytyczne-linia); }
-  .config-accesses-postep-blad .config-accesses-karta-ikona { background: var(--krytyczne-tlo); color: var(--krytyczne); }
-  .config-accesses-postep-trwa .config-accesses-karta-naglowek .config-accesses-ikona { animation: config-accesses-obrot 1.2s linear infinite; }
   .config-accesses-etapy { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
   .config-accesses-etap { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding-bottom: 14px; }
   .config-accesses-etap:not(:last-child)::before { content: ""; position: absolute; left: 13px; top: 28px; bottom: 0; width: 2px; background: var(--linia); }
@@ -97,7 +86,7 @@
   .config-accesses-etap-ok .config-accesses-etap-znak { background: var(--ok-tlo); color: var(--ok); }
   .config-accesses-etap-blad .config-accesses-etap-znak { background: var(--krytyczne-tlo); color: var(--krytyczne); }
   .config-accesses-etap-trwa .config-accesses-etap-znak { background: var(--info-tlo); color: var(--info); }
-  .config-accesses-etap-trwa .config-accesses-etap-znak .config-accesses-ikona { animation: config-accesses-obrot 1.2s linear infinite; }
+  .config-accesses-etap-trwa .config-accesses-etap-znak .config-accesses-ikona { animation: config-dostepy-obrot 1.2s linear infinite; }
   .config-accesses-etap-tytul { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; }
   .config-accesses-etap p { margin: 2px 0 0; }
   .config-accesses-kroki ol { margin: 6px 0 0; padding-left: 1.25rem; display: grid; gap: 2px; }
@@ -120,9 +109,9 @@
   .config-accesses-roznice { display: grid; grid-template-columns: minmax(10rem, max-content) minmax(0, 1fr); gap: 6px 16px; margin: 0; }
   .config-accesses-roznice dd { margin: 0; overflow-wrap: anywhere; }
 
-  @keyframes config-accesses-obrot { to { transform: rotate(360deg); } }
+  @keyframes config-dostepy-obrot { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) {
-    .config-accesses-postep-trwa .config-accesses-karta-naglowek .config-accesses-ikona, .config-accesses-etap-trwa .config-accesses-etap-znak .config-accesses-ikona { animation: none; }
+    .config-accesses-etap-trwa .config-accesses-etap-znak .config-accesses-ikona { animation: none; }
     .config-accesses-tor, .config-accesses-tor::after { transition: none; }
   }
   @media (max-width: 900px) {
@@ -132,8 +121,6 @@
   @media (max-width: 700px) {
     .config-accesses-roznice { grid-template-columns: minmax(0, 1fr); }
     .config-accesses-pasek { grid-template-columns: minmax(0, 1fr); bottom: 0; border-radius: var(--promien-karty) var(--promien-karty) 0 0; }
-    .config-accesses-karta-naglowek { grid-template-columns: auto minmax(0, 1fr); }
-    .config-accesses-karta-naglowek > :last-child:not(div) { grid-column: 2; justify-self: start; }
   }
   @media (forced-colors: active) {
     .config-accesses-tabela th, .config-accesses-tabela td { border-color: CanvasText; }

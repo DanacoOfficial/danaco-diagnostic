@@ -24,8 +24,6 @@ export const ETYKIETY_RODZAJOW_KOLEJKI = {
 
 export const KOLEJNOSC_RYZYKA = { niskie: 0, srednie: 1, wysokie: 2 };
 
-export const SORTOWANIA_KOLEJKI = [["wszystkie", "Najnowsze"], ["ryzyko", "Ryzyko"], ["serwer", "Serwer"], ["nazwa", "Naprawa"]];
-
 export const NAZWY_PRZYGOTOWAWCOW = {
   service_start: "Uruchomienie usługi, która padła", service_crashloop_stop: "Zatrzymanie usługi, która ciągle pada", task_retry: "Ponowne uruchomienie zadania z błędem",
   ekancelaria_component_restart: "Restart składnika e-Kancelarii", site_backend_restart: "Restart usługi strony", tunnel_restart: "Naprawa tunelu SSH",
@@ -34,6 +32,7 @@ export const NAZWY_PRZYGOTOWAWCOW = {
   machine_stop: "Zatrzymanie zawieszonej maszyny", timer_enable: "Włączenie wyłączonego zadania", backup_job_start: "Uruchomienie spóźnionej kopii",
   veeam_agent_restart: "Restart agenta Veeam", disk_cleanup: "Sprzątanie pełnego dysku", cache_cleanup: "Zwolnienie pamięci podręcznej", zombie_reap: "Sprzątanie procesów zombie",
   io_throttle: "Ograniczenie obciążenia dysku", memory_consumer_action: "Obsługa procesu zjadającego pamięć", config_deploy: "Wdrożenie konfiguracji", config_render: "Złożenie konfiguracji",
+  caddy_reload: "Przeładowanie Caddy", process_end: "Zakończenie zbędnego procesu", access_restore: "Przywrócenie dostępu",
 };
 
 export function sekcjaWlaczona(sekcja) {
@@ -69,30 +68,21 @@ export function etykietaRodzaju(rodzaj) {
   return typeof rodzaj === "string" && rodzaj ? rodzaj.charAt(0).toUpperCase() + rodzaj.slice(1) : "Inne";
 }
 
-/* Opcje listy filtra z licznikami: `pobierz(p)` daje wartość pozycji, `etykieta(wartosc)` jej nazwę. */
-export function opcjeFiltra(lista, pobierz, etykieta, kolejnosc) {
-  const liczniki = new Map();
-  for (const p of lista) { const w = pobierz(p); if (w) liczniki.set(w, (liczniki.get(w) || 0) + 1); }
-  const wartosci = Array.from(liczniki.keys()).sort(kolejnosc || ((a, b) => String(etykieta(a)).localeCompare(String(etykieta(b)), "pl")));
-  return [{ wartosc: "wszystkie", tekst: "Wszystkie", liczba: lista.length }, ...wartosci.map((w) => ({ wartosc: w, tekst: etykieta(w), liczba: liczniki.get(w) }))];
+/* Opcje wymiaru filtra (`filter-list`): wartości występujące w liście, po nazwie albo wg `kolejnosc`; liczniki liczy klocek. */
+export function opcjeWymiaru(lista, pobierz, etykieta, kolejnosc) {
+  const wartosci = Array.from(new Set(lista.map(pobierz).filter(Boolean))).sort(kolejnosc || ((a, b) => String(etykieta(a)).localeCompare(String(etykieta(b)), "pl")));
+  return wartosci.map((w) => ({ value: w, label: etykieta(w) }));
 }
 
-export function filtrujPozycje(lista, f) {
-  const tekst = String(f.tekst || "").trim().toLowerCase();
-  const pasuje = (pole, wartosc) => !f[pole] || f[pole] === "wszystkie" || f[pole] === wartosc;
-  return lista.filter((p) => pasuje("stan", p.state) && pasuje("serwer", p.server) && pasuje("ryzyko", ryzykoPozycji(p)) && pasuje("rodzaj", p.kind)
-    && (!tekst || [p.name, p.problem, p.server, p.plan.command].some((x) => typeof x === "string" && x.toLowerCase().includes(tekst))));
+/* Tekst, w którym szuka lista (`filter-list`): nazwa, problem, serwer i polecenie naprawy. */
+export function tekstPozycji(p) {
+  return [p.name, p.problem, p.server, p.plan && p.plan.command].filter((x) => typeof x === "string").join(" ");
 }
 
-const czasPrzygotowania = (p) => String(p.prepared_at || "");
-
-export function sortujPozycje(lista, klucz) {
-  const kopia = lista.slice();
-  const nowsze = (a, b) => czasPrzygotowania(b).localeCompare(czasPrzygotowania(a)) || String(a.id).localeCompare(String(b.id));
-  if (klucz === "ryzyko") return kopia.sort((a, b) => KOLEJNOSC_RYZYKA[ryzykoPozycji(b)] - KOLEJNOSC_RYZYKA[ryzykoPozycji(a)] || nowsze(a, b));
-  if (klucz === "serwer") return kopia.sort((a, b) => String(a.server).localeCompare(String(b.server), "pl") || nowsze(a, b));
-  if (klucz === "nazwa") return kopia.sort((a, b) => String(a.name).localeCompare(String(b.name), "pl") || nowsze(a, b));
-  return kopia.sort(nowsze);
+/* Pozycje od najnowszej; remis rozstrzyga identyfikator. Inne porządki daje sortowanie kolumn tabeli (`data-table`). */
+export function sortujPozycje(lista) {
+  const czas = (p) => String(p.prepared_at || "");
+  return lista.slice().sort((a, b) => czas(b).localeCompare(czas(a)) || String(a.id).localeCompare(String(b.id)));
 }
 
 /* Lustro `repair_queue.mozna_cofnac` po stronie strony: powód, dla którego „Cofnij” jest niedostępne, albo null. Ostateczną kontrolę robi usługa. */
@@ -136,11 +126,6 @@ export function podsumowanieWeryfikacji(p) {
   return { tekst: null, poziom: "neutralna", termin: null };
 }
 
-export function wiekPozycjiS(p, terazMs) {
-  const t = Date.parse(p.prepared_at || "");
-  return Number.isFinite(t) ? Math.max(0, Math.round((terazMs - t) / 1000)) : null;
-}
-
 /* Pozycje kolejki dla zatwierdzenia zbiorczego: wysokie ryzyko zatwierdza się osobno, w oknie z pełnym opisem. */
 export function powodBlokadyZatwierdzeniaZbiorczego(p) {
   if (p.state !== "ready") return "Naprawa ma już stan „" + (ETYKIETY_STANOW_KOLEJKI[p.state] || p.state) + "”.";
@@ -160,4 +145,15 @@ export const ETYKIETY_POWODOW_WYCOFANIA = {
 export function powodWycofania(p) {
   const kod = p.withdrawn_reason;
   return kod ? (ETYKIETY_POWODOW_WYCOFANIA[kod] || String(kod)) : null;
+}
+
+/* „Wymaga decyzji”: problemy, dla których nie ma bezpiecznej naprawy do zatwierdzenia (brak uprawnienia, brak procesu, który wolno zakończyć, odmowa przy zatwierdzaniu).
+   Sekcja kolejki serwera niesie je w `decisions`; wiersz ma problem, powód (zawsze niepusty) i obszar, do którego prowadzi link („Centrum napraw”, gdy obszaru brak). */
+export function decyzjeSekcji(sekcja) {
+  if (!sekcjaWlaczona(sekcja)) return [];
+  return listaLub(sekcja.decisions).filter((d) => d && typeof d === "object" && typeof d.reason === "string" && d.reason.trim()).map((d) => ({
+    id: typeof d.id === "string" ? d.id : null,
+    problem: typeof d.problem === "string" && d.problem ? d.problem : (typeof d.name === "string" && d.name ? d.name : "Problem bez opisu."),
+    powod: d.reason, obszar: typeof d.area === "string" && d.area ? d.area : "centrum-napraw",
+  }));
 }

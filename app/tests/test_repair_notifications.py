@@ -254,6 +254,31 @@ class TestNieudanychNapraw(PodstawaPowiadomienNapraw):
         wyciszony = {"id": "usluga:danaco-x.service:ostrzezenie", "poziom": "ostrzezenie", "wyciszony": {"od": "2026-10-09T22:00:00Z", "do": "2099-01-01T00:00:00Z"}}
         self.assertEqual(len(self.p.sprawdz(self.stan(recent=(self.nieudana(),), alarmy=(wyciszony,)))["nieudane"]), 1)
 
+    def test_porazke_zglasza_alarm_naprawa_nieudana_wiec_ta_wiadomosc_nie_idzie_drugi_raz(self) -> None:
+        alarm = {"id": "naprawa:rep-20261009224905-eeeeeeee:krytyczny", "poziom": "krytyczny", "obszar": "naprawa", "tekst": "Naprawa nie powiodła się."}
+        stan = self.stan(recent=(self.nieudana(),), alarmy=(alarm,))
+        self.assertEqual(self.p.sprawdz(stan)["nieudane"], [])
+        self.assertEqual((self.poczta_wyslane, self.wyslane), ([], []))
+        # Po zniknięciu alarmu ta sama porażka nie wraca jako spóźniona wiadomość.
+        self.zegar.przesun(7200)
+        self.assertEqual(self.p.sprawdz(self.stan(recent=(self.nieudana(),)))["nieudane"], [])
+        self.assertEqual((self.poczta_wyslane, self.wyslane), ([], []))
+
+    def test_porazka_z_wyciszonym_alarmem_naprawy_idzie_wiadomoscia_naprawy(self) -> None:
+        alarm = {"id": "naprawa:rep-20261009224905-eeeeeeee:krytyczny", "poziom": "krytyczny", "obszar": "naprawa", "tekst": "x",
+                 "wyciszony": {"od": "2026-10-09T22:00:00Z", "do": "2099-01-01T00:00:00Z"}}
+        self.assertEqual(len(self.p.sprawdz(self.stan(recent=(self.nieudana(),), alarmy=(alarm,)))["nieudane"]), 1)
+
+    def test_swieza_porazka_bez_alarmu_czeka_chwile_na_alarm_a_potem_idzie_sama(self) -> None:
+        from danaco_diagnostic.context import iso
+
+        stan = self.stan(recent=(self.nieudana(updated_at=iso(self.zegar())),))
+        self.assertEqual(self.p.sprawdz(stan)["nieudane"], [])
+        self.zegar.przesun(30)
+        self.assertEqual(self.p.sprawdz(stan)["nieudane"], [])
+        self.zegar.przesun(20)
+        self.assertEqual(self.p.sprawdz(stan)["nieudane"], ["rep-20261009224905-eeeeeeee"])
+
     def test_zweryfikowana_naprawa_tylko_pushem_i_tylko_gdy_wlaczone(self) -> None:
         zweryfikowana = pozycja("rep-20261009224907-aaaabbbb", "verified")
         stan = self.stan(recent=(zweryfikowana,))

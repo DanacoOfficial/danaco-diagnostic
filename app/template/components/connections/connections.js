@@ -1,21 +1,22 @@
 import { h } from "../../common/dom-tree.js";
-import { dataGodzina, liczba, tablica } from "../../common/formatting.js";
+import { dataGodzina, ilosc, liczba, tablica, tekstLub } from "../../common/formatting.js";
 import { OPISY } from "../../common/descriptions.js";
 import { adresObszaru } from "../../common/routes.js";
-import { ladowanie } from "../../common/elements-config.js";
-import { notatkaNapraw, ryzykoPlakietka } from "../../common/for-areas.js";
-import { blok } from "../block/block.js";
-import { tabela } from "../table/table.js";
-import { plakietka } from "../badge/badge.js";
+import { notatkaNapraw } from "../../common/for-areas.js";
 import { komunikat } from "../message/message.js";
+import { plakietka } from "../badge/badge.js";
 import { linkStrzalka } from "../arrow-link/arrow-link.js";
 import { przyciskAkcji } from "../button/button.js";
 import { otworzOknoAkcji } from "../repair-window/repair-window.js";
+import { wykonajNaprawe } from "../bulk-selection/bulk-selection.js";
+import { section } from "../section/section.js";
+import { factList } from "../fact-list/fact-list.js";
 import { testujPolaczenia, wynikTestuPolaczen } from "./connections-loading.js";
+import { areaBulkButton, areaListEntryResource, areaExpand, areaKey, areaList, areaOptions, areaRank, areaSection, areaStateOptions, areaSummary, areaToken } from "../services/area-list.js";
 
-/* ---------- Połączenia (pakiet na żądanie „obszary”): lista połączeń serwera ze stanem z testu na żywo, „Napraw wszystkie” jednym kliknięciem
-   i naprawa pojedyncza. Naprawa idzie zwykłą drogą akcji „napraw-polaczenia” (przygotuj → okno skutków → wykonaj): usługa sama testuje,
-   naprawia z zamkniętej listy, testuje ponownie i oddaje dziennik kroków. Klasy z przedrostkiem „polaczenia-”. ---------- */
+/* ---------- Połączenia (pakiet na żądanie „obszary”, etap C3a): lista połączeń serwera ze stanem z testu na żywo (problemy najpierw), „Napraw wszystkie” i naprawa pojedyncza lub zbiorcza
+   jednym oknem potwierdzenia. Naprawa idzie zwykłą drogą akcji „napraw-polaczenia” (przygotuj → okno skutków → wykonaj): usługa sama testuje, naprawia z zamkniętej listy,
+   testuje ponownie i oddaje dziennik kroków. Klasy z przedrostkiem „polaczenia-”. ---------- */
 const AKCJA_NAPRAWY_POLACZEN = "napraw-polaczenia";
 const STANY_POLACZEN = { ok: ["ok", "Działa"], uwaga: ["uwaga", "Nie odpowiada"], blad: ["krytyczne", "Nie działa"] };
 const ostatnieNaprawyPolaczen = new Map();
@@ -43,29 +44,49 @@ function kontekstNaprawyPolaczen(serwer, p) {
   };
 }
 
-function wierszPolaczenia(ctx, p) {
-  const [poziom, tekst] = STANY_POLACZEN[p.stan] || STANY_POLACZEN.blad;
-  return {
-    klucz: p.id, dane: p,
-    komorki: {
-      polaczenie: { tresc: [h("span", { klasa: "table-nazwa-wiersza" }, p.nazwa), h("span", { klasa: "connections-grupa" }, p.grupa + " · ", h("code", { klasa: "connections-cel" }, p.cel))] },
-      stan: { tresc: plakietka(poziom, tekst) },
-      wynik: p.wynik,
-      czas: Number.isFinite(p.czas_ms) ? liczba(p.czas_ms, p.czas_ms < 10 ? 1 : 0) + " ms" : null,
-      naprawa: p.stan === "ok" ? "—" : (p.naprawa ? { tresc: [h("span", { opis: p.naprawa.opis }, p.naprawa.nazwa || p.naprawa.opis), " ", ryzykoPlakietka(p.naprawa.ryzyko)] } : h("span", { klasa: "connections-rada" }, p.rada || "Bez automatycznej naprawy.")),
-      akcja: p.stan !== "ok" && p.naprawa ? przyciskAkcji({
-        klucz: "polaczenia|napraw|" + p.id, tekst: "Napraw", maly: true, wSiatce: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
-        etykietaDostepna: "Napraw: " + p.nazwa, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : "Test → naprawa → ponowny test tego połączenia; najpierw okno skutków.",
-        dziala: () => otworzOknoAkcji(kontekstNaprawyPolaczen(ctx.nazwa, p)),
-      }) : null,
-    },
+function conRow(p) {
+  const known = STANY_POLACZEN[p.stan] || STANY_POLACZEN.blad;
+  return { id: areaToken(p.id), name: tekstLub(p.nazwa, "połączenie"), p, level: known[0], text: known[1], rank: areaRank(known[0]) };
+}
+
+function conName(row) {
+  const p = row.p;
+  return [h("span", { klasa: "table-nazwa-wiersza" }, row.name), h("span", { klasa: "connections-grupa" }, p.grupa + " · ", h("code", { klasa: "connections-cel" }, p.cel))];
+}
+
+function conRepair(row) {
+  const p = row.p;
+  if (p.stan === "ok") return "—";
+  return p.naprawa ? h("span", { opis: p.naprawa.opis }, p.naprawa.nazwa || p.naprawa.opis) : h("span", { klasa: "connections-rada" }, p.rada || "Bez automatycznej naprawy.");
+}
+
+function conActions(ctx) {
+  return (row) => {
+    const p = row.p;
+    if (p.stan === "ok" || !p.naprawa) return { main: null, more: [] };
+    return { main: { label: "Napraw", icon: "odswiez", opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : "Test → naprawa → ponowny test tego połączenia; najpierw okno skutków.", onclick: () => otworzOknoAkcji(kontekstNaprawyPolaczen(ctx.nazwa, p)) }, more: [] };
   };
 }
 
-function dziennikNaprawyPolaczen(serwer) {
+function conDetails(row) {
+  const p = row.p;
+  return [factList({
+    key: "polaczenie-" + row.id, label: "Szczegóły połączenia " + row.name,
+    items: [
+      { id: "stan", label: "Stan", value: row.text, state: { level: row.level, text: row.text } },
+      { id: "grupa", label: "Grupa", value: p.grupa },
+      { id: "cel", label: "Cel", value: p.cel, mono: true, copy: true },
+      { id: "wynik", label: "Wynik testu", value: p.wynik },
+      { id: "czas", label: "Czas testu", value: Number.isFinite(p.czas_ms) ? liczba(p.czas_ms, p.czas_ms < 10 ? 1 : 0) + " ms" : null },
+      { id: "naprawa", label: "Naprawa", value: p.stan === "ok" ? null : (p.naprawa ? p.naprawa.opis : (p.rada || "Bez automatycznej naprawy.")), hint: p.naprawa ? "Ryzyko: " + p.naprawa.ryzyko : null },
+    ],
+  })];
+}
+
+function conLog(serwer) {
   const n = ostatnieNaprawyPolaczen.get(serwer);
   if (!n) return null;
-  return blok({ klucz: "polaczenia-dziennik", tytul: "Ostatnia naprawa", klasaTytulu: "k-tytul-karty", podtytul: dataGodzina(n.czas) + " — " + (n.komunikat || "") },
+  return section({ key: "polaczenia-dziennik", title: "Ostatnia naprawa", subtitle: dataGodzina(n.czas) + " — " + (n.komunikat || ""), collapsible: true, collapsed: false },
     h("ol", { klasa: "connections-dziennik", klucz: "polaczenia|dziennik" }, n.wiersze.map((w, i) => h("li", { klucz: "pd|" + i }, w))),
     h("p", { klasa: "connections-dalej", klucz: "polaczenia|historia" }, linkStrzalka("Historia wszystkich napraw", adresObszaru(serwer, "naprawy"))));
 }
@@ -73,42 +94,65 @@ function dziennikNaprawyPolaczen(serwer) {
 export function trescPolaczenia(ctx) {
   const w = wynikTestuPolaczen(ctx.nazwa);
   if (!w.pobrano && !w.trwa) testujPolaczenia(ctx.nazwa, false);
-  const lista = tablica(w.dane && w.dane.polaczenia);
-  const zle = lista.filter((p) => p.stan !== "ok");
-  const doNaprawy = zle.filter((p) => p.naprawa);
-  const przyciski = h("div", { klasa: "connections-przyciski", klucz: "polaczenia|przyciski" },
+  const list = tablica(w.dane && w.dane.polaczenia);
+  const rows = list.map(conRow);
+  const bad = list.filter((p) => p.stan !== "ok");
+  const repairable = bad.filter((p) => p.naprawa);
+  const key = areaKey(ctx, "polaczenia");
+  const resource = areaListEntryResource({ dane: w.dane ? list : null, blad: w.blad, trwa: w.trwa, pobrano: w.pobrano }, () => testujPolaczenia(ctx.nazwa, true), (l) => l.length === 0);
+  const columns = [
+    { id: "polaczenie", label: "Połączenie", priority: 1, sortable: true, main: true, value: (r) => r.name, render: (r) => conName(r) },
+    { id: "stan", label: "Stan", priority: 1, sortable: true, value: (r) => r.rank, render: (r) => plakietka(r.level, r.text, null) },
+    { id: "wynik", label: "Wynik", priority: 2, value: (r) => r.p.wynik, render: (r) => r.p.wynik || "—" },
+    { id: "naprawa", label: "Naprawa", priority: 3, value: (r) => "", render: conRepair },
+    { id: "czas", label: "Czas", priority: 4, numeric: true, sortable: true, value: (r) => r.p.czas_ms, render: (r) => (Number.isFinite(r.p.czas_ms) ? liczba(r.p.czas_ms, r.p.czas_ms < 10 ? 1 : 0) + " ms" : "—") },
+  ];
+  const dimensions = [
+    { id: "stan", label: "Stan", value: (r) => areaToken(r.text), options: areaStateOptions(rows, (r) => r.level, (r) => r.text) },
+    { id: "grupa", label: "Grupa", value: (r) => areaToken(r.p.grupa || "brak"), options: areaOptions(rows, (r) => r.p.grupa || "brak", (v) => (v === "brak" ? "Bez grupy" : v)) },
+  ];
+  const listNode = () => areaList({
+    key, ctx, items: rows, label: "Połączenia serwera " + ctx.nazwa, defaultSort: "stan", columns, dimensions, emptyText: "Brak połączeń do sprawdzenia.", step: 20,
+    text: (r) => r.name + " " + (r.p.grupa || "") + " " + (r.p.cel || "") + " " + (r.p.wynik || ""), rowLabel: (r) => r.name, select: true, actions: conActions(ctx), expand: areaExpand("szczegóły połączenia", conDetails, 200),
+    bulk: (chosen) => [areaBulkButton({
+      id: "napraw", label: "Napraw", verb: "Napraw", what: "połączeń", ctx, tableKey: key, parallel: 1, title: (n) => "Naprawić " + ilosc(n, "połączenie", "połączenia", "połączeń") + "?", name: (r) => r.name,
+      effects: ["Usługa testuje połączenia jeszcze raz, naprawia niedziałające naprawą z zamkniętej listy i testuje je ponownie.", "Restart tunelu albo usługi przerywa na kilka sekund jej połączenia."],
+      risk: { level: "srednie", reason: "Restart tunelu albo usługi przerywa na kilka sekund jej połączenia." }, reversible: { value: "partly", note: "Restartów nie trzeba cofać; przywrócone klucze i ustawienia SSH pochodzą ze wzorca dostępu." },
+      eligible: (r) => (r.p.stan !== "ok" && r.p.naprawa ? true : (r.p.stan === "ok" ? "Połączenie działa." : "Bez automatycznej naprawy.")),
+      run: (r) => wykonajNaprawe(ctx.nazwa, AKCJA_NAPRAWY_POLACZEN, { polaczenie: r.p.id }), doneText: (n) => "Naprawiono połączenia: " + n,
+    }, chosen)],
+  });
+  const actions = h("div", { klasa: "connections-przyciski", klucz: "polaczenia|przyciski" },
     przyciskAkcji({
-      klucz: "polaczenia|testuj", tekst: w.trwa ? "Testuję…" : "Testuj ponownie", ikona: "odswiez", maly: false, wariant: "button-obrys", dostepna: !w.trwa,
-      powodBlokady: "Test właśnie trwa.", opis: "Sprawdza wszystkie połączenia tego serwera od nowa. Niczego nie zmienia i nie trafia do dziennika napraw.",
-      dziala: () => testujPolaczenia(ctx.nazwa, true),
+      klucz: "polaczenia|testuj", tekst: w.trwa ? "Testuję…" : "Testuj ponownie", ikona: "odswiez", maly: true, wariant: "button-obrys", dostepna: !w.trwa,
+      powodBlokady: "Test właśnie trwa.", opis: "Sprawdza wszystkie połączenia tego serwera od nowa. Niczego nie zmienia i nie trafia do dziennika napraw.", dziala: () => testujPolaczenia(ctx.nazwa, true),
     }),
     przyciskAkcji({
-      klucz: "polaczenia|napraw-wszystkie", tekst: "Napraw wszystkie", maly: false, wariant: null,
-      dostepna: !ctx.blokada && doNaprawy.length > 0 && !w.trwa,
+      klucz: "polaczenia|napraw-wszystkie", tekst: "Napraw wszystkie", maly: true, wariant: null, dostepna: !ctx.blokada && repairable.length > 0 && !w.trwa,
       powodBlokady: ctx.blokada || (w.trwa ? "Test właśnie trwa." : "Nie ma niedziałających połączeń z automatyczną naprawą."),
-      opis: "Jedno kliknięcie: test → naprawa każdego niedziałającego połączenia → ponowny test, z dziennikiem kroków. Najpierw okno skutków.",
-      dziala: () => otworzOknoAkcji(kontekstNaprawyPolaczen(ctx.nazwa, null)),
+      opis: "Jedno kliknięcie: test → naprawa każdego niedziałającego połączenia → ponowny test, z dziennikiem kroków. Najpierw okno skutków.", dziala: () => otworzOknoAkcji(kontekstNaprawyPolaczen(ctx.nazwa, null)),
     }));
-  const tabelaPolaczen = lista.length ? tabela({
-    id: "tabela-polaczen", rejestr: "polaczenia", etykieta: "Połączenia serwera " + ctx.nazwa,
-    kolumny: [{ id: "polaczenie", naglowek: "Połączenie", glowna: true }, { id: "stan", naglowek: "Stan" },
-      { id: "wynik", naglowek: "Wynik", priorytet: 2 }, { id: "czas", naglowek: "Czas", priorytet: 4, liczba: true }, { id: "naprawa", naglowek: "Naprawa", priorytet: 2 },
-      { id: "akcja", naglowek: "Działanie", akcja: true }],
-    wiersze: lista.map((p) => wierszPolaczenia(ctx, p)), pusty: "Brak połączeń do sprawdzenia.",
-  }) : (w.trwa ? ladowanie("Testuję połączenia serwera " + ctx.nazwa + "…", "polaczenia|ladowanie") : null);
+  const headline = list.length ? [ilosc(list.length, "połączenie", "połączenia", "połączeń"), bad.length ? bad.length + " nie działa" : "wszystkie działają", repairable.length ? repairable.length + " do naprawy" : null].filter(Boolean).join(" · ") : (w.trwa ? "testuję połączenia…" : "brak wyniku testu");
   return {
-    statystyki: [
-      { etykieta: "Połączenia", wartosc: lista.length ? String(lista.length) : "—", opis: "Ile połączeń sprawdza test tego serwera." },
-      { etykieta: "Nie działa", wartosc: lista.length ? String(zle.length) : "—" },
-      { etykieta: "Do naprawy", wartosc: lista.length ? String(doNaprawy.length) : "—", opis: "Niedziałające połączenia z gotową naprawą z zamkniętej listy." },
-    ],
-    tresc: [notatkaNapraw(ctx),
-      blok({ klucz: "polaczenia", tytul: "Połączenia", klasaTytulu: "k-tytul-karty", akcja: przyciski,
-        podtytul: "Test na żywo: SSH i sieć prywatna do drugiego serwera, tunel, komputer właściciela, serwer SSH, DNS, GitHub, Caddy i Danaco Too (API i WebSocket)." +
-          (w.dane && w.dane.sprawdzono ? " Sprawdzono: " + dataGodzina(w.dane.sprawdzono) + "." : "") },
+    statystyki: [],
+    tresc: [
+      notatkaNapraw(ctx),
+      areaSummary("polaczenia", [
+        { id: "polaczenia", label: "Połączenia", value: list.length ? list.length : "—", hint: "Ile połączeń sprawdza test tego serwera." },
+        { id: "niedziala", label: "Nie działa", value: list.length ? bad.length : "—", state: bad.length ? { level: "krytyczne", text: "Wymaga reakcji" } : null },
+        { id: "donaprawy", label: "Do naprawy", value: list.length ? repairable.length : "—", hint: "Niedziałające połączenia z gotową naprawą z zamkniętej listy." },
+      ], "Stan połączeń", headline),
       w.blad ? komunikat("krytyczne", "Test się nie udał: " + w.blad + (ctx.nazwa ? " Gdy serwer " + ctx.nazwa + " nie odpowiada, otwórz panel na drugim serwerze." : "")) : null,
-      zle.length && !doNaprawy.length ? komunikat("uwaga", "Niedziałające połączenia nie mają automatycznej naprawy — rada jest w kolumnie Naprawa.") : null,
-      tabelaPolaczen),
-      dziennikNaprawyPolaczen(ctx.nazwa)],
+      conNoAutoRepair(bad, repairable) ? komunikat("uwaga", "Niedziałające połączenia nie mają automatycznej naprawy — rada jest w kolumnie Naprawa.") : null,
+      areaSection({
+        key: "polaczenia", title: "Połączenia", actions,
+        subtitle: "Test na żywo: SSH i sieć prywatna do drugiego serwera, tunel, komputer właściciela, serwer SSH, DNS, GitHub, Caddy i Danaco Too (API i WebSocket)." + (w.dane && w.dane.sprawdzono ? " Sprawdzono: " + dataGodzina(w.dane.sprawdzono) + "." : ""),
+      }, resource, { what: "wynik testu połączeń", emptyWhat: "połączeń do sprawdzenia", height: 160 }, listNode),
+      conLog(ctx.nazwa),
+    ],
   };
+}
+
+function conNoAutoRepair(bad, repairable) {
+  return bad.length > 0 && repairable.length === 0;
 }

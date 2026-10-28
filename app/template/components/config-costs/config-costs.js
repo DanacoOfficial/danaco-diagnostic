@@ -1,28 +1,34 @@
-import { app } from "../../common/stale.js";
 import { h } from "../../common/dom-tree.js";
+import { topicLabelOfRoute } from "../../common/route-registry.js";
 import { ilosc, liczba, tablica } from "../../common/formatting.js";
 import { KARTY_KOSZTOW, adresKontModelu } from "../../common/routes.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../common/config-resources-data.js";
-import { bladPobierania, czasZWiekiem, ladowanie } from "../../common/elements-config.js";
+import { kontekstZapisuZasobu } from "../../common/config-resources-actions.js";
+import { czasZWiekiem } from "../../common/elements-config.js";
 import { odswiezWidok } from "../../common/view-rendering.js";
-import { blok } from "../block/block.js";
-import { blokPodgladuZasobu } from "../config-resource-preview/config-resource-preview.js";
+import { changedValues, ensureForm } from "../../common/form-model.js";
+import { serviceConnected } from "../../common/service-connection.js";
+import { dataTable } from "../data-table/data-table.js";
+import { filterList } from "../filter-list/filter-list.js";
+import { formView } from "../form/form.js";
+import { applyForm, formActions } from "../form-actions/form-actions.js";
+import { wykonajCzynnosc, zasobZWpisu } from "../confirm-adapter/confirm-adapter.js";
+import { blokPodgladuZasobu, pewnyPodglad, stanPodgladu, synchronizujPodglad, wyczyscPodglad } from "../config-resource-preview/config-resource-preview.js";
 import { kartaSkrotu } from "../page-header/page-header.js";
 import { komunikat } from "../message/message.js";
 import { miernik } from "../gauge/gauge.js";
 import { plakietka } from "../badge/badge.js";
+import { resourceView } from "../resource-state/resource-state.js";
+import { section } from "../section/section.js";
 
-/* ---------- Koszty i limity: konta modelu, zużycie sesji i agentów, limity z formularzem ze schematu części A. Panel pokazuje i alarmuje; limity egzekwuje zespół agentów. ---------- */
+/* ---------- Koszty i limity: konta modelu, zużycie sesji i agentów, limity z formularzem ze schematu części A. Panel pokazuje i alarmuje; limity egzekwuje zespół agentów.
+   Listy to `data-table` z `filter-list`, stany odczytów pokazuje `Resource`, a limity to `form` z paskiem `form-actions` i podglądem liczonym samym po zmianie pola. ---------- */
 const SERWER_ZAPISU_LIMITOW = "danaco-server";
 const GRUPY_ZUZYCIA = [["session", "Sesje"], ["day", "Dni"], ["agent", "Agenci w tle"], ["model", "Modele"], ["account", "Konta systemowe"], ["project", "Projekty"]];
 const ZAKRESY_ZUZYCIA = [["1", "Dziś"], ["7", "7 dni"], ["30", "30 dni"]];
 const ETYKIETY_POZIOMOW_LIMITU = { ok: "W normie", uwaga: "Od 80 %", krytyczne: "Limit przekroczony" };
 const filtrKosztow = { grupa: "session", dni: "7" };
-const stanLimitow = { baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0 };
-
-function polaczonyKoszty() {
-  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
-}
+const podgladLimitow = stanPodgladu("koszty-limity");
 
 function usd(wartosc) {
   return Number.isFinite(wartosc) ? "$" + liczba(wartosc, 2) : "—";
@@ -37,44 +43,67 @@ function sciezkaZuzycia() {
 }
 
 export function pobierzKoszty(t) {
-  if (!t || t.widok !== "koszty" || !polaczonyKoszty()) return;
+  if (!t || t.widok !== "koszty" || !serviceConnected()) return;
   const sciezka = t.karta === "zuzycie" ? sciezkaZuzycia() : (t.karta === "limity" ? "/api/costs/limits" : "/api/costs/accounts");
   // Dane starsze niż minuta są pobierane od nowa przy wejściu na kartę (agregacja kosztów odświeża się co 5 minut).
   pobierzZasob(sciezka, Date.now() - wpisZasobu(sciezka).pobrano > 60000);
 }
 
-function odswiezDane(t) {
-  if (t.karta === "konta") pobierzZasob("/api/costs/accounts", true);
-  else if (t.karta === "zuzycie") pobierzZasob(sciezkaZuzycia(), true);
-  else pobierzZasob("/api/costs/limits", true);
+function sciezkaKarty(karta) {
+  return karta === "zuzycie" ? sciezkaZuzycia() : (karta === "limity" ? "/api/costs/limits" : "/api/costs/accounts");
 }
 
-function zawartosc(sciezka, nazwa, budowa) {
-  const wpis = wpisZasobu(sciezka);
-  if (!wpis.dane) return [wpis.blad ? bladPobierania(wpis.blad, () => pobierzZasob(sciezka, true), "koszty|blad|" + nazwa) : ladowanie("Wczytuję dane kosztów…", "koszty|ladowanie|" + nazwa)];
-  return budowa(wpis.dane);
+function odswiezDane(karta) {
+  return pobierzZasob(sciezkaKarty(karta), true);
+}
+
+/* Odczyt karty jako zasób: stany ładowania i błędu rysuje `resourceView`, a zawartość `budowa(dane)`. */
+function zawartosc(sciezka, nazwa, co, budowa) {
+  const zasob = zasobZWpisu(wpisZasobu(sciezka), () => pobierzZasob(sciezka, true));
+  return resourceView(zasob, { key: "koszty-" + nazwa, what: co, height: 240, render: budowa });
 }
 
 /* ---------- Konta ---------- */
-function kartaKonta(k) {
-  const poziom = (u) => (u >= 0.95 ? "krytyczne" : (u >= 0.8 ? "uwaga" : "neutralne"));
-  return h("article", { klasa: ["config-costs-konto", k.wolne ? null : "config-costs-konto-zajete"], klucz: "konto|" + k.id, "aria-label": "Konto modelu " + k.id },
-    h("div", { klasa: "config-costs-konto-naglowek" }, h("h3", { klasa: "config-costs-konto-nazwa" }, k.id), plakietka(k.wolne ? "ok" : (k.stan === "limited" ? "krytyczne" : "uwaga"), k.wolne ? "Wolne" : (k.stan === "limited" ? "Na limicie" : k.stan), null)),
-    h("div", { klasa: "config-costs-okno", klucz: "okno5|" + k.id }, h("span", null, "Okno 5 h"), miernik({ wartosc: (k.util_5h || 0) * 100, maks: 100, poziom: poziom(k.util_5h), etykieta: "Okno 5 godzin konta " + k.id, progi: [80] }), h("span", { klasa: "config-costs-liczba" }, liczba((k.util_5h || 0) * 100, 0) + " %")),
-    h("div", { klasa: "config-costs-okno", klucz: "okno7|" + k.id }, h("span", null, "Tydzień"), miernik({ wartosc: (k.util_7d || 0) * 100, maks: 100, poziom: poziom(k.util_7d), etykieta: "Okno 7 dni konta " + k.id, progi: [80] }), h("span", { klasa: "config-costs-liczba" }, liczba((k.util_7d || 0) * 100, 0) + " %")),
-    h("p", { klasa: "k-maly" }, "Odnowienie 5 h: ", k.reset_5h ? czasZWiekiem(k.reset_5h) : "—", " · tygodnia: ", k.reset_7d ? czasZWiekiem(k.reset_7d) : "—"),
-    k.agenci_usd ? h("p", { klasa: "k-maly" }, "Agenci w tle na tym koncie: " + usd(k.agenci_usd)) : null);
+function poziomOkna(u) {
+  return u >= 0.95 ? "krytyczne" : (u >= 0.8 ? "uwaga" : "neutralne");
 }
 
-function trescKont() {
-  return zawartosc("/api/costs/accounts", "konta", (d) => {
+function komorkaOknaKosztow(u, nazwa, konto) {
+  return h("span", { klasa: "config-costs-okno" }, miernik({ wartosc: (u || 0) * 100, maks: 100, poziom: poziomOkna(u), etykieta: nazwa + " konta " + konto, progi: [80] }), h("span", { klasa: "config-costs-liczba" }, liczba((u || 0) * 100, 0) + " %"));
+}
+
+function stanKonta(k) {
+  return k.wolne ? ["ok", "Wolne"] : [k.stan === "limited" ? "krytyczne" : "uwaga", k.stan === "limited" ? "Na limicie" : String(k.stan)];
+}
+
+function tabelaKontKosztow(d) {
+  const konta = tablica(d.konta).map((k) => Object.assign({}, k, { stanOpis: stanKonta(k)[1] }));
+  return filterList({
+    key: "koszty-konta", items: konta, label: "Filtry kont", step: 10, emptyText: "Brak kont modelu.", text: (k) => k.id + " " + k.stanOpis,
+    dimensions: [{ id: "stan", label: "Stan", value: (k) => k.stanOpis, options: [...new Set(konta.map((k) => k.stanOpis))].map((value) => ({ value, label: value })) }],
+    render: (widoczne) => dataTable({
+      key: "koszty-konta-tabela", label: "Konta modelu", rows: widoczne, rowLabel: (k) => "Konto " + k.id, emptyText: "Brak kont modelu.",
+      columns: [
+        { id: "id", label: "Konto", priority: 1, main: true, sortable: true, value: (k) => k.id },
+        { id: "stan", label: "Stan", priority: 1, sortable: true, value: (k) => k.stanOpis, render: (k) => plakietka(stanKonta(k)[0], k.stanOpis, null) },
+        { id: "okno5", label: "Okno 5 h", priority: 2, sortable: true, value: (k) => k.util_5h || 0, render: (k) => komorkaOknaKosztow(k.util_5h, "Okno 5 godzin", k.id) },
+        { id: "okno7", label: "Tydzień", priority: 2, sortable: true, value: (k) => k.util_7d || 0, render: (k) => komorkaOknaKosztow(k.util_7d, "Okno 7 dni", k.id) },
+        { id: "odnowienie", label: "Odnowienie", priority: 3, value: (k) => k.reset_5h || "", render: (k) => [k.reset_5h ? czasZWiekiem(k.reset_5h) : "—", h("br", null), k.reset_7d ? czasZWiekiem(k.reset_7d) : "—"] },
+        { id: "agenci", label: "Agenci w tle", priority: 3, sortable: true, numeric: true, value: (k) => k.agenci_usd || 0, render: (k) => (k.agenci_usd ? usd(k.agenci_usd) : "—") },
+      ],
+      actions: () => ({ main: { label: "Zarządzaj", icon: "szewron", navigation: true, rowClick: true, href: adresKontModelu(), opis: "Tokeny, organizacje i reguły przełączania kont." } }),
+    }),
+  });
+}
+
+function trescKontKosztow() {
+  return zawartosc("/api/costs/accounts", "konta", "stan kont modelu", (d) => {
     if (!d.dostepne) return [komunikat("info", d.powod, null)];
     return [
       ...tablica(d.alarmy).map((a) => komunikat(a.poziom === "krytyczne" ? "krytyczne" : "uwaga", a.tekst, null)),
       d.stare ? komunikat("uwaga", "Stan kont modelu jest starszy niż pół godziny.", null) : null,
-      h("div", { klasa: "config-costs-konta", klucz: "konta|karty" }, tablica(d.konta).map(kartaKonta)),
+      section({ key: "koszty-konta", title: "Konta modelu", subtitle: ilosc(d.dostepne_konta, "wolne konto", "wolne konta", "wolnych kont") + " z " + tablica(d.konta).length + ". Odczyt " + (d.zaktualizowano ? czasZWiekiem(d.zaktualizowano) : "—") + " z serwera " + (d.host || "—") + "." }, tabelaKontKosztow(d)),
       h("p", { klasa: "k-maly", klucz: "konta|zarzadzanie" }, h("a", { href: adresKontModelu() }, "Zarządzaj kontami"), " — stan, organizacje, etykiety i tokeny kont."),
-      h("p", { klasa: "k-maly", klucz: "konta|stopka" }, ilosc(d.dostepne_konta, "wolne konto", "wolne konta", "wolnych kont") + " z " + tablica(d.konta).length + ". Odczyt " + (d.zaktualizowano ? czasZWiekiem(d.zaktualizowano) : "—") + " z serwera " + (d.host || "—") + "."),
     ];
   });
 }
@@ -83,124 +112,122 @@ function trescKont() {
 function paskiFiltrow() {
   return h("div", { klasa: "config-costs-filtry", klucz: "zuzycie|filtry" },
     h("div", { klasa: "field" }, h("label", { for: "config-costs-grupa" }, "Grupuj według"),
-      h("select", { id: "config-costs-grupa", onchange: (e) => { filtrKosztow.grupa = e.target.value; pobierzZasob(sciezkaZuzycia(), false); odswiezWidok(); } },
+      h("select", { id: "config-costs-grupa", "data-akcja": "usage-group", onchange: (e) => { filtrKosztow.grupa = e.target.value; pobierzZasob(sciezkaZuzycia(), false); odswiezWidok(); } },
         GRUPY_ZUZYCIA.map(([v, e]) => h("option", { value: v, selected: v === filtrKosztow.grupa ? true : null, klucz: "grupa|" + v }, e)))),
     h("div", { klasa: "field" }, h("label", { for: "config-costs-zakres" }, "Zakres"),
-      h("select", { id: "config-costs-zakres", onchange: (e) => { filtrKosztow.dni = e.target.value; pobierzZasob(sciezkaZuzycia(), false); odswiezWidok(); } },
+      h("select", { id: "config-costs-zakres", "data-akcja": "usage-range", onchange: (e) => { filtrKosztow.dni = e.target.value; pobierzZasob(sciezkaZuzycia(), false); odswiezWidok(); } },
         ZAKRESY_ZUZYCIA.map(([v, e]) => h("option", { value: v, selected: v === filtrKosztow.dni ? true : null, klucz: "zakres|" + v }, e)))));
 }
 
+function tabelaZuzycia(d) {
+  const pozycje = tablica(d.pozycje).map((p) => Object.assign({}, p, { opis: [p.etykieta, p.stan, p.projekt].filter(Boolean).join(" · ") }));
+  const maks = Math.max(0.0001, ...pozycje.map((p) => p.usd || 0));
+  return filterList({
+    key: "koszty-zuzycie", items: pozycje, label: "Filtry zużycia", step: 15, emptyText: "Brak zużycia w tym zakresie.", text: (p) => p.opis, dimensions: [],
+    render: (widoczne) => dataTable({
+      key: "koszty-zuzycie-tabela", label: "Zużycie kosztów", rows: widoczne, rowLabel: (p) => p.etykieta, defaultSort: "-usd", emptyText: "Brak zużycia w tym zakresie.",
+      columns: [
+        { id: "pozycja", label: "Pozycja", priority: 1, main: true, sortable: true, value: (p) => p.etykieta, render: (p) => [p.etykieta, p.stan ? h("span", { klasa: "przyciszone" }, " · " + p.stan) : null, p.projekt ? h("span", { klasa: "przyciszone" }, " · " + p.projekt) : null] },
+        { id: "udzial", label: "Udział", priority: 3, value: (p) => p.usd || 0, render: (p) => miernik({ wartosc: ((p.usd || 0) / maks) * 100, maks: 100, poziom: "neutralne", etykieta: "Udział w największej pozycji" }) },
+        { id: "usd", label: "USD", priority: 1, sortable: true, numeric: true, value: (p) => p.usd || 0, render: (p) => usd(p.usd) },
+        { id: "tury", label: "Tury", priority: 2, sortable: true, numeric: true, value: (p) => (p.tury === undefined || p.tury === null ? -1 : p.tury), render: (p) => (p.tury === undefined || p.tury === null ? "—" : liczba(p.tury, 0)) },
+      ],
+    }),
+  });
+}
+
 function trescZuzycia() {
-  return [paskiFiltrow(), ...zawartosc(sciezkaZuzycia(), "zuzycie", (d) => {
+  return [paskiFiltrow(), zawartosc(sciezkaZuzycia(), "zuzycie", "zużycie kosztów", (d) => {
     if (d.brak_danych) return [komunikat("info", "Agregacja kosztów jeszcze nie zapisała wyniku. Pierwszy wynik pojawi się w ciągu kilku minut.", null)];
-    const pozycje = tablica(d.pozycje);
-    const maks = Math.max(0.0001, ...pozycje.map((p) => p.usd || 0));
     return [
       d.stare ? komunikat("uwaga", "Dane kosztów są starsze niż 5 minut; odświeżenie zostało zlecone.", null) : null,
-      blok({ klucz: "config-costs-zuzycie", tytul: "Zużycie " + d.od + " – " + d.do, klasaTytulu: "k-tytul-karty", podtytul: "Razem " + usd(d.razem_usd) + " · cennik: " + (d.cennik ? d.cennik.zrodlo : "—") + " · liczone z usage bez powtórzeń po message.id" },
-        !pozycje.length ? h("p", { klasa: "przyciszone" }, "Brak zużycia w tym zakresie.") : h("table", { klasa: "config-costs-tabela", klucz: "zuzycie|tabela" },
-          h("thead", null, h("tr", null, h("th", { scope: "col" }, "Pozycja"), h("th", { scope: "col" }, "Udział"), h("th", { scope: "col", klasa: "config-costs-liczba" }, "USD"), h("th", { scope: "col", klasa: "config-costs-liczba" }, "Tury"))),
-          h("tbody", null, pozycje.map((p) => h("tr", { klucz: "zuzycie|" + p.id },
-            h("th", { scope: "row" }, p.etykieta, p.stan ? h("span", { klasa: "przyciszone" }, " · " + p.stan) : null, p.projekt ? h("span", { klasa: "przyciszone" }, " · " + p.projekt) : null),
-            h("td", null, miernik({ wartosc: (p.usd / maks) * 100, maks: 100, poziom: "neutralne", etykieta: "Udział w największej pozycji" })),
-            h("td", { klasa: "config-costs-liczba" }, usd(p.usd)), h("td", { klasa: "config-costs-liczba" }, p.tury === undefined || p.tury === null ? "—" : liczba(p.tury, 0))))))),
+      section({ key: "koszty-zuzycie", title: "Zużycie " + d.od + " – " + d.do, subtitle: "Razem " + usd(d.razem_usd) + " · cennik: " + (d.cennik ? d.cennik.zrodlo : "—") + " · liczone z usage bez powtórzeń po message.id" }, tabelaZuzycia(d)),
     ];
   })];
 }
 
 /* ---------- Limity ---------- */
-function kopiaLimitow(x) {
-  return JSON.parse(JSON.stringify(x));
-}
-
-function przygotujLimity(konf) {
-  if (stanLimitow.baza === konf.baza && stanLimitow.poczatek) return;
-  const poczatek = {};
-  for (const p of tablica(konf.pola)) poczatek[p.pole] = p.wartosc;
-  Object.assign(stanLimitow, { baza: konf.baza, numer: stanLimitow.numer + 1, poczatek, biezace: kopiaLimitow(poczatek), podglad: null, trwa: false, blad: null });
-}
-
-function zmienioneLimity() {
-  const wynik = {};
-  for (const pole of Object.keys(stanLimitow.poczatek)) {
-    if (JSON.stringify(stanLimitow.biezace[pole]) !== JSON.stringify(stanLimitow.poczatek[pole])) wynik[pole] = stanLimitow.biezace[pole];
-  }
-  return wynik;
-}
-
-async function podgladLimitow(konf) {
-  Object.assign(stanLimitow, { trwa: true, blad: null, podglad: null });
-  odswiezWidok();
-  const odp = await podgladZasobu({ rodzaj: "limits", baza: konf.baza, autor: stanLimitow.autor, ...zmienioneLimity() });
-  stanLimitow.trwa = false;
-  if (odp.ok) {
-    stanLimitow.podglad = odp.dane;
-    stanLimitow.wygasaO = Date.now() + (odp.dane.wygasa_s || 1800) * 1000;
-  } else {
-    stanLimitow.blad = odp;
-  }
-  odswiezWidok();
-}
-
-function poleLimitu(p) {
-  const id = "config-costs-" + p.pole.replace(".", "-");
+function polaGrupyLimitow(pola) {
   const ma = (v) => v !== null && v !== undefined;
-  const dolna = ma(p.min) ? (p.minWylacznie ? "więcej niż " : "od ") + p.min : "";
-  const gorna = ma(p.max) ? (p.maxWylacznie ? "mniej niż " : "do ") + p.max : "";
-  const zakres = [dolna, gorna].filter(Boolean).join(" ") || "bez granic";
-  const bezLimitu = p.dopuszczaNull ? " Puste pole = bez limitu." : "";
-  const aktualna = stanLimitow.biezace[p.pole];
-  return h("div", { klasa: "field", klucz: "limit|pole|" + p.pole },
-    h("label", { for: id }, p.tytul),
-    h("input", {
-      type: "number", id, min: ma(p.min) && !p.minWylacznie ? String(p.min) : null, max: ma(p.max) && !p.maxWylacznie ? String(p.max) : null, step: p.typ === "integer" ? "1" : "any", klucz: "limit|wartosc|" + p.pole + "|" + stanLimitow.numer,
-      wartosc: ma(aktualna) ? String(aktualna) : "", placeholder: p.dopuszczaNull ? "bez limitu" : null,
-      oninput: (e) => {
-        const tekst = e.target.value.trim(); const n = Number(tekst);
-        stanLimitow.biezace[p.pole] = tekst === "" ? (p.dopuszczaNull ? null : "") : (Number.isFinite(n) ? n : tekst);
-        Object.assign(stanLimitow, { podglad: null, blad: null });
+  return pola.map((p) => {
+    const dolna = ma(p.min) ? (p.minWylacznie ? "więcej niż " : "od ") + p.min : "";
+    const gorna = ma(p.max) ? (p.maxWylacznie ? "mniej niż " : "do ") + p.max : "";
+    const zakres = [dolna, gorna].filter(Boolean).join(" ") || "bez granic";
+    return {
+      id: p.pole, type: "number", label: p.tytul, required: !p.dopuszczaNull, min: ma(p.min) && !p.minWylacznie ? p.min : undefined, max: ma(p.max) && !p.maxWylacznie ? p.max : undefined,
+      hint: p.opis + " Zakres: " + zakres + "." + (p.dopuszczaNull ? " Puste pole = bez limitu." : "") + (ma(p.domyslna) ? " Domyślnie " + p.domyslna + "." : "") + (p.jawna ? "" : " Wartość domyślna ze schematu."),
+      validate: (v) => {
+        if (v === null || v === undefined || v === "") return null;
+        const n = Number(v);
+        if (p.typ === "integer" && !Number.isInteger(n)) return "Podaj liczbę całkowitą.";
+        if (p.minWylacznie && ma(p.min) && n <= p.min) return "Wartość musi być większa niż " + p.min + ".";
+        if (p.maxWylacznie && ma(p.max) && n >= p.max) return "Wartość musi być mniejsza niż " + p.max + ".";
+        return null;
       },
-    }),
-    h("span", { klasa: "przyciszone k-maly" }, p.opis + " Zakres: " + zakres + "." + bezLimitu + (ma(p.domyslna) ? " Domyślnie " + p.domyslna + "." : "") + (p.jawna ? "" : " Wartość domyślna ze schematu.")));
+    };
+  });
 }
 
 function formularzLimitow(konf) {
   if (konf.blad) return komunikat("uwaga", "Limitów nie da się edytować: " + konf.blad, null);
-  przygotujLimity(konf);
   const grupy = new Map();
   for (const p of tablica(konf.pola)) grupy.set(p.grupa, [...(grupy.get(p.grupa) || []), p]);
-  const liczbaZmian = Object.keys(zmienioneLimity()).length;
-  return blok({ klucz: "config-costs-formularz", tytul: "Limity pracy", klasaTytulu: "k-tytul-karty", podtytul: "Schemat pól i granice pochodzą z części A (" + (konf.schemat === "danaco-config" ? "danaco-config" : "kopia robocza do czasu dostarczenia schematu") + ")." },
+  const sekcje = [...grupy.entries()].map(([grupa, pola], i) => ({ id: "grupa-" + i, title: grupa, fields: polaGrupyLimitow(pola) }));
+  const wartosci = {};
+  for (const p of tablica(konf.pola)) wartosci[p.pole] = p.wartosc;
+  const form = ensureForm("koszty-limity", sekcje, wartosci);
+  const pobierz = (zmienione) => podgladZasobu(Object.assign({ rodzaj: "limits", baza: konf.baza, autor: "wlasciciel" }, zmienione));
+  synchronizujPodglad(podgladLimitow, changedValues(form), pobierz);
+  const ryzyko = podgladLimitow.podglad ? podgladLimitow.podglad.ryzyko : null;
+  const opcje = {
+    target: "Limity pracy", confirmTitle: "Zapisać zmiany limitów?", successMessage: "Limity zapisane.",
+    risk: ryzyko ? { level: ryzyko.poziom, reason: ryzyko.powod } : { level: "srednie", reason: "Nowe wartości limitów dostanie następna sesja." }, reversible: { value: "yes", note: "Zmianę cofniesz w Danaco Config › Historia zmian albo wpisując poprzednie wartości." },
+    onApply: async (zmienioneWartosci) => {
+      const podglad = await pewnyPodglad(podgladLimitow, zmienioneWartosci, pobierz);
+      await wykonajCzynnosc(kontekstZapisuZasobu(SERWER_ZAPISU_LIMITOW, podglad, () => wyczyscPodglad(podgladLimitow)));
+    },
+  };
+  return section({ key: "koszty-limity-formularz", title: "Limity pracy", subtitle: "Schemat pól i granice pochodzą z części A (" + (konf.schemat === "danaco-config" ? "danaco-config" : "kopia robocza do czasu dostarczenia schematu") + ")." },
     komunikat("info", "Panel nie egzekwuje limitów. Po przekroczeniu zespół agentów zatrzymuje pracę, zapisuje limit-raport.md i zgłasza sprawę l1; odczyt dalej jest dozwolony. Nowe wartości dostanie następna sesja.", null),
-    [...grupy.entries()].map(([grupa, pola]) => h("fieldset", { klasa: "config-costs-grupa", klucz: "limit|grupa|" + grupa }, h("legend", null, grupa), h("div", { klasa: "config-costs-pola" }, pola.map(poleLimitu)))),
-    h("div", { klasa: "config-costs-przyciski", klucz: "limit|przyciski|" + stanLimitow.numer },
-      h("p", { klasa: "config-costs-zmiany", "aria-live": "polite" }, liczbaZmian ? "Zmienione limity: " + liczbaZmian + "." : "Nic nie zmieniono."),
-      h("button", { type: "button", klasa: "button window-przycisk", disabled: liczbaZmian && !stanLimitow.trwa ? null : true, opis: "Sprawdza wartości względem schematu i pokazuje różnice „było → będzie”; niczego nie zapisuje.", onclick: () => podgladLimitow(konf) },
-        stanLimitow.trwa ? "Przygotowuję podgląd…" : "Podgląd zmian"),
-      h("button", { type: "button", klasa: "button window-przycisk button-obrys", disabled: liczbaZmian ? null : true, opis: "Przywraca wartości z odczytu i odrzuca wpisane zmiany.", onclick: () => { stanLimitow.poczatek = null; Object.assign(stanLimitow, { podglad: null, blad: null }); odswiezWidok(); } }, "Odrzuć zmiany")),
-    blokPodgladuZasobu(stanLimitow, { serwerZapisu: SERWER_ZAPISU_LIMITOW, klucz: "limity", tytul: "Podgląd zmiany limitów", poSukcesie: () => { stanLimitow.poczatek = null; } }));
+    formView(form, { label: "Limity pracy", onApply: () => applyForm(form, opcje) }),
+    blokPodgladuZasobu(podgladLimitow, { serwerZapisu: SERWER_ZAPISU_LIMITOW, klucz: "limity", tytul: "Podgląd zmiany limitów", bezZapisu: true }),
+    formActions(form, opcje));
 }
 
-function blokZuzyciaWobecLimitow(d) {
+function tabelaWobecLimitow(d) {
   const pozycje = tablica(d.pozycje);
-  return blok({ klucz: "config-costs-wobec-limitow", tytul: "Zużycie wobec limitów", klasaTytulu: "k-tytul-karty", podtytul: "Sesje z ostatniej doby, zespoły ról i agenci w tle. Alarm od 80 %, krytyczny od 100 %." },
-    !pozycje.length ? h("p", { klasa: "przyciszone" }, "Brak pozycji do pokazania (nic nie zbliża się do limitu albo agregacja jeszcze nie zapisała wyniku).")
-      : h("ul", { klasa: "config-costs-limity", klucz: "limity|lista" }, pozycje.map((p) => h("li", { klucz: "limit|" + p.id },
-        h("span", null, p.etykieta), miernik({ wartosc: Math.min(p.udzial, 1) * 100, maks: 100, poziom: p.poziom === "ok" ? "neutralne" : p.poziom, etykieta: p.etykieta, progi: [80] }),
-        h("span", { klasa: "config-costs-liczba" }, usd(p.zuzycie_usd) + " / " + usd(p.limit_usd)), plakietka(p.poziom === "ok" ? "ok" : p.poziom, ETYKIETY_POZIOMOW_LIMITU[p.poziom] + " · " + liczba(p.udzial * 100, 0) + " %", null)))));
+  return filterList({
+    key: "koszty-wobec-limitow", items: pozycje, label: "Filtry zużycia wobec limitów", step: 10, emptyText: "Brak pozycji do pokazania (nic nie zbliża się do limitu albo agregacja jeszcze nie zapisała wyniku).", text: (p) => p.etykieta,
+    dimensions: [{ id: "poziom", label: "Poziom", value: (p) => p.poziom, options: Object.entries(ETYKIETY_POZIOMOW_LIMITU).filter(([w]) => pozycje.some((p) => p.poziom === w)).map(([value, label]) => ({ value, label })) }],
+    render: (widoczne) => dataTable({
+      key: "koszty-wobec-limitow-tabela", label: "Zużycie wobec limitów", rows: widoczne, rowLabel: (p) => p.etykieta, defaultSort: "-udzial", emptyText: "Brak pozycji do pokazania.",
+      columns: [
+        { id: "etykieta", label: "Pozycja", priority: 1, main: true, sortable: true, value: (p) => p.etykieta },
+        { id: "udzial", label: "Zużycie", priority: 2, sortable: true, value: (p) => p.udzial, render: (p) => miernik({ wartosc: Math.min(p.udzial, 1) * 100, maks: 100, poziom: p.poziom === "ok" ? "neutralne" : p.poziom, etykieta: p.etykieta, progi: [80] }) },
+        { id: "kwoty", label: "Zużycie / limit", priority: 2, numeric: true, value: (p) => p.zuzycie_usd, render: (p) => usd(p.zuzycie_usd) + " / " + usd(p.limit_usd) },
+        { id: "poziom", label: "Stan", priority: 1, sortable: true, value: (p) => p.udzial, render: (p) => plakietka(p.poziom === "ok" ? "ok" : p.poziom, ETYKIETY_POZIOMOW_LIMITU[p.poziom] + " · " + liczba(p.udzial * 100, 0) + " %", null) },
+      ],
+    }),
+  });
 }
 
-function blokSpraw(d) {
-  const sprawy = tablica(d.sprawy);
-  return blok({ klucz: "config-costs-sprawy", tytul: "Sprawy l1 (przekroczony limit)", klasaTytulu: "k-tytul-karty", podtytul: "Sprawy z /nadzor-decyzje; w wersji 1 panel je pokazuje, rozstrzygnięcie jest w oknie sesji." },
-    !sprawy.length ? h("p", { klasa: "przyciszone" }, "Brak otwartych spraw o przekroczeniu limitu.") : h("ul", { klasa: "config-costs-limity", klucz: "sprawy|lista" },
-      sprawy.map((s, i) => h("li", { klucz: "sprawa|" + i }, h("span", null, s.tytul), plakietka("uwaga", s.stan, null), h("span", { klasa: "przyciszone k-maly" }, s.plik)))));
+function tabelaSpraw(d) {
+  const sprawy = tablica(d.sprawy).map((s, i) => Object.assign({ id: "sprawa-" + i }, s));
+  return dataTable({
+    key: "koszty-sprawy-tabela", label: "Sprawy l1", rows: sprawy, rowLabel: (s) => s.tytul, emptyText: "Brak otwartych spraw o przekroczeniu limitu.",
+    columns: [
+      { id: "tytul", label: "Sprawa", priority: 1, main: true, value: (s) => s.tytul }, { id: "stan", label: "Stan", priority: 1, value: (s) => s.stan, render: (s) => plakietka("uwaga", s.stan, null) },
+      { id: "plik", label: "Plik", priority: 3, value: (s) => s.plik, render: (s) => h("span", { klasa: "przyciszone k-maly" }, s.plik) },
+    ],
+  });
 }
 
 function trescLimitow() {
-  return zawartosc("/api/costs/limits", "limity", (d) => [
+  return zawartosc("/api/costs/limits", "limity", "limity pracy", (d) => [
     ...tablica(d.alarmy).map((a) => komunikat(a.poziom === "krytyczne" ? "krytyczne" : "uwaga", a.tekst, null)),
-    blokZuzyciaWobecLimitow(d), blokSpraw(d), formularzLimitow(d.konfiguracja || { blad: "Brak odczytu limitów.", pola: [] }),
+    section({ key: "koszty-wobec-limitow", title: "Zużycie wobec limitów", subtitle: "Sesje z ostatniej doby, zespoły ról i agenci w tle. Alarm od 80 %, krytyczny od 100 %." }, tabelaWobecLimitow(d)),
+    section({ key: "koszty-sprawy", title: "Sprawy l1 (przekroczony limit)", subtitle: "Sprawy z /nadzor-decyzje; w wersji 1 panel je pokazuje, rozstrzygnięcie jest w oknie sesji." }, tabelaSpraw(d)),
+    formularzLimitow(d.konfiguracja || { blad: "Brak odczytu limitów.", pola: [] }),
   ]);
 }
 
@@ -208,16 +235,17 @@ function trescLimitow() {
 export function widokKoszty(t) {
   const karta = KARTY_KOSZTOW.includes(t.karta) ? t.karta : "konta";
   // Karty Konta, Zużycie i Limity rysuje szkielet strony z rejestru tras (karta w adresie); ⟳ szkieletu odczytuje dane tej karty od nowa.
+  const wpis = wpisZasobu(sciezkaKarty(karta));
   const naglowek = {
-    tytul: "Koszty i limity", kicker: "Program", h1: "Koszty i limity",
+    tytul: "Koszty i limity", kicker: topicLabelOfRoute("costs"), h1: "Koszty i limity",
     lead: "Zużycie kont modelu i sesji, limity pracy agentów i alarmy 80 % / 100 %.",
-    refresh: () => odswiezDane({ karta }), freshness: { at: wpisZasobu("/api/costs/accounts").pobrano || null, source: "manual", connected: polaczonyKoszty() },
+    refresh: () => odswiezDane(karta), freshness: { at: wpis.pobrano || null, source: "manual", connected: serviceConnected() },
   };
-  if (!polaczonyKoszty()) return Object.assign(naglowek, { tresc: [komunikat("info", "Koszty są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!serviceConnected()) return Object.assign(naglowek, { tresc: [komunikat("info", "Koszty są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const konta = wpisZasobu("/api/costs/accounts").dane;
   const wolne = konta && konta.dostepne ? konta.dostepne_konta : null;
   return Object.assign(naglowek, {
     skrot: kartaSkrotu([["Wolne konta modelu", wolne === null ? null : wolne + " z " + tablica(konta.konta).length], ["Odczyt kont", konta && konta.zaktualizowano ? czasZWiekiem(konta.zaktualizowano) : null]], "Konta"),
-    tresc: [h("div", { klasa: "config-costs-tresc", klucz: "tresc|" + karta }, karta === "konta" ? trescKont() : (karta === "zuzycie" ? trescZuzycia() : trescLimitow()))],
+    tresc: [h("div", { klasa: "config-costs-tresc", klucz: "tresc|" + karta }, karta === "konta" ? trescKontKosztow() : (karta === "zuzycie" ? trescZuzycia() : trescLimitow()))],
   });
 }

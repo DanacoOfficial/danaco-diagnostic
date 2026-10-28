@@ -1,6 +1,7 @@
 import { ilosc, tablica } from "../../common/formatting.js";
 import { h, ikona } from "../../common/dom-tree.js";
 import { komunikat } from "../message/message.js";
+import { dataTable } from "../data-table/data-table.js";
 import { odswiezListe, zapytaniePlikow } from "../explorer/explorer.js";
 import { nowyStanHistorii, nowyStanOgolnych, rysujWlasciwosci, wl, zamknijWlasciwosci } from "../properties/properties.js";
 
@@ -225,6 +226,26 @@ function ostrzezeniaUpr(uwagi) {
     x.przyklady && x.przyklady.length ? h("p", { klasa: "mono window-mono" }, "Np. " + x.przyklady.join(", ")) : null));
 }
 
+/* Wpisy ACL w `data-table` (bez sortowania i zaznaczania: window rysuje się samo przez `rysujWlasciwosci`). Kolumny praw to pola wyboru; działanie wiersza: „Usuń”, a dla wpisu do usunięcia lub nowego „Przywróć” / „Cofnij”. */
+function tabelaAcl(u, wiersze, klucz, domyslne) {
+  const nazwaWpisu = (w) => (w.rodzaj === "konto" ? "Konto " : "Grupa ") + w.nazwa;
+  return h("div", { klasa: "permissions-tabela", klucz: klucz + "|tabela" }, dataTable({
+    key: domyslne ? "upr-acl-domyslne" : "upr-acl", label: domyslne ? "Domyślne wpisy ACL" : "Wpisy ACL", rowLabel: (row) => "wpis ACL: " + nazwaWpisu(row.w),
+    rows: wiersze.map((w) => ({ id: w.rodzaj + "|" + w.nazwa, w })),
+    columns: [{ id: "dla", label: "Dla", priority: 1, main: true, render: (row) => h("span", { klasa: row.w.usuniety ? "permissions-usuniety" : null }, nazwaWpisu(row.w),
+      row.w.usuniety ? h("span", { klasa: "przyciszone" }, " — do usunięcia") : (row.w.istnieje ? null : h("span", { klasa: "przyciszone" }, " — nowy"))) }]
+      .concat(BITY_PRAW.map(([bit, nazwa]) => ({ id: "bit" + bit, label: nazwa, priority: 1, numeric: true, render: (row) => { const w = row.w; return h("input", {
+        type: "checkbox", klucz: klucz + "|" + w.rodzaj + "|" + w.nazwa + "|" + bit, checked: w.prawa & bit ? true : null, disabled: w.usuniety ? true : null, "aria-label": nazwaWpisu(w) + ": " + nazwa.toLowerCase(),
+        onchange: (e) => { ustawWpisAcl(u, w.rodzaj, w.nazwa, e.target.checked ? w.prawa | bit : w.prawa & ~bit, domyslne); rysujWlasciwosci(); } }); } }))),
+    actions: (row) => {
+      const w = row.w;
+      return w.usuniety || !w.istnieje
+        ? { main: { label: w.usuniety ? "Przywróć" : "Cofnij", attrs: { klucz: klucz + "|cofnij|" + w.rodzaj + "|" + w.nazwa }, onclick: () => { bezOperacjiAcl(u, w.rodzaj, w.nazwa, domyslne); rysujWlasciwosci(); } } }
+        : { main: { label: "Usuń", danger: true, attrs: { klucz: klucz + "|usun|" + w.rodzaj + "|" + w.nazwa }, onclick: () => { usunWpisAcl(u, w.rodzaj, w.nazwa, domyslne); rysujWlasciwosci(); } } };
+    },
+  }));
+}
+
 function sekcjaAcl(u, domyslne) {
   const nowy = u.nowyAcl[domyslne ? 1 : 0];
   const wiersze = wierszeAcl(u, domyslne);
@@ -232,18 +253,7 @@ function sekcjaAcl(u, domyslne) {
   const lista = (nowy.rodzaj === "konto" ? u.konta : u.grupy).concat(pozostale);
   if (!lista.includes(nowy.nazwa)) nowy.nazwa = lista[0] || "";
   const klucz = "upr|acl" + (domyslne ? "d" : "");
-  const tabela = wiersze.length ? h("div", { klasa: "files-table-ramka" }, h("table", { klasa: "files-table permissions-tabela" },
-    h("caption", { klasa: "tylko-czytnik" }, domyslne ? "Domyślne wpisy ACL" : "Wpisy ACL"),
-    h("thead", null, h("tr", null, h("th", { scope: "col" }, "Dla"), BITY_PRAW.map(([, nazwa]) => h("th", { scope: "col" }, nazwa)), h("th", { scope: "col" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
-    h("tbody", null, wiersze.map((w) => h("tr", { klucz: klucz + "|w|" + w.rodzaj + "|" + w.nazwa, klasa: w.usuniety ? "permissions-usuniety" : null },
-      h("th", { scope: "row" }, (w.rodzaj === "konto" ? "Konto " : "Grupa ") + w.nazwa, w.usuniety ? h("span", { klasa: "przyciszone" }, " — do usunięcia") : (w.istnieje ? null : h("span", { klasa: "przyciszone" }, " — nowy"))),
-      BITY_PRAW.map(([bit, nazwa]) => h("td", null, h("input", { type: "checkbox", klucz: klucz + "|" + w.rodzaj + "|" + w.nazwa + "|" + bit, checked: w.prawa & bit ? true : null, disabled: w.usuniety ? true : null,
-        "aria-label": (w.rodzaj === "konto" ? "Konto " : "Grupa ") + w.nazwa + ": " + nazwa.toLowerCase(),
-        onchange: (e) => { ustawWpisAcl(u, w.rodzaj, w.nazwa, e.target.checked ? w.prawa | bit : w.prawa & ~bit, domyslne); rysujWlasciwosci(); } }))),
-      h("td", { klasa: "files-table-kol-akcje trash-kol-akcje permissions-kol-akcje" }, w.usuniety || !w.istnieje
-        ? h("button", { type: "button", klasa: "action-link", klucz: klucz + "|cofnij|" + w.rodzaj + "|" + w.nazwa, onclick: () => { bezOperacjiAcl(u, w.rodzaj, w.nazwa, domyslne); rysujWlasciwosci(); } }, w.usuniety ? "Przywróć" : "Cofnij")
-        : h("button", { type: "button", klasa: "action-link action-link-niebezpieczny", klucz: klucz + "|usun|" + w.rodzaj + "|" + w.nazwa, onclick: () => { usunWpisAcl(u, w.rodzaj, w.nazwa, domyslne); rysujWlasciwosci(); } }, "Usuń")))))))
-    : h("p", { klasa: "przyciszone" }, "Brak wpisów.");
+  const tabela = wiersze.length ? tabelaAcl(u, wiersze, klucz, domyslne) : h("p", { klasa: "przyciszone" }, "Brak wpisów.");
   const dodawanie = h("fieldset", { klasa: "permissions-dodawanie" },
     h("legend", null, domyslne ? "Dodaj wpis domyślny" : "Dodaj wpis"),
     wyborUpr(klucz + "|rodzaj", "Dla", [["konto", "Konta"], ["grupa", "Grupy"]], nowy.rodzaj, (v) => { nowy.rodzaj = v; nowy.nazwa = ""; }),

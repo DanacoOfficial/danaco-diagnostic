@@ -4,7 +4,7 @@ import { odswiezWidok } from "../../common/view-rendering.js";
 import { zmienParametryAdresu } from "../../common/routes.js";
 import { LABELS, MESSAGES, STATE_LABELS } from "../../common/labels.js";
 import { hasActiveFilters, listStateParams, parseListState, toggleFilter } from "../../common/list-state.js";
-import { TILE_STATE_ORDER, countStates, layoutGroups, repairable, selectedTiles, stateSummary, toggleGroupSelection, toggleSelected } from "../../common/tile-group-model.js";
+import { TILE_STATE_ORDER, countStates, groupCalmText, layoutGroups, repairable, selectedTiles, stateSummary, toggleGroupSelection, toggleSelected } from "../../common/tile-group-model.js";
 import { plakietka } from "../badge/badge.js";
 import { confirmAction } from "../confirm/confirm.js";
 
@@ -66,7 +66,7 @@ function tileGroupSection(group, options, state, selected) {
         h("span", null, "Zaznacz grupę")) : null),
     group.tiles.length
       ? h("ul", { klasa: "tile-group-tiles", klucz: "kafelki", "data-view": state.view }, group.tiles.map((tile) => tileCard(tile, options, selected)))
-      : h("p", { klasa: "tile-group-empty", klucz: "pusta" }, hasActiveFilters(state) ? MESSAGES.noMatches : MESSAGES.allNormal),
+      : h("p", { klasa: "tile-group-empty", klucz: "pusta" }, hasActiveFilters(state) ? MESSAGES.noMatches : groupCalmText(group.counts).text),
     group.hidden > 0 || group.expanded ? h("button", {
       type: "button", klasa: "button button-obrys button-maly tile-group-more", klucz: "wiecej", "data-akcja": "tile-more", "aria-expanded": group.expanded ? "true" : "false",
       onclick: () => {

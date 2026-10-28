@@ -25,7 +25,8 @@ class TestStronyPrzywracania(unittest.TestCase):
         self.assertIn('lazyPackage: "backup-restore", loader: "widokPrzywracania"', self.strona)
         self.assertIn('pattern: "/przywracanie"', self.strona)
         self.assertIn('topic: "maintenance"', self.strona)
-        self.assertIn('pakietNaZadanieGotowy("backup-restore")', self.strona)
+        # Bloki obszaru Kopie ładuje widok kopii w pakiecie „obszary” (etap C3b).
+        self.assertIn('pakietNaZadanieGotowy("backup-restore")', interface_assembly.zloz_pakiet(INDEX, "obszary"))
         self.assertIn('case "przywracanie":', self.strona)
 
     def test_pakiet_zwraca_widok_i_bloki(self) -> None:
@@ -33,8 +34,8 @@ class TestStronyPrzywracania(unittest.TestCase):
         self.assertRegex(self.pakiet, r"return \{[^}]*blokiKopii[^}]*\};")
 
     def test_arkusz_komponentu_idzie_z_pakietem(self) -> None:
-        self.assertIn(".backup-restore-punkt", self.arkusz)
-        self.assertNotIn(".backup-restore-punkt", self.strona)
+        self.assertIn(".backup-restore-serwery", self.arkusz)
+        self.assertNotIn(".backup-restore-serwery", self.strona)
         self.assertNotIn("/*", self.arkusz)
 
     def test_nazwy_najwyzszego_poziomu_maja_przedrostek_br(self) -> None:

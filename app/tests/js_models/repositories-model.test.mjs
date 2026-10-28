@@ -1,7 +1,8 @@
-// Testy modelu strony „Repozytoria” bez DOM: normalizacja (GitHub + klony), filtry i sortowanie w adresie, linki do Git, Edytora i Eksploratora, stan klonów i CI.
+// Testy modelu strony „Repozytoria” bez DOM: normalizacja (GitHub + klony), wymiary filtrów dla klocka listy, linki do Git, Edytora i Eksploratora, stan klonów i CI.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as m from "../../template/components/repositories/repositories-model.js";
+import { filterItems } from "../../template/common/list-state.js";
 
 function klon(server, sciezka, nadpisania) {
   return Object.assign({ server, path: sciezka, project: "p", state: "clean", branch: "main", default_branch: "main", ahead: 0, behind: 0, dirty_count: 0, upstream: "origin/main", origin: "git@github.com:DanacoGroup/x.git",
@@ -41,43 +42,41 @@ test("normalizacja: najgorszy stan klonów, serwery, PR i CI", () => {
   assert.deepEqual(n.serverNames, ["danaco-server", "danaco-nexus"]);
 });
 
-test("filtry stanu i serwera oraz szukanie", () => {
+test("filtry z klocka listy: cechy, serwer klonu i szukanie", () => {
+  const { items, serverNames } = m.reposNormalize(DANE);
+  const config = { text: m.reposSearchText, dimensions: m.reposFilterDimensions(serverNames) };
+  const ids = (stan) => filterItems(items, Object.assign({ q: "", filters: {} }, stan), config).map((i) => i.id);
+  assert.deepEqual(ids({ filters: { zmiany: ["tak"] } }), ["app"]);
+  assert.deepEqual(ids({ filters: { rozjazd: ["tak"] } }), ["api"]);
+  assert.deepEqual(ids({ filters: { klon: ["tak"] } }), ["lib"]);
+  assert.deepEqual(ids({ filters: { ci: ["tak"] } }), ["api"]);
+  assert.deepEqual(ids({ filters: { pr: ["tak"] } }), ["app"]);
+  assert.deepEqual(ids({ filters: { zrodlo: ["tak"] } }), ["lokalne"]);
+  assert.deepEqual(ids({ filters: { "serwer-danaco-nexus": ["tak"] } }), ["api"]);
+  assert.deepEqual(ids({ filters: { "serwer-danaco-server": ["tak"], zmiany: ["tak"] } }), ["app"]);
+  assert.deepEqual(ids({ q: "commit lib" }), ["lib"]);
+  assert.deepEqual(ids({ q: "commit" }).sort(), ["api", "app", "lib"]);
+  assert.deepEqual(ids({ q: "/n/api" }), ["api"]);
+});
+
+test("wymiary serwerów mają bezpieczne identyfikatory, a opis z diakrytykami jest w tekście do szukania", () => {
+  const wymiary = m.reposFilterDimensions(["danaco-server", "Serwer_Test.1"]);
+  assert.deepEqual(wymiary.map((d) => d.id).slice(-2), ["serwer-danaco-server", "serwer-serwer-test-1"]);
+  assert.ok(wymiary.every((d) => /^[a-z0-9-]{1,30}$/.test(d.id)));
+  const item = m.reposNormalizeItem(repo("x", gh("x", { description: "Zażółć gęślą" }), []));
+  assert.ok(m.reposSearchText(item).includes("zażółć gęślą"));
+});
+
+test("kolejność domyślna: nazwa; ranga stanu klonu porządkuje od najgorszego", () => {
   const { items } = m.reposNormalize(DANE);
-  const ids = (lista) => lista.map((i) => i.id);
-  assert.deepEqual(ids(m.reposFilter(items, { filtr: "stan:zmiany" })), ["app"]);
-  assert.deepEqual(ids(m.reposFilter(items, { filtr: "stan:rozjazd" })), ["api"]);
-  assert.deepEqual(ids(m.reposFilter(items, { filtr: "stan:bez-klonu" })), ["lib"]);
-  assert.deepEqual(ids(m.reposFilter(items, { filtr: "stan:ci-nie" })), ["api"]);
-  assert.deepEqual(ids(m.reposFilter(items, { filtr: "stan:otwarte-pr" })), ["app"]);
-  assert.deepEqual(ids(m.reposFilter(items, { filtr: "stan:tylko-lokalne" })), ["lokalne"]);
-  assert.deepEqual(ids(m.reposFilter(items, { filtr: "serwer:danaco-nexus" })), ["api"]);
-  assert.deepEqual(ids(m.reposFilter(items, { q: "commit lib" })), ["lib"]);
-  assert.deepEqual(ids(m.reposFilter(items, { q: "/n/api" })), ["api"]);
-  assert.deepEqual(ids(m.reposFilter(items, { filtr: "stan:zle,serwer:..", q: "" })).sort(), ["api", "app", "lib", "lokalne"]);
+  assert.deepEqual(m.reposByName(items).map((i) => i.id), ["api", "app", "lib", "lokalne"]);
+  assert.ok(m.reposStateRank("diverged") < m.reposStateRank("dirty"));
+  assert.ok(m.reposStateRank("dirty") < m.reposStateRank("clean"));
+  assert.equal(m.reposStateRank("nie-ma"), -1);
 });
 
-test("filtr w adresie: odczyt i zapis", () => {
-  assert.deepEqual(m.reposParseFilter("stan:rozjazd,serwer:danaco-nexus"), { stan: "rozjazd", serwer: "danaco-nexus" });
-  assert.equal(m.reposFormatFilter({ stan: "zmiany", serwer: "danaco-server" }), "stan:zmiany,serwer:danaco-server");
-  assert.equal(m.reposFormatFilter({ stan: "wszystkie", serwer: "wszystkie" }), "");
-  assert.equal(m.reposParseSort("pr"), "pr");
-  assert.equal(m.reposParseSort("x"), "nazwa");
-});
-
-test("sortowanie: nazwa, ostatnia zmiana, stan klonów, PR", () => {
-  const { items } = m.reposNormalize(DANE);
-  const ids = (lista) => lista.map((i) => i.id);
-  assert.deepEqual(ids(m.reposSort(items, "nazwa")), ["api", "app", "lib", "lokalne"]);
-  assert.equal(ids(m.reposSort(items, "wypchniecie"))[0], "app");
-  assert.deepEqual(ids(m.reposSort(items, "stan")).slice(0, 2), ["api", "app"]);
-  assert.equal(ids(m.reposSort(items, "pr"))[0], "app");
-});
-
-test("opcje filtrów i statystyki", () => {
+test("statystyki sumują listę", () => {
   const n = m.reposNormalize(DANE);
-  const opcje = m.reposFilterOptions(n.items, n.serverNames);
-  assert.equal(opcje.stan.find((o) => o.wartosc === "zmiany").liczba, 1);
-  assert.deepEqual(opcje.serwer.map((o) => [o.wartosc, o.liczba]), [["wszystkie", 4], ["danaco-server", 3], ["danaco-nexus", 1]]);
   assert.deepEqual(m.reposStats(n.items), { repositories: 4, clones: 4, dirty: 1, diverged: 1, openPrs: 2, ciFailed: 1 });
 });
 
@@ -104,6 +103,6 @@ test("opis rozjazdu i stanów", () => {
   assert.equal(m.reposDetailTab("pr"), "pr");
   assert.equal(m.reposDetailTab("zle"), "przeglad");
   assert.equal(m.reposPullState({ draft: true }).label, "Szkic");
-  for (const etykieta of [...m.REPOS_TABS, ...m.REPOS_SORTS, ...Object.values(m.REPOS_CLONE_STATE)].map((x) => x.label)) assert.ok(etykieta.split(" ").length <= 3, etykieta);
-  for (const f of m.REPOS_STATE_FILTERS) assert.ok(f.label.split(" ").length <= 3, f.label);
+  const wymiary = m.reposFilterDimensions(["danaco-server"]);
+  for (const etykieta of [...m.REPOS_TABS, ...Object.values(m.REPOS_CLONE_STATE)].map((x) => x.label).concat(wymiary.map((d) => d.label), wymiary.flatMap((d) => d.options.map((o) => o.label)))) assert.ok(etykieta.split(" ").length <= 3, etykieta);
 });

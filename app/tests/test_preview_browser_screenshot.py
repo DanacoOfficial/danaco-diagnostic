@@ -19,12 +19,27 @@ class TestCommand(unittest.TestCase):
     def test_command_is_fixed_and_width_and_address_are_validated(self) -> None:
         command = z.remote_command(ADDRESS, 1366)
         parts = shlex.split(command)
-        self.assertEqual(parts[:3], ["flock", "-w", "20"])
+        self.assertEqual(parts[:5], ["flock", "-w", "20", "-E", str(z.EXIT_LOCK_TIMEOUT)])
         inner = parts[-1]
         self.assertIn("--window-size=1366,900", inner)
         self.assertIn("--no-sandbox", inner)
         self.assertIn(shlex.quote(ADDRESS), inner)
         self.assertIn("--window-size=400,800", z.remote_command(ADDRESS, 400))
+
+    def test_result_file_is_unique_per_run_and_removed(self) -> None:
+        inner = shlex.split(z.remote_command(ADDRESS, 1366))[-1]
+        self.assertIn("mktemp -p /dev/shm danaco-diagnostic-preview-browser-XXXXXX.png", inner)
+        self.assertIn("""trap 'rm -f "$f"' EXIT""", inner)
+        self.assertIn('"--screenshot=$f"', inner)
+        self.assertNotIn(": >", inner)  # nie zerujemy stałego pliku wspólnego dla wszystkich uruchomień
+        self.assertNotIn("preview-browser-1366.png", inner)
+
+    def test_command_reports_failure_reasons_with_distinct_exit_codes(self) -> None:
+        inner = shlex.split(z.remote_command(ADDRESS, 400))[-1]
+        for code in (z.EXIT_NO_FILE_CREATED, z.EXIT_CHROME_TIMEOUT, z.EXIT_NO_OUTPUT):
+            self.assertIn(f"exit {code}", inner)
+        self.assertIn('echo "chrome=$rc" >&2', inner)
+        self.assertEqual(len({z.EXIT_LOCK_TIMEOUT, z.EXIT_NO_FILE_CREATED, z.EXIT_CHROME_TIMEOUT, z.EXIT_NO_OUTPUT}), 4)
 
     def test_refuses_bad_widths_and_addresses(self) -> None:
         for width in (0, 399, 500, 1920, -1):
@@ -89,6 +104,23 @@ class TestRun(unittest.TestCase):
         with self.assertRaises(z.ScreenshotError) as error:
             z.take_screenshot(PEER, ADDRESS, 400, self.runner(error=FileNotFoundError("ssh")))
         self.assertEqual(error.exception.code, "serwer-niedostepny")
+
+    def test_failure_exit_codes_are_mapped_to_distinct_errors(self) -> None:
+        def failing(code: int, stderr: bytes = b""):
+            return lambda argv, **named: SimpleNamespace(returncode=code, stdout=b"", stderr=stderr)
+        cases = (
+            (z.EXIT_LOCK_TIMEOUT, b"", "terminal-limit", "inne zrzuty"),
+            (z.EXIT_CHROME_TIMEOUT, b"chrome=124\n", "limit-czasu", "limit czasu"),
+            (z.EXIT_NO_FILE_CREATED, b"", "blad-wykonania", "pliku wynikowego"),
+            (z.EXIT_NO_OUTPUT, b"chrome=139\n", "blad-wykonania", "kod wyjścia przeglądarki: 139"),
+            (z.EXIT_NO_OUTPUT, b"", "blad-wykonania", "nie wykonała zrzutu"),
+        )
+        for code, stderr, expected_code, text in cases:
+            with self.subTest(code=code, stderr=stderr), self.assertRaises(z.ScreenshotError) as error:
+                z.take_screenshot(PEER, ADDRESS, 400, failing(code, stderr))
+            self.assertEqual(error.exception.code, expected_code)
+            self.assertIn(text, error.exception.message)
+            self.assertNotIn(TICKET, error.exception.message)
 
     def test_too_large_image(self) -> None:
         with self.assertRaises(z.ScreenshotError) as error:

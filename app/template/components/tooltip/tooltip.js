@@ -34,7 +34,18 @@ function usunOpisanie(el) {
   if (t.length) el.setAttribute("aria-describedby", t.join(" ")); else el.removeAttribute("aria-describedby");
 }
 
+/* Dymek wskazany w otwartym oknie leży wewnątrz tego okna (inaczej okno modalne go zasłania). Gdy okno zamyka się albo przerysowuje treść (`replaceChildren`),
+   element dymka wypada z dokumentu razem z jego zawartością (zgłoszenie #33): ta funkcja wraca z nim do `document.body`, kiedy nie leży w otwartym oknie. */
+export function przywrocDymek() {
+  const rodzic = dymekEl.parentNode;
+  if (rodzic === document.body) return;
+  if (rodzic && dymekEl.isConnected && rodzic.nodeName === "DIALOG" && rodzic.open) return;
+  if (dymek.cel && !dymek.cel.isConnected) ukryjDymek();
+  document.body.appendChild(dymekEl);
+}
+
 function ustawDymek() {
+  przywrocDymek();
   const cel = dymek.cel;
   if (!cel || dymekEl.hidden) return;
   if (!cel.isConnected) { ukryjDymek(); return; }
@@ -66,6 +77,7 @@ export function pokazDymek(cel, tekst, x) {
 }
 
 export function ukryjDymek() {
+  if (dymekEl.parentNode !== document.body && !dymekEl.isConnected) document.body.appendChild(dymekEl);
   clearTimeout(dymek.czasPokaz);
   clearTimeout(dymek.czasUkryj);
   if (dymek.cel) {
@@ -81,6 +93,7 @@ function zaplanujUkrycie() {
 }
 
 export function odswiezDymek() {
+  przywrocDymek();
   if (!dymek.cel || dymekEl.hidden) return;
   if (!dymek.cel.isConnected) { ukryjDymek(); return; }
   if (dymek.cel.classList && dymek.cel.classList.contains("chart-znacznik")) return;
@@ -140,6 +153,12 @@ document.addEventListener("click", (e) => {
   dymek.zFokusa = false;
   pokazDymek(o.el, o.tekst, e.clientX);
 });
+
+// Zamknięcie okna (zdarzenie „close” nie bąbelkuje, więc nasłuch w fazie przechwytywania): dymek wraca do dokumentu, a dymek wskazujący element okna znika.
+document.addEventListener("close", (e) => {
+  if (e.target && e.target.nodeName === "DIALOG" && dymek.cel && e.target.contains(dymek.cel)) ukryjDymek();
+  przywrocDymek();
+}, true);
 
 window.addEventListener("scroll", ustawDymek, true);
 

@@ -14,7 +14,7 @@ const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR
 const KOD_BRAK_PRZEGLADARKI = 3;
 const NAPRAWY = "#/serwer/danaco-nexus/naprawy";
 const ZNACZNIKI_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const ZAKRES_HISTORII = "#widok .repair-history-filtry, #tabela-naprawy";
+const ZAKRES_HISTORII = '#widok [data-section="historia-napraw"]';
 // Identyfikatory akcji z mocka dziennika: żaden nie może trafić na stronę.
 const IDENTYFIKATORY = ["asystent-polecenie", "sprawdz-dostep", "porzadek-procesow", "kosz-usun", "pliki-usun", "pliki-zapisz", "restart-uslugi", "zwolnij-pamiec-podreczna", "zakoncz-proces", "uruchom-zadanie-teraz"];
 let nieudane = 0;
@@ -56,9 +56,10 @@ async function otworz(przegladarka, trasa, opcje = {}) {
   return { kontekst, strona, bledy };
 }
 const czekajNaWidok = (strona) => strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
-const czekajNaTabele = (strona, idTabeli = "tabela-naprawy") => strona.locator("#" + idTabeli).waitFor({ timeout: 8000 });
-const wierszeTabeli = (strona, idTabeli = "tabela-naprawy") => strona.locator(`#${idTabeli} tbody tr`);
-const tekstHistorii = (strona) => strona.locator("#blok-historia-napraw").locator("xpath=ancestor::section[1]").innerText();
+// Strona „Naprawy” (`data-table="naprawy"`) i Pulpit (`data-table="ostatnie-naprawy"`) stoją na tym samym klocku.
+const czekajNaTabele = (strona, idTabeli = "naprawy") => strona.locator(`[data-table="${idTabeli}"]`).waitFor({ timeout: 8000 });
+const wierszeTabeli = (strona, idTabeli = "naprawy") => strona.locator(`[data-table="${idTabeli}"] tr[data-row]`);
+const tekstHistorii = (strona) => strona.locator('#widok [data-section="historia-napraw"]').innerText();
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 async function czekajNaZapytanie(fragment, ms = 8000) {
   for (const koniec = Date.now() + ms; Date.now() < koniec;) {
@@ -71,14 +72,14 @@ async function czekajNaZapytanie(fragment, ms = 8000) {
 async function czekajNaLicznikDziennika(przed, ms = 8000) {
   for (const koniec = Date.now() + ms; Date.now() < koniec && (await licznik()).dziennik <= przed;) await pauza(100);
 }
-async function wybierz(strona, pole, wartosc, fragment) {
-  await strona.locator("#zarz-historia-napraw-" + pole).selectOption(wartosc);
-  if (fragment) await czekajNaZapytanie(fragment);
-  await czekajNaTabele(strona).catch(() => {});
-  await pauza(150);
+// Filtry listy to chipy (`data-filter="wymiar.wartość"`); rodzaj, wynik i queue filtruje przeglądarka, więc bez nowego zapytania do usługi.
+async function wybierz(strona, wymiar, wartosc) {
+  await strona.locator(`[data-filter="${wymiar}.${wartosc}"]`).click();
+  await pauza(200);
 }
 async function naruszeniaAxe(strona, axe, zakres) {
   await strona.mouse.move(4, 300);
+  await strona.evaluate(() => window.scrollTo(0, 0));
   await pauza(400);
   await strona.evaluate(axe);
   return strona.evaluate(async ([znaczniki, selektor]) => (await window.axe.run({ include: [selektor] }, { runOnly: { type: "tag", values: znaczniki } }))
@@ -130,34 +131,36 @@ async function scenariuszNazwICelow(przegladarka) {
 async function scenariuszFiltrowIEksportu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, NAPRAWY);
   await czekajNaTabele(strona);
-  const opcje = await strona.locator("#zarz-historia-napraw-akcja option").allInnerTexts();
-  wynik("filtr akcji: czytelne nazwy z liczbą wpisów", opcje.includes("Polecenie asystenta (1)") && opcje.includes("Usunięcie z kosza na stałe (1)") && !opcje.some((o) => /[a-z]+-[a-z]+/.test(o)), opcje.join(" | "));
-  await wybierz(strona, "akcja", "kosz-usun", "akcja=kosz-usun");
-  wynik("filtr akcji: zapytanie do usługi i jeden wpis", (await wierszeTabeli(strona).count()) === 1 && /Usunięcie z kosza na stałe/.test(await wierszeTabeli(strona).first().innerText()));
-  await wybierz(strona, "akcja", "wszystkie");
-  await wybierz(strona, "wynik", "nieudane", "wynik=nieudane");
+  const opcje = await strona.locator('[data-wymiar="akcja"] .filter-list-chip').allInnerTexts();
+  wynik("filtr rodzaju: czytelne nazwy z liczbą wpisów", opcje.includes("Polecenie asystenta (1)") && opcje.includes("Usunięcie z kosza na stałe (1)") && !opcje.some((o) => /[a-z]+-[a-z]+/.test(o)), opcje.join(" | "));
+  await wybierz(strona, "akcja", "kosz-usun");
+  wynik("filtr rodzaju: jeden wpis, licznik w adresie", (await wierszeTabeli(strona).count()) === 1 && /Usunięcie z kosza na stałe/.test(await wierszeTabeli(strona).first().innerText()) && (await strona.evaluate(() => location.hash)).includes("f=akcja.kosz-usun"));
+  await wybierz(strona, "akcja", "kosz-usun");
+  await wybierz(strona, "wynik", "nieudane");
   wynik("filtr wyniku: tylko nieudane", (await wierszeTabeli(strona).count()) === 1 && /Odmowa: złe hasło/.test(await wierszeTabeli(strona).first().innerText()));
+  await wybierz(strona, "wynik", "nieudane");
   await wybierz(strona, "akcja", "restart-uslugi");
-  await wybierz(strona, "wynik", "czesciowo", "akcja=restart-uslugi&serwer=danaco-nexus&wynik=czesciowo");
+  await wybierz(strona, "wynik", "czesciowo");
   const pusty = await strona.locator("#widok").innerText();
-  wynik("filtr: brak wyników z przyciskiem czyszczenia", /Brak napraw pasujących do filtra/.test(pusty) && (await strona.getByRole("button", { name: "Wyczyść filtry" }).count()) === 2, pusty.slice(-300));
-  await strona.getByRole("button", { name: "Wyczyść filtry" }).first().click();
+  wynik("filtr: brak wyników z przyciskiem czyszczenia", /Nic nie pasuje do filtrów/.test(pusty) && (await strona.locator('[data-akcja="list-clear"]').count()) === 2, pusty.slice(-300));
+  await strona.locator('[data-akcja="list-clear"]').first().click();
   await czekajNaTabele(strona);
   await pauza(300);
-  wynik("filtr: „Wyczyść filtry” przywraca całą historię serwera", (await wierszeTabeli(strona).count()) === 9 && (await strona.locator("#zarz-historia-napraw-wynik").inputValue()) === "wszystkie");
-  await wybierz(strona, "serwer", "wszystkie", "limit=300");
-  await pauza(300);
+  wynik("filtr: „Wyczyść” przywraca całą historię serwera", (await wierszeTabeli(strona).count()) === 9);
+  const przedZakresem = (await licznik()).zapytaniaDziennika.length;
+  await strona.locator('[data-wybor="serwer"] [data-wartosc="wszystkie"]').click();
+  await czekajNaZapytanie("limit=300");
+  await strona.waitForFunction(() => document.querySelectorAll('[data-table="naprawy"] tr[data-row]').length >= 11, null, { timeout: 8000 });
   const drugi = wierszeTabeli(strona).filter({ hasText: "Zakończenie procesu" });
-  wynik("filtr serwera: wszystkie serwery (10 z 11 wierszy, reszta pod „Pokaż”) z nazwą serwera prowadzącą do jego historii", (await wierszeTabeli(strona).count()) === 10
-    && (await drugi.getByRole("link", { name: "danaco-server" }).getAttribute("href")) === "#/serwer/danaco-server/naprawy", String(await wierszeTabeli(strona).count()));
+  wynik("zakres „Wszystkie”: nowe zapytanie bez serwera i wpisy obu serwerów z nazwą serwera", (await licznik()).zapytaniaDziennika.length > przedZakresem && (await wierszeTabeli(strona).count()) === 11 && /danaco-server/.test(await drugi.innerText()), String(await wierszeTabeli(strona).count()));
   const zadanie = await wierszeTabeli(strona).filter({ hasText: "Uruchomienie zadania" }).getByRole("link", { name: /Pokaż zadanie/ }).getAttribute("href");
   wynik("cel: zadanie na drugim serwerze prowadzi do jego strony", zadanie === "#/serwer/danaco-server/zadania/danaco-aio-kopia.timer", zadanie);
   const [pobranie] = await Promise.all([strona.waitForEvent("download", { timeout: 8000 }), strona.getByRole("button", { name: "Pobierz CSV" }).click()]);
   const tresc = fs.readFileSync(await pobranie.path(), "utf8");
   const wiersze = tresc.split("\r\n").filter(Boolean);
   wynik("eksport: plik CSV z nagłówkiem, nazwami akcji i elementami serii", /^historia-napraw-wszystkie-serwery-\d{4}-\d{2}-\d{2}\.csv$/.test(pobranie.suggestedFilename())
-    && wiersze[0] === "\ufeffCzas;Serwer;Naprawa;Cel;Wynik;Komunikat;Źródło;Elementy" && wiersze.length === 12
-    && wiersze.some((w) => w.includes(";Polecenie asystenta;systemctl status danaco-poczta.service --no-pager;Wykonano;;Asystent;"))
+    && wiersze[0] === "\ufeffCzas;Serwer;Naprawa;Cel;Wynik;Weryfikacja;Komunikat;Źródło;Elementy" && wiersze.length === 12
+    && wiersze.some((w) => w.includes(";Polecenie asystenta;systemctl status danaco-poczta.service --no-pager;Wykonano;;;Asystent;"))
     && wiersze.some((w) => w.includes("/srv/dane/stary-projekt; /srv/dane/raport.pdf; /srv/dane/zniknal.txt"))
     && !IDENTYFIKATORY.some((n) => tresc.includes(";" + n + ";")), pobranie.suggestedFilename() + " " + JSON.stringify(wiersze.slice(0, 3)));
   wynik("filtry: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -166,27 +169,28 @@ async function scenariuszFiltrowIEksportu(przegladarka) {
 
 async function scenariuszPulpitu(przegladarka) {
   let { kontekst, strona, bledy } = await otworz(przegladarka, "#/");
-  await czekajNaTabele(strona, "tabela-ostatnie-naprawy");
-  const blok = strona.locator("#blok-ostatnie-naprawy").locator("xpath=ancestor::section[1]");
-  wynik("pulpit: pięć ostatnich napraw z jednego zapytania", (await wierszeTabeli(strona, "tabela-ostatnie-naprawy").count()) === 5 && (await czekajNaZapytanie("limit=5")));
-  wynik("pulpit: odnośnik do historii serwera, którego dotyczą wpisy", (await blok.getByRole("link", { name: "Historia napraw" }).getAttribute("href")) === "#/serwer/danaco-nexus/naprawy");
+  await czekajNaTabele(strona, "ostatnie-naprawy");
+  const blok = strona.locator('[data-section="ostatnie-naprawy"]');
+  wynik("pulpit: pięć ostatnich napraw z jednego zapytania", (await wierszeTabeli(strona, "ostatnie-naprawy").count()) === 5 && (await czekajNaZapytanie("limit=5")));
+  wynik("pulpit: ostatnie naprawy bez pól zaznaczania (jedno zaznaczanie na stronie — w tabelach alarmów)", (await blok.locator('[data-akcja="table-select-all"], [data-akcja="table-select"]').count()) === 0);
+  const naglowki = await blok.locator("thead th").allInnerTexts();
+  const komorkiWeryfikacji = naglowki.includes("Weryfikacja") ? await blok.locator('tbody td[data-etykieta="Weryfikacja"]').allInnerTexts() : [];
+  wynik("pulpit: kolumna „Weryfikacja” tylko gdy któryś wpis ma wynik kontroli", naglowki.includes("Weryfikacja") ? komorkiWeryfikacji.some((t) => t.trim() !== "—") : true, naglowki.join("|") + " / " + komorkiWeryfikacji.join("|"));
+  wynik("pulpit: odnośnik „Historia czynności” prowadzi do jednej historii obu serwerów", (await blok.getByRole("link", { name: "Historia czynności" }).getAttribute("href")) === "#/historia-czynnosci");
   await kontekst.close();
   await stub("/_ustaw", { dziennik: "drugi-serwer" });
   ({ kontekst, strona } = await otworz(przegladarka, "#/"));
-  await czekajNaTabele(strona, "tabela-ostatnie-naprawy");
-  const blokDrugi = strona.locator("#blok-ostatnie-naprawy").locator("xpath=ancestor::section[1]");
-  wynik("pulpit: wpisy drugiego serwera prowadzą do jego historii, nie pierwszego", (await blokDrugi.getByRole("link", { name: "Historia napraw" }).getAttribute("href")) === "#/serwer/danaco-server/naprawy");
+  await czekajNaTabele(strona, "ostatnie-naprawy");
+  const blokDrugi = strona.locator('[data-section="ostatnie-naprawy"]');
+  wynik("pulpit: wpisy drugiego serwera też prowadzą do Historii czynności", (await blokDrugi.getByRole("link", { name: "Historia czynności" }).getAttribute("href")) === "#/historia-czynnosci");
   await kontekst.close();
   await stub("/_ustaw", { dziennik: "oba" });
   ({ kontekst, strona } = await otworz(przegladarka, "#/"));
-  await czekajNaTabele(strona, "tabela-ostatnie-naprawy");
-  const blokOba = strona.locator("#blok-ostatnie-naprawy").locator("xpath=ancestor::section[1]");
-  const linki = await blokOba.locator(".repair-history-linki-pulpitu a").evaluateAll((a) => a.map((x) => x.textContent.trim() + "=" + x.getAttribute("href")));
-  wynik("pulpit: przy wpisach dwóch serwerów odnośnik do historii każdego", linki.join(" ") === "Historia napraw danaco-nexus=#/serwer/danaco-nexus/naprawy Historia napraw danaco-server=#/serwer/danaco-server/naprawy", linki.join(" "));
-  await blokOba.getByRole("link", { name: "Historia napraw danaco-server" }).click();
+  await czekajNaTabele(strona, "ostatnie-naprawy");
+  const blokOba = strona.locator('[data-section="ostatnie-naprawy"]');
+  await blokOba.getByRole("link", { name: "Historia czynności" }).click();
   await czekajNaWidok(strona);
-  await czekajNaTabele(strona);
-  wynik("pulpit: przejście otwiera historię drugiego serwera", (await strona.evaluate(() => location.hash)) === "#/serwer/danaco-server/naprawy" && (await czekajNaZapytanie("serwer=danaco-server")));
+  wynik("pulpit: przejście otwiera Historię czynności", (await strona.evaluate(() => location.hash)) === "#/historia-czynnosci");
   wynik("pulpit: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -194,16 +198,18 @@ async function scenariuszPulpitu(przegladarka) {
 async function scenariuszStanow(przegladarka) {
   await stub("/_ustaw", { dziennik: "blad" });
   const { kontekst, strona, bledy } = await otworz(przegladarka, NAPRAWY);
-  await strona.getByRole("button", { name: "Spróbuj ponownie" }).waitFor({ timeout: 8000 });
-  wynik("stan błędu: komunikat i przycisk ponowienia", /Nie udało się pobrać historii napraw/.test(await tekstHistorii(strona)));
+  await strona.locator('#widok [data-section="historia-napraw"] [data-akcja="retry"]').waitFor({ timeout: 8000 });
+  wynik("stan błędu: komunikat i przycisk ponowienia", /Nie udało się pobrać historię napraw/.test(await tekstHistorii(strona)), (await tekstHistorii(strona)).slice(0, 200));
   await stub("/_ustaw", { dziennik: "pusty" });
-  await strona.getByRole("button", { name: "Spróbuj ponownie" }).click();
-  await strona.locator("#tabela-naprawy").waitFor({ timeout: 8000 });
-  wynik("stan pusty: komunikat o braku napraw i wyłączony eksport", /W dzienniku nie ma jeszcze żadnych napraw/.test(await tekstHistorii(strona))
+  await strona.locator('#widok [data-section="historia-napraw"] [data-akcja="retry"]').click();
+  await strona.locator('#widok [data-section="historia-napraw"] [data-stan-zasobu="empty"]').waitFor({ timeout: 8000 });
+  wynik("stan pusty: komunikat o braku napraw i wyłączony eksport", /Brak napraw/.test(await tekstHistorii(strona))
     && (await strona.getByRole("button", { name: "Pobierz CSV" }).isDisabled()));
   await stub("/_ustaw", { dziennik: null });
-  await wybierz(strona, "wynik", "ok", "wynik=ok");
-  wynik("stan ładowania: zmiana filtra pobiera nową listę", (await wierszeTabeli(strona).count()) === 7, String(await wierszeTabeli(strona).count()));
+  await strona.locator("#przycisk-odswiez").click();
+  await czekajNaTabele(strona);
+  await wybierz(strona, "wynik", "ok");
+  wynik("filtr wyniku „Wykonane”: tylko udane wpisy", (await wierszeTabeli(strona).count()) === 7, String(await wierszeTabeli(strona).count()));
   wynik("stany: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -219,8 +225,8 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
     if (szerokosc === 400) {
       const wysokosc = await seria.locator("summary").evaluate((el) => el.getBoundingClientRect().height);
       wynik("telefon 400 px: przełącznik listy elementów ma co najmniej 44 px", wysokosc >= 44, String(wysokosc));
-      const kolumny = await strona.locator(".repair-history-filtry").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
-      wynik("telefon 400 px: filtry jeden pod drugim", kolumny === 1, String(kolumny));
+      const wysokoscChipow = await strona.locator(".filter-list-chip").evaluateAll((l) => l.filter((x) => x.getBoundingClientRect().height < 24).length);
+      wynik("telefon 400 px: chipy filtrów mają co najmniej 24 px", wysokoscChipow === 0, String(wysokoscChipow));
       await zrzut(strona, "telefon");
     }
     if (axe) {

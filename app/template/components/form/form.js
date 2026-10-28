@@ -1,7 +1,7 @@
 import { h, ikona } from "../../common/dom-tree.js";
 import { odswiezWidok } from "../../common/view-rendering.js";
 import { LABELS } from "../../common/labels.js";
-import { changeCount, changedIds, formFieldList, inputField, resetForm, touchField } from "../../common/form-model.js";
+import { changeCount, changedIds, formFieldList, inputField, resetForm, touchChangesView, touchField } from "../../common/form-model.js";
 import { hasUnsavedChanges, registerLeaveGuard, setLeaveAsker } from "../../common/leave-guard.js";
 import { confirmAction } from "../confirm/confirm.js";
 
@@ -29,11 +29,13 @@ function formRedraw() {
 }
 
 function formControl(form, field, ids) {
+  // Opuszczenie pola przerysowuje formularz tylko wtedy, gdy zmienił się błąd pod polem; poprawny wpis nie zmienia niczego na ekranie, więc przycisk, który właśnie
+  // przejmuje wskaźnik („Zastosuj”), nie jest ruszany w połowie kliknięcia.
   const error = form.errors[field.id];
   const generation = form.generation;
   const common = {
     id: ids.control, name: field.id, klucz: "kontrolka|" + field.id + "|" + form.generation, "aria-invalid": error ? "true" : null, "aria-required": field.required ? "true" : null,
-    "aria-describedby": [field.hint ? ids.hint : null, error ? ids.error : null].filter(Boolean).join(" ") || null, onblur: () => { if (form.generation === generation) { touchField(form, field.id); formRedraw(); } },
+    "aria-describedby": [field.hint ? ids.hint : null, error ? ids.error : null].filter(Boolean).join(" ") || null, onblur: () => { if (form.generation === generation && touchChangesView(form, field.id)) formRedraw(); },
   };
   const value = form.values[field.id];
   if (field.type === "switch") {

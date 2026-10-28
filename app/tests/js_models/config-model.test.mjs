@@ -2,20 +2,27 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as m from "../../template/common/config-model.js";
+import { matchSegments, routeStateFromMatch } from "../../template/common/route-registry.js";
 
 const BRAK = { widok: "brak" };
 
+/* Adres po „danaco-config” rozbiera rejestr tras (dawna funkcja modelu była jego cienkim opakowaniem). */
+function rozbierzTraseConfig(cz, brak) {
+  const match = matchSegments(cz);
+  return match && match.route.view.startsWith("danaco-config") ? routeStateFromMatch(match) : brak;
+}
+
 test("adres zakładki i miejsca: domyślna zakładka, zakładki z listy, miejsce i jego edycja", () => {
-  assert.deepEqual(m.rozbierzTraseConfig(["danaco-config"], BRAK), { widok: "danaco-config", karta: "uruchomienia", klucz: "danaco-config|uruchomienia" });
-  assert.equal(m.rozbierzTraseConfig(["danaco-config", "wersje"], BRAK).karta, "wersje");
-  assert.equal(m.rozbierzTraseConfig(["danaco-config", "nie-ma"], BRAK), BRAK);
-  assert.deepEqual(m.rozbierzTraseConfig(["danaco-config", "miejsce", "diagnostic/asystent"], BRAK), { widok: "danaco-config-miejsce", id: "diagnostic/asystent", klucz: "danaco-config-miejsce|diagnostic/asystent" });
-  assert.equal(m.rozbierzTraseConfig(["danaco-config", "miejsce", "diagnostic/asystent", "edycja"], BRAK).widok, "danaco-config-edycja");
+  assert.deepEqual(rozbierzTraseConfig(["danaco-config"], BRAK), { widok: "danaco-config", karta: "uruchomienia", klucz: "danaco-config|uruchomienia" });
+  assert.equal(rozbierzTraseConfig(["danaco-config", "wersje"], BRAK).karta, "wersje");
+  assert.equal(rozbierzTraseConfig(["danaco-config", "nie-ma"], BRAK), BRAK);
+  assert.deepEqual(rozbierzTraseConfig(["danaco-config", "miejsce", "diagnostic/asystent"], BRAK), { widok: "danaco-config-miejsce", id: "diagnostic/asystent", klucz: "danaco-config-miejsce|diagnostic/asystent" });
+  assert.equal(rozbierzTraseConfig(["danaco-config", "miejsce", "diagnostic/asystent", "edycja"], BRAK).widok, "danaco-config-edycja");
 });
 
 test("adres miejsca odrzuca złe identyfikatory i nadmiarowe człony", () => {
   for (const cz of [["danaco-config", "miejsce", "Duże/Litery"], ["danaco-config", "miejsce", "bez-ukosnika"], ["danaco-config", "miejsce", "a/b", "usun"], ["danaco-config", "miejsce", "a/b", "edycja", "x"], ["danaco-config", "miejsce"]]) {
-    assert.equal(m.rozbierzTraseConfig(cz, BRAK), BRAK, JSON.stringify(cz));
+    assert.equal(rozbierzTraseConfig(cz, BRAK), BRAK, JSON.stringify(cz));
   }
 });
 
@@ -185,7 +192,7 @@ test("wyświetlanie wartości: logiczne, listy, puste", () => {
 });
 
 test("grupy pól formularza: znane grupy w stałej kolejności, nowe pola w „Pozostałych”, nieedytowalne osobno", () => {
-  const katalog = { pola: [...KATALOG.pola, { pole: "nowe.pole", etykieta: "Nowe", typ: "tekst", edytowalne: true }] };
+  const katalog = { pola: [...KATALOG.pola, { pole: "nowe.field", etykieta: "Nowe", typ: "tekst", edytowalne: true }] };
   const { grupy, tylkoDoOdczytu } = m.grupujPola(katalog);
   assert.deepEqual(grupy.map((g) => g.id), ["podstawowe", "model", "uprawnienia", "konta", "pozostale"]);
   assert.deepEqual(grupy[0].pola.map((p) => p.pole), ["nazwa"]);

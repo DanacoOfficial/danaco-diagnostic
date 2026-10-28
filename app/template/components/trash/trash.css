@@ -1,38 +1,10 @@
 @layer aplikacja {
-  .trash-filtry { margin-bottom: 12px; }
-  .trash-filtry .trash-pole-plikow { min-width: min(100%, 14rem); font-family: var(--kroj-tresci); }
-  .trash-filtry .trash-pole-daty { min-width: 0; }
   .trash-etykieta-daty { display: inline-flex; align-items: center; gap: 8px; color: var(--tekst-2); font-size: 0.8125rem; }
-  .trash-naglowek-sortu { border: 0; padding: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
-  .trash-naglowek-sortu:hover { color: var(--tekst-silny); }
-  .trash-tabela td.trash-kol-skad { max-width: 22rem; overflow-wrap: anywhere; font-size: 0.8125rem; }
-  .trash-tabela .trash-skad { color: var(--tekst-2); text-decoration: none; }
-  .trash-tabela a.trash-skad:hover { text-decoration: underline; }
-  .trash-tabela td.trash-kol-zniknie { white-space: nowrap; color: var(--tekst-2); font-size: 0.8125rem; }
-  .trash-tabela td.trash-pilne { color: var(--niebezpieczny); font-weight: 600; }
-  .trash-tabela .trash-skad-mala { display: none; }
-  .trash-wybor-sortowania { display: none; font-family: var(--kroj-tresci); }
+  /* Komórka nazwy wpisu (dawne `tabela-plikow-nazwa`): ikona i nazwa w jednej linii. */
+  .kosz-nazwa { display: inline-flex; align-items: center; gap: 10px; color: var(--tekst-silny); text-decoration: none; overflow-wrap: anywhere; }
+  a.kosz-nazwa:hover span { text-decoration: underline; }
+  .kosz-nazwa svg { width: 18px; height: 18px; flex: none; color: var(--tekst-2); }
+  .trash-skad { font-size: 0.8125rem; color: var(--tekst-2); }
   .trash-lista-konfliktow { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
   .trash-lista-konfliktow li { display: grid; gap: 2px; overflow-wrap: anywhere; }
-  .trash-pojemnik { container-type: inline-size; }
-  @container (max-width: 860px) {
-    .trash-wybor-sortowania { display: inline-block; }
-    .trash-tabela .trash-kol-skad { display: none; }
-    .trash-tabela thead { display: none; }
-    .trash-tabela, .trash-tabela tbody { display: block; }
-    .trash-tabela tr { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 2px 0; padding: 10px 0; border-bottom: 1px solid var(--linia); }
-    .trash-tabela td { display: block; grid-column: 2; padding: 0 8px 0 0; border: 0; text-align: left; white-space: normal; }
-    .trash-tabela td.trash-kol-wybor { grid-column: 1; grid-row: 1 / span 5; padding: 0; }
-    .trash-tabela td.trash-kol-data, .trash-tabela td.trash-kol-liczba, .trash-tabela td.trash-kol-zniknie { display: block; text-align: left; }
-    .trash-tabela td[data-etykieta]::before { content: attr(data-etykieta) ": "; color: var(--tekst-2); }
-    .trash-tabela .trash-kol-akcje { margin-top: 6px; }
-    .trash-tabela .trash-skad-mala { display: block; margin-left: 28px; }
-    .trash-tabela tr:hover td { background: none; }
-    .trash-tabela td.trash-kol-skad { display: none; }
-  }
-  .trash-oproznij-panel { margin-bottom: var(--odstep-3); padding: var(--odstep-3) var(--odstep-4); border: 1px solid var(--krytyczne-linia); background: var(--krytyczne-tlo); }
-  .trash-oproznij-ostrzezenie { margin: 0 0 var(--odstep-2); color: var(--tekst-silny); font-weight: 600; }
-  @media (forced-colors: active) {
-    .trash-oproznij-panel { border: 1px solid CanvasText; }
-  }
 }

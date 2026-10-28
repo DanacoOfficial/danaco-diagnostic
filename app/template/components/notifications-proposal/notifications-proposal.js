@@ -1,7 +1,9 @@
 import { app } from "../../common/stale.js";
+import { serviceConnected } from "../../common/service-connection.js";
 import { tablica } from "../../common/formatting.js";
 import { id } from "../../common/dom-tree.js";
 import { powiadom } from "../notification/notification.js";
+import { confirmAction } from "../confirm/confirm.js";
 import { pobierzTelefon, powiadomieniaWPrzegladarce, uruchomionoJakoAplikacje, wlaczPowiadomienia } from "../phone/phone.js";
 
 /* ---------- Propozycja powiadomień po instalacji aplikacji ---------- */
@@ -30,7 +32,7 @@ export function ustawOdrzuceniePropozycji(odrzucona) {
 
 /* Tylko w zainstalowanej aplikacji, raz na uruchomienie, gdy ten sprzęt nie ma jeszcze powiadomień i nie zablokowano ich w przeglądarce. */
 export async function zaproponujPowiadomienia() {
-  if (PROPOZYCJA.sprawdzona || !app.sesja || !app.adres || app.tryb !== "na-zywo" || Date.now() - PROPOZYCJA.proba < ODSTEP_PROPOZYCJI_MS) return;
+  if (PROPOZYCJA.sprawdzona || !serviceConnected() || Date.now() - PROPOZYCJA.proba < ODSTEP_PROPOZYCJI_MS) return;
   if (!uruchomionoJakoAplikacje() || !powiadomieniaWPrzegladarce() || Notification.permission === "denied" || propozycjaOdrzucona()) { PROPOZYCJA.sprawdzona = true; return; }
   PROPOZYCJA.proba = Date.now();
   await pobierzTelefon(true);
@@ -42,11 +44,18 @@ export async function zaproponujPowiadomienia() {
   id("propozycja-powiadomien").hidden = false;
 }
 
-async function przyjmijPropozycjePowiadomien() {
-  id("propozycja-powiadomien").hidden = true;
-  await wlaczPowiadomienia();
-  const wynik = app.profil.komunikaty.powiadomienia;
-  if (wynik) powiadom(wynik.tekst, wynik.ok ? "ok" : "blad");
+/* „Włącz” otwiera okno potwierdzenia (ryzyko, skutek, „Czy da się cofnąć”); zgodę na powiadomienia przeglądarka pyta dopiero po potwierdzeniu, a błąd zostaje w oknie z powodem. */
+function przyjmijPropozycjePowiadomien() {
+  confirmAction({
+    verb: "Włącz", title: "Włączyć powiadomienia na tym urządzeniu?", target: "Powiadomienia o alarmach",
+    risk: { level: "niskie", reason: "Przeglądarka poprosi o zgodę; powiadomienia dotyczą alarmów." }, reversible: { value: "yes", note: "Wyłączysz je w Profilu, na karcie Powiadomienia." },
+    preview: [{ label: "Powiadomienia na tym urządzeniu", before: "wyłączone", after: "włączone" }],
+    onConfirm: async () => { const wynik = await wlaczPowiadomienia(); if (!wynik.ok) throw new Error(wynik.tekst); },
+  }).then((ok) => {
+    if (!ok) return;
+    id("propozycja-powiadomien").hidden = true;
+    powiadom("Powiadomienia włączone na tym urządzeniu.", "ok");
+  });
 }
 
 function odrzucPropozycjePowiadomien() {

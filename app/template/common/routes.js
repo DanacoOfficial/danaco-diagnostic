@@ -80,7 +80,7 @@ export function idAlarmu(a) {
 /* Parametry adresu widoku (część po „?”): tylko znane nazwy i tylko poprawne wartości. Inne widoki i paczki linkują przez nie do
    konkretnego elementu (np. ?plik= w eksploratorze, ?katalog= w terminalu); widok czyta je z `t.parametry`. */
 const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji", konsola: "konsola", q: "tekst", panel: "panel", strona: "strona", serwer: "serwer", filtr: "filtr",
-  f: "filtry", sort: "sortowanie", view: "widok-listy", more: "grupy", row: "wiersz",
+  f: "filtry", sort: "sortowanie", view: "widok-listy", more: "grupy", grp: "grupy-tabeli", row: "wiersz",
   stan: "karta", rodzaj: "karta", sortuj: "karta",
   usluga: "filtr-usluga", wynik: "filtr-wynik", okres: "filtr-okres", konto: "filtr-konto", adres: "filtr-adres", zrodlo: "jednostka",
   url: "adres-podgladu", projekt: "projekt", kandydat: "wydanie" };
@@ -126,6 +126,7 @@ export function parametrPoprawny(rodzaj, w) {
   if (rodzaj === "sortowanie") return /^-?[a-z0-9_-]{1,40}$/.test(w);
   if (rodzaj === "widok-listy") return w === "tiles" || w === "list";
   if (rodzaj === "grupy") return /^(?:all|[a-z0-9-]{1,40}(?:,[a-z0-9-]{1,40}){0,29})$/.test(w);
+  if (rodzaj === "grupy-tabeli") return /^[A-Za-z0-9_.!~*'()%,-]{1,600}$/.test(w);
   if (rodzaj === "wiersz") return /^[A-Za-z0-9_.:@\/+-]{1,200}$/.test(w);
   if (rodzaj === "rewizja") return /^[0-9a-f]{7,40}$/.test(w);
   // Przeglądarka: adres strony do podglądu (host sprawdza usługa), identyfikator projektu i wydania kandydata.
@@ -162,8 +163,11 @@ export function zParametrami(adres, parametry) {
 export function zmienParametryAdresu(zmiana) {
   const t = app.trasa;
   if (!t) return;
-  const baza = location.hash.split("?")[0];
-  history.replaceState(history.state, "", zParametrami(baza, Object.assign({}, t.parametry, zmiana)));
+  const [baza, zapytanie] = location.hash.split("?");
+  const adres = zParametrami(baza, Object.assign({}, t.parametry, zmiana));
+  // Parametry własne widoku (filtry Odwiedzin i Sprzedaży: okres, grupa, witryna, kto…) nie są na liście znanych i zostają w adresie, gdy lista zmienia swój stan (?q, ?sort, ?row, ?panel).
+  const wlasne = new URLSearchParams(Array.from(new URLSearchParams(zapytanie || "")).filter(([nazwa]) => !(nazwa in zmiana) && !(nazwa in t.parametry)));
+  history.replaceState(history.state, "", wlasne.size ? adres + (adres.includes("?") ? "&" : "?") + wlasne.toString() : adres);
   zapamietajAdresStrony();
   t.parametry = parametryAdresu(location.hash.split("?")[1]);
   zapiszTraseWStosie();

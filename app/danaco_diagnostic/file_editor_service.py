@@ -73,6 +73,19 @@ def _tresc(zadanie: dict[str, Any]) -> bytes:
     return dane
 
 
+def sprawdz_haslo_zapisu(uwierzytelnianie: Uwierzytelnianie, haslo: Any, serwer: str, cel: dict[str, Any], zrodlo: str) -> None:
+    """Ponowne hasło Danaco Official przy zapisie pliku chronionego (liczone do limitu prób jak przy innych czynnościach); odmowa trafia do historii.
+    Wspólne dla edytora pełnego tekstu i trybu porcjowego."""
+    try:
+        if not isinstance(haslo, str):
+            raise BladAkcji("haslo-wymagane", "Ten plik jest chroniony, więc zapis wymaga ponownego podania hasła Danaco Official.")
+        uwierzytelnianie.sprawdz_haslo(haslo, zrodlo)
+    except BladAkcji as blad:
+        dziennik.akcja("ostrzezenie", akcja="pliki-zapisz", serwer=serwer, cel={**cel, "chroniony": True}, zrodlo=zrodlo,
+                       wynik="odmowa:" + blad.kod, zdarzenie="haslo", komunikat=blad.komunikat)
+        raise
+
+
 class UslugaEdytora:
     def __init__(self, ustawienia: Callable[[], Ustawienia], pliki: PlikiSerwerow, uwierzytelnianie: Uwierzytelnianie,
                  zegar: Callable[[], float] = time.monotonic) -> None:
@@ -162,15 +175,7 @@ class UslugaEdytora:
             bez_kopii = False
         cel = {"sciezka": podglad.sciezka}
         if podglad.chroniony:
-            haslo = zadanie.get("haslo")
-            try:
-                if not isinstance(haslo, str):
-                    raise BladAkcji("haslo-wymagane", "Ten plik jest chroniony, więc zapis wymaga ponownego podania hasła Danaco Official.")
-                self._uwierzytelnianie.sprawdz_haslo(haslo, zrodlo)
-            except BladAkcji as blad:
-                dziennik.akcja("ostrzezenie", akcja="pliki-zapisz", serwer=serwer, cel={**cel, "chroniony": True}, zrodlo=zrodlo,
-                               wynik="odmowa:" + blad.kod, zdarzenie="haslo", komunikat=blad.komunikat)
-                raise
+            sprawdz_haslo_zapisu(self._uwierzytelnianie, zadanie.get("haslo"), serwer, cel, zrodlo)
         with self._blokada:
             self._podglady.pop(zadanie["token"], None)
         parametry = {"sciezka": podglad.sciezka, "zmieniono_ns": podglad.zmieniono_ns, "suma_po": podglad.suma_po, "chronione": self._chronione,

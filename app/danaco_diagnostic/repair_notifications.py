@@ -34,6 +34,9 @@ CZAS_ZYCIA_PUSH_S = 12 * 3600
 MAKS_POZYCJI_W_WIADOMOSCI = 12
 ZACHOWAJ_WPIS_S = 30 * 86400
 KLUCZE_STANU = ("przygotowane", "nieudane", "zweryfikowane")
+POKRYTA_ALARMEM = "_pokryta_alarmem"
+# Alarm `naprawa-nieudana` powstaje w próbce stanu po porażce (do kilkunastu sekund); do tego czasu wiadomość o porażce czeka, żeby nie poszła dwa razy.
+ZWLOKA_NA_ALARM_PORAZKI_S = 45.0
 Pozycja = tuple[str, dict[str, Any], dict[str, Any] | None]
 
 
@@ -110,6 +113,13 @@ class PowiadomieniaNapraw:
                 alarm = alarmy.get(p.get("alarm_id"))
                 wyciszony = isinstance(alarm, dict) and isinstance(alarm.get("wyciszony"), dict) and (unix_z_iso(alarm["wyciszony"].get("do")) or 0.0) > teraz
                 grupa = {READY: gotowe, "failed": nieudane, "verified": zweryfikowane}.get(p.get("state"))
+                # Porażkę naprawy zgłasza już alarm krytyczny `naprawa-nieudana` (e-mail i push od razu): druga wiadomość o tym samym byłaby powtórką. Gdy właściciel wyciszył
+                # ten alarm, wiadomość o porażce naprawy zatwierdzonej przez niego dochodzi tak jak dotąd.
+                alarm_porazki = alarmy.get(f"naprawa:{p.get('id')}:krytyczny")
+                if p.get("state") == "failed" and isinstance(alarm_porazki, dict) and not isinstance(alarm_porazki.get("wyciszony"), dict):
+                    p = {**p, POKRYTA_ALARMEM: True}
+                elif p.get("state") == "failed" and teraz - (unix_z_iso(p.get("updated_at")) or 0.0) < ZWLOKA_NA_ALARM_PORAZKI_S:
+                    continue  # alarm porażki pojawia się w następnej próbce stanu: chwila zwłoki, żeby nie wysłać tego samego dwa razy
                 # Wyciszony alarm wycisza tylko zapowiedź naprawy; wynik naprawy zatwierdzonej przez właściciela (nieudana, zweryfikowana) dochodzi zawsze.
                 if grupa is not None and not (wyciszony and p.get("state") == READY):
                     grupa[p["id"]] = (serwer, p, alarm)
@@ -149,6 +159,10 @@ class PowiadomieniaNapraw:
                 for i in (*nowe, *przypomnienia):
                     stan["przygotowane"][i] = teraz
                 wyslane["nowe"], wyslane["przypomnienia"] = nowe, przypomnienia
+        for identyfikator, pozycja in nieudane.items():
+            # Porażkę zgłosił alarm `naprawa-nieudana`: wpis „wysłano”, żeby po zniknięciu alarmu ta sama porażka nie poszła drugi raz jako spóźniona wiadomość.
+            if pozycja[1].get(POKRYTA_ALARMEM) and identyfikator not in stan["nieudane"]:
+                stan["nieudane"][identyfikator] = teraz
         if notify.on_failed and kanal.dostepny():
             for identyfikator, pozycja in nieudane.items():
                 if identyfikator in stan["nieudane"]:

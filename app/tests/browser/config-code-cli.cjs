@@ -17,7 +17,6 @@ const P = pomoce(katalog, port);
 const { wynik, licznik, ustaw, tekst, otworz, bezNadmiaru, zrzut, dostepnosc } = P;
 const ID = DANE.stale.identyfikator;
 const adresMiejsca = (id) => "#/danaco-config/miejsce/" + encodeURIComponent(id);
-const okno = (strona) => strona.locator("#okno-akcji");
 
 const POZYCJE = [
   { id: "ustawienie:autoCompactWindow", rodzaj: "ustawienie", nazwa: "autoCompactWindow", plik: "ustawienia.json", sciezka: "autoCompactWindow", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "Memory and context", temat: "kontekst", decyzja: "do_decyzji", co_robi: "Ustala, przy jakiej długości rozmowy program zastępuje jej starszą część streszczeniem.", polecam: "Twoja decyzja: w aplikacjach proponuję 400 tysięcy jednostek tekstu; u siebie bez zmiany", dlaczego: "Wcześniejsze skracanie obniża koszt, ale nie mamy pomiarów wpływu na jakość.", typ: "liczba", min: 100000, max: 1000000, start: { wlasciciel: null, aplikacje: "400000" }, dla_nas: "U nas decyduje, kiedy długa rozmowa w aplikacji zostaje streszczona.", skutki: { wiecej: "Streszczenie później: więcej pamięci rozmowy, wyższy koszt.", mniej: "Streszczenie wcześniej: niższy koszt, mniej szczegółów." }, plik_polityki: "polityka.json", sciezka_polityki: "autoCompactWindow" },
@@ -110,7 +109,7 @@ async function szukaj(strona, wzorzec) {
 }
 
 const pozycja = (strona, id) => strona.locator(`li[data-klucz="code-cli|pozycja|${id}"]`);
-const stanZmian = (strona) => tekst(strona.locator(".config-code-cli-stan-zmian"));
+const stanZmian = (strona) => tekst(strona.locator('[data-code-cli="stan-zmian"]'));
 
 async function scenariuszCodeCli(przegladarka) {
   await ustaw();
@@ -122,9 +121,9 @@ async function scenariuszCodeCli(przegladarka) {
   await sekcja.waitFor({ timeout: 15000 });
   wynik("code-cli: sekcja na stronie miejsca z tytułem", /Code CLI/.test(await tekst(sekcja.locator("h2, h3").first())));
   const menu = strona.locator('nav[aria-label="Grupy ustawień Code CLI"]');
-  wynik("code-cli: podsumowanie podaje liczbę pozycji miejsca", new RegExp("Pozycji Code CLI w tym miejscu: " + POZYCJE.length).test(await tekst(strona.locator(".config-code-cli-podsumowanie"))));
+  wynik("code-cli: podsumowanie podaje liczbę pozycji miejsca", new RegExp("Pozycji Code CLI w tym miejscu: " + POZYCJE.length).test(await tekst(strona.locator('[data-code-cli="podsumowanie"]'))));
   wynik("code-cli: menu z widokami i tematami po polsku; temat zastępuje grupę źródła", (await menu.locator("button", { hasText: "Wymaga uwagi" }).count()) === 1 && (await menu.locator("button", { hasText: "Kontekst, pamięć i skracanie rozmowy" }).count()) === 1 && (await menu.locator("button", { hasText: "Ustawienia: pamięć i kontekst" }).count()) === 0 && (await menu.locator("button", { hasText: "Memory and context" }).count()) === 0);
-  const kolejnoscMenu = (await menu.locator("button.config-code-cli-menu-pozycja > span:first-child").allTextContents()).slice(4);
+  const kolejnoscMenu = (await menu.locator('button[data-code-cli="menu-pozycja"] > span:first-child').allTextContents()).slice(4);
   wynik("code-cli: tematy w kolejności katalogu (z góry na dół), grupy bez tematu za nimi", kolejnoscMenu[0] === "Model, wysiłek i myślenie" && kolejnoscMenu[1] === "Kontekst, pamięć i skracanie rozmowy" && kolejnoscMenu.indexOf("Flagi cli") > 1, JSON.stringify(kolejnoscMenu));
   wynik("code-cli: domyślnie widok „Wymaga uwagi”: pozycja do decyzji jest, zabroniona nie", /Wymaga uwagi/.test(await tekst(menu.locator('button[aria-current="true"]'))) && (await pozycja(strona, "ustawienie:autoCompactWindow").count()) === 1 && (await pozycja(strona, "flaga:--bare").count()) === 0);
   await menu.locator("button", { hasText: "Flagi cli" }).click();
@@ -140,7 +139,7 @@ async function scenariuszCodeCli(przegladarka) {
   const okno1 = pozycja(strona, "ustawienie:autoCompactWindow");
   await okno1.waitFor({ timeout: 5000 });
   const opis = await tekst(okno1);
-  wynik("szukanie po prostym opisie: jedna pozycja", (await strona.locator(".config-code-cli-pozycja").count()) === 1);
+  wynik("szukanie po prostym opisie: jedna pozycja", (await strona.locator('[data-code-cli="pozycja"]').count()) === 1);
   wynik("pozycja: opis po polsku, nazwa techniczna, „u nas”, skutki więcej/mniej, zalecana wartość i zalecenie", /streszczeniem/.test(opis) && /autoCompactWindow/.test(opis) && /U nas: U nas decyduje/.test(opis) && /Więcej: Streszczenie później/.test(opis) && /Mniej: Streszczenie wcześniej/.test(opis) && /Zalecane: 400000/.test(opis) && /Zalecenie: Twoja decyzja/.test(opis), opis.slice(0, 500));
   const pole = okno1.locator('input[type="number"]');
   wynik("liczba: pole liczby z granicami z katalogu", (await pole.getAttribute("min")) === "100000" && (await pole.getAttribute("max")) === "1000000");
@@ -165,28 +164,28 @@ async function scenariuszCodeCli(przegladarka) {
   const ruch = pozycja(strona, "zmienna:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC");
   await ruch.waitFor({ timeout: 5000 });
   const przelacznikRuchu = ruch.locator('[data-klucz="code-cli|poziom|zmienna:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] input');
-  wynik("poziom: zmienna z polityki pokazuje poziom „polityka”, wartość z polityki i włączony przełącznik", /Gdzie zapisane: zasada nadrzędna miejsca/.test(await tekst(ruch)) && (await ruch.locator("input.config-code-cli-pole").inputValue()) === "1" && (await przelacznikRuchu.isChecked()));
+  wynik("poziom: zmienna z polityki pokazuje poziom „polityka”, wartość z polityki i włączony przełącznik", /Gdzie zapisane: zasada nadrzędna miejsca/.test(await tekst(ruch)) && (await ruch.locator('input[data-code-cli="pole"]').inputValue()) === "1" && (await przelacznikRuchu.isChecked()));
   await przelacznikRuchu.uncheck();
   wynik("poziom: wyłączenie przełącznika przenosi zmienną do miejsca i liczy się jako zmiana", /Gdzie zapisane: zasada nadrzędna miejsca → ustawienia miejsca/.test(await tekst(ruch)) && /Zmiany Code CLI do sprawdzenia: 3\./.test(await stanZmian(strona)));
   await przelacznikRuchu.check();
-  wynik("poziom: powrót do bieżącego poziomu znosi zmianę", !/→/.test(await tekst(ruch.locator(".config-code-cli-poziomy"))) && /Zmiany Code CLI do sprawdzenia: 2\./.test(await stanZmian(strona)));
+  wynik("poziom: powrót do bieżącego poziomu znosi zmianę", !/→/.test(await tekst(ruch.locator('[data-code-cli="poziomy"]'))) && /Zmiany Code CLI do sprawdzenia: 2\./.test(await stanZmian(strona)));
 
   await szukaj(strona, "EXTRA_BODY");
   const extra = pozycja(strona, "zmienna:CLAUDE_CODE_EXTRA_BODY");
   await extra.waitFor({ timeout: 5000 });
   await extra.locator("input").fill('{"system": "x"}');
-  wynik("zakazana wartość: opis z katalogu i zablokowany podgląd", /blok tożsamości/.test(await tekst(extra.locator(".config-code-cli-blad"))) && (await strona.locator('[data-klucz="code-cli|podglad-przycisk"]').isDisabled()));
+  wynik("zakazana wartość: opis z katalogu i zablokowany podgląd", /blok tożsamości/.test(await tekst(extra.locator('[data-code-cli="blad"]'))) && (await strona.locator('[data-klucz="code-cli|podglad-przycisk"]').isDisabled()));
   await extra.locator("input").fill("");
   wynik("zakazana wartość: wyczyszczenie pola znosi zmianę", /Zmiany Code CLI do sprawdzenia: 2\./.test(await stanZmian(strona)));
 
   await szukaj(strona, "");
   await menu.locator("button", { hasText: "Niezapisane zmiany" }).click();
-  const zmienione = await strona.locator(".config-code-cli-pozycja").evaluateAll((l) => l.map((e) => e.getAttribute("data-klucz")));
+  const zmienione = await strona.locator('[data-code-cli="pozycja"]').evaluateAll((l) => l.map((e) => e.getAttribute("data-klucz")));
   wynik("widok „Niezapisane zmiany”: obie zmienione pozycje", zmienione.includes("code-cli|pozycja|ustawienie:autoCompactWindow") && zmienione.includes("code-cli|pozycja|narzedzie:Agent") && zmienione.length === 2, JSON.stringify(zmienione));
   await menu.locator("button", { hasText: "Wszystkie pozycje" }).click();
-  wynik("widok „Wszystkie pozycje” bez pozycji, których u nas się nie ustawia", new RegExp("Pasujące pozycje: " + WIDOCZNE + "\\.").test(await tekst(strona.locator(".config-code-cli-podsumowanie"))), await tekst(strona.locator(".config-code-cli-podsumowanie")));
+  wynik("widok „Wszystkie pozycje” bez pozycji, których u nas się nie ustawia", new RegExp("Pasujące pozycje: " + WIDOCZNE + "\\.").test(await tekst(strona.locator('[data-code-cli="podsumowanie"]'))), await tekst(strona.locator('[data-code-cli="podsumowanie"]')));
   await strona.locator("#config-code-cli-ukryte").check();
-  wynik("przełącznik pokazuje także pozycje, których u nas się nie ustawia", new RegExp("Pasujące pozycje: " + POZYCJE.length + "\\.").test(await tekst(strona.locator(".config-code-cli-podsumowanie"))));
+  wynik("przełącznik pokazuje także pozycje, których u nas się nie ustawia", new RegExp("Pasujące pozycje: " + POZYCJE.length + "\\.").test(await tekst(strona.locator('[data-code-cli="podsumowanie"]'))));
   await strona.locator("#config-code-cli-ukryte").uncheck();
   await menu.locator("button", { hasText: "Flagi cli" }).click();
   await pozycja(strona, "flaga:--input-format").waitFor({ timeout: 5000 });
@@ -207,15 +206,16 @@ async function scenariuszCodeCli(przegladarka) {
   await dostepnosc(strona, "sekcja Code CLI 1366 px");
   await zrzut(strona, "danaco-config-code-cli");
   await strona.locator('[data-klucz="code-cli|zapisz"]').click();
-  await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
-  const oknoZapisu = await tekst(okno(strona));
-  wynik("okno zapisu: potwierdzenie przyciskiem, bez pola do wpisywania", /Zapisać zmianę konfiguracji miejsca/.test(oknoZapisu) && (await okno(strona).locator('input[type="text"], textarea').count()) === 0, oknoZapisu.slice(0, 300));
-  await strona.locator("#okno-wykonaj").click();
-  await strona.locator("#okno-zamknij-koncowe").waitFor({ timeout: 15000 });
+  const potwierdzenie = strona.locator("#okno-potwierdzenia[open]");
+  await potwierdzenie.waitFor({ timeout: 10000 });
+  const oknoZapisu = await tekst(potwierdzenie);
+  wynik("okno zapisu: potwierdzenie przyciskiem (confirm), bez pola do wpisywania", /Zapisać zmianę konfiguracji miejsca/.test(oknoZapisu) && (await potwierdzenie.locator('input[type="text"], textarea').count()) === 0, oknoZapisu.slice(0, 300));
+  await strona.locator('#okno-potwierdzenia [data-akcja="confirm"]').click();
+  await strona.waitForFunction(() => { const o = document.querySelector("#okno-potwierdzenia"); return !o.open || /Wdrożyć konfigurację/.test(o.innerText); }, null, { timeout: 15000 });
+  if (await potwierdzenie.count()) await strona.locator('#okno-potwierdzenia [data-akcja="confirm-cancel"]').click();
   const l2 = await licznik();
   wynik("zapis: akcja zapisz-konfiguracje-miejsca z propozycją podglądu", l2.config.wykonania.some((w) => w.akcja === "zapisz-konfiguracje-miejsca" && w.cel.propozycja === "propozycja-code-cli"), JSON.stringify(l2.config.wykonania));
-  await strona.locator("#okno-zamknij-koncowe").click();
-  await strona.locator(".config-code-cli-stan-zmian").waitFor({ timeout: 10000 });
+  await strona.locator('[data-code-cli="stan-zmian"]').waitFor({ timeout: 10000 });
   wynik("po zapisie sekcja bez niezapisanych zmian", /Brak zmian w pozycjach Code CLI/.test(await stanZmian(strona)));
   wynik("code-cli: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();

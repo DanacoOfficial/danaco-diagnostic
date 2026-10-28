@@ -1,4 +1,4 @@
-import { app } from "../../common/stale.js";
+import { serviceConnected } from "../../common/service-connection.js";
 import { ilosc, tablica } from "../../common/formatting.js";
 import { odswiezWidok } from "../../common/view-rendering.js";
 import { trescObszaruZPakietu } from "../../common/on-demand-package.js";
@@ -14,7 +14,7 @@ export function wynikTestuPolaczen(serwer) {
 
 export async function testujPolaczenia(serwer, wymus) {
   const w = wynikTestuPolaczen(serwer);
-  if (w.trwa || (!wymus && w.pobrano) || app.tryb !== "na-zywo" || !app.sesja || !app.adres) return;
+  if (w.trwa || (!wymus && w.pobrano) || !serviceConnected()) return;
   testyPolaczen.set(serwer, { ...w, trwa: true, blad: null });
   odswiezWidok();
   const r = await zadanieUslugi("/api/polaczenia/testuj", { serwer }, LIMIT_TESTU_POLACZEN_MS);

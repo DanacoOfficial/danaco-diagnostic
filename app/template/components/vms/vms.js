@@ -1,20 +1,15 @@
 import { app } from "../../common/stale.js";
-import { bajty, dataGodzina, ilosc, liczba, liczbaLub, pobierz, tablica, tekstLub, wiek, wiekOd } from "../../common/formatting.js";
+import { trescObszaruZPakietu } from "../../common/on-demand-package.js";
+import { bajty, dataGodzina, ilosc, liczbaLub, pobierz, tablica, tekstLub, wiekOd } from "../../common/formatting.js";
 import { h, id, ikona } from "../../common/dom-tree.js";
 import { ukryjDymek } from "../tooltip/tooltip.js";
-import { drugaLinia, linkWiersza, tabela } from "../table/table.js";
 import { OPISY } from "../../common/descriptions.js";
-import { adresMaszyny, sciezkaPoprawna } from "../../common/routes.js";
-import { elementSciezki } from "../path-element/path-element.js";
-import { plakietka } from "../badge/badge.js";
-import { blok } from "../block/block.js";
-import { komunikat, niedostepna, pustyKomunikat } from "../message/message.js";
+import { komunikat } from "../message/message.js";
 import { przyciskAkcji } from "../button/button.js";
-import { ETYKIETY_RYZYKA, notatkaNapraw, stanSerweraPoNazwie } from "../../common/for-areas.js";
+import { ETYKIETY_RYZYKA, stanSerweraPoNazwie } from "../../common/for-areas.js";
 import { AKCJE_AKTUALIZACJI, aktualizacjeSerwera, liczbyAktualizacji } from "../updates/updates.js";
 import { kontekstZarzadzania } from "../../common/management.js";
 import { KONTEKSTY_ZARZADZANIA } from "../../common/management-registries.js";
-import { faktySzczegolow } from "../details/details.js";
 import { zapytaniePlikow } from "../explorer/explorer.js";
 import { kontekstZatrzymajMaszyne, liczbaDzialajacych, oknoAkcji, otworzOknoAkcji } from "../repair-window/repair-window.js";
 
@@ -92,58 +87,8 @@ export function ocenaObszaruMaszyny(ctx) {
   };
 }
 
-export function trescMaszyny(ctx) {
-  const m = ctx.st.maszyny;
-  const brak = niedostepna(m);
-  if (brak) return { statystyki: [], tresc: [brak] };
-  const z = strefy(ctx.st);
-  if (!z.length) return { statystyki: [], tresc: [pustyKomunikat("Ten serwer nie ma maszyn wirtualnych.", "info")] };
-  const wszystkie = z.flatMap(maszynyStrefy);
-  const bloki = z.map((strefa) => {
-    const wiersze = maszynyStrefy(strefa).map((x) => {
-      const ms0 = STANY_MASZYN[x.stan] || ["info", String(x.stan)];
-      const dzialajaca = x.stan !== "zatrzymana";
-      return {
-        klucz: strefa.strefa + ":" + x.gniazdo, klasa: x.podejrzenie_zawieszenia ? "table-blad" : null,
-        komorki: {
-          gniazdo: { tresc: linkWiersza("Gniazdo " + x.gniazdo, adresMaszyny(ctx.nazwa, strefa.strefa, x.gniazdo)) },
-          stan: { tresc: plakietka(ms0[0], ms0[1], OPISY.stany.maszyna[x.stan] || OPISY.stany.maszyna.inny) },
-          zawieszenie: x.podejrzenie_zawieszenia
-            ? { tresc: [plakietka("krytyczne", "Nie odpowiada"), drugaLinia(tekstLub(x.powod_podejrzenia, null))] }
-            : { tresc: dzialajaca ? ["Tak", Number.isFinite(x.bezczynna_s) ? h("span", { klasa: "table-pod-wartoscia" }, "bezczynna " + wiek(x.bezczynna_s)) : null] : h("span", { klasa: "brak" }, "—") },
-          wlasciciel: x.wlasciciel,
-          sesja: x.sesja ? { tresc: h("span", { klasa: "mono table-mono window-mono" }, x.sesja) } : null,
-          rola: x.rola,
-          od: { tresc: wiekOd(x.od), opis: x.od ? "Maszyna działa od " + dataGodzina(x.od) + "." : null },
-          akcja: przyciskMaszyny(strefa, x, ctx),
-        },
-      };
-    });
-    return blok({ klucz: "strefa-" + strefa.strefa, tytul: "Strefa " + strefa.strefa, klasaTytulu: "k-tytul-karty", opis: OPISY.maszynyStrefa.strefa, akcja: przyciskUruchomMaszyne(strefa, ctx),
-      podtytul: ilosc(liczbaLub(strefa.gniazda, 0), "gniazdo", "gniazda", "gniazd") + " · " + (Number.isFinite(strefa.wolne_gb) ? liczba(strefa.wolne_gb, 1) + " GB wolnego miejsca" : "wolne miejsce nieznane") + " · w kolejce: " + liczbaLub(strefa.kolejka, 0) },
-      sciezkaPoprawna(strefa.katalog) ? faktySzczegolow([["Katalog strefy", elementSciezki(ctx.nazwa, strefa.katalog, { etykieta: "katalog strefy " + strefa.strefa, klucz: "strefa-" + strefa.strefa }), OPISY.maszynyStrefa.katalog]]) : null,
-      tabela({
-        id: "tabela-maszyny-" + strefa.strefa, rejestr: "maszyny", etykieta: "Maszyny strefy " + strefa.strefa,
-        kolumny: [
-          { id: "gniazdo", naglowek: "Gniazdo", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "zawieszenie", naglowek: "Czy odpowiada" },
-          { id: "wlasciciel", naglowek: "Uruchomił", priorytet: 2 }, { id: "od", naglowek: "Od kiedy", priorytet: 3 }, { id: "sesja", naglowek: "Sesja", priorytet: 4 },
-          { id: "rola", naglowek: "Rola", priorytet: 4 }, { id: "akcja", naglowek: "Działanie", akcja: true },
-        ],
-        wiersze, pusty: "Ta strefa nie ma gniazd.",
-      }));
-  });
-  const gniazda = z.reduce((a, x) => a + liczbaLub(x.gniazda, 0), 0);
-  const dziala = wszystkie.filter((x) => x.stan !== "zatrzymana").length;
-  return {
-    statystyki: [
-      { etykieta: "Działają", wartosc: String(dziala) },
-      { etykieta: "Nie odpowiadają", wartosc: String(wszystkie.filter((x) => x.podejrzenie_zawieszenia).length) },
-      { etykieta: "Wolne gniazda", wartosc: String(Math.max(0, gniazda - dziala)), kontekst: "z " + gniazda, opis: OPISY.maszynyStrefa.gniazda },
-      { etykieta: "W kolejce", wartosc: String(z.reduce((a, x) => a + liczbaLub(x.kolejka, 0), 0)), opis: OPISY.maszynyStrefa.kolejka },
-    ],
-    tresc: [notatkaNapraw(ctx), ...bloki],
-  };
-}
+/* Treść obszaru jest w pakiecie „obszary” (`vms-view.js`, etap C3a); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
+export function trescMaszyny(ctx) { return trescObszaruZPakietu(ctx, "trescMaszynWidok", "Maszyny wirtualne", "maszyny"); }
 
 /* ---------- Maszyny wirtualne: start w strefie i pobranie wyników przed zatrzymaniem ---------- */
 const MAKS_SCIEZEK_WYNIKOW = 20;
@@ -167,18 +112,18 @@ KONTEKSTY_ZARZADZANIA["uruchom-maszyne"] = {
   coSieStanie: ["Maszyna ruszy z czystego wzorca strefy i zajmie jedno gniazdo.", "Start trwa od kilkunastu sekund do kilku minut. Stan zobaczysz na liście maszyn."],
 };
 
-function kontekstUruchomMaszyne(strefa, serwer) {
+export function kontekstUruchomMaszyne(strefa, serwer) {
   return kontekstZarzadzania("uruchom-maszyne", serwer, { strefa: strefa.strefa }, "Maszyny", [
     ["Serwer", serwer], ["Strefa", strefa.strefa], ["Wolne gniazda", liczbaLub(strefa.wolne_gniazda, 0) + " z " + liczbaLub(strefa.gniazda, 0)],
   ]);
 }
 
-function zatrzymajMaszyne(strefa, x, serwer) {
+export function zatrzymajMaszyne(strefa, x, serwer) {
   if (x.mozna_pobrac_wyniki) otworzOknoWynikow(strefa, x, serwer, true);
   else otworzOknoAkcji(kontekstZatrzymajMaszyne(strefa, x, serwer));
 }
 
-function otworzOknoWynikow(strefa, x, serwer, przedZatrzymaniem) {
+export function otworzOknoWynikow(strefa, x, serwer, przedZatrzymaniem) {
   wynikiMaszyny = { serwer, strefa, x, przedZatrzymaniem, sciezki: "", praca: false, blad: null, wynik: null, wywolujacy: document.activeElement };
   ukryjDymek();
   rysujOknoWynikow();

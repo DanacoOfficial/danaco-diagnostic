@@ -1,7 +1,8 @@
-// Testy modelu strony „Projekty” bez DOM: normalizacja odpowiedzi API, filtry i sortowanie w adresie, podgląd (linki do wbudowanej przeglądarki), powiązania.
+// Testy modelu strony „Projekty” bez DOM: normalizacja odpowiedzi API, wymiary filtrów dla klocka listy, podgląd (linki do wbudowanej przeglądarki), powiązania.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as m from "../../template/components/projects/projects-model.js";
+import { filterItems } from "../../template/common/list-state.js";
 import { projectsApiClient, projectsError } from "../../template/components/projects/projects-api.js";
 
 function projekt(id, server, nadpisania) {
@@ -55,47 +56,40 @@ test("wpisy bez identyfikatora albo serwera są pomijane, a brak danych daje pus
   assert.equal(m.projectsNormalize(null).items.length, 0);
 });
 
-test("filtr w adresie: odczyt, zapis i odrzucanie nieznanych wartości", () => {
-  assert.deepEqual(m.projectsParseFilter("stan:z-kandydatem,serwer:danaco-nexus"), { stan: "z-kandydatem", serwer: "danaco-nexus" });
-  assert.deepEqual(m.projectsParseFilter("stan:nie-ma,serwer:../x"), { stan: "wszystkie", serwer: "wszystkie" });
-  assert.deepEqual(m.projectsParseFilter(null), { stan: "wszystkie", serwer: "wszystkie" });
-  assert.equal(m.projectsFormatFilter({ stan: "usluga-stoi", serwer: "wszystkie" }), "stan:usluga-stoi");
-  assert.equal(m.projectsFormatFilter({ stan: "wszystkie", serwer: "wszystkie" }), "");
-  assert.equal(m.projectsParseSort("wydanie"), "wydanie");
-  assert.equal(m.projectsParseSort("zle"), "nazwa");
+test("znacznik filtra jest bezpieczny w adresie, a opcje serwerów pochodzą z odpowiedzi", () => {
+  assert.equal(m.projectsToken("danaco-nexus"), "danaco-nexus");
+  assert.equal(m.projectsToken("a.b:c Ł"), "a_b_c_L");
+  assert.equal(m.projectsToken(""), "brak");
+  const wymiary = m.projectsFilterDimensions(["danaco-server", "danaco-nexus"]);
+  assert.deepEqual(wymiary.map((d) => d.id), ["kandydat", "uslugi", "wydania", "sesje", "serwer"]);
+  assert.deepEqual(wymiary.find((d) => d.id === "serwer").options, [{ value: "danaco-server", label: "danaco-server" }, { value: "danaco-nexus", label: "danaco-nexus" }]);
 });
 
-test("filtry stanu i serwera oraz szukanie po wielu słowach bez polskich znaków", () => {
+test("filtry z klocka listy: cechy i serwer, wymiary łączą się „i”, szukanie obejmuje wiele słów bez polskich znaków", () => {
+  const { items, serverNames } = m.projectsNormalize(DANE);
+  const config = { text: m.projectsSearchText, dimensions: m.projectsFilterDimensions(serverNames) };
+  const ids = (stan) => filterItems(items, Object.assign({ q: "", filters: {} }, stan), config).map((i) => i.id + "@" + i.server.replace("danaco-", ""));
+  assert.deepEqual(ids({ filters: { kandydat: ["tak"] } }), ["danaco-app@server"]);
+  assert.deepEqual(ids({ filters: { uslugi: ["tak"] } }), ["danaco-lex@server"]);
+  assert.deepEqual(ids({ filters: { wydania: ["tak"] } }), ["danaco-akta@server"]);
+  assert.deepEqual(ids({ filters: { sesje: ["tak"] } }), ["danaco-app@server"]);
+  assert.deepEqual(ids({ filters: { serwer: ["danaco-nexus"] } }), ["danaco-too@nexus"]);
+  assert.deepEqual(ids({ filters: { serwer: ["danaco-server"], kandydat: ["tak"] } }), ["danaco-app@server"]);
+  assert.deepEqual(ids({ q: "embedding" }), ["danaco-too@nexus"]);
+  assert.deepEqual(ids({ q: "bbbb2222" }), ["danaco-app@server"]);
+  assert.deepEqual(ids({ q: "danaco-lex.service" }), ["danaco-lex@server"]);
+  assert.equal(ids({ q: "nic-takiego" }).length, 0);
+});
+
+test("kolejność domyślna: nazwa, potem serwer, bez zmiany wejścia", () => {
   const { items } = m.projectsNormalize(DANE);
   const ids = (lista) => lista.map((i) => i.id + "@" + i.server.replace("danaco-", ""));
-  assert.deepEqual(ids(m.projectsFilter(items, { filtr: "stan:z-kandydatem" })), ["danaco-app@server"]);
-  assert.deepEqual(ids(m.projectsFilter(items, { filtr: "stan:usluga-stoi" })), ["danaco-lex@server"]);
-  assert.deepEqual(ids(m.projectsFilter(items, { filtr: "stan:bez-wydan" })), ["danaco-akta@server"]);
-  assert.deepEqual(ids(m.projectsFilter(items, { filtr: "stan:aktywne-sesje" })), ["danaco-app@server"]);
-  assert.deepEqual(ids(m.projectsFilter(items, { filtr: "serwer:danaco-nexus" })), ["danaco-too@nexus"]);
-  assert.deepEqual(ids(m.projectsFilter(items, { q: "embedding" })), ["danaco-too@nexus"]);
-  assert.deepEqual(ids(m.projectsFilter(items, { q: "bbbb2222 PROJEKT" })), ["danaco-app@server"]);
-  assert.deepEqual(ids(m.projectsFilter(items, { q: "danaco-lex.service" })), ["danaco-lex@server"]);
-  assert.equal(m.projectsFilter(items, { q: "nic-takiego" }).length, 0);
+  assert.deepEqual(ids(m.projectsByName(items)), ["danaco-akta@server", "danaco-app@server", "danaco-lex@server", "danaco-too@nexus", "danaco-too@server"]);
+  assert.notEqual(m.projectsByName(items), items, "sortowanie nie zmienia wejścia");
 });
 
-test("sortowanie: nazwa, ostatnie wydanie, sesje i serwer", () => {
-  const { items } = m.projectsNormalize(DANE);
-  const ids = (lista) => lista.map((i) => i.id + "@" + i.server.replace("danaco-", ""));
-  assert.deepEqual(ids(m.projectsSort(items, "nazwa")), ["danaco-akta@server", "danaco-app@server", "danaco-lex@server", "danaco-too@nexus", "danaco-too@server"]);
-  assert.equal(ids(m.projectsSort(items, "wydanie"))[0], "danaco-app@server");
-  assert.equal(ids(m.projectsSort(items, "wydanie")).at(-1), "danaco-akta@server");
-  assert.equal(ids(m.projectsSort(items, "sesje"))[0], "danaco-app@server");
-  assert.equal(ids(m.projectsSort(items, "serwer"))[0], "danaco-too@nexus");
-  assert.notEqual(m.projectsSort(items, "nazwa"), items, "sortowanie nie zmienia wejścia");
-});
-
-test("opcje filtrów mają liczniki, a statystyki sumują listę", () => {
+test("statystyki sumują listę", () => {
   const n = m.projectsNormalize(DANE);
-  const opcje = m.projectsFilterOptions(n.items, n.serverNames);
-  assert.equal(opcje.stan.find((o) => o.wartosc === "z-kandydatem").liczba, 1);
-  assert.equal(opcje.stan.find((o) => o.wartosc === "wszystkie").liczba, 5);
-  assert.deepEqual(opcje.serwer.map((o) => [o.wartosc, o.liczba]), [["wszystkie", 5], ["danaco-server", 4], ["danaco-nexus", 1]]);
   assert.deepEqual(m.projectsStats(n.items), { projects: 5, withCandidate: 1, stoppedServices: 1, activeSessions: 1 });
 });
 
@@ -142,7 +136,8 @@ test("rejestr wydań w szczegółach i etykiety", () => {
   assert.equal(m.projectsShortCommit("0123456789abcdef"), "01234567");
   assert.equal(m.projectsDetailTab("sesje"), "sesje");
   assert.equal(m.projectsDetailTab("x"), "przeglad");
-  for (const etykieta of [...m.PROJECT_TABS, ...m.PROJECTS_STATE_FILTERS, ...m.PROJECTS_SORTS].map((x) => x.label)) assert.ok(etykieta.split(" ").length <= 3, etykieta);
+  const wymiary = m.projectsFilterDimensions(["danaco-server"]);
+  for (const etykieta of [...m.PROJECT_TABS.map((x) => x.label), ...wymiary.map((d) => d.label), ...wymiary.flatMap((d) => d.options.map((o) => o.label))]) assert.ok(etykieta.split(" ").length <= 3, etykieta);
 });
 
 test("klient API: odczyty bez zmian, błędy po polsku", async () => {

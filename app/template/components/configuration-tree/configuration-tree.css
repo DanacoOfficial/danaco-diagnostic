@@ -1,13 +1,16 @@
 @layer aplikacja {
-  .configuration-tree { display: grid; gap: 10px; align-content: start; min-width: 0; padding: 14px; border: 1px solid var(--linia); background: var(--powierzchnia); }
-  .configuration-tree-naglowek { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .configuration-tree { display: block; min-width: 0; padding: 14px; border: 1px solid var(--linia); background: var(--powierzchnia); }
+  .configuration-tree .section-body { display: grid; gap: 10px; }
   .configuration-tree-szukaj { position: relative; }
   .configuration-tree-szukaj svg { position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--tekst-2); pointer-events: none; }
   .configuration-tree-pole { width: 100%; min-height: 40px; padding: 0 12px 0 36px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); }
   .configuration-tree-pole:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
-  .configuration-tree-nowy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .configuration-tree-pole-nowe { flex: 1 1 10rem; padding-left: 12px; }
-  .configuration-tree-nowy-blad { flex: 1 1 100%; margin: 0; }
+  .configuration-tree-przelacznik {
+    justify-self: start; min-height: 32px; padding: 0 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pigulki); background: var(--powierzchnia); color: var(--tekst-silny);
+    font: 600 0.8125rem/1 var(--kroj-tresci); cursor: pointer;
+  }
+  .configuration-tree-przelacznik[aria-pressed="true"] { background: var(--info-tlo); border-color: var(--info); color: var(--info); }
+  .configuration-tree-przelacznik:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
   .configuration-tree-tresc { max-height: 70vh; overflow: auto; }
   .configuration-tree-lista { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
   .configuration-tree-lista .configuration-tree-lista { margin-left: 14px; padding-left: 8px; border-left: 1px solid var(--linia); }

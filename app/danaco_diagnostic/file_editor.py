@@ -355,10 +355,14 @@ def _skopiuj_poprzednia(katalog: eksplorator.Katalog, nazwa: str, nazwa_kopii: s
 
 
 def _kopia_do_kosza(katalog: eksplorator.Katalog, nazwa: str, dane: bytes, st: os.stat_result, zasady: ZasadyKosza, teraz: datetime,
-                    bez_kopii: bool, p: str) -> dict[str, Any] | None:
-    """Poprzednia wersja do kosza. Zwraca opis kopii; None tylko przy świadomym `bez_kopii`, gdy kosz nie przyjmie pliku."""
+                    bez_kopii: bool, p: str, utworz: Callable[[str], None] | None = None, suma: str | None = None) -> dict[str, Any] | None:
+    """Poprzednia wersja do kosza. Zwraca opis kopii; None tylko przy świadomym `bez_kopii`, gdy kosz nie przyjmie pliku. Tryb dużych plików
+    podaje `utworz` (tworzy kopię obok pliku bez wczytywania jej do pamięci, np. twardym dowiązaniem) i `suma` oryginału zamiast `dane`."""
     nazwa_kopii = _nazwa_kopii(nazwa, teraz)
-    _skopiuj_poprzednia(katalog, nazwa, nazwa_kopii, dane, st)
+    if utworz is None:
+        _skopiuj_poprzednia(katalog, nazwa, nazwa_kopii, dane, st)
+    else:
+        utworz(nazwa_kopii)
     try:
         wynik = eksplorator.usun_wpis(katalog, nazwa_kopii, zasady, trwale=False)
     except BladPliku as blad:
@@ -375,7 +379,7 @@ def _kopia_do_kosza(katalog: eksplorator.Katalog, nazwa: str, dane: bytes, st: o
         if bez_kopii:
             return None
         raise BladPliku("bez-kosza", f"Poprzedniej wersji pliku {p} nie da się odłożyć do kosza na tym serwerze, więc zapis wstrzymano.")
-    return {"w_koszu": True, "nazwa": nazwa_kopii, "suma": suma_sha256(dane)}
+    return {"w_koszu": True, "nazwa": nazwa_kopii, "suma": suma if suma is not None else suma_sha256(dane)}
 
 
 def zapisz(parametry: dict[str, Any], wejscie: BinaryIO, zasady: ZasadyKosza, glowny_kosz: Path | None,

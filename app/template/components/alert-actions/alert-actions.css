@@ -11,12 +11,6 @@
   .alert-actions-menu[open] .alert-actions-szewron { transform: rotate(180deg); }
   .alert-actions-czasy { display: flex; flex-wrap: wrap; gap: var(--odstep-2); margin-top: var(--odstep-2); }
   .alert-actions-wyciszony { border-left-style: dashed; }
-  .alert-actions-filtry {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--odstep-3) var(--odstep-4); align-items: end; margin-bottom: var(--odstep-5);
-  }
-  .alert-actions-przyciski { display: flex; align-items: center; min-height: 52px; }
-  .alert-actions-opis { max-width: 100%; overflow-wrap: anywhere; }
-  .alert-actions-nota { margin: var(--odstep-3) 0 0; color: var(--tekst-2); font-size: 0.8125rem; }
   @media (max-width: 599px) {
     .alert-actions-przelacznik { min-height: 44px; }
   }

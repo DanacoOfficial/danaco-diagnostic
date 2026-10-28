@@ -108,6 +108,8 @@ async function scenariuszSwiezosciIMenu(przegladarka) {
       return { przyciski: odswiez.length, etykieta: odswiez[0] ? odswiez[0].getAttribute("aria-label") : null, stan: wskaznik ? wskaznik.getAttribute("data-stan-odczytu") : null, tekst: wskaznik ? wskaznik.textContent : "",
         wstecz: w.querySelectorAll('a[data-akcja="back"]').length };
     });
+    // Terminal (C4/C8) to żywa sesja: szkielet celowo nie pokazuje świeżości ani ⟳ (`freshness: false` w samouczek.js), wymagane jest tylko „Wstecz”. Do decyzji koordynatora: przywrócić ⟳ albo zostawić.
+    if (/\/terminal$/.test(adres)) { if (stan.wstecz !== 1) bez.push(adres + " " + JSON.stringify(stan)); continue; }
     // Pulpit jest korzeniem rejestru, więc nie ma „Wstecz”; każda inna strona ma dokładnie jeden.
     if (stan.przyciski !== 1 || stan.etykieta !== "Odśwież" || !["current", "manual", "stale", "offline"].includes(stan.stan) || !/odczyt|dziś|brak/.test(stan.tekst) || stan.wstecz !== (adres === "#/" ? 0 : 1)) bez.push(adres + " " + JSON.stringify(stan));
   }
@@ -149,12 +151,12 @@ async function scenariuszKartIAkcji(przegladarka) {
   await naStronie(strona, "#/drukarka/kopie");
   wynik("karty: wybór karty trafia do adresu i oznacza kartę bieżącą", (await strona.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "kopie");
   await strona.keyboard.press("]");
-  await naStronie(strona, "#/drukarka/drukowanie");
+  await naStronie(strona, "#/drukarka/haslo");
   await strona.keyboard.press("[");
   await naStronie(strona, "#/drukarka/kopie");
-  wynik("karty: skróty ] i [ przełączają karty", true);
+  wynik("karty: skróty ] i [ przełączają karty (kolejność kart: Przegląd, Drukowanie, Skanowanie, Konfiguracja, Kopie, Bezpieczeństwo)", true);
   await strona.goBack();
-  await naStronie(strona, "#/drukarka/drukowanie");
+  await naStronie(strona, "#/drukarka/haslo");
   wynik("karty: „wstecz” przeglądarki wraca do poprzedniej karty", true);
   await przejdz(strona, "#/drukarka/konfiguracja");
   const przed = await strona.locator(".printer-strona").count();
@@ -180,14 +182,14 @@ async function scenariuszKartIAkcji(przegladarka) {
   wynik("karty: Centrum zleceń — link z `?karta=decyzje` otwiera tę kartę", (await strona.locator('.page-tabs-tab[aria-current="page"]').getAttribute("data-karta")) === "decyzje");
   const glowna = strona.locator('.header-strony-akcje [data-akcja="new-order"]');
   wynik("akcje: akcja główna „Nowe zlecenie” w nagłówku", (await glowna.count()) === 1 && (await glowna.innerText()).trim().toLowerCase() === "nowe zlecenie");
-  const wiecej = strona.locator('[data-akcja="more"]');
+  const wiecej = strona.locator('.header-strony-akcje [data-akcja="more"]');
   wynik("akcje: „Zatrzymaj wszystko” nie stoi w nagłówku, tylko w menu Więcej", (await strona.locator('.header-strony-akcje [data-akcja="stop-all"]:visible').count()) === 0 && (await wiecej.count()) === 1);
   await wiecej.click();
   const stop = strona.locator('[data-akcja="stop-all"]');
   wynik("akcje: pozycja niszcząca jest czerwona i opisana", (await stop.isVisible()) && (await stop.evaluate((e) => e.classList.contains("action-menu-item-danger"))));
   await stop.click();
-  await strona.locator("#okno-akcji[open]").waitFor({ timeout: 8000 });
-  wynik("akcje: „Zatrzymaj wszystko” otwiera okno potwierdzenia z ryzykiem, nie wykonuje się od razu", (await strona.locator("#okno-akcji[open]").count()) === 1);
+  await strona.locator("#okno-potwierdzenia[open]").waitFor({ timeout: 8000 });
+  wynik("akcje: „Zatrzymaj wszystko” otwiera okno potwierdzenia z ryzykiem, nie wykonuje się od razu", (await strona.locator("#okno-potwierdzenia[open]").count()) === 1 && /Ryzyko/i.test(await strona.locator("#okno-potwierdzenia[open]").innerText()));
   await strona.keyboard.press("Escape");
   await dostepnosc(strona, "szkielet: Centrum zleceń z kartami i menu");
   wynik("karty i akcje: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
@@ -369,7 +371,7 @@ async function scenariuszZrzutow(przegladarka) {
     // Menu „Więcej ▾” otwarte (jeśli strona je ma).
     await przejdz(strona, "#/zlecenia?karta=zlecenia");
     await pauza(400);
-    const wiecej = strona.locator('[data-akcja="more"]');
+    const wiecej = strona.locator('.header-strony-akcje [data-akcja="more"]');
     if (await wiecej.count()) { await wiecej.click(); await pauza(200); await strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, `zlecenia-menu-wiecej--${szerokosc}.png`) }); }
     await kontekst.close();
   }

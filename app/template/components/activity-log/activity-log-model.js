@@ -11,7 +11,7 @@ export const CZYNNOSCI_RODZAJE = [
 
 export const CZYNNOSCI_WYNIKI = [["ok", "Wykonane"], ["partial", "Częściowo"], ["failed", "Błąd"], ["denied", "Odmowa"]];
 
-export const CZYNNOSCI_NA_STRONIE = ["25", "50", "100", "200"];
+export const CZYNNOSCI_NA_STRONIE = ["15", "50", "100", "200"];
 
 export const CZYNNOSCI_SORTOWANIA = ["time", "server", "actor", "source", "action", "result"];
 
@@ -19,11 +19,11 @@ export const CZYNNOSCI_SORTOWANIA = ["time", "server", "actor", "source", "actio
 export const CZYNNOSCI_AKCJE_ZDARZEN = {
   logowanie: "Logowanie", wylogowanie: "Wylogowanie", "kod-email": "Kod logowania z e-maila", "urzadzenie-logowania": "Urządzenie do logowania", "zmiana-hasla": "Zmiana hasła",
   "zmiana-email": "Zmiana adresu e-mail", "reset-hasla": "Zmiana zapomnianego hasła", "blokada-hasla": "Blokada logowania hasłem", "polecenie-podpisane": "Polecenie od serwera",
-  "powiadomienia-push": "Powiadomienia na telefonie", "odrzucone-zadanie": "Odrzucone żądanie",
+  "powiadomienia-push": "Powiadomienia na telefonie", "odrzucone-zadanie": "Odrzucone żądanie", "token-weryfikatora": "Token weryfikatora",
   "naprawa-przygotowana": "Naprawa przygotowana", "naprawa-zatwierdzona": "Naprawa zatwierdzona", weryfikacja: "Weryfikacja naprawy", cofniecie: "Cofnięcie naprawy", "naprawa-wycofana": "Naprawa wycofana",
 };
 
-export const CZYNNOSCI_FILTR_PUSTY = { serwer: "", rodzaj: "", wynik: "", osoba: "", od: "", do: "", q: "", sortuj: "time", kierunek: "desc", strona: "1", na_stronie: "50", panel: "" };
+export const CZYNNOSCI_FILTR_PUSTY = { serwer: "", rodzaj: "", wynik: "", osoba: "", od: "", do: "", q: "", sortuj: "time", kierunek: "desc", strona: "1", na_stronie: "15", panel: "" };
 
 const CZYNNOSCI_WZOR_DATY = /^\d{4}-\d{2}-\d{2}$/;
 const CZYNNOSCI_WZOR_SLOWA = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,63}$/;

@@ -1,49 +1,21 @@
 import { app } from "../../common/stale.js";
-import { dataGodzina, ilosc, tablica, tekstLub, zKropka } from "../../common/formatting.js";
-import { h } from "../../common/dom-tree.js";
-import { drugaLinia } from "../table/table.js";
+import { serviceConnected } from "../../common/service-connection.js";
+import { ilosc, tablica } from "../../common/formatting.js";
 import { OPISY } from "../../common/descriptions.js";
-import { adresCelu, adresObszaru, sciezkaPoprawna } from "../../common/routes.js";
-import { elementSciezki } from "../path-element/path-element.js";
-import { plakietka } from "../badge/badge.js";
-import { tabelaStopniowa } from "../stepped-list/stepped-list.js";
-import { filtrListy, filtry, pasujeDoTekstu, pustyPoFiltrze } from "../filters/filters.js";
-import { blok } from "../block/block.js";
+import { adresObszaru } from "../../common/routes.js";
 import { komunikat } from "../message/message.js";
-import { przyciskAkcji } from "../button/button.js";
-import { notatkaNapraw } from "../../common/for-areas.js";
-import { kontekstZarzadzania, pobierzOdczytZarzadzania, wpisZarzadzania, wstepZarzadzania } from "../../common/management.js";
+import { bladPobierania, ladowanie } from "../../common/elements-config.js";
+import { pakietNaZadanieBlad, pakietNaZadanieGotowy, ponowPakietNaZadanie, zaladujPakietNaZadanie } from "../../common/on-demand-package.js";
+import { pobierzOdczytZarzadzania, wpisZarzadzania } from "../../common/management.js";
 import { KONTEKSTY_ZARZADZANIA, ODCZYTY_OBSZAROW } from "../../common/management-registries.js";
 import { kolejnoscSerwerow, kontekstSerwera } from "../../common/servers.js";
-import {
-  WAGA_STANU_STRONY,
-  celeStron,
-  certyfikatTekst,
-  czasOdpowiedziTekst,
-  opisDrogi,
-  stanCeluStrony,
-} from "../pages/pages.js";
-import { faktySzczegolow } from "../details/details.js";
 import { adresOdwiedzin } from "../visits/visits-addresses.js";
 import { odswiezWidok } from "../../common/view-rendering.js";
-import { otworzOknoAkcji } from "../repair-window/repair-window.js";
 
-/* ---------- Witryny i certyfikaty Caddy ---------- */
+/* ---------- Witryny i certyfikaty Caddy: ocena kafla, wpisy rejestrów i odnośniki; widok obszaru jest w pakiecie „platforms” (`sites/witryny-view.js`) ---------- */
 ODCZYTY_OBSZAROW.witryny = "witryny";
 
 const PROG_WYGASANIA_CERTYFIKATU_DNI = 14;
-
-const RODZAJE_CELU_WITRYNY = { proxy: "Przekazuje ruch do usługi", pliki: "Serwuje pliki", odpowiedz: "Odpowiada stałą treścią", przekierowanie: "Przekierowuje", inne: "Inna konfiguracja" };
-
-const STANY_CERTYFIKATU = { ok: "ok", uwaga: "uwaga", krytyczne: "krytyczne", blad: "neutralna" };
-
-Object.assign(OPISY.zarzadzanie.kolumny, {
-  witryny: {
-    witryna: "Adresy, pod którymi Caddy obsługuje witrynę, i plik konfiguracji, w którym jest zapisana.",
-    cel: "Co Caddy robi z ruchem do witryny: przekazuje go do usługi (podany adres), serwuje pliki, odpowiada stałą treścią albo przekierowuje.",
-    certyfikat: "Do kiedy ważny jest certyfikat, który Caddy podaje klientom tej witryny. Odczytany z połączenia z Caddy, więc to ten sam certyfikat, który widzi przeglądarka.",
-  },
-});
 
 Object.assign(OPISY.zarzadzanie.przyciski, {
   przeladujCaddy: "Sprawdza pliki ustawień poleceniem caddy validate na koncie usługi Caddy i dopiero wtedy każe Caddy wczytać je od nowa, bez przerywania połączeń. Przy błędzie w plikach niczego nie przeładowuje. Wymaga potwierdzenia.",
@@ -54,7 +26,7 @@ KONTEKSTY_ZARZADZANIA["przeladuj-caddy"] = {
   cofniecie: "Poprzednich ustawień nie przywraca żaden przycisk; wystarczy poprawić plik i przeładować Caddy jeszcze raz.", coSieStanie: ["Caddy wczyta pliki ustawień od nowa i zastosuje je bez przerywania połączeń."],
 };
 
-function daneWitryn(ctx) {
+export function daneWitryn(ctx) {
   const d = wpisZarzadzania(ctx.nazwa + "|witryny").dane;
   if (!d || !Array.isArray(d.witryny)) return null;
   const witryny = tablica(d.witryny).filter((x) => x && Array.isArray(x.adresy));
@@ -75,109 +47,21 @@ export function ocenaObszaruWitryny(ctx) {
   return { poziom: "ok", fakt: ilosc(witryny.length, "witryna", "witryny", "witryn") + (Number.isFinite(najblizsze) ? ", najbliższe wygaśnięcie za " + ilosc(najblizsze, "dzień", "dni", "dni") : "") };
 }
 
-function opisDniCertyfikatu(c, prog) {
-  if (!Number.isFinite(c.dni)) return "brak odczytu";
-  if (c.dni < 0) return "wygasł " + ilosc(-c.dni, "dzień", "dni", "dni") + " temu";
-  if (c.dni === 0) return "wygasa dziś";
-  return (c.dni < prog ? "wygasa za " : "ważny jeszcze ") + ilosc(c.dni, "dzień", "dni", "dni");
-}
-
-function komorkaCertyfikatow(w, prog) {
-  const lista = tablica(w.certyfikaty);
-  if (!lista.length) return h("span", { klasa: "przyciszone", opis: "Ta witryna nie ma certyfikatu do sprawdzenia: działa po HTTP, ma adres IP, wildcard albo nietypowy port." }, "Bez sprawdzenia");
-  return h("span", { klasa: "sites-certyfikaty" }, lista.map((c) => h("span", { klasa: "sites-certyfikat", klucz: "witryny|cert|" + c.host },
-    plakietka(STANY_CERTYFIKATU[c.stan] || "neutralna", opisDniCertyfikatu(c, prog), c.wazny_do ? "Ważny do " + dataGodzina(c.wazny_do) + (c.wystawca ? ", wystawca: " + c.wystawca : "") + "." : c.komunikat),
-    lista.length > 1 ? drugaLinia(c.host, true, c.host) : null)));
-}
-
-function wierszeWitryn(serwer, witryny, prog, monitoring) {
-  return witryny.map((w) => {
-    const stany = tablica(w.certyfikaty).map((c) => c.stan);
-    const dniMin = Math.min(...tablica(w.certyfikaty).map((c) => (Number.isFinite(c.dni) ? c.dni : Infinity)));
-    return {
-      klucz: w.adresy.join(",") + "|" + w.plik, klasa: stany.includes("krytyczne") ? "table-blad" : (stany.includes("uwaga") ? "table-problem" : null), dniMin,
-      komorki: {
-        witryna: { tresc: [h("span", { klasa: "table-nazwa-wiersza mono table-mono visits-mono" }, w.adresy.join(", ")), sciezkaPoprawna(w.sciezka_pliku)
-          ? elementSciezki(serwer, w.sciezka_pliku, { rodzaj: "plik", zwarty: true, etykieta: "plik konfiguracji Caddy", klucz: "witryny" })
-          : drugaLinia(w.plik, true, "Plik konfiguracji Caddy, w którym jest ta witryna."), witrynyLinkiWiersza(w, monitoring)] },
-        cel: { tresc: [RODZAJE_CELU_WITRYNY[w.rodzaj] || w.rodzaj, w.cel ? drugaLinia(w.cel, true, "Adres usługi, do której Caddy przekazuje ruch.") : null,
-          sciezkaPoprawna(w.katalog) ? elementSciezki(serwer, w.katalog, { zwarty: true, etykieta: "katalog plików witryny", klucz: "witryny-katalog" }) : null] },
-        certyfikat: { tresc: komorkaCertyfikatow(w, prog) },
-      },
-    };
-  });
-}
-
-function przyciskPrzeladowaniaCaddy(ctx) {
-  return przyciskAkcji({
-    klucz: "witryny|przeladuj", tekst: "Przeładuj Caddy", maly: false, wariant: "button-obrys", dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
-    etykietaDostepna: "Przeładuj Caddy na serwerze " + ctx.nazwa, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski.przeladujCaddy,
-    dziala: () => otworzOknoAkcji(kontekstZarzadzania("przeladuj-caddy", ctx.nazwa, {}, "Witryny", [["Serwer", ctx.nazwa]])),
-  });
-}
-
+/* Treść obszaru z pakietu „platforms”; do czasu załadowania (albo bez połączenia) krótki komunikat. */
 export function trescWitryny(ctx) {
-  const w = wpisZarzadzania(ctx.nazwa + "|witryny");
-  const d = w.dane;
-  const { wstep } = wstepZarzadzania(ctx, "witryny", { bezPolaczenia: "Witryny są dostępne, gdy strona ma połączenie z usługą diagnostyki.", ladowanie: "Pobieram witryny i certyfikaty…" });
-  const przeladowanie = blok({ klucz: "witryny-przeladowanie", kicker: "Serwer HTTPS", tytul: "Ustawienia Caddy" }, h("div", { klasa: "access-przyciski", klucz: "witryny|przyciski" }, witrynyLinkiPrzyciskSprawdzenia(ctx), przyciskPrzeladowaniaCaddy(ctx)),
-    witrynyLinkiWynikSprawdzenia(ctx));
-  if (!d) return { statystyki: [], tresc: [wstep, notatkaNapraw(ctx), przeladowanie] };
-  const { witryny, certyfikaty, wygasajace, najblizsze, prog } = daneWitryn(ctx) || { witryny: [], certyfikaty: [], wygasajace: [], najblizsze: null, prog: PROG_WYGASANIA_CERTYFIKATU_DNI };
-  const klucz = ctx.nazwa + "|witryny";
-  const f = filtrListy(klucz);
-  const filtr = {
-    wszystkie: () => true,
-    wygasajace: (x) => tablica(x.certyfikaty).some((c) => Number.isFinite(c.dni) && c.dni < prog),
-    "bez-odczytu": (x) => tablica(x.certyfikaty).some((c) => c.stan === "blad"),
-    "bez-certyfikatu": (x) => !tablica(x.certyfikaty).length,
-  };
-  const widoczne = witryny.filter(filtr[f.grupa] || filtr.wszystkie).filter((x) => pasujeDoTekstu(x.adresy.join(" ") + " " + x.plik + " " + (x.cel || ""), f.tekst));
-  const wiersze = wierszeWitryn(ctx.nazwa, widoczne, prog, witrynyLinkiCeleMonitoringu()).sort((a, b) => a.dniMin - b.dniMin || a.klucz.localeCompare(b.klucz));
-  const listy = ["tabela-witryny"];
-  return {
-    statystyki: [
-      { etykieta: "Witryny", wartosc: String(witryny.length) },
-      { etykieta: "Certyfikaty", wartosc: String(certyfikaty.length), kontekst: "odczytane z Caddy" },
-      {
-        etykieta: "Najbliższe wygaśnięcie", wartosc: najblizsze === null ? null : (najblizsze < 0 ? "Wygasł" : String(najblizsze)), jednostka: najblizsze === null || najblizsze < 0 ? null : "dni",
-        slowna: najblizsze !== null && najblizsze < 0, kontekst: najblizsze !== null && najblizsze < 0 ? ilosc(-najblizsze, "dzień", "dni", "dni") + " temu" : null,
-        plakietka: najblizsze !== null && najblizsze < prog ? plakietka(najblizsze < 0 ? "krytyczne" : "uwaga", najblizsze < 0 ? "Wygasł" : "Wkrótce") : null,
-      },
-      { etykieta: "Wygasają w ciągu " + prog + " dni", wartosc: String(wygasajace.length), plakietka: wygasajace.length ? plakietka("uwaga", "Do odnowienia") : null },
-    ],
-    tresc: [
-      wstep, notatkaNapraw(ctx),
-      blok({ klucz: "witryny-lista" },
-        filtry({
-          klucz, listy, etykieta: "Filtr witryn", szukaj: "Szukaj witryny",
-          grupy: [
-            { wartosc: "wszystkie", tekst: "Wszystkie", liczba: witryny.length },
-            { wartosc: "wygasajace", tekst: "Wygasają wkrótce", liczba: witryny.filter(filtr.wygasajace).length, opis: "Pokazuje witryny z certyfikatem, który wygasa w ciągu " + prog + " dni albo już wygasł." },
-            { wartosc: "bez-odczytu", tekst: "Bez odczytu", liczba: witryny.filter(filtr["bez-odczytu"]).length, opis: "Pokazuje witryny, których certyfikatu nie udało się odczytać z Caddy." },
-            { wartosc: "bez-certyfikatu", tekst: "Bez certyfikatu", liczba: witryny.filter(filtr["bez-certyfikatu"]).length, opis: "Pokazuje witryny, które działają po HTTP albo mają adres, którego certyfikatu nie da się sprawdzić." },
-          ],
-        }),
-        h("div", { klucz: "lista|tabela-witryny", "data-lista": "tabela-witryny" }, tabelaStopniowa({
-          id: "tabela-witryny", rejestr: "zarzadzanie", etykieta: "Witryny Caddy i ważność certyfikatów", start: 15, krok: 25,
-          kolumny: [
-            { id: "witryna", naglowek: "Witryna", glowna: true, opisRef: "zarzadzanie.kolumny.sites.witryna" }, { id: "cel", naglowek: "Cel", priorytet: 3, opisRef: "zarzadzanie.kolumny.sites.cel" },
-            { id: "certyfikat", naglowek: "Certyfikat", opisRef: "zarzadzanie.kolumny.sites.certyfikat" },
-          ],
-          wiersze, pusty: witryny.length ? pustyPoFiltrze(klucz, listy, "Żadna witryna nie pasuje do filtra.") : "W plikach Caddy nie ma witryn.",
-        }))),
-      przeladowanie,
-      w.pobrano ? h("p", { klasa: "przyciszone", klucz: "witryny|pobrano" }, "Pobrano " + dataGodzina(d.pobrano)) : null,
-    ],
-  };
+  const api = pakietNaZadanieGotowy("platforms");
+  if (api) return api.witrynyObszarView(ctx);
+  if (!serviceConnected()) return { statystyki: [], tresc: [komunikat("info", "Witryny są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] };
+  zaladujPakietNaZadanie("platforms");
+  const blad = pakietNaZadanieBlad("platforms");
+  return { statystyki: [], tresc: [blad ? bladPobierania("Nie udało się wczytać witryn: " + blad, () => ponowPakietNaZadanie("platforms"), "witryny|pakiet-blad") : ladowanie("Wczytuję witryny…", "witryny|pakiet-ladowanie")] };
 }
 
-/* ---------- Witryny: przejścia i sprawdzenia na żądanie, przedrostek klas „witryny-linki-” ----------
-   Witryny Caddy: przy każdej witrynie strona w nowej karcie, monitoring strony i odwiedziny domeny; „Sprawdź ustawienia” to caddy validate
-   bez przeładowania (odczyt caddy-sprawdzenie) z plikiem i wierszem błędu. Szczegóły celu strony: „Sprawdź teraz” (odczyt strona-sprawdzenie
-   na serwerze, który sprawdza cel w cyklu; wynik nie zmienia historii ani alarmów) oraz przejścia do Witryn Caddy i odwiedzin. Karta wizyty:
-   wizyty z tego samego adresu, odwiedziny witryny i każda odwiedzona strona w nowej karcie. */
-const WITRYNY_LINKI_ODCZYT_CADDY = "caddy-sprawdzenie";
+/* ---------- Witryny: przejścia i sprawdzenia na żądanie ----------
+   Witryny Caddy: przy każdej witrynie strona w nowej karcie, monitoring strony i odwiedziny domeny; „Sprawdź ustawienia” to caddy validate bez przeładowania (odczyt caddy-sprawdzenie).
+   Szczegóły celu strony: „Sprawdź teraz” (odczyt strona-sprawdzenie na serwerze, który sprawdza cel w cyklu; wynik nie zmienia historii ani alarmów) i przejścia do Witryn Caddy i odwiedzin.
+   Karta wizyty: wizyty z tego samego adresu, odwiedziny witryny i każda odwiedzona strona w nowej karcie. Widoki składają z tego listy odnośników `{ id, label, href, external }`. */
+export const WITRYNY_ODCZYT_CADDY = "caddy-sprawdzenie";
 
 const WITRYNY_LINKI_ODCZYT_STRONY = "strona-sprawdzenie";
 
@@ -186,134 +70,47 @@ const WITRYNY_LINKI_ZNAK_MASKI = "•";
 // Znacznik, którym zbieranie odwiedzin zastępuje w ścieżce identyfikatory, tokeny i adresy e-mail (odwiedziny_zbieranie.ZNACZNIK_IDENTYFIKATORA).
 const WITRYNY_LINKI_ZNACZNIK_IDENTYFIKATORA = ":id";
 
-const WITRYNY_LINKI_HOST = /^[a-z0-9.-]+(:\d{1,5})?$/i;
+export const WITRYNY_LINKI_HOST = /^[a-z0-9.-]+(:\d{1,5})?$/i;
 
 Object.assign(OPISY.zarzadzanie.przyciski, {
   sprawdzUstawieniaCaddy: "Sprawdza pliki ustawień Caddy poleceniem caddy validate na koncie usługi Caddy. Niczego nie przeładowuje ani nie zmienia; przy błędzie pokazuje plik i wiersz.",
-  otworzStroneWitryny: "Otwiera witrynę w nowej karcie przeglądarki.",
-  monitoringWitryny: "Przechodzi do szczegółów sprawdzania tej strony: dostępność, czas odpowiedzi i przerwy.",
-  odwiedzinyWitryny: "Przechodzi do statystyk odwiedzin tej domeny.",
   sprawdzStroneTeraz: "Sprawdza tę pozycję od razu, tak jak robi to zwykłe sprawdzanie. Wynik nie zmienia historii dostępności ani alarmów.",
-  wizytyZAdresu: "Pokazuje wszystkie wizyty z tego adresu IP z ostatnich 90 dni, także robotów.",
-  otworzKrokWizyty: "Otwiera tę stronę witryny w nowej karcie przeglądarki.",
 });
 
-function witrynyLinkiOdnosnik(o) {
-  const zewnetrzny = /^https?:\/\//.test(o.adres);
-  return h("a", {
-    klasa: "button table-przycisk button-obrys button-maly", href: o.adres, klucz: o.klucz, opis: o.opis, "aria-label": o.etykieta + (zewnetrzny ? " (otwiera się w nowej karcie)" : ""),
-    target: zewnetrzny ? "_blank" : null, rel: zewnetrzny ? "noopener noreferrer" : null,
-  }, o.tekst);
-}
-
-function witrynyLinkiCeleMonitoringu() {
-  const mapa = new Map();
-  for (const e of celeStron()) {
-    const c = e.cel;
-    if (c.typ !== "https" || typeof c.host !== "string") continue;
-    const host = c.host.toLowerCase();
-    // Ten sam host może mieć kilka celów (np. podstronę); przejście prowadzi do celu strony głównej.
-    if (!mapa.has(host) || ((c.sciezka || "/") === "/" && (mapa.get(host).cel.sciezka || "/") !== "/")) mapa.set(host, e);
-  }
-  return mapa;
-}
-
-function witrynyLinkiWiersza(w, monitoring) {
+/* Odnośniki witryny (domeny z konfiguracji Caddy) do monitoringu, odwiedzin i samej strony; `monitoring` to mapa host → cel strony (z `celeStron`). */
+export function witrynyLinkiWitryny(w, monitoring) {
   const domeny = tablica(w.domeny).filter((d) => typeof d === "string" && WITRYNY_LINKI_HOST.test(d));
   const adresStrony = typeof w.adres_strony === "string" && /^https?:\/\/[^\s/]+\/$/.test(w.adres_strony) ? w.adres_strony : null;
-  if (!domeny.length) return null;
+  if (!domeny.length) return [];
   const e = domeny.map((d) => monitoring.get(d)).find(Boolean);
-  const nazwa = domeny[0];
-  return h("span", { klasa: "sites-linki", rola: "group", "aria-label": "Przejścia: " + nazwa, klucz: "witryny-linki" },
-    adresStrony ? witrynyLinkiOdnosnik({ klucz: "strona", adres: adresStrony, tekst: "Otwórz stronę", etykieta: "Otwórz stronę " + nazwa, opis: OPISY.zarzadzanie.przyciski.otworzStroneWitryny }) : null,
-    e ? witrynyLinkiOdnosnik({ klucz: "monitoring", adres: adresCelu(e.id), tekst: "Monitoring", etykieta: "Monitoring strony " + e.cel.nazwa, opis: OPISY.zarzadzanie.przyciski.monitoringWitryny }) : null,
-    witrynyLinkiOdnosnik({ klucz: "odwiedziny", adres: adresOdwiedzin("przeglad", { witryna: nazwa }), tekst: "Odwiedziny", etykieta: "Odwiedziny domeny " + nazwa, opis: OPISY.zarzadzanie.przyciski.odwiedzinyWitryny }));
+  return [
+    adresStrony ? { id: "strona", label: "Otwórz stronę", href: adresStrony, external: true } : null,
+    e ? { id: "monitoring", label: "Monitoring", href: "#/strony/" + encodeURIComponent(e.id) } : null,
+    { id: "odwiedziny", label: "Odwiedziny domeny", href: adresOdwiedzin("przeglad", { witryna: domeny[0] }) },
+  ].filter(Boolean);
 }
 
-/* Sprawdzenie ustawień Caddy (bez przeładowania) */
-function witrynyLinkiPrzyciskSprawdzenia(ctx) {
-  const klucz = ctx.nazwa + "|" + WITRYNY_LINKI_ODCZYT_CADDY;
-  const w = wpisZarzadzania(klucz);
-  const powod = app.tryb !== "na-zywo" ? "Sprawdzenie wymaga połączenia z usługą diagnostyki." : (w.trwa ? "Sprawdzenie już trwa." : null);
-  return przyciskAkcji({
-    klucz: "witryny|sprawdz", tekst: w.trwa ? "Sprawdzam…" : "Sprawdź ustawienia", maly: false, wariant: "button-obrys", dostepna: !powod, powodBlokady: powod,
-    etykietaDostepna: "Sprawdź ustawienia Caddy na serwerze " + ctx.nazwa, opis: OPISY.zarzadzanie.przyciski.sprawdzUstawieniaCaddy,
-    dziala: () => { pobierzOdczytZarzadzania(ctx.nazwa, WITRYNY_LINKI_ODCZYT_CADDY, {}, klucz); odswiezWidok(); },
-  });
+/* Przejścia z celu strony: Witryny Caddy serwera i odwiedziny domeny. */
+export function witrynyLinkiCelu(c) {
+  if (c.typ !== "https") return [];
+  return [
+    kolejnoscSerwerow().includes(c.serwer) ? { id: "witryny-caddy", label: "Witryny Caddy", href: adresObszaru(c.serwer, "witryny") } : null,
+    WITRYNY_LINKI_HOST.test(c.host || "") ? { id: "odwiedziny", label: "Odwiedziny domeny", href: adresOdwiedzin("przeglad", { witryna: c.host.toLowerCase() }) } : null,
+  ].filter(Boolean);
 }
 
-function witrynyLinkiWynikSprawdzenia(ctx) {
-  const w = wpisZarzadzania(ctx.nazwa + "|" + WITRYNY_LINKI_ODCZYT_CADDY);
-  const d = w.dane;
-  let tresc = null;
-  if (w.blad) tresc = komunikat("uwaga", "Nie udało się sprawdzić ustawień Caddy: " + zKropka(w.blad));
-  else if (w.trwa && !d) tresc = h("p", { klasa: "loading", klucz: "witryny|sprawdzenie|trwa" }, h("span", { klasa: "loading-kolko" }), "Sprawdzam pliki ustawień Caddy…");
-  else if (d && d.poprawne) {
-    tresc = h("p", { klasa: "sites-linki-poprawne", klucz: "witryny|sprawdzenie|ok" }, plakietka("ok", "Poprawne"),
-      h("span", null, "Ustawienia Caddy przeszły sprawdzenie" + (d.plik_ustawien ? " (" + d.plik_ustawien + ")" : "") + ". Sprawdzono " + tekstLub(dataGodzina(d.sprawdzono), "przed chwilą") + "."));
-  } else if (d) {
-    const b = d.blad && typeof d.blad === "object" ? d.blad : {};
-    const miejsce = sciezkaPoprawna(b.plik) ? elementSciezki(ctx.nazwa, b.plik, { rodzaj: "plik", etykieta: "plik z błędem w ustawieniach Caddy", klucz: "witryny-blad-caddy" }) : null;
-    tresc = komunikat("krytyczne", "Ustawienia Caddy zawierają błąd, więc przeładowanie zostanie wstrzymane, a Caddy działa dalej na poprzednich ustawieniach.", [
-      h("p", { klucz: "opis" }, b.wiersz ? h("strong", null, "Wiersz " + b.wiersz + (b.opis ? ": " : ".")) : null, b.opis ? zKropka(b.opis) : (b.wiersz ? null : "Przyczynę podaje komunikat Caddy poniżej.")),
-      miejsce,
-      b.tekst_caddy ? h("pre", { klasa: "block-polecenia", klucz: "tekst", tabindex: "0", rola: "region", "aria-label": "Komunikat Caddy" }, b.tekst_caddy) : null,
-      h("p", { klasa: "przyciszone", klucz: "kiedy" }, "Sprawdzono " + tekstLub(dataGodzina(d.sprawdzono), "przed chwilą") + "."),
-    ]);
-  }
-  return h("div", { klasa: "sites-linki-wynik", rola: "status", "aria-live": "polite", klucz: "witryny|sprawdzenie" }, tresc);
-}
-
-/* „Sprawdź teraz” w szczegółach celu strony */
+/* „Sprawdź teraz”: serwer sprawdzający jak w cyklu (cel sprawdza z zewnątrz drugi serwer, a dopiero bez niego serwer, który obsługuje cel). */
 function witrynyLinkiSerwerSprawdzajacy(c) {
   const dostepne = kolejnoscSerwerow().filter((n) => { const ctx = kontekstSerwera(n); return !ctx.niedostepny && !ctx.wylaczony; });
-  // Jak w cyklu: cel sprawdza z zewnątrz drugi serwer, a dopiero bez niego serwer, który obsługuje cel.
   return dostepne.find((n) => n !== c.serwer) || dostepne.find((n) => n === c.serwer) || null;
 }
 
-export function witrynyLinkiPrzyciskTeraz(e) {
+export function witrynyLinkiAkcjaTeraz(e) {
   const serwer = witrynyLinkiSerwerSprawdzajacy(e.cel);
   const klucz = "strony|teraz|" + e.id;
   const w = wpisZarzadzania(klucz);
   const powod = app.tryb !== "na-zywo" ? "Sprawdzenie wymaga połączenia z usługą diagnostyki." : (!serwer ? "Żaden serwer nie odpowiada, więc nie ma kto sprawdzić tej pozycji." : (w.trwa ? "Sprawdzenie już trwa." : null));
-  return przyciskAkcji({
-    klucz: "strony|sprawdz-teraz", tekst: w.trwa ? "Sprawdzam…" : "Sprawdź teraz", dostepna: !powod, powodBlokady: powod,
-    etykietaDostepna: "Sprawdź teraz: " + e.cel.nazwa, opis: OPISY.zarzadzanie.przyciski.sprawdzStroneTeraz,
-    dziala: () => { pobierzOdczytZarzadzania(serwer, WITRYNY_LINKI_ODCZYT_STRONY, { id: e.id }, klucz); odswiezWidok(); },
-  });
-}
-
-export function witrynyLinkiPrzejsciaCelu(c) {
-  if (c.typ !== "https") return [];
-  return [
-    kolejnoscSerwerow().includes(c.serwer) ? witrynyLinkiOdnosnik({ klucz: "witryny-caddy", adres: adresObszaru(c.serwer, "witryny"), tekst: "Witryny Caddy", etykieta: "Witryny Caddy na serwerze " + c.serwer, opis: "Przechodzi do witryn Caddy na serwerze " + c.serwer + ": pliki konfiguracji, certyfikaty i sprawdzenie ustawień." }) : null,
-    WITRYNY_LINKI_HOST.test(c.host || "") ? witrynyLinkiOdnosnik({ klucz: "odwiedziny", adres: adresOdwiedzin("przeglad", { witryna: c.host.toLowerCase() }), tekst: "Odwiedziny", etykieta: "Odwiedziny domeny " + c.host, opis: OPISY.zarzadzanie.przyciski.odwiedzinyWitryny }) : null,
-  ];
-}
-
-export function witrynyLinkiWynikTeraz(e) {
-  const w = wpisZarzadzania("strony|teraz|" + e.id);
-  if (!w.trwa && !w.dane && !w.blad) return null;
-  const d = w.dane;
-  let wynik = null;
-  if (d) {
-    const stan = WAGA_STANU_STRONY[d.stan] !== undefined ? d.stan : "nieznany";
-    const [poziom, tekst] = stanCeluStrony({ stan, krytyczny: stan === "blad" && e.cel.poziom_maks !== "informacja" });
-    const minuty = Number.isFinite(d.co_ile_s) ? Math.max(1, Math.round(d.co_ile_s / 60)) : null;
-    wynik = [
-      faktySzczegolow([
-        ["Stan", plakietka(poziom, tekst)], ["Kod odpowiedzi", Number.isFinite(d.kod) ? String(d.kod) : null], ["Odpowiedź", czasOdpowiedziTekst(d)],
-        ["Certyfikat", certyfikatTekst(d)], ["Skąd", opisDrogi({ droga: d.droga, sprawdzajacy: d.sprawdzajacy })], ["Sprawdzono", dataGodzina(d.sprawdzono)],
-      ]),
-      tablica(d.powody).length ? komunikat(stan === "blad" ? "krytyczne" : "uwaga", tablica(d.powody).map(zKropka).join(" ")) : null,
-      h("p", { klasa: "przyciszone", klucz: "teraz|uwaga" }, "Wynik nie zmienia historii dostępności ani alarmów" + (minuty ? "; zwykłe sprawdzenie odbywa się co " + ilosc(minuty, "minutę", "minuty", "minut") : "") + "."),
-    ];
-  }
-  return blok({ klucz: "strony-teraz", tytul: "Sprawdzenie na żądanie", klasaTytulu: "k-tytul-karty" },
-    h("div", { klasa: "sites-linki-wynik", rola: "status", "aria-live": "polite", klucz: "teraz|wynik" },
-      w.trwa ? h("p", { klasa: "loading", klucz: "teraz|trwa" }, h("span", { klasa: "loading-kolko" }), "Sprawdzam teraz…") : null,
-      w.blad && !w.trwa ? komunikat("uwaga", "Nie udało się sprawdzić: " + zKropka(w.blad) + (d ? " Poniżej poprzedni wynik." : "")) : null,
-      wynik));
+  return { powod, wpis: w, uruchom: () => { pobierzOdczytZarzadzania(serwer, WITRYNY_LINKI_ODCZYT_STRONY, { id: e.id }, klucz); odswiezWidok(); } };
 }
 
 /* Karta wizyty w odwiedzinach */
@@ -326,18 +123,18 @@ function witrynyLinkiAdresKroku(w, sciezka) {
   return "https://" + w.witryna.toLowerCase() + segmenty.map(encodeURIComponent).join("/");
 }
 
-export function witrynyLinkiKrokWizyty(w, o) {
-  const adres = witrynyLinkiAdresKroku(w, o.sciezka);
-  if (!adres) return h("span", { klasa: "mono table-mono visits-mono visits-adres-kroku" }, o.sciezka);
-  return h("a", { klasa: "mono table-mono visits-mono visits-adres-kroku sites-linki-krok", href: adres, target: "_blank", rel: "noopener noreferrer", opis: OPISY.zarzadzanie.przyciski.otworzKrokWizyty, "aria-label": "Otwórz stronę " + w.witryna.toLowerCase() + o.sciezka + " (otwiera się w nowej karcie)" }, o.sciezka);
+/* Adres strony odwiedzonej w wizycie (null dla ścieżki zamaskowanej). */
+export function witrynyLinkiKrokWizyty(w, sciezka) {
+  return witrynyLinkiAdresKroku(w, sciezka);
 }
 
+/* Przejścia z wizyty: wszystkie wizyty z tego adresu, odwiedziny witryny i sama witryna. */
 export function witrynyLinkiWizyty(w) {
   const ip = typeof w.ip === "string" && w.ip ? w.ip : null;
   const witryna = typeof w.witryna === "string" && WITRYNY_LINKI_HOST.test(w.witryna) ? w.witryna.toLowerCase() : null;
-  if (!ip && !witryna) return null;
-  return h("span", { klasa: "sites-linki", rola: "group", "aria-label": "Przejścia z wizyty", klucz: "odw|przejscia" },
-    ip ? witrynyLinkiOdnosnik({ klucz: "ip", adres: adresOdwiedzin("wizyty", { ip, okres: "90", kto: "wszyscy", grupa: "wszystkie" }), tekst: "Wizyty z tego adresu", etykieta: "Wszystkie wizyty z adresu " + ip, opis: OPISY.zarzadzanie.przyciski.wizytyZAdresu }) : null,
-    witryna ? witrynyLinkiOdnosnik({ klucz: "witryna", adres: adresOdwiedzin("przeglad", { witryna }), tekst: "Odwiedziny witryny", etykieta: "Odwiedziny witryny " + witryna, opis: OPISY.zarzadzanie.przyciski.odwiedzinyWitryny }) : null,
-    witryna ? witrynyLinkiOdnosnik({ klucz: "strona", adres: "https://" + witryna + "/", tekst: "Otwórz witrynę", etykieta: "Otwórz witrynę " + witryna, opis: OPISY.zarzadzanie.przyciski.otworzStroneWitryny }) : null);
+  return [
+    ip ? { id: "ip", label: "Wizyty z adresu", href: adresOdwiedzin("wizyty", { ip, okres: "90", kto: "wszyscy", grupa: "wszystkie" }) } : null,
+    witryna ? { id: "witryna", label: "Odwiedziny witryny", href: adresOdwiedzin("przeglad", { witryna }) } : null,
+    witryna ? { id: "strona", label: "Otwórz witrynę", href: "https://" + witryna + "/", external: true } : null,
+  ].filter(Boolean);
 }

@@ -1,8 +1,9 @@
-// Testy modelu strony „Sesje” bez DOM: sprowadzanie stanów do trzech, projekt z katalogu, drzewo sesja → podagenci, filtry, szukanie i sortowanie w adresie, statystyki, adresy.
+// Testy modelu strony „Sesje” bez DOM: sprowadzanie stanów do trzech, projekt z katalogu, drzewo sesja → podagenci, filtry, szukanie i drzewo, statystyki, adresy.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as m from "../../template/components/sessions/sessions-model.js";
 import { routes } from "../../template/common/route-registry.js";
+import { filterItems } from "../../template/common/list-state.js";
 
 const U1 = "11111111-1111-4111-8111-111111111111";
 const U2 = "22222222-2222-4222-8222-222222222222";
@@ -124,79 +125,86 @@ test("rodzic dopasowany po ośmiu znakach, gdy katalog agenta ma skrócony ident
   assert.equal(d.sessions[0].agents.length, 1);
 });
 
-test("filtr z adresu: odczyt, zapis i pomijanie niepoprawnych kluczy", () => {
-  assert.deepEqual(m.sessionsParseFilter("stan:active,serwer:danaco-nexus,model:inny:nowy-9"), { stan: "active", serwer: "danaco-nexus", konto: "wszystkie", projekt: "wszystkie", model: "inny:nowy-9" });
-  assert.deepEqual(m.sessionsParseFilter("stan:zly,obcy:1,konto:,projekt"), { stan: "wszystkie", serwer: "wszystkie", konto: "wszystkie", projekt: "wszystkie", model: "wszystkie" });
-  assert.equal(m.sessionsFormatFilter({ stan: "uwaga", serwer: "wszystkie", konto: "danaco-official", projekt: "wszystkie", model: "wszystkie" }), "stan:uwaga,konto:danaco-official");
-  assert.equal(m.sessionsFormatFilter(m.sessionsParseFilter("")), "");
-  assert.equal(m.sessionsParseSort("zly"), "aktywnosc");
-  assert.equal(m.sessionsParseSort("koszt"), "koszt");
+test("karta z adresu: znana zostaje, nieznana daje drzewo", () => {
   assert.equal(m.sessionsParseTab("podagenci"), "podagenci");
   assert.equal(m.sessionsParseTab("x"), "drzewo");
+  assert.equal(m.sessionsParseTab(undefined), "drzewo");
 });
 
-test("filtry: serwer, konto, projekt, stan, model i „wymaga uwagi”", () => {
-  const d = wejscie();
-  const ids = (q) => m.sessionsFilter(d.items, q).map((i) => i.id).sort();
-  assert.deepEqual(m.sessionsFilter(d.items, { filtr: "serwer:danaco-nexus" }).map((i) => i.id), [U2]);
-  assert.equal(m.sessionsFilter(d.items, { filtr: "konto:danaco-agent" }).length, 2);
-  assert.ok(ids({ filtr: "projekt:danaco-diagnostic" }).includes(U1));
-  assert.deepEqual(m.sessionsFilter(d.sessions, { filtr: "projekt:brak" }).map((i) => i.id), [U3]);
-  assert.equal(m.sessionsFilter(d.sessions, { filtr: "stan:active" }).length, 1);
-  assert.deepEqual(m.sessionsFilter(d.sessions, { filtr: "model:opus-5-5" }).map((i) => i.id), [U1]);
-  assert.deepEqual(m.sessionsFilter(d.sessions, { filtr: "model:brak" }).length, 2);
-  assert.deepEqual(m.sessionsFilter(d.sessions, { filtr: "stan:uwaga" }).map((i) => i.id).sort(), ["proces:7200:1007200", U3].sort());
-  assert.deepEqual(m.sessionsFilter(d.sessions, { filtr: "serwer:danaco-server,stan:ended" }).map((i) => i.id), [U3]);
+test("znacznik filtra jest bezpieczny w adresie: polskie litery, kropki i dwukropki zamieniane, puste to „brak”", () => {
+  assert.equal(m.sessionsToken("danaco-nexus"), "danaco-nexus");
+  assert.equal(m.sessionsToken("Łódź a.b:c"), "Lodz_a_b_c");
+  assert.equal(m.sessionsToken(null), "brak");
+  assert.equal(m.sessionsToken("x".repeat(80)).length, 40);
 });
 
-test("szukanie obejmuje tytuł, projekt, konto, model, serwer, katalog i identyfikator, wszystkie słowa naraz", () => {
+test("wymiary filtra: stan, uwaga, serwer, konto, projekt i model z opcjami tylko dla obecnych wartości", () => {
   const d = wejscie();
-  assert.deepEqual(m.sessionsFilter(d.sessions, { q: "nexus-ai" }).map((i) => i.id), [U2]);
-  assert.deepEqual(m.sessionsFilter(d.sessions, { q: "OPUS" }).map((i) => i.id), [U1]);
-  assert.deepEqual(m.sessionsFilter(d.sessions, { q: "praca lex" }).length, 1);
-  assert.deepEqual(m.sessionsFilter(d.sessions, { q: "22222222" }).map((i) => i.id), [U2]);
-  assert.equal(m.sessionsFilter(d.sessions, { q: "nie-ma-takiego" }).length, 0);
-  assert.equal(m.sessionsFilter(d.sessions, { q: "  " }).length, 4);
+  const wymiary = m.sessionsFilterDimensions(d.items, ["danaco-server", "danaco-nexus", "danaco-pusty"]);
+  assert.deepEqual(wymiary.map((x) => x.id), ["stan", "uwaga", "serwer", "konto", "projekt", "model"]);
+  const opcje = (id) => wymiary.find((x) => x.id === id).options;
+  assert.deepEqual(opcje("stan").map((o) => o.value), ["active", "idle", "ended"]);
+  assert.deepEqual(opcje("uwaga"), [{ value: "tak", label: "Wymaga uwagi" }]);
+  assert.ok(opcje("serwer").some((o) => o.value === "danaco-pusty"), "serwer bez wpisów zostaje");
+  assert.equal(opcje("projekt").find((o) => o.value === "brak").label, "Bez projektu");
+  assert.ok(opcje("model").some((o) => o.value === "sonnet-5-5"));
+  assert.equal(opcje("konto").find((o) => o.value === "danaco-agent").label, "danaco-agent");
+  const bezUwagi = m.sessionsFilterDimensions(d.items.filter((i) => !i.attention), []);
+  assert.deepEqual(bezUwagi.find((x) => x.id === "uwaga").options, []);
 });
 
-test("sortowanie: aktywność, koszt, nazwa, stan i projekt (puste na końcu), z kolejnością rozstrzygającą po kluczu", () => {
+test("filtry z klocka listy: serwer, konto, projekt, stan, model i „wymaga uwagi” (wartości jednego wymiaru to „albo”, wymiary to „i”)", () => {
   const d = wejscie();
-  assert.deepEqual(m.sessionsSort(d.sessions, "aktywnosc").map((s) => s.id)[0], U1);
-  assert.deepEqual(m.sessionsSort(d.sessions, "aktywnosc").slice(0, 3).map((s) => s.id), [U1, U2, U3]);
-  assert.equal(m.sessionsSort(d.sessions, "aktywnosc").at(-1).id, "proces:7200:1007200");
-  assert.equal(m.sessionsSort(d.sessions, "koszt")[0].id, U1);
-  assert.equal(m.sessionsSort(d.sessions, "koszt")[1].id, U2);
-  assert.deepEqual(m.sessionsSort(d.sessions, "stan").map((s) => s.state), ["active", "idle", "ended", "ended"]);
-  assert.equal(m.sessionsSort(d.sessions, "projekt").at(-1).id, U3);
-  assert.equal(m.sessionsSort(d.sessions, "nazwa")[0].title, "Praca nad lex");
-  assert.equal(m.sessionsSort(d.sessions, "czas")[0].id, U1);
-  assert.equal(m.sessionsSort(d.sessions, "pamiec")[0].id, U1);
-  assert.deepEqual(m.sessionsSort(d.sessions, "obcy").map((s) => s.id), m.sessionsSort(d.sessions, "aktywnosc").map((s) => s.id));
+  const wymiary = m.sessionsFilterDimensions(d.items, []);
+  const config = { text: m.sessionsSearchText, dimensions: wymiary };
+  const ids = (stan, elementy) => filterItems(elementy || d.items, Object.assign({ q: "", filters: {} }, stan), config).map((i) => i.id).sort();
+  assert.deepEqual(ids({ filters: { serwer: ["danaco-nexus"] } }), [U2]);
+  assert.equal(ids({ filters: { konto: ["danaco-agent"] } }).length, 2);
+  assert.ok(ids({ filters: { projekt: ["danaco-diagnostic"] } }).includes(U1));
+  assert.deepEqual(ids({ filters: { projekt: ["brak"] } }, d.sessions), [U3]);
+  assert.equal(ids({ filters: { stan: ["active"] } }, d.sessions).length, 1);
+  assert.deepEqual(ids({ filters: { model: ["opus-5-5"] } }, d.sessions), [U1]);
+  assert.equal(ids({ filters: { model: ["brak"] } }, d.sessions).length, 2);
+  assert.deepEqual(ids({ filters: { uwaga: ["tak"] } }, d.sessions), ["proces:7200:1007200", U3].sort());
+  assert.deepEqual(ids({ filters: { serwer: ["danaco-server"], stan: ["ended"] } }, d.sessions), [U3]);
+  assert.equal(ids({ filters: { stan: ["active", "idle"] } }, d.sessions).length, 2);
+});
+
+test("szukanie obejmuje tytuł, projekt, konto, model, serwer, katalog i identyfikator", () => {
+  const d = wejscie();
+  const config = { text: m.sessionsSearchText, dimensions: [] };
+  const ids = (q) => filterItems(d.sessions, { q, filters: {} }, config).map((i) => i.id);
+  assert.deepEqual(ids("nexus-ai"), [U2]);
+  assert.deepEqual(ids("OPUS"), [U1]);
+  assert.deepEqual(ids("22222222"), [U2]);
+  assert.equal(ids("nie-ma-takiego").length, 0);
+  assert.equal(ids("  ").length, 4);
+  assert.equal(m.sessionsSearchText(d.sessions.find((s) => s.id === U1)), m.sessionsSearchText(d.sessions.find((s) => s.id === U1)).toLowerCase());
+});
+
+test("kolejność domyślna: ostatnia aktywność od najnowszej, remis rozstrzyga klucz", () => {
+  const d = wejscie();
+  assert.deepEqual(m.sessionsByActivity(d.sessions).slice(0, 3).map((s) => s.id), [U1, U2, U3]);
+  assert.equal(m.sessionsByActivity(d.sessions).at(-1).id, "proces:7200:1007200");
+  const kopia = d.sessions.slice();
+  m.sessionsByActivity(kopia);
+  assert.deepEqual(kopia.map((s) => s.id), d.sessions.map((s) => s.id), "nie zmienia wejścia");
 });
 
 test("drzewo: podagenci pod sesją, sesja odfiltrowana zostawia podagenta samodzielnie", () => {
   const d = wejscie();
-  const wszystko = m.sessionsTreeRows(m.sessionsSort(d.items, "aktywnosc"));
+  const config = { text: m.sessionsSearchText, dimensions: m.sessionsFilterDimensions(d.items, []) };
+  const przefiltruj = (stan) => filterItems(m.sessionsByActivity(d.items), Object.assign({ q: "", filters: {} }, stan), config);
+  const wszystko = m.sessionsTreeRows(m.sessionsByActivity(d.items));
   const glebokosci = wszystko.map((w) => w.depth);
   assert.equal(wszystko.length, d.items.length);
   const pozycja = wszystko.findIndex((w) => w.item.id === U1);
   assert.deepEqual(wszystko.slice(pozycja + 1, pozycja + 4).map((w) => [w.depth, w.item.kind]), [[1, "agent"], [1, "agent"], [1, "agent"]]);
   assert.equal(glebokosci.filter((g) => g === 1).length, 3);
-  const bezRodzica = m.sessionsTreeRows(m.sessionsFilter(d.items, { filtr: "stan:active,konto:danaco-official" }).filter((i) => i.kind === "agent"));
+  const bezRodzica = m.sessionsTreeRows(przefiltruj({ filters: { stan: ["active"], konto: ["danaco-official"] } }).filter((i) => i.kind === "agent"));
   assert.ok(bezRodzica.length > 0 && bezRodzica.every((w) => w.depth === 0));
-  const tylkoPracujace = m.sessionsTreeRows(m.sessionsFilter(d.items, { filtr: "stan:active" }));
+  const tylkoPracujace = m.sessionsTreeRows(przefiltruj({ filters: { stan: ["active"] } }));
   assert.equal(tylkoPracujace.filter((w) => w.depth === 1).length, 1);
-});
-
-test("opcje filtrów mają liczniki, „wszystkie” pierwsze, serwery bez wpisów zostają, brak projektu jest nazwany", () => {
-  const d = wejscie();
-  const o = m.sessionsFilterOptions(d.items, ["danaco-server", "danaco-nexus", "danaco-pusty"]);
-  assert.equal(o.stan[0].wartosc, "wszystkie");
-  assert.equal(o.stan.at(-1).wartosc, "uwaga");
-  assert.deepEqual(o.stan.filter((x) => x.wartosc === "active").map((x) => x.liczba), [3]);
-  assert.deepEqual(o.serwer.map((x) => [x.wartosc, x.liczba]).filter((x) => x[0] === "danaco-pusty"), [["danaco-pusty", 0]]);
-  assert.equal(o.projekt.find((x) => x.wartosc === "brak").tekst, "Bez projektu");
-  assert.ok(o.model.some((x) => x.wartosc === "sonnet-5-5"));
 });
 
 test("statystyki: sesje, aktywne, uwaga, podagenci, koszt znany i pamięć", () => {

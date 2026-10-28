@@ -103,6 +103,7 @@ w `README.md` katalogu diagnostyki.
 | `interface_assembly.py` | składanie komponentów z `template/` (arkusze, moduły ES, fragmenty `.html`) w jedną stronę przed wstawieniem stanu oraz składanie pakietów ładowanych na żądanie (`PAKIETY_NA_ZADANIE`: `zloz_pakiet` daje kod pakietu jako funkcję dostającą nazwy z programu głównego, `arkusz_pakietu` daje zwężony arkusz komponentów, których moduły są tylko w tym pakiecie — taki arkusz nie wchodzi do strony głównej, strona wstawia go przy ładowaniu pakietu, a `page.py` dodaje jego skrót do `style-src`) | danaco-official (obszar strony) | tak |
 | `server.py` | serwer HTTP: trasy, CORS, nagłówki, ograniczenie połączeń | danaco-official | tak |
 | `service.py` | wątki zbierania, sąsiadów i strony, serwery HTTP, watchdog systemd (zgłasza się, dopóki zbieranie robi postęp) | danaco-official | tak |
+| `paging.py` | wspólne porcje list (`limit`, `offset`, `before`) dla Kosza, Dzienników i Historii logowań: walidacja parametrów z kodem błędu `zle-zadanie`/`dane-niepoprawne` (400), bez porcji lista działa jak dotąd | danaco-official | tak |
 | `process_memory.py` | pamięć procesu usługi: dwie areny malloc (`M_ARENA_MAX`) i `malloc_trim` po każdej próbce, żeby wątki żądań HTTP nie rozdymały zasobu | danaco-official | tak |
 | `check.py` | samokontrola instalacji (`sprawdz`) | danaco-official | tak |
 | `cbor.py` | dekoder CBOR dla kluczy dostępu (WebAuthn) | danaco-official | tak |
@@ -128,6 +129,8 @@ w `README.md` katalogu diagnostyki.
 | `server_files.py` | eksplorator po stronie serwera naprawczego: `systemd-run` na tym serwerze, SSH na pozostałych, tokeny pobrań | danaco-official | tak |
 | `file_editor.py` | edytor plików na serwerze docelowym: operacje `edytor-stan`, `edytor-przygotuj`, `edytor-zapisz` (różnice, konflikt, kopia poprzedniej wersji w koszu, suma SHA-256 po zapisie), ochrona hasłem, możliwość zapisu, formatowanie JSON i YAML | danaco-official | tak |
 | `file_editor_service.py` | edytor plików po stronie usługi: stan pliku, podgląd zapisu z jednorazowym tokenem, hasło dla plików chronionych, wpis w historii bez treści i haseł | danaco-official | tak |
+| `file_editor_chunked.py` | edytor plików w trybie porcjowym (pliki do 1 GiB) na serwerze docelowym: operacje `edytor-duzy-stan`, `-czytaj`, `-szukaj`, `-wiersz`, `-przygotuj`, `-zapisz` (odczyt zakresu bajtów z wyrównaniem do znaków UTF-8 i wierszy, szukanie, łaty składane strumieniowo z oryginału do pliku tymczasowego, sumy SHA-256, kopia poprzedniej wersji w koszu twardym dowiązaniem, atomowa podmiana) | danaco-official | tak |
+| `file_editor_chunked_service.py` | edytor plików w trybie porcjowym po stronie usługi (`/api/file-editor/chunked/*`): odczyt fragmentów i szukanie, sesja zapisu z porcjami surowych bajtów do 8 MiB w `data/edytor-duzy/<sesja>`, limit 1 GiB, hasło dla plików chronionych, sprzątanie wygasłych i osieroconych sesji | danaco-official | tak |
 | `shared_files.py` | repozytorium plików (`#/pliki-wspolne`): operacja `wspolne-szukaj` (nazwa i treść), stan katalogów z ustawień, ulubione, zasady wysyłania | danaco-official | tak |
 | `stalwart.py` | klient API zarządzania serwera pocztowego Stalwart (JMAP, logowanie kontem administratora z pliku 0600) | danaco-official | tak |
 | `mail_management.py` | operacje poczty na serwerze pocztowym (`danaco-diagnostic poczta …`): domeny, konta, aliasy, limity, hasła, rekordy DNS, podgląd skrzynek | danaco-official | tak |
@@ -225,6 +228,9 @@ w `README.md` katalogu diagnostyki.
 | `accesses_actions.py` | ekran „Dostępy”: odczyt, podgląd (rodzaj `dostepy`), akcje `dostepy-klucze`, `zapisz-dostepy` (hasło, klucze po obu stronach, jedno zatwierdzenie) i `wdroz-dostepy` (kroki z modelu) | danaco-official | tak |
 | `config_accounts_actions.py` | Akcje widoku „Konta modelu”: zapis nowego tokenu, logowanie OAuth nowego tokenu i pomiar kont na żądanie przez bramę API. | danaco-official | tak |
 | `config_accounts_oauth.py` | Logowanie OAuth nowego tokenu konta modelu (jak setup-token klienta Code CLI) bez wychodzenia z panelu poza stronę logowania dostawcy modelu. | danaco-official | tak |
+| `verifier_token.py` | token weryfikatora tylko do odczytu: magazyn skrótów SHA-256 w katalogu stanu (0600), wydanie (256 bitów, najwyżej 30 min), odwołanie, sprawdzenie ważności i polecenie lokalne `verifier-token issue|revoke|list` (root albo konto usługi; bez trasy HTTP) | danaco-official | tak |
+| `verifier_policy.py` | zasady sesji z tokenem: tylko GET i HEAD, tylko 127.0.0.1 i ::1, lista tras GET, jawna lista tras POST będących czystymi odczytami z uzasadnieniem (`POST_READ_ROUTES`) i dozwolone odczyty zarządzania | danaco-official | tak |
+| `verifier_redaction.py` | filtr odpowiedzi JSON dla sesji z tokenem: maskowanie pól i wzorców sekretów (bez zasłaniania identyfikatorów), maska e-maila w profilu; błąd filtra = odmowa | danaco-official | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; `__pycache__` nie powstaje (`PYTHONDONTWRITEBYTECODE=1`).

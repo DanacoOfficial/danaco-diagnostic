@@ -1,199 +1,216 @@
 import { h } from "../../common/dom-tree.js";
-import { ilosc, tablica } from "../../common/formatting.js";
+import { tablica } from "../../common/formatting.js";
+import { MESSAGES } from "../../common/labels.js";
 import { adresKonfiguracji } from "../../common/routes.js";
-import { czyZmieniona, opisRyzyka, proponowanyKomunikat, wymagaPotwierdzenia } from "../../common/configuration-model.js";
+import { opisRyzyka, proponowanyKomunikat, wymagaPotwierdzenia } from "../../common/configuration-model.js";
 import { zmienKonfiguracje } from "../../common/configuration-data.js";
+import { changeCount, changedIds, commitForm, dropForm, ensureForm, errorCount, resetForm, validateForm } from "../../common/form-model.js";
+import { unregisterLeaveGuard } from "../../common/leave-guard.js";
 import { odswiezWidok } from "../../common/view-rendering.js";
 import { komunikat } from "../message/message.js";
 import { plakietka } from "../badge/badge.js";
-import { powiadom } from "../notification/notification.js";
-import { widokRoznic } from "../differences/differences.js";
+import { oglos, powiadom } from "../notification/notification.js";
+import { section } from "../section/section.js";
+import { confirmAction } from "../confirm/confirm.js";
+import { formView, focusFirstInvalid } from "../form/form.js";
+import { formActions } from "../form-actions/form-actions.js";
+import { CONFIG_REPO_LABELS, readConfigRepo } from "../configuration-repository/config-repo-resource.js";
 import { wynikTestow, wynikWdrozenia } from "../configuration-deployment/configuration-deployment.js";
+import { editPreviewRows, editSummary, editSummaryText } from "./config-edit-model.js";
 
-const edycje = new Map();
+/* ---------- Edycja pliku repozytorium konfiguracji: formularz, przyklejony pasek zapisu i okno potwierdzenia ----------
+   Treść, opis zatwierdzenia i opcje po zapisie są polami `form`; pasek `form-actions` przykleja się do dołu strony. „Zapisz” najpierw sprawdza zmianę w usłudze (kontrola składni, ocena ryzyka,
+   nic nie zapisuje), a potem pokazuje w oknie potwierdzenia podgląd różnic „było → będzie”, ryzyka i skutki; zapis, testy i wdrożenie wykonuje dopiero potwierdzenie.
+   Usunięcie pliku to czynność z menu „Więcej” strony (`usunPlikAkcja`) z własnym oknem. */
+const editStates = new Map();
+const editResults = new Map();
 
-// Wynik udanego zapisu przeżywa wyczyszczenie stanu edycji, bo po zapisie formularz wczytuje świeży plik.
-const wynikiZapisu = new Map();
-
-function stanEdycji(serwer, sciezka, plik) {
-  const k = serwer + "|" + sciezka;
-  const biezacy = edycje.get(k);
-  if (biezacy && biezacy.zmieniono_ns === plik.zmieniono_ns) return biezacy;
-  const nowy = {
-    poczatek: plik.tresc, tresc: plik.tresc, zmieniono_ns: plik.zmieniono_ns, komunikat: plik.nowy ? "Nowy plik " + sciezka : proponowanyKomunikat(sciezka), testy: false, wdroz: false, pomin: false,
-    sprawdzenie: null, trwa: null, blad: null, kodBledu: null, ryzykaZapisu: null, wynik: null, usuwanie: false, nieaktualny: !!biezacy && czyZmieniona(biezacy.poczatek, biezacy.tresc),
-  };
-  edycje.set(k, nowy);
-  return nowy;
+function editState(key) {
+  if (!editStates.has(key)) editStates.set(key, { nsAtOpen: undefined, busy: null, error: null });
+  return editStates.get(key);
 }
 
-function wymazWynikow(s) {
-  s.sprawdzenie = null;
-  s.ryzykaZapisu = null;
-  s.blad = null;
-  s.kodBledu = null;
-  s.wynik = null;
-  s.pomin = false;
-}
-
-/* Ryzyka zapisu, które właściciel widzi w oknie: z odpowiedzi usługi albo ze sprawdzenia zmiany. Zapis przy widocznej liście ryzyk jest potwierdzeniem przyciskiem. */
-function ryzykaDoPotwierdzenia(s) {
-  return s.ryzykaZapisu || (s.sprawdzenie && wymagaPotwierdzenia(s.sprawdzenie.ryzyka) ? s.sprawdzenie.ryzyka : null);
-}
-
-function listaRyzyk(ryzyka, klucz) {
-  const lista = tablica(ryzyka);
-  if (!lista.length) return null;
-  return h("ul", { klasa: "configuration-editing-ryzyka", klucz }, lista.map((r, i) => h("li", { klucz: klucz + "|" + i },
+function riskList(risks, key) {
+  const list = tablica(risks);
+  if (!list.length) return null;
+  return h("ul", { klasa: "configuration-editing-ryzyka", klucz: key }, list.map((r, i) => h("li", { klucz: key + "|" + i },
     plakietka(opisRyzyka(r.rodzaj).poziom, opisRyzyka(r.rodzaj).tekst, null), " ", h("span", null, r.opis || ""))));
 }
 
-async function sprawdz(serwer, sciezka, s) {
-  s.trwa = "sprawdz";
-  wymazWynikow(s);
-  odswiezWidok();
-  const r = await zmienKonfiguracje(serwer, "sprawdz", { sciezka, tresc: s.tresc });
-  s.trwa = null;
-  if (r.ok) s.sprawdzenie = r.dane;
-  else { s.blad = r.blad; s.kodBledu = r.kod; }
-  odswiezWidok();
+function editSections(plik, path, form) {
+  const summary = form ? editSummary(form.initial.tresc, form.values.tresc) : { added: 0, removed: 0, blocks: 0 };
+  const lines = form ? String(form.values.tresc || "").split("\n").length : 8;
+  const after = [];
+  if (tablica(plik.testy).length) after.push({ id: "testy", type: "switch", label: "Uruchom testy katalogu", hint: "Testy katalogu " + plik.katalog + " idą przed zatwierdzeniem; przy niepowodzeniu plik wraca do poprzedniej treści." });
+  if (plik.wdrozenie) after.push({ id: "wdroz", type: "switch", label: "Wdróż po zapisie", hint: "Narzędzie katalogu " + plik.katalog + " zmieni działający system." });
+  const sections = [
+    { id: "tresc", title: "Treść", fields: [{ id: "tresc", type: "textarea", label: "Treść pliku", mono: true, rows: Math.min(22, Math.max(8, lines + 2)), hint: editSummaryText(summary) }] },
+    { id: "zatwierdzenie", title: "Zatwierdzenie", fields: [{ id: "komunikat", type: "text", label: "Opis zatwierdzenia", required: true, maxLength: 200, hint: "Krótko: co i dlaczego zmieniasz. Trafi do historii gita." }] },
+  ];
+  if (after.length) sections.push({ id: "po-zapisie", title: "Po zapisie", fields: after });
+  return sections;
 }
 
-async function zapisz(serwer, sciezka, s) {
-  s.trwa = "zapisz";
-  s.blad = null;
-  s.kodBledu = null;
-  odswiezWidok();
-  const cialo = { sciezka, tresc: s.tresc, komunikat: s.komunikat.trim(), testy: s.testy, wdroz: s.wdroz };
-  if (s.zmieniono_ns) cialo.zmieniono_ns = s.zmieniono_ns;
-  const widoczneRyzyka = ryzykaDoPotwierdzenia(s);
-  if (widoczneRyzyka && wymagaPotwierdzenia(widoczneRyzyka)) cialo.potwierdzam = sciezka;
-  if (s.pomin) cialo.pomin_kontrole = true;
-  const r = await zmienKonfiguracje(serwer, "zapisz", cialo, s.testy || s.wdroz);
-  s.trwa = null;
-  // Zapis mimo błędu składni obowiązuje tylko do odpowiedzi usługi z ryzykiem (potwierdza go kolejne naciśnięcie zapisu); inny wynik go kończy.
-  if (!(r.ok && r.dane.status === "wymaga-potwierdzenia")) s.pomin = false;
-  if (!r.ok) {
-    s.blad = r.blad;
-    s.kodBledu = r.kod;
-  } else if (r.dane.status === "wymaga-potwierdzenia") {
-    s.ryzykaZapisu = r.dane.ryzyka || [];
-  } else if (r.dane.status === "testy-nieudane") {
-    s.wynik = r.dane;
-  } else {
-    wynikiZapisu.set(serwer + "|" + sciezka, r.dane);
-    edycje.delete(serwer + "|" + sciezka);
-    powiadom("Zapisano plik " + sciezka + " (zatwierdzenie " + String(r.dane.rewizja).slice(0, 7) + ").", "ok");
-    // Nowy plik istnieje już w repozytorium: dalej widać go jak każdy inny, a nie pusty formularz „nowego” pliku.
-    if (!cialo.zmieniono_ns) location.hash = adresKonfiguracji(serwer, sciezka);
+function saveFacts(path, check, form, risks) {
+  const kontrola = check.kontrola || {};
+  const syntaxFailed = kontrola.ok === false && !kontrola.pominieta;
+  const facts = [["Plik", path, "mono"], ["Opis zatwierdzenia", form.values.komunikat.trim()]];
+  if (syntaxFailed) facts.push(["Kontrola składni", "Błąd (" + kontrola.rodzaj + ")" + (kontrola.wiersz ? " w wierszu " + kontrola.wiersz : "") + ": " + kontrola.komunikat]);
+  else if (!kontrola.pominieta && kontrola.rodzaj) facts.push(["Kontrola składni", "Bez błędów (" + kontrola.rodzaj + ")"]);
+  else facts.push(["Kontrola składni", "Dla tego rodzaju pliku jej nie ma"]);
+  for (const r of risks) facts.push([opisRyzyka(r.rodzaj).tekst, r.opis || "Usługa prosi o potwierdzenie."]);
+  for (const m of tablica(check.miejsca)) facts.push(["Na serwerze", m.plik_na_serwerze + (m.tryb === "dowiazanie" ? " — dowiązanie: zmiana działa od razu" : " — kopia przy wdrożeniu"), "mono"]);
+  const after = [form.values.testy ? "testy katalogu" : null, form.values.wdroz ? "wdrożenie" : null].filter(Boolean);
+  facts.push(["Po zapisie", after.length ? after.join(", ") : "Tylko zatwierdzenie w historii (bez wypychania)"]);
+  return facts;
+}
+
+async function applyEdit(server, path, plik, form, state) {
+  if (state.busy) return false;
+  const first = validateForm(form);
+  if (first !== null) {
+    odswiezWidok();
+    focusFirstInvalid(form);
+    oglos(MESSAGES.formErrors(errorCount(form)));
+    return false;
   }
-  odswiezWidok();
-}
-
-/* Usunięcie pliku: okno z opisem skutków i przyciskiem, bez wpisywania i bez blokady; sam przycisk jest potwierdzeniem ryzyka pliku. */
-async function usunPlikRepozytorium(serwer, sciezka, s) {
-  s.trwa = "usun";
-  s.blad = null;
-  s.kodBledu = null;
-  odswiezWidok();
-  const r = await zmienKonfiguracje(serwer, "usun", { sciezka, komunikat: "Usunięcie pliku " + sciezka, zmieniono_ns: s.zmieniono_ns, potwierdzam: sciezka });
-  s.trwa = null;
-  if (!r.ok) {
-    s.blad = r.blad;
-    s.kodBledu = r.kod;
-  } else if (r.dane.status === "usunieto") {
-    edycje.delete(serwer + "|" + sciezka);
-    powiadom("Usunięto plik " + sciezka + " (zatwierdzenie " + String(r.dane.rewizja).slice(0, 7) + ").", "ok");
-    location.hash = adresKonfiguracji(serwer);
-  } else {
-    s.blad = "Usługa nie usunęła pliku: " + (r.dane.komunikat || "odpowiedź bez stanu usunięcia") + ".";
+  if (!changedIds(form).includes("tresc")) {
+    powiadom("Zmień treść pliku, żeby ją zapisać.", "info");
+    return false;
   }
+  editResults.delete(server + "|" + path);
+  Object.assign(state, { busy: "sprawdz", error: null });
   odswiezWidok();
+  let check;
+  try {
+    check = await readConfigRepo(server, "sprawdz", { sciezka: path, tresc: form.values.tresc });
+  } catch (error) {
+    Object.assign(state, { busy: null, error: error.message });
+    odswiezWidok();
+    return false;
+  }
+  state.busy = null;
+  odswiezWidok();
+  const risks = tablica(check.ryzyka);
+  const needsConfirm = wymagaPotwierdzenia(risks) || check.wymaga_potwierdzenia === true;
+  const kontrola = check.kontrola || {};
+  const syntaxFailed = kontrola.ok === false && !kontrola.pominieta;
+  const deploys = !!form.values.wdroz;
+  const resultKey = server + "|" + path;
+  let outcome = null;
+  const save = async (extra) => {
+    const body = Object.assign({ sciezka: path, tresc: form.values.tresc, komunikat: form.values.komunikat.trim(), testy: !!form.values.testy, wdroz: deploys }, extra);
+    if (state.nsAtOpen) body.zmieniono_ns = state.nsAtOpen;
+    if (syntaxFailed) body.pomin_kontrole = true;
+    const r = await zmienKonfiguracje(server, "zapisz", body, body.testy || body.wdroz);
+    if (!r.ok) throw new Error(r.blad);
+    if (r.dane.status === "testy-nieudane") {
+      editResults.set(resultKey, r.dane);
+      throw new Error("Testy katalogu nie przeszły. Plik wrócił do poprzedniej treści i nie powstało zatwierdzenie.");
+    }
+    outcome = r.dane;
+  };
+  let confirmed = await confirmAction({
+    verb: syntaxFailed ? CONFIG_REPO_LABELS.saveAnyway : CONFIG_REPO_LABELS.save, title: syntaxFailed ? "Zapisać mimo błędu składni?" : (plik.nowy ? "Zapisać nowy plik?" : "Zapisać zmiany pliku?"), target: path,
+    danger: syntaxFailed || needsConfirm || deploys, facts: saveFacts(path, check, form, risks), preview: editPreviewRows(form.initial.tresc, form.values.tresc),
+    risk: { level: syntaxFailed || needsConfirm || deploys ? "wysokie" : (risks.length || form.values.testy ? "srednie" : "niskie"),
+      reason: deploys ? "Po zapisie narzędzie wdrożenia zmieni działający system." : (syntaxFailed ? "Kontrola składni odrzuca tę treść." : (needsConfirm ? "Usługa uznała tę zmianę za ryzykowną i prosi o potwierdzenie." : "Zmiana trafia do historii gita, bez wypychania.")) },
+    reversible: deploys ? { value: "partly", note: "Zatwierdzenie cofniesz w historii pliku, ale wdrożenie trzeba powtórzyć." } : { value: "yes", note: "Zmianę cofniesz w historii pliku." },
+    onConfirm: () => save(needsConfirm ? { potwierdzam: path } : {}),
+  });
+  if (confirmed && outcome && outcome.status === "wymaga-potwierdzenia") {
+    const asked = tablica(outcome.ryzyka);
+    outcome = null;
+    confirmed = await confirmAction({
+      verb: CONFIG_REPO_LABELS.saveRisk, title: "Zapisać mimo ryzyka?", target: path, danger: true,
+      facts: asked.map((r) => [opisRyzyka(r.rodzaj).tekst, r.opis || "Usługa prosi o potwierdzenie."]),
+      risk: { level: "wysokie", reason: "Usługa zgłosiła ryzyko przy zapisie i prosi o potwierdzenie." }, reversible: { value: "yes", note: "Zmianę cofniesz w historii pliku." },
+      onConfirm: () => save({ potwierdzam: path }),
+    });
+  }
+  if (!confirmed || !outcome) { odswiezWidok(); return false; }
+  editResults.set(resultKey, outcome);
+  commitForm(form);
+  state.nsAtOpen = undefined;
+  powiadom("Zapisano plik " + path + " (zatwierdzenie " + String(outcome.rewizja).slice(0, 7) + ").", "ok");
+  // Nowy plik istnieje już w repozytorium: dalej widać go jak każdy inny, a nie pusty formularz „nowego” pliku.
+  if (plik.nowy) { unregisterLeaveGuard(editFormKey(server, path)); dropForm(editFormKey(server, path)); location.hash = adresKonfiguracji(server, path); }
+  odswiezWidok();
+  return true;
 }
 
-function oknoUsuniecia(serwer, sciezka, s, plik) {
-  if (!s.usuwanie) return null;
-  return h("div", { klasa: "configuration-editing-ostrzezenie", klucz: "edytor|usuniecie", rola: "alert" },
-    h("p", null, h("strong", null, "Usunąć plik " + sciezka + "?")),
-    h("p", { klasa: "k-maly" }, "Plik zniknie z repozytorium, a usunięcie zostanie zatwierdzone w jego historii (lokalnie, bez wypychania). Cofniesz je w historii pliku. Plik trafia do kosza serwera, a gdy kosz nie obejmuje tego miejsca, jego treść zostaje tylko w historii git."),
-    plik.niezatwierdzony ? komunikat("krytyczne", "Plik ma niezatwierdzone zmiany, które przepadłyby razem z nim. Usługa odmówi usunięcia, dopóki ich nie zatwierdzisz albo nie odrzucisz.", null) : null,
-    listaRyzyk(plik.ryzyka, "edytor|ryzyka-usuniecia"),
-    h("div", { klasa: "configuration-editing-przyciski", klucz: "edytor|przyciski-usuniecia" },
-      h("button", { type: "button", klasa: "button window-przycisk button-niebezpieczny button-maly", disabled: s.trwa ? true : null, opis: "Usuwa plik z repozytorium konfiguracji i zatwierdza usunięcie.", onclick: () => usunPlikRepozytorium(serwer, sciezka, s) }, "Usuń plik"),
-      h("button", { type: "button", klasa: "button window-przycisk button-obrys button-maly", disabled: s.trwa ? true : null, onclick: () => { s.usuwanie = false; odswiezWidok(); } }, "Anuluj")));
+function editFormKey(server, path) {
+  return "config-repo-edit|" + server + "|" + path;
 }
 
-function blokWyniku(w) {
+function resultView(key, w) {
   if (!w) return null;
   if (w.status === "testy-nieudane") {
-    return h("div", { klasa: "configuration-editing-wynik", klucz: "edytor|wynik" }, komunikat("krytyczne", "Testy katalogu nie przeszły. Plik wrócił do poprzedniej treści i nie powstało zatwierdzenie.", null), wynikTestow(w.testy, "edytor|testy"));
+    return section({ key: "config-repo-edit-result", title: "Wynik zapisu", level: "h3" },
+      komunikat("krytyczne", "Testy katalogu nie przeszły. Plik wrócił do poprzedniej treści i nie powstało zatwierdzenie.", null), wynikTestow(w.testy, "edytor|testy"));
   }
-  return h("div", { klasa: "configuration-editing-wynik", klucz: "edytor|wynik" },
+  return section({ key: "config-repo-edit-result", title: "Wynik zapisu", level: "h3" },
     komunikat("info", "Zapisano plik i zatwierdzono zmianę " + String(w.rewizja).slice(0, 7) + " na gałęzi " + w.galaz + ". Zatwierdzenie jest lokalne: nic nie wypchnięto do repozytorium zdalnego.", null),
     w.testy ? wynikTestow(w.testy, "edytor|testy") : null,
     tablica(w.wdrozenie).map((d, i) => wynikWdrozenia(Object.assign({ tryb: d.tryb || "wdroz" }, d), "edytor|wdrozenie|" + i)),
     tablica(w.wdrozenie).some((d) => d.ok === false) ? komunikat("uwaga", "Wdrożenie się nie powiodło, a zatwierdzenie zostało. Cofnij je w historii pliku, jeśli to potrzebne.", null) : null);
 }
 
-function blokSprawdzenia(sp, sciezka) {
-  const kontrola = sp.kontrola || {};
-  return h("div", { klasa: "configuration-editing-sprawdzenie", klucz: "edytor|sprawdzenie" },
-    h("h3", { klasa: "k-etykieta" }, "Wynik sprawdzenia"),
-    kontrola.pominieta || !kontrola.rodzaj ? h("p", { klasa: "k-maly" }, "Dla tego rodzaju pliku nie ma kontroli składni.")
-      : komunikat(kontrola.ok === false ? "krytyczne" : "info", kontrola.ok === false ? "Kontrola składni (" + kontrola.rodzaj + ") odrzuca treść" + (kontrola.wiersz ? " w wierszu " + kontrola.wiersz : "") + ": " + kontrola.komunikat : "Kontrola składni (" + kontrola.rodzaj + ") nie zgłasza błędów.", null),
-    tablica(sp.miejsca).length ? h("ul", { klasa: "configuration-editing-ryzyka", klucz: "edytor|miejsca" }, sp.miejsca.map((m, i) => h("li", { klucz: "edytor|miejsce|" + i },
-      m.tryb === "dowiazanie" ? "Plik na serwerze jest dowiązaniem: zmiana działa od razu " : "Plik jest kopiowany przy wdrożeniu ", h("span", { klasa: "mono" }, m.plik_na_serwerze)))) : null,
-    sp.roznica ? widokRoznic({ klucz: "edytor-sprawdzenie-" + sciezka, etykieta: "Zmiany w pliku " + sciezka, wiersze: tablica(sp.roznica.wiersze), pusty: "Treść jest taka sama jak w pliku." }) : null);
-}
-
-function zestawOpcji(plik, s) {
-  const opcje = [];
-  if (tablica(plik.testy).length) {
-    opcje.push(h("label", { klasa: "configuration-editing-opcja", klucz: "edytor|testy-opcja" }, h("input", { type: "checkbox", checked: s.testy ? true : null, onchange: (e) => { s.testy = e.target.checked; odswiezWidok(); } }),
-      h("span", null, "Uruchom testy katalogu " + plik.katalog + " przed zatwierdzeniem (przy niepowodzeniu plik wraca do poprzedniej treści)")));
-  }
-  if (plik.wdrozenie) {
-    opcje.push(h("label", { klasa: "configuration-editing-opcja", klucz: "edytor|wdroz-opcja" }, h("input", { type: "checkbox", checked: s.wdroz ? true : null, onchange: (e) => { s.wdroz = e.target.checked; odswiezWidok(); } }),
-      h("span", null, "Wdróż po zapisie katalog " + plik.katalog + " (zmienia działający system)")));
-  }
-  return opcje.length ? h("div", { klasa: "configuration-editing-opcje", klucz: "edytor|opcje" }, opcje) : null;
-}
-
-function potwierdzenieRyzyka(sciezka, ryzyka) {
-  const pokaz = tablica(ryzyka);
-  if (!pokaz.length) return null;
-  return h("div", { klasa: "configuration-editing-ostrzezenie", klucz: "edytor|potwierdzenie", rola: "alert" },
-    h("p", null, h("strong", null, "Ta zmiana wymaga potwierdzenia:")), listaRyzyk(pokaz, "edytor|ryzyka-potwierdzenia"),
-    h("p", { klasa: "k-maly" }, "Przycisk „Zapisz i zatwierdź” zapisze plik " + sciezka + " mimo tych ryzyk."));
-}
-
+/* Karta „Edycja” pliku: `plik` to odpowiedź usługi (`nowy: true` dla ścieżki, której jeszcze nie ma w repozytorium). */
 export function edytorPliku(serwer, sciezka, plik) {
-  const s = stanEdycji(serwer, sciezka, plik);
-  const zmieniona = czyZmieniona(s.poczatek, s.tresc);
-  const mozna = zmieniona && s.komunikat.trim() && !s.trwa;
-  const id = "konfiguracja-edytor";
+  const key = serwer + "|" + sciezka;
+  const state = editState(key);
+  const values = { tresc: plik.tresc, komunikat: plik.nowy ? "Nowy plik " + sciezka : proponowanyKomunikat(sciezka), testy: false, wdroz: false };
+  const form = ensureForm(editFormKey(serwer, sciezka), editSections(plik, sciezka, null), values);
+  form.sections = editSections(plik, sciezka, form);
+  const dirty = changeCount(form) > 0;
+  if (!dirty) state.nsAtOpen = plik.zmieniono_ns;
+  const stale = dirty && !plik.nowy && state.nsAtOpen !== plik.zmieniono_ns;
+  const bar = formActions(form, { target: sciezka });
+  const apply = bar.querySelector('[data-akcja="apply"]');
+  if (apply) {
+    apply.textContent = CONFIG_REPO_LABELS.save;
+    apply.onclick = () => { if (!stale) applyEdit(serwer, sciezka, plik, form, state); };
+    if (stale || state.busy) apply.setAttribute("aria-disabled", "true");
+  }
   return h("div", { klasa: "configuration-editing", klucz: "edytor|" + sciezka },
-    s.nieaktualny ? komunikat("uwaga", "Plik zmienił się na serwerze od chwili, gdy zaczynałeś edycję. Pokazuję aktualną treść, a Twoje niezapisane zmiany zostały odrzucone.", null) : null,
-    listaRyzyk(plik.ryzyka, "edytor|ryzyka-pliku"),
+    plik.nowy ? komunikat("info", "Takiego pliku jeszcze nie ma. Powstanie dopiero po zapisie, razem z zatwierdzeniem w historii.", null) : null,
+    stale ? komunikat("uwaga", "Plik zmienił się na serwerze od chwili, gdy zaczynałeś edycję. Zapis jest zablokowany, żeby nie nadpisać cudzej zmiany; wczytaj aktualną treść i wprowadź zmianę jeszcze raz.",
+      h("button", { type: "button", klasa: "button button-obrys button-maly", "data-akcja": "edit-reload", onclick: () => { resetForm(form); state.nsAtOpen = plik.zmieniono_ns; odswiezWidok(); } }, CONFIG_REPO_LABELS.loadCurrent)) : null,
+    riskList(plik.ryzyka, "edytor|ryzyka-pliku"),
     plik.niezatwierdzony ? komunikat("uwaga", "Plik ma niezatwierdzone zmiany. Zapis zatwierdzi cały jego bieżący stan razem z Twoją zmianą.", null) : null,
-    h("div", { klasa: "field configuration-editing-pole", klucz: "edytor|pole-tresci" }, h("label", { for: id }, "Treść pliku"),
-      h("textarea", { id, klasa: "configuration-editing-tekst", rows: String(Math.min(22, Math.max(8, s.tresc.split("\n").length + 2))), klucz: "edytor|tresc|" + sciezka, spellcheck: "false", wrap: "off", wartosc: s.tresc, "aria-describedby": id + "-stan",
-        oninput: (e) => { s.tresc = e.target.value; wymazWynikow(s); wynikiZapisu.delete(serwer + "|" + sciezka); odswiezWidok(); } }),
-      h("p", { klasa: "field-podpowiedz", id: id + "-stan", "aria-live": "polite" }, zmieniona ? "Niezapisane zmiany · " + ilosc(s.tresc.split("\n").length, "wiersz", "wiersze", "wierszy") : "Bez zmian względem odczytu.")),
-    h("div", { klasa: "field", klucz: "edytor|pole-komunikatu" }, h("label", { for: id + "-komunikat" }, "Opis zatwierdzenia"),
-      h("input", { id: id + "-komunikat", type: "text", klucz: "edytor|komunikat|" + sciezka, wartosc: s.komunikat, maxlength: "200", autocomplete: "off", "aria-required": "true", oninput: (e) => { s.komunikat = e.target.value; odswiezWidok(); } }),
-      h("p", { klasa: "field-podpowiedz" }, "Krótko: co i dlaczego zmieniasz. Trafi do historii gita.")),
-    zestawOpcji(plik, s),
-    s.sprawdzenie ? blokSprawdzenia(s.sprawdzenie, sciezka) : null,
-    potwierdzenieRyzyka(sciezka, ryzykaDoPotwierdzenia(s)),
-    oknoUsuniecia(serwer, sciezka, s, plik),
-    s.blad ? h("div", { klucz: "edytor|blad" }, h("p", { klasa: "field-blad", rola: "alert" }, s.blad),
-      s.kodBledu === "walidacja-nieudana" ? h("button", { type: "button", klasa: "button window-przycisk button-niebezpieczny button-maly", disabled: mozna ? null : true, klucz: "edytor|zapisz-mimo-bledu", opis: "Zapisuje plik mimo błędu kontroli składni; usługa najpierw pokaże ryzyko, a ten sam przycisk w ostrzeżeniu je potwierdza.", onclick: () => { s.pomin = true; zapisz(serwer, sciezka, s); } }, "Zapisz mimo błędu składni") : null) : null,
-    s.trwa ? h("p", { klasa: "loading", rola: "status", klucz: "edytor|trwa" }, h("span", { klasa: "loading-kolko" }), s.trwa === "sprawdz" ? "Sprawdzam zmianę…" : s.trwa === "usun" ? "Usuwam plik i zatwierdzam usunięcie…" : "Zapisuję i zatwierdzam zmianę…") : null,
-    h("div", { klasa: "configuration-editing-przyciski", klucz: "edytor|przyciski" },
-      h("button", { type: "button", klasa: "button window-przycisk button-obrys button-maly", disabled: zmieniona && !s.trwa ? null : true, opis: "Sprawdza składnię, ocenia ryzyko i pokazuje różnice. Niczego nie zapisuje.", onclick: () => sprawdz(serwer, sciezka, s) }, "Sprawdź zmianę"),
-      h("button", { type: "button", klasa: "button window-przycisk button-maly", disabled: mozna ? null : true, opis: "Zapisuje plik i zatwierdza zmianę w repozytorium konfiguracji, bez wypychania.", onclick: () => zapisz(serwer, sciezka, s) }, "Zapisz i zatwierdź"),
-      h("button", { type: "button", klasa: "button window-przycisk button-obrys button-maly", disabled: zmieniona && !s.trwa ? null : true, opis: "Przywraca treść z odczytu i odrzuca wpisane zmiany.", onclick: () => { edycje.delete(serwer + "|" + sciezka); wynikiZapisu.delete(serwer + "|" + sciezka); odswiezWidok(); } }, "Odrzuć zmiany"),
-      plik.nowy ? null : h("button", { type: "button", klasa: "button window-przycisk button-obrys button-maly", disabled: s.trwa ? true : null, opis: "Pokazuje skutki usunięcia pliku z repozytorium i prosi o zatwierdzenie przyciskiem.", onclick: () => { s.usuwanie = true; odswiezWidok(); } }, "Usuń plik")),
-    blokWyniku(s.wynik || wynikiZapisu.get(serwer + "|" + sciezka)));
+    formView(form, { label: "Edycja pliku " + sciezka, onApply: () => { if (!stale) applyEdit(serwer, sciezka, plik, form, state); } }),
+    state.busy ? h("p", { klasa: "loading", rola: "status", klucz: "edytor|trwa" }, h("span", { klasa: "loading-kolko" }), state.busy === "sprawdz" ? "Sprawdzam zmianę…" : "Zapisuję i zatwierdzam zmianę…") : null,
+    state.error ? h("p", { klasa: "field-blad", rola: "alert", klucz: "edytor|blad" }, state.error) : null,
+    resultView(key, editResults.get(key)),
+    bar);
+}
+
+/* Pozycja menu „Więcej” strony pliku: usunięcie pliku z oknem potwierdzenia (skutki, ryzyka z usługi, cofnięcie w historii). */
+export function usunPlikAkcja(serwer, sciezka, plik) {
+  const base = { id: "delete-file", label: CONFIG_REPO_LABELS.deleteFile + "…", danger: true };
+  if (!plik) return Object.assign(base, { disabled: true, reason: "Plik jeszcze się wczytuje." });
+  return Object.assign(base, {
+    onclick: async () => {
+      const risks = tablica(plik.ryzyka);
+      const facts = [["Plik", sciezka, "mono"]];
+      for (const r of risks) facts.push([opisRyzyka(r.rodzaj).tekst, r.opis || ""]);
+      if (plik.niezatwierdzony) facts.push(["Niezatwierdzone zmiany", "Plik ma zmiany, które przepadłyby razem z nim. Usługa odmówi usunięcia, dopóki ich nie zatwierdzisz albo nie odrzucisz."]);
+      const confirmed = await confirmAction({
+        verb: CONFIG_REPO_LABELS.deleteFile, title: "Usunąć plik " + sciezka + "?", target: sciezka, danger: true, facts,
+        risk: { level: "wysokie", reason: "Plik zniknie z repozytorium, a usunięcie zostanie zatwierdzone w jego historii (lokalnie, bez wypychania)." },
+        reversible: { value: "partly", note: "Usunięcie cofniesz w historii pliku. Plik trafia do kosza serwera, a gdy kosz nie obejmuje tego miejsca, jego treść zostaje tylko w historii git." },
+        onConfirm: async () => {
+          const r = await zmienKonfiguracje(serwer, "usun", { sciezka, komunikat: "Usunięcie pliku " + sciezka, zmieniono_ns: plik.zmieniono_ns, potwierdzam: sciezka });
+          if (!r.ok) throw new Error(r.blad);
+          if (r.dane.status !== "usunieto") throw new Error("Usługa nie usunęła pliku: " + (r.dane.komunikat || "odpowiedź bez stanu usunięcia"));
+          editStates.delete(serwer + "|" + sciezka);
+          unregisterLeaveGuard(editFormKey(serwer, sciezka));
+          dropForm(editFormKey(serwer, sciezka));
+          powiadom("Usunięto plik " + sciezka + " (zatwierdzenie " + String(r.dane.rewizja).slice(0, 7) + ").", "ok");
+        },
+      });
+      if (confirmed) location.hash = adresKonfiguracji(serwer);
+    },
+  });
 }

@@ -1,5 +1,4 @@
 @layer aplikacja {
-  .config-profile-podsumowanie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
   .config-profile-sekcje { display: grid; gap: 8px; }
   .config-profile-tresc-sekcji {
     max-height: 24rem; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia-chlodna);
@@ -7,14 +6,4 @@
   }
   .config-profile-tresc-sekcji:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
   .config-profile-konta { display: grid; gap: var(--odstep-2); }
-  .config-profile-zakladki { display: flex; flex-wrap: wrap; gap: var(--odstep-1); border-bottom: 1px solid var(--linia); }
-  .config-profile-zakladki-miejsc { border-bottom: 0; }
-  .config-profile-zakladka {
-    display: inline-flex; align-items: center; min-height: 36px; padding: var(--odstep-1) var(--odstep-4); border: 1px solid transparent; border-bottom: 0;
-    border-radius: var(--promien-pola) var(--promien-pola) 0 0; color: var(--tekst-silny); font-weight: 600; text-decoration: none;
-  }
-  .config-profile-zakladki-miejsc .config-profile-zakladka { min-height: 30px; border-radius: var(--promien-pola); font-weight: 400; font-size: 0.875rem; border: 1px solid var(--linia); }
-  .config-profile-zakladka:hover { background: var(--powierzchnia-chlodna); }
-  .config-profile-zakladka:focus-visible { outline: 2px solid var(--fokus); outline-offset: 1px; }
-  .config-profile-zakladka-aktywna { border-color: var(--linia); background: var(--info-tlo); box-shadow: inset 0 -3px 0 var(--przycisk-tlo); }
 }

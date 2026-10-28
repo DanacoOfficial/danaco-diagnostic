@@ -151,46 +151,147 @@ w `/danaco-server/danaco-projects/danaco-diagnostic`). Dziennik akcji leży osob
 ### Co widać na stronie
 Wygląd strony powtarza stronę firmową danaco-group.pl (paleta, kroje Plus Jakarta Sans, Manrope i DM Sans osadzone w pliku,
 logo, granatowe przyciski, złote nadtytuły). Strona ma podstrony z adresem w części `#`, okruszkami nad tytułem i działającym
-przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwinięte listy):
+przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwinięte listy).
+
+#### Tabela adresów (rejestr tras)
+Każda strona programu jest trasą w `app/template/common/route-registry.js` (po wydaniu fali 2: wszystkie etapy C1–C8 są na klockach widoków). Tabela poniżej jest liczona z rejestru
+(zakładka i grupa menu, skrót `g`, karty, opis z menu); `node app/tests/js_models/readme-tabele.mjs --zapisz` (z katalogu repozytorium) odświeża ją po zmianie rejestru, a test `readme-tabele.test.mjs`
+(`node --test`) sprawdza, że README jest z nim zgodne. Parametry w nawiasach `<…>` to segmenty adresu, `[…]` segmenty opcjonalne; stan widoku (filtry, panel, sortowanie) idzie wyłącznie po `?`.
+
+<!-- adresy:poczatek -->
+| Adres | Strona | Zakładka (grupa) | Skrót | Karty | Opis |
+|---|---|---|---|---|---|
+| `#/` | Pulpit | Pulpit | `g p` | — | Stan wszystkich serwerów. |
+| `#/serwer/<serwer>` | <serwer> | Serwery | — | — | — |
+| `#/serwer/<serwer>/procesor` | Procesor | Serwery · Sprzęt | — | — | Obciążenie i najcięższe procesy. |
+| `#/serwer/<serwer>/pamiec` | Pamięć | Serwery · Sprzęt | — | w ścieżce: grupy (domyślna), procesy, swap | Pamięć, swap i grupy procesów. |
+| `#/serwer/<serwer>/dyski` | Dyski | Serwery · Sprzęt | `g d` | — | Miejsce, montowania i stan dysków. |
+| `#/serwer/<serwer>/uslugi` | Usługi | Serwery · System | `g u` | — | Stan, start i restart usług. |
+| `#/serwer/<serwer>/zadania` | Zadania | Serwery · System | — | — | Harmonogram i historia zadań. |
+| `#/serwer/<serwer>/automatyzacje` | Automatyzacje | Serwery · System | — | — | Synchronizacja i naprawy według harmonogramu. |
+| `#/serwer/<serwer>/kontenery` | Kontenery | Serwery · System | — | — | Stan i kontrola kontenerów. |
+| `#/serwer/<serwer>/procesy` | Procesy | Serwery · System | `g r` | — | Procesy, procesor i pamięć. |
+| `#/serwer/<serwer>/maszyny` | Maszyny wirtualne | Serwery · System | — | — | Działające maszyny wirtualne. |
+| `#/serwer/<serwer>/siec` | Sieć | Serwery · Łączność | — | — | Interfejsy i ruch sieciowy. |
+| `#/serwer/<serwer>/polaczenia` | Połączenia | Serwery · Łączność | — | — | Test SSH, tunelu, DNS, GitHub i Danaco Too. |
+| `#/serwer/<serwer>/aktualizacje` | Aktualizacje | Serwery · System | — | — | Poprawki systemu i instalacja. |
+| `#/serwer/<serwer>/dostep` | Dostęp | Serwery · Bezpieczeństwo | — | — | Prawa dostępu i wzorzec do przywrócenia. |
+| `#/serwer/<serwer>/uwierzytelnienia` | Uwierzytelnienia | Serwery · Bezpieczeństwo | — | — | Tokeny GitHub i ich ważność. |
+| `#/serwer/<serwer>/konta` | Konta | Serwery · Bezpieczeństwo | — | — | Konta systemowe i grupy. |
+| `#/serwer/<serwer>/zapora` | Zapora | Serwery · Bezpieczeństwo | — | — | Stan zapory i jej reguły. |
+| `#/serwer/<serwer>/danaco-too` | Danaco Too | Serwery · System | — | — | Stan, wydania i dziennik Danaco Too. |
+| `#/serwer/<serwer>/trend` | Ostatnia godzina | Serwery · Sprzęt | — | — | Procesor i pamięć co minutę. |
+| `#/serwer/<serwer>/pamiec/grupy/<id>` | <id> | Serwery · Sprzęt | — | — | — |
+| `#/serwer/<serwer>/procesy/<id>` | <id> | Serwery · System | — | — | — |
+| `#/serwer/<serwer>/uslugi/<id>` | <id> | Serwery · System | — | — | — |
+| `#/serwer/<serwer>/zadania/<id>` | <id> | Serwery · System | — | — | — |
+| `#/serwer/<serwer>/kontenery/<id>` | <id> | Serwery · System | — | — | — |
+| `#/serwer/<serwer>/maszyny/<id>` | <id> | Serwery · System | — | — | — |
+| `#/serwer/<serwer>/terminal` | Terminal | Serwery · Łączność | `g t` | — | Powłoka konta właściciela z samouczkiem poleceń. |
+| `#/serwer/<serwer>/tunel` | Tunel SSH | Serwery · Łączność | — | — | WireGuard, tunele i klucze SSH. |
+| `#/terminale` | Terminale | Serwery · Łączność | — | — | Terminale Diagnostic, tmux i screen. |
+| `#/serwer/<serwer>/logowania` | Historia logowań | Serwery · Bezpieczeństwo | — | — | Kto i skąd logował się na serwer. |
+| `#/przegladarka` | Przeglądarka | Serwery · Łączność | `g v` | — | Podgląd produkcji i stagingu. |
+| `#/serwer/<serwer>/alarmy` | Alarmy | Utrzymanie | `g a` | — | Co na serwerze wymaga uwagi. |
+| `#/serwer/<serwer>/kopie` | Kopie zapasowe | Utrzymanie | — | — | Ostatnie przebiegi i zadania kopii. |
+| `#/serwer/<serwer>/dzienniki` | Dzienniki | Utrzymanie | — | — | Dziennik systemowy z filtrami. |
+| `#/serwer/<serwer>/centrum-napraw` | Centrum napraw | Utrzymanie | `g n` | — | Gotowe naprawy i historia wykonanych. |
+| `#/serwer/<serwer>/naprawy` | Naprawy | Utrzymanie | — | — | w menu scalona z pozycją „Centrum napraw” |
+| `#/serwer/<serwer>/alarmy/<id>` | <id> | Utrzymanie | — | — | — |
+| `#/przywracanie` | Przywracanie | Utrzymanie | — | — | Kopie, przeglądanie i przywracanie plików. |
+| `#/historia-czynnosci` | Historia czynności | Utrzymanie | `g c` | — | Co zrobiono na serwerach i przez kogo. |
+| `#/serwer/<serwer>/kosz` | Kosz | Pliki | — | — | Usunięte pliki i ich przywracanie. |
+| `#/serwer/<serwer>/pliki[/<ścieżka>]` | Pliki | Pliki | `g l` | — | Przeglądanie i edycja plików. |
+| `#/serwer/<serwer>/edycja/<ścieżka>` | <ścieżka> | Pliki | — | — | — |
+| `#/pliki-wspolne` | Repozytorium plików | Pliki | — | — | Wspólny magazyn plików Danaco. |
+| `#/chmura` | Chmura | Pliki | — | po `?karta=`: przeglad (domyślna), alarmy, koszty, limity | OVH, Cloudflare i magazyny. |
+| `#/chmura/<dostawca>` | <dostawca> | Pliki | — | — | OVH, Cloudflare, Hugging Face i magazyny sieciowe. |
+| `#/serwer/<serwer>/witryny` | Witryny | Witryny | — | — | Caddy i witryny serwera. |
+| `#/strony` | Strony | Witryny | — | — | Czy strony firmy działają. |
+| `#/strony/<id>` | <id> | Witryny | — | — | — |
+| `#/platformy` | Platformy | Witryny | — | — | Stan platform firmy. |
+| `#/platformy/<id>` | <id> | Witryny | — | — | Stan, usługi, bazy i wydania platformy. |
+| `#/uslugi-firmy` | Usługi firmy | Witryny | — | — | MCP, API, poczta i worker. |
+| `#/odwiedziny` | Odwiedziny | Statystyka | — | w ścieżce: przeglad (domyślna), wizyty, google | Ilu gości i skąd przychodzą na witryny i usługi firmy. |
+| `#/odwiedziny/wizyty/<id>` | Wizyta | Statystyka | — | — | Ilu gości i skąd przychodzą na witryny i usługi firmy. |
+| `#/sprzedaz` | Sprzedaż | Statystyka | — | w ścieżce: przeglad (domyślna), transakcje, subskrypcje, zrodla | Przychód, transakcje, subskrypcje. |
+| `#/analityka` | Analityka | Statystyka | — | — | Odwiedziny, wizyty, Google i sprzedaż. |
+| `#/poczta` | Poczta | Biuro | `g o` | — | Domeny, konta i skrzynki. |
+| `#/poczta/konto/<id>` | <id> | Biuro | — | — | — |
+| `#/poczta/domena/<id>` | <id> | Biuro | — | — | — |
+| `#/poczta/skrzynka/<konto>[/<folder>][/<wiadomość>]` | <konto> | Biuro | — | — | — |
+| `#/drukarka` | Drukarka | Biuro | `g b` | w ścieżce: stan (domyślna), kopie, drukowanie, konfiguracja, haslo | Stan, kopie i drukowanie. |
+| `#/skaner` | Skaner | Biuro | — | — | Skanuj i przeglądaj zeskanowane dokumenty. |
+| `#/serwer/<serwer>/sesje` | Sesje Claude | Agenci | — | — | w menu scalona z pozycją „Sesje” |
+| `#/serwer/<serwer>/agenci` | Agenci i konta modelu | Agenci | — | — | w menu scalona z pozycją „Sesje” |
+| `#/serwer/<serwer>/sesje/<id>` | <id> | Agenci | — | — | — |
+| `#/zlecenia` | Zlecenia | Agenci | `g z` | po `?karta=`: zlecenia (domyślna), agenci, decyzje | Agenci w tle i zespoły. |
+| `#/koszty` | Koszty i limity | Agenci | — | w ścieżce: konta (domyślna), zuzycie, limity | Zużycie kont modelu i limity. |
+| `#/konta-modelu` | Konta modelu | Agenci | — | — | Stan i tokeny kont modelu z bramy API. |
+| `#/git` | Git | Agenci | `g i` | — | Klony, zmiany i zatwierdzanie commitów. |
+| `#/git/<repo>` | <repo> | Agenci | — | — | Zmiany, historia i kolejka zatwierdzania klonu. |
+| `#/projekty` | Projekty | Agenci | `g j` | — | Wersje, kandydaci i adresy projektów. |
+| `#/projekty/<id>` | <id> | Agenci | — | — | Wersja produkcji, wydania, kandydaci, usługi i sesje projektu. |
+| `#/repozytoria` | Repozytoria | Agenci | — | — | GitHub, klony, PR, CI i rozjazd z originem. |
+| `#/repozytoria/<id>` | <id> | Agenci | — | — | Stan repozytorium na GitHubie i w lokalnych klonach. |
+| `#/sesje` | Sesje | Agenci | — | po `?karta=`: drzewo (domyślna), sesje, podagenci | Sesje i podagenci obu serwerów. |
+| `#/sesje/<id>` | <id> | Agenci | — | — | Sesja albo podagent. |
+| `#/danaco-config` | Danaco Config | Konfiguracja | — | w ścieżce: uruchomienia (domyślna), alarmy, raport, wersje, konfiguracja, zasoby, historia, hooki | Konfiguracja Code CLI, uruchomienia i wersje. |
+| `#/danaco-config/miejsce/<id>` | <id> | Konfiguracja | — | — | Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian. |
+| `#/danaco-config/miejsce/<id>/edycja` | Zmiana konfiguracji | Konfiguracja | — | — | Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian. |
+| `#/dostepy` | Dostępy | Konfiguracja | — | — | Terminal, asystent i konta automatów. |
+| `#/serwer/<serwer>/konfiguracja[/<plik>]` | Repozytorium konfiguracji | Konfiguracja | — | — | Pliki, historia i zmiany w danaco-config. |
+| `#/wydania` | Wydania | Ustawienia | `g w` | — | Wydanie, cofnięcie i push. |
+| `#/pomoc` | Pomoc | Ustawienia | `g h` | w ścieżce: czytanie, kolory, naprawy, slowniczek, klawiatura | Jak czytać tę stronę. |
+| `#/profil` | Profil | Ustawienia | `g f` | — | Hasło, e-mail i logowanie. |
+| `#/dodaj-serwer` | Dodaj serwer | Ustawienia | — | — | Podłącz kolejny serwer. |
+| `#/wzorce` | Klocki widoków | Ustawienia | — | w ścieżce: zasob (domyślna), potwierdzenie, formularz, sekcja, fakty, kafelki, karty, tabela, lista, panel | Przykłady użycia wspólnych klocków widoków: jedna karta na klocek. |
+<!-- adresy:koniec -->
+
+#### Zawartość najważniejszych stron
 
 | Adres | Strona |
 |---|---|
-| `#/strony` | Strony i usługi firmy: lista z kolorem stanu, czasem odpowiedzi, dniami ważności certyfikatu i dostępnością z 24 godzin, 7 i 30 dni, w grupach Witryny, Usługi dla klientów, Poczta i Testowe (zwinięte) |
+| `#/strony` | Strony i usługi firmy: jedna tabela z filtrami (grupy Witryny, Usługi dla klientów, Poczta i Testowe zaparkowane), z kolorem stanu, czasem odpowiedzi, dniami ważności certyfikatu i dostępnością z 24 godzin i 7 dni (kolumna 30 dni pojawia się na szerokim ekranie) |
 | `#/strony/<identyfikator>` | szczegóły pozycji: stan, wykres czasu odpowiedzi, sprawdzenia z zewnątrz i z własnego serwera, przerwy z 30 dni; „Sprawdź teraz” (wynik w bloku „Sprawdzenie na żądanie”), przejścia do Witryn Caddy serwera celu i do odwiedzin domeny |
 | `#/` | pulpit: kafelki serwerów z oceną („Wszystko w porządku”, „Wymaga uwagi”, „Wymaga reakcji”, „Brak łączności”), mini-miernikami i wstęgą ostatniej godziny, lista „Co wymaga uwagi” z radą, ostatnie naprawy |
-| `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 27 kafelków obszarów; akcje: Pliki, a w menu „Więcej ▾” Terminal, Oznacz jako wyłączony, Usuń serwer |
+| `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i kafelki obszarów pogrupowane według stanu (klocek `tile-group`: najpierw to, co wymaga reakcji, „Pokaż jeszcze N w normie”, szukanie, filtry stanu, przełącznik Kafelki / Lista); akcje: Pliki, a w menu „Więcej ▾” Terminal, Oznacz jako wyłączony, Usuń serwer |
 | `#/serwer/<serwer>/terminal` | terminal w przeglądarce z samouczkiem poleceń (rozdział „Terminal w przeglądarce”); przycisk „Terminal” na stronie serwera i pozycja „Terminal” w panelu stron nagłówka (zakładka Serwery, grupa Łączność, dla serwera wybranego w panelu; terminal jest narzędziem jednego serwera, jak jego obszary, a nie ogólnym narzędziem jak Pomoc i Profil; nie ma jej przy serwerach wyłączonych) |
 | `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, zadania, kontenery, procesy, maszyny, sieć, sesje, kosz, kopie, `aktualizacje`, `dostep`, `konta`, `zapora`, `dzienniki`, `witryny`, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
 | `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `zadania/<timer>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
-| `#/odwiedziny`, `#/odwiedziny/wizyty`, `#/odwiedziny/wizyty/<serwer>:<numer>`, `#/odwiedziny/google` | Analityka (dawniej Odwiedziny; zakładka Statystyka): przegląd („Teraz na stronach” z ostatnich 30 minut, liczby ze zmianą względem poprzedniego okresu, wykres z drugim przebiegiem poprzedniego okresu, zestawienie witryn obok siebie, zestawienia z przyciskiem „Pobierz CSV”), lista wizyt z filtrami, eksportem CSV i karta wizyty (przejścia: wszystkie wizyty z tego adresu IP z 90 dni, odwiedziny witryny, witryna i każda odwiedzona strona w nowej karcie; ścieżka zamaskowana przy zbieraniu zostaje tekstem), wyniki Google; filtry okresu, grupy i witryny są w adresie po `?` (np. `?okres=30&grupa=uslugi`) |
+| `#/odwiedziny`, `#/odwiedziny/wizyty`, `#/odwiedziny/wizyty/<serwer>:<numer>`, `#/odwiedziny/google` | Odwiedziny (zakładka Statystyka; `#/analityka` zestawia odwiedziny i sprzedaż, `#/sprzedaz` to osobna strona): przegląd („Teraz na stronach” z ostatnich 30 minut, liczby ze zmianą względem poprzedniego okresu, wykres z drugim przebiegiem poprzedniego okresu, zestawienie witryn obok siebie, zestawienia z przyciskiem „Pobierz CSV”), lista wizyt z filtrami, eksportem CSV i karta wizyty (przejścia: wszystkie wizyty z tego adresu IP z 90 dni, odwiedziny witryny, witryna i każda odwiedzona strona w nowej karcie; ścieżka zamaskowana przy zbieraniu zostaje tekstem), wyniki Google; filtry okresu, grupy i witryny są w adresie po `?` (np. `?okres=30&grupa=uslugi`) |
 | `#/pomoc`, `#/pomoc/<rozdzial>` | pomoc: czytanie strony, kolory, naprawy i ryzyko, słowniczek, klawiatura |
 | `#/wydania` | Wydania (zakładka Ustawienia): kontrola, podgląd, wydanie z kontrolą pamięci, cofnięcie |
 | `#/zlecenia`, `#/zlecenia?karta=agenci\|decyzje\|nowe` | Centrum zleceń (zakładka Agenci); bieżąca karta jest w adresie po „?” |
 | `#/koszty`, `#/koszty/konta\|zuzycie\|limity`, `#/konta-modelu` | Koszty i limity oraz Konta modelu (zakładka Agenci; Konta modelu pod Kosztami) |
 | `#/dostepy` | Dostępy: terminal, asystent i konta automatów (zakładka Konfiguracja) |
-| `#/drukarka`, `#/drukarka/kopie\|drukowanie\|konfiguracja\|haslo`, `#/drukarka/konfiguracja?strona=<strona ustawień>` | Drukarka (zakładka Biuro); karta w ścieżce, wybrana strona ustawień po „?strona=” |
+| `#/drukarka`, `#/drukarka/kopie\|drukowanie\|konfiguracja\|haslo`, `#/drukarka?karta=skanowanie`, `#/drukarka/konfiguracja?strona=<strona ustawień>&q=<szukanie>`, `#/drukarka/kopie?panel=<kopia>` | Drukarka (zakładka Biuro), sześć kart w widoku: Przegląd (`stan`), Drukowanie, Skanowanie (osadzone z pakietu `scanner`), Konfiguracja, Kopie, Bezpieczeństwo (`haslo`); karta w ścieżce (Skanowanie po „?karta=”, bo rejestr tras nie ma jej jeszcze w `tabs`), stan widoku po „?”; Skaner ma też własną stronę `#/skaner`; akcje `printer.*` przez okno potwierdzenia, opis w `app/template/components/printer/README.md` |
 | `#/danaco-config`, `#/danaco-config/<karta>`, `#/danaco-config/miejsce/<id>[/edycja]` | Danaco Config: osiem kart (uruchomienia, alarmy, raport, wersje, konfiguracja, zasoby, historia, hooki), strona i edycja miejsca (zakładka Konfiguracja) |
 | `#/profil`, `#/dodaj-serwer` | Profil i Dodaj serwer (zakładka Ustawienia) |
 
 ### Nawigacja: zakładki, grupy i skróty
 Adresy `#/…` stron nie zmieniły się przy przebudowie nawigacji (etap A′): zmieniło się tylko przypisanie strony do zakładki i grupy, jej nazwa w menu i opis (do 50 znaków).
-Tabela poniżej to rejestr tras w kolejności menu; litera po „g” to skrót `g`+litera (cyfry 1–9, 0 to zakładki w kolejności paska).
+Tabela poniżej to rejestr tras w kolejności menu (liczona z `route-registry.js`, odświeżana tak jak tabela adresów); litera po „g” to skrót `g`+litera (cyfry 1–9, 0 to zakładki w kolejności paska), a „…” zastępuje początek adresu `#/serwer/<serwer>`.
 
-| Zakładka (`g`+cyfra) | Grupy i strony w menu (adres) |
+<!-- nawigacja:poczatek -->
+| Zakładka (`g` + cyfra) | Pozycje menu (skrót `g` + litera, adres) |
 |---|---|
-| Pulpit (`g 1`) | Pulpit `#/` (`g p`) |
-| Serwery (`g 2`) | wybór serwera (kafelki). **Sprzęt:** Procesor, Pamięć, Dyski (`g d`), Ostatnia godzina · **System:** Usługi (`g u`), Procesy (`g r`), Zadania, Kontenery, Maszyny wirtualne, Automatyzacje, Aktualizacje, Danaco Too · **Łączność:** Połączenia, Sieć, Tunel SSH, Terminal (`g t`), Przeglądarka `#/przegladarka` (`g v`), Terminale `#/terminale` · **Bezpieczeństwo:** Dostęp, Konta, Zapora, Uwierzytelnienia, Historia logowań — adresy `#/serwer/<serwer>/<obszar>` |
-| Utrzymanie (`g 3`) | Alarmy (`g a`), Naprawy (`g n`; jedna pozycja: Centrum napraw z linkiem do historii — adres `…/naprawy` zostaje), Historia czynności `#/historia-czynnosci` (`g c`), Dzienniki, Kopie zapasowe, Przywracanie `#/przywracanie` |
-| Pliki (`g 4`) | Eksplorator (`g l`), Kosz, Repozytorium plików `#/pliki-wspolne`, Chmura `#/chmura` (OVH, Cloudflare, Hugging Face, magazyny sieciowe); edytor `…/edycja/<ścieżka>` otwiera się z Eksploratora |
-| Witryny (`g 5`) | Strony `#/strony`, Platformy `#/platformy`, Usługi firmy `#/uslugi-firmy`, Witryny Caddy (`…/witryny` wybranego serwera) |
-| Statystyka (`g 6`) | Odwiedziny `#/odwiedziny`, Wizyty, Google, Sprzedaż `#/sprzedaz`, Analityka `#/analityka` (odwiedziny i sprzedaż razem) |
-| Biuro (`g 7`) | Poczta `#/poczta` (`g o`), Drukarka `#/drukarka` (`g b`), Skaner `#/skaner` |
-| Agenci (`g 8`) | Zlecenia `#/zlecenia` (`g z`), Sesje `#/sesje` (jedna pozycja; obszary serwera Sesje Claude `…/sesje` i „Agenci i konta modelu” `…/agenci` zostają pod tymi samymi adresami, bez własnej pozycji w menu, i podświetlają tę pozycję), Projekty `#/projekty` (`g j`), Repozytoria `#/repozytoria`, Git `#/git` (`g i`), Koszty, Konta modelu |
-| Konfiguracja (`g 9`) | Danaco Config `#/danaco-config`, Dostępy, Repozytorium konfiguracji (wybranego serwera) |
-| Ustawienia (`g 0`) | Profil (`g f`), Asystent (okno ustawień asystenta), Wydania (`g w`), Dodaj serwer, Pomoc (`g h`) |
+| Pulpit (`g 1`) | Pulpit (`g p`) `#/` |
+| Serwery (`g 2`) | wybór serwera (kafelki). **Sprzęt:** Procesor `…/procesor`, Pamięć `…/pamiec`, Dyski (`g d`) `…/dyski`, Ostatnia godzina `…/trend` · **System:** Usługi (`g u`) `…/uslugi`, Procesy (`g r`) `…/procesy`, Zadania `…/zadania`, Kontenery `…/kontenery`, Maszyny wirtualne `…/maszyny`, Automatyzacje `…/automatyzacje`, Aktualizacje `…/aktualizacje`, Danaco Too `…/danaco-too` · **Łączność:** Połączenia `…/polaczenia`, Sieć `…/siec`, Tunel SSH `…/tunel`, Terminal (`g t`) `…/terminal`, Przeglądarka (`g v`) `#/przegladarka`, Terminale `#/terminale` · **Bezpieczeństwo:** Dostęp `…/dostep`, Konta `…/konta`, Zapora `…/zapora`, Uwierzytelnienia `…/uwierzytelnienia`, Historia logowań `…/logowania` |
+| Utrzymanie (`g 3`) | Alarmy (`g a`) `…/alarmy`, Naprawy (`g n`) `…/centrum-napraw`, Historia czynności (`g c`) `#/historia-czynnosci`, Dzienniki `…/dzienniki`, Kopie zapasowe `…/kopie`, Przywracanie `#/przywracanie` |
+| Pliki (`g 4`) | Eksplorator (`g l`) `…/pliki[/<ścieżka>]`, Kosz `…/kosz`, Repozytorium plików `#/pliki-wspolne`, Chmura `#/chmura` |
+| Witryny (`g 5`) | Strony `#/strony`, Platformy `#/platformy`, Usługi firmy `#/uslugi-firmy`, Witryny Caddy `…/witryny` |
+| Statystyka (`g 6`) | Odwiedziny `#/odwiedziny`, Wizyty `#/odwiedziny/wizyty`, Google `#/odwiedziny/google`, Sprzedaż `#/sprzedaz`, Analityka `#/analityka` |
+| Biuro (`g 7`) | Poczta (`g o`) `#/poczta`, Drukarka (`g b`) `#/drukarka`, Skaner `#/skaner` |
+| Agenci (`g 8`) | Zlecenia (`g z`) `#/zlecenia`, Sesje `#/sesje`, Projekty (`g j`) `#/projekty`, Repozytoria `#/repozytoria`, Git (`g i`) `#/git`, Koszty `#/koszty`, Konta modelu `#/konta-modelu` |
+| Konfiguracja (`g 9`) | Danaco Config `#/danaco-config`, Dostępy `#/dostepy`, Repozytorium konfiguracji `…/konfiguracja[/<plik>]` |
+| Ustawienia (`g 0`) | Profil (`g f`) `#/profil`, Wydania (`g w`) `#/wydania`, Dodaj serwer `#/dodaj-serwer`, Pomoc (`g h`) `#/pomoc` |
+
+Układ pełnej mapy (`MENU_LAYOUT`): 5 kolumn, Serwery na dwie (grupy Sprzęt + System i Łączność + Bezpieczeństwo); liczba pozycji w kolumnach: 12, 12, 11, 13, 12; łącznie 60 pozycji z rejestru (kolumny różnią się najwyżej o 2 pozycje, sprawdza to test rejestru).
+<!-- nawigacja:koniec -->
 
 Pozostałe strony otwiera paleta `Ctrl+K` albo lista w oknie `?` (z rejestru tras). Wszystkie strony z listy A′ są zbudowane (lista stron do zbudowania `PLANNED_PAGES` jest pusta).
-Układ pełnej mapy to `MENU_LAYOUT` w rejestrze (kolumny różnią się najwyżej o 2 pozycje — grupy Serwerów w kolumnach Sprzęt + System (12) i Łączność + Bezpieczeństwo (11), pozostałe zakładki 13, 13 i 12; przeliczono 21.10.2026, po kolejnych stronach przeliczyć).
+Poza rejestrem tras menu ma jedną pozycję akcji: „Asystent” w zakładce Ustawienia otwiera okno ustawień asystenta (to okno, nie strona; z nią pełna mapa ma 61 pozycji). Tabela jest liczona z rejestru (patrz „Tabela adresów”); po dodaniu strony przelicza się `MENU_LAYOUT` z zapasem na kolejne pozycje (okno 1080 px mieści pełną mapę).
 
 Parametry widoku po `?` (rozbiór w `parametryAdresu`, budowa w `zParametrami`; nieznane nazwy i niepoprawne wartości są pomijane, a adres z
 parametrem wraca przyciskiem „wstecz”; nowy stan widoku trafia do adresu wyłącznie po „?”, istniejące adresy ścieżkowe są niezmienne;
@@ -220,6 +321,33 @@ procesu nie jest już ucinany po 300 znakach (limit to `PATH_MAX`, 4096).
   tabelach, wykresach, wstędze i liczbach) i po dotknięciu na telefonie. Esc chowa dymek, znak zapytania otwiera pomoc.
   Kolor nigdy nie jest jedyną informacją: zawsze towarzyszą mu słowo i kształt znaczka. Strona ma tylko jasny wygląd, także przy
   ciemnym motywie systemu.
+
+### Klocki widoków (etap B) i stan po fali 2
+Widoki składają się ze wspólnych klocków z `app/template/components/<klocek>/` (opis każdego w jego `README.md`, ogólny w `app/template/components/README.md` i `app/template/common/README.md`).
+Przykłady użycia na żywo pokazuje strona `#/wzorce` (jedna karta na klocek, `#/wzorce/<karta>`; zakładka Ustawienia, poza menu głównym), a testy przeglądarkowe szukają elementów po atrybutach `data-*`
+(`data-table`, `data-row`, `data-akcja`, `data-filter-list`, `data-detail-panel`, `data-form`, `data-section`, `data-tile`, `data-fact`, `data-stan-zasobu`). Elementy, które klocek jeszcze nie oznacza, mają wpisy
+w `app/tests/browser/selektory-bez-data.cjs` (selektor `:is([proponowany atrybut], .klasa)`), a lista do uzupełnienia w klockach jest w wyniku części D-6 etapu D.
+
+| Klocek | Rola | Widoki, które go importują* |
+|---|---|---|
+| `resource-state` (`resourceView`, `common/resource-model.js`) | stany zasobu: wczytywanie (szkielet o docelowej wysokości), odświeżanie, błąd z „Spróbuj ponownie” i starymi danymi, brak danych z następnym krokiem | 31 |
+| `confirm` (`common/confirm-model.js`) | jedno okno potwierdzenia każdej zmiany: ryzyko, „Czy da się cofnąć”, podgląd „było → będzie”; `undoableAction` (akcje odwracalne bez okna, z „Cofnij”) | 26 |
+| `form`, `form-actions` (`common/form-model.js`) | formularz z walidacją przy opuszczeniu pola, znacznikiem zmiany, ochroną przed utratą zmian i przyklejonym paskiem „Przywróć wartości / Zastosuj” | 12, 10 |
+| `section` | sekcja strony: tytuł, podtytuł, akcje, zwijanie, własny zasób i świeżość | 65 |
+| `fact-list` | wiersze faktów: etykieta, wartość, podpowiedź, stan, „Kopiuj”, link | 44 |
+| `page-header`, `page-tabs`, `freshness`, `action-menu` | szkielet strony: Wstecz, okruszki z rejestru tras, tytuł, świeżość odczytu z ⟳, akcja główna i „Więcej ▾”, karty w adresie (pozostałe widoki dostają go przez `zlozWidok`) | 11, 11, 2, 3 |
+| `data-table` (`common/data-table-model.js`) | tabela z priorytetami kolumn, kartami poniżej 560 px, sortowaniem w adresie, zaznaczaniem z paskiem działań zbiorczych, kolumną „Działania” i wierszem rozwijanym | 51 |
+| `filter-list` (`common/list-state.js`) | szukanie, chipy filtrów z liczbami, „Wyczyść”, licznik „N z M”, stan w adresie (`?q=`, `?f=`) i „Pokaż kolejne N” | 33 |
+| `detail-panel` | panel szczegółów obok listy (`?panel=`), pełny ekran poniżej 820 px, „Otwórz jako stronę” | 23 |
+| `tile-group` (`common/tile-group-model.js`) | kafelki pogrupowane według stanu, „Pokaż jeszcze N w normie”, szukanie, filtry, sortowanie, widok Kafelki / Lista | 2 (strona serwera, `#/wzorce`) |
+| `dymek` | dymki z opisów przy najechaniu i fokusie | 13 |
+
+\* liczba katalogów w `components/`, które importują klocek bezpośrednio (stan z 22.10.2026 na `integration/wave-2`).
+
+Fala 2 objęła etapy C1–C8: Drukarka (C1), Danaco Config, Wydania, Zlecenia, Koszty, Konta modelu i Dostępy (C2), obszary serwera, strony szczegółów, strona serwera i Pulpit (C3a–C3c), Pliki, Edytor,
+Terminal i Właściwości (C4), Poczta (C5), Strony i Odwiedziny (C6), Repozytorium konfiguracji (C7) oraz Profil, Dodaj serwer, Pomoc, stronę 404, logowanie i okna (C8). Starych klocków używają jeszcze widoki
+bez migracji: `blok` (24 katalogi), `tabela` (14), `rozwijany-blok` (6), `filtry` (3), `lista-stopniowa` (2) — m.in. Historia czynności, Przywracanie, Chmura, Połączenia (Terminale), Git, Historia logowań, Projekty,
+Repozytoria, Kolejka napraw i Sesje (widoki fali 1) — oraz `okno-naprawy` (51 katalogów; zostaje tam, gdzie usługa wymaga przygotowania naprawy, przez `confirm-adapter`). Ich usunięcie jest zadaniem etapu D.
 
 ### Naprawy: ryzyko i cofnięcie
 Okno potwierdzenia pokazuje opis z żywych danych serwera, co się stanie, ryzyko (niskie, średnie, wysokie — kolorem, słowem
@@ -1421,8 +1549,67 @@ i wdrożenie trafiają do dziennika akcji jako `pliki-zapisz` z polami celu `rod
 treść żądań do 64 KB, więc zapis większego pliku wymaga wpisu `/api/konfiguracja/zapisz` obok `/api/pliki/zapisz` w `diagnostyka.caddy`. Git działa bez haków, monitora
 systemu plików, zewnętrznych programów różnic i konfiguracji użytkownika, a repozytorium z filtrami plików, sterownikami scalania lub programami różnic w konfiguracji jest odrzucane (`katalog-niebezpieczny`); zatwierdzenia są lokalne (wypchnięcie do GitHuba to osobny krok).
 
+### Token weryfikatora (sesja tylko do odczytu)
+Weryfikator (przeglądarka bezgłowa albo skrypt na tym samym serwerze) sprawdza strony produkcji z danymi bez hasła właściciela i bez możliwości zmian
+(decyzja Danaco Official: token tylko do odczytu). Kod: `verifier_token.py`, `verifier_policy.py`, `verifier_redaction.py`, obsługa w `server.py`.
+
+**Wydanie** (tylko lokalnie, na serwerze, na którym działa usługa; w usłudze nie ma trasy HTTP do wydawania ani odwoływania, a konto `danaco-diagnostic-remote`
+nie ma tego podpolecenia na liście `remote-commands.tsv`):
+```
+TOKEN=$(sudo -n danaco-diagnostic verifier-token issue --minutes 20 --note "weryfikacja wydania")   # token tylko na standardowym wyjściu, raz
+sudo -n danaco-diagnostic verifier-token list                                                      # identyfikatory, stany, czasy (bez tokenów i skrótów)
+sudo -n danaco-diagnostic verifier-token revoke <identyfikator>                                    # albo: revoke --all
+```
+Polecenie uruchamia root albo konto usługi (właściciel katalogu stanu); inne konta dostają odmowę. Token ma 256 bitów losowych (`dvt1.` + 43 znaki), ważność
+najwyżej 30 minut (domyślnie 30, `--minutes` 1–30, także przy odczycie, więc ręczna zmiana pliku jej nie wydłuży), najwyżej 10 ważnych naraz. Usługa trzyma tylko skrót
+SHA-256 w `verifier-tokens.json` w katalogu stanu (`/run/danaco-diagnostic`, 0600, system plików w pamięci: tokeny znikają po restarcie serwera). Wydanie i odwołanie
+trafiają do dziennika systemowego, a gdy plik miesięczny dziennika akcji już istnieje, także do Historii czynności.
+
+**Uruchomienie weryfikacji.** Weryfikator łączy się z `http://127.0.0.1:<port>` (port z `settings.json`, zwykle 9180) i wysyła `Authorization: Bearer <token>`. Przeglądarka:
+token wstawia się do `sessionStorage` strony przed jej załadowaniem, jak w scenariuszach konta próbnego:
+```js
+await context.addInitScript((t) => sessionStorage.setItem("danaco-diagnostic-sesja", t), token);
+await page.goto("http://127.0.0.1:9180/#/");
+```
+Na każdym serwerze token wydaje się osobno i działa tylko w usłudze tego serwera (także na danaco-nexus, który nie jest serwerem napraw). Po wygaśnięciu albo odwołaniu strona
+dostaje 401 `sesja-wygasla` i wraca do ekranu logowania. Przykładowy przebieg sprawdzony w Chromium: `tests/test_verifier_token_przegladarka.py` (z `DANACO_TESTY_PRZEGLADARKA=1`).
+
+**Zasady sesji z tokenem** (kolejność kontroli w `Obsluga._obsluz`):
+1. Źródło: tylko połączenie bezpośrednie z gniazda TCP z adresu `127.0.0.1` albo `::1`. Adres tunelu, każdy inny adres i połączenie przez gniazdo Caddy → 403 `verifier-local-only`.
+   Przez Caddy token nie jest przyjmowany wcale, nawet gdy `X-Forwarded-For` wskazuje 127.0.0.1: adres pochodzi tam z nagłówka, którego wiarygodność zależy od konfiguracji Caddy;
+   przy połączeniu bezpośrednim nagłówki serwera pośredniczącego są odrzucane, a adres nigdy nie pochodzi z nagłówków klienta.
+2. Ważność: nieznany, wygasły albo odwołany token nie daje dostępu (trasy z sesją → 401 `sesja-wygasla`; trasy bez sesji, np. `/api/zdrowie`, działają jak bez tokenu); próba trafia do dziennika.
+3. Metoda: `GET` i `HEAD` (HEAD bez treści, z `Content-Length` odpowiedzi GET). `PUT`, `PATCH`, `DELETE` i `POST` poza listą niżej → 403 `verifier-read-only`, zanim usługa sprawdzi trasę
+   (w tym `/api/akcje/*`, zapisy edytora, kosz, naprawy, kolejka, logowanie, wylogowanie i `POST /api/sesja/aktywnosc`; strona po tej odmowie nie wylogowuje się).
+4. Trasa GET z listy odczytów (`verifier_policy.EXACT_ROUTES`, `PREFIX_ROUTES`; domyślnie odmowa) → inaczej 403 `verifier-route-denied`. Zamknięte: treść plików (`/api/pliki/plik`, `/api/vms/wyniki/plik`,
+   `/api/mail/zalacznik/plik`, `/api/cloud/obiekt/plik`, pliki skanów), asystent (rozmowy, instrukcje, ustawienia, głosy, diagnoza), ramka podglądu przeglądarki, trasy `…/lokalne` drugiego serwera.
+5. Odpowiedzi JSON przechodzą przez filtr (`verifier_redaction.py`): wartości pod nazwami sekretnymi (hasło, sekret, token, `api_key`, `private_key`, `access_key`, `authorization`, `cookie`, `credential`, `signature`, `hmac`)
+   i wzorce sekretów (klucze Stripe `sk_`/`rk_`/`whsec_`, `sk-…`, `ghp_…`, `github_pat_…`, `xox…`, `AKIA…`, JWT, `Bearer …`, klucz prywatny PEM, dane logowania w adresie URL) są zastępowane maską `•••`;
+   pola opisujące sekret już zamaskowany przez program (`prefix`, `last4`, `length`, `sha256_8`…) zostają; adres e-mail w `/api/profile` jest maskowany. Błąd filtra → 500 `verifier-redaction-failed`, bez odpowiedzi.
+   Filtr jest drugą warstwą po maskowaniu u źródła (stan, `model-accounts`, `dostepy`, Stripe, chmura, drukarka maskują sekrety same).
+6. Dziennik: każde użycie (także odrzucone) zapisuje wpis `zdarzenie=token-weryfikatora` w dzienniku akcji i w dzienniku systemowym: czas, adres, wynik (`ok`, `odmowa:<kod>`, `blad:<kod HTTP>`),
+   `cel.sciezka`, `cel.metoda`, `cel.kod_http` i identyfikator tokenu (12 znaków skrótu) w komunikacie. W Historii czynności: rodzaj „Logowania”, czynność „Token weryfikatora”.
+   Token i nagłówek `Authorization` nie trafiają do żadnego wpisu.
+
+**Trasy POST przyjęte dla tokenu** (`verifier_policy.POST_READ_ROUTES`; POST jest tam tylko dlatego, że żądanie niesie parametry; kryterium: kod obsługi i zlecana operacja nie zapisują na dysk, nie uruchamiają
+poleceń zmieniających stan, nie przechodzą przez `akcje`, nie wydają tokenów ani biletów i nie zwracają treści plików, wiadomości, rozmów ani obiektów magazynów). Uzasadnienie każdej trasy jest w kodzie obok jej wpisu.
+Treść żądania jest wczytywana i sprawdzana przed obsługą (`odczyt` z listy, ścieżki bez `..` i bez katalogu punktu kopii `punkty-kopii/montaz`, w którym odczyt odnotowuje czynność):
+`/api/tasks/details`; `/api/zarzadzanie/odczyt` tylko z `odczyt` z listy `MANAGEMENT_READS` (konta, zapora, witryny, montowania, pomiar-wynik, procesy, kontenery-montowania, alarmy-historia, aktualizacje-historia, kopie-sesje,
+kopie-sesja-dziennik, agenci-modelu, config-raport, config-programy, config-publikacja, config-hooki-statystyki, config-synchronizacja, projekty-lista, projekt-szczegoly, repozytoria-lokalne, activity-log, connectivity-*, logowania, sesje-dodatki);
+`/api/trash/lista`, `/api/trash/rozmiar`; `/api/pliki/lista`, `/api/pliki/properties`, `/api/pliki/properties/rozmiar`, `/api/pliki/permissions/odczyt`, `/api/pliki/historia`; `/api/mail/przeglad`, `/api/mail/domena-dns`, `/api/mail/cloudflare`;
+`/api/backup-restore/zrodla`, `/punkty`, `/historia`; `/api/konfiguracja/stan`, `/pliki`, `/historia`; `/api/connectivity/tunnel`, `/terminals`; `/api/shared-files/overview`.
+Celowo zamknięte (403 `verifier-read-only`): treść plików, wiadomości i różnic (`pliki/tekst`, `pliki/pobierz`, `pliki/search`, `file-editor/state`, `konfiguracja/plik|roznica|zmiana`, `mail/foldery|wiadomosci|wiadomosc|zalacznik`,
+`backup-restore/podglad`), operacje, które mogą zamontować punkt kopii albo wydać token podglądu (`backup-restore/drzewo|porownaj|szukaj|przywroc-plan`, `backups/punkt/*`, `pliki/permissions/podglad`), odczyty zlecające zadanie albo żądanie sieciowe
+(`zarzadzanie/odczyt` z `pomiar-start`, `strona-sprawdzenie`, `caddy-sprawdzenie`), dzienniki i przebiegi sesji (`dziennik`, `kontener-dziennik`, `sesja-opis`, `sesja-przebieg`, `sesje-claude`), `tokeny-github`, odczyty git oraz `connections/testuj`, `releases/check`, `access/sprawdz`, `danaco-config/podglad*`.
+Nowa trasa POST jest dla tokenu zamknięta, dopóki nie trafi na listę z uzasadnieniem; `test_verifier_token.py` sprawdza, że każda inna trasa POST z tabeli tras daje 403.
+
+**Uwagi bezpieczeństwa.** Token jest równoważny odczytowi całego panelu (stany, odwiedziny, sprzedaż, konfiguracja, dziennik czynności), więc wydawaj go na czas weryfikacji i odwołuj po niej (`revoke --all`); nie wpisuj go w argumenty
+poleceń widoczne na liście procesów (czytaj z pliku 0600 albo ze zmiennej środowiska procesu). Nie zapisuje się go nigdzie poza standardowym wyjściem polecenia. Skrót w katalogu stanu nie pozwala odtworzyć tokenu;
+po restarcie serwera wszystkie tokeny przestają działać. Filtr pól nie obejmuje sekretów wpisanych wolnym tekstem pod nieoczywistą nazwą (poza wzorcami wyżej): treści instrukcji i dziennika odczytów zarządzania to tekst właściciela.
+Strony, których odczyty są żądaniami POST spoza listy (treść plików, wiadomości, różnice, drzewo kopii), nie dostaną danych — to zamierzone.
+
 ### Kody błędów
-`zle-haslo`, `haslo-nieustawione`, `haslo-zablokowane` (423), `bilet-niewazny` (410), `token-niewazny`, `cel-niedozwolony` (komunikat
+`verifier-read-only`, `verifier-local-only`, `verifier-route-denied` (403), `verifier-redaction-failed` (500) — token weryfikatora (wyżej); `zle-haslo`, `haslo-nieustawione`, `haslo-zablokowane` (423), `bilet-niewazny` (410), `token-niewazny`, `cel-niedozwolony` (komunikat
 = powód), `cel-zmienil-sie`, `proces-zakonczony` (proces z listy zakończył się sam: nie ma już procesu o tym numerze; okno zamiast błędu pokazuje informację i odświeża listę), `numer-przejety` (proces z listy zakończył się, a jego numer dostał inny program; ten sam sposób pokazania, komunikat nazywa nowy program, niczego nie kończy; tożsamość sprawdza świeży odczyt `/proc/<pid>/stat`, nie stan ze strony), `akcja-nieznana`, `serwer-nieznany`, `serwer-niedostepny`, `akcje-niedostepne`, `blad-wykonania`, `zle-zadanie`,
 `zrodlo-niedozwolone`, `stan-niegotowy`, `sesja-wygasla` (401: brak, wygasła albo obca sesja logowania),
 `logowanie-wygaslo` (401: minął czas na drugi krok), `kod-zly`, `kod-niewazny`, `kod-limit`, `klucz-niepoprawny`,
@@ -1744,6 +1931,9 @@ elementy `style` i jedno `setAttribute("style")` biblioteki; budowa przerywa si�
   Klucz działa tylko z adresu, dla którego go wydano (127.0.0.1), wygasa bezwzględnie po 24 h albo z końcem usługi próbnej, nie przechodzi przez
   restart i nie trafia do dziennika. Rola ma tylko trasy z `serwer.TRASY_DOWODOW` (strona, stan, odczyty Danaco Config, zleceń, kosztów, wydań
   i odwiedzin, okno potwierdzenia bez wykonania); pliki, terminal, asystent, zarządzanie, profil (zapis) i wykonanie akcji dostają 403 `brak-dostepu`.
+- Token weryfikatora (sesja tylko do odczytu, decyzja Danaco Official): wydawany wyłącznie poleceniem lokalnym `danaco-diagnostic verifier-token issue` (root albo konto usługi), 256 bitów, najwyżej 30 minut,
+  w usłudze tylko jako skrót w katalogu stanu; tylko GET/HEAD, tylko z 127.0.0.1 i ::1 bez gniazda Caddy, lista tras z odmową domyślną, filtr sekretów w odpowiedziach, każde użycie w dzienniku
+  (rozdział „Token weryfikatora”). Zdalne konto SSH nie ma tego podpolecenia na liście.
 - Kod i ustawienia leżą w katalogu wyjścia, więc muszą należeć do roota (instalator to ustawia, `sprawdz` kontroluje).
 - Asystent AI działa na koncie z `asystent.uzytkownik` z pełnymi uprawnieniami (decyzja właściciela z 09.10.2026), więc jego możliwości są równe możliwościom tego konta: wysyła do Anthropic opis ekranu i wyniki poleceń (po zasłonięciu haseł, tokenów i kluczy), a operacje nieodwracalne wykonuje po potwierdzeniu w rozmowie; polecenia zmieniające są w dzienniku akcji. Tokeny kont Claude czyta tylko usługa (root).
 

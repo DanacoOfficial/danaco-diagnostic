@@ -22,6 +22,7 @@ from .log import dziennik
 from .context import Kontekst, niedostepne
 from .login import Logowanie
 from .visits import Odwiedziny
+from .file_editor_chunked_service import ChunkedEditorService
 from .file_editor_service import UslugaEdytora
 from .server_files import PlikiSerwerow
 from .shared_files import UslugaPlikowWspolnych
@@ -44,6 +45,7 @@ from .terminal import Terminale
 from .trend import Trend
 from .settings import SCIEZKA_USTAWIEN, Ustawienia
 from .authentication import Uwierzytelnianie
+from .verifier_token import VerifierTokenStore
 from .vm_results import WynikiMaszyn
 from .management_reads import OdczytySerwerow
 from .task_details import ZadaniaSerwerow
@@ -86,6 +88,8 @@ class Usluga:
         self.poprzednia: dict[str, Any] = {}
         self.trend = Trend(ustawienia.katalog_stanu)
         self.uwierzytelnianie = Uwierzytelnianie(ustawienia)
+        # Token weryfikatora (sesja tylko do odczytu, wydawana wyłącznie poleceniem `danaco-diagnostic verifier-token`): usługa czyta tylko skróty z katalogu stanu.
+        self.weryfikator = VerifierTokenStore(ustawienia.katalog_stanu)
         self.plik_sesji = ustawienia.katalog_stanu / NAZWA_PLIKU_SESJI
         if (wczytane := self.uwierzytelnianie.wczytaj_sesje(self.plik_sesji)):
             dziennik.info(f"sesje logowania przeniesione po ponownym uruchomieniu: {wczytane}")
@@ -97,6 +101,7 @@ class Usluga:
         self.strona = Strona(ustawienia)
         self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
         self.edytor_plikow = UslugaEdytora(lambda: self.ustawienia, self.pliki, self.uwierzytelnianie)
+        self.edytor_porcjowy = ChunkedEditorService(lambda: self.ustawienia, self.pliki, self.uwierzytelnianie)
         self.pliki_wspolne = UslugaPlikowWspolnych(lambda: self.ustawienia, self.pliki)
         self.odwiedziny = Odwiedziny(lambda: self.ustawienia)
         self.sales = Sales(lambda: self.ustawienia, odwiedziny=lambda nazwa, parametry: self.odwiedziny.wykonaj(nazwa, parametry))

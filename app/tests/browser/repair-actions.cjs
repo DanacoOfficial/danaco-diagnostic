@@ -60,7 +60,15 @@ async function otworz(przegladarka, trasa, opcje = {}) {
   return { kontekst, strona, bledy };
 }
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-const karta = (strona, fragment) => strona.locator("#widok li.alarm", { hasText: fragment });
+/* Alarm w tabeli `data-table`: rozwija wiersz z danym tekstem i zwraca jego rozwinięcie (przyciski napraw są w rozwinięciu; jedno rozwinięcie naraz). */
+async function karta(strona, fragment, czas = 15000) {
+  const wiersz = strona.locator("#widok tr[data-row]", { hasText: fragment });
+  await wiersz.waitFor({ timeout: czas });
+  if ((await wiersz.getAttribute("data-rozwiniety")) !== "true") await wiersz.locator('[data-akcja="table-toggle"]').click();
+  const szczegoly = strona.locator("#widok tr[data-detail]");
+  await szczegoly.locator(".fact-list").waitFor({ timeout: czas });
+  return szczegoly;
+}
 const przyciski = (lokalizator) => lokalizator.locator("button").evaluateAll((p) => p.map((x) => x.textContent.trim()));
 
 async function zmienStan(zmiana) {
@@ -71,20 +79,31 @@ async function zmienStan(zmiana) {
 const dodajAlarmy = (alarmy) => zmienStan((stan) => { stan.serwery[SERWER].alarmy.push(...alarmy); });
 const alarm = (id, poziom, obszar, tekst, cel) => ({ id, poziom, obszar, tekst, od: iso(Date.now() - 600000), cel: cel === undefined ? null : cel, rada: "Rada próbna." });
 
+/* Naprawy bez hasła idą przez okno klocka `confirm` (`#okno-potwierdzenia`); po wykonaniu kolejne kroki (cofnięcie, uruchomienie kopii) otwierają się jedno po drugim w takim samym oknie.
+   Czynność z hasłem Danaco Official ma w tym samym oknie pole hasła (`password: true`). */
 async function otworzOkno(strona, przycisk) {
-  const okno = strona.locator("#okno-akcji");
+  const okno = strona.locator("#okno-potwierdzenia");
   await przycisk.click();
-  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  await okno.waitFor({ state: "visible", timeout: 10000 });
   return okno;
 }
-async function wykonajWOknie(strona, okno, haslo) {
-  if (haslo) await okno.locator("#okno-haslo").fill(haslo);
-  await okno.locator("#okno-wykonaj").click();
-  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+/* Wykonuje naprawę w oknie `confirm` i czeka na zapis wykonania w usłudze; zwraca liczbę przygotowań sprzed wykonania (dla `kolejneOkno`). */
+async function wykonajWOknie(strona, okno) {
+  const przed = await licznik();
+  await okno.locator('[data-akcja="confirm"]').click();
+  for (const koniec = Date.now() + 10000; Date.now() < koniec && (await licznik()).wykonaj === przed.wykonaj;) await pauza(100);
+  return przed.przygotuj;
+}
+/* Okno kolejnego kroku po naprawie: otwiera się po nowym przygotowaniu (licznik większy niż `przedPrzygotowaniami`). */
+async function kolejneOkno(strona, przedPrzygotowaniami) {
+  const okno = strona.locator("#okno-potwierdzenia");
+  for (const koniec = Date.now() + 10000; Date.now() < koniec && (await licznik()).przygotuj <= przedPrzygotowaniami;) await pauza(100);
+  await okno.waitFor({ state: "visible", timeout: 10000 });
+  return okno;
 }
 async function zamknijOkno(strona) {
   await strona.keyboard.press("Escape");
-  await strona.locator("#okno-akcji").waitFor({ state: "hidden", timeout: 5000 });
+  await strona.locator("#okno-potwierdzenia").waitFor({ state: "hidden", timeout: 5000 });
 }
 const ostatniePrzygotowanie = async () => (await licznik()).ostatniePrzygotowanie;
 
@@ -94,32 +113,28 @@ async function scenariuszZombieIZapisu(przegladarka) {
   const stan = await fetch(STUB + "/api/stan").then((r) => r.json());
   const rodzic = stan.serwery[SERWER].procesy.zombie[0].rodzic;
   await stub("/_ustaw", { naprawy_skutek: "brak" });
-  const zombie = karta(strona, "setup.sh (PID 544240)");
+  const zombie = await karta(strona, "setup.sh (PID 544240)");
   await zombie.locator("button", { hasText: /^Przygotuj naprawę$/ }).waitFor({ timeout: 15000 });
-  wynik("karta zombie ma „Przygotuj naprawę” po załadowaniu pakietu na żądanie", true);
+  wynik("rozwinięty alarm zombie ma „Przygotuj naprawę” po załadowaniu pakietu na żądanie", true);
   const okno = await otworzOkno(strona, zombie.locator("button", { hasText: /^Przygotuj naprawę$/ }));
   const p = await ostatniePrzygotowanie();
   wynik("zombie: przygotowanie niesie numer zombie, numer i czas startu rodzica", p.akcja === "zombie-reap" && p.serwer === SERWER && p.cel.pid === 544240 && p.cel.rodzic_pid === rodzic.pid && p.cel.rodzic_start === rodzic.start, JSON.stringify(p));
   wynik("zombie: okno pokazuje tytuł i dokładne polecenie z usługi", /Poprosić program nadrzędny/.test(await okno.locator("h2").innerText()) && /zombie-reap/.test(await okno.innerText()));
-  await wykonajWOknie(strona, okno);
-  const kroki = await przyciski(okno.locator(".repair-window-nastepne"));
-  wynik("brak skutku: okno proponuje zakończenie programu nadrzędnego", kroki.includes("Przygotuj zakończenie programu nadrzędnego"), kroki.join("|"));
-  await okno.locator(".repair-window-nastepne button", { hasText: "Przygotuj zakończenie programu nadrzędnego" }).click();
-  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  const przedZombie = await wykonajWOknie(strona, okno);
+  await kolejneOkno(strona, przedZombie);
   const dalej = await ostatniePrzygotowanie();
-  wynik("kolejny krok otwiera zakoncz-proces z rodzicem zombie", dalej.akcja === "zakoncz-proces" && dalej.cel.pid === rodzic.pid && dalej.cel.start === rodzic.start, JSON.stringify(dalej));
+  wynik("brak skutku: po naprawie otwiera się okno zakończenia programu nadrzędnego (zakoncz-proces z rodzicem zombie)", dalej.akcja === "zakoncz-proces" && dalej.cel.pid === rodzic.pid && dalej.cel.start === rodzic.start, JSON.stringify(dalej));
   await zamknijOkno(strona);
 
-  const dysk = karta(strona, "Programy stoją, bo dysk");
+  const dysk = await karta(strona, "Programy stoją, bo dysk");
   await dysk.locator("button", { hasText: "Przygotuj naprawę: ogranicz zapis" }).waitFor({ timeout: 15000 });
   wynik("alarm przeciążenia dysku: odczyt wyboru procesu i przycisk „ogranicz zapis”", ((await licznik()).naprawyOdczyty || []).includes(`io-throttle-select@${SERWER}`));
   await stub("/_ustaw", { naprawy_skutek: "ok" });
   const oknoZapisu = await otworzOkno(strona, dysk.locator("button", { hasText: "Przygotuj naprawę: ogranicz zapis" }));
   const zapis = await ostatniePrzygotowanie();
   wynik("zapis: cel z propozycji odczytu (proces, start, limit, urządzenie)", zapis.akcja === "io-throttle" && zapis.cel.pid === 300 && zapis.cel.limit_mib === 50 && zapis.cel.urzadzenie === "/dev/md5", JSON.stringify(zapis));
-  await wykonajWOknie(strona, oknoZapisu);
-  await oknoZapisu.locator(".repair-window-nastepne button", { hasText: "Przygotuj cofnięcie" }).click();
-  await oknoZapisu.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  const przedZapisem = await wykonajWOknie(strona, oknoZapisu);
+  await kolejneOkno(strona, przedZapisem);
   const cofniecie = await ostatniePrzygotowanie();
   wynik("po zapisie okno proponuje cofnięcie z identyfikatorem przebiegu", cofniecie.akcja === "io-throttle-restore" && cofniecie.cel.przebieg === PRZEBIEG && Object.keys(cofniecie.cel).length === 1, JSON.stringify(cofniecie));
   await zamknijOkno(strona);
@@ -137,7 +152,7 @@ async function scenariuszDyskuKopiiIKonfiguracji(przegladarka) {
     alarm("kontrola:danaco-config:wdrozenie-danaco-nexus-danaco-server-config:krytyczny", "krytyczny", "kontrola", "Zgodność konfiguracji serwerów: deploy/danaco-config-deploy --check: kod 1, Serwer nexus: zgodne 516, różnice 3", "danaco-config"),
   ]);
   const { kontekst, strona, bledy } = await otworz(przegladarka, ALARMY);
-  const dysk = karta(strona, "Dysk /danaco-nexus jest zapełniony");
+  const dysk = await karta(strona, "Dysk /danaco-nexus jest zapełniony");
   await dysk.locator("button", { hasText: "Przygotuj sprzątanie" }).waitFor({ timeout: 15000 });
   await dysk.scrollIntoViewIfNeeded();
   await zrzut(strona, "karta-dysku-1366");
@@ -145,52 +160,52 @@ async function scenariuszDyskuKopiiIKonfiguracji(przegladarka) {
   let okno = await otworzOkno(strona, dysk.locator("button", { hasText: "Przygotuj sprzątanie" }));
   let p = await ostatniePrzygotowanie();
   wynik("sprzątanie: obszar „wszystkie” i punkt dysku z alarmu", p.akcja === "disk-cleanup-run" && p.cel.obszar === "wszystkie" && p.cel.punkt === "/danaco-nexus", JSON.stringify(p));
-  await wykonajWOknie(strona, okno);
-  wynik("po sprzątaniu okno proponuje cofnięcie z kosza", (await przyciski(okno.locator(".repair-window-nastepne"))).includes("Przygotuj cofnięcie"));
+  const przedSprzataniem = await wykonajWOknie(strona, okno);
+  await kolejneOkno(strona, przedSprzataniem);
+  wynik("po sprzątaniu otwiera się okno cofnięcia z kosza", (await ostatniePrzygotowanie()).akcja === "disk-cleanup-restore");
   await zamknijOkno(strona);
   okno = await otworzOkno(strona, dysk.locator("button", { hasText: "Przygotuj opróżnienie kosza" }));
   p = await ostatniePrzygotowanie();
-  wynik("opróżnienie kosza: akcja trash-empty bez parametrów, ryzyko wysokie w oknie", p.akcja === "trash-empty" && Object.keys(p.cel).length === 0 && /wysokie/i.test(await okno.locator(".repair-window-ocena-akcji").innerText()), JSON.stringify(p));
+  wynik("opróżnienie kosza: akcja trash-empty bez parametrów, ryzyko wysokie w oknie", p.akcja === "trash-empty" && Object.keys(p.cel).length === 0 && /wysokie/i.test(await okno.locator('[data-confirm="risk"]').innerText()), JSON.stringify(p));
   await zamknijOkno(strona);
 
-  const pamiecPodreczna = karta(strona, "ponad limit 12 GB");
+  const pamiecPodreczna = await karta(strona, "ponad limit 12 GB");
   await otworzOkno(strona, pamiecPodreczna.locator("button", { hasText: "Przygotuj sprzątanie" }));
   p = await ostatniePrzygotowanie();
   wynik("pamięć podręczna: obszar z klucza kontroli", p.akcja === "disk-cleanup-run" && p.cel.obszar === "node-kompilacja" && p.cel.punkt === undefined, JSON.stringify(p));
   await zamknijOkno(strona);
 
-  const kopia = karta(strona, "nie ma katalogu pamięci różnicowej kopii");
+  const kopia = await karta(strona, "nie ma katalogu pamięci różnicowej kopii");
   await kopia.locator("button", { hasText: "Przygotuj naprawę: katalog migawek" }).waitFor({ timeout: 8000 });
   okno = await otworzOkno(strona, kopia.locator("button", { hasText: "Przygotuj naprawę: katalog migawek" }));
   p = await ostatniePrzygotowanie();
   wynik("kopia: katalog migawek z komunikatu alarmu", p.akcja === "veeam-difference-storage-create" && p.cel.katalog === "/danaco-nexus/danaco-cache/system/backup-snapshots", JSON.stringify(p));
-  await wykonajWOknie(strona, okno);
-  const krokiKopii = await przyciski(okno.locator(".repair-window-nastepne"));
-  wynik("po założeniu katalogu: uruchomienie kopii i cofnięcie", krokiKopii.includes("Przygotuj uruchomienie kopii") && krokiKopii.includes("Przygotuj cofnięcie"), krokiKopii.join("|"));
-  await okno.locator(".repair-window-nastepne button", { hasText: "Przygotuj uruchomienie kopii" }).click();
-  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  const przedKopia = await wykonajWOknie(strona, okno);
+  await kolejneOkno(strona, przedKopia);
   p = await ostatniePrzygotowanie();
   wynik("uruchomienie kopii niesie nazwę zadania ze stanu", p.akcja === "veeam-job-start" && p.cel.zadanie === "vspc-danaco-nexus-14d_retention", JSON.stringify(p));
   await zamknijOkno(strona);
 
-  const pamiec = karta(strona, "Zostało mało wolnej pamięci RAM");
+  const pamiec = await karta(strona, "Zostało mało wolnej pamięci RAM");
   await pamiec.locator("button", { hasText: "Przygotuj naprawę: restart usługi" }).waitFor({ timeout: 15000 });
   await otworzOkno(strona, pamiec.locator("button", { hasText: "Przygotuj naprawę: restart usługi" }));
   p = await ostatniePrzygotowanie();
   wynik("pamięć: propozycja z odczytu wyboru (restart usługi)", p.akcja === "restart-uslugi" && p.cel.jednostka === "danaco-analysis.service", JSON.stringify(p));
   await zamknijOkno(strona);
 
-  const konfiguracja = karta(strona, "Zgodność konfiguracji serwerów");
+  const konfiguracja = await karta(strona, "Zgodność konfiguracji serwerów");
   await konfiguracja.locator("button", { hasText: "Przygotuj naprawę: services/code-cli" }).waitFor({ timeout: 15000 });
   wynik("konfiguracja: przycisk na każdy obszar z odczytu", JSON.stringify(await przyciski(konfiguracja)).includes("Przygotuj naprawę: layout/server"), (await przyciski(konfiguracja)).join("|"));
-  okno = await otworzOkno(strona, konfiguracja.locator("button", { hasText: "Przygotuj naprawę: layout/server" }));
+  const oknoHasla = await otworzOkno(strona, konfiguracja.locator("button", { hasText: "Przygotuj naprawę: layout/server" }));
   p = await ostatniePrzygotowanie();
   wynik("konfiguracja: obszar i serwer z klucza alarmu", p.akcja === "config-deploy-area" && p.cel.obszar === "layout/server" && p.serwer === SERWER, JSON.stringify(p));
-  wynik("konfiguracja: okno wymaga hasła", await okno.locator("#okno-haslo").isVisible());
-  await wykonajWOknie(strona, okno, "haslo-probne");
+  wynik("konfiguracja: czynność z hasłem Danaco Official ma w oknie `confirm` pole hasła (bez dawnego okna)", await oknoHasla.locator('[data-confirm="password-input"]').isVisible() && !(await strona.locator("#okno-akcji[open]").count()));
+  await oknoHasla.locator('[data-confirm="password-input"]').fill("haslo-probne");
+  const przedHaslem = await wykonajWOknie(strona, oknoHasla);
   const wykonania = (await licznik()).naprawyWykonania;
-  wynik("konfiguracja: wykonanie niesie hasło, a okno proponuje cofnięcie", wykonania[wykonania.length - 1].akcja === "config-deploy-area" && wykonania[wykonania.length - 1].haslo === true
-    && (await przyciski(okno.locator(".repair-window-nastepne"))).includes("Przygotuj cofnięcie"));
+  wynik("konfiguracja: wykonanie niesie hasło", wykonania[wykonania.length - 1].akcja === "config-deploy-area" && wykonania[wykonania.length - 1].haslo === true);
+  await kolejneOkno(strona, przedHaslem);
+  wynik("konfiguracja: po wdrożeniu otwiera się okno cofnięcia", (await ostatniePrzygotowanie()).akcja === "config-deploy-restore");
   await zamknijOkno(strona);
   wynik("dysk, kopia i konfiguracja: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
@@ -201,14 +216,14 @@ async function scenariuszKopiiBezKataloguIAlarmowObcych(przegladarka) {
   await dodajAlarmy([alarm("kopie:nieudana:ostrzezenie", "ostrzezenie", "kopie", "Ostatnia próba (2026-10-20 o 22:00) nie udała się: Gateway is not available."),
     alarm("pamiec:oom:informacja", "informacja", "pamiec", "Od uruchomienia serwera system musiał zamknąć 67 procesów z powodu braku pamięci RAM.")]);
   const { kontekst, strona, bledy } = await otworz(przegladarka, ALARMY);
-  const kopia = karta(strona, "Gateway is not available");
+  const kopia = await karta(strona, "Gateway is not available");
   await kopia.locator("button", { hasText: "Przygotuj naprawę: uruchom kopię" }).waitFor({ timeout: 15000 });
   await otworzOkno(strona, kopia.locator("button", { hasText: "Przygotuj naprawę: uruchom kopię" }));
   const p = await ostatniePrzygotowanie();
   wynik("kopia bez błędu katalogu: uruchomienie zadania", p.akcja === "veeam-job-start" && p.cel.zadanie === "vspc-danaco-nexus-14d_retention", JSON.stringify(p));
   await zamknijOkno(strona);
-  wynik("alarm informacyjny o OOM i alarm usługi nie dostają „Przygotuj naprawę”", !(await przyciski(karta(strona, "zamknąć 67 procesów"))).some((t) => /Przygotuj/.test(t))
-    && !(await przyciski(karta(strona, "danaco-zapis-kontrola.service"))).some((t) => /Przygotuj/.test(t)));
+  wynik("alarm informacyjny o OOM i alarm usługi nie dostają „Przygotuj naprawę”", !(await przyciski(await karta(strona, "zamknąć 67 procesów"))).some((t) => /Przygotuj/.test(t))
+    && !(await przyciski(await karta(strona, "danaco-zapis-kontrola.service"))).some((t) => /Przygotuj/.test(t)));
   wynik("kopia bez katalogu: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
@@ -220,10 +235,10 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
   await dodajAlarmy([alarm("dysk:/danaco-nexus:krytyczny", "krytyczny", "dysk", "Dysk /danaco-nexus jest zapełniony w 96% (zostało 20 GiB).", "/danaco-nexus")]);
   for (const szerokosc of [1366, 400]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, ALARMY, { szerokosc });
-    const zombie = karta(strona, "setup.sh (PID 544240)");
+    await (await karta(strona, "Programy stoją, bo dysk")).locator("button", { hasText: "Przygotuj naprawę: ogranicz zapis" }).waitFor({ timeout: 15000 });
+    const zombie = await karta(strona, "setup.sh (PID 544240)");
     await zombie.locator("button", { hasText: /^Przygotuj naprawę$/ }).waitFor({ timeout: 15000 });
-    await karta(strona, "Programy stoją, bo dysk").locator("button", { hasText: "Przygotuj naprawę: ogranicz zapis" }).waitFor({ timeout: 15000 });
-    wynik(`${szerokosc} px: karty z przyciskami napraw bez przewijania w poziomie`, await bezNadmiaru(strona));
+    wynik(`${szerokosc} px: rozwinięcia alarmów z przyciskami napraw bez przewijania w poziomie`, await bezNadmiaru(strona));
     const rozmiary = await zombie.locator("button", { hasText: /^Przygotuj naprawę$/ }).evaluate((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
     wynik(`${szerokosc} px: przycisk ma wymiary do dotknięcia (wysokość ≥ 24 px)`, rozmiary[1] >= 24, JSON.stringify(rozmiary));
     await zombie.scrollIntoViewIfNeeded();

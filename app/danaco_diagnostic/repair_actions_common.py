@@ -59,11 +59,13 @@ class Kontrola:
 
 @dataclass
 class WynikWeryfikacji:
-    """Wynik weryfikatora (zgodny z `repair_verification.WynikWeryfikacji`); `trwa=True` oznacza, że stan końcowy jeszcze nie nastąpił."""
+    """Wynik weryfikatora (zgodny z `repair_verification.WynikWeryfikacji`); `trwa=True` oznacza, że stan końcowy jeszcze nie nastąpił, a `finalny=True` — że niezaliczona
+    kontrola jest już rozstrzygnięta (np. kopia zakończona błędem) i kolejka nie ma po co czekać do terminu."""
 
     passed: bool
     checks: list[Kontrola] = field(default_factory=list)
     trwa: bool = False
+    finalny: bool = False
 
     def jako_slownik(self) -> dict[str, Any]:
         return {"passed": self.passed, "trwa": self.trwa, "checks": [c.jako_slownik() for c in self.checks]}
@@ -97,9 +99,9 @@ def effect_from_checks(checks: list[Kontrola]) -> str:
     return SKUTEK_CZESCIOWO if passed else SKUTEK_BRAK
 
 
-def verification(checks: list[Kontrola], running: bool = False) -> WynikWeryfikacji:
-    """Wynik weryfikatora z listy kontroli; `running` dla stanu, który jeszcze się nie ustalił (np. trwająca kopia)."""
-    return WynikWeryfikacji(bool(checks) and all(c.ok for c in checks) and not running, checks, running)
+def verification(checks: list[Kontrola], running: bool = False, final: bool = False) -> WynikWeryfikacji:
+    """Wynik weryfikatora z listy kontroli; `running` dla stanu, który jeszcze się nie ustalił (np. trwająca kopia), `final` dla porażki, która już nie minie."""
+    return WynikWeryfikacji(bool(checks) and all(c.ok for c in checks) and not running, checks, running, final)
 
 
 def action_result(message: str, effect: str, checks: list[Kontrola], details: dict[str, Any] | None = None, lines: list[str] | None = None) -> dict[str, Any]:
