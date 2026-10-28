@@ -15,10 +15,10 @@ from .cloud_dns import (ACTION_CREATE, ACTION_DELETE, ACTION_PROXY, ACTION_UPDAT
                         critical_reasons, diff_rows, fields_from_record, lookup_check, mail_proxy_warning, shown)
 from .cloud_http import CloudError
 from .cloud_service import CloudService, service_for
-from .kontekst import Kontekst
-from .opis_akcji import OpisAkcji
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .context import Kontekst
+from .action_description import OpisAkcji
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 AKCJE = (ACTION_CREATE, ACTION_UPDATE, ACTION_DELETE, ACTION_PROXY)
 # Hasło sprawdza tylko serwer strony: te akcje nie przechodzą kanałem podpisanym do drugiego serwera (`akcje_zarzadzania.TYLKO_LOKALNIE`).

@@ -13,11 +13,11 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import config_rejestr, config_zakres as z
-from .config_zakres import Zmiana
-from .kontekst import BladZrodla, Kontekst
-from .ustawienia import KATALOG_PROGRAMOW, Ustawienia
-from .uwierzytelnianie import BladAkcji
+from . import config_registry as config_rejestr, config_scope as z
+from .config_scope import Zmiana
+from .context import BladZrodla, Kontekst
+from .settings import KATALOG_PROGRAMOW, Ustawienia
+from .authentication import BladAkcji
 
 WZOR_NARZEDZIA_MCP = re.compile(r"^mcp__([A-Za-z0-9-]+)(?:__([A-Za-z0-9_-]+))?\Z")
 WZOR_SERWERA = re.compile(r"^[A-Za-z0-9-]+\Z")

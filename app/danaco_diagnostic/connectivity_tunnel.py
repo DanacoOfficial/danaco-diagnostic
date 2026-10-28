@@ -24,10 +24,10 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
-from . import dostep_tunel, klucze_ssh, uslugi, wireguard, zarzadzanie_uslugami
-from .kontekst import BladZrodla, Kontekst, bezpiecznie, iso
-from .siec import nazwa_peera
-from .ustawienia import Ustawienia
+from . import access_tunnel as dostep_tunel, ssh_keys as klucze_ssh, services as uslugi, wireguard, services_management as zarzadzanie_uslugami
+from .context import BladZrodla, Kontekst, bezpiecznie, iso
+from .network import nazwa_peera
+from .settings import Ustawienia
 
 ODCZYT = "connectivity-tunnel"
 WZORCE_JEDNOSTEK = ("*tunnel*", "*autossh*")
@@ -209,7 +209,7 @@ def klucze_z_ustawien_ssh(sciezka: str) -> tuple[list[dict[str, str]], str | Non
 
 
 def _model_dostepow(u: Ustawienia) -> Any:
-    from . import dostepy_akcje
+    from . import accesses_actions as dostepy_akcje
 
     return dostepy_akcje.model_biezacy(u)[1]
 

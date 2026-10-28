@@ -10,7 +10,7 @@ przyrostowo po przesunięciach w plikach (≤ 40 MB pamięci); wynik to `data/co
 (własność części A: najpierw `danaco-config/danaco-server-config/hooks/work-mode/cost-rates.json`, potem kopia robocza `diagnostic-config/cost-rates.json`, na końcu
 cennik wbudowany); zgodność z CLI do centa jest testem.
 
-Panel tylko pokazuje zużycie wobec limitu i zgłasza alarmy (przez `data/kontrole/koszty.json`); jedyny skutek przekroczenia egzekwuje silnik części A:
+Panel tylko pokazuje zużycie wobec limitu i zgłasza alarmy (przez `data/checks/costs.json`); jedyny skutek przekroczenia egzekwuje silnik części A:
 zatrzymanie pracy, `limit-raport.md` i sprawa `l1` w `/nadzor-decyzje`.
 """
 
@@ -24,6 +24,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+
+from . import external_checks as kontrole_zewnetrzne
 
 SERWER = socket.gethostname().split(".")[0]
 KORZEN_SERWERA = Path("/") / SERWER
@@ -427,7 +429,7 @@ def zuzycie_wobec_limitow(wartosci: dict[str, Any], sesje: dict[str, dict[str, A
 
 
 def kontrole_alarmow(pozycje: list[dict[str, Any]], konta: dict[str, Any], teraz: float) -> dict[str, Any]:
-    """Plik monitora aplikacji `koszty` (format wersji 1 z `kontrole_zewnetrzne`): alarm krytyczny przy 100 % limitu, ostrzeżenie od progu (80 %), alarm ostatniego konta."""
+    """Plik monitora aplikacji `koszty` (format wersji 2 z `kontrole_zewnetrzne`): alarm krytyczny przy 100 % limitu, ostrzeżenie od progu (80 %), alarm ostatniego konta."""
     kontrole: list[dict[str, Any]] = []
     for p in pozycje:
         if p["poziom"] == "ok" or not p.get("alarm"):
@@ -442,17 +444,17 @@ def kontrole_alarmow(pozycje: list[dict[str, Any]], konta: dict[str, Any], teraz
                          "rada": "Poczekaj na odnowienie okna kont (Koszty → Konta) albo ogranicz zlecenia.", "od": teraz_iso(teraz)})
     if not kontrole:
         kontrole.append({"klucz": "costs", "nazwa": "Koszty i limity", "stan": "ok", "tekst": "Zużycie poniżej progów, konta modelu dostępne.", "rada": "", "od": teraz_iso(teraz)})
-    return {"wersja": 1, "zrodlo": "koszty", "nazwa": "Koszty i limity", "zmierzono": teraz_iso(teraz), "waznosc_s": 1800, "kontrole": kontrole[:50]}
+    return kontrole_zewnetrzne.jako_plik("costs", "Koszty i limity", teraz_iso(teraz), 1800, kontrole[:50])
 
 
 # --- agregacja i wynik ----------------------------------------------------------------------------------------------------
 
 def agreguj(dane: Path, cennik: dict[str, Any], korzen: Path = KORZEN_SERWERA, konta: tuple[str, ...] = KONTA_TRANSKRYPTOW, teraz: float | None = None,
             wartosci_limitow: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Jedno przejście agregacji: nowe wiersze transkryptów → `stan-agregacji.json`, `current.json`, `day-<data>.json` i plik alarmów `kontrole/koszty.json`."""
+    """Jedno przejście agregacji: nowe wiersze transkryptów → `aggregation-state.json`, `current.json`, `day-<data>.json` i plik alarmów `checks/costs.json`."""
     teraz = time.time() if teraz is None else teraz
     katalog = dane / "costs"
-    stan = _czytaj_json(katalog / "stan-agregacji.json")
+    stan = _czytaj_json(katalog / "aggregation-state.json")
     agregator = Agregator(cennik, stan if isinstance(stan, dict) and stan.get("wersja") == 1 else None)
     if agregator.pliki and _czytaj_json(katalog / "current.json") and (_czytaj_json(katalog / "current.json") or {}).get("cennik", {}).get("zrodlo") != cennik["zrodlo"]:
         agregator = Agregator(cennik)
@@ -470,7 +472,7 @@ def agreguj(dane: Path, cennik: dict[str, Any], korzen: Path = KORZEN_SERWERA, k
                  for d, v in sorted(dni.items())}
     wynik = {"wersja": 1, "zaktualizowano": teraz_iso(teraz), "cennik": {"zrodlo": cennik["zrodlo"], "podstawa": {m: s.get("basis") for m, s in cennik["models"].items()}},
              "razem_usd": round(sum(v["usd"] for v in dni.values()), 4), "sesje": lista, "dni": dni_wynik, "agenci": agenci}
-    zapisz_json(katalog / "stan-agregacji.json", agregator.stan(), 0o600)
+    zapisz_json(katalog / "aggregation-state.json", agregator.stan(), 0o600)
     zapisz_json(katalog / "current.json", wynik)
     for data, dzien in sorted(dni.items()):
         tresc = {"wersja": 1, "data": data, "usd": round(dzien["usd"], 4), "tury": dzien["tury"], "sesje": {k: round(v, 4) for k, v in dzien["sesje"].items()}}
@@ -479,7 +481,7 @@ def agreguj(dane: Path, cennik: dict[str, Any], korzen: Path = KORZEN_SERWERA, k
     wartosci = wartosci_limitow or {}
     pozycje = zuzycie_wobec_limitow(wartosci, sesje, agenci, teraz) if wartosci else []
     konta_modelu_wynik = konta_modelu(sciezka_stanu_kont(korzen), teraz)
-    zapisz_json(dane / "kontrole" / "koszty.json", kontrole_alarmow(pozycje, konta_modelu_wynik, teraz))
+    zapisz_json(dane / "checks" / "costs.json", kontrole_alarmow(pozycje, konta_modelu_wynik, teraz))
     return wynik
 
 

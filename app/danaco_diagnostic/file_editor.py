@@ -27,9 +27,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from . import eksplorator
-from .eksplorator import BladPliku, ZasadyKosza
-from .kosz_wpisy import w_koszu, zasady_z_koszami, znajdz_korzenie
+from . import explorer as eksplorator
+from .explorer import BladPliku, ZasadyKosza
+from .trash_entries import w_koszu, zasady_z_koszami, znajdz_korzenie
 
 OPERACJE = ("edytor-stan", "edytor-przygotuj", "edytor-zapisz")
 MAKS_TEKST_B = eksplorator.MAKS_TEKST_B
@@ -136,7 +136,7 @@ def formatuj(sciezka: str, tresc: str) -> dict[str, Any]:
     YAML: komentarze, kolejność i styl zostają — usuwane są tylko spacje na końcach wierszy, `\\r` i nadmiarowe puste wiersze na końcu pliku,
     o ile wynik daje te same dane (porównanie wczytanych dokumentów)."""
     bajty = tresc.encode("utf-8")
-    from . import kontrola_skladni
+    from . import syntax_check as kontrola_skladni
     rodzaj = kontrola_skladni.rodzaj_kontroli(sciezka, bajty)
     wynik: dict[str, Any] = {"rodzaj": rodzaj if rodzaj in ("json", "yaml") else None, "tresc": tresc, "zmieniono": False, "blad": None, "pominieta": None}
     if wynik["rodzaj"] is None:

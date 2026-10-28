@@ -8,7 +8,7 @@ odwołania i działań krytycznych — panel niczego nie obchodzi. Klucz prywatn
 i nie trafia do odpowiedzi ani dziennika. Model Too nie ma narzędzi (ADR-14): w panelu proponuje, a polecenia
 wykonuje człowiek istniejącymi akcjami panelu (np. restart usługi z oknem potwierdzenia).
 
-Trasy (rejestrowane jednym wpisem `**danaco_too.trasy(self)` w serwer.py; wszystkie wymagają sesji panelu):
+Trasy (rejestrowane jednym wpisem `**danaco_too.trasy(self)` w server.py; wszystkie wymagają sesji panelu):
   GET  /api/danaco-too/stan        stan zbiorczy
   POST /api/danaco-too/akcja       {"akcja": "polacz"|"odlacz"|"rotacja-klucza"|"pomiar-kont", "kod"?, "nazwa"?}
   POST /api/danaco-too/rozmowa     {"tekst": "...", "rozmowa"?: "<id>"} → odpowiedź asystenta (do 120 s)
@@ -30,7 +30,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from .uwierzytelnianie import BladAkcji
+from .authentication import BladAkcji
 
 ADRES_RDZENIA = os.environ.get("DANACO_TOO_ADRES", "http://127.0.0.1:18481")
 ADRES_PUBLICZNY = "https://too.danaco-group.pl"
@@ -361,7 +361,7 @@ def _obsluz(handler: Any, rodzaj: str) -> None:
 
 
 def trasy(handler: Any) -> dict[tuple[str, str], Any]:
-    """Trasy Danaco Too do rejestru tras usługi (jeden wpis w serwer.py)."""
+    """Trasy Danaco Too do rejestru tras usługi (jeden wpis w server.py)."""
     return {
         ("GET", "/api/danaco-too/stan"): partial(_obsluz, handler, "stan"),
         ("POST", "/api/danaco-too/akcja"): partial(_obsluz, handler, "akcja"),

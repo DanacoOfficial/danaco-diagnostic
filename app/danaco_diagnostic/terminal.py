@@ -1,6 +1,6 @@
 """Terminal w przeglądarce: konsola (bash, PowerShell, node i inne z modelu dostępów) na tym serwerze albo na drugim, na pseudoterminalu (PTY) usługi.
 
-Konto, konsole i to, czy terminal działa lokalnie i zdalnie, pochodzą z modelu dostępów (`dostepy.py`, ekran Dostępy); w kodzie nie ma nazwy konta.
+Konto, konsole i to, czy terminal działa lokalnie i zdalnie, pochodzą z modelu dostępów (`accesses.py`, ekran Dostępy); w kodzie nie ma nazwy konta.
 Ten serwer: `systemd-run --pty` uruchamia polecenie konsoli jako konto terminala z modelu (Danaco Official) w osobnej jednostce przejściowej,
 poza sandboxem usługi (ProtectSystem=full, brak NoNewPrivileges). Nie ma sesji PAM ani logind, więc procesy konsoli zostają w cgroupie jednostki
 (`runuser -l` przenosi je do session-N.scope, poza jednostkę): zamknięcie zatrzymuje całą jednostkę, także procesy, które konsola zostawiła w tle.
@@ -35,12 +35,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import dostepy
-from .dziennik import dziennik
-from .eksplorator import MAKS_DLUGOSC_SCIEZKI
-from .kontekst import SRODOWISKO_POLECEN
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
+from . import accesses as dostepy
+from .log import dziennik
+from .explorer import MAKS_DLUGOSC_SCIEZKI
+from .context import SRODOWISKO_POLECEN
+from .settings import Ustawienia
+from .authentication import BladAkcji, Uwierzytelnianie
 
 PROGRAM_SSH = "/usr/bin/ssh"
 JEZYK_TERMINALA = "pl_PL.UTF-8"
@@ -249,7 +249,7 @@ class StrumienWyjscia:
 
 
 def _model_terminala(u: Ustawienia) -> dostepy.Model:
-    from . import dostepy_akcje
+    from . import accesses_actions as dostepy_akcje
 
     return dostepy_akcje.model_biezacy(u)[1]
 

@@ -22,8 +22,8 @@ from pathlib import Path
 from typing import Any
 
 from . import projects_runtime, releases
-from .kontekst import Kontekst, iso
-from .uwierzytelnianie import BladAkcji
+from .context import Kontekst, iso
+from .authentication import BladAkcji
 
 MAKS_README_B = 128 * 1024
 MAKS_TEKST_README = 6000
@@ -486,8 +486,13 @@ def _etapy(korzen: Path) -> list[str]:
 
 
 def wersja_uslugi_poza_projektem(korzen: Path, serwer: str) -> str | None:
-    """Program wydany poza projektem (np. `/<serwer>/danaco-services/<projekt>/app/WERSJA`)."""
-    return (_tekst(Path(f"/{serwer}/danaco-services/{korzen.name}/app/WERSJA"), 128) or "").strip() or None
+    """Program wydany poza projektem (np. `/<serwer>/danaco-services/<projekt>/app/VERSION`)."""
+    # Drugi serwer może mieć jeszcze dawną nazwę pliku (WERSJA) do czasu wdrożenia tej wersji programu.
+    for nazwa in ("VERSION", "WERSJA"):
+        tekst = (_tekst(Path(f"/{serwer}/danaco-services/{korzen.name}/app/{nazwa}"), 128) or "").strip()
+        if tekst:
+            return tekst
+    return None
 
 
 def opisz_projekt(k: Kontekst, korzen: Path, kontekst_wspolny: dict[str, Any], szczegoly: bool) -> dict[str, Any]:

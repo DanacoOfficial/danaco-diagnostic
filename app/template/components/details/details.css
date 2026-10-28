@@ -1,0 +1,6 @@
+@layer aplikacja {
+  .details-powiazane { display: grid; gap: 4px; }
+  .details-powiazane a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--linia); color: var(--tekst-silny); text-decoration: none; font-weight: 600; overflow-wrap: anywhere; }
+  .details-powiazane a:hover { color: var(--zloto); }
+  .details-powiazane a svg { width: 18px; height: 18px; flex: none; }
+}

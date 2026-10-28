@@ -21,16 +21,16 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import krytyczne, procesy
-from .kontekst import Kontekst, bajty_tekst
-from .opis_akcji import OpisAkcji
-from .poza_sandbox import ostatni_wiersz
+from . import critical as krytyczne, processes as procesy
+from .context import Kontekst, bajty_tekst
+from .action_description import OpisAkcji
+from .outside_sandbox import ostatni_wiersz
 from .repair_actions_common import (
     SKUTEK_BRAK, SKUTEK_OK, Kontrola, Przebieg, RunStore, WynikWeryfikacji, action_result, exact_target, execution_error, read_command, refusal,
     run_as_root, run_for_undo, shorten, validate_run_id, verification,
 )
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 THROTTLE = "io-throttle"
 RESTORE = "io-throttle-restore"

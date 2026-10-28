@@ -14,10 +14,10 @@ from typing import Any
 from .cloud_http import CloudError
 from .cloud_s3 import check_bucket, check_key
 from .cloud_service import CloudService, check_upload_source, service_for
-from .kontekst import Kontekst
-from .opis_akcji import OpisAkcji
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .context import Kontekst
+from .action_description import OpisAkcji
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 UPLOAD = "cloud.object.upload"
 DELETE = "cloud.object.delete"

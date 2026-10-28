@@ -11,7 +11,7 @@ from .git_journal import Journal
 from .git_reads import Repo
 from .git_runner import Runner
 from .git_settings import GitSettings
-from .ustawienia import Ustawienia
+from .settings import Ustawienia
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,44 @@
+@layer aplikacja {
+  .config-editing-siatka { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 20px 24px; align-items: start; }
+  .config-editing-szerokie { grid-column: 1 / -1; }
+  .config-editing-tekst {
+    width: 100%; min-height: 7rem; padding: 12px 16px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia);
+    color: var(--tekst-silny); font: 400 0.875rem/1.55 var(--kroj-mono); resize: vertical; overflow-wrap: anywhere;
+  }
+  .config-editing-tekst:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+  .config-editing-zestaw { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 12px 16px; border: 1px solid var(--linia); }
+  .config-editing-zestaw legend { padding: 0 6px; color: var(--tekst-silny); font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; }
+  .config-editing-opcje { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 4px 16px; }
+  .config-editing-opcja { display: flex; align-items: center; gap: 10px; min-height: 36px; color: var(--tekst-silny); font-size: 0.9375rem; overflow-wrap: anywhere; }
+  .config-editing-opcja input { width: 18px; height: 18px; flex: none; accent-color: var(--przycisk-tlo); }
+  .config-editing-opcja input:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .config-editing-kolejnosc { display: grid; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; counter-reset: pozycja; }
+  .config-editing-kolejnosc li { display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 12px; border: 1px solid var(--linia); background: var(--powierzchnia-chlodna); }
+  .config-editing-kolejnosc li > span:nth-child(2) { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-weight: 600; color: var(--tekst-silny); }
+  .config-editing-wpisy { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .config-editing-wpisy li { display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 12px; border: 1px solid var(--linia); background: var(--powierzchnia-chlodna); }
+  .config-editing-wpisy li > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font: 600 0.875rem/1.5 var(--kroj-mono); color: var(--tekst-silny); }
+  .config-editing-dodawanie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .config-editing-nowy-wpis {
+    flex: 1 1 18rem; min-width: 0; padding: 10px 14px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia);
+    color: var(--tekst-silny); font: 400 0.875rem/1.5 var(--kroj-mono);
+  }
+  .config-editing-nowy-wpis:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+  .config-editing-nowy-wpis[aria-invalid="true"] { border-color: var(--krytyczne); }
+  .config-editing-numer { color: var(--tekst-2); font-variant-numeric: tabular-nums; }
+  .config-editing-blad-pola { display: flex; gap: 6px; align-items: flex-start; margin: 0; color: var(--krytyczne); font-size: 0.8125rem; font-weight: 600; }
+  .config-editing-blad-pola svg { width: 14px; height: 14px; margin-top: 3px; flex: none; }
+  .config-editing-sekcje { display: grid; gap: 8px; }
+  .config-editing-odczyt { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--tekst); overflow-wrap: anywhere; }
+  .config-editing-ryzyko { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--tekst-silny); }
+  .config-editing-licznik { margin: 0; color: var(--tekst-silny); font-weight: 600; }
+  .config-editing-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .config-editing-plik {
+    max-height: 24rem; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia-chlodna);
+    color: var(--tekst-silny); font: 0.8125rem/1.55 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .config-editing-plik:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  @media (forced-colors: active) {
+    .config-editing-zestaw, .config-editing-tekst, .config-editing-kolejnosc li, .config-editing-wpisy li, .config-editing-nowy-wpis { border-color: CanvasText; }
+  }
+}

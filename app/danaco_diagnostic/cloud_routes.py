@@ -1,4 +1,4 @@
-"""Trasy API strony „Chmura” (rejestrowane jednym wpisem `**cloud_routes.trasy(self)` w serwer.py); wszystkie wymagają sesji, odczyty jej nie przedłużają.
+"""Trasy API strony „Chmura” (rejestrowane jednym wpisem `**cloud_routes.trasy(self)` w server.py); wszystkie wymagają sesji, odczyty jej nie przedłużają.
 
 Odczyty (pamięć podręczna z czasem odczytu; `?odswiez=1` pyta dostawcę od nowa w granicach limitu zapytań):
   GET  /api/cloud/ovh                      serwery dedykowane i VPS, domeny, udziały i magazyny, rachunki, koszty miesięczne
@@ -25,8 +25,8 @@ from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
 from .cloud_service import CloudService, service_for
-from .dziennik import dziennik
-from .uwierzytelnianie import BladAkcji
+from .log import dziennik
+from .authentication import BladAkcji
 
 MAX_QUERY_VALUE = 2100
 OBJECTS_PER_PAGE = 200
@@ -152,7 +152,7 @@ def _download_file(handler: Any) -> None:
 
 
 def trasy(handler: Any) -> dict[tuple[str, str], Callable[[], None]]:
-    """Trasy strony do rejestru tras usługi (jeden wpis w serwer.py)."""
+    """Trasy strony do rejestru tras usługi (jeden wpis w server.py)."""
     routes: dict[tuple[str, str], Callable[[], None]] = {("GET", path): partial(_read, handler, reader) for path, reader in READS.items()}
     routes[("POST", "/api/cloud/obiekt/pobierz")] = partial(_download_token, handler)
     routes[("GET", "/api/cloud/obiekt/plik")] = partial(_download_file, handler)

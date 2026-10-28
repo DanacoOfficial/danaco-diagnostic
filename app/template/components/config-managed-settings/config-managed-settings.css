@@ -1,0 +1,20 @@
+@layer aplikacja {
+  .config-managed-settings-serwery { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+  .config-managed-settings-szerokie { grid-column: 1 / -1; margin-top: 16px; }
+  .config-managed-settings-wiersze { display: grid; gap: 8px; margin-bottom: 12px; }
+  .config-managed-settings-wiersz { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 2fr) auto; gap: 8px; align-items: center; }
+  .config-managed-settings-tekst {
+    width: 100%; min-height: 5rem; padding: 12px 16px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia);
+    color: var(--tekst-silny); font: 400 0.875rem/1.55 var(--kroj-mono); resize: vertical; overflow-wrap: anywhere;
+  }
+  .config-managed-settings-tekst:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+  .config-managed-settings-hooki { display: grid; gap: 6px; margin: 0 0 16px; padding: 0; list-style: none; }
+  .config-managed-settings-hook { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 6px 12px; border: 1px solid var(--linia); background: var(--powierzchnia-chlodna); overflow-wrap: anywhere; }
+  .config-managed-settings-polecenie { font: 0.8125rem/1.45 var(--kroj-mono); color: var(--tekst-silny); }
+  .config-managed-settings-nowy { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .config-managed-settings-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
+  .config-managed-settings-zmiany { margin: 0; color: var(--tekst-silny); font-weight: 600; }
+  @media (forced-colors: active) {
+    .config-managed-settings-tekst, .config-managed-settings-hook { border-color: CanvasText; }
+  }
+}

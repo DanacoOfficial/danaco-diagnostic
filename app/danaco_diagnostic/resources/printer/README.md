@@ -12,7 +12,7 @@ oraz człowiek wykonujący odtworzenie w sesji odblokowanej przez Danaco Officia
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | danaco-official | tak |
-| `komputer-biuro-odtworzenie.ps1` | PowerShell jako administrator: konta `skany` i `hpbackup` (ukryte), udziały `Skany` i `HPBackup` (`C:\ProgramData\HPPrinterBackup\files`), reguły zapory dla portów 8080 i 631 tylko od 10.77.0.1 i 10.77.0.2, przekierowania `netsh portproxy` do drukarki, SFTP konta `hpbackup` w chroot z własnym plikiem kluczy; hasła i klucz publiczny podawane plikami (`-SkanyPasswordFile`, `-BackupPasswordFile`, `-BackupPublicKeyFile`), żadnych sekretów w skrypcie | danaco-official | tak |
+| `office-computer-restore.ps1` | PowerShell jako administrator: konta `skany` i `hpbackup` (ukryte), udziały `Skany` i `HPBackup` (`C:\ProgramData\HPPrinterBackup\files`), reguły zapory dla portów 8080 i 631 tylko od 10.77.0.1 i 10.77.0.2, przekierowania `netsh portproxy` do drukarki, SFTP konta `hpbackup` w chroot z własnym plikiem kluczy; hasła i klucz publiczny podawane plikami (`-SkanyPasswordFile`, `-BackupPasswordFile`, `-BackupPublicKeyFile`), żadnych sekretów w skrypcie | danaco-official | tak |
 
 ## Uwagi
 - Kroki ręczne poza skryptem (ICS, profil sieci, WireGuard, nowy klucz hosta w `backup-sftp.known_hosts`, hasło

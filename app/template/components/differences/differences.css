@@ -1,0 +1,29 @@
+@layer aplikacja {
+  .differences { min-width: 0; margin: 0 0 16px; }
+  .differences-pasek { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 8px; }
+  .differences-liczby { margin: 0; color: var(--tekst-silny); font-weight: 600; }
+  .differences-liczba-dodanych { color: var(--ok); }
+  .differences-liczba-usunietych { color: var(--krytyczne); }
+  .differences-nawigacja { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .differences-polozenie { min-width: 6.5rem; color: var(--tekst-2); font-size: 0.8125rem; }
+  .differences-przewijanie { max-height: 36rem; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia); }
+  .differences-przewijanie:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .differences-tabela { width: 100%; border-collapse: collapse; font: 0.8125rem/1.5 var(--kroj-mono); }
+  .differences-wiersz { color: var(--tekst-silny); }
+  .differences-wiersz:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+  .differences-wiersz-dodany { background: var(--ok-tlo); }
+  .differences-wiersz-usuniety { background: var(--krytyczne-tlo); }
+  .differences-wiersz-blok td { padding: 2px 12px; background: var(--info-tlo); color: var(--info); }
+  .differences-wiersz-ukryty td { padding: 2px 12px; background: var(--powierzchnia-chlodna); color: var(--tekst-2); text-align: center; }
+  .differences-numer { width: 3.25rem; padding: 0 8px; color: var(--tekst-3); text-align: right; vertical-align: top; user-select: none; }
+  .differences-znak { width: 1.5rem; text-align: center; vertical-align: top; font-weight: 700; user-select: none; }
+  .differences-wiersz-dodany .differences-znak { color: var(--ok); }
+  .differences-wiersz-usuniety .differences-znak { color: var(--krytyczne); }
+  .differences-tekst { padding: 0 12px 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .differences-tekst code { font: inherit; }
+  .differences-uwaga { margin: 4px 0 0; color: var(--tekst-2); font-size: 0.8125rem; font-style: italic; }
+  @media (forced-colors: active) {
+    .differences-przewijanie { border-color: CanvasText; }
+    .differences-wiersz-dodany .differences-znak, .differences-wiersz-usuniety .differences-znak { forced-color-adjust: none; color: CanvasText; }
+  }
+}

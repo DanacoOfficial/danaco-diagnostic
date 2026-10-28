@@ -18,14 +18,14 @@ from datetime import datetime
 from typing import Any
 
 from . import sales_model as model
-from .dziennik import dziennik
-from .kontekst import SRODOWISKO_POLECEN
+from .log import dziennik
+from .context import SRODOWISKO_POLECEN
 from .sales_cache import SalesCache
 from .sales_nbp import KursyNBP, TransportNBP
 from .sales_stripe import BladStripe, KlientStripe, Transport, _wyslij_get, pobierz_dane, wczytaj_klucz
-from .sasiedzi import ssh_do
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .neighbors import ssh_do
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 NAKLADKA = "/usr/local/sbin/danaco-diagnostic"
 LIMIT_ZDALNY_S = 90

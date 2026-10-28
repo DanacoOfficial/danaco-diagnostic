@@ -1,0 +1,24 @@
+@layer aplikacja {
+  .repair-window-ocena-akcji { display: grid; gap: 12px; }
+  .repair-window-ocena-wiersz { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 4px 16px; align-items: start; }
+  .repair-window-ocena-wiersz dt { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--zloto); padding-top: 4px; }
+  .repair-window-ocena-wiersz dd { min-width: 0; display: grid; gap: 6px; justify-items: start; }
+  .repair-window-ryzyko { display: inline-flex; align-items: center; gap: 6px; padding: 2px 12px 2px 10px; border-radius: var(--promien-pigulki); border: 1px solid transparent; font-weight: 700; font-size: 0.875rem; }
+  .repair-window-ryzyko svg { width: 14px; height: 14px; }
+  .repair-window-ryzyko-niskie { background: var(--ok-tlo); color: var(--ok); border-color: var(--ok-linia); }
+  .repair-window-ryzyko-srednie { background: var(--uwaga-tlo); color: var(--uwaga); border-color: var(--uwaga-linia); }
+  .repair-window-ryzyko-wysokie { background: var(--krytyczne-tlo); color: var(--krytyczne); border-color: var(--krytyczne-linia); }
+  .repair-window-lista-ostrzezen { display: grid; gap: 8px; }
+  .repair-window-haslo { display: grid; gap: 6px; max-width: 24rem; }
+  .repair-window-nastepne { display: grid; gap: 8px; justify-items: start; padding-top: 8px; border-top: 1px solid var(--linia); }
+  .repair-window-lista-ostrzezen li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; background: var(--uwaga-tlo); color: var(--uwaga); border: 1px solid var(--uwaga-linia); font-weight: 600; font-size: 0.875rem; }
+  .repair-window-lista-ostrzezen svg { margin-top: 3px; }
+  .repair-window-krytyczne { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 10px 14px; background: var(--krytyczne-tlo); color: var(--krytyczne); border: 1px solid var(--krytyczne-linia); font-size: 0.875rem; }
+  .repair-window-krytyczne svg { flex: none; margin-top: 3px; }
+  @media (max-width: 599px) {
+    .repair-window-ocena-wiersz { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (forced-colors: active) {
+    .repair-window-ryzyko { border: 1px solid CanvasText; }
+  }
+}

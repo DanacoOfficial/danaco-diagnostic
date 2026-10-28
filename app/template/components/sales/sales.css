@@ -1,0 +1,39 @@
+@layer aplikacja {
+  .sales-tresc { display: grid; gap: 32px; }
+  .sales-tresc .block { margin-top: 0; }
+  .sales-sterowanie { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; width: 100%; }
+  .sales-rzad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 8px; }
+  .sales-segment { display: inline-flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); overflow: hidden; background: var(--powierzchnia); }
+  .sales-segment button {
+    min-height: 40px; padding: 0 16px; border: 0; border-right: 1px solid var(--linia-mocna); background: transparent; color: var(--tekst-silny);
+    font: 600 0.875rem/1.2 var(--kroj-tresci); cursor: pointer;
+  }
+  .sales-segment button:last-child { border-right: 0; }
+  .sales-segment button:hover { background: var(--powierzchnia-3); }
+  .sales-segment button[aria-pressed="true"] { background: var(--przycisk-tlo); color: var(--przycisk-tekst); }
+  .sales-segment button:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+  @media (pointer: coarse) { .sales-segment button { min-height: 44px; } }
+  .sales-tryb { display: grid; gap: 8px; }
+  .sales-filtry { margin-bottom: 0; }
+  .sales-probka-slupek { background: var(--niebieski); opacity: 0.85; }
+  .sales-udzial { display: grid; gap: 4px; min-width: 5rem; justify-items: end; --miernik-szerokosc: 100%; }
+  .sales-kwota { display: grid; justify-items: end; }
+  .sales-kwota .table-druga-linia { white-space: normal; text-align: right; max-width: none; overflow: visible; text-overflow: clip; }
+  .sales-wiersz-wybrany { background: var(--info-tlo); }
+  .sales-fakty { display: grid; grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr); align-items: baseline; gap: 8px 24px; margin: 0 0 16px; max-width: 48rem; }
+  .sales-fakty dt { color: var(--tekst-2); font-size: 0.8125rem; }
+  .sales-fakty dd { margin: 0; color: var(--tekst-silny); font-weight: 600; overflow-wrap: anywhere; }
+  @media (max-width: 599px) { .sales-fakty { grid-template-columns: minmax(0, 1fr); gap: 2px; } .sales-fakty dd { margin-bottom: 8px; } }
+  .sales-jak-liczymy summary { cursor: pointer; font-weight: 600; width: fit-content; max-width: 100%; min-height: 44px; display: flex; align-items: center; }
+  .sales-jak-liczymy ul, .sales-lista { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+  .sales-karty-linkow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .sales-karta-linku {
+    display: grid; gap: 4px; min-height: 64px; padding: 16px; border: 1px solid var(--linia); background: var(--powierzchnia); color: var(--tekst-silny);
+    text-decoration: none; height: 100%; box-sizing: border-box;
+  }
+  .sales-karta-linku:hover { border-color: var(--zloto-linia); background: var(--powierzchnia-chlodna); }
+  .sales-karta-linku:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .sales-karta-nazwa { font-weight: 700; }
+  .sales-tresc .stepped-list-wiecej { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+  .sales-tresc .stepped-list-wiecej .filters-pole { min-width: 7rem; margin-left: auto; }
+}

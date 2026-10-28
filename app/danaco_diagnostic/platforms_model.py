@@ -8,7 +8,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from .kontekst import iso, unix_z_iso
+from .context import iso, unix_z_iso
 from .platforms_catalog import Catalog, build_catalog, database_kind
 from .platforms_rating import LEVELS, NEUTRAL, rate_alarm, rate_certificate, rate_container, rate_target, rate_unit, worst
 from .platforms_settings import DatabaseDef, PlatformDef, PlatformsSettings, ServiceDef

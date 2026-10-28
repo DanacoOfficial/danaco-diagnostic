@@ -1,8 +1,0 @@
-@layer aplikacja {
-  .polaczenia-przyciski { display: flex; flex-wrap: wrap; gap: 8px; }
-  .polaczenia-grupa { display: block; margin-top: 2px; color: var(--tekst-2); font-size: 0.8125rem; }
-  .polaczenia-cel { font-size: 0.75rem; overflow-wrap: anywhere; }
-  .polaczenia-rada { color: var(--tekst-2); font-size: 0.8125rem; }
-  .polaczenia-dziennik { display: grid; gap: 4px; margin: 0; padding-left: 20px; font-size: 0.875rem; }
-  .polaczenia-dalej { margin: 8px 0 0; }
-}

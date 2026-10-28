@@ -2,7 +2,7 @@
 
 Drukarka HP stoi za komputerem biurowym: EWS i IPP są osiągalne przez tunel WireGuard pod adresem komputera, a każde żądanie
 musi mieć nagłówek `Host` z adresem drukarki w sieci biurowej. Brak sekcji `printer` oznacza moduł wyłączony na tym serwerze.
-Moduł nie importuje `ustawienia.py`, żeby uniknąć importu cyklicznego; `ustawienia.py` zamienia `PrinterSettingsError` na
+Moduł nie importuje `settings.py`, żeby uniknąć importu cyklicznego; `settings.py` zamienia `PrinterSettingsError` na
 `BladUstawien`.
 """
 
@@ -84,7 +84,7 @@ class PrinterSettings:
     scan_job_timeout_s: int = 600
     scan_job_accept_timeout_s: int = 120
     enabled: bool = True
-    # Katalog danych usługi (`Ustawienia.katalog_danych`), nie pole sekcji `printer`: podaje go `ustawienia.py`.
+    # Katalog danych usługi (`Ustawienia.katalog_danych`), nie pole sekcji `printer`: podaje go `settings.py`.
     data_dir: Path = Path("data")
 
     @property

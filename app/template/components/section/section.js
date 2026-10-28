@@ -1,0 +1,51 @@
+import { h, ikona } from "../../common/dom-tree.js";
+import { odswiezWidok } from "../../common/view-rendering.js";
+import { resourceFreshness } from "../../common/resource-model.js";
+import { freshnessIndicator } from "../freshness/freshness.js";
+import { resourceView } from "../resource-state/resource-state.js";
+
+/* ---------- Sekcja strony: tytuł, podtytuł, akcje po prawej, zwijanie, własny zasób i własna świeżość ----------
+   `section(options, ...treść)`; opcje: key (wymagany), title, subtitle, level ("h2" albo "h3"), actions (węzły po prawej), collapsible (tytuł jest przyciskiem `aria-expanded`),
+   collapsed (stan początkowy zwiniętej sekcji), resource + render + resourceOptions (treść rysuje `resourceView`; `render(dane)` zwraca węzły), freshness (opis dla wskaźnika sekcji;
+   przy `resource` pochodzi z zasobu, a przycisk ⟳ woła `resource.reload`). Stan zwinięcia pamięta moduł, więc odświeżenie widoku go nie zmienia. Zastępuje `blok` i ręczne nagłówki.
+   Wskaźnik świeżości sekcji ma `data-akcja="section-refresh"`: ⟳ szkieletu strony (`refresh`) zostaje jeden na stronę. */
+const SECTION_COLLAPSED = new Map();
+
+function sectionId(key) {
+  return "section-" + String(key).replace(/[^a-zA-Z0-9_-]/g, "-");
+}
+
+function sectionCollapsed(options) {
+  return SECTION_COLLAPSED.has(options.key) ? SECTION_COLLAPSED.get(options.key) : options.collapsed === true;
+}
+
+function sectionTitle(options, collapsed, ids) {
+  const level = options.level === "h3" ? "h3" : "h2";
+  if (!options.collapsible) return h(level, { klasa: "section-title", id: ids.title }, options.title);
+  return h(level, { klasa: "section-title", id: ids.title },
+    h("button", {
+      type: "button", klasa: "section-toggle", "aria-expanded": collapsed ? "false" : "true", "aria-controls": ids.body, "data-akcja": "section-toggle", klucz: "przelacznik",
+      onclick: () => { SECTION_COLLAPSED.set(options.key, !collapsed); odswiezWidok(); },
+    }, ikona("szewron", "section-chevron"), h("span", null, options.title)));
+}
+
+function sectionFreshness(options) {
+  const freshness = options.freshness || (options.resource ? resourceFreshness(options.resource) : null);
+  if (!freshness) return null;
+  const refresh = options.refresh || (options.resource && options.resource.reload ? () => options.resource.reload() : false);
+  return freshnessIndicator(Object.assign({ key: "swiezosc-sekcji", action: "section-refresh" }, freshness), refresh);
+}
+
+export function section(options, ...content) {
+  const ids = { title: sectionId(options.key) + "-tytul", body: sectionId(options.key) + "-tresc" };
+  const collapsed = options.collapsible ? sectionCollapsed(options) : false;
+  const body = options.resource
+    ? resourceView(options.resource, Object.assign({ key: options.key }, options.resourceOptions, { render: options.render || (() => content) }))
+    : content;
+  const tools = [sectionFreshness(options), options.actions || null];
+  return h("section", { klasa: ["section", collapsed && "section-collapsed"], klucz: "sekcja|" + options.key, "aria-labelledby": ids.title, "data-section": options.key, "data-zwinieta": collapsed ? "true" : "false" },
+    h("div", { klasa: "section-header", klucz: "naglowek" },
+      h("div", { klasa: "section-heading", klucz: "tytul" }, sectionTitle(options, collapsed, ids), options.subtitle ? h("p", { klasa: "section-subtitle" }, options.subtitle) : null),
+      tools.some(Boolean) ? h("div", { klasa: "section-tools", klucz: "narzedzia" }, tools) : null),
+    h("div", { klasa: "section-body", id: ids.body, klucz: "tresc", hidden: collapsed ? "" : null }, body));
+}

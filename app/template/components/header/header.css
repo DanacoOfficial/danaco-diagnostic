@@ -1,0 +1,75 @@
+@layer aplikacja {
+  .header {
+    position: sticky; top: 0; z-index: 40; background: var(--naglowek-aplikacji-tlo);
+    -webkit-backdrop-filter: saturate(180%) blur(14px); backdrop-filter: saturate(180%) blur(14px);
+    border-bottom: 1px solid var(--linia); transition: box-shadow var(--czas-zwykly) var(--ruch-standard);
+    container: gora / inline-size;
+  }
+  .header.header-przewiniety { box-shadow: var(--cien-naglowka); }
+  /* Wcięcie i odstęp liczą się od szerokości nagłówka (cqi), a nie okna: panel asystenta zawęża stronę, a okno nadal rośnie. */
+  .header-wnetrze { display: flex; align-items: center; gap: clamp(8px, 1.4cqi, 20px); padding-inline: clamp(16px, 4cqi, 72px); min-height: var(--wysokosc-gory); }
+  .header-logo { display: flex; align-items: center; flex: none; }
+  .header-logo img { height: 32px; width: auto; }
+  /* Pasek zawiera tylko zakładki główne (10, jedno słowo każda); najechanie na cały nagłówek wysuwa panel-nawigacji ze wszystkimi stronami.
+     Gdy zakładki się nie mieszczą (węższy nagłówek), pasek przewija się poziomo bez paska przewijania; pełna mapa jest zawsze pod przyciskiem panelu. */
+  .header-nawigacja { display: flex; align-self: stretch; flex: 0 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .header-nawigacja::-webkit-scrollbar { display: none; }
+  .header-nawigacja ul { display: flex; align-items: stretch; gap: clamp(2px, 0.45cqi, 6px); }
+  .header-nawigacja li { display: flex; }
+  .header-nawigacja-link {
+    position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 0 4px;
+    font: 600 0.6875rem/1.2 var(--kroj-etykiety); letter-spacing: 0.05em; text-transform: uppercase; color: var(--tekst); text-decoration: none; white-space: nowrap;
+  }
+  .header-nawigacja-link:hover, .header-nawigacja-link[aria-current="page"] { color: var(--tekst-silny); }
+  .header-nawigacja-link::after {
+    content: ""; position: absolute; left: 4px; right: 4px; bottom: 0; height: 2px; background: var(--zloto-linia);
+    transform: scaleX(0); transform-origin: left; transition: transform var(--czas-zwykly) var(--ruch-standard);
+  }
+  .header-nawigacja-link:hover::after, .header-nawigacja-link[aria-current="page"]::after { transform: scaleX(1); }
+  .header-znacznik-liczby {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--promien-pigulki);
+    font: 700 0.6875rem/1 var(--kroj-tresci); letter-spacing: 0; text-transform: none;
+  }
+  .header-znacznik-liczby.header-znacznik-liczby-uwaga { background: var(--uwaga-tlo); color: var(--uwaga); box-shadow: inset 0 0 0 1px var(--uwaga-linia); }
+  .header-znacznik-liczby.header-znacznik-liczby-krytyczne { background: var(--krytyczne-tlo); color: var(--krytyczne); box-shadow: inset 0 0 0 1px var(--krytyczne-linia); }
+  .header-prawa { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
+  @media (max-width: 479px) {
+    /* Na telefonie w nagłówku mieszczą się cztery przyciski (asystent, wylogowanie, odświeżenie, panel stron) bez przewijania w poziomie. */
+    .header-prawa { gap: 4px; }
+    .header-prawa .header-przycisk-ikona { width: 38px; height: 38px; }
+  }
+  /* Progi nagłówka liczą się od jego szerokości, a nie od okna: panel asystenta zawęża stronę o swoją szerokość. Od 1330 px pełny pasek z dziesięcioma zakładkami,
+     od 1024 do 1329 px wariant kompaktowy (poniżej ok. 1220 px przewijany), poniżej 1024 px tylko przycisk panelu; stan połączenia jest samym znaczkiem do 1449 px
+     (tekst „Na żywo” nie mieści się obok dziesięciu zakładek w węższym nagłówku). */
+  @container gora (min-width: 1024px) and (max-width: 1329px) {
+    .header-wnetrze { gap: 12px; }
+    .header-nawigacja ul { gap: 8px; }
+    .header-nawigacja-link { padding: 0 2px; font: 600 0.8125rem/1.2 var(--kroj-tresci); letter-spacing: 0; text-transform: none; }
+    .header-nawigacja-link::after { left: 2px; right: 2px; }
+    .header-prawa { gap: 4px; }
+  }
+  /* Od 1450 px obok dziesięciu zakładek mieści się tekst stanu połączenia, ale z najdłuższym napisem („Dane nieaktualne”) zapas był tu zerowy: na obciążonym serwerze testów
+     (renderowanie i kroje bywają wtedy inne) pasek przewijał się o 3 px. Do 1499 px odstęp między logo, paskiem i przyciskami jest
+     mniejszy, co daje ponad 20 px zapasu. */
+  @container gora (min-width: 1450px) and (max-width: 1499px) {
+    .header-wnetrze { gap: 8px; }
+  }
+  @container gora (max-width: 1023px) {
+    .header-nawigacja { display: none; }
+  }
+  @supports not (container-type: inline-size) {
+    @media (max-width: 1319px) {
+      /* Przeglądarka bez zapytań o kontener: progi od szerokości okna. */
+      .header-nawigacja { display: none; }
+    }
+  }
+  @media (max-width: 819px) {
+    .header-logo img { height: 26px; }
+    .header-wnetrze { gap: 8px; }
+  }
+  @media (max-width: 479px) {
+    /* Logo ustępuje miejsca przyciskom i stanowi połączenia, gdy ten ma dłuższą treść (np. „Dane nieaktualne”). */
+    .header-logo { flex: 0 1 auto; min-width: 72px; }
+    .header-logo img { width: 100%; max-width: 120px; height: auto; }
+  }
+}

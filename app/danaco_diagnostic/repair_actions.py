@@ -24,10 +24,10 @@ from types import ModuleType
 from typing import Any
 
 from . import repair_actions_config, repair_actions_disk, repair_actions_io, repair_actions_process, repair_actions_veeam
-from .kontekst import Kontekst
-from .opis_akcji import OpisAkcji
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .context import Kontekst
+from .action_description import OpisAkcji
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 MODULES: tuple[ModuleType, ...] = (repair_actions_veeam, repair_actions_process, repair_actions_io, repair_actions_disk, repair_actions_config)
 AKCJE: tuple[str, ...] = tuple(action for module in MODULES for action in module.ACTIONS)

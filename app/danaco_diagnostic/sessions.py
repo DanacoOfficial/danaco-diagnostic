@@ -18,9 +18,9 @@ from pathlib import Path
 from typing import Any
 
 from . import costs, danaco_code_cli_sessions, orders
-from .kontekst import Kontekst, iso, unix_z_iso
-from .oczyszczanie import oczysc_tekst
-from .uwierzytelnianie import BladAkcji
+from .context import Kontekst, iso, unix_z_iso
+from .cleanup import oczysc_tekst
+from .authentication import BladAkcji
 
 ODCZYT_DODATKI = "sesje-dodatki"
 ODCZYT_KROKI = "sesje-kroki"

@@ -1,0 +1,5 @@
+@layer aplikacja {
+  .config-alerts-lista { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .config-alerts-serwery { display: grid; gap: 8px; }
+  .config-alerts-przyklady { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 0.8125rem; overflow-wrap: anywhere; }
+}

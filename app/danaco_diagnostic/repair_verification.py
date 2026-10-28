@@ -117,8 +117,8 @@ def uruchom(k: Any, przebieg: Przebieg, okno: Okno, teraz_unix: float | None = N
 
     `passed` powstaje dopiero po upływie `settle_s` od końca akcji, gdy wszystkie kontrole przechodzą (stabilność, a nie chwilowy stan). Kontrola, która
     nie przechodzi przed `deadline_s`, daje `trwa=True` (oczekiwanie), a po terminie — porażkę. Brak weryfikatora albo błąd odczytu to porażka, nie sukces."""
-    from .kontekst import BladZrodla  # noqa: PLC0415 — moduł kontraktu nie zależy od zbieraczy stanu przy imporcie
-    from .uwierzytelnianie import BladAkcji  # noqa: PLC0415
+    from .context import BladZrodla  # noqa: PLC0415 — moduł kontraktu nie zależy od zbieraczy stanu przy imporcie
+    from .authentication import BladAkcji  # noqa: PLC0415
 
     teraz = k.teraz_unix() if teraz_unix is None else teraz_unix
     uplynelo = teraz - przebieg.start_unix
@@ -139,7 +139,7 @@ def uruchom(k: Any, przebieg: Przebieg, okno: Okno, teraz_unix: float | None = N
 
 def przebieg_z_pozycji(p: dict[str, Any]) -> Przebieg:
     """Przebieg odtworzony z zapisanej pozycji (wątek weryfikacji po restarcie usługi nie zna pamięci wykonania)."""
-    from .kontekst import unix_z_iso  # noqa: PLC0415
+    from .context import unix_z_iso  # noqa: PLC0415
 
     run = p.get("run") or {}
     return Przebieg(
@@ -203,8 +203,8 @@ def weryfikator(*akcje: str, okno: Okno | None = None) -> Callable[[Weryfikator]
 
 def _fabryka_sond(k: Any) -> Any:
     """Sondy testu połączeń dla weryfikacji (testy podstawiają własne): wykonawca poleceń kontekstu i tunel tego serwera."""
-    from . import polaczenia  # noqa: PLC0415
-    from .dostep import Dostep  # noqa: PLC0415
+    from . import connections as polaczenia  # noqa: PLC0415
+    from .access import Dostep  # noqa: PLC0415
 
     return polaczenia.Sondy(wykonawca=k.wykonawca, tunel=Dostep(k.ustawienia).tunel)
 
@@ -214,7 +214,7 @@ FABRYKA_SOND: Callable[[Any], Any] = _fabryka_sond
 
 def _alarm_zniknal(k: Any, alarm_id: str | None) -> Kontrola | None:
     """Kontrola „alarm zniknął z listy alarmów” (ostatnia próbka stanu); None, gdy pozycja nie ma powiązanego alarmu."""
-    from .wyciszenia_alarmow import KLUCZ_PAMIECI, OstatnieAlarmy  # noqa: PLC0415
+    from .alert_mutes import KLUCZ_PAMIECI, OstatnieAlarmy  # noqa: PLC0415
 
     if not alarm_id:
         return None
@@ -239,7 +239,7 @@ def _liczba(tekst: Any) -> int | None:
 # usługi systemd
 
 def _odczyt_uslugi(k: Any, jednostka: str) -> dict[str, str]:
-    from . import jednostki  # noqa: PLC0415
+    from . import units as jednostki  # noqa: PLC0415
 
     return jednostki.odczytaj_jedna(k, jednostka, ("ActiveState", "SubState", "NRestarts", "Result"))
 
@@ -274,8 +274,8 @@ def _usluga_zatrzymana(k: Any, przebieg: Przebieg) -> WynikWeryfikacji:
 
 @weryfikator("uruchom-zadanie-teraz", okno=Okno(0.0, 900.0))
 def _zadanie_uruchomione(k: Any, przebieg: Przebieg) -> WynikWeryfikacji:
-    from . import zadania  # noqa: PLC0415
-    from .kontekst import unix_z_iso  # noqa: PLC0415
+    from . import tasks as zadania  # noqa: PLC0415
+    from .context import unix_z_iso  # noqa: PLC0415
 
     z = zadania.jedno(k, przebieg.cel["jednostka"])
     if z is None:
@@ -293,7 +293,7 @@ def _zadanie_uruchomione(k: Any, przebieg: Przebieg) -> WynikWeryfikacji:
 
 @weryfikator("wlacz-zadanie", okno=Okno(0.0, 30.0))
 def _zadanie_wlaczone(k: Any, przebieg: Przebieg) -> WynikWeryfikacji:
-    from . import zadania  # noqa: PLC0415
+    from . import tasks as zadania  # noqa: PLC0415
 
     z = zadania.jedno(k, przebieg.cel["jednostka"])
     if z is None:
@@ -307,7 +307,7 @@ def _zadanie_wlaczone(k: Any, przebieg: Przebieg) -> WynikWeryfikacji:
 
 @weryfikator("wylacz-zadanie", okno=Okno(0.0, 30.0))
 def _zadanie_wylaczone(k: Any, przebieg: Przebieg) -> WynikWeryfikacji:
-    from . import zadania  # noqa: PLC0415
+    from . import tasks as zadania  # noqa: PLC0415
 
     z = zadania.jedno(k, przebieg.cel["jednostka"])
     if z is None:
@@ -319,14 +319,14 @@ def _zadanie_wylaczone(k: Any, przebieg: Przebieg) -> WynikWeryfikacji:
 # kontenery
 
 def _baza_kontenera(k: Any, cel: dict[str, Any]) -> dict[str, Any]:
-    from . import kontenery_akcje  # noqa: PLC0415
+    from . import containers_actions as kontenery_akcje  # noqa: PLC0415
 
     return {"RestartCount": kontenery_akcje.liczba_restartow(kontenery_akcje._inspekcja(cel["kontener"]))}  # noqa: SLF001
 
 
 @weryfikator("uruchom-kontener", "restartuj-kontener", okno=Okno(60.0, 180.0))
 def _kontener_dziala(k: Any, przebieg: Przebieg) -> WynikWeryfikacji:
-    from . import kontenery_akcje  # noqa: PLC0415
+    from . import containers_actions as kontenery_akcje  # noqa: PLC0415
 
     s = kontenery_akcje._inspekcja(przebieg.cel["kontener"])  # noqa: SLF001
     dziala = kontenery_akcje._dziala(s)  # noqa: SLF001
@@ -343,7 +343,7 @@ def _kontener_dziala(k: Any, przebieg: Przebieg) -> WynikWeryfikacji:
 
 @weryfikator("zatrzymaj-kontener", okno=Okno(5.0, 60.0))
 def _kontener_zatrzymany(k: Any, przebieg: Przebieg) -> WynikWeryfikacji:
-    from . import kontenery_akcje  # noqa: PLC0415
+    from . import containers_actions as kontenery_akcje  # noqa: PLC0415
 
     s = kontenery_akcje._inspekcja(przebieg.cel["kontener"])  # noqa: SLF001
     zatrzymany = not kontenery_akcje._dziala(s)  # noqa: SLF001
@@ -358,7 +358,7 @@ def _kontener_zatrzymany(k: Any, przebieg: Przebieg) -> WynikWeryfikacji:
 
 @weryfikator("zakoncz-pozostalosci", okno=Okno(5.0, 30.0))
 def _pozostalosci_zakonczone(k: Any, przebieg: Przebieg) -> WynikWeryfikacji:
-    from . import porzadek  # noqa: PLC0415
+    from . import directory_check as porzadek  # noqa: PLC0415
 
     grupy = [g for g in porzadek.szczegoly(k).get("grupy", []) if g.get("pozostalosc") and g.get("mozna_zakonczyc")]
     return WynikWeryfikacji(not grupy, [Kontrola("Pozostałości po sesjach", "brak grup do zakończenia", f"{len(grupy)} grup", not grupy)])
@@ -368,7 +368,7 @@ def _pozostalosci_zakonczone(k: Any, przebieg: Przebieg) -> WynikWeryfikacji:
 
 @weryfikator("napraw-polaczenia", okno=Okno(6.0, 60.0))
 def _polaczenia_dzialaja(k: Any, przebieg: Przebieg) -> WynikWeryfikacji:
-    from . import polaczenia  # noqa: PLC0415
+    from . import connections as polaczenia  # noqa: PLC0415
 
     wyniki = polaczenia.testuj(k.ustawienia, FABRYKA_SOND(k), przebieg.cel.get("polaczenie"))
     if not wyniki:
@@ -390,8 +390,8 @@ def _baza_aktualizacji(k: Any, cel: dict[str, Any]) -> dict[str, Any]:
 
 @weryfikator("aktualizuj-bezpieczenstwa", okno=Okno(0.0, 3600.0))
 def _poprawki_zainstalowane(k: Any, przebieg: Przebieg) -> WynikWeryfikacji:
-    from . import aktualizacje  # noqa: PLC0415
-    from .kontekst import unix_z_iso  # noqa: PLC0415
+    from . import updates as aktualizacje  # noqa: PLC0415
+    from .context import unix_z_iso  # noqa: PLC0415
 
     z = aktualizacje.zadanie(k)
     if z.get("stan") == "trwa":
@@ -422,9 +422,9 @@ def _czas_rozruchu(k: Any) -> float | None:
 
 @weryfikator("restart-serwera", okno=Okno(600.0, 1800.0))
 def _serwer_uruchomiony_ponownie(k: Any, przebieg: Przebieg) -> WynikWeryfikacji:
-    from . import aktualizacje  # noqa: PLC0415
-    from .kontekst import iso  # noqa: PLC0415
-    from .wyciszenia_alarmow import KLUCZ_PAMIECI, OstatnieAlarmy  # noqa: PLC0415
+    from . import updates as aktualizacje  # noqa: PLC0415
+    from .context import iso  # noqa: PLC0415
+    from .alert_mutes import KLUCZ_PAMIECI, OstatnieAlarmy  # noqa: PLC0415
 
     rozruch = _czas_rozruchu(k)
     wykonany = rozruch is not None and rozruch > przebieg.start_unix
@@ -442,7 +442,7 @@ def _serwer_uruchomiony_ponownie(k: Any, przebieg: Przebieg) -> WynikWeryfikacji
 # maszyny wirtualne
 
 def _maszyna(k: Any, strefa: str, gniazdo: int | None) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
-    from . import maszyny  # noqa: PLC0415
+    from . import vms as maszyny  # noqa: PLC0415
 
     strefy = maszyny.zbierz(k).get("strefy", [])
     wpis = next((s for s in strefy if s.get("strefa") == strefa), None)
@@ -488,7 +488,7 @@ class WatekWeryfikacji:
     def krok(self) -> int:
         """Jedna ocena wszystkich pozycji `running`; zwraca liczbę ocenionych. Błąd oceny jednej pozycji zostaje w dzienniku i nie wstrzymuje pozostałych."""
         from . import repair_queue  # noqa: PLC0415 — kolejka nie zna weryfikacji, a weryfikacja zmienia stan kolejki
-        from .dziennik import dziennik  # noqa: PLC0415
+        from .log import dziennik  # noqa: PLC0415
 
         ustawienia = self._ustawienia()
         if not ustawienia.repair_queue.enabled:
@@ -507,7 +507,7 @@ class WatekWeryfikacji:
             try:
                 self.krok()
             except Exception as blad:  # noqa: BLE001
-                from .dziennik import dziennik  # noqa: PLC0415
+                from .log import dziennik  # noqa: PLC0415
 
                 dziennik.blad_zrodla("kolejka-napraw-weryfikacja", blad)
             self._zatrzymanie.wait(self._co_ile_s)

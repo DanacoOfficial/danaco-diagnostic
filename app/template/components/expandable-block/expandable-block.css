@@ -1,0 +1,9 @@
+@layer aplikacja {
+  .expandable-block { border: 1px solid var(--linia); background: var(--powierzchnia); }
+  .expandable-block > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; padding: 8px 14px; cursor: pointer; font: 600 0.9375rem/1.3 var(--kroj-tresci); color: var(--tekst-silny); }
+  .expandable-block > summary:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+  .expandable-block-tresc { display: grid; gap: 12px; min-width: 0; padding: 4px 14px 14px; border-top: 1px solid var(--linia); }
+  @media (forced-colors: active) {
+    .expandable-block { border-color: CanvasText; }
+  }
+}

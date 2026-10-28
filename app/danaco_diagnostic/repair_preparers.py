@@ -15,12 +15,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import caddy_odczyt, jednostki, kontenery, kontenery_akcje, krytyczne, polaczenia, porzadek, repair_queue, zadania, zarzadzanie_uslugami
-from . import sesje as modul_sesji
-from .alarmy import kontener_z_bledem
-from .kontekst import BladZrodla, czas_trwania, unix_z_iso
+from . import caddy_read as caddy_odczyt, units as jednostki, containers as kontenery, containers_actions as kontenery_akcje, critical as krytyczne, connections as polaczenia, directory_check as porzadek, repair_queue, tasks as zadania, services_management as zarzadzanie_uslugami
+from . import session_processes as modul_sesji
+from .alerts import kontener_z_bledem
+from .context import BladZrodla, czas_trwania, unix_z_iso
 from .repair_queue import Propozycja
-from .uwierzytelnianie import BladAkcji
+from .authentication import BladAkcji
 
 Przygotowawca = Callable[[Any, dict[str, Any], dict[str, Any]], list[Propozycja]]
 PRZYGOTOWAWCY: dict[str, Przygotowawca] = {}

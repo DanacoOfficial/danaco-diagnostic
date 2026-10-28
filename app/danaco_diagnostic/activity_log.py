@@ -31,9 +31,9 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from .kontekst import STREFA_WYSWIETLANIA, Kontekst, liczba_z_nazwa
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .context import STREFA_WYSWIETLANIA, Kontekst, liczba_z_nazwa
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 NAZWA_ODCZYTU = "activity-log"
 ZRODLA = ("repair", "file", "trash", "config", "printer", "release", "signed-command", "login", "mail", "server", "terminal", "assistant", "agent", "other")
@@ -460,7 +460,7 @@ def _wzbogac_config(wpisy: list[dict[str, Any]], ustawienia: Ustawienia, zmiany:
 
 
 def _zmiany_gita(ustawienia: Ustawienia) -> list[dict[str, Any]]:
-    from . import config_historia
+    from . import config_history as config_historia
     return config_historia.historia(ustawienia, {"limit": 200}).get("zmiany", [])
 
 

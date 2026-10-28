@@ -1,0 +1,30 @@
+@layer aplikacja {
+  .chart-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 24px; }
+  .chart { display: grid; gap: 10px; padding: 20px; border: 1px solid var(--linia); background: var(--powierzchnia); min-width: 0; }
+  .chart-tytul { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .chart-teraz { font: 300 1.75rem/1 var(--kroj-naglowka); letter-spacing: -0.02em; color: var(--tekst-silny); }
+  .chart svg { width: 100%; height: 6rem; overflow: visible; }
+  .chart .chart-linia { fill: none; stroke: var(--niebieski); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .chart .chart-linia-2 { stroke: var(--naglowek); stroke-dasharray: 5 3; }
+  .chart .chart-linia-3 { stroke: var(--uwaga-wyp); stroke-dasharray: 1.5 3; }
+  .chart .chart-pole { fill: var(--niebieski); opacity: 0.12; stroke: none; }
+  .chart .chart-siatka { stroke: var(--linia); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .chart .chart-znacznik { stroke: var(--tekst-silny); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .chart .chart-linia.chart-linia-kropka { stroke-linecap: round; stroke-width: 4; }
+  .chart .chart-awaria { stroke: var(--krytyczne-wyp); stroke-width: 2; opacity: 0.55; vector-effect: non-scaling-stroke; }
+  .chart-legenda .chart-legenda-lk { stroke: var(--krytyczne-wyp); stroke-width: 2; }
+  .chart .chart-prog { stroke: var(--krytyczne-wyp); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+  .chart-os { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--tekst-2); }
+  .chart-legenda { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.8125rem; color: var(--tekst-2); }
+  .chart-legenda span { display: inline-flex; align-items: center; gap: 8px; }
+  .chart-legenda svg { width: 22px; height: 6px; }
+  .chart-legenda line { stroke-width: 2; }
+  .chart-legenda .chart-legenda-l1 { stroke: var(--niebieski); }
+  .chart-legenda .chart-legenda-l2 { stroke: var(--naglowek); stroke-dasharray: 5 3; }
+  .chart-legenda .chart-legenda-l3 { stroke: var(--uwaga-wyp); stroke-dasharray: 1.5 3; }
+  .chart-legenda .chart-legenda-lp { stroke: var(--krytyczne-wyp); stroke-dasharray: 4 3; }
+  [data-wykres]:focus-visible { outline-offset: 2px; }
+  .chart-szeroki svg { height: 9.5rem; }
+  .chart .chart-slupek { fill: var(--niebieski); opacity: 0.85; }
+  .chart-legenda i { width: 12px; height: 12px; display: inline-block; }
+}

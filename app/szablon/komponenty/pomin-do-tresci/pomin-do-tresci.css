@@ -1,8 +1,0 @@
-@layer aplikacja {
-  .pomin-do-tresci {
-    position: absolute; left: var(--margines); top: -5rem; z-index: 100; padding: 12px 20px;
-    background: var(--przycisk-tlo); color: var(--przycisk-tekst); font: 600 0.8125rem/1.2 var(--kroj-tresci);
-    letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none;
-  }
-  .pomin-do-tresci:focus { top: 8px; }
-}

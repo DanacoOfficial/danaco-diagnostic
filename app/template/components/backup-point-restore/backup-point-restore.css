@@ -1,0 +1,22 @@
+@layer aplikacja {
+  .backup-point-restore-opcja { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .backup-point-restore-opcja input { margin-top: 4px; flex: none; }
+  .backup-point-restore-opcja > span { display: grid; gap: 2px; min-width: 0; }
+  .backup-point-restore-panel-zamontowanej-kopii { margin-bottom: 16px; }
+  .backup-point-restore-tabela .backup-point-restore-rodzaj-w-dacie { display: none; }
+  .backup-point-restore-tabela td.backup-point-restore-kol-data { min-width: 8rem; }
+  @media (max-width: 599px) {
+    .backup-point-restore-tabela .backup-point-restore-kol-rodzaj { display: none; }
+    .backup-point-restore-tabela .backup-point-restore-rodzaj-w-dacie { display: block; }
+    .backup-point-restore-tabela { --zawijanie-etykiet: normal; }
+    .backup-point-restore-tabela th, .backup-point-restore-tabela td { padding-inline: 6px; }
+    .backup-point-restore-tabela td.backup-point-restore-kol-data { min-width: 0; }
+    .backup-point-restore-tabela .backup-point-restore-kol-akcje { white-space: normal; }
+  }
+  .backup-point-restore-roznica { margin: 0; max-height: 50vh; overflow: auto; border: 1px solid var(--linia); background: var(--powierzchnia-2); font-family: var(--kroj-mono); font-size: 0.8125rem; line-height: 1.5; }
+  .backup-point-restore-roznica-wiersz { padding: 0 12px; white-space: pre; }
+  .backup-point-restore-roznica-dodano { background: var(--ok-tlo); color: var(--ok); }
+  .backup-point-restore-roznica-usunieto { background: var(--krytyczne-tlo); color: var(--krytyczne); }
+  .backup-point-restore-roznica-blok { background: var(--info-tlo); color: var(--info); }
+  .backup-point-restore-roznica-naglowek { color: var(--tekst-2); font-weight: 600; }
+}

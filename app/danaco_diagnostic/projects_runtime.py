@@ -14,8 +14,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import caddy_odczyt
-from .kontekst import Kontekst, iso
+from . import caddy_read as caddy_odczyt
+from .context import Kontekst, iso
 
 KATALOG_JEDNOSTEK = Path("/etc/systemd/system")
 MAKS_JEDNOSTEK = 800
@@ -288,7 +288,7 @@ def sesje_wedlug_projektow(k: Kontekst, nazwy: list[str], wczytaj: Callable[[Kon
         ostatnia = wpis.get("ostatnia_aktywnosc")
         aktywna = bool(wpis.get("zapis_aktywnej"))
         if not aktywna and isinstance(ostatnia, str):
-            from .kontekst import unix_z_iso
+            from .context import unix_z_iso
             sekundy = unix_z_iso(ostatnia)
             aktywna = sekundy is not None and zegar - sekundy < OKNO_AKTYWNOSCI_S
         cel = wynik[projekt]

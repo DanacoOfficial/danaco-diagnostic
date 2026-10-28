@@ -1,0 +1,801 @@
+#!/bin/bash
+# Instalator programu diagnostycznego serwera: wdraża program z repozytorium do katalogu wyjścia i włącza usługę.
+# Ponowne uruchomienie jest bezpieczne (nadpisuje program, zachowuje ustawienia i dziennik akcji).
+# Kontrakt, API i obsługa strony: README.md w katalogu wyjścia (rozdział „Stan i API”).
+set -euo pipefail
+export LC_ALL=C.UTF-8
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+SKRYPT=$(readlink -f "${BASH_SOURCE[0]}")
+ZRODLO=$(dirname "$(dirname "$SKRYPT")")
+# Serwery Danaco mają katalog główny nazwany jak serwer (/danaco-nexus, /danaco-server); serwer dodany ze strony go nie ma.
+KATALOG_SERWERA=/$(hostname -s)
+if [ -d "$KATALOG_SERWERA/danaco-services" ]; then
+	DOMYSLNE_WYJSCIE=$KATALOG_SERWERA/danaco-services/danaco-diagnostic
+	# Wyjście z układu etapu E5 (program w katalogu głównym serwera) przechodzi do katalogu usług serwera.
+	DAWNE_WYJSCIE=$KATALOG_SERWERA/danaco-diagnostic
+else
+	KATALOG_SERWERA=""
+	DOMYSLNE_WYJSCIE=/danaco-services/danaco-diagnostic
+	DAWNE_WYJSCIE=""
+fi
+# Ustawienia, klucz serwerów i profil właściciela: /etc/danaco/secrets/danaco-diagnostic (katalog sekretów serwera, root 0711, pliki
+# 0600); serwer bez katalogu /etc/danaco/secrets trzyma je w /etc/danaco/danaco-diagnostic. Usługa wybiera to samo miejsce (settings.py).
+DAWNE_SEKRETY=/etc/danaco/danaco-diagnostic
+if [ -n "$KATALOG_SERWERA" ] && [ -d /etc/danaco/secrets ]; then
+	KATALOG_SEKRETOW=/etc/danaco/secrets/danaco-diagnostic
+else
+	KATALOG_SEKRETOW=$DAWNE_SEKRETY
+fi
+ARGUMENTY=("$@")
+# Katalog dziennika akcji; ustala go ustal_logi po wyborze katalogu wyjścia.
+LOGI=""
+
+uzycie() {
+	cat <<'EOF'
+Użycie: danaco-diagnostic-install [opcje]
+
+  --wyjscie <katalog>   katalog wyjścia (index.html, README.md, app/, data/) na tym serwerze; domyślnie
+                        ten z istniejących ustawień, a przy pierwszej instalacji albo gdy leży poza katalogiem głównym serwera
+                        /<serwer>/danaco-services/danaco-diagnostic (dziennik akcji idzie wtedy do
+                        /<serwer>/danaco-services/logs/danaco-diagnostic/production, a inne wyjście ma logs/ obok programu);
+                        działającą instalację z innego miejsca instalator przenosi razem z danymi, więc ta sama opcja z dawnym
+                        katalogiem cofa przeniesienie; drugi serwer (--zdalnie) zawsze ustala swój sam
+  --serwer <nazwa>      nazwa serwera (domyślnie nazwa hosta); wybiera diagnostic-config/ustawienia-<nazwa>.json
+  --zdalnie <alias>     po instalacji tutaj wdraża to samo na inny serwer przez SSH (alias z ~/.ssh/config);
+                        opcję można podać kilka razy; postać <nazwa>=<konto@adres> wdraża na serwer bez aliasu
+                        i nadaje mu nazwę <nazwa>; klucz serwerów jedzie przez SSH i nie jest nigdzie wypisywany
+  --serwer-akcji <nazwa>  serwer naprawczy wpisywany do nowych ustawień (tylko przy ich pierwszym utworzeniu; istniejących nie zmienia);
+                        wdrożenie zdalne przekazuje tu serwer naprawczy z ustawień serwera, na którym działa instalator
+  --tylko-zdalnie       pomija instalację tutaj i tylko wdraża na serwery z --zdalnie (dodawanie serwera ze strony)
+  --sprawdz             tylko samokontrola instalacji (danaco-diagnostic sprawdz)
+  --odinstaluj          zatrzymuje usługę i przenosi do kosza pliki systemowe; katalog wyjścia zostaje
+  --z-katalogiem        przy --odinstaluj przenosi do kosza także katalog wyjścia (usuwanie serwera ze strony)
+  --bez-zapory          nie dodawaj reguły zapory (UFW) dla interfejsu WireGuard
+  --korzen <katalog>    tryb próbny: pliki systemowe trafiają pod ten katalog, bez systemd i zapory
+  --wersja <tekst>      wersja zapisywana w app/VERSION (domyślnie skrót commita repozytorium)
+  --klucz-ze-stdin      klucz serwerów czytany ze standardowego wejścia (używane przy wdrożeniu zdalnym)
+  --usun-zrodlo         po instalacji przenosi do kosza katalog źródłowy (tylko katalog tymczasowy *.nowe)
+EOF
+}
+
+blad() { echo "BŁĄD: $*" >&2; exit 1; }
+info() { echo "-- $*"; }
+
+WYJSCIE="" SERWER="" ZDALNIE=() TYLKO_ZDALNIE=0 USUN_KATALOG=0 TRYB=zainstaluj KORZEN="" KLUCZ_ZE_STDIN=0 VERSION="" USUN_ZRODLO=0 BEZ_ZAPORY=0 KONTO_SSH=danaco-official KONTO_WLASCICIELA=danaco-official SERWER_AKCJI=""
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--wyjscie) WYJSCIE=${2:?Brak wartości dla --wyjscie}; shift 2 ;;
+		--serwer) SERWER=${2:?Brak wartości dla --serwer}; shift 2 ;;
+		--zdalnie) ZDALNIE+=("${2:?Brak wartości dla --zdalnie}"); shift 2 ;;
+		--serwer-akcji) SERWER_AKCJI=${2:?Brak wartości dla --serwer-akcji}; shift 2 ;;
+		--tylko-zdalnie) TYLKO_ZDALNIE=1; shift ;;
+		--sprawdz) TRYB=sprawdz; shift ;;
+		--odinstaluj) TRYB=odinstaluj; shift ;;
+		--z-katalogiem) USUN_KATALOG=1; shift ;;
+		--bez-zapory) BEZ_ZAPORY=1; shift ;;
+		--korzen) KORZEN=${2:?Brak wartości dla --korzen}; shift 2 ;;
+		--wersja) VERSION=${2:?Brak wartości dla --wersja}; shift 2 ;;
+		--klucz-ze-stdin) KLUCZ_ZE_STDIN=1; shift ;;
+		--usun-zrodlo) USUN_ZRODLO=1; shift ;;
+		-h | --help) uzycie; exit 0 ;;
+		*) blad "Nieznana opcja: $1 (pomoc: --help)" ;;
+	esac
+done
+[ -z "$SERWER_AKCJI" ] || [[ "$SERWER_AKCJI" =~ ^[a-z][a-z0-9-]{1,40}$ ]] || blad "Niepoprawna nazwa serwera naprawczego: $SERWER_AKCJI"
+# Instalator na drugim serwerze nie dostaje --korzen, więc tryb próbny zainstalowałby tam program naprawdę.
+[ -z "$KORZEN" ] || [ ${#ZDALNIE[@]} -eq 0 ] || blad "Tryb próbny (--korzen) nie działa razem z wdrożeniem zdalnym (--zdalnie)."
+[ "$TYLKO_ZDALNIE" = 0 ] || [ ${#ZDALNIE[@]} -gt 0 ] || blad "--tylko-zdalnie wymaga co najmniej jednej opcji --zdalnie."
+
+wersja_z_repozytorium() {
+	# Zainstalowana kopia (bez repozytorium) przekazuje dalej własną wersję z app/WERSJA.
+	if ! git -C "$ZRODLO" rev-parse --git-dir >/dev/null 2>&1; then
+		[ ! -r "$ZRODLO/app/VERSION" ] || head -n 1 "$ZRODLO/app/VERSION"
+		return 0
+	fi
+	local skrot
+	skrot=$(git -C "$ZRODLO" rev-parse --short HEAD 2>/dev/null) || return 0
+	if [ -n "$(git -C "$ZRODLO" status --porcelain -- . 2>/dev/null)" ]; then skrot="$skrot-zmiany"; fi
+	echo "$skrot"
+}
+
+if [ -z "$KORZEN" ] && [ "$(id -u)" -ne 0 ]; then
+	[ -n "$VERSION" ] || VERSION=$(wersja_z_repozytorium)
+	pozostale=()
+	[ -z "$VERSION" ] || pozostale=(--wersja "$VERSION")
+	exec sudo -n "$SKRYPT" "${ARGUMENTY[@]}" "${pozostale[@]}"
+fi
+
+S() { echo "$KORZEN$1"; }
+# Żywe ustawienia nazywają się settings.json; dawna nazwa ustawienia.json jest czytana tylko po to, by przemianować istniejącą instalację (krok_ustawienia).
+USTAWIENIA=$(S "$KATALOG_SEKRETOW/settings.json")
+DAWNE_USTAWIENIA=$(S "$KATALOG_SEKRETOW/ustawienia.json")
+KLUCZ=$(S "$KATALOG_SEKRETOW/servers-key")
+NAKLADKA=$(S /usr/local/sbin/danaco-diagnostic)
+JEDNOSTKA=$(S /etc/systemd/system/danaco-diagnostic.service)
+# Agregacja kosztów (Koszty i limity): jednostka jednorazowa i czasomierz co 5 minut; wynik czyta widok Zużycie.
+JEDNOSTKA_KOSZTOW=$(S /etc/systemd/system/danaco-diagnostic-costs.service)
+CZASOMIERZ_KOSZTOW=$(S /etc/systemd/system/danaco-diagnostic-costs.timer)
+TMPFILES=$(S /etc/tmpfiles.d/danaco-diagnostic.conf)
+
+wybierz_rm() {
+	local kandydat
+	for kandydat in "$KATALOG_SERWERA/danaco-programs/bin/rm" "$KATALOG_SERWERA/danaco-services/trash-fs/app/bin/rm"; do
+		[ -x "$kandydat" ] && { echo "$kandydat"; return; }
+	done
+	echo /bin/rm
+}
+
+ustawienie() {
+	/usr/bin/python3 - "$1" "$2" <<'PY'
+import json, sys
+dane = json.load(open(sys.argv[1], encoding="utf-8"))
+for czesc in sys.argv[2].split("."):
+    dane = dane.get(czesc) if isinstance(dane, dict) else None
+print("" if dane is None else dane)
+PY
+}
+
+# Punkty, które usługa czyta i zapisuje (wyjście, kosz, sesje) — z ustawień serwera, żeby jednostka nie zależała
+# od układu katalogów sprzed i po przeprowadzce.
+wymagane_montowania() {
+	local plik=$USTAWIENIA kosz="" sesje=""
+	if [ -e "$plik" ]; then
+		kosz=$(ustawienie "$plik" kosz)
+		sesje=$(ustawienie "$plik" sesje)
+	fi
+	printf '%s' "$WYJSCIE"
+	[ "$LOGI" = "$WYJSCIE/logs" ] || printf ' %s' "$LOGI"
+	[ -z "$kosz" ] || printf ' %s' "$kosz"
+	[ -z "$sesje" ] || printf ' %s' "$sesje"
+}
+
+renderuj() {
+	local tresc
+	tresc=$(<"$1")
+	tresc=${tresc//@WYJSCIE@/$WYJSCIE}
+	if [[ $tresc == *@MONTOWANIA@* ]]; then
+		tresc=${tresc//@MONTOWANIA@/$(wymagane_montowania)}
+	fi
+	printf '%s\n' "$tresc"
+}
+
+zainstaluj_plik() {
+	local szablon=$1 cel=$2 tryb=$3
+	install -d -m 0755 "$(dirname "$cel")"
+	renderuj "$szablon" >"$cel.nowy"
+	chmod "$tryb" "$cel.nowy"
+	mv -f "$cel.nowy" "$cel"
+}
+
+# Żywe ustawienia tego serwera: settings.json w katalogu sekretów, a przed przeniesieniem — plik wskazany dowiązaniem w dawnym miejscu.
+# Kolejne wpisy to dawna nazwa ustawienia.json (instalacja sprzed zmiany nazwy): wskazuje ją tylko do przemianowania w krok_ustawienia.
+zywe_ustawienia() {
+	local kandydat
+	for kandydat in "$USTAWIENIA" "$([ -n "$KORZEN" ] || echo "$DAWNE_SEKRETY/settings.json")" "$DAWNE_USTAWIENIA" "$([ -n "$KORZEN" ] || echo "$DAWNE_SEKRETY/ustawienia.json")"; do
+		if [ -n "$kandydat" ] && [ -e "$kandydat" ]; then
+			readlink -f "$kandydat"
+			return 0
+		fi
+	done
+}
+
+ustal_wyjscie_i_serwer() {
+	if [ -z "$WYJSCIE" ]; then
+		local zywe
+		zywe=$(zywe_ustawienia)
+		if [ -n "$zywe" ]; then WYJSCIE=$(ustawienie "$zywe" wyjscie); fi
+		# Wyjście sprzed przeprowadzki katalogów (albo z katalogu głównego innego serwera) wraca pod katalog główny tego serwera.
+		case "${WYJSCIE%/}" in "" | "$DAWNE_WYJSCIE") WYJSCIE=$DOMYSLNE_WYJSCIE ;; "$KATALOG_SERWERA"/*) ;; *) [ -z "$KATALOG_SERWERA" ] || WYJSCIE=$DOMYSLNE_WYJSCIE ;; esac
+	fi
+	case "$WYJSCIE" in /*) ;; *) blad "Ścieżka wyjścia musi być bezwzględna: $WYJSCIE" ;; esac
+	WYJSCIE=${WYJSCIE%/}
+	[ -n "$SERWER" ] || SERWER=$(hostname -s)
+	[[ "$SERWER" =~ ^[a-z][a-z0-9-]{1,40}$ ]] || blad "Niepoprawna nazwa serwera: $SERWER"
+	ustal_logi
+}
+
+# Dziennik akcji: w układzie danaco-services (wyjście <usługi>/danaco-diagnostic na serwerze z katalogiem głównym Danaco) leży
+# w <usługi>/logs/danaco-diagnostic/production, jak dzienniki innych aplikacji; w każdym innym układzie w logs/ obok programu.
+ustal_logi() {
+	LOGI=$WYJSCIE/logs
+	if [ -n "$KATALOG_SERWERA" ]; then
+		case "$WYJSCIE" in */danaco-services/danaco-diagnostic) LOGI=$(dirname "$WYJSCIE")/logs/danaco-diagnostic/production ;; esac
+	fi
+}
+
+opis_dziennikow_projektu() {
+	cat <<'EOF'
+# danaco-diagnostic — dzienniki projektu
+
+## Cel
+Dzienniki działającej usługi danaco-diagnostic (program diagnostyczny serwera), według zasady katalogu dzienników aplikacji: `logs/<projekt>/<środowisko>/`.
+
+## Kto korzysta
+Usługa `danaco-diagnostic.service` (zapis), właściciel i agenci (odczyt).
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `README.md` | ten opis | `danaco-diagnostic-install` | tak |
+| `production/` | dziennik akcji naprawczych usługi (`akcje-RRRR-MM.jsonl`); opis w `production/README.md` | usługa `danaco-diagnostic` | tak |
+
+## Sprzątanie
+Usługa przy starcie usuwa pliki `akcje-*.jsonl` starsze niż 400 dni; katalogu nie czyści nic poza nią.
+EOF
+}
+
+# Katalog dziennika akcji z rodzicem (poza wyjściem: logs/danaco-diagnostic/production z opisem projektu).
+utworz_katalog_logow() {
+	local rodzic
+	if [ "$LOGI" != "$WYJSCIE/logs" ]; then
+		rodzic=$(dirname "$LOGI")
+		install -d -m 0755 "$rodzic"
+		opis_dziennikow_projektu >"$rodzic/README.md.nowy"
+		chmod 0644 "$rodzic/README.md.nowy"
+		mv -f "$rodzic/README.md.nowy" "$rodzic/README.md"
+	fi
+	install -d -m 0755 "$LOGI"
+}
+
+utworz_katalog_nadrzedny() {
+	local rodzic dziadek
+	[ -z "$KORZEN" ] || { mkdir -p "$(dirname "$WYJSCIE")"; return 0; }
+	rodzic=$(dirname "$WYJSCIE")
+	[ ! -d "$rodzic" ] || return 0
+	dziadek=$(dirname "$rodzic")
+	[ -d "$dziadek" ] || install -d -m 0755 -o root -g root "$dziadek"
+	install -d -m 0755 -o "$KONTO_WLASCICIELA" -g "$KONTO_WLASCICIELA" "$rodzic"
+}
+
+# Wartości startowe ustawień: w repozytorium i w wersji wydania katalog diagnostic-config/ obok app/, w zainstalowanym
+# programie app/diagnostic-config/ (katalog wyjścia nie ma konfiguracji; żywe ustawienia leżą w katalogu sekretów).
+katalog_szablonow() {
+	if [ -d "$ZRODLO/diagnostic-config" ]; then echo "$ZRODLO/diagnostic-config"; else echo "$ZRODLO/app/diagnostic-config"; fi
+}
+
+krok_synchronizacja() {
+	local szablony
+	szablony=$(katalog_szablonow)
+	[ -f "$szablony/settings-$SERWER.json" ] || [ -f "$szablony/settings-new-server.json" ] \
+		|| blad "Brak ustawień startowych dla serwera $SERWER (diagnostic-config/settings-$SERWER.json)"
+	if [ "$ZRODLO" != "$WYJSCIE" ]; then
+		utworz_katalog_nadrzedny
+		install -d -m 0755 "$WYJSCIE" "$WYJSCIE/app" "$WYJSCIE/data"
+		utworz_katalog_logow
+		# app/metrics/o.js jedzie razem z app/ (prawa 0755/0644 z tej linii i z krok_prawa): Caddy obu serwerów podaje go witrynom
+		# jako własny użytkownik (caddy), więc plik musi być czytelny dla wszystkich.
+		# --delete-excluded: katalog usuniętego modułu z samym __pycache__ też ma zniknąć z wyjścia.
+		rsync -a --delete --delete-excluded --chmod=D0755,F0644 --exclude='__pycache__' --exclude='/WERSJA' --exclude='/diagnostic-config' "$ZRODLO/app/" "$WYJSCIE/app/"
+		install -d -m 0755 "$WYJSCIE/app/diagnostic-config"
+		rsync -a --delete --chmod=D0755,F0644 --exclude='/settings.json' "$szablony/" "$WYJSCIE/app/diagnostic-config/"
+		install -m 0644 "$ZRODLO/logs/README.md" "$LOGI/README.md"
+		install -m 0644 "$ZRODLO/data/README.md" "$WYJSCIE/data/README.md"
+		install -D -m 0644 "$ZRODLO/data/checks/README.md" "$WYJSCIE/data/checks/README.md"
+		install -m 0644 "$ZRODLO/README.md" "$WYJSCIE/README.md"
+	else
+		utworz_katalog_logow
+	fi
+	[ -n "$VERSION" ] || VERSION=$(wersja_z_repozytorium)
+	if [ -n "$VERSION" ]; then printf '%s\n' "$VERSION" >"$WYJSCIE/app/VERSION"; fi
+	info "Program wdrożony w $WYJSCIE (wersja ${VERSION:-nieznana})."
+}
+
+krok_prawa() {
+	# Dane odwiedzin (pełne adresy IP przez 90 dni) są tylko dla roota; zawartość tworzy i usuwa usługa, instalator jej nie dotyka.
+	# Reszta data/ (historia stron) należy do usługi: instalator zmienia tylko sam katalog i jego opis.
+	install -d -m 0755 "$WYJSCIE/data"
+	install -d -m 0700 "$WYJSCIE/data/visits"
+	# Wyniki monitorów aplikacji (pliki JSON zapisywane przez root); usługa tylko je czyta.
+	install -d -m 0755 "$WYJSCIE/data/checks"
+	if [ -z "$KORZEN" ]; then
+		chown -R root:root "$WYJSCIE/app" "$LOGI" "$WYJSCIE/README.md"
+		[ "$LOGI" = "$WYJSCIE/logs" ] || chown root:root "$(dirname "$LOGI")" "$(dirname "$LOGI")/README.md"
+		chown root:root "$WYJSCIE" "$WYJSCIE/data" "$WYJSCIE/data/visits" "$WYJSCIE/data/checks"
+		[ ! -e "$WYJSCIE/data/checks/README.md" ] || chown root:root "$WYJSCIE/data/checks/README.md"
+		[ ! -e "$WYJSCIE/data/README.md" ] || chown root:root "$WYJSCIE/data/README.md"
+	fi
+	chmod 0700 "$WYJSCIE/data/visits"
+	[ ! -e "$WYJSCIE/data/README.md" ] || chmod 0644 "$WYJSCIE/data/README.md"
+	chmod 0755 "$WYJSCIE" "$WYJSCIE/data"
+	# Katalog dzienników aplikacji (setgid, ACL kont właściciela) dziedziczy prawa po rodzicu: dziennik akcji jest tylko dla roota.
+	if [ "$LOGI" != "$WYJSCIE/logs" ]; then
+		chmod 0755 "$(dirname "$LOGI")"
+		chmod 0644 "$(dirname "$LOGI")/README.md"
+		[ -n "$KORZEN" ] || ! command -v setfacl >/dev/null 2>&1 || setfacl -R -b -k "$(dirname "$LOGI")"
+		chmod g-s "$(dirname "$LOGI")"
+	fi
+	find "$WYJSCIE/app" "$LOGI" -type d -exec chmod 0755 {} + -exec chmod g-s {} +
+	find "$WYJSCIE/app" "$LOGI" -type f -exec chmod 0644 {} +
+	chmod 0644 "$WYJSCIE/README.md"
+	# Programy uruchamiane bezpośrednio: instalator, narzędzie wydań i test od początku do końca.
+	chmod 0755 "$WYJSCIE/app/danaco-diagnostic-install"
+	[ ! -f "$WYJSCIE/app/danaco-diagnostic-release" ] || chmod 0755 "$WYJSCIE/app/danaco-diagnostic-release"
+	[ ! -f "$WYJSCIE/app/tests/e2e/run.sh" ] || chmod 0755 "$WYJSCIE/app/tests/e2e/run.sh"
+}
+
+krok_ustawienia() {
+	local ustawienia=$USTAWIENIA szablon dawne
+	szablon="$(katalog_szablonow)/settings-$SERWER.json"
+	# Serwer dodany ze strony nie ma własnego pliku startowego: dostaje ogólny, a interfejs publiczny jest wykrywany niżej.
+	[ -f "$szablon" ] || szablon="$(katalog_szablonow)/settings-new-server.json"
+	install -d -m 0711 "$(dirname "$ustawienia")"
+	# Dowiązanie z układu sprzed etapu E5 (do diagnostic-config/ w katalogu wyjścia) zastępuje zwykły plik z tą samą treścią.
+	if [ -L "$ustawienia" ]; then
+		dawne=$(readlink -f "$ustawienia")
+		if [ -f "$dawne" ]; then
+			install -m 0600 "$dawne" "$ustawienia.nowy"
+			mv -f "$ustawienia.nowy" "$ustawienia"
+			info "Ustawienia przeniesione z $dawne do $ustawienia."
+		else
+			"$(wybierz_rm)" -f "$ustawienia"
+		fi
+	fi
+	local serwer_akcji_nowych=""
+	# Instalacja sprzed zmiany nazwy: żywe ustawienia ustawienia.json stają się settings.json (treść bez zmian). Dawnego pliku instalator nie kasuje.
+	if [ ! -e "$ustawienia" ]; then
+		dawne=$(zywe_ustawienia)
+		if [ -n "$dawne" ] && [ -f "$dawne" ]; then
+			install -m 0600 "$dawne" "$ustawienia.nowy"
+			mv -f "$ustawienia.nowy" "$ustawienia"
+			info "Ustawienia przemianowane: $dawne → $ustawienia (dawny plik zostaje; po sprawdzeniu usługi można go przenieść do kosza)."
+		fi
+	fi
+	if [ ! -e "$ustawienia" ]; then
+		install -m 0600 "$szablon" "$ustawienia"
+		serwer_akcji_nowych=$SERWER_AKCJI
+	fi
+	local logi_ustawienie=""
+	[ "$LOGI" = "$WYJSCIE/logs" ] || logi_ustawienie=$LOGI
+	/usr/bin/python3 - "$ustawienia" "$WYJSCIE" "$SERWER" "$szablon" "$DAWNE_SEKRETY" "$KATALOG_SEKRETOW" "$serwer_akcji_nowych" "$logi_ustawienie" <<'PY'
+import json, os, sys
+plik, wyjscie, serwer, szablon, dawne_sekrety, sekrety, serwer_akcji_nowych, logi = sys.argv[1:9]
+with open(plik, encoding="utf-8") as zrodlo:
+    dane = json.load(zrodlo)
+# Pola dodane w nowej wersji programu trafiają do żywych ustawień z pliku startowego serwera (istniejących nie zmienia).
+with open(szablon, encoding="utf-8") as zrodlo:
+    startowe = json.load(zrodlo)
+brakujace = {k: v for k, v in startowe.items() if k not in dane}
+dane.update(brakujace)
+# Pola nowej wersji wewnątrz sekcji asystenta (np. `asystent.mowa.mowa_serwer`): sekcja już istnieje w żywych ustawieniach, więc samo uzupełnienie najwyższego poziomu
+# ich nie dodaje, a bez nich zapasowa mowa lokalna na danaco-server nie działa (programy mowy są tylko na danaco-nexus).
+for sciezka_sekcji in (("asystent",), ("asystent", "mowa")):
+    cel, wzor = dane, startowe
+    for nazwa_sekcji in sciezka_sekcji:
+        cel = cel.get(nazwa_sekcji) if isinstance(cel, dict) else None
+        wzor = wzor.get(nazwa_sekcji) if isinstance(wzor, dict) else None
+    if isinstance(cel, dict) and isinstance(wzor, dict):
+        for klucz, wartosc in wzor.items():
+            if klucz not in cel:
+                cel[klucz] = wartosc
+                brakujace[".".join(sciezka_sekcji) + "." + klucz] = wartosc
+# Pola wycofane: reguły kosza program czyta teraz z samej nakładki rm; listy ochrony usług, kontenerów i zadań zniknęły (nic nie jest chronione przed zakończeniem, zatrzymaniem ani wyłączeniem).
+wycofane = [k for k in ("kosz_zakres", "kosz_wyjatki", "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zadania_chronione") if k in dane]
+for klucz in wycofane:
+    del dane[klucz]
+# Pola asystenta wycofane: program, model, wysiłek, limity i MCP podaje miejsce Code CLI (danaco-code-cli command danaco-official/asystent).
+asystent = dane.get("asystent") if isinstance(dane.get("asystent"), dict) else {}
+wycofane_asystenta = [k for k in ("claude", "mcp_programy", "model", "wysilek", "limit_czasu_s", "maks_krokow") if k in asystent]
+for klucz in wycofane_asystenta:
+    del asystent[klucz]
+# Ścieżki plików w dawnym katalogu sekretów (hasło poczty, klucz Search Console, token Cloudflare) wskazują nowe miejsce.
+przeniesione = []
+def przepnij(wartosc, sciezka):
+    if isinstance(wartosc, dict):
+        return {k: przepnij(v, sciezka + k + ".") for k, v in wartosc.items()}
+    if isinstance(wartosc, list):
+        return [przepnij(v, sciezka) for v in wartosc]
+    if dawne_sekrety != sekrety and isinstance(wartosc, str) and wartosc.startswith(dawne_sekrety + "/"):
+        przeniesione.append(sciezka.rstrip("."))
+        return sekrety + wartosc[len(dawne_sekrety):]
+    return wartosc
+dane = przepnij(dane, "")
+# Serwer naprawczy wskazany wołającym obowiązuje tylko w świeżo utworzonych ustawieniach: wartość startowa nie zna układu floty.
+zmiana_akcji = bool(serwer_akcji_nowych) and dane.get("serwer_akcji") != serwer_akcji_nowych
+if zmiana_akcji:
+    dane["serwer_akcji"] = serwer_akcji_nowych
+siec = dane.get("siec")
+publiczny = None
+if isinstance(siec, dict) and "publiczny" in siec and siec["publiczny"] is None:
+    # Interfejs trasy domyślnej (/proc/net/route: cel 00000000) to wyjście do internetu.
+    with open("/proc/net/route", encoding="ascii") as trasy:
+        publiczny = next((w.split()[0] for w in list(trasy)[1:] if w.split()[1] == "00000000"), None)
+# Dziennik akcji poza katalogiem programu (układ danaco-services) wpisuje się do ustawień; w układzie z logs/ obok programu pole znika.
+zmiana_logow = dane.get("katalog_logow", "") != logi
+if dane.get("wyjscie") == wyjscie and dane.get("serwer") == serwer and not zmiana_logow and publiczny is None and not brakujace and not wycofane and not wycofane_asystenta and not przeniesione and not zmiana_akcji:
+    raise SystemExit(0)
+dane["wyjscie"], dane["serwer"] = wyjscie, serwer
+if logi:
+    dane["katalog_logow"] = logi
+else:
+    dane.pop("katalog_logow", None)
+if publiczny:
+    siec["publiczny"] = publiczny
+with open(plik + ".nowy", "w", encoding="utf-8") as cel:
+    json.dump(dane, cel, indent=2, ensure_ascii=False)
+    cel.write("\n")
+os.chmod(plik + ".nowy", 0o600)
+os.replace(plik + ".nowy", plik)
+PY
+	chmod 0600 "$ustawienia"
+	info "Ustawienia: $ustawienia."
+	# Dawny katalog konfiguracji w katalogu wyjścia: wartości startowe są w app/diagnostic-config/, żywe ustawienia wyżej.
+	[ -n "$KORZEN" ] || [ ! -d "$WYJSCIE/diagnostic-config" ] || "$(wybierz_rm)" -rf "$WYJSCIE/diagnostic-config"
+}
+
+# Przenosi wpisy katalogu $1 do $2 bez nadpisywania; powtórne wywołanie kończy przerwane przenoszenie. Katalog, który jest po obu
+# stronach, jest scalany. Wpisy z listy $3 (tylko na najwyższym poziomie) zostają, gdy cel je już ma: instalator odtwarza je sam.
+przenies_wpisy() {
+	local zrodlo=$1 cel=$2 pomijane=" ${3:-} " wpis nazwa
+	install -d -m 0755 "$cel"
+	for wpis in "$zrodlo"/* "$zrodlo"/.[!.]*; do
+		[ -e "$wpis" ] || [ -L "$wpis" ] || continue
+		nazwa=${wpis##*/}
+		if [ -e "$cel/$nazwa" ] || [ -L "$cel/$nazwa" ]; then
+			case "$pomijane" in *" $nazwa "*) continue ;; esac
+			if [ -d "$wpis" ] && [ ! -L "$wpis" ] && [ -d "$cel/$nazwa" ] && [ ! -L "$cel/$nazwa" ]; then
+				przenies_wpisy "$wpis" "$cel/$nazwa"
+				rmdir "$wpis" 2>/dev/null || true
+				continue
+			fi
+			blad "W $cel już jest $nazwa — przenoszenie z $zrodlo przerwane, nic nie zostało nadpisane."
+		fi
+		mv -n "$wpis" "$cel/$nazwa"
+	done
+}
+
+# Czy katalogi $1 i $2 (albo najbliższe istniejące katalogi nadrzędne) leżą na tym samym systemie plików.
+ten_sam_system_plikow() {
+	local a=$1 b=$2
+	while [ ! -e "$a" ]; do a=$(dirname "$a"); done
+	while [ ! -e "$b" ]; do b=$(dirname "$b"); done
+	[ "$(stat -c %d "$a")" = "$(stat -c %d "$b")" ]
+}
+
+# Dawny katalog po scaleniu zawiera już tylko to, co odtwarza instalator (app/, README.md, index.html); inaczej zostaje nietknięty.
+usun_dawny_katalog_wyjscia() {
+	local dawny=$1 wpis
+	for wpis in "$dawny"/* "$dawny"/.[!.]*; do
+		[ -e "$wpis" ] || [ -L "$wpis" ] || continue
+		case "${wpis##*/}" in app | README.md | index.html) ;; *) blad "W $dawny zostało ${wpis##*/} — dawny katalog wyjścia nie został usunięty." ;; esac
+	done
+	"$(wybierz_rm)" -rf "$dawny"
+}
+
+# Przenosi dziennik akcji z $1 do $LOGI (w układzie danaco-services i z powrotem); wpisy o tych samych nazwach nie są nadpisywane.
+przenies_dziennik_akcji() {
+	local dawne=${1%/} rodzic
+	[ -n "$dawne" ] && [ "$dawne" != "$LOGI" ] && [ -d "$dawne" ] || return 0
+	case "$LOGI/" in "$dawne/"*) return 0 ;; esac
+	case "$dawne/" in "$LOGI/"*) return 0 ;; esac
+	[ -z "$KORZEN" ] || case "$dawne" in "$KORZEN"/*) ;; *) return 0 ;; esac
+	utworz_katalog_logow
+	if ! ten_sam_system_plikow "$dawne" "$LOGI"; then
+		info "UWAGA: $dawne i $LOGI leżą na różnych systemach plików — dziennik akcji zostaje w starym miejscu."
+		return 0
+	fi
+	przenies_wpisy "$dawne" "$LOGI" "README.md"
+	[ ! -f "$dawne/README.md" ] || [ "$(find "$dawne" -mindepth 1 -maxdepth 1 | wc -l)" -gt 1 ] || "$(wybierz_rm)" -f "$dawne/README.md"
+	rmdir "$dawne" 2>/dev/null || true
+	rodzic=$(dirname "$dawne")
+	if [ "${dawne##*/}" = production ] && [ "${rodzic##*/}" = danaco-diagnostic ] && [ -f "$rodzic/README.md" ] && [ "$(find "$rodzic" -mindepth 1 -maxdepth 1 | wc -l)" -eq 1 ]; then
+		"$(wybierz_rm)" -rf "$rodzic"
+	fi
+	info "Dziennik akcji przeniesiony: $dawne → $LOGI."
+}
+
+# Przeniesienie działającej instalacji: katalog wyjścia z żywych ustawień do nowego miejsca razem z danymi (data/), dziennik akcji do
+# katalogu dzienników (układ danaco-services) albo z powrotem, a także (układ sprzed E5) dane/ → data/ i sekrety z dawnego
+# /etc/danaco/danaco-diagnostic do katalogu sekretów serwera. Przenoszenie jest ponawialne i nie nadpisuje niczego: przerwane w połowie
+# kończy się przy następnym uruchomieniu, a ta sama opcja --wyjscie z dawnym katalogiem je cofa. Usługa stoi od tego kroku do
+# krok_uruchom. Przeniesienia między systemami plików instalator nie wykonuje. W trybie próbnym (--korzen) przenosi tylko katalogi
+# leżące pod katalogiem próbnym.
+krok_przeniesienie() {
+	local zywe dawne_wyjscie="" dawne_logi="" przenies_wyjscie=0 przenies_sekrety=0 przenies_dane=0 przenies_logi=0 plik nazwa
+	zywe=$(zywe_ustawienia)
+	if [ -n "$zywe" ]; then
+		dawne_wyjscie=$(ustawienie "$zywe" wyjscie)
+		dawne_logi=$(ustawienie "$zywe" katalog_logow)
+	fi
+	dawne_wyjscie=${dawne_wyjscie%/}
+	dawne_logi=${dawne_logi%/}
+	if [ -n "$dawne_wyjscie" ] && [ "$dawne_wyjscie" != "$WYJSCIE" ] && [ -d "$dawne_wyjscie" ]; then
+		if [ -n "$KORZEN" ] && [ "${dawne_wyjscie#"$KORZEN"/}" = "$dawne_wyjscie" ]; then
+			:
+		elif ten_sam_system_plikow "$dawne_wyjscie" "$WYJSCIE"; then
+			przenies_wyjscie=1
+		else
+			info "UWAGA: $dawne_wyjscie i $WYJSCIE leżą na różnych systemach plików — nowy katalog wyjścia powstaje pusty."
+		fi
+	fi
+	[ -z "$KORZEN" ] && [ "$KATALOG_SEKRETOW" != "$DAWNE_SEKRETY" ] && [ -d "$DAWNE_SEKRETY" ] && przenies_sekrety=1
+	[ ! -d "$WYJSCIE/dane" ] || przenies_dane=1
+	{ [ -n "$dawne_logi" ] && [ "$dawne_logi" != "$LOGI" ] && [ -d "$dawne_logi" ]; } && przenies_logi=1
+	{ [ "$WYJSCIE/logs" != "$LOGI" ] && [ -d "$WYJSCIE/logs" ]; } && przenies_logi=1
+	if [ "$przenies_wyjscie" = 0 ] && [ "$przenies_sekrety" = 0 ] && [ "$przenies_dane" = 0 ] && [ "$przenies_logi" = 0 ] && [ ! -d "$WYJSCIE/diagnostic-config" ]; then
+		return 0
+	fi
+	[ -n "$KORZEN" ] || systemctl stop danaco-diagnostic.service 2>/dev/null || true
+	if [ "$przenies_wyjscie" = 1 ]; then
+		utworz_katalog_nadrzedny
+		if [ ! -e "$WYJSCIE" ]; then
+			mv -nT "$dawne_wyjscie" "$WYJSCIE"
+			[ ! -e "$dawne_wyjscie" ] || blad "Nie udało się przenieść $dawne_wyjscie do $WYJSCIE."
+		else
+			przenies_wpisy "$dawne_wyjscie" "$WYJSCIE" "app README.md index.html"
+			usun_dawny_katalog_wyjscia "$dawne_wyjscie"
+		fi
+		info "Katalog wyjścia przeniesiony: $dawne_wyjscie → $WYJSCIE."
+		case "$zywe" in "$dawne_wyjscie"/*) zywe=$WYJSCIE${zywe#"$dawne_wyjscie"} ;; esac
+	fi
+	if [ -d "$WYJSCIE/dane" ] && [ ! -e "$WYJSCIE/data" ]; then
+		mv -nT "$WYJSCIE/dane" "$WYJSCIE/data"
+		info "Dane usługi: $WYJSCIE/dane → $WYJSCIE/data."
+	fi
+	# Dziennik akcji: z ustawień (gdy był poza programem) i z logs/ obok programu (dawny układ, także po przeniesieniu katalogu wyjścia).
+	if [ -n "$dawne_logi" ]; then
+		case "$dawne_logi/" in "$dawne_wyjscie/"*) [ "$przenies_wyjscie" = 0 ] || dawne_logi=$WYJSCIE${dawne_logi#"$dawne_wyjscie"} ;; esac
+		przenies_dziennik_akcji "$dawne_logi"
+	fi
+	przenies_dziennik_akcji "$WYJSCIE/logs"
+	if [ "$przenies_sekrety" = 1 ]; then
+		install -d -m 0711 -o root -g root "$KATALOG_SEKRETOW"
+		for plik in "$DAWNE_SEKRETY"/* "$DAWNE_SEKRETY"/.[!.]*; do
+			[ -e "$plik" ] || [ -L "$plik" ] || continue
+			nazwa=$(basename "$plik")
+			case "$nazwa" in settings.json | ustawienia.json | README.md) continue ;; esac
+			[ ! -e "$KATALOG_SEKRETOW/$nazwa" ] || blad "W $KATALOG_SEKRETOW już jest $nazwa — przeniesienie sekretów przerwane."
+			mv -n "$plik" "$KATALOG_SEKRETOW/$nazwa"
+			chown root:root "$KATALOG_SEKRETOW/$nazwa"
+			chmod 0600 "$KATALOG_SEKRETOW/$nazwa"
+		done
+		if [ -n "$zywe" ] && [ -f "$zywe" ] && [ ! -e "$USTAWIENIA" ]; then
+			install -m 0600 -o root -g root "$zywe" "$USTAWIENIA"
+		fi
+		"$(wybierz_rm)" -rf "$DAWNE_SEKRETY"
+		info "Sekrety przeniesione: $DAWNE_SEKRETY → $KATALOG_SEKRETOW."
+	fi
+}
+
+krok_klucz() {
+	install -d -m 0711 "$(dirname "$KLUCZ")"
+	local nowy="" serwer_akcji
+	if [ "$KLUCZ_ZE_STDIN" = 1 ]; then
+		nowy=$(head -c 200 | tr -d '[:space:]')
+		[[ "$nowy" =~ ^[0-9a-f]{64}$ ]] || blad "Klucz serwerów ze standardowego wejścia ma niepoprawny format (oczekiwano 64 znaków szesnastkowych)."
+	elif [ ! -e "$KLUCZ" ]; then
+		serwer_akcji=$(ustawienie "$USTAWIENIA" serwer_akcji)
+		if [ "$serwer_akcji" = "$SERWER" ]; then
+			nowy=$(/usr/bin/python3 -c 'import secrets; print(secrets.token_hex(32))')
+		else
+			info "UWAGA: brak klucza serwerów ($KLUCZ). Dostarcza go wdrożenie z serwera $serwer_akcji (opcja --zdalnie)."
+		fi
+	fi
+	if [ -n "$nowy" ] && [ "$(cat "$KLUCZ" 2>/dev/null | tr -d '[:space:]')" != "$nowy" ]; then
+		(umask 077; printf '%s\n' "$nowy" >"$KLUCZ.nowy")
+		mv -f "$KLUCZ.nowy" "$KLUCZ"
+		info "Zapisano klucz serwerów ($KLUCZ, prawa 0600)."
+	fi
+	if [ -e "$KLUCZ" ]; then
+		if [ -z "$KORZEN" ]; then chown root:root "$KLUCZ"; fi
+		chmod 0600 "$KLUCZ"
+	fi
+}
+
+# Plik systemowy wpisany do wykazu danaco-config (deploy/manifest.tsv klonu serwera) ma tam jedyne źródło prawdy: instalator go nie
+# nadpisuje (inaczej szablon cofałby jednostkę do starszej wersji: konto usługi, grupy, ReadWritePaths). Serwer bez klonu
+# danaco-config (dodany ze strony) i tryb próbny (--korzen) instalują z szablonu jak dotąd.
+WYKAZ_CONFIG=${DANACO_DIAGNOSTIC_CONFIG_MANIFEST:-$KATALOG_SERWERA/danaco-config/danaco-server-config/deploy/manifest.tsv}
+zarzadzany_przez_config() {
+	[ -z "$KORZEN" ] && [ -r "$WYKAZ_CONFIG" ] || return 1
+	awk -F'\t' -v cel="$1" '$1 !~ /^#/ && $3 == cel { z = 1 } END { exit !z }' "$WYKAZ_CONFIG"
+}
+
+zainstaluj_plik_systemowy() {
+	if zarzadzany_przez_config "$2"; then
+		info "Pomijam $2 — plik zarządzany przez danaco-config ($WYKAZ_CONFIG); zmiana w repozytorium danaco-config i danaco-config-deploy."
+		return 0
+	fi
+	zainstaluj_plik "$@"
+}
+
+krok_pliki_systemowe() {
+	local szablony="$WYJSCIE/app/systemd"
+	zainstaluj_plik_systemowy "$szablony/danaco-diagnostic.overlay.template" "$NAKLADKA" 0755
+	zainstaluj_plik_systemowy "$szablony/danaco-diagnostic.service.szablon" "$JEDNOSTKA" 0644
+	zainstaluj_plik_systemowy "$szablony/danaco-diagnostic-costs.service.szablon" "$JEDNOSTKA_KOSZTOW" 0644
+	zainstaluj_plik_systemowy "$szablony/danaco-diagnostic-costs.timer.szablon" "$CZASOMIERZ_KOSZTOW" 0644
+	# Reguła tmpfiles chroniła dawne wyjście w /danaco/wymiana; po przeprowadzce katalogów nie jest potrzebna.
+	[ ! -e "$TMPFILES" ] || "$(wybierz_rm)" -f "$TMPFILES"
+	info "Pliki systemowe: $NAKLADKA, $JEDNOSTKA, $JEDNOSTKA_KOSZTOW, $CZASOMIERZ_KOSZTOW$([ -e "$TMPFILES" ] && echo ", $TMPFILES")."
+}
+
+reguly_zapory() {
+	ufw status | sed -nE 's@^([0-9]+)/tcp on ([^ ]+) +ALLOW .*# danaco-diagnostic$@\1 \2@p' | sort -u
+}
+
+krok_zapora() {
+	[ -z "$KORZEN" ] && [ "$BEZ_ZAPORY" = 0 ] || return 0
+	command -v ufw >/dev/null 2>&1 || { info "Brak ufw — pomijam regułę zapory."; return 0; }
+	ufw status | grep -q '^Status: active' || { info "UFW jest nieaktywna — pomijam regułę zapory."; return 0; }
+	local interfejs port stary_port stary_interfejs jest=0
+	interfejs=$(ustawienie "$USTAWIENIA" siec.wireguard)
+	port=$(ustawienie "$USTAWIENIA" port)
+	[ -n "$interfejs" ] || { info "Ustawienia nie wskazują interfejsu WireGuard — pomijam regułę zapory."; return 0; }
+	# Reguła z poprzedniego portu albo interfejsu zostawałaby otwarta, a nowy port byłby zablokowany.
+	while read -r stary_port stary_interfejs; do
+		if [ "$stary_port" = "$port" ] && [ "$stary_interfejs" = "$interfejs" ]; then
+			jest=1
+		else
+			if ufw --force delete allow in on "$stary_interfejs" to any port "$stary_port" proto tcp >/dev/null; then
+				info "Usunięto nieaktualną regułę zapory: port $stary_port/tcp z interfejsu $stary_interfejs."
+			else
+				info "UWAGA: nie udało się usunąć nieaktualnej reguły zapory (port $stary_port/tcp) — usuń ją ręcznie (ufw status numbered)."
+			fi
+		fi
+	done < <(reguly_zapory)
+	if [ "$jest" = 1 ]; then
+		info "Reguła zapory dla diagnostyki już istnieje (port $port/tcp z interfejsu $interfejs)."
+	else
+		ufw allow in on "$interfejs" to any port "$port" proto tcp comment 'danaco-diagnostic' >/dev/null
+		info "Dodano regułę zapory: port $port/tcp tylko z interfejsu $interfejs."
+	fi
+}
+
+czekaj_na_usluge() {
+	local port koniec=$((SECONDS + 30))
+	port=$(ustawienie "$USTAWIENIA" port)
+	while [ "$SECONDS" -lt "$koniec" ]; do
+		if /usr/bin/python3 - "$port" <<'PY' 2>/dev/null
+import json, sys, urllib.request
+with urllib.request.urlopen(f"http://127.0.0.1:{sys.argv[1]}/api/zdrowie", timeout=3) as odpowiedz:
+    raise SystemExit(0 if json.load(odpowiedz).get("ok") else 1)
+PY
+		then
+			return 0
+		fi
+		sleep 1
+	done
+	return 1
+}
+
+krok_uruchom() {
+	[ -z "$KORZEN" ] || return 0
+	systemctl daemon-reload
+	systemctl enable danaco-diagnostic.service >/dev/null 2>&1
+	systemctl restart danaco-diagnostic.service
+	if czekaj_na_usluge; then
+		info "Usługa działa (danaco-diagnostic.service)."
+		# Czasomierz agregacji kosztów: pierwszy przebieg od razu (widok Zużycie czeka na wynik), kolejne co 5 minut. Błąd agregacji nie przerywa instalacji usługi.
+		if systemctl enable --now danaco-diagnostic-costs.timer >/dev/null 2>&1 && systemctl start --no-block danaco-diagnostic-costs.service; then
+			info "Agregacja kosztów: czasomierz danaco-diagnostic-costs.timer działa (co 5 minut), pierwszy przebieg uruchomiony."
+		else
+			info "UWAGA: nie udało się włączyć czasomierza agregacji kosztów (systemctl status danaco-diagnostic-costs.timer)."
+		fi
+	else
+		blad "Usługa nie odpowiada na /api/zdrowie. Dziennik: journalctl -u danaco-diagnostic -n 50"
+	fi
+}
+
+krok_sprawdz() {
+	[ -z "$KORZEN" ] || return 0
+	"$NAKLADKA" sprawdz
+}
+
+# Katalog wyjścia na drugim serwerze: pod jego katalogiem głównym, a gdy go nie ma — z jego żywych ustawień.
+# shellcheck disable=SC2016  # polecenie wykonuje powłoka drugiego serwera
+# Drugi serwer bez katalogu usług trzyma ustawienia w /etc/danaco/danaco-diagnostic/settings.json; dawna nazwa ustawienia.json (instalacja, której ten instalator
+# jeszcze nie przemianował) jest ostatnim kandydatem.
+ZDALNE_WYJSCIE='k=/$(hostname -s); if [ -d "$k/danaco-services" ]; then echo "$k/danaco-services/danaco-diagnostic"; else '\
+'w=$(for u in /etc/danaco/danaco-diagnostic/settings.json /etc/danaco/danaco-diagnostic/ustawienia.json; do [ -e "$u" ] && break; done; '\
+'sudo -n /usr/bin/python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get(\"wyjscie\") or \"\")" "$u" 2>/dev/null); '\
+'echo "${w:-/danaco-services/danaco-diagnostic}"; fi'
+
+# Połączenie SSH idzie z konta $KONTO_SSH (tam jest alias drugiego serwera i klucz), także gdy instalator działa jako root.
+# Polecenie zdalne składa wołający, a wartości lokalne w nim zacytował przez printf %q.
+# shellcheck disable=SC2029
+ssh_zdalnie() {
+	local opcje=(-o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new)
+	if [ "$(id -u)" -eq 0 ]; then
+		# setpriv zamiast runuser: działa też w usłudze systemd (dodawanie serwera ze strony), bez sesji PAM.
+		setpriv --reuid "$KONTO_SSH" --regid "$KONTO_SSH" --init-groups ssh "${opcje[@]}" "$@"
+	else
+		ssh "${opcje[@]}" "$@"
+	fi
+}
+
+wdroz_zdalnie() {
+	local alias=$1 cel=$1 wyjscie_zdalne tymczasowy
+	if [[ "$cel" == *=* ]]; then alias=${cel%%=*}; cel=${cel#*=}; fi
+	# Drugi serwer ma własny katalog główny, więc katalog wyjścia ustala sam (tak jak instalator bez --wyjscie).
+	wyjscie_zdalne=$(ssh_zdalnie "$cel" "$ZDALNE_WYJSCIE")
+	case "$wyjscie_zdalne" in /?*) ;; *) blad "Nie udało się ustalić katalogu wyjścia na $alias." ;; esac
+	tymczasowy="$wyjscie_zdalne.nowe"
+	local q_wyjscie q_tymczasowy q_alias q_wersja
+	q_wyjscie=$(printf '%q' "$wyjscie_zdalne")
+	q_tymczasowy=$(printf '%q' "$tymczasowy")
+	q_alias=$(printf '%q' "$alias")
+	q_wersja=$(printf '%q' "${VERSION:-nieznana}")
+	info "Wdrażam na $alias ($wyjscie_zdalne)."
+	ssh_zdalnie "$cel" "sudo -n sh -c 'p=\$(dirname \"\$1\"); [ -d \"\$p\" ] || { d=\$(dirname \"\$p\"); [ -d \"\$d\" ] || install -d -m 0755 -o root -g root \"\$d\"; install -d -m 0755 -o \$(id -u $KONTO_WLASCICIELA 2>/dev/null || echo 0) -g \$(id -g $KONTO_WLASCICIELA 2>/dev/null || echo 0) \"\$p\"; }; install -d -m 0755 -o root -g root \"\$2\"' sh $q_wyjscie $q_tymczasowy"
+	local pliki=(app logs data README.md)
+	[ ! -d "$ZRODLO/diagnostic-config" ] || pliki+=(diagnostic-config)
+	tar -C "$ZRODLO" --exclude='__pycache__' --exclude='.git' -c "${pliki[@]}" \
+		| ssh_zdalnie "$cel" "sudo -n tar -x --no-same-owner -C $q_tymczasowy"
+	local zdalna_komenda="sudo -n $q_tymczasowy/app/danaco-diagnostic-install --serwer $q_alias --wyjscie $q_wyjscie --wersja $q_wersja --usun-zrodlo"
+	local serwer_akcji
+	serwer_akcji=$(ustawienie "$USTAWIENIA" serwer_akcji 2>/dev/null || true)
+	[ -z "$serwer_akcji" ] || zdalna_komenda+=" --serwer-akcji $(printf '%q' "$serwer_akcji")"
+	if [ -r "$KLUCZ" ]; then
+		ssh_zdalnie "$cel" "$zdalna_komenda --klucz-ze-stdin" <"$KLUCZ"
+	else
+		ssh_zdalnie "$cel" "$zdalna_komenda"
+	fi
+}
+
+usun_zrodlo() {
+	case "$ZRODLO" in
+		*.nowe) [ "$ZRODLO" != "$WYJSCIE" ] || return 0; "$(wybierz_rm)" -rf "$ZRODLO" ;;
+		*) blad "--usun-zrodlo dotyczy tylko katalogu tymczasowego *.nowe, a źródłem jest $ZRODLO" ;;
+	esac
+}
+
+odinstaluj() {
+	local rm plik stary_port stary_interfejs
+	rm=$(wybierz_rm)
+	if [ -z "$KORZEN" ]; then
+		systemctl disable --now danaco-diagnostic-costs.timer 2>/dev/null || true
+		systemctl disable --now danaco-diagnostic.service 2>/dev/null || true
+	fi
+	for plik in "$JEDNOSTKA" "$JEDNOSTKA_KOSZTOW" "$CZASOMIERZ_KOSZTOW" "$NAKLADKA" "$TMPFILES"; do
+		[ ! -e "$plik" ] || "$rm" -f "$plik"
+	done
+	[ ! -d "$(dirname "$KLUCZ")" ] || "$rm" -rf "$(dirname "$KLUCZ")"
+	if [ -z "$KORZEN" ]; then
+		systemctl daemon-reload
+		if command -v ufw >/dev/null 2>&1; then
+			while read -r stary_port stary_interfejs; do
+				ufw --force delete allow in on "$stary_interfejs" to any port "$stary_port" proto tcp >/dev/null 2>&1 \
+					|| info "UWAGA: nie udało się usunąć reguły zapory (port $stary_port/tcp) — usuń ją ręcznie (ufw status numbered)."
+			done < <(reguly_zapory)
+		fi
+	fi
+	if [ "$USUN_KATALOG" = 1 ] && [ -d "$WYJSCIE" ]; then
+		[ "$WYJSCIE" != / ] || blad "Katalog wyjścia nie może być katalogiem głównym."
+		"$rm" -r -- "${WYJSCIE:?}"
+		[ "$LOGI" = "$WYJSCIE/logs" ] || [ ! -d "$(dirname "${LOGI:?}")" ] || "$rm" -r -- "$(dirname "${LOGI:?}")"
+		info "Usunięto usługę, nakładkę, ustawienia w /etc, klucz i katalog wyjścia ($WYJSCIE)."
+		return 0
+	fi
+	info "Usunięto usługę, nakładkę, ustawienia w /etc i klucz. Katalog wyjścia ($WYJSCIE) został — usuń go ręcznie, jeśli jest niepotrzebny."
+}
+
+case "$TRYB" in
+	sprawdz)
+		ustal_wyjscie_i_serwer
+		exec "$NAKLADKA" sprawdz
+		;;
+	odinstaluj)
+		ustal_wyjscie_i_serwer
+		odinstaluj
+		;;
+	zainstaluj)
+		ustal_wyjscie_i_serwer
+		if [ "$TYLKO_ZDALNIE" = 1 ]; then
+			[ -n "$VERSION" ] || VERSION=$(wersja_z_repozytorium)
+			for alias in "${ZDALNIE[@]}"; do wdroz_zdalnie "$alias"; done
+			exit 0
+		fi
+		krok_przeniesienie
+		krok_synchronizacja
+		krok_prawa
+		krok_ustawienia
+		krok_klucz
+		krok_pliki_systemowe
+		krok_zapora
+		krok_uruchom
+		krok_sprawdz
+		[ "$USUN_ZRODLO" = 0 ] || usun_zrodlo
+		for alias in "${ZDALNIE[@]}"; do wdroz_zdalnie "$alias"; done
+		;;
+esac

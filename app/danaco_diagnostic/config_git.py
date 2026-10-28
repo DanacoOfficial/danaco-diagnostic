@@ -15,11 +15,11 @@ import shlex
 import re
 from collections.abc import Iterator
 
-from . import git_repozytorium
-from .eksplorator import BladPliku
-from .kontekst import BladZrodla, Kontekst
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from . import git_repository as git_repozytorium
+from .explorer import BladPliku
+from .context import BladZrodla, Kontekst
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 LIMIT_GIT_S = 30.0
 LIMIT_SIECI_GIT_S = 120.0

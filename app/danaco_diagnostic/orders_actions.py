@@ -10,10 +10,10 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from . import orders
-from .kontekst import Kontekst
-from .opis_akcji import OpisAkcji
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .context import Kontekst
+from .action_description import OpisAkcji
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 URUCHOM = "run-order"
 WSTRZYMAJ = "pause-order"

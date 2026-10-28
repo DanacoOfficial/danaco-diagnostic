@@ -1,0 +1,31 @@
+@layer aplikacja {
+  .visits-sterowanie { display: grid; gap: 16px; width: 100%; max-width: 100%; }
+  .visits-sterowanie .visits-filtry { align-items: flex-end; }
+  .visits-pole { min-width: min(11rem, 100%); }
+  .visits-pole input { min-height: 44px; padding: 0 12px; }
+  .visits-filtry-dodatkowe summary { cursor: pointer; font-weight: 600; width: fit-content; min-height: 32px; display: flex; align-items: center; }
+  .visits-filtry-dodatkowe .visits-filtry { margin-top: 12px; }
+  .visits-probka-slupek { background: var(--niebieski); opacity: 0.85; }
+  .visits-udzial { display: grid; gap: 4px; min-width: 5rem; justify-items: end; --miernik-szerokosc: 100%; }
+  .visits-stopka { margin-top: 32px; }
+  .visits-karta-wazne { display: grid; gap: 16px; padding: 20px; margin: 24px 0; border: 1px solid var(--linia); background: var(--powierzchnia); }
+  .visits-karta-wazne dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 16px 24px; margin: 0; }
+  .visits-karta-wazne dt { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tekst-2); }
+  .visits-karta-wazne dd { margin: 4px 0 0; font-weight: 500; color: var(--tekst-silny); overflow-wrap: anywhere; }
+  .visits-co-liczymy summary, .visits-filtry-zwijane > summary { cursor: pointer; font-weight: 600; width: fit-content; max-width: 100%; min-height: 44px; display: flex; align-items: center; }
+  .visits-co-liczymy ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+  .visits-uslugi-domeny { margin-top: 6px; }
+  .visits-uslugi-domeny summary { cursor: pointer; font-weight: 600; width: fit-content; max-width: 100%; min-height: 32px; display: flex; align-items: center; }
+  .visits-sekcja-hostow > summary { cursor: pointer; font-weight: 600; width: fit-content; max-width: 100%; min-height: 44px; display: flex; align-items: center; }
+  .visits-uslugi-domeny ul, .visits-sekcja-hostow > ul { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 4px; overflow-wrap: anywhere; }
+  .visits-sekcja-hostow { margin-top: 8px; }
+  .visits-filtry-zwijane > .visits-sterowanie-reszta { margin-top: 12px; display: grid; gap: 16px; }
+  .visits-sterowanie-reszta { display: grid; gap: 16px; }
+  .visits-sciezka-wizyty { display: grid; }
+  .visits-sciezka-wizyty li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid var(--linia); }
+  .visits-sciezka-wizyty li:first-child { border-top: 1px solid var(--linia-tusz); }
+  .visits-sciezka-wizyty .visits-godzina-kroku { color: var(--tekst-2); flex: none; }
+  .visits-sciezka-wizyty .visits-adres-kroku { overflow-wrap: anywhere; min-width: 0; flex: 1 1 12rem; }
+  .visits-sciezka-wizyty li.visits-z-bledem .visits-adres-kroku { color: var(--krytyczne); }
+  .visits-wlasciwosc-google .visits-mono { overflow-wrap: anywhere; }
+}

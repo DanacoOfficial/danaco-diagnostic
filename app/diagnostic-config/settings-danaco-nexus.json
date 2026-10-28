@@ -1,0 +1,70 @@
+{
+  "serwer": "danaco-nexus",
+  "wyjscie": "/danaco-nexus/danaco-services/danaco-diagnostic",
+  "katalog_logow": "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production",
+  "port": 9180,
+  "nasluch": ["127.0.0.1", "10.77.0.2"],
+  "serwer_akcji": "danaco-server",
+  "adresy_strony": ["http://127.0.0.1:9180", "http://10.77.0.2:9180", "http://10.77.0.1:9180"],
+  "sasiedzi": [
+    {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server", "ssh_konto": "danaco-diagnostic-remote"},
+    {"serwer": "danaco-system", "adresy": [], "ssh": "danaco-system", "ssh_konto": "danaco-official", "wylaczony": true},
+    {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "danaco-official", "wylaczony": true},
+    {"serwer": "danaco-data", "adresy": [], "ssh": "danaco-data", "ssh_konto": "danaco-official", "wylaczony": true}
+  ],
+  "haslo_modul": null,
+  "srodowiska_kod": "/danaco-nexus/danaco-services/vm-broker",
+  "kosz": "/danaco-nexus/danaco-trash",
+  "rm_kosz": "/danaco-nexus/danaco-programs/bin/rm",
+  "sesje": "/danaco-nexus/danaco-users/sessions",
+  "siec": {
+    "publiczny": "enp6s0",
+    "vrack": "enp7s0",
+    "wireguard": "danaco-vrack",
+    "monitoring_json": null,
+    "nazwy_peerow": {"10.77.0.1": "danaco-server", "10.77.0.2": "danaco-nexus", "10.77.0.10": "komputer"}
+  },
+  "uslugi_restart": ["danaco-*.service"],
+  "zapomniane": {
+    "wiek_min_h": 6,
+    "cpu_maks_proc": 1.0,
+    "wzorce": [
+      "node", "vite", "next-server", "npm", "pnpm", "python3? -m http\\.server", "uvicorn",
+      "chrome.*--headless", "chromium", "playwright", "pytest", "sleep"
+    ]
+  },
+  "progi": {
+    "dysk_proc": [85, 95],
+    "inody_proc": [85, 95],
+    "pamiec_dostepna_proc": [10, 5],
+    "swap_proc": [60, 85],
+    "psi_cpu_some10": [25, 50],
+    "psi_pamiec_full10": [1, 10],
+    "psi_io_full10": [5, 20],
+    "obciazenie_na_watek": [1.0, 2.0],
+    "wymiana_strony_na_s": [500, 5000],
+    "sasiad_brak_s": [60, 300],
+    "wg_uzgodnienie_s": [180, 600]
+  },
+  "strony": {
+    "wlaczone": true,
+    "nazwa_ehlo": "diagnostyka.danaco-group.pl",
+    "co_ile_s": 60,
+    "dopuszczone_sieci_dns": ["173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20",
+      "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+      "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32"],
+    "wylaczone": ["diagnostyka.danaco-group.pl"],
+    "grupy": {
+      "uslugi": ["app.*", "api.*", "cloud.*", "nexus.danaco-nexus.pl"]
+    },
+    "nadpisania": [
+      {"host": "cloud.danaco-nexus.pl", "kody": [302]},
+      {"host": "mta-sts.*", "poziom_maks": "ostrzezenie"},
+      {"host": "autoconfig.*", "poziom_maks": "ostrzezenie"}
+    ]
+  },
+  "co_ile_s": {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900},
+  "odwiedziny": {
+    "wlaczone": true
+  }
+}

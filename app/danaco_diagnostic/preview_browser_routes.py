@@ -1,4 +1,4 @@
-"""Trasy API strony „Przeglądarka” (jeden wpis w `serwer.py`: `**preview_browser_routes.routes(self)` i `prefix_route`). Tylko administrator (właściciel).
+"""Trasy API strony „Przeglądarka” (jeden wpis w `server.py`: `**preview_browser_routes.routes(self)` i `prefix_route`). Tylko administrator (właściciel).
 
   GET  /api/preview-browser/targets            projekty z produkcją, stagingiem i kandydatami oraz pozostałe witryny (Caddy obu serwerów)
   POST /api/preview-browser/ticket             {"url"} → bilet podglądu i ścieżka ramki; host musi być na liście dozwolonych
@@ -25,9 +25,9 @@ from urllib.parse import urlsplit
 from . import preview_browser_proxy as proxy
 from . import preview_browser_screenshot as screenshots
 from . import preview_browser_targets as targets_module
-from .dziennik import dziennik
-from .kontekst import iso
-from .uwierzytelnianie import ROLA_DOWODY, BladAkcji
+from .log import dziennik
+from .context import iso
+from .authentication import ROLA_DOWODY, BladAkcji
 
 CREDENTIALS_FILE = Path("/etc/danaco/secrets/danaco-official/previews-basic-auth")
 CREDENTIAL_FILES = {"previews": CREDENTIALS_FILE}

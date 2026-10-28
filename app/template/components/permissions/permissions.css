@@ -1,0 +1,33 @@
+@layer aplikacja {
+  .permissions-sekcja { display: grid; gap: 12px; margin: 0; padding: 14px 16px 16px; border: 1px solid var(--linia); border-radius: var(--promien-pola); min-width: 0; }
+  .permissions-sekcja > legend { padding: 0 6px; font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); }
+  .permissions-dwa { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 12px 20px; }
+  .permissions-pole { display: grid; gap: 4px; font-size: 0.8125rem; color: var(--tekst-2); }
+  .permissions-pole .permissions-pole-plikow { width: 100%; min-width: 0; }
+  .permissions-prawa { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 28px; }
+  .permissions-siatka { border-collapse: collapse; }
+  .permissions-siatka th { text-align: left; padding: 6px 14px 6px 0; font: 600 0.8125rem/1.3 var(--kroj-tresci); color: var(--tekst-silny); }
+  .permissions-siatka thead th { color: var(--tekst-2); font-weight: 500; text-align: center; padding-inline: 10px; }
+  .permissions-siatka td { text-align: center; padding: 6px 10px; }
+  .permissions-siatka input[type="checkbox"], .permissions-przelacznik input, .permissions-tabela input { width: 20px; height: 20px; accent-color: var(--przycisk-tlo); }
+  .permissions-oktalnie { width: 8rem; }
+  .permissions-przelacznik { display: flex; align-items: center; gap: 10px; font-size: 0.9375rem; color: var(--tekst-silny); }
+  .permissions-bity { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+  .permissions-dodawanie { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 10px 16px; margin: 0; padding: 10px 14px 14px; border: 1px dashed var(--linia-mocna); border-radius: var(--promien-pola); min-width: 0; }
+  .permissions-dodawanie > .permissions-bity, .permissions-dodawanie > .permissions-rzad-przyciskow { grid-column: 1 / -1; }
+  .permissions-dodawanie > legend { padding: 0 6px; font-size: 0.8125rem; color: var(--tekst-2); }
+  .permissions-zawartosc { display: grid; gap: 12px; }
+  .permissions-tabela th[scope="row"] { text-align: left; text-transform: none; letter-spacing: normal; font: 600 0.875rem/1.3 var(--kroj-tresci); color: var(--tekst-silny); white-space: normal; padding: 8px 12px; overflow-wrap: anywhere; border-bottom: 1px solid var(--linia); }
+  .permissions-tabela td { text-align: center; }
+  .permissions-tabela td.permissions-kol-akcje { text-align: right; }
+  .permissions-usuniety th, .permissions-usuniety td:not(.permissions-kol-akcje) { opacity: 0.6; text-decoration: line-through; }
+  .permissions-tytul { overflow-wrap: anywhere; }
+  .permissions-bez-lamania { white-space: nowrap; }
+  .permissions-karta { display: grid; gap: 10px; }
+  .permissions-karta h3 { font: 600 1rem/1.3 var(--kroj-tresci); color: var(--tekst-silny); overflow-wrap: anywhere; }
+  .permissions-pytanie { display: grid; gap: 12px; padding: 0 24px 12px; }
+  @media (max-width: 599px) {
+    .permissions-prawa { flex-direction: column; align-items: flex-start; }
+    .permissions-oktalnie { width: 100%; }
+  }
+}

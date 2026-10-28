@@ -1,0 +1,15 @@
+@layer aplikacja {
+  .ribbon { width: 100%; height: 40px; border-bottom: 1px solid var(--linia-mocna); }
+  .ribbon.ribbon-mala { height: 28px; }
+  .ribbon rect { shape-rendering: crispEdges; }
+  .ribbon .ribbon-s-ok { fill: var(--neutralne-wyp); opacity: 0.7; }
+  .ribbon .ribbon-s-uwaga { fill: var(--uwaga-wyp); }
+  .ribbon .ribbon-s-krytyczne { fill: var(--krytyczne-wyp); }
+  .ribbon .ribbon-s-brak { fill: var(--tor); }
+  .ribbon .ribbon-wybrana { stroke: var(--tekst-silny); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  [data-wstega]:focus-visible { outline-offset: 2px; }
+  .ribbon-podpis { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 0.75rem; color: var(--tekst-2); }
+  @media (forced-colors: active) {
+    .ribbon rect { fill: CanvasText; }
+  }
+}

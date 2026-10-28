@@ -1,9 +1,0 @@
-@layer aplikacja {
-  .repozytorium-konfiguracji-uklad { display: grid; grid-template-columns: minmax(15rem, 21rem) minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 24px; }
-  .repozytorium-konfiguracji-panel { display: grid; gap: 8px; min-width: 0; }
-  .repozytorium-konfiguracji-zmiany { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-  .repozytorium-konfiguracji-zmiany li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; overflow-wrap: anywhere; }
-  @media (max-width: 899px) {
-    .repozytorium-konfiguracji-uklad { grid-template-columns: minmax(0, 1fr); }
-  }
-}

@@ -12,8 +12,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from . import git_repozytorium
-from .eksplorator import BladPliku
+from . import git_repository as git_repozytorium
+from .explorer import BladPliku
 from .git_clones import Clone
 from .git_runner import GitError, Runner
 from .git_settings import GitSettings

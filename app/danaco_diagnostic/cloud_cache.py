@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .cloud_http import CloudError, HttpRequest, HttpResponse, Transport
-from .kontekst import iso
+from .context import iso
 
 WINDOW_S = 60.0
 MAX_ENTRIES = 400

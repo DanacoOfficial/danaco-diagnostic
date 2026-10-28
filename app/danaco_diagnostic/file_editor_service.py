@@ -16,11 +16,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from . import file_editor, kontrola_skladni
-from .dziennik import dziennik
-from .pliki_serwerow import PlikiSerwerow
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
+from . import file_editor, syntax_check as kontrola_skladni
+from .log import dziennik
+from .server_files import PlikiSerwerow
+from .settings import Ustawienia
+from .authentication import BladAkcji, Uwierzytelnianie
 
 MAKS_PODGLADOW = 40
 LIMIT_STANU_S = 30

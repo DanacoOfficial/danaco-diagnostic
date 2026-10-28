@@ -12,8 +12,8 @@ from typing import Any
 from . import git_queue, git_reads
 from .git_runner import GitError
 from .git_services import Services, services
-from .kontekst import Kontekst
-from .uwierzytelnianie import BladAkcji
+from .context import Kontekst
+from .authentication import BladAkcji
 
 
 def _params(parameters: Any) -> dict[str, Any]:

@@ -2,7 +2,7 @@
 
 Sekcja jest opcjonalna: bez niej obowiązują ścieżki sekretów i limity z `CloudSettings`. Plik z kluczami czyta wyłącznie usługa
 (`cloud_http.read_env_file`); wartości nie trafiają do odpowiedzi API, dziennika ani komunikatów błędów.
-Moduł nie importuje `ustawienia.py` (import cykliczny): `ustawienia.py` zamienia `CloudSettingsError` na `BladUstawien`.
+Moduł nie importuje `settings.py` (import cykliczny): `settings.py` zamienia `CloudSettingsError` na `BladUstawien`.
 """
 
 from __future__ import annotations

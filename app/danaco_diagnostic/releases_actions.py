@@ -8,10 +8,10 @@ drugi serwer dostaje wydanie od narzędzia wydań. Push `main` nigdy nie idzie s
 from typing import Any
 
 from . import releases
-from .kontekst import Kontekst
-from .opis_akcji import OpisAkcji
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .context import Kontekst
+from .action_description import OpisAkcji
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 PRZYGOTUJ = "release-prepare"
 WYDAJ = "release-run"

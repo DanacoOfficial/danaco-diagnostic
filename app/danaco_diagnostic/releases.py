@@ -2,7 +2,7 @@
 
 Przepływ: Kontrola → Przygotowanie → Podgląd → Wydanie → Po wydaniu; cofnięcie jednym przyciskiem; push `main` osobno.
 
-Usługa panelu działa jako root, a `danaco-diagnostic-wydanie` odmawia jako root i w kroku instalacji restartuje usługę panelu. Dlatego wydanie idzie przez
+Usługa panelu działa jako root, a `danaco-diagnostic-release` odmawia jako root i w kroku instalacji restartuje usługę panelu. Dlatego wydanie idzie przez
 `systemd-run --uid=<konto wydań> --unit=danaco-diagnostic-release-<id> --collect` z opakowaniem `danaco-diagnostic-release-job`: jednostka leży poza cgroupem
 usługi, więc przeżywa jej restart, trzyma blokadę `flock` (jedno wydanie naraz, także względem terminala) i zapisuje stan zadania w
 `releases/rollback/zadania/<id>.json` (katalog, który należy do konta wydań i nie jest wersją). Odpowiedź API jest asynchroniczna (`{id}`), a widok odpytuje
@@ -33,7 +33,7 @@ LIMIT_STRONY_B = 2_000_000
 LIMIT_COMMITOW = 50
 MIN_WOLNE_B = 512 * 1024 * 1024
 PROG_PAMIECI = 0.95
-SCIEZKI_WYSOKIEGO_RYZYKA = ("app/danaco_diagnostic/akcje.py", "app/danaco_diagnostic/uwierzytelnianie.py", "app/danaco_diagnostic/serwer.py")
+SCIEZKI_WYSOKIEGO_RYZYKA = ("app/danaco_diagnostic/actions.py", "app/danaco_diagnostic/authentication.py", "app/danaco_diagnostic/server.py")
 PATH_ZADANIA = "/danaco-server/danaco-services/trash-fs/app/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 WZOR_ID = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[a-z]+(?:-[a-z]+){0,3}$")
 WZOR_WERSJI = re.compile(r"^[0-9a-f]{7,40}$")
@@ -98,7 +98,7 @@ def drzewo(korzen: Path) -> Path:
 
 
 def narzedzie(korzen: Path) -> Path:
-    return drzewo(korzen) / "app" / "danaco-diagnostic-wydanie"
+    return drzewo(korzen) / "app" / "danaco-diagnostic-release"
 
 
 def opakowanie(korzen: Path) -> Path:
@@ -436,9 +436,9 @@ def _pamiec_jednostki(argv_prefiks: list[str]) -> tuple[float | None, str | None
 
 def _rozmiar_strony(korzen: Path) -> int | None:
     """Próbne składanie strony z drzewa main (szablon z zasobami) i jej rozmiar w bajtach; None, gdy składanie się nie udało."""
-    szablon = drzewo(korzen) / "app" / "szablon" / "index.html"
+    szablon = drzewo(korzen) / "app" / "template" / "index.html"
     try:
-        from . import strona  # ciężki import tylko przy kontroli
+        from . import page as strona  # ciężki import tylko przy kontroli
         return len(strona.wygeneruj({}, szablon).encode("utf-8"))
     except Exception:  # noqa: BLE001 — kontrola ma pokazać „nie zmierzono”, nie przerwać
         return None

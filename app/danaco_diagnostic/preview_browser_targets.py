@@ -25,11 +25,11 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import caddy_odczyt
+from . import caddy_read as caddy_odczyt
 
 MAIN_SERVER = "danaco-server"
 DEFAULT_CADDYFILE = Path("/etc/caddy/Caddyfile")
-PEER_SITES_GLOB = "/danaco-server/danaco-services/danaco-runtime/danaco-server-config/services/caddy/nexus/sites/*.caddy"
+PEER_SITES_GLOB = "/danaco-server/danaco-config/danaco-server-config/services/caddy/nexus/sites/*.caddy"
 PREVIEWS_DIR = Path("/danaco-server/danaco-users/danaco-official/danaco-official/previews")
 PREVIEWS_HOST = "previews.danaco-group.pl"
 # Zmienna skrótu hasła w Caddy → nazwa poświadczenia, które zna backend (wartość czyta wyłącznie `preview_browser_routes`).

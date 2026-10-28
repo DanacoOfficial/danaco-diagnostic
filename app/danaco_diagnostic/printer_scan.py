@@ -43,7 +43,7 @@ from urllib.parse import urlsplit
 from xml.sax.saxutils import escape
 
 from . import printer_backup, printer_settings
-from .pliki import zapisz_atomowo
+from .files import zapisz_atomowo
 from .printer_ews import PrinterError, PrinterFormError, PrinterUnavailable
 from .printer_settings import PrinterSettings, printer_data_path
 
@@ -881,7 +881,7 @@ def preview(name: Any, page: Any = 1) -> tuple[bytes, str]:
 def trash_state(rm_program: Path | None, trash_dir: Path | None, directory: Path) -> dict[str, Any]:
     """Czy skan może pójść do kosza serwera: jest nakładka `rm` (`rm_kosz`), kosz jest zapisywalny dla konta usługi, a katalog skanów leży w zakresie
     kosza (poza nim nakładka kasuje od razu). `reason` (po polsku) mówi, czego brakuje."""
-    from . import eksplorator
+    from . import explorer as eksplorator
     reason = None
     if rm_program is None or not Path(rm_program).is_file() or not os.access(rm_program, os.X_OK):
         reason = "Serwer nie ma nakładki rm kosza (ustawienie rm_kosz), więc skanów nie można przenieść do kosza."

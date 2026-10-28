@@ -18,7 +18,7 @@ from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
-from .dziennik import dziennik
+from .log import dziennik
 from .printer_settings import PrinterSettings, PrinterSettingsError, read_secret
 
 SIGN_IN_PATH = "/hp/device/SignIn/Index"

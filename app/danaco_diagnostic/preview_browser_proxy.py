@@ -1,6 +1,6 @@
 """Przeglądarka: wewnętrzne proxy podglądu (osadzenie strony produkcji albo stagingu w ramce Diagnostic).
 
-To nie jest otwarte proxy. Zasady, które egzekwuje ten moduł (każda ma test w `testy/test_preview_browser_proxy.py`):
+To nie jest otwarte proxy. Zasady, które egzekwuje ten moduł (każda ma test w `tests/test_preview_browser_proxy.py`):
 
 - Cel wyznacza bilet podpisany HMAC kluczem procesu (wystawiany tylko administratorowi, ważny 30 minut, związany z jednym hostem). Host musi
   być na liście dozwolonych (domeny z konfiguracji Caddy obu serwerów), sprawdzanej przy wystawieniu biletu i przy każdym żądaniu.

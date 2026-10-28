@@ -21,12 +21,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from . import eksplorator
-from .eksplorator import BladPliku, ZasadyKosza
-from .pliki import zapisz_atomowo
-from .pliki_serwerow import PlikiSerwerow
-from .ustawienia import KatalogWspolny, Ustawienia
-from .uwierzytelnianie import BladAkcji
+from . import explorer as eksplorator
+from .explorer import BladPliku, ZasadyKosza
+from .files import zapisz_atomowo
+from .server_files import PlikiSerwerow
+from .settings import KatalogWspolny, Ustawienia
+from .authentication import BladAkcji
 
 OPERACJE = ("wspolne-szukaj",)
 MAKS_ZAPYTANIA = 200

@@ -1,6 +1,6 @@
-"""Trasy API modułu „Drukarka” (rejestrowane jednym wpisem `**printer_routes.trasy(self)` w serwer.py; wszystkie wymagają sesji).
+"""Trasy API modułu „Drukarka” (rejestrowane jednym wpisem `**printer_routes.trasy(self)` w server.py; wszystkie wymagają sesji).
 
-Błędy w formacie `serwer.py` (`ok`, `kod`, `komunikat`) z polem `error` z kontraktu: 503 `printer_unavailable` (komputer albo
+Błędy w formacie `server.py` (`ok`, `kod`, `komunikat`) z polem `error` z kontraktu: 503 `printer_unavailable` (komputer albo
 drukarka nie odpowiada, moduł wyłączony), 502 `printer_auth`, 400 `printer_form`, 501 `not_implemented`.
 Zmiany idą przez okno potwierdzenia `akcje/przygotuj` → `akcje/wykonaj` (`printer_actions`: `printer.backup.create|restore|delete|import`,
 `printer.print`, `printer.config.apply|revert`, `printer.password.change`, `printer.scan.start|delete`), nie tymi trasami.
@@ -31,9 +31,9 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from . import printer_actions, printer_backup, printer_config, printer_print, printer_scan, printer_settings, printer_tasks
-from .kontekst import unix_z_iso
+from .context import unix_z_iso
 from .printer_ews import PrinterAuthError, PrinterError, PrinterFormError, PrinterNotImplemented, PrinterUnavailable
-from .uwierzytelnianie import BladAkcji
+from .authentication import BladAkcji
 
 HISTORY_DEFAULT_HOURS = 24
 HISTORY_MAX_HOURS = 168
@@ -284,7 +284,7 @@ def _handle_write(handler: Any, route: str) -> None:
 
 
 def trasy(handler: Any) -> dict[tuple[str, str], Callable[[], None]]:
-    """Trasy modułu do rejestru tras usługi (jeden wpis w serwer.py)."""
+    """Trasy modułu do rejestru tras usługi (jeden wpis w server.py)."""
     return {
         **{("GET", route): partial(_handle_read, handler, route) for route in READS},
         **{("POST", route): partial(_handle_write, handler, route) for route in WRITES},

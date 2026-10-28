@@ -1,7 +1,7 @@
 """Stan drukarki i alarmy: wątek odpytuje drukarkę przez IPP (Get-Printer-Attributes) co `poll_interval_s` sekund.
 
-Wynik trafia do `data/kontrole/printer.json` (format kontroli zewnętrznych, wersja 1), więc alarmy Diagnostic (e-mail i push)
-działają bez zmian w `alarmy.py`. Progi według decyzji D5: toner i bęben poniżej `marker_alert_percent`, papier poniżej
+Wynik trafia do `data/checks/printer.json` (format kontroli zewnętrznych, wersja 1), więc alarmy Diagnostic (e-mail i push)
+działają bez zmian w `alerts.py`. Progi według decyzji D5: toner i bęben poniżej `marker_alert_percent`, papier poniżej
 `paper_alert_percent`, `printer-state-reasons` inne niż `none`, brak łączności dłużej niż `offline_alert_s`. Wszystkie alarmy
 drukarki mają stan `uwaga` (ostrzeżenie), bez alarmu krytycznego. Historia próbek: `data/printer/status-history.jsonl` (7 dni).
 """
@@ -15,10 +15,10 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from . import printer_scan, printer_settings
-from .dziennik import dziennik
-from .kontekst import iso, unix_z_iso
-from .pliki import zapisz_atomowo
+from . import external_checks as kontrole_zewnetrzne, printer_scan, printer_settings
+from .log import dziennik
+from .context import iso, unix_z_iso
+from .files import zapisz_atomowo
 from .printer_ews import PrinterError
 from .printer_ipp import PRINTER_STATES, IppClient
 from .printer_settings import PrinterSettings
@@ -204,14 +204,13 @@ def compute_alerts(status: dict[str, Any], settings: PrinterSettings, offline_fo
 
 
 def control_document(alerts: list[dict[str, Any]], measured_at: float, settings: PrinterSettings, online: bool) -> dict[str, Any]:
-    """Plik `kontrole/printer.json` w formacie wersji 1 (`kontrole_zewnetrzne`)."""
+    """Plik `checks/printer.json` w formacie wersji 2 (`kontrole_zewnetrzne`)."""
     checks = [{"klucz": a["id"], "nazwa": "Drukarka", "stan": "uwaga", "tekst": a["message"], "rada": a.get("advice", ""), "od": a.get("since")}
               for a in alerts]
     if not checks:
         text = "Drukarka odpowiada, materiały i papier powyżej progów." if online else "Brak odpowiedzi drukarki krócej niż próg alarmu."
         checks.append({"klucz": "printer", "nazwa": "Drukarka", "stan": "ok", "tekst": text, "rada": "", "od": iso(measured_at)})
-    return {"wersja": 1, "zrodlo": CONTROL_SOURCE, "nazwa": CONTROL_NAME, "zmierzono": iso(measured_at),
-            "waznosc_s": max(600, 5 * settings.poll_interval_s), "kontrole": checks[:50]}
+    return kontrole_zewnetrzne.jako_plik(CONTROL_SOURCE, CONTROL_NAME, iso(measured_at), max(600, 5 * settings.poll_interval_s), checks[:50])
 
 
 def _min_marker_level(status: dict[str, Any]) -> int | None:
@@ -325,17 +324,17 @@ class PrinterMonitor:
             return
         self._seeded = True
         try:
-            previous = json.loads((settings.data_dir / "kontrole" / CONTROL_FILE).read_text(encoding="utf-8"))
+            previous = json.loads((settings.data_dir / "checks" / CONTROL_FILE).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return
-        for check in previous.get("kontrole") or [] if isinstance(previous, dict) else []:
-            if isinstance(check, dict) and check.get("stan") == "uwaga" and isinstance(check.get("od"), str) and unix_z_iso(check["od"]):
-                self._since[str(check.get("klucz"))] = check["od"]
+        for check in previous.get("checks") or [] if isinstance(previous, dict) else []:
+            if isinstance(check, dict) and check.get("state") == "warning" and isinstance(check.get("since"), str) and unix_z_iso(check["since"]):
+                self._since[str(check.get("key"))] = check["since"]
 
     def _write_control(self, settings: PrinterSettings, status: dict[str, Any], now: float) -> None:
         document = control_document(status["alerts"], now, settings, status["online"])
         try:
-            zapisz_atomowo(settings.data_dir / "kontrole" / CONTROL_FILE, json.dumps(document, ensure_ascii=False), 0o644)
+            zapisz_atomowo(settings.data_dir / "checks" / CONTROL_FILE, json.dumps(document, ensure_ascii=False), 0o644)
         except OSError as error:
             dziennik.blad_zrodla("printer-kontrola", error)
 

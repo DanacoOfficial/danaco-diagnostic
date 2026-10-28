@@ -2,7 +2,7 @@
 
 Pomocnik uruchamiają konta bez roota, a `settings.json` jest `root:root 0600` (poświadczenia, ścieżki sekretów, sekcje poczty, drukarki
 i asystenta). Zamiast rozluźniać prawa tego pliku albo uruchamiać pomocnika przez `sudo`, usługa zapisuje przy starcie jawny, niewrażliwy
-plik `/etc/danaco/diagnostic/danaco-official-access.json` (0644) z trzema polami potrzebnymi do połączenia:
+plik `/danaco-nexus/danaco-services/danaco-diagnostic/config/danaco-official-access.json` (0644) z trzema polami potrzebnymi do połączenia:
 
 * `serwer` — nazwa serwera (wiersze `pc-access.tsv` i model dostępów są per serwer),
 * `wyjscie` — katalog programu; z niego wynika katalog danych (`<wyjscie>/data`),
@@ -22,10 +22,10 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from .konto_uslugi import KONTO_USLUGI
-from .ustawienia import BladUstawien, Ustawienia, z_slownika
+from .service_account import KONTO_USLUGI
+from .settings import BladUstawien, Ustawienia, z_slownika
 
-SCIEZKA_DOSTEPU_KOMPUTERA = Path("/etc/danaco/diagnostic/danaco-official-access.json")
+SCIEZKA_DOSTEPU_KOMPUTERA = Path("/danaco-nexus/danaco-services/danaco-diagnostic/config/danaco-official-access.json")
 NAZWA_DAWNEGO_PLIKU = "dostep-komputera.json"
 MAKS_ROZMIAR_B = 4096
 TRYB_PLIKU = 0o644
@@ -55,7 +55,7 @@ def _czytaj_istniejacy(sciezka: Path) -> tuple[str, int] | None:
 def zapisz(u: Ustawienia, sciezka: Path = SCIEZKA_DOSTEPU_KOMPUTERA) -> bool:
     """Zapisuje plik pochodny atomowo (plik tymczasowy w tym samym katalogu, prawa 0644); zwraca, czy treść albo prawa się zmieniły.
 
-    Brak katalogu docelowego (serwer bez /etc/danaco/diagnostic) to `FileNotFoundError`, którego wołający nie traktuje jak awarii usługi.
+    Brak katalogu docelowego (serwer bez /danaco-nexus/danaco-services/danaco-diagnostic/config) to `FileNotFoundError`, którego wołający nie traktuje jak awarii usługi.
     Właścicielem pliku zostaje root, gdy proces ma do tego prawo (CAP_CHOWN); inaczej konto procesu — `wczytaj` akceptuje oba przypadki."""
     nowa = tresc(u)
     if _czytaj_istniejacy(sciezka) == (nowa, TRYB_PLIKU):

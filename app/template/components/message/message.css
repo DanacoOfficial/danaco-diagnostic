@@ -1,0 +1,11 @@
+@layer aplikacja {
+  .message { display: flex; gap: 12px; align-items: flex-start; padding: 16px 20px; border: 1px solid var(--uwaga-linia); background: var(--uwaga-tlo); color: var(--uwaga); }
+  .message.message-info { border-color: var(--info-linia); background: var(--info-tlo); color: var(--info); }
+  .message.message-krytyczne { border-color: var(--krytyczne-linia); background: var(--krytyczne-tlo); color: var(--krytyczne); }
+  .message svg { width: 18px; height: 18px; margin-top: 3px; }
+  .message > div { display: grid; gap: 8px; justify-items: start; }
+  .message-pusty { display: flex; align-items: center; gap: 10px; padding: 16px 0; color: var(--tekst-2); }
+  .message-pusty svg { width: 18px; height: 18px; color: var(--ok); }
+  .message-uwaga-naprawy { display: flex; gap: 10px; align-items: flex-start; font-size: 0.875rem; color: var(--tekst-2); margin-top: 24px; }
+  .message-uwaga-naprawy svg { width: 16px; height: 16px; margin-top: 3px; }
+}

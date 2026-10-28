@@ -19,9 +19,9 @@ from pathlib import Path
 from typing import Any
 
 from . import projects
-from .git_repozytorium import WZOR_URUCHAMIAJACEGO_USTAWIENIA
-from .kontekst import Kontekst, iso
-from .uwierzytelnianie import BladAkcji
+from .git_repository import WZOR_URUCHAMIAJACEGO_USTAWIENIA
+from .context import Kontekst, iso
+from .authentication import BladAkcji
 
 KATALOGI_PROGRAMOW = "/usr/local/bin:/usr/bin:/bin"
 LIMIT_GIT_S = 20.0

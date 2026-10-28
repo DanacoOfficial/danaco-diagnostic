@@ -26,11 +26,11 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from . import connectivity_tunnel, jednostki, poza_sandbox, terminal
-from .kontekst import BladZrodla, Kontekst, bezpiecznie, czas_trwania, iso
-from .opis_akcji import OpisAkcji
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from . import connectivity_tunnel, units as jednostki, outside_sandbox as poza_sandbox, terminal
+from .context import BladZrodla, Kontekst, bezpiecznie, czas_trwania, iso
+from .action_description import OpisAkcji
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 ODCZYT = "connectivity-terminals"
 ZAMKNIJ = "close-terminal"

@@ -1,4 +1,4 @@
-"""Trasy API strony „Tunel SSH” i „Terminale” (rejestrowane jednym wpisem `**connectivity_routes.trasy(self)` w serwer.py; wymagają sesji, tylko odczyt).
+"""Trasy API strony „Tunel SSH” i „Terminale” (rejestrowane jednym wpisem `**connectivity_routes.trasy(self)` w server.py; wymagają sesji, tylko odczyt).
 
   POST /api/connectivity/tunnel     {"serwer"}  tunel WireGuard, jednostki i przekierowania SSH, klucze SSH połączeń, komputer w tunelu
   POST /api/connectivity/terminals  {"serwer"}  terminale Diagnostic (pamięć usługi i jednostki systemd) oraz sesje tmux/screen kont
@@ -15,7 +15,7 @@ from functools import partial
 from typing import Any
 
 from . import connectivity_terminals, connectivity_tunnel
-from .uwierzytelnianie import BladAkcji
+from .authentication import BladAkcji
 
 ODCZYTY = {
     "/api/connectivity/tunnel": connectivity_tunnel.ODCZYT,
@@ -33,5 +33,5 @@ def _odczyt(handler: Any, odczyt: str) -> None:
 
 
 def trasy(handler: Any) -> dict[tuple[str, str], Callable[[], None]]:
-    """Trasy modułu do rejestru tras usługi (jeden wpis w serwer.py)."""
+    """Trasy modułu do rejestru tras usługi (jeden wpis w server.py)."""
     return {("POST", sciezka): partial(_odczyt, handler, odczyt) for sciezka, odczyt in ODCZYTY.items()}

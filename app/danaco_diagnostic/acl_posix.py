@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 KLUCZ_DOSTEPU = "system.posix_acl_access"
 KLUCZ_DOMYSLNY = "system.posix_acl_default"
-WERSJA = 2
+VERSION = 2
 NIEOKRESLONY_ID = 0xFFFFFFFF
 TAG_WLASCICIEL, TAG_KONTO, TAG_GRUPA_WLASCICIELA, TAG_GRUPA, TAG_MASKA, TAG_INNI = 0x01, 0x02, 0x04, 0x08, 0x10, 0x20
 BRAK_OBSLUGI = {errno.ENOTSUP, errno.EOPNOTSUPP}
@@ -59,11 +59,11 @@ class Acl:
         if maska is not None:
             wpisy.append((TAG_MASKA, maska, NIEOKRESLONY_ID))
         wpisy.append((TAG_INNI, self.inni, NIEOKRESLONY_ID))
-        return struct.pack("<I", WERSJA) + b"".join(struct.pack("<HHI", tag, prawa, ident) for tag, prawa, ident in wpisy)
+        return struct.pack("<I", VERSION) + b"".join(struct.pack("<HHI", tag, prawa, ident) for tag, prawa, ident in wpisy)
 
 
 def parsuj(bajty: bytes) -> Acl:
-    if len(bajty) < 4 or (len(bajty) - 4) % 8 or struct.unpack_from("<I", bajty)[0] != WERSJA:
+    if len(bajty) < 4 or (len(bajty) - 4) % 8 or struct.unpack_from("<I", bajty)[0] != VERSION:
         raise AclUszkodzone("Niepoprawny format listy ACL.")
     acl = Acl(0, 0, 0)
     for przesuniecie in range(4, len(bajty), 8):

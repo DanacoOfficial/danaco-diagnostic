@@ -1,4 +1,0 @@
-@layer aplikacja {
-  .telefon-kroki { margin: 0; padding-left: 1.25rem; list-style: decimal; max-width: 32rem; }
-  .telefon-kroki li + li { margin-top: 6px; }
-}

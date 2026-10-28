@@ -1,0 +1,76 @@
+@layer aplikacja {
+  /* Pasmo nie przycina zawartości (menu „Więcej ▾” wystaje poza dolną krawędź); znak wodny przycina tylko pasmo ze znakiem. */
+  .header-strony { position: relative; background: var(--tlo-pasma); border-bottom: 1px solid var(--linia); }
+  .header-strony-ze-znakiem { overflow: hidden; }
+  .header-strony-wnetrze {
+    position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px;
+    padding-block: clamp(12px, 2vw, 24px) clamp(20px, 3vw, 36px);
+  }
+  .header-strony-lewa { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: start; align-content: start; min-width: 0; }
+  .header-strony-lewa > * { max-width: 100%; }
+  .header-strony h1 { outline: none; overflow-wrap: anywhere; }
+  .header-strony .header-strony-k-lead { overflow-wrap: anywhere; }
+  /* Tytuł z plakietką po lewej, świeżość odczytu i odświeżanie w prawym górnym rogu; na wąskim ekranie świeżość schodzi pod tytuł. */
+  .header-strony .header-strony-tytul-wiersz { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; width: 100%; }
+  .header-strony-tytul-blok { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; min-width: 0; }
+  .header-strony-akcje { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; }
+  .header-strony-akcje-pasma { display: flex; flex-wrap: wrap; gap: 12px 32px; margin-top: 4px; }
+  .header-strony-akcje > .header-strony-akcje-pasma { margin-top: 0; }
+  .header-strony-karty { width: 100%; min-width: 0; margin-top: -6px; grid-column: 1 / -1; }
+  .header-strony.header-strony-ze-znakiem::before {
+    content: ""; position: absolute; right: 4%; top: -20%; height: 140%; aspect-ratio: 209 / 338; pointer-events: none; z-index: 0;
+    background: url("zasob:theme-chevron.png") no-repeat center / contain;
+    filter: grayscale(1) brightness(1.5) contrast(0.55); opacity: 0.25;
+  }
+  /* Pasek nawigacji nad pasmem: [← Wstecz] i okruszki z rejestru tras. */
+  .header-strony-pasek { background: var(--tlo-pasma); }
+  .header-strony-pasek-wnetrze { display: flex; align-items: center; gap: 4px 20px; min-height: 48px; padding-block: 6px 0; }
+  .header-strony-okruszki { min-width: 0; }
+  .header-strony-okruszki ol { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; }
+  .header-strony-okruszki li { display: inline-flex; align-items: center; min-width: 0; }
+  .header-strony-okruszki li + li::before { content: "/"; padding: 0 10px; color: var(--tekst-3); }
+  .header-strony-okruszki a, .header-strony-okruszki span { font: 600 0.6875rem/1.6 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-2); text-decoration: none; overflow-wrap: anywhere; }
+  .header-strony-okruszki a:hover { color: var(--zloto); }
+  .header-strony-okruszki [aria-current="page"] { color: var(--tekst-silny); }
+  .header-strony-wstecz {
+    display: inline-flex; align-items: center; flex: none; gap: 8px; min-height: 40px; padding: 0 14px 0 10px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola);
+    font: 600 0.75rem/1.2 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); text-decoration: none; background: var(--powierzchnia);
+  }
+  .header-strony-wstecz svg { width: 16px; height: 16px; transition: transform var(--czas-zwykly) var(--ruch-sprezyna); }
+  .header-strony-wstecz:hover { color: var(--zloto); border-color: var(--zloto-linia); }
+  .header-strony-wstecz:hover svg { transform: translateX(-4px); }
+  .header-strony-skrot {
+    align-self: end; border: 1px solid var(--linia); border-radius: var(--promien-karty);
+    background: color-mix(in srgb, var(--powierzchnia) 70%, transparent); box-shadow: var(--cien-skrotu);
+    padding: clamp(20px, 2.2vw, 28px); min-width: 0;
+  }
+  .header-strony-skrot-tytul { color: var(--zloto); padding-bottom: 14px; border-bottom: 1px solid var(--linia); }
+  .header-strony-skrot dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--linia); }
+  .header-strony-skrot dl > div:last-child { border-bottom: 0; padding-bottom: 0; }
+  .header-strony-skrot dt { font-size: 0.8125rem; color: var(--tekst-2); flex: none; }
+  .header-strony-skrot dd { font-weight: 600; color: var(--tekst-silny); text-align: right; min-width: 0; overflow-wrap: anywhere; }
+  @media (min-width: 1024px) {
+    .header-strony-wnetrze.header-strony-z-karta { grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 48px; align-items: center; }
+  }
+  @media (max-width: 819px) {
+    .header-strony.header-strony-ze-znakiem::before { display: none; }
+    /* Pasek Wstecz i okruszki zostaje pod ręką po przewinięciu strony (przykleja się pod nagłówkiem programu). */
+    .header-strony-pasek { position: sticky; top: var(--wysokosc-gory); z-index: 20; border-bottom: 1px solid var(--linia); }
+  }
+  @media (max-width: 599px) {
+    /* Pierwszy ekran telefonu: tytuł, świeżość, akcja główna i pierwszy element treści; nadtytuł znika, opis ma najwyżej dwa wiersze, okruszki są jednym przewijanym wierszem. */
+    .header-strony-wnetrze { gap: 12px; padding-block: 10px 14px; }
+    .header-strony-lewa { gap: 8px; }
+    .header-strony .k-kicker { display: none; }
+    .header-strony .header-strony-k-lead { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .header-strony-pasek-wnetrze { flex-wrap: nowrap; padding-block: 4px; min-height: 44px; }
+    /* Okruszki na telefonie: dwa ostatnie poziomy w jednym wierszu (wyższe poziomy są pod „Wstecz” i w menu). */
+    .header-strony-okruszki { overflow: hidden; }
+    .header-strony-okruszki ol { flex-wrap: nowrap; }
+    .header-strony-okruszki li { flex: 0 1 auto; min-width: 0; }
+    .header-strony-okruszki li:nth-last-child(n+3) { display: none; }
+    .header-strony-okruszki li:nth-last-child(2)::before { content: none; }
+    .header-strony-okruszki a, .header-strony-okruszki span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .header-strony .header-strony-tytul-wiersz { gap: 4px 12px; }
+  }
+}

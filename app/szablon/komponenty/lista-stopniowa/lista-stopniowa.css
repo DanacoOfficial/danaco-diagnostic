@@ -1,4 +1,0 @@
-@layer aplikacja {
-  .lista-stopniowa-wiecej { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-top: 16px; }
-  .lista-stopniowa-wiecej .lista-stopniowa-stan { font-size: 0.8125rem; color: var(--tekst-2); margin-right: auto; }
-}

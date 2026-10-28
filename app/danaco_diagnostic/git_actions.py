@@ -21,10 +21,10 @@ from typing import Any
 from .git_reads import Repo, files_between, path_param, read_status
 from .git_runner import GitError
 from .git_services import Services, services
-from .kontekst import Kontekst
-from .opis_akcji import OpisAkcji
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .context import Kontekst
+from .action_description import OpisAkcji
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 COMMIT = "git-commit"
 MERGE = "git-merge"

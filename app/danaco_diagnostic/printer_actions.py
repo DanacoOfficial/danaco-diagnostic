@@ -4,7 +4,7 @@
 `wykonaj` woła funkcje części 3, 4 i 6. Utworzenie i przywrócenie kopii trwają do ok. 10 minut: `wykonaj` uruchamia zadanie w tle
 (`printer_tasks`) i zwraca jego identyfikator, a stan czyta `GET /api/printer/backups/status?id=`. Tak samo działa skanowanie
 (`printer.scan.start`, grupa zadań `scan`, stan: `GET /api/printer/scan/tasks?id=`); `printer.scan.delete` przenosi jeden skan albo kilka (`names`) do kosza serwera jednym przebiegiem (nakładka `rm_kosz`; bez dostępu do kosza nic nie jest kasowane). Skanowanie i kopie konfiguracji nie idą równocześnie. Przygotowanie i wykonanie zapisuje
-dziennik akcji (`akcje.py`); koniec zadania w tle zapisuje tu `_audit_task`.
+dziennik akcji (`actions.py`); koniec zadania w tle zapisuje tu `_audit_task`.
 """
 
 from __future__ import annotations
@@ -14,12 +14,12 @@ from pathlib import Path
 from typing import Any
 
 from . import printer_backup, printer_config, printer_print, printer_scan, printer_settings, printer_tasks
-from .dziennik import dziennik
-from .kontekst import Kontekst
-from .opis_akcji import OpisAkcji
+from .log import dziennik
+from .context import Kontekst
+from .action_description import OpisAkcji
 from .printer_ews import PrinterError
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 BACKUP_CREATE = "printer.backup.create"
 BACKUP_RESTORE = "printer.backup.restore"

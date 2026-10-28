@@ -24,12 +24,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import adresy_wlasciciela, fail2ban, ochrona_adresow, poza_sandbox, zapora
-from .kontekst import BladZrodla, Kontekst, iso, liczba_z_nazwa, unix_z_iso
-from .kraje import nazwa_kraju, nazwa_miasta
-from .oczyszczanie import oczysc_tekst
-from .odwiedziny_klasyfikacja import SiecWlasna
-from .uwierzytelnianie import BladAkcji
+from . import official_addresses as adresy_wlasciciela, fail2ban, address_protection as ochrona_adresow, outside_sandbox as poza_sandbox, firewall as zapora
+from .context import BladZrodla, Kontekst, iso, liczba_z_nazwa, unix_z_iso
+from .countries import nazwa_kraju, nazwa_miasta
+from .cleanup import oczysc_tekst
+from .visits_classification import SiecWlasna
+from .authentication import BladAkcji
 
 ODCZYT = "logowania"
 USLUGI = ("ssh", "diagnostic", "konsola", "sudo", "su")
@@ -609,7 +609,7 @@ def _geo(k: Kontekst) -> Any | None:
     with _BLOKADA_GEO:
         czytnik = _GEO.get(str(katalog))
         if czytnik is None:
-            from .geolokalizacja import Geolokalizacja
+            from .geolocation import Geolokalizacja
             czytnik = _GEO[str(katalog)] = Geolokalizacja(katalog)
         else:
             czytnik.otworz()

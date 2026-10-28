@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, BinaryIO
 from urllib.parse import quote
 
-from .uwierzytelnianie import BladAkcji
+from .authentication import BladAkcji
 
 OBSZARY_JMAP = ("urn:ietf:params:jmap:core", "urn:stalwart:jmap", "urn:ietf:params:jmap:mail")
 CZAS_ZAPYTANIA_S = 30

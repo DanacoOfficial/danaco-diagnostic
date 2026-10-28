@@ -2,7 +2,7 @@
 
 Wzór jak `printer_actions` i `dyski_szczegoly`: `waliduj_cel` sprawdza kształt celu, `przygotuj` opisuje skutki na podstawie planu z operacji
 `kopie-przywroc-plan` (nic nie zmienia), `wykonaj` zleca operację `kopie-przywroc` (jako root, poza sandboxem usługi: tylko tam widać punkt kopii
-zamontowany przez agenta Veeam i działa kosz serwera). Przygotowanie i wykonanie zapisuje dziennik akcji (`akcje.py`); strona „Przywracanie”
+zamontowany przez agenta Veeam i działa kosz serwera). Przygotowanie i wykonanie zapisuje dziennik akcji (`actions.py`); strona „Przywracanie”
 pokazuje z niego historię. Przywrócenie na miejsce nad plikiem albo katalogiem krytycznym dla serwera wymaga ponownego hasła.
 Kopiowanie i liczenie sum kontrolnych trwa do ok. 45 minut, więc na drugim serwerze akcja dostaje dłuższy limit niż inne (`LIMIT_ZDALNEGO_WYKONANIA_S`).
 """
@@ -10,12 +10,12 @@ Kopiowanie i liczenie sum kontrolnych trwa do ok. 45 minut, więc na drugim serw
 from collections.abc import Callable
 from typing import Any
 
-from . import backup_restore, krytyczne, kopiowanie
-from .kontekst import Kontekst, bajty_tekst, liczba_z_nazwa
-from .opis_akcji import OpisAkcji
-from .pliki_serwerow import PlikiSerwerow
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from . import backup_restore, critical as krytyczne, copying as kopiowanie
+from .context import Kontekst, bajty_tekst, liczba_z_nazwa
+from .action_description import OpisAkcji
+from .server_files import PlikiSerwerow
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 PRZYWROC = "przywroc-z-kopii"
 AKCJE = (PRZYWROC,)

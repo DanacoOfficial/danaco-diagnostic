@@ -21,13 +21,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .dziennik import dziennik
-from .kontekst import iso, unix_z_iso
-from .opis_akcji import OpisAkcji
-from .ustawienia import PRZYGOTOWAWCY_KOLEJKI, Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .log import dziennik
+from .context import iso, unix_z_iso
+from .action_description import OpisAkcji
+from .settings import PRZYGOTOWAWCY_KOLEJKI, Ustawienia
+from .authentication import BladAkcji
 
-NAZWA_PLIKU = "kolejka-napraw.json"
+NAZWA_PLIKU = "repair-queue.json"
 WERSJA_PLIKU = 1
 READY, APPROVED, RUNNING, VERIFIED, FAILED, REVERTED, WITHDRAWN = "ready", "approved", "running", "verified", "failed", "reverted", "withdrawn"
 STANY = (READY, APPROVED, RUNNING, VERIFIED, FAILED, REVERTED, WITHDRAWN)

@@ -1,4 +1,4 @@
-"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, poczta, zadania-szczegoly, zarzadzanie-odczyt, sprawdz, aktualizuj, odwiedziny, sales, asystent."""
+"""Polecenia programu: serve, stan, strona, wykonaj-podpisane, pliki, poczta, zadania-szczegoly, zarzadzanie-odczyt, sprawdz, aktualizuj, odwiedziny, sales, asystent."""
 
 import argparse
 import functools
@@ -11,21 +11,21 @@ from pathlib import Path
 from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
-from . import aktualizacje, asystent_proces, backup_restore, danaco_official_access_file, eksplorator, file_editor, git_repozytorium, katalog_terminala, kosz_wpisy, odczyty_zarzadzania, punkty_kopii, repozytorium_konfiguracji, shared_files, uprawnienia, wlasciwosci, zadania_szczegoly, zarzadzanie_poczta
-from . import adresy_wlasciciela as modul_adresow
-from . import odwiedziny as modul_odwiedzin
-from . import stan as modul_stanu
-from .akcje import Akcje
-from .dziennik import dziennik
-from .kontekst import Kontekst
-from .sasiedzi import Sasiedzi
-from .sprawdzenie import sprawdz_instalacje
+from . import updates as aktualizacje, assistant_process as asystent_proces, backup_restore, danaco_official_access_file, explorer as eksplorator, file_editor, git_repository as git_repozytorium, terminal_directory as katalog_terminala, trash_entries as kosz_wpisy, management_reads as odczyty_zarzadzania, backup_points as punkty_kopii, configuration_repository as repozytorium_konfiguracji, shared_files, permissions as uprawnienia, properties as wlasciwosci, task_details as zadania_szczegoly, mail_management as zarzadzanie_poczta
+from . import official_addresses as modul_adresow
+from . import visits as modul_odwiedzin
+from . import state as modul_stanu
+from .actions import Akcje
+from .log import dziennik
+from .context import Kontekst
+from .neighbors import Sasiedzi
+from .check import sprawdz_instalacje
 from .danaco_official_access_file import SCIEZKA_DOSTEPU_KOMPUTERA
 from .stalwart import KlientStalwart
-from .strona import Strona
-from .usluga import Usluga
-from .ustawienia import SCIEZKA_USTAWIEN, BladUstawien, Ustawienia, wczytaj
-from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
+from .page import Strona
+from .service import Usluga
+from .settings import SCIEZKA_USTAWIEN, BladUstawien, Ustawienia, wczytaj
+from .authentication import BladAkcji, Uwierzytelnianie
 
 KOD_BLEDU_USTAWIEN = 78
 
@@ -250,7 +250,7 @@ def polecenie_sprawdz(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
 
 
 def polecenie_koszty(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
-    """Agregacja kosztów w osobnym procesie (timer co 5 minut): transkrypty → `data/costs/`, alarmy → `data/kontrole/koszty.json`; wynik JSON z podsumowaniem."""
+    """Agregacja kosztów w osobnym procesie (timer co 5 minut): transkrypty → `data/costs/`, alarmy → `data/checks/costs.json`; wynik JSON z podsumowaniem."""
     from . import config_limits, costs  # tylko to polecenie potrzebuje agregatora
     try:
         wartosci = config_limits.odczytaj_limity(ustawienia)["wartosci"]
@@ -265,8 +265,8 @@ def polecenie_koszty(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
 
 def polecenie_danaco_official_access(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
     """ProxyCommand połączenia Danaco Official z komputerem: kontrola pc-access.tsv przed każdym połączeniem, potem trasa z modelu (stdin/stdout ssh)."""
-    from . import dostepy_akcje
-    from .uwierzytelnianie import BladAkcji
+    from . import accesses_actions as dostepy_akcje
+    from .authentication import BladAkcji
 
     try:
         mozna, powod, polaczenie = dostepy_akcje.dostep_do_komputera(ustawienia)
@@ -286,7 +286,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--ustawienia", default=None, help=f"plik ustawień (domyślnie {SCIEZKA_USTAWIEN}; dla danaco-official-access plik pochodny {SCIEZKA_DOSTEPU_KOMPUTERA})")
     polecenia = parser.add_subparsers(dest="polecenie", required=True)
-    polecenia.add_parser("usluga", help="uruchamia usługę (zbieranie stanu, API HTTP, generowanie strony)")
+    polecenia.add_parser("serve", help="uruchamia usługę (zbieranie stanu, API HTTP, generowanie strony)")
     stan = polecenia.add_parser("stan", help="jednorazowo wypisuje stan serwera jako JSON")
     stan.add_argument("--zbiorczy", action="store_true", help="dołącz stan drugiego serwera (stan zbiorczy)")
     strona = polecenia.add_parser("strona", help="jednorazowo generuje index.html")
@@ -326,7 +326,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
 
 
 POLECENIA = {
-    "usluga": polecenie_usluga,
+    "serve": polecenie_usluga,
     "stan": polecenie_stan,
     "strona": polecenie_strona,
     "wykonaj-podpisane": polecenie_wykonaj_podpisane,

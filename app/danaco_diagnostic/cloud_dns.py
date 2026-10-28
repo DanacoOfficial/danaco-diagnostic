@@ -18,8 +18,8 @@ from pathlib import Path
 from typing import Any
 
 from .cloud_http import CloudError
-from .dns_publiczny import BladDns, RekordMx
-from .uwierzytelnianie import BladAkcji
+from .public_dns import BladDns, RekordMx
+from .authentication import BladAkcji
 
 TYPES = ("A", "AAAA", "CNAME", "TXT", "MX", "NS")
 PROXIABLE = ("A", "AAAA", "CNAME")

@@ -1,0 +1,96 @@
+{
+  "serwer": "nowy-serwer",
+  "wyjscie": "/danaco-services/danaco-diagnostic",
+  "port": 9180,
+  "nasluch": [
+    "127.0.0.1"
+  ],
+  "serwer_akcji": "danaco-server",
+  "adresy_strony": [
+    "http://127.0.0.1:9180"
+  ],
+  "sasiedzi": [],
+  "haslo_modul": null,
+  "srodowiska_kod": null,
+  "rm_kosz": null,
+  "siec": {
+    "publiczny": null,
+    "vrack": null,
+    "wireguard": null,
+    "monitoring_json": null,
+    "nazwy_peerow": {}
+  },
+  "uslugi_restart": [
+    "danaco-*.service"
+  ],
+  "zapomniane": {
+    "wiek_min_h": 6,
+    "cpu_maks_proc": 1.0,
+    "wzorce": [
+      "node",
+      "vite",
+      "next-server",
+      "npm",
+      "pnpm",
+      "python3? -m http\\.server",
+      "uvicorn",
+      "chrome.*--headless",
+      "chromium",
+      "playwright",
+      "pytest",
+      "sleep"
+    ]
+  },
+  "progi": {
+    "dysk_proc": [
+      85,
+      95
+    ],
+    "inody_proc": [
+      85,
+      95
+    ],
+    "pamiec_dostepna_proc": [
+      10,
+      5
+    ],
+    "swap_proc": [
+      60,
+      85
+    ],
+    "psi_cpu_some10": [
+      25,
+      50
+    ],
+    "psi_pamiec_full10": [
+      1,
+      10
+    ],
+    "psi_io_full10": [
+      5,
+      20
+    ],
+    "obciazenie_na_watek": [
+      1.0,
+      2.0
+    ],
+    "wymiana_strony_na_s": [
+      500,
+      5000
+    ],
+    "sasiad_brak_s": [
+      60,
+      300
+    ],
+    "wg_uzgodnienie_s": [
+      180,
+      600
+    ]
+  },
+  "co_ile_s": {
+    "probka": 10,
+    "strona": 60,
+    "sasiedzi": 15,
+    "kosz": 900
+  }
+}

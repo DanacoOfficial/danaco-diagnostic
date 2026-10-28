@@ -8,7 +8,7 @@ Badanie na sucho (21.10.2026, tylko odczyt `veeamconfig job list/info`, `session
 * Nieudane sesje: danaco-server 13.10 „The difference storage path […] not found” (katalog nie istniał, nexus miał ten sam błąd 11.10 przy starej ścieżce);
   16–19.10 „Snapshot is corrupt”, „Gateway is not available” i „Gateway list … is empty” (po stronie bramy chmurowej OVH); danaco-nexus 18.10 „Gateway is not
   available”. Sesje 20.10 na obu serwerach: Success. Alarm „kod wyjścia 3” nie jest w stanie obu serwerów (21.10, 18:07 UTC) ani w dzienniku z ostatnich 26 godzin.
-* `veeamconfig` działa tylko jako root, więc polecenia idą przez `poza_sandbox` (jak odczyt w `kopie.py`).
+* `veeamconfig` działa tylko jako root, więc polecenia idą przez `poza_sandbox` (jak odczyt w `backups.py`).
 
 Uruchomienie zadania jest odmawiane, gdy trwa kopia, ostatni błąd to `Snapshot overflow` (powtórzy się) albo brakuje katalogu migawek; weryfikacja (sesja kończy się
 `Success`) jest odroczona do 2 godzin, a akcja zwraca identyfikator sesji. Katalog migawek wolno założyć tylko pod ścieżką z `veeam.ini` (`install -d -m 0700`);
@@ -24,16 +24,16 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from . import kopie
-from .kontekst import Kontekst, unix_z_iso
-from .opis_akcji import OpisAkcji
-from .poza_sandbox import ostatni_wiersz
+from . import backups as kopie
+from .context import Kontekst, unix_z_iso
+from .action_description import OpisAkcji
+from .outside_sandbox import ostatni_wiersz
 from .repair_actions_common import (
     SKUTEK_BRAK, SKUTEK_CZESCIOWO, SKUTEK_OK, Kontrola, Przebieg, RunStore, WynikWeryfikacji, action_result, exact_target, execution_error, refusal,
     run_as_root, run_for_undo, shorten, validate_run_id, verification,
 )
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 START = "veeam-job-start"
 CREATE_STORAGE = "veeam-difference-storage-create"

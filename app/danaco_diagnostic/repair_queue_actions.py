@@ -8,10 +8,10 @@ serwerze idą poleceniem podpisanym i zmieniają kolejkę na serwerze, na który
 from typing import Any
 
 from . import repair_queue, repair_verification
-from .kontekst import Kontekst
-from .opis_akcji import OpisAkcji
-from .ustawienia import PRZYGOTOWAWCY_KOLEJKI, Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .context import Kontekst
+from .action_description import OpisAkcji
+from .settings import PRZYGOTOWAWCY_KOLEJKI, Ustawienia
+from .authentication import BladAkcji
 
 ODRZUC = "repair-dismiss"
 COFNIJ = "repair-undo"

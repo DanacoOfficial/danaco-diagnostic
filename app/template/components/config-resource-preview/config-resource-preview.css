@@ -1,0 +1,14 @@
+@layer aplikacja {
+  .config-resource-preview-ryzyko { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--tekst-silny); }
+  .config-resource-preview-roznice { display: grid; grid-template-columns: minmax(10rem, max-content) 1fr; gap: 6px 16px; margin: 0; font-size: 0.875rem; overflow-wrap: anywhere; }
+  .config-resource-preview-roznice dt { color: var(--tekst-silny); font-weight: 600; }
+  .config-resource-preview-roznice dd { margin: 0; color: var(--tekst); }
+  .config-resource-preview-bylo { color: var(--tekst-2); }
+  .config-resource-preview-lista { display: grid; gap: 6px; margin: 0; padding: 0 0 0 1.25rem; font-size: 0.875rem; color: var(--tekst); overflow-wrap: anywhere; }
+  .config-resource-preview-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .config-resource-preview-plik {
+    max-height: 28rem; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia-chlodna);
+    color: var(--tekst-silny); font: 0.8125rem/1.55 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .config-resource-preview-plik:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+}

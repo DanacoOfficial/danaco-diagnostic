@@ -22,11 +22,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import poza_sandbox
-from .kontekst import BladPolecenia, BladZrodla, Kontekst, liczba_z_nazwa
-from .pliki import zapisz_atomowo
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from . import outside_sandbox as poza_sandbox
+from .context import BladPolecenia, BladZrodla, Kontekst, liczba_z_nazwa
+from .files import zapisz_atomowo
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 SKUTEK_OK = "ok"
 SKUTEK_CZESCIOWO = "czesciowo"

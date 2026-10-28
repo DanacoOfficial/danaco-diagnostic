@@ -19,13 +19,13 @@ from .cloud_cache import ReadCache, RequestGate, gated
 from .cloud_cloudflare import CloudflareClient
 from .cloud_dns import DnsHistory, Lookup, protected_hosts
 from .cloud_http import CloudError, Transport, http_transport
-from .dns_publiczny import Resolwer
+from .public_dns import Resolwer
 from .cloud_ovh import OvhClient
 from .cloud_s3 import S3Client, check_bucket, check_key
 from .cloud_settings import CloudSettings
 from .cloud_storage import backups_from_state, local_mounts, merge_mounts, rclone_remotes, rclone_transfers, state_mounts
-from .kontekst import iso
-from .uwierzytelnianie import BladAkcji
+from .context import iso
+from .authentication import BladAkcji
 
 PROVIDERS = ("ovh", "cloudflare", "huggingface", "magazyny")
 DOWNLOAD_TOKEN_TTL_S = 120

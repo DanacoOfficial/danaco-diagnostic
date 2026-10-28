@@ -1,0 +1,69 @@
+@layer aplikacja {
+  .assistant-settings-okno { width: min(52rem, calc(100vw - 24px)); }
+  .assistant-settings-zakladki { display: flex; flex: none; gap: 4px; padding: 0 clamp(12px, 4vw, 24px); border-bottom: 1px solid var(--linia); overflow-x: auto; }
+  .assistant-settings-zakladka {
+    appearance: none; margin: 0; padding: 10px 12px 7px; min-height: 44px; border: 0; border-bottom: 3px solid transparent; background: none;
+    color: var(--tekst-2); font: 600 0.875rem/1.3 var(--kroj-tresci); white-space: nowrap; cursor: pointer;
+  }
+  .assistant-settings-zakladka:hover { color: var(--tekst-silny); }
+  .assistant-settings-zakladka[aria-selected="true"] { color: var(--tekst-silny); border-bottom: 3px solid var(--niebieski); }
+  .assistant-settings-panel { display: grid; gap: 20px; min-height: 16rem; }
+  .assistant-settings-sekcja { display: grid; gap: 14px; margin: 0; padding: 0; border: 0; min-width: 0; }
+  .assistant-settings-sekcja > legend { padding: 0; margin: 0 0 12px; font: 600 1rem/1.35 var(--kroj-naglowka); color: var(--naglowek); }
+  .assistant-settings-wstep { margin: 0; color: var(--tekst-2); font-size: 0.875rem; }
+  .assistant-settings-pole { display: grid; gap: 6px; }
+  .assistant-settings-etykieta { font-weight: 600; color: var(--tekst-silny); font-size: 0.9375rem; }
+  .assistant-settings-opis { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; line-height: 1.45; }
+  .assistant-settings-uwaga { margin: 0; padding: 10px 14px; border: 1px solid var(--uwaga-linia); background: var(--uwaga-tlo); color: var(--uwaga); font-size: 0.8125rem; line-height: 1.45; }
+  .assistant-settings-wiersz { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .assistant-settings-liczba {
+    width: 7rem; min-height: 44px; padding: 0 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); font: inherit;
+  }
+  .assistant-settings-liczba:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+  .assistant-settings-wybor {
+    width: min(100%, 26rem); min-height: 44px; padding: 0 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); font: inherit;
+  }
+  .assistant-settings-wybor:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+  .assistant-settings-suwak { width: min(100%, 22rem); min-height: 44px; accent-color: var(--niebieski); }
+  .assistant-settings-wartosc { min-width: 4.5rem; font-weight: 600; color: var(--tekst-silny); font-variant-numeric: tabular-nums; }
+  .assistant-settings-przelacznik { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .assistant-settings-przelacznik input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--niebieski); cursor: pointer; }
+  .assistant-settings-przelacznik-teksty { display: grid; gap: 2px; }
+  .assistant-settings-lista { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border: 1px solid var(--linia); border-radius: var(--promien-faktow); }
+  /* Wiersz zawija przyciski pod opis, gdy brakuje miejsca (telefon), bez osobnej reguły dla wąskiego ekranu. */
+  .assistant-settings-rozmowa { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px; border-top: 1px solid var(--linia); }
+  .assistant-settings-rozmowa:first-child { border-top: 0; }
+  .assistant-settings-rozmowa-opis { flex: 1 1 16rem; min-width: 0; }
+  .assistant-settings-rozmowa-tytul { margin: 0; color: var(--tekst-silny); font-weight: 600; overflow-wrap: anywhere; }
+  .assistant-settings-rozmowa-dane { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; }
+  .assistant-settings-przyciski { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+  .assistant-settings-potwierdzenie { flex: 1 1 100%; display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--krytyczne-linia); background: var(--krytyczne-tlo); color: var(--tekst-silny); font-size: 0.875rem; }
+  .assistant-settings-potwierdzenie p { margin: 0; }
+  .assistant-settings-podglad { flex: 1 1 100%; display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--info-linia); background: var(--info-tlo); color: var(--tekst-silny); font-size: 0.875rem; }
+  .assistant-settings-znacznik { display: inline-block; margin-left: 6px; padding: 1px 8px; border: 1px solid var(--info-linia); border-radius: var(--promien-pigulki); background: var(--info-tlo); color: var(--info); font-size: 0.75rem; font-weight: 600; }
+  .assistant-settings-tekst {
+    width: 100%; min-height: 18rem; max-height: 60vh; padding: 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia);
+    color: var(--tekst-silny); font: 400 0.8125rem/1.5 var(--kroj-mono); resize: vertical; tab-size: 2;
+  }
+  .assistant-settings-tekst:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+  .assistant-settings-tekst[readonly] { background: var(--powierzchnia-2); }
+  .assistant-settings-licznik { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+  .assistant-settings-licznik[data-za-duzo] { color: var(--krytyczne); font-weight: 600; }
+  .assistant-settings-bledy { margin: 0; padding: 12px 16px 12px 34px; border: 1px solid var(--krytyczne-linia); background: var(--krytyczne-tlo); color: var(--krytyczne); font-size: 0.875rem; list-style: disc; }
+  .assistant-settings-fakty {
+    display: grid; grid-template-columns: minmax(6rem, max-content) minmax(8rem, 1fr); gap: 8px 20px; margin: 0; padding: 14px 16px; background: var(--powierzchnia-2);
+    border-radius: var(--promien-faktow); font-size: 0.875rem;
+  }
+  .assistant-settings-fakty dt { color: var(--tekst-2); }
+  .assistant-settings-fakty dd { margin: 0; font-weight: 600; color: var(--tekst-silny); overflow-wrap: anywhere; }
+  .assistant-settings-stan { min-height: 1.4em; margin: 0 auto 0 0; color: var(--tekst-2); font-size: 0.8125rem; }
+  .assistant-settings-stan[data-rodzaj="ok"] { color: var(--ok); }
+  .assistant-settings-stan[data-rodzaj="blad"] { color: var(--krytyczne); font-weight: 600; }
+  .assistant-settings-pusto { margin: 0; padding: 16px; color: var(--tekst-2); }
+
+  .assistant-settings-diagnoza { display: grid; gap: var(--odstep-2); margin: 0; padding: 0; list-style: none; }
+  .assistant-settings-diagnoza-wiersz { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--odstep-3); align-items: start; padding: var(--odstep-2) 0; border-bottom: 1px solid var(--linia); }
+  .assistant-settings-diagnoza-tresc { display: grid; gap: 2px; font-size: 0.875rem; overflow-wrap: anywhere; }
+  .assistant-settings-diagnoza-rada { color: var(--tekst-2); }
+  .assistant-settings-diagnoza-tytul { margin: var(--odstep-2) 0 0; font: 600 0.75rem/1.4 var(--kroj-etykiety); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tekst-2); }
+}

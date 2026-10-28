@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from . import printer_settings
-from .pliki import zapisz_atomowo
+from .files import zapisz_atomowo
 from .printer_ews import EwsClient, PrinterAuthError, PrinterError, PrinterFormError, PrinterUnavailable, login_check
 from .printer_ipp import IppClient
 from .printer_settings import printer_data_path
@@ -44,7 +44,7 @@ IMPORT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.backup\.zip$")
 COPY_CHUNK = 1024 * 1024
 PUBLIC_FIELDS = ("id", "name", "created_at", "size", "sha256", "source", "actor", "restored_at", "restored_by")
 RESOURCES = Path(__file__).resolve().parent / "resources" / "printer"
-RESTORE_SCRIPT = "komputer-biuro-odtworzenie.ps1"
+RESTORE_SCRIPT = "office-computer-restore.ps1"
 
 _lock = threading.Lock()
 

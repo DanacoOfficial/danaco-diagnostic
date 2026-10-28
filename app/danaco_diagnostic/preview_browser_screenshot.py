@@ -20,9 +20,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from .kontekst import SRODOWISKO_POLECEN
-from .sasiedzi import ssh_do
-from .ustawienia import Sasiad, Ustawienia
+from .context import SRODOWISKO_POLECEN
+from .neighbors import ssh_do
+from .settings import Sasiad, Ustawienia
 
 WIDTHS = {400: 800, 1366: 900}
 REMOTE_CHROME = "/danaco-nexus/danaco-programs/bin/chrome"

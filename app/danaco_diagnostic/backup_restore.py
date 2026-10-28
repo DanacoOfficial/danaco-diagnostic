@@ -34,11 +34,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from . import eksplorator, kopie, kopiowanie, punkty_kopii
-from .eksplorator import BladPliku, ZasadyKosza
-from .kontekst import SRODOWISKO_POLECEN, liczba_z_nazwa
-from .kosz_wpisy import znajdz_korzenie
-from .ustawienia import Ustawienia
+from . import explorer as eksplorator, backups as kopie, copying as kopiowanie, backup_points as punkty_kopii
+from .explorer import BladPliku, ZasadyKosza
+from .context import SRODOWISKO_POLECEN, liczba_z_nazwa
+from .trash_entries import znajdz_korzenie
+from .settings import Ustawienia
 
 OPERATIONS = ("kopie-zrodla", "kopie-punkty", "kopie-drzewo", "kopie-podglad", "kopie-porownaj", "kopie-szukaj", "kopie-przywroc-plan", "kopie-przywroc")
 READ_OPERATIONS = frozenset(OPERATIONS[:-1])

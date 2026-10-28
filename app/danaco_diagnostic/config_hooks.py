@@ -19,14 +19,14 @@ import re
 from pathlib import Path
 from typing import Any
 
-from . import config_zakres as z
-from . import hook_engine, ustawienia as ust
+from . import config_scope as z
+from . import hook_rules_adapter as hook_engine, settings as ust
 from .config_git import git
-from .kontekst import Kontekst, iso
-from .repozytorium_konfiguracji import WZORZEC_SEKRETU
-from .pliki import zapisz_atomowo
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .context import Kontekst, iso
+from .configuration_repository import WZORZEC_SEKRETU
+from .files import zapisz_atomowo
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 RODZAJ = "hook-rules"
 IDENTYFIKATOR = "hooki"
@@ -56,7 +56,8 @@ ZDARZENIA_REZERWOWE = (
 )
 ZNACZNIK_ZDARZEN = "__GENERATED_FROM_hooki-zdarzenia.tsv__"
 HOOK_SILNIKA = "danaco-work-hook"
-ETYKIETY_AKCJI = {"block": "Zablokuj", "allow": "Zezwól", "ask": "Zapytaj", "add_context": "Dołącz kontekst", "run": "Uruchom polecenie", "notify": "Powiadom", "log": "Zapisz w dzienniku"}
+ETYKIETY_AKCJI = {"block": "Zablokuj", "allow": "Zezwól", "ask": "Zapytaj", "add_context": "Dołącz kontekst", "run": "Uruchom polecenie", "notify": "Powiadom", "log": "Zapisz w dzienniku",
+                  "set_input": "Ustaw pole wejścia"}
 AKCJE_WSZYSTKIE = tuple(ETYKIETY_AKCJI)
 
 # Cele, których reguły `block` i `ask` nie mogą obejmować (B1.8): pomocnik hasła, panel i wdrożenia, plik reguł i stan wykonania.
@@ -66,8 +67,8 @@ NIEBLOKOWALNE = {
 }
 # Dwanaście zdarzeń syntetycznych z listy nieblokowalnych; reguła `block`/`ask`, która by je objęła, jest odrzucana przy zapisie.
 ZDARZENIA_CHRONIONE: tuple[dict[str, Any], ...] = (
-    {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "danaco-diagnostic-wydanie status"}},
-    {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "danaco-diagnostic-zainstaluj --pomoc"}},
+    {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "danaco-diagnostic-release status"}},
+    {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "danaco-diagnostic-install --pomoc"}},
     {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "danaco-config-deploy --check"}},
     {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "danaco-code-cli restore danaco-official/admin-terminal"}},
     {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "danaco-managed-deploy --dry-run"}},

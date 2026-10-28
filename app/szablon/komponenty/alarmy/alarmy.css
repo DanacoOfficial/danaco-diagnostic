@@ -1,4 +1,0 @@
-@layer aplikacja {
-  .alarmy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .alarmy-linki { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 32px; margin-top: 20px; }
-}

@@ -1,0 +1,40 @@
+@layer aplikacja {
+  .repair-history-karty { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 24px; }
+  .repair-history-karta { display: grid; gap: 14px; align-content: start; padding: clamp(20px, 2.4vw, 32px); border: 1px solid var(--linia); background: var(--powierzchnia); --przycisk-wyrownanie: start; }
+  .repair-history-filtry {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--odstep-3) var(--odstep-4); align-items: end; margin-bottom: var(--odstep-5);
+  }
+  .repair-history-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-2) var(--odstep-5); min-height: 52px; }
+  .repair-history-cel { display: grid; justify-items: start; gap: var(--odstep-1); min-width: 0; }
+  .repair-history-tekst { max-width: 100%; overflow-wrap: anywhere; }
+  .repair-history-linki { display: flex; flex-wrap: wrap; gap: 0 var(--odstep-4); }
+  .repair-history-link {
+    display: inline-flex; align-items: center; min-height: 32px; color: var(--tekst-silny); font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+  }
+  .repair-history-link:hover { color: var(--zloto); }
+  .repair-history-elementy { width: 100%; min-width: 0; }
+  .repair-history-przelacznik {
+    display: inline-flex; align-items: center; gap: var(--odstep-2); min-height: 32px; color: var(--tekst-silny); font-weight: 600; list-style: none; cursor: pointer;
+  }
+  .repair-history-przelacznik::-webkit-details-marker { display: none; }
+  .repair-history-przelacznik:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .repair-history-szewron { width: 14px; height: 14px; flex: none; transition: transform var(--czas-krotki); }
+  .repair-history-elementy[open] .repair-history-szewron { transform: rotate(180deg); }
+  .repair-history-lista {
+    display: grid; gap: var(--odstep-3); max-height: 20rem; margin: var(--odstep-1) 0 0; padding: var(--odstep-3); overflow-y: auto; list-style: none;
+    border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia);
+  }
+  .repair-history-element { display: grid; justify-items: start; gap: var(--odstep-1); min-width: 0; }
+  .repair-history-sciezka { max-width: 100%; color: var(--tekst-silny); font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .repair-history-dopisek { margin: var(--odstep-3) 0 0; color: var(--tekst-2); font-size: 0.8125rem; }
+  .repair-history-linki-pulpitu { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--odstep-2) var(--odstep-6); margin-top: var(--odstep-5); }
+  @media (max-width: 599px) {
+    .repair-history-link, .repair-history-przelacznik { min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .repair-history-szewron { transition: none; }
+  }
+  @media (forced-colors: active) {
+    .repair-history-lista { border: 1px solid CanvasText; }
+  }
+}

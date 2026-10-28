@@ -23,10 +23,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import config_zakres as z, costs, orders
-from .kontekst import Kontekst
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from . import config_scope as z, costs, orders
+from .context import Kontekst
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 RODZAJ = "timeout-accounts"
 IDENTYFIKATOR = "konta-modelu"

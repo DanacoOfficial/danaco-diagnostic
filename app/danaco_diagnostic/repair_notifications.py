@@ -18,14 +18,14 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from .dziennik import dziennik
-from .kontekst import czas_lokalny, unix_z_iso
-from .pliki import zapisz_atomowo
-from .poczta import Poczta
-from .powiadomienia_push import PowiadomieniaPush
+from .log import dziennik
+from .context import czas_lokalny, unix_z_iso
+from .files import zapisz_atomowo
+from .mail import Poczta
+from .push_notifications import PowiadomieniaPush
 from .repair_queue import READY
-from .uwierzytelnianie import BladAkcji
-from .wiadomosci import zbuduj
+from .authentication import BladAkcji
+from .messages import zbuduj
 
 ADRES_STRONY = "https://diagnostyka.danaco-group.pl"
 OBSZAR_CENTRUM = "centrum-napraw"

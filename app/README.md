@@ -13,22 +13,22 @@ konto `danaco-official` (instalacja, testy).
 |---|---|---|---|
 | `README.md` | ten opis | danaco-official | tak |
 | `danaco-diagnostic-release-job` | opakowanie zadania wydania z panelu (F-B4): blokada `flock`, stan zadania w `releases/rollback/zadania/<id>.json` i dziennik; uruchamia je panel przez `systemd-run --uid=danaco-official` | danaco-official | tak |
-| `danaco-diagnostic-wydanie` | wydania: wersja przyrostowa, staging z testem od początku do końca (z `--bez-testow` tylko lekka kontrola), produkcja, kontrola produkcji z powrotem do poprzedniej wersji i alarmem przy błędzie, cofnięcie (`wydaj`, `cofnij`, `lista`) | danaco-official | tak |
-| `danaco-diagnostic-zainstaluj` | instalator: wdrożenie programu, ustawienia, klucz serwerów, jednostka, nakładka, reguła zapory, wdrożenie zdalne, sprawdzenie, odinstalowanie | danaco-official | tak |
-| `asystent/` | domyślna instrukcja systemowa asystenta AI (konfigurację Code CLI daje miejsce `danaco-official/asystent` w `danaco-config`) — opis w `asystent/README.md` | danaco-official | tak |
+| `danaco-diagnostic-release` | wydania: wersja przyrostowa, staging z testem od początku do końca (z `--bez-testow` tylko lekka kontrola), produkcja, kontrola produkcji z powrotem do poprzedniej wersji i alarmem przy błędzie, cofnięcie (`wydaj`, `cofnij`, `lista`) | danaco-official | tak |
+| `danaco-diagnostic-install` | instalator: wdrożenie programu, ustawienia, klucz serwerów, jednostka, nakładka, reguła zapory, wdrożenie zdalne, sprawdzenie, odinstalowanie | danaco-official | tak |
+| `assistant/` | domyślna instrukcja systemowa asystenta AI (konfigurację Code CLI daje miejsce `danaco-official/asystent` w `danaco-config`) — opis w `assistant/README.md` | danaco-official | tak |
 | `danaco_diagnostic/` | pakiet Pythona usługi (zbieranie stanu, API, akcje, generator strony) | danaco-official | tak |
-| `szablon/` | interfejs z komponentów: `index.html` jako punkt montowania, `komponenty/`, `wspolne/`, `style/`, zasoby, pliki aplikacji oraz pakiety edytora kodu (`szablon/edytor`) i terminala (`szablon/terminal`) — opis w `szablon/README.md` | danaco-official | tak |
-| `pomiar/` | skrypt `o.js` pomiaru czasu na stronie witryn firmy (serwowany przez Caddy pod `/_o.js`) — opis w `pomiar/README.md` | danaco-official | tak |
+| `template/` | interfejs z komponentów: `index.html` jako punkt montowania, `components/`, `common/`, `style/`, zasoby, pliki aplikacji oraz pakiety edytora kodu (`template/editor`) i terminala (`template/terminal`) — opis w `template/README.md` | danaco-official | tak |
+| `metrics/` | skrypt `o.js` pomiaru czasu na stronie witryn firmy (serwowany przez Caddy pod `/_o.js`) — opis w `metrics/README.md` | danaco-official | tak |
 | `systemd/` | szablony jednostki i nakładki | danaco-official | tak |
-| `testy/` | testy automatyczne (`cd app && /usr/bin/python3 -m unittest discover -s testy -t .`) | danaco-official | tak |
-| `WERSJA` | skrót wersji programu (tylko w katalogu wyjścia, nie w repozytorium) | instalator | nie (powstaje przy wdrożeniu) |
+| `tests/` | testy automatyczne (`cd app && /usr/bin/python3 -m unittest discover -s testy -t .`) | danaco-official | tak |
+| `VERSION` | skrót wersji programu (tylko w katalogu wyjścia, nie w repozytorium) | instalator | nie (powstaje przy wdrożeniu) |
 
 ## Moduł „Drukarka”: skanowanie przez eSCL
 Backend skanowania na drukarce HP (moduł `printer_scan`, bez interfejsu; widok karty powstaje osobno). Moduł działa tylko na serwerze
 z sekcją `printer` w ustawieniach usługi; bez niej wszystkie trasy i akcje odpowiadają 503 „moduł drukarki nie jest włączony”.
 eSCL idzie tym samym adresem i portem co EWS (`printer.host`, `printer.ews_port`) z nagłówkiem `Host` z `printer.host_header`.
 
-Interfejs strony „Skaner” (`#/skaner`, pakiet na żądanie `scanner`, `szablon/komponenty/scanner/`) używa tych tras i akcji; opis w `szablon/komponenty/scanner/README.md`.
+Interfejs strony „Skaner” (`#/skaner`, pakiet na żądanie `scanner`, `template/components/scanner/`) używa tych tras i akcji; opis w `template/components/scanner/README.md`.
 
 Trasy (wymagają sesji; błędy w formacie `ok`, `kod`, `error`, `komunikat`; kody: 503 `printer_unavailable`, 409 `printer_scan_busy` i `printer_scan_trash`,
 404 `printer_scan_not_found`, 422 `printer_scan_preview`, 502 `printer_scan`, 400 `printer_form`):

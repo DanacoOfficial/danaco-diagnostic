@@ -7,17 +7,23 @@ tego dostępu; stan zapisuje i pilnuje (timer co minutę) program roota `danaco-
 
 Obie akcje wymagają ponownego hasła Danaco Official także w zalogowanej sesji i działają tylko na serwerze, którego strona jest otwarta
 (hasło sprawdza ten serwer; akcja nie przechodzi kanałem do drugiego serwera).
+
+Zmiana stanu idzie podpisanym żądaniem: po weryfikacji hasła panel (konto usługi panelu) woła `danaco-api-direct-switch request-create on|off
+--password-verified-at <epoka>` i dostaje identyfikator jednorazowego żądania (plik w `/run/danaco-api-direct-switch/requests`, ważny do 120 s,
+podpis kluczem panelu); dopiero potem program roota uruchomiony poza sandboxem (`systemd-run`) stosuje je poleceniem `on|off --request <id>`.
+Sam root bez podpisanego żądania stanu nie zmieni (odmowa i alarm). Klucz podpisu zakłada jednorazowo `danaco-api-direct-switch init-key` przy wdrożeniu.
 """
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
-from . import poza_sandbox
-from .kontekst import Kontekst
-from .opis_akcji import OpisAkcji
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from . import password_verified, outside_sandbox as poza_sandbox
+from .context import Kontekst
+from .action_description import OpisAkcji
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 ON = "api-direct-on"
 OFF = "api-direct-off"
@@ -25,7 +31,8 @@ AKCJE = (ON, OFF)
 LOKALNE = AKCJE
 HELPER = ("/usr/local/sbin/danaco-api-direct-switch",)
 LIMIT_S = 60.0
-#: Kopia stanu publikowana przez program roota co minutę i przy każdej zmianie (konto usługi nie czyta /etc/danaco/api-gateway).
+REQUEST_ID = re.compile(r"^[0-9a-f]{32}\Z")
+#: Kopia stanu publikowana przez program roota co minutę i przy każdej zmianie (konto usługi nie czyta /danaco-nexus/danaco-services/danaco-api-gateway/config).
 STATUS_COPY = Path("/run/danaco-api-direct-switch/status.json")
 MAX_STATUS_AGE_S = 180.0
 
@@ -115,9 +122,23 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     )
 
 
+def create_request(k: Kontekst, direction: str) -> str:
+    """Podpisane żądanie zmiany stanu: identyfikator z `request-create`, wywołanego na koncie usługi panelu zaraz po weryfikacji hasła."""
+    verified_at = password_verified.current()
+    if verified_at is None:
+        raise BladAkcji("haslo-wymagane", "Zmiana połączenia bezpośredniego wymaga ponownego podania hasła Danaco Official.")
+    kod, tekst = k.uruchom([*HELPER, "request-create", direction, "--password-verified-at", str(verified_at)], LIMIT_S)
+    lines = [w.strip() for w in tekst.splitlines() if w.strip()]
+    if kod != 0 or not lines or not REQUEST_ID.match(lines[-1]):
+        raise BladAkcji("blad-wykonania", f"Nie udało się podpisać żądania zmiany przełącznika. System odpowiedział: {poza_sandbox.ostatni_wiersz(tekst)}")
+    return lines[-1]
+
+
 def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
     del ustawienia, cel
-    kod, tekst = poza_sandbox.uruchom(k, [*HELPER, "on" if akcja == ON else "off"], LIMIT_S)
+    direction = "on" if akcja == ON else "off"
+    request_id = create_request(k, direction)
+    kod, tekst = poza_sandbox.uruchom(k, [*HELPER, direction, "--request", request_id], LIMIT_S)
     if kod != 0:
         raise BladAkcji("blad-wykonania", f"Nie udało się zmienić przełącznika. System odpowiedział: {poza_sandbox.ostatni_wiersz(tekst)}")
     po = stan(k)

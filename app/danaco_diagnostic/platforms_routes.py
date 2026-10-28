@@ -1,4 +1,4 @@
-"""Trasy API modułu „Platformy” (jeden wpis `**platforms_routes.trasy(self)` w serwer.py); wszystkie tylko odczytują i wymagają sesji (jej nie przedłużają).
+"""Trasy API modułu „Platformy” (jeden wpis `**platforms_routes.trasy(self)` w server.py); wszystkie tylko odczytują i wymagają sesji (jej nie przedłużają).
 
   GET /api/platforms/list               lista platform z oceną stanu, licznikami składników i składnikami bez platformy
   GET /api/platforms/detail?id=<id>     jedna platforma: strony i certyfikaty, usługi na obu serwerach, kontenery, bazy (stan i rozmiar), wydania, alarmy
@@ -15,7 +15,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from . import platforms_model
-from .uwierzytelnianie import BladAkcji
+from .authentication import BladAkcji
 
 ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 MAX_ID_LENGTH = 60
@@ -56,7 +56,7 @@ def _detail(handler: Any) -> None:
 
 
 def trasy(handler: Any) -> dict[tuple[str, str], Callable[[], None]]:
-    """Trasy modułu do rejestru tras usługi (jeden wpis w serwer.py)."""
+    """Trasy modułu do rejestru tras usługi (jeden wpis w server.py)."""
     return {
         ("GET", "/api/platforms/list"): partial(_list, handler),
         ("GET", "/api/platforms/detail"): partial(_detail, handler),

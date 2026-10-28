@@ -1,6 +1,6 @@
 """Sprzątanie dysku: `disk-cleanup-run` (istniejące zadanie `danaco-disk-usage cleanup`), jego cofnięcie z kosza (`disk-cleanup-restore`) i `trash-empty`.
 
-`danaco-disk-usage cleanup` czyści pamięci podręczne po wieku i limitach (reguły `/etc/danaco/disk-usage.json`) oraz Docker, a pliki kasuje przez nakładkę kosza z
+`danaco-disk-usage cleanup` czyści pamięci podręczne po wieku i limitach (reguły `/danaco-nexus/danaco-services/danaco-diagnostic/config/disk-usage.json`) oraz Docker, a pliki kasuje przez nakładkę kosza z
 konfiguracji. Okno przygotowania pokazuje plan z `cleanup --dry-run --all` (lista i rozmiar po regułach); filtr `obszar` (identyfikator reguły z konfiguracji albo
 `docker`) działa przez tymczasową konfigurację z jedną regułą (`--config`), bo sam program nie ma opcji `--area`. Z przebiegu zapisywane są wpisy kosza (lista `kosz-lista`
 po przebiegu, wpisy spod ścieżek planu): cofnięcie przywraca je przez `kosz-przywroc`, a weryfikacja sprawdza kod 0, zniknięcie pozycji z planu i przyrost kosza.
@@ -19,17 +19,17 @@ import re
 import subprocess
 from typing import Any
 
-from . import kosz, pliki_serwerow, poza_sandbox
-from .kontekst import SRODOWISKO_POLECEN, BladLimituCzasu, BladPolecenia, Kontekst, bajty_tekst, unix_z_iso
-from .opis_akcji import OpisAkcji
-from .pliki import zapisz_atomowo
-from .poza_sandbox import ostatni_wiersz
+from . import trash as kosz, server_files as pliki_serwerow, outside_sandbox as poza_sandbox
+from .context import SRODOWISKO_POLECEN, BladLimituCzasu, BladPolecenia, Kontekst, bajty_tekst, unix_z_iso
+from .action_description import OpisAkcji
+from .files import zapisz_atomowo
+from .outside_sandbox import ostatni_wiersz
 from .repair_actions_common import (
     SKUTEK_BRAK, SKUTEK_CZESCIOWO, SKUTEK_OK, Kontrola, Przebieg, RunStore, WynikWeryfikacji, action_result, effect_from_checks, exact_target, execution_error,
     read_command, refusal, run_as_root, run_for_undo, shorten, validate_run_id, verification,
 )
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 CLEANUP = "disk-cleanup-run"
 RESTORE = "disk-cleanup-restore"
@@ -121,9 +121,9 @@ def load_config(k: Kontekst) -> dict[str, Any]:
     try:
         data = json.loads((k.korzen / CONFIG).read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
-        raise refusal("cel-niedozwolony", "Nie da się odczytać konfiguracji czyszczenia /etc/danaco/disk-usage.json.") from error
+        raise refusal("cel-niedozwolony", "Nie da się odczytać konfiguracji czyszczenia /danaco-nexus/danaco-services/danaco-diagnostic/config/disk-usage.json.") from error
     if not isinstance(data, dict):
-        raise refusal("cel-niedozwolony", "Konfiguracja czyszczenia /etc/danaco/disk-usage.json jest uszkodzona.")
+        raise refusal("cel-niedozwolony", "Konfiguracja czyszczenia /danaco-nexus/danaco-services/danaco-diagnostic/config/disk-usage.json jest uszkodzona.")
     return data
 
 

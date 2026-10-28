@@ -1,0 +1,4 @@
+@layer aplikacja {
+  .config-versions-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .config-versions-uwagi { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--tekst); }
+}

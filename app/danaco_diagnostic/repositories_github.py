@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from .kontekst import iso
+from .context import iso
 
 SCIEZKI_TOKENU = (Path("/etc/danaco/secrets/api/github-server.env"), Path("/etc/danaco/secrets/api/github.env"))
 WLASCICIEL = "DanacoGroup"

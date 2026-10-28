@@ -1,4 +1,4 @@
-"""Trasy API stron „Projekty” i „Repozytoria” (rejestrowane jednym wpisem `**projects_routes.trasy(self)` w serwer.py; wszystkie to odczyty wymagające sesji,
+"""Trasy API stron „Projekty” i „Repozytoria” (rejestrowane jednym wpisem `**projects_routes.trasy(self)` w server.py; wszystkie to odczyty wymagające sesji,
 których nie przedłużają).
 
   GET /api/projects                          wszystkie projekty obu serwerów (`/<serwer>/danaco-projects/*`): wersja produkcji, kandydaci, adres, usługi, sesje
@@ -19,7 +19,7 @@ from typing import Any
 
 from . import projects
 from .repositories_github import BladGitHub, KlientGitHub
-from .uwierzytelnianie import BladAkcji
+from .authentication import BladAkcji
 
 _klient: KlientGitHub | None = None
 MAKS_SERWEROW = 6
@@ -173,7 +173,7 @@ def _odczyt(handler: Any, obsluga: Callable[[Any], dict[str, Any]]) -> None:
 
 
 def trasy(handler: Any) -> dict[tuple[str, str], Callable[[], None]]:
-    """Trasy do rejestru tras usługi (jeden wpis w serwer.py)."""
+    """Trasy do rejestru tras usługi (jeden wpis w server.py)."""
     return {
         ("GET", "/api/projects"): partial(_odczyt, handler, lambda h: lista_projektow(h.usluga)),
         ("GET", "/api/projects/detail"): partial(_odczyt, handler, lambda h: szczegoly_projektu(h.usluga, _parametr(h, "server", "") or "", _parametr(h, "id", "") or "")),

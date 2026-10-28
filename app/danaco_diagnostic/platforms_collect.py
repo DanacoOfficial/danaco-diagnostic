@@ -15,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .kontekst import Kontekst, bezpiecznie, iso
+from .context import Kontekst, bezpiecznie, iso
 from .platforms_catalog import Catalog, build_catalog, database_paths_to_measure, release_projects, version_files
 
 SECTION_TTL_S = 60.0
@@ -97,7 +97,7 @@ def read_project_releases(projects_root: Path, project: str) -> list[dict[str, A
 
 
 def read_version_file(path: Path, platform: str) -> dict[str, Any] | None:
-    """Wersja programu z pliku (np. `WERSJA` Diagnostic), gdy projekt nie ma katalogu `current`."""
+    """Wersja programu z pliku (np. `VERSION` Diagnostic), gdy projekt nie ma katalogu `current`."""
     try:
         with open(path, encoding="utf-8", errors="replace") as handle:
             version = handle.read(200).strip().splitlines()[0][:100]

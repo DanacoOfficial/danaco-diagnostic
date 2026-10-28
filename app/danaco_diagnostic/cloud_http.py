@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Any
 
-from .uwierzytelnianie import BladAkcji
+from .authentication import BladAkcji
 
 MAX_ENV_BYTES = 64 * 1024
 MAX_BODY_BYTES = 8 * 1024 * 1024

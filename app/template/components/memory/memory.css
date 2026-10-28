@@ -1,0 +1,13 @@
+@layer aplikacja {
+  .memory-pasek { display: block; height: 10px; overflow: hidden; background: var(--tor); }
+  .memory-pasek svg { width: 100%; height: 100%; }
+  .memory-pasek .memory-tor { fill: var(--tor); }
+  .memory-pasek .memory-seg-programy { fill: var(--niebieski); }
+  .memory-pasek .memory-seg-podreczna { fill: var(--neutralne-wyp); opacity: 0.55; }
+  .memory-legenda { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 0.8125rem; color: var(--tekst-2); }
+  .memory-legenda span { display: inline-flex; align-items: center; gap: 8px; }
+  .memory-legenda i { width: 12px; height: 12px; display: inline-block; }
+  .memory-probka-programy { background: var(--niebieski); }
+  .memory-probka-podreczna { background: var(--neutralne-wyp); opacity: 0.55; }
+  .memory-probka-wolna { background: var(--tor); box-shadow: inset 0 0 0 1px var(--linia-mocna); }
+}

@@ -1,4 +1,0 @@
-@layer aplikacja {
-  .config-zasoby-karty { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; padding-bottom: 12px; border-bottom: 1px solid var(--linia); }
-  .config-zasoby-tresc { display: grid; gap: 20px; min-width: 0; }
-}

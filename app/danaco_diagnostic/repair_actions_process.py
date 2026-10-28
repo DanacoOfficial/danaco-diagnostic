@@ -18,15 +18,15 @@ from collections import deque
 from collections.abc import Callable
 from typing import Any
 
-from . import krytyczne, procesy
-from .kontekst import Kontekst, bajty_tekst, iso
-from .opis_akcji import OpisAkcji
+from . import critical as krytyczne, processes as procesy
+from .context import Kontekst, bajty_tekst, iso
+from .action_description import OpisAkcji
 from .repair_actions_common import (
     SKUTEK_BRAK, SKUTEK_OK, Kontrola, Przebieg, WynikWeryfikacji, action_result, exact_target, refusal, verification,
 )
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
-from .zarzadzanie_uslugami import nazwa_poprawna
+from .settings import Ustawienia
+from .authentication import BladAkcji
+from .services_management import nazwa_poprawna
 
 REAP = "zombie-reap"
 ACTIONS = (REAP,)

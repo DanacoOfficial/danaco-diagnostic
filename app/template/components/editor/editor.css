@@ -1,0 +1,16 @@
+@layer aplikacja {
+  .editor-ramka { display: flex; align-items: stretch; margin-top: 12px; border: 1px solid var(--linia-mocna); background: var(--powierzchnia); }
+  .editor-numery-wierszy { flex: none; margin: 0; padding: 16px 10px 16px 12px; min-width: 3.5em; text-align: right; color: var(--tekst-2); background: var(--powierzchnia-chlodna); border-right: 1px solid var(--linia); font: 400 0.8125rem/1.55 var(--kroj-mono); overflow: hidden; user-select: none; white-space: pre; }
+  .editor-ramka .editor-pliku { margin-top: 0; border: 0; flex: 1; min-width: 0; }
+  .editor-pliku { display: block; width: 100%; min-height: 65vh; margin-top: 12px; padding: 16px; border: 1px solid var(--linia-mocna); background: var(--powierzchnia); color: var(--tekst-silny); font: 400 0.8125rem/1.55 var(--kroj-mono); tab-size: 4; resize: vertical; white-space: pre; overflow: auto; }
+  .editor-pliku:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+  .editor-gospodarz { margin-top: 12px; border: 1px solid var(--linia-mocna); background: var(--powierzchnia); }
+  .editor-kodu { display: flex; flex-direction: column; min-width: 0; }
+  .editor-narzedzia { display: flex; flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px; border-bottom: 1px solid var(--linia); background: var(--powierzchnia-chlodna); }
+  .editor-narzedzia .editor-przycisk:disabled { opacity: 0.45; cursor: default; }
+  .editor-narzedzia .editor-przycisk.editor-wlaczony { background: var(--przycisk-tlo); color: var(--przycisk-tekst); border-color: var(--przycisk-tlo); }
+  .editor-miejsce { min-width: 0; }
+  .editor-stan { padding: 6px 12px; border-top: 1px solid var(--linia); background: var(--powierzchnia-chlodna); color: var(--tekst-2); font-size: 0.75rem; }
+  .editor-wielowierszowy { white-space: pre-wrap; font: 400 0.8125rem/1.5 var(--kroj-mono); overflow-wrap: anywhere; }
+  .editor-niezapisane { display: inline-block; padding: 2px 10px; border: 1px solid var(--zloto-linia); background: var(--niezapisane-tlo); color: var(--zloto); font-size: 0.75rem; font-weight: 600; }
+}

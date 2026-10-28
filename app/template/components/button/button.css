@@ -1,0 +1,38 @@
+@layer aplikacja {
+  .button-ikona {
+    display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none; padding: 0;
+    border: 1px solid var(--linia-mocna); border-radius: 50%; background: transparent; color: var(--tekst-silny);
+    transition: border-color var(--czas-krotki), background-color var(--czas-krotki);
+  }
+  .button-ikona:hover { border-color: var(--tekst-silny); background: var(--powierzchnia-2); }
+  .button-ikona svg { width: 18px; height: 18px; }
+  .button-rzad { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .button-blokada { display: inline-flex; gap: 6px; align-items: center; color: var(--tekst-2); font-size: 0.8125rem; font-weight: 600; white-space: var(--zawijanie-etykiet, nowrap); }
+  .button-blokada svg { width: 14px; height: 14px; }
+  .button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: var(--przycisk-wysokosc-min, 48px); width: var(--przycisk-szerokosc, auto); justify-self: var(--przycisk-wyrownanie, auto); padding: 0 24px;
+    border: 1px solid var(--przycisk-tlo); border-radius: 0; background: var(--przycisk-tlo); color: var(--przycisk-tekst);
+    font: 600 0.8125rem/1.2 var(--kroj-tresci); letter-spacing: 0.06em; text-transform: uppercase; text-align: center; text-decoration: none;
+    transition: background-color var(--czas-krotki), border-color var(--czas-krotki), color var(--czas-krotki);
+  }
+  .button:hover { background: var(--przycisk-tlo-najechany); border-color: var(--przycisk-tlo-najechany); }
+  .button svg { width: 16px; height: 16px; }
+  .button-obrys { background: transparent; color: var(--tekst-silny); border-color: var(--tekst-silny); }
+  .button-obrys:hover { background: var(--przycisk-tlo); border-color: var(--przycisk-tlo); color: var(--przycisk-tekst); }
+  .button-niebezpieczny { background: var(--niebezpieczny); border-color: var(--niebezpieczny); color: var(--na-niebezpiecznym); }
+  .button-niebezpieczny:hover { background: var(--niebezpieczny-najechany); border-color: var(--niebezpieczny-najechany); color: var(--na-niebezpiecznym); }
+  .button-maly { min-height: var(--przycisk-wysokosc-min, 36px); padding: 0 14px; font-size: 0.75rem; }
+  /* Zwarty przycisk w wierszu tabeli: sama ikona (tekst dla czytnika ekranu, opis w dymku), żeby kolumna działań nie rozpychała wiersza. */
+  .button-zwarty { min-width: 36px; padding: 0 9px; gap: 0; }
+  .button-duzy { min-height: var(--przycisk-wysokosc-min, 64px); padding: 0 40px; font-size: 1rem; }
+  .button[aria-disabled="true"], .button:disabled {
+    background: var(--powierzchnia-chlodna); color: var(--tekst-3); border-color: var(--linia); cursor: not-allowed;
+  }
+  .button-grupa { display: var(--przycisk-grupa-wyswietlanie, inline-flex); width: var(--przycisk-grupa-szerokosc, auto); flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+  @media (pointer: coarse) {
+    .button-maly { min-height: var(--przycisk-wysokosc-min, 44px); }
+  }
+  @media (forced-colors: active) {
+    .button-ikona { border: 1px solid CanvasText; }
+  }
+}

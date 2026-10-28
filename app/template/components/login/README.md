@@ -1,0 +1,20 @@
+# logowanie
+
+## Cel
+Logowanie do programu: karta logowania, sesja, wylogowanie i wygaśnięcie sesji.
+
+## Kto korzysta
+- Moduły importujące: `components/assistant/assistant.js`, `components/access/access.js`, `components/explorer/explorer.js`, `components/visits/visits.js`, `components/repair-window/repair-window.js`, `components/profile/profile.js`, `components/server-addition/server-addition.js`, `components/pages/pages.js`, `components/phone/phone.js`, `components/terminal/terminal.js`, `common/communication.js`, `common/launch.js`.
+- Publiczny interfejs (eksporty): `wczytajSesje`, `pokazLogowanie`, `wylogujLokalnie`, `b64DoBufora`, `buforDoB64`, `nazwaUrzadzenia`, `kluczeDostepuWPrzegladarce`, `rysujLogowanie`, `zarejestrujUrzadzenie`, `pochodzenieKlucza`, `uzyjBiletu`, `zanotujAktywnosc`, `sprawdzBezczynnosc`, `przygotujPrzyciskWylogowania`.
+- Punkty styku: klasy z przedrostkiem `logowanie-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `README.md` | ten opis | administrator | tak |
+| `login.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
+| `login.html` | stałe znaczniki komponentu wstawiane do kontenera `data-komponent` przy składaniu strony | administrator | tak |
+| `login.js` | moduł ES komponentu | administrator | tak |
+
+## Sprzątanie
+Nic nie przyrasta.

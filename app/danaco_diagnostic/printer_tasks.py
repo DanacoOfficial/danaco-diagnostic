@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .pliki import zapisz_atomowo
+from .files import zapisz_atomowo
 from .printer_ews import PrinterError, PrinterFormError
 from .printer_settings import PrinterSettings, printer_data_path
 

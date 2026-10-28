@@ -17,15 +17,15 @@ import stat
 from pathlib import Path
 from typing import Any
 
-from .kontekst import Kontekst
-from .opis_akcji import OpisAkcji
-from .poza_sandbox import ostatni_wiersz
+from .context import Kontekst
+from .action_description import OpisAkcji
+from .outside_sandbox import ostatni_wiersz
 from .repair_actions_common import (
     SKUTEK_BRAK, SKUTEK_CZESCIOWO, SKUTEK_OK, Kontrola, Przebieg, RunStore, WynikWeryfikacji, action_result, effect_from_checks, exact_target, execution_error,
     refusal, run_as_root, run_for_undo, shorten, validate_run_id, verification,
 )
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 DEPLOY = "config-deploy-area"
 RESTORE = "config-deploy-restore"

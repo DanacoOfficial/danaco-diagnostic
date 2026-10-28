@@ -12,7 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .dziennik import dziennik
+from .log import dziennik
 
 NAZWA_PLIKU = "pamiec.json"
 WERSJA_FORMATU = 1
@@ -75,7 +75,7 @@ class SalesCache:
         try:
             sciezka.parent.mkdir(parents=True, exist_ok=True)
             os.chmod(sciezka.parent, 0o700)
-            uchwyt, tymczasowy = tempfile.mkstemp(prefix=".pamiec-", suffix=".tmp", dir=sciezka.parent)
+            uchwyt, tymczasowy = tempfile.mkstemp(prefix=".memory-", suffix=".tmp", dir=sciezka.parent)
             try:
                 with os.fdopen(uchwyt, "w", encoding="utf-8") as plik:
                     json.dump(wpis, plik, ensure_ascii=False, separators=(",", ":"))
