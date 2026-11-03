@@ -167,30 +167,6 @@ def zloz_kandydata(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, pliki
         return wynik
 
 
-def brakujace_zrodla(k: Kontekst, u: Ustawienia, repozytorium_kopii: Path, identyfikator: str) -> dict[str, str]:
-    """Pliki, których źródła konta (`<konto>-config/sources/`) nie mają albo mają w innej treści niż `danaco-config`, a składanie po zmianie
-    będzie czytać (skill, serwer MCP, blok, zasady serwera): ścieżka względem `sources/` → treść z `danaco-config`. Kopie inne niż wzór są
-    odświeżane, żeby zmiana pliku wspólnego (np. bloku instrukcji) dotarła do sesji konta (decyzja Danaco Official 17.10.2026)."""
-    argv = [str(u.danaco_config.program), "--server", u.serwer, "--repository", str(repozytorium_kopii), "account-sources", identyfikator, "--check"]
-    try:
-        kod, wyjscie = uruchom_polaczone(k, argv, LIMIT_SKLADANIA_S)
-    except BladZrodla as blad:
-        raise BladAkcji("blad-wykonania", f"Nie udało się sprawdzić źródeł konta {identyfikator}: {blad}") from blad
-    if kod not in (0, 1):
-        powod = " ".join(w.strip().removeprefix("danaco-code-cli: ") for w in wyjscie.splitlines() if w.strip())[:600]
-        raise BladAkcji("cel-niedozwolony", f"Źródeł konta {identyfikator} nie da się sprawdzić po tej zmianie: {powod or 'program zakończył się błędem'}")
-    wynik: dict[str, str] = {}
-    for wiersz in wyjscie.splitlines():
-        rodzaj, _, sciezka = wiersz.partition("\t")
-        if rodzaj not in ("brak", "inne") or not sciezka or sciezka.startswith("/") or ".." in sciezka.split("/"):
-            continue
-        try:
-            wynik[sciezka] = (u.danaco_config.korzen / sciezka).read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as blad:
-            raise BladAkcji("cel-niedozwolony", f"Plik {sciezka} potrzebny kontu {identyfikator} jest nieczytelny jako tekst: {blad}") from blad
-    return wynik
-
-
 def katalog_zlozony_w(magazyn: Path, projekt: str, miejsce: str) -> Path:
     return magazyn / "profiles" / projekt / miejsce
 

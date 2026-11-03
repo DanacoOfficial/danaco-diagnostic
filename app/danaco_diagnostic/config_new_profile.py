@@ -7,11 +7,13 @@ katalogów według standardu katalogów (nowy projekt dostaje README, istniejąc
 Usuwania i cofania założenia miejsca ten moduł nie obejmuje (D-80, D-120).
 """
 
+import json
 import pwd
 import re
+from pathlib import Path
 from typing import Any
 
-from . import config_scope as z
+from . import config_account_files, config_git, config_scope as z
 from . import code_cli_stages as etapy_code_cli
 from .config_git import czlon_katalogu, PLIKI_NOWEGO_UKLADU
 from .config_scope import KATALOG_CODE_CLI, KATALOG_PROMPT, SERWERY, Zmiana
@@ -34,21 +36,31 @@ ROLE_PLIKOW = {
     "flagi.json": "flagi wiersza poleceń", "narzedzia.json": "narzędzia wbudowane, MCP i programy", "hooki.json": "hooki", "skille.json": "skille, polecenia i agenci",
     "instrukcja.json": "instrukcja systemowa", "polityka.json": "polityka zarządzana miejsca",
 }
+SCOPE_LEVELS = {"serwer": "server", "projekt": "project"}
+ROLES_BY_ACTUAL_FILE = {config_account_files.ACTUAL_FILE[name]: role for name, role in ROLE_PLIKOW.items()}
 
 
 def _szablony_katalog(u: Ustawienia):
     return u.danaco_config.korzen / KATALOG_SZABLONOW
 
 
+def _template_marker(directory: Path) -> str | None:
+    """Plik profilu szablonu: `account.json` (obecny układ kont) albo `profile.json` (dawne miejsca); `None`, gdy katalog nie jest szablonem."""
+    return next((n for n in (config_account_files.ACCOUNT_FILE, "profile.json") if (directory / n).is_file()), None)
+
+
 def lista_szablonow(u: Ustawienia) -> dict[str, Any]:
     wynik = []
     for katalog in sorted(_szablony_katalog(u).glob("*/")):
-        if katalog.is_symlink() or not katalog.is_dir() or not z.WZOR_NAZWY.match(katalog.name) or not (katalog / "profile.json").is_file():
+        marker = _template_marker(katalog)
+        if katalog.is_symlink() or not katalog.is_dir() or not z.WZOR_NAZWY.match(katalog.name) or marker is None:
             continue
-        dane = z.czytaj_obiekt_json(u, f"{KATALOG_SZABLONOW}/{katalog.name}/profile.json")
+        dane = z.czytaj_obiekt_json(u, f"{KATALOG_SZABLONOW}/{katalog.name}/{marker}")
+        policy = "managed-settings.json" if marker == config_account_files.ACCOUNT_FILE else "polityka.json"
+        agents = katalog / ("agents" if marker == config_account_files.ACCOUNT_FILE else "agenci")
         wynik.append({
-            "nazwa": katalog.name, "tytul": dane.get("nazwa") or katalog.name, "opis": dane.get("opis") or "",
-            "polityka": (katalog / "polityka.json").is_file(), "agenci": sorted(p.stem for p in (katalog / "agenci").glob("*.md")) if (katalog / "agenci").is_dir() else [],
+            "nazwa": katalog.name, "tytul": dane.get("nazwa") or dane.get("name") or katalog.name, "opis": dane.get("opis") or dane.get("description") or "",
+            "polityka": (katalog / policy).is_file(), "agenci": sorted(p.stem for p in agents.glob("*.md")) if agents.is_dir() else [],
         })
     return {"szablony": wynik, "etapy": list(ETAPY), "zakresy": list(ZAKRESY), "serwery": list(SERWERY),
             "projekty": sorted({i.split("/")[0] for i in z.miejsca_nowego_ukladu(u)}), "pamiec_dni": DOMYSLNA_PAMIEC_DNI}
@@ -95,6 +107,86 @@ def _readme_projektu(naglowek: str, cel: str, kto: str, wiersze: list[str]) -> s
     ])
 
 
+def _build_account_place(u: Ustawienia, form: dict[str, Any], template: str, project: str, place: str, template_dir: Path) -> Zmiana:
+    """Nowy profil z szablonu w obecnym układzie kont: dziewięć plików w `danaco-users-config/<konto>/<profil>/` (pola wymagane przez schemat
+    uzupełnia formularz, reszta pochodzi z szablonu), własna podstawa instrukcji w `danaco-system-prompt-config/<projekt>/<profil>/system-prompt.md`
+    (tylko dla `source`), agenci szablonu i README katalogów. Kontrolę kandydata robi walidator źródeł (`config_account_write.check_scope`)."""
+    identifier, account = f"{project}/{place}", form["account"]
+    directory = f"{config_git.KATALOG_KONT}/{account}/{place}"
+    root = u.danaco_config.korzen
+    template_path = f"{KATALOG_SZABLONOW}/{template}"
+    account_file, prompt_file = config_account_files.ACCOUNT_FILE, config_account_files.ACTUAL_FILE["instrukcja.json"]
+    if (root / directory).exists():
+        raise BladAkcji("cel-zmienil-sie", f"Miejsce {identifier} już istnieje. Wybierz inną nazwę.")
+    document = {"name": form["name"], "description": form["description"], "template": template, "servers": form["servers"], "profile": identifier,
+                "account": account, "stage": form["stage"]}
+    document.update({key: value for key, value in z.czytaj_obiekt_json(u, f"{template_path}/{account_file}").items() if key not in document})
+    document.setdefault("sudo", "none")
+    scope = dict(document.get("scope") or {})
+    if not scope.get("level") or form["scope_given"]:
+        scope["level"] = form["scope"]
+    document["scope"] = scope
+    document.setdefault("setting_sources", [])
+    if not isinstance(document.get("memory"), dict):
+        document["memory"] = {"days": form["days"], "automatic": False}
+    elif form["days_given"]:
+        document["memory"] = {**document["memory"], "days": form["days"]}
+    if isinstance(document.get("unit"), dict):
+        document["unit"] = {**document["unit"], "install": False}
+    if place.startswith("subagent-"):
+        document.setdefault("mode", "full")
+    texts = {name: text for name in config_account_files.ACTUAL_FILES if name != account_file and (text := z.czytaj_tekst(u, f"{template_path}/{name}")) is not None}
+    own_prompt, own_text = f"{project}/{place}/system-prompt.md", None
+    if prompt_file in texts:
+        prompt = json.loads(texts[prompt_file])
+        sources = [s for s in prompt.get("source") or [] if isinstance(s, str)]
+        if "source" in prompt:
+            own_text = (z.czytaj_tekst(u, f"{KATALOG_PROMPT}/{sources[0]}") if sources else "") or ""
+            texts[prompt_file] = z.serializuj({**prompt, "source": [own_prompt, *sources[1:]]})
+    files: dict[str, str | None] = {f"{directory}/{account_file}": z.serializuj(document), **{f"{directory}/{n}": t for n, t in texts.items()}}
+    agents = template_dir / "agents"
+    for agent in sorted(agents.glob("*.md")) if agents.is_dir() and not agents.is_symlink() else []:
+        if z.WZOR_NAZWY.match(agent.stem) and not agent.is_symlink():
+            files[f"{directory}/agents/{agent.name}"] = z.czytaj_tekst(u, f"{template_path}/agents/{agent.name}") or ""
+    if own_text is not None:
+        files[f"{KATALOG_PROMPT}/{own_prompt}"] = own_text
+    rows = [_wiersz_tabeli(s[len(directory) + 1:], ROLES_BY_ACTUAL_FILE.get(s.rsplit("/", 1)[-1], "agent profilu")) for s in sorted(files) if s.startswith(directory + "/")]
+    files[f"{directory}/README.md"] = _readme_projektu(
+        f"{directory} — {form['name']}", f"{form['description'] or NIEZNANE}. Profil Code CLI założony w panelu Danaco Diagnostic z szablonu `{template}`.",
+        f"Konto {account} na serwerach: {', '.join(form['servers'])}; render profilu `{identifier}`; panel Danaco Diagnostic (zakładka Danaco Config).",
+        [_wiersz_tabeli("README.md", "ten opis"), *rows])
+    notes = []
+    catalogs = [(f"{config_git.KATALOG_KONT}/{account}", (f"{config_git.KATALOG_KONT}/{account} — profile konta {account}", "Źródła profili konta; każdy profil we własnym katalogu."),
+                 _wiersz_tabeli(f"{place}/", f"profil {form['name']}"))]
+    if own_text is not None:
+        files[f"{KATALOG_PROMPT}/{project}/{place}/README.md"] = _readme_projektu(
+            f"danaco-system-prompt-config/{project}/{place} — instrukcja profilu {identifier}",
+            "Treść instrukcji profilu; wpisuje ją właściciel w oknie „Instrukcja” panelu Danaco Diagnostic.",
+            f"Render profilu {identifier} (`system-prompt.json` → `source`); panel Danaco Diagnostic.",
+            [_wiersz_tabeli("README.md", "ten opis"), _wiersz_tabeli("system-prompt.md", "podstawa instrukcji profilu (do uzupełnienia przez właściciela)")])
+        catalogs.append((f"{KATALOG_PROMPT}/{project}", (f"danaco-system-prompt-config/{project} — instrukcje profili projektu {project}", "Treść instrukcji profili projektu."),
+                         _wiersz_tabeli(f"{place}/", f"instrukcja profilu {form['name']}")))
+    for catalog, skeleton, row in catalogs:
+        current = z.czytaj_tekst(u, f"{catalog}/README.md")
+        if current is None:
+            files[f"{catalog}/README.md"] = _readme_projektu(skeleton[0], skeleton[1], "Render profili; panel Danaco Diagnostic.", [_wiersz_tabeli("README.md", "ten opis"), row])
+        elif (appended := _dopisz_wiersz(current, row)) is None:
+            notes.append(f"README katalogu {catalog} nie ma tabeli „Wykaz”; dopisz wiersz profilu ręcznie.")
+        else:
+            files[f"{catalog}/README.md"] = appended
+    for path in files:
+        z.sprawdz_sciezke("nowe-miejsce", path)
+    local = u.serwer in form["servers"]
+    if not local:
+        notes.append(f"Miejsce działa tylko na serwerze {', '.join(form['servers'])}: render nastąpi przy wdrożeniu tam.")
+    if own_text is not None:
+        notes.append("Instrukcja profilu jest pusta, jeśli szablon jej nie miał: uzupełnij ją w oknie „Instrukcja”.")
+    differences = [{"etykieta": "Nowe miejsce", "bylo": "brak", "jest": f"{identifier} ({form['name']})"}, {"etykieta": "Szablon", "bylo": "", "jest": template},
+                   {"etykieta": "Konto i serwery", "bylo": "", "jest": f"{account} na {', '.join(form['servers'])}"}, {"etykieta": "Pliki do utworzenia", "bylo": "0", "jest": str(len(files))}]
+    risk = {"poziom": "srednie", "powod": f"nowy profil będzie działać na koncie {account} z terytorium „{scope['level']}”; wartości pochodzą z szablonu {template}."}
+    return Zmiana("nowe-miejsce", identifier, files, [identifier] if local else [], differences, risk, serwery=form["servers"], uwagi=notes)
+
+
 def zbuduj_nowe_miejsce(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> Zmiana:
     szablon = z.sprawdz_nazwe(zadanie.get("szablon"), "Nazwa szablonu")
     projekt = z.sprawdz_nazwe(zadanie.get("projekt"), "Nazwa projektu")
@@ -102,10 +194,11 @@ def zbuduj_nowe_miejsce(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> 
     identyfikator = f"{projekt}/{miejsce}"
     korzen = u.danaco_config.korzen
     kat_szablonu = _szablony_katalog(u) / szablon
-    if kat_szablonu.is_symlink() or not (kat_szablonu / "profile.json").is_file():
+    if kat_szablonu.is_symlink() or _template_marker(kat_szablonu) is None:
         raise BladAkcji("zle-zadanie", f"Szablonu „{szablon}” nie ma.")
+    account_template = _template_marker(kat_szablonu) == config_account_files.ACCOUNT_FILE
     if (korzen / KATALOG_CODE_CLI / f"danaco-{czlon_katalogu(projekt)}-config" / miejsce).exists() or (korzen / KATALOG_CODE_CLI / f"danaco-{projekt}" / miejsce).exists() \
-            or (korzen / KATALOG_PROMPT / projekt / miejsce).exists():
+            or (korzen / KATALOG_PROMPT / projekt / miejsce).exists() or config_git.katalog_konta(projekt, miejsce):
         raise BladAkcji("cel-zmienil-sie", f"Miejsce {identyfikator} już istnieje. Wybierz inną nazwę.")
     nazwa = _tekst_pola(zadanie, "nazwa", "Nazwa miejsca", MAKS_NAZWY)
     opis = _tekst_pola(zadanie, "opis", "Opis", MAKS_OPISU, wymagane=False)
@@ -113,7 +206,7 @@ def zbuduj_nowe_miejsce(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> 
     if not isinstance(serwery, list) or not serwery or len(set(serwery)) != len(serwery) or not set(serwery) <= set(SERWERY):
         raise BladAkcji("zle-zadanie", f"Serwery to niepusta lista spośród: {', '.join(SERWERY)}.")
     konto = zadanie.get("konto")
-    if not isinstance(konto, str) or not WZOR_KONTA.match(konto):
+    if not isinstance(konto, str) or not (z.WZOR_NAZWY if account_template else WZOR_KONTA).match(konto):
         raise BladAkcji("zle-zadanie", "Konto to nazwa konta systemowego (małe litery, cyfry, myślniki).")
     if u.serwer in serwery:
         try:
@@ -126,6 +219,10 @@ def zbuduj_nowe_miejsce(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> 
     if etap is None or zakres not in ZAKRESY or isinstance(dni, bool) or not isinstance(dni, int) or not 1 <= dni <= 365:
         raise BladAkcji("zle-zadanie", "Wersja to produkcja albo staging, zakres to serwer albo projekt, pamięć to liczba dni od 1 do 365.")
     wersja = etapy_code_cli.NAZWA_ZAPISU[etap]
+    if account_template:
+        form = {"name": nazwa, "description": opis, "servers": serwery, "account": konto, "stage": etapy_code_cli.NAZWY_ETAPU[etap][0], "scope": SCOPE_LEVELS[zakres],
+                "days": dni, "days_given": "pamiec_dni" in zadanie, "scope_given": "zakres" in zadanie}
+        return _build_account_place(u, form, szablon, projekt, miejsce, kat_szablonu)
 
     szablon_pliki = {n: z.czytaj_obiekt_json(u, f"{KATALOG_SZABLONOW}/{szablon}/{n}") for n in PLIKI_NOWEGO_UKLADU
                      if z.czytaj_tekst(u, f"{KATALOG_SZABLONOW}/{szablon}/{n}") is not None}

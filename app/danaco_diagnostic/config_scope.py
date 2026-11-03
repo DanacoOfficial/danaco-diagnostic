@@ -6,6 +6,7 @@ Każdy edytor buduje `Zmiana` (nowe pełne pliki względem korzenia `danaco-conf
 katalogi: panel nie zapisze pliku poza tą listą.
 """
 
+import contextlib
 import hashlib
 import json
 import re
@@ -13,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import config_git, config_registry as config_rejestr
+from . import config_account_files, config_git, config_registry as config_rejestr
 from .config_git import czlon_katalogu, PLIKI_NOWEGO_UKLADU, wersja_sciezki
 from .settings import Ustawienia
 from .authentication import BladAkcji
@@ -38,35 +39,40 @@ MAKS_TRESCI_B = 256 * 1024
 MAKS_MIEJSC_W_ZAKRESIE = 12
 NAZWA = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 WZOR_NAZWY = re.compile(rf"^{NAZWA}\Z")
-# Katalog miejsca: układ projektów albo układ kont (`danaco-users-config/<konto>-config`, decyzja Danaco Official 17.10.2026).
+# Katalog miejsca: układ projektów albo dawny układ kont (`danaco-users-config/<konto>-config`, decyzja Danaco Official 17.10.2026).
 KATALOG_MIEJSCA = rf"(?:{KATALOG_CODE_CLI}/danaco-{NAZWA}-config/{NAZWA}|danaco-users-config/danaco-{NAZWA}-config(?:/{NAZWA})?)"
+# Konto albo podprofil w obecnym układzie kont: `danaco-users-config/<konto>[/<podprofil>]` (pliki profilu: `config_account_files.ACTUAL_FILES`).
+ACCOUNT_PATH = rf"{config_git.KATALOG_KONT}/{NAZWA}(?:/{NAZWA})?"
 KATALOG_INSTRUKCJI = rf"{KATALOG_PROMPT}/{NAZWA}/{NAZWA}"
-# Zasady serwera jako blok instrukcji konta: `instrukcja.json` → `bloki` wskazuje `…/session-rules/<serwer>.md` (podstawia składanie) albo plik jednego serwera.
+# Zasady serwera jako blok instrukcji miejsca z dawnego układu: `instrukcja.json` → `bloki` wskazuje `…/session-rules/<serwer>.md` (podstawia składanie) albo plik jednego serwera.
 KATALOG_ZASAD_SERWERA = "danaco-server-config/rules/session-rules"
 
 # Źródła bloków dowiązanych: jawna lista plików poza `danaco-system-prompt-config` (zasady serwera nexus). Bloków generowanych i instrukcji właściciela w `managed/` nie ma.
 ZRODLA_BLOKOW = (
     "danaco-server-config/rules/session-rules/danaco-nexus-source.md",
 )
-# Kopie wejść składania w źródłach kont, dopisywane przez panel do zmiany miejsca konta (brakujące i o innej treści niż wzór); dozwolone przy każdym rodzaju zmiany.
-WZOR_ZRODLA_KONTA = re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/(?:{NAZWA}/)?sources/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\Z")
 DOZWOLONE = {
     "instrukcja": (
         re.compile(rf"^{KATALOG_INSTRUKCJI}/[a-z0-9-]+\.md\Z"),
-        re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/(?:{NAZWA}/)?sources/{KATALOG_PROMPT}/(?:{NAZWA}/)+{NAZWA}\.md\Z"),
-        re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/(?:{NAZWA}/)?sources/danaco-server-config/rules/session-rules/{NAZWA}\.md\Z"),
         re.compile(rf"^{KATALOG_MIEJSCA}/instrukcja\.json\Z"),
+        re.compile(rf"^{ACCOUNT_PATH}/{re.escape(config_account_files.ACTUAL_FILE['instrukcja.json'])}\Z"),
     ),
     "blok": (
         re.compile(rf"^{KATALOG_PROMPT}/common/{NAZWA}\.md\Z"),
         *(re.compile("^" + re.escape(z) + r"\Z") for z in ZRODLA_BLOKOW),
     ),
-    "mcp": (re.compile(rf"^{KATALOG_MIEJSCA}/narzedzia\.json\Z"),),
+    "mcp": (
+        re.compile(rf"^{KATALOG_MIEJSCA}/narzedzia\.json\Z"),
+        re.compile(rf"^{ACCOUNT_PATH}/{re.escape(config_account_files.ACTUAL_FILE['narzedzia.json'])}\Z"),
+    ),
     "polityka-serwera": (re.compile(rf"^{KATALOG_CODE_CLI}/managed/(?:{'|'.join(SERWERY)})/managed-settings\.json\Z"),),
     "nowe-miejsce": (
         re.compile(rf"^{KATALOG_MIEJSCA}/(?:{'|'.join(re.escape(n) for n in PLIKI_NOWEGO_UKLADU)}|README\.md|agenci/{NAZWA}\.md)\Z"),
         re.compile(rf"^{KATALOG_PROMPT}/{NAZWA}/(?:{NAZWA}/)?(?:system-prompt|README)\.md\Z"),
         re.compile(rf"^{KATALOG_CODE_CLI}/danaco-{NAZWA}-config/README\.md\Z"),
+        # Nowy profil w obecnym układzie kont: dziewięć plików profilu, README i agenci szablonu w `<konto>/<profil>/`, README katalogu konta.
+        re.compile(rf"^{config_git.KATALOG_KONT}/{NAZWA}/{NAZWA}/(?:{'|'.join(re.escape(n) for n in config_account_files.ACTUAL_FILES)}|README\.md|agents/{NAZWA}\.md)\Z"),
+        re.compile(rf"^{config_git.KATALOG_KONT}/{NAZWA}/README\.md\Z"),
     ),
     "podagenci": (re.compile("^" + re.escape(PLIK_PODAGENTOW) + r"\Z"),),
     "limits": (re.compile("^" + re.escape(PLIK_LIMITOW) + r"\Z"),),
@@ -126,22 +132,28 @@ def sprawdz_nazwe(wartosc: Any, co: str) -> str:
 def sprawdz_sciezke(rodzaj: str, sciezka: str) -> None:
     """Odmowa, gdy plik nie należy do listy dozwolonych dla rodzaju zmiany (bez `..`, bez ścieżek bezwzględnych)."""
     czesci = sciezka.split("/")
-    if sciezka.startswith("/") or ".." in czesci or "" in czesci or not any(w.match(sciezka) for w in (*DOZWOLONE.get(rodzaj, ()), WZOR_ZRODLA_KONTA)):
+    if sciezka.startswith("/") or ".." in czesci or "" in czesci or not any(w.match(sciezka) for w in DOZWOLONE.get(rodzaj, ())):
         raise BladAkcji("cel-niedozwolony", f"Panel nie zmienia pliku {sciezka} w tej zmianie.")
 
 
 def sciezka_miejsca(projekt: str, miejsce: str, plik: str) -> str:
+    """Ścieżka pliku miejsca (`plik` w nazwie wewnętrznej panelu, np. `instrukcja.json`) względem korzenia `danaco-config`: konto leży w obecnym
+    układzie kont pod nazwą tłumaczoną przez `config_account_files`, miejsce projektu w dawnym układzie pod nazwą wewnętrzną."""
     konto = config_git.katalog_konta(projekt, miejsce)
     if konto:
-        return f"{config_git.KATALOG_KONT}/{konto}/{plik}"
+        return f"{config_git.KATALOG_KONT}/{konto}/{config_account_files.actual_name(plik)}"
     return f"{KATALOG_CODE_CLI}/danaco-{czlon_katalogu(projekt)}-config/{miejsce}/{plik}"
 
 
-def zrodlo_miejsca(projekt: str, miejsce: str, sciezka: str) -> str:
-    """Plik wejścia składania wskazany ścieżką `danaco-config` (podstawa instrukcji, blok): dla miejsca w układzie kont kopia w źródłach konta
-    (`danaco-users-config/<konto>-config/sources/<ścieżka>`), bo konto składa się wyłącznie z nich; inaczej ta sama ścieżka."""
-    konto = config_git.katalog_konta(projekt, miejsce)
-    return f"{config_git.KATALOG_KONT}/{konto}/sources/{sciezka}" if konto else sciezka
+def read_place_file(u: Ustawienia, project: str, place: str, name: str) -> dict[str, Any]:
+    """Plik JSON miejsca w obrazie wewnętrznym panelu (brak pliku = `{}`); plik konta jest tłumaczony z obecnego układu."""
+    data = czytaj_obiekt_json(u, sciezka_miejsca(project, place, name))
+    return config_account_files.to_internal(name, data) if config_git.katalog_konta(project, place) else data
+
+
+def serialize_place_file(project: str, place: str, name: str, data: dict[str, Any]) -> str:
+    """Treść pliku miejsca do zapisu pod `sciezka_miejsca`: konto dostaje klucze obecnego układu."""
+    return serializuj(config_account_files.to_actual(name, data) if config_git.katalog_konta(project, place) else data)
 
 
 def czytaj_tekst(u: Ustawienia, sciezka: str) -> str | None:
@@ -196,10 +208,10 @@ def miejsca_nowego_ukladu(u: Ustawienia) -> dict[str, dict[str, dict[str, Any]]]
         pliki, bledy = config_rejestr.wczytaj_pliki_miejsca(plik.parent, "nowy")
         if not bledy:
             wynik[f"{projekt}/{plik.parent.name}"] = pliki
-    # Układ kont (`danaco-users-config/<konto>-config`): identyfikator z pola `miejsce`; konto ma pierwszeństwo przed dawnym katalogiem projektu.
+    # Układ kont (`danaco-users-config/<konto>[/<podprofil>]`): identyfikator z pola `profile`; konto ma pierwszeństwo przed dawnym katalogiem projektu.
     for identyfikator, katalog in config_git.odswiez_konta(u.danaco_config.korzen).items():
         sciezka = u.danaco_config.korzen / config_git.KATALOG_KONT / katalog
-        if (sciezka / "profile.json").is_symlink():
+        if (sciezka / config_account_files.ACCOUNT_FILE).is_symlink():
             continue
         pliki, bledy = config_rejestr.wczytaj_pliki_miejsca(sciezka, "nowy")
         if not bledy:
@@ -211,21 +223,39 @@ def miejsca_z_wejsciem(u: Ustawienia, sciezki: set[str]) -> list[str]:
     """Miejsca nowego układu, których składanie czyta którykolwiek z plików `sciezki` (według `config_rejestr.wejscia_skladania`)."""
     wynik = []
     for identyfikator, pliki in miejsca_nowego_ukladu(u).items():
-        projekt, _, miejsce = identyfikator.partition("/")
-        # Konto czyta wejścia ze swoich źródeł: zmiana pliku wspólnego go nie dotyczy, zmiana kopii w źródłach — tak.
-        wejscia = {zrodlo_miejsca(projekt, miejsce, s) for s in config_rejestr.wejscia_skladania(u, pliki)}
-        if sciezki & wejscia:
+        if sciezki & set(config_rejestr.wejscia_skladania(u, pliki)):
             wynik.append(identyfikator)
     return wynik
+
+
+def _account_candidate(candidate: dict[str, str | None] | None, identifier: str) -> tuple[str, str] | None:
+    """(katalog względem `danaco-users-config`, treść) pliku `account.json` kandydata z polem `profile` równym identyfikatorowi: miejsce
+    zakładane tą zmianą w układzie kont."""
+    pattern = re.compile(rf"^{config_git.KATALOG_KONT}/({NAZWA}/{NAZWA})/{re.escape(config_account_files.ACCOUNT_FILE)}\Z")
+    for path, text in (candidate or {}).items():
+        match = pattern.match(path)
+        if text and match:
+            with contextlib.suppress(ValueError, AttributeError):
+                if json.loads(text).get("profile") == identifier:
+                    return match.group(1), text
+    return None
+
+
+def candidate_directory(candidate: dict[str, str | None] | None, identifier: str) -> str | None:
+    """Katalog konta miejsca zakładanego przez kandydata (patrz `_account_candidate`) albo `None`."""
+    found = _account_candidate(candidate, identifier)
+    return found[0] if found else None
 
 
 def _serwery_miejsca(miejsca: dict[str, dict[str, dict[str, Any]]], identyfikator: str, kandydat: dict[str, str | None] | None) -> list[str]:
     """Pole `serwery` miejsca: z pliku kandydata (miejsce zakładane albo zmieniane tą zmianą), inaczej z repozytorium; brak pola = oba serwery."""
     projekt, _, miejsce = identyfikator.partition("/")
-    tekst = (kandydat or {}).get(sciezka_miejsca(projekt, miejsce, "profile.json"))
+    found = _account_candidate(kandydat, identyfikator)
+    tekst = (kandydat or {}).get(sciezka_miejsca(projekt, miejsce, "profile.json")) or (found[1] if found else None)
     if tekst:
         try:
-            serwery = json.loads(tekst).get("serwery")
+            dane = json.loads(tekst)
+            serwery = dane.get("servers", dane.get("serwery"))
         except (ValueError, AttributeError):
             serwery = None
     else:

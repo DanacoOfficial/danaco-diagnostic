@@ -17,7 +17,7 @@ import stat
 import time
 from typing import Any
 
-from . import config_accounts, config_git, config_hooks, config_system_prompts as config_instrukcje, config_limits, config_mcp, config_new_profile as config_nowe_miejsce, config_subagents as config_podagenci, config_overlay as config_nakladka, config_policy as config_polityka, config_trial_repository as config_proba, config_scope as z, config_write as config_zapis, config_danaco_variables as config_zmienne_danaco, explorer as eksplorator
+from . import config_account_write, config_accounts, config_git, config_hooks, config_system_prompts as config_instrukcje, config_limits, config_mcp, config_new_profile as config_nowe_miejsce, config_subagents as config_podagenci, config_policy as config_polityka, config_trial_repository as config_proba, config_scope as z, config_write as config_zapis, config_danaco_variables as config_zmienne_danaco, explorer as eksplorator
 from .config_git import (
     PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZAKRES, WZOR_COMMITU, blokada_zapisu, git, git_lub_blad, sprawdz_stan_repozytorium,
 )
@@ -80,25 +80,30 @@ def _temat(rodzaj: str, identyfikator: str, roznice: list[dict[str, Any]]) -> st
     return f"{PREFIKS_TEMATU}{ETYKIETY_RODZAJOW[rodzaj].lower()} {identyfikator} — {etykiety}"
 
 
-def _brakujace_zrodla_kont(k: Kontekst, u: Ustawienia, pliki: dict[str, str], miejsca: list[str]) -> dict[str, str]:
-    """Kopie w źródłach kont (`danaco-users-config/<konto>-config/sources/…`) plików, które składanie miejsc kont zacznie czytać po zmianie;
-    brakujące i o innej treści niż plik w danaco-config (odświeżane, żeby zmiana doszła do sesji konta)."""
-    wynik: dict[str, str] = {}
-    for miejsce in miejsca:
-        projekt, _, nazwa = miejsce.partition("/")
-        konto = config_git.katalog_konta(projekt, nazwa)
-        if not konto:
-            continue
-        with config_proba.kopia_repozytorium(u, pliki) as (kopia, _):
-            for sciezka, tresc in config_nakladka.brakujace_zrodla(k, u, kopia / "danaco-code-cli-config", miejsce).items():
-                wynik[f"{config_git.KATALOG_KONT}/{konto}/sources/{sciezka}"] = tresc
-    for sciezka in wynik:
-        z.sprawdz_sciezke("mcp", sciezka)
-    return wynik
+def _account_places(u: Ustawienia, places: list[str], candidate_files: dict[str, str | None]) -> dict[str, str]:
+    """Miejsca z listy leżące w obecnym układzie kont: identyfikator → katalog konta względem `danaco-users-config`. Miejsce zakładane tą zmianą
+    wskazuje jego `account.json` w `candidate_files`."""
+    config_git.odswiez_konta(u.danaco_config.korzen)
+    result = {}
+    for place in places:
+        project, _, name = place.partition("/")
+        directory = config_account_write.account_directory(u, project, name) or z.candidate_directory(candidate_files, place)
+        if directory:
+            result[place] = directory
+    return result
 
 
 def _proba(k: Kontekst, u: Ustawienia, pliki: dict[str, str | None], kandydat: dict[str, str | None], miejsca: list[str], polityka: str | None) -> tuple[dict[str, dict[str, str]], str | None]:
-    zlozone = config_proba.proba_miejsc(k, u, {**pliki, **kandydat}, z.lokalne(u, miejsca, {k_: v for k_, v in pliki.items() if v is not None}))
+    """Próba kandydata: konta w obecnym układzie przechodzą walidator źródeł na kopii próbnej (`check_scope`), miejsca dawnego układu składanie w kopii
+    repozytorium. Wynik: pliki do porównania z obecnymi (konto: pliki kandydata konta względem jego katalogu) i wiersz wdrożenia próbnego polityki."""
+    candidates = {**pliki, **kandydat}
+    lokalne = z.lokalne(u, miejsca, {k_: v for k_, v in pliki.items() if v is not None})
+    accounts = _account_places(u, lokalne, candidates)
+    zlozone = config_proba.proba_miejsc(k, u, candidates, [m for m in lokalne if m not in accounts])
+    config_account_write.check_scope(k, u, sorted(set(accounts.values())), candidates)
+    for place, directory in accounts.items():
+        prefix = f"{config_git.KATALOG_KONT}/{directory}/"
+        zlozone[place] = {p.removeprefix(prefix): t for p, t in candidates.items() if p.startswith(prefix) and t is not None}
     return zlozone, (config_polityka.proba_wdrozenia(k, u, polityka, pliki) if polityka else None)
 
 
@@ -118,10 +123,6 @@ def przygotuj_propozycje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], pr
         z.sprawdz_sciezke(zm.rodzaj, sciezka)
     baza = z.wersja_plikow(u, sorted(pliki))
     lokalne = z.lokalne(u, zm.miejsca, pliki)
-    dopisane = _brakujace_zrodla_kont(k, u, pliki, zm.miejsca)
-    if dopisane:
-        pliki.update(dopisane)
-        baza = z.wersja_plikow(u, sorted(pliki))
     zlozone, wdrozenie = _proba(k, u, pliki, zm.kandydat, zm.miejsca, zm.polityka_serwera)
     identyfikator = secrets.token_hex(16)
     serwery = zm.serwery or z.serwery_miejsc(u, zm.miejsca, pliki)
@@ -133,10 +134,15 @@ def przygotuj_propozycje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], pr
     config_zapis._sprzatnij_propozycje(u, teraz)
     zapisz_atomowo(config_zapis._katalog_propozycji(u) / f"{identyfikator}.json", _json(propozycja), 0o600)
     roznice_zlozone = {}
+    accounts = _account_places(u, list(zlozone), {**pliki, **zm.kandydat})
     for miejsce, pliki_zlozone in zlozone.items():
         projekt, _, nazwa = miejsce.partition("/")
-        roznice_zlozone[miejsce] = roznice_plikow(aktualne_zlozone(u, projekt, nazwa), pliki_zlozone)
+        obecne = config_account_write.current_files(u, accounts[miejsce], sorted(pliki_zlozone)) if miejsce in accounts else aktualne_zlozone(u, projekt, nazwa)
+        roznice_zlozone[miejsce] = roznice_plikow(obecne, pliki_zlozone)
     pierwsze = next(iter(zlozone.values()), {})
+    if accounts and zm.rodzaj == "instrukcja":
+        # Konto nie ma złożonego pliku instrukcji bez renderu: podgląd pokazuje nową treść pliku podstawy.
+        pierwsze = {"instructions.txt": next((t for p, t in pliki.items() if p.startswith(f"{z.KATALOG_PROMPT}/") and p.endswith(".md")), None)}
     return {
         "propozycja": identyfikator, "rodzaj": zm.rodzaj, "zakres": zm.identyfikator, "miejsca": zm.miejsca, "miejsca_sprawdzone": lokalne, "pliki_zmienione": sorted(pliki),
         "baza": baza, "autor": autor, "wygasa_s": config_zapis.WAZNOSC_PROPOZYCJI_S, "roznice": zm.roznice, "ryzyko": zm.ryzyko, "uwagi": zm.uwagi, "serwery": serwery,
@@ -188,11 +194,15 @@ def zapisz_pliki_repozytorium(u: Ustawienia, pliki: dict[str, str], zapisane: li
 def _zloz_miejsca(k: Kontekst, u: Ustawienia, miejsca: list[str]) -> tuple[list[str], str | None, str]:
     """Składa miejsca po kolei prawdziwym `render` (z próbą); zwraca złożone, pierwsze miejsce, które nie przeszło, i ostatnie wiersze jego wyjścia."""
     zlozone: list[str] = []
+    accounts = _account_places(u, miejsca, {})
     for miejsce in miejsca:
-        try:
-            kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--server", u.serwer, "render", miejsce], config_zapis.LIMIT_ZLOZENIA_S)
-        except BladZrodla as blad:
-            kod, wyjscie = 1, str(blad)
+        if miejsce in accounts:
+            kod, wyjscie = config_account_write.render_profile(k, u, miejsce)
+        else:
+            try:
+                kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--server", u.serwer, "render", miejsce], config_zapis.LIMIT_ZLOZENIA_S)
+            except BladZrodla as blad:
+                kod, wyjscie = 1, str(blad)
         if kod != 0:
             return zlozone, miejsce, config_zapis.ostatnie_wiersze(wyjscie)
         zlozone.append(miejsce)
@@ -224,7 +234,10 @@ def zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, rodzaj: str, identyfikator: str
         cofniete = ("Zmiana została cofnięta, a poprzednia działająca konfiguracja zostaje." + (f" Ponownie złożono: {', '.join(przywrocone)}." if przywrocone else "")
                     if udane else f"Nie udało się automatycznie cofnąć zmiany ({opis}). Cofnij ją w historii zmian.")
         raise BladAkcji("blad-wykonania", f"Miejsce {niepowodzenie} nie przeszło próby uruchomienia Code CLI po tej zmianie. Powód: {powod}. {cofniete}")
-    return {"commit": pelny[:7], "pelny": pelny, "zlozone_miejsca": zlozone, "zlozono": bool(zlozone)}
+    wynik = {"commit": pelny[:7], "pelny": pelny, "zlozone_miejsca": zlozone, "zlozono": bool(zlozone)}
+    if _account_places(u, zlozone, {}):
+        wynik["kontrola_bramy"] = config_account_write.gate_check(k, u)
+    return wynik
 
 
 def _nastepne(u: Ustawienia, rodzaj: str, miejsca: list[str], serwery: list[str], identyfikator: str, opublikowano: bool, pliki: dict[str, str | None] | None = None) -> list[dict[str, Any]]:
