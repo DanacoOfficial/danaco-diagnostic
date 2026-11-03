@@ -5,7 +5,7 @@ import { otworzOknoAkcji } from "../components/repair-window/repair-window.js";
 
 /* ---------- Danaco Config: konteksty okna potwierdzenia dla zapisu, cofnięcia i wdrożenia zmian spoza katalogu miejsca ---------- */
 const KICKER_ZASOBOW = "Danaco Config";
-const ETYKIETY_RODZAJOW = { instrukcja: "instrukcji miejsca", blok: "bloku wspólnego", mcp: "narzędzi MCP i programów", "polityka-serwera": "polityki serwera", "nowe-miejsce": "nowego miejsca", podagenci: "podagentów w tle", "hook-rules": "reguł hooków", limits: "limitów pracy", dostepy: "dostępów", "zmienne-danaco": "zmiennych Danaco" };
+const ETYKIETY_RODZAJOW = { instrukcja: "instrukcji miejsca", blok: "bloku wspólnego", "blok-warstwy": "bloku warstwy konta", mcp: "narzędzi MCP i programów", "polityka-serwera": "polityki serwera", "nowe-miejsce": "nowego miejsca", podagenci: "podagentów w tle", "hook-rules": "reguł hooków", limits: "limitów pracy", dostepy: "dostępów", "zmienne-danaco": "zmiennych Danaco" };
 
 function poZmianie() {
   uniewaznijZasoby();

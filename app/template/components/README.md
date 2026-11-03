@@ -38,6 +38,7 @@ nie regułą na cudzej klasie.
 | `config-resources/` | Karta „Instrukcje i polityka” w Danaco Config: powłoka z podkartami edytorów spoza katalogu miejsca. | administrator | tak |
 | `config-resource-preview/` | Wspólny podgląd zmiany spoza katalogu miejsca: ryzyko, różnice, złożone pliki miejsc i przycisk zapisu z oknem potwierdzenia. | administrator | tak |
 | `config-system-prompt/` | Okno „Instrukcja”: treść podstawy, dopisek i bloki miejsca oraz edycja bloków wspólnych. | administrator | tak |
+| `config-layer-blocks/` | Karta „Bloki warstwy konta” w oknie „Instrukcja”: pięć bloków warstwy z listą plików i stanem ładowania oraz edycja treści aktywnego pliku (-0). | administrator | tak |
 | `config-mcp/` | Okno „Narzędzia MCP i programy”: wybór serwerów, narzędzi, dziedzin i programów miejsca. | administrator | tak |
 | `config-subagents/` | Okno „Podagenci w tle”: modele i limity podagentów (`agenci.json`) z podglądem i zapisem; konta i miejsca tylko do odczytu. | administrator | tak |
 | `config-orders/` | Widok „Centrum zleceń” (`#/zlecenia`): zlecenia i agenci w tle, koszt na żywo, wiadomość, zatrzymanie, przejęcie, sprawy do rozstrzygnięcia i zapis nowego zlecenia w kolejce silnika; w pakiecie na żądanie. | administrator | tak |
