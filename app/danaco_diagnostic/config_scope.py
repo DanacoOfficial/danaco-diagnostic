@@ -73,6 +73,7 @@ DOZWOLONE = {
         # Nowy profil w obecnym układzie kont: dziewięć plików profilu, README i agenci szablonu w `<konto>/<profil>/`, README katalogu konta.
         re.compile(rf"^{config_git.KATALOG_KONT}/{NAZWA}/{NAZWA}/(?:{'|'.join(re.escape(n) for n in config_account_files.ACTUAL_FILES)}|README\.md|agents/{NAZWA}\.md)\Z"),
         re.compile(rf"^{config_git.KATALOG_KONT}/{NAZWA}/README\.md\Z"),
+        re.compile(rf"^{config_git.KATALOG_KONT}/{NAZWA}/(?:{'|'.join(re.escape(n) for n in config_account_files.ACTUAL_FILES)}|README\.md|agents/{NAZWA}\.md)\Z"),
     ),
     "podagenci": (re.compile("^" + re.escape(PLIK_PODAGENTOW) + r"\Z"),),
     "limits": (re.compile("^" + re.escape(PLIK_LIMITOW) + r"\Z"),),
@@ -231,7 +232,7 @@ def miejsca_z_wejsciem(u: Ustawienia, sciezki: set[str]) -> list[str]:
 def _account_candidate(candidate: dict[str, str | None] | None, identifier: str) -> tuple[str, str] | None:
     """(katalog względem `danaco-users-config`, treść) pliku `account.json` kandydata z polem `profile` równym identyfikatorowi: miejsce
     zakładane tą zmianą w układzie kont."""
-    pattern = re.compile(rf"^{config_git.KATALOG_KONT}/({NAZWA}/{NAZWA})/{re.escape(config_account_files.ACCOUNT_FILE)}\Z")
+    pattern = re.compile(rf"^{config_git.KATALOG_KONT}/({NAZWA}(?:/{NAZWA})?)/{re.escape(config_account_files.ACCOUNT_FILE)}\Z")
     for path, text in (candidate or {}).items():
         match = pattern.match(path)
         if text and match:

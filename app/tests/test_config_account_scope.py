@@ -11,13 +11,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from danaco_diagnostic import config_account_files as account_files, config_account_write, config_git, config_new_profile, config_policy, config_resources as resources
+from danaco_diagnostic import config_account_files as account_files, config_account_write, config_git, config_new_profile, config_policy, config_resources as resources, config_system_prompts
 from danaco_diagnostic.authentication import BladAkcji
 from danaco_diagnostic.context import Kontekst
 from danaco_diagnostic.settings import z_slownika
 
 from .config_helpers import wykonawca_lokalny, zaufany_katalog_testu, zbuduj_magazyn
-from .config_scope_helpers import MAIN_DIRECTORY, OWN_PROMPT, build_scope_tree, write_json
+from .config_scope_helpers import LAYER_DIRECTORY, MAIN_DIRECTORY, OWN_PROMPT, build_scope_tree, write_json
 from .config_account_helpers import SUBPROFILE_DIRECTORY
 
 MAIN = "danaco-official/danaco-official"
@@ -97,7 +97,7 @@ class ScopeCase(unittest.TestCase):
 class SystemPromptEditor(ScopeCase):
     def test_main_account_base_text_is_saved_in_prompt_directory_and_reverted(self) -> None:
         before = self.head()
-        preview, result = self.save({"rodzaj": "instrukcja", "miejsce": MAIN, "podstawa_tresc": "Nowa podstawa.\n"})
+        preview, result = self.save({"rodzaj": "instrukcja", "miejsce": MAIN, "tresc": "Nowa podstawa.\n"})
         self.assertEqual(preview["pliki_zmienione"], [f"{PROMPTS}/{OWN_PROMPT}"])
         self.assertEqual(self.text(f"{PROMPTS}/{OWN_PROMPT}"), "Nowa podstawa.\n")
         self.assertEqual(self.changed_in_head(), {f"{PROMPTS}/{OWN_PROMPT}"})
@@ -110,10 +110,35 @@ class SystemPromptEditor(ScopeCase):
         self.assertEqual(git(self.root, "diff", before, "HEAD", "--stat").strip(), "")
         self.assert_no_legacy_layout()
 
+    def test_account_instruction_is_read_as_one_flat_source_list(self) -> None:
+        data = config_system_prompts.odczytaj_instrukcje(self.u, MAIN)
+        self.assertEqual(data["zrodlo"], [f"{PROMPTS}/{OWN_PROMPT}", f"{PROMPTS}/common/block-a.md"])
+        self.assertEqual([(p["sciezka"], p["wlasny"], p["istnieje"]) for p in data["pliki"]], [(f"{PROMPTS}/{OWN_PROMPT}", True, True), (f"{PROMPTS}/common/block-a.md", False, True)])
+        self.assertEqual((data["wlasny_plik"], data["wlasny_w_zrodle"], data["wlasny_tresc"], data["tylko_odczyt"]), (f"{PROMPTS}/{OWN_PROMPT}", True, "Podstawa konta.\n", False))
+        for removed in ("podstawa", "bloki", "bloki_wskazane", "podstawa_tresc", "podstawa_zapis", "wspolna_podstawa"):
+            self.assertNotIn(removed, data)
+        self.assertIn(f"{PROMPTS}/common/block-b.md", data["pliki_dostepne"])
+
+    def test_source_list_is_reordered_extended_and_emptied_without_a_base_role(self) -> None:
+        own, a, b = f"{PROMPTS}/{OWN_PROMPT}", f"{PROMPTS}/common/block-a.md", f"{PROMPTS}/common/block-b.md"
+        self.save({"rodzaj": "instrukcja", "miejsce": MAIN, "zrodlo": [b, own, a]})
+        self.assertEqual(self.data(f"{USERS}/{MAIN_DIRECTORY}/system-prompt.json"), {"source": ["common/block-b.md", OWN_PROMPT, "common/block-a.md"]})
+        self.save({"rodzaj": "instrukcja", "miejsce": MAIN, "zrodlo": [a]})
+        self.assertEqual(self.data(f"{USERS}/{MAIN_DIRECTORY}/system-prompt.json"), {"source": ["common/block-a.md"]})
+        self.save({"rodzaj": "instrukcja", "miejsce": MAIN, "zrodlo": []})
+        self.assertEqual(self.data(f"{USERS}/{MAIN_DIRECTORY}/system-prompt.json"), {"source": []})
+        self.assertEqual(config_system_prompts.odczytaj_instrukcje(self.u, MAIN)["pliki"], [])
+
+    def test_duplicate_source_entries_are_refused(self) -> None:
+        head = self.head()
+        with self.assertRaises(BladAkcji):
+            self.preview({"rodzaj": "instrukcja", "miejsce": MAIN, "zrodlo": [f"{PROMPTS}/common/block-a.md", f"{PROMPTS}/common/block-a.md"]})
+        self.assert_untouched(head)
+
     def test_main_account_blocks_are_written_as_source_entries(self) -> None:
         before = self.head()
-        blocks = [f"{PROMPTS}/common/block-a.md", f"{PROMPTS}/common/block-b.md"]
-        preview, result = self.save({"rodzaj": "instrukcja", "miejsce": MAIN, "bloki": blocks})
+        blocks = [f"{PROMPTS}/{OWN_PROMPT}", f"{PROMPTS}/common/block-a.md", f"{PROMPTS}/common/block-b.md"]
+        preview, result = self.save({"rodzaj": "instrukcja", "miejsce": MAIN, "zrodlo": blocks})
         self.assertEqual(preview["pliki_zmienione"], [f"{USERS}/{MAIN_DIRECTORY}/system-prompt.json"])
         self.assertEqual(self.data(f"{USERS}/{MAIN_DIRECTORY}/system-prompt.json"), {"source": [OWN_PROMPT, "common/block-a.md", "common/block-b.md"]})
         self.assertEqual(preview["ryzyko"]["poziom"], "srednie")
@@ -122,11 +147,11 @@ class SystemPromptEditor(ScopeCase):
         self.assertEqual(git(self.root, "diff", before, "HEAD", "--stat").strip(), "")
 
     def test_subprofile_without_base_gets_own_file_and_later_change_is_reverted(self) -> None:
-        first_preview, first = self.save({"rodzaj": "instrukcja", "miejsce": SUBPROFILE, "podstawa_tresc": "Podprofil v1\n"})
+        first_preview, first = self.save({"rodzaj": "instrukcja", "miejsce": SUBPROFILE, "tresc": "Podprofil v1\n"})
         self.assertEqual(sorted(first_preview["pliki_zmienione"]), sorted([f"{PROMPTS}/{SUBPROFILE_PROMPT}", f"{USERS}/{SUBPROFILE_DIRECTORY}/system-prompt.json"]))
         self.assertEqual(self.data(f"{USERS}/{SUBPROFILE_DIRECTORY}/system-prompt.json"), {"source": [SUBPROFILE_PROMPT]})
         self.render.assert_called_with(self.k, self.u, SUBPROFILE)
-        _, second = self.save({"rodzaj": "instrukcja", "miejsce": SUBPROFILE, "podstawa_tresc": "Podprofil v2\n"})
+        _, second = self.save({"rodzaj": "instrukcja", "miejsce": SUBPROFILE, "tresc": "Podprofil v2\n"})
         self.assertEqual(self.text(f"{PROMPTS}/{SUBPROFILE_PROMPT}"), "Podprofil v2\n")
         self.revert(second)
         self.assertEqual(self.text(f"{PROMPTS}/{SUBPROFILE_PROMPT}"), "Podprofil v1\n")
@@ -137,11 +162,16 @@ class SystemPromptEditor(ScopeCase):
 
     def test_layer_account_instruction_is_not_edited(self) -> None:
         head = self.head()
-        for request in ({"podstawa_tresc": "Treść"}, {"bloki": [f"{PROMPTS}/common/block-a.md"]}):
+        for request in ({"tresc": "Treść"}, {"zrodlo": [f"{PROMPTS}/common/block-a.md"]}):
             with self.assertRaises(BladAkcji) as refused:
                 self.preview({"rodzaj": "instrukcja", "miejsce": LAYER, **request})
-            self.assertIn("warstwy", refused.exception.komunikat)
+            self.assertIn("edytorze bloków warstwy", refused.exception.komunikat)
         self.assert_untouched(head)
+        data = config_system_prompts.odczytaj_instrukcje(self.u, LAYER)
+        self.assertTrue(data["tylko_odczyt"])
+        self.assertEqual((data["zrodlo"], data["warstwa"]), ([], "<account>"))
+        self.assertIn("edytuj w edytorze bloków warstwy", data["uwaga"])
+        self.assertEqual(self.data(f"{USERS}/{LAYER_DIRECTORY}/system-prompt.json"), {"layer": "<account>"})
 
     def test_settings_missing_in_account_layout_are_refused(self) -> None:
         head = self.head()
@@ -155,13 +185,16 @@ class SystemPromptEditor(ScopeCase):
         head = self.head()
         for block in ("danaco-server-config/rules/session-rules/x.md", f"{PROMPTS}/common/brak.md", f"{PROMPTS}/../x.md", f"{PROMPTS}/common/block-a.txt"):
             with self.assertRaises(BladAkcji, msg=block):
-                self.preview({"rodzaj": "instrukcja", "miejsce": MAIN, "bloki": [block]})
+                self.preview({"rodzaj": "instrukcja", "miejsce": MAIN, "zrodlo": [block]})
         self.assert_untouched(head)
 
-    def test_blocks_without_base_are_refused(self) -> None:
-        with self.assertRaises(BladAkcji) as refused:
-            self.preview({"rodzaj": "instrukcja", "miejsce": SUBPROFILE, "bloki": [f"{PROMPTS}/common/block-a.md"]})
-        self.assertIn("najpierw wpisz", refused.exception.komunikat)
+    def test_source_list_without_own_file_is_valid_and_text_edit_prepends_own_file(self) -> None:
+        a = f"{PROMPTS}/common/block-a.md"
+        self.save({"rodzaj": "instrukcja", "miejsce": SUBPROFILE, "zrodlo": [a]})
+        self.assertEqual(self.data(f"{USERS}/{SUBPROFILE_DIRECTORY}/system-prompt.json"), {"source": ["common/block-a.md"]})
+        self.save({"rodzaj": "instrukcja", "miejsce": SUBPROFILE, "tresc": "Własny\n"})
+        self.assertEqual(self.data(f"{USERS}/{SUBPROFILE_DIRECTORY}/system-prompt.json"), {"source": [SUBPROFILE_PROMPT, "common/block-a.md"]})
+        self.assertEqual(self.text(f"{PROMPTS}/{SUBPROFILE_PROMPT}"), "Własny\n")
 
     def test_shared_block_change_renders_every_account_that_lists_it(self) -> None:
         preview, _ = self.save({"rodzaj": "blok", "nazwa": "block-a.md", "tresc": "Blok A v2\n"})
@@ -243,7 +276,7 @@ class CandidateRefusal(ScopeCase):
         self.assert_untouched(head)
 
     def test_failing_validator_stops_save_after_preview(self) -> None:
-        preview = self.preview({"rodzaj": "instrukcja", "miejsce": MAIN, "podstawa_tresc": "Nowa podstawa.\n"})
+        preview = self.preview({"rodzaj": "instrukcja", "miejsce": MAIN, "tresc": "Nowa podstawa.\n"})
         validator = self.root / "danaco-code-cli-config/code-cli/config-validator/validate_config.py"
         validator.write_text("import sys\nprint('BŁĄD system-prompt.json: test')\nsys.exit(1)\n", encoding="utf-8")
         git(self.root, "add", "-A")
@@ -284,6 +317,7 @@ class NewProfile(ScopeCase):
     def test_template_in_account_layout_is_listed(self) -> None:
         listed = config_new_profile.lista_szablonow(self.u)["szablony"]
         self.assertEqual([(s["nazwa"], s["polityka"], s["agenci"]) for s in listed], [("code-agent", True, ["helper"])])
+        self.assertEqual([s["konta"] for s in listed], [True])
 
     def test_profile_is_created_from_template_in_account_directory(self) -> None:
         preview, result = self.save(self.REQUEST)
@@ -337,6 +371,81 @@ class NewProfile(ScopeCase):
         self.render.assert_not_called()
         self.assertTrue((self.root / self.DIRECTORY / "account.json").is_file())
 
+    def test_sudo_switch_maps_on_to_full_and_off_or_missing_to_none(self) -> None:
+        for index, (given, expected) in enumerate(((True, "full"), (False, "none"), (None, "none"))):
+            request = {**self.REQUEST, "miejsce": f"profil-{index}"}
+            if given is not None:
+                request["sudo"] = given
+            preview, _ = self.save(request)
+            self.assertEqual(self.data(f"{USERS}/danaco-official/profil-{index}/account.json")["sudo"], expected, msg=str(given))
+            self.assertEqual(preview["ryzyko"]["poziom"], "wysokie" if given else "srednie")
+
+    def test_sudo_from_template_is_kept_without_the_switch_and_overridden_by_it(self) -> None:
+        template = self.root / "danaco-code-cli-config/templates/code-agent/account.json"
+        write_json(template, {**json.loads(template.read_text(encoding="utf-8")), "sudo": "full"})
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "szablon z sudo full")
+        self.save({**self.REQUEST, "miejsce": "bez-pola"})
+        self.assertEqual(self.data(f"{USERS}/danaco-official/bez-pola/account.json")["sudo"], "full")
+        self.save({**self.REQUEST, "miejsce": "z-polem", "sudo": False})
+        self.assertEqual(self.data(f"{USERS}/danaco-official/z-polem/account.json")["sudo"], "none")
+
+    def test_sudo_must_be_boolean(self) -> None:
+        head = self.head()
+        for value in ("full", "none", 1, "tak"):
+            with self.assertRaises(BladAkcji, msg=str(value)) as refused:
+                self.preview({**self.REQUEST, "sudo": value})
+            self.assertIn("sudo", refused.exception.komunikat)
+        self.assert_untouched(head)
+
+    def test_new_top_level_account_has_its_own_account_json_and_no_parent(self) -> None:
+        request = {**self.REQUEST, "wariant": "konto", "konto": "danaco-nowe-konto", "sudo": True}
+        directory = f"{USERS}/danaco-nowe-konto"
+        preview, result = self.save(request)
+        created = {p.removeprefix(f"{directory}/") for p in preview["pliki_zmienione"] if p.startswith(directory + "/")}
+        self.assertEqual(created, {*account_files.ACTUAL_FILES, "README.md", "agents/helper.md"})
+        account = self.data(f"{directory}/account.json")
+        self.assertEqual({k: account[k] for k in ("name", "template", "servers", "profile", "account", "sudo")},
+                         {"name": "Asystent", "template": "code-agent", "servers": ["danaco-nexus"], "profile": "lex/asystent", "account": "danaco-nowe-konto", "sudo": "full"})
+        self.assertFalse((self.root / directory / "asystent").exists())
+        self.assertEqual(self.data(f"{directory}/system-prompt.json"), {"source": ["lex/asystent/system-prompt.md"]})
+        self.assertEqual(self.text(f"{PROMPTS}/lex/asystent/system-prompt.md"), "Wspólna podstawa.\n")
+        self.assertIn("danaco-nowe-konto", self.text(f"{directory}/README.md"))
+        self.assertEqual(config_git.katalog_konta("lex", "asystent"), "danaco-nowe-konto")
+        self.render.assert_called_once_with(self.k, self.u, "lex/asystent")
+        self.assertEqual(result["szczegoly"]["kontrola_bramy"]["kod"], 0)
+        self.assertTrue(any("Wykaz kont" in note for note in preview["uwagi"]))
+        self.assertEqual(self.changed_in_head() - {p for p in self.changed_in_head() if p.startswith(directory + "/") or p.startswith(f"{PROMPTS}/lex/")}, set())
+        self.assert_no_legacy_layout()
+
+    def test_podprofile_variant_stays_the_default(self) -> None:
+        preview, _ = self.save({**self.REQUEST, "wariant": "podprofil"})
+        self.assertTrue(any(p.startswith(self.DIRECTORY) for p in preview["pliki_zmienione"]))
+        self.assertEqual(config_git.katalog_konta("lex", "asystent"), "danaco-official/asystent")
+
+    def test_top_level_account_refusals(self) -> None:
+        head = self.head()
+        for request, fragment in (({"wariant": "konto", "konto": "danaco-official"}, "już istnieje"), ({"wariant": "konto", "konto": "danaco-agent"}, "już istnieje"),
+                                  ({"wariant": "nowe"}, "Wariant")):
+            with self.assertRaises(BladAkcji, msg=str(request)) as refused:
+                self.preview({**self.REQUEST, **request})
+            self.assertIn(fragment, refused.exception.komunikat)
+        self.assert_untouched(head)
+
+    def test_top_level_account_without_system_account_is_refused(self) -> None:
+        self.enterContext(mock.patch.object(config_new_profile.pwd, "getpwnam", side_effect=KeyError("nie ma")))
+        with self.assertRaises(BladAkcji) as refused:
+            self.preview({**self.REQUEST, "wariant": "konto", "konto": "danaco-nowe-konto"})
+        self.assertIn("Konta „danaco-nowe-konto” nie ma", refused.exception.komunikat)
+
+    def test_new_place_allow_list_covers_top_level_account_files_only_in_the_account_directory(self) -> None:
+        from danaco_diagnostic import config_scope
+        for path in (*(f"{USERS}/nowe-konto/{n}" for n in (*account_files.ACTUAL_FILES, "README.md", "agents/helper.md")), f"{USERS}/nowe-konto/asystent/account.json"):
+            config_scope.sprawdz_sciezke("nowe-miejsce", path)
+        for path in (f"{USERS}/nowe-konto/other.json", f"{USERS}/nowe-konto/agents/a/b.md", f"{USERS}/nowe-konto/../x/account.json", f"{USERS}/account.json"):
+            with self.assertRaises(BladAkcji, msg=path):
+                config_scope.sprawdz_sciezke("nowe-miejsce", path)
+
 
 class Routing(ScopeCase):
     """Konto przechodzi walidator i render obecnego układu; miejsce dawnego układu zostaje na dawnej drodze (próba składania w kopii repozytorium)."""
@@ -389,7 +498,7 @@ class CloneScope(ScopeCase):
     def test_instruction_text_passes_the_real_validator_and_is_reverted(self) -> None:
         prompt = f"{PROMPTS}/nexus/translator/system-prompt.md"
         before_text, before = self.text(prompt), self.head()
-        preview, result = self.save({"rodzaj": "instrukcja", "miejsce": self.PROFILE, "podstawa_tresc": before_text.rstrip("\n") + "\nDopisek próbny.\n"})
+        preview, result = self.save({"rodzaj": "instrukcja", "miejsce": self.PROFILE, "tresc": before_text.rstrip("\n") + "\nDopisek próbny.\n"})
         self.assertEqual(preview["pliki_zmienione"], [prompt])
         self.assertTrue(self.text(prompt).endswith("Dopisek próbny.\n"))
         self.revert(result)

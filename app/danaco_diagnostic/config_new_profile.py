@@ -26,6 +26,9 @@ KATALOG_SZABLONOW = f"{KATALOG_CODE_CLI}/templates"
 ETAPY = (etapy_code_cli.PRODUKCJA, etapy_code_cli.STAGING)
 ZAKRESY = ("serwer", "projekt")
 WZOR_KONTA = re.compile(r"^[a-z_][a-z0-9_-]{0,31}\Z")
+WARIANT_PODPROFIL = "podprofil"
+WARIANT_KONTO = "konto"
+WARIANTY = (WARIANT_PODPROFIL, WARIANT_KONTO)
 MAKS_NAZWY = 80
 MAKS_OPISU = 1000
 DOMYSLNA_PAMIEC_DNI = 30
@@ -60,7 +63,7 @@ def lista_szablonow(u: Ustawienia) -> dict[str, Any]:
         agents = katalog / ("agents" if marker == config_account_files.ACCOUNT_FILE else "agenci")
         wynik.append({
             "nazwa": katalog.name, "tytul": dane.get("nazwa") or dane.get("name") or katalog.name, "opis": dane.get("opis") or dane.get("description") or "",
-            "polityka": (katalog / policy).is_file(), "agenci": sorted(p.stem for p in agents.glob("*.md")) if agents.is_dir() else [],
+            "konta": marker == config_account_files.ACCOUNT_FILE, "polityka": (katalog / policy).is_file(), "agenci": sorted(p.stem for p in agents.glob("*.md")) if agents.is_dir() else [],
         })
     return {"szablony": wynik, "etapy": list(ETAPY), "zakresy": list(ZAKRESY), "serwery": list(SERWERY),
             "projekty": sorted({i.split("/")[0] for i in z.miejsca_nowego_ukladu(u)}), "pamiec_dni": DOMYSLNA_PAMIEC_DNI}
@@ -108,19 +111,24 @@ def _readme_projektu(naglowek: str, cel: str, kto: str, wiersze: list[str]) -> s
 
 
 def _build_account_place(u: Ustawienia, form: dict[str, Any], template: str, project: str, place: str, template_dir: Path) -> Zmiana:
-    """Nowy profil z szablonu w obecnym układzie kont: dziewięć plików w `danaco-users-config/<konto>/<profil>/` (pola wymagane przez schemat
-    uzupełnia formularz, reszta pochodzi z szablonu), własna podstawa instrukcji w `danaco-system-prompt-config/<projekt>/<profil>/system-prompt.md`
-    (tylko dla `source`), agenci szablonu i README katalogów. Kontrolę kandydata robi walidator źródeł (`config_account_write.check_scope`)."""
-    identifier, account = f"{project}/{place}", form["account"]
-    directory = f"{config_git.KATALOG_KONT}/{account}/{place}"
+    """Nowy profil z szablonu w obecnym układzie kont: dziewięć plików w `danaco-users-config/<konto>/<profil>/` (podprofil istniejącego konta) albo, dla
+    wariantu `form["top_level"]`, w `danaco-users-config/<konto>/` (nowe konto najwyższego poziomu z własnym `account.json`, bez rodzica). Pola wymagane
+    przez schemat uzupełnia formularz, reszta pochodzi z szablonu; własna podstawa instrukcji leży w
+    `danaco-system-prompt-config/<projekt>/<profil>/system-prompt.md` (tylko dla `source`). Dochodzą agenci szablonu i README katalogów. Pole `profile`
+    to w obu wariantach `<projekt>/<profil>` (tak jak w kontach `danaco-console-agent`: `console/kanal-glowny` i `danaco-lynx-agent`: `lynx/ai`), a `account`
+    to nazwa katalogu konta. Kontrolę kandydata robi walidator źródeł (`config_account_write.check_scope`)."""
+    identifier, account, top_level = f"{project}/{place}", form["account"], bool(form.get("top_level"))
+    directory = f"{config_git.KATALOG_KONT}/{account}" + ("" if top_level else f"/{place}")
     root = u.danaco_config.korzen
     template_path = f"{KATALOG_SZABLONOW}/{template}"
     account_file, prompt_file = config_account_files.ACCOUNT_FILE, config_account_files.ACTUAL_FILE["instrukcja.json"]
     if (root / directory).exists():
-        raise BladAkcji("cel-zmienil-sie", f"Miejsce {identifier} już istnieje. Wybierz inną nazwę.")
+        raise BladAkcji("cel-zmienil-sie", f"{'Konto ' + account if top_level else 'Miejsce ' + identifier} już istnieje. Wybierz inną nazwę.")
     document = {"name": form["name"], "description": form["description"], "template": template, "servers": form["servers"], "profile": identifier,
                 "account": account, "stage": form["stage"]}
     document.update({key: value for key, value in z.czytaj_obiekt_json(u, f"{template_path}/{account_file}").items() if key not in document})
+    if form.get("sudo") is not None:
+        document["sudo"] = form["sudo"]
     document.setdefault("sudo", "none")
     scope = dict(document.get("scope") or {})
     if not scope.get("level") or form["scope_given"]:
@@ -156,8 +164,11 @@ def _build_account_place(u: Ustawienia, form: dict[str, Any], template: str, pro
         f"Konto {account} na serwerach: {', '.join(form['servers'])}; render profilu `{identifier}`; panel Danaco Diagnostic (zakładka Danaco Config).",
         [_wiersz_tabeli("README.md", "ten opis"), *rows])
     notes = []
-    catalogs = [(f"{config_git.KATALOG_KONT}/{account}", (f"{config_git.KATALOG_KONT}/{account} — profile konta {account}", "Źródła profili konta; każdy profil we własnym katalogu."),
-                 _wiersz_tabeli(f"{place}/", f"profil {form['name']}"))]
+    # Konto najwyższego poziomu nie ma katalogu wykazu profili: jego README to README profilu (zapisane wyżej).
+    catalogs = [] if top_level else [(f"{config_git.KATALOG_KONT}/{account}", (f"{config_git.KATALOG_KONT}/{account} — profile konta {account}", "Źródła profili konta; każdy profil we własnym katalogu."),
+                                      _wiersz_tabeli(f"{place}/", f"profil {form['name']}"))]
+    if top_level:
+        notes.append(f"Wykaz kont w {config_git.KATALOG_KONT}/README.md nie jest zmieniany przez panel; dopisz wiersz konta {account} ręcznie.")
     if own_text is not None:
         files[f"{KATALOG_PROMPT}/{project}/{place}/README.md"] = _readme_projektu(
             f"danaco-system-prompt-config/{project}/{place} — instrukcja profilu {identifier}",
@@ -182,8 +193,13 @@ def _build_account_place(u: Ustawienia, form: dict[str, Any], template: str, pro
     if own_text is not None:
         notes.append("Instrukcja profilu jest pusta, jeśli szablon jej nie miał: uzupełnij ją w oknie „Instrukcja”.")
     differences = [{"etykieta": "Nowe miejsce", "bylo": "brak", "jest": f"{identifier} ({form['name']})"}, {"etykieta": "Szablon", "bylo": "", "jest": template},
-                   {"etykieta": "Konto i serwery", "bylo": "", "jest": f"{account} na {', '.join(form['servers'])}"}, {"etykieta": "Pliki do utworzenia", "bylo": "0", "jest": str(len(files))}]
-    risk = {"poziom": "srednie", "powod": f"nowy profil będzie działać na koncie {account} z terytorium „{scope['level']}”; wartości pochodzą z szablonu {template}."}
+                   {"etykieta": "Układ", "bylo": "", "jest": f"nowe konto najwyższego poziomu {account}" if top_level else f"podprofil konta {account}"},
+                   {"etykieta": "Konto i serwery", "bylo": "", "jest": f"{account} na {', '.join(form['servers'])}"}, {"etykieta": "sudo", "bylo": "", "jest": document["sudo"]},
+                   {"etykieta": "Pliki do utworzenia", "bylo": "0", "jest": str(len(files))}]
+    risk = {"poziom": "srednie", "powod": f"nowy {'profil konta najwyższego poziomu' if top_level else 'profil'} będzie działać na koncie {account} z terytorium „{scope['level']}” "
+                                          f"i sudo „{document['sudo']}”; pozostałe wartości pochodzą z szablonu {template}."}
+    if document["sudo"] == "full":
+        risk = {"poziom": "wysokie", "powod": risk["powod"] + " Sudo „full” daje profilowi pełne uprawnienia administratora."}
     return Zmiana("nowe-miejsce", identifier, files, [identifier] if local else [], differences, risk, serwery=form["servers"], uwagi=notes)
 
 
@@ -197,6 +213,12 @@ def zbuduj_nowe_miejsce(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> 
     if kat_szablonu.is_symlink() or _template_marker(kat_szablonu) is None:
         raise BladAkcji("zle-zadanie", f"Szablonu „{szablon}” nie ma.")
     account_template = _template_marker(kat_szablonu) == config_account_files.ACCOUNT_FILE
+    wariant = zadanie.get("wariant", WARIANT_PODPROFIL)
+    if wariant not in WARIANTY or (wariant == WARIANT_KONTO and not account_template):
+        raise BladAkcji("zle-zadanie", f"Wariant to „{WARIANT_PODPROFIL}” albo „{WARIANT_KONTO}” (nowe konto tylko z szablonu w układzie kont).")
+    sudo = zadanie.get("sudo")
+    if sudo is not None and not isinstance(sudo, bool):
+        raise BladAkcji("zle-zadanie", "Pole „sudo” to tak albo nie (sudo „full” albo „none”).")
     if (korzen / KATALOG_CODE_CLI / f"danaco-{czlon_katalogu(projekt)}-config" / miejsce).exists() or (korzen / KATALOG_CODE_CLI / f"danaco-{projekt}" / miejsce).exists() \
             or (korzen / KATALOG_PROMPT / projekt / miejsce).exists() or config_git.katalog_konta(projekt, miejsce):
         raise BladAkcji("cel-zmienil-sie", f"Miejsce {identyfikator} już istnieje. Wybierz inną nazwę.")
@@ -221,7 +243,8 @@ def zbuduj_nowe_miejsce(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> 
     wersja = etapy_code_cli.NAZWA_ZAPISU[etap]
     if account_template:
         form = {"name": nazwa, "description": opis, "servers": serwery, "account": konto, "stage": etapy_code_cli.NAZWY_ETAPU[etap][0], "scope": SCOPE_LEVELS[zakres],
-                "days": dni, "days_given": "pamiec_dni" in zadanie, "scope_given": "zakres" in zadanie}
+                "days": dni, "days_given": "pamiec_dni" in zadanie, "scope_given": "zakres" in zadanie, "top_level": wariant == WARIANT_KONTO,
+                "sudo": None if sudo is None else ("full" if sudo else "none")}
         return _build_account_place(u, form, szablon, projekt, miejsce, kat_szablonu)
 
     szablon_pliki = {n: z.czytaj_obiekt_json(u, f"{KATALOG_SZABLONOW}/{szablon}/{n}") for n in PLIKI_NOWEGO_UKLADU
