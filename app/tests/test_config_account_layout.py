@@ -1,4 +1,5 @@
-"""Układ kont (`danaco-users-config/<konto>-config`): indeks miejsc, ścieżki, rozbiór plików historii, rejestr i dozwolone ścieżki zakresu."""
+"""Układ kont (`danaco-users-config/<konto>[/<podprofil>]`, pliki renderu Code CLI): indeks miejsc, ścieżki, rozbiór plików historii,
+rejestr w obrazie wewnętrznym i dozwolone pliki zapisu i cofnięcia."""
 
 import json
 import unittest
@@ -9,21 +10,25 @@ from types import SimpleNamespace
 from danaco_diagnostic import config_git, config_registry, config_scope
 
 
-class UkladKont(unittest.TestCase):
+def account(directory: Path, profile: str, name: str, **files: dict) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "account.json").write_text(json.dumps({"name": "Konto", "profile": profile, "account": name}), encoding="utf-8")
+    for file, data in files.items():
+        (directory / f"{file.replace('_', '-')}.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+class AccountLayout(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = TemporaryDirectory()
         self.korzen = Path(self._tmp.name)
-        konto = self.korzen / "danaco-users-config" / "danaco-lynx-agent-config"
-        konto.mkdir(parents=True)
-        (konto / "profile.json").write_text(json.dumps({"nazwa": "Lynx", "miejsce": "lynx/ai", "konto": "danaco-lynx-agent"}), encoding="utf-8")
-        zly = self.korzen / "danaco-users-config" / "danaco-inny-config"
-        zly.mkdir()
-        (zly / "profile.json").write_text(json.dumps({"miejsce": "x/y", "konto": "danaco-ktos"}), encoding="utf-8")
-        for zastosowanie, ident in (("agent", "nexus/agent"), ("tlumacz", "nexus/tlumacz")):
-            kat = self.korzen / "danaco-users-config" / "danaco-nexus-agent-config" / zastosowanie
-            kat.mkdir(parents=True)
-            (kat / "profile.json").write_text(json.dumps({"miejsce": ident, "konto": "danaco-nexus-agent"}), encoding="utf-8")
-        (self.korzen / "danaco-users-config" / "danaco-nexus-agent-config" / "sources").mkdir()
+        users = self.korzen / "danaco-users-config"
+        account(users / "danaco-lynx-agent", "lynx/ai", "danaco-lynx-agent", environment={"set": {"A": "1"}})
+        account(users / "danaco-other", "x/y", "danaco-ktos")
+        for subprofile, ident in (("agent", "nexus/agent"), ("translator", "nexus/translator")):
+            account(users / "danaco-nexus-agent" / subprofile, ident, "danaco-nexus-agent")
+        account(users / "danaco-official", "danaco-official/danaco-official", "danaco-official")
+        account(users / "danaco-official" / "subagent-general", "danaco-official/subagent-general-danaco-official", "danaco-official",
+                tools={"builtin": ["Bash"], "mcp": []})
         projekt = self.korzen / "danaco-code-cli-config" / "danaco-pilot-config" / "hub"
         projekt.mkdir(parents=True)
         (projekt / "profile.json").write_text(json.dumps({"nazwa": "Hub", "konto": "danaco-harvey-agent"}), encoding="utf-8")
@@ -33,47 +38,76 @@ class UkladKont(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
-    def test_indeks_tylko_gdy_konto_jest_nazwa_katalogu(self) -> None:
-        self.assertEqual(config_git.odswiez_konta(self.korzen), {"lynx/ai": "danaco-lynx-agent-config", "nexus/agent": "danaco-nexus-agent-config/agent",
-                                                                  "nexus/tlumacz": "danaco-nexus-agent-config/tlumacz"})
+    def test_index_requires_account_equal_to_directory(self) -> None:
+        self.assertEqual(config_git.odswiez_konta(self.korzen), {
+            "danaco-official/danaco-official": "danaco-official",
+            "danaco-official/subagent-general-danaco-official": "danaco-official/subagent-general",
+            "lynx/ai": "danaco-lynx-agent", "nexus/agent": "danaco-nexus-agent/agent", "nexus/translator": "danaco-nexus-agent/translator"})
 
-    def test_sciezki_i_rozbior(self) -> None:
-        self.assertEqual(config_git.katalog_miejsca_wzgledny("lynx", "ai", config_git.UKLAD_NOWY), "danaco-users-config/danaco-lynx-agent-config")
-        self.assertEqual(config_git.katalog_miejsca_wzgledny("nexus", "agent", config_git.UKLAD_NOWY), "danaco-users-config/danaco-nexus-agent-config/agent")
+    def test_symlinked_account_and_subprofile_directories_are_skipped(self) -> None:
+        users = self.korzen / "danaco-users-config"
+        elsewhere = self.korzen / "elsewhere"
+        account(elsewhere / "sub", "evil/sub", "danaco-nexus-agent")
+        account(elsewhere / "acc", "evil/acc", "danaco-linked")
+        (users / "danaco-nexus-agent" / "linked").symlink_to(elsewhere / "sub")
+        (users / "danaco-linked").symlink_to(elsewhere / "acc")
+        (users / "danaco-alias").symlink_to(users / "danaco-lynx-agent")
+        result = config_git.odswiez_konta(self.korzen)
+        self.assertEqual(set(result), {"danaco-official/danaco-official", "danaco-official/subagent-general-danaco-official", "lynx/ai", "nexus/agent", "nexus/translator"})
+        skipped = " ".join(config_git.skipped_accounts())
+        self.assertIn("danaco-nexus-agent/linked", skipped)
+        self.assertIn("danaco-linked", skipped)
+        self.assertIsNone(config_git.rozbierz_plik_miejsca("danaco-users-config/danaco-nexus-agent/linked/environment.json"))
+
+    def test_duplicate_profile_identifier_skips_all_entries_and_is_reported(self) -> None:
+        users = self.korzen / "danaco-users-config"
+        account(users / "danaco-lynx-copy", "lynx/ai", "danaco-lynx-copy")
+        result = config_git.odswiez_konta(self.korzen)
+        self.assertNotIn("lynx/ai", result)
+        self.assertIn("nexus/agent", result)
+        self.assertTrue(any("lynx/ai" in s and "danaco-lynx-agent" in s and "danaco-lynx-copy" in s for s in config_git.skipped_accounts()))
+        registry = config_registry.wczytaj_rejestr(self.u)
+        self.assertNotIn("lynx/ai", registry.miejsca)
+        self.assertEqual(registry.skipped_accounts, config_git.skipped_accounts())
+
+    def test_paths_and_history_split(self) -> None:
+        self.assertEqual(config_git.katalog_miejsca_wzgledny("lynx", "ai", config_git.UKLAD_NOWY), "danaco-users-config/danaco-lynx-agent")
+        self.assertEqual(config_git.katalog_miejsca_wzgledny("nexus", "agent", config_git.UKLAD_NOWY), "danaco-users-config/danaco-nexus-agent/agent")
         self.assertEqual(config_git.katalog_miejsca_wzgledny("pilot", "hub", config_git.UKLAD_NOWY), "danaco-code-cli-config/danaco-pilot-config/hub")
-        self.assertEqual(config_git.rozbierz_plik_miejsca("danaco-users-config/danaco-nexus-agent-config/tlumacz/zmienne.json"), ("nexus", "tlumacz", config_git.UKLAD_NOWY, "zmienne.json"))
-        self.assertEqual(config_git.rozbierz_plik_miejsca("danaco-users-config/danaco-lynx-agent-config/zmienne.json"), ("lynx", "ai", config_git.UKLAD_NOWY, "zmienne.json"))
-        self.assertIsNone(config_git.rozbierz_plik_miejsca("danaco-users-config/danaco-inny-config/zmienne.json"))
-        self.assertEqual(config_registry.katalog_miejsca_w_ukladzie(self.u, "lynx", "ai", config_git.UKLAD_NOWY), self.korzen / "danaco-users-config" / "danaco-lynx-agent-config")
+        self.assertEqual(config_git.rozbierz_plik_miejsca("danaco-users-config/danaco-nexus-agent/translator/environment.json"),
+                         ("nexus", "translator", config_git.UKLAD_NOWY, "environment.json"))
+        self.assertEqual(config_git.rozbierz_plik_miejsca("danaco-users-config/danaco-official/subagent-general/tools.json"),
+                         ("danaco-official", "subagent-general-danaco-official", config_git.UKLAD_NOWY, "tools.json"))
+        self.assertEqual(config_git.rozbierz_plik_miejsca("danaco-users-config/danaco-official/environment.json"),
+                         ("danaco-official", "danaco-official", config_git.UKLAD_NOWY, "environment.json"))
+        self.assertIsNone(config_git.rozbierz_plik_miejsca("danaco-users-config/danaco-other/environment.json"))
+        self.assertEqual(config_registry.katalog_miejsca_w_ukladzie(self.u, "lynx", "ai", config_git.UKLAD_NOWY), self.korzen / "danaco-users-config" / "danaco-lynx-agent")
+        self.assertEqual(config_registry.uklad_miejsca(self.u, "lynx", "ai"), config_git.UKLAD_NOWY)
 
-    def test_sciezki_plikow_i_zrodel_konta(self) -> None:
-        self.assertEqual(config_scope.sciezka_miejsca("lynx", "ai", "instrukcja.json"), "danaco-users-config/danaco-lynx-agent-config/instrukcja.json")
-        self.assertEqual(config_scope.sciezka_miejsca("nexus", "agent", "instrukcja.json"), "danaco-users-config/danaco-nexus-agent-config/agent/instrukcja.json")
-        config_scope.sprawdz_sciezke("mcp", "danaco-users-config/danaco-nexus-agent-config/agent/narzedzia.json")
-        config_scope.sprawdz_sciezke("mcp", "danaco-users-config/danaco-nexus-agent-config/agent/sources/danaco-mcp-programs-config/servers.tsv")
-        self.assertEqual(config_scope.zrodlo_miejsca("lynx", "ai", "danaco-system-prompt-config/lynx/ai/instrukcja.md"),
-                         "danaco-users-config/danaco-lynx-agent-config/sources/danaco-system-prompt-config/lynx/ai/instrukcja.md")
-        self.assertEqual(config_scope.zrodlo_miejsca("nexus", "agent", "danaco-system-prompt-config/x.md"),
-                         "danaco-users-config/danaco-nexus-agent-config/agent/sources/danaco-system-prompt-config/x.md")
+    def test_registry_reads_actual_files_as_internal_image(self) -> None:
+        katalog = self.korzen / "danaco-users-config" / "danaco-official" / "subagent-general"
+        pliki, bledy = config_registry.wczytaj_pliki_miejsca(katalog, config_git.UKLAD_NOWY)
+        self.assertEqual(bledy, [])
+        self.assertEqual(pliki["profile.json"]["miejsce"], "danaco-official/subagent-general-danaco-official")
+        self.assertEqual(pliki["profile.json"]["konto"], "danaco-official")
+        self.assertEqual(pliki["narzedzia.json"], {"wbudowane": ["Bash"], "mcp": []})
+        self.assertEqual(pliki["zmienne.json"], {})
+
+    def test_scope_paths(self) -> None:
+        self.assertEqual(config_scope.sciezka_miejsca("lynx", "ai", "instrukcja.json"), "danaco-users-config/danaco-lynx-agent/instrukcja.json")
+        self.assertEqual(config_scope.sciezka_miejsca("nexus", "agent", "instrukcja.json"), "danaco-users-config/danaco-nexus-agent/agent/instrukcja.json")
         self.assertEqual(config_scope.zrodlo_miejsca("pilot", "hub", "danaco-system-prompt-config/x.md"), "danaco-system-prompt-config/x.md")
-        config_scope.sprawdz_sciezke("instrukcja", "danaco-users-config/danaco-lynx-agent-config/sources/danaco-system-prompt-config/lynx/ai/instrukcja.md")
-        # Kopie w źródłach konta są dozwolone przy każdym rodzaju zmiany (panel dopisuje brakujące), inne pliki konta — nie.
-        config_scope.sprawdz_sciezke("instrukcja", "danaco-users-config/danaco-lynx-agent-config/sources/danaco-code-cli-config/skills/x/SKILL.md")
-        with self.assertRaises(Exception):
-            config_scope.sprawdz_sciezke("instrukcja", "danaco-users-config/danaco-lynx-agent-config/inny.json")
-        with self.assertRaises(Exception):
-            config_scope.sprawdz_sciezke("mcp", "danaco-users-config/danaco-lynx-agent-config/sources/../x")
 
-    def test_pliki_zrodel_konta_w_zapisie_i_cofaniu(self) -> None:
+    def test_allowed_and_removable_files(self) -> None:
+        for name in ("environment.json", "tools.json", "account.json", "managed-settings.json", "zmienne.json"):
+            self.assertTrue(config_git.plik_dozwolony(config_git.UKLAD_NOWY, name), name)
+        self.assertFalse(config_git.plik_dozwolony(config_git.UKLAD_NOWY, "code-cli-variables.md"))
         self.assertTrue(config_git.plik_dozwolony(config_git.UKLAD_NOWY, "sources/danaco-code-cli-config/skills/x/SKILL.md"))
         self.assertFalse(config_git.plik_dozwolony(config_git.UKLAD_NOWY, "sources/../profile.json"))
         self.assertFalse(config_git.plik_dozwolony(config_git.UKLAD_DAWNY, "sources/x"))
-        self.assertTrue(config_git.usuwalny_przy_cofnieciu(config_git.UKLAD_NOWY, "sources/a/b.md"))
+        self.assertTrue(config_git.usuwalny_przy_cofnieciu(config_git.UKLAD_NOWY, "managed-settings.json"))
+        self.assertFalse(config_git.usuwalny_przy_cofnieciu(config_git.UKLAD_NOWY, "account.json"))
         self.assertFalse(config_git.usuwalny_przy_cofnieciu(config_git.UKLAD_NOWY, "profile.json"))
-
-    def test_zakres_dopuszcza_pliki_konta(self) -> None:
-        config_scope.sprawdz_sciezke("mcp", "danaco-users-config/danaco-lynx-agent-config/narzedzia.json")
-        config_scope.sprawdz_sciezke("mcp", "danaco-code-cli-config/danaco-pilot-config/hub/narzedzia.json")
 
 
 if __name__ == "__main__":

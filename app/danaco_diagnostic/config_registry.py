@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import config_git, git_repository as git_repozytorium
+from . import config_account_files, config_git, git_repository as git_repozytorium
 from .config_git import PLIKI_NOWEGO_UKLADU, UKLAD_DAWNY, UKLAD_NOWY, czlon_katalogu, katalog_miejsca_wzgledny, projekt_z_katalogu
 from .explorer import BladPliku
 from .settings import Ustawienia
@@ -42,6 +42,8 @@ class Rejestr:
     miejsca: dict[str, dict[str, Any]] = field(default_factory=dict)
     wyjatki: list[dict[str, Any]] = field(default_factory=list)
     blad: str | None = None
+    # Konta pominięte w indeksie (duplikat identyfikatora miejsca, katalog będący dowiązaniem): render zgłasza duplikat jako błąd, panel go pomija.
+    skipped_accounts: list[str] = field(default_factory=list)
 
 
 def tresc_sekcji(tekst: str) -> str:
@@ -89,7 +91,10 @@ def katalog_miejsca_w_ukladzie(u: Ustawienia, projekt: str, miejsce: str, uklad:
 
 def uklad_miejsca(u: Ustawienia, projekt: str, miejsce: str) -> str:
     """Układ, w którym miejsce obowiązuje: nowy, gdy katalog `danaco-<projekt>-config/<miejsce>/` ma plik miejsca, inaczej dawny."""
-    plik = katalog_miejsca_w_ukladzie(u, projekt, miejsce, UKLAD_NOWY) / "profile.json"
+    katalog = katalog_miejsca_w_ukladzie(u, projekt, miejsce, UKLAD_NOWY)
+    if config_account_files.is_account_directory(katalog):
+        return UKLAD_NOWY
+    plik = katalog / "profile.json"
     return UKLAD_NOWY if plik.is_file() and not plik.is_symlink() else UKLAD_DAWNY
 
 
@@ -102,8 +107,9 @@ def wczytaj_pliki_miejsca(katalog: Path, uklad: str) -> tuple[dict[str, dict[str
     pliki są puste: ich ustawienia wynikają tam z profilu wzorcowego."""
     pliki: dict[str, dict[str, Any]] = {nazwa: {} for nazwa in PLIKI_NOWEGO_UKLADU}
     bledy = []
+    account_layout = uklad == UKLAD_NOWY and config_account_files.is_account_directory(katalog)
     for nazwa in PLIKI_NOWEGO_UKLADU if uklad == UKLAD_NOWY else ("profile.json",):
-        plik = katalog / nazwa
+        plik = katalog / (config_account_files.actual_name(nazwa) if account_layout else nazwa)
         if plik.is_symlink():
             bledy.append(f"{nazwa}: plik jest dowiązaniem")
             continue
@@ -121,7 +127,7 @@ def wczytaj_pliki_miejsca(katalog: Path, uklad: str) -> tuple[dict[str, dict[str
         if not isinstance(dane, dict):
             bledy.append(f"{nazwa}: plik musi być obiektem JSON")
             continue
-        pliki[nazwa] = dane
+        pliki[nazwa] = config_account_files.to_internal(nazwa, dane) if account_layout else dane
     return pliki, bledy
 
 
@@ -201,11 +207,12 @@ def wczytaj_rejestr(u: Ustawienia) -> Rejestr:
     rejestr = Rejestr(wyjatki=wczytaj_wyjatki(u))
     nowe: dict[str, dict[str, Any]] = {}
     for identyfikator, katalog in config_git.odswiez_konta(u.danaco_config.korzen).items():
-        plik = u.danaco_config.korzen / config_git.KATALOG_KONT / katalog / "profile.json"
+        plik = u.danaco_config.korzen / config_git.KATALOG_KONT / katalog / config_account_files.ACCOUNT_FILE
         if not plik.is_symlink():
             wpis = wczytaj_miejsce_nowe(plik, identyfikator)
             wpis["konto_katalog"] = f"{config_git.KATALOG_KONT}/{katalog}"
             nowe[wpis["id"]] = wpis
+    rejestr.skipped_accounts = config_git.skipped_accounts()
     for plik in sorted(repozytorium.glob("danaco-*-config/*/profile.json")):
         projekt = projekt_z_katalogu(plik.parent.parent.name)
         if NAZWA.match(plik.parent.name) and NAZWA.match(projekt) and not plik.is_symlink():
@@ -293,7 +300,7 @@ def wejscia_skladania(u: Ustawienia, pliki: dict[str, dict[str, Any]]) -> list[s
                     wynik.append(cel)
 
     # Zmienne wspólne wszystkich miejsc składanie dokłada do każdego miejsca, więc ich zmiana też wymaga ponownego złożenia.
-    dodaj("danaco-code-cli-config/profile/zmienne-wspolne.json")
+    dodaj("danaco-code-cli-config/managed/common-variables.json")
     instrukcja = pliki.get("instrukcja.json") or {}
     wskazane = ([instrukcja["podstawa"]] if isinstance(instrukcja.get("podstawa"), str) and instrukcja["podstawa"] else []) + [
         b for b in (instrukcja.get("bloki") or []) if isinstance(b, str)]

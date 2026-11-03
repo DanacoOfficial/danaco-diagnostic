@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from . import code_cli_stages as etapy_code_cli
+from . import code_cli_stages as etapy_code_cli, config_account_files
 from .config_registry import NAZWA, czytaj_json, wczytaj_rejestr
 from .account_tokens import nazwy_kont
 from .settings import KATALOG_PROGRAMOW, WYSILKI_ASYSTENTA, Ustawienia
@@ -310,7 +310,7 @@ def czytaj_katalog_code_cli(repozytorium: Path) -> tuple[list[dict[str, Any]], d
         return [], {}, f"Katalog Code CLI {plik} ma nieznany format (oczekiwany format {FORMAT_KATALOGU_CODE_CLI} z listą pozycji)."
     # Wersja Code CLI katalogu: klucz `cli_version` (nazwa z planu zmiany nazw) albo dotychczasowy `wersja_silnika`.
     metryka = {k: dane.get(k) for k in ("opis", "miejsca_wlasciciela")}
-    metryka["wersja_cli"] = dane.get("cli_version") or dane.get("wersja_silnika")
+    metryka["wersja_cli"] = dane.get("code_cli_version") or dane.get("cli_version") or dane.get("wersja_silnika")
     # Tytuły grup: obiekt {identyfikator grupy: polski tytuł}; wpisy innego kształtu są pomijane.
     grupy = dane.get("grupy")
     metryka["grupy"] = {g: t.strip() for g, t in grupy.items() if isinstance(g, str) and isinstance(t, str) and t.strip()} if isinstance(grupy, dict) else {}
@@ -318,7 +318,8 @@ def czytaj_katalog_code_cli(repozytorium: Path) -> tuple[list[dict[str, Any]], d
     tematy = dane.get("tematy")
     metryka["tematy"] = [{"id": t["id"], "tytul": t["tytul"].strip()} for t in tematy if isinstance(t, dict) and isinstance(t.get("id"), str)
                          and isinstance(t.get("tytul"), str) and t["tytul"].strip()] if isinstance(tematy, list) else []
-    return [p for p in dane["pozycje"] if isinstance(p, dict)], metryka, None
+    # Pozycje na nazwy wewnętrzne panelu (config_account_files).
+    return [config_account_files.catalog_item_to_internal(p) for p in dane["pozycje"] if isinstance(p, dict)], metryka, None
 
 
 def _powod_blokady(pozycja: dict[str, Any]) -> str | None:

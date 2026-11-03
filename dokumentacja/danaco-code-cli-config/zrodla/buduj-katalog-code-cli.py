@@ -9,7 +9,8 @@ zmiana tylko po uzgodnieniu. Wynik JSON na stdout.
 Dodatkowe wejścia (w tym katalogu): `powody-blokad.tsv` (powody blokad prostym językiem; nadpisują uzasadnienie zalecenia)
 oraz stałe `POZYCJE_DANACO`, `HOOKI_STARTOWE` w tym pliku (pozycje i wartości startowe Danaco, których nie ma w wykazie).
 
-Użycie: python3 -I buduj-katalog-code-cli.py <wykaz.json> <wybory-wlasciciela.json> > code-cli.json
+Użycie: python3 -I buduj-katalog-code-cli.py <wykaz.json> <wybory-wlasciciela.json> [<release-rules.json>] > code-cli.json
+Pola `plik` i `sciezka` wskazują pliki obecnego układu kont, a wersja (`code_cli_version`) pochodzi ze zmiennej DANACO_CODE_CLI_VERSION_FREEZE.
 """
 import csv
 import importlib.util
@@ -19,6 +20,25 @@ import sys
 from pathlib import Path
 
 KATALOG = Path(__file__).resolve().parent
+sys.path.insert(0, str(KATALOG.parents[2] / "app"))
+from danaco_diagnostic import config_account_files as PLIKI_KONT  # noqa: E402
+# Jedyne źródło wersji Code CLI: funkcja `code_cli_version` programu `build_variables.py` repozytorium danaco-config (czyta zmienną
+# DANACO_CODE_CLI_VERSION_FREEZE z zasad wydań; trzeci argument generatora wskazuje inny plik zasad wydań).
+BUILD_VARIABLES = tuple(Path(f"/{s}/danaco-config/danaco-code-cli-config/variables/build_variables.py") for s in ("danaco-nexus", "danaco-server"))
+
+
+def code_cli_version(plik: Path | None = None) -> str:
+    """Wersja Code CLI z `build_variables.code_cli_version`; brak pliku, null albo wartość spoza X.Y.Z kończy generator błędem."""
+    source = next((p for p in BUILD_VARIABLES if p.is_file()), BUILD_VARIABLES[0])
+    spec = importlib.util.spec_from_file_location("build_variables", source)
+    if spec is None or spec.loader is None:
+        raise SystemExit(f"{source}: nie można wczytać programu wykazu zmiennych")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    try:
+        return module.code_cli_version(plik)
+    except module.VersionError as error:
+        raise SystemExit(str(error)) from None
 FORMAT = 1
 BEZ_WARTOSCI = ("", "brak", "—", "-", "(nie ustawiać)")
 
@@ -441,12 +461,21 @@ def main() -> None:
             for zbedne in ("min", "max", "opis_wartosci"):
                 p.pop(zbedne, None)
             p["typ"], p["wartosci"] = "wybor", TYPY_WYBORU[p["id"]]
+    # Pliki i ścieżki obecnego układu kont (render_inputs.SOURCE_FILES w danaco-code-cli-config): nazwy wewnętrzne panelu tłumaczy
+    # app/danaco_diagnostic/config_account_files.py (ta sama mapa co rules/rename-map.tsv); klucz bez odpowiednika daje plik „-”.
+    for p in pozycje:
+        p["plik"], p["sciezka"] = PLIKI_KONT.path_to_actual(p["plik"], p.get("sciezka"))
+        if p["plik"] == "-":
+            p["edytowalna"] = False
+            p["powod"] = p.get("powod") or "Pole nie ma odpowiednika w plikach profilu czytanych przez render."
+        if p.get("plik_polityki") == "polityka.json":
+            p["plik_polityki"] = "managed-settings.json"
     liczby: dict = {}
     for p in pozycje:
         for k in (f"plik:{p['plik']}", f"zabronione:{p['zabronione']}", f"edytowalna:{p['edytowalna']}", f"typ:{p['typ']}"):
             liczby[k] = liczby.get(k, 0) + 1
     wynik = {
-        "format": FORMAT, "wersja_silnika": wykaz["wersja_silnika"],
+        "format": FORMAT, "code_cli_version": code_cli_version(Path(sys.argv[3]) if len(sys.argv) > 3 else None),
         "opis": "Katalog Code CLI dla panelu Danaco Config i walidatora składania: każda pozycja z plikiem i ścieżką w konfiguracji "
                 "miejsca, typem, prostym opisem, blokadą i wartościami startowymi (wybory właściciela z 11.10.2026, reszta z zaleceń).",
         "miejsca_wlasciciela": "projekt wlasciciel (danaco-wlasciciel-config); pozostałe projekty to miejsca aplikacji",
