@@ -53,9 +53,9 @@ class FlowCases:
         })
         self.k = Kontekst(self.u, wykonawca=wykonawca_lokalny)
         config_git.odswiez_konta(self.root)
-        self.render = mock.patch.object(config_account_write, "render_profile", return_value=(0, "render: zgodny")).start()
-        self.addCleanup(mock.patch.stopall)
-        mock.patch.object(config_account_write, "gate_check", return_value={"kod": 0, "podsumowanie": "brama: 0 błędów", "wiersze": []}).start()
+        # Patche wyłącznie przez `enterContext`: `mock.patch.stopall` zatrzymałby też globalny patch z `tests/__init__.py`.
+        self.render = self.enterContext(mock.patch.object(config_account_write, "render_profile", return_value=(0, "render: zgodny")))
+        self.enterContext(mock.patch.object(config_account_write, "gate_check", return_value={"kod": 0, "podsumowanie": "brama: 0 błędów", "wiersze": []}))
 
     # --- pomocnicze ---------------------------------------------------------------------------------------------------------------
 
@@ -249,8 +249,8 @@ class SyntheticAccountFlow(FlowCases, unittest.TestCase):
         build_synthetic_tree(self.root)
         self.configure(base)
         # Katalog opcji i tłumaczenie pól Code CLI mają własne testy; tu zmiana zmiennej jest składana wprost na environment.json konta.
-        mock.patch.object(zapis.config_katalog, "zbuduj", return_value={}).start()
-        mock.patch.object(zapis, "_pliki_zmian", side_effect=self.candidate_changes).start()
+        self.enterContext(mock.patch.object(zapis.config_katalog, "zbuduj", return_value={}))
+        self.enterContext(mock.patch.object(zapis, "_pliki_zmian", side_effect=self.candidate_changes))
 
     def candidate_changes(self, u, projekt, miejsce, uklad, obraz, zmiany_pol, zmiany_tresci, katalog, poziomy=None):
         directory = config_account_write.account_directory(u, projekt, miejsce)
