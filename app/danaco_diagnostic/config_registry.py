@@ -267,7 +267,8 @@ def stan_automatu(u: Ustawienia) -> dict[str, Any] | None:
 
 
 SERWERY_MIEJSC = ("danaco-server", "danaco-nexus")
-# Rejestr serwerów MCP w katalogu serwerów MCP (`danaco-mcp-programs-config/servers.tsv`; tak nazywa go składanie, `account_sources.py`).
+PROMPT_DIRECTORY = "danaco-system-prompt-config"
+# Rejestr serwerów MCP w katalogu serwerów MCP (`danaco-mcp-programs-config/servers.tsv`; tak nazywa go render).
 PLIK_REJESTRU_MCP = "servers.tsv"
 
 
@@ -304,6 +305,8 @@ def wejscia_skladania(u: Ustawienia, pliki: dict[str, dict[str, Any]]) -> list[s
     instrukcja = pliki.get("instrukcja.json") or {}
     wskazane = ([instrukcja["podstawa"]] if isinstance(instrukcja.get("podstawa"), str) and instrukcja["podstawa"] else []) + [
         b for b in (instrukcja.get("bloki") or []) if isinstance(b, str)]
+    # Konto w obecnym układzie: `zrodlo` to ścieżki plików instrukcji względem katalogu `danaco-system-prompt-config`.
+    wskazane += [f"{PROMPT_DIRECTORY}/{s}" for s in instrukcja.get("zrodlo") or [] if isinstance(s, str)]
     serwery = [s for s in ((pliki.get("profile.json") or {}).get("serwery") or SERWERY_MIEJSC) if isinstance(s, str) and s in SERWERY_MIEJSC]
     for sciezka in wskazane:
         for serwer in (serwery if "<serwer>" in sciezka else [""]):

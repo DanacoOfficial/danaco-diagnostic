@@ -94,9 +94,8 @@ class AccountLayout(unittest.TestCase):
         self.assertEqual(pliki["zmienne.json"], {})
 
     def test_scope_paths(self) -> None:
-        self.assertEqual(config_scope.sciezka_miejsca("lynx", "ai", "instrukcja.json"), "danaco-users-config/danaco-lynx-agent/instrukcja.json")
-        self.assertEqual(config_scope.sciezka_miejsca("nexus", "agent", "instrukcja.json"), "danaco-users-config/danaco-nexus-agent/agent/instrukcja.json")
-        self.assertEqual(config_scope.zrodlo_miejsca("pilot", "hub", "danaco-system-prompt-config/x.md"), "danaco-system-prompt-config/x.md")
+        self.assertEqual(config_scope.sciezka_miejsca("lynx", "ai", "instrukcja.json"), "danaco-users-config/danaco-lynx-agent/system-prompt.json")
+        self.assertEqual(config_scope.sciezka_miejsca("nexus", "agent", "narzedzia.json"), "danaco-users-config/danaco-nexus-agent/agent/tools.json")
 
     def test_allowed_and_removable_files(self) -> None:
         for name in ("environment.json", "tools.json", "account.json", "managed-settings.json", "zmienne.json"):

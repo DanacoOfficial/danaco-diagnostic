@@ -10,7 +10,7 @@ import posixpath
 import re
 from typing import Any
 
-from . import config_registry as config_rejestr, config_scope as z
+from . import config_git, config_registry as config_rejestr, config_scope as z
 from .config_scope import KATALOG_CODE_CLI, KATALOG_PROMPT, SERWERY, Zmiana
 from .context import Kontekst
 from .settings import Ustawienia
@@ -86,6 +86,8 @@ def odczytaj_instrukcje(u: Ustawienia, identyfikator: Any) -> dict[str, Any]:
         raise BladAkcji("cel-zmienil-sie", f"Miejsca {projekt}/{miejsce} nie ma w nowym układzie konfiguracji. Odśwież stronę.")
     sciezka_json = z.sciezka_miejsca(projekt, miejsce, "instrukcja.json")
     dane = pliki["instrukcja.json"]
+    if config_git.katalog_konta(projekt, miejsce):
+        return _read_account(u, projekt, miejsce, pliki, sciezka_json)
     podstawa = dane.get("podstawa") if isinstance(dane.get("podstawa"), str) else ""
     cel = cel_podstawy(projekt, miejsce, podstawa)
     bloki = []
@@ -93,16 +95,41 @@ def odczytaj_instrukcje(u: Ustawienia, identyfikator: Any) -> dict[str, Any]:
         if not isinstance(wskazanie, str):
             continue
         for sciezka in _rozwin(wskazanie):
-            plik = u.danaco_config.korzen / z.zrodlo_miejsca(projekt, miejsce, sciezka)
+            plik = u.danaco_config.korzen / sciezka
             bloki.append({"wskazanie": wskazanie, "sciezka": sciezka, "istnieje": plik.is_file(), "dowiazanie": plik.is_symlink()})
     return {
-        "id": f"{projekt}/{miejsce}", "projekt": projekt, "miejsce": miejsce, "baza": z.wersja_plikow(u, [sciezka_json, z.zrodlo_miejsca(projekt, miejsce, cel)]),
-        "zrodla_konta": z.zrodlo_miejsca(projekt, miejsce, "") or None,
+        "id": f"{projekt}/{miejsce}", "projekt": projekt, "miejsce": miejsce, "baza": z.wersja_plikow(u, [sciezka_json, cel]),
         "sposob": dane.get("sposob"), "przez": dane.get("przez"), "podstawa": podstawa, "podstawa_zapis": cel, "wspolna_podstawa": bool(podstawa) and podstawa != cel,
-        "podstawa_tresc": z.czytaj_tekst(u, z.zrodlo_miejsca(projekt, miejsce, podstawa)) if podstawa else "", "bloki": bloki, "dopisek": dane.get("dopisek_wlasciciela") or "",
+        "podstawa_tresc": z.czytaj_tekst(u, podstawa) if podstawa else "", "bloki": bloki, "dopisek": dane.get("dopisek_wlasciciela") or "",
         "dla_podagentow": dane.get("dla_podagentow"), "bloki_wskazane": [b for b in (dane.get("bloki") or []) if isinstance(b, str)], "bloki_dostepne": lista_blokow(u)["bloki"], "sposoby": list(SPOSOBY), "drogi": list(DROGI),
         "szablon_podstawy": z.czytaj_tekst(u, PODSTAWA_WSPOLNA), "zlozona": _tekst_zlozony(u, projekt, miejsce),
         "serwery": (pliki["profile.json"].get("serwery") or list(SERWERY)),
+    }
+
+
+def _account_sources(data: dict[str, Any]) -> list[str]:
+    return [s for s in data.get("zrodlo") or [] if isinstance(s, str)]
+
+
+def _read_account(u: Ustawienia, project: str, place: str, files: dict[str, dict[str, Any]], json_path: str) -> dict[str, Any]:
+    """Instrukcja konta w obecnym układzie (`system-prompt.json`): `source` to pliki względem `danaco-system-prompt-config`, pierwszy jest podstawą,
+    pozostałe blokami; `layer` zastępuje listę plików generowaną warstwą, więc jej treści panel nie edytuje. Pól `sposob`, `przez`, `dla_podagentow`
+    i dopisku właściciela ten układ nie ma."""
+    data = files["instrukcja.json"]
+    sources = [f"{KATALOG_PROMPT}/{s}" for s in _account_sources(data)]
+    base = sources[0] if sources else ""
+    target = cel_podstawy(project, place, base)
+    blocks = []
+    for path in sources[1:]:
+        file = u.danaco_config.korzen / path
+        blocks.append({"wskazanie": path, "sciezka": path, "istnieje": file.is_file(), "dowiazanie": file.is_symlink()})
+    return {
+        "id": f"{project}/{place}", "projekt": project, "miejsce": place, "baza": z.wersja_plikow(u, [json_path, target]),
+        "sposob": None, "przez": None, "podstawa": base, "podstawa_zapis": target, "wspolna_podstawa": bool(base) and base != target,
+        "podstawa_tresc": z.czytaj_tekst(u, base) if base else "", "bloki": blocks, "dopisek": "", "dla_podagentow": None,
+        "bloki_wskazane": sources[1:], "bloki_dostepne": lista_blokow(u)["bloki"], "sposoby": [], "drogi": [],
+        "szablon_podstawy": z.czytaj_tekst(u, PODSTAWA_WSPOLNA), "zlozona": _tekst_zlozony(u, project, place),
+        "serwery": (files["profile.json"].get("serwery") or list(SERWERY)), "warstwa": data.get("warstwa"),
     }
 
 
@@ -159,12 +186,62 @@ def _znaki(tekst: str | None) -> str:
     return f"{len((tekst or '').strip())} znaków"
 
 
+def _check_account_block(u: Ustawienia, path: Any) -> str:
+    """Blok instrukcji konta: plik Markdown w `danaco-system-prompt-config`; wynik to ścieżka względem tego katalogu (zapis w `source`)."""
+    prefix = f"{KATALOG_PROMPT}/"
+    if not isinstance(path, str) or not path.startswith(prefix) or not path.endswith(".md") or posixpath.normpath(path) != path or ".." in path.split("/"):
+        raise BladAkcji("zle-zadanie", f"Blok {path} konta musi być plikiem Markdown w katalogu instrukcji ({KATALOG_PROMPT}).")
+    if z.czytaj_tekst(u, path) is None:
+        raise BladAkcji("zle-zadanie", f"Blok {path} nie istnieje.")
+    return path.removeprefix(prefix)
+
+
+def _build_account(u: Ustawienia, request: dict[str, Any], project: str, place: str, current: dict[str, Any]) -> Zmiana:
+    """Zmiana instrukcji konta w obecnym układzie: podstawa (plik własny `<projekt>/<miejsce>/system-prompt.md`) i bloki to wpisy `source` w
+    `system-prompt.json`. Ustawień, których ten układ nie ma, panel odmawia; konto z `layer` ma instrukcję z warstwy, więc jej nie zmienia."""
+    missing = [name for name in ("sposob", "przez", "dla_podagentow") if request.get(name) is not None]
+    if missing or (request.get("dopisek") or "").strip():
+        raise BladAkcji("zle-zadanie", "Obecny układ konta nie ma ustawień „sposób podania”, „droga podania”, „dla podagentów” ani dopisku właściciela: "
+                                       "instrukcję tworzą pliki z listy source.")
+    old = z.read_place_file(u, project, place, "instrukcja.json")
+    sources = _account_sources(old)
+    base, blocks = sources[:1], sources[1:]
+    files: dict[str, str | None] = {}
+    differences: list[dict[str, Any]] = []
+    blocks_changed = "bloki" in request and request["bloki"] != current["bloki_wskazane"]
+    text_changed = request.get("podstawa_tresc") is not None and z.sprawdz_tresc(request["podstawa_tresc"], "Treść instrukcji").strip() != (current["podstawa_tresc"] or "").strip()
+    if "warstwa" in old and (blocks_changed or text_changed):
+        raise BladAkcji("cel-niedozwolony", f"Instrukcja tego konta pochodzi z warstwy {old['warstwa']}: panel nie zmienia jej treści ani listy bloków.")
+    if blocks_changed:
+        wanted = request["bloki"]
+        if not isinstance(wanted, list) or len(wanted) > MAKS_BLOKOW or len(set(wanted)) != len(wanted):
+            raise BladAkcji("zle-zadanie", f"Bloki to lista różnych ścieżek (najwyżej {MAKS_BLOKOW}).")
+        blocks = [_check_account_block(u, b) for b in wanted]
+        differences.append({"etykieta": "Bloki wspólne", "bylo": current["bloki_wskazane"], "jest": [f"{KATALOG_PROMPT}/{b}" for b in blocks]})
+    if text_changed:
+        text = z.sprawdz_tresc(request["podstawa_tresc"], "Treść instrukcji")
+        files[current["podstawa_zapis"]] = text
+        base = [current["podstawa_zapis"].removeprefix(f"{KATALOG_PROMPT}/")]
+        differences.append({"etykieta": "Treść instrukcji (podstawa)", "bylo": _znaki(current["podstawa_tresc"]), "jest": _znaki(text)})
+    if blocks and not base:
+        raise BladAkcji("zle-zadanie", "Bloki dopisuje się po podstawie instrukcji: najpierw wpisz jej treść.")
+    if base + blocks != sources:
+        files[z.sciezka_miejsca(project, place, "instrukcja.json")] = z.serialize_place_file(project, place, "instrukcja.json", {**old, "zrodlo": base + blocks})
+    for path in files:
+        z.sprawdz_sciezke("instrukcja", path)
+    risk = ({"poziom": "srednie", "powod": "zmiana dotyczy listy bloków wspólnych tego konta."} if blocks_changed
+            else {"poziom": "niskie", "powod": "zmiana dotyczy tylko treści instrukcji tego konta."})
+    return Zmiana("instrukcja", f"{project}/{place}", files, [f"{project}/{place}"], differences, risk)
+
+
 def zbuduj_instrukcje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> Zmiana:
     projekt, miejsce = _rozbierz(zadanie.get("miejsce"))
     biezaca = odczytaj_instrukcje(u, f"{projekt}/{miejsce}")
     if isinstance(zadanie.get("baza"), str) and zadanie["baza"] != biezaca["baza"]:
         raise BladAkcji("cel-zmienil-sie", "Instrukcja tego miejsca zmieniła się od chwili odczytu. Odśwież widok i powtórz zmianę.")
     sciezka_json = z.sciezka_miejsca(projekt, miejsce, "instrukcja.json")
+    if config_git.katalog_konta(projekt, miejsce):
+        return _build_account(u, zadanie, projekt, miejsce, biezaca)
     stare = z.czytaj_obiekt_json(u, sciezka_json)
     nowe = dict(stare)
     pliki: dict[str, str | None] = {}
@@ -192,12 +269,6 @@ def zbuduj_instrukcje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> Zm
         if not isinstance(lista, list) or len(lista) > MAKS_BLOKOW or len(set(lista)) != len(lista):
             raise BladAkcji("zle-zadanie", f"Bloki to lista różnych ścieżek (najwyżej {MAKS_BLOKOW}).")
         nowe["bloki"] = [_sprawdz_blok_w_liscie(u, b) for b in lista]
-        # Konto składa się wyłącznie ze swoich źródeł: blok dopisany z listy wspólnej trafia do konta jako kopia (bez późniejszego dociągania).
-        for wskazanie in nowe["bloki"]:
-            for sciezka in _rozwin(wskazanie):
-                kopia = z.zrodlo_miejsca(projekt, miejsce, sciezka)
-                if kopia != sciezka and z.czytaj_tekst(u, kopia) is None:
-                    pliki[kopia] = z.czytaj_tekst(u, sciezka) or ""
         roznice.append({"etykieta": "Bloki wspólne", "bylo": stare.get("bloki") or [], "jest": nowe["bloki"]})
         zmiana_ustawien = True
     if "dopisek" in zadanie and zadanie["dopisek"] is not None:
@@ -209,7 +280,7 @@ def zbuduj_instrukcje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> Zm
         tekst = z.sprawdz_tresc(zadanie["podstawa_tresc"], "Treść instrukcji")
         cel = biezaca["podstawa_zapis"]
         if tekst.strip() != (biezaca["podstawa_tresc"] or "").strip():
-            pliki[z.zrodlo_miejsca(projekt, miejsce, cel)] = tekst
+            pliki[cel] = tekst
             if stare.get("podstawa") != cel:
                 nowe["podstawa"] = cel
             roznice.append({"etykieta": "Treść instrukcji (podstawa)", "bylo": _znaki(biezaca["podstawa_tresc"]), "jest": _znaki(tekst)})

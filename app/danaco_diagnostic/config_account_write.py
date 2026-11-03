@@ -27,7 +27,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from . import config_account_files as account_files, config_git
+from . import config_account_files as account_files, config_git, config_trial_repository
 from .authentication import BladAkcji
 from .context import BladZrodla, Kontekst
 from .outside_sandbox import uruchom as run_outside_sandbox
@@ -267,9 +267,8 @@ def _write(trial: Path, target: Path, text: str | None) -> None:
 
 
 @contextlib.contextmanager
-def trial_tree(u: Ustawienia, directory: str, files: dict[str, str | None], companions: dict[str, str]) -> Iterator[Path]:
-    """Kopia próbna drzewa `danaco-config`: dowiązania do repozytorium, prawdziwe kopie katalogu konta, kont z plikami towarzyszącymi,
-    walidatora i `variables/` (walidator ustala korzeń repozytorium z położenia swojego pliku), pliki kandydata zapisane w kopii."""
+def _trial_base(u: Ustawienia, accounts: set[str]) -> Iterator[Path]:
+    """Kopia próbna drzewa `danaco-config`: dowiązania do repozytorium, prawdziwe kopie kont `accounts`, walidatora i `variables/`."""
     root = u.danaco_config.korzen
     temporary = u.katalog_danych_config / "tmp"
     temporary.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -287,9 +286,16 @@ def trial_tree(u: Ustawienia, directory: str, files: dict[str, str | None], comp
                 (link / entry.name).symlink_to(entry)
         for real in (f"{CODE_CLI_DIRECTORY}/code-cli/config-validator", f"{CODE_CLI_DIRECTORY}/variables"):
             _materialize(trial / real, root / real)
-        accounts = {directory.split("/")[0], *(p.split("/")[1] for p in companions if p.startswith(account_files.ACCOUNTS_DIRECTORY + "/"))}
         for account in accounts:
             _materialize(trial / account_files.ACCOUNTS_DIRECTORY / account, root / account_files.ACCOUNTS_DIRECTORY / account)
+        yield trial
+
+
+@contextlib.contextmanager
+def trial_tree(u: Ustawienia, directory: str, files: dict[str, str | None], companions: dict[str, str]) -> Iterator[Path]:
+    """Kopia próbna drzewa `danaco-config` z plikami kandydata konta `directory` i plikami towarzyszącymi zapisanymi w kopii."""
+    accounts = {directory.split("/")[0], *(p.split("/")[1] for p in companions if p.startswith(account_files.ACCOUNTS_DIRECTORY + "/"))}
+    with _trial_base(u, accounts) as trial:
         for path, text in files.items():
             _write(trial, trial / account_files.ACCOUNTS_DIRECTORY / directory / path, text)
         for path, text in companions.items():
@@ -297,19 +303,40 @@ def trial_tree(u: Ustawienia, directory: str, files: dict[str, str | None], comp
         yield trial
 
 
+@contextlib.contextmanager
+def scope_trial_tree(u: Ustawienia, directories: list[str], files: dict[str, str | None]) -> Iterator[Path]:
+    """Kopia próbna z plikami kandydata zmiany zakresu (ścieżki względem `danaco-config`); zapis nie opuszcza kopii (`zapisz_w_kopii`)."""
+    with _trial_base(u, {d.split("/")[0] for d in directories}) as trial:
+        for path, text in files.items():
+            config_trial_repository.zapisz_w_kopii(trial, u.danaco_config.korzen, path, text)
+        yield trial
+
+
+def _run_validator(k: Kontekst, trial: Path, directories: list[str]) -> None:
+    """`validate_config.py sources` na katalogach kont kopii próbnej; odmowa z komunikatem walidatora, gdy kontrola nie przejdzie."""
+    argv = [PYTHON, "-I", str(trial / VALIDATOR), "sources", *(str(trial / account_files.ACCOUNTS_DIRECTORY / d) for d in directories)]
+    try:
+        code, output = config_git.uruchom_polaczone(k, argv, CHECK_LIMIT_S)
+    except BladZrodla as error:
+        raise BladAkcji("blad-wykonania", f"Nie udało się sprawdzić konfiguracji konta: {error}") from error
+    if code != 0:
+        reason = " ".join(w.strip() for w in output.splitlines() if w.strip() and " OK" not in w)[:600]
+        raise BladAkcji("cel-niedozwolony", f"Konfiguracja tego konta nie przeszła kontroli walidatora, więc niczego nie zapisano. Szczegóły: {reason or 'walidator zakończył się błędem'}")
+
+
 def check_candidate(k: Kontekst, u: Ustawienia, directory: str, files: dict[str, str | None], companions: dict[str, str]) -> dict[str, str]:
     """Walidator źródeł (`validate_config.py sources`) na katalogu konta w kopii próbnej z plikami kandydata i towarzyszącymi. Wynik: pliki
     kandydata (bez usuwanych); pliki towarzyszące opisuje `companion_summary`. Odmowa z komunikatem walidatora, gdy kontrola nie przejdzie."""
     with trial_tree(u, directory, files, companions) as trial:
-        argv = [PYTHON, "-I", str(trial / VALIDATOR), "sources", str(trial / account_files.ACCOUNTS_DIRECTORY / directory)]
-        try:
-            code, output = config_git.uruchom_polaczone(k, argv, CHECK_LIMIT_S)
-        except BladZrodla as error:
-            raise BladAkcji("blad-wykonania", f"Nie udało się sprawdzić konfiguracji konta: {error}") from error
-    if code != 0:
-        reason = " ".join(w.strip() for w in output.splitlines() if w.strip() and " OK" not in w)[:600]
-        raise BladAkcji("cel-niedozwolony", f"Konfiguracja tego konta nie przeszła kontroli walidatora, więc niczego nie zapisano. Szczegóły: {reason or 'walidator zakończył się błędem'}")
+        _run_validator(k, trial, [directory])
     return {path: text for path, text in files.items() if text is not None}
+
+
+def check_scope(k: Kontekst, u: Ustawienia, directories: list[str], files: dict[str, str | None]) -> None:
+    """Ta sama kontrola dla zmiany zakresu: jedna kopia próbna z plikami kandydata, walidator na każdym katalogu z `directories`."""
+    if directories:
+        with scope_trial_tree(u, directories, files) as trial:
+            _run_validator(k, trial, directories)
 
 
 # --- render i brama po zatwierdzeniu -----------------------------------------------------------------------------------------------
