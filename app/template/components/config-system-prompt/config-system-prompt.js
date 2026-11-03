@@ -22,7 +22,7 @@ function pustyEdytor() {
   return { id: null, baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0 };
 }
 
-const stanInstrukcji = { zakladka: "miejsce", miejsce: "", blok: "", e: pustyEdytor(), b: pustyEdytor() };
+const stanInstrukcji = { zakladka: "miejsce", miejsce: "", blok: "", dodawany: "", e: pustyEdytor(), b: pustyEdytor() };
 
 function zmianaInstrukcji(e) {
   e.podglad = null;
@@ -95,7 +95,89 @@ function przelaczBlok(sciezka, zaznaczony) {
   zmianaInstrukcji(stanInstrukcji.e);
 }
 
+/* ---------- Instrukcja konta: jedna uporządkowana lista plików `source` + treść własnego pliku (bez podziału na podstawę i bloki) ---------- */
+const MAKS_ZRODEL = 20;
+
+function przesunZrodlo(indeks, krok) {
+  const e = stanInstrukcji.e;
+  const lista = e.biezace.zrodlo.slice();
+  const cel = indeks + krok;
+  if (cel < 0 || cel >= lista.length) return;
+  [lista[indeks], lista[cel]] = [lista[cel], lista[indeks]];
+  e.biezace.zrodlo = lista;
+  zmianaInstrukcji(e);
+}
+
+function usunZrodlo(indeks) {
+  const e = stanInstrukcji.e;
+  e.biezace.zrodlo = e.biezace.zrodlo.filter((_, i) => i !== indeks);
+  zmianaInstrukcji(e);
+}
+
+function dodajZrodlo() {
+  const e = stanInstrukcji.e;
+  const sciezka = stanInstrukcji.dodawany;
+  if (!sciezka || e.biezace.zrodlo.includes(sciezka) || e.biezace.zrodlo.length >= MAKS_ZRODEL) return;
+  e.biezace.zrodlo = e.biezace.zrodlo.concat(sciezka);
+  stanInstrukcji.dodawany = "";
+  zmianaInstrukcji(e);
+}
+
+function wierszZrodla(dane, sciezka, indeks, ostatni) {
+  const e = stanInstrukcji.e;
+  const wpis = tablica(dane.pliki).find((p) => p.sciezka === sciezka);
+  const przycisk = (tekst, opis, wlaczony, akcja, klucz) => h("button", { type: "button", klasa: "button window-przycisk button-obrys button-maly", klucz: "instrukcja|zrodlo|" + klucz + "|" + sciezka,
+    disabled: wlaczony ? null : true, "aria-label": opis + ": " + sciezka, opis, onclick: akcja }, tekst);
+  return h("li", { klasa: "config-system-prompt-opcja", klucz: "instrukcja|zrodlo|" + e.numer + "|" + sciezka },
+    h("span", { klasa: "config-system-prompt-numer" }, String(indeks + 1) + "."),
+    h("span", { opis: sciezka }, sciezka.split("/").slice(1).join("/"),
+      sciezka === dane.wlasny_plik ? h("span", { klasa: "przyciszone" }, " (własny plik konta)") : null,
+      wpis && !wpis.istnieje ? h("span", { klasa: "przyciszone" }, " (brak pliku)") : null,
+      wpis && wpis.dowiazanie ? h("span", { klasa: "przyciszone" }, " (dowiązanie)") : null),
+    przycisk("W górę", "Przesuwa wpis wyżej", indeks > 0, () => przesunZrodlo(indeks, -1), "gora"),
+    przycisk("W dół", "Przesuwa wpis niżej", !ostatni, () => przesunZrodlo(indeks, 1), "dol"),
+    przycisk("Usuń", "Usuwa wpis z listy (plik zostaje na dysku)", true, () => usunZrodlo(indeks), "usun"));
+}
+
+function listaZrodel(dane) {
+  const e = stanInstrukcji.e;
+  const lista = e.biezace.zrodlo;
+  const dostepne = tablica(dane.pliki_dostepne).filter((p) => !lista.includes(p));
+  return h("fieldset", { klasa: "config-system-prompt-zestaw", klucz: "instrukcja|zrodlo|" + e.numer }, h("legend", null, "Lista source (kolejność ma znaczenie)"),
+    h("p", { klasa: "field-podpowiedz" }, "Pliki Markdown z katalogu instrukcji, sklejane po kolei po warstwie obowiązkowej. Lista może być pusta."),
+    lista.length ? h("ol", { klasa: "config-system-prompt-opcje" }, lista.map((s, i) => wierszZrodla(dane, s, i, i === lista.length - 1))) : h("p", { klasa: "przyciszone" }, "Lista jest pusta."),
+    h("div", { klasa: "config-system-prompt-siatka", klucz: "instrukcja|dodaj|" + e.numer },
+      h("div", { klasa: "field" }, h("label", { for: "config-instrukcja-dodaj" }, "Dodaj plik do listy"),
+        h("select", { id: "config-instrukcja-dodaj", klucz: "instrukcja|d|" + e.numer, onchange: (ev) => { stanInstrukcji.dodawany = ev.target.value; odswiezWidok(); } },
+          h("option", { value: "", selected: !stanInstrukcji.dodawany ? true : null }, "(wybierz plik)"),
+          dostepne.map((p) => h("option", { value: p, selected: p === stanInstrukcji.dodawany ? true : null, klucz: "instrukcja|do|" + p }, p.split("/").slice(1).join("/"))))),
+      h("button", { type: "button", klasa: "button window-przycisk button-obrys button-maly", klucz: "instrukcja|dodaj-przycisk",
+        disabled: stanInstrukcji.dodawany && lista.length < MAKS_ZRODEL ? null : true, opis: "Dopisuje wybrany plik na koniec listy.", onclick: dodajZrodlo }, "Dodaj na koniec")));
+}
+
+function formularzKonta(dane, serwerZapisu) {
+  przygotujInstrukcje(stanInstrukcji.e, dane.id, dane.baza, { tresc: dane.wlasny_tresc || "", zrodlo: tablica(dane.zrodlo).slice() });
+  const e = stanInstrukcji.e;
+  const zlozona = dane.zlozona ? rozwijanyBlok("config-instrukcja-zlozona|" + dane.id, "Instrukcja złożona obecnie (cała)", h("pre", { klasa: "config-system-prompt-plik", tabindex: "0", "aria-label": "Instrukcja złożona obecnie" }, dane.zlozona), false) : null;
+  if (dane.tylko_odczyt) return [komunikat("info", "Instrukcja pochodzi z warstwy 5-blokowej; edytuj w edytorze bloków warstwy.", null), zlozona];
+  const cialo = () => ({ rodzaj: "instrukcja", miejsce: dane.id, baza: dane.baza, ...zmienioneInstrukcji(e) });
+  return [
+    blok({ klucz: "config-instrukcja-wlasny", tytul: "Własny plik instrukcji konta", klasaTytulu: "k-tytul-karty",
+      podtytul: "Treść pliku " + dane.wlasny_plik + (dane.wlasny_w_zrodle ? "." : ". Plik powstanie przy pierwszej zmianie treści i zostanie dopisany na początek listy source.") },
+      poleTekstoweInstrukcji(e, "tresc", "Treść instrukcji konta", null, 14, "config-instrukcja-podstawa"),
+      dane.szablon_podstawy ? h("button", { type: "button", klasa: "button window-przycisk button-obrys button-maly", klucz: "instrukcja|wstaw",
+        opis: "Wstawia do okna tekst wspólnej podstawy sesji. Niczego nie zapisuje, dopóki nie zatwierdzisz zmiany.",
+        onclick: () => { e.biezace.tresc = dane.szablon_podstawy; zmianaInstrukcji(e); } }, "Wstaw podstawę sesji") : null),
+    blok({ klucz: "config-instrukcja-zrodla", tytul: "Pliki instrukcji konta (source)", klasaTytulu: "k-tytul-karty" }, listaZrodel(dane)),
+    blok({ klucz: "config-instrukcja-dzialania", tytul: "Podgląd i zapis", klasaTytulu: "k-tytul-karty" }, wyborAutoraInstrukcji(e, "miejsce"),
+      przyciskiPodgladu(e, cialo, "Sprawdza zmianę i składa konto na próbę, niczego nie zapisując."),
+      blokPodgladuZasobu(e, { serwerZapisu, klucz: "instrukcja", tytul: "Podgląd zmiany instrukcji", poSukcesie: () => { e.id = null; } })),
+    zlozona,
+  ];
+}
+
 function formularzMiejsca(dane, serwerZapisu) {
+  if (dane.uklad === "konto") return formularzKonta(dane, serwerZapisu);
   przygotujInstrukcje(stanInstrukcji.e, dane.id, dane.baza, { podstawa_tresc: dane.podstawa_tresc || "", dopisek: dane.dopisek || "", sposob: dane.sposob || null, przez: dane.przez || null,
     dla_podagentow: dane.dla_podagentow === undefined ? null : dane.dla_podagentow, bloki: dane.bloki_wskazane || tablica(dane.bloki).map((b) => b.wskazanie).filter((w, i, t) => t.indexOf(w) === i) });
   const e = stanInstrukcji.e;

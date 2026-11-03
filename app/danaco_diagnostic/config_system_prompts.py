@@ -1,6 +1,6 @@
 """Edytory treści instrukcji miejsca i bloków wspólnych (`danaco-system-prompt-config`) oraz ich odczyt dla okna „Instrukcja”.
 
-Instrukcja miejsca składa się z podstawy (plik Markdown w katalogu miejsca), bloków wspólnych i dopisku właściciela (`instrukcja.json`); składanie skleja je
+Instrukcja konta w obecnym układzie to płaska lista `source` (patrz `_read_account`); poniżej opis dawnego miejsca. Instrukcja miejsca składa się z podstawy (plik Markdown w katalogu miejsca), bloków wspólnych i dopisku właściciela (`instrukcja.json`); składanie skleja je
 w `instructions.txt`. Okno zmienia treść podstawy, dopisek, sposób i drogę podania oraz listę bloków. Blok wspólny ma jeden z dwóch rodzajów:
 zwykły plik (zapis wprost) albo dowiązanie do pliku zasad serwera (zapis pliku docelowego; dowiązania panel nie usuwa i nie zastępuje). Bloki generowane z dwóch
 źródeł nie istnieją: treść wspólna to jeden plik `danaco-system-prompt-config/common/danaco-system-prompt.md`, a podstawa profilu to `<projekt>/<profil>/system-prompt.md`.
@@ -22,6 +22,8 @@ PODSTAWA_WSPOLNA = f"{KATALOG_PROMPT}/common/danaco-system-prompt.md"
 KATALOG_BLOKOW = f"{KATALOG_PROMPT}/common"
 WZOR_BLOKU = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*\.md\Z")
 MAKS_BLOKOW = 20
+MAKS_ZRODEL = MAKS_BLOKOW
+MAKS_DOSTEPNYCH = 500
 
 
 def _rozbierz(identyfikator: Any) -> tuple[str, str]:
@@ -112,25 +114,39 @@ def _account_sources(data: dict[str, Any]) -> list[str]:
 
 
 def _read_account(u: Ustawienia, project: str, place: str, files: dict[str, dict[str, Any]], json_path: str) -> dict[str, Any]:
-    """Instrukcja konta w obecnym układzie (`system-prompt.json`): `source` to pliki względem `danaco-system-prompt-config`, pierwszy jest podstawą,
-    pozostałe blokami; `layer` zastępuje listę plików generowaną warstwą, więc jej treści panel nie edytuje. Pól `sposob`, `przez`, `dla_podagentow`
+    """Instrukcja konta w obecnym układzie (`system-prompt.json`): `source` to płaska, uporządkowana lista plików Markdown względem
+    `danaco-system-prompt-config`, sklejanych po warstwie obowiązkowej; model renderu nie wyróżnia w niej podstawy ani bloków. Własny plik instrukcji
+    konta (`<projekt>/<miejsce>/system-prompt.md`) jest jednym z wpisów listy i jedynym plikiem, którego treść edytuje okno. `layer` zastępuje listę
+    plików tekstem generowanym warstwą 5-blokową, więc taka instrukcja jest w tym oknie tylko do odczytu. Pól `sposob`, `przez`, `dla_podagentow`
     i dopisku właściciela ten układ nie ma."""
     data = files["instrukcja.json"]
-    sources = [f"{KATALOG_PROMPT}/{s}" for s in _account_sources(data)]
-    base = sources[0] if sources else ""
-    target = cel_podstawy(project, place, base)
-    blocks = []
-    for path in sources[1:]:
+    layer = "warstwa" in data
+    sources = [] if layer else [f"{KATALOG_PROMPT}/{s}" for s in _account_sources(data)]
+    own = cel_podstawy(project, place, next((s for s in sources if cel_podstawy(project, place, s) == s), ""))
+    entries = []
+    for path in sources:
         file = u.danaco_config.korzen / path
-        blocks.append({"wskazanie": path, "sciezka": path, "istnieje": file.is_file(), "dowiazanie": file.is_symlink()})
+        entries.append({"sciezka": path, "istnieje": file.is_file(), "dowiazanie": file.is_symlink(), "wlasny": path == own})
     return {
-        "id": f"{project}/{place}", "projekt": project, "miejsce": place, "baza": z.wersja_plikow(u, [json_path, target]),
-        "sposob": None, "przez": None, "podstawa": base, "podstawa_zapis": target, "wspolna_podstawa": bool(base) and base != target,
-        "podstawa_tresc": z.czytaj_tekst(u, base) if base else "", "bloki": blocks, "dopisek": "", "dla_podagentow": None,
-        "bloki_wskazane": sources[1:], "bloki_dostepne": lista_blokow(u)["bloki"], "sposoby": [], "drogi": [],
-        "szablon_podstawy": z.czytaj_tekst(u, PODSTAWA_WSPOLNA), "zlozona": _tekst_zlozony(u, project, place),
-        "serwery": (files["profile.json"].get("serwery") or list(SERWERY)), "warstwa": data.get("warstwa"),
+        "id": f"{project}/{place}", "projekt": project, "miejsce": place, "baza": z.wersja_plikow(u, [json_path, own]), "uklad": "konto",
+        "sposob": None, "przez": None, "dopisek": "", "dla_podagentow": None, "sposoby": [], "drogi": [],
+        "zrodlo": sources, "pliki": entries, "wlasny_plik": own, "wlasny_w_zrodle": own in sources, "wlasny_tresc": z.czytaj_tekst(u, own) or "",
+        "pliki_dostepne": _dostepne_pliki_konta(u), "szablon_podstawy": z.czytaj_tekst(u, PODSTAWA_WSPOLNA), "zlozona": _tekst_zlozony(u, project, place),
+        "serwery": (files["profile.json"].get("serwery") or list(SERWERY)), "warstwa": data.get("warstwa"), "tylko_odczyt": layer,
+        "uwaga": ("Instrukcja pochodzi z warstwy 5-blokowej; edytuj w edytorze bloków warstwy." if layer else None),
     }
+
+
+def _dostepne_pliki_konta(u: Ustawienia) -> list[str]:
+    """Pliki Markdown, które można dopisać do listy `source`: wszystkie pod `danaco-system-prompt-config` (zwykłe pliki, bez ukrytych)."""
+    korzen = u.danaco_config.korzen
+    wynik: list[str] = []
+    for plik in sorted((korzen / KATALOG_PROMPT).rglob("*.md")):
+        if len(wynik) >= MAKS_DOSTEPNYCH:
+            break
+        if plik.is_file() and not any(c.startswith(".") for c in plik.relative_to(korzen).parts):
+            wynik.append(plik.relative_to(korzen).as_posix())
+    return wynik
 
 
 def _opis_bloku(u: Ustawienia, nazwa: str) -> dict[str, Any]:
@@ -197,40 +213,47 @@ def _check_account_block(u: Ustawienia, path: Any) -> str:
 
 
 def _build_account(u: Ustawienia, request: dict[str, Any], project: str, place: str, current: dict[str, Any]) -> Zmiana:
-    """Zmiana instrukcji konta w obecnym układzie: podstawa (plik własny `<projekt>/<miejsce>/system-prompt.md`) i bloki to wpisy `source` w
-    `system-prompt.json`. Ustawień, których ten układ nie ma, panel odmawia; konto z `layer` ma instrukcję z warstwy, więc jej nie zmienia."""
+    """Zmiana instrukcji konta w obecnym układzie: płaska lista `source` w `system-prompt.json` (`zrodlo`: pełne ścieżki plików Markdown pod
+    `danaco-system-prompt-config`, kolejność znaczy) i treść własnego pliku `<projekt>/<miejsce>/system-prompt.md` (`tresc`). Pierwsza zmiana treści
+    tworzy plik i dopisuje go na początek listy. Nigdy nie powstaje plik z `source` i `layer` naraz; pusta lista `[]` jest poprawna. Ustawień, których
+    ten układ nie ma, panel odmawia; konto z `layer` jest w tym oknie tylko do odczytu."""
     missing = [name for name in ("sposob", "przez", "dla_podagentow") if request.get(name) is not None]
     if missing or (request.get("dopisek") or "").strip():
         raise BladAkcji("zle-zadanie", "Obecny układ konta nie ma ustawień „sposób podania”, „droga podania”, „dla podagentów” ani dopisku właściciela: "
                                        "instrukcję tworzą pliki z listy source.")
     old = z.read_place_file(u, project, place, "instrukcja.json")
     sources = _account_sources(old)
-    base, blocks = sources[:1], sources[1:]
+    own, prefix = current["wlasny_plik"], f"{KATALOG_PROMPT}/"
+    list_changed = "zrodlo" in request and request["zrodlo"] != current["zrodlo"]
+    text_changed = request.get("tresc") is not None and z.sprawdz_tresc(request["tresc"], "Treść instrukcji").strip() != (current["wlasny_tresc"] or "").strip()
+    if "warstwa" in old:
+        if list_changed or text_changed:
+            raise BladAkcji("cel-niedozwolony", f"Instrukcja tego konta pochodzi z warstwy 5-blokowej ({old['warstwa']}); edytuj w edytorze bloków warstwy. "
+                                                "Ten edytor nie zmienia jej treści ani listy.")
+        return Zmiana("instrukcja", f"{project}/{place}", {}, [f"{project}/{place}"], [], {"poziom": "niskie", "powod": "brak zmian."})
     files: dict[str, str | None] = {}
     differences: list[dict[str, Any]] = []
-    blocks_changed = "bloki" in request and request["bloki"] != current["bloki_wskazane"]
-    text_changed = request.get("podstawa_tresc") is not None and z.sprawdz_tresc(request["podstawa_tresc"], "Treść instrukcji").strip() != (current["podstawa_tresc"] or "").strip()
-    if "warstwa" in old and (blocks_changed or text_changed):
-        raise BladAkcji("cel-niedozwolony", f"Instrukcja tego konta pochodzi z warstwy {old['warstwa']}: panel nie zmienia jej treści ani listy bloków.")
-    if blocks_changed:
-        wanted = request["bloki"]
-        if not isinstance(wanted, list) or len(wanted) > MAKS_BLOKOW or len(set(wanted)) != len(wanted):
-            raise BladAkcji("zle-zadanie", f"Bloki to lista różnych ścieżek (najwyżej {MAKS_BLOKOW}).")
-        blocks = [_check_account_block(u, b) for b in wanted]
-        differences.append({"etykieta": "Bloki wspólne", "bylo": current["bloki_wskazane"], "jest": [f"{KATALOG_PROMPT}/{b}" for b in blocks]})
+    wanted = sources
+    if list_changed:
+        listed = request["zrodlo"]
+        if not isinstance(listed, list) or len(listed) > MAKS_ZRODEL or len(set(listed)) != len(listed):
+            raise BladAkcji("zle-zadanie", f"Lista source to różne ścieżki (najwyżej {MAKS_ZRODEL}).")
+        wanted = [_check_account_block(u, b) for b in listed]
+        differences.append({"etykieta": "Lista source", "bylo": current["zrodlo"], "jest": [f"{prefix}{b}" for b in wanted]})
     if text_changed:
-        text = z.sprawdz_tresc(request["podstawa_tresc"], "Treść instrukcji")
-        files[current["podstawa_zapis"]] = text
-        base = [current["podstawa_zapis"].removeprefix(f"{KATALOG_PROMPT}/")]
-        differences.append({"etykieta": "Treść instrukcji (podstawa)", "bylo": _znaki(current["podstawa_tresc"]), "jest": _znaki(text)})
-    if blocks and not base:
-        raise BladAkcji("zle-zadanie", "Bloki dopisuje się po podstawie instrukcji: najpierw wpisz jej treść.")
-    if base + blocks != sources:
-        files[z.sciezka_miejsca(project, place, "instrukcja.json")] = z.serialize_place_file(project, place, "instrukcja.json", {**old, "zrodlo": base + blocks})
+        text = z.sprawdz_tresc(request["tresc"], "Treść instrukcji")
+        files[own] = text
+        if own not in current["zrodlo"] and own.removeprefix(prefix) not in wanted:
+            wanted = [own.removeprefix(prefix), *wanted]
+            if not list_changed:
+                differences.append({"etykieta": "Lista source", "bylo": current["zrodlo"], "jest": [f"{prefix}{b}" for b in wanted]})
+        differences.append({"etykieta": "Treść własnego pliku instrukcji", "bylo": _znaki(current["wlasny_tresc"]), "jest": _znaki(text)})
+    if wanted != sources:
+        files[z.sciezka_miejsca(project, place, "instrukcja.json")] = z.serialize_place_file(project, place, "instrukcja.json", {**old, "zrodlo": wanted})
     for path in files:
         z.sprawdz_sciezke("instrukcja", path)
-    risk = ({"poziom": "srednie", "powod": "zmiana dotyczy listy bloków wspólnych tego konta."} if blocks_changed
-            else {"poziom": "niskie", "powod": "zmiana dotyczy tylko treści instrukcji tego konta."})
+    risk = ({"poziom": "srednie", "powod": "zmiana dotyczy listy plików instrukcji tego konta (source)."} if wanted != sources
+            else {"poziom": "niskie", "powod": "zmiana dotyczy tylko treści własnego pliku instrukcji tego konta."})
     return Zmiana("instrukcja", f"{project}/{place}", files, [f"{project}/{place}"], differences, risk)
 
 
