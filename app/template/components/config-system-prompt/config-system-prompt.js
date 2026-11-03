@@ -9,6 +9,7 @@ import { blokPodgladuZasobu } from "../config-resource-preview/config-resource-p
 import { komunikat } from "../message/message.js";
 import { plakietka } from "../badge/badge.js";
 import { rozwijanyBlok } from "../expandable-block/expandable-block.js";
+import { layerBlocksContent, selectLayerPlace } from "../config-layer-blocks/config-layer-blocks.js";
 
 /* ---------- Okno „Instrukcja”: treść podstawy, dopisek właściciela i bloki miejsca oraz edycja bloków wspólnych ---------- */
 const ETYKIETY_SPOSOBU = { zastap: "zastępuje standardową instrukcję Code CLI", dopisz: "jest dopisywana do standardowej instrukcji" };
@@ -159,7 +160,11 @@ function formularzKonta(dane, serwerZapisu) {
   przygotujInstrukcje(stanInstrukcji.e, dane.id, dane.baza, { tresc: dane.wlasny_tresc || "", zrodlo: tablica(dane.zrodlo).slice() });
   const e = stanInstrukcji.e;
   const zlozona = dane.zlozona ? rozwijanyBlok("config-instrukcja-zlozona|" + dane.id, "Instrukcja złożona obecnie (cała)", h("pre", { klasa: "config-system-prompt-plik", tabindex: "0", "aria-label": "Instrukcja złożona obecnie" }, dane.zlozona), false) : null;
-  if (dane.tylko_odczyt) return [komunikat("info", "Instrukcja pochodzi z warstwy 5-blokowej; edytuj w edytorze bloków warstwy.", null), zlozona];
+  if (dane.tylko_odczyt) {
+    return [komunikat("info", "Instrukcja pochodzi z warstwy 5-blokowej; edytuj w edytorze bloków warstwy.", null),
+      h("button", { type: "button", klasa: "button window-przycisk button-obrys button-maly", klucz: "instrukcja|do-warstwy", opis: "Otwiera kartę „Bloki warstwy konta” z tym kontem.",
+        onclick: () => { selectLayerPlace(dane.id); stanInstrukcji.zakladka = "warstwa"; odswiezWidok(); } }, "Otwórz bloki warstwy"), zlozona];
+  }
   const cialo = () => ({ rodzaj: "instrukcja", miejsce: dane.id, baza: dane.baza, ...zmienioneInstrukcji(e) });
   return [
     blok({ klucz: "config-instrukcja-wlasny", tytul: "Własny plik instrukcji konta", klasaTytulu: "k-tytul-karty",
@@ -273,12 +278,12 @@ function widokBlokow(serwerZapisu) {
 
 export function trescInstrukcji(raport) {
   const serwerZapisu = raport.serwer_zapisu;
-  const karty = [["miejsce", "Instrukcja miejsca"], ["bloki", "Bloki wspólne"]];
+  const karty = [["miejsce", "Instrukcja miejsca"], ["bloki", "Bloki wspólne"], ["warstwa", "Bloki warstwy konta"]];
   return [
     h("div", { klasa: "config-system-prompt-karty", klucz: "instrukcja|karty", rola: "group", "aria-label": "Rodzaj instrukcji" }, karty.map(([id, tekst]) => h("button", {
       type: "button", klasa: ["button window-przycisk button-maly", stanInstrukcji.zakladka === id ? null : "button-obrys"], klucz: "instrukcja|karta|" + id, "aria-pressed": stanInstrukcji.zakladka === id ? "true" : "false",
       onclick: () => { stanInstrukcji.zakladka = id; odswiezWidok(); } }, tekst))),
-    stanInstrukcji.zakladka === "miejsce" ? widokMiejsca(raport, serwerZapisu) : widokBlokow(serwerZapisu),
+    stanInstrukcji.zakladka === "miejsce" ? widokMiejsca(raport, serwerZapisu) : (stanInstrukcji.zakladka === "warstwa" ? layerBlocksContent(raport) : widokBlokow(serwerZapisu)),
     !serwerZapisu ? plakietka("uwaga", "Brak serwera zapisu: zapis wyłączony", null) : null,
   ];
 }

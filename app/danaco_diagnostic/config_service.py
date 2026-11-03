@@ -11,7 +11,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from . import config_history as config_historia, config_installed_hooks as config_hooki_zainstalowane, config_hooks, config_system_prompts as config_instrukcje, config_directory as config_katalog, config_limits, config_mcp, config_new_profile as config_nowe_miejsce, config_subagents as config_podagenci, config_policy as config_polityka, config_report as config_raport, config_write as config_zapis, config_resources as config_zasoby, config_danaco_variables as config_zmienne_danaco
+from . import config_history as config_historia, config_installed_hooks as config_hooki_zainstalowane, config_hooks, config_layer_blocks, config_system_prompts as config_instrukcje, config_directory as config_katalog, config_limits, config_mcp, config_new_profile as config_nowe_miejsce, config_subagents as config_podagenci, config_policy as config_polityka, config_report as config_raport, config_write as config_zapis, config_resources as config_zasoby, config_danaco_variables as config_zmienne_danaco
 from .config_code import SkanerKodu
 from .config_capture import Przechwytywanie
 from .config_registry import wczytaj_wyjatki
@@ -94,6 +94,12 @@ class DanacoConfigUslugi:
 
     def blok(self, nazwa: Any) -> dict[str, Any]:
         return config_instrukcje.odczytaj_blok(self._ustawienia(), nazwa)
+
+    def layers(self) -> dict[str, Any]:
+        return config_layer_blocks.list_layers(self._ustawienia())
+
+    def layer_blocks(self, identifier: Any) -> dict[str, Any]:
+        return config_layer_blocks.odczytaj_bloki_warstwy(self._ustawienia(), identifier)
 
     def mcp(self, identyfikator: Any) -> dict[str, Any]:
         return config_mcp.odczytaj_mcp(self._kontekst(), self._ustawienia(), identyfikator)

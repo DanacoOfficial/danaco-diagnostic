@@ -46,7 +46,7 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
         "components/config-tab/config-tab.js", "components/config-profile/config-profile.js", "components/config-editing/config-editing.js",
         "components/config-launches/config-launches.js", "components/config-alerts/config-alerts.js", "components/config-report/config-report.js",
         "components/config-versions/config-versions.js", "components/config-changes/config-changes.js", "components/config-code-cli/config-code-cli.js",
-        "components/config-resource-preview/config-resource-preview.js", "components/config-system-prompt/config-system-prompt.js", "components/config-mcp/config-mcp.js",
+        "components/config-resource-preview/config-resource-preview.js", "components/config-system-prompt/config-system-prompt.js", "components/config-layer-blocks/config-layer-blocks.js", "components/config-mcp/config-mcp.js",
         "components/config-subagents/config-subagents.js", "components/config-danaco-variables/config-danaco-variables.js", "components/config-managed-settings/config-managed-settings.js", "components/config-new-profile/config-new-profile.js",
         "components/config-resources-history/config-resources-history.js", "components/config-publication/config-publication.js", "components/config-resources/config-resources.js",
     ),

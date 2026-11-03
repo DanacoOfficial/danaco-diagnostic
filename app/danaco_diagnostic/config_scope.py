@@ -19,7 +19,7 @@ from .config_git import czlon_katalogu, PLIKI_NOWEGO_UKLADU, wersja_sciezki
 from .settings import Ustawienia
 from .authentication import BladAkcji
 
-RODZAJE = ("instrukcja", "blok", "mcp", "polityka-serwera", "nowe-miejsce", "podagenci", "hook-rules", "limits", "timeout-accounts", "dostepy", "zmienne-danaco")
+RODZAJE = ("instrukcja", "blok", "blok-warstwy", "mcp", "polityka-serwera", "nowe-miejsce", "podagenci", "hook-rules", "limits", "timeout-accounts", "dostepy", "zmienne-danaco")
 KATALOG_PROMPT = "danaco-system-prompt-config"
 KATALOG_CODE_CLI = "danaco-code-cli-config"
 # Konfiguracja podagentów w tle (typy, modele, limity), którą serwer MCP danaco-agents czyta przy każdym uruchomieniu podagenta.
@@ -46,6 +46,7 @@ ACCOUNT_PATH = rf"{config_git.KATALOG_KONT}/{NAZWA}(?:/{NAZWA})?"
 KATALOG_INSTRUKCJI = rf"{KATALOG_PROMPT}/{NAZWA}/{NAZWA}"
 # Zasady serwera jako blok instrukcji miejsca z dawnego układu: `instrukcja.json` → `bloki` wskazuje `…/session-rules/<serwer>.md` (podstawia składanie) albo plik jednego serwera.
 KATALOG_ZASAD_SERWERA = "danaco-server-config/rules/session-rules"
+LAYER_BLOCK_FILE = rf"(?!subagent/){NAZWA}(?:/subagent)?/(?!subagent/){NAZWA}/[A-Za-z0-9][A-Za-z0-9._-]*-[01]\.[A-Za-z0-9]{{1,8}}"
 
 # Źródła bloków dowiązanych: jawna lista plików poza `danaco-system-prompt-config` (zasady serwera nexus). Bloków generowanych i instrukcji właściciela w `managed/` nie ma.
 ZRODLA_BLOKOW = (
@@ -61,6 +62,7 @@ DOZWOLONE = {
         re.compile(rf"^{KATALOG_PROMPT}/common/{NAZWA}\.md\Z"),
         *(re.compile("^" + re.escape(z) + r"\Z") for z in ZRODLA_BLOKOW),
     ),
+    "blok-warstwy": (re.compile(rf"^{KATALOG_PROMPT}/{LAYER_BLOCK_FILE}\Z"),),
     "mcp": (
         re.compile(rf"^{KATALOG_MIEJSCA}/narzedzia\.json\Z"),
         re.compile(rf"^{ACCOUNT_PATH}/{re.escape(config_account_files.ACTUAL_FILE['narzedzia.json'])}\Z"),

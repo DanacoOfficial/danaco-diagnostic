@@ -17,7 +17,7 @@ import stat
 import time
 from typing import Any
 
-from . import config_account_write, config_accounts, config_git, config_hooks, config_system_prompts as config_instrukcje, config_limits, config_mcp, config_new_profile as config_nowe_miejsce, config_subagents as config_podagenci, config_policy as config_polityka, config_trial_repository as config_proba, config_scope as z, config_write as config_zapis, config_danaco_variables as config_zmienne_danaco, explorer as eksplorator
+from . import config_account_write, config_accounts, config_git, config_hooks, config_layer_blocks, config_system_prompts as config_instrukcje, config_limits, config_mcp, config_new_profile as config_nowe_miejsce, config_subagents as config_podagenci, config_policy as config_polityka, config_trial_repository as config_proba, config_scope as z, config_write as config_zapis, config_danaco_variables as config_zmienne_danaco, explorer as eksplorator
 from .config_git import (
     PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZAKRES, WZOR_COMMITU, blokada_zapisu, git, git_lub_blad, sprawdz_stan_repozytorium,
 )
@@ -29,7 +29,7 @@ from .settings import Ustawienia
 from .authentication import BladAkcji
 
 ETYKIETY_RODZAJOW = {
-    "instrukcja": "Instrukcja miejsca", "blok": "Blok wspólny instrukcji", "mcp": "Narzędzia MCP i programy", "polityka-serwera": "Polityka serwera",
+    "instrukcja": "Instrukcja miejsca", "blok": "Blok wspólny instrukcji", "blok-warstwy": "Blok warstwy konta", "mcp": "Narzędzia MCP i programy", "polityka-serwera": "Polityka serwera",
     "nowe-miejsce": "Nowe miejsce", "podagenci": "Podagenci w tle", "hook-rules": "Reguły hooków", "limits": "Limity pracy",
     "timeout-accounts": "Konta modelu", "dostepy": "Dostępy", "zmienne-danaco": "Zmienne Danaco",
 }
@@ -48,6 +48,8 @@ def _buduj(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy: dict[s
         return config_instrukcje.zbuduj_instrukcje(k, u, zadanie)
     if rodzaj == "blok":
         return config_instrukcje.zbuduj_blok(k, u, zadanie)
+    if rodzaj == config_layer_blocks.KIND:
+        return config_layer_blocks.zbuduj_blok_warstwy(k, u, zadanie)
     if rodzaj == "mcp":
         return config_mcp.zbuduj_mcp(k, u, zadanie, programy)
     if rodzaj == "polityka-serwera":
@@ -351,6 +353,8 @@ def miejsca_zakresu(u: Ustawienia, rodzaj: str, identyfikator: str) -> list[str]
     if rodzaj == "blok":
         blok = next((b for b in config_instrukcje.lista_blokow(u)["bloki"] if b["nazwa"] == identyfikator), None)
         return list(blok["miejsca"]) if blok else []
+    if rodzaj == config_layer_blocks.KIND:
+        return config_layer_blocks.layer_places(u, identyfikator)
     if rodzaj == "polityka-serwera":
         return config_polityka._miejsca_polityki(u, identyfikator) if identyfikator == u.serwer else []
     return []
