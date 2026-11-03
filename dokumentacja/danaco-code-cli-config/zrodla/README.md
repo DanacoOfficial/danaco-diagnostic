@@ -15,7 +15,7 @@ Admin przy odtwarzaniu wykazu (np. po zmianie wersji Code CLI); podagenci opraco
 | `stan-danaco-nexus.json` | stan danaco-nexus z 2026-10-11 | `zbierz-stan-serwera.py` | tak (odtwarzalny) |
 | `buduj-wykaz.py` | etap `fakty` (paczki z indeksów walidatora, specyfikacji Diagnostic, binarki i stanu) i etap `scal` (wykaz JSON) | admin | tak |
 | `buduj-pakiety.py` | pakiety pracy: różnice obecnej konfiguracji od zaleceń, osobno dla każdego serwera | admin | tak |
-| `buduj-katalog-code-cli.py` | katalog Code CLI dla panelu i walidatora składania (wynik na stdout; instalowany jako `danaco-code-cli-config/opcje/code-cli.json` na obu serwerach; zapas `opcje/silnik.json` jest do usunięcia w fazie 4) | admin | tak |
+| `buduj-katalog-code-cli.py` | katalog Code CLI dla panelu i walidatora składania (wynik na stdout; instalowany jako `danaco-code-cli-config/opcje/code-cli.json` na obu serwerach): pole wersji `code_cli_version` ze zmiennej `DANACO_CODE_CLI_VERSION_FREEZE` (`code-cli/release-rules.json`, opcjonalny trzeci argument), pola `plik`/`sciezka` w plikach obecnego układu kont (`app/danaco_diagnostic/config_account_files.py`) | admin | tak |
 | `zasady-prostego-jezyka.md` | zasady prostych opisów dla właściciela (format `proste-opisy/*.tsv`) | admin | tak |
 | `proste-opisy/` | proste opisy pozycji (co robi, co polecam, dlaczego), po jednym pliku na paczkę | podagenci, admin | tak |
 | `powody-blokad.tsv` | powody blokad pozycji katalogu prostym językiem (id, powód); nadpisują uzasadnienie z zaleceń przy generowaniu katalogu | admin | tak |

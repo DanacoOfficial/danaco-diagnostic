@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import config_git, config_history as config_historia, config_directory as config_katalog, config_overlay as config_nakladka, config_registry as config_rejestr, config_changes as config_zmiany, explorer as eksplorator
+from . import config_account_files, config_account_write, config_git, config_history as config_historia, config_directory as config_katalog, config_overlay as config_nakladka, config_registry as config_rejestr, config_changes as config_zmiany, explorer as eksplorator
 from .config_git import (
     PLIKI_NOWEGO_UKLADU, PLIKI_USUWANE_PRZY_COFNIECIU, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZATWIERDZIL, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY,
     WZOR_COMMITU, blokada_zapisu,
@@ -93,7 +93,13 @@ def _autor(wartosc: Any) -> str:
 
 
 def _wczytaj_pola(u: Ustawienia, projekt: str, miejsce: str) -> dict[str, Any]:
-    plik = config_rejestr.katalog_miejsca(u, projekt, miejsce) / config_zmiany.NAZWA_PLIKU_MIEJSCA
+    katalog = config_rejestr.katalog_miejsca(u, projekt, miejsce)
+    if config_account_files.is_account_directory(katalog):
+        pliki, bledy = config_rejestr.wczytaj_pliki_miejsca(katalog, UKLAD_NOWY)
+        if bledy and any(b.startswith("profile.json:") for b in bledy):
+            raise BladAkcji("cel-niedozwolony", f"Plik konta {projekt}/{miejsce} jest nieczytelny: {'; '.join(bledy)}")
+        return pliki["profile.json"]
+    plik = katalog / config_zmiany.NAZWA_PLIKU_MIEJSCA
     try:
         pola = json.loads(plik.read_text(encoding="utf-8"))
     except FileNotFoundError as blad:
@@ -134,7 +140,7 @@ def wersja_miejsca(u: Ustawienia, projekt: str, miejsce: str) -> str:
     katalog = config_rejestr.katalog_miejsca_w_ukladzie(u, projekt, miejsce, uklad)
     suma = hashlib.sha256()
     for nazwa in PLIKI_NOWEGO_UKLADU:
-        plik = katalog / nazwa
+        plik = katalog / (config_account_files.actual_name(nazwa) if config_account_files.is_account_directory(katalog) else nazwa)
         try:
             tresc = b"dowiazanie" if plik.is_symlink() else plik.read_bytes()
         except FileNotFoundError:
@@ -279,6 +285,8 @@ def _pliki_zmian(u: Ustawienia, projekt: str, miejsce: str, uklad: str, obraz: d
         for nazwa in PLIKI_NOWEGO_UKLADU:
             if nowe.get(nazwa, {}) != obraz.get(nazwa, {}):
                 pliki[nazwa] = serializuj_plik(nowe[nazwa])
+        if config_account_write.account_directory(u, projekt, miejsce):
+            pliki = config_account_write.candidate_files(pliki)
         return pliki, roznice_pol, []
     if zmiany_code_cli or poziomy:
         raise BladAkcji("cel-niedozwolony", f"Pozycje Code CLI są w tym miejscu tylko do odczytu: {POWOD_DAWNEGO_UKLADU}.")
@@ -311,18 +319,19 @@ def przygotuj_propozycje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], te
         raise BladAkcji("zle-zadanie", "Zmiana niczego nie zmienia: wartości są takie same jak obecne.")
     if isinstance(zadanie.get("baza"), str) and zadanie["baza"] != baza:
         raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od chwili odczytu (zmienił ją ktoś inny). Odśwież stronę i powtórz zmianę.")
-    if config_git.katalog_konta(projekt, miejsce):
-        # Konto składa się wyłącznie ze swoich źródeł: pliki, które składanie zacznie czytać po tej zmianie (nowy skill, serwer MCP),
-        # dochodzą do tej samej zmiany jako kopie w sources/ (brakujące i o innej treści niż w danaco-config).
-        with config_nakladka.nakladka(u, projekt, miejsce, pliki, uklad=uklad) as (kopia, _):
-            brakujace = config_nakladka.brakujace_zrodla(k, u, kopia, f"{projekt}/{miejsce}")
-        pliki.update({f"sources/{sciezka}": tresc for sciezka, tresc in brakujace.items()})
-    zlozone = config_nakladka.zloz_kandydata(k, u, projekt, miejsce, pliki, uklad=uklad)
-    obecne = config_nakladka.aktualne_zlozone(u, projekt, miejsce)
+    account = config_account_write.account_directory(u, projekt, miejsce)
+    companions: dict[str, str] = {}
+    if account:
+        companions = config_account_write.companion_files(u, account, pliki)
+        zlozone = config_account_write.check_candidate(k, u, account, pliki, companions)
+        obecne = config_account_write.current_files(u, account, sorted(zlozone))
+    else:
+        zlozone = config_nakladka.zloz_kandydata(k, u, projekt, miejsce, pliki, uklad=uklad)
+        obecne = config_nakladka.aktualne_zlozone(u, projekt, miejsce)
     identyfikator = secrets.token_hex(16)
     propozycja = {
         "id": identyfikator, "miejsce": f"{projekt}/{miejsce}", "uklad": uklad, "baza": baza, "autor": autor, "utworzono": iso(teraz), "wygasa": teraz + WAZNOSC_PROPOZYCJI_S,
-        "roznice_pol": roznice_pol, "roznice_tresci": roznice_tresci, "pliki": pliki,
+        "roznice_pol": roznice_pol, "roznice_tresci": roznice_tresci, "pliki": pliki, "companions": companions,
     }
     _sprzatnij_propozycje(u, teraz)
     zapisz_atomowo(_katalog_propozycji(u) / f"{identyfikator}.json", json.dumps(propozycja, ensure_ascii=False), 0o600)
@@ -457,15 +466,24 @@ def _komunikat_zatwierdzenia(temat: str, autor: str, stopki: dict[str, str]) -> 
 
 
 def _zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, uklad: str, pliki: dict[str, str | None], temat: str, autor: str,
-                      stopki: dict[str, str]) -> dict[str, Any]:
+                      stopki: dict[str, str], companions: dict[str, str | None] | None = None) -> dict[str, Any]:
     """Zapis plików, zatwierdzenie i złożenie z próbą; błąd przed zatwierdzeniem przywraca pliki, a niepowodzenie próby cofa zmianę
-    zatwierdzeniem odwracającym."""
+    zatwierdzeniem odwracającym. `companions`: pliki towarzyszące zmianie zmiennej konta głównego (wykaz, postać maszynowa) w tym samym zatwierdzeniu."""
     identyfikator = f"{projekt}/{miejsce}"
     tozsamosc = _tozsamosc(u, autor)
     zapisane: list[str] = []
     utworzone: list[str] = []
+    account = config_account_write.account_directory(u, projekt, miejsce)
     try:
         _zapisz_pliki_w_ukladzie(u, projekt, miejsce, uklad, pliki, zapisane, utworzone)
+        for sciezka, tresc in (companions or {}).items():
+            if not config_account_write.is_companion(sciezka) or tresc is None:
+                raise BladAkcji("cel-niedozwolony", f"Panel nie zmienia pliku {sciezka} w tej zmianie.")
+            plik = u.danaco_config.korzen / sciezka
+            if plik.is_symlink() or not plik.is_file():
+                raise BladAkcji("cel-niedozwolony", f"Plik {sciezka} nie jest zwykłym plikiem repozytorium.")
+            zapisz_atomowo(plik, tresc, stat.S_IMODE(plik.stat().st_mode))
+            zapisane.append(sciezka)
         git_lub_blad(u, "add", "--", *zapisane)
         git_lub_blad(u, "commit", "-m", _komunikat_zatwierdzenia(temat, autor, stopki), "--", *zapisane, tozsamosc=tozsamosc)
     except BaseException:
@@ -476,10 +494,13 @@ def _zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, uk
     if not _miejsce_na_tym_serwerze(u, projekt, miejsce, uklad):
         # Miejsce działa tylko na drugim serwerze: tu nie ma czego składać, kontrolą jest wdrożenie na tamtym serwerze (`wdroz-konfiguracje-miejsca`).
         return {"commit": skrot, "zlozono": False, "komunikat_skladania": "miejsce działa na innym serwerze: złożenie i próba nastąpią przy wdrożeniu tam"}
-    try:
-        kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--server", u.serwer, "render", identyfikator], LIMIT_ZLOZENIA_S)
-    except BladZrodla as blad:
-        kod, wyjscie = 1, str(blad)
+    if account:
+        kod, wyjscie = config_account_write.render_profile(k, u, identyfikator)
+    else:
+        try:
+            kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--server", u.serwer, "render", identyfikator], LIMIT_ZLOZENIA_S)
+        except BladZrodla as blad:
+            kod, wyjscie = 1, str(blad)
     if kod != 0:
         # Cofa się własne zatwierdzenie z jego skrótu, a nie „HEAD”: między zatwierdzeniem a próbą ktoś mógł dopisać kolejne.
         try:
@@ -490,7 +511,10 @@ def _zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, uk
         cofniete = ("Zmiana została cofnięta, a poprzednia działająca konfiguracja zostaje." if udane
                     else f"Nie udało się automatycznie cofnąć zmiany ({opis}). Cofnij ją w historii zmian.")
         raise BladAkcji("blad-wykonania", f"Zmiana nie przeszła próby uruchomienia Code CLI. Powód: {ostatnie_wiersze(wyjscie)}. {cofniete}")
-    return {"commit": skrot, "zlozono": True, "komunikat_skladania": ostatnie_wiersze(wyjscie, 1)}
+    wynik = {"commit": skrot, "zlozono": True, "komunikat_skladania": ostatnie_wiersze(wyjscie, 1)}
+    if account:
+        wynik["kontrola_bramy"] = config_account_write.gate_check(k)
+    return wynik
 
 
 def _miejsce_na_tym_serwerze(u: Ustawienia, projekt: str, miejsce: str, uklad: str) -> bool:
@@ -581,10 +605,14 @@ def zapisz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
         sprawdz_stan_repozytorium(u, katalog_miejsca_wzgledny(projekt, miejsce, uklad))
         if uklad != propozycja.get("uklad", UKLAD_DAWNY) or wersja_miejsca(u, projekt, miejsce) != propozycja["baza"]:
             raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od przygotowania podglądu. Przygotuj podgląd ponownie.")
-        config_nakladka.zloz_kandydata(k, u, projekt, miejsce, propozycja["pliki"], uklad=uklad)
+        account = config_account_write.account_directory(u, projekt, miejsce)
+        if account:
+            config_account_write.check_candidate(k, u, account, propozycja["pliki"], propozycja.get("companions") or {})
+        else:
+            config_nakladka.zloz_kandydata(k, u, projekt, miejsce, propozycja["pliki"], uklad=uklad)
         zatwierdzenie = _zatwierdz_i_zloz(
             k, u, projekt, miejsce, uklad, propozycja["pliki"], _temat(f"{projekt}/{miejsce}", propozycja["roznice_pol"], propozycja["roznice_tresci"]),
-            propozycja["autor"], {},
+            propozycja["autor"], {}, propozycja.get("companions") or {},
         )
         usun_propozycje(u, propozycja["id"])
         return _wynik_zapisu(u, projekt, miejsce, zatwierdzenie, propozycja["roznice_pol"], propozycja["roznice_tresci"])
@@ -609,7 +637,7 @@ def _sprawdz_cofalnosc(u: Ustawienia, commit: str) -> tuple[str, str, str, str, 
     if len(rodzice) != 2:
         raise BladAkcji("cel-niedozwolony", "Cofnąć można tylko zwykłe zatwierdzenie (nie scalenie i nie pierwsze w historii).")
     pliki = [p for p in git_lub_blad(u, "diff-tree", "--no-commit-id", "--name-only", "-r", pelny).splitlines() if p]
-    rozebrane = [rozbierz_plik_miejsca(p) for p in pliki]
+    rozebrane = [rozbierz_plik_miejsca(p) for p in pliki if not config_account_write.is_companion(p)]
     miejsca = {r[:3] for r in rozebrane if r is not None}
     if not pliki or len(miejsca) != 1 or any(r is None for r in rozebrane):
         raise BladAkcji("cel-niedozwolony", "Z panelu można cofnąć tylko zmianę plików jednego miejsca. Pozostałe zmiany cofa się w repozytorium.")
@@ -667,10 +695,22 @@ def cofnij(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
     with blokada_zapisu(u):
         pelny, projekt, miejsce, uklad, pliki, temat = _sprawdz_cofalnosc(u, cel["commit"])
         sprawdz_stan_repozytorium(u, katalog_miejsca_wzgledny(projekt, miejsce, uklad))
-        nowe = _pliki_po_cofnieciu(k, u, pelny, projekt, miejsce, uklad, pliki)
-        config_nakladka.zloz_kandydata(k, u, projekt, miejsce, nowe, uklad=uklad)
+        account = config_account_write.account_directory(u, projekt, miejsce)
+        companions: dict[str, str | None] = {}
+        if account:
+            odwrocone = config_account_write.reverse_patch(k, u, pelny, pliki)
+            prefiks = katalog_miejsca_wzgledny(projekt, miejsce, uklad) + "/"
+            companions = {p: t for p, t in odwrocone.items() if config_account_write.is_companion(p)}
+            nowe = {p.removeprefix(prefiks): t for p, t in odwrocone.items() if not config_account_write.is_companion(p)}
+            for wzgledna, tresc in nowe.items():
+                if tresc is None and not usuwalny_przy_cofnieciu(uklad, wzgledna):
+                    raise BladAkcji("cel-niedozwolony", f"Cofnięcie usunęłoby plik {wzgledna} (zmiana go utworzyła). Takiej zmiany panel nie cofa.")
+            config_account_write.check_candidate(k, u, account, nowe, {p: t for p, t in companions.items() if t is not None})
+        else:
+            nowe = _pliki_po_cofnieciu(k, u, pelny, projekt, miejsce, uklad, pliki)
+            config_nakladka.zloz_kandydata(k, u, projekt, miejsce, nowe, uklad=uklad)
         tytul = f"{PREFIKS_TEMATU}cofnięcie zmiany {pelny[:7]} w {projekt}/{miejsce}"
-        zatwierdzenie = _zatwierdz_i_zloz(k, u, projekt, miejsce, uklad, nowe, tytul, "wlasciciel", {STOPKA_COFNIETO: pelny})
+        zatwierdzenie = _zatwierdz_i_zloz(k, u, projekt, miejsce, uklad, nowe, tytul, "wlasciciel", {STOPKA_COFNIETO: pelny}, companions)
         wynik = _wynik_zapisu(u, projekt, miejsce, zatwierdzenie, [], [])
         usuniete = sorted(p for p, tresc in nowe.items() if tresc is None)
         wynik["szczegoly"]["usuniete_pliki"] = usuniete
@@ -708,7 +748,10 @@ def wdroz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
             sprawdz_stan_repozytorium(u, sciezka)
         pobierz_konfiguracje(u)
         try:
-            kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--server", u.serwer, "render", f"{projekt}/{miejsce}"], LIMIT_ZLOZENIA_S)
+            if config_account_write.account_directory(u, projekt, miejsce):
+                kod, wyjscie = config_account_write.render_profile(k, u, f"{projekt}/{miejsce}")
+            else:
+                kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--server", u.serwer, "render", f"{projekt}/{miejsce}"], LIMIT_ZLOZENIA_S)
         except BladZrodla as blad:
             raise BladAkcji("blad-wykonania", f"Nie udało się złożyć konfiguracji: {blad}") from blad
         if kod != 0:

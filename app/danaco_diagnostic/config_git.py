@@ -15,7 +15,7 @@ import shlex
 import re
 from collections.abc import Iterator
 
-from . import git_repository as git_repozytorium
+from . import config_account_files, git_repository as git_repozytorium
 from .explorer import BladPliku
 from .context import BladZrodla, Kontekst
 from .settings import Ustawienia
@@ -38,31 +38,36 @@ WZOR_SCIEZKI_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+?)
 WZOR_PLIKU_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+?)(-config)?/([a-z0-9-]+)/(.+)$")
 UKLAD_NOWY = "nowy"
 UKLAD_DAWNY = "dawny"
-# Układ kont (decyzja Danaco Official 17.10.2026): konfiguracja konta w `danaco-users-config/<konto>-config/` (te same pliki co układ nowy);
-# identyfikator miejsca `projekt/miejsce` podaje pole `miejsce` w `profile.json`. Indeks czyta katalogi przy każdym odświeżeniu (`odswiez_konta`).
-KATALOG_KONT = "danaco-users-config"
-WZOR_PLIKU_KONTA = re.compile(r"^danaco-users-config/(danaco-[a-z0-9-]+-config(?:/[a-z0-9-]+)?)/(.+)$")
+# Układ kont (obecny układ renderu Code CLI): konfiguracja konta w `danaco-users-config/<konto>/`, podprofile w `<konto>/<podprofil>/`
+# (np. `subagent-general`); pliki profilu według `config_account_files.ACTUAL_FILE`. Identyfikator miejsca `projekt/miejsce` podaje pole `profile`
+# w `account.json`, a pole `account` musi równać się nazwie katalogu konta (ta sama reguła co `render_targets.discover_profiles`).
+# Indeks czyta katalogi przy każdym odświeżeniu (`odswiez_konta`).
+KATALOG_KONT = config_account_files.ACCOUNTS_DIRECTORY
+WZOR_PLIKU_KONTA = re.compile(r"^danaco-users-config/([a-z0-9-]+(?:/[a-z0-9-]+)?)/(.+)$")
 _konta: dict[str, str] = {}
 _korzen_kont: list[str] = []
 
 
 def odswiez_konta(korzen: "os.PathLike[str] | str") -> dict[str, str]:
-    """Identyfikator miejsca → katalog konta (`danaco-<konto>-config`) z `danaco-users-config/*/profile.json`."""
+    """Identyfikator miejsca → katalog konta albo podprofilu (`<konto>` albo `<konto>/<podprofil>`) z `danaco-users-config/*[/*]/account.json`."""
     import json
     from pathlib import Path
 
     wynik: dict[str, str] = {}
     kont = Path(korzen) / KATALOG_KONT
-    # Jedna konfiguracja w katalogu konta albo kilka zastosowań w jego podkatalogach (`<konto>-config/<zastosowanie>/`, bez `sources/`).
-    pliki = list(kont.glob("danaco-*-config/profile.json")) + [p for p in kont.glob("danaco-*-config/*/profile.json") if p.parent.name != "sources"]
+    plik_konta = config_account_files.ACCOUNT_FILE
+    pliki = list(kont.glob(f"*/{plik_konta}")) + [p for p in kont.glob(f"*/*/{plik_konta}") if p.parent.name != "sources"]
     for plik in sorted(pliki):
+        if plik.is_symlink():
+            continue
         try:
             dane = json.loads(plik.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         katalog_konta = plik.parent if plik.parent.parent == kont else plik.parent.parent
-        if isinstance(dane, dict) and isinstance(dane.get("miejsce"), str) and isinstance(dane.get("konto"), str) and dane["konto"] + "-config" == katalog_konta.name:
-            wynik.setdefault(dane["miejsce"], str(plik.parent.relative_to(kont)))
+        if (isinstance(dane, dict) and isinstance(dane.get("profile"), str) and config_account_files.PROFILE_ID.match(dane["profile"])
+                and dane.get("account") == katalog_konta.name):
+            wynik.setdefault(dane["profile"], str(plik.parent.relative_to(kont)))
     _konta.clear()
     _konta.update(wynik)
     _korzen_kont[:] = [str(korzen)]
@@ -197,13 +202,14 @@ def plik_dozwolony(uklad: str, sciezka: str) -> bool:
     """Czy panel zmienia i cofa plik `sciezka` (względem katalogu miejsca) w danym układzie: w nowym dziewięć plików JSON miejsca i źródła konta
     (`sources/…`), w dawnym plik miejsca i sekcje treści."""
     if uklad == UKLAD_NOWY:
-        return sciezka in PLIKI_NOWEGO_UKLADU or plik_zrodla_konta(sciezka)
+        return sciezka in PLIKI_NOWEGO_UKLADU or sciezka in config_account_files.ACTUAL_FILES or plik_zrodla_konta(sciezka)
     return bool(DOZWOLONE_PLIKI_ZMIANY.match(sciezka))
 
 
 def usuwalny_przy_cofnieciu(uklad: str, sciezka: str) -> bool:
     """Plik, który cofnięcie zmiany może usunąć (zmiana go utworzyła): pliki ustawień nowego układu i kopie w źródłach konta."""
-    return uklad == UKLAD_NOWY and (sciezka in PLIKI_USUWANE_PRZY_COFNIECIU or plik_zrodla_konta(sciezka))
+    removable = sciezka in PLIKI_USUWANE_PRZY_COFNIECIU or (sciezka in config_account_files.ACTUAL_FILES and sciezka != config_account_files.ACCOUNT_FILE)
+    return uklad == UKLAD_NOWY and (removable or plik_zrodla_konta(sciezka))
 
 
 def rozbierz_plik_miejsca(sciezka: str) -> tuple[str, str, str, str] | None:
@@ -265,6 +271,8 @@ def sprawdz_stan_repozytorium(u: Ustawienia, sciezka_miejsca: str, sciezki: list
         czlony = sciezka_miejsca.split("/")
         nowy = len(czlony) > 1 and czlony[1].endswith("-config")
         sciezki = [f"{sciezka_miejsca}/{n}" for n in PLIKI_NOWEGO_UKLADU] if nowy else [sciezka_miejsca]
+        if czlony[0] == KATALOG_KONT:
+            sciezki = [f"{sciezka_miejsca}/{n}" for n in config_account_files.ACTUAL_FILES]
     wiersze = [w for w in git_lub_blad(u, "status", "--porcelain", "--", *sciezki).splitlines() if w.strip()]
     zmienione = [w for w in wiersze if not w.startswith("??")]
     if zmienione:
