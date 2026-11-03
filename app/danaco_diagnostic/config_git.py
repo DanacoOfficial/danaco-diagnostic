@@ -46,32 +46,54 @@ KATALOG_KONT = config_account_files.ACCOUNTS_DIRECTORY
 WZOR_PLIKU_KONTA = re.compile(r"^danaco-users-config/([a-z0-9-]+(?:/[a-z0-9-]+)?)/(.+)$")
 _konta: dict[str, str] = {}
 _korzen_kont: list[str] = []
+# Konta pominięte przy ostatnim odświeżeniu: identyfikator miejsca użyty w kilku katalogach (render zgłasza to jako błąd) i katalogi będące dowiązaniem.
+_skipped_accounts: list[str] = []
+
+
+def skipped_accounts() -> list[str]:
+    """Opisy kont pominiętych przy ostatnim `odswiez_konta` (duplikat identyfikatora miejsca, katalog będący dowiązaniem albo wychodzący poza `danaco-users-config`)."""
+    return list(_skipped_accounts)
 
 
 def odswiez_konta(korzen: "os.PathLike[str] | str") -> dict[str, str]:
-    """Identyfikator miejsca → katalog konta albo podprofilu (`<konto>` albo `<konto>/<podprofil>`) z `danaco-users-config/*[/*]/account.json`."""
+    """Identyfikator miejsca → katalog konta albo podprofilu (`<konto>` albo `<konto>/<podprofil>`) z `danaco-users-config/*[/*]/account.json`.
+    Katalog konta lub podprofilu będący dowiązaniem albo wychodzący (`resolve()`) poza `danaco-users-config` jest pomijany; identyfikator
+    użyty w kilku katalogach to duplikat: pomijane są wszystkie jego wpisy, a opis trafia do `skipped_accounts()`."""
     import json
     from pathlib import Path
 
-    wynik: dict[str, str] = {}
-    kont = Path(korzen) / KATALOG_KONT
-    plik_konta = config_account_files.ACCOUNT_FILE
-    pliki = list(kont.glob(f"*/{plik_konta}")) + [p for p in kont.glob(f"*/*/{plik_konta}") if p.parent.name != "sources"]
-    for plik in sorted(pliki):
-        if plik.is_symlink():
+    users_root = Path(korzen) / KATALOG_KONT
+    users_real = users_root.resolve()
+    account_file = config_account_files.ACCOUNT_FILE
+    files = list(users_root.glob(f"*/{account_file}")) + [p for p in users_root.glob(f"*/*/{account_file}") if p.parent.name != "sources"]
+    found: dict[str, list[str]] = {}
+    skipped: list[str] = []
+    for file in sorted(files):
+        if file.is_symlink():
+            continue
+        account_directory = file.parent if file.parent.parent == users_root else file.parent.parent
+        relative = str(file.parent.relative_to(users_root))
+        if file.parent.is_symlink() or account_directory.is_symlink() or not file.parent.resolve().is_relative_to(users_real):
+            skipped.append(f"{relative}: katalog jest dowiązaniem albo wychodzi poza {KATALOG_KONT}")
             continue
         try:
-            dane = json.loads(plik.read_text(encoding="utf-8"))
+            data = json.loads(file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        katalog_konta = plik.parent if plik.parent.parent == kont else plik.parent.parent
-        if (isinstance(dane, dict) and isinstance(dane.get("profile"), str) and config_account_files.PROFILE_ID.match(dane["profile"])
-                and dane.get("account") == katalog_konta.name):
-            wynik.setdefault(dane["profile"], str(plik.parent.relative_to(kont)))
+        if (isinstance(data, dict) and isinstance(data.get("profile"), str) and config_account_files.PROFILE_ID.match(data["profile"])
+                and data.get("account") == account_directory.name):
+            found.setdefault(data["profile"], []).append(relative)
+    result: dict[str, str] = {}
+    for identifier, directories in found.items():
+        if len(directories) > 1:
+            skipped.append(f"{identifier}: identyfikator użyty w katalogach {', '.join(directories)}")
+            continue
+        result[identifier] = directories[0]
     _konta.clear()
-    _konta.update(wynik)
+    _konta.update(result)
+    _skipped_accounts[:] = skipped
     _korzen_kont[:] = [str(korzen)]
-    return dict(wynik)
+    return dict(result)
 
 
 def katalog_konta(projekt: str, miejsce: str) -> str | None:
@@ -272,7 +294,7 @@ def sprawdz_stan_repozytorium(u: Ustawienia, sciezka_miejsca: str, sciezki: list
         nowy = len(czlony) > 1 and czlony[1].endswith("-config")
         sciezki = [f"{sciezka_miejsca}/{n}" for n in PLIKI_NOWEGO_UKLADU] if nowy else [sciezka_miejsca]
         if czlony[0] == KATALOG_KONT:
-            sciezki = [f"{sciezka_miejsca}/{n}" for n in config_account_files.ACTUAL_FILES]
+            sciezki = [f"{sciezka_miejsca}/{n}" for n in config_account_files.ACTUAL_FILES] + list(config_account_files.COMPANION_PATHS)
     wiersze = [w for w in git_lub_blad(u, "status", "--porcelain", "--", *sciezki).splitlines() if w.strip()]
     zmienione = [w for w in wiersze if not w.startswith("??")]
     if zmienione:

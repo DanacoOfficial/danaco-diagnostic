@@ -1,6 +1,7 @@
 """Pliki kont w obecnym układzie: tłumaczenie obrazu wewnętrznego panelu, pozycje katalogu opcji, wykaz zmiennych przy zmianie zmiennej
 konta głównego, kopia próbna z walidatorem i odwrócenie zmiany."""
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -8,9 +9,12 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest import mock
 
 from danaco_diagnostic import config_account_files as files, config_account_write as write, config_git
 from danaco_diagnostic.authentication import BladAkcji
+
+from .config_account_helpers import BUILD_VARIABLES, INVENTORY
 
 REAL_BUILD_VARIABLES = Path("/danaco-nexus/danaco-config/danaco-code-cli-config/variables/build_variables.py")
 
@@ -49,6 +53,12 @@ class Translation(unittest.TestCase):
         self.assertEqual(files.path_to_internal("settings.json", "permissions.defaultMode"), ("ustawienia.json", "permissions.defaultMode"))
         self.assertEqual(files.catalog_item_to_internal({"id": "x", "plik": "-", "sciezka": None})["plik"], "-")
 
+    def test_removed_keys_have_no_actual_counterpart(self) -> None:
+        for internal, path in (("profile.json", "konta_modelu"), ("profile.json", "start.aplikacje"), ("instrukcja.json", "zastap"), ("instrukcja.json", "sposob")):
+            with self.subTest(path=path):
+                self.assertEqual(files.path_to_actual(internal, path), ("-", None))
+        self.assertEqual(files.path_to_actual("profile.json", "limity.tury"), ("account.json", "limits.turns"))
+
 
 class Inventory(unittest.TestCase):
     def test_value_cell(self) -> None:
@@ -75,6 +85,95 @@ class Inventory(unittest.TestCase):
         for name in ("CLAUDE_Y", "CLAUDE_Z", "CLAUDE_BRAK"):
             with self.subTest(name=name), self.assertRaises(BladAkcji):
                 write.updated_inventory(module, text, "danaco-agent", {name: "1"})
+
+
+class InventoryEditing(unittest.TestCase):
+    """Edycja wykazu na zredukowanej kopii kontraktu programu wykazu (bez repozytorium danaco-config)."""
+
+    def setUp(self) -> None:
+        self._tmp = TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        variables = Path(self._tmp.name) / "danaco-code-cli-config" / "variables"
+        variables.mkdir(parents=True)
+        (variables / "build_variables.py").write_text(BUILD_VARIABLES, encoding="utf-8")
+        spec = importlib.util.spec_from_file_location("stub_build_variables", variables / "build_variables.py")
+        self.module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.module)
+
+    def test_columns_match_inventory_layout(self) -> None:
+        cells = write.ROW_SPLIT.split("| `CLAUDE_X` | liczba | `1..99999` | — | Opis X. | `set` | `4000` | Uzasadnienie. | kod |")
+        self.assertEqual((cells[write.NAME_COLUMN].strip(), cells[write.CLASS_COLUMN].strip(), cells[write.VALUE_COLUMN].strip()), ("`CLAUDE_X`", "`set`", "`4000`"))
+        self.assertEqual((write.CLASS_COLUMN, write.VALUE_COLUMN), (6, 7))
+
+    def test_only_sections_three_and_four_are_edited(self) -> None:
+        outside = "| `CLAUDE_X` | liczba | `1..99999` | — | Wiersz poza sekcjami 3 i 4. | `set` | `1` | Uzasadnienie. | kod |"
+        updated = write.updated_inventory(self.module, INVENTORY, "danaco-agent", {"CLAUDE_X": "4002"})
+        self.assertIn(outside, updated.split("\n"))
+        self.assertIn("| `set` | all: `4000`; danaco-agent: `4002` |", updated)
+        self.assertEqual(self.module.parse_inventory(updated)["CLAUDE_X"]["values"], {"all": "4000", "danaco-agent": "4002"})
+
+    def test_pipe_newline_and_backtick_are_refused_with_clear_message(self) -> None:
+        for value in ("a|b", "a\nb", "a\rb", "a`b"):
+            with self.subTest(value=value), self.assertRaises(BladAkcji) as refused:
+                write.updated_inventory(self.module, INVENTORY, "danaco-agent", {"CLAUDE_Y": value})
+            self.assertEqual(refused.exception.kod, "zle-zadanie")
+            self.assertIn("nie może zawierać znaków", refused.exception.komunikat)
+
+    def test_scope_entry_equal_to_inherited_value_is_removed(self) -> None:
+        changed = write.updated_inventory(self.module, INVENTORY, "danaco-agent", {"CLAUDE_X": "4002"})
+        self.assertEqual(write.updated_inventory(self.module, changed, "danaco-agent", {"CLAUDE_X": "4000"}), INVENTORY)
+        subprofile = write.updated_inventory(self.module, INVENTORY, "danaco-official", {"CLAUDE_X": "4001"}, "subagent-general")
+        self.assertIn("all: `4000`; danaco-official/subagent-general: `4001`", subprofile)
+        self.assertEqual(write.updated_inventory(self.module, subprofile, "danaco-official", {"CLAUDE_X": "4000"}, "subagent-general"), INVENTORY)
+
+    def test_inventory_error_from_unreadable_cell_is_not_swallowed_by_edit(self) -> None:
+        broken = INVENTORY.replace("| `4000` |", "| nieznany-zakres: `4000` |")
+        with self.assertRaises(self.module.InventoryError):
+            write.updated_inventory(self.module, broken, "danaco-agent", {"CLAUDE_X": "1"})
+
+
+class GateAndRender(unittest.TestCase):
+    def setUp(self) -> None:
+        self.u = SimpleNamespace(serwer="danaco-nexus", danaco_config=SimpleNamespace(program=Path("/usr/local/sbin/danaco-code-cli")))
+        patcher = mock.patch.object(write, "GATE_PROGRAM", __file__)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_render_runs_configured_program_with_old_contract(self) -> None:
+        with mock.patch.object(write, "run_outside_sandbox", return_value=(0, "zgodny")) as run:
+            self.assertEqual(write.render_profile(None, self.u, "danaco-official/danaco-agent"), (0, "zgodny"))
+        run.assert_called_once_with(None, ["/usr/local/sbin/danaco-code-cli", "--server", "danaco-nexus", "render", "danaco-official/danaco-agent"], write.RENDER_LIMIT_S)
+        self.assertFalse(hasattr(write, "ADMIN_PROGRAM"))
+
+    def report(self, results: list[dict]) -> str:
+        summary = {"checks": 50, "error": 1, "warning": 1, "notice": 0, "baselined": 1}
+        return json.dumps({"schema_version": 1, "mode": "fast", "summary": summary, "checks": [], "results": results})
+
+    def test_gate_reads_json_summary_and_results(self) -> None:
+        results = [
+            {"code": "CFG-INV-001", "severity": "error", "subject": "wykaz", "message": "postać maszynowa różni się od wykazu", "baseline": None},
+            {"code": "CFG-CAT-001", "severity": "warning", "subject": "X", "message": "brak klasy", "baseline": None},
+            {"code": "CFG-TREE-001", "severity": "warning", "subject": "drzewo", "message": "wyciszone", "baseline": "powód (do 2027-01-01)"},
+            {"code": "CFG-NOTE-001", "severity": "notice", "subject": "n", "message": "informacja", "baseline": None},
+        ]
+        output = "wiersz przed raportem\n" + self.report(results)
+        with mock.patch.object(write, "run_outside_sandbox", return_value=(1, output)) as run:
+            result = write.gate_check(None, self.u)
+        self.assertEqual(run.call_args.args[1], [__file__, "run", "--mode", "fast", "--format", "json", "--server", "danaco-nexus"])
+        self.assertEqual(result["kod"], 1)
+        self.assertEqual(result["summary"]["error"], 1)
+        self.assertIn("błędy 1", result["podsumowanie"])
+        self.assertEqual([f["code"] for f in result["findings"]], ["CFG-INV-001", "CFG-CAT-001"])
+        self.assertTrue(any("CFG-INV-001" in row for row in result["wiersze"]))
+        self.assertEqual(len(result["wiersze"]), 2)
+
+    def test_gate_output_that_is_not_a_report_is_reported_as_such(self) -> None:
+        for output in ("danaco-config-check: tryb fast, błędy 0\n", '{"inne": 1}\n', "{ nie json"):
+            with self.subTest(output=output), mock.patch.object(write, "run_outside_sandbox", return_value=(0, output)):
+                result = write.gate_check(None, self.u)
+            self.assertEqual(result["kod"], 0)
+            self.assertIn("nie jest raportem JSON", result["podsumowanie"])
+            self.assertEqual(result["wiersze"], [])
 
 
 class TrialAndRevert(unittest.TestCase):
@@ -107,6 +206,35 @@ class TrialAndRevert(unittest.TestCase):
         self.assertEqual(json.loads((self.root / "danaco-users-config/danaco-pilot-agent/agent/environment.json").read_text()), {"set": {"A": "1"}})
         with self.assertRaises(BladAkcji):
             write.check_candidate(self.k, self.u, "danaco-pilot-agent/agent", write.candidate_files({"zmienne.json": json.dumps({"ustaw": {"A": "zla"}})}), {})
+
+    def test_symlinked_directory_in_account_never_receives_candidate_file(self) -> None:
+        outside = Path(self._tmp.name) / "outside"
+        outside.mkdir()
+        (self.root / "danaco-users-config/danaco-pilot-agent/agent/sources").symlink_to(outside)
+        with self.assertRaises(BladAkcji) as refused:
+            write.check_candidate(self.k, self.u, "danaco-pilot-agent/agent", {"sources/x.md": "treść"}, {})
+        self.assertIn("dowiązanie", refused.exception.komunikat)
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_reverse_patch_refuses_uncommitted_companion_change(self) -> None:
+        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
+        run = lambda *a: subprocess.run(["git", "-C", str(self.root), *a], check=True, capture_output=True, text=True, env=env).stdout  # noqa: E731
+        companion = files.INVENTORY_PATHS[0]
+        (self.root / companion).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / companion).write_text("a\n", encoding="utf-8")
+        run("init", "-q", "-b", "main")
+        run("add", "-A")
+        run("commit", "-q", "-m", "start")
+        (self.root / companion).write_text("b\n", encoding="utf-8")
+        run("commit", "-q", "-am", "zmiana")
+        commit = run("rev-parse", "HEAD").strip()
+        (self.root / companion).write_text("c\n", encoding="utf-8")
+        with mock.patch.object(config_git, "git_lub_blad", lambda u, *a, **kw: run(*a)):
+            with self.assertRaises(BladAkcji) as refused:
+                write.reverse_patch(self.k, self.u, commit, [companion])
+            self.assertIn("poza panelem", refused.exception.komunikat)
+            (self.root / companion).write_text("b\n", encoding="utf-8")
+            self.assertEqual(write.reverse_patch(self.k, self.u, commit, [companion]), {companion: "a\n"})
 
     def test_reverse_patch(self) -> None:
         env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}

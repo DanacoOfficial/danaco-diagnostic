@@ -44,6 +44,32 @@ class AccountLayout(unittest.TestCase):
             "danaco-official/subagent-general-danaco-official": "danaco-official/subagent-general",
             "lynx/ai": "danaco-lynx-agent", "nexus/agent": "danaco-nexus-agent/agent", "nexus/translator": "danaco-nexus-agent/translator"})
 
+    def test_symlinked_account_and_subprofile_directories_are_skipped(self) -> None:
+        users = self.korzen / "danaco-users-config"
+        elsewhere = self.korzen / "elsewhere"
+        account(elsewhere / "sub", "evil/sub", "danaco-nexus-agent")
+        account(elsewhere / "acc", "evil/acc", "danaco-linked")
+        (users / "danaco-nexus-agent" / "linked").symlink_to(elsewhere / "sub")
+        (users / "danaco-linked").symlink_to(elsewhere / "acc")
+        (users / "danaco-alias").symlink_to(users / "danaco-lynx-agent")
+        result = config_git.odswiez_konta(self.korzen)
+        self.assertEqual(set(result), {"danaco-official/danaco-official", "danaco-official/subagent-general-danaco-official", "lynx/ai", "nexus/agent", "nexus/translator"})
+        skipped = " ".join(config_git.skipped_accounts())
+        self.assertIn("danaco-nexus-agent/linked", skipped)
+        self.assertIn("danaco-linked", skipped)
+        self.assertIsNone(config_git.rozbierz_plik_miejsca("danaco-users-config/danaco-nexus-agent/linked/environment.json"))
+
+    def test_duplicate_profile_identifier_skips_all_entries_and_is_reported(self) -> None:
+        users = self.korzen / "danaco-users-config"
+        account(users / "danaco-lynx-copy", "lynx/ai", "danaco-lynx-copy")
+        result = config_git.odswiez_konta(self.korzen)
+        self.assertNotIn("lynx/ai", result)
+        self.assertIn("nexus/agent", result)
+        self.assertTrue(any("lynx/ai" in s and "danaco-lynx-agent" in s and "danaco-lynx-copy" in s for s in config_git.skipped_accounts()))
+        registry = config_registry.wczytaj_rejestr(self.u)
+        self.assertNotIn("lynx/ai", registry.miejsca)
+        self.assertEqual(registry.skipped_accounts, config_git.skipped_accounts())
+
     def test_paths_and_history_split(self) -> None:
         self.assertEqual(config_git.katalog_miejsca_wzgledny("lynx", "ai", config_git.UKLAD_NOWY), "danaco-users-config/danaco-lynx-agent")
         self.assertEqual(config_git.katalog_miejsca_wzgledny("nexus", "agent", config_git.UKLAD_NOWY), "danaco-users-config/danaco-nexus-agent/agent")

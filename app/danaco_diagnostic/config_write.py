@@ -320,24 +320,32 @@ def przygotuj_propozycje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], te
     if isinstance(zadanie.get("baza"), str) and zadanie["baza"] != baza:
         raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od chwili odczytu (zmienił ją ktoś inny). Odśwież stronę i powtórz zmianę.")
     account = config_account_write.account_directory(u, projekt, miejsce)
-    companions: dict[str, str] = {}
+    changes: dict[str, str] = {}
+    changed_paths = sorted(pliki)
     if account:
-        companions = config_account_write.companion_files(u, account, pliki)
+        # Propozycja przechowuje tylko zmiany zmiennych; pliki towarzyszące (wykaz, postać maszynowa) są liczone od nowa przy zapisie.
+        changes = config_account_write.variable_changes(u, account, pliki)
+        companions = config_account_write.companion_files(u, account, changes)
         zlozone = config_account_write.check_candidate(k, u, account, pliki, companions)
         obecne = config_account_write.current_files(u, account, sorted(zlozone))
+        if companions:
+            before, after = config_account_write.companion_summary(u, companions, set(changes))
+            obecne.update(before)
+            zlozone.update(after)
+            changed_paths += sorted(companions)
     else:
         zlozone = config_nakladka.zloz_kandydata(k, u, projekt, miejsce, pliki, uklad=uklad)
         obecne = config_nakladka.aktualne_zlozone(u, projekt, miejsce)
     identyfikator = secrets.token_hex(16)
     propozycja = {
         "id": identyfikator, "miejsce": f"{projekt}/{miejsce}", "uklad": uklad, "baza": baza, "autor": autor, "utworzono": iso(teraz), "wygasa": teraz + WAZNOSC_PROPOZYCJI_S,
-        "roznice_pol": roznice_pol, "roznice_tresci": roznice_tresci, "pliki": pliki, "companions": companions,
+        "roznice_pol": roznice_pol, "roznice_tresci": roznice_tresci, "pliki": pliki, "variable_changes": changes,
     }
     _sprzatnij_propozycje(u, teraz)
     zapisz_atomowo(_katalog_propozycji(u) / f"{identyfikator}.json", json.dumps(propozycja, ensure_ascii=False), 0o600)
     odcisk = _odcisk(zlozone)
     return {
-        "propozycja": identyfikator, "miejsce": f"{projekt}/{miejsce}", "uklad": uklad, "pliki_zmienione": sorted(pliki), "baza": baza, "autor": autor, "wygasa_s": WAZNOSC_PROPOZYCJI_S,
+        "propozycja": identyfikator, "miejsce": f"{projekt}/{miejsce}", "uklad": uklad, "pliki_zmienione": changed_paths, "baza": baza, "autor": autor, "wygasa_s": WAZNOSC_PROPOZYCJI_S,
         "roznice_pol": roznice_pol, "roznice_tresci": roznice_tresci, "ryzyko": ryzyko_zmiany(roznice_pol),
         "elementy": odcisk.get("elementy", {}), "do_uzupelnienia": odcisk.get("do_uzupelnienia", []),
         "zlozone": zlozone, "roznice_zlozone": config_nakladka.roznice_plikow(obecne, zlozone),
@@ -423,6 +431,32 @@ def _zapisz_pliki_w_ukladzie(u: Ustawienia, projekt: str, miejsce: str, uklad: s
                 utworzone.append(f"{wzgledny}/{sciezka}")
 
 
+def _write_companions(u: Ustawienia, companions: dict[str, str | None], written: list[str]) -> None:
+    """Zapis plików towarzyszących (ścieżki względem `danaco-config`): katalogi otwierane od korzenia repozytorium bez dowiązań (`O_NOFOLLOW`),
+    plik musi być zwykłym istniejącym plikiem. Zapisane ścieżki trafiają do `written` w trakcie, więc błąd w połowie da się wycofać."""
+    for path, text in companions.items():
+        if not config_account_write.is_companion(path) or text is None:
+            raise BladAkcji("cel-niedozwolony", f"Panel nie zmienia pliku {path} w tej zmianie.")
+    if not companions:
+        return
+    with contextlib.ExitStack() as stack:
+        try:
+            root = eksplorator.otworz_katalog(stack, str(u.danaco_config.korzen), rozwin_dowiazania=False)
+        except BladPliku as error:
+            raise BladAkcji("cel-niedozwolony", f"Repozytorium konfiguracji nie nadaje się do zapisu: {error.komunikat}") from error
+        for path, text in companions.items():
+            directory, _, name = path.rpartition("/")
+            fd = _otworz_podkatalog(stack, root.fd, directory, path, create=False)
+            try:
+                st = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            except FileNotFoundError:
+                st = None
+            if st is None or not stat.S_ISREG(st.st_mode):
+                raise BladAkcji("cel-niedozwolony", f"Plik {path} nie jest zwykłym plikiem repozytorium.")
+            zapisz_atomowo_w_katalogu(fd, name, text, stat.S_IMODE(st.st_mode))
+            written.append(path)
+
+
 def _wycofaj_zapis(u: Ustawienia, zapisane: list[str], utworzone: list[str]) -> None:
     """Przywraca pliki sprzed nieudanego zapisu albo zatwierdzenia: zmienione z ostatniego zatwierdzenia, nowo utworzone są usuwane."""
     istniejace = [p for p in zapisane if p not in utworzone]
@@ -436,18 +470,23 @@ def _wycofaj_zapis(u: Ustawienia, zapisane: list[str], utworzone: list[str]) -> 
             (u.danaco_config.korzen / sciezka).unlink()
 
 
-def _otworz_podkatalog(stos: contextlib.ExitStack, rodzic_fd: int, nazwa: str, sciezka: str) -> int:
-    """Podkatalog miejsca (bez dowiązania) otwarty względem katalogu miejsca; brakujący jest tworzony."""
+def _otworz_podkatalog(stos: contextlib.ExitStack, rodzic_fd: int, nazwa: str, sciezka: str, create: bool = True) -> int:
+    """Podkatalog (bez dowiązań w żadnym członie ścieżki `nazwa`) otwarty względem katalogu `rodzic_fd`, człon po członie z `O_NOFOLLOW`;
+    brakujący jest tworzony, o ile `create`."""
     flagi = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
-    try:
+    fd = rodzic_fd
+    for part in nazwa.split("/"):
         try:
-            fd = os.open(nazwa, flagi, dir_fd=rodzic_fd)
-        except FileNotFoundError:
-            os.mkdir(nazwa, 0o755, dir_fd=rodzic_fd)
-            fd = os.open(nazwa, flagi, dir_fd=rodzic_fd)
-    except OSError as blad:
-        raise BladAkcji("cel-niedozwolony", f"Katalog pliku {sciezka} nie nadaje się do zapisu (dowiązanie albo brak dostępu).") from blad
-    stos.callback(os.close, fd)
+            try:
+                fd = os.open(part, flagi, dir_fd=fd)
+            except FileNotFoundError:
+                if not create:
+                    raise
+                os.mkdir(part, 0o755, dir_fd=fd)
+                fd = os.open(part, flagi, dir_fd=fd)
+        except OSError as blad:
+            raise BladAkcji("cel-niedozwolony", f"Katalog pliku {sciezka} nie nadaje się do zapisu (dowiązanie, brak katalogu albo brak dostępu).") from blad
+        stos.callback(os.close, fd)
     return fd
 
 
@@ -476,14 +515,7 @@ def _zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, uk
     account = config_account_write.account_directory(u, projekt, miejsce)
     try:
         _zapisz_pliki_w_ukladzie(u, projekt, miejsce, uklad, pliki, zapisane, utworzone)
-        for sciezka, tresc in (companions or {}).items():
-            if not config_account_write.is_companion(sciezka) or tresc is None:
-                raise BladAkcji("cel-niedozwolony", f"Panel nie zmienia pliku {sciezka} w tej zmianie.")
-            plik = u.danaco_config.korzen / sciezka
-            if plik.is_symlink() or not plik.is_file():
-                raise BladAkcji("cel-niedozwolony", f"Plik {sciezka} nie jest zwykłym plikiem repozytorium.")
-            zapisz_atomowo(plik, tresc, stat.S_IMODE(plik.stat().st_mode))
-            zapisane.append(sciezka)
+        _write_companions(u, companions or {}, zapisane)
         git_lub_blad(u, "add", "--", *zapisane)
         git_lub_blad(u, "commit", "-m", _komunikat_zatwierdzenia(temat, autor, stopki), "--", *zapisane, tozsamosc=tozsamosc)
     except BaseException:
@@ -513,7 +545,7 @@ def _zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, uk
         raise BladAkcji("blad-wykonania", f"Zmiana nie przeszła próby uruchomienia Code CLI. Powód: {ostatnie_wiersze(wyjscie)}. {cofniete}")
     wynik = {"commit": skrot, "zlozono": True, "komunikat_skladania": ostatnie_wiersze(wyjscie, 1)}
     if account:
-        wynik["kontrola_bramy"] = config_account_write.gate_check(k)
+        wynik["kontrola_bramy"] = config_account_write.gate_check(k, u)
     return wynik
 
 
@@ -606,13 +638,19 @@ def zapisz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
         if uklad != propozycja.get("uklad", UKLAD_DAWNY) or wersja_miejsca(u, projekt, miejsce) != propozycja["baza"]:
             raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od przygotowania podglądu. Przygotuj podgląd ponownie.")
         account = config_account_write.account_directory(u, projekt, miejsce)
+        companions: dict[str, str] = {}
         if account:
-            config_account_write.check_candidate(k, u, account, propozycja["pliki"], propozycja.get("companions") or {})
+            changes = propozycja.get("variable_changes") or {}
+            if not isinstance(changes, dict) or not all(isinstance(n, str) and isinstance(v, str) for n, v in changes.items()):
+                raise BladAkcji("zle-zadanie", "Propozycja zmiany ma niepoprawne zmiany zmiennych. Przygotuj podgląd ponownie.")
+            # Pliki towarzyszące na bieżącej treści wykazu, pod blokadą: zmiana wykazu po podglądzie nie zostaje nadpisana.
+            companions = config_account_write.companion_files(u, account, changes)
+            config_account_write.check_candidate(k, u, account, propozycja["pliki"], companions)
         else:
             config_nakladka.zloz_kandydata(k, u, projekt, miejsce, propozycja["pliki"], uklad=uklad)
         zatwierdzenie = _zatwierdz_i_zloz(
             k, u, projekt, miejsce, uklad, propozycja["pliki"], _temat(f"{projekt}/{miejsce}", propozycja["roznice_pol"], propozycja["roznice_tresci"]),
-            propozycja["autor"], {}, propozycja.get("companions") or {},
+            propozycja["autor"], {}, companions,
         )
         usun_propozycje(u, propozycja["id"])
         return _wynik_zapisu(u, projekt, miejsce, zatwierdzenie, propozycja["roznice_pol"], propozycja["roznice_tresci"])
@@ -698,13 +736,13 @@ def cofnij(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
         account = config_account_write.account_directory(u, projekt, miejsce)
         companions: dict[str, str | None] = {}
         if account:
-            odwrocone = config_account_write.reverse_patch(k, u, pelny, pliki)
-            prefiks = katalog_miejsca_wzgledny(projekt, miejsce, uklad) + "/"
-            companions = {p: t for p, t in odwrocone.items() if config_account_write.is_companion(p)}
-            nowe = {p.removeprefix(prefiks): t for p, t in odwrocone.items() if not config_account_write.is_companion(p)}
-            for wzgledna, tresc in nowe.items():
-                if tresc is None and not usuwalny_przy_cofnieciu(uklad, wzgledna):
-                    raise BladAkcji("cel-niedozwolony", f"Cofnięcie usunęłoby plik {wzgledna} (zmiana go utworzyła). Takiej zmiany panel nie cofa.")
+            reverted = config_account_write.reverse_patch(k, u, pelny, pliki)
+            prefix = katalog_miejsca_wzgledny(projekt, miejsce, uklad) + "/"
+            companions = {p: t for p, t in reverted.items() if config_account_write.is_companion(p)}
+            nowe = {p.removeprefix(prefix): t for p, t in reverted.items() if not config_account_write.is_companion(p)}
+            for relative, content in nowe.items():
+                if content is None and not usuwalny_przy_cofnieciu(uklad, relative):
+                    raise BladAkcji("cel-niedozwolony", f"Cofnięcie usunęłoby plik {relative} (zmiana go utworzyła). Takiej zmiany panel nie cofa.")
             config_account_write.check_candidate(k, u, account, nowe, {p: t for p, t in companions.items() if t is not None})
         else:
             nowe = _pliki_po_cofnieciu(k, u, pelny, projekt, miejsce, uklad, pliki)

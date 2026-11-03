@@ -4,8 +4,8 @@ Render Code CLI czyta dziewięć plików profilu (`render_inputs.SOURCE_FILES` w
 `settings.json`, `flags.json`, `tools.json`, `hooks.json`, `skills.json`, `system-prompt.json`, `managed-settings.json`. Panel opisuje miejsce
 dawnymi nazwami plików i kluczy (`profile.json`, `zmienne.json` z polem `ustaw` itd.). Ten moduł tłumaczy oba zapisy w obie strony według
 `danaco-server-config/rules/rename-map.tsv`: odczyt pliku konta daje obraz wewnętrzny, zapis — plik w obecnym układzie. Klucze bez odpowiednika
-przechodzą bez zmiany, więc tłumaczenie jest odwracalne i nie gubi pól. Katalog opcji (`opcje/code-cli.json`) od Code CLI 2.1.312 wskazuje
-pliki i ścieżki obecnego układu; `catalog_item_to_internal` przekłada je na nazwy wewnętrzne.
+przechodzą bez zmiany, więc tłumaczenie jest odwracalne i nie gubi pól. Katalog opcji (`opcje/code-cli.json`) w formacie z polem
+`code_cli_version` wskazuje pliki i ścieżki obecnego układu; `catalog_item_to_internal` przekłada je na nazwy wewnętrzne.
 """
 
 from __future__ import annotations
@@ -17,6 +17,12 @@ from typing import Any
 
 ACCOUNTS_DIRECTORY = "danaco-users-config"
 ACCOUNT_FILE = "account.json"
+MAIN_ACCOUNTS = ("danaco-official", "danaco-agent")
+INVENTORY_NAME = "code-cli-variables.md"
+# Pliki towarzyszące zmianie zmiennej konta głównego (ścieżki względem `danaco-config`): wykaz zmiennych w obu kopiach i jego postać maszynowa.
+INVENTORY_PATHS = tuple(f"{ACCOUNTS_DIRECTORY}/{account}/{INVENTORY_NAME}" for account in MAIN_ACCOUNTS)
+MACHINE_INVENTORY_PATH = "danaco-code-cli-config/variables/code-cli-variables.json"
+COMPANION_PATHS = (*INVENTORY_PATHS, MACHINE_INVENTORY_PATH)
 # Nazwa wewnętrzna → plik obecnego układu (kolejność plików miejsca panelu).
 ACTUAL_FILE = {
     "profile.json": "account.json",
@@ -115,8 +121,8 @@ def to_actual(internal_name: str, data: Any) -> Any:
 
 def is_account_directory(directory: Path) -> bool:
     """Katalog konta albo podprofilu w obecnym układzie: zwykły plik `account.json`."""
-    plik = directory / ACCOUNT_FILE
-    return plik.is_file() and not plik.is_symlink()
+    file = directory / ACCOUNT_FILE
+    return file.is_file() and not file.is_symlink()
 
 
 def actual_name(relative: str) -> str:
@@ -160,8 +166,8 @@ def path_to_internal(actual_file: str, path: str | None) -> tuple[str, str | Non
 
 
 # Klucze dawnych plików bez odpowiednika w plikach renderu (rename-map: „removed” albo brak wiersza) i klucze o innej nazwie niż w KEYS.
-REMOVED_PATHS = {("profile.json", "konta_modelu"), ("instrukcja.json", "sposob"), ("instrukcja.json", "dopisek_wlasciciela"),
-                 ("instrukcja.json", "dla_podagentow"), ("instrukcja.json", "przez")}
+REMOVED_PATHS = {("profile.json", "konta_modelu"), ("profile.json", "start"), ("instrukcja.json", "sposob"), ("instrukcja.json", "dopisek_wlasciciela"),
+                 ("instrukcja.json", "dla_podagentow"), ("instrukcja.json", "przez"), ("instrukcja.json", "zastap")}
 SPECIAL_PATHS = {("instrukcja.json", "podstawa"): "source", ("instrukcja.json", "bloki"): "layer", ("profile.json", "(identyfikator miejsca)"): "profile"}
 
 
@@ -191,10 +197,10 @@ def path_to_actual(internal: str, path: str | None) -> tuple[str, str | None]:
 
 def catalog_item_to_internal(item: dict[str, Any]) -> dict[str, Any]:
     """Pozycja katalogu opcji z polami `plik`, `sciezka`, `plik_polityki` w zapisie wewnętrznym panelu."""
-    plik = item.get("plik")
-    if isinstance(plik, str) and plik in INTERNAL_FILE:
+    file = item.get("plik")
+    if isinstance(file, str) and file in INTERNAL_FILE:
         item = dict(item)
-        item["plik"], item["sciezka"] = path_to_internal(plik, item.get("sciezka"))
+        item["plik"], item["sciezka"] = path_to_internal(file, item.get("sciezka"))
     if item.get("plik_polityki") == "managed-settings.json":
         item = dict(item)
         item["plik_polityki"] = "polityka.json"

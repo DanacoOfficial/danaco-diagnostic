@@ -42,6 +42,8 @@ class Rejestr:
     miejsca: dict[str, dict[str, Any]] = field(default_factory=dict)
     wyjatki: list[dict[str, Any]] = field(default_factory=list)
     blad: str | None = None
+    # Konta pominięte w indeksie (duplikat identyfikatora miejsca, katalog będący dowiązaniem): render zgłasza duplikat jako błąd, panel go pomija.
+    skipped_accounts: list[str] = field(default_factory=list)
 
 
 def tresc_sekcji(tekst: str) -> str:
@@ -210,6 +212,7 @@ def wczytaj_rejestr(u: Ustawienia) -> Rejestr:
             wpis = wczytaj_miejsce_nowe(plik, identyfikator)
             wpis["konto_katalog"] = f"{config_git.KATALOG_KONT}/{katalog}"
             nowe[wpis["id"]] = wpis
+    rejestr.skipped_accounts = config_git.skipped_accounts()
     for plik in sorted(repozytorium.glob("danaco-*-config/*/profile.json")):
         projekt = projekt_z_katalogu(plik.parent.parent.name)
         if NAZWA.match(plik.parent.name) and NAZWA.match(projekt) and not plik.is_symlink():

@@ -1,15 +1,17 @@
-"""Zapis konfiguracji konta w obecnym układzie `danaco-users-config/<konto>[/<podprofil>]/`: pliki kandydata, kontrola walidatorem,
-wykaz zmiennych przy zmianie zmiennej konta głównego, render profilu i brama konfiguracji.
+"""Zapis konfiguracji konta w obecnym układzie `danaco-users-config/<konto>[/<podprofil>]/`.
+
+Zakres modułu: pliki kandydata, kontrola walidatorem, wykaz zmiennych przy zmianie zmiennej konta głównego, render profilu i brama.
 
 Przebieg zmiany konta (wywołuje go `config_write`):
 1. pliki kandydata w obrazie wewnętrznym panelu przechodzą na nazwy i klucze obecnego układu (`candidate_files`);
-2. zmiana zmiennej w `environment.json` konta głównego (`danaco-official`, `danaco-agent`) albo jego podprofilu dopisuje do tej samej zmiany wiersz wykazu w obu
-   kopiach `code-cli-variables.md` (kolumna Wartość, zakres konta albo `<konto>/<podprofil>`) i postać maszynową `variables/code-cli-variables.json`
-   (`companion_files`), bo walidator (CFG-SRC-006) wymaga równości `environment.json` z wartościami `set` wykazu;
+2. zmiana zmiennej w `environment.json` konta głównego (`danaco-official`, `danaco-agent`) albo jego podprofilu daje zestaw
+   `{zmienna: wartość}` (`variable_changes`). Propozycja przechowuje tylko ten zestaw. Pliki towarzyszące (obie kopie
+   `code-cli-variables.md` i postać maszynowa `variables/code-cli-variables.json`) liczy od nowa `companion_files`: przy podglądzie
+   i przy zapisie pod blokadą, na bieżącej treści wykazu. Walidator (CFG-SRC-006) wymaga równości `environment.json` z wartościami wykazu;
 3. kontrola kandydata: kopia próbna drzewa `danaco-config` z plikami kandydata i walidator `validate_config.py sources` katalogu konta
    uruchomiony z kopii (`check_candidate`); nic nie trafia do repozytorium ani do profili wyrenderowanych;
-4. po zatwierdzeniu: `danaco-code-cli-admin render <profil>` i `danaco-config-check run --mode fast` poza sandboxem usługi
-   (`render_profile`, `gate_check`).
+4. po zatwierdzeniu: render profilu skonfigurowanym programem (`u.danaco_config.program`, kontrakt jak w dawnym układzie) i brama
+   `danaco-config-check run --mode fast --format json` poza sandboxem usługi (`render_profile`, `gate_check`).
 """
 
 from __future__ import annotations
@@ -20,7 +22,6 @@ import json
 import os
 import re
 import shutil
-import sys
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -32,20 +33,23 @@ from .context import BladZrodla, Kontekst
 from .outside_sandbox import uruchom as run_outside_sandbox
 from .settings import Ustawienia
 
-MAIN_ACCOUNTS = ("danaco-official", "danaco-agent")
-INVENTORY_NAME = "code-cli-variables.md"
-INVENTORY_PATHS = tuple(f"{account_files.ACCOUNTS_DIRECTORY}/{a}/{INVENTORY_NAME}" for a in MAIN_ACCOUNTS)
-MACHINE_INVENTORY_PATH = "danaco-code-cli-config/variables/code-cli-variables.json"
-COMPANION_PATHS = (*INVENTORY_PATHS, MACHINE_INVENTORY_PATH)
+MAIN_ACCOUNTS = account_files.MAIN_ACCOUNTS
+INVENTORY_NAME = account_files.INVENTORY_NAME
+INVENTORY_PATHS = account_files.INVENTORY_PATHS
+MACHINE_INVENTORY_PATH = account_files.MACHINE_INVENTORY_PATH
+COMPANION_PATHS = account_files.COMPANION_PATHS
 CODE_CLI_DIRECTORY = "danaco-code-cli-config"
-ADMIN_PROGRAM = f"{CODE_CLI_DIRECTORY}/code-cli/danaco-code-cli-admin"
 VALIDATOR = f"{CODE_CLI_DIRECTORY}/code-cli/config-validator/validate_config.py"
 BUILD_VARIABLES = f"{CODE_CLI_DIRECTORY}/variables/build_variables.py"
 GATE_PROGRAM = "/usr/local/sbin/danaco-config-check"
 PYTHON = "/usr/bin/python3"
 CHECK_LIMIT_S = 120.0
 RENDER_LIMIT_S = 240.0
-VALUE_COLUMN = 6
+GATE_ROWS_LIMIT = 40
+# Kolumny wiersza wykazu po podziale na `|` (indeks 0 to tekst przed pierwszym `|`): Nazwa, Typ, Dozwolone, Domyślna, Opis, Klasa, Wartość.
+NAME_COLUMN = 1
+CLASS_COLUMN = 6
+VALUE_COLUMN = 7
 ROW_SPLIT = re.compile(r"(?<!\\)\|")
 
 
@@ -86,12 +90,12 @@ def current_files(u: Ustawienia, directory: str, paths: list[str]) -> dict[str, 
 
 
 def _load_build_variables(u: Ustawienia):
+    """Program wykazu z repozytorium wczytany jako moduł; nie jest rejestrowany w `sys.modules`, więc każde wywołanie czyta bieżącą wersję."""
     path = u.danaco_config.korzen / BUILD_VARIABLES
     spec = importlib.util.spec_from_file_location("panel_build_variables", path)
     if spec is None or spec.loader is None:
         raise BladAkcji("blad-wykonania", f"Nie można wczytać programu wykazu zmiennych {path}.")
     module = importlib.util.module_from_spec(spec)
-    sys.modules.setdefault(spec.name, module)
     spec.loader.exec_module(module)
     return module
 
@@ -116,39 +120,50 @@ def _environment_set(text: str | None) -> dict[str, str]:
 
 
 def updated_inventory(module: Any, text: str, account: str, changes: dict[str, str], subprofile: str | None = None) -> str:
-    """Wykaz z nową wartością zmiennych `changes` w zakresie konta `account`; zmienna musi mieć w wykazie klasę `set` z wartością (nie wyliczaną)."""
+    """Wykaz z nową wartością zmiennych `changes` w zakresie konta `account`; zmienna musi mieć w wykazie klasę `set` z wartością (nie wyliczaną).
+    Edytowane są tylko wiersze sekcji 3 i 4 (`module.SECTIONS`), tak jak czyta je `parse_inventory`.
+    Wpis zakresu konta równy wartości odziedziczonej jest usuwany."""
     lines = text.split("\n")
     pending = dict(changes)
+    section = None
     for number, line in enumerate(lines):
-        if not line.startswith("| `"):
+        if line.startswith("## "):
+            section = module.SECTIONS.get(line.strip())
+            continue
+        if section is None or not line.startswith("| `"):
             continue
         cells = ROW_SPLIT.split(line)
-        name = cells[1].strip().strip("`") if len(cells) > 1 else ""
+        name = cells[NAME_COLUMN].strip().strip("`") if len(cells) > NAME_COLUMN else ""
         if name not in pending:
             continue
         value = pending.pop(name)
-        if "`" in value:
-            raise BladAkcji("zle-zadanie", f"Wartość zmiennej {name} nie może zawierać znaku `.")
-        klass = cells[VALUE_COLUMN].strip().strip("`")
-        entry = module.parse_value(cells[VALUE_COLUMN + 1].strip(), name)
+        if any(mark in value for mark in ("`", "|", "\n", "\r")):
+            raise BladAkcji("zle-zadanie", f"Wartość zmiennej {name} nie może zawierać znaków ` ani | ani nowego wiersza: wykaz zapisuje wartości w komórkach tabeli Markdown.")
+        klass = cells[CLASS_COLUMN].strip().strip("`")
+        entry = module.parse_value(cells[VALUE_COLUMN].strip(), name)
         if klass != "set" or "values" not in entry:
             raise BladAkcji("cel-niedozwolony", f"Zmienna {name} ma w wykazie klasę {klass}{' (wartość wyliczana)' if 'computed_by' in entry else ''}; "
                                                 "w environment.json konta głównego stoją tylko zmienne klasy set z wartością z wykazu. Klasę zmienia się w wykazie.")
         values = dict(entry["values"])
         if module.resolve({"values": values}, account, subprofile) == value:
             continue
-        values[f"{account}/{subprofile}" if subprofile else account] = value
-        cells[VALUE_COLUMN + 1] = f" {render_value_cell(values)} "
+        scope = f"{account}/{subprofile}" if subprofile else account
+        inherited = {key: val for key, val in values.items() if key != scope}
+        if scope in values and module.resolve({"values": inherited}, account, subprofile) == value:
+            values = inherited
+        else:
+            values[scope] = value
+        cells[VALUE_COLUMN] = f" {render_value_cell(values)} "
         lines[number] = "|".join(cells)
     if pending:
         raise BladAkcji("cel-niedozwolony", f"Zmiennych {', '.join(sorted(pending))} nie ma w wykazie zmiennych; zmienną konta głównego dodaje się najpierw do wykazu (klasa set).")
     return "\n".join(lines)
 
 
-def companion_files(u: Ustawienia, directory: str, files: dict[str, str | None]) -> dict[str, str]:
-    """Pliki towarzyszące zmianie `environment.json` konta głównego (ścieżki względem `danaco-config`): obie kopie wykazu z nową wartością
-    w zakresie konta i postać maszynowa odtworzona tak jak `build_variables.py`. Pusty słownik, gdy zmiana nie dotyczy zmiennych konta głównego."""
-    account, _, subprofile = directory.partition("/")
+def variable_changes(u: Ustawienia, directory: str, files: dict[str, str | None]) -> dict[str, str]:
+    """Zmienione zmienne `{zmienna: wartość}` w `environment.json` kandydata konta głównego albo jego podprofilu.
+    Pusty słownik, gdy zmiana ich nie dotyczy. Usunięcie zmiennej to odmowa: zmienne klasy set konta głównego wynikają z wykazu."""
+    account = directory.partition("/")[0]
     if account not in MAIN_ACCOUNTS or "environment.json" not in files:
         return {}
     before = _environment_set(current_files(u, directory, ["environment.json"]).get("environment.json"))
@@ -157,16 +172,32 @@ def companion_files(u: Ustawienia, directory: str, files: dict[str, str | None])
     if removed:
         raise BladAkcji("cel-niedozwolony", f"Panel nie usuwa zmiennych {', '.join(removed)} z environment.json konta głównego: zmienne klasy set "
                                             "konta głównego wynikają z wykazu zmiennych (zmiana klasy w wykazie).")
-    changes = {name: value for name, value in after.items() if before.get(name) != value}
+    return {name: value for name, value in after.items() if before.get(name) != value}
+
+
+def _read_companion(u: Ustawienia, path: str) -> str:
+    file = u.danaco_config.korzen / path
+    if file.is_symlink() or not file.is_file():
+        raise BladAkcji("cel-niedozwolony", f"Plik {path} nie jest zwykłym plikiem repozytorium.")
+    try:
+        return file.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise BladAkcji("cel-niedozwolony", f"Plik {path} jest nieczytelny: {error}") from error
+
+
+def companion_files(u: Ustawienia, directory: str, changes: dict[str, str]) -> dict[str, str]:
+    """Pliki towarzyszące zmianie `changes` (`{zmienna: wartość}`) w koncie `directory`, liczone od nowa na bieżącej treści wykazu: obie kopie wykazu
+    z nową wartością w zakresie konta i postać maszynowa odtworzona tak jak `build_variables.py` (ścieżki względem `danaco-config`).
+    Pusty słownik, gdy `changes` jest puste. Odmowa (`BladAkcji`), gdy wykaz po zmianie jest niepoprawny."""
     if not changes:
         return {}
+    account, _, subprofile = directory.partition("/")
     module = _load_build_variables(u)
-    root = u.danaco_config.korzen
-    texts = [(root / p).read_text(encoding="utf-8") for p in INVENTORY_PATHS]
-    if texts[0] != texts[1]:
-        raise BladAkcji("cel-niedozwolony", "Kopie wykazu zmiennych w danaco-official i danaco-agent różnią się; uzgodnij je przed zmianą zmiennej.")
-    inventory = updated_inventory(module, texts[0], account, changes, subprofile or None)
     try:
+        texts = [_read_companion(u, path) for path in INVENTORY_PATHS]
+        if texts[0] != texts[1]:
+            raise BladAkcji("cel-niedozwolony", "Kopie wykazu zmiennych w danaco-official i danaco-agent różnią się; uzgodnij je przed zmianą zmiennej.")
+        inventory = updated_inventory(module, texts[0], account, changes, subprofile or None)
         variables = module.parse_inventory(inventory)
         registry = json.loads(module.PROGRAM_REGISTRY.read_text(encoding="utf-8")).get("variables", {})
         missing = sorted(n for n in registry if variables.get(n, {}).get("section") != "danaco")
@@ -176,7 +207,37 @@ def companion_files(u: Ustawienia, directory: str, files: dict[str, str | None])
                                 "source": str(module.INVENTORY.relative_to(module.REPOSITORY)), "variables": variables})
     except (module.InventoryError, OSError, ValueError) as error:
         raise BladAkcji("cel-niedozwolony", f"Wykaz zmiennych po tej zmianie jest niepoprawny: {error}") from error
-    return {**{p: inventory for p in INVENTORY_PATHS}, MACHINE_INVENTORY_PATH: machine}
+    return {**{path: inventory for path in INVENTORY_PATHS}, MACHINE_INVENTORY_PATH: machine}
+
+
+def _inventory_rows(text: str, names: set[str]) -> str:
+    rows = []
+    for line in text.split("\n"):
+        if line.startswith("| `") and line.split("|", 2)[NAME_COLUMN].strip().strip("`") in names:
+            rows.append(line)
+    return "\n".join(rows)
+
+
+def _machine_entries(text: str, names: set[str]) -> str:
+    try:
+        variables = json.loads(text).get("variables", {})
+    except (ValueError, AttributeError):
+        return ""
+    return json.dumps({name: variables[name] for name in sorted(names) if name in variables}, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
+
+
+def companion_summary(u: Ustawienia, companions: dict[str, str], names: set[str]) -> tuple[dict[str, str], dict[str, str]]:
+    """(obecne, nowe): dla plików towarzyszących tylko zmienione wiersze wykazu i wpisy postaci maszynowej zmienionych zmiennych `names`.
+    To dane podglądu (zamiast pełnych treści, około 2 MB): różnicę liczy się na tych skrótach."""
+    current: dict[str, str] = {}
+    new: dict[str, str] = {}
+    for path, text in companions.items():
+        before = _read_companion(u, path)
+        if path == MACHINE_INVENTORY_PATH:
+            current[path], new[path] = _machine_entries(before, names), _machine_entries(text, names)
+        else:
+            current[path], new[path] = _inventory_rows(before, names), _inventory_rows(text, names)
+    return current, new
 
 
 # --- kontrola kandydata -------------------------------------------------------------------------------------------------------------
@@ -189,7 +250,10 @@ def _materialize(link: Path, source: Path) -> None:
         shutil.copytree(source, link, symlinks=True)
 
 
-def _write(target: Path, text: str | None) -> None:
+def _write(trial: Path, target: Path, text: str | None) -> None:
+    """Zapis (albo usunięcie) pliku kandydata w kopii próbnej; katalog nadrzędny po `resolve()` musi leżeć w kopii (dowiązanie poza nią to odmowa)."""
+    if not target.parent.resolve().is_relative_to(trial.resolve()):
+        raise BladAkcji("cel-niedozwolony", f"Ścieżka {target.relative_to(trial)} prowadzi przez dowiązanie poza kopię próbną, więc niczego nie zapisano.")
     if target.is_symlink():
         target.unlink()
     if text is None:
@@ -197,6 +261,8 @@ def _write(target: Path, text: str | None) -> None:
             target.unlink()
         return
     target.parent.mkdir(parents=True, exist_ok=True)
+    if not target.parent.resolve().is_relative_to(trial.resolve()):
+        raise BladAkcji("cel-niedozwolony", f"Ścieżka {target.relative_to(trial)} prowadzi przez dowiązanie poza kopię próbną, więc niczego nie zapisano.")
     target.write_text(text, encoding="utf-8")
 
 
@@ -225,15 +291,15 @@ def trial_tree(u: Ustawienia, directory: str, files: dict[str, str | None], comp
         for account in accounts:
             _materialize(trial / account_files.ACCOUNTS_DIRECTORY / account, root / account_files.ACCOUNTS_DIRECTORY / account)
         for path, text in files.items():
-            _write(trial / account_files.ACCOUNTS_DIRECTORY / directory / path, text)
+            _write(trial, trial / account_files.ACCOUNTS_DIRECTORY / directory / path, text)
         for path, text in companions.items():
-            _write(trial / path, text)
+            _write(trial, trial / path, text)
         yield trial
 
 
 def check_candidate(k: Kontekst, u: Ustawienia, directory: str, files: dict[str, str | None], companions: dict[str, str]) -> dict[str, str]:
-    """Walidator źródeł (`validate_config.py sources`) na katalogu konta w kopii próbnej z plikami kandydata. Wynik: pliki kandydata i pliki
-    towarzyszące (podgląd zmiany); odmowa z komunikatem walidatora, gdy kontrola nie przejdzie."""
+    """Walidator źródeł (`validate_config.py sources`) na katalogu konta w kopii próbnej z plikami kandydata i towarzyszącymi. Wynik: pliki
+    kandydata (bez usuwanych); pliki towarzyszące opisuje `companion_summary`. Odmowa z komunikatem walidatora, gdy kontrola nie przejdzie."""
     with trial_tree(u, directory, files, companions) as trial:
         argv = [PYTHON, "-I", str(trial / VALIDATOR), "sources", str(trial / account_files.ACCOUNTS_DIRECTORY / directory)]
         try:
@@ -243,37 +309,63 @@ def check_candidate(k: Kontekst, u: Ustawienia, directory: str, files: dict[str,
     if code != 0:
         reason = " ".join(w.strip() for w in output.splitlines() if w.strip() and " OK" not in w)[:600]
         raise BladAkcji("cel-niedozwolony", f"Konfiguracja tego konta nie przeszła kontroli walidatora, więc niczego nie zapisano. Szczegóły: {reason or 'walidator zakończył się błędem'}")
-    return {**{p: t for p, t in files.items() if t is not None}, **companions}
+    return {path: text for path, text in files.items() if text is not None}
 
 
 # --- render i brama po zatwierdzeniu -----------------------------------------------------------------------------------------------
 
 
 def render_profile(k: Kontekst, u: Ustawienia, profile_id: str) -> tuple[int, str]:
-    """`danaco-code-cli-admin render <profil>` poza sandboxem usługi (render zapisuje pliki uruchomienia jako root)."""
-    program = str(u.danaco_config.korzen / ADMIN_PROGRAM)
+    """Render profilu skonfigurowanym programem (`u.danaco_config.program --server <serwer> render <profil>`) poza sandboxem usługi."""
     try:
-        return run_outside_sandbox(k, [program, "--server", u.serwer, "render", profile_id], RENDER_LIMIT_S)
+        return run_outside_sandbox(k, [str(u.danaco_config.program), "--server", u.serwer, "render", profile_id], RENDER_LIMIT_S)
     except BladZrodla as error:
         return 1, str(error)
 
 
-def gate_check(k: Kontekst) -> dict[str, Any]:
-    """`danaco-config-check run --mode fast` poza sandboxem; wynik: kod wyjścia, wiersz podsumowania i wiersze błędów i ostrzeżeń."""
+def _gate_document(output: str) -> dict[str, Any] | None:
+    """Dokument JSON raportu bramy z wyjścia programu (ewentualne wiersze przed nim są pomijane); None, gdy wyjście nie zawiera obiektu JSON."""
+    start = output.find("{")
+    if start < 0:
+        return None
+    try:
+        document, _ = json.JSONDecoder().raw_decode(output[start:])
+    except ValueError:
+        return None
+    return document if isinstance(document, dict) else None
+
+
+def gate_check(k: Kontekst, u: Ustawienia) -> dict[str, Any]:
+    """`danaco-config-check run --mode fast --format json` poza sandboxem; wynik z pól `summary` i `results[]` raportu (bez parsowania tekstu):
+    kod wyjścia, podsumowanie, wiersze błędów i ostrzeżeń niewyciszonych plikiem bazowym (`severity` error i warning)."""
     if not os.path.isfile(GATE_PROGRAM):
         return {"kod": None, "podsumowanie": f"brak programu {GATE_PROGRAM}", "wiersze": []}
     try:
-        code, output = run_outside_sandbox(k, [GATE_PROGRAM, "run", "--mode", "fast"], CHECK_LIMIT_S)
+        code, output = run_outside_sandbox(k, [GATE_PROGRAM, "run", "--mode", "fast", "--format", "json", "--server", u.serwer], CHECK_LIMIT_S)
     except BladZrodla as error:
         return {"kod": None, "podsumowanie": str(error), "wiersze": []}
-    lines = [w for w in output.splitlines() if w.strip()]
-    summary = next((w for w in reversed(lines) if w.startswith("danaco-config-check:")), lines[-1] if lines else "")
-    return {"kod": code, "podsumowanie": summary, "wiersze": [w for w in lines if w.startswith(("BŁĄD", "UWAGA"))][:40]}
+    document = _gate_document(output)
+    if document is None or not isinstance(document.get("summary"), dict) or not isinstance(document.get("results"), list):
+        return {"kod": code, "podsumowanie": "wynik bramy nie jest raportem JSON: " + config_git.ostatnie_wiersze(output, 2), "wiersze": []}
+    summary = document["summary"]
+    findings = [r for r in document["results"] if isinstance(r, dict) and r.get("severity") in ("error", "warning") and not r.get("baseline")]
+    rows = [f"{r['severity']} {r.get('code')} {r.get('subject')}: {r.get('message')}" for r in findings[:GATE_ROWS_LIMIT]]
+    text = (f"kontrole {summary.get('checks')}, błędy {summary.get('error')}, ostrzeżenia {summary.get('warning')}, "
+            f"informacje {summary.get('notice')}, wyciszone {summary.get('baselined')}")
+    shown = [{key: r.get(key) for key in ("code", "severity", "subject", "message")} for r in findings[:GATE_ROWS_LIMIT]]
+    return {"kod": code, "podsumowanie": text, "summary": summary, "findings": shown, "wiersze": rows}
 
 
 def reverse_patch(k: Kontekst, u: Ustawienia, commit: str, paths: list[str]) -> dict[str, str | None]:
     """Treść plików (ścieżki względem `danaco-config`) po odwróceniu zmiany `commit` na bieżących plikach, policzona w katalogu tymczasowym
-    (bez dowiązań do repozytorium); plik, którego po odwróceniu nie ma, ma wartość None. Konflikt z późniejszą zmianą to odmowa."""
+    (bez dowiązań do repozytorium); plik, którego po odwróceniu nie ma, ma wartość None. Konflikt z późniejszą zmianą to odmowa, podobnie
+    niezatwierdzona zmiana pliku towarzyszącego (wykaz, postać maszynowa) w drzewie roboczym."""
+    companions = [path for path in paths if is_companion(path)]
+    if companions:
+        dirty = [w for w in config_git.git_lub_blad(u, "status", "--porcelain", "--", *companions).splitlines() if w.strip()]
+        if dirty:
+            raise BladAkcji("cel-niedozwolony", f"Pliki towarzyszące zmiany zostały zmienione poza panelem i nie są zatwierdzone: {config_git.opis_zmian_roboczych(dirty)}. "
+                                                "Cofnięcie jest wstrzymane.")
     patch = config_git.git_lub_blad(u, "diff", "--no-ext-diff", "--no-textconv", "--binary", f"{commit}^", commit, "--", *paths)
     temporary = u.katalog_danych_config / "tmp"
     temporary.mkdir(parents=True, exist_ok=True, mode=0o700)
