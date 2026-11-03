@@ -318,7 +318,7 @@ def czytaj_katalog_code_cli(repozytorium: Path) -> tuple[list[dict[str, Any]], d
     tematy = dane.get("tematy")
     metryka["tematy"] = [{"id": t["id"], "tytul": t["tytul"].strip()} for t in tematy if isinstance(t, dict) and isinstance(t.get("id"), str)
                          and isinstance(t.get("tytul"), str) and t["tytul"].strip()] if isinstance(tematy, list) else []
-    # Od Code CLI 2.1.312 pozycje wskazują pliki obecnego układu kont; panel liczy na nazwach wewnętrznych (config_account_files).
+    # Pozycje na nazwy wewnętrzne panelu (config_account_files).
     return [config_account_files.catalog_item_to_internal(p) for p in dane["pozycje"] if isinstance(p, dict)], metryka, None
 
 

@@ -22,18 +22,23 @@ from pathlib import Path
 KATALOG = Path(__file__).resolve().parent
 sys.path.insert(0, str(KATALOG.parents[2] / "app"))
 from danaco_diagnostic import config_account_files as PLIKI_KONT  # noqa: E402
-# Jedyne źródło wersji Code CLI: zmienna DANACO_CODE_CLI_VERSION_FREEZE w zasadach wydań repozytorium danaco-config (trzeci argument
-# albo plik na serwerze, na którym działa generator).
-ZASADY_WYDAN = tuple(Path(f"/{s}/danaco-config/danaco-code-cli-config/code-cli/release-rules.json") for s in ("danaco-nexus", "danaco-server"))
+# Jedyne źródło wersji Code CLI: funkcja `code_cli_version` programu `build_variables.py` repozytorium danaco-config (czyta zmienną
+# DANACO_CODE_CLI_VERSION_FREEZE z zasad wydań; trzeci argument generatora wskazuje inny plik zasad wydań).
+BUILD_VARIABLES = tuple(Path(f"/{s}/danaco-config/danaco-code-cli-config/variables/build_variables.py") for s in ("danaco-nexus", "danaco-server"))
 
 
 def code_cli_version(plik: Path | None = None) -> str:
-    """Wersja Code CLI ze zmiennej DANACO_CODE_CLI_VERSION_FREEZE; brak pliku, null albo wartość spoza X.Y.Z kończy generator błędem."""
-    zrodlo = plik or next((p for p in ZASADY_WYDAN if p.is_file()), ZASADY_WYDAN[0])
-    wartosc = json.loads(zrodlo.read_text(encoding="utf-8")).get("DANACO_CODE_CLI_VERSION_FREEZE")
-    if not isinstance(wartosc, str) or not re.fullmatch(r"\d+\.\d+\.\d+", wartosc):
-        raise SystemExit(f"{zrodlo}: DANACO_CODE_CLI_VERSION_FREEZE = {wartosc!r} nie ma postaci X.Y.Z")
-    return wartosc
+    """Wersja Code CLI z `build_variables.code_cli_version`; brak pliku, null albo wartość spoza X.Y.Z kończy generator błędem."""
+    source = next((p for p in BUILD_VARIABLES if p.is_file()), BUILD_VARIABLES[0])
+    spec = importlib.util.spec_from_file_location("build_variables", source)
+    if spec is None or spec.loader is None:
+        raise SystemExit(f"{source}: nie można wczytać programu wykazu zmiennych")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    try:
+        return module.code_cli_version(plik)
+    except module.VersionError as error:
+        raise SystemExit(str(error)) from None
 FORMAT = 1
 BEZ_WARTOSCI = ("", "brak", "—", "-", "(nie ustawiać)")
 
