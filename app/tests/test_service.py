@@ -438,8 +438,12 @@ class TestKolejkiNaprawWUsludze(PodstawaUslugi):
 
     def test_blad_kolejki_nie_psuje_probki_stanu(self) -> None:
         usluga = self.nowa("d", wolny_port(), repair_queue={"enabled": True})
-        with mock.patch.object(repair_queue, "sekcja_stanu", side_effect=RuntimeError("zepsuty plik")):
+        # Odczyt jednostek systemd (`services.odczytaj_jednostki` → `units.odczytaj_bloki` → `context.uruchom`) uruchamiałby realny `systemctl`, który
+        # w sandboksie testów wisi; test sprawdza kolejkę napraw, więc jednostki są puste.
+        with mock.patch.object(repair_queue, "sekcja_stanu", side_effect=RuntimeError("zepsuty plik")), \
+                mock.patch("danaco_diagnostic.units.odczytaj_bloki", return_value=[]) as jednostki:
             usluga._probka()
+        jednostki.assert_called()
         sekcja = usluga._lokalny["repair_queue"]
         self.assertEqual(sekcja["dostepne"], False)
         self.assertIn("kolejki napraw", sekcja["powod"])
