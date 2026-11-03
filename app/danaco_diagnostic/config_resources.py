@@ -116,9 +116,12 @@ def przygotuj_propozycje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], pr
     teraz = teraz if teraz is not None else time.time()
     autor = config_zapis._autor(zadanie.get("autor"))
     zm = _buduj(k, u, zadanie, programy)
-    pliki = {s: t for s, t in zm.pliki.items() if t is not None}
-    if len(pliki) != len(zm.pliki):
-        raise BladAkcji("cel-niedozwolony", "Panel nie usuwa plików w tej zmianie.")
+    if zm.rodzaj == config_layer_blocks.KIND:
+        pliki = dict(zm.pliki)  # zachowaj None (usunięcia) dla przełącznika wariantu bloku warstwy; ścieżki sprawdza `sprawdz_sciezke` niżej
+    else:
+        pliki = {s: t for s, t in zm.pliki.items() if t is not None}
+        if len(pliki) != len(zm.pliki):
+            raise BladAkcji("cel-niedozwolony", "Panel nie usuwa plików w tej zmianie.")
     if not pliki:
         raise BladAkcji("zle-zadanie", "Zmiana niczego nie zmienia: wartości są takie same jak obecne.")
     for sciezka in pliki:
@@ -168,9 +171,11 @@ def wczytaj_propozycje(u: Ustawienia, identyfikator: Any) -> dict[str, Any]:
 # --- zapis plików i zatwierdzenie ----------------------------------------------------------------------------------------------
 
 
-def zapisz_pliki_repozytorium(u: Ustawienia, pliki: dict[str, str], zapisane: list[str], utworzone: list[str]) -> None:
+def zapisz_pliki_repozytorium(u: Ustawienia, pliki: dict[str, str | None], zapisane: list[str], utworzone: list[str]) -> None:
     """Zapis plików względem korzenia `danaco-config` w katalogu otwartym raz, bez dowiązań: dowiązanie na drodze do pliku albo w miejscu pliku to odmowa.
-    Brakujące katalogi są tworzone; `zapisane` i `utworzone` (ścieżki w repozytorium) rosną w trakcie, więc przy błędzie wiadomo, co wycofać."""
+    Brakujące katalogi są tworzone; `zapisane` i `utworzone` (ścieżki w repozytorium) rosną w trakcie, więc przy błędzie wiadomo, co wycofać.
+    Treść `None` usuwa istniejący zwykły plik (tylko przełącznik wariantu bloku warstwy; rodzaj sprawdza `przygotuj_propozycje` i `zapisz`): usunięty plik trafia do
+    `zapisane`, nie do `utworzone`, więc `_wycofaj_zapis` przywraca go z ostatniego zatwierdzenia."""
     with contextlib.ExitStack() as stos:
         try:
             korzen = eksplorator.otworz_katalog(stos, str(u.danaco_config.korzen), rozwin_dowiazania=False)
@@ -187,6 +192,11 @@ def zapisz_pliki_repozytorium(u: Ustawienia, pliki: dict[str, str], zapisane: li
                 st = None
             if st is not None and not stat.S_ISREG(st.st_mode):
                 raise BladAkcji("cel-niedozwolony", f"Plik {sciezka} jest dowiązaniem, a nie zwykłym plikiem, więc panel go nie zmieni. Zmienia się plik, na który wskazuje.")
+            if tresc is None:
+                if st is not None:
+                    os.unlink(czesci[-1], dir_fd=deskryptor)
+                    zapisane.append(sciezka)
+                continue
             zapisz_atomowo_w_katalogu(deskryptor, czesci[-1], tresc, stat.S_IMODE(st.st_mode) if st is not None else 0o644)
             zapisane.append(sciezka)
             if st is None:
@@ -211,7 +221,7 @@ def _zloz_miejsca(k: Kontekst, u: Ustawienia, miejsca: list[str]) -> tuple[list[
     return zlozone, None, ""
 
 
-def zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, rodzaj: str, identyfikator: str, pliki: dict[str, str], miejsca: list[str], temat: str, autor: str,
+def zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, rodzaj: str, identyfikator: str, pliki: dict[str, str | None], miejsca: list[str], temat: str, autor: str,
                      stopki: dict[str, str], kontrola: Any = None) -> dict[str, Any]:
     """Zapis plików, zatwierdzenie i złożenie dotkniętych miejsc; błąd przed zatwierdzeniem przywraca pliki, a miejsce, które nie przeszło próby, cofa całe zatwierdzenie
     i składa ponownie miejsca złożone wcześniej."""
@@ -308,9 +318,12 @@ def zapisz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
     propozycja = wczytaj_propozycje(u, cel["propozycja"])
     if zakres(propozycja["rodzaj"], propozycja["zakres_id"]) != cel["zakres"]:
         raise BladAkcji("zle-zadanie", "Propozycja dotyczy innej zmiany niż w żądaniu.")
-    pliki: dict[str, str] = propozycja["pliki"]
-    for sciezka in pliki:
+    pliki: dict[str, str | None] = propozycja["pliki"]
+    for sciezka, tresc in pliki.items():
         z.sprawdz_sciezke(propozycja["rodzaj"], sciezka)
+        if tresc is None and propozycja["rodzaj"] != config_layer_blocks.KIND:
+            # Druga zapora (plik propozycji jest danymi): usunięcia przechodzą tylko dla bloku warstwy, tak jak w `przygotuj_propozycje`.
+            raise BladAkcji("cel-niedozwolony", "Panel nie usuwa plików w tej zmianie.")
     with blokada_zapisu(u):
         sprawdz_stan_repozytorium(u, "", sciezki=sorted(pliki))
         if z.wersja_plikow(u, sorted(pliki)) != propozycja["baza"]:
