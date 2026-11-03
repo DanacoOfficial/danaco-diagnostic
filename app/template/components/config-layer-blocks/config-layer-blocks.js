@@ -8,7 +8,7 @@ import { blokPodgladuZasobu } from "../config-resource-preview/config-resource-p
 import { komunikat } from "../message/message.js";
 import { plakietka } from "../badge/badge.js";
 
-/* ---------- Edytor bloków warstwy konta: treść aktywnego pliku (-0) każdego z pięciu bloków; bez przełącznika -0/-1 i bez usuwania plików ---------- */
+/* ---------- Edytor bloków warstwy konta: treść aktywnego pliku (-0) każdego z pięciu bloków oraz wybór aktywnego wariantu (-0 ↔ -1, pole `aktywny`) ---------- */
 const LAYERS_PATH = "/api/danaco-config/layers";
 const BLOCKS_PATH = "/api/danaco-config/layer-blocks?id=";
 const AUTHORS = [["wlasciciel", "Przygotowałem tę zmianę sam"], ["agent", "Zmianę przygotował agent, ja ją zatwierdzam"]];
@@ -22,14 +22,18 @@ export function selectLayerPlace(place) {
 /* Stan edytora jednego katalogu bloku; pola `podglad`, `trwa`, `blad` i `wygasaO` czyta wspólny blok podglądu zasobu (`blokPodgladuZasobu`). */
 function editorFor(entry) {
   const key = entry.numer + "|" + (entry.serwer || "");
-  if (!state.editors.has(key)) state.editors.set(key, { key, marker: null, original: "", current: "", author: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0, round: 0 });
+  if (!state.editors.has(key)) {
+    const switcher = { key: key + "|wariant", selected: "", author: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0 };
+    state.editors.set(key, { key, marker: null, original: "", current: "", author: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0, round: 0, switcher });
+  }
   return state.editors.get(key);
 }
 
 function syncEditor(editor, placeId, entry) {
-  const marker = [placeId, entry.baza, entry.aktywny_plik].join("|");
+  const marker = [placeId, entry.baza, entry.aktywny_plik, tablica(entry.warianty).map((v) => v.name + v.state).join(",")].join("|");
   if (editor.marker === marker) return;
   Object.assign(editor, { marker, original: entry.tresc || "", current: entry.tresc || "", author: "wlasciciel", podglad: null, trwa: false, blad: null, round: editor.round + 1 });
+  Object.assign(editor.switcher, { selected: "", author: "wlasciciel", podglad: null, trwa: false, blad: null });
 }
 
 function changed(editor, text) {
@@ -41,6 +45,18 @@ function changed(editor, text) {
 
 function requestBody(data, entry, editor) {
   return { rodzaj: "blok-warstwy", miejsce: data.id, numer: entry.numer, ...(entry.per_server ? { serwer: entry.serwer } : {}), baza: entry.baza, tresc: editor.current };
+}
+
+/* Żądanie zmiany aktywnego wariantu: nazwa pliku `-1`, który ma stać się aktywny; bez pola `tresc` (treść plików się nie zmienia). */
+function switchBody(data, entry, switcher) {
+  return { rodzaj: "blok-warstwy", miejsce: data.id, numer: entry.numer, ...(entry.per_server ? { serwer: entry.serwer } : {}), baza: entry.baza, aktywny: switcher.selected };
+}
+
+function switchChanged(switcher, update) {
+  update();
+  switcher.podglad = null;
+  switcher.blad = null;
+  odswiezWidok();
 }
 
 async function preview(editor, body) {
@@ -78,16 +94,50 @@ function textField(entry, editor) {
       disabled: entry.editable ? null : true, wartosc: editor.current, oninput: (ev) => changed(editor, ev.target.value) }));
 }
 
-function authorChoice(editor) {
-  return h("fieldset", { klasa: "config-layer-blocks-zestaw", klucz: "warstwa|autor|" + editor.key }, h("legend", null, "Kto przygotował zmianę"),
-    AUTHORS.map(([value, text]) => h("label", { klasa: "config-layer-blocks-opcja", klucz: "warstwa|autor|" + editor.key + "|" + value },
-      h("input", { type: "radio", name: "config-layer-blocks-autor-" + editor.key, value, checked: editor.author === value ? true : null, onchange: () => { editor.author = value; changed(editor, editor.current); } }), h("span", null, text))));
+function authorChoice(owner, onChange) {
+  return h("fieldset", { klasa: "config-layer-blocks-zestaw", klucz: "warstwa|autor|" + owner.key }, h("legend", null, "Kto przygotował zmianę"),
+    AUTHORS.map(([value, text]) => h("label", { klasa: "config-layer-blocks-opcja", klucz: "warstwa|autor|" + owner.key + "|" + value },
+      h("input", { type: "radio", name: "config-layer-blocks-autor-" + owner.key, value, checked: owner.author === value ? true : null, onchange: () => { owner.author = value; onChange(); } }), h("span", null, text))));
+}
+
+/* Warianty, między którymi można przełączać: pliki `-0` i `-1` niebędące dowiązaniami. */
+function switchableVariants(entry) {
+  return tablica(entry.warianty).filter((v) => (v.state === "-0" || v.state === "-1") && !v.symlink);
+}
+
+function variantChoice(entry, switcher) {
+  const choices = switchableVariants(entry);
+  const active = choices.find((v) => v.state === "-0");
+  const chosen = switcher.selected || (active ? active.name : "");
+  return h("fieldset", { klasa: "config-layer-blocks-zestaw", klucz: "warstwa|wybor-wariantu|" + switcher.key }, h("legend", null, "Aktywny wariant"),
+    h("p", { klasa: "field-podpowiedz" }, "Przełączenie zmienia tylko nazwy plików (-0 ↔ -1); treść żadnego pliku się nie zmienia."),
+    choices.map((v) => h("label", { klasa: "config-layer-blocks-opcja", klucz: "warstwa|wariant-opcja|" + switcher.key + "|" + v.name },
+      h("input", { type: "radio", name: "config-layer-blocks-wariant-" + switcher.key, value: v.name, checked: chosen === v.name ? true : null,
+        onchange: () => switchChanged(switcher, () => { switcher.selected = active && v.name === active.name ? "" : v.name; }) }),
+      h("span", null, v.name + (v.state === "-0" ? " — aktywny" : " — pomijany")))));
+}
+
+function switchActions(data, entry, editor, serverWrite) {
+  const switcher = editor.switcher;
+  const textPending = editor.current !== editor.original;
+  const ready = !!switcher.selected && !textPending && !switcher.trwa;
+  return [
+    variantChoice(entry, switcher),
+    switcher.selected ? [authorChoice(switcher, () => switchChanged(switcher, () => {}))] : null,
+    h("div", { klasa: "config-layer-blocks-przyciski", klucz: "warstwa|wariant-przyciski|" + switcher.key },
+      h("p", { klasa: "config-layer-blocks-zmiany", "aria-live": "polite" }, textPending ? "Najpierw zapisz albo odrzuć zmiany treści tego bloku." : (switcher.selected ? "Wybrano wariant " + switcher.selected + "." : "Aktywny wariant bez zmian.")),
+      h("button", { type: "button", klasa: "button window-przycisk", disabled: ready ? null : true, opis: "Sprawdza przełączenie i składa wszystkie miejsca tej warstwy na próbę, niczego nie zapisując.",
+        onclick: () => preview(switcher, switchBody(data, entry, switcher)) }, switcher.trwa ? "Przygotowuję podgląd…" : "Podgląd przełączenia"),
+      h("button", { type: "button", klasa: "button window-przycisk button-obrys", disabled: switcher.selected ? null : true, opis: "Przywraca dotychczasowy wybór aktywnego wariantu.",
+        onclick: () => switchChanged(switcher, () => { switcher.selected = ""; }) }, "Odrzuć wybór")),
+    blokPodgladuZasobu(switcher, { serwerZapisu: serverWrite, klucz: "blok-warstwy-wariant-" + switcher.key, tytul: "Podgląd przełączenia wariantu bloku " + entry.numer, poSukcesie: () => { editor.marker = null; } }),
+  ];
 }
 
 function actions(data, entry, editor, serverWrite) {
   const isChanged = editor.current !== editor.original;
   return [
-    authorChoice(editor),
+    authorChoice(editor, () => changed(editor, editor.current)),
     h("div", { klasa: "config-layer-blocks-przyciski", klucz: "warstwa|przyciski|" + editor.key },
       h("p", { klasa: "config-layer-blocks-zmiany", "aria-live": "polite" }, isChanged ? "Treść zmieniona." : "Nic nie zmieniono."),
       h("button", { type: "button", klasa: "button window-przycisk", disabled: isChanged && !editor.trwa ? null : true, opis: "Sprawdza zmianę i składa wszystkie miejsca tej warstwy na próbę, niczego nie zapisując.",
@@ -104,13 +154,14 @@ function entryCard(data, entry, serverWrite) {
   const title = "Blok " + entry.numer + ": " + entry.katalog + (entry.serwer ? " (" + entry.serwer + ")" : "");
   const body = [];
   if (entry.error) body.push(komunikat("uwaga", entry.error, null));
-  else if (!entry.aktywny_plik) body.push(komunikat("info", "Katalog nie ma aktywnego pliku (-0), więc generator pomija ten blok. Ten edytor nie tworzy ani nie przełącza plików.", null));
+  else if (!entry.aktywny_plik) body.push(komunikat("info", "Katalog nie ma aktywnego pliku (-0), więc generator pomija ten blok. Ten edytor nie tworzy plików; jeśli jest wariant -1, możesz go uaktywnić poniżej.", null));
   if (entry.zaladowany === false) body.push(komunikat("info", "Blok jest wyłączony, więc jego treść nie trafia do instrukcji, dopóki nie włączysz go w edytorze „Zmienne Danaco”.", null));
   if (entry.aktywny_plik && !entry.editable) body.push(komunikat("uwaga", "Aktywny plik jest dowiązaniem albo leży poza dozwolonymi plikami bloków warstwy, więc panel go nie zmienia.", null));
   return blok({ klucz: "config-warstwa-blok|" + editor.key, tytul: title, klasaTytulu: "k-tytul-karty", podtytul: entry.path },
     h("div", { klasa: "config-layer-blocks-znaczniki", klucz: "warstwa|znaczniki|" + editor.key }, loadBadge(entry), h("span", { klasa: "przyciszone" }, entry.directory_variable + ": " + entry.directory_template)),
     body, entry.warianty.length ? variantList(entry) : null,
-    entry.aktywny_plik && !entry.error ? [textField(entry, editor), entry.editable ? actions(data, entry, editor, serverWrite) : null] : null);
+    !entry.error && switchableVariants(entry).some((v) => v.state === "-1") ? switchActions(data, entry, editor, serverWrite) : null,
+    entry.aktywny_plik && !entry.error ?[textField(entry, editor), entry.editable ? actions(data, entry, editor, serverWrite) : null] : null);
 }
 
 function placeChoice(places) {

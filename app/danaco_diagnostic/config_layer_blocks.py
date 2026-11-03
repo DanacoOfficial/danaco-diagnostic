@@ -7,8 +7,10 @@ bloków. Warstwa to `layer` z podstawionym `<account>` (nazwa katalogu konta; ta
 `BLOCK_<n>_LOAD` mówi, czy generator ładuje blok; ten edytor pokazuje ją tylko do odczytu (zmienia ją edytor „Zmienne Danaco”). W katalogu bloku plik aktywny
 ma przed rozszerzeniem końcówkę `-0`, pomijany `-1`; generator pomija pozostałe pliki i ukryte, a dwa pliki `-0` w jednym katalogu to jego błąd.
 
-Zakres tego edytora: nadpisanie treści istniejącego aktywnego pliku (`-0`) jednego bloku (dla bloku 3 — jednego serwera). Nie przełącza plików między `-0` a `-1`
-i nie tworzy ani nie usuwa plików. Zapis idzie wspólnym potokiem (`config_resources`): podgląd, kontrola walidatorem, zatwierdzenie, ponowne złożenie
+Zakres tego edytora: (1) nadpisanie treści istniejącego aktywnego pliku (`-0`) jednego bloku (dla bloku 3 — jednego serwera); (2) wybór aktywnego wariantu
+katalogu bloku (pole `aktywny`): wskazany plik `-1` dostaje końcówkę `-0`, dotychczasowy aktywny `-1`, treści zostają. Przełączenie to zapis pod nową nazwą
+i usunięcie starej, dlatego tylko ten rodzaj ma wyjątek od zakazu usuwania plików w potoku (`config_resources`). Edytor nie tworzy plików z niczego i nie usuwa
+plików poza przełączeniem. Zapis idzie wspólnym potokiem (`config_resources`): podgląd, kontrola walidatorem, zatwierdzenie, ponowne złożenie
 wszystkich miejsc, których `layer` wskazuje tę warstwę, i cofnięcie zmiany. Identyfikator zakresu to warstwa (`danaco-official`, `danaco-official/subagent`).
 
 Odpowiedź odczytu (`odczytaj_bloki_warstwy`): pola miejsca (`id`, `account`, `layer`, `layer_template`, `layer_directory`, `layer_exists`, `servers`, `places`)
@@ -223,8 +225,24 @@ def _select_directory(blocks: list[dict[str, Any]], number: int, server: Any) ->
     return next(b for b in entries if b["serwer"] == server)
 
 
-def _servers_without_content(u: Ustawienia, layer: str, registry: dict[str, Any], places: list[str], new_texts: dict[str, str]) -> list[str]:
-    """Serwery miejsc warstwy, na których po zmianie żaden załadowany blok nie miałby treści (generator zgłasza wtedy błąd złożenia)."""
+def _active_after(entry: dict[str, Any], new_files: dict[str, str | None]) -> tuple[str | None, str]:
+    """Aktywny plik katalogu bloku i jego treść po nałożeniu zmiany `new_files` (ścieżka → nowa treść albo `None` dla usuwanego pliku): usunięcie aktywnego
+    pliku go odbiera, a nowy albo przepisany plik z końcówką `-0` w tym samym katalogu staje się aktywnym."""
+    prefix = entry["path"] + "/"
+    active = entry["aktywny_plik"]
+    if active is not None and new_files.get(active, "") is None:
+        active = None
+    for path, text in new_files.items():
+        if text is not None and path.startswith(prefix) and "/" not in path[len(prefix):] and file_state(path[len(prefix):]) == ACTIVE_SUFFIX:
+            active = path
+    if active is None:
+        return None, ""
+    return active, (new_files[active] if new_files.get(active) is not None else entry["tresc"]) or ""
+
+
+def _servers_without_content(u: Ustawienia, layer: str, registry: dict[str, Any], places: list[str], new_files: dict[str, str | None]) -> list[str]:
+    """Serwery miejsc warstwy, na których po zmianie (`new_files`: nowe treści i usunięcia) żaden załadowany blok nie miałby treści (generator zgłasza wtedy
+    błąd złożenia)."""
     empty = []
     for server in z.serwery_miejsc(u, places):
         has_content = False
@@ -232,7 +250,8 @@ def _servers_without_content(u: Ustawienia, layer: str, registry: dict[str, Any]
             if _is_loaded(registry, number) is False:
                 continue
             entry = _block_directory(u, layer, number, _directory_template(registry, number), server, True, {})
-            if entry["aktywny_plik"] and (new_texts.get(entry["aktywny_plik"], entry["tresc"]) or "").strip():
+            active, text = _active_after(entry, new_files)
+            if active and text.strip():
                 has_content = True
                 break
         if not has_content:
@@ -240,9 +259,77 @@ def _servers_without_content(u: Ustawienia, layer: str, registry: dict[str, Any]
     return empty
 
 
+def _with_suffix(name: str, old: str, new: str) -> str:
+    """Nazwa pliku z końcówką przed rozszerzeniem zamienioną z `old` na `new` (`a.EN-0.hpp` → `a.EN-1.hpp`), tak jak odczytuje ją `file_state`."""
+    stem, dot, extension = name.rpartition(".") if "." in name else (name, "", "")
+    return stem[:-len(old)] + new + dot + extension
+
+
+def _switch_active_variant(u: Ustawienia, data: dict[str, Any], entry: dict[str, Any], number: int, target: Any) -> Zmiana:
+    """Zmiana aktywnego wariantu katalogu bloku: wariant `target` (nazwa pliku z końcówką `-1`) staje się aktywnym (`-0`), dotychczasowy aktywny — pomijanym (`-1`).
+    Treści plików się nie zmieniają; zmienia się tylko nazwa, czyli zapis nowej nazwy z bieżącą treścią i usunięcie starej (`None`). Gdy nowa nazwa jednego pliku
+    jest starą nazwą drugiego (np. `policy-0.md` i `policy-1.md`), pliki zamieniają się treścią i nic nie jest usuwane ani tworzone."""
+    if not isinstance(target, str) or not target or "/" in target:
+        raise BladAkcji("zle-zadanie", "Aktywny wariant to nazwa pliku z katalogu bloku (z listy wariantów odczytu).")
+    variant = next((v for v in entry["warianty"] if v["name"] == target), None)
+    if variant is None:
+        raise BladAkcji("cel-niedozwolony", f"Plik {target} nie istnieje w katalogu {entry['path']}, więc nie może stać się aktywnym wariantem.")
+    if variant["state"] == ACTIVE_SUFFIX:
+        raise BladAkcji("zle-zadanie", f"Plik {target} jest już aktywnym wariantem bloku {number}.")
+    if variant["state"] != INACTIVE_SUFFIX:
+        raise BladAkcji("cel-niedozwolony", f"Plik {target} nie ma końcówki {INACTIVE_SUFFIX}, więc generator go pomija i panel go nie aktywuje.")
+    current = next((v for v in entry["warianty"] if v["path"] == entry["aktywny_plik"]), None)
+    for item in (variant, current):
+        if item is not None and (item["symlink"] or not _is_allowed(item["path"])):
+            raise BladAkcji("cel-niedozwolony", f"Plik {item['name']} jest dowiązaniem albo leży poza dozwolonymi plikami bloków warstwy, więc panel go nie zmieni.")
+    directory = entry["path"]
+    # Nazwy po zmianie: dotychczasowy aktywny dostaje `-1`, wskazany wariant `-0`.
+    renames = {}
+    if current is not None:
+        renames[current["name"]] = _with_suffix(current["name"], ACTIVE_SUFFIX, INACTIVE_SUFFIX)
+    renames[variant["name"]] = _with_suffix(variant["name"], INACTIVE_SUFFIX, ACTIVE_SUFFIX)
+    root = u.danaco_config.korzen
+    for new_name in renames.values():
+        if new_name not in renames and ((root / directory / new_name).is_symlink() or (root / directory / new_name).exists()):
+            raise BladAkcji("cel-niedozwolony", f"W katalogu {directory} istnieje już plik {new_name}, więc przełączenie by go nadpisało.")
+    after = ({v["name"] for v in entry["warianty"]} - set(renames)) | set(renames.values())
+    if sum(1 for name in after if file_state(name) == ACTIVE_SUFFIX) != 1:
+        raise BladAkcji("cel-niedozwolony", f"Po przełączeniu katalog {directory} nie miałby dokładnie jednego pliku z końcówką {ACTIVE_SUFFIX}.")
+    texts = {}
+    for old_name in renames:
+        text = z.czytaj_tekst(u, f"{directory}/{old_name}")
+        if text is None:
+            raise BladAkcji("cel-zmienil-sie", f"Plik {old_name} zniknął od chwili odczytu. Odśwież widok i powtórz zmianę.")
+        texts[old_name] = text
+    files: dict[str, str | None] = {}
+    for old_name, new_name in renames.items():  # kolejność zapisu: nowa nazwa dotychczasowego aktywnego, jego stara nazwa, nowa nazwa wariantu, jego stara nazwa
+        files[f"{directory}/{new_name}"] = texts[old_name]
+        if old_name not in renames.values():
+            files[f"{directory}/{old_name}"] = None
+    for path in files:
+        z.sprawdz_sciezke(KIND, path)
+    places = z.ogranicz_miejsca(data["places"])
+    empty = _servers_without_content(u, data["layer"], _registry(u), places, files)
+    if empty:
+        raise BladAkcji("cel-niedozwolony", f"Po tej zmianie warstwa {data['layer']} nie miałaby treści na serwerze {', '.join(empty)}: generator zgłasza błąd, "
+                                            "gdy żaden załadowany blok nie ma treści. Zostaw treść w tym albo innym bloku.")
+    activated = renames[variant["name"]]
+    differences = [{"etykieta": f"Aktywny wariant bloku {number} ({entry['katalog']})", "bylo": current["name"] if current else "brak aktywnego pliku (blok pomijany)", "jest": activated}]
+    risk = {"poziom": "wysokie", "powod": f"zmiana aktywnego wariantu bloku {number} instrukcji systemowej konta {data['account']} (warstwa {data['layer']}) zmieni instrukcję "
+                                          f"{len(places)} miejsc od następnego uruchomienia sesji."}
+    notes = [f"Warstwę {data['layer']} czyta {len(places)} miejsc: {', '.join(places) or 'żadne'}.",
+             "Przełączenie zmienia tylko nazwy plików (końcówki -0 i -1); treść żadnego pliku się nie zmienia. " + "; ".join(f"{old} → {new}" for old, new in renames.items()) + "."]
+    if entry["zaladowany"] is False:
+        notes.append(f"Blok {number} jest wyłączony ({entry['load_variable']}=false), więc zmiana nie wpłynie na instrukcję, dopóki go nie włączysz w edytorze „Zmienne Danaco”.")
+    if entry["per_server"]:
+        notes.append(f"Zmieniany katalog należy do serwera {entry['serwer']}; instrukcja na drugim serwerze się nie zmienia.")
+    return Zmiana(KIND, data["layer"], files, places, differences, risk, uwagi=notes)
+
+
 def zbuduj_blok_warstwy(k: Any, u: Ustawienia, zadanie: dict[str, Any]) -> Zmiana:
-    """Zmiana treści aktywnego pliku bloku `numer` (dla bloku 3 także `serwer`) warstwy konta `miejsce`; `tresc` to nowa pełna treść pliku, `baza` — znacznik
-    wersji z odczytu. Pliki: tylko ten jeden plik, który istnieje jako `-0`. Miejsca do złożenia: wszystkie, których `layer` wskazuje tę warstwę."""
+    """Zmiana bloku `numer` (dla bloku 3 także `serwer`) warstwy konta `miejsce`; `baza` — znacznik wersji z odczytu. Albo treść aktywnego pliku (`tresc` to nowa
+    pełna treść; pliki: tylko ten jeden, który istnieje jako `-0`), albo wybór aktywnego wariantu (`aktywny` to nazwa pliku `-1` z listy `warianty`; zmienia nazwy
+    plików, patrz `_switch_active_variant`), rozłącznie. Miejsca do złożenia: wszystkie, których `layer` wskazuje tę warstwę."""
     number = _block_number(zadanie.get("numer"))
     data = odczytaj_bloki_warstwy(u, zadanie.get("miejsce"))
     entry = _select_directory(data["blocks"], number, zadanie.get("serwer"))
@@ -250,8 +337,12 @@ def zbuduj_blok_warstwy(k: Any, u: Ustawienia, zadanie: dict[str, Any]) -> Zmian
         raise BladAkcji("cel-zmienil-sie", "Ten blok zmienił się od chwili odczytu. Odśwież widok i powtórz zmianę.")
     if entry["error"]:
         raise BladAkcji("cel-niedozwolony", f"Blok {number} nie nadaje się do edycji: {entry['error']}")
+    if zadanie.get("aktywny") is not None:
+        if zadanie.get("tresc") is not None:
+            raise BladAkcji("zle-zadanie", "Jedna zmiana to albo treść aktywnego pliku, albo wybór aktywnego wariantu, nie obie naraz.")
+        return _switch_active_variant(u, data, entry, number, zadanie["aktywny"])
     if entry["aktywny_plik"] is None:
-        raise BladAkcji("cel-niedozwolony", f"Katalog {entry['path']} nie ma aktywnego pliku (-0). Panel nie tworzy ani nie przełącza plików bloku w tej zmianie.")
+        raise BladAkcji("cel-niedozwolony", f"Katalog {entry['path']} nie ma aktywnego pliku (-0). Panel nie tworzy plików bloku; wskaż wariant do aktywacji (pole aktywny).")
     if not entry["editable"]:
         raise BladAkcji("cel-niedozwolony", f"Plik {entry['aktywny_plik']} jest dowiązaniem albo leży poza dozwolonymi plikami bloków warstwy, więc panel go nie zmieni.")
     text = z.sprawdz_tresc(zadanie.get("tresc"), "Treść bloku")
@@ -265,7 +356,7 @@ def zbuduj_blok_warstwy(k: Any, u: Ustawienia, zadanie: dict[str, Any]) -> Zmian
         z.sprawdz_sciezke(KIND, path)
     places = z.ogranicz_miejsca(data["places"])
     if files:
-        empty = _servers_without_content(u, data["layer"], _registry(u), places, {p: t for p, t in files.items() if t is not None})
+        empty = _servers_without_content(u, data["layer"], _registry(u), places, files)
         if empty:
             raise BladAkcji("cel-niedozwolony", f"Po tej zmianie warstwa {data['layer']} nie miałaby treści na serwerze {', '.join(empty)}: generator zgłasza błąd, "
                                                 "gdy żaden załadowany blok nie ma treści. Zostaw treść w tym albo innym bloku.")

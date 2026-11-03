@@ -6,8 +6,11 @@ import json
 import subprocess
 import unittest
 
+from unittest import mock
+
 from danaco_diagnostic import config_account_files as account_files, config_layer_blocks, config_resources as resources, config_scope
 from danaco_diagnostic.authentication import BladAkcji
+from danaco_diagnostic.config_scope import Zmiana
 
 from . import test_config_account_scope as scope_tests
 from .config_account_helpers import PYTHON, run_git, write_account
@@ -291,6 +294,279 @@ class EditBlocks(LayerCase):
         self.save(self.request(1, "Dyrektywa v2.\n"))
         self.assertEqual((self.root / REGISTRY).read_text(encoding="utf-8"), before)
         self.assertEqual(json.loads(before)["variables"]["DANACO_CODE_CLI_SYSTEM_PROMPT_BLOCK_2_LOAD"]["value"], False)
+
+
+class SwitchVariant(LayerCase):
+    """Przełącznik aktywnego wariantu katalogu bloku (pole `aktywny`): zmiana nazw plików `-0` ↔ `-1` jako zapis pod nową nazwą i usunięcie starej."""
+
+    DIRECTORY = f"{PROMPTS}/{ACCOUNT}/01-directive"
+    EN_ON, EN_OFF = f"{DIRECTORY}/DNC-TEST.EN-0.hpp", f"{DIRECTORY}/DNC-TEST.EN-1.hpp"
+    PL_OFF, PL_ON = f"{DIRECTORY}/DNC-TEST.PL-1.hpp", f"{DIRECTORY}/DNC-TEST.PL-0.hpp"
+    ORIGINAL_NAMES = ["DNC-TEST.EN-0.hpp", "DNC-TEST.PL-1.hpp", "README.md"]
+    SWITCHED_NAMES = ["DNC-TEST.EN-1.hpp", "DNC-TEST.PL-0.hpp", "README.md"]
+
+    def switch(self, name: object, number: int = 1, place: str = PLACE, **extra: object) -> dict:
+        return {"rodzaj": "blok-warstwy", "miejsce": place, "numer": number, "aktywny": name, **extra}
+
+    def names(self, directory: str = DIRECTORY) -> list[str]:
+        return sorted(p.name for p in (self.root / directory).iterdir())
+
+    def commit_all(self, message: str) -> None:
+        scope_tests.git(self.root, "add", "-A")
+        scope_tests.git(self.root, "commit", "-q", "-m", message)
+
+    def tree(self) -> str:
+        return scope_tests.git(self.root, "rev-parse", "HEAD^{tree}").strip()
+
+    def assert_original_directory(self) -> None:
+        self.assertEqual(self.names(), self.ORIGINAL_NAMES)
+        self.assertEqual((self.text(self.EN_ON), self.text(self.PL_OFF)), ("Dyrektywa EN.\n", "Dyrektywa PL.\n"))
+
+    def test_builder_returns_two_creates_and_two_deletes_with_current_contents(self) -> None:
+        change = config_layer_blocks.zbuduj_blok_warstwy(self.k, self.u, self.switch("DNC-TEST.PL-1.hpp", baza=self.active(1)["baza"]))
+        self.assertEqual(change.pliki, {self.EN_OFF: "Dyrektywa EN.\n", self.EN_ON: None, self.PL_ON: "Dyrektywa PL.\n", self.PL_OFF: None})
+        self.assertEqual(list(change.pliki), [self.EN_OFF, self.EN_ON, self.PL_ON, self.PL_OFF])
+        self.assertEqual((change.rodzaj, change.identyfikator, change.miejsca), ("blok-warstwy", ACCOUNT, [PLACE]))
+        self.assertEqual(change.ryzyko["poziom"], "wysokie")
+        self.assertEqual(change.roznice, [{"etykieta": "Aktywny wariant bloku 1 (01-directive)", "bylo": "DNC-TEST.EN-0.hpp", "jest": "DNC-TEST.PL-0.hpp"}])
+        self.assertTrue(any("DNC-TEST.EN-0.hpp → DNC-TEST.EN-1.hpp" in note for note in change.uwagi))
+        for path in change.pliki:
+            config_scope.sprawdz_sciezke("blok-warstwy", path)
+        self.assert_untouched(self.head())
+
+    def test_switch_is_saved_rendered_and_round_trips_to_the_same_tree(self) -> None:
+        before, tree = self.head(), self.tree()
+        preview, result = self.save(self.switch("DNC-TEST.PL-1.hpp", baza=self.active(1)["baza"]))
+        self.assertEqual(preview["pliki_zmienione"], sorted([self.EN_ON, self.EN_OFF, self.PL_ON, self.PL_OFF]))
+        self.assertEqual(preview["ryzyko"]["poziom"], "wysokie")
+        self.assertEqual(self.names(), self.SWITCHED_NAMES)
+        self.assertEqual((self.text(self.EN_OFF), self.text(self.PL_ON)), ("Dyrektywa EN.\n", "Dyrektywa PL.\n"))
+        self.assertEqual(self.changed_in_head(), {self.EN_ON, self.EN_OFF, self.PL_ON, self.PL_OFF})
+        self.render.assert_called_once_with(self.k, self.u, PLACE)
+        self.assertEqual(result["szczegoly"]["zlozone_miejsca"], [PLACE])
+        after = self.active(1)
+        self.assertEqual((after["aktywny_plik"], after["tresc"], after["error"]), (self.PL_ON, "Dyrektywa PL.\n", None))
+        self.assertEqual([w["name"] for w in after["warianty"] if w["state"] == "-0"], ["DNC-TEST.PL-0.hpp"])
+        self.assertEqual(scope_tests.git(self.root, "status", "--porcelain").strip(), "")
+        _, back = self.save(self.switch("DNC-TEST.EN-1.hpp"))
+        self.assert_original_directory()
+        self.assertEqual(self.tree(), tree)
+        self.assertEqual(scope_tests.git(self.root, "diff", before, "HEAD", "--stat").strip(), "")
+        self.assertEqual(self.active(1)["aktywny_plik"], self.EN_ON)
+        self.assertEqual(back["szczegoly"]["zlozone_miejsca"], [PLACE])
+
+    def test_pair_with_the_same_stem_swaps_contents_without_creating_or_deleting(self) -> None:
+        policy_on, policy_off = f"{PROMPTS}/{ACCOUNT}/02-policy/policy-0.md", f"{PROMPTS}/{ACCOUNT}/02-policy/policy-1.md"
+        request = self.switch("policy-1.md", number=2)
+        change = config_layer_blocks.zbuduj_blok_warstwy(self.k, self.u, request)
+        self.assertEqual(change.pliki, {policy_off: "Polityka.\n", policy_on: "Polityka stara.\n"})
+        self.assertNotIn(None, change.pliki.values())
+        before = self.head()
+        _, result = self.save(request)
+        self.assertEqual((self.text(policy_on), self.text(policy_off)), ("Polityka stara.\n", "Polityka.\n"))
+        self.assertEqual(self.names(f"{PROMPTS}/{ACCOUNT}/02-policy"), ["policy-0.md", "policy-1.md"])
+        self.revert(result)
+        self.assertEqual((self.text(policy_on), self.text(policy_off)), ("Polityka.\n", "Polityka stara.\n"))
+        self.assertEqual(scope_tests.git(self.root, "diff", before, "HEAD", "--stat").strip(), "")
+
+    def test_block_without_active_file_gets_one_after_the_switch(self) -> None:
+        directory = f"{PROMPTS}/{ACCOUNT}/05-reserved"
+        (self.root / directory / "empty-0.md").rename(self.root / directory / "empty-1.md")
+        self.commit_all("blok 5 bez aktywnego pliku")
+        self.assertIsNone(self.active(5)["aktywny_plik"])
+        change = config_layer_blocks.zbuduj_blok_warstwy(self.k, self.u, self.switch("empty-1.md", number=5))
+        self.assertEqual(change.pliki, {f"{directory}/empty-0.md": "", f"{directory}/empty-1.md": None})
+        self.assertEqual(change.roznice[0]["bylo"], "brak aktywnego pliku (blok pomijany)")
+        self.save(self.switch("empty-1.md", number=5))
+        self.assertEqual(self.names(directory), ["empty-0.md"])
+        self.assertEqual(self.active(5)["aktywny_plik"], f"{directory}/empty-0.md")
+
+    def test_block_three_is_switched_per_server(self) -> None:
+        directory = f"{PROMPTS}/{ACCOUNT}/03-regulations-danaco-nexus"
+        write(self.root / directory / "regulations-nexus-pl-1.md", "Zasady nexus PL.\n")
+        self.commit_all("wariant PL bloku 3")
+        preview = self.preview(self.switch("regulations-nexus-pl-1.md", number=3, serwer="danaco-nexus"))
+        self.assertEqual(preview["pliki_zmienione"], sorted(f"{directory}/{name}" for name in ("regulations-nexus-0.md", "regulations-nexus-1.md", "regulations-nexus-pl-0.md", "regulations-nexus-pl-1.md")))
+        self.assertTrue(any("serwera danaco-nexus" in note for note in preview["uwagi"]))
+        with self.assertRaises(BladAkcji) as refused:
+            self.preview(self.switch("regulations-nexus-pl-1.md", number=3))
+        self.assertIn("osobny katalog dla każdego serwera", refused.exception.komunikat)
+
+    def test_invalid_targets_are_refused_without_trace(self) -> None:
+        head = self.head()
+        cases = (("DNC-TEST.EN-0.hpp", "już aktywnym"), ("brak-1.hpp", "nie istnieje"), ("README.md", "nie ma końcówki -1"),
+                 ("podkatalog/DNC-TEST.PL-1.hpp", "nazwa pliku"), ("", "nazwa pliku"), (5, "nazwa pliku"), (["DNC-TEST.PL-1.hpp"], "nazwa pliku"))
+        for target, fragment in cases:
+            with self.assertRaises(BladAkcji, msg=repr(target)) as refused:
+                self.preview(self.switch(target))
+            self.assertIn(fragment, refused.exception.komunikat, repr(target))
+        with self.assertRaises(BladAkcji) as both:
+            self.preview(self.switch("DNC-TEST.PL-1.hpp", tresc="Inna treść.\n"))
+        self.assertIn("nie obie naraz", both.exception.komunikat)
+        self.assert_untouched(head)
+        self.assert_original_directory()
+
+    def test_switch_that_would_overwrite_another_file_is_refused(self) -> None:
+        write(self.root / self.EN_OFF, "Inny plik.\n")
+        self.commit_all("zajęta nazwa nieaktywna")
+        head = self.head()
+        with self.assertRaises(BladAkcji) as refused:
+            self.preview(self.switch("DNC-TEST.PL-1.hpp"))
+        self.assertIn("istnieje już plik DNC-TEST.EN-1.hpp", refused.exception.komunikat)
+        self.assert_untouched(head)
+
+    def test_directory_with_two_active_files_is_refused(self) -> None:
+        write(self.root / PROMPTS / ACCOUNT / "02-policy/second-0.md", "Drugi aktywny.\n")
+        self.commit_all("dwa pliki aktywne")
+        head = self.head()
+        with self.assertRaises(BladAkcji) as refused:
+            self.preview(self.switch("policy-1.md", number=2))
+        self.assertIn("więcej niż jeden plik z końcówką -0", refused.exception.komunikat)
+        self.assert_untouched(head)
+
+    def test_symlinked_variant_is_refused(self) -> None:
+        (self.root / self.PL_OFF).unlink()
+        (self.root / self.PL_OFF).symlink_to(self.root / self.DIRECTORY / "README.md")
+        self.commit_all("wariant PL jako dowiązanie")
+        head = self.head()
+        with self.assertRaises(BladAkcji) as refused:
+            self.preview(self.switch("DNC-TEST.PL-1.hpp"))
+        self.assertIn("dowiązaniem", refused.exception.komunikat)
+        self.assert_untouched(head)
+
+    def test_stale_version_marker_is_refused(self) -> None:
+        marker = self.active(1)["baza"]
+        (self.root / self.EN_ON).write_text("Zmiana poza panelem.\n", encoding="utf-8")
+        self.commit_all("zmiana poza panelem")
+        head = self.head()
+        with self.assertRaises(BladAkcji) as refused:
+            self.preview(self.switch("DNC-TEST.PL-1.hpp", baza=marker))
+        self.assertIn("zmienił się od chwili odczytu", refused.exception.komunikat)
+        self.assert_untouched(head)
+
+    def test_switch_that_would_empty_the_layer_on_a_server_is_refused(self) -> None:
+        directory = f"{PROMPTS}/{ACCOUNT}/subagent/04-agent-report"
+        write(self.root / directory / "agent-report-blank-1.md", "")
+        self.commit_all("pusty wariant raportu")
+        head = self.head()
+        request = self.switch("agent-report-blank-1.md", number=4, place=SUBAGENT_GENERAL)
+        with self.assertRaises(BladAkcji) as refused:
+            self.preview(request)
+        self.assertIn("nie miałaby treści", refused.exception.komunikat)
+        self.assert_untouched(head)
+        self.assertEqual(self.names(directory), ["agent-report-0.md", "agent-report-blank-1.md"])
+        # Ten sam ruch jest dozwolony, gdy inny załadowany blok ma treść (guard liczy treści po zmianie, nie przed nią).
+        write(self.root / PROMPTS / ACCOUNT / "subagent/01-directive/empty-0.md", "Dyrektywa podagenta.\n")
+        self.commit_all("treść w bloku 1 podagenta")
+        preview = self.preview(request)
+        self.assertIn(f"{directory}/agent-report-0.md", preview["pliki_zmienione"])
+
+    def test_failed_render_reverts_the_switch_including_the_deleted_files(self) -> None:
+        tree = self.tree()
+        preview = self.preview(self.switch("DNC-TEST.PL-1.hpp"))
+        self.render.return_value = (1, "render: błąd składania")
+        with self.assertRaises(BladAkcji) as failed:
+            self.commit(preview)
+        self.assertEqual(failed.exception.kod, "blad-wykonania")
+        self.assertIn("została cofnięta", failed.exception.komunikat)
+        self.assertEqual(self.tree(), tree)
+        self.assertEqual(scope_tests.git(self.root, "status", "--porcelain").strip(), "")
+        self.assert_original_directory()
+
+    def test_failure_before_the_commit_restores_deleted_files_and_removes_created_ones(self) -> None:
+        head = self.head()
+        change = config_layer_blocks.zbuduj_blok_warstwy(self.k, self.u, self.switch("DNC-TEST.PL-1.hpp"))
+        seen = {}
+
+        def refuse() -> None:
+            seen["names"] = self.names()
+            raise BladAkcji("cel-niedozwolony", "kontrola zapisanych plików odmówiła")
+
+        with self.assertRaises(BladAkcji):
+            resources.zatwierdz_i_zloz(self.k, self.u, "blok-warstwy", ACCOUNT, change.pliki, [PLACE], "Temat próby", "wlasciciel", {}, kontrola=refuse)
+        self.assertEqual(seen["names"], self.SWITCHED_NAMES)
+        self.assert_untouched(head)
+        self.assert_original_directory()
+
+    def test_failure_in_the_middle_of_writing_restores_the_tree(self) -> None:
+        head = self.head()
+        change = config_layer_blocks.zbuduj_blok_warstwy(self.k, self.u, self.switch("DNC-TEST.PL-1.hpp"))
+        original, calls, state = resources.zapisz_atomowo_w_katalogu, [], {}
+
+        def failing(*arguments: object) -> None:
+            calls.append(arguments[1])
+            if len(calls) == 2:
+                state["old_active_deleted"] = not (self.root / self.EN_ON).exists()
+                raise OSError("dysk pełny")
+            original(*arguments)
+
+        with mock.patch.object(resources, "zapisz_atomowo_w_katalogu", side_effect=failing), self.assertRaises(OSError):
+            resources.zatwierdz_i_zloz(self.k, self.u, "blok-warstwy", ACCOUNT, change.pliki, [PLACE], "Temat próby", "wlasciciel", {})
+        self.assertEqual(calls, ["DNC-TEST.EN-1.hpp", "DNC-TEST.PL-0.hpp"])
+        self.assertTrue(state["old_active_deleted"])
+        self.assert_untouched(head)
+        self.assert_original_directory()
+
+    def test_history_refuses_to_revert_a_switch_that_created_files(self) -> None:
+        _, result = self.save(self.switch("DNC-TEST.PL-1.hpp"))
+        with self.assertRaises(BladAkcji) as refused:
+            self.revert(result)
+        self.assertIn("nie usuwa plików", refused.exception.komunikat)
+        self.assertEqual(self.names(), self.SWITCHED_NAMES)
+
+
+class PipelineDeletions(LayerCase):
+    """Wyjątek od zakazu usuwania plików w potoku zapisu dotyczy wyłącznie rodzaju `blok-warstwy`."""
+
+    def test_other_kinds_with_a_deletion_are_still_refused(self) -> None:
+        head = self.head()
+        deleted = f"{PROMPTS}/common/block-a.md"
+        for kind in ("blok", "instrukcja", "mcp", "nowe-miejsce", "zmienne-danaco", "polityka-serwera"):
+            for files in ({deleted: None}, {deleted: "Treść.\n", f"{PROMPTS}/common/block-b.md": None}):
+                with mock.patch.object(resources, "_buduj", return_value=Zmiana(kind, "x", files, [])), self.assertRaises(BladAkcji, msg=f"{kind} {files}") as refused:
+                    self.preview({"rodzaj": kind})
+                self.assertEqual(refused.exception.kod, "cel-niedozwolony")
+                self.assertIn("Panel nie usuwa plików", refused.exception.komunikat)
+        self.assert_untouched(head)
+
+    def test_layer_block_deletion_of_a_file_outside_the_allowed_pattern_is_refused(self) -> None:
+        head = self.head()
+        for path in (f"{PROMPTS}/common/block-a.md", f"{PROMPTS}/{ACCOUNT}/01-directive/README.md", f"{USERS}/{ACCOUNT}/system-prompt.json", f"{PROMPTS}/../x-0.md"):
+            files = {f"{PROMPTS}/{ACCOUNT}/02-policy/policy-0.md": "Nowa.\n", path: None}
+            with mock.patch.object(resources, "_buduj", return_value=Zmiana("blok-warstwy", ACCOUNT, files, [PLACE])), self.assertRaises(BladAkcji, msg=path) as refused:
+                self.preview({"rodzaj": "blok-warstwy"})
+            self.assertIn("Panel nie zmienia pliku", refused.exception.komunikat)
+        self.assert_untouched(head)
+
+    def test_stored_proposal_of_another_kind_with_a_deletion_is_refused_on_save(self) -> None:
+        preview = self.preview(self.request(2, "Nowa polityka.\n"))
+        stored = resources.config_zapis._katalog_propozycji(self.u) / f"{preview['propozycja']}.json"
+        proposal = json.loads(stored.read_text(encoding="utf-8"))
+        proposal["rodzaj"] = "blok"
+        proposal["pliki"] = {f"{PROMPTS}/common/block-a.md": None}
+        stored.write_text(json.dumps(proposal, ensure_ascii=False), encoding="utf-8")
+        head = self.head()
+        with self.assertRaises(BladAkcji) as refused:
+            resources.zapisz(self.k, self.u, {"propozycja": preview["propozycja"], "zakres": f"blok/{preview['zakres']}"})
+        self.assertIn("Panel nie usuwa plików", refused.exception.komunikat)
+        self.assert_untouched(head)
+
+    def test_repository_write_deletes_only_regular_files_and_records_them_as_existing(self) -> None:
+        directory = f"{PROMPTS}/{ACCOUNT}/01-directive"
+        link, missing = f"{directory}/link-1.hpp", f"{directory}/nie-ma-1.hpp"
+        (self.root / link).symlink_to(self.root / directory / "README.md")
+        written, created = [], []
+        resources.zapisz_pliki_repozytorium(self.u, {f"{directory}/DNC-TEST.PL-1.hpp": None, missing: None}, written, created)
+        self.assertEqual((written, created), ([f"{directory}/DNC-TEST.PL-1.hpp"], []))
+        self.assertFalse((self.root / directory / "DNC-TEST.PL-1.hpp").exists())
+        self.assertFalse((self.root / missing).exists())
+        written, created = [], []
+        with self.assertRaises(BladAkcji) as refused:
+            resources.zapisz_pliki_repozytorium(self.u, {link: None}, written, created)
+        self.assertIn("dowiązaniem", refused.exception.komunikat)
+        self.assertEqual((written, created), ([], []))
+        self.assertTrue((self.root / link).is_symlink())
+        self.assertEqual(self.text(f"{directory}/README.md"), "# blok 1\n")
 
 
 class AllowedPaths(unittest.TestCase):
