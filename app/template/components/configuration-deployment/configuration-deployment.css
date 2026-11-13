@@ -1,0 +1,19 @@
+@layer aplikacja {
+  .configuration-deployment-szczegoly { display: grid; gap: 12px; min-width: 0; }
+  .configuration-deployment-zestaw { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid var(--linia); }
+  .configuration-deployment-zestaw summary { min-height: 32px; display: flex; align-items: center; color: var(--tekst-silny); font-weight: 600; cursor: pointer; }
+  .configuration-deployment-zestaw[open] summary { margin-bottom: 8px; }
+  .configuration-deployment-opcje { display: grid; gap: 2px; }
+  .configuration-deployment-opcja { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 0.9375rem; overflow-wrap: anywhere; }
+  .configuration-deployment-opcja input { width: 18px; height: 18px; flex: none; accent-color: var(--przycisk-tlo); }
+  .configuration-deployment-wynik { display: grid; gap: 8px; min-width: 0; }
+  .configuration-deployment-wiersz { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .configuration-deployment-wyjscie {
+    max-height: 18rem; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia-chlodna);
+    color: var(--tekst-silny); font: 0.8125rem/1.5 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .configuration-deployment-wyjscie:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  @media (forced-colors: active) {
+    .configuration-deployment-zestaw { border-color: CanvasText; }
+  }
+}

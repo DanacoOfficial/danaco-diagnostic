@@ -1,0 +1,29 @@
+@layer aplikacja {
+  .window {
+    width: min(40rem, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 0; border: 1px solid var(--linia);
+    border-radius: var(--promien-karty); background: var(--powierzchnia); color: var(--tekst); box-shadow: var(--cien-okna);
+  }
+  .window::backdrop { background: var(--zaslona); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+  .window-wnetrze { display: flex; flex-direction: column; max-height: calc(100vh - 24px); }
+  .window-naglowek { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px 24px 12px; }
+  .window-naglowek > div { display: grid; gap: 10px; min-width: 0; }
+  .window-naglowek h2 { font: 400 1.5rem/1.25 var(--kroj-naglowka); letter-spacing: -0.01em; color: var(--naglowek); }
+  .window-tresc { padding: 8px 24px 20px; overflow-y: auto; display: grid; gap: 16px; }
+  .window-pytanie-w-tresci { font-size: 1.0625rem; color: var(--tekst-silny); }
+  .window-stopka {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; padding: 16px 24px;
+    border-top: 1px solid var(--linia); background: var(--powierzchnia-2); border-radius: 0 0 var(--promien-karty) var(--promien-karty);
+  }
+  .window-odliczanie { margin-right: auto; color: var(--tekst-2); font-size: 0.875rem; }
+  .window-fakty { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; padding: 14px 16px; background: var(--powierzchnia-2); border-radius: var(--promien-faktow); font-size: 0.875rem; }
+  .window-fakty dt { color: var(--tekst-2); }
+  .window-fakty dd { font-weight: 600; color: var(--tekst-silny); min-width: 0; overflow-wrap: anywhere; }
+  .window-fakty dd.window-mono { font-weight: 400; }
+  .window-sukces svg { margin-top: 3px; }
+  .window-sukces { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; background: var(--ok-tlo); color: var(--ok); border: 1px solid var(--ok-linia); font-weight: 600; }
+  @media (max-width: 599px) {
+    .window-stopka { flex-direction: column-reverse; align-items: stretch; }
+    .window-stopka .window-przycisk { width: 100%; }
+    .window-odliczanie { margin-right: 0; }
+  }
+}

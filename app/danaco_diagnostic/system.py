@@ -8,9 +8,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .dziennik import dziennik
-from .eksplorator import WZORZEC_KORZENIA_DANACO
-from .kontekst import Kontekst, bezpiecznie, iso, zaokraglij
+from .log import dziennik
+from .explorer import WZORZEC_KORZENIA_DANACO
+from .context import Kontekst, bezpiecznie, iso, zaokraglij
 
 SYSTEMY_PLIKOW_LOKALNE = {
     "ext2", "ext3", "ext4", "xfs", "btrfs", "f2fs", "vfat", "exfat", "ntfs", "ntfs3", "zfs", "jfs", "reiserfs", "fuseblk",

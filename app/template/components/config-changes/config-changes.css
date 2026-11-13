@@ -1,0 +1,6 @@
+@layer aplikacja {
+  .config-changes-skrot { padding: 1px 8px; border-radius: var(--promien-pola); background: var(--powierzchnia-chlodna); color: var(--tekst-silny); }
+  .config-changes-temat { margin: 0; color: var(--tekst-silny); font-weight: 600; overflow-wrap: anywhere; }
+  .config-changes-plik { margin: 8px 0 4px; }
+  .config-changes-dalej { display: flex; justify-content: center; padding-top: 12px; }
+}

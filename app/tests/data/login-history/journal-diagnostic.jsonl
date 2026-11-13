@@ -1,0 +1,9 @@
+{"__REALTIME_TIMESTAMP": "1792411200000000", "SYSLOG_IDENTIFIER": "danaco-diagnostic", "MESSAGE": "zdarzenie=logowanie zrodlo=10.77.0.2 wynik=odmowa:haslo-zablokowane komunikat=\"Logowanie jest zablokowane po 5 błędnych hasłach.\""}
+{"__REALTIME_TIMESTAMP": "1792548000000000", "SYSLOG_IDENTIFIER": "danaco-diagnostic", "MESSAGE": "akcja=zablokuj-adres-w-zaporze serwer=danaco-nexus wynik=ok"}
+{"__REALTIME_TIMESTAMP": "1792551600000000", "SYSLOG_IDENTIFIER": "danaco-diagnostic", "MESSAGE": "zdarzenie=logowanie zrodlo=198.51.100.7 wynik=odmowa:zle-haslo komunikat=\"Nieprawidłowe hasło.\""}
+{"__REALTIME_TIMESTAMP": "1792551660000000", "SYSLOG_IDENTIFIER": "danaco-diagnostic", "MESSAGE": "zdarzenie=logowanie zrodlo=203.0.113.55 wynik=ok komunikat=\"Zalogowano kodem z e-maila.\""}
+{"__REALTIME_TIMESTAMP": "1792555200000000", "SYSLOG_IDENTIFIER": "danaco-diagnostic", "MESSAGE": "zdarzenie=reset-hasla zrodlo=203.0.113.10 wynik=kod-wyslany komunikat=\"Prośba o zmianę zapomnianego hasła.\""}
+{"__REALTIME_TIMESTAMP": "1792555260000000", "SYSLOG_IDENTIFIER": "danaco-diagnostic", "MESSAGE": "zdarzenie=zmiana-hasla zrodlo=203.0.113.10 wynik=ok komunikat=\"Hasło właściciela zmienione; wylogowano inne sesje: 2.\""}
+{"__REALTIME_TIMESTAMP": "1792580300000000", "SYSLOG_IDENTIFIER": "danaco-diagnostic", "MESSAGE": "zdarzenie=logowanie zrodlo=203.0.113.10 wynik=haslo-ok komunikat=\"Hasło poprawne, czeka na drugi krok.\""}
+{"__REALTIME_TIMESTAMP": "1792580310000000", "SYSLOG_IDENTIFIER": "danaco-diagnostic", "MESSAGE": "zdarzenie=logowanie zrodlo=203.0.113.10 wynik=ok komunikat=\"Zalogowano kluczem dostępu „Komputer z Windows”.\""}
+{"__REALTIME_TIMESTAMP": "1792582200000000", "SYSLOG_IDENTIFIER": "danaco-diagnostic", "MESSAGE": "zdarzenie=wylogowanie zrodlo=203.0.113.10 wynik=ok komunikat=\"Właściciel wylogował się ze strony.\""}

@@ -1,0 +1,12 @@
+@layer aplikacja {
+  .config-orders-tresc { display: grid; gap: 20px; min-width: 0; }
+  .config-orders-rzad { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
+  .config-orders-nazwa { font-weight: 600; color: var(--tekst-silny); }
+  .config-orders-male { font-size: .75rem; color: var(--tekst-2); }
+  .config-orders-mono { font-family: var(--kroj-mono); font-size: .8125rem; }
+  .config-orders-warunek { display: inline-grid; grid-template-columns: minmax(80px, 160px) auto; align-items: center; gap: 12px; }
+  .config-orders-rola { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .config-orders-warunki { display: grid; gap: 10px; margin: 8px 0 0; padding: 0; list-style: none; }
+  .config-orders-warunki li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+  .config-orders-przebieg { font-family: var(--kroj-mono); font-size: .8125rem; margin: 0; padding: 12px 14px; background: var(--powierzchnia-2); border-radius: var(--promien-faktow); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow: auto; }
+}

@@ -1,0 +1,29 @@
+@layer aplikacja {
+  .properties-okno { width: min(46rem, calc(100vw - 24px)); }
+  .properties-zakladki { display: flex; flex: none; gap: 4px; padding: 0 24px; border-bottom: 1px solid var(--linia); overflow-x: auto; }
+  .properties-zakladka { appearance: none; margin: 0 0 -1px; padding: 10px 12px; min-height: 44px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--tekst-2); font: 600 0.875rem/1.3 var(--kroj-tresci); white-space: nowrap; cursor: pointer; }
+  .properties-zakladka:hover { color: var(--tekst-silny); }
+  .properties-zakladka[aria-selected="true"] { color: var(--tekst-silny); border-bottom-color: var(--niebieski); }
+  .properties-panel { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+  .properties-fakty { align-items: start; }
+  .properties-kolumna { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+  .properties-kopiowanie { display: inline-flex; align-items: center; gap: 8px; }
+  .properties-suma { overflow-wrap: anywhere; }
+  .properties-uwaga { display: inline-flex; gap: 8px; align-items: flex-start; font-weight: 400; color: var(--uwaga); }
+  .properties-blad { display: inline-flex; gap: 8px; align-items: flex-start; font-weight: 400; color: var(--krytyczne); }
+  .properties-uwaga svg { margin-top: 2px; flex: none; }
+  .properties-schowek { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; opacity: 0; }
+  .properties-wynik, .properties-konflikt { display: grid; gap: 12px; }
+  .properties-historia { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+  .properties-wpis-historii { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--linia); min-width: 0; }
+  .properties-wpis-historii:first-child { border-top: 1px solid var(--linia-tusz); }
+  .properties-wpis-gora { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+  .properties-wpis-gora .properties-przyciszone { font-size: 0.8125rem; }
+  .properties-stan { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 600; }
+  @media (max-width: 599px) {
+    .properties-zakladki { padding-inline: 12px; gap: 0; }
+    .properties-zakladka { padding-inline: 8px; }
+    .properties-fakty { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .properties-fakty dd { margin-bottom: 10px; }
+  }
+}

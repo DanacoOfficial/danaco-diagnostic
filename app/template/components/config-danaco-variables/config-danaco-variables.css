@@ -1,0 +1,10 @@
+@layer aplikacja {
+  .config-danaco-variables-wartosc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+  .config-danaco-variables-wartosc input[type="text"], .config-danaco-variables-wartosc input[type="number"] { min-width: 12rem; }
+  .config-danaco-variables-domyslna, .config-danaco-variables-przelacznik { white-space: nowrap; }
+  .config-danaco-variables-wartosc select { min-width: 12rem; }
+  .config-danaco-variables-blad { color: var(--tekst-silny); font-weight: 600; }
+  .config-danaco-variables-filtr { max-width: 24rem; }
+  .config-danaco-variables-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
+  .config-danaco-variables-zmiany { margin: 0; color: var(--tekst-silny); font-weight: 600; }
+}

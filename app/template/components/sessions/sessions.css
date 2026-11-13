@@ -1,0 +1,14 @@
+@layer aplikacja {
+  .sessions-tresc { display: grid; gap: 32px; min-width: 0; }
+  .sessions-nazwa { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: baseline; min-width: 0; }
+  .sessions-nazwa > :not(.sessions-wciecie) { grid-column: 2; }
+  .sessions-nazwa:not(.sessions-nazwa-podagent) { grid-template-columns: minmax(0, 1fr); }
+  .sessions-nazwa:not(.sessions-nazwa-podagent) > :not(.sessions-wciecie) { grid-column: 1; }
+  .sessions-nazwa .sessions-link { display: inline-block; min-height: 24px; line-height: 24px; overflow-wrap: anywhere; font-weight: 600; }
+  .sessions-komorka { display: grid; gap: 2px; min-width: 0; }
+  .sessions-podpis { color: var(--tekst-2); font-size: 0.8125rem; font-weight: 400; overflow-wrap: anywhere; }
+  .sessions-wciecie { grid-row: 1; grid-column: 1; color: var(--tekst-2); }
+  .sessions-link { display: inline-block; min-height: 24px; line-height: 24px; overflow-wrap: anywhere; color: var(--tekst-silny); text-decoration: underline; text-underline-offset: 3px; }
+  .sessions-tresc .data-table-check { flex: none; }
+  .sessions-linki { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }
+}

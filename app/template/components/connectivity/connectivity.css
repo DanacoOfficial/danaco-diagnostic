@@ -1,0 +1,9 @@
+@layer aplikacja {
+  .connectivity-tresc { display: grid; gap: 48px; min-width: 0; }
+  .connectivity-druga-linia { display: block; margin-top: 2px; color: var(--tekst-2); font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .connectivity-link { color: var(--tekst-silny); font-weight: 600; overflow-wrap: anywhere; }
+  .connectivity-adres { font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .connectivity-transfer { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .connectivity-lista { display: grid; gap: 2px; margin: 4px 0 0; padding-left: 16px; font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .connectivity-dalej { margin: 8px 0 0; }
+}

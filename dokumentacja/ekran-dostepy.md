@@ -3,12 +3,12 @@
 Stan: 16.10.2026, gałąź `funkcja-konfiguracja-dostepow` (niewdrożona; czeka na akceptację Danaco Official).
 Źródła decyzji: `audyt-admin.md` 9.1–9.6, 10.5 i `klucze-ssh.md` 3, 4.2, 4.6, D7, D10–D14 (16.10.2026):
 - automaty łączą się wyłącznie kontami i kluczami technicznymi (grupa `danaco-runtime`);
-- sesje agentów jako `danaco-agent` po `/haslo`;
+- sesje agentów jako `danaco-official` po `/haslo`;
 - terminal panelu jako Danaco Official — konto `danaco-official` (dawny admin, UID 1001, sudo bez hasła; audyt-admin 10.5, zamiast root z 9.5);
 - asystent panelu na własnym koncie `danaco-diagnostic-agent` (pełne sudo bez hasła, bez `/haslo`, stały dostęp do komputera; D13, decyzja Danaco Official 16.10);
   konto zakłada audyt-admin (danaco-config debbbc0a na gałęzi `admin-konta-techniczne-2`, UID 1018, niewdrożone); terminal panelu zostaje na `danaco-official`;
 - do komputera właściciela prowadzi tylko wspólny klucz `danaco-agent@danaco-official-pc` (D10); stały dostęp mają asystent oraz `danaco-pilot-agent` (D12–D14),
-  `danaco-official` i `danaco-agent` tylko doraźnie, po `/haslo` (D11);
+  `danaco-official` tylko doraźnie, po `/haslo` (D11);
 - wszystko ustawiane w interfejsie polami wyboru, skutki wykonuje backend, nic z tego nie jest wpisane w kod.
 
 ## 1. Ekran
@@ -31,8 +31,8 @@ W terminalu po zamknięciu powłoki są przyciski włączonych konsol. Wybór tr
 
 ## 2. Model danych
 
-Plik `danaco-server-config/diagnostic/dostepy.json` w danaco-config (wspólny dla obu serwerów). Panel czyta go z klonu `/<serwer>/danaco-config` przy każdym użyciu.
-- Bez pliku ekran pokazuje wartości startowe programu (`diagnostic-config/dostepy.json`); pierwszy zapis tworzy plik w repozytorium.
+Plik `danaco-server-config/diagnostic/access.json` w danaco-config (wspólny dla obu serwerów). Panel czyta go z klonu `/<serwer>/danaco-config` przy każdym użyciu.
+- Bez pliku ekran pokazuje wartości startowe programu (`diagnostic-config/access.json`); pierwszy zapis tworzy plik w repozytorium.
 - Terminal bez pliku też używa wartości startowych programu (konto `danaco-official`); bez pliku i bez wartości startowych odmawia (`dostepy-niedostepne`). W kodzie nie ma konta zastępczego.
 
 Schemat (`dostepy.py`):
@@ -41,7 +41,7 @@ Schemat (`dostepy.py`):
 |---|---|
 | `serwery.<nazwa>` | `katalog` (`server`, `nexus`), `alias_ssh`, `siec` (nazwa w `networks.tsv` z adresem vRack serwera — `from=` kluczy z tego serwera jako `{siec:…}`, D5); zapasowo `adres_vrack` |
 | `klucze` | `katalog` kluczy prywatnych (`/etc/danaco/secrets/servers`, D4), `typ` (`ed25519`) |
-| `pliki` | ścieżki w danaco-config: `konta`, `klucze`, `autoryzacje`, `katalog_publicznych`, `sudoers` + `sudoers_wdrozony`, `dostep_ssh` (plik `AllowUsers` i `Match User` kont technicznych, 26-danaco-remote.conf), `dostep_ssh_wlasciciela` (`AllowUsers` kont panelu — terminala i asystenta, 20-danaco-access.conf), `manifest`, `ssh_config_wlasciciela` + `_wdrozony`, `polecenia_zdalne` (remote-commands.tsv), `dostep_komputera` (pc-access.tsv), `sieci` (networks.tsv), `hosty` (hosts.tsv) |
+| `pliki` | ścieżki w danaco-config: `konta`, `klucze`, `autoryzacje`, `katalog_publicznych`, `sudoers` + `sudoers_wdrozony`, `dostep_ssh` (plik `AllowUsers` i `Match User` kont technicznych, 26-danaco-remote.conf), `dostep_ssh_wlasciciela` (`AllowUsers` kont panelu — terminala i asystenta, 20-danaco-access.conf), `manifest`, `ssh_config_wlasciciela` + `_wdrozony`, `polecenia_zdalne` (remote-commands.tsv), `danaco_official_access` (pc-access.tsv), `sieci` (networks.tsv), `hosty` (hosts.tsv) |
 | `wlasciciel` | `nazwa`, `przedrostek_klucza` (`danaco-official`), `konto` (`danaco-official`: właściciel kluczy Danaco Official na źródle i konto na celu), `opcje_klucza` |
 | `terminal` | `lokalny`, `zdalny`, `konto`, `konsole[]` (`id`, `etykieta`, `polecenie[]`, `wlaczona`), `konsola_domyslna` |
 | `asystent` | `konto`, `bez_hasla`, `drugi_serwer`, `komputer`, `polaczenie_komputera`, `wpisy[]` |
@@ -101,7 +101,7 @@ dla komputera rozwinięte. Plik ssh_config Danaco Official (kopiowany manifestem
 
 ### Kontrola przed każdym połączeniem z komputerem
 ssh_config panelu (`ssh_config-danaco-official`) ma bloki `Match localuser <konto> host <alias>` dla kluczy kont panelu na drugi serwer oraz
-`Match host danaco-official-pc,komputer` ze wspólnym kluczem i `ProxyCommand /usr/local/sbin/danaco-diagnostic dostep-komputera %h %p`.
+`Match host danaco-official-pc,komputer` ze wspólnym kluczem i `ProxyCommand /usr/local/sbin/danaco-diagnostic danaco-official-access %h %p`.
 - Polecenie sprawdza konto procesu: wiersz (`serwer`, konto, wspólny klucz) z `dostep=tak` albo ważny dostęp doraźny.
 - Bez tego odmawia; inaczej uruchamia trasę z modelu (`danaco-pc-route`).
 - Straż `pc_admin_connect` (danaco-config) ma sprawdzać to samo.
@@ -148,7 +148,7 @@ ssh_config panelu (`ssh_config-danaco-official`) ma bloki `Match localuser <kont
   - Opcjonalne `ssh_konfiguracja` (`ssh -F` bez zmiany konta) zostaje jako możliwość; model startowy go nie używa.
   - `asystent.uzytkownik` bez domyślnego `admin` (wybiera je ekran; start: `danaco-diagnostic-agent`).
   - `konto_dodawania_serwerow`: bez niego dodawanie serwerów ze strony jest wyłączone.
-- **`danaco-diagnostic dostep-komputera`:** ProxyCommand z kontrolą `pc-access.tsv`.
+- **`danaco-diagnostic danaco-official-access`:** ProxyCommand z kontrolą `pc-access.tsv`.
 - **`config_zasoby.zatwierdz_i_zloz`:** przyjmuje kontrolę uruchamianą po zapisie plików, a przed zatwierdzeniem.
 
 ## 5. Wdrożenie (po akceptacji, jeden serwer naraz: danaco-server → danaco-nexus)

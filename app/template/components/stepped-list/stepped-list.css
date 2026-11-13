@@ -1,0 +1,4 @@
+@layer aplikacja {
+  .stepped-list-wiecej { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-top: 16px; }
+  .stepped-list-wiecej .stepped-list-stan { font-size: 0.8125rem; color: var(--tekst-2); margin-right: auto; }
+}

@@ -1,7 +1,7 @@
 """Nadzór Centrum zleceń: alarmy z odczytu stanu silnika zespołu (budżet 80 %/100 %, brak postępu, sprawy czekające na Danaco Official).
 
 Moduł niczego nie egzekwuje i nie podejmuje decyzji o zespole (budżety, tury i warunki stopu pilnuje silnik części A); co 5 sekund sprawdza odciski plików stanu
-(czas modyfikacji i rozmiar) i dopiero przy zmianie liczy alarmy. Wynik trafia do pliku monitora aplikacji `data/kontrole/zlecenia.json` (format wersji 1 z `kontrole_zewnetrzne`),
+(czas modyfikacji i rozmiar) i dopiero przy zmianie liczy alarmy. Wynik trafia do pliku monitora aplikacji `data/checks/orders.json` (format wersji 1 z `kontrole_zewnetrzne`),
 z którego istniejący tor alarmów robi alarm krytyczny/ostrzeżenie, e-mail i push. Plik jest odświeżany co najmniej co 30 s, żeby nie wygasł (`waznosc_s`).
 """
 
@@ -10,14 +10,14 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import orders
+from . import external_checks as kontrole_zewnetrzne, orders
 
 PROG_BUDZETU = 0.8
 BRAK_POSTEPU_S = 600
 ODSWIEZANIE_PLIKU_S = 30
 WAZNOSC_S = 180
 MAKS_KONTROLI = 40
-NAZWA_PLIKU = "zlecenia.json"
+NAZWA_PLIKU = "orders.json"
 
 
 def odcisk(cache: Path) -> tuple[Any, ...]:
@@ -79,7 +79,7 @@ class Nadzor:
 
     def __init__(self, cache: Path, katalog_danych: Path) -> None:
         self.cache = cache
-        self.plik = katalog_danych / "kontrole" / NAZWA_PLIKU
+        self.plik = katalog_danych / "checks" / NAZWA_PLIKU
         self.odcisk: tuple[Any, ...] | None = None
         self.zapisano = 0.0
         self.ostatnie: dict[str, Any] | None = None
@@ -94,7 +94,7 @@ class Nadzor:
             return False
         self.odcisk = nowy
         dane = orders.lista(self.cache, None, teraz)
-        orders.zapisz_json_atomowo(self.plik, {"wersja": 1, "zrodlo": "zlecenia", "nazwa": "Centrum zleceń", "zmierzono": orders.teraz_iso(teraz), "waznosc_s": WAZNOSC_S, "kontrole": kontrole(dane, teraz)})
+        orders.zapisz_json_atomowo(self.plik, kontrole_zewnetrzne.jako_plik("orders", "Centrum zleceń", orders.teraz_iso(teraz), WAZNOSC_S, kontrole(dane, teraz)))
         self.zapisano = teraz
         self.ostatnie = dane
         return True

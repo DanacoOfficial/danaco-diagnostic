@@ -1,0 +1,80 @@
+@layer aplikacja {
+  .navigation-panel {
+    position: absolute; left: 0; right: 0; top: 100%; background: var(--powierzchnia); border-bottom: 1px solid var(--linia);
+    box-shadow: var(--cien-okna); max-height: calc(100vh - var(--wysokosc-gory)); max-height: calc(100dvh - var(--wysokosc-gory));
+    overflow-y: auto; overscroll-behavior: contain; animation: panel-wejscie var(--czas-zwykly) var(--ruch-wyjscie);
+  }
+  /* Pełna mapa: 5 równych kolumn, zakładka pod nagłówkiem w kolumnie, Serwery na dwie kolumny; wymiary w wielokrotnościach 8 px. */
+  .navigation-panel-wnetrze { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 24px; padding-block: 16px 24px; padding-inline: clamp(16px, 4cqi, 72px); }
+  .navigation-panel-kolumna, .navigation-panel-podkolumna { display: grid; align-content: start; gap: 24px; min-width: 0; }
+  .navigation-panel-kolumna-szeroka { grid-column: span 2; }
+  .navigation-panel-temat { display: grid; align-content: start; gap: 8px; min-width: 0; }
+  .navigation-panel-temat-gora { display: flex; align-items: center; gap: 8px; min-height: 32px; font: inherit; border-bottom: 1px solid var(--zloto-linia); }
+  .navigation-panel-temat-link {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font: 600 0.75rem/1.4 var(--kroj-etykiety); letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--naglowek); text-decoration: none;
+  }
+  .navigation-panel-temat-link:hover, .navigation-panel-temat-link[aria-current="page"] { color: var(--tekst-silny); }
+  .navigation-panel-temat-serwer { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; color: var(--tekst-2); }
+  .navigation-panel-temat-przycisk { display: none; }
+  .navigation-panel-temat-tresc, .navigation-panel-wybor { display: grid; align-content: start; gap: 16px; min-width: 0; }
+  .navigation-panel-wybor { gap: 8px; }
+  .navigation-panel-podpis { padding-inline: 2px; font-size: 0.8125rem; line-height: 1rem; color: var(--tekst-2); }
+  .navigation-panel-wybor-kafelki { display: grid; grid-template-columns: repeat(auto-fill, minmax(192px, 1fr)); gap: 8px; }
+  .navigation-panel-serwer {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 0 12px;
+    border: 1px solid var(--linia); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); font-weight: 600; text-align: left;
+  }
+  .navigation-panel-serwer:hover { border-color: var(--zloto-linia); }
+  .navigation-panel-serwer[aria-pressed="true"] { background: var(--powierzchnia-3); border-color: var(--zloto-linia); }
+  .navigation-panel-serwer-nazwa { display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+  .navigation-panel-serwery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 24px; }
+  .navigation-panel-podkolumna { gap: 16px; }
+  .navigation-panel-grupa { display: grid; align-content: start; min-width: 0; }
+  .navigation-panel-grupa > .k-etykieta { margin-bottom: 4px; }
+  .navigation-panel-lista { display: grid; }
+  /* Pozycja ma stałą wysokość 64 px: nazwa w jednym wierszu (20 px), opis zawinięty do dwóch wierszy (2 × 16 px), bez wielokropka. */
+  .navigation-panel-link {
+    display: grid; grid-template-rows: 20px 32px; align-content: center; box-sizing: border-box; height: 64px; padding: 4px 12px;
+    color: var(--tekst-silny); text-decoration: none; border-left: 2px solid transparent; overflow: hidden;
+  }
+  .navigation-panel-link:hover { background: var(--powierzchnia-2); }
+  .navigation-panel-link[aria-current="page"] { background: var(--powierzchnia-2); border-left-color: var(--zloto-linia); }
+  .navigation-panel-link-gora { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.9375rem; line-height: 20px; white-space: nowrap; }
+  .navigation-panel-link-opis { font-size: 0.8125rem; line-height: 16px; color: var(--tekst-2); overflow: hidden; overflow-wrap: break-word; }
+  @media (min-width: 768px) {
+    /* Tytuły pozycji leżą w osi nagłówków kolumn; podświetlenie wystaje w odstęp między kolumnami. */
+    .navigation-panel-lista { margin-inline: -12px; }
+  }
+  /* Pięć kolumn od 1280 px szerokości nagłówka (nie okna): otwarty panel asystenta zawęża nagłówek, a nazwy pozycji (w jednym wierszu) nie mieszczą się w węższych kolumnach. */
+  @container gora (min-width: 1280px) {
+    .navigation-panel-wnetrze { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  }
+  @media (max-width: 767px) {
+    .navigation-panel { height: calc(100vh - var(--wysokosc-gory)); height: calc(100dvh - var(--wysokosc-gory)); }
+    .navigation-panel-wnetrze { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 8px 24px; }
+    .navigation-panel-temat { gap: 0; border-bottom: 1px solid var(--linia); }
+    .navigation-panel-temat-gora { border-bottom: 0; }
+    .navigation-panel-temat-przycisk {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 52px; padding: 0; border: 0; background: transparent;
+      font: 600 0.75rem/1.4 var(--kroj-etykiety); letter-spacing: 0.14em; text-transform: uppercase; color: var(--naglowek); text-align: left;
+    }
+    .navigation-panel-temat-przycisk svg { width: 16px; height: 16px; transition: transform var(--czas-krotki) var(--ruch-standard); }
+    .navigation-panel-temat-przycisk[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .navigation-panel-temat-tresc { padding-bottom: 16px; }
+    .navigation-panel-link { height: auto; min-height: 64px; grid-template-rows: auto auto; padding-block: 8px; }
+    .navigation-panel-link-opis { overflow: visible; }
+    .navigation-panel-serwery, .navigation-panel-wybor-kafelki { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .navigation-panel-lista { margin-inline: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .navigation-panel { animation: none; }
+  }
+  @media (forced-colors: active) {
+    .navigation-panel-link { border-left-color: Canvas; }
+    .navigation-panel-link[aria-current] { border-left-color: Highlight; }
+    .navigation-panel-serwer[aria-pressed="true"] { outline: 2px solid Highlight; }
+    .navigation-panel, .navigation-panel-serwer { border: 1px solid CanvasText; }
+  }
+  @keyframes panel-wejscie { from { opacity: 0; transform: translateY(-8px); } }
+}

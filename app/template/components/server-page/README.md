@@ -1,0 +1,22 @@
+# strona-serwera
+
+## Cel
+Widok strony serwera (etap C3c): werdykt, metryki jako lista faktów (`fact-list`: procesor, pamięć, swap, dysk ze stanem i przejściem do obszaru), ostatnia godzina, alarmy jako `data-table` z wierszem rozwijanym
+(co zrobić, element, czynności) i panelem szczegółów (`?panel=`), obszary jako `tile-group` w pięciu grupach zgodnych z menu: Sprzęt, System, Łączność, Bezpieczeństwo, Utrzymanie.
+
+## Kto korzysta
+- Moduły importujące: `components/trash/trash.js`, `common/views.js`.
+- Publiczny interfejs (eksporty): `widokSerwer`.
+- Klocki: `section`, `fact-list`, `data-table`, `filter-list` (przy więcej niż pięciu alarmach), `detail-panel`, `tile-group`; grupy, nazwy i stany kafelków: `komponenty/areas/obszary-model.js`.
+- Selektory testów: `data-section` (`metryki-serwera`, `godzina`, `alarmy-serwera`, `obszary-serwera`), `data-table="serwer-alarmy"`, `data-tile-group`, `data-fact`.
+- Punkty styku: klasy z przedrostkiem `strona-serwera-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `README.md` | ten opis | administrator | tak |
+| `strona-serwera.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
+| `server-page.js` | moduł ES komponentu | administrator | tak |
+
+## Sprzątanie
+Nic nie przyrasta.

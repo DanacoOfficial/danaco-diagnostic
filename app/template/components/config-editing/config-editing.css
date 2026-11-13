@@ -1,0 +1,9 @@
+@layer aplikacja {
+  .config-editing-odczyt { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--tekst); overflow-wrap: anywhere; }
+  .config-editing-ryzyko { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--tekst-silny); }
+  .config-editing-plik {
+    max-height: 24rem; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia-chlodna);
+    color: var(--tekst-silny); font: 0.8125rem/1.55 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .config-editing-plik:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+}

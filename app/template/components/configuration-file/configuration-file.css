@@ -1,0 +1,14 @@
+@layer aplikacja {
+  .konfiguracja-plik { display: grid; gap: 16px; min-width: 0; }
+  .konfiguracja-plik-naglowek { display: grid; gap: 4px; min-width: 0; }
+  .configuration-file-sciezka { margin: 0; font: 600 1.0625rem/1.35 var(--kroj-mono); color: var(--naglowek); overflow-wrap: anywhere; }
+  .configuration-file-ryzyka { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--tekst); overflow-wrap: anywhere; }
+  .configuration-file-tresc {
+    max-height: 42rem; margin: 0; padding: 14px 16px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia-chlodna);
+    color: var(--tekst-silny); font: 0.8125rem/1.6 var(--kroj-mono); tab-size: 4; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .configuration-file-tresc:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  @media (forced-colors: active) {
+    .configuration-file-tresc { border-color: CanvasText; }
+  }
+}

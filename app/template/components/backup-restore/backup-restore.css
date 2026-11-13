@@ -1,0 +1,45 @@
+@layer aplikacja {
+  .backup-restore-serwery { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .backup-restore-druga { display: block; margin-top: 2px; color: var(--tekst-2); font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .backup-restore-nazwa { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+  .backup-restore-nazwa svg { flex: none; width: 16px; height: 16px; color: var(--tekst-2); }
+  .backup-restore-fakty { display: grid; gap: 6px 16px; margin: 0; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+  .backup-restore-fakty > div { min-width: 0; }
+  .backup-restore-fakty dt { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-2); }
+  .backup-restore-fakty dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+  .backup-restore-ramka { overflow-x: auto; margin-bottom: 16px; }
+  .backup-restore-macierz { border-collapse: collapse; width: 100%; font-size: 0.8125rem; }
+  .backup-restore-macierz th, .backup-restore-macierz td { padding: 4px 6px; border-bottom: 1px solid var(--linia); text-align: center; white-space: nowrap; }
+  .backup-restore-macierz thead th { font: 600 0.6875rem/1.35 var(--kroj-etykiety); color: var(--tekst-2); }
+  .backup-restore-macierz tbody th { text-align: left; font-weight: 600; white-space: normal; min-width: 8rem; }
+  .backup-restore-macierz td.backup-restore-jest { color: var(--ok); font-weight: 700; }
+  .backup-restore-macierz td.backup-restore-brak { color: var(--krytyczne); }
+  .backup-restore-filtry, .backup-restore-formularz { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; margin: 16px 0; }
+  .backup-restore-pole { display: grid; gap: 4px; min-width: min(100%, 12rem); }
+  .backup-restore-pole > span { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); }
+  .backup-restore-pole input[type="search"], .backup-restore-pole input[type="text"], .backup-restore-pole select { min-height: 40px; padding: 0 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); font: inherit; width: 100%; }
+  .backup-restore-pole input:focus-visible, .backup-restore-pole select:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+  .backup-restore-pole > span.backup-restore-podpowiedz { font: 400 0.8125rem/1.4 var(--kroj-tresci); letter-spacing: 0; text-transform: none; color: var(--tekst-2); }
+  .backup-restore-pole-wybor { display: flex; flex-direction: row; align-items: center; gap: 8px; min-width: 0; }
+  .backup-restore-pole-wybor > span { font: inherit; letter-spacing: 0; text-transform: none; }
+  .backup-restore-pole-wybor input { width: 18px; height: 18px; accent-color: var(--przycisk-tlo); }
+  .backup-restore-okruszki ol { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; }
+  .backup-restore-okruszki li + li::before { content: "/"; margin-right: 8px; color: var(--tekst-3); }
+  .backup-restore-wybor { display: grid; gap: 12px; flex: 1 1 100%; min-width: 0; }
+  .backup-restore-tryb { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+  .backup-restore-opcja { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .backup-restore-opcja input { margin-top: 4px; flex: none; }
+  .backup-restore-opcja > span { display: grid; gap: 2px; min-width: 0; }
+  .backup-restore-podglad, .backup-restore-roznica { margin: 12px 0 0; max-height: 50vh; overflow: auto; border: 1px solid var(--linia); background: var(--powierzchnia-2); font-family: var(--kroj-mono); font-size: 0.8125rem; line-height: 1.5; }
+  .backup-restore-podglad { padding: 8px 12px; white-space: pre; }
+  .backup-restore-roznica-wiersz { padding: 0 12px; white-space: pre; }
+  .backup-restore-roznica-dodano { background: var(--ok-tlo); color: var(--ok); }
+  .backup-restore-roznica-usunieto { background: var(--krytyczne-tlo); color: var(--krytyczne); }
+  .backup-restore-roznica-blok { background: var(--info-tlo); color: var(--info); }
+  .backup-restore-roznica-naglowek { color: var(--tekst-2); font-weight: 600; }
+  @media (max-width: 599px) {
+    .backup-restore-macierz th, .backup-restore-macierz td { padding: 3px 2px; }
+    .backup-restore-macierz tbody th { min-width: 6rem; }
+    .backup-restore-filtry .backup-restore-pole, .backup-restore-formularz .backup-restore-pole { flex: 1 1 100%; }
+  }
+}

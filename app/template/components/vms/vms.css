@@ -1,0 +1,14 @@
+@layer aplikacja {
+  .vms-wyniki-pole { display: grid; gap: var(--odstep-2); }
+  .vms-wyniki-pole label { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); }
+  .vms-wyniki-pole textarea {
+    width: 100%; min-height: 7rem; padding: var(--odstep-3) var(--odstep-4); border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola);
+    background: var(--powierzchnia); color: var(--tekst-silny); font: 400 0.8125rem/1.5 var(--kroj-mono); resize: vertical;
+  }
+  .vms-wyniki-pole textarea:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+  .vms-wyniki-podpowiedz { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; }
+  .vms-wyniki-pole-przyciski { display: flex; flex-wrap: wrap; gap: var(--odstep-2); }
+  @media (max-width: 599px) {
+    .vms-wyniki-pole-przyciski .vms-przycisk { min-height: 44px; }
+  }
+}

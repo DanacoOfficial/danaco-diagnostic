@@ -19,7 +19,7 @@ import time
 from dataclasses import dataclass, field
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from .uwierzytelnianie import BladAkcji
+from .authentication import BladAkcji
 
 ADRES_AUTORYZACJI = "https://claude.com/cai/oauth/authorize"
 ADRES_ZWROTNY = "https://platform.claude.com/oauth/code/callback"

@@ -1,0 +1,14 @@
+@layer aplikacja {
+  .connection-state { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  /* Opis „dane z …” nie mieści się obok dziesięciu zakładek; czas odczytu pokazuje strona (świeżość) i baner. */
+  .connection-state-opis { display: none; }
+  @container gora (min-width: 1024px) and (max-width: 1449px) {
+    .connection-state { --plakietka-wciecie: 2px 6px; }
+    .connection-state .connection-state-plakietka-tekst { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
+  /* Na telefonie w nagłówku zostaje sam znaczek stanu („bieżący odczyt”, „brak połączenia” czyta czytnik ekranu; tekst odczytu jest też przy tytule strony). */
+  @media (max-width: 479px) {
+    .connection-state { --plakietka-wciecie: 2px 8px 2px 6px; --plakietka-rozmiar: 0.75rem; }
+    .stan-polaczenia .stan-polaczenia-plakietka-tekst { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
+}

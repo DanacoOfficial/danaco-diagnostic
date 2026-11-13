@@ -1,0 +1,15 @@
+@layer aplikacja {
+  .config-accounts-tresc { display: grid; gap: 20px; padding-block: 20px 48px; }
+  .config-accounts-nazwa { font-weight: 600; color: var(--tekst-silny); }
+  .config-accounts-okno { display: grid; grid-template-columns: minmax(4rem, 1fr) 3rem; gap: 8px; align-items: center; min-width: 8rem; }
+  .config-accounts-liczba { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .config-accounts-organizacja { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .config-accounts-maska { white-space: nowrap; }
+  .config-accounts-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
+  .config-accounts-logowanie, .config-accounts-reczny { display: grid; gap: 12px; margin-block: 0 12px; }
+  .config-accounts-etykieta-pole { display: grid; gap: 12px; margin-block: 0 12px; padding-bottom: 12px; border-bottom: 1px solid var(--linia); }
+  .config-accounts-kroki { margin: 0 0 12px; padding-left: 1.25rem; }
+  @media (forced-colors: active) {
+    .config-accounts-etykieta-pole { border-color: CanvasText; }
+  }
+}

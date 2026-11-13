@@ -1,17 +1,17 @@
-"""Widok „Konta modelu”: konta modelu Danaco Official, ich tokeny i reguły przełączania.
+"""Widok „Konta modelu”: konta modelu Danaco Official mierzone przez bramę API, ich etykiety i wymiana tokenów.
 
 Odczyt (`read_accounts`) łączy cztery źródła, z których żadne nie podaje panelowi tokenu:
-* `state.json` programu `danaco-model-accounts` (stan, zużycie 5 h i tygodnia, odnowienia; ten sam odczyt co karta kosztów),
+* stan limitów publikowany przez bramę API `/run/danaco-api-gateway/timeout-accounts.json` (stan, zużycie 5 h i tygodnia, odnowienia;
+  ten sam odczyt co karta kosztów); nazwy kont panel bierze z tego stanu, bo magazyn tokenów bramy jest dla niego nieczytelny,
 * pomocnik roota `danaco-official-accounts list` przez `sudo -n` (metadane pliku tokenu: prefiks, 4 ostatnie znaki, długość, skrót,
   skrócony identyfikator organizacji z pomiaru i grupa kont tej samej organizacji),
-* repozytorium konfiguracji: `config.json` (kolejność, próg, wiek stanu, interwał), `rules.json` (wyłączenie, rezerwa, przypięcie),
-  `labels.json` (etykieta `@domena` albo adres),
+* repozytorium konfiguracji `danaco-server-config/api-gateway/timeout-accounts`: `config.json` (tylko `max_state_age_s`) i `labels.json`
+  (etykieta `@domena` albo adres); reguł nie ma — rotacja jest w bramie (nieskończona, każde żądanie 1..N),
 * agenci w tle (`orders.agenci`): liczba pracujących agentów na każdym koncie.
 
-Zmiana reguł i etykiet to rodzaj `model-accounts` potoku `zapisz-zasob-konfiguracji` (podgląd różnic, zatwierdzenie w repozytorium,
-cofnięcie z historii); zapis zawsze wymaga ponownego hasła Danaco Official. Pliki `config.json` i `rules.json` są na serwerze dowiązaniami
-do repozytorium, a programy czytają je przy każdym wywołaniu, więc zmiana działa od następnego wyboru konta bez restartu.
-Odsłonięcie i wymiana tokenu to akcje `config_accounts_akcje` (hasło, limit prób, dziennik akcji bez wartości).
+Zmiana wieku stanu i etykiet to rodzaj `timeout-accounts` potoku `zapisz-zasob-konfiguracji` (podgląd różnic, zatwierdzenie w repozytorium,
+cofnięcie z historii); zapis zawsze wymaga ponownego hasła Danaco Official. Edycja reguł jest odrzucana.
+Wymiana tokenu to akcje `config_accounts_akcje` (hasło, limit prób, dziennik akcji bez wartości); odsłonięcia tokenu panel nie ma.
 """
 
 from __future__ import annotations
@@ -23,18 +23,17 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import config_zakres as z, costs, orders
-from .kontekst import Kontekst
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from . import config_scope as z, costs, orders
+from .context import Kontekst
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
-RODZAJ = "model-accounts"
+RODZAJ = "timeout-accounts"
 IDENTYFIKATOR = "konta-modelu"
-KATALOG = "danaco-server-config/model-accounts"
+KATALOG = "danaco-server-config/api-gateway/timeout-accounts"
 PLIK_KONFIGURACJI = f"{KATALOG}/config.json"
-PLIK_REGUL = f"{KATALOG}/rules.json"
 PLIK_ETYKIET = f"{KATALOG}/labels.json"
-PLIKI = (PLIK_KONFIGURACJI, PLIK_REGUL, PLIK_ETYKIET)
+PLIKI = (PLIK_KONFIGURACJI, PLIK_ETYKIET)
 POMOCNIK = "/usr/local/sbin/danaco-official-accounts"
 SUDO = "/usr/bin/sudo"
 LIMIT_POMOCNIKA_S = 60.0
@@ -45,15 +44,14 @@ PREFIKSY = (RODZINA + "oat01-", RODZINA + "api03-")
 WZOR_TOKENU = re.compile("^" + re.escape(RODZINA) + r"(?:oat01|api03)-[A-Za-z0-9_-]{20,400}\Z")
 WZOR_W_TEKSCIE = re.compile(re.escape(RODZINA) + r"[A-Za-z0-9_-]+")
 WZOR_ETYKIETY = re.compile(r"^(?:@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,78}[A-Za-z0-9])?|[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,80}\.[A-Za-z]{2,24})\Z")
-WZOR_SESJI = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\Z")
-DOMYSLNA_KONFIGURACJA = {"threshold": 0.9, "max_state_age_s": 900, "interval_s": 300}
+DOMYSLNA_KONFIGURACJA = {"max_state_age_s": 900}
 # Pola `config.json` edytowane w panelu z granicami (pozostałe klucze pliku zostają bez zmian).
 POLA_KONFIGURACJI = {
-    "threshold": ("Próg wyłączenia", float, 0.5, 1.0),
     "max_state_age_s": ("Maks. wiek stanu (s)", int, 60, 86400),
-    "interval_s": ("Interwał pomiaru (s)", int, 60, 3600),
 }
-POLA_ZADANIA = {"rodzaj", "baza", "autor", "order", "threshold", "max_state_age_s", "interval_s", "disabled", "reserved", "pinned", "labels"}
+POLA_ZADANIA = {"rodzaj", "baza", "autor", "max_state_age_s", "labels"}
+# Dawne pola reguł rotacji: rotacja jest w bramie API, więc panel ich nie przyjmuje.
+POLA_REGUL = frozenset({"order", "threshold", "interval_s", "disabled", "reserved", "pinned"})
 
 Uruchamiacz = Callable[[list[str], bytes | None, float], tuple[int, bytes, bytes]]
 
@@ -109,7 +107,8 @@ POLA_METADANYCH = ("exists", "empty", "prefix", "last4", "length", "sha256_8", "
 
 
 def read_documents(u: Ustawienia) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
-    return z.czytaj_obiekt_json(u, PLIK_KONFIGURACJI), z.czytaj_obiekt_json(u, PLIK_REGUL), z.czytaj_obiekt_json(u, PLIK_ETYKIET)
+    """(konfiguracja, reguły, etykiety); reguł już nie ma w repozytorium (rotacja jest w bramie), więc drugi element jest zawsze pusty."""
+    return z.czytaj_obiekt_json(u, PLIK_KONFIGURACJI), {}, z.czytaj_obiekt_json(u, PLIK_ETYKIET)
 
 
 def _metadane_pomocnika() -> tuple[dict[str, dict[str, Any]], str | None]:
@@ -137,19 +136,19 @@ def _agenci_na_kontach(cache: Path) -> dict[str, int]:
     return liczba
 
 
-def _klucz(kolejnosc: list[str]) -> Callable[[str], int]:
-    return lambda k: kolejnosc.index(k) if k in kolejnosc else len(kolejnosc)
+def _numer_w_nazwie(nazwa: str) -> tuple[int, str]:
+    koncowka = nazwa.rsplit("-", 1)[-1]
+    return (int(koncowka) if koncowka.isdigit() else 10**6, nazwa)
 
 
 def read_accounts(u: Ustawienia, korzen_serwera: Path = costs.KORZEN_SERWERA, cache: Path | None = None) -> dict[str, Any]:
-    konfig, reguly, etykiety = read_documents(u)
+    konfig, _, etykiety = read_documents(u)
     stan = costs.konta_modelu(costs.sciezka_stanu_kont(korzen_serwera))
     stan_kont = {k["id"]: k for k in stan.get("konta", [])}
     metadane, blad_pomocnika = _metadane_pomocnika()
     agenci = _agenci_na_kontach(cache if cache is not None else orders.CACHE)
-    kolejnosc = [str(k) for k in konfig.get("order") or sorted(stan_kont)]
-    wylaczone, rezerwa = set(reguly.get("disabled") or []), set(reguly.get("reserved") or [])
-    przypiete = reguly.get("pinned") if isinstance(reguly.get("pinned"), dict) else {}
+    # Magazyn tokenów bramy jest nieczytelny dla panelu: nazwy kont pochodzą ze stanu bramy (i z metadanych pomocnika, gdy ten odpowiada).
+    kolejnosc = sorted({*stan_kont, *metadane}, key=_numer_w_nazwie)
     konta = []
     for pozycja, nazwa in enumerate(kolejnosc, start=1):
         s, m = stan_kont.get(nazwa, {}), metadane.get(nazwa, {})
@@ -158,8 +157,7 @@ def read_accounts(u: Ustawienia, korzen_serwera: Path = costs.KORZEN_SERWERA, ca
             "util_5h": s.get("util_5h"), "util_7d": s.get("util_7d"), "reset_5h": s.get("reset_5h"), "reset_7d": s.get("reset_7d"), "sprawdzono": s.get("sprawdzono"),
             "token": {k: m[k] for k in POLA_METADANYCH if k in m}, "maska": mask_text(m if m.get("exists") else None),
             "organizacja": m.get("org"), "grupa_organizacji": m.get("org_group"), "ta_sama_organizacja": m.get("org_shared_with") or [],
-            "agenci": agenci.get(nazwa, 0), "wylaczone": nazwa in wylaczone, "rezerwa": nazwa in rezerwa,
-            "przypiete_sesje": sorted(s_ for s_, k in przypiete.items() if k == nazwa),
+            "agenci": agenci.get(nazwa, 0),
         })
     return {
         "serwer": u.serwer, "konta": konta, "zaktualizowano": stan.get("zaktualizowano"), "stare": stan.get("stare", True), "host": stan.get("host"),
@@ -167,27 +165,24 @@ def read_accounts(u: Ustawienia, korzen_serwera: Path = costs.KORZEN_SERWERA, ca
         "reguly": {
             "baza": z.wersja_plikow(u, list(PLIKI)), "order": kolejnosc,
             **{pole: konfig.get(pole, DOMYSLNA_KONFIGURACJA[pole]) for pole in POLA_KONFIGURACJI},
-            "disabled": sorted(wylaczone, key=_klucz(kolejnosc)), "reserved": sorted(rezerwa, key=_klucz(kolejnosc)), "pinned": dict(przypiete),
             "labels": {k: v for k, v in etykiety.items() if k in kolejnosc},
             "pola": [{"pole": p, "tytul": t, "min": mn, "max": mx, "calkowite": typ is int} for p, (t, typ, mn, mx) in POLA_KONFIGURACJI.items()],
         },
     }
 
 
-# --- walidacja i zmiana reguł --------------------------------------------------------------------------------------------------------
+# --- walidacja i zmiana konfiguracji -------------------------------------------------------------------------------------------------
 
 
-def validate_rules(zadanie: dict[str, Any], kolejnosc: list[str]) -> dict[str, Any]:
-    """Nowe wartości z formularza sprawdzone schematem (te same zasady co `sprawdz_reguly` programu); błąd to odmowa z opisem pola."""
+def validate_rules(zadanie: dict[str, Any]) -> dict[str, Any]:
+    """Nowe wartości (wiek stanu, etykiety) sprawdzone schematem; edycja reguł rotacji jest odrzucana, bo rotacja jest w bramie API."""
+    reguly = sorted(set(zadanie) & POLA_REGUL)
+    if reguly:
+        raise BladAkcji("cel-niedozwolony", f"Reguł kont modelu ({reguly[0]}) panel nie edytuje: rotacja kont jest w bramie API (nieskończona, każde żądanie 1..N).")
     obce = sorted(set(zadanie) - POLA_ZADANIA)
     if obce:
         raise BladAkcji("cel-niedozwolony", f"Panel nie zmienia pola {obce[0]} kont modelu.")
     wynik: dict[str, Any] = {}
-    if "order" in zadanie:
-        nowa = zadanie["order"]
-        if not isinstance(nowa, list) or len(set(map(str, nowa))) != len(nowa) or sorted(map(str, nowa)) != sorted(kolejnosc):
-            raise BladAkcji("zle-zadanie", "Kolejność kont musi zawierać każde istniejące konto dokładnie raz.")
-        wynik["order"] = [str(k) for k in nowa]
     for pole, (tytul, typ, mn, mx) in POLA_KONFIGURACJI.items():
         if pole not in zadanie:
             continue
@@ -195,23 +190,10 @@ def validate_rules(zadanie: dict[str, Any], kolejnosc: list[str]) -> dict[str, A
         if isinstance(wartosc, bool) or not isinstance(wartosc, (int, float)) or (typ is int and wartosc != int(wartosc)) or not mn <= wartosc <= mx:
             raise BladAkcji("zle-zadanie", f"{tytul}: oczekiwano {'liczby całkowitej' if typ is int else 'liczby'} od {mn} do {mx}.")
         wynik[pole] = int(wartosc) if typ is int else round(float(wartosc), 4)
-    for pole, opis in (("disabled", "Wyłączone konta"), ("reserved", "Rezerwa")):
-        if pole in zadanie:
-            lista = zadanie[pole]
-            if not isinstance(lista, list) or not all(isinstance(k, str) and k in kolejnosc for k in lista):
-                raise BladAkcji("zle-zadanie", f"{opis}: oczekiwano listy kont z kolejności.")
-            wynik[pole] = sorted(set(lista), key=_klucz(kolejnosc))
-    if len(wynik.get("disabled", [])) >= len(kolejnosc):
-        raise BladAkcji("zle-zadanie", "Nie można wyłączyć z rotacji wszystkich kont.")
-    if "pinned" in zadanie:
-        przypiete = zadanie["pinned"]
-        if not isinstance(przypiete, dict) or len(przypiete) > 50 or not all(isinstance(s, str) and WZOR_SESJI.match(s) and k in kolejnosc for s, k in przypiete.items()):
-            raise BladAkcji("zle-zadanie", "Przypięcia: identyfikator sesji (litery, cyfry, kropka, myślnik, do 80 znaków) → konto z kolejności.")
-        wynik["pinned"] = dict(sorted(przypiete.items()))
     if "labels" in zadanie:
         etykiety = zadanie["labels"]
-        if not isinstance(etykiety, dict) or not all(k in kolejnosc and isinstance(v, str) and (v == "" or WZOR_ETYKIETY.match(v)) for k, v in etykiety.items()):
-            raise BladAkcji("zle-zadanie", "Etykieta konta to @domena albo adres e-mail (pusta usuwa etykietę).")
+        if not isinstance(etykiety, dict) or not all(isinstance(k, str) and WZOR_KONTA.match(k) and isinstance(v, str) and (v == "" or WZOR_ETYKIETY.match(v)) for k, v in etykiety.items()):
+            raise BladAkcji("zle-zadanie", "Etykieta konta (account-N) to @domena albo adres e-mail (pusta usuwa etykietę).")
         wynik["labels"] = dict(etykiety)
     return wynik
 
@@ -225,16 +207,13 @@ def _pokaz(wartosc: Any) -> Any:
 
 
 def build_accounts(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> z.Zmiana:
-    """Zmiana dla potoku zapisu (`podglad-zasobu`, rodzaj `model-accounts`): `config.json`, `rules.json`, `labels.json` z różnicami pól."""
+    """Zmiana dla potoku zapisu (`podglad-zasobu`, rodzaj `timeout-accounts`): `config.json` (wiek stanu) i `labels.json` z różnicami pól."""
     del k
-    konfig, reguly, etykiety = read_documents(u)
+    konfig, _, etykiety = read_documents(u)
     if isinstance(zadanie.get("baza"), str) and zadanie["baza"] != z.wersja_plikow(u, list(PLIKI)):
         raise BladAkcji("cel-zmienil-sie", "Konfiguracja kont zmieniła się od chwili odczytu. Odśwież widok i powtórz zmianę.")
-    kolejnosc = [str(x) for x in konfig.get("order") or []]
-    if not kolejnosc:
-        raise BladAkcji("cel-niedozwolony", f"{PLIK_KONFIGURACJI} nie ma listy order.")
-    nowe = validate_rules(zadanie, kolejnosc)
-    nowy_konfig, nowe_reguly, nowe_etykiety = json.loads(json.dumps(konfig)), json.loads(json.dumps(reguly)), json.loads(json.dumps(etykiety))
+    nowe = validate_rules(zadanie)
+    nowy_konfig, nowe_etykiety = json.loads(json.dumps(konfig)), json.loads(json.dumps(etykiety))
     roznice: list[dict[str, Any]] = []
 
     def ustaw(dokument: dict[str, Any], klucz: str, wartosc: Any, etykieta: str, domyslna: Any) -> None:
@@ -243,16 +222,9 @@ def build_accounts(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> z.Zmi
             dokument[klucz] = wartosc
             roznice.append({"etykieta": etykieta, "bylo": _pokaz(bylo), "jest": _pokaz(wartosc)})
 
-    if "order" in nowe:
-        ustaw(nowy_konfig, "order", nowe["order"], "Kolejność kont", kolejnosc)
     for pole, (tytul, _, _, _) in POLA_KONFIGURACJI.items():
         if pole in nowe:
             ustaw(nowy_konfig, pole, nowe[pole], tytul, DOMYSLNA_KONFIGURACJA[pole])
-    for pole, tytul, domyslna in (("disabled", "Wyłączone z rotacji", []), ("reserved", "Rezerwa sesji głównej", []), ("pinned", "Przypięcia sesji", {})):
-        if pole in nowe:
-            ustaw(nowe_reguly, pole, nowe[pole], tytul, domyslna)
-    if nowe_reguly != reguly:
-        nowe_reguly = {"version": 1, **nowe_reguly}
     for konto, etykieta in sorted(nowe.get("labels", {}).items()):
         bylo = etykiety.get(konto) or ""
         if etykieta != bylo:
@@ -262,16 +234,14 @@ def build_accounts(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> z.Zmi
                 nowe_etykiety.pop(konto, None)
             roznice.append({"etykieta": f"Etykieta {konto}", "bylo": bylo or "(brak)", "jest": etykieta or "(brak)"})
     pliki: dict[str, str | None] = {}
-    for sciezka, stary, nowy in ((PLIK_KONFIGURACJI, konfig, nowy_konfig), (PLIK_REGUL, reguly, nowe_reguly), (PLIK_ETYKIET, etykiety, nowe_etykiety)):
+    for sciezka, stary, nowy in ((PLIK_KONFIGURACJI, konfig, nowy_konfig), (PLIK_ETYKIET, etykiety, nowe_etykiety)):
         if nowy != stary:
             pliki[sciezka] = z.serializuj(nowy)
             z.sprawdz_sciezke(RODZAJ, sciezka)
-    ryzyko = {"poziom": "srednie", "powod": "reguły decydują, z którego konta modelu korzystają sesje, hooki i agenci w tle; złe ustawienie może zostawić pracę bez dostępnego konta."}
-    uwagi = ["Programy czytają config.json i rules.json przy każdym wyborze konta: zmiana działa od następnego wyboru bez restartu (pliki na serwerze są dowiązaniami do repozytorium).",
+    ryzyko = {"poziom": "niskie", "powod": "zmiana dotyczy wieku stanu limitów i etykiet kont; rotacja kont jest w bramie API i nie zależy od tych plików."}
+    uwagi = ["config.json (wiek stanu) i labels.json (etykiety) to dane pomocnicze widoków kont w repozytorium konfiguracji (api-gateway/timeout-accounts); nie zmieniają rotacji kont w bramie.",
              "Drugi serwer dostaje zmianę po publikacji, osobnym krokiem wdrożenia.",
              "Zapis wymaga ponownego podania hasła Danaco Official w oknie potwierdzenia."]
-    if "interval_s" in nowe and nowy_konfig.get("interval_s") != konfig.get("interval_s"):
-        uwagi.append("Interwał pomiaru jest opisem: źródłem prawdy jest timer danaco-model-accounts.timer (OnUnitActiveSec).")
     return z.Zmiana(RODZAJ, IDENTYFIKATOR, pliki, [], roznice, ryzyko, serwery=list(z.SERWERY), uwagi=uwagi)
 
 

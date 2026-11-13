@@ -1,0 +1,7 @@
+@layer aplikacja {
+  .config-resources-history-roznice {
+    max-height: 28rem; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia);
+    color: var(--tekst-silny); font: 0.8125rem/1.55 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .config-resources-history-roznice:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+}

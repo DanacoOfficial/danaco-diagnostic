@@ -1,0 +1,7 @@
+@layer aplikacja {
+  .configuration-history-skrot { padding: 1px 8px; border-radius: var(--promien-pola); background: var(--powierzchnia-chlodna); color: var(--tekst-silny); }
+  .configuration-history-temat { display: grid; gap: 4px; justify-items: start; min-width: 0; color: var(--tekst-silny); font-weight: 600; overflow-wrap: anywhere; }
+  .configuration-history-druga { color: var(--tekst-2); font-size: 0.8125rem; font-weight: 400; font-family: var(--kroj-mono); }
+  .configuration-history-pliki { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font: 0.8125rem/1.5 var(--kroj-mono); overflow-wrap: anywhere; }
+  .configuration-history-wiecej { display: flex; justify-content: center; padding-top: 12px; }
+}

@@ -1,0 +1,131 @@
+@layer aplikacja {
+  .config-accesses-tresc { display: grid; gap: 20px; padding-block: 20px 24px; }
+  .config-accesses-siatka { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+  .config-accesses-karta, .config-accesses-postep {
+    display: grid; gap: 14px; padding: 20px; border: 1px solid var(--linia); border-radius: var(--promien-karty);
+    background: var(--powierzchnia); box-shadow: var(--cien-karty);
+  }
+  .config-accesses-karta-szeroka { grid-column: 1 / -1; }
+  .config-accesses-etykieta { font-weight: 600; color: var(--tekst-silny); }
+  .config-accesses-konto { font-size: .8125rem; padding: 2px 8px; border-radius: var(--promien-pigulki); background: var(--powierzchnia-2); }
+
+  /* przełącznik: cały wiersz jest celem kliknięcia */
+  .config-accesses-przelacznik {
+    position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center;
+    padding: 10px 12px; border-radius: var(--promien-pola); cursor: pointer; transition: background var(--czas-krotki) var(--ruch-standard);
+  }
+  .config-accesses-przelacznik:hover { background: var(--powierzchnia-2); }
+  .config-accesses-przelacznik-tekst { display: grid; gap: 2px; }
+  .config-accesses-przelacznik input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .config-accesses-tor {
+    position: relative; width: 40px; height: 22px; border-radius: 11px; background: var(--neutral-300); transition: background var(--czas-krotki) var(--ruch-standard);
+  }
+  .config-accesses-tor::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--powierzchnia);
+    box-shadow: var(--cien-1); transition: transform var(--czas-krotki) var(--ruch-sprezyna);
+  }
+  .config-accesses-przelacznik input:checked ~ .config-accesses-tor { background: var(--ok); }
+  .config-accesses-przelacznik input:checked ~ .config-accesses-tor::after { transform: translateX(18px); }
+  .config-accesses-przelacznik input:focus-visible ~ .config-accesses-tor { outline: 2px solid var(--fokus); outline-offset: 2px; }
+
+  .config-accesses-pola { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 12px; }
+  .config-accesses-pole { display: grid; gap: 4px; margin: 0; }
+  .config-accesses-konsole { display: flex; flex-wrap: wrap; gap: 8px; }
+  .config-accesses-konsola {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pigulki);
+    cursor: pointer; font-size: .875rem;
+  }
+  .config-accesses-konsola.config-accesses-wlaczona { border-color: var(--ok-linia); background: var(--ok-tlo); }
+
+  /* trzy wartości dostępu jako segmenty */
+  .config-accesses-segmenty { display: inline-flex; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pigulki); overflow: hidden; }
+  .config-accesses-segment { position: relative; padding: 4px 10px; font-size: .8125rem; cursor: pointer; white-space: nowrap; }
+  .config-accesses-segment + .config-accesses-segment { border-left: 1px solid var(--linia-mocna); }
+  .config-accesses-segment input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .config-accesses-segment.config-accesses-wybrany { background: var(--granat); color: var(--tekst-na-ciemnym); }
+  .config-accesses-segment:has(input:focus-visible) { outline: 2px solid var(--fokus); outline-offset: -2px; }
+  .config-accesses-dorazne { display: inline-flex; gap: 4px; align-items: center; margin-left: 8px; }
+
+  .config-accesses-automaty { display: grid; gap: 8px; }
+  .config-accesses-automat {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem); gap: 12px; align-items: center;
+    padding: 10px 12px; border: 1px solid var(--linia); border-radius: var(--promien-pola);
+  }
+  .config-accesses-automat > div { display: grid; gap: 2px; }
+
+  .config-accesses-rozwijane { border-top: 1px solid var(--linia); padding-top: 10px; }
+  .config-accesses-rozwijane > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 600; color: var(--tekst-silny); }
+  .config-accesses-rozwijane > summary::-webkit-details-marker { display: none; }
+  .config-accesses-szewron { width: 14px; height: 14px; margin-left: auto; transition: transform var(--czas-krotki) var(--ruch-standard); }
+  .config-accesses-rozwijane[open] > summary .config-accesses-szewron { transform: rotate(180deg); }
+  .config-accesses-rozwijane-tresc { display: grid; gap: 10px; padding-top: 10px; }
+  .config-accesses-licznik { padding: 0 8px; border-radius: var(--promien-pigulki); background: var(--powierzchnia-2); font-size: .75rem; font-weight: 600; }
+
+  .config-accesses-przewijanie { overflow-x: auto; }
+  .config-accesses-tabela { width: 100%; border-collapse: collapse; font-size: .875rem; }
+  .config-accesses-tabela th, .config-accesses-tabela td { padding: 8px 12px 8px 0; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--linia); }
+  .config-accesses-tabela code { overflow-wrap: anywhere; }
+  .config-accesses-tabela input[type="text"], .config-accesses-tabela select {
+    min-height: 36px; padding: 6px 10px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola);
+    background: var(--powierzchnia); color: var(--tekst); font: inherit; font-size: .875rem;
+  }
+  .config-accesses-tabela td > input[type="text"] { width: 100%; min-width: 10rem; }
+  .config-accesses-tabela input[type="text"]:focus-visible, .config-accesses-tabela select:focus-visible { outline: 2px solid var(--fokus); outline-offset: 1px; }
+  .config-accesses-lista { margin: 0; padding-left: 1.25rem; display: grid; gap: 6px; }
+  .config-accesses-dopisz { margin: 0; padding: 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-faktow); background: var(--powierzchnia-2); overflow-x: auto; white-space: pre; font-size: .8125rem; }
+
+  /* postęp zastosowania */
+  .config-accesses-postep-trwa { border-color: var(--info-linia); }
+  .config-accesses-postep-ok { border-color: var(--ok-linia); }
+  .config-accesses-postep-blad { border-color: var(--krytyczne-linia); }
+  .config-accesses-etapy { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+  .config-accesses-etap { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding-bottom: 14px; }
+  .config-accesses-etap:not(:last-child)::before { content: ""; position: absolute; left: 13px; top: 28px; bottom: 0; width: 2px; background: var(--linia); }
+  .config-accesses-etap-znak { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--powierzchnia-2); color: var(--tekst-3); }
+  .config-accesses-etap-znak .config-accesses-ikona { width: 14px; height: 14px; }
+  .config-accesses-etap-ok .config-accesses-etap-znak { background: var(--ok-tlo); color: var(--ok); }
+  .config-accesses-etap-blad .config-accesses-etap-znak { background: var(--krytyczne-tlo); color: var(--krytyczne); }
+  .config-accesses-etap-trwa .config-accesses-etap-znak { background: var(--info-tlo); color: var(--info); }
+  .config-accesses-etap-trwa .config-accesses-etap-znak .config-accesses-ikona { animation: config-dostepy-obrot 1.2s linear infinite; }
+  .config-accesses-etap-tytul { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; }
+  .config-accesses-etap p { margin: 2px 0 0; }
+  .config-accesses-kroki ol { margin: 6px 0 0; padding-left: 1.25rem; display: grid; gap: 2px; }
+  .config-accesses-kroki li.config-accesses-blad { color: var(--krytyczne); }
+  .config-accesses-kroki pre { margin: 4px 0; white-space: pre-wrap; font-size: .75rem; }
+
+  /* pasek zmian przypięty na dole widoku */
+  .config-accesses-pasek {
+    position: sticky; bottom: 12px; z-index: 5; margin-top: 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start;
+    padding: 14px 18px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-karty); background: var(--powierzchnia); box-shadow: var(--cien-okna);
+  }
+  .config-accesses-pasek-opis { display: grid; gap: 6px; }
+  .config-accesses-pasek-stan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .config-accesses-pasek-stan > strong { color: var(--tekst-silny); }
+  .config-accesses-pasek-blad { color: var(--krytyczne); display: inline-flex; align-items: center; gap: 4px; }
+  .config-accesses-pasek .config-accesses-rozwijane { border-top: 0; padding-top: 0; }
+  .config-accesses-pasek .config-accesses-rozwijane-tresc { max-height: 40vh; overflow: auto; }
+  .config-accesses-ponow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .config-accesses-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .config-accesses-roznice { display: grid; grid-template-columns: minmax(10rem, max-content) minmax(0, 1fr); gap: 6px 16px; margin: 0; }
+  .config-accesses-roznice dd { margin: 0; overflow-wrap: anywhere; }
+
+  @keyframes config-dostepy-obrot { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .config-accesses-etap-trwa .config-accesses-etap-znak .config-accesses-ikona { animation: none; }
+    .config-accesses-tor, .config-accesses-tor::after { transition: none; }
+  }
+  @media (max-width: 900px) {
+    .config-accesses-siatka { grid-template-columns: minmax(0, 1fr); }
+    .config-accesses-automat { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 700px) {
+    .config-accesses-roznice { grid-template-columns: minmax(0, 1fr); }
+    .config-accesses-pasek { grid-template-columns: minmax(0, 1fr); bottom: 0; border-radius: var(--promien-karty) var(--promien-karty) 0 0; }
+  }
+  @media (forced-colors: active) {
+    .config-accesses-tabela th, .config-accesses-tabela td { border-color: CanvasText; }
+    .config-accesses-tor { border: 1px solid CanvasText; }
+    .config-accesses-przelacznik input:checked ~ .config-accesses-tor { background: Highlight; }
+    .config-accesses-segment.config-accesses-wybrany { background: Highlight; color: HighlightText; }
+  }
+}

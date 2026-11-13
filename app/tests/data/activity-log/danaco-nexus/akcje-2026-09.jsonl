@@ -1,0 +1,2 @@
+{"czas":"2026-09-12T10:00:00Z","akcja":"zakoncz-proces","serwer":"danaco-server","cel":{"pid":4242,"start":123},"zrodlo":"10.77.0.10","wynik":"odmowa:proces-zakonczony","zdarzenie":"wykonanie","komunikat":"Proces już nie istnieje."}
+{"czas":"2026-09-30T23:30:00Z","akcja":"zwolnij-pamiec-podreczna","serwer":"danaco-nexus","cel":{},"zrodlo":"10.77.0.10","wynik":"ok","zdarzenie":"wykonanie","komunikat":"Pamięć podręczna zwolniona."}

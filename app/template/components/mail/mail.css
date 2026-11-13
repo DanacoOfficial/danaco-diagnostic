@@ -1,0 +1,24 @@
+@layer aplikacja {
+  .mail-cell-main { display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .mail-cell-link { color: var(--tekst-silny); font-weight: 600; overflow-wrap: anywhere; }
+  .mail-cell-note { font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .mail-actions-row, .mail-password-row, .mail-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }
+  .mail-password-row { margin-top: 8px; }
+  .mail-password-value { flex: 1 1 18rem; min-width: min(18rem, 100%); }
+  .mail-pagination { margin-top: 12px; }
+  .mail-reveal { display: inline-block; margin-top: 8px; }
+  .mail-dns-name { overflow-wrap: anywhere; word-break: break-all; }
+  .mail-dns-value { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+  .mail-dns-value > .mono { overflow-wrap: anywhere; word-break: break-all; max-width: 40rem; }
+  .mail-subject { text-align: left; color: var(--tekst-silny); overflow-wrap: anywhere; }
+  .mail-subject.mail-unread { font-weight: 700; }
+  .mail-attachments { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+  .mail-attachments li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 6px 0; border-bottom: 1px solid var(--linia); }
+  .mail-message-body { display: grid; gap: 12px; min-width: 0; }
+  .mail-message-frame { display: block; width: 100%; height: 30rem; border: 1px solid var(--linia-mocna); background: var(--paper); }
+  .mail-message-text { margin: 0; padding: 16px; max-height: 32rem; overflow: auto; border: 1px solid var(--linia); background: var(--powierzchnia); font: 400 0.9375rem/1.5 var(--kroj-tresci); white-space: pre-wrap; overflow-wrap: anywhere; }
+  [data-detail-panel] .fact-row[data-fact$="-body"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  [data-detail-panel] .fact-row[data-fact$="-body"] .fact-value, [data-detail-panel] .fact-row[data-fact$="-body"] .fact-text { display: block; min-width: 0; width: 100%; }
+  [data-detail-panel] .mail-message-frame { height: 20rem; }
+  [data-detail-panel] .mail-message-text { max-height: 20rem; padding: 12px; }
+}

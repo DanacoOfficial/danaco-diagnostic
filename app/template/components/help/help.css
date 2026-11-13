@@ -1,0 +1,10 @@
+@layer aplikacja {
+  .help-tresc { display: grid; gap: 16px; max-width: 68ch; }
+  .help-tresc:has(.data-table) { max-width: none; }
+  .help-tresc p { margin: 0; }
+  .pomoc-akapity { display: grid; gap: 12px; max-width: 68ch; margin-bottom: 16px; }
+  .pomoc-akapity p { margin: 0; }
+  .help-tresc .repair-window-ryzyko { white-space: nowrap; }
+  .help-keys { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .help-key { padding: 1px 6px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia-chlodna); font: 500 0.8125rem/1.4 var(--kroj-mono); white-space: nowrap; }
+}

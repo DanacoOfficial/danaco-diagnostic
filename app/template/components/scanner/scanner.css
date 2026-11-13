@@ -1,0 +1,46 @@
+@layer aplikacja {
+  .skaner-tresc { display: grid; gap: 8px; min-width: 0; }
+  .skaner-tresc > .section:first-child { margin-top: 0; }
+  .skaner-gora { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 48px; align-items: start; }
+  .skaner-gora > .section { min-width: 0; }
+  .skaner-rzad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }
+  .skaner-stan { display: inline-flex; align-items: center; gap: 8px; }
+  .skaner-stan .ikona { width: 0.8em; height: 0.8em; }
+  .skaner-stan-ok { color: var(--ok); }
+  .skaner-stan-info { color: var(--info); }
+  .skaner-stan-uwaga { color: var(--uwaga); }
+  .skaner-stan-krytyczne { color: var(--krytyczne); }
+  .skaner-formularz { max-width: 720px; }
+  .skaner-pole-wyboru { margin-top: 0; }
+  .skaner-przyciski { display: flex; flex-wrap: wrap; gap: 8px 12px; padding-top: 8px; }
+  .skaner-brak { margin: 0; color: var(--tekst-2); }
+  .skaner-kroki { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+  .skaner-krok { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 16px; border: 1px solid var(--linia); border-left: 4px solid var(--linia-mocna); background: var(--powierzchnia); }
+  .skaner-krok-done { border-left-color: var(--ok-wyp); background: var(--ok-tlo); }
+  .skaner-krok-active { border-left-color: var(--info-wyp); background: var(--info-tlo); }
+  .skaner-krok-error { border-left-color: var(--krytyczne-wyp); background: var(--krytyczne-tlo); }
+  .skaner-krok-znacznik .ikona { width: 1.1em; height: 1.1em; }
+  .skaner-krok-kropka { display: inline-block; width: 14px; height: 14px; margin: 2px; border: 2px solid var(--linia-mocna); border-radius: 50%; }
+  .skaner-krok-tekst { display: grid; gap: 4px; color: var(--tekst-silny); }
+  .skaner-krok-opis { display: block; color: var(--tekst-2); }
+  .skaner-pasek { display: block; width: 100%; max-width: 32rem; height: 12px; margin: 0 0 12px; accent-color: var(--info-wyp); }
+  .skaner-postep-czas { margin: 0 0 12px; font-weight: 600; }
+  .skaner-nazwa { display: grid; gap: 2px; justify-items: start; min-width: 0; }
+  .skaner-nazwa-tekst { font-weight: 700; color: var(--tekst-silny); overflow-wrap: anywhere; }
+  .skaner-nazwa-opis { color: var(--tekst-2); }
+  .skaner-numer-strony { font-weight: 600; color: var(--tekst-silny); }
+  .skaner-strony { margin: 0 0 12px; }
+  .skaner-podglad { max-height: 70vh; overflow: auto; padding: 8px; border: 1px solid var(--linia); background: var(--powierzchnia-chlodna); }
+  .skaner-podglad:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .skaner-podglad-obraz { display: block; max-width: 100%; height: auto; margin: 0 auto; background: #fff; }
+  .skaner-podglad-opakowanie { flex: 1 1 100%; min-width: 0; }
+  .skaner-miernik { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; }
+  .skaner-miernik .gauge { flex: 1 1 12rem; }
+  .skaner-miernik-wartosc { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--tekst-silny); }
+  @media (max-width: 899px) {
+    .skaner-gora { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 559px) {
+    .skaner-przyciski .button { flex: 1 1 9rem; }
+  }
+}

@@ -1,0 +1,8 @@
+@layer aplikacja {
+  .repair-queue-druga { display: block; margin-top: 2px; color: var(--tekst-2); font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .repair-queue-powod { color: var(--tekst-2); font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .repair-queue-dopisek { margin: var(--odstep-3) 0 0; color: var(--tekst-2); font-size: 0.8125rem; }
+  .repair-queue-pusto { margin: 0; color: var(--tekst-2); }
+  .repair-queue-weryfikacja { font-size: 0.875rem; overflow-wrap: anywhere; }
+  .repair-queue-lista { display: grid; gap: 4px; margin: 0; padding-left: 18px; font-size: 0.8125rem; overflow-wrap: anywhere; }
+}

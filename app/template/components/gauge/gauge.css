@@ -1,0 +1,16 @@
+@layer aplikacja {
+  .gauge { display: block; position: relative; height: 6px; margin-top: var(--miernik-odstep, 0); width: var(--miernik-szerokosc, auto); min-width: var(--miernik-min-szerokosc, auto); overflow: hidden; background: var(--tor); }
+  .gauge svg { width: 100%; height: 100%; }
+  .gauge .gauge-tor { fill: var(--tor); }
+  .gauge .gauge-wyp-ok { fill: var(--ok-wyp); }
+  .gauge .gauge-wyp-uwaga { fill: var(--uwaga-wyp); }
+  .gauge .gauge-wyp-krytyczne { fill: var(--krytyczne-wyp); }
+  .gauge .gauge-wyp-neutralne { fill: var(--niebieski); }
+  .gauge .gauge-wyp-info { fill: var(--niebieski); }
+  .gauge .gauge-prog { stroke: var(--tekst-2); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .gauge-gruby { height: 8px; }
+  @media (forced-colors: active) {
+    .gauge { border: 1px solid CanvasText; }
+    .gauge .gauge-wyp-ok, .gauge .gauge-wyp-uwaga, .gauge .gauge-wyp-krytyczne, .gauge .gauge-wyp-neutralne, .gauge .gauge-wyp-info { fill: Highlight; }
+  }
+}

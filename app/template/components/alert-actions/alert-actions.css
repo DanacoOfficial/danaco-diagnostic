@@ -1,0 +1,23 @@
+@layer aplikacja {
+  .alert-actions-wiersz { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--odstep-2); margin-top: var(--odstep-1); }
+  .alert-actions-menu { min-width: 0; }
+  .alert-actions-przelacznik {
+    display: inline-flex; align-items: center; gap: var(--odstep-2); min-height: 36px; padding: 0 var(--odstep-3);
+    border: 1px solid var(--linia-mocna); color: var(--tekst-silny); font: 600 0.75rem/1.2 var(--kroj-tresci); list-style: none; cursor: pointer;
+  }
+  .alert-actions-przelacznik::-webkit-details-marker { display: none; }
+  .alert-actions-przelacznik:hover { border-color: var(--tekst-silny); background: var(--powierzchnia-2); }
+  .alert-actions-szewron { width: 14px; height: 14px; flex: none; transition: transform var(--czas-krotki); }
+  .alert-actions-menu[open] .alert-actions-szewron { transform: rotate(180deg); }
+  .alert-actions-czasy { display: flex; flex-wrap: wrap; gap: var(--odstep-2); margin-top: var(--odstep-2); }
+  .alert-actions-wyciszony { border-left-style: dashed; }
+  @media (max-width: 599px) {
+    .alert-actions-przelacznik { min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .alert-actions-szewron { transition: none; }
+  }
+  @media (forced-colors: active) {
+    .alert-actions-przelacznik { border: 1px solid CanvasText; }
+  }
+}

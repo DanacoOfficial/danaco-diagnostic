@@ -11,11 +11,11 @@ import json
 from pathlib import Path
 from typing import Any
 
-from . import config_zakres as z
-from .config_zakres import Zmiana
-from .kontekst import Kontekst
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from . import config_scope as z
+from .config_scope import Zmiana
+from .context import Kontekst
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 SCIEZKA = z.PLIK_LIMITOW
 SCIEZKA_SCHEMATU = "danaco-server-config/hooks/work-mode/contracts/limits.schema.json"

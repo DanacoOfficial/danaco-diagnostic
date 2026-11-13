@@ -1,0 +1,112 @@
+import json
+import shlex
+import unittest
+from unittest import mock
+
+from danaco_diagnostic.server_mail import PocztaSerwerow
+from danaco_diagnostic.authentication import BladAkcji
+
+from .base import FalszywyZegar, PrzypadekZKatalogiem, ustawienia_probne
+
+ZARZADZANIE = {"serwer": "danaco-server"}
+
+
+class TestPocztySerwerow(PrzypadekZKatalogiem):
+    def poczta(self, zarzadzanie: dict | None = ZARZADZANIE, **opcje) -> PocztaSerwerow:
+        dane = {"sasiedzi": [{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "admin"}]}
+        if zarzadzanie is not None:
+            dane["zarzadzanie_poczta"] = zarzadzanie
+        u = ustawienia_probne(self.katalog, **dane)
+        sasiedzi = mock.Mock()
+        sasiedzi.gniazdo.return_value = None
+        self.zegar = FalszywyZegar(100.0)
+        return PocztaSerwerow(lambda: u, sasiedzi, zegar=self.zegar, **opcje)
+
+    def test_polecenie_idzie_do_serwera_pocztowego_przez_ssh(self) -> None:
+        polecenie = self.poczta().polecenie("danaco-server", "przeglad")
+        self.assertEqual(polecenie[-2], "danaco-server")
+        self.assertEqual(shlex.split(polecenie[-1]), ["sudo", "-n", "/usr/local/sbin/danaco-diagnostic", "poczta", "przeglad", "-"])
+
+    def test_polecenie_lokalne_gdy_serwer_pocztowy_to_ten_serwer(self) -> None:
+        polecenie = self.poczta({"serwer": "danaco-nexus"}).polecenie("danaco-nexus", "foldery")
+        self.assertEqual(polecenie[:3], ["systemd-run", "--quiet", "--pipe"])
+        self.assertEqual(polecenie[-3:], ["poczta", "foldery", "-"])
+
+    def test_wykonaj_zleca_operacje_serwerowi_z_ustawien(self) -> None:
+        p = self.poczta()
+        proces = mock.Mock(returncode=0)
+        proces.communicate.return_value = (b'{"domeny": []}', b"")
+        p._uruchom = mock.Mock(return_value=proces)
+        self.assertEqual(p.wykonaj("przeglad", {}), {"domeny": []})
+        self.assertEqual(p._uruchom.call_args.args[0][-2], "danaco-server")
+
+    def test_haslo_nowego_konta_nie_trafia_do_argumentow_procesu_na_zadnej_drodze(self) -> None:
+        for zarzadzanie in ({"serwer": "danaco-server"}, {"serwer": "danaco-nexus"}):
+            with self.subTest(zarzadzanie=zarzadzanie):
+                p = self.poczta(zarzadzanie)
+                proces = mock.Mock(returncode=0)
+                proces.communicate.return_value = (b'{"id": "q", "adres": "a@b.pl", "haslo": null}', b"")
+                p._uruchom = mock.Mock(return_value=proces)
+                p.wykonaj("konto-utworz", {"nazwa": "a", "domena_id": "c", "haslo": "SuperTajneHaslo-123"})
+                self.assertNotIn("SuperTajneHaslo-123", " ".join(p._uruchom.call_args.args[0]))
+                zapisane = b"".join(c.args[0] for c in proces.stdin.write.call_args_list)
+                self.assertIn(b"SuperTajneHaslo-123", zapisane)
+
+    def test_brak_ustawienia_to_czytelna_odmowa(self) -> None:
+        p = self.poczta(None)
+        with self.assertRaises(BladAkcji) as kontekst:
+            p.wykonaj("przeglad", {})
+        self.assertEqual(kontekst.exception.kod, "poczta-nieskonfigurowana")
+        with self.assertRaises(BladAkcji):
+            p.cloudflare()
+
+    def test_odczyt_po_zerwanym_polaczeniu_jest_ponawiany_raz_a_zmiana_nie(self) -> None:
+        p = self.poczta()
+        zerwany = mock.Mock(returncode=255)
+        zerwany.communicate.return_value = (b"", b"")
+        dobry = mock.Mock(returncode=0)
+        dobry.communicate.return_value = (b'{"foldery": []}', b"")
+        p._uruchom = mock.Mock(side_effect=[zerwany, dobry])
+        self.assertEqual(p.wykonaj("foldery", {"konto": "j"}), {"foldery": []})
+        p._uruchom = mock.Mock(side_effect=[zerwany, dobry])
+        with self.assertRaises(BladAkcji) as kontekst:
+            p.wykonaj("konto-usun", {"id": "j"})
+        self.assertEqual((kontekst.exception.kod, p._uruchom.call_count), ("serwer-niedostepny", 1))
+
+    def test_odmowa_modulu_poczty_trafia_do_strony(self) -> None:
+        p = self.poczta()
+        proces = mock.Mock(returncode=2)
+        proces.communicate.return_value = (b"", json.dumps({"kod": "konto-chronione", "komunikat": "Chronione."}).encode())
+        p._uruchom = mock.Mock(return_value=proces)
+        with self.assertRaises(BladAkcji) as kontekst:
+            p.wykonaj("konto-usun", {"id": "a"})
+        self.assertEqual((kontekst.exception.kod, kontekst.exception.komunikat), ("konto-chronione", "Chronione."))
+
+    def test_token_zalacznika_niesie_parametry_operacji(self) -> None:
+        p = self.poczta()
+        token = p.token_zalacznika("10.77.0.10", "j", "blob1", "oferta.pdf", "application/pdf")
+        pobranie = p.odbierz_pobranie(token, "10.77.0.10")
+        self.assertEqual((pobranie.serwer, pobranie.operacja, pobranie.podglad), ("danaco-server", "zalacznik", False))
+        self.assertEqual(pobranie.parametry, {"konto": "j", "blob": "blob1", "nazwa": "oferta.pdf", "typ": "application/pdf"})
+        proces = mock.Mock()
+        proces.stdout.readline.return_value = b'{"nazwa": "oferta.pdf", "rozmiar": 8}\n'
+        p._uruchom = mock.Mock(return_value=proces)
+        _, naglowek = p.otworz_pobranie(pobranie)
+        self.assertEqual(naglowek["rozmiar"], 8)
+        self.assertEqual(shlex.split(p._uruchom.call_args.args[0][-1])[3:6], ["poczta", "zalacznik", "-"])
+
+    def test_przeglad_cloudflare_bez_tokenu_to_stan_nie_blad(self) -> None:
+        p = self.poczta()
+        wynik = p.przeglad_cloudflare()
+        self.assertFalse(wynik["dostepny"])
+        self.assertEqual((wynik["kod"], wynik["strefy"]), ("cloudflare-brak-tokenu", []))
+
+    def test_przeglad_cloudflare_z_tokenem(self) -> None:
+        plik = self.katalog / "token"
+        plik.write_text("t", encoding="utf-8")
+        p = self.poczta({"serwer": "danaco-server", "plik_tokenu_cloudflare": str(plik)}, transport_cloudflare=lambda *_: (200, {"success": True, "result": [], "result_info": {"total_pages": 1}}))
+        self.assertEqual(p.przeglad_cloudflare(), {"dostepny": True, "strefy": [], "adresy": [], "blad_adresow": None})
+
+
+if __name__ == "__main__":
+    unittest.main()

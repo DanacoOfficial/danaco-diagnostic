@@ -19,14 +19,14 @@ import re
 from pathlib import Path
 from typing import Any
 
-from . import config_zakres as z
-from . import hook_engine, ustawienia as ust
+from . import config_scope as z
+from . import hook_rules_adapter as hook_engine, settings as ust
 from .config_git import git
-from .kontekst import Kontekst, iso
-from .repozytorium_konfiguracji import WZORZEC_SEKRETU
-from .pliki import zapisz_atomowo
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .context import Kontekst, iso
+from .configuration_repository import WZORZEC_SEKRETU
+from .files import zapisz_atomowo
+from .settings import Ustawienia
+from .authentication import BladAkcji
 
 RODZAJ = "hook-rules"
 IDENTYFIKATOR = "hooki"
@@ -34,7 +34,9 @@ KATALOG_HOOKOW = "danaco-server-config/hooks/work-mode"
 PLIK_REGUL = z.PLIK_REGUL_HOOKOW
 PLIK_POTRZEB = z.PLIK_POTRZEB_HOOKOW
 PLIK_SCHEMATU = f"{KATALOG_HOOKOW}/hook-rules.schema.json"
-PLIK_ZDARZEN = "danaco-code-cli-config/code-cli/walidator-ustawien/indexes/hooki-zdarzenia.tsv"
+PLIK_ZDARZEN = "danaco-code-cli-config/code-cli/settings-validator/indexes/hook-events.tsv"
+# Nazwa sprzed zmiany nazw w danaco-config (seria g2e 2a), czytana, dopóki nowej nie ma.
+PLIK_ZDARZEN_DAWNY = "danaco-code-cli-config/code-cli/walidator-ustawien/indexes/hooki-zdarzenia.tsv"
 KATALOG_STANU = ust.KATALOG_SERWERA / "danaco-cache" / "system" / "hook-rules"
 KOPIA_SCHEMATU = "hook-rules.schema.json"
 MAKS_REGUL = 200
@@ -54,7 +56,8 @@ ZDARZENIA_REZERWOWE = (
 )
 ZNACZNIK_ZDARZEN = "__GENERATED_FROM_hooki-zdarzenia.tsv__"
 HOOK_SILNIKA = "danaco-work-hook"
-ETYKIETY_AKCJI = {"block": "Zablokuj", "allow": "Zezwól", "ask": "Zapytaj", "add_context": "Dołącz kontekst", "run": "Uruchom polecenie", "notify": "Powiadom", "log": "Zapisz w dzienniku"}
+ETYKIETY_AKCJI = {"block": "Zablokuj", "allow": "Zezwól", "ask": "Zapytaj", "add_context": "Dołącz kontekst", "run": "Uruchom polecenie", "notify": "Powiadom", "log": "Zapisz w dzienniku",
+                  "set_input": "Ustaw pole wejścia"}
 AKCJE_WSZYSTKIE = tuple(ETYKIETY_AKCJI)
 
 # Cele, których reguły `block` i `ask` nie mogą obejmować (B1.8): pomocnik hasła, panel i wdrożenia, plik reguł i stan wykonania.
@@ -64,8 +67,8 @@ NIEBLOKOWALNE = {
 }
 # Dwanaście zdarzeń syntetycznych z listy nieblokowalnych; reguła `block`/`ask`, która by je objęła, jest odrzucana przy zapisie.
 ZDARZENIA_CHRONIONE: tuple[dict[str, Any], ...] = (
-    {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "danaco-diagnostic-wydanie status"}},
-    {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "danaco-diagnostic-zainstaluj --pomoc"}},
+    {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "danaco-diagnostic-release status"}},
+    {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "danaco-diagnostic-install --pomoc"}},
     {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "danaco-config-deploy --check"}},
     {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "danaco-code-cli restore danaco-official/admin-terminal"}},
     {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "danaco-managed-deploy --dry-run"}},
@@ -89,7 +92,8 @@ OCENY_RYZYKA = {"niskie": 0, "srednie": 1, "wysokie": 2}
 
 def events(u: Ustawienia) -> list[dict[str, Any]]:
     """Zdarzenia hooków z pliku `hooki-zdarzenia.tsv` (nazwa i informacja, czy zdarzenie może blokować); bez pliku lista rezerwowa tych samych 33 nazw."""
-    plik = u.danaco_config.korzen / PLIK_ZDARZEN
+    plik = next((u.danaco_config.korzen / p for p in (PLIK_ZDARZEN, PLIK_ZDARZEN_DAWNY) if (u.danaco_config.korzen / p).is_file()),
+                u.danaco_config.korzen / PLIK_ZDARZEN)
     try:
         wiersze = plik.read_text(encoding="utf-8").splitlines()[1:]
     except OSError:

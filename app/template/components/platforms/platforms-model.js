@@ -1,0 +1,144 @@
+import { routeAddress } from "../../common/route-registry.js";
+
+/* ---------- Platformy: model widoków (czysta logika bez DOM; testy w node) ----------
+   Dane przychodzą z API `/api/platforms/*` (ocena stanu liczona w zapleczu); tutaj filtry, sortowanie, adresy i opisy składników. */
+export const PLATFORM_STATES = {
+  critical: { poziom: "krytyczne", tekst: "Nie działa", waga: 0, opis: "Co najmniej jeden składnik platformy nie działa albo wygasa jej certyfikat." },
+  warning: { poziom: "uwaga", tekst: "Wymaga uwagi", waga: 1, opis: "Platforma działa, ale któryś składnik wymaga sprawdzenia." },
+  unknown: { poziom: "neutralna", tekst: "Brak danych", waga: 2, opis: "Brakuje danych, żeby ocenić platformę: sprawdzenie nieaktualne albo serwer nie odpowiada." },
+  ok: { poziom: "ok", tekst: "Działa", waga: 3, opis: "Wszystkie składniki platformy działają." },
+};
+
+export const COMPONENT_BADGE_LEVELS = {
+  critical: "krytyczne", warning: "uwaga", unknown: "neutralna", ok: "ok", neutral: "neutralna",
+};
+
+export const RATING_COMPONENTS = [
+  { id: "strony", etykieta: "Adresy", opis: "Czy strony i usługi platformy odpowiadają z zewnątrz (moduł Strony)." },
+  { id: "certyfikaty", etykieta: "Certyfikaty", opis: "Ile dni zostało do wygaśnięcia certyfikatów TLS adresów platformy." },
+  { id: "uslugi", etykieta: "Usługi", opis: "Usługi systemd platformy na obu serwerach." },
+  { id: "kontenery", etykieta: "Kontenery", opis: "Kontenery Docker platformy." },
+  { id: "bazy", etykieta: "Bazy danych", opis: "Stan usług i kontenerów baz danych platformy." },
+  { id: "alarmy", etykieta: "Alarmy", opis: "Trwające alarmy dotyczące platformy." },
+  { id: "serwery", etykieta: "Serwery", opis: "Czy serwery platformy odpowiadają." },
+];
+
+export const PLATFORM_TABS = [
+  { id: "przeglad", etykieta: "Przegląd" }, { id: "dostepnosc", etykieta: "Dostępność" }, { id: "skladniki", etykieta: "Usługi i kontenery" },
+  { id: "bazy", etykieta: "Bazy danych" }, { id: "wydania", etykieta: "Wydania" }, { id: "alarmy", etykieta: "Alarmy" },
+];
+
+export const SERVICE_KINDS = [
+  { id: "mcp", etykieta: "MCP" }, { id: "api", etykieta: "API" }, { id: "mail", etykieta: "Poczta" }, { id: "worker", etykieta: "Worker" },
+  { id: "app", etykieta: "Aplikacja" }, { id: "cloud", etykieta: "Chmura" }, { id: "tool", etykieta: "Narzędzie" },
+];
+
+export const DATABASE_KINDS = { postgresql: "PostgreSQL", redis: "Redis", valkey: "Valkey", qdrant: "Qdrant", minio: "MinIO", mariadb: "MariaDB", mysql: "MySQL", mongodb: "MongoDB", sqlite: "SQLite", d1: "Cloudflare D1", "mail-store": "Magazyn poczty", other: "Baza danych" };
+
+const CODE_PATTERN = /^[a-z0-9-]{1,40}$/;
+
+export function platformState(stan) {
+  return PLATFORM_STATES[stan] || PLATFORM_STATES.unknown;
+}
+
+export function listAddress() { return routeAddress("platforms"); }
+
+export function platformAddress(id, karta) {
+  const adres = routeAddress("platform", { id });
+  return karta && karta !== "przeglad" ? adres + "?karta=" + encodeURIComponent(karta) : adres;
+}
+
+export function companyServicesAddress() { return routeAddress("company-services"); }
+
+/* Adresy powiązanych widoków platformy: Projekt (#/projekty/:id), Przeglądarka (#/przegladarka?projekt=) i Odwiedziny platformy; brak danych = brak odnośnika. */
+export function platformLinks(platforma) {
+  const projekt = platforma && typeof platforma.projekt === "string" && CODE_PATTERN.test(platforma.projekt.toLowerCase().replace(/\./g, "-")) ? platforma.projekt : null;
+  const host = platforma && typeof platforma.odwiedziny_host === "string" && platforma.odwiedziny_host ? platforma.odwiedziny_host : null;
+  return {
+    project: projekt ? "#/projekty/" + encodeURIComponent(projekt) : null,
+    browser: projekt ? "#/przegladarka?projekt=" + encodeURIComponent(projekt) : null,
+    visits: host ? "#/odwiedziny?witryna=" + encodeURIComponent(host) : null,
+  };
+}
+
+/* Tekst do szukania na liście platform (filter-list): nazwa, opis, serwery, powody i wydanie. */
+export function platformSearchText(p) {
+  return [p.id, p.nazwa, p.opis, ...(p.serwery || []), ...(p.powody || []).map((r) => r.tekst), p.wersja ? p.wersja.wydanie : ""].join(" ");
+}
+
+/* Kolejność domyślna listy: najgorszy stan pierwszy (`stan`), albo nazwa, alarmy, najbliższy certyfikat; lista wejściowa bez zmian. */
+export function sortPlatforms(lista, sortuj) {
+  const po = (a, b) => String(a.nazwa).localeCompare(String(b.nazwa), "pl");
+  const alarmy = (p) => (p.alarmy ? p.alarmy.krytyczny * 1000 + p.alarmy.ostrzezenie : 0);
+  const certyfikat = (p) => (p.certyfikat && Number.isFinite(p.certyfikat.min_dni) ? p.certyfikat.min_dni : Infinity);
+  const porownaj = {
+    nazwa: po,
+    alarmy: (a, b) => alarmy(b) - alarmy(a) || po(a, b),
+    certyfikat: (a, b) => (certyfikat(a) === certyfikat(b) ? po(a, b) : certyfikat(a) - certyfikat(b)),
+  }[sortuj] || ((a, b) => platformState(a.stan).waga - platformState(b.stan).waga || po(a, b));
+  return (lista || []).slice().sort(porownaj);
+}
+
+export function stateCounts(lista) {
+  const wynik = { wszystkie: 0, critical: 0, warning: 0, unknown: 0, ok: 0 };
+  for (const p of lista || []) {
+    wynik.wszystkie += 1;
+    if (wynik[p.stan] !== undefined) wynik[p.stan] += 1;
+  }
+  return wynik;
+}
+
+const LEVEL_WEIGHTS = { critical: 3, warning: 2, unknown: 1, ok: 0 };
+
+/* Ocena jednego składnika platformy z jej powodów (najgorszy poziom) i liczników; `neutral`, gdy platforma nie ma tego składnika. */
+export function componentRating(platforma, skladnik) {
+  const powody = (platforma.powody || []).filter((r) => r.skladnik === skladnik);
+  const poziom = powody.reduce((naj, r) => (LEVEL_WEIGHTS[r.poziom] > LEVEL_WEIGHTS[naj] ? r.poziom : naj), "ok");
+  const licznik = { strony: platforma.strony && platforma.strony.razem, uslugi: platforma.uslugi && platforma.uslugi.razem, kontenery: platforma.kontenery && platforma.kontenery.razem, bazy: platforma.bazy && platforma.bazy.razem };
+  if (licznik[skladnik] === 0) return { poziom: "neutral", tekst: "Nie dotyczy tej platformy." };
+  if (skladnik === "certyfikaty" && !platforma.certyfikat) return { poziom: "neutral", tekst: "Brak odczytanych certyfikatów." };
+  if (skladnik === "serwery") {
+    const brak = powody.length > 0;
+    return { poziom: brak ? poziom : "ok", tekst: brak ? powody[0].tekst : "Wszystkie serwery platformy odpowiadają." };
+  }
+  return { poziom, tekst: powody.length ? powody.map((r) => r.tekst).join(" ") : null };
+}
+
+export function ratingComponents(platforma) {
+  return RATING_COMPONENTS.map((s) => Object.assign({}, s, componentRating(platforma, s.id)));
+}
+
+export function countsSummary(p) {
+  return {
+    strony: p.strony.razem ? p.strony.ok + " z " + p.strony.razem : null,
+    uslugi: p.uslugi.razem ? p.uslugi.dziala + " z " + p.uslugi.razem : null,
+    kontenery: p.kontenery.razem ? p.kontenery.dziala + " z " + p.kontenery.razem : null,
+    bazy: p.bazy.razem ? p.bazy.ok + " z " + p.bazy.razem : null,
+  };
+}
+
+export function shortCommit(commit) {
+  return typeof commit === "string" && commit ? commit.slice(0, 8) : null;
+}
+
+/* Skrót identyfikatora wydania do tabeli: data i 7 znaków skrótu („2026-10-15-9a61898”); samą wartość bez daty skraca do 7 znaków. Pełna wartość zostaje w podpowiedzi i szczegółach. */
+export function releaseShort(release) {
+  if (typeof release !== "string" || !release) return null;
+  const dated = /^(\d{4}-?\d{2}-?\d{2})-([0-9a-f]{7,40})$/i.exec(release);
+  if (dated) return dated[1] + "-" + dated[2].slice(0, 7);
+  return /^[0-9a-f]{8,40}$/i.test(release) ? release.slice(0, 7) : release;
+}
+
+/* Usługi firmy od najgorszego stanu (potem po nazwie); tekst do szukania na liście (filter-list). */
+export function sortServices(lista) {
+  return (lista || []).slice().sort((a, b) => platformState(a.stan).waga - platformState(b.stan).waga || String(a.nazwa).localeCompare(String(b.nazwa), "pl"));
+}
+
+export function serviceSearchText(u) {
+  return [u.nazwa, u.adres, u.opis, u.platforma_nazwa, u.protokol].join(" ");
+}
+
+/* Adres szczegółów elementu w widokach serwera (usługa, kontener, alarm) — z rejestru tras. */
+export function serverItemAddress(serwer, obszar, id) {
+  return routeAddress("area:" + obszar, { server: serwer }) + "/" + encodeURIComponent(String(id));
+}

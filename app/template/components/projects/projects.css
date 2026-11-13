@@ -1,0 +1,18 @@
+@layer aplikacja {
+  .projects-tresc { display: grid; gap: 32px; min-width: 0; }
+  .projects-nazwa, .projects-wersja { display: grid; gap: 2px; min-width: 0; }
+  .projects-podpis { color: var(--tekst-2); font-size: 0.8125rem; font-weight: 400; overflow-wrap: anywhere; }
+  .projects-wiersz-plakietek { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .projects-kandydat { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .projects-commit { display: block; max-width: 28rem; overflow-wrap: anywhere; }
+  .projects-link, .projects-link-zewnetrzny { display: inline-block; min-height: 24px; line-height: 24px; overflow-wrap: anywhere; color: var(--tekst-silny); text-decoration: underline; text-underline-offset: 3px; }
+  .projects-nazwa .projects-link { font-weight: 600; }
+  .projects-tresc .data-table-toggle { flex: none; }
+  .projects-linki { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 16px 0 0; }
+  .projects-adres { overflow-wrap: anywhere; font-size: 0.8125rem; }
+  .projects-powod { color: var(--tekst-2); }
+  .projects-readme { margin: 0; padding: 16px; max-height: 40rem; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-pola); background: var(--powierzchnia-2); color: var(--tekst-silny); font: 400 0.8125rem/1.6 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .projects-szczegoly { margin-top: 4px; font-size: 0.8125rem; }
+  .projects-szczegoly summary { cursor: pointer; color: var(--tekst-2); }
+  .projects-lista-plikow { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+}

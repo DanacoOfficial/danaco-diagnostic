@@ -13,11 +13,11 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import config_rejestr, config_zakres as z
-from .config_zakres import Zmiana
-from .kontekst import BladZrodla, Kontekst
-from .ustawienia import KATALOG_PROGRAMOW, Ustawienia
-from .uwierzytelnianie import BladAkcji
+from . import config_registry as config_rejestr, config_scope as z
+from .config_scope import Zmiana
+from .context import BladZrodla, Kontekst
+from .settings import KATALOG_PROGRAMOW, Ustawienia
+from .authentication import BladAkcji
 
 WZOR_NARZEDZIA_MCP = re.compile(r"^mcp__([A-Za-z0-9-]+)(?:__([A-Za-z0-9_-]+))?\Z")
 WZOR_SERWERA = re.compile(r"^[A-Za-z0-9-]+\Z")
@@ -144,7 +144,7 @@ def zbuduj_mcp(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy_kat
     if isinstance(zadanie.get("baza"), str) and zadanie["baza"] != biezace["baza"]:
         raise BladAkcji("cel-zmienil-sie", "Narzędzia tego miejsca zmieniły się od chwili odczytu. Odśwież widok i powtórz zmianę.")
     sciezka = z.sciezka_miejsca(projekt, miejsce, "narzedzia.json")
-    stare = z.czytaj_obiekt_json(u, sciezka)
+    stare = z.read_place_file(u, projekt, miejsce, "narzedzia.json")
     nowe = dict(stare)
     roznice: list[dict[str, Any]] = []
 
@@ -198,7 +198,7 @@ def zbuduj_mcp(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy_kat
             nowe["programy"] = nowy_przydzial
             roznice.append({"etykieta": "Przydział programów", "bylo": _opis_przydzialu(stare.get("programy")), "jest": _opis_przydzialu(nowy_przydzial)})
             wszystkie_wlaczone = wszystkie and not (stare.get("programy") or {}).get("wszystkie", False)
-    pliki = {sciezka: z.serializuj(nowe)} if nowe != stare else {}
+    pliki = {sciezka: z.serialize_place_file(projekt, miejsce, "narzedzia.json", nowe)} if nowe != stare else {}
     for s in pliki:
         z.sprawdz_sciezke("mcp", s)
     ryzyko = ({"poziom": "wysokie", "powod": "zmiana otwiera miejscu cały katalog programów."} if wszystkie_wlaczone

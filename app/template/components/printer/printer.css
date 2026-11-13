@@ -1,0 +1,63 @@
+@layer aplikacja {
+  .printer-strona:focus-visible, .printer-polecenia:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .printer-tresc { display: grid; gap: 8px; min-width: 0; }
+  .printer-tresc > .section:first-child, .printer-tresc > .resource-state > .section:first-child { margin-top: 0; }
+  .printer-rzad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }
+  .printer-lista { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .printer-brak, .printer-niedostepne { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--tekst-2); }
+  .printer-niedostepne { padding: 12px 16px; border: 1px solid var(--linia); background: var(--powierzchnia-chlodna); }
+  .printer-brak .ikona, .printer-niedostepne .ikona { flex: none; }
+  .printer-alarm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 16px; border: 1px solid var(--linia); border-left: 4px solid var(--neutralne-wyp); background: var(--powierzchnia); }
+  .printer-alarm-uwaga { border-color: var(--uwaga-linia); border-left-color: var(--uwaga-wyp); background: var(--uwaga-tlo); }
+  .printer-alarm-krytyczne { border-color: var(--krytyczne-linia); border-left-color: var(--krytyczne-wyp); background: var(--krytyczne-tlo); }
+  .printer-alarm-tekst { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; color: var(--tekst-silny); font-weight: 600; }
+  .printer-alarm-czas { margin-left: auto; color: var(--tekst-2); text-align: right; }
+  .printer-kolumny { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0 32px; align-items: start; }
+  .printer-kolumny .fact-row { grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr); }
+  .printer-kolumny .fact-row:first-child { border-top: 0; }
+  .printer-siatka { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 8px 32px; align-items: start; }
+  .printer-grupa { min-width: 0; }
+  .printer-grupa .section { margin-top: 0; }
+  .printer-siatka .fact-row { grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr); }
+  .printer-poziom { display: inline-flex; flex: 1 1 8rem; align-items: center; gap: 8px; min-width: 7rem; }
+  .printer-poziom-pasek { flex: 1 1 4rem; min-width: 3rem; }
+  .printer-poziom-wartosc { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; color: var(--tekst-silny); min-width: 2.75rem; }
+  .printer-poziom-komorka { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 9rem; }
+  .printer-kroki { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .printer-postep { font-weight: 600; }
+  .printer-krok { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 16px; border: 1px solid var(--linia); border-left: 4px solid var(--linia-mocna); background: var(--powierzchnia); }
+  .printer-krok:has(input:checked) { border-left-color: var(--ok-wyp); background: var(--ok-tlo); }
+  .printer-krok input { width: 24px; height: 24px; margin: 0; accent-color: var(--tekst-silny); }
+  .printer-krok-tytul { font-weight: 600; color: var(--tekst-silny); }
+  .printer-krok p { margin: 4px 0 0; }
+  .printer-polecenia { margin: 8px 0 0; padding: 12px; background: var(--powierzchnia-2); border: 1px solid var(--linia); border-radius: var(--promien-pola); color: var(--tekst-silny); font: 400 0.8125rem/1.6 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .printer-formularz { max-width: 720px; }
+  .printer-formularz .form-control[type="file"] { max-width: 100%; min-height: 52px; padding: 8px 12px; border-style: dashed; background: var(--powierzchnia-chlodna); cursor: pointer; }
+  .printer-formularz .form-control[type="file"]::file-selector-button { min-height: 36px; margin-right: 12px; padding: 0 12px; border: 1px solid var(--tekst-silny); background: transparent; color: var(--tekst-silny); font: 600 0.75rem var(--kroj-tresci); text-transform: uppercase; cursor: pointer; }
+  .printer-formularz .fact-list { margin-top: 4px; max-width: 36rem; }
+  .printer-formularz-przyciski { padding-top: 8px; }
+  .printer-pasujace { margin: 0 0 12px; }
+  /* Konfiguracja: lista stron po lewej, formularz jednokolumnowy (do 720 px) po prawej; poniżej 900 px lista stron to rozwijana lista nad formularzem. */
+  .printer-konfiguracja { display: grid; grid-template-columns: minmax(13rem, 20rem) minmax(0, 1fr); gap: 24px 48px; align-items: start; }
+  .printer-konfiguracja > * { min-width: 0; }
+  .printer-konfiguracja .section { margin-top: 0; }
+  .printer-konfiguracja-tresc { min-width: 0; max-width: 720px; }
+  .printer-strony { display: grid; gap: 16px; margin-top: 12px; }
+  .printer-strony ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  .printer-grupa-tytul { margin: 0 0 8px; font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-2); }
+  .printer-strona { display: flex; width: 100%; min-height: 44px; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; padding: 8px 12px; border: 0; border-left: 4px solid transparent; background: transparent; color: var(--tekst-silny); font: inherit; text-align: left; cursor: pointer; }
+  .printer-strona:hover { background: var(--powierzchnia-chlodna); }
+  .printer-strona[aria-current="true"] { border-left-color: var(--zloto-linia); background: var(--info-tlo); font-weight: 700; }
+  .printer-strony-wybor { display: none; gap: 6px; margin-top: 12px; }
+  .printer-skanowanie-ladowanie { min-height: 160px; }
+  @media (max-width: 899px) {
+    .printer-konfiguracja { grid-template-columns: minmax(0, 1fr); }
+    .printer-strony { display: none; }
+    .printer-strony-wybor { display: grid; }
+  }
+  @media (max-width: 559px) {
+    .printer-alarm-czas { margin-left: 0; text-align: left; }
+    .printer-formularz-przyciski .button { flex: 1 1 9rem; }
+    .printer-kolumny .fact-row, .printer-siatka .fact-row { grid-template-columns: minmax(0, 1fr); }
+  }
+}

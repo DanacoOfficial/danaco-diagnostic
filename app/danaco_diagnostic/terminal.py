@@ -1,6 +1,6 @@
 """Terminal w przeglądarce: konsola (bash, PowerShell, node i inne z modelu dostępów) na tym serwerze albo na drugim, na pseudoterminalu (PTY) usługi.
 
-Konto, konsole i to, czy terminal działa lokalnie i zdalnie, pochodzą z modelu dostępów (`dostepy.py`, ekran Dostępy); w kodzie nie ma nazwy konta.
+Konto, konsole i to, czy terminal działa lokalnie i zdalnie, pochodzą z modelu dostępów (`accesses.py`, ekran Dostępy); w kodzie nie ma nazwy konta.
 Ten serwer: `systemd-run --pty` uruchamia polecenie konsoli jako konto terminala z modelu (Danaco Official) w osobnej jednostce przejściowej,
 poza sandboxem usługi (ProtectSystem=full, brak NoNewPrivileges). Nie ma sesji PAM ani logind, więc procesy konsoli zostają w cgroupie jednostki
 (`runuser -l` przenosi je do session-N.scope, poza jednostkę): zamknięcie zatrzymuje całą jednostkę, także procesy, które konsola zostawiła w tle.
@@ -35,12 +35,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import dostepy
-from .dziennik import dziennik
-from .eksplorator import MAKS_DLUGOSC_SCIEZKI
-from .kontekst import SRODOWISKO_POLECEN
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
+from . import accesses as dostepy
+from .log import dziennik
+from .explorer import MAKS_DLUGOSC_SCIEZKI
+from .context import SRODOWISKO_POLECEN
+from .settings import Ustawienia
+from .authentication import BladAkcji, Uwierzytelnianie
 
 PROGRAM_SSH = "/usr/bin/ssh"
 JEZYK_TERMINALA = "pl_PL.UTF-8"
@@ -249,7 +249,7 @@ class StrumienWyjscia:
 
 
 def _model_terminala(u: Ustawienia) -> dostepy.Model:
-    from . import dostepy_akcje
+    from . import accesses_actions as dostepy_akcje
 
     return dostepy_akcje.model_biezacy(u)[1]
 
@@ -676,3 +676,45 @@ class Terminale:
     def liczba(self) -> int:
         with self._blokada:
             return sum(1 for p in self._przebiegi.values() if p.koniec is None)
+
+    # --- lista terminali dla strony „Terminale” (tylko odczyt) i zamknięcie z listy ---------------------
+
+    def lista(self) -> list[dict[str, Any]]:
+        """Terminale tej usługi (działające i niedawno zakończone) bez kluczy sesji logowania i bez treści: id, serwer docelowy, stan, czasy, urządzenie."""
+        teraz = self._zegar()
+        with self._blokada:
+            przebiegi = list(self._przebiegi.values())
+        wynik = []
+        for p in przebiegi:
+            with p.warunek:
+                koniec, zamykanie, odlaczono = p.koniec, p.zamykanie, p.odlaczono
+            stan = "zakonczony" if koniec is not None else ("zamykany" if zamykanie is not None else "dziala")
+            wynik.append({
+                "id": p.identyfikator, "serwer": p.serwer, "zdalny": p.zdalny, "jednostka": p.jednostka + ".service" if p.jednostka else None,
+                "urzadzenie": p.urzadzenie or None, "zrodlo": p.zrodlo, "stan": stan, "powod": (koniec or {}).get("powod") or zamykanie,
+                "czas_s": int(max(teraz - p.utworzono, 0)), "bezczynny_s": int(max(teraz - p.ostatnia_aktywnosc, 0)), "polaczony": odlaczono is None,
+            })
+        wynik.sort(key=lambda t: t["czas_s"], reverse=True)
+        return wynik
+
+    def konto_terminali(self, serwer: str) -> str | None:
+        """Konto konsoli (model dostępów) dla listy terminali; None, gdy modelu nie da się wczytać albo serwer jest nieznany."""
+        try:
+            return self.konto_terminala(serwer)
+        except (BladAkcji, OSError, ValueError):
+            return None
+
+    def zamknij_po_id(self, identyfikator: str, powod: str = "uzytkownik", limit_s: float = 15.0) -> bool:
+        """Zamyka terminal tej usługi niezależnie od sesji logowania, która go otworzyła (akcja `close-terminal` po potwierdzeniu).
+
+        Czeka na ogłoszenie końca przez wątek przebiegu; zwraca True, gdy terminal jest zakończony, False, gdy nie ma go w tej usłudze."""
+        with self._blokada:
+            p = self._przebiegi.get(identyfikator)
+        if p is None:
+            return False
+        self._zamknij_przebieg(p, powod)
+        koniec = time.monotonic() + limit_s
+        with p.warunek:
+            while p.koniec is None and time.monotonic() < koniec:
+                p.warunek.wait(0.1)
+            return p.koniec is not None

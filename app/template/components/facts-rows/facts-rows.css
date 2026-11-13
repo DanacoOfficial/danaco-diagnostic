@@ -1,0 +1,10 @@
+@layer aplikacja {
+  .facts-rows { display: grid; }
+  .facts-rows > div { display: grid; grid-template-columns: minmax(8rem, 13rem) minmax(0, 1fr); gap: 4px 24px; padding: 12px 0; border-bottom: 1px solid var(--linia); }
+  .facts-rows > div:first-child { border-top: 1px solid var(--linia-tusz); }
+  .facts-rows dt { color: var(--tekst-2); font-size: 0.875rem; }
+  .facts-rows dd { color: var(--tekst-silny); min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 599px) {
+    .facts-rows > div { grid-template-columns: minmax(0, 1fr); }
+  }
+}

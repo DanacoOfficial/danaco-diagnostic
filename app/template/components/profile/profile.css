@@ -1,0 +1,5 @@
+@layer aplikacja {
+  .profil-nazwa { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .profile .form { max-width: 28rem; }
+  .telefon-akcje { display: flex; flex-wrap: wrap; gap: 8px; }
+}

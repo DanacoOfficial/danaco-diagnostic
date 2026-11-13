@@ -1,0 +1,47 @@
+@layer aplikacja {
+  .tile {
+    position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: clamp(20px, 2.4vw, 32px);
+    border: 1px solid var(--linia); background: var(--powierzchnia); color: inherit; text-decoration: none;
+    transition: border-color var(--czas-zwykly), box-shadow var(--czas-zwykly), transform var(--czas-zwykly) var(--ruch-standard);
+  }
+  .tile::before { content: ""; position: absolute; left: -1px; right: -1px; top: -1px; height: 3px; background: transparent; }
+  .tile.tile-uwaga::before { background: var(--uwaga-wyp); }
+  .tile.tile-krytyczne::before { background: var(--krytyczne-wyp); }
+  a.tile:hover, a.tile:focus-visible { border-color: var(--zloto-linia); box-shadow: var(--cien-karty); transform: translateY(-2px); }
+  a.tile:hover .tile-szewron, a.tile:focus-visible .tile-szewron { color: var(--brand-yellow); transform: translateX(6px); }
+  .tile-gora { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .tile-gora > div { min-width: 0; }
+  .tile-lista-obszarow { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: clamp(12px, 1.6vw, 24px); }
+  .tile-lista-obszarow > li { display: flex; min-width: 0; }
+  .tile-lista-obszarow .tile { min-height: 9.5rem; flex: 1; }
+  /* Karty serwerów i kafelek „Strony i usługi” w jednej siatce: równe kolumny i równa wysokość wiersza; mierniki układają się w 2×2, gdy karta jest wąska. */
+  .tile-lista-serwerow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: clamp(16px, 2vw, 24px); margin-top: 32px; align-items: stretch; }
+  .kafelek-lista-serwerow > .kafelek { height: 100%; }
+  .tile-serwera { gap: 16px; container-type: inline-size; }
+  .tile-lista-stron { margin-top: clamp(16px, 2vw, 32px); }
+  .tile-stron { gap: 16px; }
+  .tile-lista-serwerow .kafelek-gora { min-height: 3.5rem; }
+  .kafelek-stron .tile-nazwa-serwera { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+  .tile-stron .tile-nazwa-serwera svg { width: 20px; height: 20px; color: var(--tekst-2); }
+  .tile-serwera .tile-nazwa-serwera { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+  .tile-serwera .tile-nazwa-serwera svg { width: 20px; height: 20px; color: var(--tekst-2); }
+  .tile-werdykt { display: flex; align-items: center; gap: 10px; font: 400 clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem)/1.15 var(--kroj-naglowka); letter-spacing: -0.015em; }
+  .tile-werdykt svg { width: 0.9em; height: 0.9em; }
+  .tile-mierniki { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  @container (max-width: 30rem) {
+    .tile-mierniki { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .tile-mini-miernik { display: grid; gap: 6px; min-width: 0; }
+  .tile-mini-miernik-gora { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+  .tile-mini-miernik-wartosc { font-weight: 700; color: var(--tekst-silny); }
+  .tile-stopka { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 4px; }
+  .tile-link-tekst { font: 600 0.78rem/1.2 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); }
+  .tile-nieaktualny { color: var(--uwaga); font-weight: 600; font-size: 0.875rem; }
+  .tile-szkielet { min-height: 18rem; background: var(--powierzchnia-chlodna); border: 1px solid var(--linia); }
+  @media (prefers-reduced-motion: reduce) {
+    a.tile:hover, a.tile:focus-visible { transform: none; }
+  }
+  @media (forced-colors: active) {
+    .tile { border: 1px solid CanvasText; }
+  }
+}

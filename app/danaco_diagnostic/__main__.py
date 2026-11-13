@@ -1,4 +1,4 @@
-"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, poczta, zadania-szczegoly, zarzadzanie-odczyt, sprawdz, aktualizuj, odwiedziny, asystent."""
+"""Polecenia programu: serve, stan, strona, wykonaj-podpisane, pliki, poczta, zadania-szczegoly, zarzadzanie-odczyt, sprawdz, aktualizuj, odwiedziny, sales, asystent, verifier-token."""
 
 import argparse
 import functools
@@ -6,31 +6,34 @@ import json
 import os
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
-from . import aktualizacje, asystent_proces, eksplorator, git_repozytorium, katalog_terminala, kosz_wpisy, odczyty_zarzadzania, punkty_kopii, repozytorium_konfiguracji, uprawnienia, wlasciwosci, zadania_szczegoly, zarzadzanie_poczta
-from . import adresy_wlasciciela as modul_adresow
-from . import odwiedziny as modul_odwiedzin
-from . import stan as modul_stanu
-from .akcje import Akcje
-from .dziennik import dziennik
-from .kontekst import Kontekst
-from .sasiedzi import Sasiedzi
-from .sprawdzenie import sprawdz_instalacje
+from . import updates as aktualizacje, assistant_process as asystent_proces, backup_restore, danaco_official_access_file, explorer as eksplorator, file_editor, file_editor_chunked, git_repository as git_repozytorium, terminal_directory as katalog_terminala, trash_entries as kosz_wpisy, management_reads as odczyty_zarzadzania, backup_points as punkty_kopii, configuration_repository as repozytorium_konfiguracji, shared_files, permissions as uprawnienia, properties as wlasciwosci, task_details as zadania_szczegoly, mail_management as zarzadzanie_poczta
+from . import official_addresses as modul_adresow
+from . import visits as modul_odwiedzin
+from . import state as modul_stanu
+from .actions import Akcje
+from .log import dziennik
+from .context import Kontekst
+from .neighbors import Sasiedzi
+from .check import sprawdz_instalacje
+from .danaco_official_access_file import SCIEZKA_DOSTEPU_KOMPUTERA
 from .stalwart import KlientStalwart
-from .strona import Strona
-from .usluga import Usluga
-from .ustawienia import SCIEZKA_USTAWIEN, BladUstawien, Ustawienia, wczytaj
-from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
+from .page import Strona
+from .service import Usluga
+from .settings import SCIEZKA_USTAWIEN, BladUstawien, Ustawienia, wczytaj
+from .authentication import BladAkcji, Uwierzytelnianie
+from . import verifier_token
 
 KOD_BLEDU_USTAWIEN = 78
 
 
-def _wczytaj_ustawienia(sciezka: str) -> Ustawienia:
+def _wczytaj_ustawienia(sciezka: str | Path, czytnik: Callable[[Path], Ustawienia] = wczytaj) -> Ustawienia:
     try:
-        return wczytaj(sciezka)
+        return czytnik(Path(sciezka))
     except BladUstawien as blad:
         dziennik.otworz()
         dziennik.blad(f"zrodlo=ustawienia opis={json.dumps(str(blad), ensure_ascii=False)}")
@@ -48,7 +51,7 @@ def _stan_lokalny(ustawienia: Ustawienia) -> dict[str, Any]:
 
 
 def polecenie_usluga(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
-    return Usluga(ustawienia, Path(argumenty.ustawienia)).uruchom()
+    return Usluga(ustawienia, Path(argumenty.ustawienia or SCIEZKA_USTAWIEN), plik_dostepu_komputera=SCIEZKA_DOSTEPU_KOMPUTERA).uruchom()
 
 
 def polecenie_stan(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
@@ -115,9 +118,9 @@ def polecenie_pliki(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> in
     kosz = kosz_wpisy.zasady_serwera(ustawienia.rm_kosz, ustawienia.kosz)
     autor = ustawienia.konfiguracja_git
     konfiguracja = repozytorium_konfiguracji.Konfiguracja(str(ustawienia.repozytorium_konfiguracji), git_repozytorium.Autor(autor.autor_nazwa, autor.autor_email), ustawienia.serwer)
-    wykonawca = repozytorium_konfiguracji.wykonawca(katalog_terminala.wykonawca(punkty_kopii.wykonawca(wlasciwosci.wykonawca(
+    wykonawca = shared_files.wykonawca(file_editor_chunked.wykonawca(file_editor.wykonawca(backup_restore.wykonawca(repozytorium_konfiguracji.wykonawca(katalog_terminala.wykonawca(punkty_kopii.wykonawca(wlasciwosci.wykonawca(
         uprawnienia.wykonawca(functools.partial(kosz_wpisy.wykonaj, glowny_kosz=ustawienia.kosz), uprawnienia.Zasady.z_ustawien(ustawienia)),
-        ustawienia.kosz), ustawienia), ustawienia.kosz), konfiguracja)
+        ustawienia.kosz), ustawienia), ustawienia.kosz), konfiguracja), ustawienia), ustawienia.kosz), ustawienia.kosz))
     return eksplorator.main(argumenty.operacja, _parametry_z_wejscia(), kosz, wykonawca)
 
 
@@ -190,6 +193,24 @@ def polecenie_odwiedziny(ustawienia: Ustawienia, argumenty: argparse.Namespace) 
     return kod
 
 
+def polecenie_sales(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    """Zestawienie sprzedaży ze Stripe na prośbę drugiego serwera (droga SSH); klucz Stripe czyta tylko ten proces, wynik JSON (bez kluczy) na stdout."""
+    from .sales import Sales  # Stripe i kursy NBP potrzebne tylko temu poleceniu
+    try:
+        parametry = json.loads(_parametry_z_wejscia())
+        if not isinstance(parametry, dict):
+            raise ValueError("parametry muszą być obiektem JSON")
+        wynik = Sales(lambda: ustawienia).lokalnie(argumenty.zestawienie, parametry)
+        kod = 0
+    except BladAkcji as blad:
+        wynik, kod = {"ok": False, "kod": blad.kod, "komunikat": blad.komunikat}, 1
+    except ValueError:
+        wynik, kod = {"ok": False, "kod": "zle-zadanie", "komunikat": "Parametry zestawienia są niepoprawne."}, 1
+    json.dump(wynik, sys.stdout, ensure_ascii=False)
+    sys.stdout.write("\n")
+    return kod
+
+
 def polecenie_code_cli_sessions_dry_run(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
     """Tryb próbny usuwania sesji Code CLI (jako root): wykaz tego, co akcja `usun-sesje-claude` pozwoliłaby przenieść do kosza; nic nie zmienia."""
     from . import danaco_code_cli_sessions
@@ -221,6 +242,11 @@ def polecenie_code_cli_sessions_dry_run(ustawienia: Ustawienia, argumenty: argpa
     return 0
 
 
+def polecenie_verifier_token(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    """Token weryfikatora tylko do odczytu: wydanie, odwołanie i wykaz (root albo konto usługi; opis w `verifier_token.py`)."""
+    return verifier_token.run(ustawienia, argumenty)
+
+
 def polecenie_sprawdz(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
     bledy = 0
     for poziom, tekst in sprawdz_instalacje(ustawienia):
@@ -230,7 +256,7 @@ def polecenie_sprawdz(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
 
 
 def polecenie_koszty(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
-    """Agregacja kosztów w osobnym procesie (timer co 5 minut): transkrypty → `data/costs/`, alarmy → `data/kontrole/koszty.json`; wynik JSON z podsumowaniem."""
+    """Agregacja kosztów w osobnym procesie (timer co 5 minut): transkrypty → `data/costs/`, alarmy → `data/checks/costs.json`; wynik JSON z podsumowaniem."""
     from . import config_limits, costs  # tylko to polecenie potrzebuje agregatora
     try:
         wartosci = config_limits.odczytaj_limity(ustawienia)["wartosci"]
@@ -243,10 +269,10 @@ def polecenie_koszty(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
     return 0
 
 
-def polecenie_dostep_komputera(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+def polecenie_danaco_official_access(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
     """ProxyCommand połączenia Danaco Official z komputerem: kontrola pc-access.tsv przed każdym połączeniem, potem trasa z modelu (stdin/stdout ssh)."""
-    from . import dostepy_akcje
-    from .uwierzytelnianie import BladAkcji
+    from . import accesses_actions as dostepy_akcje
+    from .authentication import BladAkcji
 
     try:
         mozna, powod, polaczenie = dostepy_akcje.dostep_do_komputera(ustawienia)
@@ -264,9 +290,9 @@ def zbuduj_parser() -> argparse.ArgumentParser:
         prog="danaco-diagnostic",
         description=f"danaco-diagnostic: diagnostyka serwera (usługa {NAZWA_USLUGI}, wersja programu {wersja_programu()}, kontrakt {WERSJA_KONTRAKTU}).",
     )
-    parser.add_argument("--ustawienia", default=str(SCIEZKA_USTAWIEN), help="plik ustawień (domyślnie %(default)s)")
+    parser.add_argument("--ustawienia", default=None, help=f"plik ustawień (domyślnie {SCIEZKA_USTAWIEN}; dla danaco-official-access plik pochodny {SCIEZKA_DOSTEPU_KOMPUTERA})")
     polecenia = parser.add_subparsers(dest="polecenie", required=True)
-    polecenia.add_parser("usluga", help="uruchamia usługę (zbieranie stanu, API HTTP, generowanie strony)")
+    polecenia.add_parser("serve", aliases=["usluga"], help="uruchamia usługę (zbieranie stanu, API HTTP, generowanie strony)")
     stan = polecenia.add_parser("stan", help="jednorazowo wypisuje stan serwera jako JSON")
     stan.add_argument("--zbiorczy", action="store_true", help="dołącz stan drugiego serwera (stan zbiorczy)")
     strona = polecenia.add_parser("strona", help="jednorazowo generuje index.html")
@@ -279,8 +305,8 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     polecenia.add_parser("koszty", help="agregacja kosztów sesji i agentów (transkrypty, limity, alarmy); uruchamia ją timer co 5 minut")
     pliki = polecenia.add_parser("pliki", help="operacja eksploratora plików (JSON z parametrami; wynik JSON na stdout)")
     pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij", "szukaj",
-                                       "kosz-lista", "kosz-rozmiar", "kosz-przywroc", "kosz-usun", "kosz-oproznij", *uprawnienia.OPERACJE, *wlasciwosci.OPERACJE, *punkty_kopii.OPERACJE,
-                                       katalog_terminala.OPERACJA, *repozytorium_konfiguracji.OPERACJE))
+                                       "kosz-lista", "kosz-rozmiar", "kosz-przywroc", "kosz-usun", "kosz-oproznij", *uprawnienia.OPERACJE, *wlasciwosci.OPERACJE, *punkty_kopii.OPERACJE, *backup_restore.OPERATIONS,
+                                       katalog_terminala.OPERACJA, *repozytorium_konfiguracji.OPERACJE, *file_editor.OPERACJE, *file_editor_chunked.OPERATIONS, *shared_files.OPERACJE))
     pliki.add_argument("parametry", choices=("-",), help="myślnik: parametry operacji (obiekt JSON) są pierwszym wierszem standardowego wejścia")
     poczta = polecenia.add_parser("poczta", help="operacja zarządzania pocztą na serwerze pocztowym (JSON z parametrami; wynik JSON na stdout)")
     poczta.add_argument("operacja", choices=(*zarzadzanie_poczta.OPERACJE, "zalacznik"))
@@ -294,15 +320,20 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     odwiedziny = polecenia.add_parser("odwiedziny", help="zestawienie z bazy odwiedzin tego serwera (JSON z parametrami; wynik JSON na stdout)")
     odwiedziny.add_argument("zestawienie", choices=("witryny", "przeglad", "wizyty", "wizyta", "teraz"))
     odwiedziny.add_argument("parametry", choices=("-",), help="myślnik: parametry zestawienia (obiekt JSON) są pierwszym wierszem standardowego wejścia")
-    komputer = polecenia.add_parser("dostep-komputera", help="ProxyCommand połączenia z komputerem właściciela: sprawdza pc-access.tsv, potem uruchamia trasę z modelu dostępów")
+    sales = polecenia.add_parser("sales", help="zestawienie sprzedaży ze Stripe na serwerze z kluczem (JSON z parametrami; wynik JSON na stdout)")
+    sales.add_argument("zestawienie", choices=("overview", "transactions", "subscriptions", "state", "ekancelaria"))
+    sales.add_argument("parametry", choices=("-",), help="myślnik: parametry zestawienia (obiekt JSON) są pierwszym wierszem standardowego wejścia")
+    komputer = polecenia.add_parser("danaco-official-access", help="ProxyCommand połączenia z komputerem właściciela: sprawdza pc-access.tsv, potem uruchamia trasę z modelu dostępów")
     komputer.add_argument("host")
     komputer.add_argument("port")
     asystent = polecenia.add_parser("asystent", help="proces asystenta AI (Claude Code na koncie właściciela); uruchamia go usługa przez systemd-run")
     asystent.add_argument("parametry", choices=("-",), help="myślnik: parametry są pierwszym wierszem standardowego wejścia, token drugim")
+    verifier_token.add_parser(polecenia)
     return parser
 
 
 POLECENIA = {
+    "serve": polecenie_usluga,
     "usluga": polecenie_usluga,
     "stan": polecenie_stan,
     "strona": polecenie_strona,
@@ -315,8 +346,10 @@ POLECENIA = {
     "zarzadzanie-odczyt": polecenie_zarzadzanie_odczyt,
     "aktualizuj": polecenie_aktualizuj,
     "odwiedziny": polecenie_odwiedziny,
+    "sales": polecenie_sales,
     "koszty": polecenie_koszty,
-    "dostep-komputera": polecenie_dostep_komputera,
+    "danaco-official-access": polecenie_danaco_official_access,
+    "verifier-token": polecenie_verifier_token,
 }
 
 
@@ -325,7 +358,11 @@ def main(argv: list[str] | None = None) -> int:
     if argumenty.polecenie == "asystent":
         # Proces asystenta nie wczytuje ustawień usługi i nie ma wglądu w katalog z tokenami.
         return asystent_proces.main()
-    ustawienia = _wczytaj_ustawienia(argumenty.ustawienia)
+    if argumenty.polecenie == "danaco-official-access":
+        # Pomocnik połączenia z komputerem działa na kontach bez roota, które nie czytają settings.json (root 0600): dostaje tylko plik pochodny z trzema polami.
+        ustawienia = _wczytaj_ustawienia(argumenty.ustawienia or SCIEZKA_DOSTEPU_KOMPUTERA, danaco_official_access_file.wczytaj)
+    else:
+        ustawienia = _wczytaj_ustawienia(argumenty.ustawienia or SCIEZKA_USTAWIEN)
     return POLECENIA[argumenty.polecenie](ustawienia, argumenty)
 
 

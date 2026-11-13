@@ -1,0 +1,11 @@
+@layer aplikacja {
+  .footer { background: var(--stopka-tlo); color: var(--stopka-tekst); padding-block: 40px 32px; }
+  .footer-gora { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 48px; }
+  .footer-gora img { height: 28px; width: auto; }
+  .footer-teksty { flex: 1 1 24rem; display: grid; gap: 4px; font-size: 0.8125rem; min-width: 0; }
+  .footer-linki { display: flex; gap: 24px; }
+  .footer-linki a { font: 600 0.75rem/1.2 var(--kroj-etykiety); letter-spacing: 0.14em; text-transform: uppercase; color: var(--tekst-na-ciemnym); text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
+  .footer-linki a:hover { color: var(--brand-yellow); }
+  .footer-dol { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--stopka-linia); font-size: 0.8125rem; color: var(--stopka-tekst-przyciszony); }
+  .footer a:focus-visible { outline-color: var(--brand-yellow); }
+}

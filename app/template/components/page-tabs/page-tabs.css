@@ -1,0 +1,14 @@
+@layer aplikacja {
+  .page-tabs { border-bottom: 1px solid var(--linia); min-width: 0; }
+  .page-tabs-list { display: flex; gap: 0 24px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+  .page-tabs-tab {
+    display: inline-flex; align-items: center; gap: 8px; flex: none; min-height: 44px; padding: 0 2px; margin-bottom: -1px; border-bottom: 3px solid transparent;
+    font: 600 0.875rem/1.2 var(--kroj-tresci); color: var(--tekst-2); text-decoration: none; white-space: nowrap;
+  }
+  .page-tabs-tab:hover { color: var(--tekst-silny); border-bottom-color: var(--linia-mocna); }
+  .page-tabs-tab[aria-current="page"] { color: var(--tekst-silny); border-bottom-color: var(--zloto); }
+  .page-tabs-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--powierzchnia-3); color: var(--tekst-2); font-size: 0.75rem; }
+  @media (forced-colors: active) {
+    .page-tabs-tab[aria-current="page"] { border-bottom-color: Highlight; }
+  }
+}

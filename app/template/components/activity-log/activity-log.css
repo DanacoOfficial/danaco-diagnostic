@@ -1,0 +1,23 @@
+@layer aplikacja {
+  .activity-log-tresc { display: grid; gap: var(--odstep-5); padding-block: var(--odstep-5) 48px; min-width: 0; }
+  .activity-log-filtry {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--odstep-3) var(--odstep-4); align-items: end;
+  }
+  .activity-log-szukaj { grid-column: span 2; }
+  .activity-log-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-2) var(--odstep-5); min-height: 44px; }
+  .activity-log-nazwa { display: block; font-weight: 600; color: var(--tekst-silny); overflow-wrap: anywhere; }
+  .activity-log-cel { display: block; max-width: 100%; color: var(--tekst-2); font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .activity-log-serwer { display: block; color: var(--tekst-2); font-size: 0.8125rem; }
+  .activity-log-linki { display: flex; flex-wrap: wrap; gap: 0 var(--odstep-4); }
+  .activity-log-link {
+    display: inline-flex; align-items: center; min-height: 32px; color: var(--tekst-silny); font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+  }
+  .activity-log-link:hover { color: var(--zloto); }
+  .activity-log-strony { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--odstep-3) var(--odstep-4); margin-top: var(--odstep-4); }
+  .activity-log-numer { color: var(--tekst-2); font-variant-numeric: tabular-nums; }
+  @media (max-width: 599px) {
+    .activity-log-filtry { grid-template-columns: 1fr; }
+    .activity-log-szukaj { grid-column: auto; }
+    .activity-log-link { min-height: 44px; }
+  }
+}

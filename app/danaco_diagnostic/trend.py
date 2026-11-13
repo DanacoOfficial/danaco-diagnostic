@@ -7,9 +7,9 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
-from .dziennik import dziennik
-from .kontekst import iso, unix_z_iso, zaokraglij
-from .pliki import zapisz_atomowo
+from .log import dziennik
+from .context import iso, unix_z_iso, zaokraglij
+from .files import zapisz_atomowo
 
 KROK_S = 60
 LICZBA_PUNKTOW = 60

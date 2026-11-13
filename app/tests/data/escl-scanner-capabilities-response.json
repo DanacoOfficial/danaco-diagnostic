@@ -1,0 +1,172 @@
+{
+ "ok": true,
+ "capabilities": {
+  "version": "2.9",
+  "model": "HP Color LaserJet Flow E87660",
+  "sources": [
+   "platen",
+   "adf"
+  ],
+  "duplex": true,
+  "feeder_capacity": 250,
+  "color_modes": [
+   "RGB24",
+   "Grayscale8",
+   "BlackAndWhite1"
+  ],
+  "document_formats": [
+   "image/jpeg",
+   "application/pdf",
+   "image/tiff"
+  ],
+  "resolutions_dpi": [
+   75,
+   150,
+   200,
+   300,
+   400,
+   600
+  ],
+  "intents": [
+   "Document",
+   "TextAndGraphic",
+   "Photo",
+   "Preview",
+   "BusinessCard"
+  ],
+  "max_area": {
+   "width": 3510,
+   "height": 5160,
+   "dpi": 300
+  },
+  "inputs": {
+   "platen": {
+    "color_modes": [
+     "RGB24",
+     "Grayscale8",
+     "BlackAndWhite1"
+    ],
+    "document_formats": [
+     "image/jpeg",
+     "application/pdf",
+     "image/tiff"
+    ],
+    "document_formats_ext": [
+     "image/jpeg",
+     "application/pdf",
+     "image/tiff"
+    ],
+    "resolutions_dpi": [
+     75,
+     150,
+     200,
+     300,
+     400,
+     600
+    ],
+    "resolution_range": null,
+    "intents": [
+     "Document",
+     "TextAndGraphic",
+     "Photo",
+     "Preview",
+     "BusinessCard"
+    ],
+    "content_types": [
+     "Text",
+     "Photo",
+     "TextAndPhoto"
+    ],
+    "min_width": 12,
+    "max_width": 3510,
+    "min_height": 12,
+    "max_height": 5160,
+    "max_optical_dpi": 600
+   },
+   "adf": {
+    "color_modes": [
+     "RGB24",
+     "Grayscale8",
+     "BlackAndWhite1"
+    ],
+    "document_formats": [
+     "image/jpeg",
+     "application/pdf",
+     "image/tiff"
+    ],
+    "document_formats_ext": [
+     "image/jpeg",
+     "application/pdf",
+     "image/tiff"
+    ],
+    "resolutions_dpi": [
+     75,
+     150,
+     200,
+     300,
+     400,
+     600
+    ],
+    "resolution_range": null,
+    "intents": [
+     "Document",
+     "TextAndGraphic",
+     "Photo",
+     "Preview"
+    ],
+    "content_types": [
+     "Text",
+     "Photo",
+     "TextAndPhoto"
+    ],
+    "min_width": 75,
+    "max_width": 3510,
+    "min_height": 75,
+    "max_height": 10620,
+    "max_optical_dpi": 600
+   },
+   "adf_duplex": {
+    "color_modes": [
+     "RGB24",
+     "Grayscale8",
+     "BlackAndWhite1"
+    ],
+    "document_formats": [
+     "image/jpeg",
+     "application/pdf",
+     "image/tiff"
+    ],
+    "document_formats_ext": [
+     "image/jpeg",
+     "application/pdf",
+     "image/tiff"
+    ],
+    "resolutions_dpi": [
+     75,
+     150,
+     200,
+     300,
+     400,
+     600
+    ],
+    "resolution_range": null,
+    "intents": [
+     "Document",
+     "TextAndGraphic",
+     "Photo",
+     "Preview"
+    ],
+    "content_types": [
+     "Text",
+     "Photo",
+     "TextAndPhoto"
+    ],
+    "min_width": 75,
+    "max_width": 3510,
+    "min_height": 75,
+    "max_height": 10620,
+    "max_optical_dpi": 600
+   }
+  }
+ }
+}

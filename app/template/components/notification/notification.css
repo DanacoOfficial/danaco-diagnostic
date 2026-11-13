@@ -1,0 +1,10 @@
+@layer aplikacja {
+  .notification-kontener { position: fixed; right: 16px; bottom: 16px; z-index: 1500; display: grid; gap: 8px; max-width: min(26rem, calc(100vw - 32px)); }
+  .notification { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; background: var(--powierzchnia); border: 1px solid var(--linia); border-left: 3px solid var(--info-wyp); box-shadow: var(--cien-2); font-weight: 600; color: var(--tekst-silny); }
+  .notification.notification-ok { border-left-color: var(--ok-wyp); }
+  .notification.notification-blad { border-left-color: var(--krytyczne-wyp); }
+  .notification svg { margin-top: 4px; }
+  .powiadomienie-tekst { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .powiadomienie-licznik { flex: none; margin-left: auto; padding: 0 8px; border: 1px solid var(--linia); border-radius: 999px; background: var(--powierzchnia-2); color: var(--tekst-silny); font-size: 0.8125rem; line-height: 1.6; }
+  .powiadomienie-licznik[hidden] { display: none; }
+}

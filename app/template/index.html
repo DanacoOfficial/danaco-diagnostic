@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" id="polityka-tresci" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; media-src blob:; connect-src 'self'; frame-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Diagnostyka">
+<title>Stan serwerów Danaco</title>
+<link rel="icon" type="image/png" href="zasob:mark-64.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/ikony/apple-touch-ikona.png">
+<link rel="stylesheet" href="style/theme.css">
+<link rel="stylesheet" href="style/base.css">
+<link rel="stylesheet" href="style/layout.css">
+<link rel="stylesheet" href="components/skip-to-content/skip-to-content.css">
+<link rel="stylesheet" href="components/header/header.css">
+<link rel="stylesheet" href="components/connection-state/connection-state.css">
+<link rel="stylesheet" href="components/button/button.css">
+<link rel="stylesheet" href="components/login/login.css">
+<link rel="stylesheet" href="components/profile/profile.css">
+<link rel="stylesheet" href="components/phone/phone.css">
+<link rel="stylesheet" href="components/navigation-panel/navigation-panel.css">
+<link rel="stylesheet" href="components/page-header/page-header.css">
+<link rel="stylesheet" href="components/freshness/freshness.css">
+<link rel="stylesheet" href="components/action-menu/action-menu.css">
+<link rel="stylesheet" href="components/page-tabs/page-tabs.css">
+<link rel="stylesheet" href="components/server-addition/server-addition.css">
+<link rel="stylesheet" href="components/explorer/explorer.css">
+<link rel="stylesheet" href="components/field/field.css">
+<link rel="stylesheet" href="components/action-link/action-link.css">
+<link rel="stylesheet" href="components/editor/editor.css">
+<link rel="stylesheet" href="components/file-editor/file-editor.css">
+<link rel="stylesheet" href="components/shared-files/shared-files.css">
+<link rel="stylesheet" href="components/trash/trash.css">
+<link rel="stylesheet" href="components/loading/loading.css">
+<link rel="stylesheet" href="components/updates/updates.css">
+<link rel="stylesheet" href="components/task-log/task-log.css">
+<link rel="stylesheet" href="components/statistics/statistics.css">
+<link rel="stylesheet" href="components/badge/badge.css">
+<link rel="stylesheet" href="components/block/block.css">
+<link rel="stylesheet" href="components/areas/areas.css">
+<link rel="stylesheet" href="components/tile/tile.css">
+<link rel="stylesheet" href="components/pulpit/pulpit.css">
+<link rel="stylesheet" href="components/server-page/strona-serwera.css">
+<link rel="stylesheet" href="components/table/table.css">
+<link rel="stylesheet" href="components/gauge/gauge.css">
+<link rel="stylesheet" href="components/stepped-list/stepped-list.css">
+<link rel="stylesheet" href="components/filters/filters.css">
+<link rel="stylesheet" href="components/terminal/terminal.css">
+<link rel="stylesheet" href="components/tutorial/tutorial.css">
+<link rel="stylesheet" href="components/access/access.css">
+<link rel="stylesheet" href="components/arrow-link/arrow-link.css">
+<link rel="stylesheet" href="components/alerts/alerts.css">
+<link rel="stylesheet" href="components/alarm/alarm.css">
+<link rel="stylesheet" href="components/action-panel/action-panel.css">
+<link rel="stylesheet" href="components/facts-rows/facts-rows.css">
+<link rel="stylesheet" href="components/details/details.css">
+<link rel="stylesheet" href="components/message/message.css">
+<link rel="stylesheet" href="components/resource-state/resource-state.css">
+<link rel="stylesheet" href="components/repair-history/repair-history.css">
+<link rel="stylesheet" href="components/memory/memory.css">
+<link rel="stylesheet" href="components/ribbon/ribbon.css">
+<link rel="stylesheet" href="components/chart/chart.css">
+<link rel="stylesheet" href="components/visits/visits.css">
+<link rel="stylesheet" href="components/window/window.css">
+<link rel="stylesheet" href="components/repair-window/repair-window.css">
+<link rel="stylesheet" href="components/confirm/confirm.css">
+<link rel="stylesheet" href="components/form/form.css">
+<link rel="stylesheet" href="components/form-actions/form-actions.css">
+<link rel="stylesheet" href="components/section/section.css">
+<link rel="stylesheet" href="components/fact-list/fact-list.css">
+<link rel="stylesheet" href="components/tile-group/tile-group.css">
+<link rel="stylesheet" href="components/data-table/data-table.css">
+<link rel="stylesheet" href="components/filter-list/filter-list.css">
+<link rel="stylesheet" href="components/services/uslugi.css">
+<link rel="stylesheet" href="components/detail-panel/detail-panel.css">
+<link rel="stylesheet" href="components/search/search.css">
+<link rel="stylesheet" href="components/bulk-selection/bulk-selection.css">
+<link rel="stylesheet" href="components/properties/properties.css">
+<link rel="stylesheet" href="components/backup-point-restore/backup-point-restore.css">
+<link rel="stylesheet" href="components/permissions/permissions.css">
+<link rel="stylesheet" href="components/help/help.css">
+<link rel="stylesheet" href="components/notification/notification.css">
+<link rel="stylesheet" href="components/app-message/app-message.css">
+<link rel="stylesheet" href="components/banner/banner.css">
+<link rel="stylesheet" href="components/footer/footer.css">
+<link rel="stylesheet" href="components/without-javascript/without-javascript.css">
+<link rel="stylesheet" href="components/management-form/management-form.css">
+<link rel="stylesheet" href="components/accounts/accounts.css">
+<link rel="stylesheet" href="components/logs/logs.css">
+<link rel="stylesheet" href="components/mail/mail.css">
+<link rel="stylesheet" href="components/printer/printer.css">
+<link rel="stylesheet" href="components/projects/projects.css">
+<link rel="stylesheet" href="components/connectivity/connectivity.css">
+<link rel="stylesheet" href="components/scanner/scanner.css">
+<link rel="stylesheet" href="components/login-history/login-history.css">
+<link rel="stylesheet" href="components/git/git.css">
+<link rel="stylesheet" href="components/sessions/sessions.css">
+<link rel="stylesheet" href="components/backup-restore/backup-restore.css">
+<link rel="stylesheet" href="components/preview-browser/preview-browser.css">
+<link rel="stylesheet" href="components/sales/sales.css">
+<link rel="stylesheet" href="components/cloud/cloud.css">
+<link rel="stylesheet" href="components/assistant/assistant.css">
+<link rel="stylesheet" href="components/top-bar/top-bar.css">
+<link rel="stylesheet" href="components/code-cli-sessions/code-cli-sessions.css">
+<link rel="stylesheet" href="components/assistant-settings/assistant-settings.css">
+<link rel="stylesheet" href="components/path-element/path-element.css">
+<link rel="stylesheet" href="components/backups/backups.css">
+<link rel="stylesheet" href="components/processes/processes.css">
+<link rel="stylesheet" href="components/disks/disks.css">
+<link rel="stylesheet" href="components/containers/containers.css">
+<link rel="stylesheet" href="components/vms/vms.css">
+<link rel="stylesheet" href="components/alert-actions/alert-actions.css">
+<link rel="stylesheet" href="components/tooltip/tooltip.css">
+<link rel="stylesheet" href="components/differences/differences.css">
+<link rel="stylesheet" href="components/expandable-block/expandable-block.css">
+<link rel="stylesheet" href="components/config-tab/config-tab.css">
+<link rel="stylesheet" href="components/config-launches/config-launches.css">
+<link rel="stylesheet" href="components/config-alerts/config-alerts.css">
+<link rel="stylesheet" href="components/config-versions/config-versions.css">
+<link rel="stylesheet" href="components/config-changes/config-changes.css">
+<link rel="stylesheet" href="components/config-profile/config-profile.css">
+<link rel="stylesheet" href="components/config-editing/config-editing.css">
+<link rel="stylesheet" href="components/config-code-cli/config-code-cli.css">
+<link rel="stylesheet" href="components/config-resource-preview/config-resource-preview.css">
+<link rel="stylesheet" href="components/config-system-prompt/config-system-prompt.css">
+<link rel="stylesheet" href="components/config-layer-blocks/config-layer-blocks.css">
+<link rel="stylesheet" href="components/config-mcp/config-mcp.css">
+<link rel="stylesheet" href="components/config-subagents/config-subagents.css">
+<link rel="stylesheet" href="components/config-danaco-variables/config-danaco-variables.css">
+<link rel="stylesheet" href="components/config-managed-settings/config-managed-settings.css">
+<link rel="stylesheet" href="components/config-new-profile/config-new-profile.css">
+<link rel="stylesheet" href="components/config-resources-history/config-resources-history.css">
+<link rel="stylesheet" href="components/config-releases/config-releases.css">
+<link rel="stylesheet" href="components/danaco-too/danaco-too.css">
+<link rel="stylesheet" href="components/repair-center/repair-center.css">
+<link rel="stylesheet" href="components/repair-queue/repair-queue.css">
+<link rel="stylesheet" href="components/connections/connections.css">
+<link rel="stylesheet" href="components/credentials/credentials.css">
+<link rel="stylesheet" href="components/automations/automations.css">
+<link rel="stylesheet" href="components/config-costs/config-costs.css">
+<link rel="stylesheet" href="components/activity-log/activity-log.css">
+<link rel="stylesheet" href="components/config-accounts/config-accounts.css">
+<link rel="stylesheet" href="components/config-accesses/config-accesses.css">
+<link rel="stylesheet" href="components/config-orders/config-orders.css">
+<link rel="stylesheet" href="components/config-hooks/config-hooks.css">
+<link rel="stylesheet" href="components/config-publication/config-publication.css">
+<link rel="stylesheet" href="components/config-resources/config-resources.css"><link rel="stylesheet" href="components/configuration-tree/configuration-tree.css">
+<link rel="stylesheet" href="components/configuration-history/configuration-history.css">
+<link rel="stylesheet" href="components/configuration-deployment/configuration-deployment.css">
+<link rel="stylesheet" href="components/configuration-editing/configuration-editing.css">
+<link rel="stylesheet" href="components/configuration-file/configuration-file.css">
+<link rel="stylesheet" href="components/configuration-repository/configuration-repository.css">
+<link rel="stylesheet" href="components/platforms/platforms.css">
+<link rel="stylesheet" href="components/view-examples/view-examples.css">
+</head>
+<body>
+<a data-komponent="skip-to-content" class="skip-to-content" href="#tresc" id="pomin"></a>
+<svg data-komponent="icon-symbols" class="symbole" aria-hidden="true" focusable="false" width="0" height="0"></svg>
+<header data-komponent="header" class="header" id="gora"></header>
+<section data-komponent="login" class="login" id="logowanie" hidden aria-labelledby="logowanie-tytul"></section>
+<div data-komponent="banner" data-ukryj-bez-logowania id="baner" class="banner" hidden></div>
+<main data-komponent="content" data-ukryj-bez-logowania id="tresc" tabindex="-1"></main>
+<footer data-komponent="footer" data-ukryj-bez-logowania class="footer" id="stopka"></footer>
+<dialog data-komponent="repair-window" class="window" id="okno-akcji" aria-labelledby="okno-akcji-tytul"></dialog>
+<dialog data-komponent="confirm" class="window confirm-okno" id="okno-potwierdzenia" aria-labelledby="okno-potwierdzenia-tytul"></dialog>
+<dialog data-komponent="search" class="window" id="okno-szukaj"aria-labelledby="okno-szukaj-tytul"></dialog>
+<dialog data-komponent="search" class="window" id="okno-skrotow" aria-labelledby="okno-skrotow-tytul"></dialog>
+<dialog data-komponent="bulk-selection" class="window" id="okno-zaznaczania" aria-labelledby="okno-zaznaczania-tytul"></dialog>
+<dialog data-komponent="trash" class="window" id="okno-kosza" aria-labelledby="okno-kosza-tytul"></dialog>
+<dialog data-komponent="vms" class="window" id="okno-wynikow-maszyny" aria-labelledby="okno-wynikow-maszyny-tytul"></dialog>
+<dialog data-komponent="editor" class="window" id="okno-edytora" aria-labelledby="okno-edytora-tytul"></dialog>
+<dialog data-komponent="properties" class="window properties-okno" id="okno-wlasciwosci" aria-labelledby="okno-wlasciwosci-tytul"></dialog>
+<dialog data-komponent="backup-point-restore" class="window properties-okno" id="okno-przywracania" aria-labelledby="okno-przywracania-tytul"></dialog>
+<dialog data-komponent="assistant-settings" class="window assistant-settings-okno" id="ustawienia-asystenta" aria-labelledby="ustawienia-asystenta-tytul"></dialog>
+<aside data-komponent="assistant" data-ukryj-bez-logowania class="assistant-panel" id="asystent-panel" aria-labelledby="asystent-tytul" hidden></aside>
+<aside data-komponent="assistant" data-ukryj-bez-logowania class="assistant-okno" id="asystent-okno" aria-label="Asystent" hidden></aside>
+<div data-komponent="assistant-file-input" hidden></div>
+<div data-komponent="tooltip" id="dymek" role="tooltip" hidden></div>
+<div data-komponent="notification" class="notification-kontener assistant-powiadomienia" id="powiadomienia" role="status" aria-live="polite"></div>
+<div data-komponent="app-message" class="app-message-kontener" id="komunikaty-aplikacji"></div>
+<div data-komponent="ogloszenie" class="tylko-czytnik" id="ogloszenie" aria-live="polite"></div>
+<noscript data-komponent="without-javascript"></noscript>
+<script type="module" src="components/tooltip/tooltip.js"></script>
+<script type="module" src="components/table/table.js"></script>
+<script type="module" src="components/path-element/path-element.js"></script>
+<script type="module" src="components/badge/badge.js"></script>
+<script type="module" src="components/gauge/gauge.js"></script>
+<script type="module" src="components/ribbon/ribbon.js"></script>
+<script type="module" src="components/stepped-list/stepped-list.js"></script>
+<script type="module" src="components/filters/filters.js"></script>
+<script type="module" src="components/page-header/page-header.js"></script>
+<script type="module" src="components/statistics/statistics.js"></script>
+<script type="module" src="components/block/block.js"></script>
+<script type="module" src="components/arrow-link/arrow-link.js"></script>
+<script type="module" src="components/message/message.js"></script>
+<script type="module" src="components/resource-state/resource-state.js"></script>
+<script type="module" src="components/confirm/confirm.js"></script>
+<script type="module" src="components/form/form.js"></script>
+<script type="module" src="components/form-actions/form-actions.js"></script>
+<script type="module" src="components/section/section.js"></script>
+<script type="module" src="components/fact-list/fact-list.js"></script>
+<script type="module" src="components/tile-group/tile-group.js"></script>
+<script type="module" src="components/data-table/data-table.js"></script>
+<script type="module" src="components/filter-list/filter-list.js"></script>
+<script type="module" src="components/detail-panel/detail-panel.js"></script>
+<script type="module" src="components/areas/areas.js"></script>
+<script type="module" src="components/button/button.js"></script>
+<script type="module" src="components/notification/notification.js"></script>
+<script type="module" src="components/alarm/alarm.js"></script>
+<script type="module" src="components/processes/processes.js"></script>
+<script type="module" src="components/processor/processor.js"></script>
+<script type="module" src="components/memory/memory.js"></script>
+<script type="module" src="components/disks/disks.js"></script>
+<script type="module" src="components/services/services.js"></script>
+<script type="module" src="components/containers/containers.js"></script>
+<script type="module" src="components/vms/vms.js"></script>
+<script type="module" src="components/network/network.js"></script>
+<script type="module" src="components/code-cli-sessions/code-cli-sessions.js"></script>
+<script type="module" src="components/trash/trash.js"></script>
+<script type="module" src="components/backups/backups.js"></script>
+<script type="module" src="components/access/access.js"></script>
+<script type="module" src="components/tasks/tasks.js"></script>
+<script type="module" src="components/updates/updates.js"></script>
+<script type="module" src="components/chart/chart.js"></script>
+<script type="module" src="components/alerts/alerts.js"></script>
+<script type="module" src="components/alert-actions/alert-actions.js"></script>
+<script type="module" src="components/repair-history/repair-history.js"></script>
+<script type="module" src="components/logs/logs.js"></script>
+<script type="module" src="components/sites/sites.js"></script>
+<script type="module" src="components/pages/pages.js"></script>
+<script type="module" src="components/pulpit/pulpit.js"></script>
+<script type="module" src="components/server-page/server-page.js"></script>
+<script type="module" src="components/area-page/area-page.js"></script>
+<script type="module" src="components/details/details.js"></script>
+<script type="module" src="components/action-panel/action-panel.js"></script>
+<script type="module" src="components/help/help.js"></script>
+<script type="module" src="components/not-found/not-found.js"></script>
+<script type="module" src="components/profile/appearance.js"></script>
+<script type="module" src="components/new-version/new-version.js"></script>
+<script type="module" src="components/notifications-proposal/notifications-proposal.js"></script>
+<script type="module" src="components/phone/phone.js"></script>
+<script type="module" src="components/server-addition/server-addition.js"></script>
+<script type="module" src="components/explorer/explorer.js"></script>
+<script type="module" src="components/editor/editor.js"></script>
+<script type="module" src="components/terminal/terminal.js"></script>
+<script type="module" src="components/properties/properties.js"></script>
+<script type="module" src="components/backup-point-restore/backup-point-restore.js"></script>
+<script type="module" src="components/permissions/permissions.js"></script>
+<script type="module" src="components/visits/visits-addresses.js"></script>
+<script type="module" src="components/header/header.js"></script>
+<script type="module" src="components/navigation-panel/navigation-panel.js"></script>
+<script type="module" src="components/footer/footer.js"></script>
+<script type="module" src="components/repair-window/repair-window.js"></script>
+<script type="module" src="components/bulk-selection/bulk-selection.js"></script>
+<script type="module" src="components/login/login.js"></script>
+<script type="module" src="components/descriptions-browsing/descriptions-browsing.js"></script>
+<script type="module" src="components/connection-state/connection-state.js"></script>
+<script type="module" src="components/banner/banner.js"></script>
+<script type="module" src="components/assistant/assistant.js"></script>
+<script type="module" src="components/top-bar/top-bar.js"></script>
+<script type="module" src="components/assistant-settings/assistant-settings.js"></script>
+<script type="module" src="components/differences/differences.js"></script>
+<script type="module" src="components/expandable-block/expandable-block.js"></script>
+<script type="module" src="common/launch.js"></script>
+</body>
+</html>

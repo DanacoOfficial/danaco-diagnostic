@@ -1,0 +1,3 @@
+@layer aplikacja {
+  .config-tab-tresc { display: grid; gap: 8px; min-width: 0; padding-top: 8px; }
+}

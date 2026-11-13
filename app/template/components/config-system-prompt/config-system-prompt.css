@@ -1,0 +1,27 @@
+@layer aplikacja {
+  .config-system-prompt-karty { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+  .config-system-prompt-siatka { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 20px 24px; align-items: start; margin-bottom: 16px; }
+  .config-system-prompt-szerokie { grid-column: 1 / -1; }
+  .config-system-prompt-licznik { font-weight: 400; }
+  .config-system-prompt-tekst {
+    width: 100%; min-height: 7rem; padding: 12px 16px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia);
+    color: var(--tekst-silny); font: 400 0.875rem/1.55 var(--kroj-mono); resize: vertical; overflow-wrap: anywhere;
+  }
+  .config-system-prompt-tekst:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+  .config-system-prompt-zestaw { display: grid; gap: 10px; min-width: 0; margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--linia); }
+  .config-system-prompt-zestaw legend { padding: 0 6px; color: var(--tekst-silny); font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; }
+  .config-system-prompt-opcje { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 4px 16px; }
+  .config-system-prompt-opcja { display: flex; align-items: center; gap: 10px; min-height: 36px; color: var(--tekst-silny); font-size: 0.9375rem; overflow-wrap: anywhere; }
+  .config-system-prompt-opcja input { width: 18px; height: 18px; flex: none; accent-color: var(--przycisk-tlo); }
+  .config-system-prompt-opcja input:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .config-system-prompt-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
+  .config-system-prompt-zmiany { margin: 0; color: var(--tekst-silny); font-weight: 600; }
+  .config-system-prompt-plik {
+    max-height: 28rem; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia-chlodna);
+    color: var(--tekst-silny); font: 0.8125rem/1.55 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .config-system-prompt-plik:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  @media (forced-colors: active) {
+    .config-system-prompt-zestaw, .config-system-prompt-tekst { border-color: CanvasText; }
+  }
+}

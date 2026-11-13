@@ -1,0 +1,10 @@
+@layer aplikacja {
+  .arrow-link {
+    display: inline-flex; align-items: center; gap: 10px; min-height: 32px; font: 600 0.78rem/1.2 var(--kroj-etykiety); letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--tekst-silny); text-decoration: none; background: none; border: 0; padding: 0;
+  }
+  .arrow-link svg { width: 16px; height: 16px; transition: transform var(--czas-zwykly) var(--ruch-sprezyna); }
+  .arrow-link .arrow-link-bez-wersalikow { text-transform: none; letter-spacing: 0.02em; font-size: 0.875rem; }
+  .arrow-link:hover { color: var(--zloto); }
+  .arrow-link:hover svg { transform: translateX(5px); }
+}

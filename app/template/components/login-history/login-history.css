@@ -1,0 +1,13 @@
+@layer aplikacja {
+  .login-history-tresc { display: grid; gap: 48px; min-width: 0; }
+  .login-history-adres { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+  .login-history-ip { overflow-wrap: anywhere; font-weight: 600; color: var(--tekst-silny); }
+  .login-history-druga { display: block; color: var(--tekst-2); font-size: 0.8125rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .login-history-konto, .login-history-konta { overflow-wrap: break-word; }
+  .login-history-konto { display: inline-block; max-width: 14rem; }
+  .login-history-filtry { margin-bottom: var(--odstep-3); }
+  .login-history-strony { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-3) var(--odstep-4); margin-top: var(--odstep-4); }
+  .login-history-numer { margin: 0 auto 0 0; color: var(--tekst-2); font-variant-numeric: tabular-nums; }
+  .login-history-licencja { margin: 0; }
+  .login-history-filtry .filters-lista[type="text"] { padding-right: 10px; font-family: var(--kroj-mono); }
+}

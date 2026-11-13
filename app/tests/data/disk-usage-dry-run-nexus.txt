@@ -1,0 +1,16 @@
+[uv] /danaco-nexus/danaco-cache/packages/uv: uruchomiłby `/danaco-nexus/danaco-programs/bin/uv cache prune` (narzędzie nie ma trybu próbnego, rozmiar do odzyskania nieznany)
+[npm] /danaco-nexus/danaco-cache/packages/npm/_cacache/content-v2: 6,0 GB, do usunięcia 0 B w 0 pozycjach (wiek ≥ 60 d: 0 B; ponad limit 6 GB: 0 B)
+[node-kompilacja] /danaco-nexus/danaco-cache/build/node: 12,0 GB, do usunięcia 42,8 MB w 4027 pozycjach (wiek ≥ 14 d: 0 B; ponad limit 12 GB: 42,8 MB)
+        2,6 MB     8 d  /danaco-nexus/danaco-cache/build/node/v26.8.2-x64-8d7ad2ee-1001/766b7458
+        2,3 MB     8 d  /danaco-nexus/danaco-cache/build/node/v26.8.2-x64-8d7ad2ee-1001/3a3eb1d6
+        1,4 MB     8 d  /danaco-nexus/danaco-cache/build/node/v26.8.2-x64-8d7ad2ee-1001/fd58f17b
+      782,3 kB     8 d  /danaco-nexus/danaco-cache/build/node/v26.8.2-x64-8d7ad2ee-1001/9fdcd60d
+      335,9 kB     8 d  /danaco-nexus/danaco-cache/build/node/v26.8.2-x64-8d7ad2ee-1001/58783c02
+    … i 4022 kolejnych (--all wypisuje całość)
+[go-kompilacja] /danaco-nexus/danaco-cache/build/go-build: 188,5 MB, do usunięcia 0 B w 0 pozycjach (wiek ≥ 14 d: 0 B; ponad limit 4 GB: 0 B)
+[gradle-konta] /danaco-nexus/danaco-cache/accounts/danaco-agent/gradle/caches: 2,0 GB, do usunięcia 0 B w 0 pozycjach (wiek ≥ 60 d: 0 B)
+[docker] obrazy bez znacznika starsze niż 7 d: 2 szt., 2,4 GB
+         591MB  7 days ago  44c4fc2f1e4e
+        1.76GB  7 days ago  417294a8beb2
+[docker] pamięć budowania: do odzyskania 0B (górna granica, bez filtra wieku 14 d; `builder prune` nie ma trybu próbnego)
+Razem zwolniłby 2,4 GB (bez poleceń narzędzi, które nie mają trybu próbnego)

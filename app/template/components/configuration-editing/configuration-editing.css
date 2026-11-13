@@ -1,0 +1,5 @@
+@layer aplikacja {
+  .configuration-editing { display: grid; gap: 16px; min-width: 0; }
+  .configuration-editing-ryzyka { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--tekst); overflow-wrap: anywhere; }
+  .configuration-editing textarea.form-textarea { min-height: 14rem; }
+}

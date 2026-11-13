@@ -1,0 +1,26 @@
+@layer aplikacja {
+  .files-table-ramka { overflow-x: auto; position: relative; }
+  .files-table { width: 100%; border-collapse: collapse; }
+  .files-table th { text-align: left; font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-2); padding: 10px 12px; border-bottom: 1px solid var(--linia-mocna); white-space: nowrap; }
+  .files-table td { padding: 8px 12px; border-bottom: 1px solid var(--linia); vertical-align: middle; }
+  .files-table tr:hover td { background: var(--powierzchnia-chlodna); }
+  .files-table .files-table-kol-liczba { text-align: right; white-space: nowrap; }
+  .files-table td.files-table-kol-data, .files-table td.files-table-kol-prawa { white-space: nowrap; color: var(--tekst-2); font-size: 0.8125rem; }
+  .files-table .files-table-kol-akcje { text-align: right; white-space: nowrap; }
+  .files-table-nazwa { display: inline-flex; align-items: center; gap: 10px; color: var(--tekst-silny); text-decoration: none; overflow-wrap: anywhere; }
+  a.files-table-nazwa:hover span { text-decoration: underline; }
+  .files-table-nazwa svg { width: 18px; height: 18px; flex: none; color: var(--tekst-2); }
+  .files-table-cel-dowiazania { display: block; margin-left: 28px; color: var(--tekst-2); font-size: 0.75rem; overflow-wrap: anywhere; }
+  .files-table-akcje { display: inline-flex; gap: 14px; }
+  .files-table-krytyczny { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; padding: 8px 12px; background: var(--uwaga-tlo); color: var(--uwaga); border: 1px solid var(--uwaga-linia); font-size: 0.8125rem; font-weight: 600; text-align: left; white-space: normal; }
+  .files-table-krytyczny svg { flex: none; margin-top: 2px; }
+  .files-table-kol-wybor { width: 2.5rem; text-align: center; }
+  .files-table-kol-wybor input { width: 18px; height: 18px; accent-color: var(--przycisk-tlo); }
+  .files-table tr.files-table-zaznaczony td { background: var(--powierzchnia-chlodna); }
+  .files-table .files-table-kol-nazwa { min-width: 11rem; }
+  @media (max-width: 819px) {
+    .files-table .files-table-kol-prawa, .files-table .files-table-kol-data { display: none; }
+    .files-table .files-table-kol-akcje { white-space: normal; }
+    .files-table-akcje { flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; }
+  }
+}

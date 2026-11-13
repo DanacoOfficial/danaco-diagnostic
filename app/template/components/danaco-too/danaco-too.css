@@ -1,0 +1,16 @@
+@layer aplikacja {
+  .danaco-too-nazwa { color: var(--tekst-silny); font-weight: 600; overflow-wrap: anywhere; }
+  .danaco-too-meta { color: var(--tekst-2); font-size: .875rem; overflow-wrap: anywhere; }
+  .danaco-too-skrot { font-variant-numeric: tabular-nums; }
+  .danaco-too-akcje { display: flex; flex-wrap: wrap; gap: 8px; }
+  .danaco-too-formularz { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 12px; }
+  .danaco-too-pole { display: grid; gap: 4px; min-width: 12rem; color: var(--tekst-2); font-size: .875rem; }
+  .danaco-too-pole-szerokie { flex: 1 1 24rem; }
+  .danaco-too-pole input, .danaco-too-pole textarea { min-height: 40px; padding: 8px 10px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-faktow); background: var(--powierzchnia); color: var(--tekst-silny); font: inherit; }
+  .danaco-too-urzadzenia { margin-top: 12px; }
+  .danaco-too-rozmowa { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; max-height: 28rem; overflow-y: auto; }
+  .danaco-too-wpis { border: 1px solid var(--linia); border-radius: var(--promien-karty); padding: 10px 14px; background: var(--powierzchnia); }
+  .danaco-too-wpis p { margin: 4px 0 0; white-space: pre-wrap; color: var(--tekst-silny); }
+  .danaco-too-wpis-ty { background: var(--powierzchnia-2); }
+  .danaco-too-dziennik { max-height: 22rem; overflow: auto; margin: 0; padding: 12px; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia-2); font-size: .8125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+}

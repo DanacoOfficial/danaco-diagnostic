@@ -1,7 +1,7 @@
 """Koszty i limity: zużycie kont modelu per sesja, agent, projekt, konto i dzień, limity z `limits.json` i alarmy 80 % / 100 %.
 
-Źródła (tylko odczyt): transkrypty Code CLI kont `danaco-official`, `danaco-agent`, `danaco-diagnostic` (sesje główne, podagenci `subagents/agent-*.jsonl` i profile agentów
-w tle), `agent.json` agentów w tle (`koszt_usd`, `budget_usd`), `danaco-cache/system/model-accounts/state.json` (konta modelu: zużycie w oknie 5 h i 7 dni, odnowienia)
+Źródła (tylko odczyt): transkrypty Code CLI kont `danaco-official`, `danaco-diagnostic` (sesje główne, podagenci `subagents/agent-*.jsonl` i profile agentów
+w tle), `agent.json` agentów w tle (`koszt_usd`, `budget_usd`), `/run/danaco-api-gateway/timeout-accounts.json` (stan kont modelu z bramy API: zużycie w oknie 5 h i 7 dni, odnowienia)
 oraz sprawy do rozstrzygnięcia z `danaco-cache/system/work-decisions/` (sprawa `l1` po przekroczeniu limitu). Koszt liczy się z `usage` każdej odpowiedzi modelu
 dokładnie raz: wpisy asystenta o tym samym `message.id` to bloki jednej odpowiedzi (wpis z największym `output_tokens`); bez tego koszt rośnie o ok. 26 %.
 
@@ -10,7 +10,7 @@ przyrostowo po przesunięciach w plikach (≤ 40 MB pamięci); wynik to `data/co
 (własność części A: najpierw `danaco-config/danaco-server-config/hooks/work-mode/cost-rates.json`, potem kopia robocza `diagnostic-config/cost-rates.json`, na końcu
 cennik wbudowany); zgodność z CLI do centa jest testem.
 
-Panel tylko pokazuje zużycie wobec limitu i zgłasza alarmy (przez `data/kontrole/koszty.json`); jedyny skutek przekroczenia egzekwuje silnik części A:
+Panel tylko pokazuje zużycie wobec limitu i zgłasza alarmy (przez `data/checks/costs.json`); jedyny skutek przekroczenia egzekwuje silnik części A:
 zatrzymanie pracy, `limit-raport.md` i sprawa `l1` w `/nadzor-decyzje`.
 """
 
@@ -25,9 +25,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from . import external_checks as kontrole_zewnetrzne
+
 SERWER = socket.gethostname().split(".")[0]
 KORZEN_SERWERA = Path("/") / SERWER
-KONTA_TRANSKRYPTOW = ("danaco-official", "danaco-agent", "danaco-diagnostic")
+KONTA_TRANSKRYPTOW = ("danaco-official", "danaco-diagnostic")
 SCIEZKA_CENNIKA = "danaco-server-config/hooks/work-mode/cost-rates.json"
 PROG_OSTRZEZENIA = 0.8
 # Konto modelu z oknem 5 h albo 7 dni wykorzystanym w co najmniej 95 % nie liczy się jako wolne (brak zapasu na nową pracę).
@@ -336,16 +338,20 @@ def background_agents(korzen: Path = KORZEN_SERWERA, konta: tuple[str, ...] = KO
     return wynik[:MAKS_AGENTOW_W_WYNIKU]
 
 
+STAN_KONT_BRAMY = Path("/run/danaco-api-gateway/timeout-accounts.json")
+
+
 def sciezka_stanu_kont(korzen: Path = KORZEN_SERWERA) -> Path:
-    return korzen / "danaco-cache" / "system" / "model-accounts" / "state.json"
+    """Stan limitów kont publikowany przez bramę API (pomiar `timeout-accounts`); dla innego korzenia (testy) ten sam układ pod korzeniem."""
+    return STAN_KONT_BRAMY if korzen == KORZEN_SERWERA else korzen / STAN_KONT_BRAMY.relative_to("/")
 
 
 def konta_modelu(sciezka: Path, teraz: float | None = None) -> dict[str, Any]:
-    """Karty kont modelu ze `state.json` (te same procenty co `danaco-model-accounts status`) i alarm `costs:last-account`, gdy zostaje jedno konto albo żadne."""
+    """Karty kont modelu ze stanu bramy API `timeout-accounts.json` (te same procenty co `danaco-api-gateway timeout-accounts`) i alarm `costs:last-account`, gdy zostaje jedno konto albo żadne."""
     teraz = time.time() if teraz is None else teraz
     dane = _czytaj_json(sciezka)
     if not isinstance(dane, dict) or not isinstance(dane.get("accounts"), dict):
-        return {"dostepne": False, "powod": "Brak odczytu stanu kont modelu (state.json).", "konta": [], "alarmy": []}
+        return {"dostepne": False, "powod": "Brak odczytu stanu kont modelu (timeout-accounts.json bramy API).", "konta": [], "alarmy": []}
     konta = []
     for nazwa, k in sorted(dane["accounts"].items()):
         if not isinstance(k, dict):
@@ -423,7 +429,7 @@ def zuzycie_wobec_limitow(wartosci: dict[str, Any], sesje: dict[str, dict[str, A
 
 
 def kontrole_alarmow(pozycje: list[dict[str, Any]], konta: dict[str, Any], teraz: float) -> dict[str, Any]:
-    """Plik monitora aplikacji `koszty` (format wersji 1 z `kontrole_zewnetrzne`): alarm krytyczny przy 100 % limitu, ostrzeżenie od progu (80 %), alarm ostatniego konta."""
+    """Plik monitora aplikacji `koszty` (format wersji 2 z `kontrole_zewnetrzne`): alarm krytyczny przy 100 % limitu, ostrzeżenie od progu (80 %), alarm ostatniego konta."""
     kontrole: list[dict[str, Any]] = []
     for p in pozycje:
         if p["poziom"] == "ok" or not p.get("alarm"):
@@ -438,17 +444,17 @@ def kontrole_alarmow(pozycje: list[dict[str, Any]], konta: dict[str, Any], teraz
                          "rada": "Poczekaj na odnowienie okna kont (Koszty → Konta) albo ogranicz zlecenia.", "od": teraz_iso(teraz)})
     if not kontrole:
         kontrole.append({"klucz": "costs", "nazwa": "Koszty i limity", "stan": "ok", "tekst": "Zużycie poniżej progów, konta modelu dostępne.", "rada": "", "od": teraz_iso(teraz)})
-    return {"wersja": 1, "zrodlo": "koszty", "nazwa": "Koszty i limity", "zmierzono": teraz_iso(teraz), "waznosc_s": 1800, "kontrole": kontrole[:50]}
+    return kontrole_zewnetrzne.jako_plik("costs", "Koszty i limity", teraz_iso(teraz), 1800, kontrole[:50])
 
 
 # --- agregacja i wynik ----------------------------------------------------------------------------------------------------
 
 def agreguj(dane: Path, cennik: dict[str, Any], korzen: Path = KORZEN_SERWERA, konta: tuple[str, ...] = KONTA_TRANSKRYPTOW, teraz: float | None = None,
             wartosci_limitow: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Jedno przejście agregacji: nowe wiersze transkryptów → `stan-agregacji.json`, `current.json`, `day-<data>.json` i plik alarmów `kontrole/koszty.json`."""
+    """Jedno przejście agregacji: nowe wiersze transkryptów → `aggregation-state.json`, `current.json`, `day-<data>.json` i plik alarmów `checks/costs.json`."""
     teraz = time.time() if teraz is None else teraz
     katalog = dane / "costs"
-    stan = _czytaj_json(katalog / "stan-agregacji.json")
+    stan = _czytaj_json(katalog / "aggregation-state.json")
     agregator = Agregator(cennik, stan if isinstance(stan, dict) and stan.get("wersja") == 1 else None)
     if agregator.pliki and _czytaj_json(katalog / "current.json") and (_czytaj_json(katalog / "current.json") or {}).get("cennik", {}).get("zrodlo") != cennik["zrodlo"]:
         agregator = Agregator(cennik)
@@ -466,7 +472,7 @@ def agreguj(dane: Path, cennik: dict[str, Any], korzen: Path = KORZEN_SERWERA, k
                  for d, v in sorted(dni.items())}
     wynik = {"wersja": 1, "zaktualizowano": teraz_iso(teraz), "cennik": {"zrodlo": cennik["zrodlo"], "podstawa": {m: s.get("basis") for m, s in cennik["models"].items()}},
              "razem_usd": round(sum(v["usd"] for v in dni.values()), 4), "sesje": lista, "dni": dni_wynik, "agenci": agenci}
-    zapisz_json(katalog / "stan-agregacji.json", agregator.stan(), 0o600)
+    zapisz_json(katalog / "aggregation-state.json", agregator.stan(), 0o600)
     zapisz_json(katalog / "current.json", wynik)
     for data, dzien in sorted(dni.items()):
         tresc = {"wersja": 1, "data": data, "usd": round(dzien["usd"], 4), "tury": dzien["tury"], "sesje": {k: round(v, 4) for k, v in dzien["sesje"].items()}}
@@ -475,7 +481,7 @@ def agreguj(dane: Path, cennik: dict[str, Any], korzen: Path = KORZEN_SERWERA, k
     wartosci = wartosci_limitow or {}
     pozycje = zuzycie_wobec_limitow(wartosci, sesje, agenci, teraz) if wartosci else []
     konta_modelu_wynik = konta_modelu(sciezka_stanu_kont(korzen), teraz)
-    zapisz_json(dane / "kontrole" / "koszty.json", kontrole_alarmow(pozycje, konta_modelu_wynik, teraz))
+    zapisz_json(dane / "checks" / "costs.json", kontrole_alarmow(pozycje, konta_modelu_wynik, teraz))
     return wynik
 
 

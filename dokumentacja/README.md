@@ -15,7 +15,7 @@ Właściciel i kolejni agenci pracujący nad danaco-diagnostic.
 | `zamkniecie-zaleglosci-2026-10.md` | diagnozy i dowody zamknięcia zaległości Z01–Z43 fazy F-B1 (pamięć usługi, pomiar `/_o.js`, push na telefon, poczta wysyłkowa, instrukcje) | agent sesji | tak |
 | `danaco-code-cli-config/` | pełna konfiguracja Code CLI: podział pracy na dwa serwery, pakiety, źródła wykazu | admin | tak |
 | `code-cli-panel-kontrakt.md` | kontrakt gałęzi `funkcja-silnik-panel`: pozycje Code CLI w zakładce Danaco Config (katalog `opcje/code-cli.json`, 8 plików miejsca, podział pracy agentów) | admin (sesja e12d41a6) | tak |
-| `ekran-dostepy.md` | projekt ekranu „Dostępy” (gałąź `funkcja-konfiguracja-dostepow`): pola wyboru, model `dostepy.json`, klucze wynikające z modelu, skutki w danaco-config, zapis i wdrożenie, sprawy do decyzji | agent sesji (16.10.2026) | tak |
+| `ekran-dostepy.md` | projekt ekranu „Dostępy” (gałąź `funkcja-konfiguracja-dostepow`): pola wyboru, model `access.json`, klucze wynikające z modelu, skutki w danaco-config, zapis i wdrożenie, sprawy do decyzji | agent sesji (16.10.2026) | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie. Dawne raporty budowy, weryfikacji i zrzuty ekranu usunięto 07.10.2026

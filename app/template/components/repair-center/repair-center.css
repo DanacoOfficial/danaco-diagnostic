@@ -1,0 +1,5 @@
+@layer aplikacja {
+  .repair-center-lista { display: grid; gap: 6px; margin: 0; padding-left: 18px; font-size: 0.875rem; }
+  .repair-center-obszar { display: block; margin-top: 4px; font-size: 0.8125rem; }
+  .repair-center-cofniecie { color: var(--tekst-2); font-size: 0.8125rem; }
+}
