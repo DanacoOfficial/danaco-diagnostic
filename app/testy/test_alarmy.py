@@ -326,7 +326,7 @@ class TestAlarmow(PrzypadekZKatalogiem):
                            "__REALTIME_TIMESTAMP": str(int(kiedy * 1_000_000))})
 
     def test_awaria_uslugi_z_dziennika_jest_krytyczna_przez_godzine_potem_ostrzezeniem(self) -> None:
-        """Wpis danaco-notify o awarii usługi produkcyjnej to alarm krytyczny (e-mail i push z panelu), nie informacja."""
+        """R-13/R-14: wpis danaco-notify o awarii usługi produkcyjnej to alarm krytyczny (e-mail i push z panelu), nie informacja."""
         teraz = datetime(2026, 10, 19, 14, 0, tzinfo=timezone.utc)
         wiersz = self._wiersz_awarii("e-kancelaria.service", "exit-code", teraz.timestamp() - 600)
         poprzednia: dict = {}

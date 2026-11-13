@@ -1,4 +1,4 @@
-"""Koszty i limity: cennik, liczenie z `usage` z deduplikacją po `message.id`, agregacja przyrostowa, konta modelu, limity i alarmy, formularz limitów ze schematu."""
+"""Koszty i limity (F-B5): cennik, liczenie z `usage` z deduplikacją po `message.id`, agregacja przyrostowa, konta modelu, limity i alarmy, formularz limitów ze schematu."""
 
 import json
 import re

@@ -28,7 +28,7 @@ AKCJE = (UTWORZ, ZABLOKUJ, ODBLOKUJ, DODAJ_DO_GRUPY, USUN_Z_GRUPY)
 PIERWSZY_UID_UZYTKOWNIKA = 1000
 UID_NOBODY = 65534
 KONTA_WLASCICIELA = ("root", "danaco-official", "danaco-agent")
-# Konta właściciela i usług Danaco; konta projektów, programów i tożsamości z wykazu `accounts/accounts.tsv` repozytorium konfiguracji (zmiana: konta nieusuwalne obejmują konta projektów, programów i tożsamości z wykazu kont).
+# Konta właściciela i usług Danaco; konta projektów, programów i tożsamości z wykazu `accounts/accounts.tsv` repozytorium konfiguracji (etap F5.1).
 KONTA_NIEUSUWALNE = (
     "root", "danaco-official", "danaco-agent", "danaco-nexus-agent", "danaco-diagnostic", "danaco-official-agent",
     "danaco-pilot-agent", "danaco-harvey-agent", "danaco-hub", "danaco-console-agent", "danaco-e-kancelaria",

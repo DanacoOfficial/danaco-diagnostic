@@ -125,7 +125,7 @@ class DanacoConfigUslugi:
         except BladAkcji as blad:
             return {"blad": blad.komunikat, "pola": [], "wartosci": {}}
 
-    # --- edytor hooków: odczyty stanu i reguł, walidacja i próby przez CLI silnika ---
+    # --- edytor hooków (F-B2): odczyty stanu i reguł, walidacja i próby przez CLI silnika ---
 
     def hooki(self) -> dict[str, Any]:
         return config_hooks.read_hooks(self._ustawienia())

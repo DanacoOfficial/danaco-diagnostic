@@ -1,7 +1,7 @@
 # Przekazanie sesji 2e61e2b8 — przejście na Code CLI i nowy układ konfiguracji (11.10.2026)
 
-> **Dokument historyczny (stan z ok. 15:13).** Stan bieżący, rejestr decyzji (149 pozycji), plan naprawczy: `audyt-2026-10-11/`. Od czasu przekazania: gniazdo `/haslo` wdrożono (15:48),
-> miejsce `lex-pl/silnik` złożono (15:50), faza 4 jest wstrzymana do zgody właściciela na listę (decyzja o usunięciu Claude Code po przepięciu powiązań i usunięciu uruchamiacza), „otwarte decyzje” poniżej przejął rejestr (grupa „otwarte”), podagenci pracują na
+> **Dokument historyczny (stan z ok. 15:13).** Stan bieżący, rejestr decyzji (D-01…D-154), plan naprawczy: `audyt-2026-10-11/`. Od czasu przekazania: gniazdo `/haslo` wdrożono (15:48),
+> miejsce `lex-pl/silnik` złożono (15:50), faza 4 jest wstrzymana do zgody właściciela na listę (D-120), „otwarte decyzje” poniżej przejął rejestr (D-130…D-154), podagenci pracują na
 > Sonnet 5-5 i Opus 4-8 z effort medium (polecenie z 11.10 16:10). Sekcja „Do zrobienia” opisuje zadania sprzed tej daty.
 
 Przejęcie: `danaco-przejmij-sesje 2e61e2b8` (pełne polecenie wznowienia wypisze narzędzie). Szczegóły sesji:

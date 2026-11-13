@@ -1,4 +1,4 @@
-"""Edytor reguł hooków: schemat, cele nieblokowalne, różnice, próby na atrapie silnika, hasło dla straży krytycznych, wyłącznik awaryjny i autowyłączenie."""
+"""Edytor reguł hooków (F-B2): schemat, cele nieblokowalne, różnice, próby na atrapie silnika, hasło dla straży krytycznych, wyłącznik awaryjny i autowyłączenie."""
 
 import copy
 import json
@@ -541,7 +541,7 @@ class AkcjeZHaslem(PodstawaAkcji):
             self.assertEqual(self.kod_bledu(self.akcje.wykonaj, {"token": token, "haslo": HASLO}, "10.0.0.1", zalogowany=True), "haslo-zablokowane")
 
     def test_liczba_akcji_panelu_wzrosla_z_59_do_61(self) -> None:
-        # 59 wyjściowych + 2 (hooki) + 4 (wydania) + 7 (Centrum zleceń) + 3 (konta modelu) + 2 (logowanie OAuth kont modelu) = 77.
+        # 59 wyjściowych + 2 (hooki, F-B2) + 4 (wydania, F-B4) + 7 (Centrum zleceń, F-B3) + 3 (konta modelu) + 2 (logowanie OAuth kont modelu) = 77.
         self.assertEqual(len(modul_akcji.AKCJE), 85)  # +3: testuj-polaczenia, napraw-polaczenia, synchronizuj-konfiguracje; +4: ekran Dostępy (dostepy-klucze, zapisz-dostepy, wdroz-dostepy, zastosuj-dostepy); +1: zastosuj-zmienne-danaco
         self.assertEqual(len(set(modul_akcji.AKCJE)), 85)
         self.assertIn("rules-kill-switch", modul_akcji.AKCJE)

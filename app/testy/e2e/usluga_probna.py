@@ -189,7 +189,7 @@ def main() -> int:
     if zdalny:
         usluga.pliki.program_zdalny = ["/usr/bin/env", f"PYTHONPATH={zdalny}/app", "PYTHONDONTWRITEBYTECODE=1",
                                        "/usr/bin/python3", "-s", "-m", "danaco_diagnostic", "--ustawienia", f"{zdalny}/ustawienia.json"]
-        # Odwiedziny, poczta, zadania i odczyty zarządzania na drugim serwerze też wykonuje testowany kod, a nie produkcyjna nakładka (ustalenie audytu poczty, zadań i odczytów: `docs/audyt/e2.md`).
+        # Odwiedziny, poczta, zadania i odczyty zarządzania na drugim serwerze też wykonuje testowany kod, a nie produkcyjna nakładka (E2-14).
         for obiekt in (usluga.odwiedziny, usluga.zarzadzanie_poczta, usluga.zadania_serwerow, usluga.odczyty):
             obiekt.program_zdalny = list(usluga.pliki.program_zdalny)
     zapisz_konto_probne(katalog, usluga.uwierzytelnianie.wydaj_konto_probne())

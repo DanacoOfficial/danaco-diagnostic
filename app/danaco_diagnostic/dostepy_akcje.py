@@ -114,7 +114,7 @@ def konta_do_komputera(m: d.Model, czytaj: dostepy_skutki.Czytaj) -> list[tuple[
 
 
 def _domyslne_konta(m: d.Model, czytaj: dostepy_skutki.Czytaj) -> dict[tuple[str, str], str]:
-    """Stały dostęp na start (decyzja o stałym dostępie kont na start): konta z `domyslnie`, które nie mają jeszcze wiersza wspólnego klucza w pc-access.tsv."""
+    """Stały dostęp na start (D12): konta z `domyslnie`, które nie mają jeszcze wiersza wspólnego klucza w pc-access.tsv."""
     kk = m.konta_komputera
     if kk is None or not kk.domyslnie or not m.pliki.dostep_komputera:
         return {}
@@ -153,7 +153,7 @@ MAKS_DORAZNYCH = 50
 
 
 def _dorazne(kk: d.KontaKomputera, konto: str) -> list[dict[str, Any]]:
-    """Dostęp doraźny konta (decyzja o dostępie doraźnym po /haslo) z pliku <dorazne>/<konto>/<id sesji>.json tego serwera; tylko odczyt, uszkodzone pliki są pomijane."""
+    """Dostęp doraźny konta (D11) z pliku <dorazne>/<konto>/<id sesji>.json tego serwera; tylko odczyt, uszkodzone pliki są pomijane."""
     if not kk.dorazne:
         return []
     katalog = Path(kk.dorazne) / konto
@@ -679,7 +679,7 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
 
 def dostep_do_komputera(u: Ustawienia, konto: str | None = None) -> tuple[bool, str, d.PolaczenieKomputera | None]:
     """Czy konto (domyślnie: konto procesu) może teraz połączyć się z komputerem wspólnym kluczem: wiersz (serwer, konto, klucz) w pc-access.tsv
-    z `dostep` = tak, albo `dostep` = haslo i ważny dostęp doraźny po /haslo (decyzja o dostępie doraźnym). Konta z sudo czytają klucz mimo ACL, więc o dostępie decyduje ta kontrola przed każdym połączeniem
+    z `dostep` = tak, albo `dostep` = haslo i ważny dostęp doraźny po /haslo (D11). Konta z sudo czytają klucz mimo ACL, więc o dostępie decyduje ta kontrola przed każdym połączeniem
     i straż pc_admin_connect."""
     m = d.wczytaj(u)
     pk, kk = m.asystent.polaczenie_komputera, m.konta_komputera

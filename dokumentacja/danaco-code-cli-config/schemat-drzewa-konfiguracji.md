@@ -1,6 +1,6 @@
 # Schemat drzewa konfiguracji Code CLI (markdown)
 
-Stan: 11.10.2026, po etapie realizacji workflow. Dokument spełnia polecenie właściciela o schemacie graficznym w markdown (drzewo konfiguracji i etapów). Aktualizowany przy każdej zmianie struktury.
+Stan: 11.10.2026, po etapie A2 workflow. Dokument spełnia polecenie właściciela o schemacie graficznym w markdown (drzewo konfiguracji i etapów). Aktualizowany przy każdej zmianie struktury.
 Oznaczenia: `[dawny]` = układ zastąpiony, zostaje do fazy 4 (usunięcie tylko po zgodzie właściciela na dokładną listę); `[nowy]` = układ docelowy.
 
 ## 1. Repozytorium `danaco-config` (na każdym serwerze: `/<serwer>/danaco-config`)
@@ -63,7 +63,7 @@ danaco-config (repozytorium na serwerze; ten sam stan na obu serwerach)
 ## 4. Etapy workflow (audyt, naprawa, zakończenie)
 
 ```
-A1 AUDYT (tylko odczyt)  ─► raporty siedmiu agentów obszarów (w wierszu niżej), plan naprawczy
+A1 AUDYT (tylko odczyt)  ─► raporty W1…W7, plan naprawczy
 A2 REALIZACJA            ─► własność plików: W1 dane i katalog · W2 infrastruktura · W3 i W4 panel · W5 kod i guardy · W6 aplikacje · W7 dokumentacja
 B1 WERYFIKACJA           ─► jedyny weryfikator (Opus 5-5): wykonanie wobec planu i rejestru decyzji
 B2 DEBUGOWANIE           ─► wyłącznie czytanie i poprawianie, bez testów

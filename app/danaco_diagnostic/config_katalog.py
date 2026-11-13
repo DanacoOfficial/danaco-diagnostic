@@ -240,7 +240,7 @@ KATALOG_SKILLI = "skills"
 LISTY_SKILLI_CODE_CLI = {"pole_profilu:skille": "skille", "pole_profilu:polecenia": "polecenia"}
 MAKS_NAGLOWKA_SKILLA_B = 8192
 MAKS_OPISU_SKILLA = 200
-# Projekt sesji Danaco Official (dawniej „wlasciciel”). Po zmianie nazw projektów sesji projekt nazywa się `danaco-official` (jedyny z przedrostkiem
+# Projekt sesji Danaco Official (dawniej „wlasciciel”). Po zmianie nazw F8.1 projekt nazywa się `danaco-official` (jedyny z przedrostkiem
 # `danaco-` w nazwie), katalog configu to `danaco-official-config`, a katalog magazynu `profiles/danaco-official`.
 PROJEKT_WLASCICIELA = "danaco-official"
 UKLAD_NOWY = "nowy"

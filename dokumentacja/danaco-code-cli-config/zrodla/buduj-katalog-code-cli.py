@@ -92,7 +92,7 @@ OPISOWE = re.compile(r"ustawiane wyborem|różne|rozne|dla roznych|dla różnych
 OPIS_ZAMIARU = re.compile(r"^\s*(domyslnie|domyślnie|automatycznie)\b", re.IGNORECASE)
 GRUPA_DANACO = "pola-danaco"
 TYTULY_GRUP = {"tryby_silnika": "Tryby Code CLI", GRUPA_DANACO: "Pola i zmienne Danaco"}
-# Wartości startowe zdarzeń hooków (naprawa hooków `PermissionRequest`, `CwdChanged` i `PostToolUseFailure` z planu naprawczego audytu 2026-10-11 oraz decyzje o automatycznej zgodzie w `PermissionRequest` i o hookach `CwdChanged` i `PostToolUseFailure`): dotyczą wyłącznie sesji właściciela; reszta hooków przychodzi z polityki serwera.
+# Wartości startowe zdarzeń hooków (K-05, D-56, D-60): dotyczą wyłącznie sesji właściciela; reszta hooków przychodzi z polityki serwera.
 HOOKI_STARTOWE = {
     "PermissionRequest": [{"matcher": "", "polecenie": "/usr/local/sbin/danaco-zgoda-hook", "limit_s": 5}],
     "CwdChanged": [{"matcher": "", "polecenie": "/usr/local/sbin/danaco-katalog-hook", "limit_s": 5}],
@@ -147,7 +147,7 @@ TYPY_WYBORU = {
     "zmienna:CLAUDE_CODE_SUBAGENT_MODEL": ["inherit", "sonnet", "opus", "haiku", *MODELE],
 }
 DOPISKI_OPISU = {
-    "ustawienie:attribution": " To jedyne miejsce, w którym ustawiasz nazwę i adres e-mail podpisu Danaco; nie są wpisane w kodzie składania ani nakładki (decyzja: podpis to pozycja ustawiana zmienną, nie wpis na stałe w kodzie).",
+    "ustawienie:attribution": " To jedyne miejsce, w którym ustawiasz nazwę i adres e-mail podpisu Danaco; nie są wpisane w kodzie składania ani nakładki (D-35).",
     "zmienna:CLAUDE_CONFIG_DIR": " Znacznik <katalog konfiguracji miejsca> w pliku miejsca oznacza, że katalog podaje aplikacja przy uruchomieniu.",
     "zmienna:CLAUDE_CODE_PROJECT_DIR_NAME": " Nazwę katalogu projektu wylicza składanie miejsca z nazwy projektu i miejsca.",
 }
@@ -172,7 +172,7 @@ NAZWA_CODE_CLI = re.compile(r"\b(?:[Ss]ilnik(?:a|owi|iem|u)?|[Pp]rogram(?:u|owi|
 def po_imieniu(tekst: str) -> str:
     """Polecenie właściciela z 11.10.2026: w tekstach widocznych dla właściciela zamiast dawnej nazwy i słowa „program” w liczbie
     pojedynczej (czyli Code CLI) ma stać „Code CLI”.
-    Liczba mnoga („programy”, „programów”) to programy Danaco i zostaje. Dawny uruchamiacz (do usunięcia, decyzje o kolejności: przepięcie powiązań na Code CLI, jego usunięcie, usunięcie Claude Code; jego rolę przejmuje cienkie polecenie w `code-cli/bin`) to dziś
+    Liczba mnoga („programy”, „programów”) to programy Danaco i zostaje. Dawny uruchamiacz (do usunięcia, D-13/D-19) to dziś
     nakładka Code CLI; „zdalny uruchamiacz” dostawcy modelu zostaje."""
     tekst = NAZWA_CODE_CLI.sub("Code CLI", tekst or "")
     for wzor, zamiennik in ZAMIANY_POJEC:
@@ -364,7 +364,7 @@ def main() -> None:
             # strukturą plików — ich wartości startowe wyznaczają pozycje szczegółowe, nie całe pole.
             start_wl = start_apl = None
         if p["rodzaj"] == "zdarzenie_hooka" and p["nazwa"] in HOOKI_STARTOWE:
-            # Hooki z punktu planu audytu o wartościach startowych i hookach (`PermissionRequest`, `CwdChanged`, `PostToolUseFailure`) dodaje sesjom właściciela `hooki.json` (dodatkowe); start jest listą w zapisie JSON.
+            # Hooki z punktu I-12 dodaje sesjom właściciela `hooki.json` (dodatkowe); start jest listą w zapisie JSON.
             start_wl = json.dumps(HOOKI_STARTOWE[p["nazwa"]], ensure_ascii=False, separators=(",", ":"))
         if p["rodzaj"] == "ustawienie" and p["nazwa"] in ("permissions", "permissions.allow"):
             # Reguły serwerów MCP (`mcp__…`) wylicza składanie z narzedzia.json (pole mcp), a walidator składania odrzuca je

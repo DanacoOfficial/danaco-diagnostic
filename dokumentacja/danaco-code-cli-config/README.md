@@ -14,7 +14,7 @@ Właściciel (decyzje, raport końcowy), koordynator i agenci workflow (plan, re
 | `plan-audytu-naprawy-i-zakonczenia.md` | plan workflow 8 agentów: audyt, naprawa, weryfikacja, debugowanie, zamknięcie wydania | admin (sesja 16aa8826) | tak |
 | `audyt-2026-10-11/` | rejestr decyzji właściciela, rejestr błędów, audyty wejściowe, plan naprawczy, lista fazy 4, raporty agentów workflow, raport końcowy | admin (sesja 16aa8826), agenci workflow | tak |
 | `schemat-konfiguracji-miejsca.md` | obowiązujący schemat konfiguracji miejsca (`danaco-<projekt>-config/<miejsce>/`), wzorzec dla składania i panelu | admin | tak |
-| `schemat-drzewa-konfiguracji.md` | schemat markdown: drzewo `danaco-config`, drzewo miejsca, przepływ zapisu i startu sesji, etapy workflow | admin (agent dokumentacji danaco-config w workflow audytu) | tak |
+| `schemat-drzewa-konfiguracji.md` | schemat markdown: drzewo `danaco-config`, drzewo miejsca, przepływ zapisu i startu sesji, etapy workflow | admin (W7) | tak |
 | `podzial-pracy.md` | dokument historyczny z 11.10 13:39: podział wdrożenia na dwa serwery, procedura agentów, decyzje właściciela (stan bieżący: `audyt-2026-10-11/`) | admin | do zakończenia prac |
 | `przekazanie-sesji-2e61e2b8.md` | dokument historyczny: przekazanie pracy sesji 2e61e2b8 (przejście na Code CLI, nowy układ, faza 4) | admin (sesja 2e61e2b8) | do zakończenia prac |
 | `przekazanie-sesji-e12d41a6.md` | dokument historyczny: przekazanie pracy sesji e12d41a6 (katalog Code CLI i panel Danaco Config) | admin (sesja e12d41a6) | do zakończenia prac |

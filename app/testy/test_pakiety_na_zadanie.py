@@ -8,7 +8,7 @@ INDEX = Path(__file__).resolve().parents[1] / "szablon" / "index.html"
 
 
 class PakietyNaZadanie(unittest.TestCase):
-    """Jeden mechanizm pakietów (`GET /api/pakiet`), Danaco Config poza stroną główną, jedna kopia każdego modułu."""
+    """F-B6: jeden mechanizm pakietów (`GET /api/pakiet`), Danaco Config poza stroną główną, jedna kopia każdego modułu."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -45,7 +45,7 @@ class PakietyNaZadanie(unittest.TestCase):
 
     def test_deklaracje_najwyzszego_poziomu_sa_unikalne_w_kazdym_pakiecie(self) -> None:
         """Dwa komponenty jednego pakietu z tą samą stałą (np. `const SERWER_ZAPISU`) dają w przeglądarce SyntaxError całego pakietu,
-        a widoki z niego („Nie udało się uruchomić widoku”) nie działają — wykrył to staging z widokami etapu B i kontem próbnym panelu."""
+        a widoki z niego („Nie udało się uruchomić widoku”) nie działają — wykrył to staging (U-B5)."""
         deklaracje = re.compile(r"^(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)", re.M)
         for nazwa, pakiet in self.pakiety.items():
             with self.subTest(pakiet=nazwa):

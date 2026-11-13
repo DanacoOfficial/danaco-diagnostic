@@ -64,7 +64,7 @@ function dostepyPrzygotuj(d) {
 
 function dostepyKontaKomputera(d) {
   const wynik = {};
-  // Konto bez wiersza w pc-access.tsv z dostępem domyślnym (decyzja o stałym dostępie kont na start) ma „tak”: wiersz powstanie przy pierwszym zapisie; bez wiersza i bez domyślnego — „nie”.
+  // Konto bez wiersza w pc-access.tsv z dostępem domyślnym (D12) ma „tak”: wiersz powstanie przy pierwszym zapisie; bez wiersza i bez domyślnego — „nie”.
   for (const k of tablica(d.konta_komputera && d.konta_komputera.konta)) if (!k.asystent) wynik[k.serwer + "/" + k.konto] = k.dostep || (k.domyslnie ? "tak" : "nie");
   return wynik;
 }

@@ -1,7 +1,7 @@
 # config-zasoby
 
 ## Cel
-Karta „Instrukcje i polityka” zakładki Danaco Config: powłoka z podkartami edytorów konfiguracji spoza katalogu jednego miejsca (decyzje Danaco Official o podziale katalogu konfiguracji, treści wpisywanej w oknie panelu, zarządzaniu wyborem z list, instrukcjach zakładanych z panelu, oknie tekstowym instrukcji oraz ustawianiu wszystkiego z interfejsu) —
+Karta „Instrukcje i polityka” zakładki Danaco Config: powłoka z podkartami edytorów konfiguracji spoza katalogu jednego miejsca (D-15, D-24, D-33, D-37, D-38, D-44, D-45) —
 instrukcje i bloki wspólne, narzędzia MCP i programy, polityka serwera, nowe miejsce z szablonu, historia tych zmian i stan wysyłania zmian na drugi serwer. Wybrana podkarta
 jest stanem widoku (bez zmiany adresu), a każdy edytor jest osobnym komponentem.
 

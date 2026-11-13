@@ -1,6 +1,6 @@
 """Edytor przydziału serwerów MCP i programów miejsca (`narzedzia.json`) oraz odczyt list, z których wybiera właściciel.
 
-Źródła list: serwery MCP z rejestru `servers.tsv` katalogu serwerów MCP (nazwa katalogu zależy od decyzji Danaco Official o zmianie nazwy katalogu serwerów MCP i jest wyszukiwana, nie wpisana na stałe)
+Źródła list: serwery MCP z rejestru `servers.tsv` katalogu serwerów MCP (nazwa katalogu zależy od zmiany nazwy D-21 i jest wyszukiwana, nie wpisana na stałe)
 i serwery hostowane przez aplikację (`mcp_aplikacji` miejsc); narzędzia serwera z polecenia `danaco-code-cli mcp-servers` (gdy program je zna), a inaczej z nazw
 już użytych w miejscach; programy i dziedziny z katalogu programów, który leży na danaco-nexus (na pozostałych serwerach panel prosi o niego nexus przez
 odczyt `config-programy`). Panel nie uruchamia serwerów MCP. Zapis dotyczy wyłącznie `narzedzia.json` jednego miejsca, a poprawność nazw narzędzi sprawdza

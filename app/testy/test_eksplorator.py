@@ -134,7 +134,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         return mock.patch.object(e, "KRYTYCZNE", ((("sudoers"), re.compile(re.escape(self.k) + r"/krytyczny\.conf$")),))
 
     def test_plik_krytyczny_zapisuje_sie_bez_dodatkowego_potwierdzenia_po_sprawdzeniu_programem(self) -> None:
-        # Zasada rejestru ograniczeń (okno ze skutkami zamiast blokady): ostrzega okno edytora; zaplecze nie wymaga parametru potwierdzenia, a sprawdzenie programem narzędziowym zostaje.
+        # R-08: ostrzega okno edytora; zaplecze nie wymaga parametru potwierdzenia, a sprawdzenie programem narzędziowym zostaje.
         sciezka = self.k + "/krytyczny.conf"
         Path(sciezka).write_text("stare\n", encoding="utf-8")
         wersja = e.tekst(sciezka)

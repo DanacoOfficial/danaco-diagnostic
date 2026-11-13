@@ -165,7 +165,7 @@ def przenies_do_kosza(kosz: Path, sciezka: Path) -> None:
 
 
 def usun_sesje_cli(konfiguracja: Path, sesja: str, kosz: Path | None = None) -> int:
-    """Usuwa transkrypt i pliki sesji Code CLI. Z `kosz` (kosz serwera) wpisy idą do kosza (zasada rejestru ograniczeń: kasowanie wyłącznie przez kosz) i znikają razem z nim po dobie; gdy przeniesienie się nie uda
+    """Usuwa transkrypt i pliki sesji Code CLI. Z `kosz` (kosz serwera) wpisy idą do kosza (R-10) i znikają razem z nim po dobie; gdy przeniesienie się nie uda
     (inny dysk, kosz zamknięty), wpis zostaje na miejscu, a powód trafia do dziennika. Bez `kosz` albo gdy katalogu kosza nie ma (serwer bez kosza) wpisy są
     kasowane od razu. Pliki zawierają niezamaskowane wyniki poleceń, a właściciel usuwa rozmowę świadomie.
 

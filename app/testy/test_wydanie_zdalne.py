@@ -159,7 +159,7 @@ class TestInstalacjiProdukcji(unittest.TestCase):
 
 
 class TestKontroliProdukcjiIPowrotu(unittest.TestCase):
-    """Kontrola produkcji po instalacji, rollback i alarm (zasada rejestru ograniczeń o kontroli wydania) oraz opcja `--bez-testow` (rozstrzygnięcie sprawy otwartej o testach przedsionka wobec jednego przebiegu testów)."""
+    """Kontrola produkcji po instalacji, rollback i alarm (R-05) oraz opcja `--bez-testow` (Q-11)."""
 
     def setUp(self) -> None:
         self.wydanie = _wydanie()

@@ -1781,7 +1781,7 @@ async function scenariuszUprawnien(przegladarka) {
   await katalog("/etc");
   await strona.locator(".tabela-plikow tr", { hasText: "hosts" }).locator("button", { hasText: "Uprawnienia" }).click();
   await okno.locator(".komunikat").waitFor({ timeout: 8000 });
-  wynik("uprawnienia: plik systemowy dostaje ostrzeżenie ze skutkami i formularz, bez odmowy (zasada rejestru ograniczeń: okno ze skutkami zamiast blokady)", /plik systemowy/.test(await okno.innerText()) && (await okno.locator("select").count()) > 0);
+  wynik("uprawnienia: plik systemowy dostaje ostrzeżenie ze skutkami i formularz, bez odmowy (R-08)", /plik systemowy/.test(await okno.innerText()) && (await okno.locator("select").count()) > 0);
   await strona.keyboard.press("Escape");
   const axe = zrodloAxe();
   if (axe !== null) {

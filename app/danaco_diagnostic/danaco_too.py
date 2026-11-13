@@ -3,9 +3,9 @@ i rozmowa z asystentem Too z poziomu panelu (sprzężenie panel ↔ rdzeń).
 
 Sprzężenie bez nowych uprawnień: panel jest w rdzeniu Too zwykłym urządzeniem (typ `browser`, klucz Ed25519 panelu).
 Parowanie wymaga jednorazowego kodu, który wystawia Danaco Official (zaufane urządzenie albo `danaco_too.admin pair`);
-potem panel podpisuje żądania tak jak każdy klient (decyzja architektoniczna rdzenia Too o podpisie żądań: nagłówki X-Too-*). Rdzeń sam pilnuje poziomu urządzenia,
+potem panel podpisuje żądania tak jak każdy klient (ADR-12: nagłówki X-Too-*). Rdzeń sam pilnuje poziomu urządzenia,
 odwołania i działań krytycznych — panel niczego nie obchodzi. Klucz prywatny panelu leży w katalogu danych usługi (0600)
-i nie trafia do odpowiedzi ani dziennika. Model Too nie ma narzędzi (decyzja architektoniczna rdzenia Too): w panelu proponuje, a polecenia
+i nie trafia do odpowiedzi ani dziennika. Model Too nie ma narzędzi (ADR-14): w panelu proponuje, a polecenia
 wykonuje człowiek istniejącymi akcjami panelu (np. restart usługi z oknem potwierdzenia).
 
 Trasy (rejestrowane jednym wpisem `**danaco_too.trasy(self)` w serwer.py; wszystkie wymagają sesji panelu):
@@ -92,7 +92,7 @@ def _nowy_klucz() -> tuple[str, str]:
 
 
 def tekst_podpisu(metoda: str, cel: str, cialo: bytes, czas: int, nonce: str, urzadzenie: str) -> bytes:
-    """Tekst podpisu żądania — ten sam układ co `danaco_too.auth.tekst_zadania` w rdzeniu (decyzja architektoniczna rdzenia Too o podpisie żądań)."""
+    """Tekst podpisu żądania — ten sam układ co `danaco_too.auth.tekst_zadania` w rdzeniu (ADR-12)."""
     return "\n".join([PODSTAWA_PODPISU, metoda.upper(), cel, hashlib.sha256(cialo).hexdigest(), str(czas), nonce, urzadzenie]).encode()
 
 

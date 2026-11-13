@@ -1,5 +1,5 @@
 #!/bin/bash
-# Podmienia wartość JEDNEJ zmiennej w JEDNYM pliku EnvironmentFile (rotacja sekretu, sekrety LEX_SILNIK_SEKRET i SILNIK_SEKRET ujawnione w transkrypcie, plan naprawczy).
+# Podmienia wartość JEDNEJ zmiennej w JEDNYM pliku EnvironmentFile (rotacja sekretu, K-10).
 # Nową wartość czyta z pliku (0600), nigdy z argumentu i nigdy nie wypisuje jej na ekran ani do dziennika.
 # Zachowuje właściciela, grupę i prawa pliku; zapis atomowy (plik tymczasowy w tym samym katalogu + rename).
 # Użycie (jako root): k10-ustaw-sekret.sh <plik-env> <ZMIENNA> <plik-z-nowa-wartoscia>

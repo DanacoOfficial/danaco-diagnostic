@@ -3,7 +3,7 @@
 ## Cel
 Wspólny podgląd zmiany spoza katalogu miejsca w edytorach Danaco Config (instrukcja, blok wspólny, narzędzia MCP, polityka serwera, nowe miejsce): poziom ryzyka z powodem,
 tabela „było → będzie”, uwagi usługi, różnice złożonych plików każdego dotkniętego miejsca, instrukcja po złożeniu oraz przycisk „Zapisz zmianę…”, który otwiera okno
-potwierdzenia (`okno-naprawy`, akcja `zapisz-zasob-konfiguracji`). Okno ma tylko przycisk, bez wpisywania potwierdzeń (decyzja Danaco Official o braku wpisywania potwierdzeń).
+potwierdzenia (`okno-naprawy`, akcja `zapisz-zasob-konfiguracji`). Okno ma tylko przycisk, bez wpisywania potwierdzeń (D-48).
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/config-instrukcja`, `config-mcp`, `config-polityka`, `config-nowe-miejsce`.

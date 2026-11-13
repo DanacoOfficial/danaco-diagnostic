@@ -202,7 +202,7 @@ function wpisPliku(katalog, nazwa) {
   const katalogowy = Array.isArray(pliki[s]);
   return { nazwa, typ: katalogowy ? "katalog" : "plik", rozmiar: katalogowy ? null : (pliki.pliki[s] || "").length, zmieniono: "2026-10-06T20:00:00Z", prawa: katalogowy ? "drwxr-xr-x" : "-rw-r--r--", wlasciciel: "root", grupa: "root" };
 }
-// Uprawnienia: drzewo /srv to zwykłe miejsce pracy, reszta to „system”: usługa nie odmawia, tylko zwraca ostrzeżenie ze skutkami (zasada rejestru ograniczeń: okno ze skutkami zamiast blokady; sprawa otwarta o zmianę praw plików poza drzewami danych rozstrzygnięta jako ostrzeżenie zamiast twardej odmowy).
+// Uprawnienia: drzewo /srv to zwykłe miejsce pracy, reszta to „system”: usługa nie odmawia, tylko zwraca ostrzeżenie ze skutkami (R-08, Q-15).
 function ostrzezeniaUprawnien(s) {
   return s.startsWith("/srv/") ? [] : [`${s}: to plik systemowy, zmiana właściciela lub praw może uniemożliwić zalogowanie albo uruchomienie usługi.`];
 }
