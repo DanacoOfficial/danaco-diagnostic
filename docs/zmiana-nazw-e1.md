@@ -21,7 +21,7 @@ Gałąź `nazwy-code-cli-config` (od `main` `bbc040f`). Plan: `/danaco-server/da
 | `diagnostic-config/wykaz-konfiguracji-silnika-cli.json` | `diagnostic-config/code-cli-config-index.json` | indeks konfiguracji Code CLI |
 | `diagnostic-config/zmienne-silnika-cli.json` | `diagnostic-config/code-cli-config-variables.json` | zmienne konfiguracji Code CLI |
 | `zrodla/buduj-katalog-silnika.py` | `zrodla/buduj-katalog-code-cli.py` | generator katalogu Code CLI |
-| `audyt-2026-10-11/okno-c-archiwum/` | `audyt-2026-10-11/batch-c-archive/` | archiwum zmian jednej paczki audytu (plan E1) |
+| `audyt-2026-10-11/okno-c-archiwum/` | `audyt-2026-10-11/batch-c-archive/` | archiwum zmian jednej paczki audytu (plan etapu zmiany nazw w danaco-diagnostic) |
 | `batch-c-archive/k03-lex-silnik-miejsce.conf` | `batch-c-archive/k03-lex-engine-profile.conf` | drop-in profilu silnika wyszukiwania LEX |
 
 ### Kod programu (krok 4)
@@ -54,18 +54,18 @@ Nowy moduł `app/danaco_diagnostic/etapy_code_cli.py` zbiera zgodność nazw eta
 
 - Luka 2: pozycja `skille` zniknęła z `POLA_NIEEDYTOWALNE` (dotyczyła tylko dawnego układu miejsca, w którym skille pochodzą z profilu rodzaju); skille i polecenia są listami wyboru w sekcji Code CLI (pozycje `pole_profilu:skille` i `pole_profilu:polecenia` pliku `skille.json`); w dawnym układzie pozostają tylko do odczytu z powodem układu.
 - Luka 1: sieć (`terytorium.siec`) to adresy IP, sieci CIDR i nazwy `localhost`, `link-local`, `multicast` (reguły walidatora składania), nie ścieżki; reszta pól (zapis, odczyt, ukryte) wymaga ścieżki bezwzględnej bez `..`, bez `//`, `/./`, końcowego `/` i spacji, bez powtórzeń; zakres `serwer` odrzuca niepuste wpisy.
-- „automat” (aktualizacja Code CLI), „orkiestracja”, „nakładka” (moduł `config_nakladka.py`) w tekście ciągłym zostają: nie należą do listy zakazanych określeń właściciela, a zmiana nazw modułów i jednostek leży w etapach E9 (Code CLI) i E3.
+- „automat” (aktualizacja Code CLI), „orkiestracja”, „nakładka” (moduł `config_nakladka.py`) w tekście ciągłym zostają: nie należą do listy zakazanych określeń właściciela, a zmiana nazw modułów i jednostek leży w etapach konfiguracji Code CLI i E3.
 - Nazwy mające zmienić etapy późniejsze (jednostki, hooki, skrypty, magazyn Code CLI) program czyta w dotychczasowym brzmieniu; tam, gdzie plan podaje nową nazwę (`staging`, `production`, `autoupdate-state.json`, `cli_version`, `danaco-interface-validator`), czyta też nową.
 
 ## Wyjątki (zostają z uzasadnieniem)
 
 | Co | Dlaczego |
 |---|---|
-| nazwy jednostek, kont i katalogów innych projektów (`danaco-lex-silnik`, `ekancelaria-silnik`, `ekancelaria-most*`, `danaco-nexus-*-przedsionek`, `danaco-wtyczki-synchronizacja`, `claude-przedsionek`) | rzeczywiste nazwy działające na serwerach; przemianowują je późniejsze etapy planu (E2 do E12); po ich wdrożeniu opisy w tym programie wymagają ponownej poprawki |
+| nazwy jednostek, kont i katalogów innych projektów (`danaco-lex-silnik`, `ekancelaria-silnik`, `ekancelaria-most*`, `danaco-nexus-*-przedsionek`, `danaco-wtyczki-synchronizacja`, `claude-przedsionek`) | rzeczywiste nazwy działające na serwerach; przemianowują je późniejsze etapy planu; po ich wdrożeniu opisy w tym programie wymagają ponownej poprawki |
 | nazwa gałęzi `funkcja-silnik-panel` w dokumentach historycznych | nazwa gałęzi git, która istniała |
-| klucze danych katalogu `opcje/code-cli.json`: `ustawia_silnik` (wartość `decyzja`), `domyslna_silnika`, `wersja_silnika` (czytane obok `cli_version`) oraz `rodzaj: silnik` wyjątków w `profile.json` | żywe dane w `danaco-config`; zmienia je etap konfiguracji Code CLI (E9); panel czyta dotychczasowe brzmienie (fikstury testów tak samo) |
-| wartość `przedsionek` pola `wersja` miejsca, nazwa programu `bin/claude-przedsionek`, klucze `przedsionek` stanu automatu, podpolecenie `danaco-code-cli testuj przedsionek` | żywe dane i interfejs `danaco-code-cli`; panel czyta obie nazwy (moduł `etapy_code_cli.py`), a zapisuje dotychczasową do czasu zmiany składania (E9) |
-| `przedsionek` jako przyrostek nazw jednostek i hostów (`ETAPY_TESTOWE_DOMYSLNE`, `PRZYROSTKI_STAGING`, opisy jednostek `*-przedsionek`, nazwy w fiksturach testów) | rzeczywiste nazwy jednostek `danaco-nexus-*-przedsionek`; zmieniają je etapy jednostek (E11); program rozpoznaje już `*-staging` |
+| klucze danych katalogu `opcje/code-cli.json`: `ustawia_silnik` (wartość `decyzja`), `domyslna_silnika`, `wersja_silnika` (czytane obok `cli_version`) oraz `rodzaj: silnik` wyjątków w `profile.json` | żywe dane w `danaco-config`; zmienia je etap konfiguracji Code CLI; panel czyta dotychczasowe brzmienie (fikstury testów tak samo) |
+| wartość `przedsionek` pola `wersja` miejsca, nazwa programu `bin/claude-przedsionek`, klucze `przedsionek` stanu automatu, podpolecenie `danaco-code-cli testuj przedsionek` | żywe dane i interfejs `danaco-code-cli`; panel czyta obie nazwy (moduł `etapy_code_cli.py`), a zapisuje dotychczasową do czasu zmiany składania (etap konfiguracji Code CLI) |
+| `przedsionek` jako przyrostek nazw jednostek i hostów (`ETAPY_TESTOWE_DOMYSLNE`, `PRZYROSTKI_STAGING`, opisy jednostek `*-przedsionek`, nazwy w fiksturach testów) | rzeczywiste nazwy jednostek `danaco-nexus-*-przedsionek`; zmieniają je etapy jednostek; program rozpoznaje już `*-staging` |
 | `danaco-straz-pakietow`, `danaco-straze-hook`, `danaco-straznik-interfejsu`, `hooki-i-straze` (obszar testów konfiguracji), `*straznik*` w `krytyczne.py`, `danaco-poczta-straznik`, `ekancelaria-alarm-*` | nazwy programów, hooków, obszarów testów i jednostek na serwerach; zmieniają je etapy hooków, jednostek i skryptów; po zmianie opisy i wzorce wymagają dopisania nowych nazw |
 | adres `/silnik/stan` (monitoring), prefiks `/silnik/` w `odwiedziny_zbieranie.py` | publiczne adresy URL (P-17) |
 | `silnik.json` w teście `test_dawny_plik_zapasowy_nie_jest_czytany` | nazwa dawnego pliku, którego nieczytanie sprawdza test |
@@ -85,7 +85,7 @@ Katalog `/danaco-server/danaco-projects/danaco-diagnostic/docs/dowody-zmiany-naz
 
 2 255 282 B (budżet 2 300 000 B).
 
-## Dostosowanie do zakresów W-* (stan z `docs/zmiana-nazw/W-*.md` przy zamykaniu E1)
+## Dostosowanie do zakresów W-* (stan z `docs/zmiana-nazw/W-*.md` przy zamykaniu etapu zmiany nazw w danaco-diagnostic)
 
 - W-B: czasomierz czyszczenia kosza (`danaco-kosz-czysc.timer`, skrypt `danaco-kosz-czysc`) czytany pod nową nazwą `danaco-trash-cleanup` i dotychczasową (`kosz.py`, `kosz_wpisy.py`; test w `test_kosz.py`, 78 testów zielonych).
 - Nie dostosowane, bo zakres jeszcze niewykonany albo nowa nazwa nie jest znana: tag dziennika `danaco-config-zgodnosc` (nowa `danaco-config-drift-check`), tag `danaco-srodowiska-kontrola` (nowy `danaco-vm-check`, W-D), wzorce `danaco-poczta*` i `*-przedsionek` (W-I), klucze kontroli szybkiej e-kancelarii `most`, `most-przepisy`, `silnik` (W-H, kontrakt zmieniany razem z diagnostic), dane próbne `stan_probny.py`. Do E13 (odczyt starych i nowych nazw w jednym kroku po wykonaniu tych zakresów).
@@ -124,6 +124,6 @@ Wzorzec kontrolny poprzedniego kroku (`\bmost[^a-z]`) pomijał odmiany („mostu
 
 Zostają (wyjątki z tego pliku): klucze danych (`ustawia_silnik`, `wersja_silnika`, `tryby_silnika`, wartość `przedsionek`, kategorie `piaskownica-i-izolacja`, `wtyczki-i-marketplace`, `skille-wtyczki-i-polecenia`, `wtyczki_*`), nazwy katalogów `…/wtyczka` w migawkach stanu i paczkach, nazwy plików `opcje/silnik.json`, `wybor-zmiennych-silnika-cli.html`/`.json` oraz klucz `localStorage` strony wyboru (zmiana skasowałaby zapisane wybory właściciela), angielskie „most” (= większość) w opisach dostawcy, wzorzec `skrypty strażników` w regułach zamian generatora.
 
-Do przegenerowania w etapie E9 (repozytorium `danaco-config`, nie w tym etapie): `danaco-code-cli-config/opcje/code-cli.json` zawiera stare brzmienie 5 opisów z `buduj-katalog-code-cli.py` („straż serwera…”).
+Do przegenerowania w etapie konfiguracji Code CLI (repozytorium `danaco-config`, nie w tym etapie): `danaco-code-cli-config/opcje/code-cli.json` zawiera stare brzmienie 5 opisów z `buduj-katalog-code-cli.py` („straż serwera…”).
 
-Testy przeglądarkowe (brakujący krok E1): po krokach 1–4 nie były uruchamiane, a wersja `ef6f75d` trafiła na produkcję bez nich; 7 grup / 14 sprawdzeń nie przechodziło. Wszystkie były nieaktualne wobec zamierzonego, zatwierdzonego kodu (dowody: `96f756c` „Do rana”, `a2d9fdc` i `e1fd858` usuwanie działającego kontenera z oknem „Zatrzymać i usunąć…”, `f57bc52` 7. zakładka „Instrukcje i polityka”, `config_katalog.MODELE` 4 modele, brzmienie poziomów „ustawienia miejsca”/„zasada nadrzędna miejsca”, 4. flaga w grupie „Flagi cli”, potwierdzenie usunięcia rozmowy opisujące skutek). Poprawione tylko testy (`app/testy/przegladarka/*.cjs`), bez zmian kodu; sprawdzenia bezpieczeństwa zaostrzone (dokładne listy przycisków; pole wolnego tekstu liczone bez pól „dodaj wpis”; fokus na „Anuluj” i brak usunięcia przed potwierdzeniem zachowane).
+Testy przeglądarkowe (brakujący krok etapu zmiany nazw w danaco-diagnostic): po krokach 1–4 nie były uruchamiane, a wersja `ef6f75d` trafiła na produkcję bez nich; 7 grup / 14 sprawdzeń nie przechodziło. Wszystkie były nieaktualne wobec zamierzonego, zatwierdzonego kodu (dowody: `96f756c` „Do rana”, `a2d9fdc` i `e1fd858` usuwanie działającego kontenera z oknem „Zatrzymać i usunąć…”, `f57bc52` 7. zakładka „Instrukcje i polityka”, `config_katalog.MODELE` 4 modele, brzmienie poziomów „ustawienia miejsca”/„zasada nadrzędna miejsca”, 4. flaga w grupie „Flagi cli”, potwierdzenie usunięcia rozmowy opisujące skutek). Poprawione tylko testy (`app/testy/przegladarka/*.cjs`), bez zmian kodu; sprawdzenia bezpieczeństwa zaostrzone (dokładne listy przycisków; pole wolnego tekstu liczone bez pól „dodaj wpis”; fokus na „Anuluj” i brak usunięcia przed potwierdzeniem zachowane).

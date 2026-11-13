@@ -7,7 +7,7 @@ export const KARTY_CONFIG = [
   { id: "konfiguracja", tekst: "Konfiguracja", opis: "Zmiana ustawień i treści miejsca z zatwierdzeniem w historii." },
   { id: "zasoby", tekst: "Instrukcje i polityka", opis: "Treść instrukcji, narzędzia MCP, polityka serwera, nowe miejsce i wysyłanie zmian na drugi serwer." },
   { id: "historia", tekst: "Historia zmian", opis: "Kto i kiedy zmienił konfigurację miejsc oraz cofnięcie zmiany." },
-  // F-B2: ósma karta, reguły hooków jako dane (hook-rules.json).
+  // Ósma karta, reguły hooków jako dane (hook-rules.json).
   { id: "hooki", tekst: "Hooki", opis: "Reguły hooków jako dane: lista z przełącznikami, formularz, podgląd różnic, próba, dziennik i wyłącznik awaryjny." },
 ];
 

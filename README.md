@@ -248,7 +248,7 @@ pokazują), wynik (Wykonano, Wykonano częściowo, Odmowa, Błąd), cel i źród
 Pełny obraz sesji obu serwerów w jednej tabeli (`danaco_code_cli_sessions.py`, odczyt `sesje-claude` na każdym serwerze, na drugim przez SSH).
 Procesy Claude wszystkich kont pochodzą ze stanu serwera (`sesje.claude[]`, z rodzajem: aplikacja Claude i terminal właściciela, podagent,
 asystent diagnostyki, Code CLI aplikacji z miejscem projektu — rozpoznawany po programie `code-cli/bin/claude-*` — i inne). Sesje zapisane
-to katalogi sesji (dawny wspólny `<sesje>/<konto>/<data>-<id>/` i układ W3 `<dom>/sessions/<projekt>/[<asystent>/]<data>-<id>/`) i transkrypty `projects/*/<id>.jsonl` katalogów konfiguracji Claude: domy wszystkich
+to katalogi sesji (dawny wspólny `<sesje>/<konto>/<data>-<id>/` i nowy układ ścieżek sesji kont `<dom>/sessions/<projekt>/[<asystent>/]<data>-<id>/`) i transkrypty `projects/*/<id>.jsonl` katalogów konfiguracji Claude: domy wszystkich
 kont z `passwd`, konfiguracja asystenta, profile z `konfiguracje_claude` i `CLAUDE_CONFIG_DIR` działających procesów (czytane jako root).
 Sesja zapisana i jej proces (ten sam identyfikator) to jeden wiersz: tytuł (tytuł nadany w aplikacji, nazwa, cel z README, pierwsze pytanie),
 cel, katalog projektu, stan (aktywna, bezczynna, zapisana), rodzaj, konto, serwer, ostatnia aktywność, rozmiar na dysku (twarde dowiązania
@@ -560,7 +560,7 @@ Instalator (uruchamiany jako root; z konta `danaco-official` sam wywołuje `sudo
 1. kopiuje `app/`, wartości startowe (`diagnostic-config/` → `app/diagnostic-config/`), `data/README.md` i `README.md`
    do katalogu wyjścia (domyślnie `/<serwer>/danaco-services/danaco-diagnostic` pod katalogiem głównym serwera;
    na serwerze bez takiego katalogu `/danaco-services/danaco-diagnostic`; wyjście z ustawień leżące poza katalogiem głównym
-   serwera wraca pod niego, a dawne `/<serwer>/danaco-diagnostic` z etapu E5 przechodzi do katalogu usług) oraz `logs/README.md`
+   serwera wraca pod niego, a dawne `/<serwer>/danaco-diagnostic` z układu z programem w katalogu głównym serwera przechodzi do katalogu usług) oraz `logs/README.md`
    do katalogu dziennika akcji (w układzie danaco-services `/<serwer>/danaco-services/logs/danaco-diagnostic/production`, w każdym
    innym `logs/` obok programu; w ustawieniach pole `katalog_logow`). Działającą instalację z dawnego miejsca (wyjście
    `/<serwer>/danaco-diagnostic`, katalog `dane` zamiast `data`, sekrety w `/etc/danaco/danaco-diagnostic`) najpierw przenosi
@@ -719,7 +719,7 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `GET /api/asystent/ustawienia` | (sesja, nie przedłuża jej) `ustawienia` (`pamietaj_rozmowy`, `retencja_dni`, `maks_rozmow`, `pamiec_modelu_dni`, `glos`, `tempo`, `czytaj_odpowiedzi`, `wypelniacz`, `koniec_po_ciszy_min`, `pasek_na_wierzchu_automatycznie`), `domyslne`, `zakresy`, `model` (`miejsce`, `model`, `wysilek`, `limit_czasu_s`, `maks_krokow`, `konto`, `pamiec_dni` (`cleanupPeriodDays`) z miejsca Code CLI; gdy miejsce jest niedostępne: `miejsce`, `konto` i `blad` z przyczyną; tylko do odczytu) |
 | `POST /api/asystent/ustawienia` | (sesja z aktywnością, źródło strony) `{"ustawienia": {pole: wartość, …}}` — całość albo część; każde pole sprawdzane co do typu i zakresu → `ustawienia`, `zmienione[]`; 400 `zle-zadanie` z opisem pola; zmiana w dzienniku akcji (`asystent-ustawienia`) |
 | `GET /api/asystent/rozmowy` | (sesja, nie przedłuża jej) `rozmowy[]` od najnowszej: `id`, `zmieniona` (sekundy epoki), `pierwsze_pytanie` (do 140 znaków), `wiadomosci`, `aktywna` |
-| `POST /api/asystent/rozmowy/usun` | (sesja z aktywnością, źródło strony) `{"id"}` albo `{"wszystkie": true}` — historia, sesja Code CLI (do kosza serwera, R-10) i załączniki → `usuniete`; 404 `rozmowa-nieznana`, 409 `rozmowa-trwa` (asystent właśnie odpowiada); wpis w dzienniku akcji (`asystent-rozmowa-usun`, `asystent-rozmowy-usun`) |
+| `POST /api/asystent/rozmowy/usun` | (sesja z aktywnością, źródło strony) `{"id"}` albo `{"wszystkie": true}` — historia, sesja Code CLI (do kosza serwera, zasada rejestru ograniczeń: kasowanie wyłącznie przez kosz) i załączniki → `usuniete`; 404 `rozmowa-nieznana`, 409 `rozmowa-trwa` (asystent właśnie odpowiada); wpis w dzienniku akcji (`asystent-rozmowa-usun`, `asystent-rozmowy-usun`) |
 | `GET /api/asystent/instrukcja` | (sesja, nie przedłuża jej) `tekst`, `wersja` (skrót treści), `domyslna`, `zmieniona`, `wersje[]` (`id`, `zapisana`, `znakow`, `domyslna`), `limit_znakow`, `znacznik`, `pola` |
 | `GET /api/asystent/instrukcja/wersja?id=<id albo domyslna>` | (sesja, nie przedłuża jej) `tekst` poprzedniej wersji; 404 `wersja-nieznana`, 400 `zle-zadanie` |
 | `POST /api/asystent/instrukcja` | (sesja z aktywnością, źródło strony) `{"tekst", "wersja"}` — zapis tylko, gdy `wersja` to skrót obecnej treści; walidacja: niepusta, do 24 000 znaków, bez znaków sterujących, dokładnie jeden znacznik `__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__` z treścią przed nim i pola `{konto}`, `{serwery}`, `{plik_stanu}`, `{lista_napraw}` → odczyt jak w GET; 422 `instrukcja-niepoprawna` (`bledy[]`), 409 `instrukcja-zmieniona`; w dzienniku akcji tylko skróty i rozmiar |
@@ -896,7 +896,7 @@ Zakończenia wierszy: pliki z samymi CRLF albo samymi CR wracają z zapisu bajt 
 rozpoznanego separatora); plik z mieszanymi zakończeniami ma ostrzeżenie, a zapis (ujednolicony do LF) wymaga potwierdzenia.
 Pliki krytyczne (`/etc/sudoers`, `/etc/sudoers.d/*`, `/etc/ssh/sshd_config` i `sshd_config.d/*`, `/etc/fstab`, `/etc/caddy/**`,
 `/etc/systemd/system/*.service|timer`, także przez dowiązanie): odpowiedź `tekst` ma `krytyczny: true`, strona ostrzega i przy zapisie otwiera okno
-potwierdzenia opisującego skutek (przycisk, bez wpisywania i bez dodatkowego parametru: R-08, tak samo jak przywracanie z kopii), a serwer przed podmianą sprawdza treść
+potwierdzenia opisującego skutek (przycisk, bez wpisywania i bez dodatkowego parametru: zasada rejestru ograniczeń o oknie ze skutkami zamiast blokady, tak samo jak przywracanie z kopii), a serwer przed podmianą sprawdza treść
 w katalogu tymczasowym: `visudo -cf`, `sshd -t -f` (dla `.d` pełna konfiguracja z podmienionym plikiem), `findmnt --verify --tab-file` (kod 64, same ostrzeżenia, przechodzi),
 `caddy validate` na kopii drzewa `/etc/caddy`, `systemd-analyze verify`. Błąd to `walidacja-nieudana` z wynikiem programu (zmiany zostają w edytorze), brak programu
 to `walidator-niedostepny` i zapis jest wstrzymany. Nowe pliki w `/etc/danaco/**` i `*.env`, `*.token`, `*.key` dostają prawa 0600.
@@ -946,7 +946,7 @@ uprawnienia-odczyt|uprawnienia-podglad|uprawnienia-ustaw '<JSON>'` jako root, na
 eksploratora (serwer docelowy musi mieć wersję programu z tą funkcją).
 - Zakres: zwykłym miejscem pracy są drzewa danych: `/danaco-*/danaco-projects/*`, `/danaco-*/danaco-cloud/*`, `/danaco-*/danaco-users/<konto>/*`,
 `/home/<konto>/*`, `/srv/*`, `/tmp/*` i `/var/www/*` (strony WWW mają tam własnych właścicieli, a to dane, nie system). Zmiana poza nimi
-nie jest blokowana (decyzja właściciela, R-08): odczyt i podgląd zwracają `ostrzezenia` ze skutkami, a strona pokazuje je w oknie przed
+nie jest blokowana (decyzja właściciela: okno ze skutkami zamiast blokady): odczyt i podgląd zwracają `ostrzezenia` ze skutkami, a strona pokazuje je w oknie przed
 zatwierdzeniem. Ostrzeżenie dostają: system (`/`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib*`, `/boot`, `/proc`, `/sys`, `/dev`, `/run`,
 `/var` poza `/var/www`, `/root`, `/snap`, `/opt`, `/danaco-*/danaco-services`, `-programs`, `-cache`, `-trash`, `-config`, `-mail`…), katalogi
 główne drzew, katalogi krytyczne eksploratora (`sciezka_krytyczna`), katalog usługi diagnostyki (`wyjscie` z ustawień), kosze,
@@ -1213,7 +1213,7 @@ treści `aes128gcm` (RFC 8291, wektor testowy z dodatku A RFC jest w testach), p
 12 h), żądanie HTTPS z serwera naprawczego do usługi push przeglądarki (Google FCM, Apple, Mozilla, Microsoft; inne adresy są
 odrzucane, połączenie tylko z publicznym adresem IP, bez przekierowań i proxy). Odpowiedź 404 albo 410 oznacza wygasłą subskrypcję i usuwa urządzenie z profilu. Treści push nie ma w
 dzienniku; w dzienniku akcji są wpisy `powiadomienia-push` (dodano, odnowiono, usunięto, próba).
-Od 19.10.2026 (R-12): wygasła subskrypcja trafia na listę `powiadomienia_wygasle` profilu (nazwa, kiedy, kod; bez adresu), do
+Od 19.10.2026 (odnawianie subskrypcji push i wstrzymywanie wysyłki): wygasła subskrypcja trafia na listę `powiadomienia_wygasle` profilu (nazwa, kiedy, kod; bez adresu), do
 dziennika jako błąd i e-mailem do właściciela z instrukcją odnowienia; strona pokazuje ją w „Telefon i powiadomienia”. Edge na
 Windows (WNS) i Chrome zmieniają adres subskrypcji bez zdarzenia `pushsubscriptionchange`, dlatego strona po zalogowaniu (cykl
 odświeżania, najwyżej co 10 min) porównuje subskrypcję przeglądarki z listą usługi i, gdy urządzenie miało powiadomienia i zgoda
@@ -1222,7 +1222,7 @@ ponownie). Odpowiedź 429 albo 503 wstrzymuje wysyłkę na to urządzenie na cza
 dłużej, najwyżej godzinę); w tym czasie kanał push czeka, a alarm idzie po końcu wstrzymania. Odmowa trafia do dziennika z kodem,
 nagłówkami diagnostycznymi usługi push (`Retry-After`, `X-WNS-*`, `MS-CV`) i początkiem treści odpowiedzi.
 
-**Awarie usług** (R-13–R-15, 19.10.2026): wpis `awaria: <jednostka> (wynik: …)` z `danaco-notify` (cel `OnFailure=` wszystkich usług
+**Awarie usług** (alarmy krytyczne o awariach usług i pętlach restartów, 19.10.2026): wpis `awaria: <jednostka> (wynik: …)` z `danaco-notify` (cel `OnFailure=` wszystkich usług
 produkcyjnych obu serwerów, e-mail wysyła sam skrypt) jest alarmem krytycznym przez godzinę od ostatniego wpisu (e-mail i push
 z panelu), potem ostrzeżeniem do końca doby; wynik `success` (system zdążył uruchomić usługę) od razu ostrzeżeniem, jednostki
 próbne `danaco-proba-*` tylko informacją. Pętla restartów (stan auto-restart od 5 prób) jest alarmem krytycznym, a pętla, w
@@ -1392,7 +1392,7 @@ miejsc (tożsamość, zasady, instrukcje) program nie zawiera: właściciel wpis
 w magazynie Code CLI serwera (`danaco_config.magazyn`). Format jest umową z `danaco-code-cli` (to samo wypisują `danaco-code-cli miejsca`
 i `polecenie`), więc program czyta pliki wprost, a składanie i walidację zawsze zleca `danaco-code-cli`. Wyjątki od zasady Code CLI:
 pole `wyjatek` w pliku miejsca oraz plik `danaco-code-cli-config/wyjatki.json` (lista `{nazwa, rodzaj, powod, zatwierdzono, sciezki[]}`;
-wyjątki całych projektów bez miejsca w rejestrze, np. Nexus 2.0 z decyzji R6).
+wyjątki całych projektów bez miejsca w rejestrze, np. Nexus 2.0 z decyzji o wyjątku od zasady Code CLI).
 
 **Wychwytywanie uruchomień** (`config_przechwytywanie.py`, `config_rozpoznanie.py`, `config_uruchomienia.py`; na każdym serwerze, niezależnie
 od rejestru i agentów). Dwie warstwy: (1) zdarzenia jądra z konektora procesów (`NETLINK_CONNECTOR`, `PROC_EVENT_EXEC`/`EXIT`) — jądro zgłasza

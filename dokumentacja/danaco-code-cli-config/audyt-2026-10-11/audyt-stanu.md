@@ -213,7 +213,7 @@ Wołają starą instalację albo mogą ją wywołać (danaco-server):
 |---|---|
 | `/usr/local/bin/claude` | dowiązanie z 7.10 22:29 → `/danaco-server/danaco-services/claude-code/bin/claude-uslugi` → `versions/2.1.284` (sha256 `5cd90aab…`) |
 | PATH jednostek systemd | `danaco-hub`, `danaco-console`, `danaco-lynx-ai`, `danaco-eadmin-core`, `danaco-lex-asystent`: `PATH=/usr/local/sbin:/usr/local/bin:…` (bez `code-cli/bin`) — każde wywołanie `claude` po nazwie trafi w 2.1.284. Dziś nic z nich nie woła po nazwie (Hub: `most_watcher.py:296` `shutil.which("claude")` dotyczy komputera Windows) |
-| `sudo -u admin bash -lc 'command -v claude'` | zwraca `/usr/local/bin/claude`: `sudo` nie czyta `/etc/environment` (PAM), więc `code-cli/bin` nie wchodzi do PATH; nieinteraktywne polecenia przez `ssh admin@…`/`sudo` używają starej wersji |
+| `sudo -u admin bash -lc 'command -v claude'` | zwraca `/usr/local/bin/claude`: `sudo` nie czyta `/etc/environment` (pamięć projektów konta admin), więc `code-cli/bin` nie wchodzi do PATH; nieinteraktywne polecenia przez `ssh admin@…`/`sudo` używają starej wersji |
 | `danaco-claude-aktualizacja.service/.timer` | `/etc/systemd/system/`, `ExecStart=…/claude-code/aktualizuj.sh` (dowiązanie do `danaco-serwer-config/claude-code/server/aktualizuj.sh`); timer `disabled`, usługa `static` |
 | e-kancelaria `serwer.py:971` (obie wersje) | `ODCZYT_W_PIASKOWNICY = ("/danaco-server/danaco-services/claude-code", …)` — piaskownica dopuszcza odczyt starej instalacji; usunięcie katalogu wymaga zmiany kodu |
 | `/etc/gitconfig` | `safe.directory = /danaco-server/danaco-services/claude-code/danaco-plugin` (bez źródła w repozytorium) |
@@ -370,7 +370,7 @@ Priorytety: P1 — blokuje wspólny commit/wydanie lub psuje działanie; P2 — 
 3. `danaco-nexus-kontrola.service` w stanie failed (16:00:36): `nexus-cli.sh:87` czyta usunięty `/danaco-nexus/danaco-config/secrets/danaco-nexus-1.0/nexus/production/nexus.env`
    (sekrety są w `/etc/danaco/secrets`); alarm `OnFailure` uruchomiony.
 4. Stara instalacja nadal wygrywa po nazwie: `/usr/local/bin/claude` (danaco-server) → 2.1.284; PATH jednostek systemd (`hub`, `console`, `lynx-ai`, `eadmin-core`, `lex-asystent`) i `sudo -u admin` nie zawierają
-   `code-cli/bin` (`/etc/environment` działa tylko przez PAM). Cel: wszystko woła magazyn `code-cli`. Dziś nic krytycznego nie woła po nazwie, ale każde `claude` w skrypcie lub zdalnym `ssh`/`sudo` uruchomi 2.1.284.
+   `code-cli/bin` (`/etc/environment` działa tylko przez pamięć projektów konta admin). Cel: wszystko woła magazyn `code-cli`. Dziś nic krytycznego nie woła po nazwie, ale każde `claude` w skrypcie lub zdalnym `ssh`/`sudo` uruchomi 2.1.284.
 
 ### P2
 5. Usługi wołające binarkę magazynu bezpośrednio, mimo złożonych miejsc: `danaco-lex-silnik` (`petla.py:39`, miejsce `lex-pl/silnik`), `danaco-lex-asystent` (`asystent.py:24`, miejsce `lex/asystent`),

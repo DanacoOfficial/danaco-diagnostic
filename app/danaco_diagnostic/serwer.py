@@ -1365,7 +1365,7 @@ class Obsluga(BaseHTTPRequestHandler):
             wynik = config.historia_zasobow({"limit": int(limit)} if limit is not None else {})
         self._json({"ok": True, **wynik})
 
-    # --- Wydania z panelu (F-B4) i koszty (F-B5) -----------------------------------------------------------------------
+    # --- Wydania z panelu i koszty -----------------------------------------------------------------------
 
     def _pakiet_na_zadanie(self) -> None:
         """Pakiet widoków poza stroną główną (budżet bajtów strony): kod funkcji składany z modułów interfejsu; wymaga sesji, ale jej nie przedłuża."""
@@ -1776,7 +1776,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/danaco-config/hooki/validate"): partial(self._config_hooki_zapis, "validate"),
             ("POST", "/api/danaco-config/hooki/trial"): partial(self._config_hooki_zapis, "trial"),
             ("POST", "/api/danaco-config/hooki/trial-24h"): partial(self._config_hooki_zapis, "trial-24h"),
-            # F-B4 wydania z panelu i F-B5 koszty (odczyty wymagają sesji, kontrola wydań jest żądaniem POST)
+            # Wydania z panelu i koszty (odczyty wymagają sesji, kontrola wydań jest żądaniem POST)
             **{("GET", "/api/releases/" + o): partial(self._releases_odczyt, o) for o in ("state", "preview", "screenshot", "progress")},
             ("POST", "/api/releases/check"): self._releases_kontrola,
             ("GET", "/api/pakiet"): self._pakiet_na_zadanie,

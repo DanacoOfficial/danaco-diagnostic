@@ -15,7 +15,7 @@ Silnik to osobny kod w `danaco-config` (`danaco-server-config/hooks/work-mode/sc
   "uncertain": n, "would_block": n, "truncated": bool, "items": [{"time": iso, "session": tekst, "account": tekst, "agent": tekst, "fragment": tekst}]}`; działa strumieniowo
   w osobnym procesie z `MemoryMax`.
 
-Wywołanie prawdziwego silnika wymaga gałęzi silnika w `danaco-config` (F-B2.a); do tego czasu panel używa atrapy (testy) albo zgłasza `walidator-niedostepny`.
+Wywołanie prawdziwego silnika wymaga gałęzi silnika w `danaco-config` (zależność edytora hooków od gałęzi silnika reguł); do tego czasu panel używa atrapy (testy) albo zgłasza `walidator-niedostepny`.
 """
 
 import json

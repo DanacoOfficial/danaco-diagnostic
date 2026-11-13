@@ -265,7 +265,7 @@ PLIK_REJESTRU_MCP = "servers.tsv"
 
 
 def katalog_mcp(u: Ustawienia) -> Path:
-    """Katalog serwerów MCP w repozytorium konfiguracji: nowa nazwa `danaco-mcp-programs-config` (D-21) albo, do czasu zmiany nazwy, dotychczasowy
+    """Katalog serwerów MCP w repozytorium konfiguracji: nowa nazwa `danaco-mcp-programs-config` (decyzja Danaco Official o nazwie katalogu serwerów MCP) albo, do czasu zmiany nazwy, dotychczasowy
     `danaco-mcp-config`; nazwa nie jest wpisana na stałe w kodzie panelu."""
     for nazwa in ("danaco-mcp-programs-config", "danaco-mcp-config"):
         if (u.danaco_config.korzen / nazwa).is_dir():

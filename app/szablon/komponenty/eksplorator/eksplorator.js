@@ -182,7 +182,7 @@ function mozeBycPrzywrocony(t, w) {
 const OSTRZEZENIE_POZA_KOSZEM = "Ten wpis nie trafi do kosza na tym serwerze: usunięcie jest trwałe i nie da się go cofnąć.";
 const OSTRZEZENIE_WPISU_KRYTYCZNEGO ="Wpis krytyczny dla serwera (katalog systemowy albo usług Danaco): usunięcie lub zmiana nazwy może uszkodzić system albo zatrzymać usługi.";
 
-/* Usuwanie albo przenoszenie zaznaczonych: wpisy krytyczne dla serwera dostają opis skutku, bez blokady (R-08). */
+/* Usuwanie albo przenoszenie zaznaczonych: wpisy krytyczne dla serwera dostają opis skutku, bez blokady (zasada rejestru ograniczeń: okno ze skutkami zamiast blokady). */
 function ostrzezenieKrytycznych(wpisy) {
   const krytyczne = wpisy.filter((w) => w.krytyczny);
   return krytyczne.length ? h("span", { klasa: "tabela-plikow-krytyczny", klucz: "krytyczne-zaznaczone", rola: "alert" }, ikona("uwaga"),

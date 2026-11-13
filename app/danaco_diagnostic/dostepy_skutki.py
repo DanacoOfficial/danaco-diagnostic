@@ -356,7 +356,7 @@ def rozwin_sieci(tekst: str, sieci: dict[str, str]) -> str:
     return WZOR_SIECI.sub(zamien, tekst)
 
 
-# Wartości kolumny `dostep` w pc-access.tsv (klucze-grupy): stały dostęp, tylko doraźnie po /haslo (D11), żadnego.
+# Wartości kolumny `dostep` w pc-access.tsv (klucze-grupy): stały dostęp, tylko doraźnie po /haslo (decyzja o dostępie doraźnym), żadnego.
 DOSTEPY_KOMPUTERA = ("tak", "haslo", "nie")
 
 
@@ -383,7 +383,7 @@ def _dostep_komputera(m: d.Model, p: _Pliki, teraz: str, konta: dict[tuple[str, 
     obecny = p.tekst(m.pliki.dostep_komputera)
     wiersze = _wiersze(obecny) if obecny else ["\t".join(NAGLOWEK_DOSTEPU_KOMPUTERA)]
     if m.asystent.polaczenie_komputera is not None:
-        # Asystent panelu łączy się z komputerem wspólnym kluczem jako swoje konto (D13): stały dostęp tego konta wynika z pola „komputer”.
+        # Asystent panelu łączy się z komputerem wspólnym kluczem jako swoje konto (decyzja o osobnym koncie asystenta): stały dostęp tego konta wynika z pola „komputer”.
         dostep = "tak" if m.asystent.komputer else "nie"
         for s in m.serwery.values():
             _ustaw_dostep(wiersze, s.katalog, m.asystent.konto, kk.klucz, dostep, teraz)
@@ -408,7 +408,7 @@ def _adres_hosta(m: d.Model, p: _Pliki, alias: str, zapasowy: str) -> tuple[str,
 
 def tresc_ssh_config_wlasciciela(m: d.Model, s: d.Serwer, sciezka: str, p: _Pliki | None = None) -> str:
     """Aliasy panelu diagnostic z serwera `s`: drugi serwer (osobny blok `Match localuser` dla każdego konta z kluczem: terminal, asystent; adres
-    z hosts.tsv) i komputer właściciela (wspólny klucz D10; dostęp konta sprawdza ProxyCommand)."""
+    z hosts.tsv) i komputer właściciela (wspólny klucz do komputera; dostęp konta sprawdza ProxyCommand)."""
     p = p or _Pliki(lambda _: None)
     wiersze = ["# " + OPIS_WYGENEROWANEGO.format(sciezka=sciezka),
                f"# Panel diagnostic z {s.nazwa}: terminal zdalny, asystent i komputer właściciela (ekran Dostępy, model {d.PLIK_MODELU}). Każdy klucz czyta tylko jego konto."]

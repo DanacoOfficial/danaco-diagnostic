@@ -1,9 +1,9 @@
 # Pełna konfiguracja Code CLI — podział pracy na dwa serwery
 
-> **Dokument historyczny z 11.10.2026 13:39.** Stan bieżący, rejestr decyzji (D-01…D-154), plan naprawczy i raporty: `audyt-2026-10-11/`. Od tego czasu: miejsca przełączono na nowy układ
-> (21 miejsc: danaco-server 18, danaco-nexus 9, część wspólna); binarka magazynu to oryginał z jedną standardową zmianą limitu agentów (28 bajtów, decyzja D-134 otwarta); pakiety
-> poniżej są archiwalne (zbudowane przed przełączeniem); siedem pozycji „do decyzji” rozstrzyga plan naprawczy (K-05 i interpretacja I-12), nie tabela w tym dokumencie; limit opisu
-> serwera MCP `danaco-programs` to 50 000 znaków (D-65); model podagentów sesji właściciela: `claude-sonnet-5-5` z `FORCE=1` (D-66, D-131 otwarte).
+> **Dokument historyczny z 11.10.2026 13:39.** Stan bieżący, rejestr decyzji (149 pozycji), plan naprawczy i raporty: `audyt-2026-10-11/`. Od tego czasu: miejsca przełączono na nowy układ
+> (21 miejsc: danaco-server 18, danaco-nexus 9, część wspólna); binarka magazynu to oryginał z jedną standardową zmianą limitu agentów (28 bajtów, decyzja w sprawie binarki „oryginalnej” otwarta); pakiety
+> poniżej są archiwalne (zbudowane przed przełączeniem); siedem pozycji „do decyzji” rozstrzyga plan naprawczy (pozycja o hookach i interpretacja pozycji planu audytu o wartościach startowych, 7 „do decyzji” i hookach), nie tabela w tym dokumencie; limit opisu
+> serwera MCP `danaco-programs` to 50 000 znaków (decyzja właściciela z 11.10.2026 06:35); model podagentów sesji właściciela: `claude-sonnet-5-5` z `FORCE=1` (decyzja właściciela z 11.10.2026 15:10, pytanie o wymuszenie Sonnet także na wykonawcach Opus otwarte).
 
 ## Zasada właściciela (2026-10-11) — obowiązuje przed wszystkim poniżej
 

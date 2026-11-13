@@ -120,7 +120,7 @@ class TestModelu(unittest.TestCase):
         self.assertEqual((k.wlasciciel, k.cel_konto, k.opcje), ("danaco-official", "danaco-official", 'from="{siec:vrack-danaco-nexus}",no-agent-forwarding,no-X11-forwarding,no-port-forwarding'))
         a = klucze["danaco-diagnostic-agent-danaco-server-danaco-nexus"]
         self.assertEqual((a.komentarz, a.wlasciciel, a.cel_konto), ("danaco-diagnostic-agent@danaco-server-danaco-nexus", "danaco-diagnostic-agent", "danaco-diagnostic-agent"))
-        # D13: do komputera prowadzi tylko wspólny klucz D10 (rejestr klucze-grupy), ekran nie tworzy własnych.
+        # Do komputera prowadzi tylko wspólny klucz (rejestr klucze-grupy), ekran nie tworzy własnych.
         self.assertFalse([i for i in klucze if i.endswith("-danaco-official-pc")])
 
     def test_wylaczenie_terminala_zdalnego_i_asystenta_usuwa_klucze_wlasciciela(self) -> None:
@@ -164,7 +164,7 @@ class TestModelu(unittest.TestCase):
                 dostepy.z_danych(dane)
 
     def test_komentarze_kluczy_serwerow_nigdy_w_postaci_konto_at_serwer(self) -> None:
-        # D7: <konto>@<serwer> mają tylko klucze z komputera; ekran nadaje kluczom serwerów <kto>@<skąd>-<dokąd>.
+        # Komentarz <konto>@<serwer> mają tylko klucze z komputera; ekran nadaje kluczom serwerów <kto>@<skąd>-<dokąd>.
         serwery = set(STARTOWY["serwery"])
         for k in dostepy.klucze_modelu(model()):
             reszta = k.komentarz.partition("@")[2]
@@ -604,11 +604,11 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         self.assertEqual(dostepy_akcje.odczyt(self.u)["komputer_dopisz"], [], "bez pliku wspólnego klucza w rejestrze nie ma czego dopisać")
         (self.korzen / "danaco-users-config" / "ssh" / "keys" / "danaco-agent-danaco-official-pc.pub").write_text(
             "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIwspolny danaco-agent@danaco-official-pc\n", encoding="utf-8")
-        self.assertEqual(len(dostepy_akcje.odczyt(self.u)["komputer_dopisz"]), 1, "jeden wspólny klucz (D10), adresy rozwinięte z networks.tsv")
+        self.assertEqual(len(dostepy_akcje.odczyt(self.u)["komputer_dopisz"]), 1, "jeden wspólny klucz do komputera, adresy rozwinięte z networks.tsv")
         self.assertTrue(all(w.startswith('from="10.77.0.1,10.77.0.2" ssh-ed25519 ') for w in dostepy_akcje.odczyt(self.u)["komputer_dopisz"]))
 
     def test_dostep_dorazny_tylko_przy_dostep_haslo(self) -> None:
-        # klucze-grupy: dostep=haslo — tylko po /haslo (plik D11), dostep=nie — nigdy, także z plikiem doraźnym.
+        # klucze-grupy: dostep=haslo — tylko po /haslo (plik dostępu doraźnego), dostep=nie — nigdy, także z plikiem doraźnym.
         with mock.patch.object(config_zasoby.config_zapis, "publikuj", return_value={"opublikowano": False, "powod": "test"}):
             dostepy_akcje.wykonaj(self.k, self.u, dostepy_akcje.ZAPISZ, {"propozycja": self.podglad()["propozycja"]})
         plik = self.korzen / "danaco-users-config" / "ssh" / "pc-access.tsv"
@@ -640,7 +640,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         uruchom.assert_called_once_with("/usr/local/sbin/danaco-pc-route", ["/usr/local/sbin/danaco-pc-route", "komputer", "22"])
 
     def test_wiersze_pc_access_wspolnego_klucza_sa_osobne_dla_kazdego_konta(self) -> None:
-        # klucze-ssh 4.5a + D13: wszystkie konta używają wspólnego klucza, o dostępie decyduje para (konto, klucz).
+        # klucze-ssh 4.5a i decyzja o osobnym koncie asystenta: wszystkie konta używają wspólnego klucza, o dostępie decyduje para (konto, klucz).
         with mock.patch.object(config_zasoby.config_zapis, "publikuj", return_value={"opublikowano": False, "powod": "test"}):
             dostepy_akcje.wykonaj(self.k, self.u, dostepy_akcje.ZAPISZ, {"propozycja": self.podglad()["propozycja"]})
         plik = self.korzen / "danaco-users-config" / "ssh" / "pc-access.tsv"
@@ -659,7 +659,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
     def test_przelacznik_kont_komputera_w_podgladzie_i_zapisie(self) -> None:
         d = dostepy_akcje.odczyt(self.u)
         self.assertEqual([(k["serwer"], k["konto"], k["rodzaj"], k["dostep"], k["domyslnie"]) for k in d["konta_komputera"]["konta"]],
-                         [("danaco-server", "danaco-agent", "tozsamosc", None, False)], "D13: danaco-agent bez stałego dostępu (tylko doraźnie)")
+                         [("danaco-server", "danaco-agent", "tozsamosc", None, False)], "danaco-agent bez stałego dostępu (tylko doraźnie)")
         with self.assertRaises(BladAkcji):
             self.podglad(konta_komputera={"danaco-server/admin": "tak"})
         with self.assertRaises(BladAkcji):

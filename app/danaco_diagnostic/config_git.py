@@ -247,7 +247,7 @@ def opis_zmian_roboczych(wiersze: list[str]) -> str:
 def sprawdz_stan_repozytorium(u: Ustawienia, sciezka_miejsca: str, sciezki: list[str] | None = None) -> None:
     """Odmowa, gdy repozytorium nie nadaje się do zapisu: inna gałąź, trwająca operacja albo ręczne zmiany w plikach, które zapis zmienia.
     W nowym układzie sprawdza tylko dziewięć plików miejsca (README i dodatkowe pliki nie blokują zapisu); `sciezki` zastępuje to listą ścieżek
-    zakresu zmiany (instrukcje, polityka serwera, nowe miejsce). Komunikaty nie odsyłają do terminala (D-48, D-82)."""
+    zakresu zmiany (instrukcje, polityka serwera, nowe miejsce). Komunikaty nie odsyłają do terminala (decyzje Danaco Official: okno z jednym przyciskiem bez wpisywania potwierdzeń oraz brak czynności właściciela w terminalu)."""
     korzen = u.danaco_config.korzen
     if not (korzen / ".git").exists():
         raise BladAkcji("cel-niedozwolony", f"{korzen} nie jest repozytorium konfiguracji.")

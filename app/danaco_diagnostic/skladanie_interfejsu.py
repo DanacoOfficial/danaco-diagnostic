@@ -25,7 +25,7 @@ KATALOG_KOMPONENTOW = "komponenty"
 PLIKI_INTERFEJSU = {".html", ".css", ".js"}
 KATALOGI_POZA_INTERFEJSEM = {"edytor", "terminal", "aplikacja", "zasoby"}
 
-# Pakiety na żądanie: widoki, które strona pobiera dopiero po wejściu na ich trasę (poza stroną główną; budżet bajtów strony, B5 planu części B).
+# Pakiety na żądanie: widoki, które strona pobiera dopiero po wejściu na ich trasę (poza stroną główną; budżet bajtów strony z planu części B).
 PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "narzedzia": ("komponenty/config-releases/config-releases.js", "komponenty/config-costs/config-costs.js", "komponenty/config-orders/config-orders.js",
                    "komponenty/config-accounts/config-accounts.js", "komponenty/config-dostepy/config-dostepy.js", "komponenty/odwiedziny/odwiedziny.js"),

@@ -541,7 +541,7 @@ class TestPrzywracania(PodstawaPunktow):
         self.assertTrue(plan["wpis_krytyczny"])
 
     def test_plik_krytyczny_tylko_ostrzega(self) -> None:
-        # Podgląd opisuje skutek (`krytyczny`), a przywrócenie rusza po zatwierdzeniu przyciskiem, bez dodatkowego parametru potwierdzenia (R-08).
+        # Podgląd opisuje skutek (`krytyczny`), a przywrócenie rusza po zatwierdzeniu przyciskiem, bez dodatkowego parametru potwierdzenia (zasada rejestru ograniczeń: okno ze skutkami zamiast blokady).
         with mock.patch.object(eksplorator, "rodzaj_pliku_krytycznego", return_value="fstab"):
             self.assertEqual(self.podglad()["krytyczny"], "fstab")
             self.assertEqual(self.przywroc()["status"], "przywrocono")

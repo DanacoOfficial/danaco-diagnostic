@@ -22,11 +22,11 @@ MODULY: dict[str, Any] = {
     **dict.fromkeys(konta_bezpieczenstwo.AKCJE, konta_bezpieczenstwo),
     **dict.fromkeys(config_akcje.AKCJE, config_akcje),
     **dict.fromkeys(config_wersje.AKCJE, config_wersje),
-    # F-B4: wydania z panelu (przygotuj, wydaj, cofnij, push main) — tylko na serwerze z projektem.
+    # Wydania z panelu (przygotuj, wydaj, cofnij, push main) — tylko na serwerze z projektem.
     **dict.fromkeys(releases_actions.AKCJE, releases_actions),
-    # F-B3: Centrum zleceń agentów (start do kolejki silnika, wstrzymanie, zatrzymanie, przejęcie, wiadomość, wyłącznik awaryjny).
+    # Centrum zleceń agentów (start do kolejki silnika, wstrzymanie, zatrzymanie, przejęcie, wiadomość, wyłącznik awaryjny).
     **dict.fromkeys(orders_actions.AKCJE, orders_actions),
-    # F-B2: edytor hooków (wyłącznik awaryjny i wznowienie reguły).
+    # Edytor hooków (wyłącznik awaryjny i wznowienie reguły).
     **dict.fromkeys(config_hooks_akcje.AKCJE, config_hooks_akcje),
     # Konta modelu: odsłonięcie, zapis i logowanie OAuth nowego tokenu (po haśle), pomiar kont na żądanie.
     **dict.fromkeys(config_accounts_akcje.AKCJE, config_accounts_akcje),

@@ -7,7 +7,7 @@ import { komunikat } from "../komponenty/komunikat/komunikat.js";
 import { bladPobierania } from "./elementy-config.js";
 import { h } from "./drzewo-dom.js";
 
-/* ---------- Pakiety na żądanie: widoki spoza strony głównej (budżet bajtów strony, B5 planu części B) ----------
+/* ---------- Pakiety na żądanie: widoki spoza strony głównej (budżet bajtów strony z planu części B) ----------
    Strona jest jednym plikiem, a jej moduły dzielą jeden zakres, więc pakiet nie może być osobnym programem: usługa (`GET /api/pakiet`) składa z modułów widoku funkcję
    `S => ({ widoki… })`, a strona uruchamia ją jako skrypt z adresu blob: (dopuszczony w polityce treści) i podaje jej z programu głównego tylko nazwy, których pakiet
    potrzebuje (`SYMBOLE_PAKIETOW`, wypełniany przy składaniu strony). Pakiet ładuje się raz na sesję strony, po wejściu na jego trasę. */

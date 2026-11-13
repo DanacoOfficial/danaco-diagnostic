@@ -1080,7 +1080,7 @@ class TestAkcjiDostepu(ZasobyDostepu, PodstawaAkcji):
         self.assertNotIn(odcisk(9), self.odciski("danaco-official"))
 
     def test_okno_usuniecia_obcego_klucza_opisuje_skutek_zamiast_odmowy(self) -> None:
-        # R-08: jedyny klucz konta nie jest blokowany, tylko opisany w ostrzeżeniach okna (`ostrzezenia_usuniecia_klucza`).
+        # Zasada rejestru ograniczeń (okno ze skutkami zamiast blokady): jedyny klucz konta nie jest blokowany, tylko opisany w ostrzeżeniach okna (`ostrzezenia_usuniecia_klucza`).
         self.zapisz_klucze("danaco-agent", [wiersz_klucza(9, "obcy")])
         przygotowanie = self.przygotuj("usun-obcy-klucz", {"konto": "danaco-agent", "odcisk": odcisk(9)})
         self.assertTrue(any("jedyny klucz konta danaco-agent" in tekst for tekst in przygotowanie["ostrzezenia"]))

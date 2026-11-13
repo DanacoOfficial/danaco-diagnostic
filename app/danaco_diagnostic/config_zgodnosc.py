@@ -23,7 +23,7 @@ USTAWIENIA_Z_TRESCI = "(treść JSON)"
 # Do 11.10.2026 asystent programu diagnostycznego uruchamiał Code CLI z kopią ustawień miejsca (z okresem pamięci modelu właściciela) zapisaną w katalogu roboczym;
 # dziś używa pliku miejsca bez zmian, a dawne uruchomienia z kopią zostają w dzienniku przez czas jego retencji, więc nadal są rozpoznawane.
 PLIK_USTAWIEN_ASYSTENTA = "ustawienia-cli.json"
-# Asystent programu został przeniesiony do projektu danaco-official (F7.1, D7); dawny identyfikator zostaje rozpoznawany dla uruchomień w dzienniku.
+# Asystent programu został przeniesiony do projektu danaco-official (nowy identyfikator `danaco-official/asystent`); dawny identyfikator zostaje rozpoznawany dla uruchomień w dzienniku.
 MIEJSCA_ASYSTENTA = ("danaco-official/asystent",)
 ELEMENTY = (
     "instrukcja systemowa", "ustawienia i ich źródła", "tryb uprawnień", "sandbox", "narzędzia", "serwery MCP", "hooki", "model",

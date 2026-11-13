@@ -111,7 +111,7 @@ class TestAlarmowKopii(PrzypadekZKatalogiem):
         self.assertIn("migawkę", wynik[0]["rada"])
 
     def test_brak_katalogu_pamieci_roznicowej_ma_polska_przyczyne_i_rade_z_katalogiem(self) -> None:
-        """Z02: błąd agenta „The difference storage path [..] not found” to alarm z nazwą brakującego katalogu, nie angielski komunikat."""
+        """Błąd agenta „The difference storage path [..] not found” to alarm z nazwą brakującego katalogu, nie angielski komunikat."""
         teraz = datetime.now(timezone.utc)
         udana = (teraz - timedelta(hours=26)).strftime("%Y-%m-%dT%H:%M:%SZ")
         blad = "The difference storage path [/danaco-server/danaco-cache/backup-snapshots] not found"

@@ -297,7 +297,7 @@ class Usluga:
             self._zatrzymaj.wait(CO_ILE_SPRAWDZAC_PUNKTY_KOPII_S)
 
     def _petla_nadzoru_zlecen(self) -> None:
-        """Centrum zleceń (F-B3): co 5 s odczyt stanu agentów po odciskach plików i plik alarmów `kontrole/zlecenia.json`; nie podejmuje decyzji o zespole."""
+        """Centrum zleceń: co 5 s odczyt stanu agentów po odciskach plików i plik alarmów `kontrole/zlecenia.json`; nie podejmuje decyzji o zespole."""
         nadzor = orders_supervision.Nadzor(orders.CACHE, self.ustawienia.katalog_danych)
         while not self._zatrzymaj.is_set():
             try:

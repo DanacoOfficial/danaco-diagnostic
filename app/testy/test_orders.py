@@ -1,4 +1,4 @@
-"""Centrum zleceń (F-B3): moduł `orders` na atrapie katalogów stanu agentów, nadzór `orders_supervision`, akcje `orders_actions` i ich rejestracja w programie."""
+"""Centrum zleceń: moduł `orders` na atrapie katalogów stanu agentów, nadzór `orders_supervision`, akcje `orders_actions` i ich rejestracja w programie."""
 
 import json
 import os
@@ -314,7 +314,7 @@ class Nadzor(Podstawa):
         self.assertEqual([k["stan"] for k in wynik["kontrole"]], ["uwaga"])
 
     def test_plik_stanu_ok_jest_czytelny_i_nie_daje_alarmu(self) -> None:
-        """U-B1: stan „ok” bez rady nie może dawać alarmu krytycznego „wynik kontroli nieczytelny”."""
+        """Stan „ok” bez rady nie może dawać alarmu krytycznego „wynik kontroli nieczytelny”."""
         _agent(self.cache, 1, stan="gotowy", pid_runnera=None, koszt_usd=1, budget_usd=10)
         nadzor = orders_supervision.Nadzor(self.cache, self.dane)
         self.assertTrue(nadzor.krok(TERAZ))

@@ -77,7 +77,7 @@ class TestKontroliZewnetrznych(PrzypadekZKatalogiem):
         self.assertIn("zapisywalny dla grupy", wynik["zapisywalny"]["tekst"])
 
     def test_pola_nieobowiazkowe_puste_albo_pominiete_nie_daja_alarmu(self) -> None:
-        """U-B1: pusta albo pominięta rada i pusty tekst w stanie „ok” to brak pola, a nie nieczytelny plik."""
+        """Pusta albo pominięta rada i pusty tekst w stanie „ok” to brak pola, a nie nieczytelny plik."""
         bez_rady = kontrola("pdf", "ok")
         del bez_rady["rada"]
         self.zapisz(wynik_monitora(kontrola("orders", "ok", rada="", tekst=""), kontrola("kolejka", "ok", rada="  "), bez_rady))
