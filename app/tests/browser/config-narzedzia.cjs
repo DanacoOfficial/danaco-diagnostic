@@ -26,13 +26,13 @@ const ZLECENIA = {
   zlecenia: [
     { id: "z1", tytul: "Audyt interfejsu", stan: "pracuje", stan_nazwa: "Pracuje", zrodlo: "work-orders", konto: "danaco-official", sesja: "ded0ab6c-1111", pracujacych: 2, agenci: ["a1", "a2"], koszt_usd: 3.2, budzet_usd: 15, czas_s: 1800,
       limit_minut: 120, tury: 40, role: [{ agent: "a1", rola: "rozpoznanie", typ: "rozpoznanie" }, { agent: "a2", rola: "wykonawca", typ: "wykonawca" }], warunki: { brak_postepu_tur: 5 }, zlecajacy: "Danaco Official" },
-    { id: "z2", tytul: "Porządki w repozytorium", stan: "wstrzymane", stan_nazwa: "Wstrzymane", zrodlo: "work-orders", konto: "danaco-agent", sesja: "aaaa0000-2222", pracujacych: 0, agenci: ["a3"], koszt_usd: 0.4, budzet_usd: 5, czas_s: 600,
+    { id: "z2", tytul: "Porządki w repozytorium", stan: "wstrzymane", stan_nazwa: "Wstrzymane", zrodlo: "work-orders", konto: "danaco-official", sesja: "aaaa0000-2222", pracujacych: 0, agenci: ["a3"], koszt_usd: 0.4, budzet_usd: 5, czas_s: 600,
       limit_minut: 60, tury: 5, role: [{ agent: "a3", rola: "wykonawca", typ: "wykonawca" }], warunki: {}, zlecajacy: "Danaco Official" },
   ],
   agenci: [
     { id: "a1", nr: 1, typ: "rozpoznanie", stan: "pracuje", stan_nazwa: "Pracuje", konto: "danaco-official", sesja: "ded0ab6c-1111", konto_modelu: "account-1", koszt_usd: 1.6, model: "claude-opus", tur: 20, max_tur: 100, ostatni_krok: "Read", opis: "Rozpoznanie" },
     { id: "a2", nr: 2, typ: "wykonawca", stan: "pracuje", stan_nazwa: "Pracuje", konto: "danaco-official", sesja: "ded0ab6c-1111", konto_modelu: "account-2", koszt_usd: 1.6, model: "claude-opus", tur: 20, max_tur: 100, ostatni_krok: "Edit", opis: "Wykonanie" },
-    { id: "a3", nr: 1, typ: "wykonawca", stan: "wstrzymany", stan_nazwa: "Wstrzymany", konto: "danaco-agent", sesja: "aaaa0000-2222", konto_modelu: "account-1", koszt_usd: 0.4, model: "claude-sonnet", tur: 5, max_tur: 50, ostatni_krok: "Bash", opis: "Porządki" },
+    { id: "a3", nr: 1, typ: "wykonawca", stan: "wstrzymany", stan_nazwa: "Wstrzymany", konto: "danaco-official", sesja: "aaaa0000-2222", konto_modelu: "account-1", koszt_usd: 0.4, model: "claude-sonnet", tur: 5, max_tur: 50, ostatni_krok: "Bash", opis: "Porządki" },
   ],
   sprawy: [
     { plik: "s1.md", id: "1", tytul: "Zatwierdzić zakres?", otwarta: true, stan: "czeka", tresc: "Agent prosi o zgodę na zapis poza zakresem.", sesja: "ded0ab6c-1111", agent: "a1", rodzaj: "zakres", utworzono: teraz() },

@@ -148,7 +148,7 @@ async function scenariuszDostepow(przegladarka) {
   wynik("dostępy: karty terminala, asystenta, komputera i automatów z odczytu", ["Terminal panelu", "Asystent panelu", "Komputer właściciela", "Automaty", "Klucze SSH", "Polecenia kont technicznych"].every((x) => tekst.includes(x)) && calosc.includes("danaco-diagnostic-remote"), tekst.replace(/\s+/g, " ").slice(0, 300));
   wynik("dostępy: model startowy jest zaznaczony jako niezapisany", /nie ma jeszcze modelu dostępów/.test(tekst));
   wynik("dostępy: żadne pole nie podsuwa konta admin", !/\badmin\b/.test(calosc), calosc.replace(/\s+/g, " ").slice(0, 200));
-  wynik("dostępy: komputer właściciela — konta, wiersz do dopisania, karta asystenta i doraźnie", /administrators_authorized_keys/.test(tekst) && /danaco-agent@danaco-official-pc/.test(calosc) && /z karty asystenta/.test(tekst) && /doraźnie/.test(tekst));
+  wynik("dostępy: komputer właściciela — konta, wiersz do dopisania, karta asystenta i doraźnie", /administrators_authorized_keys/.test(tekst) && /danaco-nexus-agent@danaco-official-pc/.test(calosc) && /z karty asystenta/.test(tekst) && /doraźnie/.test(tekst));
   wynik("dostępy: wynik ostatniego zastosowania z etapami i błędem", /Zastosowanie przerwane/.test(tekst) && /Kontrola: 2 różnice/.test(tekst) && /Zapis w danaco-config/.test(tekst), tekst.replace(/\s+/g, " ").slice(0, 400));
   await zrzut(strona, "dostepy-start");
   wynik("dostępy: bez zmian nie ma paska zmian", !(await strona.getByRole("region", { name: "Zmiany dostępów" }).count()));

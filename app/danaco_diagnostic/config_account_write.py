@@ -4,8 +4,8 @@ Zakres modułu: pliki kandydata, kontrola walidatorem, wykaz zmiennych przy zmia
 
 Przebieg zmiany konta (wywołuje go `config_write`):
 1. pliki kandydata w obrazie wewnętrznym panelu przechodzą na nazwy i klucze obecnego układu (`candidate_files`);
-2. zmiana zmiennej w `environment.json` konta głównego (`danaco-official`, `danaco-agent`) albo jego podprofilu daje zestaw
-   `{zmienna: wartość}` (`variable_changes`). Propozycja przechowuje tylko ten zestaw. Pliki towarzyszące (obie kopie
+2. zmiana zmiennej w `environment.json` konta głównego (`danaco-official`) albo jego podprofilu daje zestaw
+   `{zmienna: wartość}` (`variable_changes`). Propozycja przechowuje tylko ten zestaw. Pliki towarzyszące (wykaz
    `code-cli-variables.md` i postać maszynowa `variables/code-cli-variables.json`) liczy od nowa `companion_files`: przy podglądzie
    i przy zapisie pod blokadą, na bieżącej treści wykazu. Walidator (CFG-SRC-006) wymaga równości `environment.json` z wartościami wykazu;
 3. kontrola kandydata: kopia próbna drzewa `danaco-config` z plikami kandydata i walidator `validate_config.py sources` katalogu konta
@@ -186,7 +186,7 @@ def _read_companion(u: Ustawienia, path: str) -> str:
 
 
 def companion_files(u: Ustawienia, directory: str, changes: dict[str, str]) -> dict[str, str]:
-    """Pliki towarzyszące zmianie `changes` (`{zmienna: wartość}`) w koncie `directory`, liczone od nowa na bieżącej treści wykazu: obie kopie wykazu
+    """Pliki towarzyszące zmianie `changes` (`{zmienna: wartość}`) w koncie `directory`, liczone od nowa na bieżącej treści wykazu: wykaz
     z nową wartością w zakresie konta i postać maszynowa odtworzona tak jak `build_variables.py` (ścieżki względem `danaco-config`).
     Pusty słownik, gdy `changes` jest puste. Odmowa (`BladAkcji`), gdy wykaz po zmianie jest niepoprawny."""
     if not changes:
@@ -195,8 +195,6 @@ def companion_files(u: Ustawienia, directory: str, changes: dict[str, str]) -> d
     module = _load_build_variables(u)
     try:
         texts = [_read_companion(u, path) for path in INVENTORY_PATHS]
-        if texts[0] != texts[1]:
-            raise BladAkcji("cel-niedozwolony", "Kopie wykazu zmiennych w danaco-official i danaco-agent różnią się; uzgodnij je przed zmianą zmiennej.")
         inventory = updated_inventory(module, texts[0], account, changes, subprofile or None)
         variables = module.parse_inventory(inventory)
         registry = json.loads(module.PROGRAM_REGISTRY.read_text(encoding="utf-8")).get("variables", {})

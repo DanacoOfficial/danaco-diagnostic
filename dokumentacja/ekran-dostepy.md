@@ -3,12 +3,12 @@
 Stan: 16.10.2026, gałąź `funkcja-konfiguracja-dostepow` (niewdrożona; czeka na akceptację Danaco Official).
 Źródła decyzji: `audyt-admin.md` 9.1–9.6, 10.5 i `klucze-ssh.md` 3, 4.2, 4.6, D7, D10–D14 (16.10.2026):
 - automaty łączą się wyłącznie kontami i kluczami technicznymi (grupa `danaco-runtime`);
-- sesje agentów jako `danaco-agent` po `/haslo`;
+- sesje agentów jako `danaco-official` po `/haslo`;
 - terminal panelu jako Danaco Official — konto `danaco-official` (dawny admin, UID 1001, sudo bez hasła; audyt-admin 10.5, zamiast root z 9.5);
 - asystent panelu na własnym koncie `danaco-diagnostic-agent` (pełne sudo bez hasła, bez `/haslo`, stały dostęp do komputera; D13, decyzja Danaco Official 16.10);
   konto zakłada audyt-admin (danaco-config debbbc0a na gałęzi `admin-konta-techniczne-2`, UID 1018, niewdrożone); terminal panelu zostaje na `danaco-official`;
 - do komputera właściciela prowadzi tylko wspólny klucz `danaco-agent@danaco-official-pc` (D10); stały dostęp mają asystent oraz `danaco-pilot-agent` (D12–D14),
-  `danaco-official` i `danaco-agent` tylko doraźnie, po `/haslo` (D11);
+  `danaco-official` tylko doraźnie, po `/haslo` (D11);
 - wszystko ustawiane w interfejsie polami wyboru, skutki wykonuje backend, nic z tego nie jest wpisane w kod.
 
 ## 1. Ekran

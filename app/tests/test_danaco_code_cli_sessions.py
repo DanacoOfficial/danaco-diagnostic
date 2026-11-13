@@ -200,7 +200,7 @@ class TestZbieraniaSesji(PodstawaSesjiClaude):
         """Odtworzenie 15.10.2026: `sesje` wskazywało `danaco-user`, więc domy kont, katalogi grup tożsamości i `<konto>/klucze` szły
         do kosza jako sesje. Teraz wykaz bierze tylko katalogi `<data>-<id>`, a domy i katalogi grup są chronione."""
         uzytkownicy = self.katalog / "danaco-user"
-        dom_agenta = uzytkownicy / "danaco-official" / "danaco-agent"
+        dom_agenta = uzytkownicy / "danaco-official" / "danaco-nexus-agent"
         dom_huba = uzytkownicy / "danaco-code-cli" / "danaco-hub"
         asystenci_lexa = uzytkownicy / "danaco-code-cli" / "danaco-lex"
         dom_diagnostic = uzytkownicy / "danaco-diagnostic"
@@ -215,7 +215,7 @@ class TestZbieraniaSesji(PodstawaSesjiClaude):
         (sesja_w3 / "README.md").write_text("## Cel\nSesja agenta\n", encoding="utf-8")
         (sesja_asystenta / "sesja.json").write_text(json.dumps({"session_id": U5}), encoding="utf-8")
         postarz(uzytkownicy)
-        konta = [("danaco-diagnostic", str(dom_diagnostic)), ("danaco-agent", str(dom_agenta)), ("danaco-hub", str(dom_huba)), ("danaco-vm-remote", str(uzytkownicy / "danaco-vm-remote"))]
+        konta = [("danaco-diagnostic", str(dom_diagnostic)), ("danaco-nexus-agent", str(dom_agenta)), ("danaco-hub", str(dom_huba)), ("danaco-vm-remote", str(uzytkownicy / "danaco-vm-remote"))]
         self.u = dataclasses.replace(self.u, sesje=uzytkownicy)
         nakladka = self.katalog / "rm-probny"
         nakladka.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
@@ -224,9 +224,9 @@ class TestZbieraniaSesji(PodstawaSesjiClaude):
                 mock.patch.object(danaco_code_cli_sessions, "zasady_kosza", return_value=explorer.ZasadyKosza(nakladka)):
             klucze = set(self.po_kluczu())
             proba = danaco_code_cli_sessions.proba_usuniecia(self.kontekst_sesji())
-        self.assertEqual(klucze & {"danaco-official/danaco-agent", "danaco-official/danaco-official", "danaco-code-cli/danaco-hub", "danaco-diagnostic/klucze",
+        self.assertEqual(klucze & {"danaco-official/danaco-nexus-agent", "danaco-official/danaco-official", "danaco-code-cli/danaco-hub", "danaco-diagnostic/klucze",
                                    "danaco-diagnostic/sessions", "danaco-diagnostic/node_modules", "danaco-vm-remote/wymiana"}, set())
-        self.assertIn("danaco-agent/2026-10-15-abcdef12", klucze)
+        self.assertIn("danaco-nexus-agent/2026-10-15-abcdef12", klucze)
         self.assertIn(U5, klucze)
         odrzucone = {w["sciezka"] for w in proba["odrzucone"]}
         self.assertIn(str(dom_agenta), odrzucone)
@@ -239,7 +239,7 @@ class TestZbieraniaSesji(PodstawaSesjiClaude):
         for sciezka in chronione:
             with self.subTest(sciezka=sciezka):
                 self.assertIsNotNone(danaco_code_cli_sessions.powod_ochrony(sciezka, danaco_code_cli_sessions.domy_kont(konta)))
-        for zly in ("danaco-official/danaco-agent", "danaco-diagnostic/klucze", "danaco-code-cli/danaco-hub", "danaco-diagnostic/sessions"):
+        for zly in ("danaco-official/danaco-nexus-agent", "danaco-diagnostic/klucze", "danaco-code-cli/danaco-hub", "danaco-diagnostic/sessions"):
             with self.subTest(klucz=zly), self.assertRaises(BladAkcji):
                 danaco_code_cli_sessions.klucz_sesji(zly)
 

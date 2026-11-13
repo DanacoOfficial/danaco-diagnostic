@@ -13,10 +13,10 @@ Strona „Przywracanie” (`#/przywracanie`, temat Utrzymanie) i bloki obszaru �
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | danaco-agent | tak |
-| `backup-restore.js` | widok strony, bloki obszaru, komunikacja z API i okno przywracania | danaco-agent | tak |
-| `backup-restore-model.js` | filtry, oś czasu, macierz dni, ścieżki do przywrócenia, cel akcji (czysta logika) | danaco-agent | tak |
-| `backup-restore.css` | arkusz stylów komponentu | danaco-agent | tak |
+| `README.md` | ten opis | danaco-official | tak |
+| `backup-restore.js` | widok strony, bloki obszaru, komunikacja z API i okno przywracania | danaco-official | tak |
+| `backup-restore-model.js` | filtry, oś czasu, macierz dni, ścieżki do przywrócenia, cel akcji (czysta logika) | danaco-official | tak |
+| `backup-restore.css` | arkusz stylów komponentu | danaco-official | tak |
 
 ## Sprzątanie
 Nic nie przyrasta po stronie przeglądarki; stan widoku jest w pamięci strony i w adresie (`?serwer=`, `?karta=`, `?panel=`, `?katalog=`, `?q=`, `?zrodlo=`, `?okres=`, `?stan=`).

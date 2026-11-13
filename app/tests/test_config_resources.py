@@ -68,7 +68,7 @@ class PodstawaInstrukcji(unittest.TestCase):
         self.assertEqual(config_system_prompts._rozwin("a.md"), ["a.md"])
 
     def test_blok_w_liscie_moze_byc_zasadami_serwera(self) -> None:
-        """Konta danaco-official i danaco-agent mają w `bloki` zasady serwera (`session-rules/<serwer>.md`); lista z takim blokiem nie może być odrzucana."""
+        """Konta danaco-official i danaco-nexus-agent mają w `bloki` zasady serwera (`session-rules/<serwer>.md`); lista z takim blokiem nie może być odrzucana."""
         with mock.patch.object(config_system_prompts.z, "czytaj_tekst", return_value="zasady"):
             for dobra in ("danaco-server-config/rules/session-rules/<serwer>.md", "danaco-server-config/rules/session-rules/danaco-nexus-source.md",
                           "danaco-system-prompt-config/common/background-agents.md"):
@@ -122,8 +122,8 @@ class Polityka(unittest.TestCase):
 
 
 PODAGENCI = {
-    "konta": ["admin", "danaco-agent"],
-    "przyrostki_miejsc": {"admin": "admin", "danaco-agent": "agent"},
+    "konta": ["admin", "danaco-nexus-agent"],
+    "przyrostki_miejsc": {"admin": "admin", "danaco-nexus-agent": "agent"},
     "miejsca": {"ogolny": "danaco-official/podagent-ogolny-{konto}", "weryfikator": "danaco-official/podagent-weryfikator-{konto}"},
     "modele": ["claude-sonnet-5-5", "claude-opus-5-5"],
     "model_domyslny": {"ogolny": "claude-sonnet-5-5", "weryfikator": "claude-opus-5-5"},

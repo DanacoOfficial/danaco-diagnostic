@@ -309,7 +309,7 @@ class TestZombie(Etap2Case):
 
 class TestZakonczeniaProcesu(Etap2Case):
     def proces(self, pid: int = 301, **pola: Any) -> dict[str, Any]:
-        return {"pid": pid, "start": "30100", "nazwa": "forgotten-tool", "uzytkownik": "danaco-agent", "pamiec_b": 700 << 20, "akcje": ["zakoncz-proces"], "krytyczny": False,
+        return {"pid": pid, "start": "30100", "nazwa": "forgotten-tool", "uzytkownik": "danaco-nexus-agent", "pamiec_b": 700 << 20, "akcje": ["zakoncz-proces"], "krytyczny": False,
                 "krytyczny_rodzaj": None, "niemozliwe": None, "ryzyko": "niskie", "skutek": None, **pola}
 
     def stan(self, rodzaj: str, proces: dict[str, Any] | None = None, pozostalosci: int = 0) -> dict[str, Any]:

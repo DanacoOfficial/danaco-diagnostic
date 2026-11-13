@@ -1,7 +1,7 @@
 """Dostęp do serwera: stan kluczy SSH, ustawień sshd, tunelu danaco-vrack i sesji Claude względem zapamiętanego wzorca.
 
 Wzorzec (`wzorzec-dostepu.json`, root 0600, osobny na każdym serwerze) zawiera tylko klucze publiczne i ustawienia: wiersze
-authorized_keys kont root, danaco-official i danaco-agent, pliki sshd_config.d zarządzane przez Danaco, jednostki ssh i nazwy węzłów tunelu.
+authorized_keys kont root i danaco-official, pliki sshd_config.d zarządzane przez Danaco, jednostki ssh i nazwy węzłów tunelu.
 Właściciel zapisuje go przyciskiem z działającego stanu; „Sprawdź dostęp” pokazuje różnice, a przywracanie naprawia tylko je.
 Obcych kluczy (spoza wzorca) przywracanie nie usuwa — robi to wyłącznie osobna, potwierdzana akcja. Poprzednia treść każdego
 zmienianego pliku jest trzymana w pamięci operacji i wraca na miejsce przy błędzie; kopii na dysku nie zostawia.
@@ -27,7 +27,7 @@ from .ssh_keys import Klucz, RoznicaKluczy
 from .context import BladZrodla, czas_lokalny, czas_trwania, iso, polecenie_systemowe_z_bledami, unix_z_iso
 from .settings import Ustawienia
 
-KONTA = ("root", "danaco-official", "danaco-agent")
+KONTA = ("root", "danaco-official")
 KATALOG_SSHD = Path("/etc/ssh/sshd_config.d")
 
 
@@ -609,7 +609,7 @@ class Dostep:
 
     def podglad_wzorca(self) -> tuple[list[tuple[str, str]], list[str]]:
         """Okno potwierdzenia zapisu wzorca: pary (etykieta, opis) — które klucze, dla których kont, jakie pliki i jednostki wejdą
-        do wzorca — oraz ostrzeżenia o kluczach kont danaco-official i danaco-agent bez ograniczenia adresu (from=)."""
+        do wzorca — oraz ostrzeżenia o kluczach konta danaco-official bez ograniczenia adresu (from=)."""
         migawka = self.migawka()
         wiersze: list[tuple[str, str]] = []
         ostrzezenia: list[str] = []
@@ -807,7 +807,7 @@ class Dostep:
     def sprawdz_nowy_klucz(self, nazwa_konta: str, wiersz: str) -> tuple[Klucz, StanKonta]:
         """Klucz do dopisania: jeden wiersz, poprawny dla ssh-keygen, jeszcze nieobecny w pliku konta; w przeciwnym razie odmowa z powodem."""
         if nazwa_konta not in KONTA:
-            raise BladDostepu("Klucze można dopisywać tylko do kont root, danaco-official i danaco-agent.")
+            raise BladDostepu("Klucze można dopisywać tylko do kont root i danaco-official.")
         if not isinstance(wiersz, str) or "\n" in wiersz.strip() or "\r" in wiersz or klucze_ssh.zawiera_znaki_sterujace(wiersz):
             raise BladDostepu("Wklej dokładnie jeden wiersz klucza publicznego, bez znaków sterujących.")
         klucz = klucze_ssh.rozbierz_wiersz(wiersz) if 0 < len(wiersz.strip()) <= MAKS_WIERSZ_KLUCZA else None

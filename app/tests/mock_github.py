@@ -69,7 +69,7 @@ class MockGitHub:
             return 200, odpowiedz, {"state": "pending", "statuses": []}
         if reszta[0] == "pulls":
             if nazwa == "danaco-app":
-                return 200, odpowiedz, [{"number": 7, "title": "Dodaj widok projektów", "user": {"login": "danaco-agent"}, "draft": False, "head": {"ref": "feature/projects", "sha": SHA_PR},
+                return 200, odpowiedz, [{"number": 7, "title": "Dodaj widok projektów", "user": {"login": "danaco-nexus-agent"}, "draft": False, "head": {"ref": "feature/projects", "sha": SHA_PR},
                                          "base": {"ref": "main"}, "updated_at": "2026-10-20T12:00:00Z", "html_url": "https://github.com/DanacoGroup/danaco-app/pull/7"}]
             return 200, odpowiedz, []
         if reszta[0] == "actions" and reszta[1] == "runs":

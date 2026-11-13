@@ -19,9 +19,9 @@ from .base import PrzypadekZKatalogiem, ustawienia_probne
 class TestUstawien(unittest.TestCase):
     def test_wartosci_domyslne(self) -> None:
         ustawienia = git_settings.from_dict(None)
-        self.assertEqual(ustawienia.owner, "danaco-agent")
+        self.assertEqual(ustawienia.owner, "danaco-official")
         self.assertEqual(ustawienia.projects_root_for("danaco-server"), Path("/danaco-server/danaco-projects"))
-        self.assertEqual(ustawienia.key_prefix_for("danaco-server"), "danaco-agent-danaco-server-github-")
+        self.assertEqual(ustawienia.key_prefix_for("danaco-server"), "danaco-official-danaco-server-github-")
         self.assertEqual(ustawienia.protected_branches, ("main", "master"))
 
     def test_niepoprawne_pola(self) -> None:
@@ -33,7 +33,7 @@ class TestUstawien(unittest.TestCase):
     def test_sekcja_w_ustawieniach_uslugi(self) -> None:
         with self.assertRaises(Exception):
             ustawienia_probne(Path("/tmp/x-git"), git_repositories={"zle": 1})
-        u = ustawienia_probne(Path("/tmp/x-git"), git_repositories={"owner": "danaco-agent", "detect": False})
+        u = ustawienia_probne(Path("/tmp/x-git"), git_repositories={"owner": "danaco-official", "detect": False})
         self.assertFalse(u.git_repositories.detect)
 
 

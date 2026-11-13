@@ -514,10 +514,10 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
 #### Konta
 - Lista: konto root i konta od UID 1000 z `/etc/passwd`: UID, grupa główna i dodatkowe, powłoka, stan (aktywne, zablokowane: data wygaśnięcia w
   przeszłości w `/etc/shadow`), ostatnie logowanie i jego źródło (`/var/log/lastlog`), liczba kluczy w `~/.ssh/authorized_keys`.
-- Konta krytyczne (bez blokady; okno opisuje skutek): root, danaco-official, danaco-agent, każde konto z UID 0 (także o innej nazwie), konta usług (`danaco-*`, `nexus-*`) i konto, przez które serwery
-  łączą się ze sobą (`ssh_konto` sąsiada). Wiersz konta nie pokazuje już „Chronione”; zablokowanie, hasło, grupy i usunięcie są dostępne dla każdego konta. Klucze kont root, danaco-official i danaco-agent zostają w obszarze Dostęp; wiersz konta kieruje do niego.
+- Konta krytyczne (bez blokady; okno opisuje skutek): root, danaco-official, każde konto z UID 0 (także o innej nazwie), konta usług (`danaco-*`, `nexus-*`) i konto, przez które serwery
+  łączą się ze sobą (`ssh_konto` sąsiada). Wiersz konta nie pokazuje już „Chronione”; zablokowanie, hasło, grupy i usunięcie są dostępne dla każdego konta. Klucze kont root i danaco-official zostają w obszarze Dostęp; wiersz konta kieruje do niego.
 - Usunięcie konta (`usun-konto`, `konta_bezpieczenstwo.py`): `userdel` bez `-r`, a katalog domowy przenosi do kosza nakładka rm serwera (ta sama ścieżka co usuwanie plików;
-  bez kosza na serwerze konta się nie usuwa). Okno wysokiego ryzyka. Konta krytyczne (`root`, `danaco-official`, `danaco-agent`, `danaco-nexus`, `diagnostic`, konta usług Danaco `danaco-*`, `nexus-*`,
+  bez kosza na serwerze konta się nie usuwa). Okno wysokiego ryzyka. Konta krytyczne (`root`, `danaco-official`, `danaco-nexus`, `diagnostic`, konta usług Danaco `danaco-*`, `nexus-*`,
   konto łączące serwery, konta systemowe poniżej UID 1000, konto usługi diagnostyki) można usunąć: okno ma ostrzeżenie „Obiekt krytyczny dla serwera” z opisem skutku, bez wpisywania słów.
   Techniczne odmowy zostają: konto z uruchomionymi procesami (najpierw zakończ je w obszarze Procesy), katalog domowy, który nie należy do konta, jest dowiązaniem albo
   nie trafiłby do kosza. Lista kont niesie `krytyczne` i `krytyczne_usuniecie` (teksty skutku).
@@ -947,7 +947,7 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `uruchom-zadanie-teraz` | `{"jednostka"}` (nazwa `*.timer`) | timer istnieje, ma załadowaną usługę, usługa nie trwa teraz, zadanie nie uruchamia ponownie ani nie wyłącza serwera (`danaco-diagnostic-restart*`, `*reboot*`, `*poweroff*`, `*shutdown*`) | `systemctl start --no-block <usługa>` (albo `restart` dla `active (exited)`), do 6 s czekania na wynik; błąd krótkiego zadania wraca jako odmowa z przyczyną |
 | `wlacz-zadanie`, `wylacz-zadanie` | `{"jednostka"}` | timer ma plik jednostki w stanie `enabled`/`disabled` (nie tymczasowy, nie wbudowany); wyłączenie zadania krytycznego: ostrzeżenie z opisem skutku, bez odmowy; nie wykonuje, gdy stan już jest taki | `systemd-run … systemctl enable|disable --now <timer>` poza sandboxem usługi (zapis w `/etc/systemd`), potem sprawdzenie stanu |
 | `utworz-konto` | `{"konto", "powloka"}` | nazwa wolna (konto, grupa i katalog domowy), bez prefiksów `danaco-` i `nexus-`, powłoka z `/etc/shells` | `useradd --create-home --home-dir <katalog domów>/<konto> --user-group --shell` poza sandboxem, sprawdzenie w `/etc/passwd`; odmowa, gdy w katalogu domów (`HOME` z `/etc/default/useradd`, domyślnie `/home`) jest już wpis o tej nazwie |
-| `zablokuj-konto`, `odblokuj-konto` | `{"konto"}` | konto istnieje; konto krytyczne (root, danaco-official, danaco-agent, każde konto z UID 0, konta usług, konto łączące serwery) ma w oknie ostrzeżenie z opisem skutku, bez odmowy; stan jeszcze się nie zgadza | `chage --expiredate 0` albo `-1` poza sandboxem, sprawdzenie daty wygaśnięcia w `/etc/shadow` |
+| `zablokuj-konto`, `odblokuj-konto` | `{"konto"}` | konto istnieje; konto krytyczne (root, danaco-official, każde konto z UID 0, konta usług, konto łączące serwery) ma w oknie ostrzeżenie z opisem skutku, bez odmowy; stan jeszcze się nie zgadza | `chage --expiredate 0` albo `-1` poza sandboxem, sprawdzenie daty wygaśnięcia w `/etc/shadow` |
 | `dodaj-konto-do-grupy`, `usun-konto-z-grupy` | `{"konto", "grupa"}` | konto istnieje (krytyczne: ostrzeżenie w oknie), grupa istnieje (grupy z wpisem w sudoers, np. `sudo`, `admin`, `wheel`, i konto krytyczne: ostrzeżenie o skutku, bez odmowy); dodanie: konto nie jest jeszcze członkiem i to nie jego grupa główna; usunięcie: konto jest członkiem dodatkowym; pozostałe grupy wrażliwe: wysokie ryzyko | `gpasswd --add` albo `--delete` poza sandboxem, sprawdzenie w `/etc/group` |
 | `dodaj-regule-zapory` | `{"port", "protokol", "zrodlo", "interfejs", "komentarz"}` | zapora włączona; port 1–65535 albo zakres (z protokołem); źródło puste albo adres IP lub sieć; komentarz do 80 znaków bez apostrofu i znaków sterujących; interfejs nie zaczyna się od myślnika; źródło `0.0.0.0/0` albo `::/0` to „cały internet” (ryzyko wysokie) | `ufw allow in [on interfejs] from źródło to any port port [proto protokół] [comment …]` poza sandboxem; „taka reguła już istnieje” to odmowa |
 | `usun-regule-zapory` | `{"numery", "regula"}` | numery i opis reguły zgadzają się z bieżącą listą (zmiana listy: „stan się zmienił”); reguła krytyczna (zakres albo lista portów z portem SSH z `sshd -T` lub diagnostyki, reguła bez portu, reguła na łączu `wg*`, łączu sieci prywatnej i WireGuard z ustawień) ma w oknie ostrzeżenie o skutku, bez odmowy | `ufw --force delete` dla każdego numeru od najwyższego, sprawdzenie, że reguły nie ma na liście |
@@ -1322,7 +1322,7 @@ i danaco-server):
   niesie osobna trasa `/api/strony/szczegoly`, bo wykres i lista przerw zwiększały odpowiedź `/api/stan` o połowę.
 
 **Dostęp** (obszar `#/serwer/<serwer>/dostep`, moduły `dostep.py`, `klucze_ssh.py`, `dostep_tunel.py`): przywracanie dostępu do serwerów
-jednym przyciskiem. Stan: klucze `authorized_keys` kont root, danaco-official i danaco-agent (odciski i opcje, bez treści kluczy), ustawienia sshd
+jednym przyciskiem. Stan: klucze `authorized_keys` kont root i danaco-official (odciski i opcje, bez treści kluczy), ustawienia sshd
 (`sshd -t`, nasłuch na porcie 22, jednostki `ssh.socket`/`ssh.service`, pliki `sshd_config.d` z „danaco” w nazwie), tunel `danaco-vrack`
 (uzgodnienia z drugim serwerem, odpowiedź SSH komputera właściciela w tunelu), ostatnie połączenie roota po SFTP z dziennika sshd
 (dyski sieciowe komputera) i liczba odblokowanych sesji Claude. Wzorzec zapisuje właściciel przyciskiem „Zapamiętaj obecny dostęp jako
@@ -1330,7 +1330,7 @@ wzorzec” (plik `<sekrety>/wzorzec-dostepu.json`, root 0600, osobny na każdym 
 ustawienia; podgląd skutków przed zapisem). `POST /api/dostep/sprawdz {"serwer"}` pokazuje różnice (tylko odczyt, bez wpisu w
 dzienniku napraw); akcje `zapamietaj-wzorzec-dostepu`, `przywroc-dostep`, `przywroc-klucze-ssh`, `uruchom-ponownie-tunel` i
 `usun-obcy-klucz` idą zwykłym trybem napraw (token, opis skutków, dziennik). Akcja `dodaj-klucz-ssh` dopisuje wklejony klucz publiczny na koniec pliku
-`authorized_keys` konta root, danaco-official albo danaco-agent: jeden wiersz (do 4096 znaków, bez znaków sterujących), rozbiór własny i `ssh-keygen -l -f` na tej samej treści (odcisk musi być zgodny), odmowa dla
+`authorized_keys` konta root albo danaco-official: jeden wiersz (do 4096 znaków, bez znaków sterujących), rozbiór własny i `ssh-keygen -l -f` na tej samej treści (odcisk musi być zgodny), odmowa dla
 klucza już obecnego; zapis atomowy z zachowaniem właściciela i praw, po zapisie sprawdzenie, że klucz jest w pliku (inaczej plik wraca do poprzedniej treści); wysokie ryzyko w oknie potwierdzenia.
 Klucz jest poza wzorcem, więc „Sprawdź dostęp” pokazuje go jako obcy do czasu zapamiętania wzorca. Stan niesie ścieżki (`plik`, `katalog_ssh` kont i `sshd.katalog`), z których strona robi elementy
 ścieżki: plik kluczy, katalog `.ssh`, katalog `sshd_config.d` i jego pliki otwierają się w eksploratorze i podglądzie. Przywracanie naprawia tylko różnice, zapisuje pliki

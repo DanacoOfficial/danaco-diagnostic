@@ -913,9 +913,9 @@
           "wartosc_biezaca": "sesja-wlasciciela-prosta"
         },
         "konto": {
-          "opis": "Konto systemowe, na którym działa sesja (danaco-official, danaco-agent, danaco-diagnostic).",
+          "opis": "Konto systemowe, na którym działa sesja (danaco-official, danaco-diagnostic).",
           "typ": "wybor",
-          "wartosci": ["danaco-official", "danaco-agent", "danaco-diagnostic"],
+          "wartosci": ["danaco-official", "danaco-diagnostic"],
           "wartosc_biezaca": "danaco-official"
         },
         "wersja": {

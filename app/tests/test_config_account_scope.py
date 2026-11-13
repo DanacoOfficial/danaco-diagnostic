@@ -21,7 +21,7 @@ from .config_scope_helpers import LAYER_DIRECTORY, MAIN_DIRECTORY, OWN_PROMPT, b
 from .config_account_helpers import SUBPROFILE_DIRECTORY
 
 MAIN = "danaco-official/danaco-official"
-LAYER = "danaco-official/danaco-agent"
+LAYER = "danaco-official/danaco-nexus-agent"
 SUBPROFILE = "danaco-official/subagent-general-danaco-official"
 PROMPTS = "danaco-system-prompt-config"
 USERS = "danaco-users-config"
@@ -425,7 +425,7 @@ class NewProfile(ScopeCase):
 
     def test_top_level_account_refusals(self) -> None:
         head = self.head()
-        for request, fragment in (({"wariant": "konto", "konto": "danaco-official"}, "już istnieje"), ({"wariant": "konto", "konto": "danaco-agent"}, "już istnieje"),
+        for request, fragment in (({"wariant": "konto", "konto": "danaco-official"}, "już istnieje"), ({"wariant": "konto", "konto": "danaco-nexus-agent"}, "już istnieje"),
                                   ({"wariant": "nowe"}, "Wariant")):
             with self.assertRaises(BladAkcji, msg=str(request)) as refused:
                 self.preview({**self.REQUEST, **request})

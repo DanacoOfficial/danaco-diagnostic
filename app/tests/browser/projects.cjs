@@ -289,7 +289,7 @@ async function scenariuszSzczegolowRepozytorium(przegladarka) {
   await strona.locator('.page-tabs-tab[data-karta="pr"]').click();
   await strona.locator(tabela("repos-pr")).waitFor({ timeout: 5000 });
   const pr = await tekst(strona.locator(tabela("repos-pr")));
-  wynik("pull requesty: otwarty PR z gałęziami, autorem i CI w toku", /#7 Dodaj widok projektów/.test(pr) && /feature\/projects → main/.test(pr) && /W toku/.test(pr) && /danaco-agent/.test(pr), pr);
+  wynik("pull requesty: otwarty PR z gałęziami, autorem i CI w toku", /#7 Dodaj widok projektów/.test(pr) && /feature\/projects → main/.test(pr) && /W toku/.test(pr) && /danaco-nexus-agent/.test(pr), pr);
   await strona.locator('.page-tabs-tab[data-karta="ci"]').click();
   await strona.locator(tabela("repos-przebiegi")).waitFor({ timeout: 5000 });
   const ci = await tekst(widok(strona));

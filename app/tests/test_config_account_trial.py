@@ -22,8 +22,8 @@ from .config_helpers import wykonawca_lokalny, zaufany_katalog_testu, zbuduj_mag
 SOURCE = Path("/danaco-nexus/danaco-config")
 SUBPROFILE = "danaco-official/subagent-general-danaco-official"
 SUBPROFILE_DIRECTORY = "danaco-official/subagent-general"
-MAIN = "danaco-official/danaco-agent"
-MAIN_DIRECTORY = "danaco-agent"
+MAIN = "danaco-official/danaco-official"
+MAIN_DIRECTORY = "danaco-official"
 COMPANIONS = account_files.COMPANION_PATHS
 
 
@@ -108,20 +108,16 @@ class FlowCases:
 
     def test_main_account_variable_updates_inventory_in_one_commit(self) -> None:
         initial = self.environment(MAIN_DIRECTORY)[self.variable]
-        official_before = scoped(self.machine()["variables"][self.variable]["values"], "danaco-official")
         value = self.next_value(MAIN_DIRECTORY, 2)
         outcome = self.save(MAIN, value)
         self.assertEqual(self.changed_in_head(), {f"danaco-users-config/{MAIN_DIRECTORY}/environment.json", *COMPANIONS})
-        official = (self.root / account_files.INVENTORY_PATHS[0]).read_text(encoding="utf-8")
-        self.assertEqual(official, (self.root / account_files.INVENTORY_PATHS[1]).read_text(encoding="utf-8"))
         values = self.machine()["variables"][self.variable]["values"]
-        self.assertEqual(scoped(values, "danaco-agent"), value)
-        self.assertEqual(scoped(values, "danaco-official"), official_before)
+        self.assertEqual(scoped(values, "danaco-official"), value)
         check = self.build_check()
         self.assertEqual(check.returncode, 0, check.stderr)
         zapis.cofnij(self.k, self.u, {"commit": outcome["result"]["szczegoly"]["commit"]})
         self.assertEqual(self.environment(MAIN_DIRECTORY)[self.variable], initial)
-        self.assertEqual(scoped(self.machine()["variables"][self.variable]["values"], "danaco-agent"), initial)
+        self.assertEqual(scoped(self.machine()["variables"][self.variable]["values"], "danaco-official"), initial)
         self.assertEqual(self.build_check().returncode, 0)
 
     # --- K1: pliki towarzyszące liczone od nowa, mała propozycja i podgląd --------------------------------------------------------------
@@ -295,7 +291,7 @@ class SyntheticAccountFlow(FlowCases, unittest.TestCase):
         self.assertEqual(target.read_text(encoding="utf-8"), "{}\n")
 
 
-@unittest.skipUnless((SOURCE / ".git").is_dir() and (SOURCE / "danaco-users-config" / "danaco-agent" / "account.json").is_file(),
+@unittest.skipUnless((SOURCE / ".git").is_dir() and (SOURCE / "danaco-users-config" / "danaco-official" / "account.json").is_file(),
                      "brak repozytorium danaco-config w obecnym układzie")
 class CloneAccountFlow(FlowCases, unittest.TestCase):
     """Klon prawdziwego repozytorium danaco-config: prawdziwy katalog opcji, walidator i program wykazu; wartości wyjściowe są odczytywane z klonu."""

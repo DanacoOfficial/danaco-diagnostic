@@ -146,7 +146,7 @@
     {
       "nazwa": "danaco-diagnostic-remote",
       "uid": 1062,
-      "opis": "wejscie panelu diagnostic drugiego serwera (polecenie wymuszone danaco-remote-command; waskie sudo; decyzja Danaco Official 16.10.2026: automaty bez konta admin i danaco-agent)",
+      "opis": "wejscie panelu diagnostic drugiego serwera (polecenie wymuszone danaco-remote-command; waskie sudo; decyzja Danaco Official 16.10.2026: automaty bez konta admin)",
       "dom": "/{serwer}/danaco-services/danaco-diagnostic/remote",
       "opcje": [
         "mechaniczny",

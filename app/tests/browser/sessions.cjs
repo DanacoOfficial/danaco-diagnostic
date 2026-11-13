@@ -148,9 +148,9 @@ async function scenariuszFiltrow(przegladarka) {
   wynik("filtr projektu „mapa”: dwie sesje drugiego serwera i ich podagenci", /f=projekt\.mapa/.test(adres(strona)), adres(strona));
   await strona.locator('[data-filter-list="sessions-lista"] [data-akcja="list-clear"]').first().click();
   const chipyKont = await strona.locator('[data-filter-list="sessions-lista"] [data-wymiar="konto"] [data-filter]').allInnerTexts();
-  await filtr(strona, "konto.danaco-agent").click();
+  await filtr(strona, "konto.danaco-nexus-agent").click();
   await liczbaWierszy(3);
-  wynik("filtr konta danaco-agent: podagenci tego konta (chipy kont mają liczniki)", /f=konto\.danaco-agent/.test(adres(strona)) && chipyKont.length > 0 && chipyKont.every((k) => /\(\d+\)$/.test(k)), adres(strona) + " " + chipyKont.join(","));
+  wynik("filtr konta danaco-nexus-agent: podagenci tego konta (chipy kont mają liczniki)", /f=konto\.danaco-nexus-agent/.test(adres(strona)) && chipyKont.length > 0 && chipyKont.every((k) => /\(\d+\)$/.test(k)), adres(strona) + " " + chipyKont.join(","));
   await strona.locator('[data-filter-list="sessions-lista"] [data-akcja="list-clear"]').first().click();
   await strona.locator('.page-tabs-tab[data-karta="sesje"]').click();
   await liczbaWierszy(6);

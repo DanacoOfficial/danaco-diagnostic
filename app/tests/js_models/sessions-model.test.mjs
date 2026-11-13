@@ -43,7 +43,7 @@ function koszty(sesje) {
 
 function wejscie() {
   const z1 = zapis(U1);
-  const z2 = zapis(U2, { tytul: "Rozmowa", tytul_zrodlo: "pytanie", katalog_projektu: "/danaco-nexus/danaco-projects/nexus-ai", konto: "danaco-agent", utworzono: "2026-10-20T08:00:00Z", ostatnia_aktywnosc: "2026-10-20T09:00:00Z" });
+  const z2 = zapis(U2, { tytul: "Rozmowa", tytul_zrodlo: "pytanie", katalog_projektu: "/danaco-nexus/danaco-projects/nexus-ai", konto: "danaco-nexus-agent", utworzono: "2026-10-20T08:00:00Z", ostatnia_aktywnosc: "2026-10-20T09:00:00Z" });
   const z3 = zapis(U3, { przerwanie: { rodzaj: "limit" }, katalog_projektu: "/srv/inny", konfiguracja: null, katalog_sesji: null, ostatnia_aktywnosc: "2026-10-19T09:00:00Z", utworzono: "2026-10-19T07:00:00Z" });
   const wiersze = [
     wiersz("danaco-server", z1, proces(7100, { identyfikator: U1 }), "aktywna"),
@@ -55,8 +55,8 @@ function wejscie() {
   const dodatki = {
     "danaco-server": { server: "danaco-server", engine: true, orders_available: true, costs: koszty({ [U1]: { account: "danaco-official", cost_usd: 12.5, subagents_usd: 3, turns: 40, model: "opus-5-5", first: "2026-10-21T08:00:00Z", last: "2026-10-21T11:00:00Z" } }),
       agents: [agent(1, U1), agent(2, U1, { state: "zakonczony", state_label: "Zakończony", cost_usd: 1, last_activity: "2026-10-21T10:30:00Z" }), agent(3, U1, { state: "blad", state_label: "Błąd", failed: true }),
-        agent(1, "99999999-9999-4999-8999-999999999999", { account: "danaco-agent" })] },
-    "danaco-nexus": { server: "danaco-nexus", engine: false, orders_available: true, costs: koszty({ [U2]: { account: "danaco-agent", cost_usd: 1.2, subagents_usd: 0, turns: 8, model: "sonnet-5-5", first: "2026-10-20T08:00:00Z", last: "2026-10-20T09:00:00Z" } }), agents: [] },
+        agent(1, "99999999-9999-4999-8999-999999999999", { account: "danaco-nexus-agent" })] },
+    "danaco-nexus": { server: "danaco-nexus", engine: false, orders_available: true, costs: koszty({ [U2]: { account: "danaco-nexus-agent", cost_usd: 1.2, subagents_usd: 0, turns: 8, model: "sonnet-5-5", first: "2026-10-20T08:00:00Z", last: "2026-10-20T09:00:00Z" } }), agents: [] },
   };
   return m.sessionsBuild(wiersze, dodatki, TERAZ);
 }
@@ -148,7 +148,7 @@ test("wymiary filtra: stan, uwaga, serwer, konto, projekt i model z opcjami tylk
   assert.ok(opcje("serwer").some((o) => o.value === "danaco-pusty"), "serwer bez wpisów zostaje");
   assert.equal(opcje("projekt").find((o) => o.value === "brak").label, "Bez projektu");
   assert.ok(opcje("model").some((o) => o.value === "sonnet-5-5"));
-  assert.equal(opcje("konto").find((o) => o.value === "danaco-agent").label, "danaco-agent");
+  assert.equal(opcje("konto").find((o) => o.value === "danaco-nexus-agent").label, "danaco-nexus-agent");
   const bezUwagi = m.sessionsFilterDimensions(d.items.filter((i) => !i.attention), []);
   assert.deepEqual(bezUwagi.find((x) => x.id === "uwaga").options, []);
 });
@@ -159,7 +159,7 @@ test("filtry z klocka listy: serwer, konto, projekt, stan, model i „wymaga uwa
   const config = { text: m.sessionsSearchText, dimensions: wymiary };
   const ids = (stan, elementy) => filterItems(elementy || d.items, Object.assign({ q: "", filters: {} }, stan), config).map((i) => i.id).sort();
   assert.deepEqual(ids({ filters: { serwer: ["danaco-nexus"] } }), [U2]);
-  assert.equal(ids({ filters: { konto: ["danaco-agent"] } }).length, 2);
+  assert.equal(ids({ filters: { konto: ["danaco-nexus-agent"] } }).length, 2);
   assert.ok(ids({ filters: { projekt: ["danaco-diagnostic"] } }).includes(U1));
   assert.deepEqual(ids({ filters: { projekt: ["brak"] } }, d.sessions), [U3]);
   assert.equal(ids({ filters: { stan: ["active"] } }, d.sessions).length, 1);

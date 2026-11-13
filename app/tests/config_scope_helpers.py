@@ -4,7 +4,7 @@ podprofil, pliki instrukcji, rejestr serwerów MCP, polityka serwera, szablon pr
 import json
 from pathlib import Path
 
-from .config_account_helpers import MAIN_ACCOUNT_DIRECTORIES, SUBPROFILE_DIRECTORY, VALIDATOR, build_synthetic_tree, run_git
+from .config_account_helpers import MAIN_ACCOUNT_DIRECTORIES, OTHER_ACCOUNT_DIRECTORY, SUBPROFILE_DIRECTORY, VALIDATOR, build_synthetic_tree, run_git
 
 # Kontrole walidatora źródeł, które dotyczą plików zakresu; ten sam kontrakt co w prawdziwym walidatorze (wymagane pliki, dokładnie jeden z kluczy
 # `source` i `layer`, ścieżki względne, nazwy narzędzi MCP).
@@ -42,7 +42,7 @@ sys.exit(code)
 '''
 DEPLOY_STUB = "#!/bin/bash\necho 'wdrożenie próbne: zgodne'\n"
 MAIN_DIRECTORY = "danaco-official"
-LAYER_DIRECTORY = "danaco-agent"
+LAYER_DIRECTORY = OTHER_ACCOUNT_DIRECTORY
 OWN_PROMPT = "danaco-official/danaco-official/system-prompt.md"
 TEMPLATE = {
     "account.json": {"name": "Agent kodu", "description": "Szablon testowy.", "template": "code-agent"},
@@ -62,7 +62,7 @@ def write_json(path: Path, data: dict) -> None:
 
 
 def build_scope_tree(root: Path) -> None:
-    """Repozytorium git z kontami `danaco-official` (instrukcja `source` z blokiem, hooki z polityki serwera), `danaco-agent` (instrukcja `layer`)
+    """Repozytorium git z kontami `danaco-official` (instrukcja `source` z blokiem, hooki z polityki serwera), `danaco-nexus-agent` (instrukcja `layer`)
     i podprofilem `danaco-official/subagent-general` (instrukcja `source` pusta), katalogiem instrukcji, rejestrem MCP, polityką serwera i szablonem."""
     build_synthetic_tree(root)
     users, prompts = root / "danaco-users-config", root / "danaco-system-prompt-config"
@@ -81,7 +81,7 @@ def build_scope_tree(root: Path) -> None:
     write_json(users / SUBPROFILE_DIRECTORY / "system-prompt.json", {"source": []})
     write_json(users / SUBPROFILE_DIRECTORY / "tools.json", {"mcp": []})
     write_json(users / SUBPROFILE_DIRECTORY / "hooks.json", {"from_managed_settings": True})
-    for account in MAIN_ACCOUNT_DIRECTORIES:
+    for account in (*MAIN_ACCOUNT_DIRECTORIES, LAYER_DIRECTORY):
         write(users / account / "README.md", "# konto\n\n## Wykaz\n| Plik/katalog | Rola | Kto tworzy | Trwały |\n|---|---|---|---|\n| `README.md` | opis | test | tak |\n")
     write(root / "danaco-mcp-programs-config/servers.tsv", "# nazwa\tplik\nalpha\talpha.py\nbeta\tbeta.py\n")
     for server in ("danaco-server", "danaco-nexus"):

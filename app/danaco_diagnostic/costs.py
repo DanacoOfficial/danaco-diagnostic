@@ -1,6 +1,6 @@
 """Koszty i limity: zużycie kont modelu per sesja, agent, projekt, konto i dzień, limity z `limits.json` i alarmy 80 % / 100 %.
 
-Źródła (tylko odczyt): transkrypty Code CLI kont `danaco-official`, `danaco-agent`, `danaco-diagnostic` (sesje główne, podagenci `subagents/agent-*.jsonl` i profile agentów
+Źródła (tylko odczyt): transkrypty Code CLI kont `danaco-official`, `danaco-diagnostic` (sesje główne, podagenci `subagents/agent-*.jsonl` i profile agentów
 w tle), `agent.json` agentów w tle (`koszt_usd`, `budget_usd`), `/run/danaco-api-gateway/timeout-accounts.json` (stan kont modelu z bramy API: zużycie w oknie 5 h i 7 dni, odnowienia)
 oraz sprawy do rozstrzygnięcia z `danaco-cache/system/work-decisions/` (sprawa `l1` po przekroczeniu limitu). Koszt liczy się z `usage` każdej odpowiedzi modelu
 dokładnie raz: wpisy asystenta o tym samym `message.id` to bloki jednej odpowiedzi (wpis z największym `output_tokens`); bez tego koszt rośnie o ok. 26 %.
@@ -29,7 +29,7 @@ from . import external_checks as kontrole_zewnetrzne
 
 SERWER = socket.gethostname().split(".")[0]
 KORZEN_SERWERA = Path("/") / SERWER
-KONTA_TRANSKRYPTOW = ("danaco-official", "danaco-agent", "danaco-diagnostic")
+KONTA_TRANSKRYPTOW = ("danaco-official", "danaco-diagnostic")
 SCIEZKA_CENNIKA = "danaco-server-config/hooks/work-mode/cost-rates.json"
 PROG_OSTRZEZENIA = 0.8
 # Konto modelu z oknem 5 h albo 7 dni wykorzystanym w co najmniej 95 % nie liczy się jako wolne (brak zapasu na nową pracę).

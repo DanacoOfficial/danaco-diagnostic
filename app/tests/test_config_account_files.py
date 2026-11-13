@@ -63,8 +63,8 @@ class Translation(unittest.TestCase):
 class Inventory(unittest.TestCase):
     def test_value_cell(self) -> None:
         self.assertEqual(write.render_value_cell({"all": "1"}), "`1`")
-        self.assertEqual(write.render_value_cell({"danaco-agent": "9", "danaco-official": "9", "subagent": "7"}),
-                         "danaco-agent, danaco-official: `9`; subagent: `7`")
+        self.assertEqual(write.render_value_cell({"danaco-official": "9", "danaco-official/subagent-general": "9", "subagent": "7"}),
+                         "danaco-official, danaco-official/subagent-general: `9`; subagent: `7`")
 
     @unittest.skipUnless(REAL_BUILD_VARIABLES.is_file(), "brak programu wykazu zmiennych danaco-config")
     def test_updated_inventory_scope_and_class(self) -> None:
@@ -78,13 +78,13 @@ class Inventory(unittest.TestCase):
             "| `CLAUDE_X` | liczba | `1..9` | — | Opis. | `set` | `5` | Uzasadnienie. | kod 2.1.312 |",
             "| `CLAUDE_Y` | liczba | `1..9` | — | Opis. | `ignore` | — | Uzasadnienie. | kod 2.1.312 |",
             "| `CLAUDE_Z` | tekst | — | — | Opis. | `set` | wylicza launcher | Uzasadnienie. | kod 2.1.312 |", ""])
-        nowy = write.updated_inventory(module, text, "danaco-agent", {"CLAUDE_X": "7"})
-        self.assertIn("| `set` | all: `5`; danaco-agent: `7` |", nowy)
-        self.assertEqual(module.parse_inventory(nowy)["CLAUDE_X"]["values"], {"all": "5", "danaco-agent": "7"})
-        self.assertEqual(write.updated_inventory(module, text, "danaco-agent", {"CLAUDE_X": "5"}), text)
+        nowy = write.updated_inventory(module, text, "danaco-official", {"CLAUDE_X": "7"})
+        self.assertIn("| `set` | all: `5`; danaco-official: `7` |", nowy)
+        self.assertEqual(module.parse_inventory(nowy)["CLAUDE_X"]["values"], {"all": "5", "danaco-official": "7"})
+        self.assertEqual(write.updated_inventory(module, text, "danaco-official", {"CLAUDE_X": "5"}), text)
         for name in ("CLAUDE_Y", "CLAUDE_Z", "CLAUDE_BRAK"):
             with self.subTest(name=name), self.assertRaises(BladAkcji):
-                write.updated_inventory(module, text, "danaco-agent", {name: "1"})
+                write.updated_inventory(module, text, "danaco-official", {name: "1"})
 
 
 class InventoryEditing(unittest.TestCase):
@@ -107,21 +107,21 @@ class InventoryEditing(unittest.TestCase):
 
     def test_only_sections_three_and_four_are_edited(self) -> None:
         outside = "| `CLAUDE_X` | liczba | `1..99999` | — | Wiersz poza sekcjami 3 i 4. | `set` | `1` | Uzasadnienie. | kod |"
-        updated = write.updated_inventory(self.module, INVENTORY, "danaco-agent", {"CLAUDE_X": "4002"})
+        updated = write.updated_inventory(self.module, INVENTORY, "danaco-official", {"CLAUDE_X": "4002"})
         self.assertIn(outside, updated.split("\n"))
-        self.assertIn("| `set` | all: `4000`; danaco-agent: `4002` |", updated)
-        self.assertEqual(self.module.parse_inventory(updated)["CLAUDE_X"]["values"], {"all": "4000", "danaco-agent": "4002"})
+        self.assertIn("| `set` | all: `4000`; danaco-official: `4002` |", updated)
+        self.assertEqual(self.module.parse_inventory(updated)["CLAUDE_X"]["values"], {"all": "4000", "danaco-official": "4002"})
 
     def test_pipe_newline_and_backtick_are_refused_with_clear_message(self) -> None:
         for value in ("a|b", "a\nb", "a\rb", "a`b"):
             with self.subTest(value=value), self.assertRaises(BladAkcji) as refused:
-                write.updated_inventory(self.module, INVENTORY, "danaco-agent", {"CLAUDE_Y": value})
+                write.updated_inventory(self.module, INVENTORY, "danaco-official", {"CLAUDE_Y": value})
             self.assertEqual(refused.exception.kod, "zle-zadanie")
             self.assertIn("nie może zawierać znaków", refused.exception.komunikat)
 
     def test_scope_entry_equal_to_inherited_value_is_removed(self) -> None:
-        changed = write.updated_inventory(self.module, INVENTORY, "danaco-agent", {"CLAUDE_X": "4002"})
-        self.assertEqual(write.updated_inventory(self.module, changed, "danaco-agent", {"CLAUDE_X": "4000"}), INVENTORY)
+        changed = write.updated_inventory(self.module, INVENTORY, "danaco-official", {"CLAUDE_X": "4002"})
+        self.assertEqual(write.updated_inventory(self.module, changed, "danaco-official", {"CLAUDE_X": "4000"}), INVENTORY)
         subprofile = write.updated_inventory(self.module, INVENTORY, "danaco-official", {"CLAUDE_X": "4001"}, "subagent-general")
         self.assertIn("all: `4000`; danaco-official/subagent-general: `4001`", subprofile)
         self.assertEqual(write.updated_inventory(self.module, subprofile, "danaco-official", {"CLAUDE_X": "4000"}, "subagent-general"), INVENTORY)
@@ -129,7 +129,7 @@ class InventoryEditing(unittest.TestCase):
     def test_inventory_error_from_unreadable_cell_is_not_swallowed_by_edit(self) -> None:
         broken = INVENTORY.replace("| `4000` |", "| nieznany-zakres: `4000` |")
         with self.assertRaises(self.module.InventoryError):
-            write.updated_inventory(self.module, broken, "danaco-agent", {"CLAUDE_X": "1"})
+            write.updated_inventory(self.module, broken, "danaco-official", {"CLAUDE_X": "1"})
 
 
 class GateAndRender(unittest.TestCase):
@@ -141,8 +141,8 @@ class GateAndRender(unittest.TestCase):
 
     def test_render_runs_configured_program_with_old_contract(self) -> None:
         with mock.patch.object(write, "run_outside_sandbox", return_value=(0, "zgodny")) as run:
-            self.assertEqual(write.render_profile(None, self.u, "danaco-official/danaco-agent"), (0, "zgodny"))
-        run.assert_called_once_with(None, ["/usr/local/sbin/danaco-code-cli", "--server", "danaco-nexus", "render", "danaco-official/danaco-agent"], write.RENDER_LIMIT_S)
+            self.assertEqual(write.render_profile(None, self.u, "danaco-official/danaco-official"), (0, "zgodny"))
+        run.assert_called_once_with(None, ["/usr/local/sbin/danaco-code-cli", "--server", "danaco-nexus", "render", "danaco-official/danaco-official"], write.RENDER_LIMIT_S)
         self.assertFalse(hasattr(write, "ADMIN_PROGRAM"))
 
     def report(self, results: list[dict]) -> str:

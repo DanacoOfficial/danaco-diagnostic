@@ -6,13 +6,13 @@ function agenci() {
   return {
     ok: true, pobrano: iso(0),
     agenci: [
-      { sesja: "6d66cf5f-fcac-4c65-9af2-1215149d8b26", nr: 1, typ: "podagent", opis: "Przebudowa listy usług na wspólne klocki", miejsce: "danaco-diagnostic", stan_widoczny: "pracuje", konto_systemowe: "danaco-agent", konto_modelu: "account-1", model: "model-a",
+      { sesja: "6d66cf5f-fcac-4c65-9af2-1215149d8b26", nr: 1, typ: "podagent", opis: "Przebudowa listy usług na wspólne klocki", miejsce: "danaco-diagnostic", stan_widoczny: "pracuje", konto_systemowe: "danaco-official", konto_modelu: "account-1", model: "model-a",
         start: iso(40), koniec: null, czas_s: 2400, zatrzymanie_zlecone: false, blad: null, zuzycie: { tury: 12, wyjscie: 48000, cache_odczyt: 2200000, koszt_usd: 1.25 } },
-      { sesja: "6d66cf5f-fcac-4c65-9af2-1215149d8b26", nr: 2, typ: "podagent", opis: "Testy przeglądarkowe obszarów", miejsce: "danaco-diagnostic", stan_widoczny: "bez-procesu", konto_systemowe: "danaco-agent", konto_modelu: "account-2", model: "model-a",
+      { sesja: "6d66cf5f-fcac-4c65-9af2-1215149d8b26", nr: 2, typ: "podagent", opis: "Testy przeglądarkowe obszarów", miejsce: "danaco-diagnostic", stan_widoczny: "bez-procesu", konto_systemowe: "danaco-official", konto_modelu: "account-2", model: "model-a",
         start: iso(180), koniec: null, czas_s: 10800, zatrzymanie_zlecone: false, blad: null, zuzycie: { tury: 40, wyjscie: 120000, cache_odczyt: 9000000, koszt_usd: 4.1 } },
-      { sesja: "aaaaaaaa-1111-4222-8333-444444444444", nr: 1, typ: "podagent", opis: "Przegląd dokumentacji", miejsce: "danaco-config", stan_widoczny: "zakonczony", konto_systemowe: "danaco-agent", konto_modelu: "account-1", model: "model-b",
+      { sesja: "aaaaaaaa-1111-4222-8333-444444444444", nr: 1, typ: "podagent", opis: "Przegląd dokumentacji", miejsce: "danaco-config", stan_widoczny: "zakonczony", konto_systemowe: "danaco-official", konto_modelu: "account-1", model: "model-b",
         start: iso(900), koniec: iso(840), czas_s: 3600, zatrzymanie_zlecone: false, blad: null, zuzycie: { tury: 7, wyjscie: 21000, cache_odczyt: 800000, koszt_usd: 0.4 } },
-      { sesja: "cccccccc-1111-4222-8333-555555555555", nr: 3, typ: "podagent", opis: "Naprawa testu", miejsce: "danaco-diagnostic", stan_widoczny: "blad", konto_systemowe: "danaco-agent", konto_modelu: "account-2", model: "model-b",
+      { sesja: "cccccccc-1111-4222-8333-555555555555", nr: 3, typ: "podagent", opis: "Naprawa testu", miejsce: "danaco-diagnostic", stan_widoczny: "blad", konto_systemowe: "danaco-official", konto_modelu: "account-2", model: "model-b",
         start: iso(1500), koniec: iso(1490), czas_s: 600, zatrzymanie_zlecone: false, blad: "kod wyjścia 2", zuzycie: null },
     ],
     podsumowanie: { pracuje: 1, bez_procesu: 1, koszt_usd: 5.75, pracuja_na_kontach_modelu: { "account-1": 1 } },
@@ -25,13 +25,13 @@ function agenci() {
     },
     systemd: { dostepne: true, zakresy: [{ zakres: "danaco-agent-danaco-diagnostic-1.scope" }] },
     znaczniki: [
-      { zakres: "danaco-agent-danaco-diagnostic-6d66cf5f.scope", czas: iso(60), konto: "danaco-agent", miejsce: "danaco-diagnostic", pochodzenie: "panel", zawsze_odblokowane: false, odblokowana_do: Math.floor(Date.now() / 1000) + 3600, proces_dziala: true },
-      { zakres: "danaco-agent-danaco-config-aaaa1111.scope", czas: iso(900), konto: "danaco-agent", miejsce: "danaco-config", pochodzenie: "root", zawsze_odblokowane: true, odblokowana_do: null, proces_dziala: false },
+      { zakres: "danaco-agent-danaco-diagnostic-6d66cf5f.scope", czas: iso(60), konto: "danaco-official", miejsce: "danaco-diagnostic", pochodzenie: "panel", zawsze_odblokowane: false, odblokowana_do: Math.floor(Date.now() / 1000) + 3600, proces_dziala: true },
+      { zakres: "danaco-agent-danaco-config-aaaa1111.scope", czas: iso(900), konto: "danaco-official", miejsce: "danaco-config", pochodzenie: "root", zawsze_odblokowane: true, odblokowana_do: null, proces_dziala: false },
     ],
     historia: [
-      { czas: iso(40), sesja: "6d66cf5f-fcac-4c65-9af2-1215149d8b26", nr: 1, typ: "podagent", konto_systemowe: "danaco-agent", konto_modelu: "account-1", kod: null, wznowienie: false },
-      { czas: iso(900), sesja: "aaaaaaaa-1111-4222-8333-444444444444", nr: 1, typ: "podagent", konto_systemowe: "danaco-agent", konto_modelu: "account-1", kod: 0, wznowienie: false },
-      { czas: iso(1500), sesja: "cccccccc-1111-4222-8333-555555555555", nr: 3, typ: "podagent", konto_systemowe: "danaco-agent", konto_modelu: "account-2", kod: 2, wznowienie: true },
+      { czas: iso(40), sesja: "6d66cf5f-fcac-4c65-9af2-1215149d8b26", nr: 1, typ: "podagent", konto_systemowe: "danaco-official", konto_modelu: "account-1", kod: null, wznowienie: false },
+      { czas: iso(900), sesja: "aaaaaaaa-1111-4222-8333-444444444444", nr: 1, typ: "podagent", konto_systemowe: "danaco-official", konto_modelu: "account-1", kod: 0, wznowienie: false },
+      { czas: iso(1500), sesja: "cccccccc-1111-4222-8333-555555555555", nr: 3, typ: "podagent", konto_systemowe: "danaco-official", konto_modelu: "account-2", kod: 2, wznowienie: true },
     ],
   };
 }

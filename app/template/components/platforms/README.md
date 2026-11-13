@@ -10,13 +10,13 @@ Widoki „Platformy” (`#/platformy`, `#/platformy/:id`) i „Usługi firmy” 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | danaco-agent | tak |
-| `platforms.js` | widoki listy platform i usług firmy (wejście pakietu), kolumny, filtry | danaco-agent | tak |
-| `platforms-details.js` | widok jednej platformy: karty, tabele składników, bazy, wydania, alarmy | danaco-agent | tak |
-| `platforms-model.js` | czysta logika bez DOM: stany, sortowanie, teksty wyszukiwania, adresy powiązanych widoków, ocena składników (testy w node) | danaco-agent | tak |
-| `platforms-data.js` | pobieranie danych z API jako `Resource` na klucz (odświeżanie, błędy) | danaco-agent | tak |
-| `platforms-elements.js` | drobne elementy wspólne: certyfikat, plakietka oceny, lista faktów | danaco-agent | tak |
-| `platforms.css` | arkusz stylów komponentu | danaco-agent | tak |
+| `README.md` | ten opis | danaco-official | tak |
+| `platforms.js` | widoki listy platform i usług firmy (wejście pakietu), kolumny, filtry | danaco-official | tak |
+| `platforms-details.js` | widok jednej platformy: karty, tabele składników, bazy, wydania, alarmy | danaco-official | tak |
+| `platforms-model.js` | czysta logika bez DOM: stany, sortowanie, teksty wyszukiwania, adresy powiązanych widoków, ocena składników (testy w node) | danaco-official | tak |
+| `platforms-data.js` | pobieranie danych z API jako `Resource` na klucz (odświeżanie, błędy) | danaco-official | tak |
+| `platforms-elements.js` | drobne elementy wspólne: certyfikat, plakietka oceny, lista faktów | danaco-official | tak |
+| `platforms.css` | arkusz stylów komponentu | danaco-official | tak |
 
 ## Sprzątanie
 Nic nie przyrasta; pamięć widoku to kilka zasobów z odpowiedziami API na czas sesji strony.

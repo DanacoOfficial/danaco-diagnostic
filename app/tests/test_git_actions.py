@@ -123,7 +123,7 @@ class TestCommitu(PodstawaAkcji):
         po = self.hash()
         self.assertNotEqual(po, przed)
         self.assertEqual(git(self.klon, "log", "-1", "--format=%B").splitlines()[-1], TRAILER)
-        self.assertEqual(git(self.klon, "log", "-1", "--format=%an <%ae>"), "danaco-agent <support@danaco-group.pl>")
+        self.assertEqual(git(self.klon, "log", "-1", "--format=%an <%ae>"), "danaco-official <support@danaco-group.pl>")
         self.assertEqual(sorted(git(self.klon, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD").splitlines()), ["app/a.py", "nowy.txt"])
         self.assertEqual(git(self.klon, "status", "--porcelain"), "?? zostaje.txt")
         self.assertEqual(wynik["szczegoly"]["rewizja_po"], po[:8])

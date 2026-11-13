@@ -115,7 +115,7 @@ function accessKeysCard(ctx, d) {
   const konta = tablica(d.klucze && d.klucze.konta);
   const rows = accessKeyRows(konta);
   const notes = konta.flatMap((konto) => tablica(konto.prawa).map((p) => komunikat("krytyczne", "Konto " + konto.konto + ": " + p, null)));
-  const empty = konta.length ? "Konta nie mają kluczy w plikach logowania." : "Na tym serwerze nie ma kont root, danaco-official ani danaco-agent.";
+  const empty = konta.length ? "Konta nie mają kluczy w plikach logowania." : "Na tym serwerze nie ma kont root ani danaco-official.";
   const table = (visible) => dataTable({
     key: "dostep-klucze", label: "Klucze logowania serwera " + ctx.nazwa, rows: visible, select: true, rowLabel: (row) => "klucz " + row.label + " konta " + row.account, emptyText: empty,
     columns: [
@@ -140,7 +140,7 @@ function accessKeysCard(ctx, d) {
   const files = konta.filter((konto) => sciezkaPoprawna(konto.plik)).map((konto) => h("div", { klasa: "management-form-sciezka-pliku", klucz: "dostep|sciezki|" + konto.konto },
     h("span", { klasa: "k-maly management-form-k-maly" }, "Plik kluczy konta " + konto.konto + ":"),
     elementSciezki(ctx.nazwa, konto.plik, { rodzaj: "plik", zwarty: true, etykieta: "plik kluczy konta " + konto.konto, klucz: "dostep-klucze-" + konto.konto })));
-  return section({ key: "dostep-klucze", title: "Kto może się zalogować", subtitle: "Klucze z plików authorized_keys kont root, danaco-official i danaco-agent, porównane ze wzorcem. Obce klucze usuniesz zbiorczo w jednym oknie." },
+  return section({ key: "dostep-klucze", title: "Kto może się zalogować", subtitle: "Klucze z plików authorized_keys kont root i danaco-official, porównane ze wzorcem. Obce klucze usuniesz zbiorczo w jednym oknie." },
     notes, files, detailLayout(list, accessKeysPanel(ctx, rows)));
 }
 
@@ -220,7 +220,7 @@ function accessNewKeyCard(ctx, d) {
   if (!konta.includes(f.konto)) f.konto = konta.length ? konta[0] : "";
   const klucz = f.klucz.trim();
   let powod = ctx.blokada;
-  if (!powod && !konta.length) powod = "Na tym serwerze nie ma kont root, danaco-official ani danaco-agent.";
+  if (!powod && !konta.length) powod = "Na tym serwerze nie ma kont root ani danaco-official.";
   if (!powod && !klucz) powod = "Wklej wiersz klucza publicznego.";
   if (!powod && /[\r\n]/.test(klucz)) powod = "Wklej dokładnie jeden wiersz klucza publicznego.";
   if (!powod && !ACCESS_PUBLIC_KEY.test(klucz)) powod = "To nie wygląda na klucz publiczny SSH (np. ssh-ed25519 AAAA… komentarz).";

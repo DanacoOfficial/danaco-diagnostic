@@ -61,10 +61,10 @@ class OdczytAgentow(Podstawa):
 
     def test_trzy_konta_najnowsi_pierwsi_i_pomijanie_profilu(self) -> None:
         _agent(self.cache, 1, start="2026-10-14T01:00:00Z")
-        _agent(self.cache, 1, konto="danaco-agent", start="2026-10-14T05:00:00Z")
+        _agent(self.cache, 1, konto="danaco-diagnostic", start="2026-10-14T05:00:00Z")
         _agent(self.cache, 1, konto="danaco-diagnostic", start="2026-10-14T03:00:00Z")
         (self.cache / "accounts" / "danaco-official" / "agenci-w-tle" / "profil-cli").mkdir()
-        self.assertEqual([a["konto"] for a in orders.agenci(self.cache)], ["danaco-agent", "danaco-diagnostic", "danaco-official"])
+        self.assertEqual([a["konto"] for a in orders.agenci(self.cache)], ["danaco-diagnostic", "danaco-official"])
 
     def test_sekrety_i_podpis_nadzorcy_sa_redagowane(self) -> None:
         _agent(self.cache, 1, zadanie="Użyj token=abcdef123456789 i sk-ant-abcdefghijklmnop123 oraz [Danaco Official Agent — w imieniu Danaco Official]", ostatni_krok="password: tajne12345")
@@ -245,10 +245,10 @@ class Silnik(Podstawa):
 
     def test_zatrzymanie_przez_systemd_run_na_koncie_agenta(self) -> None:
         with mock.patch.object(orders, "uruchom", return_value=(0, "ok\n", "")) as u:
-            orders.zatrzymaj_agenta(f"danaco-agent:{SESJA}:3")
+            orders.zatrzymaj_agenta(f"danaco-official:{SESJA}:3")
         argv = u.call_args.args[0]
         self.assertEqual(argv[0], "systemd-run")
-        self.assertIn("--uid=danaco-agent", argv)
+        self.assertIn("--uid=danaco-official", argv)
         self.assertEqual(argv[argv.index("-I") + 2:], ["zatrzymaj", SESJA, "3"])
 
     def test_wiadomosc_przekazuje_tresc_jako_jeden_argument(self) -> None:
@@ -428,7 +428,7 @@ class AkcjeZlecen(Podstawa):
 
     def test_stop_wszystkich_jest_rownolegly_i_konczy_sie_w_20_s(self) -> None:
         for nr in range(1, 9):
-            _agent(self.cache, nr, konto="danaco-official" if nr % 2 else "danaco-agent")
+            _agent(self.cache, nr, konto="danaco-official" if nr % 2 else "danaco-diagnostic")
         opis = orders_actions.przygotuj(None, self.ustawienia, "stop-all-agents", {})
         self.assertEqual(opis.ryzyko, "wysokie")
         # Równoległość sprawdza spotkanie wywołań (po dwa naraz), a nie czas ścienny: wywołania szeregowe zatrzymałyby się na barierze

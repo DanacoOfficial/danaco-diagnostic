@@ -267,12 +267,12 @@ class TestPolecenia(PodstawaPliku):
         u = self.zapisz_i_wczytaj()
         self.assertEqual(accesses.sciezka_modelu(u), self.u.danaco_config.korzen / accesses.PLIK_MODELU)
         with self.assertRaises(BladAkcji) as blad:
-            accesses_actions.dostep_do_komputera(u, "danaco-agent")
+            accesses_actions.dostep_do_komputera(u, "danaco-nexus-agent")
         self.assertEqual(blad.exception.kod, "dostepy-niedostepne")
         model = self.u.danaco_config.korzen / accesses.PLIK_MODELU
         model.parent.mkdir(parents=True)
         model.write_text((KATALOG_KONFIGURACJI / "access.json").read_text(encoding="utf-8"), encoding="utf-8")
-        mozna, powod, polaczenie = accesses_actions.dostep_do_komputera(u, "danaco-agent")
+        mozna, powod, polaczenie = accesses_actions.dostep_do_komputera(u, "danaco-nexus-agent")
         self.assertFalse(mozna)
         self.assertIn("nie ma dostępu do komputera", powod)
         self.assertEqual(polaczenie.cel_klucza, "danaco-official-pc")

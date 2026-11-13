@@ -310,9 +310,9 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
       const chdir = scenariusz.asystent_diagnoza === "chdir";
       odpowiedz(zadanie, wynik, 200, { ok: true, stan: chdir ? "blad" : "ok", sprawdzono: Date.now() / 1000, kontrole: [
         { klucz: "wlaczony", nazwa: "Asystent na tym serwerze", stan: "ok", opis: "Asystent jest włączony i ma konto do pracy.", rada: null },
-        { klucz: "miejsce", nazwa: "Konfiguracja Code CLI asystenta", stan: "ok", opis: "Miejsce danaco-official/asystent, konto danaco-agent.", rada: null },
+        { klucz: "miejsce", nazwa: "Konfiguracja Code CLI asystenta", stan: "ok", opis: "Miejsce danaco-official/asystent, konto danaco-nexus-agent.", rada: null },
         chdir ? { klucz: "katalog", nazwa: "Start procesu asystenta", stan: "blad", opis: "Proces asystenta nie wystartuje: jednostka nie weszła do katalogu roboczego (WorkingDirectory) (kod 200).", rada: "To błąd uprawnień na serwerze, nie mikrofonu ani przeglądarki — zgłoś go administratorowi (dziennik usługi danaco-diagnostic)." }
-          : { klucz: "katalog", nazwa: "Start procesu asystenta", stan: "ok", opis: "Proces na koncie danaco-agent wchodzi do katalogu roboczego.", rada: null },
+          : { klucz: "katalog", nazwa: "Start procesu asystenta", stan: "ok", opis: "Proces na koncie danaco-nexus-agent wchodzi do katalogu roboczego.", rada: null },
         { klucz: "konta", nazwa: "Konta modelu", stan: "ok", opis: "Wolne konta: 2 z 5.", rada: null },
         { klucz: "rozpoznawanie", nazwa: "Rozpoznawanie mowy (STT)", stan: "ok", opis: "Google", rada: null },
         { klucz: "synteza", nazwa: "Czytanie odpowiedzi (TTS)", stan: "ok", opis: "Google", rada: null },

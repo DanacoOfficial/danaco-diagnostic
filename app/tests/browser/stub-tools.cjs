@@ -61,9 +61,9 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
       polecenia: [{ serwer: "oba", konto: "danaco-password-remote", wzorzec: "sudo -n /usr/local/sbin/danaco-password receive", opis: "odbiór stanu hasła" }],
       dostep_komputera: [{ serwer: "danaco-server", pozycja: "danaco-diagnostic-agent", dostep: "tak" }, { serwer: "danaco-nexus", pozycja: "danaco-diagnostic-agent", dostep: null }],
       konta_komputera: { klucz: "danaco-agent-danaco-official-pc", acl_odczytana: false, konta: [
-        { serwer: "danaco-nexus", konto: "danaco-agent", rodzaj: "tozsamosc", dostep: "tak", acl: null }, { serwer: "danaco-nexus", konto: "danaco-harvey-agent", rodzaj: "projekt", dostep: null, acl: null, dorazne: [{ sesja: "s-probna", wygasa: "2026-10-16T18:00:00Z" }] },
+        { serwer: "danaco-nexus", konto: "danaco-nexus-agent", rodzaj: "tozsamosc", dostep: "tak", acl: null }, { serwer: "danaco-nexus", konto: "danaco-harvey-agent", rodzaj: "projekt", dostep: null, acl: null, dorazne: [{ sesja: "s-probna", wygasa: "2026-10-16T18:00:00Z" }] },
         { serwer: "danaco-nexus", konto: "danaco-diagnostic-agent", rodzaj: "asystent", dostep: "tak", acl: null, asystent: true }] },
-      komputer_dopisz: ['from="10.77.0.1,10.77.0.2" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIprobny danaco-agent@danaco-official-pc'],
+      komputer_dopisz: ['from="10.77.0.1,10.77.0.2" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIprobny danaco-nexus-agent@danaco-official-pc'],
       zadanie: { id: "z-probne", stan: "blad", od: "2026-10-17T02:00:00Z", do: "2026-10-17T02:01:10Z", zapis: { stan: "ok" }, komunikat: "Zapisano zmianę, ale wdrożenie zatrzymało się na serwerze danaco-server: kontrola kluczy.",
         serwery: [{ serwer: "danaco-nexus", stan: "ok", kroki: [{ opis: "Pobranie konfiguracji", wynik: "ok", czas_s: 1.2 }] },
           { serwer: "danaco-server", stan: "blad", komunikat: "Kontrola: 2 różnice", kroki: [{ opis: "Kontrola kluczy", wynik: "blad", wyjscie: "RÓŻNE /etc/x" }] }] } });

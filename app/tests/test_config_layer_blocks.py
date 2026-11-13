@@ -1,5 +1,5 @@
 """Edytor treści pięciu bloków warstwy konta (rodzaj `blok-warstwy`): odczyt bloków, edycja treści aktywnego pliku `-0` z cofnięciem, odmowy i ponowne
-złożenie miejsc warstwy. Testy działają na drzewie syntetycznym (`config_scope_helpers`) z warstwami `danaco-agent` i `danaco-agent/subagent`; render i brama są
+złożenie miejsc warstwy. Testy działają na drzewie syntetycznym (`config_scope_helpers`) z warstwami `danaco-nexus-agent` i `danaco-nexus-agent/subagent`; render i brama są
 zastąpione, bo wymagają roota i katalogu wersji serwera."""
 
 import json
@@ -19,10 +19,10 @@ from .config_scope_helpers import MAIN_DIRECTORY, write, write_json
 PROMPTS = "danaco-system-prompt-config"
 USERS = "danaco-users-config"
 REGISTRY = "danaco-code-cli-config/code-cli/danaco-code-cli-variables.json"
-ACCOUNT = "danaco-agent"
-PLACE = "danaco-official/danaco-agent"
-SUBAGENT_GENERAL = "danaco-official/subagent-general-danaco-agent"
-SUBAGENT_RESEARCH = "danaco-official/subagent-research-danaco-agent"
+ACCOUNT = "danaco-nexus-agent"
+PLACE = "danaco-official/danaco-nexus-agent"
+SUBAGENT_GENERAL = "danaco-official/subagent-general-danaco-nexus-agent"
+SUBAGENT_RESEARCH = "danaco-official/subagent-research-danaco-nexus-agent"
 MAIN = "danaco-official/danaco-official"
 LAYER_FILES = {
     "01-directive/DNC-TEST.EN-0.hpp": "Dyrektywa EN.\n", "01-directive/DNC-TEST.PL-1.hpp": "Dyrektywa PL.\n", "01-directive/README.md": "# blok 1\n",
@@ -576,12 +576,12 @@ class AllowedPaths(unittest.TestCase):
         f"{PROMPTS}/danaco-official/02-policy/DNC-SYS-PROMPT-POLICY-2026-10-25-003-0.md",
         f"{PROMPTS}/danaco-official/03-regulations-danaco-nexus/regulations-info-danaco-nexus-0.md",
         f"{PROMPTS}/danaco-official/subagent/04-agent-report/agent-report-0.md",
-        f"{PROMPTS}/danaco-agent/05-reserved/empty-1.md",
+        f"{PROMPTS}/danaco-nexus-agent/05-reserved/empty-1.md",
     )
     REFUSED = (
         f"{PROMPTS}/common/block-a.md", f"{PROMPTS}/common/x-0.md", f"{PROMPTS}/danaco-official/01-directive/README.md",
         f"{PROMPTS}/danaco-official/01-directive/a-2.md", f"{PROMPTS}/danaco-official/01-directive/a-0", f"{PROMPTS}/danaco-official/01-directive/.hidden-0.md",
-        f"{PROMPTS}/danaco-official/../danaco-agent/01-directive/a-0.md", f"{PROMPTS}/danaco-official/01-directive/../../x-0.md",
+        f"{PROMPTS}/danaco-official/../danaco-nexus-agent/01-directive/a-0.md", f"{PROMPTS}/danaco-official/01-directive/../../x-0.md",
         f"/{PROMPTS}/danaco-official/01-directive/a-0.md", f"{PROMPTS}/danaco-official/01-directive/sub/a-0.md", f"{PROMPTS}/danaco-official/a-0.md",
         f"{PROMPTS}/danaco-official/subagent/a-0.md", f"{PROMPTS}/danaco-official/subagent/subagent/01-directive/a-0.md",
         f"{PROMPTS}/Danaco-Official/01-directive/a-0.md", f"{PROMPTS}/danaco-official/01-directive/a-0.md/", f"{PROMPTS}/danaco-official//01-directive/a-0.md",

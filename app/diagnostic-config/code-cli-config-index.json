@@ -3680,7 +3680,7 @@
     "wartosc_aplikacji": "wg miejsca: asystent-aplikacji|agent-kodu|agent-serwerowy|krotka-odpowiedz|aplikacja-wlasciciela|aplikacja-wlasciciela-z-programami|sesja-wlasciciela-diagnostic",
     "warstwa": "miejsce.pole",
     "zakres": "nazwa katalogu w profile/ (agent-kodu, agent-serwerowy, aplikacja-wlasciciela, aplikacja-wlasciciela-z-programami, asystent-aplikacji, krotka-odpowiedz, sesja-wlasciciela-diagnostic, sesja-wlasciciela-prosta)",
-    "uzasadnienie": "Wskazuje profil rodzaju, z którego miejsce dziedziczy. Konta danaco-official i danaco-agent używają sesja-wlasciciela-prosta, konto danaco-diagnostic sesja-wlasciciela-diagnostic; aplikacje wybierają rodzaj wg sposobu rozmowy."
+    "uzasadnienie": "Wskazuje profil rodzaju, z którego miejsce dziedziczy. Konto danaco-official używa sesja-wlasciciela-prosta, konto danaco-diagnostic sesja-wlasciciela-diagnostic; aplikacje wybierają rodzaj wg sposobu rozmowy."
    }
   },
   {
@@ -3708,7 +3708,7 @@
    "obecnie": {},
    "zalecenie": {
     "decyzja": "ustawic",
-    "wartosc": "danaco-official|danaco-agent|danaco-diagnostic (wg miejsca)",
+    "wartosc": "danaco-official|danaco-diagnostic (wg miejsca)",
     "wartosc_aplikacji": "konto usługi aplikacji (np. ekancelaria-silnik, danaco-nexus, danaco-diagnostic, danaco-official)",
     "warstwa": "miejsce.pole",
     "zakres": "istniejące konto systemowe na serwerze (sprawdzane przy składaniu)",
@@ -28702,7 +28702,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "nazwa konta",
-    "uzasadnienie": "Ustawia system lub uruchamiacz na nazwę konta (danaco-official, danaco-agent, danaco-diagnostic); nie nadpisujemy."
+    "uzasadnienie": "Ustawia system lub uruchamiacz na nazwę konta (danaco-official, danaco-diagnostic); nie nadpisujemy."
    }
   },
   {

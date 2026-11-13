@@ -1,4 +1,4 @@
-"""Pomocnicze dane testów układu kont: minimalne drzewo syntetyczne `danaco-config` (konta główne, podprofil, wykaz zmiennych w obu kopiach, postać
+"""Pomocnicze dane testów układu kont: minimalne drzewo syntetyczne `danaco-config` (konto główne, drugie konto, podprofil, wykaz zmiennych, postać
 maszynowa) z zredukowaną kopią kontraktu `build_variables.py` i walidatorem próbnym. Testy na tym drzewie działają bez repozytorium danaco-config."""
 
 import json
@@ -10,7 +10,8 @@ from danaco_diagnostic import config_account_files as files
 
 PYTHON = "/usr/bin/python3"
 GIT_IDENTITY = ("-c", "user.name=test", "-c", "user.email=test@example.invalid")
-MAIN_ACCOUNT_DIRECTORIES = ("danaco-official", "danaco-agent")
+MAIN_ACCOUNT_DIRECTORIES = ("danaco-official",)
+OTHER_ACCOUNT_DIRECTORY = "danaco-nexus-agent"
 SUBPROFILE_DIRECTORY = "danaco-official/subagent-general"
 
 # Zredukowana kopia kontraktu programu wykazu z repozytorium danaco-config: te same nazwy, kolumny i zapis legendy co w `build_variables.py`.
@@ -26,14 +27,14 @@ from pathlib import Path
 DIRECTORY = Path(__file__).resolve().parent
 REPOSITORY = DIRECTORY.parents[1]
 INVENTORY = REPOSITORY / "danaco-users-config" / "danaco-official" / "code-cli-variables.md"
-INVENTORY_COPIES = (REPOSITORY / "danaco-users-config" / "danaco-agent" / "code-cli-variables.md",)
+INVENTORY_COPIES = ()
 OUTPUT = DIRECTORY / "code-cli-variables.json"
 PROGRAM_REGISTRY = REPOSITORY / "danaco-code-cli-config" / "code-cli" / "danaco-code-cli-variables.json"
 RELEASE_RULES = REPOSITORY / "danaco-code-cli-config" / "code-cli" / "release-rules.json"
 VERSION_VARIABLE = "DANACO_CODE_CLI_VERSION_FREEZE"
 SCHEMA_VERSION = 1
 CLASSES = ("set", "unset", "forbid", "ignore")
-MAIN_ACCOUNTS = ("danaco-official", "danaco-agent")
+MAIN_ACCOUNTS = ("danaco-official",)
 SCOPES = ("all", *MAIN_ACCOUNTS, "subagent", "subagent-general", *(f"{a}/subagent-general" for a in MAIN_ACCOUNTS))
 SECTIONS = {"## 3. Zmienne Code CLI": "code-cli", "## 4. Zmienne Danaco": "danaco"}
 CODE_CLI_COLUMNS = ("name", "type", "allowed", "default", "description", "class", "value", "justification", "source")
@@ -230,7 +231,7 @@ INVENTORY = "\n".join([
     "## 4. Zmienne Danaco", "",
     "| Nazwa | Typ | Dozwolone | Domyślna | Opis | Klasa | Wartość | Uzasadnienie | Czytnik | Grupa | Panel |",
     "|---|---|---|---|---|---|---|---|---|---|---|",
-    "| `DCC_LIMIT` | liczba | `1..9` | 5 | Opis. | `set` | danaco-official, danaco-agent: `5` | Uzasadnienie. | czytnik | — | — |", "",
+    "| `DCC_LIMIT` | liczba | `1..9` | 5 | Opis. | `set` | danaco-official: `5` | Uzasadnienie. | czytnik | — | — |", "",
     "## 5. Uwagi", "",
     "| `CLAUDE_X` | liczba | `1..99999` | — | Wiersz poza sekcjami 3 i 4. | `set` | `1` | Uzasadnienie. | kod |", "",
 ])
@@ -247,12 +248,12 @@ def write_account(directory: Path, profile: str, account: str, environment: dict
 
 
 def build_synthetic_tree(root: Path) -> None:
-    """Repozytorium git (gałąź `main`) z kontami `danaco-official`, `danaco-agent`, podprofilem `danaco-official/subagent-general`, wykazem w obu kopiach,
+    """Repozytorium git (gałąź `main`) z kontem głównym `danaco-official`, kontem `danaco-nexus-agent`, podprofilem `danaco-official/subagent-general`, wykazem,
     postacią maszynową, walidatorem próbnym i zredukowanym programem wykazu."""
     users = root / "danaco-users-config"
     environment = {"CLAUDE_X": "4000", "CLAUDE_Y": "a", "DCC_LIMIT": "5"}
     write_account(users / "danaco-official", "danaco-official/danaco-official", "danaco-official", environment)
-    write_account(users / "danaco-agent", "danaco-official/danaco-agent", "danaco-agent", environment)
+    write_account(users / OTHER_ACCOUNT_DIRECTORY, "danaco-official/danaco-nexus-agent", "danaco-nexus-agent", environment)
     write_account(users / SUBPROFILE_DIRECTORY, "danaco-official/subagent-general-danaco-official", "danaco-official", {"CLAUDE_X": "4000", "CLAUDE_Y": "a"})
     for account in MAIN_ACCOUNT_DIRECTORIES:
         (users / account / files.INVENTORY_NAME).write_text(INVENTORY, encoding="utf-8")
@@ -271,7 +272,7 @@ def build_synthetic_tree(root: Path) -> None:
 
 
 def edit_inventory_description(root: Path, skip: str) -> None:
-    """Zmiana opisu pierwszego wiersza sekcji 3 innego niż `skip` w obu kopiach wykazu, postać maszynowa przebudowana programem wykazu i całość zatwierdzona:
+    """Zmiana opisu pierwszego wiersza sekcji 3 innego niż `skip` w wykazie, postać maszynowa przebudowana programem wykazu i całość zatwierdzona:
     zmiana wykazu poza panelem (po podglądzie, przed zapisem)."""
     pattern = re.compile(r"(?<!\\)\|")
     for relative in files.INVENTORY_PATHS:

@@ -5,7 +5,7 @@ Układ katalogów (standard Danaco, regulamin 12.2.1, rozpoznany na dysku obu se
   `README.md`, `repository/` albo `repositories/<repo>/` (klon git), `environments/<etap>/` z `current` → `releases/<data>-<skrót>` i plikiem `RELEASE`,
   `environments/rollback/releases.tsv` (rejestr), programy w etapie (`<etap>/<program>/current`, rejestr `rollback/<program>/releases.tsv`),
   program diagnostyczny (`environments/production/releases/rollback/wydania.json`, staging `staging/ostatni-test`),
-  konta (`danaco-agent/`, `danaco-official/` — katalogi stanu Code CLI) i `build/`.
+  konta (`danaco-official/` — katalog stanu Code CLI) i `build/`.
 Odczyty (`projekty-lista`, `projekt-szczegoly`) idą przez `odczyty_zarzadzania`: na tym serwerze w procesie usługi, na drugim przez SSH, więc ten sam kod
 opisuje `/danaco-server/danaco-projects` i `/danaco-nexus/danaco-projects`. Moduł niczego nie zmienia.
 """
@@ -322,7 +322,7 @@ def repozytorium_github(klony: list[dict[str, Any]], readme: str | None, nazwa: 
 
 
 def konta_projektu(korzen: Path) -> list[dict[str, Any]]:
-    """Konta z własnym katalogiem w projekcie (`danaco-agent/`, `danaco-official/`): katalog stanu Code CLI, liczba transkryptów sesji."""
+    """Konta z własnym katalogiem w projekcie (`danaco-official/`): katalog stanu Code CLI, liczba transkryptów sesji."""
     wynik = []
     try:
         wpisy = sorted(p for p in korzen.iterdir() if p.is_dir() and p.name not in KATALOGI_PROJEKTU_POMOCNICZE)

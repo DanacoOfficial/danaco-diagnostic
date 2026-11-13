@@ -17,7 +17,7 @@ from typing import Any
 
 ACCOUNTS_DIRECTORY = "danaco-users-config"
 ACCOUNT_FILE = "account.json"
-MAIN_ACCOUNTS = ("danaco-official", "danaco-agent")
+MAIN_ACCOUNTS = ("danaco-official",)
 INVENTORY_NAME = "code-cli-variables.md"
 # Pliki towarzyszące zmianie zmiennej konta głównego (ścieżki względem `danaco-config`): wykaz zmiennych w obu kopiach i jego postać maszynowa.
 INVENTORY_PATHS = tuple(f"{ACCOUNTS_DIRECTORY}/{account}/{INVENTORY_NAME}" for account in MAIN_ACCOUNTS)

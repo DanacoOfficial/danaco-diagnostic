@@ -1,7 +1,7 @@
 """Centrum zleceń agentów: odczyt stanu silnika zespołu (część A) i wywołania jego funkcji z panelu.
 
 Źródła (tylko odczyt, usługa panelu czyta jako root; ACL grupy `danaco-official` daje ten sam dostęp kontom ludzi):
-- agenci w tle: `<cache>/accounts/<danaco-official|danaco-agent|danaco-diagnostic>/agenci-w-tle/<sesja>/<nr>/agent.json` (stan, tury, `koszt_usd`, `budget_usd`, `konto_modelu`,
+- agenci w tle: `<cache>/accounts/<danaco-official|danaco-diagnostic>/agenci-w-tle/<sesja>/<nr>/agent.json` (stan, tury, `koszt_usd`, `budget_usd`, `konto_modelu`,
   ostatni krok) i `przebieg.jsonl` (ogon podglądu, sekrety zredagowane);
 - zlecenia zespołów: `<cache>/system/work-orders/*.json` (nazwa pliku `<konto>-<sesja8>.json`; format v1 czytany tolerancyjnie, klucze angielskie); gdy silnik A jeszcze nie eksportuje
   zleceń, zespół to agenci jednej sesji (źródło `agenci`);
@@ -26,7 +26,7 @@ from typing import Any
 
 SERWER = socket.gethostname().split(".")[0]
 CACHE = Path("/") / SERWER / "danaco-cache"
-KONTA = ("danaco-official", "danaco-agent", "danaco-diagnostic")
+KONTA = ("danaco-official", "danaco-diagnostic")
 LIMIT_AGENTOW_NA_SESJE = 8
 MAKS_AGENTOW = 300
 MAKS_ZLECEN = 60
@@ -45,9 +45,9 @@ STANY_ZLECEN_NAZWY = {"pracuje": "Pracuje", "wstrzymane": "Wstrzymane", "czeka":
 STANY_SPRAW_ZAMKNIETE = ("resolved", "closed", "accepted", "rejected", "done", "rozstrzygnieta", "zamknieta")
 TYPY_AGENTOW = ("ogolny", "rozpoznanie", "wykonawca", "planowanie", "weryfikator")
 EFFORT = ("low", "medium", "high")
-WZOR_AGENTA = re.compile(r"^(danaco-official|danaco-agent|danaco-diagnostic):([A-Za-z0-9_.-]{1,120}):([0-9]{1,4})$")
+WZOR_AGENTA = re.compile(r"^(danaco-official|danaco-diagnostic):([A-Za-z0-9_.-]{1,120}):([0-9]{1,4})$")
 WZOR_ZLECENIA = re.compile(r"^[A-Za-z0-9_.:-]{1,160}$")
-WZOR_PLIKU_ZLECEN = re.compile(r"^(danaco-official|danaco-agent|danaco-diagnostic)-([A-Za-z0-9_.]{1,40})$")
+WZOR_PLIKU_ZLECEN = re.compile(r"^(danaco-official|danaco-diagnostic)-([A-Za-z0-9_.]{1,40})$")
 SEKRETY = (
     re.compile(r"sk-[A-Za-z0-9_-]{16,}"),
     re.compile(r"(?i)(bearer|token|password|passwd|hasło|haslo|secret|api[_-]?key|authorization)(\s*[=:]\s*|\s+)[^\s\"',;]{6,}"),

@@ -19,9 +19,9 @@ from .base import ustawienia_probne
 SESJE = {"sesje": [
     {"klucz": "k1", "konto": "danaco-official", "tytul": "Prace nad aplikacją", "kategoria": "aplikacja", "ostatnia_aktywnosc": "2999-01-01T00:00:00Z", "zapis_aktywnej": True,
      "utworzono": "2026-10-21T08:00:00Z", "katalog_projektu": "/danaco-server/danaco-projects/danaco-app/repository", "projekt": "danaco-app"},
-    {"klucz": "k2", "konto": "danaco-agent", "tytul": "Zakończona sesja agenta", "kategoria": "aplikacja", "ostatnia_aktywnosc": "2026-10-01T10:00:00Z", "zapis_aktywnej": False,
+    {"klucz": "k2", "konto": "danaco-nexus-agent", "tytul": "Zakończona sesja agenta", "kategoria": "aplikacja", "ostatnia_aktywnosc": "2026-10-01T10:00:00Z", "zapis_aktywnej": False,
      "utworzono": "2026-10-01T09:00:00Z", "katalog_projektu": "/danaco-server/danaco-projects/danaco-app", "projekt": "danaco-app"},
-    {"klucz": "k3", "konto": "danaco-agent", "tytul": "Wydanie programu diagnostycznego", "kategoria": "aplikacja", "ostatnia_aktywnosc": "2026-10-20T09:00:00Z",
+    {"klucz": "k3", "konto": "danaco-nexus-agent", "tytul": "Wydanie programu diagnostycznego", "kategoria": "aplikacja", "ostatnia_aktywnosc": "2026-10-20T09:00:00Z",
      "katalog_projektu": "/danaco-server/danaco-projects/danaco-diag", "projekt": None},
 ]}
 
@@ -71,7 +71,7 @@ def zbuduj(katalog: Path) -> dict:
         mock.patch.object(projects, "katalog_projektow", side_effect=lambda k, korzen=None: korzenie[k.ustawienia.serwer]),
         mock.patch.object(projects_runtime, "wczytaj_jednostki", side_effect=lambda *a: jednostki[aktualny.serwer]),
         mock.patch.object(projects_runtime, "nasluchuje", return_value=False),
-        mock.patch.object(projects.pwd, "getpwnam", side_effect=lambda n: object() if n in ("danaco-agent", "danaco-official") else (_ for _ in ()).throw(KeyError(n))),
+        mock.patch.object(projects.pwd, "getpwnam", side_effect=lambda n: object() if n in ("danaco-nexus-agent", "danaco-official") else (_ for _ in ()).throw(KeyError(n))),
         mock.patch.object(danaco_code_cli_sessions, "odczytaj_liste", return_value=SESJE),
         mock.patch.object(repositories, "znajdz_klony", side_effect=lambda k, korzen=None, dodatkowe=None: oryginal_znajdz(k, korzen, [])),
     )

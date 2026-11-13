@@ -65,7 +65,7 @@ class TestOdczyt(PrzypadekZKatalogiem):
                                                   "stale": False, "updated_at": 1791974361}), encoding="utf-8")
         (k / "znaczniki").mkdir()
         (k / "znaczniki" / "danaco-agent-danaco-official-asystent-0123abcd").write_text(json.dumps({
-            "zakres": "danaco-agent-danaco-official-asystent-0123abcd", "konto": "danaco-agent", "miejsce": "danaco-official/asystent",
+            "zakres": "danaco-agent-danaco-official-asystent-0123abcd", "konto": "danaco-nexus-agent", "miejsce": "danaco-official/asystent",
             "zawsze_odblokowane": True, "pochodzenie": "panel", "pid": os.getpid()}), encoding="utf-8")
         (k / "znaczniki" / ".danaco-agent-x.tmp").write_text("{}", encoding="utf-8")
 
