@@ -79,7 +79,7 @@ Nowy moduł `app/danaco_diagnostic/etapy_code_cli.py` zbiera zgodność nazw eta
 
 ## Dowody luk 1–2
 
-Katalog `/danaco-server/danaco-projects/danaco-diagnostic/docs/dowody-zmiany-nazw/e1/`: `wyniki-luki.txt` (22 z 22 sprawdzeń), `dowod-zapisu-kopii.txt` (zapis tylko do kopii repozytorium konfiguracji w `$TMPDIR`, bez dotknięcia prawdziwego `danaco-config`), 12 zrzutów `zrzuty/luki-*.png`, skrypty instancji próbnej. Instancja próbna (port 9440–9449, jednostka `diag-proba-e1-*`) i jednostki zostały zatrzymane i usunięte; w `/run/diag-proba-e1` zostały puste katalogi (kasowanie `rmdir` zablokowane przez straż).
+Katalog `/danaco-server/danaco-projects/danaco-diagnostic/docs/rename-evidence/execution-evidence/`: `config-panel-scenario-results.txt` (22 z 22 sprawdzeń), `config-copy-write-evidence.txt` (zapis tylko do kopii repozytorium konfiguracji w `$TMPDIR`, bez dotknięcia prawdziwego `danaco-config`), 12 zrzutów `screenshots/config-panel-*.png`, skrypty instancji próbnej. Instancja próbna (port 9440–9449, jednostka `danaco-diagnostic-execution-test-*`) i jednostki zostały zatrzymane i usunięte; w `/run/danaco-diagnostic-execution-test` zostały puste katalogi (kasowanie `rmdir` zablokowane przez straż).
 
 ## Rozmiar strony
 
