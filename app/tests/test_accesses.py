@@ -608,7 +608,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         self.assertTrue(all(w.startswith('from="10.77.0.1,10.77.0.2" ssh-ed25519 ') for w in accesses_actions.odczyt(self.u)["komputer_dopisz"]))
 
     def test_dostep_dorazny_tylko_przy_dostep_haslo(self) -> None:
-        # klucze-grupy: dostep=haslo — tylko po /haslo (plik D11), dostep=nie — nigdy, także z plikiem doraźnym.
+        # klucze-grupy: dostep=haslo — tylko po /haslo (plik dostępu doraźnego), dostep=nie — nigdy, także z plikiem doraźnym.
         with mock.patch.object(config_resources.config_zapis, "publikuj", return_value={"opublikowano": False, "powod": "test"}):
             accesses_actions.wykonaj(self.k, self.u, accesses_actions.ZAPISZ, {"propozycja": self.podglad()["propozycja"]})
         plik = self.korzen / "danaco-users-config" / "ssh" / "pc-access.tsv"

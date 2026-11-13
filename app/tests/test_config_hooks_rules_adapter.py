@@ -1,4 +1,4 @@
-"""Test kontraktowy edytora hooków z prawdziwym silnikiem reguł (`hook_rules.py` z `danaco-config`, PB §B1.13 „Kontraktowe”).
+"""Test kontraktowy edytora hooków z prawdziwym silnikiem reguł (`hook_rules.py` z `danaco-config`, specyfikacja planu etapu 2 (część B) §B1.13 „Kontraktowe”).
 
 Panel woła CLI silnika przez `hook_engine.CliHookEngine`; ten test sprawdza, że kształt odpowiedzi `validate` i `trial` jest taki, jakiego oczekują
 `config_hooks.evaluate`, `build_hooks` i `trial`, oraz że schemat w repozytorium panelu jest kopią schematu z `danaco-config`. Korzeń repozytorium

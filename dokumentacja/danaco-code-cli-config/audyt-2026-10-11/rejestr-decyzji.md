@@ -248,7 +248,7 @@ Stan na 2026-10-11 ok. 16:20 UTC. Sporządzony przez podagenta rejestru (tylko o
 | D-73 (brak narzędzi wbudowanych) | `narzedzia.json` miejsca `wlasciciel/admin-aplikacja`: 30 narzędzi wbudowanych | plik w danaco-config |
 | D-35 (email/nazwa w Diagnostic) | `ustawienia.json`: `attribution.commit` = „Co-Authored-By: Danaco Code CLI <support@danaco-group.pl>” wprost | plik w danaco-config |
 | D-21 (danaco-mcp-programs-config) | katalog nadal `danaco-mcp-config`; `danaco-system-prompt-config` istnieje | `ls /danaco-server/danaco-config/` |
-| D-76 (binarka oryginalna) | `claude` z magazynu = oryginał + 28 bajtów (limit agentów), `claude.przed-lata-tozsamosci` obok | DOK przekazanie-sesji-2e61e2b8.md:73 |
+| D-76 (binarka oryginalna) | `claude` z magazynu = oryginał + 28 bajtów (limit agentów), `claude.przed-lata-tozsamosci` obok | dokumentacja danaco-code-cli-config przekazanie-sesji-2e61e2b8.md:73 |
 | D-117 (commit po całości) | brak commitu; `git status` w danaco-config pokazuje M README.md, code-cli/… | `git status` |
 | D-131/D-132 | `zmienne.json` miejsc właściciela: `CLAUDE_CODE_SUBAGENT_MODEL=claude-sonnet-5-5`, `..._FORCE=1`, `DISABLE_WORKFLOWS=1`, `MAX_SUBAGENT_SPAWN_DEPTH=1`, `MAX_CONCURRENT_SUBAGENTS=20` | plik w danaco-config |
 | D-07/D-04 (nazwy z „silnik”) | `danaco-lex-pl-config/silnik`, `dokumentacja/danaco-code-cli-config/`, `zrodla/buduj-katalog-code-cli.py` | `ls` |
