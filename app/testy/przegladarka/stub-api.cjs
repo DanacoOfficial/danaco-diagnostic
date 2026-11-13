@@ -68,7 +68,7 @@ function noweStareKatalogi() {
 }
 noweStareKatalogi();
 // Restore points kopii: zamontowany restore point to katalog w pamięci z jednym woluminem (md5) i odpowiednikami plików „żywego” serwera.
-const KORZEN_KOPII = "/danaco-nexus/danaco-projects/danaco-diagnostic/environments/production/data/punkty-kopii/montaz";
+const KORZEN_KOPII = "/danaco-nexus/danaco-projects/danaco-diagnostic/environments/production/data/backup-points/montaz";
 const PLIKI_KOPII = {
   "/etc/hosts": "127.0.0.1 localhost\n10.0.0.5 stary-host\n", "/etc/fstab": "UUID=abc / ext4 defaults 0 1\n", "/etc/caddy/Caddyfile": "import witryny/*\n", "/etc/obraz.bin": null,
   "/srv/dane/notatki.txt": "n\nstara linia\n", "/srv/dane/zgubiony.txt": "odzyskany\n", "/srv/dane/program.sh": "#!/bin/sh\n", "/srv/dane/projekt/glowny.txt": "g z kopii\n",

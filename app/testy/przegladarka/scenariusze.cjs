@@ -2236,7 +2236,7 @@ async function scenariuszDostepnosc(przegladarka) {
 
 /* ---------- Kopie zapasowe: restore points, podgląd kopii i przywracanie plików ---------- */
 
-const KORZEN_KOPII = "/danaco-nexus/danaco-projects/danaco-diagnostic/environments/production/data/punkty-kopii/montaz";
+const KORZEN_KOPII = "/danaco-nexus/danaco-projects/danaco-diagnostic/environments/production/data/backup-points/montaz";
 const WOLUMIN_KOPII = KORZEN_KOPII + "/md5";
 const adresKatalogu = (sciezka) => "#/serwer/danaco-nexus/pliki/" + encodeURIComponent(sciezka);
 

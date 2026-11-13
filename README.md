@@ -1085,7 +1085,7 @@ Backup od ponad 36 h; nieudana ostatnia próba daje ostrzeżenie z opisem błęd
 **Przywracanie plików z kopii** (ten sam obszar, moduł `punkty_kopii.py`, operacje `punkt-*` eksploratora):
 - Lista punktów przywracania (`backup list`, `point list`) jest w sekcji kopii każdego serwera; strona pokazuje datę, rodzaj, stan
   (uszkodzony punkt nie da się zamontować) i uwagę o retencji („dziś dostępny 1 punkt; po 14 dniach będzie ich 14”, retencja z `job info`).
-- „Przeglądaj” montuje punkt (`veeamconfig point mount`) w katalogu `data/punkty-kopii/montaz` i otwiera go w zwykłym eksploratorze,
+- „Przeglądaj” montuje punkt (`veeamconfig point mount`) w katalogu `data/backup-points/montaz` i otwiera go w zwykłym eksploratorze,
   oznaczonym jako „kopia z <data>”. Agent montuje całe drzewo systemu jak `/` (plik `/etc/hostname` jest w `montaz/etc/hostname`),
   z woluminami `boot`, `danaco` itd. jako podmontowaniami i z prawem zapisu, więc program przemontowuje każde z nich tylko do odczytu
   (`mount -o remount,bind,ro`, sprawdzane w mountinfo) zanim udostępni punkt. Tylko odczyt (zapis, zmiana nazwy, usunięcie, wysyłanie, przenoszenie i zmiana uprawnień są odrzucane
