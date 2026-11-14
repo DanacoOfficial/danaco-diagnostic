@@ -6,11 +6,12 @@ z konfiguracją `config/ssh_config`. Tryb rozstrzyga nazwa konta procesu.
 
 import os
 import pwd
+import socket
 import subprocess
 from pathlib import Path
 
 KONTO_USLUGI = "danaco-diagnostic-service"
-KONFIGURACJA_SSH_USLUGI = Path("/danaco-nexus/danaco-services/danaco-diagnostic/config/ssh_config")
+KONFIGURACJA_SSH_USLUGI = Path("/") / socket.gethostname().split(".")[0] / "danaco-services/danaco-diagnostic/config/ssh_config"
 NAKLADKA_USLUG = "claude-z-miejsca-produkcja"
 LAUNCHER_NAME = "danaco-code-cli-launcher"
 PROFILE_FLAG = "--profile"

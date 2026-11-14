@@ -1,6 +1,7 @@
 """Plik pochodny dla pomocnika połączenia z komputerem (DIAG-1): zawartość (tylko trzy pola), zapis przy starcie usługi, wczytanie przez pomocnika
 na koncie bez roota (zaufanie do właściciela i praw), brak dostępu pomocnika do `settings.json` i działanie polecenia `danaco-official-access` od początku do końca."""
 
+import socket
 import json
 import os
 import subprocess
@@ -281,7 +282,7 @@ class TestPolecenia(PodstawaPliku):
         """Ścieżka domyślna dla `danaco-official-access` to plik pochodny, nie `settings.json` (root 0600)."""
         from danaco_diagnostic.__main__ import zbuduj_parser
 
-        self.assertEqual(plik_dostepu.SCIEZKA_DOSTEPU_KOMPUTERA, Path("/danaco-nexus/danaco-services/danaco-diagnostic/config/danaco-official-access.json"))
+        self.assertEqual(plik_dostepu.SCIEZKA_DOSTEPU_KOMPUTERA, Path("/") / socket.gethostname().split(".")[0] / "danaco-services/danaco-diagnostic/config/danaco-official-access.json")
         self.assertIsNone(zbuduj_parser().parse_args(["danaco-official-access", "h", "22"]).ustawienia)
 
     def test_model_startowy_wskazuje_plik_pochodny_dla_pomocnika(self) -> None:

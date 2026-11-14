@@ -17,6 +17,7 @@ o tych samych cechach. Konto bez roota nie podmieni więc pliku wskazującego w�
 import json
 import os
 import pwd
+import socket
 import stat
 import subprocess
 import tempfile
@@ -25,7 +26,7 @@ from pathlib import Path
 from .service_account import KONTO_USLUGI
 from .settings import BladUstawien, Ustawienia, z_slownika
 
-SCIEZKA_DOSTEPU_KOMPUTERA = Path("/danaco-nexus/danaco-services/danaco-diagnostic/config/danaco-official-access.json")
+SCIEZKA_DOSTEPU_KOMPUTERA = Path("/") / socket.gethostname().split(".")[0] / "danaco-services/danaco-diagnostic/config/danaco-official-access.json"
 NAZWA_DAWNEGO_PLIKU = "dostep-komputera.json"
 MAKS_ROZMIAR_B = 4096
 TRYB_PLIKU = 0o644
