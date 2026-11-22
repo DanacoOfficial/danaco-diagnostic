@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Ograniczenie zapisu na dysk (`io-throttle`) przy alarmie „dysk nie nadąża” (`dysk:psi-io_full10`) i jego cofnięcie (`io-throttle-restore`).
 
 Wybór mechanizmu zależy od planisty dysku (`/sys/block/<urządzenie>/queue/scheduler`; dla md i dm sprawdzani są członkowie):

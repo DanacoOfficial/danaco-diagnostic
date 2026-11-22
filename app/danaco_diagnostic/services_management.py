@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Zarządzanie jednostkami systemd ze strony: dozwolone działania według stanu, zależności, skutki, dziennik i wykonanie.
 
 Moduł operuje na nazwie jednostki i słowniku jej właściwości z `systemctl show`, a nie na liście usług ani na stronie,

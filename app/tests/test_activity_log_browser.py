@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Historia czynności w prawdziwej przeglądarce: lista obu serwerów, filtry, sortowanie, strony, szczegóły, cofnięcia, eksport CSV, stany i dostępność.
 
 Odpowiedzi serwera próbnego (`activity-log.json`) liczy prawdziwy kod usługi (`activity_log.zbierz`) na danych z `tests/data/activity-log/`

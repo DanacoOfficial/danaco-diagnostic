@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Edytor zmiennych Danaco Code CLI: rejestr `danaco-code-cli-variables.json` (zmienne `DANACO_CODE_CLI_*` i `DANACO_CODE_SESSIONS_*`) i zasady wydań
 (`release-rules.json`: `DANACO_CODE_CLI_STAGING_GRACE_MINUTES`, `DANACO_CODE_CLI_PRODUCTION_AFTER_PASSED_TEST`, `DANACO_CODE_CLI_ROLLBACK_POINT`,
 `DANACO_CODE_CLI_VERSION_FREEZE`).

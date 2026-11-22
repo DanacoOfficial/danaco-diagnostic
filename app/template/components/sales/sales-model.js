@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Sprzedaż: dane widoków bez DOM (formatowanie kwot, filtry w adresie, kafelki, wykres, CSV, świeżość); testy w tests/js_models/sales-model.test.mjs ----------
    Kwoty z usługi są w groszach (PLN) albo w najmniejszej jednostce waluty transakcji; wszystko, co widać na stronie, przechodzi przez funkcje tego modułu. */
 export const SALES_TABS = ["przeglad", "transakcje", "subskrypcje", "zrodla"];

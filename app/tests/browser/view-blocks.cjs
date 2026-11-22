@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Scenariusze wspólnych klocków widoków (etap B) w prawdziwej przeglądarce na serwerze próbnym API: każdy klocek w widoku przykładowym `#/wzorce/<karta>`
 // Scenariusze wspólnych klocków widoków w prawdziwej przeglądarce na serwerze próbnym API: każdy klocek w widoku przykładowym `#/wzorce/<karta>`
 // (stany zasobu, potwierdzenie, formularz, sekcja, fakty, karty, tabela, lista z filtrem, panel szczegółów), axe-core i układ 400 px oraz 1366 px.
 // Selektory po atrybutach `data-*` (`data-stan-zasobu`, `data-akcja`, `data-example-card`), nie po tekstach i klasach.

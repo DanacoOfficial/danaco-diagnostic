@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Edytor plików po stronie usługi: stan pliku na dysku, podgląd zapisu z jednorazowym tokenem, zapis z potwierdzeniem i wpis w historii.
 
 Zapis jest czynnością w dwóch krokach. `przygotuj` nic nie zmienia: serwer docelowy porównuje nową treść z plikiem na dysku (różnice, sumy,

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Baza odwiedzin (SQLite): schemat, dzienne agregaty i czyszczenie po okresie przechowywania pełnych adresów IP.
 
 Wizyty i odsłony z pełnym adresem IP żyją tyle, ile wynosi `retencja_dni` (domyślnie 90); wcześniej każdy dzień jest

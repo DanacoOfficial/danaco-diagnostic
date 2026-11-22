@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Terminal w serwerze próbnym API: otwarcie, wyjście jako text/event-stream z numerami bajtów, wejście z położeniem, rozmiar i zamknięcie.
 // Powłoka próbna rozumie: echo, stty size, kolory, duzo, exit; resztę odrzuca jak bash. Warianty: scenariusz.terminal_otwarcie: limit, wylaczony;
 // katalog startowy z żądania (odmowy w KATALOGI_ODMOWY); scenariusz.terminal_wyjscie: zerwij-raz (pierwszy strumień zrywa połączenie po krótkiej chwili); scenariusz.sesja: wygasla.

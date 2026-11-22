@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Zakończenie pozostałości: plan (które procesy i dlaczego), podgląd dla okna potwierdzenia i wysłanie sygnałów całej grupie naraz.
 
 Plan powstaje z tej samej oceny co lista na stronie (`porzadek.oblicz`), więc obejmuje wyłącznie grupy oznaczone jako pozostałość

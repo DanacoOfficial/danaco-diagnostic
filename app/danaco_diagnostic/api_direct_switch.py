@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Przełącznik połączenia bezpośredniego z silnikiem (bez bramy API): jedyne miejsce, w którym można go zmienić.
 
 Domyślnie każdy proces na serwerze łączy się z modelem wyłącznie przez bramę API (zapora odrzuca połączenia z API dostawcy każdemu

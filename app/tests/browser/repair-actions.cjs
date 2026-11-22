@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Scenariusze przycisków „Przygotuj naprawę” w karcie alarmu (naprawy etapu 2: Veeam, zombie, zapis na dysk, sprzątanie dysku i kosza, pamięć, wdrożenie konfiguracji)
 // Scenariusze przycisków „Przygotuj naprawę” w karcie alarmu (nowe akcje napraw: Veeam, zombie, zapis na dysk, sprzątanie dysku i kosza, pamięć, wdrożenie konfiguracji)
 // w prawdziwej przeglądarce na serwerze próbnym API (`stub-api.cjs` + `stub-repairs.cjs`). Pakiet na żądanie `repairs` składa ten sam program, co usługa.
 // Uruchomienie: node repair-actions.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenarios.cjs (3 = brak przeglądarki).

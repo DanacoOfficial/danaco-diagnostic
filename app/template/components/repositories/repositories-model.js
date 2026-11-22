@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Repozytoria: dane widoków bez DOM i bez importów (testy w node: tests/js_models/repositories-model.test.mjs) ----------
    Odpowiedź `GET /api/repositories` (repozytoria GitHub konta DanacoGroup połączone z lokalnymi klonami na obu serwerach) zamieniana jest na wpisy listy z polami pochodnymi,
    a filtry, szukanie i sortowanie żyją w adresie (`?q=`, `?f=rozjazd.tak,serwer-danaco-nexus.tak`, `?sort=wypchniecie`) i obsługują je klocki `filter-list` i `data-table`. Nazwy najwyższego poziomu mają przedrostek „repos”. */

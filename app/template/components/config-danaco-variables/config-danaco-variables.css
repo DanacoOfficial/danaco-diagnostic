@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .config-danaco-variables-wartosc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
   .config-danaco-variables-wartosc input[type="text"], .config-danaco-variables-wartosc input[type="number"] { min-width: 12rem; }

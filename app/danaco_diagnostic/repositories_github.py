@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Repozytoria GitHub konta DanacoGroup: lista, ostatni commit, otwarte PR i stan CI — tylko odczyt, przez REST API z tokenem serwera.
 
 Token (`GITHUB_TOKEN` albo `GH_TOKEN` z `/etc/danaco/secrets/api/github-server.env`) czyta wyłącznie ten moduł po stronie usługi i wysyła go tylko w nagłówku

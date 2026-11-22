@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Edytor konfiguracji drukarki HP (formularze EWS z historią i cofaniem) oraz zmiana hasła administratora EWS.
 
 Zapis idzie przez klienta `printer_ews`: odczyt formularza, zmiana tylko wskazanych pól, ponowny odczyt i porównanie.

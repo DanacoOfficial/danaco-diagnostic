@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # config-zmienne-danaco
 
 Podkarta „Zmienne Danaco” karty „Instrukcje i polityka”: zasady wydań (`danaco-code-cli-config/code-cli/release-rules.json`: `DANACO_CODE_CLI_STAGING_GRACE_MINUTES`,

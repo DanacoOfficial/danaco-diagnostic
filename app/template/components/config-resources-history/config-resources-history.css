@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .config-resources-history-roznice {
     max-height: 28rem; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia);

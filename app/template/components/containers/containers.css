@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .containers-montowania { display: grid; gap: var(--odstep-3); }
   .containers-montowanie { display: grid; justify-items: start; gap: var(--odstep-2); min-width: 0; padding: var(--odstep-3) var(--odstep-4); background: var(--powierzchnia-2); border-radius: var(--promien-faktow); }

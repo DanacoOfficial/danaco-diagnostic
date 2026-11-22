@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Stan macierzy RAID (`/proc/mdstat`) i zdrowie dysków (odczyt programem `smartctl`), wyłącznie do odczytu.
 
 Macierz odczytuje się przy każdej próbce, bo to jeden mały plik. Odczyt dysków jest wolniejszy i zmienia się powoli, więc wynik jest

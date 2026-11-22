@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Kosz: porcje listy bez DOM (testy w `tests/js_models/trash-model.test.mjs`) ----------
    Usługa zwraca listę kosza porcjami: żądanie `/api/kosz/lista` z polami `limit` i `offset` daje okno listy ułożonej od najnowszych usunięć, a odpowiedź ma `total`
    (wpisy pasujące do szukania), `has_more`, `offset`, `limit` i `before` (chwila odniesienia: nowsze usunięcia nie przesuwają kolejnych porcji). Bez `limit` i `offset` odpowiedź

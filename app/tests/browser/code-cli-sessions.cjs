@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze widoku Sesje Claude w prawdziwej przeglądarce na serwerze próbnym API: pełna lista (procesy i sesje zapisane obu serwerów),
 // brak znaczników szablonu, filtry (stan, serwer, konto, rodzaj, szukanie), katalog w eksploratorze, usunięcie przez kosz z potwierdzeniem,
 // zakończenie sesji w użyciu zwykłym oknem potwierdzenia, opis i przebieg rozmowy ze stronami, polecenia przejęcia, błąd pobierania, 400 px i axe-core.

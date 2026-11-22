@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Sesje Claude Code i agentów: procesy z tabeli procesów oraz katalogi sesji (ustawienie `sesje` = katalog użytkowników serwera,
 np. /danaco-nexus/danaco-users: `<dom konta>/sessions/danaco-<projekt>/[<asystent>/]<data>-<id>/`, podagenci w tle

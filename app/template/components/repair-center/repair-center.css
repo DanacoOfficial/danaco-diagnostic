@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .repair-center-lista { display: grid; gap: 6px; margin: 0; padding-left: 18px; font-size: 0.875rem; }
   .repair-center-obszar { display: block; margin-top: 4px; font-size: 0.8125rem; }

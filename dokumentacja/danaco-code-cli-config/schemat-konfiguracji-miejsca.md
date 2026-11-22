@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Schemat konfiguracji miejsca Code CLI (docelowy, po przebudowie)
 
 Stan: obowiązujący, wdrożony 11.10.2026 (przełączenie składania miejsc na ten układ ok. 15:11). Powstał jako propozycja sesji 2e61e2b8 uzgodniona z sesją e12d41a6 jako format,

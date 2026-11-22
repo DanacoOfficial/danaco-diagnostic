@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Podgląd, historia, edycja i cofanie plików repozytorium konfiguracji (`/<serwer>/danaco-config`) z zatwierdzeniem w git.
 
 Operacje `konfig-*` działają jak reszta eksploratora: `danaco-diagnostic pliki konfig-<operacja> -` jako root na serwerze, na którym

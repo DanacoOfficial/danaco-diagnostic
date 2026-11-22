@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Testy modelu tabeli danych bez DOM: sortowanie, cykl nagłówka, zaznaczanie, ruch fokusu i wiersz rozwijany z adresu (etap B7).
 // Testy modelu tabeli danych bez DOM: sortowanie, cykl nagłówka, zaznaczanie, ruch fokusu i wiersz rozwijany z adresu.
 import { test } from "node:test";
 import assert from "node:assert/strict";

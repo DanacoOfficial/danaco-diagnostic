@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Powiadomienia (e-mail i push) o przygotowanych naprawach z kolejki napraw i o naprawach nieudanych.
 
 Działa na serwerze naprawczym po każdym odświeżeniu strony, na stanie zbiorczym obu serwerów (sekcje `repair_queue`), na wzór `powiadomienia_alarmow`. Nowe pozycje

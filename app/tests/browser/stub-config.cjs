@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Danaco Config i repozytorium konfiguracji w serwerze próbnym API: trasy GET /api/danaco-config/*, POST /api/danaco-config/podglad, POST /api/konfiguracja/*
 // oraz akcje zakładki (zapis, cofnięcie, publikacja, wdrożenie, wersje) w /api/akcje/przygotuj i /api/akcje/wykonaj.
 // Odpowiedzi pochodzą z plików danaco-config.json i konfiguracja.json obok stanu, zapisanych przez test z prawdziwego kodu zaplecza (tests/config_data.py);

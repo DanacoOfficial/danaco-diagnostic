@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Pojedyncze sprawdzenie celu (strona https albo port usługi pocztowej) i ocena wyniku względem oczekiwanego stanu.
 
 Sprawdzenie łączy się z adresem z publicznego DNS (a nie z lokalnym resolwerem ani z 127.0.0.1), czyli tak, jak łączy się

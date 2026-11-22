@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Strony „Tunel SSH” i „Terminale” w serwerze próbnym API: odczyty POST /api/connectivity/tunnel i /api/connectivity/terminals dla obu serwerów
 // oraz akcje zamkniętej listy używane przez te strony (`close-terminal`, `uruchom-ponownie-tunel` i `restart-uslugi` jednostek `autossh-*`):
 // przygotuj → token „lacz-…” → wykonaj (zmienia dane kolejnych odczytów). Pozostałe akcje obsługuje ogólny serwer próbny.

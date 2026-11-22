@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Porządek procesów: powiązanie z sesjami Claude Code, grupy (przeglądarki, procesy sesji, usługi, kontenery), bezczynność i pozostałości.
 
 Proces należy do sesji, gdy wśród jego przodków jest proces Claude Code. Identyfikator sesji pochodzi z wiersza poleceń

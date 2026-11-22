@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+/* ---------- Wielkość tekstu całej strony (etap C8; program główny) ----------
 // Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 /* ---------- Wielkość tekstu całej strony (program główny) ----------
    Ustawienie tej przeglądarki: wszystkie rozmiary w stylach są w rem, więc skalują się razem. Moduł zostaje w programie głównym, bo zapamiętaną wielkość trzeba zastosować przy starcie strony,

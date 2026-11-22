@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+"""Konto próbne panelu (decyzja Danaco Official 28, Q-B11): sesja roli „dowody” — tylko odczyt, 24 h, tylko usługa bez gniazda Caddy i adresu publicznego."""
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Konto próbne panelu (decyzja Danaco Official): sesja roli „dowody” — tylko odczyt, 24 h, tylko usługa bez gniazda Caddy i adresu publicznego."""
 

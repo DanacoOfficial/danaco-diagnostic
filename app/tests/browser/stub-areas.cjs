@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Odczyty obszarów serwera w serwerze próbnym API (etap C3a): „agenci-modelu” (podagenci, konta modelu, znaczniki sesji, historia) i stan Danaco Too (GET /api/danaco-too/stan).
 // Odczyty obszarów serwera w serwerze próbnym API: „agenci-modelu” (podagenci, konta modelu, znaczniki sesji, historia) i stan Danaco Too (GET /api/danaco-too/stan).
 // Kształty odpowiadają odczytom `danaco_diagnostic/model_agents.py` i `danaco_too.py` (pola, których używa widok). Wariant: scenariusz.agenci = "blad" (odczyt kończy się błędem).
 const iso = (minuty) => new Date(Date.now() - minuty * 60000).toISOString().replace(/\.\d+Z$/, "Z");

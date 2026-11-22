@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Pełna konfiguracja Code CLI — podział pracy na dwa serwery
 
 > **Dokument historyczny z 11.10.2026 13:39.** Stan bieżący, rejestr decyzji (D-01…D-154), plan naprawczy i raporty: `audyt-2026-10-11/`. Od tego czasu: miejsca przełączono na nowy układ

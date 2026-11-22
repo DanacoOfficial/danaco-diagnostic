@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze obszaru „Historia logowań” (#/serwer/<serwer>/logowania): kafelki i podsumowanie, źródła nieudanych prób i nowe adresy z blokadą tylko przez okno zapory,
 // lista z filtrami w adresie, kolejnością i panelem szczegółów, drugi serwer, błąd odczytu z ponowieniem, telefon 400 px i axe-core. Odczyty liczy prawdziwy kod usługi na wycinkach
 // dziennika (stub-login-history.cjs). Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym.

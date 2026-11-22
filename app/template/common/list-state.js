@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Stan listy w adresie (po „?”): szukanie, filtry, sortowanie, widok, rozwinięte grupy i wiersze, otwarty panel (czysta logika bez DOM; testy w node) ----------
    Parametry adresu: `q` (tekst szukania), `f` (filtry: `wymiar.wartość` po przecinku, np. `stan.krytyczne,stan.uwaga`), `sort` (identyfikator kolumny, `-` na początku to malejąco),
    `view` (`tiles` albo `list`), `more` (rozwinięte grupy po przecinku albo `all`), `row` (rozwinięty wiersz), `panel` (otwarty panel szczegółów). Adresy tras zostają bez zmian;

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Okresowe przeszukiwanie kodu projektów: wywołania Claude przez CLI, Agent SDK i bezpośrednie API oraz treść zaszyta w kodzie.
 
 Przeszukanie chodzi po katalogach z ustawienia `danaco_config.katalogi_kodu` (pierwszy poziom pod nimi to projekt), czyta pliki

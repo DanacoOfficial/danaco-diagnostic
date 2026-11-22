@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Zapis konfiguracji konta w obecnym układzie `danaco-users-config/<konto>[/<podprofil>]/`.
 
 Zakres modułu: pliki kandydata, kontrola walidatorem, wykaz zmiennych przy zmianie zmiennej konta głównego, render profilu i brama.

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Platformy i usługi firmy w serwerze próbnym API: GET /api/platforms/list, /api/platforms/detail?id=… i /api/platforms/services.
 // Odpowiedzi pochodzą z plików platforms-list.json, platforms-services.json i platforms-detail-<id>.json obok stanu, zapisanych przez test z prawdziwego kodu
 // zaplecza (tests/platforms_helpers.py: `odpowiedzi`); bez plików moduł niczego nie obsługuje. Warianty (scenariusz.platforms): "blad" (503 stan-niegotowy),

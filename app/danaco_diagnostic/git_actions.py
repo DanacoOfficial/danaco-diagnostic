@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Akcje strony „Git” w oknie potwierdzenia (`akcje/przygotuj` → `akcje/wykonaj`): zatwierdzanie commitów agentów przez Danaco Official.
 
 Zatwierdzenie to trzy osobne czynności, każda przygotowana (opis skutków bez zmian w repozytorium) i wykonana dopiero po potwierdzeniu:

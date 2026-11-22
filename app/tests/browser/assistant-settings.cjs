@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Scenariusze okna „Ustawienia asystenta” na wspólnych klockach widoków (etap C8): otwarcie z menu „+” paska i z tematu Narzędzia, zakładki z klawiatury, Esc i powrót fokusu, model tylko do odczytu,
 // Scenariusze okna „Ustawienia asystenta” na wspólnych klockach widoków: otwarcie z menu „+” paska i z tematu Narzędzia, zakładki z klawiatury, Esc i powrót fokusu, model tylko do odczytu,
 // zapis ustawień formularzem z oknem potwierdzenia (tempo trafia do żądania mowy, czytanie odpowiedzi tekstowych, odmowa wartości spoza zakresu), tabela rozmów z otwarciem i usuwaniem pojedynczej
 // i wszystkich (jedno okno potwierdzenia, odmowa przy trwającej odpowiedzi), instrukcja z walidacją, historią wersji i przywróceniem domyślnej, mikrofon w localStorage, 400 px i axe-core.

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Powiadomienia (toast): scalanie identycznych, bez DOM (testy w Node) ----------
    Identyczne powiadomienie (ten sam tekst i ten sam rodzaj), które przychodzi w ciągu 5 s od poprzedniego, nie tworzy drugiego okienka: licznik rośnie („×2”, „×3”…),
    a czas wyświetlania liczy się od ostatniego zdarzenia. Np. Profil: „Wielkość tekstu zmieniona.” dwa razy pod rząd to jedno powiadomienie z „×2”. */

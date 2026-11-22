@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Testy modelu formularza bez DOM: stan, walidacja przy opuszczeniu pola, licznik zmian, reset, zapis, podgląd zmian i ochrona przed utratą zmian (etap B3).
 // Testy modelu formularza bez DOM: stan, walidacja przy opuszczeniu pola, licznik zmian, reset, zapis, podgląd zmian i ochrona przed utratą zmian (etap klocków widoków).
 import { test } from "node:test";
 import assert from "node:assert/strict";

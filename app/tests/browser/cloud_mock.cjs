@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Mock API strony „Chmura” w serwerze próbnym (stub-api.cjs): odczyty `/api/cloud/…` z odpowiedzi wyliczonych prawdziwym kodem usługi (plik `cloud-fixtures.json` z
 // `tests/cloud_browser_data.py`), listowanie zasobników z paginacją na kopii zawartości w pamięci, pobranie obiektu jednorazowym tokenem oraz akcje `cloud.object.*`
 // (przygotuj → token „cloud-…” → wykonaj; usunięcie wymaga hasła „haslo-probne”). Tylko testy i tryb deweloperski: plik nie trafia do strony ani do usługi.

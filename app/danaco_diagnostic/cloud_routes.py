@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Trasy API strony „Chmura” (rejestrowane jednym wpisem `**cloud_routes.trasy(self)` w server.py); wszystkie wymagają sesji, odczyty jej nie przedłużają.
 
 Odczyty (pamięć podręczna z czasem odczytu; `?odswiez=1` pyta dostawcę od nowa w granicach limitu zapytań):

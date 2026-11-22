@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Sesje Claude w serwerze próbnym API: odczyty „sesje-claude”, „sesja-opis”, „sesja-przebieg” i akcje usunięcia oraz zakończenia sesji.
 // Odpowiedzi pochodzą z pliku sesje-claude.json obok stanu, zapisanego przez test z prawdziwego kodu usługi (bez pliku moduł niczego nie obsługuje).
 // Warianty: scenariusz.sesje_claude_blad = nazwa serwera, którego lista kończy się błędem; usunięta sesja znika z listy do następnego /_scenariusz.

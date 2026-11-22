@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Lista lokalnych klonów git strony „Git”: ustawienia + wykrycie w `danaco-projects/*/repository` i `<konto>/tmp/*-repo/r`.
 
 Klon ma stabilny identyfikator (`projekt-<nazwa>`, `robocze-<funkcja>`, `jawne-<człony ścieżki>`; małe litery, cyfry i myślniki), po którym strona i akcje

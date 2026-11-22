@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze paczki kontenerów i maszyn w prawdziwej przeglądarce na serwerze próbnym API: filtr kontenerów według projektu Docker Compose (lista na wspólnych klockach),
 // usunięcie zatrzymanego kontenera zwykłym oknem potwierdzenia, woluminy i katalogi kontenerów z otwarciem w eksploratorze, uruchomienie maszyny w strefie
 // oraz pobranie wyników maszyny przed jej zatrzymaniem. Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym.

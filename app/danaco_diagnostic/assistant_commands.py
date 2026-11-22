@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Rozpoznawanie poleceń asystenta: czy zmieniają system, na którym serwerze działają i jak opisać krok słowami.
 
 Rozpoznanie jest zachowawcze: polecenie, którego nie da się rozebrać albo które nie jest na liście odczytów, liczy się jako zmieniające,

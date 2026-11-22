@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Porty działających kontenerów opublikowane przez Dockera na serwerze.
 
 Docker wpisuje własne reguły przekierowania przed regułami UFW, więc port opublikowany na adresie `0.0.0.0` albo `::` jest dostępny

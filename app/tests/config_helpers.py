@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Pomoce testów zakładki Danaco Config: próbne repozytorium konfiguracji z git, próbny magazyn Code CLI i mock polecenia `danaco-code-cli`.
 
 Mock składa konfigurację miejsca według tej samej umowy plików co prawdziwy program (profile.json i sekcje tresc/ na wejściu, pliki

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Ochrona przed utratą zmian: rejestr niezapisanych formularzy (czysta logika bez DOM; testy w node) ----------
    Formularz rejestruje wpis ochrony (`dirty()` — czy ma niezapisane zmiany, `discard()` — odrzuć je). Zmiana strony przy niezapisanych zmianach pyta o potwierdzenie
    (zmiany adresu obsługuje `browser-history.js`, zamknięcie karty — `beforeunload`). Pytanie zadaje funkcja ustawiona przez klocek `form` (`setLeaveAsker`). */

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Edytor plików i repozytorium plików w prawdziwej przeglądarce: karty, tryb tylko do odczytu, podgląd różnic i zapis z potwierdzeniem, hasło,
 formatowanie, zmiana pliku na dysku, repozytorium plików, 400 i 1366 px, axe-core."""
 

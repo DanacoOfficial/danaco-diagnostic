@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Historia czynności: model widoku (czysta logika bez DOM i bez importów; testy w node) ----------
    Filtry w adresie, zapytanie do `GET /api/activity-log`, nazwy rodzajów, osób i wyników, odnośniki cofnięcia (przez istniejące mechanizmy:
    kosz, repozytorium konfiguracji, historia zmian Danaco Config, wydania, drukarka, kopie, obszary serwera) i wiersze CSV.

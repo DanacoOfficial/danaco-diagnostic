@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+"""Test kontraktowy edytora hooków z prawdziwym silnikiem reguł (`hook_rules.py` z `danaco-config`, specyfikacja planu etapu 2 (część B) §B1.13 „Kontraktowe”).
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Test kontraktowy edytora hooków z prawdziwym silnikiem reguł (`hook_rules.py` z `danaco-config`, wymaganie testów kontraktowych ze specyfikacji reguł hooków).
 

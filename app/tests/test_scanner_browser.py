@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Strona „Skaner” (`#/skaner`) w prawdziwej przeglądarce: pakiet na żądanie, możliwości skanera, formularz z walidacją, skanowanie z postępem zadania, lista skanów z filtrami,
 sortowaniem, zaznaczaniem i usunięciem do kosza, podgląd JPEG i PDF, pobranie, magazyn, błędy kontraktu, link z karty Drukarka, telefon i axe-core.
 Odpowiedzi API `/api/printer/scan…` daje mock `browser/scanner_mock.cjs` w serwerze próbnym."""

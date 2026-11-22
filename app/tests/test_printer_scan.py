@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Skanowanie przez eSCL (mock skanera na localhost): możliwości i stan, ustawienia skanowania, zadanie z kolejnymi stronami, błędy 409 i 503,
 magazyn skanów (indeks, sanityzacja nazw, retencja, limit miejsca, kosz), trasy `/api/printer/scan*` i akcje `printer.scan.*`."""
 

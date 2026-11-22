@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Strona HTML do wyboru konfiguracji Code CLI przez właściciela: każda zmienna z opisem, wartością domyślną,
 rekomendacją i miejscem na własny wybór (zgoda, domyślna, własna wartość, uwagi). Wybory zapisują się w przeglądarce
 i pobiera się je jako plik JSON. Strona jest samodzielna (dane wbudowane, bez zasobów z sieci). Wynik HTML na stdout.

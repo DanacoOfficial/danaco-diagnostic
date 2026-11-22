@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Raport końcowy — audyt, naprawa i zakończenie konfiguracji Code CLI (11.10.2026)
 
 Zamknięcie: V1 (jedyny weryfikator, `claude-opus-5-5`, sesja 16aa8826), ok. 18:15 UTC. Szczegóły: `plan-naprawczy.md`,

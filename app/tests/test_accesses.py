@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Ekran „Dostępy”: model z pliku (bez kont w kodzie), klucze wynikające z modelu, skutki w plikach danaco-config, klucze SSH na serwerze
 źródłowym (prawdziwy ssh-keygen w katalogu testu), zapis z zatwierdzeniem w git i kroki wdrożenia."""

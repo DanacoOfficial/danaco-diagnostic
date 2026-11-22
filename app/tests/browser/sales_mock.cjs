@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Mock API strony „Sprzedaż” w serwerze próbnym (stub-api.cjs): trasy GET `/api/sales/…` w kształcie odpowiedzi usługi. Dane (`sales.json`) zapisuje test
 // z prawdziwego kodu (`Sales` na mocku Stripe i NBP); mock tylko filtruje, sortuje i dzieli na strony listę transakcji. Tylko testy: plik nie trafia do strony ani do usługi.
 // Warianty w scenariusz.sales: "ok" (domyślny), "test" (tryb testowy Stripe), "no-key" (503 stripe-no-key), "error" (502 stripe-denied), "stale"

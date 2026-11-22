@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Akcje kolejki napraw: odrzucenie pozycji, cofnięcie wykonanej naprawy i włącznik przygotowawcy.
 
 Zatwierdzenie naprawy nie jest tutaj osobną akcją: idzie zwykłą drogą „przygotuj → token → wykonaj” akcji naprawy z polem `queue_id` (moduł `akcje`).

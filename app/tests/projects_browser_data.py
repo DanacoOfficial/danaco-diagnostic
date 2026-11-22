@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Dane dla scenariuszy przeglądarkowych stron „Projekty” i „Repozytoria” (`browser/projects.cjs`, mock `projects_mock.cjs`): odpowiedzi API wyliczone prawdziwym kodem
 backendu (`projects`, `repositories`, `projects_routes`) na drzewach testowych dwóch serwerów, lokalnych klonach git i mocku API GitHub — bez zmyślonych kształtów."""
 

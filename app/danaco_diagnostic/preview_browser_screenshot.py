@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Przeglądarka: zrzut strony z przeglądarki bezgłowej na danaco-nexus (gdy osadzenie w ramce jest niemożliwe).
 
 Na danaco-server nic się nie instaluje, więc Chrome for Testing uruchamia się na sąsiednim serwerze przez SSH (jak zapasowa mowa, `mowa_zdalna`):

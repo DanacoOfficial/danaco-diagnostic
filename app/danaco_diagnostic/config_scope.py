@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Zakres zmiany konfiguracji spoza katalogu jednego miejsca: typ wspólny edytorów (instrukcje i bloki, narzędzia MCP, polityka serwera, nowe miejsce, podagenci w tle, reguły hooków),
 dozwolone ścieżki zapisu i odczyt plików repozytorium.

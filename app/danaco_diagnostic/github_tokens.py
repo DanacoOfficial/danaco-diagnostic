@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Uwierzytelnienia GitHub serwera: tokeny i klucze wdrożeniowe z katalogu sekretów oraz `gh` konta danaco-official — stan i test ważności.
 
 Odczyt `tokeny-github` (przez `odczyty_zarzadzania`, więc także dla drugiego serwera) zwraca wyłącznie: nazwę wpisu, ścieżkę pliku,

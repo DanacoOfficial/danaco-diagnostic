@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+/* ---------- Tabela danych: logika bez DOM dla poprawek etapu D (testy w node) ----------
 // Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 /* ---------- Tabela danych: logika bez DOM (testy w node) ----------
    Puste kolumny (ukrywane automatycznie), grupowanie wierszy funkcją klucza, najgorszy stan grupy, stan rozwiniętych grup w adresie (`?grp=`), układ kolumny działań

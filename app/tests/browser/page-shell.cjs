@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze wspólnego szkieletu strony w prawdziwej przeglądarce na serwerze próbnym API: „Wstecz” (poprzednia strona ze stosu aplikacji, a bez niej rodzic z rejestru tras),
 // okruszki z rejestru, świeżość z przyciskiem ⟳ na każdej stronie, menu „Więcej ▾”, karty w adresie (`?karta=`), skróty (u, Alt+←, r, [ ]), menu zawierające wszystkie trasy
 // rejestru, pierwszy ekran 400 px i axe-core. Selektory po atrybutach `data-*` (`data-akcja`, `data-karta`, `data-stan-odczytu`).

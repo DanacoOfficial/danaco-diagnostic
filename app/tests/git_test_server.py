@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Serwer próbny strony „Git” dla testów przeglądarkowych: prawdziwy kod odczytów i akcji (`git_api`, `git_actions`) na tymczasowych repozytoriach dwóch „serwerów”.
 
 Serwer HTTP w osobnym wątku odpowiada na trzy trasy, które przeglądarkowy serwer próbny API (`browser/stub-git.cjs`) przekazuje dalej:

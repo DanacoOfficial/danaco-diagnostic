@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze skryptu pomiaru czasu na stronie (app/metrics/o.js) w Chromium z Playwright. Lokalny serwer podaje stronę próbną
 // i skrypt oraz zapisuje wywołania /_o, a Chromium kieruje nazwy witryn na 127.0.0.1 (prawdziwe żądania, także przy opuszczaniu strony,
 // których przechwytywanie tras Playwright nie widzi).

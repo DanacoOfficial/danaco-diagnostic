@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Pakowanie pliku lub katalogu do archiwum ZIP obok źródła albo w wybranym katalogu na tym samym serwerze (operacja `spakuj`).
 
 Działa jak reszta eksploratora (`danaco-diagnostic pliki <operacja> -`, jako root). Archiwum powstaje pod nazwą tymczasową w

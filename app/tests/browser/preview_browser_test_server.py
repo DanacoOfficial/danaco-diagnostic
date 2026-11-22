@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Serwer próbny strony „Przeglądarka” dla scenariuszy w Chromium (`preview-browser.cjs`).
 
 Uruchamia PRAWDZIWE trasy `/api/preview-browser/*` i proxy (`preview_browser_routes`, `preview_browser_proxy`, `preview_browser_targets`) z fałszywym DNS-em

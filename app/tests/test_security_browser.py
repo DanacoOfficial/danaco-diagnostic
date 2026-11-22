@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Zapora (blokada adresu, Fail2ban, porty Dockera), Dostęp (klucze i pliki SSH), Konta (usunięcie i hasło) oraz blokada adresu z karty wizyty w prawdziwej przeglądarce."""
 
 import json

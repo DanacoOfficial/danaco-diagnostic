@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze Eksploratora plików na wspólnych klockach widoków (pakiet „files”): pasek akcji w szkielecie, lista na data-table z filtrami, Właściwości w panelu szczegółów,
 // czynności w oknach potwierdzeń i działania zbiorcze — w prawdziwej przeglądarce na serwerze próbnym API. Selektory po atrybutach data-*.
 // Uruchomienie: node explorer.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).

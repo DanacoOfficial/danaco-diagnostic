@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Wysyłka wiadomości do właściciela (kody logowania, powiadomienia) przez pocztę firmową: SMTP z STARTTLS i logowaniem.
 
 Hasło konta nadawcy jest czytane z pliku przy każdej wysyłce i nie trafia do dziennika.

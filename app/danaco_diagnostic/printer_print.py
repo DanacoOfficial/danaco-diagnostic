@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Drukowanie z presetami przez IPP: lista presetów z oceną wsparcia, Validate-Job bez druku, Print-Job z audytem, stan zlecenia.
 
 O wsparciu presetu rozstrzyga Validate-Job drukarki (decyzja Danaco Official z 2026-10-21): preset jest wspierany tylko przy

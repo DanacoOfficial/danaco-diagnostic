@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Historia logowań: dane widoku bez DOM (testy w `tests/js_models/login-history-model.test.mjs`) ----------
    Filtry listy żyją w adresie strony po „?” (`usluga`, `wynik`, `okres`, `konto`, `adres`, `sort`, `strona`, `panel`); model zamienia je na parametry odczytu `logowania`
    i z powrotem, układa kolumny, etykiety i opisy zdarzeń oraz decyduje, czy dla adresu wolno przygotować blokadę w zaporze. Moduł niczego nie importuje.

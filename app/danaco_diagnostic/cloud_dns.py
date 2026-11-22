@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Edycja DNS w Cloudflare — logika bez sieci: pola rekordu i ich walidacja, rekordy krytyczne, porównanie przed/po, historia zmian z cofnięciem i sprawdzenie skutku w DNS.
 
 Zapis wykonuje wyłącznie `cloud_dns_actions` (okno potwierdzenia, hasło Danaco Official, weryfikacja skutku, wpis w historii). Ten moduł niczego nie wysyła do Cloudflare.

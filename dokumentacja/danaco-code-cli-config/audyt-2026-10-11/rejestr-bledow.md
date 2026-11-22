@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Rejestr błędów agentów — konfiguracja Code CLI (11.10.2026)
 
 Stan na ok. 16:20 UTC (transkrypty do ok. 16:05). Zakres: sesje e12d41a6 i 2e61e2b8 (oraz ich podagenci), bieżąca sesja 16aa8826, poprzednia sesja e0b86ef0 (tylko dla początku przerwy w działaniu), dokumenty przekazania, dzienniki, stan repozytoriów. Rejestr jest opisem; niczego nie naprawiano.

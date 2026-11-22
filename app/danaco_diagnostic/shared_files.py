@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Repozytorium plików (`#/pliki-wspolne`): wspólny magazyn plików Danaco z katalogów skonfigurowanych w ustawieniach (`pliki_wspolne.katalogi`).
 
 Przeglądanie, pobieranie i usuwanie idą przez eksplorator plików; ten moduł dokłada to, czego eksplorator nie ma:

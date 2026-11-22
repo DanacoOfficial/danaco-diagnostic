@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Strony „Projekty” i „Repozytoria” w prawdziwej przeglądarce: pakiet na żądanie, lista i szczegóły projektów, repozytoria z klonami, filtry w adresie, podgląd w wbudowanej
 przeglądarce, błędy, telefon i axe-core. Odpowiedzi API `/api/projects…` i `/api/repositories…` wylicza prawdziwy kod backendu (`projects_browser_data`), a mock
 `browser/projects_mock.cjs` w serwerze próbnym tylko je oddaje."""

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Edytor treści pięciu bloków warstwy konta (`danaco-system-prompt-config/<layer>/<block directory>/`), rodzaj zmiany `blok-warstwy`.
 
 Model (generator `system_prompt_builder.py` w `danaco-code-cli-config`): konto z kluczem `layer` w `system-prompt.json` ma instrukcję składaną z pięciu

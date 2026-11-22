@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Testy opisu okna potwierdzenia bez DOM: normalizacja, ryzyko, odpowiedź o cofnięciu, podgląd „było → będzie” i opis toastu „Cofnij” (etap B2).
 // Testy opisu okna potwierdzenia bez DOM: normalizacja, ryzyko, odpowiedź o cofnięciu, podgląd „było → będzie” i opis toastu „Cofnij”.
 import { test } from "node:test";
 import assert from "node:assert/strict";

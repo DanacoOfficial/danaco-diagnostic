@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Scenariusze paczki „bezpieczeństwo” na wspólnych klockach (etap C3b): Zapora (reguły, blokada adresu, blokady Fail2ban, porty opublikowane przez Docker), Dostęp (dodanie klucza SSH,
 // Scenariusze paczki „bezpieczeństwo” na wspólnych klockach: Zapora (reguły, blokada adresu, blokady Fail2ban, porty opublikowane przez Docker), Dostęp (dodanie klucza SSH,
 // pliki kluczy i ustawień SSH w eksploratorze), Konta (usunięcie konta, ustawienie hasła), „Zablokuj adres” z karty wizyty, telefon 400 px i axe-core.
 // Selektory po atrybutach `data-*` klocków (`data-table`, `data-row`, `data-filter`, `data-detail-panel`, `data-akcja`, `data-section`). Karty widoków: `?karta=`.

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Historia czynności strony „Git” i odrzucenia z komentarzem dla agenta (pliki JSON w `<dane usługi>/git/`).
 
 Historia przechowuje to, czego potrzebuje cofnięcie: skrót gałęzi przed i po czynności (commit, scalenie, push, cofnięcie), listę plików i wiadomość.

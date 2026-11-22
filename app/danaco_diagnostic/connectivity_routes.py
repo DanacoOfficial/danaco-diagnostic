@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Trasy API strony „Tunel SSH” i „Terminale” (rejestrowane jednym wpisem `**connectivity_routes.trasy(self)` w server.py; wymagają sesji, tylko odczyt).
 
   POST /api/connectivity/tunnel     {"serwer"}  tunel WireGuard, jednostki i przekierowania SSH, klucze SSH połączeń, komputer w tunelu

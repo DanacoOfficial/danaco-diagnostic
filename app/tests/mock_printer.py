@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Mocki drukarki HP dla testów modułu „Drukarka”: serwer EWS (logowanie, formularze, zmiana hasła) i serwer IPP na localhost.
 
 Oba serwery wymagają nagłówka `Host: 192.168.137.102` (prawdziwa drukarka bez niego zwraca 400) i zapisują otrzymane żądania,

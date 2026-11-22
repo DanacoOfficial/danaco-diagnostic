@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Narzędzia napraw w serwerze próbnym API: test połączeń (POST /api/polaczenia/testuj) i akcja „napraw-polaczenia”
 // (przygotuj → token „pol-…” → wykonaj z dziennikiem kroków). Po udanej naprawie kolejny test zwraca wszystkie połączenia działające.
 // Warianty: scenariusz.polaczenia = "blad" (test kończy się błędem usługi), "dziala" (od początku wszystko działa).

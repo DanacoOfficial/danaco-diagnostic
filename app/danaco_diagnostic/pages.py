@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Sprawdzanie stron i usług firmy z zewnątrz, krzyżowo między serwerami, z potwierdzaniem awarii, alarmami i historią dostępności.
 
 Każdy serwer ustala własne cele z konfiguracji Caddy i rekordów MX (`strony_cele`) i publikuje je w swoim stanie. Sprawdza:

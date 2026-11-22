@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Fail2ban: odczyt więzień z zablokowanymi adresami i zdjęcie blokady jednego adresu.
 
 Odczyt idzie przez `fail2ban-client status`; brak programu albo niedziałająca usługa to zwykły stan serwera (widok pokazuje powód),

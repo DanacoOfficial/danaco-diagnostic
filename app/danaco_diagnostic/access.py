@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Dostęp do serwera: stan kluczy SSH, ustawień sshd, tunelu danaco-vrack i sesji Claude względem zapamiętanego wzorca.
 
 Wzorzec (`wzorzec-dostepu.json`, root 0600, osobny na każdym serwerze) zawiera tylko klucze publiczne i ustawienia: wiersze

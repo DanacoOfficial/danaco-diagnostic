@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+"""Widoki narzędzi Danaco Config na klockach widoków w prawdziwej przeglądarce (etap C2): Centrum zleceń, Wydania, Koszty i limity, Konta modelu i Dostępy —
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Widoki narzędzi Danaco Config na klockach widoków w prawdziwej przeglądarce: Centrum zleceń, Wydania, Koszty i limity, Konta modelu i Dostępy —
 listy `data-table` z `filter-list`, szczegóły w `detail-panel`, potwierdzenia przez `confirm`, stany `Resource`, formularz limitów `form` + `form-actions`

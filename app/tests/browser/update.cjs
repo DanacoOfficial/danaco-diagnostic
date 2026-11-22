@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze samoczynnej aktualizacji strony w prawdziwej przeglądarce na serwerze próbnym API: zmiana wersji programu w usłudze
 // przeładowuje bezczynną stronę na tę samą trasę, a w trakcie edycji, okna, terminala, trwającej odpowiedzi asystenta i rozmowy głosowej tylko pokazuje komunikat;
 // powrót na pierwszy plan uruchamia sprawdzenie, brak pętli przeładowań, service worker i subskrypcja powiadomień po aktualizacji,

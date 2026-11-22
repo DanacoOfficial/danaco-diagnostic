@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusz sekcji „Code CLI” na stronie miejsca Danaco Config w prawdziwej przeglądarce: grupy zwijane, wyszukiwarka, filtr, pozycje ukryte, kontrolki według typu,
 // blokada z powodem, wartość startowa, kontrola zakresu i zakazanych wartości, podgląd zmian drogą `POST /api/danaco-config/podglad` i zapis przez okno potwierdzenia.
 // Odpowiedzi API pochodzą z serwera próbnego (danaco-config.json z tests/config_data.py); gdy zaplecze nie podaje jeszcze klucza `code_cli` katalogu albo `pliki`

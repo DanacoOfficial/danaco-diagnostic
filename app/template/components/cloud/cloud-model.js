@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Chmura: dane widoków bez DOM (testy w node: tests/js_models/cloud-model.test.mjs) ----------
    Pakiet na żądanie „cloud”: moduły są sklejane w jeden skrypt, więc każda nazwa najwyższego poziomu ma przedrostek „cloud”.
    Koperta odczytu z usługi (`GET /api/cloud/<dostawca>`): `{ ok, dostawca, dane, odczytano, wiek_s, wazne_s, z_pamieci, nieaktualne, blad?, alarmy[], limity }`. */

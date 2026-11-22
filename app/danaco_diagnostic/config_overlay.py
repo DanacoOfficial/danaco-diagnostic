@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Kandydat konfiguracji miejsca sprawdzony przez `danaco-code-cli`, zanim cokolwiek trafi do repozytorium.
 
 Nakładka to tymczasowa kopia układu `danaco-code-cli-config`, w której katalog jednego miejsca jest prawdziwą kopią ze zmienionymi

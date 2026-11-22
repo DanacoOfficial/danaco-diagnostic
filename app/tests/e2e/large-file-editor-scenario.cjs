@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Edytor plików w trybie porcjowym na stagingu (prawdziwa usługa próbna, prawdziwe serwery): plik 50 MB i plik chroniony hasłem 6 MB w katalogu tymczasowym na nexusie,
 // otwarcie bez wczytywania całości, przewijanie, przejście do wiersza, szukanie, zmiana, zapis z oknem potwierdzenia (także z hasłem), nowa treść ponad 8 MiB wysyłana
 // porcjami (żadne żądanie nie przekracza 8 MiB), kopia poprzedniej wersji w koszu, ponowne otwarcie (zmiana widoczna), sprzątanie katalogu próbnego i wpisów kosza.

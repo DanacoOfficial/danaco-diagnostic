@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Akcje Centrum zleceń: `run-order`, `pause-order`, `resume-order`, `stop-order`, `takeover-order`, `message-agent`, `stop-all-agents` (okno skutków, potem wywołanie funkcji silnika).
 
 Wzór jak `releases_actions`: `waliduj_cel`, `przygotuj` (opis do okna potwierdzenia, bez zmian w systemie) i `wykonaj`. Panel nie ma drugiego stanu zlecenia: zatrzymanie, wiadomość,

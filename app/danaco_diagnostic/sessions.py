@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Strona „Sesje”: odczyty uzupełniające zbiorczego widoku sesji Code CLI i podagentów (odczyty `sesje-dodatki` i `sesje-kroki`).
 
 Strona nie ma własnego wykazu sesji: sesje zapisane czyta z istniejącego odczytu `sesje-claude` (`danaco_code_cli_sessions`), a procesy sesji ze stanu serwera

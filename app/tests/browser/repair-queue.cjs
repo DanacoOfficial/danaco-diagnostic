@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze kolejki przygotowanych napraw w prawdziwej przeglądarce na serwerze próbnym API: lista i filtry, zatwierdzenie pojedyncze i zbiorcze (jedno okno),
 // „Cofnij”, odmowa bez sesji, przycisk w karcie alarmu, licznik na Pulpicie, historia napraw (kolumna „Weryfikacja”), przełączniki przygotowawców, 1366 i 400 px.
 // Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym.

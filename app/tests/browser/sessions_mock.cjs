@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Mock odczytów i czynności strony „Sesje” w serwerze próbnym (stub-api.cjs): odczyty `sesje-dodatki` i `sesje-kroki` (POST /api/zarzadzanie/odczyt) oraz zatrzymanie podagenta (`stop-order`).
 // Odpowiedzi czyta z pliku `sessions-api.json` obok stanu (zapisuje go test z wyniku prawdziwego kodu usługi: `sessions_browser_data.py`); odczyt listy sesji i czynności na sesjach obsługuje `stub-sessions.cjs`.
 // Warianty w scenariusz.sesje: "ok", "dodatki-server" (odczyt dodatków serwera danaco-server kończy się błędem starszej wersji programu), "dodatki-wszystkie" (błąd na obu serwerach),

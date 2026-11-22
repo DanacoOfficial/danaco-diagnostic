@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Odczyt konfiguracji Caddy (Caddyfile i pliki wczytywane przez `import`): witryny z ich dyrektywami i fragmenty (snippety).
 
 Parser rozumie tylko tyle składni, ile potrzeba do ustalenia, jakie adresy obsługuje serwer i jak odpowiada na zapytanie

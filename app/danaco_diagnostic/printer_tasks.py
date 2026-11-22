@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Zadania w tle modułu „Drukarka”: utworzenie i przywrócenie kopii konfiguracji trwają do ok. 10 minut, więc akcja tylko je uruchamia.
 
 Stan zadania (`running`, `succeeded`, `failed`, `interrupted`) jest w pamięci i w `data/printer/tasks.json` (zapis atomowy, 0600,

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Strony do zbudowania (jeszcze ich nie ma w programie): NIE trafiają do menu ani do rejestru tras — to tylko lista prac i dane do liczenia układu pełnej mapy.
 // Gdy strona powstaje, dostaje trasę z `menu` o tym samym temacie, grupie i kolejności, a wpis stąd znika (lista stron w specyfikacji nawigacji).
 export const PLANNED_PAGES = [

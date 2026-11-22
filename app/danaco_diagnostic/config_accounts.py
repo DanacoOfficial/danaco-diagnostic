@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Widok „Konta modelu”: konta modelu Danaco Official mierzone przez bramę API, ich etykiety i wymiana tokenów.
 
 Odczyt (`read_accounts`) łączy cztery źródła, z których żadne nie podaje panelowi tokenu:

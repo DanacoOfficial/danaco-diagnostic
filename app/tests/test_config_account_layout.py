@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Układ kont (`danaco-users-config/<konto>[/<podprofil>]`, pliki renderu Code CLI): indeks miejsc, ścieżki, rozbiór plików historii,
 rejestr w obrazie wewnętrznym i dozwolone pliki zapisu i cofnięcia."""
 

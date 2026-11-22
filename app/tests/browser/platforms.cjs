@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze widoków Platformy i Usługi firmy w prawdziwej przeglądarce na serwerze próbnym API: lista platform z oceną stanu, filtry (stan, serwer, szukanie) i sortowanie
 // w adresie, odświeżenie strony z zachowanymi filtrami, składniki bez platformy, widok platformy (karty w adresie: przegląd, dostępność, usługi i kontenery, bazy, wydania, alarmy,
 // odnośniki do projektu, przeglądarki i odwiedzin), nieznana platforma, stany błędu i brak połączenia, usługi firmy (filtry, szczegóły adresów), telefon 400 px, axe-core.

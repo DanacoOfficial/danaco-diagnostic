@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Testy czynności serwera: pętla przygotuj → wykonaj bez DOM (wspolne/server-action.js) oraz okno potwierdzenia `confirmServerAction` (wspolne/confirm-server-action.js)
 // z podmienionymi klockami `confirm` i `powiadomienie` (zastępuje kopie z printer-actions.js i scanner-actions.js, zgłoszenie wspólnego klocka czynności serwera).
 import { test } from "node:test";

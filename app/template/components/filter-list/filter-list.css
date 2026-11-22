@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .filter-list { display: grid; gap: 16px; min-width: 0; }
   .filter-list-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; min-width: 0; }

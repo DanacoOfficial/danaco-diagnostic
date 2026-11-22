@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Klucze dostępu WebAuthn (Windows Hello, odcisk palca w telefonie): opcje dla przeglądarki i weryfikacja odpowiedzi.
 
 Zakres: atestacja `none` (nie sprawdzamy producenta uwierzytelniacza), algorytmy ES256 i RS256, wymagana weryfikacja

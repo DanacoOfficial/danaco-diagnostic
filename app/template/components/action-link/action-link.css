@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .action-link { border: 0; padding: 4px 0; background: none; color: var(--tekst-silny); font: 600 0.75rem/1.2 var(--kroj-tresci); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .action-link.action-link-niebezpieczny { color: var(--niebezpieczny); }

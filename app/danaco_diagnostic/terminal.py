@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Terminal w przeglądarce: konsola (bash, PowerShell, node i inne z modelu dostępów) na tym serwerze albo na drugim, na pseudoterminalu (PTY) usługi.
 
 Konto, konsole i to, czy terminal działa lokalnie i zdalnie, pochodzą z modelu dostępów (`accesses.py`, ekran Dostępy); w kodzie nie ma nazwy konta.

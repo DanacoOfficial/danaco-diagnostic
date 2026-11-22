@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Obiekty krytyczne dla serwera: opis skutku zakończenia, zatrzymania albo usunięcia pokazywany w oknie potwierdzenia.
 
 Ten moduł niczego nie blokuje. Właściciel może zakończyć każdy proces, zatrzymać każdą usługę i kontener oraz usunąć każdy obiekt

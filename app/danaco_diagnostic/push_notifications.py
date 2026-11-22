@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Powiadomienia push na telefon i komputer właściciela (Web Push).
 
 Treść jest szyfrowana kluczami subskrypcji urządzenia (RFC 8291, kodowanie aes128gcm z RFC 8188), a żądanie do usługi

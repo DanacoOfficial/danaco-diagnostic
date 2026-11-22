@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Dane próbne widoków Danaco Config i repozytorium konfiguracji w kształcie odpowiedzi usługi, liczone prawdziwym kodem zaplecza na próbnych
 repozytoriach git, magazynach Code CLI i dziennikach uruchomień (mock `danaco-code-cli` jak w testach zaplecza).
 

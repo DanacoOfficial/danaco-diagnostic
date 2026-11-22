@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+"""Strony pomocnicze (etap C8) w prawdziwej przeglądarce: Pomoc, „Nie ma takiej strony”, Profil, Dodaj serwer, stan połączenia i stopka, Samouczek terminala, logowanie
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Strony pomocnicze w prawdziwej przeglądarce: Pomoc, „Nie ma takiej strony”, Profil, Dodaj serwer, stan połączenia i stopka, Samouczek terminala, logowanie
 i ustawienia asystenta na wspólnych klockach widoków; axe-core, 400 i 1366 px (scenariusze `browser/misc-pages.cjs`)."""

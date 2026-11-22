@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze strony „Skaner” (`#/skaner`) w prawdziwej przeglądarce na serwerze próbnym API z mockiem `scanner_mock.cjs` (selektory po `data-*`): pakiet na żądanie, temat „Biuro”,
 // możliwości skanera (sekcja zwijana), formularz z walidacją według możliwości, skanowanie z oknem `confirm` i postępem zadania (przyjęcie do 120 s, pobieranie, zapis), błąd zadania,
 // lista skanów na `filter-list` i `data-table` (szukanie, filtry, sortowanie w adresie, zaznaczanie i usunięcie do kosza jednym oknem), panel podglądu JPEG i PDF (`?panel=`),

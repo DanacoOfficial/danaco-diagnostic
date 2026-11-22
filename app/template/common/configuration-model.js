@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Repozytorium konfiguracji: model widoków (czysta logika bez DOM; testy w node) ---------- */
 const MAKS_DLUGOSC_SCIEZKI_PLIKU = 4096;
 

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Widok platform firmy złożony ze stanu zbiorczego obu serwerów: dostępność z zewnątrz (moduł „Strony”), usługi systemd, kontenery, bazy, certyfikaty TLS,
 wersje produkcji, alarmy i ocena stanu platformy z reguł (najgorszy stan składników, `platforms_rating`). Czyste funkcje bez wejścia-wyjścia:
 dane wejściowe to słownik stanu zbiorczego (`/api/stan`) i ustawienia, więc moduł testuje się na danych próbnych.

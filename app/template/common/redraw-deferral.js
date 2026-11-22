@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+/* ---------- Odroczenie rysowania w trakcie wciśnięcia przycisku myszy (D-1.1, klocek `form`) ----------
 // Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 /* ---------- Odroczenie rysowania w trakcie wciśnięcia przycisku myszy (klocek `form`) ----------
    Przerysowanie widoku między wciśnięciem a zwolnieniem przycisku myszy zmienia układ strony (nowy błąd pod polem, odświeżona sekcja, nowy stan) albo podmienia węzły,

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Edytor plików w trybie porcjowym (operacje na serwerze docelowym): zakresy bajtów, granice UTF-8 i wierszy, wyszukiwanie, łaty, konflikt sumy,
 limit 1 GiB, kopia w koszu, sprzątanie pliku tymczasowego po błędzie."""
 

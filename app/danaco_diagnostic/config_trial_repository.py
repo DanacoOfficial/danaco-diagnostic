@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Kopia próbna całego repozytorium konfiguracji do sprawdzania zmian spoza katalogu jednego miejsca (instrukcje, bloki, polityka serwera, nowe miejsce).
 
 Kopia to katalog tymczasowy z dowiązaniami do wszystkich katalogów najwyższego poziomu `danaco-config`; ścieżki zmieniane przez kandydata są w niej

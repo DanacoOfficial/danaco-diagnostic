@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Mock API GitHub dla testów stron „Projekty” i „Repozytoria”: transport w pamięci (`KlientGitHub(transport=…)`), bez sieci i bez tokenu.
 
 Konto `DanacoGroup` ma trzy repozytoria: `danaco-app` (CI przechodzi, jeden PR), `danaco-api` (CI nie przechodzi, brak PR) i `danaco-lib` (bez workflow, bez commitów

@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .properties-okno { width: min(46rem, calc(100vw - 24px)); }
   .properties-zakladki { display: flex; flex: none; gap: 4px; padding: 0 24px; border-bottom: 1px solid var(--linia); overflow-x: auto; }

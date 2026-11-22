@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Testy modelu widoku Historii logowań bez DOM: filtry z adresu, parametry odczytu, sortowanie, kafelki, powody blokady, komentarz blokady, szczegóły zdarzenia.
 import { test } from "node:test";
 import assert from "node:assert/strict";

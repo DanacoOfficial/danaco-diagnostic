@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Własny stos historii tras aplikacji (czysta logika bez DOM; testy w node) ----------
    Stos pamięta 20 ostatnich tras: numer wpisu historii przeglądarki (`nr`), adres, tytuł i przewinięcie. „Wstecz” w szkielecie strony wraca do poprzedniej trasy
    z tego stosu, a gdy jej nie ma (wejście z linku, powiadomienia push albo e-maila alarmowego) — do rodzica z rejestru tras. Przyciski „wstecz” i „dalej”

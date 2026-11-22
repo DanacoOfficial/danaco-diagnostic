@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Czytelny wykaz wszystkich zmiennych i ustawień Code CLI (kategorie → pozycje: opis, typ, wartości, domyślna,
 zalecenie, obecne ustawienie) z pełnego wykazu `code-cli-config-index.json`. Wynik JSON na stdout.
 

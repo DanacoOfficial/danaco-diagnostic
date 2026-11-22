@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+"""Listy obszarów serwera na wspólnych klockach widoków (etap C3a) w prawdziwej przeglądarce: Usługi, Kontenery, Procesy, Zadania, Maszyny, Aktualizacje, Dyski, Pamięć,
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Listy obszarów serwera na wspólnych klockach widoków w prawdziwej przeglądarce: Usługi, Kontenery, Procesy, Zadania, Maszyny, Aktualizacje, Dyski, Pamięć,
 Procesor, Sieć, Sesje, Połączenia, Danaco Too, Automatyzacje i Agenci — podsumowanie, lista z filtrami, tabela z wierszem rozwijanym, działania zbiorcze jednym oknem potwierdzenia,

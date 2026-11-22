@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Pamięć podręczna sprzedaży: zbiór z Stripe (już bez danych osobowych) i kursy NBP, w pamięci procesu oraz w pliku `data/sprzedaz/pamiec.json` (0600).
 
 Plik pozwala pokazać ostatni odczyt po restarcie usługi albo przy chwilowym braku Stripe; każdy zapis niesie czas odczytu (`pobrano`), z którego strona liczy świeżość.

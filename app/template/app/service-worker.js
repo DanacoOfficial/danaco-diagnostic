@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Wersja programu: {{VERSION}}
 // Każde wydanie zmienia ten wiersz, więc przeglądarka instaluje skrypt na nowo. Skrypt niczego nie przechowuje w pamięci
 // podręcznej, dlatego nowy może przejąć stronę od razu (skipWaiting i claim), a wydanie programu działa zaraz po wdrożeniu.

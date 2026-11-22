@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Narzędzia napraw w prawdziwej przeglądarce: obszar Połączenia (test, „Napraw wszystkie”, dziennik kroków), telefon, tryb ciemny i axe."""
 
 import json

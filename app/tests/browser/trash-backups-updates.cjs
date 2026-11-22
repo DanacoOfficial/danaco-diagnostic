@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze opróżniania kosza, starszych sesji i dziennika kopii oraz wstrzymania pakietów i historii instalacji w prawdziwej przeglądarce
 // na serwerze próbnym API. Odczyty kopii i historii apt pochodzą z pliku kopie-aktualizacje.json zapisanego przez test z prawdziwego kodu.
 // Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym.

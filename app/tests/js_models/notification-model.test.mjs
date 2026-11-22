@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Testy scalania powiadomień (toast) bez DOM: identyczne w oknie 5 s to jedno powiadomienie z licznikiem „×N” (D-1.1, Profil: „Wielkość tekstu zmieniona.” dwa razy).
 // Testy scalania powiadomień (toast) bez DOM: identyczne w oknie 5 s to jedno powiadomienie z licznikiem „×N” (przykład z Profilu: „Wielkość tekstu zmieniona.” dwa razy).
 import { test } from "node:test";
 import assert from "node:assert/strict";

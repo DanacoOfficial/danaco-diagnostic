@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Odczyt historii logowań prawdziwym kodem usługi na wycinkach dziennika, dla serwera próbnego przeglądarki (`browser/stub-login-history.cjs`).
 
 Uruchomienie: `python3 -m testy.login_history_browser_data` w katalogu `app`; na standardowe wejście idzie JSON `{"serwer": …, "parametry": {…}}`, na wyjście wraca odpowiedź odczytu

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Mock API strony „Skaner” w serwerze próbnym (stub-api.cjs): trasy GET `/api/printer/scan/…` i `/api/printer/scans…` w kształcie kontraktu usługi, pliki (podgląd i pobranie)
 // oraz akcje `printer.scan.start` i `printer.scan.delete` (przygotuj → token „scanner-…” → wykonaj). Tylko testy: plik nie trafia do strony ani do usługi.
 // Zadanie skanowania postępuje o jeden krok przy każdym odczycie `/scan/tasks`: przygotowanie → przyjęcie zadania przez skaner (37 i 38 s z 120 s) → pobieranie → zapis → koniec.

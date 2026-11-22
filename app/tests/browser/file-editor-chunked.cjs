@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Edytor plików w trybie porcjowym w prawdziwej przeglądarce na serwerze próbnym API (pliki w pamięci: tekst 50 MB, chroniony tekst 6 MB, plik binarny 3 MB):
 // otwarcie pliku 50 MB bez wczytywania całości, przewijanie (Początek, Poprzedni, Następny, Koniec), przejście do wiersza i do przesunięcia, szukanie z zaznaczeniem trafienia,
 // zmiana w oknie zachowana jako łata po przejściu dalej, zapis z oknem potwierdzenia (różnice, suma, hasło dla pliku chronionego), wysyłanie dużej treści porcjami do 8 MiB,

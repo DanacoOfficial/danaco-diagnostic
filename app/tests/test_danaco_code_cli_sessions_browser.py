@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Sesje Claude w prawdziwej przeglądarce: pełna lista z filtrami, katalog w eksploratorze, usunięcie przez kosz z potwierdzeniem,
 zakończenie sesji w użyciu, opis i przebieg rozmowy, przejęcie, 400 px i axe-core. Odpowiedzi odczytów i przygotowania usunięcia
 pochodzą z prawdziwego kodu usługi uruchomionego na drzewie sesji próbnych."""

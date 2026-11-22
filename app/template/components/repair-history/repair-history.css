@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .repair-history-karty { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 24px; }
   .repair-history-karta { display: grid; gap: 14px; align-content: start; padding: clamp(20px, 2.4vw, 32px); border: 1px solid var(--linia); background: var(--powierzchnia); --przycisk-wyrownanie: start; }

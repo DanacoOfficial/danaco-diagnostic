@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Strona „Sesje” w prawdziwej przeglądarce: pakiet na żądanie, drzewo sesja → podagenci, filtry w adresie, zaznaczanie grupowe z jednym oknem potwierdzenia, szczegóły sesji i podagenta,
 brak treści rozmów, błędy odczytów, telefon i axe-core. Odpowiedzi odczytów wylicza prawdziwy kod usługi (`sessions_browser_data`), a mock `browser/sessions_mock.cjs` w serwerze
 próbnym tylko je oddaje (lista sesji i czynności na sesjach: `browser/stub-sessions.cjs`)."""

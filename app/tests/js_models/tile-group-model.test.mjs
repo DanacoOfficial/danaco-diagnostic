@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Testy układu kafelków i stanu listy w adresie bez DOM: kolejność stanów, ukrywanie „w normie”, filtry, sortowanie, zaznaczanie grupowe, parametry po „?” (etap B10).
 // Testy układu kafelków i stanu listy w adresie bez DOM: kolejność stanów, ukrywanie „w normie”, filtry, sortowanie, zaznaczanie grupowe, parametry po „?”.
 import { test } from "node:test";
 import assert from "node:assert/strict";

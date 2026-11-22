@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Wybór filtra listy w zwartym pasku filtrów (listy rozwijane `.filters select.filters-lista`, opcje „Tekst (liczba)”): obiekt z metodami lokalizatora,
 // których używały scenariusze przy dawnych przyciskach filtra (click, count, first, waitFor, getAttribute("aria-pressed")).
 // `wzorzec`: tekst (cały tekst opcji, tekst bez liczby albo jego fragment) albo wyrażenie regularne; `grupa`: etykieta paska `.filters` (aria-label), gdy na stronie jest kilka.

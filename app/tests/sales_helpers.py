@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Dane próbne strony „Sprzedaż”: obiekty w kształcie API Stripe (wersja 2024-06-20), mock transportu Stripe/NBP i ustawienia z plikiem klucza.
 
 Czas zegara testów to 21.10.2026 12:00 czasu polskiego (środa), więc okna „dziś”, „7 dni”, „30 dni” i „miesiąc” mają przewidywalne granice.

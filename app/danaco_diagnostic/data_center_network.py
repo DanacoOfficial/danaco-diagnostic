@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Numery systemów autonomicznych (ASN) hostingów, chmur, dostawców VPN i proxy oraz skanerów.
 
 Przeglądarka z takiej sieci to prawie zawsze automat albo zwiad, a nie człowiek przy komputerze, więc wizyta z niej nie

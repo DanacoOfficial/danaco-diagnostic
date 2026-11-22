@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Sprzątanie dysku: `disk-cleanup-run` (istniejące zadanie `danaco-disk-usage cleanup`), jego cofnięcie z kosza (`disk-cleanup-restore`) i `trash-empty`.
 
 `danaco-disk-usage cleanup` czyści pamięci podręczne po wieku i limitach (reguły `/danaco-nexus/danaco-services/danaco-diagnostic/config/disk-usage.json`) oraz Docker, a pliki kasuje przez nakładkę kosza z

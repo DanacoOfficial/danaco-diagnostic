@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Czas pierwszej strony: składanie interfejsu z wieloma pakietami na żądanie nie rośnie kwadratowo, równoległe żądania nie liczą strony wielokrotnie,
 a usługa z prawdziwym szablonem oddaje pierwszą stronę w limicie stagingu (`tests/e2e/run.sh` czeka na nią najwyżej 120 s, a diagnoza stagingu 30 s).
 

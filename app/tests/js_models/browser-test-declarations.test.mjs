@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Pliki testów przeglądarkowych (`tests/browser/*.cjs`, `tests/e2e/*.cjs`) nie mogą mieć błędu składni ani zdublowanej deklaracji najwyższego poziomu.
 // Scalenie dwóch gałęzi z tą samą nazwą pomocnika (`oknoPotwierdzenia`, `zastosujFormularz` w scenariuszach dwóch obszarów) dawało plik, który nie dał się wczytać.
 // Pomocnicze funkcje i stałe `scenarios.cjs` mają przedrostek obszaru, więc nazwy z dwóch obszarów się nie zderzają.

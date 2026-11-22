@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Git: dane widoków bez DOM (czysta logika; testy w `tests/js_models/git-model.test.mjs`) ----------
    Klucz klonu w adresie to `<serwer>.<identyfikator>` (`danaco-server.projekt-danaco-diagnostic`): serwer nie zawiera kropki, identyfikator klonu też nie. */
 

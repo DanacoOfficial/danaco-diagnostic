@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Operacje eksploratora plików na tym serwerze: lista katalogu, odczyt i zapis pliku tekstowego, nowy katalog, zmiana
 nazwy, usunięcie do kosza, pobranie i wysłanie pliku.

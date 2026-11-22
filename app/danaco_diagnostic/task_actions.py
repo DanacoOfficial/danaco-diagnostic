@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Akcje na zadaniach zaplanowanych: „Uruchom teraz”, „Włącz” i „Wyłącz” timer.
 
 Moduł nie zna okna potwierdzenia ani dziennika akcji — robi to `akcje`, które wywołuje `waliduj_cel`, `przygotuj` (opis dla

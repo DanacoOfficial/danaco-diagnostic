@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze strony „Przeglądarka” w prawdziwej przeglądarce: lista projektów i kandydatów, podgląd w ramce przez PRAWDZIWE proxy Diagnostic (serwer próbny
 // `preview_browser_test_server.py` z lokalnym serwerem stron), nawigacja i historia paska, porównanie z przewijaniem razem, szerokości urządzeń, zrzut z Chrome
 // (to samo polecenie zdalne co na produkcji, uruchomione lokalnie na nexusie), basic-auth bez ujawnienia hasła, odmowy (host spoza listy, SSRF, przekierowania),

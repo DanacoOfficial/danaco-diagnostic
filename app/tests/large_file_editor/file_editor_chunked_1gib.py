@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Pomiar edytora plików w trybie porcjowym na pliku o rozmiarze do 1 GiB: odczyt fragmentów, szukanie, przejście do wiersza, zapis łat przez usługę (sesja, porcje,
 podgląd, zapis) i operacje na serwerze docelowym w osobnych procesach; sumy SHA-256 liczone niezależnie, szczytowe zużycie pamięci każdej operacji i usługi.

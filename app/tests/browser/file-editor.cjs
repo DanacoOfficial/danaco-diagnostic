@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze edytora plików i repozytorium plików w prawdziwej przeglądarce na serwerze próbnym API: karty otwartych plików na page-tabs (`?karta=`), tryb tylko do odczytu,
 // zapis w oknie potwierdzenia (różnice, kopia w koszu, suma, hasło dla plików chronionych, zgoda na brak kopii), formatowanie JSON i YAML, wykrycie zmiany
 // pliku na dysku w trakcie edycji, repozytorium plików (katalogi, szukanie po nazwie i treści, ulubione, wysyłanie z limitem, stany błędu i pusty),

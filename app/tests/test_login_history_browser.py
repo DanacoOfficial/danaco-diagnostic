@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Historia logowań w prawdziwej przeglądarce: kafelki i podsumowanie, źródła nieudanych prób i nowe adresy z blokadą tylko przez okno zapory, lista z filtrami w adresie,
 sortowanie i szczegóły, drugi serwer, błąd odczytu, telefon 400 px i axe-core. Odczyty liczy prawdziwy kod usługi na wycinkach dziennika (`login_history_browser_data.py`)."""
 

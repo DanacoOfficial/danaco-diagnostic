@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Skaner: dane widoków bez DOM i bez importów (testy w node: tests/js_models/scanner-model.test.mjs) ----------
    Możliwości skanera (`GET /api/printer/scan/capabilities`), formularz skanu z walidacją według możliwości, lista skanów z filtrami i sortowaniem,
    magazyn skanów i kroki postępu zadania. Pakiet na żądanie „scanner”: moduły są sklejane w jeden skrypt, więc każda nazwa najwyższego poziomu ma przedrostek „scanner”. */

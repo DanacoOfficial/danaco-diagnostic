@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Cele sprawdzania stron i usług firmy: ustalane z konfiguracji Caddy tego serwera, z rekordów MX domen i z ustawień.
 
 Każdy cel ma oczekiwany stan (kody odpowiedzi, przekierowanie, ewentualny fragment treści), grupę na stronie i największy

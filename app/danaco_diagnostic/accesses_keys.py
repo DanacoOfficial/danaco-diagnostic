@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Klucze SSH modelu dostępów na serwerze źródłowym: założenie pary kluczy, gdy jej nie ma, i odczyt klucza publicznego z odciskiem.
 
 Klucz prywatny powstaje wyłącznie na serwerze, z którego łączy się jego właściciel (konto źródłowe automatu albo root dla Danaco Official),

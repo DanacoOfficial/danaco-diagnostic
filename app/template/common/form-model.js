@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Formularz: opis pól, stan, walidacja i licznik zmian bez DOM (testy w node) ----------
    Pole: { id, type: text | email | number | password | textarea | select | switch, label, hint, required, options: [{ value, label }], min, max, maxLength, pattern (RegExp),
    validate: (value, values) => tekst błędu albo null, readOnly, mono }. Sekcja: { id, title, description, advanced, fields }; sekcje „advanced” zwijają się pod „Zaawansowane”.

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Akcje strony „Chmura” z potwierdzeniem: wysłanie pliku z serwera do zasobnika S3 i usunięcie obiektów z zasobnika (jeden obiekt albo partia do 10).
 
 Moduł wpisuje się do `akcje_zarzadzania.MODULY` (te same kroki co inne akcje: `przygotuj` z opisem skutków i jednorazowym tokenem, `wykonaj`, wpis w dzienniku

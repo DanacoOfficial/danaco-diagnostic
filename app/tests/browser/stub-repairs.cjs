@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Mock napraw etapu 2 dla stub-api.cjs: przygotowanie i wykonanie akcji `veeam-*`, `zombie-reap`, `io-throttle*`, `disk-cleanup-*`, `trash-empty`, `config-deploy-*`
 // Mock nowych akcji napraw dla stub-api.cjs: przygotowanie i wykonanie akcji `veeam-*`, `zombie-reap`, `io-throttle*`, `disk-cleanup-*`, `trash-empty`, `config-deploy-*`
 // oraz odczyty wyboru celu `io-throttle-select`, `memory-consumer-select`, `config-deploy-areas`. Odpowiedzi mają kształt odpowiedzi usługi (opis, ryzyko, cofnięcie,
 // szczegóły, `skutek`, `przebieg` w szczegółach wyniku). Wariant `scenariusz.naprawy_skutek = "brak"` zwraca wynik bez skutku.

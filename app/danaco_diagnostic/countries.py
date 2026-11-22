@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Polskie nazwy krajów dla kodów ISO 3166-1 (alfa-2) zwracanych przez bazę lokalizacji, oraz kilku polskich miast.
 
 Baza DB-IP nie zawiera nazw polskich; strona pokazuje nazwę z tej tabeli, a nieznany kod pokazuje jako kod.

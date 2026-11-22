@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Klient EWS drukarki HP (FutureSmart 5): logowanie administratora, odczyt i zapis formularzy, wylogowanie.
 
 Jedna sesja administratora naraz w całym procesie (globalna blokada), bo drukarka ma limit równoległych sesji. Hasło

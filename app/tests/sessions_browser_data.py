@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Dane próbne strony „Sesje” w przeglądarce: odczyty `sesje-claude`, `sesje-dodatki` i `sesje-kroki` oraz opis zatrzymania podagenta wyliczone prawdziwym kodem usługi
 na drzewach próbnych dwóch serwerów (te same sesje co w teście obszaru „Sesje Claude”, do tego podagenci ze zleceń, koszty sesji i przebiegi z sekretami, których strona nie może pokazać).
 

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Logowanie dwuetapowe właściciela: hasło, a potem klucz dostępu (Windows Hello, odcisk palca) albo kod z e-maila.
 
 Klucz dostępu działa tylko pod adresem publicznym strony (wymóg przeglądarek); z pliku na dysku i z adresów

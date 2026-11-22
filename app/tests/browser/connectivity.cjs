@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze stron „Tunel SSH” (`#/serwer/<serwer>/tunel`) i „Terminale” (`#/terminale`) w prawdziwej przeglądarce na serwerze próbnym API z mockiem `stub-connectivity.cjs`:
 // pakiet na żądanie, karty w adresie, tunel WireGuard (interfejs, MTU, peery, transfer, opóźnienie), jednostki i procesy ssh z przekierowaniami, restart jednostki i tunelu przez okno
 // potwierdzenia, klucze (ścieżki i odciski bez treści), komputer i porty, test połączeń z modułu Połączenia, lista terminali z obu serwerów (filtr w adresie, panel, zamknięcie

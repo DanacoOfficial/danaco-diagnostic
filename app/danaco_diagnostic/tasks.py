@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Zadania zaplanowane (timery systemd): harmonogram, ostatni i następny przebieg, wynik, zaległość i reguły ochrony.
 
 Dla każdego timera systemowego (timerów użytkowników nie ma) stan łączy dane timera z danymi usługi, którą on uruchamia:

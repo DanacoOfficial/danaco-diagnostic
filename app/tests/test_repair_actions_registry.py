@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+"""Testy rejestru nowych napraw: katalog akcji, kontrakt weryfikatorów (rozdz. 5.3 audytu napraw), okna, cofnięcia, hasło, blokada jednoczesności i brak uruchamiania samoczynnego."""
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Testy rejestru nowych napraw: katalog akcji, kontrakt weryfikatorów, okna, cofnięcia, hasło, blokada jednoczesności i brak uruchamiania samoczynnego."""
 

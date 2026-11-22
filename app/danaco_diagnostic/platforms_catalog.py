@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Katalog platform firmy i usług publicznych: domyślne wykrycie w kodzie oraz rozpoznanie, do której platformy należy usługa, kontener, host albo cel sprawdzania.
 
 Lista platform wynika z projektów w `danaco-projects`, konfiguracji Caddy (`danaco-server-config/services/caddy/*/sites`), nazw usług systemd i celów modułu „Strony”.

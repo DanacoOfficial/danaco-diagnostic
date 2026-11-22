@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Mowa przez Google Cloud jak w Nexusie: synteza (Text-to-Speech, głosy Chirp 3 HD) i rozpoznawanie (Speech-to-Text).
 
 Uwierzytelnianie kluczem API projektu Google Cloud z pliku (czytanym przy każdym żądaniu, więc zmiana klucza w Nexusie działa od razu).

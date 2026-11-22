@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .serwery-dodawanie-klucz { max-width: 100%; margin: 0; overflow-x: auto; padding: 12px 14px; background: var(--powierzchnia-chlodna); border: 1px solid var(--linia); font-size: 0.8125rem; white-space: pre-wrap; word-break: break-all; }
 }

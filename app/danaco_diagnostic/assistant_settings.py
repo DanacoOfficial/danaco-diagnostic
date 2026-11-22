@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Ustawienia asystenta zmieniane przez właściciela w oknie „Ustawienia asystenta”: historia i pamięć, głos oraz instrukcja systemowa z historią wersji.
 
 Ustawienia leżą w pliku `ustawienia-asystenta.json` w katalogu danych asystenta (root, 0600, zapis atomowy), instrukcja w `instructions.txt`

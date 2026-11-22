@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Mock tras `/api/backup-restore/*` i akcji `przywroc-z-kopii` dla serwera próbnego API (`stub-api.cjs`): źródła, punkty, drzewo, podgląd, różnica, szukanie, historia.
 // Dane kopii plikowych pochodzą z pliku backup-restore.json obok stanu, zapisanego przez test z prawdziwego kodu (`backup_restore.py`); obraz maszyny (Veeam) jest
 // dopisany tu, razem z otwieraniem punktu (`/api/kopie/punkt/montuj` i `odmontuj` — tylko gdy `scenariusz.br_montowanie`). Bez pliku moduł niczego nie obsługuje.

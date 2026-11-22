@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Edycja pliku konfiguracji: podgląd zmian do okna potwierdzenia (czysta logika bez DOM; testy w node) ----------
    Różnica wierszy dwóch treści (wspólny początek i koniec przycinane, środek porównywany najdłuższym wspólnym podciągiem wierszy) daje bloki zmian;
    z bloków powstają wiersze podglądu „było → będzie” dla `confirmAction` (`preview`) oraz krótkie podsumowanie „+N −M”. */

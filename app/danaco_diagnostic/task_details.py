@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Szczegóły zadania zaplanowanego: ostatnie przebiegi z dziennika systemd i wiersze dziennika ostatniego przebiegu.
 
 Przebiegi składa się z wpisów menedżera systemd o jednostce (pola `MESSAGE_ID`, `INVOCATION_ID`, `JOB_RESULT`, `UNIT_RESULT`),

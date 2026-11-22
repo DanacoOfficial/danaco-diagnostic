@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Plan audytu, naprawy i zakończenia — konfiguracja Code CLI (workflow 8 agentów)
 
 Stan: 2026-10-11, sesja koordynatora 16aa8826. Podstawa: polecenie właściciela z 11.10 (unieważnia poprzednie) — audyt,

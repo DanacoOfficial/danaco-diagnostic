@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Scenariusze podglądu i edycji repozytorium konfiguracji w prawdziwej przeglądarce na serwerze próbnym API (etap C7: szkielet strony, karty, data-table, form-actions, confirm):
 // Scenariusze podglądu i edycji repozytorium konfiguracji w prawdziwej przeglądarce na serwerze próbnym API (szkielet strony, karty, data-table, form-actions, confirm):
 // stan i drzewo plików, niezatwierdzone zmiany, plik z różnicami gita (czerwone i zielone), historia pliku i repozytorium z wierszem rozwijanym, edycja z kontrolą, podglądem różnic
 // w oknie potwierdzenia, testami i wdrożeniem, potwierdzenie ryzyka, cofnięcie zmiany, plan i wdrożenie katalogu, stany błędu, telefon i axe-core.

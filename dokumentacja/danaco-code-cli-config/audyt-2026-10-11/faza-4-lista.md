@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Faza 4 — zweryfikowana lista do usunięcia (rozpoznanie 11.10, tylko odczyt)
 
 „oba” = ten sam stan w klonach `/danaco-server/danaco-config` i `/danaco-nexus/danaco-config`. Ścieżki względne = `danaco-code-cli-config/…`.

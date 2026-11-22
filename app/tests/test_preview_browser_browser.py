@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Strona „Przeglądarka” w prawdziwej przeglądarce: lista projektów, ramka przez prawdziwe proxy, historia, porównanie, szerokości, zrzut z Chrome,
 hasło bez ujawnienia, odmowy, ramka zablokowana przed usługą, parametry adresu, telefon i axe-core. Serwer próbny:
 `browser/preview_browser_test_server.py` (prawdziwe trasy `/api/preview-browser/*` z fałszywym DNS-em i lokalnym serwerem stron), mock przekazujący: `preview_browser_mock.cjs`."""

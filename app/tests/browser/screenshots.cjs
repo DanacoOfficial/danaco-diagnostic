@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Zrzuty ekranu widoków i stanów programu na serwerze próbnym API w stałych warunkach: wzorzec wyglądu do porównania piksel po pikselu.
 // Uruchomienie (przez `python3 -m tests.screenshots zrob`): node screenshots.cjs <katalog-roboczy> <port> <numer>/<liczba> [<fd-gniazda>].
 // Katalog roboczy zawiera zywa.html, offline.html, stan.json, widoki.json; wyniki trafiają do DANACO_ZRZUTY_WYJSCIE.

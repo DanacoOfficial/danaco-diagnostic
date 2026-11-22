@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Filtr odpowiedzi JSON dla sesji z tokenem weryfikatora: druga warstwa po maskowaniu sekretów u źródła.
 
 1. Wartości tekstowe pod nazwami o sekretnym znaczeniu (hasło, sekret, token, klucz API, dane uwierzytelniające, nagłówek Authorization, ciasteczko, podpis)

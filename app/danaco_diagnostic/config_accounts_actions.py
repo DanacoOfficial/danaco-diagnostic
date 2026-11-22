@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Akcje widoku „Konta modelu”: zapis nowego tokenu, logowanie OAuth nowego tokenu i pomiar kont na żądanie.
 
 Tokeny leżą w magazynie bramy API (`/etc/danaco/secrets/api-gateway/accounts/account-N`, root:danaco-api-gateway 0600), nieczytelnym dla panelu:

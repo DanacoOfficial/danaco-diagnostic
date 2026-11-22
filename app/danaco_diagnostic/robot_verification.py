@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Potwierdzanie robotów wyszukiwarek odwrotnym DNS: adres → nazwa hosta → ten sam adres, a nazwa w domenie robota.
 
 Nagłówek User-Agent może wpisać każdy, więc „Googlebot” z cudzego adresu to podszywka. Wyniki (także ujemne) zapamiętuje

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze strony „Sesje” w prawdziwej przeglądarce na serwerze próbnym API: pakiet na żądanie, temat w nawigacji, drzewo sesja → podagenci, karty, filtry i szukanie w adresie,
 // sortowanie, zaznaczanie grupowe z jednym oknem potwierdzenia (usunięcie sesji do kosza, zakończenie sesji, zatrzymanie podagentów), szczegóły sesji i podagenta (metadane, ostatnie kroki
 // bez treści, linki), brak treści rozmów i sekretów w treści strony, odnośnik z obszaru „Sesje Claude”, błędy odczytów (starsza wersja programu, brak kosztów), 400 px i axe-core.

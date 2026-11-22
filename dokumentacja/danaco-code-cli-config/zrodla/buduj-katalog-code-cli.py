@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Katalog Code CLI dla panelu Danaco Config i walidatora składania: `danaco-code-cli-config/opcje/code-cli.json`.
 
 Każda pozycja wykazu dostaje: plik konfiguracji miejsca i ścieżkę w nim (schemat `schemat-konfiguracji-miejsca.md`), typ i

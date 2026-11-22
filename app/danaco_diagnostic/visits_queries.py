@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Zapytania do bazy odwiedzin: przegląd (liczby, wykres, zestawienia), lista wizyt, szczegóły wizyty i lista witryn.
 
 Każde zapytanie liczy się na jednym serwerze i zwraca wynik, który da się zsumować z wynikiem drugiego serwera

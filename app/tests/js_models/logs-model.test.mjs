@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Testy porcji wpisów Dzienników bez DOM: parametry odczytu (limit, offset, before zamiast strona i kotwica), scalanie, koniec zasięgu, błędy i opis „N najnowszych z M”.
 import { test } from "node:test";
 import assert from "node:assert/strict";

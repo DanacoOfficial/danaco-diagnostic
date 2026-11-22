@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze przejść i sprawdzeń na żądanie (paczka „witryny-linki”): Witryny Caddy (strona, monitoring, odwiedziny w wierszu tabeli, sprawdzenie
 // ustawień Caddy, odmowa przeładowania), „Sprawdź teraz” w szczegółach celu strony, przejścia z karty wizyty, telefon 400 px i axe-core.
 // Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym.

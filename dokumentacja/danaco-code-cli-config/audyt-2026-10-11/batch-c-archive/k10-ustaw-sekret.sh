@@ -1,4 +1,7 @@
 #!/bin/bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Podmienia wartość JEDNEJ zmiennej w JEDNYM pliku EnvironmentFile (rotacja sekretu, K-10).
 # Nową wartość czyta z pliku (0600), nigdy z argumentu i nigdy nie wypisuje jej na ekran ani do dziennika.
 # Zachowuje właściciela, grupę i prawa pliku; zapis atomowy (plik tymczasowy w tym samym katalogu + rename).
