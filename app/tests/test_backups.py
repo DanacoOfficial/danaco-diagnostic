@@ -50,7 +50,8 @@ class TestOdczytuKopii(PrzypadekZKatalogiem):
             wynik = backups.zmierz(wykonawca)
         # Godzina agenta to czas serwera (UTC): strona podaje też czas polski, zgodny z czasami sesji pokazywanymi po polsku.
         harmonogram = wynik["zadania"][0].pop("harmonogram")
-        self.assertRegex(harmonogram, r"^codziennie o 22:00 UTC \(0[01]:00 .*w Polsce\)$")
+        # 22:00 UTC to w Polsce 23:00 zimą (CET, UTC+1) i 00:00 latem (CEST, UTC+2).
+        self.assertRegex(harmonogram, r"^codziennie o 22:00 UTC \((23|00):00 .*w Polsce\)$")
         self.assertEqual(wynik["zadania"], [{"nazwa": "vspc-tenant-cc1-878952-danaco-nexus-14d_retention", "automatycznie": True, "retencja_dni": 14}])
         self.assertEqual([s["stan"] for s in wynik["sesje"]], ["running", "failed", "success"])
         self.assertIsNone(wynik["sesje"][0]["zakonczono"])
