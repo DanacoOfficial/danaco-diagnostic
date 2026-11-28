@@ -4,6 +4,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from typing import ClassVar
 from unittest import mock
 
@@ -69,6 +70,13 @@ class TestMaszyn(PrzypadekZKatalogiem):
         self.assertIn("Nikt nie korzysta z maszyny od", bezczynna[0]["powod_podejrzenia"])
         za_dluga = self.opisz(sesje=[{**SESJA, "trwa_s": 20000}], maszyny={"1": "działa", "2": "zatrzymana"})
         self.assertIn("Sesja trwa już", za_dluga[0]["powod_podejrzenia"])
+
+    def test_limity_roli_z_konfiguracji_uslugi_maszyn(self) -> None:
+        """Limity roli czyta z pól `idle_s` i `session_max_s` klasy `Role` usługi maszyn (`vm_broker.configuration`)."""
+        rola = SimpleNamespace(name="admin", priority=1, slots_max=1, session_max_s=7200, idle_s=900)
+        with mock.patch("danaco_diagnostic.vms._moduly", return_value=(SimpleNamespace(role={"admin": rola}), None)):
+            self.assertEqual(vms.limity_roli(ustawienia_probne(self.katalog), "admin"), (900, 7200))
+            self.assertEqual(vms.limity_roli(ustawienia_probne(self.katalog), "inna"), (vms.DOMYSLNA_BEZCZYNNOSC_S, vms.DOMYSLNA_SESJA_MAKS_S))
 
     def test_serwer_bez_stref_nie_jest_bledem(self) -> None:
         k = self.kontekst(ustawienia_probne(self.katalog, srodowiska_kod=None))

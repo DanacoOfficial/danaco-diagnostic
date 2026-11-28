@@ -98,7 +98,7 @@ def limity_roli(ustawienia: Ustawienia, rola: str | None) -> tuple[int, int]:
         konfiguracja, _ = _moduly(ustawienia)
         wpis = konfiguracja.role.get(rola or "")
         if wpis is not None:
-            return wpis.bezczynnosc_s, wpis.sesja_maks_s
+            return wpis.idle_s, wpis.session_max_s
     except (BladMaszyn, OSError, ValueError):
         pass
     return DOMYSLNA_BEZCZYNNOSC_S, DOMYSLNA_SESJA_MAKS_S
