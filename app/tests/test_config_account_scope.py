@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Edytory potoku zakresu (instrukcja, MCP, polityka serwera, nowy profil) na kontach w obecnym układzie `danaco-users-config/<konto>[/<podprofil>]/`:
 zapis plików obecnego układu, kontrola kandydata walidatorem źródeł na kopii próbnej, render skonfigurowanym programem i cofnięcie. Dawny układ miejsc
 (`danaco-code-cli-config/danaco-<projekt>[-config]/<miejsce>`) zostaje na dawnej drodze.
@@ -5,6 +8,7 @@ zapis plików obecnego układu, kontrola kandydata walidatorem źródeł na kopi
 Testy działają na drzewie syntetycznym (`config_scope_helpers`); render i brama są zastąpione, bo wymagają roota i katalogu wersji serwera."""
 
 import json
+import os
 import subprocess
 import unittest
 from pathlib import Path
@@ -43,6 +47,7 @@ class ScopeCase(unittest.TestCase):
         base = Path(self._tmp.name)
         self.root = base / "danaco-config"
         self.populate()
+        self.enterContext(mock.patch.dict(os.environ, {"DANACO_MCP_DIRECTORY": str(self.root / "danaco-mcp-programs-config")}))
         zaufany_katalog_testu(self)
         for key, value in (("user.name", "test"), ("user.email", "test@example.invalid")):
             git(self.root, "config", key, value)

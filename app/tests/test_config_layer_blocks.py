@@ -483,7 +483,7 @@ class SwitchVariant(LayerCase):
             raise BladAkcji("cel-niedozwolony", "kontrola zapisanych plików odmówiła")
 
         with self.assertRaises(BladAkcji):
-            resources.zatwierdz_i_zloz(self.k, self.u, "blok-warstwy", ACCOUNT, change.pliki, [PLACE], "Temat próby", "wlasciciel", {}, kontrola=refuse)
+            resources.zatwierdz_i_zloz(self.k, self.u, "blok-warstwy", ACCOUNT, change.pliki, [PLACE], "Temat próby", "danaco_official", {}, kontrola=refuse)
         self.assertEqual(seen["names"], self.SWITCHED_NAMES)
         self.assert_untouched(head)
         self.assert_original_directory()
@@ -501,7 +501,7 @@ class SwitchVariant(LayerCase):
             original(*arguments)
 
         with mock.patch.object(resources, "zapisz_atomowo_w_katalogu", side_effect=failing), self.assertRaises(OSError):
-            resources.zatwierdz_i_zloz(self.k, self.u, "blok-warstwy", ACCOUNT, change.pliki, [PLACE], "Temat próby", "wlasciciel", {})
+            resources.zatwierdz_i_zloz(self.k, self.u, "blok-warstwy", ACCOUNT, change.pliki, [PLACE], "Temat próby", "danaco_official", {})
         self.assertEqual(calls, ["DNC-TEST.EN-1.hpp", "DNC-TEST.PL-0.hpp"])
         self.assertTrue(state["old_active_deleted"])
         self.assert_untouched(head)

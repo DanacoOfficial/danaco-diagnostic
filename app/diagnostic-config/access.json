@@ -27,7 +27,7 @@
     "dostep_ssh": "danaco-server-config/accounts/{katalog}/ssh/sshd_config.d/26-danaco-remote.conf",
     "manifest": "danaco-server-config/deploy/manifest.tsv",
     "ssh_config_wlasciciela": "danaco-server-config/diagnostic/{katalog}/ssh_config-danaco-official",
-    "ssh_config_wlasciciela_wdrozony": "/etc/danaco/diagnostic/ssh_config-danaco-official",
+    "ssh_config_wlasciciela_wdrozony": "/danaco-nexus/danaco-services/danaco-diagnostic/config/ssh_config-danaco-official",
     "dostep_ssh_wlasciciela": "danaco-server-config/accounts/{katalog}/ssh/sshd_config.d/20-danaco-access.conf",
     "polecenia_zdalne": "danaco-server-config/accounts/remote-commands.tsv",
     "dostep_komputera": "danaco-users-config/ssh/pc-access.tsv",
@@ -106,7 +106,7 @@
       "pomocnik": "/usr/local/sbin/danaco-diagnostic",
       "siec_zrodel": "danaco-vrack-serwery",
       "cel_klucza": "danaco-official-pc",
-      "ustawienia_pomocnika": "/etc/danaco/diagnostic/danaco-official-access.json"
+      "ustawienia_pomocnika": "/danaco-nexus/danaco-services/danaco-diagnostic/config/danaco-official-access.json"
     },
     "wpisy": [
       {
