@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import {
   ilosc,
@@ -16,7 +17,7 @@ import { kolejnoscSerwerow, wylaczony } from "../../common/servers.js";
 import { widokZPakietuNaZadanie } from "../../common/on-demand-package.js";
 
 /* ---------- Strony i usługi firmy (sprawdzane z zewnątrz przez oba serwery): dane i kafelek Pulpitu ----------
-   Widoki listy (`#/strony`) i szczegółów celu (`#/strony/<id>`) są w pakiecie na żądanie „platforms” (`pages/strony-view.js`); tu zostają dane celów, ocena i kafelek. */
+   Widoki listy (`#/strony`) i szczegółów celu (`#/strony/<id>`) są w pakiecie na żądanie „platforms” (`pages/pages-view.js`); tu zostają dane celów, ocena i kafelek. */
 const NIEAKTUALNE_PO_CYKLACH = 5;
 
 export const WAGA_STANU_STRONY = { blad: 0, uwaga: 1, nieznany: 2, ok: 3 };

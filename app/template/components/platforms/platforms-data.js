@@ -1,11 +1,12 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { zadanieJson } from "../../common/communication.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi } from "../repair-window/repair-window.js";
 import { wylogujLokalnie } from "../login/login.js";
-import { keyedResource } from "../visits/odwiedziny-zasoby.js";
+import { keyedResource } from "../visits/visits-resources.js";
 
 /* ---------- Platformy: pobieranie danych z API `/api/platforms/*` (tylko odczyt) ----------
-   Każdy odczyt (lista, szczegóły jednej platformy, usługi firmy) to `Resource` na klucz (`odwiedziny-zasoby.js`): pierwsze wejście i odczyt starszy niż okres odświeżania
+   Każdy odczyt (lista, szczegóły jednej platformy, usługi firmy) to `Resource` na klucz (`visits-resources.js`): pierwsze wejście i odczyt starszy niż okres odświeżania
    ruszają po narysowaniu widoku, ⟳ w nagłówku pobiera od nowa, a błąd ma „Spróbuj ponownie” i zostawia stare dane. */
 export const PLATFORM_REFRESH_PERIOD_MS = 30000;
 

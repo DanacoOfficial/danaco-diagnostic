@@ -6,7 +6,7 @@
 // w panelu, usunięcie zbiorcze jednym oknem), Bezpieczeństwo (hasło, strony chronione, protokoły), błędy kontraktu, telefon 400 px i axe-core.
 // Uruchomienie: node printer.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenarios.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");

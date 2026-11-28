@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import socket
 import threading
 import unittest
@@ -196,7 +197,7 @@ class TestNaprawyPolaczen(PodstawaAkcji):
         self.assertEqual((wpis["wynik"], wpis["skutek"]), ("ok", "ok"))
 
     def test_naprawa_bez_poprawy_ma_skutek_brak_i_nie_jest_ok_w_historii(self) -> None:
-        # W1: komunikat mówił „nadal nie działa”, a historia zapisywała zielone „ok”.
+        # Komunikat mówił „nadal nie działa”, a historia zapisywała zielone „ok”.
         self.akcje.dostep.uruchom_tunel_ponownie = lambda: ["Tunel uruchomiony ponownie."]
         wynik = self.wykonaj(self.przygotuj("napraw-polaczenia")["token"])
         self.assertEqual(wynik["skutek"], "brak")

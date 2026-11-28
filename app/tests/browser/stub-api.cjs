@@ -12,7 +12,7 @@ const gitStub = require("./stub-git.cjs");
 const sesjeStub = require("./stub-sessions.cjs");
 const utrzymanieStub = require("./stub-trash-backups-updates.cjs");
 const maszynyStub = require("./stub-vms.cjs");
-const obszaryStub = require("./stub-obszary.cjs");
+const obszaryStub = require("./stub-areas.cjs");
 const configStub = require("./stub-config.cjs");
 const platformsStub = require("./stub-platforms.cjs");
 const przywracanieStub = require("./stub-backup-restore.cjs");
@@ -215,7 +215,7 @@ const PLIKI_APLIKACJI = {
   "/ikony/ikona-512.png": ["icons/icon-512.png", "image/png"],
   "/ikony/ikona-maskowalna-512.png": ["icons/icon-maskable-512.png", "image/png"],
   "/ikony/apple-touch-ikona.png": ["icons/apple-touch-icon.png", "image/png"],
-  "/ikony/znaczek-96.png": ["icons/znaczek-96.png", "image/png"],
+  "/ikony/znaczek-96.png": ["icons/badge-96.png", "image/png"],
 };
 const PAKIET_EDYTORA = path.join(__dirname, "..", "..", "template", "editor", "editor.js");
 const PAKIET_TERMINALA = path.join(__dirname, "..", "..", "template", "terminal", "terminal.js");
@@ -227,7 +227,7 @@ function wpisPliku(katalog, nazwa) {
   const katalogowy = Array.isArray(pliki[s]);
   return { nazwa, typ: katalogowy ? "katalog" : "plik", rozmiar: katalogowy ? null : (pliki.pliki[s] || "").length, zmieniono: "2026-10-06T20:00:00Z", prawa: katalogowy ? "drwxr-xr-x" : "-rw-r--r--", wlasciciel: "root", grupa: "root" };
 }
-// Uprawnienia: drzewo /srv to zwykłe miejsce pracy, reszta to „system”: usługa nie odmawia, tylko zwraca ostrzeżenie ze skutkami (R-08, Q-15).
+// Uprawnienia: drzewo /srv to zwykłe miejsce pracy, reszta to „system”: usługa nie odmawia, tylko zwraca ostrzeżenie ze skutkami.
 function ostrzezeniaUprawnien(s) {
   return s.startsWith("/srv/") ? [] : [`${s}: to plik systemowy, zmiana właściciela lub praw może uniemożliwić zalogowanie albo uruchomienie usługi.`];
 }

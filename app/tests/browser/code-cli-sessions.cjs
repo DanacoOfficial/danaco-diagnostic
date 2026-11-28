@@ -57,7 +57,7 @@ async function otworz(przegladarka, opcje = {}) {
   await strona.waitForFunction(() => /Bieżący|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   return { kontekst, strona, bledy };
 }
-// Lista na wspólnych klockach (etap C3a): tabela `data-table="sesje-<serwer>"` (sesje tego serwera), wiersze `tr[data-row]`, „Przejmij” jako działanie główne, reszta w menu „⋯”.
+// Lista na wspólnych klockach: tabela `data-table="sesje-<serwer>"` (sesje tego serwera), wiersze `tr[data-row]`, „Przejmij” jako działanie główne, reszta w menu „⋯”.
 const KLUCZ = (serwer) => "sesje-" + (serwer || SERWER);
 const tabelaSesji = (strona, serwer) => strona.locator(`[data-table="${KLUCZ(serwer)}"]`);
 const wiersze = (strona, serwer) => tabelaSesji(strona, serwer).locator("tbody tr[data-row]");

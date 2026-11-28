@@ -1,7 +1,8 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # propozycja-powiadomien
 
 ## Cel
-Propozycja włączenia powiadomień po instalacji aplikacji. Etap C8: „Włącz” otwiera okno `confirm` (ryzyko niskie, „było → będzie”); zgoda przeglądarki i zapis w usłudze idą dopiero po potwierdzeniu, a błąd zostaje w oknie z powodem.
+Propozycja włączenia powiadomień po instalacji aplikacji. „Włącz” otwiera okno `confirm` (ryzyko niskie, „było → będzie”); zgoda przeglądarki i zapis w usłudze idą dopiero po potwierdzeniu, a błąd zostaje w oknie z powodem.
 
 ## Kto korzysta
 - Moduły importujące: `components/login/login.js`, `components/phone/phone.js`, `common/communication.js`, `common/launch.js`.

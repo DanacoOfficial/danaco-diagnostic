@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { dataGodzina, godzina, liczba, tablica } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
@@ -58,7 +59,7 @@ import {
 /* ---------- Historia logowań serwera: podsumowanie, źródła nieudanych prób, nowe adresy i lista zdarzeń ----------
    Pakiet na żądanie „login-history” (trasa `#/serwer/<serwer>/logowania`). Dane z odczytu zarządzania `logowania` (SSH, sudo, su, konsola i Diagnostic z dziennika
    systemu, także na drugim serwerze). Tabele to `data-table` w sekcjach, szczegóły zdarzenia — `detail-panel` (`?panel=`), stany wczytywania i błędu — `Resource`.
-   Filtry, kolejność i strona liczy usługa (odczyt `logowania`), więc filtry są własnym paskiem (zgłoszenie K10: wspólny kontrakt filtra po stronie usługi).
+   Filtry, kolejność i strona liczy usługa (odczyt `logowania`), więc filtry są własnym paskiem (zgłoszenie wspólnego kontraktu filtra po stronie usługi).
    Jedyna czynność to przygotowana blokada adresu: otwiera okno potwierdzenia modułu zapory (`zablokuj-adres-w-zaporze`),
    które pokazuje skutki, a sama blokada dzieje się dopiero po zatwierdzeniu; blokada kilku adresów to jedno okno `confirm`. Nazwy najwyższego poziomu mają przedrostek „loginHistory”. */
 const LOGIN_HISTORY_MAX_AGE_MS = 60000;
@@ -225,7 +226,7 @@ function loginHistorySourcesSection(server, data) {
     id: safeEntryId(z.adres, used), z, dane: { adres: z.adres, wlasny: !!z.wlasny, zablokowany: z.zablokowany || null, komentarz: loginHistorySourceComment(z) },
   }));
   return section({ key: "lh-zrodla", title: "Najczęstsze źródła nieudanych prób", subtitle: "Adresy z największą liczbą nieudanych prób w ostatnich 7 dniach. Adresy własne są pominięte." },
-    // Pierwsze 8 adresów (z największą liczbą prób), reszta przez wspólne „Pokaż kolejne” (D-7: strona nie przekracza 3500 px).
+    // Pierwsze 8 adresów (z największą liczbą prób), reszta przez wspólne „Pokaż kolejne” (strona nie przekracza 3500 px).
     listaStopniowa({ klucz: "lh-zrodla-" + server, elements: rows, start: 8, krok: 10, buduj: (widoczne) => dataTable({
       key: "lh-zrodla", label: "Źródła nieudanych prób logowania", rows: widoczne, select: true, emptyText: "Brak nieudanych prób z adresów zewnętrznych w ostatnich 7 dniach.", rowLabel: (x) => x.z.adres,
       columns: [

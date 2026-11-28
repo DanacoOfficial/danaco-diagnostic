@@ -8,7 +8,7 @@ const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
 
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
 const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR_TIMED|ERR_EMPTY|ERR_INCOMPLETE|ERR_NETWORK/;

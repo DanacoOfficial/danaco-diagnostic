@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { bajty, dataGodzina, ilosc, liczba, liczbaLub, pobierz, tablica, tekstLub, wiekOd } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
@@ -17,7 +18,7 @@ import { linkStrzalka } from "../arrow-link/arrow-link.js";
 import { dataTable } from "../data-table/data-table.js";
 import { areaBulkButton, areaExpand, areaKey, areaList, areaOptions, areaResource, areaSection, areaSummary, areaToken } from "../services/area-list.js";
 
-/* ---------- Obszar „Sesje Claude” (etap C3a): sesje tego serwera — procesy ze stanu i sesje zapisane na dysku — w jednej liście z filtrami i tabelą (do odzyskania najpierw), wiersz rozwijany,
+/* ---------- Obszar „Sesje Claude”: sesje tego serwera — procesy ze stanu i sesje zapisane na dysku — w jednej liście z filtrami i tabelą (do odzyskania najpierw), wiersz rozwijany,
    „Przejmij” z wierszem, zakończenie i usunięcie do kosza zbiorczo jednym oknem potwierdzenia; link do zbiorczej strony „Sesje” (`#/sesje`) z obu serwerów ---------- */
 const SES_ORDER = { osierocona: 0, token: 1, limit: 2, urwana: 3, aktywna: 4, bezczynna: 5, zapisana: 6 };
 const SES_LEVEL = { osierocona: "uwaga", token: "krytyczne", limit: "uwaga", urwana: "uwaga", aktywna: "ok", bezczynna: "neutralna", zapisana: "info" };

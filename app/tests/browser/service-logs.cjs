@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -81,7 +81,7 @@ async function naruszeniaAxe(strona, axe) {
 }
 
 /* ---------- Lista: usługi niewczytane w tej samej liście (grupa „Niewczytane”) z „Start” i „Włącz przy starcie”, na obu serwerach ---------- */
-// Lista na wspólnych klockach (etap C3a): tabela `data-table="uslugi-<serwer>"`, wiersze `tr[data-row=<jednostka>]`, działanie główne `table-action`, reszta w menu „⋯”.
+// Lista na wspólnych klockach: tabela `data-table="uslugi-<serwer>"`, wiersze `tr[data-row=<jednostka>]`, działanie główne `table-action`, reszta w menu „⋯”.
 const KLUCZ_USLUG = "uslugi-danaco-nexus";
 const tabelaUslug = (strona, klucz) => strona.locator(`[data-table="${klucz || KLUCZ_USLUG}"]`);
 const idUslug = (strona, klucz) => tabelaUslug(strona, klucz).locator("tbody tr[data-row]").evaluateAll((el) => el.map((x) => x.getAttribute("data-row")));

@@ -1,11 +1,12 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # config-historia-zasobow
 
 ## Cel
-Historia zmian spoza katalogu miejsca w zakładce Danaco Config (D-33): zatwierdzenia ze stopką `Zakres` (instrukcja, blok wspólny, narzędzia MCP, polityka serwera, nowe miejsce) oraz
-zmiany instrukcji i polityki zrobione poza panelem. Przy każdej zmianie: kto, kiedy, jakie pliki, różnice na żądanie i przycisk „Cofnij…” (okno potwierdzenia z jednym przyciskiem, D-48).
+Historia zmian spoza katalogu miejsca w zakładce Danaco Config: zatwierdzenia ze stopką `Zakres` (instrukcja, blok wspólny, narzędzia MCP, polityka serwera, nowe miejsce) oraz
+zmiany instrukcji i polityki zrobione poza panelem. Przy każdej zmianie: kto, kiedy, jakie pliki, różnice na żądanie i przycisk „Cofnij…” (okno potwierdzenia z jednym przyciskiem).
 Zmiany plików miejsc zostają w karcie „Historia zmian”.
 
-Klocki (etap C2): `data-table` + `filter-list` (rodzaj w `?f=rodzaj.…`), różnice w wierszu rozwijanym, „Cofnij” przez `confirm`.
+Klocki: `data-table` + `filter-list` (rodzaj w `?f=rodzaj.…`), różnice w wierszu rozwijanym, „Cofnij” przez `confirm`.
 
 ## Kto korzysta
 - Moduły importujące: `components/config-resources`.

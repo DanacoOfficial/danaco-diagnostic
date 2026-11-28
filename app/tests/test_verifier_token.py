@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Token weryfikatora tylko do odczytu: wydanie, wygaśnięcie, odwołanie, odmowa metod zapisu, odmowa spoza 127.0.0.1, brak sekretów w odpowiedziach,
 dziennik użycia oraz lista tras POST będących czystymi odczytami."""
 
@@ -160,7 +161,7 @@ class PoleceniePrzezKonto(PrzypadekZKatalogiem):
         return kod, wyjscie.getvalue(), bledy.getvalue()
 
     def test_wydanie_wypisuje_token_raz_i_nie_zapisuje_go_w_dzienniku(self) -> None:
-        kod, wyjscie, opis = self.uruchom("issue", "--minutes", "20", "--note", "weryfikacja fali 2")
+        kod, wyjscie, opis = self.uruchom("issue", "--minutes", "20", "--note", "weryfikacja próbna")
         token = wyjscie.strip()
         self.assertEqual((kod, token.startswith(TOKEN_PREFIX), "\n" in token), (0, True, False))
         self.assertNotIn(token, opis)

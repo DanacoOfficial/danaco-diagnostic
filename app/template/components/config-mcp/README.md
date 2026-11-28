@@ -1,9 +1,10 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # config-mcp
 
 ## Cel
 Okno „Narzędzia MCP i programy” w zakładce Danaco Config: właściciel wybiera z list, które serwery MCP i które ich narzędzia są dostępne w sesji miejsca (`narzedzia.json`: `mcp`,
-`mcp_aplikacji`, `mcp_tylko_z_miejsca`) oraz które dziedziny i programy katalogu widzi serwer „danaco-programs” (`programy`) — D-33, D-44, D-45. Zmiana przechodzi podgląd
-(`config-podglad-zasobu`), okno potwierdzenia z jednym przyciskiem (D-48) i zapis z próbą złożenia miejsca.
+`mcp_aplikacji`, `mcp_tylko_z_miejsca`) oraz które dziedziny i programy katalogu widzi serwer „danaco-programs” (`programy`). Zmiana przechodzi podgląd
+(`config-podglad-zasobu`), okno potwierdzenia z jednym przyciskiem i zapis z próbą złożenia miejsca.
 
 ## Kto korzysta
 - Moduły importujące: `components/config-resources`.

@@ -1,4 +1,4 @@
-// Testy opisu okna potwierdzenia bez DOM: normalizacja, ryzyko, odpowiedź o cofnięciu, podgląd „było → będzie” i opis toastu „Cofnij” (etap B2).
+// Testy opisu okna potwierdzenia bez DOM: normalizacja, ryzyko, odpowiedź o cofnięciu, podgląd „było → będzie” i opis toastu „Cofnij”.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as c from "../../template/common/confirm-model.js";

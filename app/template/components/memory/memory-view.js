@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { ROZMIAR_STRONY_B, app } from "../../common/stale.js";
 import { bajty, liczba, liczbaLub, procent, tablica, tekstLub, zakres } from "../../common/formatting.js";
 import { h, s } from "../../common/dom-tree.js";
@@ -13,7 +14,7 @@ import { prcActions, prcBulk, prcColumn, prcDetails, prcRow } from "../processes
 import { section } from "../section/section.js";
 import { factList } from "../fact-list/fact-list.js";
 
-/* ---------- Obszar „Pamięć” (etap C3a): podsumowanie z faktami, pasek podziału pamięci i jedna z trzech list według karty szkieletu (`podwidok`): grupy, największe procesy, swap ---------- */
+/* ---------- Obszar „Pamięć”: podsumowanie z faktami, pasek podziału pamięci i jedna z trzech list według karty szkieletu (`podwidok`): grupy, największe procesy, swap ---------- */
 const MEM_TITLES = { grupy: "Co zajmuje pamięć", procesy: "Największe procesy", swap: "Pamięć zapasowa (swap)" };
 
 function memBar(m) {

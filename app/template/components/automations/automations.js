@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { h } from "../../common/dom-tree.js";
 import { dataGodzina, pobierz, tablica } from "../../common/formatting.js";
@@ -16,7 +17,7 @@ import { tskActions, tskBulk, tskDetails, tskRow } from "../tasks/tasks-view.js"
 import { kluczSynchronizacji } from "./automations-loading.js";
 import { areaExpand, areaKey, areaList, areaOptions, areaResource, areaSection, areaStateOptions, areaSummary, areaToken } from "../services/area-list.js";
 
-/* ---------- Automatyzacje i synchronizacje (pakiet na żądanie „obszary”, etap C3a): synchronizacja danaco-config serwer ↔ GitHub ↔ drugi serwer ze złożeniem miejsc Code CLI
+/* ---------- Automatyzacje i synchronizacje (pakiet na żądanie „obszary”): synchronizacja danaco-config serwer ↔ GitHub ↔ drugi serwer ze złożeniem miejsc Code CLI
    (odczyt „config-synchronizacja”, akcja „synchronizuj-konfiguracje”) oraz automatyczne naprawy i synchronizacje z harmonogramem (timery Danaco ze stanu serwera: włącz, wyłącz,
    uruchom teraz — istniejące akcje zadań; zbiorczo jednym oknem potwierdzenia). Klasy z przedrostkiem „automatyzacje-”. ---------- */
 const RODZAJE_AUTOMATYZACJI = [

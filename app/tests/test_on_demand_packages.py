@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import re
 import unittest
 from pathlib import Path
@@ -8,7 +9,7 @@ INDEX = Path(__file__).resolve().parents[1] / "template" / "index.html"
 
 
 class PakietyNaZadanie(unittest.TestCase):
-    """F-B6: jeden mechanizm pakietów (`GET /api/pakiet`), Danaco Config poza stroną główną, jedna kopia każdego modułu."""
+    """Pakiety na żądanie: jeden mechanizm pakietów (`GET /api/pakiet`), Danaco Config poza stroną główną, jedna kopia każdego modułu."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -44,13 +45,13 @@ class PakietyNaZadanie(unittest.TestCase):
         self.assertIn("function wierszeSesjiClaude(", self.strona)
         self.assertIn(".sessions-tresc", self.arkusze["sessions"])
         self.assertNotIn(".sessions-tresc", self.strona)
-        # Odnośniki z obszarów „Sesje Claude” (C3a: link „Sesje obu serwerów”) i „Agenci i konta modelu” do nowej strony są w pakiecie „obszary”.
+        # Odnośniki z obszarów „Sesje Claude” (link „Sesje obu serwerów”) i „Agenci i konta modelu” do nowej strony są w pakiecie „obszary”.
         self.assertIn('"Sesje obu serwerów", "#/sesje"', self.pakiety["obszary"])
-        # Obszar „Agenci i konta modelu” jest od B0 etapu B w pakiecie „obszary” (razem z odnośnikiem do podagentów).
+        # Obszar „Agenci i konta modelu” jest w pakiecie „obszary” (razem z odnośnikiem do podagentów).
         self.assertIn('"#/sesje?karta=podagenci"', self.pakiety["obszary"])
 
     def test_samouczek_terminala_jest_w_pakiecie_a_sesje_terminala_w_stronie(self) -> None:
-        """B0b etapu B: widok terminala z samouczkiem poleceń idzie z pakietem „terminal”; w stronie zostają sesje terminala (xterm) i cytowanie poleceń."""
+        """Widok terminala z samouczkiem poleceń idzie z pakietem „terminal”; w stronie zostają sesje terminala (xterm) i cytowanie poleceń."""
         self.assertIn("function widokTerminal(", self.pakiety["terminal"])
         self.assertNotIn("function widokTerminal(", self.strona)
         for fragment in ("function terminalCytuj(", "function terminalNowy(", "function zamontujTerminal("):
@@ -68,7 +69,7 @@ class PakietyNaZadanie(unittest.TestCase):
             self.assertNotIn(fragment, self.pakiety["szczegoly"], fragment)
 
     def test_widok_przykladowy_klockow_jest_w_pakiecie_a_klocki_w_stronie(self) -> None:
-        """Klocki widoków (etap B) są w programie głównym, a widok przykładowy tylko w pakiecie „examples” razem ze swoim arkuszem."""
+        """Klocki widoków są w programie głównym, a widok przykładowy tylko w pakiecie „examples” razem ze swoim arkuszem."""
         self.assertIn("function viewExamplesView(", self.pakiety["examples"])
         self.assertNotIn("function viewExamplesView(", self.strona)
         self.assertIn("function resourceView(", self.strona)
@@ -78,7 +79,7 @@ class PakietyNaZadanie(unittest.TestCase):
         self.assertIn(".resource-state-skeleton", self.strona)
 
     def test_widoki_poczty_i_repozytorium_konfiguracji_sa_w_pakietach_a_nie_w_stronie_glownej(self) -> None:
-        """B0 etapu B: widoki dostępne tylko z połączeniem (Poczta, Repozytorium konfiguracji) idą z pakietem; w stronie zostają adresy, przycisk „Kopiuj” i wpisy rejestru tras."""
+        """Widoki dostępne tylko z połączeniem (Poczta, Repozytorium konfiguracji) idą z pakietem; w stronie zostają adresy, przycisk „Kopiuj” i wpisy rejestru tras."""
         for pakiet, fragmenty in (("poczta", ("function widokPoczta(", "function widokKontaPoczty(", "function widokDomenyPoczty(", "function widokSkrzynki(", "function mailPasswordSection(", "function mailAccountsTab(", "function mailMailboxPage(")),
                                   ("konfiguracja", ("function widokKonfiguracji(", "function drzewoPlikow(", "function panelPliku(", "function historiaRepozytorium(", "function widokWdrozen("))):
             for fragment in fragmenty:
@@ -90,7 +91,7 @@ class PakietyNaZadanie(unittest.TestCase):
                 self.assertIn(fragment, self.strona)
         self.assertIn(".mail-message-frame", self.arkusze["poczta"])
         self.assertNotIn(".mail-message-frame", self.strona)
-        # C5: widoki Poczty składają się na wspólnych klockach, które zostają w programie głównym (pakiet ich nie powiela).
+        # Widoki Poczty składają się na wspólnych klockach, które zostają w programie głównym (pakiet ich nie powiela).
         for klocek in ("function dataTable(", "function filterList(", "function formView(", "function confirmAction(", "function detailPanel(", "function resourceView("):
             with self.subTest(klocek=klocek):
                 self.assertIn(klocek, self.strona)
@@ -109,7 +110,7 @@ class PakietyNaZadanie(unittest.TestCase):
         self.assertIn(".printer-tresc", self.arkusze["printer"])
 
     def test_widok_eksploratora_jest_w_pakiecie_a_zadania_do_uslugi_w_stronie(self) -> None:
-        """C4: widok katalogu (table, filtry, panel Właściwości, okna potwierdzeń) idzie z pakietem „files”; w stronie zostają żądania do usługi, lista katalogu i szkielet widoku."""
+        """Widok katalogu (table, filtry, panel Właściwości, okna potwierdzeń) idzie z pakietem „files”; w stronie zostają żądania do usługi, lista katalogu i szkielet widoku."""
         for fragment in ("function filesView(", "function filesPropertiesPanel(", "function filesTrash(", "function filesOperationConfirm(", "function filesUpload("):
             with self.subTest(fragment=fragment):
                 self.assertNotIn(fragment, self.strona)
@@ -157,7 +158,7 @@ class PakietyNaZadanie(unittest.TestCase):
         self.assertFalse(hasattr(interface_assembly, "PAKIET_HOOKOW"))
 
     def test_widoki_zapory_kont_i_agentow_sa_w_pakiecie_a_ocena_kafla_w_stronie(self) -> None:
-        """B0b etapu B: zapora, konta oraz agenci i konta modelu (widoki z odczytem z usługi) idą z pakietem „obszary”; w stronie zostaje odczyt, ocena kafla i ładowanie."""
+        """Zapora, konta oraz agenci i konta modelu (widoki z odczytem z usługi) idą z pakietem „obszary”; w stronie zostaje odczyt, ocena kafla i ładowanie."""
         for fragment in ("function trescZapora(", "function trescKonta(", "function trescAgenci("):
             with self.subTest(fragment=fragment):
                 self.assertNotIn(fragment, self.strona)
@@ -186,7 +187,7 @@ class PakietyNaZadanie(unittest.TestCase):
 
     def test_deklaracje_najwyzszego_poziomu_sa_unikalne_w_kazdym_pakiecie(self) -> None:
         """Dwa komponenty jednego pakietu z tą samą stałą (np. `const SERWER_ZAPISU`) dają w przeglądarce SyntaxError całego pakietu,
-        a widoki z niego („Nie udało się uruchomić widoku”) nie działają — wykrył to staging (U-B5)."""
+        a widoki z niego („Nie udało się uruchomić widoku”) nie działają — wykryła to próba na serwerze testowym."""
         deklaracje = re.compile(r"^(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)", re.M)
         for nazwa, pakiet in self.pakiety.items():
             with self.subTest(pakiet=nazwa):

@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { CZAS, app } from "../../common/stale.js";
 import { dataGodzina, tablica } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
@@ -23,7 +24,7 @@ import { formView } from "../form/form.js";
 import { applyForm, formActions } from "../form-actions/form-actions.js";
 import { phoneReload, phoneSection } from "../phone/phone-view.js";
 
-/* ---------- Profil właściciela (etap C8; pakiet na żądanie „profile”) ----------
+/* ---------- Profil właściciela (pakiet na żądanie „profile”) ----------
    Szkielet strony (Wstecz, okruszki, świeżość z ⟳, karty w adresie `?karta=`): Konto (wygląd, hasło, adres e-mail), Urządzenia (klucze logowania i zalogowane urządzenia jako `data-table`)
    oraz Powiadomienia (sekcja „Telefon i powiadomienia”). Formularze to `form` + `form-actions` (walidacja przy opuszczeniu pola, licznik zmian, „Zastosuj” z oknem potwierdzenia i podglądem
    „było → będzie”), odczyt profilu to zasób `Resource`, a czynności na urządzeniach idą przez okno potwierdzenia (także zbiorczo, jednym oknem). Hasła nie zostają w pamięci formularza po zapisie. */

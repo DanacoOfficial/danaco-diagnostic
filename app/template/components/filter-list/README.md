@@ -1,9 +1,10 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # filter-list
 
 ## Cel
-Lista z filtrami (etap B8): pole „Szukaj”, chipy filtrów (każdy z liczbą elementów, jakie zostaną po jego wybraniu), „Wyczyść”, licznik „N z M”, stan w adresie (`?q=`, `?f=wymiar.wartość`)
+Lista z filtrami: pole „Szukaj”, chipy filtrów (każdy z liczbą elementów, jakie zostaną po jego wybraniu), „Wyczyść”, licznik „N z M”, stan w adresie (`?q=`, `?f=wymiar.wartość`)
 i „Pokaż kolejne N” (porcje po `step`). Sama lista to dowolny węzeł zwrócony przez `render` (np. `data-table` z zaznaczaniem zbiorczym i oknem `confirm`, kafelki). Zastępuje `filtry`,
-pasek zaznaczania i `lista-stopniowa` (współistnieją do przebudowy widoków, etap C).
+pasek zaznaczania i `lista-stopniowa` (współistnieją do przebudowy widoków na klocki).
 
 ## Kto korzysta
 - Widok przykładowy `components/view-examples` (karta „Lista z filtrem”: `data-table` + `filter-list` + `confirm`).

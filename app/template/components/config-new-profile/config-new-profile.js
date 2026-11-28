@@ -15,7 +15,7 @@ function pustyFormularz() {
   return { szablon: "", projekt: "", miejsce: "", nazwa: "", opis: "", serwery: ["danaco-server"], konto: "", wersja: "", zakres: "", pamiec_dni: "", wariant: "podprofil", sudo: false };
 }
 
-const stanNowegoMiejsca = { f: pustyFormularz(), autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0, numer: 0 };
+const stanNowegoMiejsca = { f: pustyFormularz(), autor: "danaco_official", podglad: null, trwa: false, blad: null, wygasaO: 0, numer: 0 };
 
 function zmianaNowegoMiejsca() {
   Object.assign(stanNowegoMiejsca, { podglad: null, blad: null });

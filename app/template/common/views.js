@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "./stale.js";
 import { h } from "./dom-tree.js";
 import { OPISY } from "./descriptions.js";
@@ -7,7 +8,7 @@ import { blok } from "../components/block/block.js";
 import { notFoundView } from "../components/not-found/not-found.js";
 import { widokZadanie } from "../components/tasks/tasks.js";
 import { widokCelStrony, widokStrony } from "../components/pages/pages.js";
-import { widokPulpit } from "../components/pulpit/pulpit.js";
+import { widokPulpit } from "../components/dashboard/dashboard.js";
 import { widokZPakietuNaZadanie } from "./on-demand-package.js";
 import { routeOfState } from "./route-registry.js";
 import { widokSerwer } from "../components/server-page/server-page.js";

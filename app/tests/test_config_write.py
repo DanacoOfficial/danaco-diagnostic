@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Zapis konfiguracji miejsca z panelu: propozycja i podgląd, zapis w git ze złożeniem i próbą, publikacja, cofnięcie, historia i wdrożenie na drugim serwerze."""
 
 import copy
@@ -111,7 +112,7 @@ class TestPodgladu(PodstawaZapisu):
         self.assertIn(str(self.s.magazyn), wynik["zlozone"]["polecenie.json"])
         self.assertEqual({r["plik"] for r in wynik["roznice_zlozone"]}, {"ustawienia.json", "polecenie.json", "instructions.txt"})
         self.assertEqual(wynik["ryzyko"]["poziom"], "srednie")
-        self.assertEqual(wynik["autor"], "wlasciciel")
+        self.assertEqual(wynik["autor"], "danaco_official")
 
     def test_propozycja_jest_zapisana_prywatnie_i_wygasa(self) -> None:
         wynik = self.podglad({"model": "claude-sonnet-5-5"}, {"styl": "Treść poufna instrukcji."})
@@ -165,9 +166,9 @@ class TestZapisu(PodstawaZapisu):
         self.assertEqual(git(self.zdalne, "rev-parse", "main").strip(), self.s.head())
         komunikat = git(self.s.korzen, "log", "-1", "--format=%B").strip().splitlines()
         self.assertEqual(komunikat[0], "Danaco Config: diagnostic/asystent — model, uprawnienia.tryb; treść: styl")
-        self.assertIn("Zmienil: wlasciciel", komunikat)
-        self.assertIn("Zatwierdzil: wlasciciel", komunikat)
-        self.assertEqual(git(self.s.korzen, "log", "-1", "--format=%an <%ae>").strip(), "Danaco Config (właściciel) <wlasciciel@example.org>")
+        self.assertIn("Zmienil: danaco_official", komunikat)
+        self.assertIn("Zatwierdzil: danaco_official", komunikat)
+        self.assertEqual(git(self.s.korzen, "log", "-1", "--format=%an <%ae>").strip(), "Danaco Config (Danaco Official) <wlasciciel@example.org>")
         self.assertEqual(git(self.s.korzen, "show", "--name-only", "--format=").split(), [f"{SCIEZKA_MIEJSCA}/profile.json", f"{SCIEZKA_MIEJSCA}/tresc/styl.md"])
 
     def test_autor_agent_w_stopce_i_w_tozsamosci(self) -> None:
@@ -279,7 +280,7 @@ class TestZapisu(PodstawaZapisu):
         self.assertIn("gałęzi robocza", self.odmowa(self.zapisz, propozycja).komunikat)
         git(self.s.korzen, "checkout", "--quiet", "main")
         (self.s.korzen / ".git" / "MERGE_HEAD").write_text(self.s.head() + "\n", encoding="utf-8")
-        # Komunikaty nie odsyłają do terminala ani nie podają nazw plików git (D-48, D-82): jeden opis dla trwającej operacji i zamka indeksu.
+        # Komunikaty nie odsyłają do terminala ani nie podają nazw plików git: jeden opis dla trwającej operacji i zamka indeksu.
         self.assertIn("trwa inna operacja", self.odmowa(self.zapisz, propozycja).komunikat)
         (self.s.korzen / ".git" / "MERGE_HEAD").unlink()
         (self.s.korzen / ".git" / "index.lock").write_text("", encoding="utf-8")
@@ -390,7 +391,7 @@ class TestCofniecia(PodstawaZapisu):
         skrot = self.zapisz_zmiane({"model": "claude-sonnet-5-5"}, {"styl": "Krótko."})
         wynik = zapis.cofnij(self.s.k, self.s.u, {"commit": skrot})
         self.assertEqual(self.s.plik_miejsca()["model"], "claude-opus-5-5")
-        self.assertEqual(config_history.autor_zmiany(git(self.s.korzen, "log", "-1", "--format=%B")), "wlasciciel")
+        self.assertEqual(config_history.autor_zmiany(git(self.s.korzen, "log", "-1", "--format=%B")), "danaco_official")
         self.assertIn(f"Cofnieto: {git(self.s.korzen, 'rev-parse', skrot).strip()}", git(self.s.korzen, "log", "-1", "--format=%B"))
         self.assertIn("claude-opus-5-5", self.s.zloz_zlozone("ustawienia.json"))
         self.assertTrue(wynik["szczegoly"]["opublikowano"])
@@ -432,7 +433,7 @@ class TestCofniecia(PodstawaZapisu):
 class TestHistorii(PodstawaZapisu):
     def test_autor_zmiany_z_stopki_i_spoza_panelu(self) -> None:
         self.assertEqual(config_history.autor_zmiany("Temat\n\nZmienil: agent\n"), "agent")
-        self.assertEqual(config_history.autor_zmiany("Temat\n\nZmienil: wlasciciel\n"), "wlasciciel")
+        self.assertEqual(config_history.autor_zmiany("Temat\n\nZmienil: danaco_official\n"), "danaco_official")
         self.assertEqual(config_history.autor_zmiany("Temat\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"), "agent")
         self.assertEqual(config_history.autor_zmiany("Temat\n\nZmienil: ktos\n"), "poza-panelem")
 
@@ -441,7 +442,7 @@ class TestHistorii(PodstawaZapisu):
         self.zapisz(self.podglad({"pamiec.dni": 10}))
         zapis.cofnij(self.s.k, self.s.u, {"commit": pierwsza})
         lista = config_history.historia(self.s.u, {"miejsce": ID})["zmiany"]
-        self.assertEqual([z["autor"] for z in lista], ["wlasciciel", "wlasciciel", "agent", "poza-panelem"])
+        self.assertEqual([z["autor"] for z in lista], ["danaco_official", "danaco_official", "agent", "poza-panelem"])
         cofniecie, druga, pierwsza_zmiana, poczatkowa = lista
         self.assertEqual((cofniecie["mozna_cofnac"], cofniecie["z_panelu"]), (False, True))
         self.assertTrue(druga["mozna_cofnac"])

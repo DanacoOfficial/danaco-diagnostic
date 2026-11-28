@@ -1,5 +1,6 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { h, id, ikona } from "../../common/dom-tree.js";
-import { dropNotice, noticeCountLabel, noticeDuration, noticeKind, registerNotice } from "../../common/powiadomienie-model.js";
+import { dropNotice, noticeCountLabel, noticeDuration, noticeKind, registerNotice } from "../../common/notification-model.js";
 
 /* ---------- Powiadomienia i ogłoszenia dla czytników ekranu ----------
    `powiadom(tekst, rodzaj)` pokazuje okienko w prawym dolnym rogu (rodzaj: „ok”, „blad”, inny to „info”). Identyczne notification w ciągu 5 s od poprzedniego nie tworzy drugiego

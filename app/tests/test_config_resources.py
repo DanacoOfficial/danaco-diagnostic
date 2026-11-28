@@ -83,13 +83,30 @@ class RejestrSerwerowMcp(unittest.TestCase):
     def test_czyta_servers_tsv_z_katalogu_serwerow_mcp(self) -> None:
         """Rejestr nazywa się `servers.tsv` (tak jak w składaniu); dawna nazwa `serwery.tsv` dawała pustą listę i odrzucanie narzędzi MCP w oknie."""
         from danaco_diagnostic import config_mcp
-        with tempfile.TemporaryDirectory() as katalog:
-            korzen = Path(katalog)
-            (korzen / "danaco-mcp-programs-config").mkdir()
-            (korzen / "danaco-mcp-programs-config" / "servers.tsv").write_text(
+        with tempfile.TemporaryDirectory() as config_root, tempfile.TemporaryDirectory() as mcp_directory:
+            (Path(mcp_directory) / "servers.tsv").write_text(
                 "# nazwa\tplik\ndanaco-programs\tdanaco-programs.py\ndanaco-agents\tdanaco-agents.py\n", encoding="utf-8")
+            u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=Path(config_root)))
+            with mock.patch.dict(os.environ, {"DANACO_MCP_DIRECTORY": mcp_directory}):
+                self.assertEqual([s["nazwa"] for s in config_mcp._rejestr_serwerow(u)], ["danaco-programs", "danaco-agents"])
+
+    def test_mcp_directory_variable_default_and_legacy_name(self) -> None:
+        """Katalog serwerów MCP: `DANACO_MCP_DIRECTORY`, inaczej `/<serwer>/danaco-programs/agents/danaco-mcp`; dawna nazwa w korzeniu tylko gdy docelowy nie istnieje."""
+        from danaco_diagnostic import config_registry
+        with tempfile.TemporaryDirectory() as config_root, tempfile.TemporaryDirectory() as mcp_directory:
+            korzen = Path(config_root)
             u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=korzen))
-            self.assertEqual([s["nazwa"] for s in config_mcp._rejestr_serwerow(u)], ["danaco-programs", "danaco-agents"])
+            missing = str(Path(mcp_directory) / "missing")
+            with mock.patch.dict(os.environ, {"DANACO_MCP_DIRECTORY": mcp_directory}):
+                self.assertEqual(config_registry.katalog_mcp(u), Path(mcp_directory))
+            (korzen / "danaco-mcp-programs-config").mkdir()
+            with mock.patch.dict(os.environ, {"DANACO_MCP_DIRECTORY": missing}):
+                self.assertEqual(config_registry.katalog_mcp(u), korzen / "danaco-mcp-programs-config")
+            (korzen / "danaco-mcp-programs-config").rmdir()
+            with mock.patch.dict(os.environ, {"DANACO_MCP_DIRECTORY": missing}):
+                self.assertEqual(config_registry.katalog_mcp(u), Path(missing))
+            with mock.patch.dict(os.environ, {"DANACO_MCP_DIRECTORY": ""}):
+                self.assertEqual(config_registry.katalog_mcp(u), config_registry.KATALOG_SERWERA / "danaco-programs" / "agents" / "danaco-mcp")
 
 
 class WykazReadme(unittest.TestCase):

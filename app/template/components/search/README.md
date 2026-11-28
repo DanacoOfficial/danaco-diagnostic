@@ -1,7 +1,8 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # szukaj
 
 ## Cel
-Wyszukiwanie i paleta poleceń (W10): lupa w nagłówku, skrót „/” i Ctrl+K (Cmd+K) otwierają okno z polem. Indeks powstaje w przeglądarce z danych już załadowanych (strony stałe, serwery × obszary,
+Wyszukiwanie i paleta poleceń: lupa w nagłówku, skrót „/” i Ctrl+K (Cmd+K) otwierają okno z polem. Indeks powstaje w przeglądarce z danych już załadowanych (strony stałe, serwery × obszary,
 karty Danaco Config, miejsca z raportu Config) oraz poleceń: odświeżenie stanu, test połączeń, naprawa połączeń, synchronizacja konfiguracji, test tokenów GitHub (dla każdego serwera)
 i okno skrótów. Wynik to adres trasy albo polecenie; polecenia zmieniające serwer otwierają zwykłe okno skutków akcji (przygotuj → potwierdź → wykonaj). Trafia wpis zawierający
 wszystkie wpisane słowa (bez rozróżniania wielkości liter i polskich znaków). Skróty: „?” — okno skrótów (`#okno-skrotow`, lista z rejestru tras), „g” i cyfra 1–9, 0 — zakładki (Pulpit 1, Serwery 2,

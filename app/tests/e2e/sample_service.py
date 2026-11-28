@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Usługa diagnostyki do testu od początku do końca: prawdziwy kod, prawdziwe serwery, osobny port i katalog roboczy.
 
 Uruchamiana jako root (operacje na plikach idą przez systemd-run i SSH tak jak w usłudze produkcyjnej; wykonuje je
@@ -190,7 +191,7 @@ def main() -> int:
     if zdalny:
         usluga.pliki.program_zdalny = ["/usr/bin/env", f"PYTHONPATH={zdalny}/app", "PYTHONDONTWRITEBYTECODE=1",
                                        "/usr/bin/python3", "-s", "-m", "danaco_diagnostic", "--ustawienia", f"{zdalny}/settings.json"]
-        # Odwiedziny, poczta, zadania i odczyty zarządzania na drugim serwerze też wykonuje testowany kod, a nie produkcyjna nakładka (E2-14).
+        # Odwiedziny, poczta, zadania i odczyty zarządzania na drugim serwerze też wykonuje testowany kod, a nie produkcyjna nakładka.
         for obiekt in (usluga.odwiedziny, usluga.zarzadzanie_poczta, usluga.zadania_serwerow, usluga.odczyty):
             obiekt.program_zdalny = list(usluga.pliki.program_zdalny)
     zapisz_konto_probne(katalog, usluga.uwierzytelnianie.wydaj_konto_probne())
@@ -206,7 +207,7 @@ def zablokuj_polecenia_do_serwera_akcji_produkcji(sasiedzi, serwer_akcji_produkc
 
 
 def zapisz_konto_probne(katalog: Path, klucz: str) -> None:
-    """Konto próbne panelu (decyzja 28): klucz sesji roli „dowody” (tylko odczyt, 24 h, tylko ta usługa próbna) w pliku 0600 konta
+    """Konto próbne panelu: klucz sesji roli „dowody” (tylko odczyt, 24 h, tylko ta usługa próbna) w pliku 0600 konta
     testu `<katalog>/konto-probne`. Klucz nie trafia do dziennika ani na wyjście; scenariusz wstawia go do `sessionStorage` strony."""
     plik = katalog / "konto-probne"
     deskryptor = os.open(plik, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)

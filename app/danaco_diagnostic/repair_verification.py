@@ -1,8 +1,9 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Kontrakt weryfikacji skutku napraw: wynik `skutek` akcji, zapis wyniku w historii i weryfikator akcji.
 
 Każda akcja, która może trafić do kolejki napraw, ma weryfikator `verify(kontekst, przebieg) → WynikWeryfikacji`. Stan „zweryfikowana”
 powstaje wyłącznie po `passed=True`. Sama akcja zgłasza dodatkowo `skutek` (`ok`, `czesciowo`, `brak`) znany w chwili jej końca, żeby
-w historii nie pojawiało się fałszywe „ok” przy naprawie, która nic nie naprawiła (audyt napraw, rozdz. 5.1 W1 i 5.3).
+w historii nie pojawiało się fałszywe „ok” przy naprawie, która nic nie naprawiła.
 """
 
 from __future__ import annotations
@@ -38,7 +39,7 @@ def wynik_zapisu(wynik: dict[str, Any] | None) -> str:
 
 
 def wynik_odmowy(kod: str) -> str:
-    """Zapis nieudanego wykonania: `blad:<kod>` dla błędu wykonania (W5), `odmowa:<kod>` dla odmowy."""
+    """Zapis nieudanego wykonania: `blad:<kod>` dla błędu wykonania, `odmowa:<kod>` dla odmowy."""
     return f"blad:{kod}" if kod in KODY_BLEDOW_WYKONANIA else f"odmowa:{kod}"
 
 
@@ -222,7 +223,7 @@ def zbierz_baze(k: Any, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         return {}
 
 
-# --- weryfikatory akcji kolejki napraw (rozdz. 5.3 audytu): migawki stanu, czas odmierza `uruchom` ----------------------------------------------------------------
+# --- weryfikatory akcji kolejki napraw: migawki stanu, czas odmierza `uruchom` ----------------------------------------------------------------
 
 
 def weryfikator(*akcje: str, okno: Okno | None = None) -> Callable[[Weryfikator], Weryfikator]:
@@ -509,7 +510,7 @@ BAZY_WERYFIKACJI.update({
 })
 
 
-# Etap 2: weryfikatory nowych napraw (`repair_actions`: Veeam, zombie, I/O, dysk, konfiguracja) z odczytami bazowymi i oknami oraz weryfikatory Caddy, procesu i dostępu.
+# Weryfikatory nowych akcji napraw (`repair_actions`: Veeam, zombie, I/O, dysk, konfiguracja) z odczytami bazowymi i oknami oraz weryfikatory Caddy, procesu i dostępu.
 # Importy na końcu modułu, bo oba moduły korzystają z definicji powyżej.
 from . import repair_actions, repair_verification_system  # noqa: E402, F401, PLC0415
 

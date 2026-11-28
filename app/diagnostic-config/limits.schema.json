@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://danaco.local/contracts/limits.schema.json",
   "title": "Limity pracy (limits.json)",
-  "x-adnotacja": "KOPIA kontraktu części A (hooks/work-mode/contracts/limits.schema.json w danaco-config), identyczna w polach i granicach. Panel czyta najpierw plik z danaco-config, a tę kopię tylko wtedy, gdy tamtego nie ma na serwerze (np. nowy serwer bez klonu danaco-config). Zmiany schematu wprowadza wyłącznie część A.",
+  "x-adnotacja": "KOPIA kontraktu z danaco-config (hooks/work-mode/contracts/limits.schema.json), identyczna w polach i granicach. Panel czyta najpierw plik z danaco-config, a tę kopię tylko wtedy, gdy tamtego nie ma na serwerze (np. nowy serwer bez klonu danaco-config). Zmiany schematu wprowadza się wyłącznie w danaco-config.",
   "description": "Jedyny schemat limitów; Danaco Official: część A (praca-limit-*). Część B edytuje wartości tym schematem. Zmiany tylko addytywne, pole version.",
   "type": "object",
   "required": ["version", "defaults", "warn_at"],
@@ -21,7 +21,7 @@
       "additionalProperties": false
     },
     "team": {
-      "description": "Budżet zespołu ról (A8): suma kosztu agentów jednego przebiegu.",
+      "description": "Budżet zespołu ról: suma kosztu agentów jednego przebiegu.",
       "type": "object",
       "properties": {"usd": {"type": ["number", "null"], "exclusiveMinimum": 0}},
       "additionalProperties": false

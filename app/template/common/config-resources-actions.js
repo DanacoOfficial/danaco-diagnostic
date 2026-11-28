@@ -50,7 +50,7 @@ export function nastepneZasobu(dane) {
 }
 
 export function kontekstZapisuZasobu(serwer, podglad, poSukcesie) {
-  const fakty = [["Zakres", podglad.rodzaj + ": " + podglad.zakres], ["Autor zmiany", podglad.autor === "agent" ? "agent" : "właściciel"]]
+  const fakty = [["Zakres", podglad.rodzaj + ": " + podglad.zakres], ["Autor zmiany", podglad.autor === "agent" ? "agent" : "Danaco Official"]]
     .concat((podglad.roznice || []).slice(0, 12).map((r) => [r.etykieta, pokaz(r.bylo) + " → " + pokaz(r.jest)]));
   return {
     serwer, akcja: "zapisz-zasob-konfiguracji", tytulSukcesu: "Zmiana zapisana", tytulBledu: "Nie wykonano zmiany", cel: { zakres: podglad.rodzaj + "/" + podglad.zakres, propozycja: podglad.propozycja },

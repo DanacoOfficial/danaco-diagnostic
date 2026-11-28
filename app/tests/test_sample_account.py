@@ -1,4 +1,5 @@
-"""Konto próbne panelu (decyzja Danaco Official 28, Q-B11): sesja roli „dowody” — tylko odczyt, 24 h, tylko usługa bez gniazda Caddy i adresu publicznego."""
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Konto próbne panelu (decyzja Danaco Official): sesja roli „dowody” — tylko odczyt, 24 h, tylko usługa bez gniazda Caddy i adresu publicznego."""
 
 from danaco_diagnostic import server
 from danaco_diagnostic.authentication import BEZCZYNNOSC_SESJI_S, ROLA_DOWODY, ROLA_WLASCICIEL, WAZNOSC_KONTA_PROBNEGO_S, BladAkcji

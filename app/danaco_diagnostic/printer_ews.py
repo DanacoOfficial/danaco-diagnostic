@@ -2,7 +2,7 @@
 
 Jedna sesja administratora naraz w całym procesie (globalna blokada), bo drukarka ma limit równoległych sesji. Hasło
 czytane z pliku przy każdym logowaniu; nie trafia do dziennika, komunikatów, wyjątków ani `repr`. Reguły budowy zapisu
-formularza: specyfikacja modułu, pkt 2 (zaznaczenie po atrybucie `checked`, pola haseł i PIN pomijane, przycisk w ciele).
+formularza: specyfikacja modułu, zasady odczytu formularza (zaznaczenie po atrybucie `checked`, pola haseł i PIN pomijane, przycisk w ciele).
 """
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { serviceConnected } from "../../common/service-connection.js";
 import { h } from "../../common/dom-tree.js";
@@ -15,7 +16,7 @@ import { factList } from "../fact-list/fact-list.js";
 import { dataTable } from "../data-table/data-table.js";
 import { areaBulkButton, areaListEntryResource, areaExpand, areaKey, areaList, areaRank, areaSection, areaStateOptions, areaSummary, areaToken } from "../services/area-list.js";
 
-/* ---------- Danaco Too: obszar serwera danaco-server (etap C3a) — rdzeń i usługi (lista z restartem jednym oknem), połączenie panelu, rozmowa z asystentem Too, konta modelu i rotacja,
+/* ---------- Danaco Too: obszar serwera danaco-server — rdzeń i usługi (lista z restartem jednym oknem), połączenie panelu, rozmowa z asystentem Too, konta modelu i rotacja,
    wydania aplikacji i dziennik. Dane: GET /api/danaco-too/stan, POST /api/danaco-too/akcja i /api/danaco-too/rozmowa (danaco_diagnostic/danaco_too.py).
    Klasy z przedrostkiem „danaco-too-” należą wyłącznie do tego komponentu. ---------- */
 const SERWER_TOO = "danaco-server";

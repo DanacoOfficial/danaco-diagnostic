@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { dataGodzina, tablica, tekstLub } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
@@ -19,7 +20,7 @@ import { otworzOknoAkcji } from "../repair-window/repair-window.js";
 import { daneZapory } from "./firewall-loading.js";
 import { areaBulkConfirm, areaEntryView, areaGuard, areaRunAction, areaSafeId } from "../alerts/area-kit.js";
 
-/* ---------- Zapora UFW (widok w pakiecie „obszary”, etap C3b; odczyt i ocena kafla w `firewall-loading.js`) ----------
+/* ---------- Zapora UFW (widok w pakiecie „obszary”; odczyt i ocena kafla w `firewall-loading.js`) ----------
    Karty w `?karta=`: Reguły (tabela z filtrami, zaznaczaniem, panelem `?panel=` i usuwaniem zbiorczym w jednym oknie), Blokady (Fail2ban i blokada adresu), Docker (porty opublikowane), Nowa reguła. */
 const FIREWALL_NEW_RULE_FORM = { port: "", protokol: "tcp", zrodlo: "", interfejs: "", komentarz: "" };
 const FIREWALL_PORT_PATTERN = /^\d{1,5}(:\d{1,5})?$/;

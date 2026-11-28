@@ -1,4 +1,5 @@
-"""Monitor drukarki: stan z atrybutów IPP, alarmy D5, plik kontroli w formacie `kontrole_zewnetrzne`, historia próbek, brak łączności."""
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Monitor drukarki: stan z atrybutów IPP, alarmy progów tonera, bębna i papieru, plik kontroli w formacie `kontrole_zewnetrzne`, historia próbek, brak łączności."""
 
 import json
 import os
@@ -75,7 +76,7 @@ class TestBudowyStanu(PrzypadekZKatalogiem):
 
     def test_bez_alarmu_dla_zespolow_innych_niz_toner_i_beben(self) -> None:
         nazwy = [a["id"] for a in printer_status.compute_alerts(self.stan, self.settings, None)]
-        self.assertNotIn("marker-low-black-developer-unit", nazwy, "zespół wywołujący na 4% nie jest objęty progiem D5")
+        self.assertNotIn("marker-low-black-developer-unit", nazwy, "zespół wywołujący na 4% nie jest objęty progiem alarmu")
 
     def test_przyczyny_stanu_i_zatrzymanie(self) -> None:
         stan = printer_status.build_status(sample_attributes(**{"printer-state": [5], "printer-state-reasons": ["media-jam-error", "door-open-report"]}), START)

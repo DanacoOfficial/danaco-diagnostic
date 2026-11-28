@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Pliki aplikacji instalowanej na telefonie i komputerze: manifest, skrypt service workera i ikony.
 
 Pliki leżą w katalogu szablonu i są jawne (nie zawierają danych właściciela), więc przeglądarka pobiera je bez logowania.
@@ -31,7 +32,7 @@ PLIKI = {
     "/ikony/ikona-512.png": ("icons/icon-512.png", "image/png"),
     "/ikony/ikona-maskowalna-512.png": ("icons/icon-maskable-512.png", "image/png"),
     "/ikony/apple-touch-ikona.png": ("icons/apple-touch-icon.png", "image/png"),
-    "/ikony/znaczek-96.png": ("icons/znaczek-96.png", "image/png"),
+    "/ikony/znaczek-96.png": ("icons/badge-96.png", "image/png"),
 }
 
 

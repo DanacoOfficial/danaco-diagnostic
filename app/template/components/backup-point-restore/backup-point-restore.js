@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { CZAS, STREFA_CZASOWA, app } from "../../common/stale.js";
 import { bajty, dataGodzina, ilosc, mnoga, ms, pierwszaWielka, tablica } from "../../common/formatting.js";
 import { h, id, ikona } from "../../common/dom-tree.js";
@@ -149,7 +150,7 @@ function dzialaniePunktuKopii(serwer, p, zam) {
 
 /* Punkty w kolejności z usługi (od najnowszego), bez sortowania w adresie: na stronie Kopie sort w adresie ma druga tabela („Ostatnie kopie”). */
 function tabelaPunktowKopii(serwer, punkty, zam, mozna) {
-  // Pierwsze 8 punktów (od najnowszego), reszta przez wspólne „Pokaż kolejne” (D-7: strona Kopie nie przekracza 3500 px).
+  // Pierwsze 8 punktów (od najnowszego), reszta przez wspólne „Pokaż kolejne” (strona Kopie nie przekracza 3500 px).
   return listaStopniowa({ klucz: "punkty-kopii-" + serwer, elementy: punkty.map((p) => ({ id: String(p.id), p })), start: 8, krok: 10, buduj: (widoczne) => tabelaPunktowKopiiWiersze(serwer, widoczne, zam, mozna) });
 }
 

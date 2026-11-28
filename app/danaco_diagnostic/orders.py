@@ -1,4 +1,5 @@
-"""Centrum zleceń agentów: odczyt stanu silnika zespołu (część A) i wywołania jego funkcji z panelu.
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Centrum zleceń agentów: odczyt stanu silnika zespołu i wywołania jego funkcji z panelu.
 
 Źródła (tylko odczyt, usługa panelu czyta jako root; ACL grupy `danaco-official` daje ten sam dostęp kontom ludzi):
 - agenci w tle: `<cache>/accounts/<danaco-official|danaco-diagnostic>/agenci-w-tle/<sesja>/<nr>/agent.json` (stan, tury, `koszt_usd`, `budget_usd`, `konto_modelu`,
@@ -7,7 +8,7 @@
   zleceń, zespół to agenci jednej sesji (źródło `agenci`);
 - sprawy „czeka na Danaco Official”: `<cache>/system/work-decisions/*.json` (wersja 1: panel tylko pokazuje; rozstrzygnięcie w oknie sesji).
 
-Sterowanie nie powiela logiki silnika: zatrzymanie, wiadomość, wstrzymanie i wznowienie to polecenia `background_agents.py` (`danaco-config/danaco-mcp-programs-config`) uruchamiane przez
+Sterowanie nie powiela logiki silnika: zatrzymanie, wiadomość, wstrzymanie i wznowienie to polecenia `background_agents.py` (`/<serwer>/danaco-programs/agents/danaco-mcp`) uruchamiane przez
 `systemd-run --uid=<konto agenta>` (katalog agenta należy do konta sesji zlecającej). Start nowego zlecenia wymaga sesji Code CLI zlecającej (powiadomienie agenta głównego o wyniku,
 tryby `/agent-…`), więc panel zapisuje go jako pozycję kolejki dla silnika (`data/orders/queue/<id>.json`), a nie uruchamia podagenta sam. Moduł nie ma własnego stanu zlecenia.
 Programy zewnętrzne uruchamia jedna funkcja `uruchom`, którą testy podmieniają.
@@ -425,8 +426,8 @@ def slad(cache: Path, identyfikator_sesji: str, nr: Any, od: Any = None) -> dict
 # --- silnik zespołu: wywołania funkcji background_agents ------------------------------------------------------------------------
 
 def silnik() -> Path | None:
-    """Plik modułu `background_agents.py` tego serwera (jest tam, gdzie leży `danaco-config`); `None`, gdy go nie ma."""
-    sciezka = Path(os.environ.get("DANACO_DIAGNOSTIC_SILNIK_AGENTOW", f"/{SERWER}/danaco-config/danaco-mcp-programs-config/background_agents.py"))
+    """Plik modułu `background_agents.py` tego serwera (kod serwerów MCP w `/<serwer>/danaco-programs/agents/danaco-mcp`); `None`, gdy go nie ma."""
+    sciezka = Path(os.environ.get("DANACO_DIAGNOSTIC_SILNIK_AGENTOW", f"/{SERWER}/danaco-programs/agents/danaco-mcp/background_agents.py"))
     return sciezka if sciezka.is_file() else None
 
 
@@ -439,7 +440,7 @@ def polecenie_silnika(konto: str, polecenie: str, sesja: str, nr: int, *argument
             "/usr/bin/python3", "-I", str(plik), polecenie, sesja, str(nr), *argumenty]
     kod, wyjscie, blad = uruchom(argv, czas_s)
     if kod == 2 and polecenie in ("wstrzymaj", "wznow"):
-        raise BladZlecen("niedostepne", "Silnik zespołu nie ma jeszcze wstrzymywania agentów (funkcja fazy A, §A4.13); zatrzymanie i wiadomości działają.")
+        raise BladZlecen("niedostepne", "Silnik zespołu nie ma jeszcze wstrzymywania agentów; zatrzymanie i wiadomości działają.")
     if kod != 0:
         raise BladZlecen("blad-wykonania", czysc(blad or wyjscie or f"kod {kod}", 240) or f"Silnik agentów zakończył się kodem {kod}.")
     return wyjscie

@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { CZAS, app } from "../../common/stale.js";
 import { serviceConnected } from "../../common/service-connection.js";
 import { trescObszaruZPakietu } from "../../common/on-demand-package.js";
@@ -117,7 +118,7 @@ function przyciskZmianyZadania(z, ctx) {
   });
 }
 
-/* Treść obszaru jest w pakiecie „obszary” (`tasks-view.js`, etap C3a); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
+/* Treść obszaru jest w pakiecie „obszary” (`tasks-view.js`); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
 export function trescZadania(ctx) { return trescObszaruZPakietu(ctx, "trescZadanWidok", "Zadania", "zadania"); }
 
 export function kontekstUruchomZadanie(z, serwer) {

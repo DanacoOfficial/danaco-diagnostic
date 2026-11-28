@@ -1,5 +1,5 @@
 // Testy czynności serwera: pętla przygotuj → wykonaj bez DOM (wspolne/server-action.js) oraz okno potwierdzenia `confirmServerAction` (wspolne/confirm-server-action.js)
-// z podmienionymi klockami `confirm` i `powiadomienie` (zastępuje kopie z printer-actions.js i scanner-actions.js, zgłoszenie K14).
+// z podmienionymi klockami `confirm` i `powiadomienie` (zastępuje kopie z printer-actions.js i scanner-actions.js, zgłoszenie wspólnego klocka czynności serwera).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";

@@ -9,7 +9,7 @@ import { blokPodgladuZasobu } from "../config-resource-preview/config-resource-p
 import { komunikat } from "../message/message.js";
 
 /* ---------- Okno „Narzędzia MCP i programy”: wybór serwerów MCP, ich narzędzi i programów dostępnych w sesji miejsca ---------- */
-const stanMcp = { miejsce: "", id: null, baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0, nowe: {} };
+const stanMcp = { miejsce: "", id: null, baza: null, numer: 0, poczatek: null, biezace: null, autor: "danaco_official", podglad: null, trwa: false, blad: null, wygasaO: 0, nowe: {} };
 
 function kopiaMcp(x) {
   return JSON.parse(JSON.stringify(x));
@@ -23,7 +23,7 @@ function zmianaMcp() {
 function przygotujMcp(dane) {
   if (stanMcp.id === dane.id && stanMcp.baza === dane.baza) return;
   const poczatek = { mcp: dane.mcp, mcp_aplikacji: dane.mcp_aplikacji, mcp_tylko_z_miejsca: dane.mcp_tylko_z_miejsca === undefined ? null : dane.mcp_tylko_z_miejsca, programy: dane.programy === undefined ? null : dane.programy };
-  Object.assign(stanMcp, { id: dane.id, baza: dane.baza, numer: stanMcp.numer + 1, poczatek, biezace: kopiaMcp(poczatek), autor: "wlasciciel", podglad: null, trwa: false, blad: null, nowe: {} });
+  Object.assign(stanMcp, { id: dane.id, baza: dane.baza, numer: stanMcp.numer + 1, poczatek, biezace: kopiaMcp(poczatek), autor: "danaco_official", podglad: null, trwa: false, blad: null, nowe: {} });
 }
 
 function zmienioneMcp() {

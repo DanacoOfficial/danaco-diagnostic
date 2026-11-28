@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -353,7 +353,7 @@ async function scenariuszTelefonu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, TRASA, { szerokosc: 400 });
   await czekajNaListe(strona);
   wynik("telefon: strona bez przewijania w poziomie", await bezNadmiaru(strona));
-  // Przyciski wierszy `data-table` mają 36 px (klocek D-1; konwencja strony na telefonie to 44 px — zgłoszenie w wyniku D-4).
+  // Przyciski wierszy `data-table` mają 36 px (wymiar wspólnego klocka; konwencja strony na telefonie to 44 px — rozbieżność zgłoszona właścicielowi klocka).
   const wysokosci = await strona.evaluate(() => [...document.querySelectorAll('[data-akcja="lh-zablokuj"], [data-akcja="table-action"], .data-table-actions .action-menu-toggle')].filter((b) => b.tagName === "BUTTON" && b.getBoundingClientRect().height > 0).map((b) => Math.round(b.getBoundingClientRect().height)));
   wynik("telefon: przyciski w tabelach mają co najmniej 36 px", wysokosci.length >= 6 && wysokosci.every((w) => w >= 36), JSON.stringify(wysokosci));
   const kafelki = await strona.locator(".statistics-statystyka").count();

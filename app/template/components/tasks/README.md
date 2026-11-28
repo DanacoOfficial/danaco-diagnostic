@@ -1,10 +1,11 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # zadania
 
 ## Cel
 Obszar „Zadania”: zadania zaplanowane (timery systemd), przebiegi i dzienniki.
 
 ## Kto korzysta
-- Moduły importujące: `components/alarm/alarm.js`, `components/alert-actions/alert-actions.js`, `components/assistant/assistant.js`, `components/repair-history/repair-history.js`, `components/trash/trash.js`, `components/pulpit/pulpit.js`, `components/services/services.js`, `common/areas-registry.js`, `common/view-rendering.js`.
+- Moduły importujące: `components/alarm/alarm.js`, `components/alert-actions/alert-actions.js`, `components/assistant/assistant.js`, `components/repair-history/repair-history.js`, `components/trash/trash.js`, `components/dashboard/dashboard.js`, `components/services/services.js`, `common/areas-registry.js`, `common/view-rendering.js`.
 - Publiczny interfejs (eksporty): `zadaniaZStanu`, `nazwaZadania`, `adresZadania`, `ocenaObszaruZadania`, `sekcjaZadanDostepna`, `liczbaZadanZBledem`, `trescZadania`, `kontekstUruchomZadanie`, `kontekstZmianyZadania`, `pobierzSzczegolyZadania`, `widokZadanie`.
 - Punkty styku: klasy z przedrostkiem `zadania-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 

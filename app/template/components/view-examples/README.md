@@ -1,7 +1,8 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # view-examples
 
 ## Cel
-Widok przykładowy wspólnych klocków widoków (etap B): strona `#/wzorce` z jedną kartą na klocek (`#/wzorce/<karta>`: stany zasobu, potwierdzenie, formularz, sekcja, fakty, karty, tabela,
+Widok przykładowy wspólnych klocków widoków: strona `#/wzorce` z jedną kartą na klocek (`#/wzorce/<karta>`: stany zasobu, potwierdzenie, formularz, sekcja, fakty, karty, tabela,
 lista z filtrem, panel szczegółów). Pokazuje każdy klocek w użyciu, służy do przeglądu i do testów przeglądarkowych (selektory po `data-*`). Strony nie ma w menu.
 
 ## Kto korzysta

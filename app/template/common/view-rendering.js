@@ -1,7 +1,8 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { TYTUL_APLIKACJI, app } from "./stale.js";
 import { h, id } from "./dom-tree.js";
 import { uzgodnijZawartosc } from "./negotiation.js";
-import { createRedrawGate } from "./odroczenie-rysowania.js";
+import { createRedrawGate } from "./redraw-deferral.js";
 import { odswiezDymek, ukryjDymek } from "../components/tooltip/tooltip.js";
 import { dopasujTabele, normalizujSiatki } from "../components/table/table.js";
 import { rozbierzAdres } from "./routes.js";
@@ -155,7 +156,7 @@ export function rysujWidok(o) {
 }
 
 /* Przerysowanie bez zmiany strony czeka, aż wskaźnik zostanie zwolniony: odświeżenie w połowie kliknięcia (np. po opuszczeniu pola formularza) przesuwało przycisk spod wskaźnika
-   i pierwsze kliknięcie ginęło. Kliknięcie robi swoje, a zaległe przerysowanie idzie zaraz po nim (`odroczenie-rysowania.js`). */
+   i pierwsze kliknięcie ginęło. Kliknięcie robi swoje, a zaległe przerysowanie idzie zaraz po nim (`redraw-deferral.js`). */
 const bramkaRysowania = createRedrawGate({ redraw: () => rysujWidok({ nowaStrona: false }) });
 document.addEventListener("pointerdown", () => bramkaRysowania.press(), true);
 for (const zdarzenie of ["pointerup", "pointercancel"]) document.addEventListener(zdarzenie, () => bramkaRysowania.release(), true);

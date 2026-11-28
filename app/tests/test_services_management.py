@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import tempfile
 import unittest
 from pathlib import Path
@@ -517,7 +518,7 @@ class TestUruchomienia(PodstawaUslug):
         self.systemd.limit_startow.add("danaco-x.service")
 
     def test_po_start_limit_hit_stan_bledu_jest_czyszczony_przed_startem(self) -> None:
-        # W2: bez `reset-failed` system odrzuca start usługi, która wyczerpała limit uruchomień.
+        # Bez `reset-failed` system odrzuca start usługi, która wyczerpała limit uruchomień.
         self.po_limicie_startow()
         przygotowanie = self.przygotuj(zu.URUCHOM, {"jednostka": "danaco-x.service"})
         self.assertTrue(any("reset-failed" in o for o in przygotowanie["ostrzezenia"]))

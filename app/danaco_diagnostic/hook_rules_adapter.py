@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Adapter silnika reguł hooków (`hook_rules.py` w `danaco-config`): jeden interfejs dla panelu, wywołanie CLI silnika i atrapa do testów.
 
 Silnik to osobny kod w `danaco-config` (`danaco-server-config/hooks/work-mode/scripts/hook_rules.py`); panel nie powtarza logiki oceny reguł, tylko woła jego CLI
@@ -15,7 +16,7 @@ Silnik to osobny kod w `danaco-config` (`danaco-server-config/hooks/work-mode/sc
   "uncertain": n, "would_block": n, "truncated": bool, "items": [{"time": iso, "session": tekst, "account": tekst, "agent": tekst, "fragment": tekst}]}`; działa strumieniowo
   w osobnym procesie z `MemoryMax`.
 
-Wywołanie prawdziwego silnika wymaga gałęzi silnika w `danaco-config` (F-B2.a); do tego czasu panel używa atrapy (testy) albo zgłasza `walidator-niedostepny`.
+Wywołanie prawdziwego silnika wymaga gałęzi silnika w `danaco-config`; do tego czasu panel używa atrapy (testy) albo zgłasza `walidator-niedostepny`.
 """
 
 import json

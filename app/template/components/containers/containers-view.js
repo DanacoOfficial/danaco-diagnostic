@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { bajty, dataGodzina, ilosc, liczbaLub, ms, tablica, tekstLub, wiekOd } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
 import { OPISY } from "../../common/descriptions.js";
@@ -13,7 +14,7 @@ import { factList } from "../fact-list/fact-list.js";
 import { linkStrzalka } from "../arrow-link/arrow-link.js";
 import { areaBulkButton, areaListEntryResource, areaExpand, areaKey, areaList, areaOptions, areaRank, areaResource, areaSection, areaStateOptions, areaSummary, areaToken, areaUnavailable } from "../services/area-list.js";
 
-/* ---------- Obszar „Kontenery” (etap C3a): podsumowanie, lista z filtrami i tabelą (problemy najpierw), wiersz rozwijany z faktami i podłączonymi zasobami, działania zbiorcze ----------
+/* ---------- Obszar „Kontenery”: podsumowanie, lista z filtrami i tabelą (problemy najpierw), wiersz rozwijany z faktami i podłączonymi zasobami, działania zbiorcze ----------
    Widok jest w pakiecie „obszary”; w programie głównym zostają ocena kafla, konteksty napraw, panel i dziennik kontenera (`containers.js`). Układ „według projektów” zastępuje filtr „Projekt”. */
 const CNT_SHORT = { "restartuj-kontener": "Restart", "uruchom-kontener": "Start", "wznow-kontener": "Wznów" };
 const CNT_ICONS = { "restartuj-kontener": "odswiez", "uruchom-kontener": "start", "wznow-kontener": "start" };

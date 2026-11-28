@@ -1,4 +1,5 @@
-"""Złożenie stanu serwera (kontrakt, rozdz. 4.2) i stanu zbiorczego obu serwerów (rozdz. 4.1)."""
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Złożenie stanu serwera i stanu zbiorczego obu serwerów (README, „Stan serwera”)."""
 
 import time
 from typing import Any

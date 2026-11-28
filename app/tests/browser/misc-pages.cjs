@@ -1,4 +1,4 @@
-// Scenariusze stron pomocniczych (etap C8) w prawdziwej przeglądarce na serwerze próbnym API: Pomoc (rozdziały jako karty, tabela napraw, skróty z rejestru), „Nie ma takiej strony”,
+// Scenariusze stron pomocniczych w prawdziwej przeglądarce na serwerze próbnym API: Pomoc (rozdziały jako karty, tabela napraw, skróty z rejestru), „Nie ma takiej strony”,
 // stan połączenia i stopka (etykiety świeżości), axe-core oraz układ 400 px i 1366 px. Selektory po atrybutach `data-*`.
 // Uruchomienie: node misc-pages.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki). Zrzuty: DANACO_ZRZUTY=<katalog>.
 const { spawn } = require("child_process");
@@ -27,7 +27,7 @@ const przejdz = async (strona, adres) => {
 /* ---------- Pomoc ---------- */
 async function scenariuszPomocy(przegladarka) {
   await ustaw();
-  const rejestr = await import(pathToFileURL(path.join(__dirname, "..", "..", "szablon", "wspolne", "route-registry.js")).href);
+  const rejestr = await import(pathToFileURL(path.join(__dirname, "..", "..", "template", "common", "route-registry.js")).href);
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/pomoc");
   await naStronie(strona, "#/pomoc");
   const karty = await strona.locator("#widok [data-karta]").evaluateAll((el) => el.map((x) => x.getAttribute("data-karta")));

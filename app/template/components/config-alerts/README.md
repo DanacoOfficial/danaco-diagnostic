@@ -1,9 +1,10 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # config-alarmy
 
 ## Cel
 Zakładka „Alarmy” w Danaco Config: naruszenia zasady Code CLI (miejsce działa inaczej, wywołanie spoza rejestru, binarka spoza Code CLI, błędy wersji), wynik przeszukania kodu projektów (treść zapisana w kodzie, wywołania bez `danaco-code-cli`) i wyjątki zatwierdzone przez właściciela.
 
-Klocki (etap C2): `data-table` (treść w kodzie, wywołania, wyjątki), `section` (zwijane).
+Klocki: `data-table` (treść w kodzie, wywołania, wyjątki), `section` (zwijane).
 
 ## Kto korzysta
 - Moduły importujące: `components/config-tab`.

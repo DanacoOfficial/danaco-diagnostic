@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "./stale.js";
 import { serviceConnected } from "./service-connection.js";
 import { zadanieJson } from "./communication.js";
@@ -6,9 +7,9 @@ import { odswiezWidok } from "./view-rendering.js";
 import { komunikat } from "../components/message/message.js";
 import { bladPobierania } from "./elements-config.js";
 import { h } from "./dom-tree.js";
-import { areaOfflineText, packageStatus, viewOfflineText } from "./pakiet-model.js";
+import { areaOfflineText, packageStatus, viewOfflineText } from "./package-model.js";
 
-/* ---------- Pakiety na żądanie: widoki spoza strony głównej (budżet bajtów strony, B5 planu części B) ----------
+/* ---------- Pakiety na żądanie: widoki spoza strony głównej (budżet bajtów strony) ----------
    Strona jest jednym plikiem, a jej moduły dzielą jeden zakres, więc pakiet nie może być osobnym programem: usługa (`GET /api/pakiet`) składa z modułów widoku funkcję
    `S => ({ widoki… })`, a strona uruchamia ją jako skrypt z adresu blob: (dopuszczony w polityce treści) i podaje jej z programu głównego tylko nazwy, których pakiet
    potrzebuje (`SYMBOLE_PAKIETOW`, wypełniany przy składaniu strony). Pakiet ładuje się raz na sesję strony, po wejściu na jego trasę. */

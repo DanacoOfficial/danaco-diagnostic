@@ -1,7 +1,7 @@
-"""Koszty i limity (F-B5): cennik, liczenie z `usage` z deduplikacją po `message.id`, agregacja przyrostowa, konta modelu, limity i alarmy, formularz limitów ze schematu."""
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Koszty i limity: cennik, liczenie z `usage` z deduplikacją po `message.id`, agregacja przyrostowa, konta modelu, limity i alarmy, formularz limitów ze schematu."""
 
 import json
-import re
 import tracemalloc
 import unittest
 from pathlib import Path
@@ -85,7 +85,7 @@ class Cennik(unittest.TestCase):
         self.assertAlmostEqual(costs.koszt_odpowiedzi("opus-5-5", usage, cennik), costs.koszt_odpowiedzi("opus-5-5", usage, {"default_model": "opus-5-5", "models": wbudowany}), places=9)
 
     def test_kopia_robocza_cennika_zgadza_sie_z_wbudowanym_i_ma_adnotacje(self) -> None:
-        kopia = json.loads((KATALOG_PROGRAMU / "diagnostic-config" / "cost-rates.json").read_text(encoding="utf-8"))
+        kopia = json.loads(costs.kopia_robocza_cennika().read_text(encoding="utf-8"))
         self.assertTrue(costs._cennik_poprawny(kopia))
         self.assertEqual(kopia["models"], costs.CENNIK_WBUDOWANY["models"])
         self.assertIn("KOPIA ROBOCZA", kopia["_adnotacja"])
@@ -404,7 +404,7 @@ class KontaModelu(unittest.TestCase):
 
 
 class LimityIAlarmy(unittest.TestCase):
-    # Pola kontraktu części A (`limits.json`): koszt jednej pracy, budżet zespołu ról, próg ostrzeżenia.
+    # Pola kontraktu limitów (`limits.json`): koszt jednej pracy, budżet zespołu ról, próg ostrzeżenia.
     WARTOSCI = {"defaults.usd": 100, "team.usd": 30, "warn_at": 0.8}
 
     def sesje(self, usd: float) -> dict:
@@ -524,14 +524,14 @@ class WidokKosztowWPakiecie(unittest.TestCase):
 
 class UsterkiPlikow(unittest.TestCase):
     def test_pliki_jednostek_agregacji_istnieja_i_ograniczaja_pamiec(self) -> None:
-        usluga = (KATALOG_PROGRAMU / "app" / "systemd" / "danaco-diagnostic-costs.service.szablon").read_text(encoding="utf-8")
-        czasomierz = (KATALOG_PROGRAMU / "app" / "systemd" / "danaco-diagnostic-costs.timer.szablon").read_text(encoding="utf-8")
+        usluga = (KATALOG_PROGRAMU / "app" / "systemd" / "danaco-diagnostic-costs.service.template").read_text(encoding="utf-8")
+        czasomierz = (KATALOG_PROGRAMU / "app" / "systemd" / "danaco-diagnostic-costs.timer.template").read_text(encoding="utf-8")
         self.assertIn("MemoryMax=64M", usluga)
         self.assertIn("ExecStart=/usr/local/sbin/danaco-diagnostic koszty", usluga)
         self.assertIn("OnUnitActiveSec=5min", czasomierz)
 
 
-SCHEMAT_ROBOCZY = KATALOG_PROGRAMU / "diagnostic-config" / "limits.schema.json"
+SCHEMAT_ROBOCZY = config_limits.kopia_robocza_schematu()
 
 
 class FormularzLimitow(unittest.TestCase):
@@ -634,11 +634,11 @@ class FormularzLimitow(unittest.TestCase):
         with self.assertRaises(BladAkcji):
             config_scope.sprawdz_sciezke("podagenci", config_scope.PLIK_LIMITOW)
 
-    def test_kopia_schematu_ma_adnotacje_o_wlascicielu_i_pola_kontraktu_a(self) -> None:
+    def test_kopia_schematu_ma_adnotacje_o_wlascicielu_i_pola_kontraktu(self) -> None:
         schemat = json.loads(SCHEMAT_ROBOCZY.read_text(encoding="utf-8"))
         self.assertIn("KOPIA kontraktu", schemat["x-adnotacja"])
         self.assertFalse(schemat["additionalProperties"])
-        self.assertTrue(re.search(r"część[a-z]* A", schemat["x-adnotacja"]))
+        self.assertIn("danaco-config", schemat["x-adnotacja"])
         self.assertEqual(sorted(schemat["properties"]), ["defaults", "team", "version", "warn_at"])
 
 

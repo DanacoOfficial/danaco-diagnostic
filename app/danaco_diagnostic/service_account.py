@@ -1,6 +1,7 @@
-"""Tryb konta usługi (W11 warunek 5, plan P6.5): usługa działa na koncie `danaco-diagnostic-service`, nie jako root.
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Tryb konta usługi: usługa działa na koncie `danaco-diagnostic-service`, nie jako root.
 
-Asystent startuje przez launcher Danaco Code CLI z profilem panelu (plan W9); ssh do sąsiada działa na koncie usługi
+Asystent startuje przez launcher Danaco Code CLI z profilem panelu; ssh do sąsiada działa na koncie usługi
 z konfiguracją `config/ssh_config`. Tryb rozstrzyga nazwa konta procesu.
 """
 

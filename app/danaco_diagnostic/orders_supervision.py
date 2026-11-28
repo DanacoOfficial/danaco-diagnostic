@@ -1,6 +1,7 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Nadzór Centrum zleceń: alarmy z odczytu stanu silnika zespołu (budżet 80 %/100 %, brak postępu, sprawy czekające na Danaco Official).
 
-Moduł niczego nie egzekwuje i nie podejmuje decyzji o zespole (budżety, tury i warunki stopu pilnuje silnik części A); co 5 sekund sprawdza odciski plików stanu
+Moduł niczego nie egzekwuje i nie podejmuje decyzji o zespole (budżety, tury i warunki stopu pilnuje zespół agentów); co 5 sekund sprawdza odciski plików stanu
 (czas modyfikacji i rozmiar) i dopiero przy zmianie liczy alarmy. Wynik trafia do pliku monitora aplikacji `data/checks/orders.json` (format wersji 1 z `kontrole_zewnetrzne`),
 z którego istniejący tor alarmów robi alarm krytyczny/ostrzeżenie, e-mail i push. Plik jest odświeżany co najmniej co 30 s, żeby nie wygasł (`waznosc_s`).
 """

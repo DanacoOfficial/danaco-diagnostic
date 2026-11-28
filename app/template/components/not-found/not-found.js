@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { h } from "../../common/dom-tree.js";
 import { LABELS } from "../../common/labels.js";
 import { adresPomocy, adresPulpitu } from "../../common/routes.js";
@@ -5,7 +6,7 @@ import { ROUTE_LIST, routeAddress } from "../../common/route-registry.js";
 import { section } from "../section/section.js";
 import { factList } from "../fact-list/fact-list.js";
 
-/* ---------- Widok „Nie ma takiej strony” (404, etap C8) ----------
+/* ---------- Widok „Nie ma takiej strony” (404) ----------
    Szkielet strony daje Wstecz i okruszki z rejestru tras. Treść: sekcja „Co możesz zrobić” (fakty: wpisany adres, Pulpit, Pomoc, szukanie) oraz — gdy nazwa z adresu pasuje do tytułu strony
    bez parametrów — sekcja „Podobne strony”. Akcja główna to Pulpit, w „Więcej ▾” Pomoc. Stan widoku nie ma parametrów w adresie; świeżość i ⟳ idą ze szkieletu, bo ten sam widok jest awaryjnym ekranem błędu rysowania. */
 const NOT_FOUND_LEAD = "Adres nie prowadzi do żadnej strony tego pulpitu. Mógł się zmienić albo zawierać literówkę.";

@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import hashlib
 import json
 import socketserver
@@ -171,7 +172,7 @@ class TestWalidacji(PodstawaKontenerow):
 
 
 class TestZdrowiaPoStarcie(PodstawaKontenerow):
-    """W3: „działa” nie znaczy „zdrowy” — restart i uruchomienie kontenera oceniają zdrowie albo stabilność (skutek ok / częściowo / brak)."""
+    """„Działa” nie znaczy „zdrowy” — restart i uruchomienie kontenera oceniają zdrowie albo stabilność (skutek ok / częściowo / brak)."""
 
     def setUp(self) -> None:
         super().setUp()

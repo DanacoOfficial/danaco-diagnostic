@@ -1,6 +1,7 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Weryfikatory napraw Caddy, procesów i dostępu oraz dodatkowe kontrole planu (wzrost pamięci, odpowiedź agenta kopii) w kolejce napraw.
 
-Rozdz. 5.3 audytu napraw: `przeladuj-caddy` (usługa `active`, port 443 odpowiada, alarm zniknął; ustalanie 5 s, termin 60 s), `zakoncz-proces` (numer i czas startu
+Kontrakt weryfikatorów: `przeladuj-caddy` (usługa `active`, port 443 odpowiada, alarm zniknął; ustalanie 5 s, termin 60 s), `zakoncz-proces` (numer i czas startu
 procesu nie istnieją albo proces jest zombie; 5 s / 30 s), `przywroc-dostep` i `przywroc-klucze-ssh` (ponowny odczyt kluczy, ustawień SSH i tunelu względem wzorca oraz
 `sshd -t`; 0 / 30 s). Kontrole dodatkowe (`plan.verify_extra`) dopisują się do wyniku weryfikatora akcji:
 

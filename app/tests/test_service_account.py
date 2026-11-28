@@ -1,4 +1,5 @@
-"""Tryb konta usługi (W11 warunek 5, plan P6.5): ssh z konfiguracją usługi i asystent przez nakładkę usług Code CLI na koncie miejsca."""
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Tryb konta usługi: ssh z konfiguracją usługi i asystent przez nakładkę usług Code CLI na koncie miejsca."""
 
 import json
 import subprocess
@@ -22,7 +23,7 @@ class TestTryb(unittest.TestCase):
 
     def test_ssh_na_koncie_uslugi_przez_sudo_bez_setpriv(self):
         # Konto usługi nie ma CAP_SETUID: ssh do sąsiada idzie przez `sudo -n -u <konto>` (sasiedzi.jako_konto), a sąsiad
-        # z `ssh_konfiguracja` dostaje `ssh -F` na koncie usługi (sasiedzi.ssh_do) — ścieżka P6.5 z -F w ssh_jako zastąpiona na main.
+        # z `ssh_konfiguracja` dostaje `ssh -F` na koncie usługi (sasiedzi.ssh_do) — dawna ścieżka z -F w ssh_jako zastąpiona na main.
         with mock.patch.object(neighbors, "_dziala_jako_root", return_value=False):
             polecenie = neighbors.ssh_jako("danaco-nexus-agent", "danaco-nexus", "true")
         self.assertEqual(polecenie[:5], ["sudo", "-n", "-u", "danaco-nexus-agent", "ssh"])
@@ -71,7 +72,7 @@ class TestTryb(unittest.TestCase):
 
 
 class TestLauncherProfile(unittest.TestCase):
-    """Profil launchera (plan W9): konfiguracja z próby na sucho `--check`, proces `launcher --profile <profil>`."""
+    """Profil launchera: konfiguracja z próby na sucho `--check`, proces `launcher --profile <profil>`."""
 
     def check_result(self, profile="code-cli/danaco-diagnostic-agent", account="danaco-diagnostic-agent"):
         return {"profile": profile, "account": account, "result": "ok",

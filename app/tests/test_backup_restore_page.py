@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Strona Przywracanie jako pakiet na żądanie: widok i bloki obszaru Kopie poza stroną główną, trasa i hak w stronie, arkusz z pakietem."""
 
 import re
@@ -25,7 +26,7 @@ class TestStronyPrzywracania(unittest.TestCase):
         self.assertIn('lazyPackage: "backup-restore", loader: "widokPrzywracania"', self.strona)
         self.assertIn('pattern: "/przywracanie"', self.strona)
         self.assertIn('topic: "maintenance"', self.strona)
-        # Bloki obszaru Kopie ładuje widok kopii w pakiecie „obszary” (etap C3b).
+        # Bloki obszaru Kopie ładuje widok kopii w pakiecie „obszary”.
         self.assertIn('pakietNaZadanieGotowy("backup-restore")', interface_assembly.zloz_pakiet(INDEX, "obszary"))
         self.assertIn('case "przywracanie":', self.strona)
 

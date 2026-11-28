@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Edytor plików w trybie porcjowym po stronie usługi: sesja zapisu, porcje wysyłania, limity, hasło, sprzątanie plików tymczasowych, trasy API."""
 
 import hashlib
@@ -624,7 +625,7 @@ class TestTrasAPI(PodstawaSerwera):
         super().tearDown()
 
 
-POMOCNIK_PROCESU = Path(__file__).resolve().parent / "edytor_duzy" / "file_editor_chunked_process.py"
+POMOCNIK_PROCESU = Path(__file__).resolve().parent / "large_file_editor" / "file_editor_chunked_process.py"
 
 
 class TestPrzezProces(PodstawaUslugiPorcjowej):

@@ -1,11 +1,12 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # config-zasoby
 
 ## Cel
-Karta „Instrukcje i polityka” zakładki Danaco Config: powłoka z podkartami edytorów konfiguracji spoza katalogu jednego miejsca (D-15, D-24, D-33, D-37, D-38, D-44, D-45) —
+Karta „Instrukcje i polityka” zakładki Danaco Config: powłoka z podkartami edytorów konfiguracji spoza katalogu jednego miejsca —
 instrukcje i bloki wspólne, narzędzia MCP i programy, polityka serwera, nowe miejsce z szablonu, historia tych zmian i stan wysyłania zmian na drugi serwer. Wybrana podkarta
 jest stanem widoku (bez zmiany adresu), a każdy edytor jest osobnym komponentem.
 
-Klocki (etap C2): podkarty to `queryTabs` w adresie `?karta=`.
+Klocki: podkarty to `queryTabs` w adresie `?karta=`.
 
 ## Kto korzysta
 - Moduły importujące: `components/config-tab`.

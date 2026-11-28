@@ -1,7 +1,8 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # config-costs
 
 ## Cel
-Widok „Koszty i limity” (`#/koszty`, karty `#/koszty/zuzycie` i `#/koszty/limity`): pięć kart kont modelu (okna 5 h i 7 dni, odnowienia, alarm ostatniego konta), zużycie wg sesji, dni, agentów w tle, modeli, kont systemowych i projektów (koszt liczony z `usage` bez powtórzeń po `message.id`) oraz limity pracy agentów — zużycie wobec limitu z alarmami od 80 % i od 100 %, sprawy `l1` i formularz zbudowany ze schematu `limits.schema.json` części A, z podglądem różnic „było → będzie” liczonym samym po zmianie pola i zapisem przez okno `confirm` (rodzaj `limits` w `zapisz-zasob-konfiguracji`). Panel limitów nie egzekwuje: po przekroczeniu kolejka zespołu zatrzymuje pracę, zapisuje `limit-raport.md` i zgłasza sprawę `l1`.
+Widok „Koszty i limity” (`#/koszty`, karty `#/koszty/zuzycie` i `#/koszty/limity`): pięć kart kont modelu (okna 5 h i 7 dni, odnowienia, alarm ostatniego konta), zużycie wg sesji, dni, agentów w tle, modeli, kont systemowych i projektów (koszt liczony z `usage` bez powtórzeń po `message.id`) oraz limity pracy agentów — zużycie wobec limitu z alarmami od 80 % i od 100 %, sprawy `l1` i formularz zbudowany ze schematu `limits.schema.json` z danaco-config, z podglądem różnic „było → będzie” liczonym samym po zmianie pola i zapisem przez okno `confirm` (rodzaj `limits` w `zapisz-zasob-konfiguracji`). Panel limitów nie egzekwuje: po przekroczeniu kolejka zespołu zatrzymuje pracę, zapisuje `limit-raport.md` i zgłasza sprawę `l1`.
 Użyte klocki: `resource-state`, `data-table` + `filter-list` (konta, zużycie, limity), `form` + `form-actions` (limity), `confirm`, `page-tabs`.
 
 ## Kto korzysta

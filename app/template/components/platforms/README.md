@@ -1,10 +1,11 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # platformy
 
 ## Cel
 Widoki „Platformy” (`#/platformy`, `#/platformy/:id`) i „Usługi firmy” (`#/uslugi-firmy`): platformy firmy jako całość. Lista platform i usług to `filter-list` (stan, rodzaj, szukanie: `?q=`, `?f=`) i `data-table` z wierszem rozwijanym (ocena składników, serwery, kontenery, bazy, certyfikat, pełna wersja, adresy) oraz panelem bocznym (`?panel=`, `?row=`, `?sort=`; panel otwiera nazwa platformy). W tabeli zostają kolumny mieszczące się przy 1366 px (platforma, stan, usługi, adresy, alarmy jako plakietki z liczbą, wersja jako skrót „data-7 znaków”); widok platformy ma karty `?karta=` (przegląd, dostępność i certyfikaty, usługi i kontenery, bazy danych, wydania, alarmy) z tabelami `data-table` i odnośnikami do projektu, przeglądarki i odwiedzin. Metryki u góry to `fact-list`, stany ładowania, pustki i błędu prowadzi `Resource`. Wyłącznie odczyt: dane liczy zaplecze (`/api/platforms/list`, `/api/platforms/detail`, `/api/platforms/services`).
 
 ## Kto korzysta
-- Rejestr tras (`common/route-registry.js`: trasy `platforms`, `platform`, `company-services`) i router widoków (`common/views.js`) ładują pakiet na żądanie `platforms` (`danaco_diagnostic/interface_assembly.py`); wejściem są `platformsView`, `platformView` i `companyServicesView` z `platforms.js`. W tym pakiecie są też widoki Stron (`komponenty/pages/strony-view.js`) i Witryn (`komponenty/sites/witryny-view.js`).
+- Rejestr tras (`common/route-registry.js`: trasy `platforms`, `platform`, `company-services`) i router widoków (`common/views.js`) ładują pakiet na żądanie `platforms` (`danaco_diagnostic/interface_assembly.py`); wejściem są `platformsView`, `platformView` i `companyServicesView` z `platforms.js`. W tym pakiecie są też widoki Stron (`components/pages/pages-view.js`) i Witryn (`components/sites/sites-view.js`).
 - Punkty styku: klasy z przedrostkiem `platforms-` należą do tego komponentu (używają ich też widoki Stron i Witryn); tabele, filtry, panel, plakietki i szkielet strony bierze z klocków.
 
 ## Wykaz

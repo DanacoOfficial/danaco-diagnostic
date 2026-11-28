@@ -1,7 +1,8 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # config-podglad-zasobu
 
 ## Cel
-Podgląd zmiany wspólny dla Danaco Config i narzędzi (edytory instrukcji, narzędzi MCP, polityki serwera, zmiennych, podagentów, nowego miejsca, formularz zmiany miejsca, limity kosztów, reguły kont): poziom ryzyka z powodem, tabela „było → będzie”, uwagi usługi, różnice złożonych plików każdego dotkniętego miejsca, instrukcja po złożeniu, kontroler podglądu liczonego samego po zmianie pola (`stanPodgladu`, `synchronizujPodglad`, `pewnyPodglad`) oraz blok `blokPodgladuZasobu` z przyciskiem „Zapisz zmianę…”, który prowadzi do okna `confirm` przez `confirm-adapter` (akcja `zapisz-zasob-konfiguracji`). Okno ma tylko przycisk, bez wpisywania potwierdzeń (D-48). Stan odczytu podglądu pokazuje `resource-state`.
+Podgląd zmiany wspólny dla Danaco Config i narzędzi (edytory instrukcji, narzędzi MCP, polityki serwera, zmiennych, podagentów, nowego miejsca, formularz zmiany miejsca, limity kosztów, reguły kont): poziom ryzyka z powodem, tabela „było → będzie”, uwagi usługi, różnice złożonych plików każdego dotkniętego miejsca, instrukcja po złożeniu, kontroler podglądu liczonego samego po zmianie pola (`stanPodgladu`, `synchronizujPodglad`, `pewnyPodglad`) oraz blok `blokPodgladuZasobu` z przyciskiem „Zapisz zmianę…”, który prowadzi do okna `confirm` przez `confirm-adapter` (akcja `zapisz-zasob-konfiguracji`). Okno ma tylko przycisk, bez wpisywania potwierdzeń. Stan odczytu podglądu pokazuje `resource-state`.
 Moduł jest w programie głównym, bo importują go dwa pakiety (narzędzia i config); jedna kopia, bez duplikatu.
 
 ## Kto korzysta

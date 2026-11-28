@@ -1,3 +1,4 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # automatyzacje
 
 ## Cel
@@ -18,7 +19,7 @@ z włączaniem, wyłączaniem i uruchomieniem teraz (istniejące akcje zadań).
 | `automations-loading.js` | ocena kafla i ładowanie widoku (program główny) | administrator | tak |
 | `automations.js` | widok obszaru (pakiet `obszary`) | administrator | tak |
 | `automations.css` | arkusz stylów obszaru | administrator | tak |
-| `automations.js` (etap C3a) | widok na wspólnych klockach (data-table, filter-list, confirm, section, fact-list, Resource); ładowany z pakietu „obszary” | administrator | tak |
+| `automations.js` | widok na wspólnych klockach (data-table, filter-list, confirm, section, fact-list, Resource); ładowany z pakietu „obszary” | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.

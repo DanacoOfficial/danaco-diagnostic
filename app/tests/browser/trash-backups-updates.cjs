@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -83,7 +83,7 @@ async function otworzKosz(przegladarka, szerokosc) {
   await otwarte.strona.locator('[data-table="kosz"]').waitFor({ timeout: 8000 });
   return otwarte;
 }
-// Kosz na klockach (etap C3b): „Opróżnij kosz” w nagłówku sekcji, jedno okno `confirm` (`#okno-potwierdzenia`), tabela `data-table="kosz"`.
+// Kosz na klockach: „Opróżnij kosz” w nagłówku sekcji, jedno okno `confirm` (`#okno-potwierdzenia`), tabela `data-table="kosz"`.
 const przyciskStartuOproznienia = (strona) => strona.locator('[data-akcja="trash-empty"]');
 const oknoPotwierdzenia = (strona) => strona.locator("#okno-potwierdzenia");
 const przyciskOproznienia = (strona) => oknoPotwierdzenia(strona).locator('[data-akcja="confirm"]');
@@ -143,7 +143,7 @@ async function scenariuszPorcjiKosza(przegladarka) {
   const przycisk = strona.locator('[data-akcja="trash-more"]');
   const opis = () => strona.locator('[data-kosz="count-note"]').innerText().then((t) => t.replace(/\s+/g, " "));
   await wiersze.first().waitFor({ timeout: 8000 });
-  // D-7: z pobranej porcji tabela pokazuje 30 wpisów, a wspólne „Pokaż kolejne” (`list-more`) odsłania resztę porcji.
+  // Z pobranej porcji tabela pokazuje 30 wpisów, a wspólne „Pokaż kolejne” (`list-more`) odsłania resztę porcji.
   wynik("kosz porcje: pierwsza porcja to 100 wpisów („100 najnowszych z 250”), z których tabela pokazuje 30", (await wiersze.count()) === 30 && /100 najnowszych z 250/.test(await opis()), String(await wiersze.count()));
   await koszRozwinListe(strona);
   wynik("kosz porcje: „Pokaż kolejne” odsłania całą pobraną porcję (100 wierszy)", (await wiersze.count()) === 100, String(await wiersze.count()));
@@ -252,7 +252,7 @@ function stanZKopiami() {
   kopie.sesje = dane.sesje.slice(0, 10).map((s, i) => (i === 0 ? Object.assign({}, s, { blad: "Snapshot overflow" }) : s));
   return stan;
 }
-// Kopie na klockach (etap C3b): sesje w `data-table="kopie"`, dziennik wybranej sesji w panelu `?panel=` (`data-detail-panel="kopie"`).
+// Kopie na klockach: sesje w `data-table="kopie"`, dziennik wybranej sesji w panelu `?panel=` (`data-detail-panel="kopie"`).
 const blokSesji = (strona) => strona.locator('[data-section="sesje-kopii"]');
 const wierszeSesji = (strona) => strona.locator('[data-table="kopie"] tr[data-row]');
 const blokDziennika = (strona) => strona.locator('[data-detail-panel="kopie"]');

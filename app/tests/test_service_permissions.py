@@ -1,4 +1,5 @@
 import os
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +13,7 @@ class UprawnieniaUslugi(unittest.TestCase):
 
     def status(self, cap_eff: str) -> str:
         katalog = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, katalog, ignore_errors=True)
         self.addCleanup(lambda: [p.unlink() for p in katalog.iterdir()] and None)
         plik = katalog / "status"
         plik.write_text(f"Name:\tpython3\nUid:\t999\t999\t999\t999\nCapInh:\t0000000000000000\nCapEff:\t{cap_eff}\n", encoding="ascii")

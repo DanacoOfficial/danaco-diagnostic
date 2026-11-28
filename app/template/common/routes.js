@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "./stale.js";
 import { zapamietajAdresStrony, zapiszTraseWStosie } from "./browser-history.js";
 import { filtrZAdresu } from "../components/visits/visits-addresses.js";
@@ -120,7 +121,7 @@ export function parametrPoprawny(rodzaj, w) {
   if (rodzaj === "filtr-okres") return /^(?:1h|6h|24h|7d|30d|wszystkie|7|14|30)$/.test(w);
   if (rodzaj === "filtr-konto") return w.length <= 64;
   if (rodzaj === "filtr-adres") return /^[0-9A-Fa-f:.\[\]/]{1,50}$/.test(w);
-  // Stan list (etap B, `common/list-state.js`): filtry „wymiar.wartość” po przecinku, kolumna sortowania („-” = malejąco), widok kafelków albo listy, rozwinięte grupy i wiersz.
+  // Stan list (`common/list-state.js`): filtry „wymiar.wartość” po przecinku, kolumna sortowania („-” = malejąco), widok kafelków albo listy, rozwinięte grupy i wiersz.
   if (rodzaj === "filtry") return /^[a-z0-9-]{1,30}\.[A-Za-z0-9_-]{1,40}(?:,[a-z0-9-]{1,30}\.[A-Za-z0-9_-]{1,40}){0,19}$/.test(w);
   // Sortowanie: kolumna z „-” na początku dla malejącego; dopuszcza też myślnik w nazwie (np. Projekty), bo widok sam odrzuca nieznane kolumny.
   if (rodzaj === "sortowanie") return /^-?[a-z0-9_-]{1,40}$/.test(w);

@@ -9,7 +9,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 const { pomoce } = require("./config-helpers.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
@@ -30,7 +30,7 @@ const adres = (karta, parametry = {}) => {
 const wpis = (strona, sciezka) => strona.locator(`${WPISY} tr[data-row="${sciezka}"]`);
 const wpisPrefiks = (strona, prefiks) => strona.locator(`${WPISY} tr[data-row^="${prefiks}"]`).first();
 const wierszePunktow = (strona) => strona.locator(`${PUNKTY} tr[data-row]`);
-/* D-7: oś czasu pokazuje 10 punktów, a wspólne „Pokaż kolejne” (`data-wiecej`) odsłania resztę. */
+/* Oś czasu pokazuje 10 punktów, a wspólne „Pokaż kolejne” (`data-wiecej`) odsłania resztę. */
 async function kopieRozwinPunkty(strona) {
   const wiecej = strona.locator('[data-wiecej^="br-punkty"]');
   for (let i = 0; i < 20 && (await wiecej.count()) > 0; i += 1) await wiecej.first().click();

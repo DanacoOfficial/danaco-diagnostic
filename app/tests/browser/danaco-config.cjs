@@ -1,4 +1,4 @@
-// Scenariusze zakładki Danaco Config w prawdziwej przeglądarce na serwerze próbnym API (etap C2, klocki widoków): uruchomienia (wychwytywanie, filtry, wiersz expandable), alarmy i kod,
+// Scenariusze zakładki Danaco Config w prawdziwej przeglądarce na serwerze próbnym API (klocki widoków): uruchomienia (wychwytywanie, filtry, wiersz expandable), alarmy i kod,
 // raport miejsc, wersje Code CLI (powrót do poprzedniej i przypięcie przez okno confirm), strona miejsca ze zgodnością, historia zmian z cofnięciem, zmiana konfiguracji
 // (formularz `form` z paskiem `form-actions`, podgląd liczony sam, zapis jednym oknem potwierdzenia i wdrożenie na drugim serwerze), stany błędu i pusty, hooki, telefon i axe-core.
 // Selektory po atrybutach `data-*` (`data-table`, `data-filter-list`, `data-filter`, `data-section`, `data-akcja`, `data-form`). Okno potwierdzenia to `#okno-potwierdzenia`.
@@ -8,7 +8,7 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 const { przejmij } = require("./queue.cjs");
 const { pomoce } = require("./config-helpers.cjs");
 
@@ -27,7 +27,7 @@ const potwierdzenie = (strona) => strona.locator("#okno-potwierdzenia[open]");
 const sekcja = (strona, klucz) => strona.locator(`[data-section="${klucz}"]`);
 const pole = (id) => "#form-config-edycja-" + id.replace(/[^a-zA-Z0-9_-]/g, "-");
 
-/* D-7: sekcje strony miejsca są domyślnie zwinięte; klik w przełącznik sekcji (`section-toggle`) rozwija ją, o ile jest zwinięta. */
+/* Sekcje strony miejsca są domyślnie zwinięte; klik w przełącznik sekcji (`section-toggle`) rozwija ją, o ile jest zwinięta. */
 async function rozwinSekcje(strona, ...klucze) {
   for (const klucz of klucze) {
     const s = sekcja(strona, klucz);
@@ -36,7 +36,7 @@ async function rozwinSekcje(strona, ...klucze) {
   }
 }
 
-/* D-7: grupy pól formularza poza pierwszą są zwijanymi `details` (klocek form, `form-advanced`); pole jest dostępne dopiero po ich rozwinięciu. */
+/* Grupy pól formularza poza pierwszą są zwijanymi `details` (klocek form, `form-advanced`); pole jest dostępne dopiero po ich rozwinięciu. */
 async function poleDostepne(strona, id) {
   const lokalizator = strona.locator(pole(id));
   await lokalizator.waitFor({ state: "attached", timeout: 15000 });
@@ -44,7 +44,7 @@ async function poleDostepne(strona, id) {
   await lokalizator.waitFor({ state: "visible", timeout: 15000 });
 }
 
-/* D-7: lista naruszeń pokazuje 10 kart; wspólne „Pokaż kolejne” (`data-wiecej`) odsłania resztę. */
+/* Lista naruszeń pokazuje 10 kart; wspólne „Pokaż kolejne” (`data-wiecej`) odsłania resztę. */
 async function odslonListe(strona, klucz) {
   const wiecej = strona.locator(`[data-wiecej="${klucz}"]`);
   for (let i = 0; i < 20 && (await wiecej.count()) > 0; i += 1) await wiecej.first().click();
@@ -276,7 +276,7 @@ async function scenariuszKonfiguracji(przegladarka) {
   wynik("podgląd: różnice w złożonych plikach na zielono i czerwono", (await strona.locator(".differences-wiersz-dodany").count()) >= 1 && (await strona.locator(".differences-wiersz-usuniety").count()) >= 1);
   const l1 = await licznik();
   const poslany = l1.config.podglady[l1.config.podglady.length - 1];
-  wynik("podgląd: do usługi poszły tylko zmienione pola, treść, autor i znacznik wersji", poslany.miejsce === ID && Object.keys(poslany.pola).sort().join() === "model,uprawnienia.tryb" && poslany.tresc.styl === "Krótko i rzeczowo." && poslany.autor === "wlasciciel" && /^[0-9a-f]{40}$/.test(poslany.baza), JSON.stringify(poslany));
+  wynik("podgląd: do usługi poszły tylko zmienione pola, treść, autor i znacznik wersji", poslany.miejsce === ID && Object.keys(poslany.pola).sort().join() === "model,uprawnienia.tryb" && poslany.tresc.styl === "Krótko i rzeczowo." && poslany.autor === "danaco_official" && /^[0-9a-f]{40}$/.test(poslany.baza), JSON.stringify(poslany));
   await zrzut(strona, "danaco-config-edycja-podglad");
   await strona.locator('[data-form-actions] [data-akcja="apply"]').click();
   await potwierdzenie(strona).waitFor({ timeout: 10000 }).catch(async (blad) => {
@@ -512,8 +512,8 @@ async function scenariuszHookow(przegladarka) {
   await dostepnosc(strona, "karta hooki");
   // Historia reguł: przejście do karty „Instrukcje i polityka” › Historia z filtrem „Reguły hooków”, różnice zapisu i cofnięcie przez okno.
   await kontekst.route(/\/api\/danaco-config\/historia-zasobow(\?|$)/, (t) => t.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, zmiany: [
-    { commit: "a1b2c3d", pelny: "a1b2c3d".padEnd(40, "0"), temat: "Panel: reguły hooków — git-push-force", czas: "2026-10-14T18:00:00Z", autor: "wlasciciel", zakres: "hook-rules/hooki", pliki: ["danaco-server-config/hooks/work-mode/hook-rules.json"], mozna_cofnac: true },
-    { commit: "b2c3d4e", pelny: "b2c3d4e".padEnd(40, "0"), temat: "Panel: narzędzia MCP — danaco-lex/agent", czas: "2026-10-14T17:00:00Z", autor: "wlasciciel", zakres: "mcp/danaco-lex/agent", pliki: ["danaco-mcp-config/serwery.tsv"], mozna_cofnac: true },
+    { commit: "a1b2c3d", pelny: "a1b2c3d".padEnd(40, "0"), temat: "Panel: reguły hooków — git-push-force", czas: "2026-10-14T18:00:00Z", autor: "danaco_official", zakres: "hook-rules/hooki", pliki: ["danaco-server-config/hooks/work-mode/hook-rules.json"], mozna_cofnac: true },
+    { commit: "b2c3d4e", pelny: "b2c3d4e".padEnd(40, "0"), temat: "Panel: narzędzia MCP — danaco-lex/agent", czas: "2026-10-14T17:00:00Z", autor: "danaco_official", zakres: "mcp/danaco-lex/agent", pliki: ["danaco-mcp-config/serwery.tsv"], mozna_cofnac: true },
   ] }) }));
   await kontekst.route(/\/api\/danaco-config\/zmiana-zasobu(\?|$)/, (t) => t.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, roznice: "--- a/hook-rules.json\n+++ b/hook-rules.json\n+  \"id\": \"git-push-force\"\n", przyciete: false }) }));
   await strona.getByRole("button", { name: "Historia i cofanie" }).click();

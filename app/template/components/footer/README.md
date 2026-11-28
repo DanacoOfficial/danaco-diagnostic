@@ -1,7 +1,8 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # stopka
 
 ## Cel
-Stopka programu: logo, teksty o stanie i odnośniki. Etap C8: źródło danych w stopce nazywa się jak świeżość odczytu na stronach („Bieżący odczyt z usługi…”, „Brak połączenia: dane zapisane w pliku…”).
+Stopka programu: logo, teksty o stanie i odnośniki. Źródło danych w stopce nazywa się jak świeżość odczytu na stronach („Bieżący odczyt z usługi…”, „Brak połączenia: dane zapisane w pliku…”).
 
 ## Kto korzysta
 - Moduły importujące: `common/communication.js`, `common/view-rendering.js`.

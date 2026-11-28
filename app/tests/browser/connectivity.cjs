@@ -9,7 +9,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 const { pomoce } = require("./config-helpers.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;

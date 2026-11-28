@@ -1,4 +1,4 @@
-// Testy modelu formularza bez DOM: stan, walidacja przy opuszczeniu pola, licznik zmian, reset, zapis, podgląd zmian i ochrona przed utratą zmian (etap B3).
+// Testy modelu formularza bez DOM: stan, walidacja przy opuszczeniu pola, licznik zmian, reset, zapis, podgląd zmian i ochrona przed utratą zmian (etap klocków widoków).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as f from "../../template/common/form-model.js";

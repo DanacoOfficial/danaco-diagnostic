@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Kontekst jednej próbki stanu i uruchamianie poleceń bez powłoki."""
 
 import subprocess
@@ -177,7 +178,7 @@ def zaokraglij(wartosc: float | None, miejsca: int = 1) -> float | None:
 
 
 def niedostepne(powod: str, z_lista: bool = False) -> dict[str, Any]:
-    """Sekcja stanu, której źródło zawiodło (kontrakt, rozdz. 4.2)."""
+    """Sekcja stanu, której źródło zawiodło (README, „Stan serwera”)."""
     wynik: dict[str, Any] = {"dostepne": False, "powod": powod}
     if z_lista:
         wynik["lista"] = []

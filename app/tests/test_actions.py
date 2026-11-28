@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import json
 import signal
 import subprocess
@@ -249,7 +250,7 @@ class TestUslug(PodstawaAkcji):
         return next(w for w in self.dziennik.ostatnie_akcje(20) if w.get("zdarzenie") == "wykonanie")
 
     def test_blad_wykonania_jest_zapisany_jako_blad_a_nie_odmowa(self) -> None:
-        # W5: naprawa, która się wykonała i nie udała, była w historii „Odmową”.
+        # Naprawa, która się wykonała i nie udała, była w historii „Odmową”.
         self.akcje.sciezka_zrzutu_pamieci = str(self.katalog / "nie-ma" / "drop_caches")
         self.assertEqual(self.kod_bledu(self.wykonaj, self.przygotuj("zwolnij-pamiec-podreczna")["token"]), "blad-wykonania")
         wpis = self.wpis_wykonania()

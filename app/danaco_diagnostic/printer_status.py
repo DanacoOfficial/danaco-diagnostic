@@ -1,7 +1,8 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Stan drukarki i alarmy: wątek odpytuje drukarkę przez IPP (Get-Printer-Attributes) co `poll_interval_s` sekund.
 
 Wynik trafia do `data/checks/printer.json` (format kontroli zewnętrznych, wersja 1), więc alarmy Diagnostic (e-mail i push)
-działają bez zmian w `alerts.py`. Progi według decyzji D5: toner i bęben poniżej `marker_alert_percent`, papier poniżej
+działają bez zmian w `alerts.py`. Progi alarmów: toner i bęben poniżej `marker_alert_percent`, papier poniżej
 `paper_alert_percent`, `printer-state-reasons` inne niż `none`, brak łączności dłużej niż `offline_alert_s`. Wszystkie alarmy
 drukarki mają stan `uwaga` (ostrzeżenie), bez alarmu krytycznego. Historia próbek: `data/printer/status-history.jsonl` (7 dni).
 """
@@ -175,7 +176,7 @@ def _reason_label(reason: str) -> str:
 
 
 def compute_alerts(status: dict[str, Any], settings: PrinterSettings, offline_for_s: float | None) -> list[dict[str, Any]]:
-    """Alarmy według progów D5 (bez pola `since`, które nadaje monitor); przy braku łączności tylko alarm łączności."""
+    """Alarmy według progów z ustawień drukarki (bez pola `since`, które nadaje monitor); przy braku łączności tylko alarm łączności."""
     if offline_for_s is not None:
         if offline_for_s < settings.offline_alert_s:
             return []

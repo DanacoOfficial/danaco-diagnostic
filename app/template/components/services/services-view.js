@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { bajty, dataGodzina, ilosc, liczbaLub, ms, tekstLub, wiekOd } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
 import { OPISY } from "../../common/descriptions.js";
@@ -11,7 +12,7 @@ import { linkStrzalka } from "../arrow-link/arrow-link.js";
 import { dataTable } from "../data-table/data-table.js";
 import { areaBadge, areaBulkButton, areaConfirmRows, areaSplit, areaExpand, areaKey, areaList, areaMaxRisk, areaOptions, areaRank, areaResource, areaSection, areaStateOptions, areaSummary, areaToken, areaUnavailable } from "./area-list.js";
 
-/* ---------- Obszar „Usługi” (etap C3a): podsumowanie, lista z filtrami i tabelą (problemy najpierw), wiersz rozwijany, działania zbiorcze jednym oknem ----------
+/* ---------- Obszar „Usługi”: podsumowanie, lista z filtrami i tabelą (problemy najpierw), wiersz rozwijany, działania zbiorcze jednym oknem ----------
    Widok jest w pakiecie „obszary”; w programie głównym zostają ocena kafla, opisy i konteksty napraw (`services.js`). Usługi niewczytane i dodatkowe są w tej samej liście
    (filtr „Grupa”), po usługach głównych. Pojedyncze czynności otwierają okno naprawy (przygotuj → wykonaj), zbiorcze — jedno okno potwierdzenia. */
 const SVC_ACTION_ICONS = { "uruchom-usluge": "start", "restart-uslugi": "odswiez" };

@@ -1,9 +1,10 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Edytor limitów pracy agentów (`danaco-server-config/hooks/work-mode/limits.json`) zbudowany ze schematu `limits.schema.json`.
 
-Właścicielem pliku i schematu jest część A: panel nie definiuje własnych pól. Formularz i walidacja granic powstają ze schematu (typ, `minimum`, `maximum`, `default`,
+Plik i schemat należą do danaco-config: panel nie definiuje własnych pól. Formularz i walidacja granic powstają ze schematu (typ, `minimum`, `maximum`, `default`,
 `exclusiveMinimum`, `exclusiveMaximum`, `default`, `x-title`, `description`; typ może dopuszczać `null` („bez limitu”); zagnieżdżenie do jednego poziomu, pole to
 ścieżka z kropką, np. `defaults.usd`). Schemat czytany jest z `danaco-config` (`danaco-server-config/hooks/work-mode/contracts/limits.schema.json`), a gdy go tam nie ma —
-z kopii `diagnostic-config/limits.schema.json` (ten sam kontrakt części A, adnotacja w pliku). Zapis idzie wspólnym potokiem `zapisz-zasob-konfiguracji` (rodzaj `limits`): podgląd różnic „było → będzie”, okno skutków, commit, publikacja. Silnik części A czyta
+z kopii `diagnostic-config/limits.schema.json` (ten sam kontrakt, adnotacja w pliku). Zapis idzie wspólnym potokiem `zapisz-zasob-konfiguracji` (rodzaj `limits`): podgląd różnic „było → będzie”, okno skutków, commit, publikacja. Zespół agentów czyta
 `limits.json` przy `SessionStart`, więc zmiana działa od następnej sesji; panel limitów nie egzekwuje.
 """
 
@@ -22,7 +23,7 @@ SCIEZKA_SCHEMATU = "danaco-server-config/hooks/work-mode/contracts/limits.schema
 IDENTYFIKATOR = "limity"
 POLA_ZADANIA = {"rodzaj", "baza", "autor"}
 TYPY_PROSTE = ("number", "integer", "boolean", "string")
-# Schemat części A nie niesie polskich tytułów (`x-title`): panel dokłada etykiety wyświetlane, pola i granice zostają ze schematu.
+# Schemat z danaco-config nie niesie polskich tytułów (`x-title`): panel dokłada etykiety wyświetlane, pola i granice zostają ze schematu.
 TYTULY_POL = {
     "defaults.usd": "Koszt jednej pracy (USD)",
     "defaults.turns": "Tury jednej pracy",
@@ -40,7 +41,7 @@ def kopia_robocza_schematu() -> Path:
 
 
 def wczytaj_schemat(u: Ustawienia, kopia: Path | None = None) -> tuple[dict[str, Any], str]:
-    """Schemat limitów i jego źródło: `danaco-config` (część A) albo `kopia-robocza` części B."""
+    """Schemat limitów i jego źródło: `danaco-config` albo `kopia-robocza` panelu."""
     tekst = z.czytaj_tekst(u, SCIEZKA_SCHEMATU)
     zrodlo = "danaco-config"
     if tekst is None:

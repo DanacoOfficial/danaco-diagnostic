@@ -44,7 +44,7 @@ def _katalog_odblokowan() -> Path:
 
 KATALOG_ODBLOKOWAN = _katalog_odblokowan()
 # Katalog stanu hasła: nowa nazwa (`password`), a gdy jej nie ma, dotychczasowa (`haslo`) — tak samo wybiera go pomocnik hasła.
-PLIK_SKROTU_HASLA = next((Path(k) / "skrot" for k in ("/etc/danaco/password", "/etc/danaco/haslo") if Path(k).is_dir()), Path("/etc/danaco/haslo/skrot"))
+PLIK_SKROTU_HASLA = next((Path(k) / "hash" for k in ("/etc/danaco/password", "/etc/danaco/haslo") if Path(k).is_dir()), Path("/etc/danaco/haslo/hash"))
 NAZWA_PLIKU_WZORCA = "wzorzec-dostepu.json"
 MANIFEST_CONFIG = "danaco-server-config/deploy/manifest.tsv"
 WERSJA_WZORCA = 1

@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Narzędzie wydań na serwerze innym niż serwer testów: testy i staging idą przez SSH na danaco-nexus (tam jest Chromium)."""
 
 import contextlib
@@ -159,7 +160,7 @@ class TestInstalacjiProdukcji(unittest.TestCase):
 
 
 class TestKontroliProdukcjiIPowrotu(unittest.TestCase):
-    """Kontrola produkcji po instalacji, rollback i alarm (R-05) oraz opcja `--bez-testow` (Q-11)."""
+    """Kontrola produkcji po instalacji, rollback i alarm oraz opcja `--bez-testow`."""
 
     def setUp(self) -> None:
         self.wydanie = _wydanie()

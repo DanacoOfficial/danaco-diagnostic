@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Konta użytkowników serwera: odczyt z /etc, zakładanie, blokowanie i grupy.
 
 Zmiany zapisują /etc/passwd, /etc/shadow i /etc/group, więc idą przez `poza_sandbox`. Konto blokuje się datą
@@ -28,7 +29,7 @@ AKCJE = (UTWORZ, ZABLOKUJ, ODBLOKUJ, DODAJ_DO_GRUPY, USUN_Z_GRUPY)
 PIERWSZY_UID_UZYTKOWNIKA = 1000
 UID_NOBODY = 65534
 KONTA_WLASCICIELA = ("root", "danaco-official")
-# Konta właściciela i usług Danaco; konta projektów, programów i tożsamości z wykazu `accounts/accounts.tsv` repozytorium konfiguracji (etap F5.1).
+# Konta właściciela i usług Danaco; konta projektów, programów i tożsamości z wykazu `accounts/accounts.tsv` repozytorium konfiguracji.
 KONTA_NIEUSUWALNE = (
     "root", "danaco-official", "danaco-nexus-agent",
     "danaco-pilot-agent", "danaco-harvey-agent", "danaco-hub", "danaco-console-agent", "danaco-e-kancelaria",

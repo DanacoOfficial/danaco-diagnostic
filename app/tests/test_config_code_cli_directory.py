@@ -24,7 +24,7 @@ def poz(identyfikator: str, plik: str, sciezka: str, typ: str, **reszta: Any) ->
         "id": identyfikator, "rodzaj": rodzaj, "nazwa": nazwa, "plik": plik, "sciezka": sciezka, "wyliczana": False, "zabronione": False,
         "powod": "", "zakazane_wartosci": [], "edytowalna": True, "grupa": "grupa-" + rodzaj, "decyzja": "ustawic",
         "co_robi": f"Co robi {nazwa}.", "polecam": "Ustawić", "dlaczego": "Bo tak.", "typ": typ, "domyslna_silnika": "",
-        "istnieje_w_wersji": True, "start": {"wlasciciel": None, "aplikacje": None}, "zrodlo_startu": {"wlasciciel": "zalecenie", "aplikacje": "zalecenie"},
+        "istnieje_w_wersji": True, "start": {"danaco_official": None, "aplikacje": None}, "zrodlo_startu": {"danaco_official": "zalecenie", "aplikacje": "zalecenie"},
     }
     wpis.update(reszta)
     return wpis
@@ -32,9 +32,9 @@ def poz(identyfikator: str, plik: str, sciezka: str, typ: str, **reszta: Any) ->
 
 ZABLOKOWANA = {"edytowalna": False}
 POZYCJE = [
-    poz("zmienna:DISABLE_TELEMETRY", "zmienne.json", "ustaw.DISABLE_TELEMETRY", "tekst", start={"wlasciciel": "1", "aplikacje": "1"},
+    poz("zmienna:DISABLE_TELEMETRY", "zmienne.json", "ustaw.DISABLE_TELEMETRY", "tekst", start={"danaco_official": "1", "aplikacje": "1"},
         plik_polityki="polityka.json", sciezka_polityki="env.DISABLE_TELEMETRY"),
-    poz("zmienna:API_TIMEOUT_MS", "zmienne.json", "ustaw.API_TIMEOUT_MS", "liczba", min=1, max=600000, start={"wlasciciel": None, "aplikacje": "30000"}),
+    poz("zmienna:API_TIMEOUT_MS", "zmienne.json", "ustaw.API_TIMEOUT_MS", "liczba", min=1, max=600000, start={"danaco_official": None, "aplikacje": "30000"}),
     poz("zmienna_ogolna:AUTOMODE_DECISION_LOG", "zmienne.json", "ustaw.AUTOMODE_DECISION_LOG", "wybor", wartosci=["1", "0"]),
     poz("zmienna:CLAUDE_CODE_EXTRA_BODY", "zmienne.json", "ustaw.CLAUDE_CODE_EXTRA_BODY", "tekst",
         zakazane_wartosci=[{"opis": "Pole „system” zastępuje blok tożsamości.", "wzorzec_json_klucz": "system"}],
@@ -46,7 +46,7 @@ POZYCJE = [
     poz("zmienna:ANTHROPIC_MODEL", "profile.json", "model", "tekst", wyliczana=True, **ZABLOKOWANA),
     poz("zmienna:CLAUDE_CODE_ENTRYPOINT", "zmienne.json", "ustaw.CLAUDE_CODE_ENTRYPOINT", "tekst", decyzja="ustawia_silnik", **ZABLOKOWANA),
     poz("ustawienie:permissions.defaultMode", "ustawienia.json", "permissions.defaultMode", "wybor",
-        wartosci=["default", "plan", "dontAsk", "bypassPermissions"], start={"wlasciciel": "bypassPermissions", "aplikacje": None},
+        wartosci=["default", "plan", "dontAsk", "bypassPermissions"], start={"danaco_official": "bypassPermissions", "aplikacje": None},
         plik_polityki="polityka.json", sciezka_polityki="permissions.defaultMode"),
     poz("ustawienie:alwaysThinkingEnabled", "ustawienia.json", "alwaysThinkingEnabled", "wybor", wartosci=["true", "false"],
         znaczenie={"true": "włączone", "false": "wyłączone"}, decyzja="domyslna", plik_polityki="polityka.json", sciezka_polityki="alwaysThinkingEnabled"),
@@ -61,20 +61,20 @@ POZYCJE = [
     poz("flaga:--verbose", "flagi.json", "ustaw.--verbose", "logiczny"),
     poz("flaga:--max-turns", "flagi.json", "ustaw.--max-turns", "liczba", min=1, max=1000),
     poz("flaga:--model", "profile.json", "model", "tekst", wyliczana=True, **ZABLOKOWANA),
-    poz("narzedzie:Bash", "narzedzia.json", "wbudowane", "logiczny", start={"wlasciciel": True, "aplikacje": None}),
-    poz("narzedzie:Read", "narzedzia.json", "wbudowane", "logiczny", start={"wlasciciel": True, "aplikacje": True}),
+    poz("narzedzie:Bash", "narzedzia.json", "wbudowane", "logiczny", start={"danaco_official": True, "aplikacje": None}),
+    poz("narzedzie:Read", "narzedzia.json", "wbudowane", "logiczny", start={"danaco_official": True, "aplikacje": True}),
     poz("narzedzie:Artifact", "narzedzia.json", "wbudowane", "logiczny", zabronione=True, decyzja="zabronione", powod="Dane opuszczają serwer.", **ZABLOKOWANA),
     poz("narzedzie:EndConversation", "narzedzia.json", "wbudowane", "logiczny", decyzja="ustawia_silnik", **ZABLOKOWANA),
     poz("zdarzenie_hooka:SessionStart", "hooki.json", "dodatkowe.SessionStart", "json", grupa="hooki",
-        start={"wlasciciel": "danaco-sesja-hook", "aplikacje": None}),
+        start={"danaco_official": "danaco-sesja-hook", "aplikacje": None}),
     poz("zdarzenie_hooka:Stop", "hooki.json", "dodatkowe.Stop", "json", grupa="hooki"),
     poz("pole_profilu:zmienne", "zmienne.json", "ustaw", "json"),
     poz("pole_profilu:argumenty", "flagi.json", "ustaw", "json"),
     poz("pole_profilu:ustawienia", "ustawienia.json", "(cały plik)", "json"),
     poz("pole_profilu:narzedzia_wbudowane", "narzedzia.json", "wbudowane", "json"),
-    poz("pole_profilu:sklada", "-", "(szablon)", "json", start={"wlasciciel": "prosty", "aplikacje": "prosty"}, **ZABLOKOWANA),
-    poz("pole_profilu:instrukcja_systemowa", "instrukcja.json", "sposob", "json", start={"wlasciciel": "zastap", "aplikacje": "dopisz"}),
-    poz("pole_miejsca:agenci", "skille.json", "agenci", "json", start={"wlasciciel": None, "aplikacje": "{\"wbudowani\":false,\"rownolegle\":1}"}),
+    poz("pole_profilu:sklada", "-", "(szablon)", "json", start={"danaco_official": "prosty", "aplikacje": "prosty"}, **ZABLOKOWANA),
+    poz("pole_profilu:instrukcja_systemowa", "instrukcja.json", "sposob", "json", start={"danaco_official": "zastap", "aplikacje": "dopisz"}),
+    poz("pole_miejsca:agenci", "skille.json", "agenci", "json", start={"danaco_official": None, "aplikacje": "{\"wbudowani\":false,\"rownolegle\":1}"}),
 ]
 
 
@@ -219,14 +219,14 @@ class TestOpisowCodeCli(PodstawaCodeCli):
         return {p["id"]: p for p in pola}
 
     def test_start_dla_rodzaju_miejsca(self) -> None:
-        wlasciciel, aplikacja = self.miejsce("danaco-official"), self.miejsce("lynx")
-        self.assertEqual((wlasciciel["zmienna:API_TIMEOUT_MS"]["rodzaj_miejsca"], aplikacja["zmienna:API_TIMEOUT_MS"]["rodzaj_miejsca"]), ("wlasciciel", "aplikacje"))
-        self.assertEqual((wlasciciel["zmienna:API_TIMEOUT_MS"]["start"], aplikacja["zmienna:API_TIMEOUT_MS"]["start"]), (None, 30000))
-        self.assertEqual(wlasciciel["ustawienie:permissions.defaultMode"]["start"], "bypassPermissions")
-        self.assertEqual((wlasciciel["narzedzie:Bash"]["start"], aplikacja["narzedzie:Bash"]["start"]), (True, None))
+        danaco_official, aplikacja = self.miejsce("danaco-official"), self.miejsce("lynx")
+        self.assertEqual((danaco_official["zmienna:API_TIMEOUT_MS"]["rodzaj_miejsca"], aplikacja["zmienna:API_TIMEOUT_MS"]["rodzaj_miejsca"]), ("danaco_official", "aplikacje"))
+        self.assertEqual((danaco_official["zmienna:API_TIMEOUT_MS"]["start"], aplikacja["zmienna:API_TIMEOUT_MS"]["start"]), (None, 30000))
+        self.assertEqual(danaco_official["ustawienie:permissions.defaultMode"]["start"], "bypassPermissions")
+        self.assertEqual((danaco_official["narzedzie:Bash"]["start"], aplikacja["narzedzie:Bash"]["start"]), (True, None))
         self.assertEqual(aplikacja["pole_miejsca:agenci"]["start"], {"wbudowani": False, "rownolegle": 1})
-        self.assertEqual(wlasciciel["pole_profilu:instrukcja_systemowa"]["start"], "zastap")
-        self.assertNotIn("starty", wlasciciel["narzedzie:Bash"])
+        self.assertEqual(danaco_official["pole_profilu:instrukcja_systemowa"]["start"], "zastap")
+        self.assertNotIn("starty", danaco_official["narzedzie:Bash"])
 
     def test_start_niepasujacy_do_pliku_ma_uwage(self) -> None:
         hook = self.miejsce("danaco-official")["zdarzenie_hooka:SessionStart"]

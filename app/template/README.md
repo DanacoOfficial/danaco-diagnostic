@@ -1,3 +1,4 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # app/template
 
 ## Cel
@@ -26,9 +27,9 @@ otwiera się z dysku i działa bez serwera, a polityka treści zna skróty SHA-2
   dziesięciu zakładek (`components/header`), pełna mapa menu w 5 równych kolumnach (`components/navigation-panel`, układ `MENU_LAYOUT`), okruszki, „Wstecz”, paleta i okno skrótów. Każdy widok składa `zlozWidok` w jednym szkielecie (Wstecz, okruszki, świeżość ze ⟳, akcja główna i „Więcej ▾”, karty w adresie). Klocki szkieletu (`freshness`,
   `action-menu`, `page-tabs`, `page-header`) muszą być w programie głównym, nie w pakietach na żądanie (arkusze pakietów idą z pakietem). Stan widoku trafia do adresu tylko po „?”; adresy istniejące są niezmienne.
   Progi responsywne: tokeny `--prog-telefon/-maly/-tablet/-komputer/-szeroki` (400/600/820/1200/1560 px).
-- Wspólne klocki widoków (etap B: `resource-state`, `confirm`, `form`, `form-actions`, `section`, `fact-list`, `tile-group`, `data-table`, `filter-list`, `detail-panel`, karty `page-tabs`) są w programie głównym; ich opis i interfejs: `common/README.md`
+- Wspólne klocki widoków (`resource-state`, `confirm`, `form`, `form-actions`, `section`, `fact-list`, `tile-group`, `data-table`, `filter-list`, `detail-panel`, karty `page-tabs`) są w programie głównym; ich opis i interfejs: `common/README.md`
   (rozdział „Klocki widoków”), przykłady użycia: widok `#/wzorce` (komponent `view-examples`, pakiet „examples”). Widoki dostępne tylko z połączeniem (Poczta, Repozytorium konfiguracji, Zapora, Konta, Agenci) idą w pakietach na żądanie — nowy klocek trafia do programu głównego, nie do pakietu.
-- Walidator interfejsu (program `danaco-straznik-interfejsu`) sprawdza arkusze i punkt montowania; narzędzie wydań `danaco-diagnostic-release wydaj` uruchamia go
+- Walidator interfejsu (program `danaco-interface-guard`) sprawdza arkusze i punkt montowania; narzędzie wydań `danaco-diagnostic-release wydaj` uruchamia go
   przed testami (`wydanie <korzeń drzewa> <commit z produkcji>`), a naruszenie blokuje wydanie.
 
 ## Kto korzysta

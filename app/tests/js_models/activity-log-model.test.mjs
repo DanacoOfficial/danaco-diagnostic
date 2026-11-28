@@ -39,7 +39,7 @@ test("adres z filtra pomija wartości puste i domyślne, a odczyt adresu zwraca 
   assert.deepEqual(m.czynnosciFiltrZAdresu(zapytanie), f);
 });
 
-test("rozmiar strony: domyślnie 15 czynności (D-7), inny rozmiar trafia do adresu i wraca z niego", () => {
+test("rozmiar strony: domyślnie 15 czynności (strona do 3500 px), inny rozmiar trafia do adresu i wraca z niego", () => {
   assert.equal(m.CZYNNOSCI_FILTR_PUSTY.na_stronie, "15");
   assert.deepEqual(m.CZYNNOSCI_NA_STRONIE, ["15", "50", "100", "200"]);
   assert.equal(m.czynnosciFiltrZAdresu("na_stronie=25").na_stronie, "15");

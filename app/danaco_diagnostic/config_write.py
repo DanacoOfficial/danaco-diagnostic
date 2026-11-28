@@ -38,8 +38,8 @@ from .outside_sandbox import uruchom as uruchom_poza_sandbox
 from .settings import Ustawienia
 from .authentication import BladAkcji
 
-AUTORZY = ("wlasciciel", "agent")
-ETYKIETY_AUTOROW = {"wlasciciel": "właściciel", "agent": "agent"}
+AUTORZY = ("danaco_official", "agent")
+ETYKIETY_AUTOROW = {"danaco_official": "Danaco Official", "agent": "agent"}
 WAZNOSC_PROPOZYCJI_S = 1800
 MAKS_PROPOZYCJI = 20
 LIMIT_ZLOZENIA_S = 240.0
@@ -86,9 +86,9 @@ def rozbierz_miejsce(wartosc: Any) -> tuple[str, str]:
 
 def _autor(wartosc: Any) -> str:
     if wartosc is None:
-        return "wlasciciel"
+        return "danaco_official"
     if wartosc not in AUTORZY:
-        raise BladAkcji("zle-zadanie", "Autor zmiany to „wlasciciel” albo „agent”.")
+        raise BladAkcji("zle-zadanie", "Autor zmiany to „danaco_official” albo „agent”.")
     return str(wartosc)
 
 
@@ -500,7 +500,7 @@ def _temat(identyfikator: str, roznice_pol: list[dict[str, Any]], roznice_tresci
 
 
 def _komunikat_zatwierdzenia(temat: str, autor: str, stopki: dict[str, str]) -> str:
-    wiersze = [temat, "", f"{STOPKA_ZMIENIL}: {autor}", f"{STOPKA_ZATWIERDZIL}: wlasciciel", *(f"{n}: {w}" for n, w in stopki.items())]
+    wiersze = [temat, "", f"{STOPKA_ZMIENIL}: {autor}", f"{STOPKA_ZATWIERDZIL}: danaco_official", *(f"{n}: {w}" for n, w in stopki.items())]
     return "\n".join(wiersze) + "\n"
 
 
@@ -567,7 +567,7 @@ def odwroc_zatwierdzenie(u: Ustawienia, pelny: str, gdzie: str, tozsamosc: tuple
             git(u, "revert", "--abort")
         return False, ostatnie_wiersze(wyjscie)
     temat = f"{PREFIKS_TEMATU}cofnięcie zmiany {pelny[:7]} {gdzie} (próba Code CLI nie przeszła)"
-    kod, wyjscie = git(u, "commit", "-m", _komunikat_zatwierdzenia(temat, "wlasciciel", {STOPKA_COFNIETO: pelny}), tozsamosc=tozsamosc)
+    kod, wyjscie = git(u, "commit", "-m", _komunikat_zatwierdzenia(temat, "danaco_official", {STOPKA_COFNIETO: pelny}), tozsamosc=tozsamosc)
     if kod != 0:
         with contextlib.suppress(BladAkcji, BladZrodla):
             git(u, "revert", "--abort")
@@ -748,7 +748,7 @@ def cofnij(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
             nowe = _pliki_po_cofnieciu(k, u, pelny, projekt, miejsce, uklad, pliki)
             config_nakladka.zloz_kandydata(k, u, projekt, miejsce, nowe, uklad=uklad)
         tytul = f"{PREFIKS_TEMATU}cofnięcie zmiany {pelny[:7]} w {projekt}/{miejsce}"
-        zatwierdzenie = _zatwierdz_i_zloz(k, u, projekt, miejsce, uklad, nowe, tytul, "wlasciciel", {STOPKA_COFNIETO: pelny}, companions)
+        zatwierdzenie = _zatwierdz_i_zloz(k, u, projekt, miejsce, uklad, nowe, tytul, "danaco_official", {STOPKA_COFNIETO: pelny}, companions)
         wynik = _wynik_zapisu(u, projekt, miejsce, zatwierdzenie, [], [])
         usuniete = sorted(p for p, tresc in nowe.items() if tresc is None)
         wynik["szczegoly"]["usuniete_pliki"] = usuniete

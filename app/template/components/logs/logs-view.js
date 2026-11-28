@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { dataGodzina, tablica, tekstLub } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
 import { OPISY } from "../../common/descriptions.js";
@@ -17,7 +18,7 @@ import { logsPortionHasMore, logsPortionLoad, logsPortionText } from "./logs-mod
 import { zapytaniePlikow } from "../explorer/explorer.js";
 import { areaEntryView, areaSafeId, areaSlug } from "../alerts/area-kit.js";
 
-/* ---------- Dzienniki systemowe (pakiet „obszary”, etap C3b): zakres dziennika w formularzu, wpisy w `data-table` z filtrami, panelem pełnej treści `?panel=` i stronicowaniem ----------
+/* ---------- Dzienniki systemowe (pakiet „obszary”): zakres dziennika w formularzu, wpisy w `data-table` z filtrami, panelem pełnej treści `?panel=` i stronicowaniem ----------
    Zakres (jednostka, przedział, poziom, szukany tekst) wybiera formularz i dociąga usługa; filtry listy (poziom, źródło, szukanie) zawężają wpisy już pobranej strony. Dziennik tylko pokazuje wpisy. */
 const LOGS_RANGES = [["15m", "Ostatnie 15 minut"], ["1h", "Ostatnia godzina"], ["6h", "Ostatnie 6 godzin"], ["24h", "Ostatnia doba"], ["7d", "Ostatnie 7 dni"], ["dowolny", "Dowolny przedział"]];
 const LOGS_LEVELS = { blad: ["krytyczne", "Błąd"], uwaga: ["uwaga", "Uwaga"], info: ["neutralna", "Informacja"] };

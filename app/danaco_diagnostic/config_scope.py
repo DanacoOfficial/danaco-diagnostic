@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Zakres zmiany konfiguracji spoza katalogu jednego miejsca: typ wspólny edytorów (instrukcje i bloki, narzędzia MCP, polityka serwera, nowe miejsce, podagenci w tle, reguły hooków),
 dozwolone ścieżki zapisu i odczyt plików repozytorium.
 
@@ -24,9 +25,9 @@ KATALOG_PROMPT = "danaco-system-prompt-config"
 KATALOG_CODE_CLI = "danaco-code-cli-config"
 # Konfiguracja podagentów w tle (typy, modele, limity), którą serwer MCP danaco-agents czyta przy każdym uruchomieniu podagenta.
 PLIK_PODAGENTOW = "danaco-server-config/hooks/work-mode/agenci.json"
-# Limity pracy agentów (koszt, tury, doba) wg schematu części A; czyta je silnik przy starcie sesji (F-B5).
+# Limity pracy agentów (koszt, tury, doba) wg schematu limitów z danaco-config; czyta je silnik przy starcie sesji.
 PLIK_LIMITOW = "danaco-server-config/hooks/work-mode/limits.json"
-# Reguły hooków edytowane w panelu (F-B2): plik reguł i plik potrzeb (zdarzenia, które muszą mieć zarejestrowany hook), oba zapisywane jedną zmianą.
+# Reguły hooków edytowane w panelu: plik reguł i plik potrzeb (zdarzenia, które muszą mieć zarejestrowany hook), oba zapisywane jedną zmianą.
 PLIK_REGUL_HOOKOW = "danaco-server-config/hooks/work-mode/hook-rules.json"
 PLIK_POTRZEB_HOOKOW = "danaco-server-config/hooks/work-mode/hook-rules.needs.json"
 # Konta modelu (widok „Konta modelu”): wiek stanu limitów (config.json) i etykiety kont (labels.json); reguł nie ma, rotacja jest w bramie API.

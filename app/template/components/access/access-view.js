@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { dataGodzina, tablica, tekstLub, wiek } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
@@ -19,7 +20,7 @@ import { otworzOknoAkcji } from "../repair-window/repair-window.js";
 import { kontekstDostepu, pobierzDostepGdyPotrzebny, wpisDostepu } from "./access.js";
 import { areaBulkConfirm, areaEntryView, areaGuard, areaRunAction, areaSafeId } from "../alerts/area-kit.js";
 
-/* ---------- Dostęp (pakiet „obszary”, etap C3b): klucze SSH, ustawienia SSH i tunel; konteksty okien, odczyt i ocena kafla w `access.js` ----------
+/* ---------- Dostęp (pakiet „obszary”): klucze SSH, ustawienia SSH i tunel; konteksty okien, odczyt i ocena kafla w `access.js` ----------
    Karty w `?karta=`: Stan (fakty i działania na całym dostępie), Klucze (tabela z filtrami, panelem `?panel=` i usuwaniem obcych kluczy w jednym oknie), SSH, Tunel, Nowy klucz. */
 const ACCESS_LEVELS = { ok: "W porządku", uwaga: "Uwaga", krytyczne: "Do naprawy", info: "Informacja" };
 const ACCESS_KEY_STATES = { ok: ["ok", "W porządku"], brakuje: ["krytyczne", "Brakuje"], obcy: ["uwaga", "Obcy"], zmienione: ["krytyczne", "Zmienione opcje"], "bez-wzorca": ["neutralna", "Bez wzorca"] };

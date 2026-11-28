@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { h, ikona } from "../../common/dom-tree.js";
 import { OPISY } from "../../common/descriptions.js";
@@ -6,7 +7,7 @@ import { OBSZARY } from "../../common/areas-registry.js";
 import { kolejnoscSerwerow, znacznikSerwera } from "../../common/servers.js";
 import { rysujWidok } from "../../common/view-rendering.js";
 import { wezelZnacznika } from "../header/header.js";
-import { grupySpisuObszarow, nazwaObszaruWMenu, obszaryScalone } from "./obszary-model.js";
+import { grupySpisuObszarow, nazwaObszaruWMenu, obszaryScalone } from "./areas-model.js";
 
 /* ---------- Panel obszarów serwera: wybór serwera i spis obszarów w grupach zgodnych z menu (Sprzęt, System, Łączność, Bezpieczeństwo, Utrzymanie) ----------
    Nazwy pozycji jak w menu (np. „Naprawy”, „Sesje”), strony scalone w menu podświetlają pozycję, do której należą; znaczniki liczby uwag jak w menu i na kafelkach. */

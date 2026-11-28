@@ -1,4 +1,5 @@
-"""Strony pomocnicze (etap C8) w prawdziwej przeglądarce: Pomoc, „Nie ma takiej strony”, Profil, Dodaj serwer, stan połączenia i stopka, Samouczek terminala, logowanie
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Strony pomocnicze w prawdziwej przeglądarce: Pomoc, „Nie ma takiej strony”, Profil, Dodaj serwer, stan połączenia i stopka, Samouczek terminala, logowanie
 i ustawienia asystenta na wspólnych klockach widoków; axe-core, 400 i 1366 px (scenariusze `browser/misc-pages.cjs`)."""
 
 import os
@@ -14,7 +15,7 @@ from .sample_state import stan_zbiorczy
 from .test_page_shell_browser import przygotuj_katalog_scenariuszy
 from .test_page_browser import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI, SZABLON, ZMIENNA_WLACZAJACA, _uruchom_scenariusze
 
-SCENARIUSZE = Path(__file__).resolve().parent / "przegladarka" / "misc-pages.cjs"
+SCENARIUSZE = Path(__file__).resolve().parent / "browser" / "misc-pages.cjs"
 
 
 class TestMiscPagesInBrowser(unittest.TestCase):

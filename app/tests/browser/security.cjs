@@ -1,4 +1,4 @@
-// Scenariusze paczki „bezpieczeństwo” na wspólnych klockach (etap C3b): Zapora (reguły, blokada adresu, blokady Fail2ban, porty opublikowane przez Docker), Dostęp (dodanie klucza SSH,
+// Scenariusze paczki „bezpieczeństwo” na wspólnych klockach: Zapora (reguły, blokada adresu, blokady Fail2ban, porty opublikowane przez Docker), Dostęp (dodanie klucza SSH,
 // pliki kluczy i ustawień SSH w eksploratorze), Konta (usunięcie konta, ustawienie hasła), „Zablokuj adres” z karty wizyty, telefon 400 px i axe-core.
 // Selektory po atrybutach `data-*` klocków (`data-table`, `data-row`, `data-filter`, `data-detail-panel`, `data-akcja`, `data-section`). Karty widoków: `?karta=`.
 // Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym.
@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;

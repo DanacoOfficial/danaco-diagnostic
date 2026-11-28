@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { h } from "../../common/dom-tree.js";
 import { OPISY } from "../../common/descriptions.js";
 import { FRESHNESS_STATES } from "../../common/labels.js";
@@ -8,8 +9,8 @@ import { section } from "../section/section.js";
 import { factList } from "../fact-list/fact-list.js";
 import { dataTable } from "../data-table/data-table.js";
 
-/* ---------- Pomoc (etap C8): rozdziały jako karty strony (`page-tabs`), sekcje (`section`), fakty (`fact-list`) i tabela napraw (`data-table`) ----------
-   Adresy bez zmian: #/pomoc (wszystkie rozdziały) i #/pomoc/<rozdział>. Opis skrótów powstaje z rejestru tras (schemat A′): `g` + cyfra 1–9 albo 0 to zakładka,
+/* ---------- Pomoc: rozdziały jako karty strony (`page-tabs`), sekcje (`section`), fakty (`fact-list`) i tabela napraw (`data-table`) ----------
+   Adresy bez zmian: #/pomoc (wszystkie rozdziały) i #/pomoc/<rozdział>. Opis skrótów powstaje z rejestru tras (dziesięć zakładek nawigacji): `g` + cyfra 1–9 albo 0 to zakładka,
    `g` + litera to jedna z najczęstszych stron (dziś 18). Strona jest w programie głównym, bo pomoc ma działać także bez połączenia z usługą. */
 const HELP_LABELS = { title: "Pomoc", kicker: topicLabelOfRoute("help"), all: "Wszystkie", tabs: "Rozdziały pomocy", repair: "Czynność", what: "Co robi", risk: "Ryzyko", undo: "Cofnięcie", topic: "Zakładka", page: "Strona", keys: "Skrót" };
 const HELP_RISK_NAMES = { niskie: "Niskie", srednie: "Średnie", wysokie: "Wysokie" };

@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Rejestr i zapis miejsc w nowym układzie `danaco-<projekt>-config/<miejsce>/` (dziewięć plików JSON): obraz miejsca z `pliki` i `uklad`,
 pierwszeństwo nowego układu, zapis kilku plików jedną zmianą tą samą drogą co dotąd (podgląd, akcja, blokada, kandydat, złożenie z próbą, git),
 wycofanie przy błędzie, znacznik wersji obejmujący wszystkie pliki i odmowa zapisu przez dowiązania.
@@ -500,7 +501,7 @@ class TestHistoriiICofniecia(PodstawaNowegoUkladu):
         self.assertFalse(config_history.historia(self.s.u, {"miejsce": ID, "limit": 5})["zmiany"][1]["mozna_cofnac"])
 
     def test_zmiana_tworzaca_plik_jest_cofana_usunieciem_pliku(self) -> None:
-        """Szczegółowe scenariusze cofnięcia utworzenia pliku (polityka.json, odmowy, nieudana próba): `test_config_code_cli_cofniecie`."""
+        """Szczegółowe scenariusze cofnięcia utworzenia pliku (polityka.json, odmowy, nieudana próba): `test_config_code_cli_revert`."""
         przed = self.s.stan_plikow()
         self.zapisz(self.podglad({"code-cli:zmienna:DISABLE_TELEMETRY": "1"}))
         self.assertTrue((self.s.katalog_miejsca() / "zmienne.json").exists())
@@ -531,8 +532,8 @@ def pozycja_code_cli(identyfikator: str, plik: str, sciezka: str, typ: str, **re
     return {
         "id": identyfikator, "rodzaj": rodzaj, "nazwa": nazwa, "plik": plik, "sciezka": sciezka, "wyliczana": False, "zabronione": False, "powod": "",
         "zakazane_wartosci": [], "edytowalna": True, "grupa": "proba", "decyzja": "ustawic", "co_robi": "Opis.", "polecam": "Zalecenie.", "dlaczego": "Powód.",
-        "typ": typ, "domyslna_silnika": "", "istnieje_w_wersji": True, "start": {"wlasciciel": None, "aplikacje": None},
-        "zrodlo_startu": {"wlasciciel": "zalecenie", "aplikacje": "zalecenie"}, **reszta,
+        "typ": typ, "domyslna_silnika": "", "istnieje_w_wersji": True, "start": {"danaco_official": None, "aplikacje": None},
+        "zrodlo_startu": {"danaco_official": "zalecenie", "aplikacje": "zalecenie"}, **reszta,
     }
 
 

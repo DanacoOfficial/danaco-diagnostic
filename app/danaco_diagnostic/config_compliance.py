@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Porównanie stanu faktycznego uruchomienia Claude z konfiguracją miejsca: piętnaście elementów profilu, binarka i wyjątki.
 
 Stan faktyczny pochodzi z procesu (flagi, zmienne, plik polityki widziany przez proces), a oczekiwanie z konfiguracji złożonej
@@ -23,7 +24,7 @@ USTAWIENIA_Z_TRESCI = "(treść JSON)"
 # Do 11.10.2026 asystent programu diagnostycznego uruchamiał Code CLI z kopią ustawień miejsca (z okresem pamięci modelu właściciela) zapisaną w katalogu roboczym;
 # dziś używa pliku miejsca bez zmian, a dawne uruchomienia z kopią zostają w dzienniku przez czas jego retencji, więc nadal są rozpoznawane.
 PLIK_USTAWIEN_ASYSTENTA = "ustawienia-cli.json"
-# Asystent programu został przeniesiony do projektu danaco-official (F7.1, D7); dawny identyfikator zostaje rozpoznawany dla uruchomień w dzienniku.
+# Asystent programu został przeniesiony do projektu danaco-official; dawny identyfikator zostaje rozpoznawany dla uruchomień w dzienniku.
 MIEJSCA_ASYSTENTA = ("danaco-official/asystent",)
 ELEMENTY = (
     "instrukcja systemowa", "ustawienia i ich źródła", "tryb uprawnień", "sandbox", "narzędzia", "serwery MCP", "hooki", "model",
@@ -149,7 +150,7 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
     if nowy and zrodlo_tresci == "aplikacja":
         wynik[nazwa] = _nie_dotyczy(nazwa, "miejsce nie ustawia instrukcji (instrukcja.json jest pusty): ustala ją aplikacja")
     elif zrodlo_tresci == "aplikacja" and instrukcja is None:
-        # Dawny układ z `tresc.zrodlo: aplikacja` (np. e-kancelaria/kontrola-kont): konfiguracja złożona nie ma instrukcji, a aplikacja
+        # Dawny układ z `tresc.zrodlo: aplikacja` (np. e-kancelaria/account-checks): konfiguracja złożona nie ma instrukcji, a aplikacja
         # wysyła samo pytanie kontrolne; to ten sam przypadek co pusty instrukcja.json w nowym układzie, a nie odstępstwo od miejsca.
         wynik[nazwa] = _nie_dotyczy(nazwa, "instrukcją zarządza aplikacja (tresc.zrodlo: aplikacja), a konfiguracja złożona nie ma własnej instrukcji")
     elif nowy and plik_instrukcji.get("przez") == "hook":

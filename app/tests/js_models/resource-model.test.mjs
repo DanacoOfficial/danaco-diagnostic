@@ -1,4 +1,4 @@
-// Testy modelu zasobu z danymi bez DOM: maszyna stanów, odrzucanie spóźnionych odpowiedzi, wiek danych i komunikaty (etap B1).
+// Testy modelu zasobu z danymi bez DOM: maszyna stanów, odrzucanie spóźnionych odpowiedzi, wiek danych i komunikaty.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as r from "../../template/common/resource-model.js";
