@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { dataGodzina, ilosc, ms, tekstLub } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
 import { OPISY } from "../../common/descriptions.js";
@@ -12,7 +13,7 @@ import { linkStrzalka } from "../arrow-link/arrow-link.js";
 import { komunikat, pustyKomunikat } from "../message/message.js";
 import { areaBulkButton, areaExpand, areaKey, areaList, areaMaxRisk, areaRank, areaResource, areaSection, areaStateOptions, areaSummary, areaToken, areaUnavailable } from "../services/area-list.js";
 
-/* ---------- Obszar „Zadania” (etap C3a): zadania zaplanowane (timery systemd) w jednej liście — zadania Danaco przed systemowymi, problemy najpierw; uruchom teraz, włącz i wyłącz zbiorczo jednym oknem ---------- */
+/* ---------- Obszar „Zadania”: zadania zaplanowane (timery systemd) w jednej liście — zadania Danaco przed systemowymi, problemy najpierw; uruchom teraz, włącz i wyłącz zbiorczo jednym oknem ---------- */
 const TSK_GROUPS = { danaco: "Danaco", systemowe: "Systemowe" };
 
 export function tskRow(task) {

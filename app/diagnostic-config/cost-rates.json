@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_adnotacja": "KOPIA ROBOCZA części B (F-B5). Właścicielem cennika jest część A (hooks/work-mode/cost-rates.json w danaco-config, §A4.4). Panel czyta najpierw plik z danaco-config, a tę kopię tylko wtedy, gdy tamtego jeszcze nie ma; po dostarczeniu cennika przez część A usunąć tę kopię. Stawki sonnet-5-5 i opus-5-5 odtworzone z pola costUSD wyniku Code CLI (regresja R6).",
+  "_adnotacja": "KOPIA ROBOCZA panelu. Właścicielem cennika jest danaco-config (hooks/work-mode/cost-rates.json). Panel czyta najpierw plik z danaco-config, a tę kopię tylko wtedy, gdy tamtego nie ma na serwerze. Stawki sonnet-5-5 i opus-5-5 odtworzone z pola costUSD wyniku Code CLI.",
   "unit": "USD za 1 mln tokenów",
   "default_model": "sonnet-5-5",
   "models": {

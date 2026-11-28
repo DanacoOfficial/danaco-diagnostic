@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Kolejka przygotowanych napraw: model pozycji, maszyna stanów, deduplikacja, wygasanie, retencja i sekcja stanu `repair_queue`.
 
 Decyzja Danaco Official: żadna naprawa nie uruchamia się sama. System wykrywa problem i przygotowuje realną naprawę (polecenie, kontrole skutku,
@@ -8,7 +9,7 @@ cofnięcie, ryzyko), a właściciel zatwierdza ją jednym kliknięciem albo zbio
 Pozycja to jedna przygotowana naprawa jednego celu na jednym serwerze. Stany: `ready` (gotowa) → `approved` (zatwierdzona, trwa ponowna walidacja
 celu i wykonanie) → `running` (wykonana, trwa kontrola skutku) → `verified` albo `failed`; `verified` i `failed` mogą przejść w `reverted` (cofnięta);
 `withdrawn` to pozycja wycofana (alarm zniknął, cel się zmienił, minął czas, właściciel odrzucił). Plik leży w katalogu danych serwera, na którym powstał
-problem (zapis atomowy, prawa 0600, wzór `wyciszenia_alarmow`); pełny ślad każdego przejścia jest w dzienniku akcji (zdarzenia z rozdz. 5.5 audytu).
+problem (zapis atomowy, prawa 0600, wzór `wyciszenia_alarmow`); pełny ślad każdego przejścia jest w dzienniku akcji (zdarzenia kolejki napraw, niżej).
 """
 
 import hashlib
@@ -32,7 +33,7 @@ WERSJA_PLIKU = 1
 READY, APPROVED, RUNNING, VERIFIED, FAILED, REVERTED, WITHDRAWN = "ready", "approved", "running", "verified", "failed", "reverted", "withdrawn"
 STANY = (READY, APPROVED, RUNNING, VERIFIED, FAILED, REVERTED, WITHDRAWN)
 STANY_AKTYWNE = (READY, APPROVED, RUNNING)
-# Dozwolone przejścia (audyt napraw, rozdz. 5.2). Każda inna zmiana stanu kończy się błędem, a nie cichą poprawką.
+# Dozwolone przejścia między stanami pozycji. Każda inna zmiana stanu kończy się błędem, a nie cichą poprawką.
 PRZEJSCIA: dict[str, frozenset[str]] = {
     READY: frozenset({APPROVED, WITHDRAWN}),
     APPROVED: frozenset({RUNNING, WITHDRAWN}),
@@ -220,7 +221,7 @@ def _utrzymaj(ustawienia: Ustawienia, magazyn: dict[str, Any], teraz_unix: float
     magazyn["decyzje"] = {k: d for k, d in magazyn["decyzje"].items() if (unix_z_iso(d.get("seen_at")) or 0.0) >= teraz_unix - kolejka.expire_after_s}
 
 
-# --- zdarzenia dziennika (rozdz. 5.5) --------------------------------------------------------------
+# --- zdarzenia dziennika kolejki napraw ------------------------------------------------------------
 
 
 def _zdarzenie(poziom: str, zdarzenie: str, p: dict[str, Any], wynik: str, komunikat: str | None = None, zrodlo: str = "kolejka", **dodatkowe: Any) -> None:

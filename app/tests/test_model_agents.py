@@ -1,4 +1,4 @@
-"""Obszar „Agenci i konta modelu” (P5.c): odczyt podagentów, zużycia, historii, kont modelu (bez treści tokenów), znaczników i zakresów."""
+"""Obszar „Agenci i konta modelu” (nadzór): odczyt podagentów, zużycia, historii, kont modelu (bez treści tokenów), znaczników i zakresów."""
 
 import json
 import os

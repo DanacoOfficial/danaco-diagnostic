@@ -5,7 +5,7 @@
 // zamieniają część nagłówków na wielkie litery.
 // Uruchomienie: node platforms.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenarios.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");

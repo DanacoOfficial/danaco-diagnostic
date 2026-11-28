@@ -1,4 +1,5 @@
-"""Listy obszarów serwera na wspólnych klockach widoków (etap C3a) w prawdziwej przeglądarce: Usługi, Kontenery, Procesy, Zadania, Maszyny, Aktualizacje, Dyski, Pamięć,
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Listy obszarów serwera na wspólnych klockach widoków w prawdziwej przeglądarce: Usługi, Kontenery, Procesy, Zadania, Maszyny, Aktualizacje, Dyski, Pamięć,
 Procesor, Sieć, Sesje, Połączenia, Danaco Too, Automatyzacje i Agenci — podsumowanie, lista z filtrami, tabela z wierszem rozwijanym, działania zbiorcze jednym oknem potwierdzenia,
 axe-core, 400 i 1366 px (scenariusze `browser/area-lists.cjs`)."""
 
@@ -14,7 +15,7 @@ from .sample_state import porzadek_probny
 from .test_page_shell_browser import przygotuj_katalog_scenariuszy
 from .test_page_browser import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI, ZMIENNA_WLACZAJACA, _uruchom_scenariusze
 
-SCENARIUSZE = Path(__file__).resolve().parent / "przegladarka" / "area-lists.cjs"
+SCENARIUSZE = Path(__file__).resolve().parent / "browser" / "area-lists.cjs"
 
 
 class TestAreaListsInBrowser(unittest.TestCase):

@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Hasło właściciela (przez moduł haslo.py), limit prób, sesje logowania strony, jednorazowe tokeny akcji i podpisy
 między serwerami.
 
@@ -45,7 +46,7 @@ WAZNOSC_NONCE_S = 120
 NAZWA_PLIKU_NONCE = "nonce"
 BEZCZYNNOSC_SESJI_S = 3600
 MAKS_SESJI = 10
-# Konto próbne panelu (decyzja Danaco Official 28, Q-B11): sesja roli „dowody” — tylko odczyt widoków, bez napraw i zapisów,
+# Konto próbne panelu (decyzja Danaco Official): sesja roli „dowody” — tylko odczyt widoków, bez napraw i zapisów,
 # ważna bezwzględnie 24 h, wydawana wyłącznie usłudze bez gniazda Caddy i adresu publicznego (staging, próba lokalna).
 ROLA_WLASCICIEL = "wlasciciel"
 ROLA_DOWODY = "dowody"
@@ -66,7 +67,7 @@ LIMIT_BLEDNYCH_KODOW_NA_GODZINE = 15
 
 
 class BladAkcji(Exception):
-    """Odmowa albo błąd akcji z kodem z kontraktu (rozdz. 6) i zdaniem dla właściciela."""
+    """Odmowa albo błąd akcji z kodem błędu API (pole `kod`) i zdaniem dla właściciela."""
 
     def __init__(self, kod: str, komunikat: str, **dodatkowe: Any) -> None:
         super().__init__(komunikat)

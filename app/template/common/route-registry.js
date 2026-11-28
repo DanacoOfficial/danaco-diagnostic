@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 /* Rejestr tras jako dane (bez DOM i importów; testy w node): adres, tytuł, rodzic (okruszki, „Wstecz”), zakładka i grupa menu, karty, widok, skrót `g`, pakiet na żądanie.
    Adresy istniejących stron są niezmienne; stan widoku idzie tylko po „?”. Wzorzec: segmenty literalne, `:nazwa`, `:nazwa?` (opcjonalny, ostatni); karty dopisują segment po wzorcu.
    „Stan trasy” to dotychczasowy kształt `app.trasa` (widok, serwer, obszar, karta, klucz…). */
@@ -324,7 +325,7 @@ export const ROUTE_LIST = Object.values(routes);
 /* Identyfikatory obszarów serwera w kolejności wiążącej i identyfikatory kart trasy (adresy #/serwer/<serwer>/<obszar>, #/drukarka/<karta>). */
 export const AREA_IDS = AREAS.map((a) => a.id);
 
-/* ---------- Menu boczne obszarów serwera: nagłówki grup z jednego źródła (D-1.1) ----------
+/* ---------- Menu boczne obszarów serwera: nagłówki grup z jednego źródła ----------
    Każdy widok obszaru (Alarmy, Kosz, Usługi…) pokazuje to samo menu z nagłówkami Sprzęt, System, Łączność, Bezpieczeństwo, Utrzymanie. Grupa obszaru: `group` trasy, a bez niego `menuGroup`
    z definicji obszaru (Kosz, Sesje, Agenci, Witryny stoją w grupie innej niż zakładka), a dla zakładki „Utrzymanie” grupa „Utrzymanie”; reszta to „System”. */
 export const AREA_MENU_GROUPS = SERVER_GROUPS.concat([{ id: "maintenance", label: "Utrzymanie" }]);
@@ -501,13 +502,13 @@ export function topicOfState(state) {
   return routeOfState(state).topic;
 }
 
-/* Nazwa zakładki A′ (`TOPICS.label`) według identyfikatora zakładki; pusty tekst, gdy zakładki nie ma. */
+/* Nazwa zakładki nawigacji (`TOPICS.label`) według identyfikatora zakładki; pusty tekst, gdy zakładki nie ma. */
 function topicLabel(topicId) {
   const topic = TOPICS.find((candidate) => candidate.id === topicId);
   return topic ? topic.label : "";
 }
 
-/* Jedno źródło nadtytułów (kicker) wszystkich widoków: nazwa zakładki A′ dla stanu trasy (`app.trasa`) albo identyfikatora trasy (np. „dashboard”, „server”, „area:alarmy”);
+/* Jedno źródło nadtytułów (kicker) wszystkich widoków: nazwa zakładki nawigacji dla stanu trasy (`app.trasa`) albo identyfikatora trasy (np. „dashboard”, „server”, „area:alarmy”);
    pusty tekst, gdy trasa nie ma zakładki. */
 export function topicLabelOfState(state) {
   return topicLabel(routeOfState(state).topic);

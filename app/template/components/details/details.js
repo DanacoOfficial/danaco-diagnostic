@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { godzina } from "../../common/formatting.js";
 import { h, ikona } from "../../common/dom-tree.js";
@@ -14,7 +15,7 @@ import { uwagiOStanieSerwera } from "../../common/servers.js";
 import { topicLabelOfState } from "../../common/route-registry.js";
 
 /* ---------- Strony szczegółów i panel szczegółów: część wspólna (program główny) ----------
-   Każdy rodzaj (proces, usługa, kontener, maszyna, sesja, alarm, grupa pamięci) ma jeden opis (`komponenty/details/szczegoly-widoki.js`, pakiet na żądanie „szczegoly”): facts, akcje, sekcje
+   Każdy rodzaj (proces, usługa, kontener, maszyna, sesja, alarm, grupa pamięci) ma jeden opis (`components/details/details-views.js`, pakiet na żądanie „szczegoly”): facts, akcje, sekcje
    i powiązania. Z tego samego opisu powstaje strona pod dotychczasowym adresem (`#/serwer/<serwer>/<obszar>/<id>`) i panel szczegółów obok listy (`?panel=`, klocek `detail-panel`)
    z odnośnikiem „Otwórz jako stronę”. Tu zostają pomoce wspólne z innymi widokami (facts, sekcje, szkielet strony, „zniknął”), adresy i identyfikatory elementów oraz cienkie wejścia do pakietu.
    Listy (Usługi, Procesy, Kontenery, Maszyny, Zadania, Sesje, Alarmy) wołają `danePanelu(rodzaj, serwer, element)` w `render` klocka `detailPanel`; identyfikator do `?panel=` to identyfikator wiersza listy. Do czasu załadowania pakietu panel pokazuje komunikat, a pakiet ładuje się przy pierwszym użyciu (wymaga połączenia z usługą diagnostyki). */

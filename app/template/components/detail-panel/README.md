@@ -1,10 +1,11 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # detail-panel
 
 ## Cel
-Panel szczegółów (etap B9): szczegół elementu listy obok niej, bez opuszczania strony. 480 px obok treści od 1200 px, nakładka po prawej od 820 do 1199 px, pełny ekran (z pułapką fokusu) poniżej 820 px.
+Panel szczegółów: szczegół elementu listy obok niej, bez opuszczania strony. 480 px obok treści od 1200 px, nakładka po prawej od 820 do 1199 px, pełny ekran (z pułapką fokusu) poniżej 820 px.
 Otwarty panel jest w adresie (`?panel=<id>`), `Esc` i „Zamknij” zamykają go, a fokus wraca na element, który go otworzył. W nagłówku „Otwórz jako stronę” (adres istniejącej trasy szczegółów).
 Treść: „Co możesz zrobić” (akcje), „Fakty” (`fact-list`), „Powiązane” (linki). Pozycja, której już nie ma: „Tej pozycji już nie ma.” i „Zamknij”. Zastępuje strony szczegółów i okna Właściwości
-(współistnieją do przebudowy widoków, etap C).
+(współistnieją do przebudowy widoków na klocki).
 
 ## Kto korzysta
 - Widok przykładowy `components/view-examples` (karta „Panel szczegółów”: `data-table` + `detail-panel` + `confirm`).

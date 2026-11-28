@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Katalog opcji i opis pól miejsca dla ekranu Danaco Config: co można zaznaczyć, z jakiej listy i w jakich granicach.
 
 Dwie części. (1) Pola pliku miejsca (`SCHEMAT`) z listami wyboru: modele (lista w module i modele użyte w miejscach), narzędzia wbudowane, konta
@@ -62,7 +63,7 @@ def _pole(pole: str, etykieta: str, opis: str, typ: str, **reszta: Any) -> dict[
     return {"pole": pole, "etykieta": etykieta, "opis": opis, "typ": typ, **reszta}
 
 
-# Opis pól pliku miejsca (docs/konfiguracja-code-cli.md, rozdz. 7). `zrodlo` wskazuje listę z `opcje` katalogu zwracanego przez `zbuduj`.
+# Opis pól pliku miejsca. `zrodlo` wskazuje listę z `opcje` katalogu zwracanego przez `zbuduj`.
 SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("nazwa", "Nazwa", "Nazwa miejsca wyświetlana na ekranie.", "tekst", maks=MAKS_NAZWY),
     _pole("opis", "Opis", "Do czego służy miejsce; widzi go tylko właściciel.", "tekst", maks=MAKS_OPISU, wielowierszowy=True, uklady=UKLAD_NOWY_POLA),
@@ -216,7 +217,7 @@ def sekcje_opis() -> list[dict[str, str]]:
 
 # ---------------------------------------------------------------- katalog pozycji konfiguracji Code CLI (`options/code-cli.json`)
 
-# Plik katalogu: `options/code-cli.json` (nazwa z serii g2e 2a); dopóki danaco-config ma jeszcze katalog `opcje/`, czytany jest
+# Plik katalogu: `options/code-cli.json` (nazwa po zmianie nazw); dopóki danaco-config ma jeszcze katalog `opcje/`, czytany jest
 # `opcje/code-cli.json`. Dawny plik zapasowy sprzed zmiany nazw nie jest czytany.
 PLIKI_KATALOGU_CODE_CLI = (Path("options") / "code-cli.json", Path("opcje") / "code-cli.json")
 FORMAT_KATALOGU_CODE_CLI = 1
@@ -241,9 +242,9 @@ KATALOG_SKILLI = "skills"
 LISTY_SKILLI_CODE_CLI = {"pole_profilu:skille": "skille", "pole_profilu:polecenia": "polecenia"}
 MAKS_NAGLOWKA_SKILLA_B = 8192
 MAKS_OPISU_SKILLA = 200
-# Projekt sesji Danaco Official (dawniej „wlasciciel”). Po zmianie nazw F8.1 projekt nazywa się `danaco-official` (jedyny z przedrostkiem
+# Projekt sesji Danaco Official. Po etapie zmiany nazw projekt nazywa się `danaco-official` (jedyny z przedrostkiem
 # `danaco-` w nazwie), katalog configu to `danaco-official-config`, a katalog magazynu `profiles/danaco-official`.
-PROJEKT_WLASCICIELA = "danaco-official"
+PROJEKT_DANACO_OFFICIAL = "danaco-official"
 UKLAD_NOWY = "nowy"
 POWOD_DAWNEGO_UKLADU = "To miejsce czeka na przeniesienie do nowego układu, więc na razie można je tylko oglądać."
 POWOD_USTAWIA_CODE_CLI = "Wartość ustawia sam Code CLI; nie podaje się jej w konfiguracji miejsca."
@@ -262,8 +263,8 @@ def adres_pola_code_cli(identyfikator: str) -> str:
 
 
 def rodzaj_miejsca(projekt: str | None) -> str:
-    """Klucz wartości startowej katalogu: `wlasciciel` dla projektu właściciela, `aplikacje` dla pozostałych."""
-    return "wlasciciel" if projekt == PROJEKT_WLASCICIELA else "aplikacje"
+    """Klucz wartości startowej katalogu: `danaco_official` dla projektu Danaco Official, `aplikacje` dla pozostałych."""
+    return "danaco_official" if projekt == PROJEKT_DANACO_OFFICIAL else "aplikacje"
 
 
 def czesci_sciezki(plik: str, sciezka: str) -> list[str]:
@@ -309,7 +310,7 @@ def czytaj_katalog_code_cli(repozytorium: Path) -> tuple[list[dict[str, Any]], d
     if not isinstance(dane, dict) or dane.get("format") != FORMAT_KATALOGU_CODE_CLI or not isinstance(dane.get("pozycje"), list):
         return [], {}, f"Katalog Code CLI {plik} ma nieznany format (oczekiwany format {FORMAT_KATALOGU_CODE_CLI} z listą pozycji)."
     # Wersja Code CLI katalogu: klucz `cli_version` (nazwa z planu zmiany nazw) albo dotychczasowy `wersja_silnika`.
-    metryka = {k: dane.get(k) for k in ("opis", "miejsca_wlasciciela")}
+    metryka = {k: dane.get(k) for k in ("opis", "miejsca_danaco_official")}
     metryka["wersja_cli"] = dane.get("code_cli_version") or dane.get("cli_version") or dane.get("wersja_silnika")
     # Tytuły grup: obiekt {identyfikator grupy: polski tytuł}; wpisy innego kształtu są pomijane.
     grupy = dane.get("grupy")
@@ -364,7 +365,7 @@ def opis_pozycji_code_cli(pozycja: dict[str, Any]) -> dict[str, Any] | None:
         "zabronione": bool(pozycja.get("zabronione")), "wyliczana": bool(pozycja.get("wyliczana")),
         "zakazane_wartosci": _zakazane_wartosci(pozycja),
         "ukryta_domyslnie": pozycja.get("decyzja") in DECYZJE_UKRYTE,
-        "starty": {r: (pozycja.get("start") or {}).get(r) for r in ("wlasciciel", "aplikacje")} if isinstance(pozycja.get("start"), dict) else {"wlasciciel": None, "aplikacje": None},
+        "starty": {r: (pozycja.get("start") or {}).get(r) for r in ("danaco_official", "aplikacje")} if isinstance(pozycja.get("start"), dict) else {"danaco_official": None, "aplikacje": None},
     }
     for klucz in POLA_OPISU_CODE_CLI:
         if klucz in pozycja:

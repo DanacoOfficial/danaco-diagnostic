@@ -185,7 +185,7 @@ def _sprawdz_https(cel: Cel, adres_ip: str, ust: Strony, wynik: Wynik) -> None:
         wynik.lokalizacja = lokalizacja[:MAKS_LOKALIZACJA_ZNAKOW] if lokalizacja else None
         # Odpowiedź czytana do końca (szukany tekst tylko w pierwszych MAKS_TRESC_B, resztę odrzucamy, najwyżej MAKS_DOCZYTANIA_B):
         # zamknięcie połączenia przed końcem odpowiedzi serwer zapisuje jako zerwanie („connection reset by peer”, „broken pipe”),
-        # co przy stronach większych niż 128 KB (np. panel diagnostyki) co minutę zaśmiecało dzienniki Caddy (punkt 49b).
+        # co przy stronach większych niż 128 KB (np. panel diagnostyki) co minutę zaśmiecało dzienniki Caddy.
         tresc = odpowiedz.read(MAKS_TRESC_B)
         if cel.tresc:
             wynik.tresc_znaleziona = cel.tresc in tresc.decode("utf-8", errors="replace")

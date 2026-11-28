@@ -6,14 +6,14 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
 const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR_TIMED|ERR_EMPTY|ERR_INCOMPLETE|ERR_NETWORK/;
 const KOD_BRAK_PRZEGLADARKI = 3;
 const POLACZENIA = "#/serwer/danaco-nexus/polaczenia";
-// Połączenia i Automatyzacje na klockach (etap C3a): tabele `data-table` z kluczem `<obszar>-<serwer>`, wiersze `tr[data-row]`, działania w kolumnie „Działania”.
+// Połączenia i Automatyzacje na klockach: tabele `data-table` z kluczem `<obszar>-<serwer>`, wiersze `tr[data-row]`, działania w kolumnie „Działania”.
 const TABELA_POLACZEN = '[data-table="polaczenia-danaco-nexus"]';
 const TABELA_SYNCHRONIZACJI = '[data-table="automatyzacje-synchronizacja-danaco-nexus"]';
 const TABELA_AUTOMATYZACJI = '[data-table="automatyzacje-danaco-nexus"]';
@@ -110,7 +110,7 @@ async function scenariuszBleduTestu(przegladarka) {
 
 async function scenariuszUwierzytelnien(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/uwierzytelnienia");
-  // Uwierzytelnienia na klockach (etap C3b): karty GitHub i Konta modelu (`?karta=modelu`), tabele `data-table`, szczegóły w panelu `?panel=`.
+  // Uwierzytelnienia na klockach: karty GitHub i Konta modelu (`?karta=modelu`), tabele `data-table`, szczegóły w panelu `?panel=`.
   const tabela = strona.locator('[data-table="uwierzytelnienia-github"]');
   await tabela.waitFor({ timeout: 10000 });
   wynik("uwierzytelnienia: lista tokenów bez testu („Nie testowano”)", (await tabela.locator("tr[data-row]").count()) === 3 && /Nie testowano/.test(await tabela.innerText()));

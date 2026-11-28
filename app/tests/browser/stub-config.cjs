@@ -67,7 +67,7 @@ function podglad(cialo, scenariusz) {
   if (scenariusz.config_podglad === "blad") return [409, { ok: false, kod: "cel-zmienil-sie", komunikat: "Konfiguracja miejsca zmieniła się od chwili odczytu (zmienił ją ktoś inny). Odśwież stronę i powtórz zmianę." }];
   const wpis = dane.podglady.find((p) => klucz(p.zadanie) === klucz(cialo));
   if (!wpis) return [400, { ok: false, kod: "zle-zadanie", komunikat: "Zmiana niczego nie zmienia: wartości są takie same jak obecne." }];
-  return [200, Object.assign({ ok: true }, wpis.odpowiedz, { autor: cialo.autor || "wlasciciel" })];
+  return [200, Object.assign({ ok: true }, wpis.odpowiedz, { autor: cialo.autor || "danaco_official" })];
 }
 
 function przygotowanie(cialo, scenariusz) {

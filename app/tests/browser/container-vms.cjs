@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -66,7 +66,7 @@ const wiersz = (strona, idTabeli, nazwa) => strona.locator(`#${idTabeli} tbody t
 const przyciski = (lokalizator) => lokalizator.locator("button").allTextContents().then((l) => l.map((t) => t.trim()));
 const naglowkiBlokow = (strona) => strona.locator("#widok h2").allInnerTexts().then((l) => l.map((t) => t.trim()));
 const widokListy = (strona, tekst) => opcjaFiltra(strona, tekst);
-// Lista na wspólnych klockach (etap C3a): tabela `data-table`, wiersze `tr[data-row]`, działanie główne `table-action`, reszta w menu „⋯” (`role=menuitem`, `data-akcja` = id pozycji).
+// Lista na wspólnych klockach: tabela `data-table`, wiersze `tr[data-row]`, działanie główne `table-action`, reszta w menu „⋯” (`role=menuitem`, `data-akcja` = id pozycji).
 const KLUCZ_KONTENEROW = "kontenery-danaco-nexus";
 const KLUCZ_MONTOWAN = "kontenery-montowania-danaco-nexus";
 const KLUCZ_MASZYN = "maszyny-danaco-nexus";

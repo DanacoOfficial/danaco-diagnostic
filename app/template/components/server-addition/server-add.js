@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { CZAS, app } from "../../common/stale.js";
 import { tekstLub } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
@@ -19,7 +20,7 @@ import { formView } from "../form/form.js";
 import { applyForm, formActions } from "../form-actions/form-actions.js";
 import { moznaZmieniacSerwery } from "./server-addition.js";
 
-/* ---------- Dodawanie serwera (etap C8; pakiet na żądanie „server-add”) ----------
+/* ---------- Dodawanie serwera (pakiet na żądanie „server-add”) ----------
    Formularz na `form` + `form-actions` (nazwa, adres, konto SSH; walidacja jak w usłudze), „Zastosuj” otwiera okno potwierdzenia z ryzykiem i skutkiem, a dodanie idzie przez to okno.
    Postęp (sprawdzenie dostępu, instalacja, pierwszy odczyt) to sekcja z zasobem `Resource` (odczyt co 2 s, dopóki trwa), kroki to `fact-list` ze stanem. Przy braku dostępu SSH sekcja pokazuje
    klucz publiczny do skopiowania. Stan dodawania zostaje w `app.serwery`, bo czyta go też menu i strona serwera. */

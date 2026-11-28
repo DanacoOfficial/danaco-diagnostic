@@ -1,4 +1,4 @@
-// Dowód działania trzech funkcji panelu (Centrum zleceń agentów, Wydania, Koszty i limity) kontem próbnym (rola „dowody”, decyzja 28):
+// Dowód działania trzech funkcji panelu (Centrum zleceń agentów, Wydania, Koszty i limity) kontem próbnym (rola „dowody”):
 // zrzuty Playwright w trzech układach (komputer jasny, komputer ciemny, telefon), audyt axe-core (WCAG 2.2 A/AA), odczyty API tych funkcji
 // (kod, klucze, liczby — bez treści z sekretami) i okno skutków akcji bez wykonania. Wynik zbiorczy: <zrzuty>/dowody-<etykieta>.json.
 // Użycie: node feature-evidence.cjs <katalog-roboczy-usługi z plikiem konto-probne> <port> <katalog-na-zrzuty>
@@ -9,7 +9,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 // Selektory elementów bez atrybutu data-* (zgłoszone właścicielom komponentów); w stronie ten sam obiekt jest dostępny jako BEZ_DATA.
-const { BEZ_DATA, wstrzyknijBezData } = require("../browser/selektory-bez-data.cjs");
+const { BEZ_DATA, wstrzyknijBezData } = require("../browser/selectors-without-data-attributes.cjs");
 
 const [, , katalog, port, zrzuty] = process.argv;
 const ADRES = process.env.DANACO_DOWODY_ADRES || `http://127.0.0.1:${port}`;

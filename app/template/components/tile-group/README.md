@@ -1,7 +1,8 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # tile-group
 
 ## Cel
-Kafelki obszarów pogrupowane z nagłówkiem grupy i licznikiem stanów (etap B10, np. „Co sprawdzić na serwerze”): kolejność w grupie według stanu (wymaga reakcji → uwagi → informacja → w normie → bez oceny),
+Kafelki obszarów pogrupowane z nagłówkiem grupy i licznikiem stanów (np. „Co sprawdzić na serwerze”): kolejność w grupie według stanu (wymaga reakcji → uwagi → informacja → w normie → bez oceny),
 domyślnie widoczne kafelki z problemem i „Pokaż jeszcze N w normie” (stan w adresie `?more=`), szukanie po nazwie (`?q=`), chipy stanu (`?f=stan.krytyczne`), sortowanie (stan, nazwa, ostatnia zmiana; `?sort=`),
 przełącznik „Kafelki / Lista” (`?view=`) i zaznaczanie grupowe kafelków z naprawą: pasek „Zaznaczone: N · Napraw zaznaczone” otwiera jedno okno `confirm`.
 

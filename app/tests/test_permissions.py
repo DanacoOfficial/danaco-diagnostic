@@ -22,7 +22,7 @@ WIERSZE_KONT_NEXUSA = (
     "# Kolumny rozdzielone tabulatorem: serwer, nazwa, uid, gid, grupy dodatkowe, opis, rodzaj, opcje.",
     "{s}\tdanaco-nexus\t1075\t1075\t\tkonto techniczne Nexus 1.0 - baza, uslugi i dane etapow (bez sudo i SSH)\tprogram\tdom=/nonexistent,bez-ssh,mechaniczny",
     "{s}\tdanaco-nexus-agent\t999\t986\tdanaco-code-cli,danaco-nexus\tkonto agenta Nexus 1.0 (grupa konta technicznego danaco-nexus)\tczlonkostwo",
-    "{s}\tdanaco-nexus-agent\t-\t-\t\tasystent klienta Nexus (D18, D20)\tasystent\tklient",
+    "{s}\tdanaco-nexus-agent\t-\t-\t\tasystent klienta Nexus\tasystent\tklient",
 )
 
 

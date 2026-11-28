@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { trescObszaruZPakietu } from "../../common/on-demand-package.js";
 import { liczbaLub, procent, tablica, tekstLub } from "../../common/formatting.js";
 import { OPISY } from "../../common/descriptions.js";
@@ -20,7 +21,7 @@ export function ocenaObszaruDyski(ctx) {
   return { poziom, fakt: sprzet === "krytyczne" ? "Macierz RAID albo dysk w złym stanie" : "Najpełniejszy: " + tekstLub(d.punkt, "—") + ", " + (procent(d.uzycie_proc, 0) || "—"), znacznik: poziom === "ok" ? null : { tekst: "!", poziom, etykieta: ETYKIETY_OCENY_OBSZARU[poziom] } };
 }
 
-/* Treść obszaru jest w pakiecie „obszary” (`disks-view.js`, etap C3a); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
+/* Treść obszaru jest w pakiecie „obszary” (`disks-view.js`); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
 export function trescDyski(ctx) { return trescObszaruZPakietu(ctx, "trescDyskowWidok", "Dyski", "dyski"); }
 
 /* ---------- Dyski: montowania i największe katalogi ---------- */

@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { h } from "../../common/dom-tree.js";
 import { ilosc, tablica } from "../../common/formatting.js";
 import { pokazWartosc } from "../../common/config-model.js";
@@ -176,11 +177,11 @@ function poziomDocelowy(p, biezacy) {
 
 function wartoscStartowa(p, dane) {
   const s = p.starty && typeof p.starty === "object" ? p.starty : p.start;
-  if (s && typeof s === "object" && !Array.isArray(s) && ("wlasciciel" in s || "aplikacje" in s)) {
+  if (s && typeof s === "object" && !Array.isArray(s) && ("danaco_official" in s || "aplikacje" in s)) {
     const projekt = String(dane.id || "").split("/")[0];
-    // Klucze wartości startowej w katalogu to „wlasciciel” i „aplikacje”; projekt sesji Danaco Official nazywa się „danaco-official”
-    // (dawniej „wlasciciel”), reszta to projekty aplikacji.
-    const w = s[projekt === "danaco-official" || projekt === "wlasciciel" ? "wlasciciel" : "aplikacje"];
+    // Klucze wartości startowej w katalogu to „danaco_official” i „aplikacje”; projekt sesji Danaco Official nazywa się „danaco-official”
+    // reszta to projekty aplikacji.
+    const w = s[projekt === "danaco-official" ? "danaco_official" : "aplikacje"];
     return w === undefined ? null : w;
   }
   return s === undefined ? null : s;
@@ -432,7 +433,7 @@ function poziomyDoWyslania(pozycje) {
 async function podgladZmianCodeCli(dane, pola, poziomy, pozycje = []) {
   Object.assign(stanCodeCli, { trwaPodglad: true, bladPodgladu: null, podglad: null, bladPozycji: null });
   odswiezWidok();
-  const odp = await przygotujPodglad(Object.assign({ miejsce: dane.id, pola, tresc: {}, autor: "wlasciciel", baza: dane.wersja }, Object.keys(poziomy).length ? { poziomy } : {}));
+  const odp = await przygotujPodglad(Object.assign({ miejsce: dane.id, pola, tresc: {}, autor: "danaco_official", baza: dane.wersja }, Object.keys(poziomy).length ? { poziomy } : {}));
   stanCodeCli.trwaPodglad = false;
   if (odp.ok) {
     stanCodeCli.podglad = odp.dane;
@@ -738,7 +739,7 @@ export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
             h("input", { type: "checkbox", rola: "switch", id: "config-code-cli-ukryte", checked: stanCodeCli.ukryte ? true : null, onchange: (e) => { stanCodeCli.ukryte = e.target.checked; odswiezWidok(); } }),
             h("span", null, "Pokaż pozycje, których u nas się nie ustawia (" + ukrytych + ")"))),
         h("div", { klasa: "config-code-cli-naglowek-widoku", klucz: "code-cli|naglowek-widoku" }, h("h3", { klasa: "k-etykieta" }, tytulWidoku + " (" + pokazane.length + ")"), akcjeGrupowe(pokazane)),
-        // Pierwsze 8 pozycji tematu, reszta przez wspólne „Pokaż kolejne” (D-7: strona miejsca nie przekracza 3500 px); akcje grupowe i licznik obejmują wszystkie pasujące pozycje.
+        // Pierwsze 8 pozycji tematu, reszta przez wspólne „Pokaż kolejne” (strona miejsca nie przekracza 3500 px); akcje grupowe i licznik obejmują wszystkie pasujące pozycje.
         pokazane.length ? listaStopniowa({ klucz: "code-cli-lista|" + (wzorzec ? "szukaj" : stanCodeCli.menu), elements: pokazane, start: 8, krok: 10,
           buduj: (widoczne) => h("ul", { klasa: "config-code-cli-lista-pozycji", klucz: "code-cli|lista|" + (wzorzec ? "szukaj" : stanCodeCli.menu) }, widoczne.map(pozycjaWidok)) })
           : komunikat("info", stanCodeCli.menu === "uwaga" ? "Nic nie wymaga uwagi: każda pozycja do ustawienia ma wartość zalecaną." : "W tym widoku nie ma pozycji.", null),

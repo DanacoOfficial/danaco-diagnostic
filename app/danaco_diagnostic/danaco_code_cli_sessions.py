@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Pełny wykaz sesji Claude Code na serwerze, podgląd ich opisu i przebiegu oraz usuwanie do kosza i kończenie procesu sesji.
 
 Sesje zapisane to katalogi sesji kont (`<sesje>/<konto>/<data>-<id>/`: README.md, sesja.json, transkrypt.jsonl, robocze/) i
@@ -245,7 +246,7 @@ def powod_odrzucenia_katalogu(sciezka: str, domy: dict[str, str]) -> str | None:
 
 
 def _katalogi_sesji(u: Ustawienia, domy: dict[str, str]) -> tuple[list[Sesja], list[dict[str, str]]]:
-    """Katalogi sesji z dawnego wspólnego katalogu `<sesje>/<konto>/<data>-<id>/` i z układu W3 (P7.2)
+    """Katalogi sesji z dawnego wspólnego katalogu `<sesje>/<konto>/<data>-<id>/` i z domów kont
     `<dom>/sessions/<projekt>/[<asystent>/]<data>-<id>/` (jak `katalogi_sesji` hooka sesji; podagenci leżą w katalogu rodzica).
     Drugi wynik to katalogi odrzucone z powodem (pokazuje je tryb próbny)."""
     wynik: list[Sesja] = []

@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { trescObszaruZPakietu } from "../../common/on-demand-package.js";
 import { liczba, tablica } from "../../common/formatting.js";
 import { ETYKIETY_OCENY_OBSZARU } from "../../common/for-areas.js";
@@ -40,5 +41,5 @@ export function ocenaObszaruSiec(ctx) {
   };
 }
 
-/* Treść obszaru jest w pakiecie „obszary” (`network-view.js`, etap C3a); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
+/* Treść obszaru jest w pakiecie „obszary” (`network-view.js`); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
 export function trescSiec(ctx) { return trescObszaruZPakietu(ctx, "trescSieciWidok", "Sieć", "siec"); }

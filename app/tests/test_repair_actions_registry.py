@@ -1,4 +1,5 @@
-"""Testy rejestru nowych napraw: katalog akcji, kontrakt weryfikatorów (rozdz. 5.3 audytu napraw), okna, cofnięcia, hasło, blokada jednoczesności i brak uruchamiania samoczynnego."""
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Testy rejestru nowych napraw: katalog akcji, kontrakt weryfikatorów, okna, cofnięcia, hasło, blokada jednoczesności i brak uruchamiania samoczynnego."""
 
 from __future__ import annotations
 

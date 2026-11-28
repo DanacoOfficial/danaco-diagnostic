@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { dataGodzina, tablica } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
@@ -13,7 +14,7 @@ import { dataTable } from "../data-table/data-table.js";
 import { plakietka } from "../badge/badge.js";
 import { jestIos, mozliwaInstalacjaAplikacji, pobierzTelefon, powiadomieniaWPrzegladarce, uruchomionoJakoAplikacje, usunPowiadomieniaUrzadzenia, wlaczPowiadomienia, wyslijProbnePowiadomienie, zainstalujAplikacje } from "./phone.js";
 
-/* ---------- Sekcja „Telefon i powiadomienia” (etap C8; pakiet na żądanie „profile”) ----------
+/* ---------- Sekcja „Telefon i powiadomienia” (pakiet na żądanie „profile”) ----------
    Odczyt urządzeń z powiadomieniami to zasób `Resource` (stany ładowania i błędu z „Spróbuj ponownie”), urządzenia to `data-table` (nazwa, od kiedy, ostatnie powiadomienie, działanie „Wyłącz”),
    a włączenie, próba i wyłączenie idą przez okno potwierdzenia. Logika przeglądarki (subskrypcja, odnowienie, instalacja) jest w `phone.js` w programie głównym. */
 const PHONE_LABELS = { title: "Telefon i powiadomienia", enable: "Włącz powiadomienia", test: "Wyślij próbne powiadomienie", install: "Zainstaluj aplikację", turnOff: "Wyłącz", name: "Urządzenie", since: "Włączone", last: "Ostatnie", here: "To urządzenie", devices: "Urządzenia z powiadomieniami" };

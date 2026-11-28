@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { bajty, dataGodzina, liczba, mnoga, procent, tablica, tekstLub } from "../../common/formatting.js";
 import { czasZWiekiem } from "../../common/elements-config.js";
 import { STATE_LABELS } from "../../common/labels.js";
@@ -12,7 +13,7 @@ import { detailLayout, detailPanel } from "../detail-panel/detail-panel.js";
 import { komunikat, pustyKomunikat } from "../message/message.js";
 import { plakietka } from "../badge/badge.js";
 import { h } from "../../common/dom-tree.js";
-import { metricsFacts } from "../visits/odwiedziny-zasoby.js";
+import { metricsFacts } from "../visits/visits-resources.js";
 import {
   listAddress, platformAddress, companyServicesAddress, platformLinks, stateCounts, countsSummary, SERVICE_KINDS, sortPlatforms, sortServices, platformSearchText, serviceSearchText,
   ratingComponents, PLATFORM_STATES, COMPONENT_BADGE_LEVELS, platformState, releaseShort,

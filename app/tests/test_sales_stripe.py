@@ -1,4 +1,5 @@
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,6 +22,7 @@ from .sales_helpers import (
 class TestKlucz(unittest.TestCase):
     def setUp(self) -> None:
         self.katalog = Path(tempfile.mkdtemp(prefix="sales-klucz-"))
+        self.addCleanup(shutil.rmtree, self.katalog, ignore_errors=True)
 
     def test_klucz_ograniczony_testowy_jest_rozpoznany_z_trybem(self) -> None:
         klucz = wczytaj_klucz(zapisz_klucz(self.katalog, KLUCZ_OGRANICZONY_TESTOWY))
@@ -67,6 +69,7 @@ class TestZapora(unittest.TestCase):
 
     def setUp(self) -> None:
         katalog = Path(tempfile.mkdtemp(prefix="sales-zapora-"))
+        self.addCleanup(shutil.rmtree, katalog, ignore_errors=True)
         self.klucz = wczytaj_klucz(zapisz_klucz(katalog, KLUCZ_PELNY_PRODUKCYJNY), dopusc_klucz_pelny=True)
         self.mock = MockStripe()
         self.klient = KlientStripe(self.klucz, self.mock, uspij=lambda _: None)
@@ -133,6 +136,7 @@ class TestZapora(unittest.TestCase):
 
     def test_zly_plik_klucza_nie_cytuje_zawartosci(self) -> None:
         katalog = Path(tempfile.mkdtemp(prefix="sales-zly-"))
+        self.addCleanup(shutil.rmtree, katalog, ignore_errors=True)
         sciezka = zapisz_klucz(katalog, "sk_live_krotki! " + KLUCZ_PELNY_PRODUKCYJNY + " cos", "inny")
         with self.assertRaises(BladStripe) as w:
             wczytaj_klucz(sciezka, dopusc_klucz_pelny=True)
@@ -141,6 +145,7 @@ class TestZapora(unittest.TestCase):
 
     def test_plik_z_kluczem_i_innymi_wierszami(self) -> None:
         katalog = Path(tempfile.mkdtemp(prefix="sales-wiersze-"))
+        self.addCleanup(shutil.rmtree, katalog, ignore_errors=True)
         sciezka = zapisz_klucz(katalog, "# komentarz\nSTRIPE_KEY=" + KLUCZ_PELNY_PRODUKCYJNY + "\nwhsec_cokolwiek", "env")
         klucz = wczytaj_klucz(sciezka, dopusc_klucz_pelny=True)
         self.assertEqual((klucz.tryb, klucz.ograniczony), ("live", False))
@@ -155,6 +160,7 @@ class TestZapora(unittest.TestCase):
 class TestKlient(unittest.TestCase):
     def setUp(self) -> None:
         katalog = Path(tempfile.mkdtemp(prefix="sales-klient-"))
+        self.addCleanup(shutil.rmtree, katalog, ignore_errors=True)
         self.klucz = wczytaj_klucz(zapisz_klucz(katalog, KLUCZ_OGRANICZONY_TESTOWY))
         self.uspienia: list[float] = []
 
@@ -223,6 +229,7 @@ class TestKlient(unittest.TestCase):
 class TestPobieranieDanych(unittest.TestCase):
     def setUp(self) -> None:
         katalog = Path(tempfile.mkdtemp(prefix="sales-dane-"))
+        self.addCleanup(shutil.rmtree, katalog, ignore_errors=True)
         self.klucz = wczytaj_klucz(zapisz_klucz(katalog, KLUCZ_OGRANICZONY_TESTOWY))
 
     def test_pobiera_oplaty_zwroty_subskrypcje_i_produkty(self) -> None:

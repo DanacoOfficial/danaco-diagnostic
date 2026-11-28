@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { ilosc, liczba, liczbaLub, pobierz, procent } from "../../common/formatting.js";
 import { trescObszaruZPakietu } from "../../common/on-demand-package.js";
 import { OPISY } from "../../common/descriptions.js";
@@ -43,5 +44,5 @@ export function ocenaObszaruProcesor(ctx) {
   };
 }
 
-/* Treść obszaru jest w pakiecie „obszary” (`cpu-view.js`, etap C3a); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
+/* Treść obszaru jest w pakiecie „obszary” (`cpu-view.js`); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
 export function trescProcesor(ctx) { return trescObszaruZPakietu(ctx, "trescProcesorWidok", "Procesor", "procesor"); }

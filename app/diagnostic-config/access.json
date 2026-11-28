@@ -1,6 +1,6 @@
 {
   "wersja": 1,
-  "opis": "Model dostępów panelu diagnostic (ekran Dostępy). Docelowo danaco-config: danaco-server-config/diagnostic/access.json. Decyzje Danaco Official 16.10.2026 (audyt-admin 9.1-9.6 i 10.5; klucze-ssh D1, D5, D7, D10-D14: asystent jako danaco-diagnostic-agent, wspólny klucz komputera).",
+  "opis": "Model dostępów panelu diagnostic (ekran Dostępy). Docelowo danaco-config: danaco-server-config/diagnostic/access.json. Decyzje Danaco Official 16.10.2026: asystent jako danaco-diagnostic-agent, wspólny klucz komputera.",
   "serwery": {
     "danaco-server": {
       "katalog": "server",
@@ -202,7 +202,7 @@
     {
       "nazwa": "danaco-ekancelaria-mon-remote",
       "uid": 1066,
-      "opis": "monitor e-kancelarii z danaco-nexus: tylko tunel do portow strony i API (G8)",
+      "opis": "monitor e-kancelarii z danaco-nexus: tylko tunel do portow strony i API (konto programu mechanicznego)",
       "dom": "/{serwer}/danaco-services/danaco-e-kancelaria-monitor/remote",
       "opcje": [
         "mechaniczny"

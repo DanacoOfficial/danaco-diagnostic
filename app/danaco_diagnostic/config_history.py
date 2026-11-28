@@ -32,7 +32,7 @@ WZOR_MIEJSCA = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*\Z
 def autor_zmiany(tresc: str) -> str:
     stopki = dict(WZOR_STOPKI.findall(tresc))
     zmienil = stopki.get(STOPKA_ZMIENIL)
-    if zmienil in ("wlasciciel", "agent"):
+    if zmienil in ("danaco_official", "agent"):
         return zmienil
     if WZOR_AUTORA_AGENTA.search(tresc):
         return "agent"

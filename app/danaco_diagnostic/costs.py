@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Koszty i limity: zużycie kont modelu per sesja, agent, projekt, konto i dzień, limity z `limits.json` i alarmy 80 % / 100 %.
 
 Źródła (tylko odczyt): transkrypty Code CLI kont `danaco-official`, `danaco-diagnostic` (sesje główne, podagenci `subagents/agent-*.jsonl` i profile agentów
@@ -7,10 +8,10 @@ dokładnie raz: wpisy asystenta o tym samym `message.id` to bloki jednej odpowie
 
 Agregacja (`agreguj`, polecenie `danaco-diagnostic koszty`, timer co 5 minut albo przy odczycie starszym niż 5 minut) działa w osobnym procesie, strumieniowo i
 przyrostowo po przesunięciach w plikach (≤ 40 MB pamięci); wynik to `data/costs/current.json` i `data/costs/day-<data>.json`. Cennik pochodzi z `cost-rates.json`
-(własność części A: najpierw `danaco-config/danaco-server-config/hooks/work-mode/cost-rates.json`, potem kopia robocza `diagnostic-config/cost-rates.json`, na końcu
+(własność danaco-config: najpierw `danaco-config/danaco-server-config/hooks/work-mode/cost-rates.json`, potem kopia robocza `diagnostic-config/cost-rates.json`, na końcu
 cennik wbudowany); zgodność z CLI do centa jest testem.
 
-Panel tylko pokazuje zużycie wobec limitu i zgłasza alarmy (przez `data/checks/costs.json`); jedyny skutek przekroczenia egzekwuje silnik części A:
+Panel tylko pokazuje zużycie wobec limitu i zgłasza alarmy (przez `data/checks/costs.json`); jedyny skutek przekroczenia egzekwuje zespół agentów:
 zatrzymanie pracy, `limit-raport.md` i sprawa `l1` w `/nadzor-decyzje`.
 """
 
@@ -95,7 +96,7 @@ def _cennik_poprawny(dane: Any) -> bool:
 
 
 def _cennik_z_kontraktu_a(dane: Any) -> Any:
-    """Cennik w kształcie kontraktu części A (`cost-rates.json`: `unknown_model_rates`, stawki `cache_creation` = zapis 1 h i `cache_creation_5m`) → kształt wewnętrzny
+    """Cennik w kształcie kontraktu z danaco-config (`cost-rates.json`: `unknown_model_rates`, stawki `cache_creation` = zapis 1 h i `cache_creation_5m`) → kształt wewnętrzny
     (`default_model`, `cache_write_1h`, `cache_write_5m`). Inny kształt wraca bez zmian (kopia robocza, cennik wbudowany)."""
     if not isinstance(dane, dict) or "default_model" in dane or not isinstance(dane.get("models"), dict):
         return dane
@@ -121,7 +122,7 @@ def kopia_robocza_cennika() -> Path:
 
 
 def wczytaj_cennik(korzen_config: Path | None = None, kopia: Path | None = None) -> dict[str, Any]:
-    """Cennik z pierwszego poprawnego źródła: danaco-config (część A), kopia robocza części B, cennik wbudowany; `zrodlo` mówi, skąd."""
+    """Cennik z pierwszego poprawnego źródła: danaco-config, kopia robocza panelu, cennik wbudowany; `zrodlo` mówi, skąd."""
     kandydaci = []
     if korzen_config is not None:
         kandydaci.append(("danaco-config", korzen_config / SCIEZKA_CENNIKA))
@@ -375,7 +376,7 @@ def konta_modelu(sciezka: Path, teraz: float | None = None) -> dict[str, Any]:
 
 
 def sprawy_limitow(katalog: Path) -> list[dict[str, Any]]:
-    """Sprawy `l1` (przekroczony limit) z eksportu `work-decisions` części A; format v1 czytany tolerancyjnie (lista pod `decisions` albo na górze pliku)."""
+    """Sprawy `l1` (przekroczony limit) z eksportu `work-decisions`; format v1 czytany tolerancyjnie (lista pod `decisions` albo na górze pliku)."""
     wynik: list[dict[str, Any]] = []
     try:
         pliki = sorted(katalog.glob("*.json"))[:200]
@@ -398,7 +399,7 @@ def poziom_limitu(udzial: float, ostrzezenie: float = PROG_OSTRZEZENIA) -> str:
 
 
 def zuzycie_wobec_limitow(wartosci: dict[str, Any], sesje: dict[str, dict[str, Any]], agenci: list[dict[str, Any]], teraz: float) -> list[dict[str, Any]]:
-    """Pozycje „zużycie vs limit” dla sesji z ostatniej doby, zespołów ról i agentów w tle; tylko od połowy limitu. Klucze `wartosci` to pola kontraktu części A
+    """Pozycje „zużycie vs limit” dla sesji z ostatniej doby, zespołów ról i agentów w tle; tylko od połowy limitu. Klucze `wartosci` to pola kontraktu limitów
     (`limits.json`): `defaults.usd` (limit kosztu jednej pracy — sesji i agenta bez własnego budżetu), `team.usd` (budżet zespołu ról jednej sesji), `warn_at` (próg ostrzeżenia)."""
     ostrzezenie = float(wartosci.get("warn_at") or PROG_OSTRZEZENIA)
     pozycje: list[dict[str, Any]] = []

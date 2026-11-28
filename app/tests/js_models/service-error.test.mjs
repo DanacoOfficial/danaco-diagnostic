@@ -1,5 +1,5 @@
 // Testy wspólnego opisu błędu odpowiedzi usługi (wspolne/service-error.js). Poza przypadkami własnymi: zgodność z dawnymi kopiami (`printerError`, `scannerError`, `cloudError`,
-// `previewError`, `projectsError`, `salesError`) na tej samej macierzy odpowiedzi — D-2…D-5 mogą je zastąpić bez zmiany komunikatów.
+// `previewError`, `projectsError`, `salesError`) na tej samej macierzy odpowiedzi — właściciele tych komponentów mogą je zastąpić bez zmiany komunikatów.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SERVICE_ERROR_TEXTS, describeServiceError } from "../../template/common/service-error.js";

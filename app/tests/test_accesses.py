@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Ekran „Dostępy”: model z pliku (bez kont w kodzie), klucze wynikające z modelu, skutki w plikach danaco-config, klucze SSH na serwerze
 źródłowym (prawdziwy ssh-keygen w katalogu testu), zapis z zatwierdzeniem w git i kroki wdrożenia."""
 
@@ -119,7 +120,7 @@ class TestModelu(unittest.TestCase):
         self.assertEqual((k.wlasciciel, k.cel_konto, k.opcje), ("danaco-official", "danaco-official", 'from="{siec:vrack-danaco-nexus}",no-agent-forwarding,no-X11-forwarding,no-port-forwarding'))
         a = klucze["danaco-diagnostic-agent-danaco-server-danaco-nexus"]
         self.assertEqual((a.komentarz, a.wlasciciel, a.cel_konto), ("danaco-diagnostic-agent@danaco-server-danaco-nexus", "danaco-diagnostic-agent", "danaco-diagnostic-agent"))
-        # D13: do komputera prowadzi tylko wspólny klucz D10 (rejestr klucze-grupy), ekran nie tworzy własnych.
+        # Do komputera prowadzi tylko wspólny klucz (rejestr klucze-grupy), ekran nie tworzy własnych.
         self.assertFalse([i for i in klucze if i.endswith("-danaco-official-pc")])
 
     def test_wylaczenie_terminala_zdalnego_i_asystenta_usuwa_klucze_wlasciciela(self) -> None:
@@ -163,7 +164,7 @@ class TestModelu(unittest.TestCase):
                 accesses.z_danych(dane)
 
     def test_komentarze_kluczy_serwerow_nigdy_w_postaci_konto_at_serwer(self) -> None:
-        # D7: <konto>@<serwer> mają tylko klucze z komputera; ekran nadaje kluczom serwerów <kto>@<skąd>-<dokąd>.
+        # Komentarz <konto>@<serwer> mają tylko klucze z komputera; ekran nadaje kluczom serwerów <kto>@<skąd>-<dokąd>.
         serwery = set(STARTOWY["serwery"])
         for k in accesses.klucze_modelu(model()):
             reszta = k.komentarz.partition("@")[2]
@@ -603,8 +604,8 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         self.assertEqual([x["dostep"] for x in accesses_actions.odczyt(self.u)["dostep_komputera"]], ["tak", "nie"])
         self.assertEqual(accesses_actions.odczyt(self.u)["komputer_dopisz"], [], "bez pliku wspólnego klucza w rejestrze nie ma czego dopisać")
         (self.korzen / "danaco-users-config" / "ssh" / "keys" / "danaco-agent-danaco-official-pc.pub").write_text(
-            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIwspolny danaco-agent@danaco-official-pc\n", encoding="utf-8")
-        self.assertEqual(len(accesses_actions.odczyt(self.u)["komputer_dopisz"]), 1, "jeden wspólny klucz (D10), adresy rozwinięte z networks.tsv")
+            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIwspolny danaco-nexus-agent@danaco-official-pc\n", encoding="utf-8")
+        self.assertEqual(len(accesses_actions.odczyt(self.u)["komputer_dopisz"]), 1, "jeden wspólny klucz, adresy rozwinięte z networks.tsv")
         self.assertTrue(all(w.startswith('from="10.77.0.1,10.77.0.2" ssh-ed25519 ') for w in accesses_actions.odczyt(self.u)["komputer_dopisz"]))
 
     def test_dostep_dorazny_tylko_przy_dostep_haslo(self) -> None:
@@ -640,7 +641,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         uruchom.assert_called_once_with("/usr/local/sbin/danaco-pc-route", ["/usr/local/sbin/danaco-pc-route", "komputer", "22"])
 
     def test_wiersze_pc_access_wspolnego_klucza_sa_osobne_dla_kazdego_konta(self) -> None:
-        # klucze-ssh 4.5a + D13: wszystkie konta używają wspólnego klucza, o dostępie decyduje para (konto, klucz).
+        # Wszystkie konta używają wspólnego klucza, o dostępie decyduje para (konto, klucz).
         with mock.patch.object(config_resources.config_zapis, "publikuj", return_value={"opublikowano": False, "powod": "test"}):
             accesses_actions.wykonaj(self.k, self.u, accesses_actions.ZAPISZ, {"propozycja": self.podglad()["propozycja"]})
         plik = self.korzen / "danaco-users-config" / "ssh" / "pc-access.tsv"

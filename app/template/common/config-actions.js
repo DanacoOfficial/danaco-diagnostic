@@ -47,7 +47,7 @@ function ostrzezeniaZmian(podglad) {
 export function kontekstZapisu(serwer, podglad) {
   return {
     serwer, akcja: "zapisz-konfiguracje-miejsca", tytulSukcesu: "Konfiguracja zapisana", tytulBledu: "Nie wykonano zmiany", cel: { miejsce: podglad.miejsce, propozycja: podglad.propozycja }, kicker: KICKER, tytul: "Zapisać zmianę konfiguracji miejsca?", przycisk: "Zapisz zmianę",
-    fakty: [["Miejsce", podglad.miejsce], ["Autor zmiany", podglad.autor === "agent" ? "agent" : "właściciel"]].concat(faktyZmian(podglad)),
+    fakty: [["Miejsce", podglad.miejsce], ["Autor zmiany", podglad.autor === "agent" ? "agent" : "Danaco Official"]].concat(faktyZmian(podglad)),
     coSieStanie: ["Zmiana zostanie zatwierdzona w repozytorium konfiguracji i od razu złożona z próbą Code CLI; działa od następnego uruchomienia miejsca."],
     ryzyko: podglad.ryzyko, cofniecie: "Tak: w zakładce Historia zmian przycisk „Cofnij” przy tej zmianie.", ostrzezenia: ostrzezeniaZmian(podglad),
     poSukcesie: uniewaznijDaneConfig, nastepne: nastepneZWyniku,

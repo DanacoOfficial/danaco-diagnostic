@@ -1,4 +1,4 @@
-// Testy logiki klocka data-table bez DOM (etap D): puste kolumny, grupowanie, najgorszy stan, stan grup w adresie, układ kolumny działań, kliknięcie wiersza, podpowiedź wartości technicznej.
+// Testy logiki klocka data-table bez DOM: puste kolumny, grupowanie, najgorszy stan, stan grup w adresie, układ kolumny działań, kliknięcie wiersza, podpowiedź wartości technicznej.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as t from "../../template/components/data-table/data-table-logic.js";

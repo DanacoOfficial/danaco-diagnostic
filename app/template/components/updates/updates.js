@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { trescObszaruZPakietu } from "../../common/on-demand-package.js";
 import { ilosc, liczbaLub, tablica, tekstLub } from "../../common/formatting.js";
 import { OPISY } from "../../common/descriptions.js";
@@ -60,5 +61,5 @@ Object.assign(OPISY.kolumny.aktualizacje, {
   wstrzymanie: "Wstrzymany pakiet zostaje w obecnej wersji, także podczas automatycznych aktualizacji. Wymaga potwierdzenia.",
 });
 
-/* Treść obszaru jest w pakiecie „obszary” (`updates-view.js`, etap C3a); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
+/* Treść obszaru jest w pakiecie „obszary” (`updates-view.js`); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
 export function trescAktualizacje(ctx) { return trescObszaruZPakietu(ctx, "trescAktualizacjiWidok", "Aktualizacje", "aktualizacje"); }

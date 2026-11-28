@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { h } from "../../common/dom-tree.js";
 import { ilosc, tablica } from "../../common/formatting.js";
 import { adresMiejscaConfig } from "../../common/routes.js";
@@ -148,7 +149,7 @@ function poleFormularza(opis, katalog, wartosci, poczatkowe) {
 
 function sekcjeFormularza(katalog, dane, wartosci, poczatkowe) {
   const { grupy } = grupujPola(katalog.dane);
-  // Pierwsza grupa jest rozwinięta, pozostałe zwijają się pod nazwą grupy i liczbą pól (D-7: formularz nie przekracza 3500 px); grupa z błędem otwiera się sama.
+  // Pierwsza grupa jest rozwinięta, pozostałe zwijają się pod nazwą grupy i liczbą pól (formularz nie przekracza 3500 px); grupa z błędem otwiera się sama.
   const sekcje = grupy.map((g, i) => ({ id: g.id, title: g.tytul, advanced: i > 0, fields: g.pola.flatMap((p) => poleFormularza(p, katalog, wartosci, poczatkowe)) }));
   if (dane.uklad === "dawny") {
     const limit = (katalog.dane.limity || {}).sekcja_znakow || 40000;
@@ -243,7 +244,7 @@ export function widokEdycjiConfig(t) {
   const zmiany = zmianyFormularza(stan.poczatek, biezace, katalog.dane);
   const bledy = Object.keys(form.errors).length;
   const sp = stanPodgladu("config-edycja|" + t.id);
-  const pobierz = (zm) => przygotujPodglad({ miejsce: m.dane.id, pola: zm.pola, tresc: zm.tresc, autor: "wlasciciel", baza: m.dane.wersja });
+  const pobierz = (zm) => przygotujPodglad({ miejsce: m.dane.id, pola: zm.pola, tresc: zm.tresc, autor: "danaco_official", baza: m.dane.wersja });
   synchronizujPodglad(sp, liczbaZmian(zmiany) && !bledy ? zmiany : {}, pobierz);
   const ryzyko = sp.podglad ? sp.podglad.ryzyko : null;
   const opcje = {

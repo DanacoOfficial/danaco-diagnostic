@@ -1,7 +1,8 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # poczta
 
 ## Cel
-Obszar „Poczta” (temat Biuro): domeny, konta, skrzynki, wiadomości i przekazywanie. Widoki składają się na wspólnych klockach widoków (etap C5): listy to `data-table` z `filter-list`
+Obszar „Poczta” (temat Biuro): domeny, konta, skrzynki, wiadomości i przekazywanie. Widoki składają się na wspólnych klockach widoków: listy to `data-table` z `filter-list`
 (stan, domena, rozmiar, szukaj; stan w adresie), zaznaczanie z działaniami zbiorczymi jednym oknem `confirm`, formularze to `form` z paskiem `form-actions`, stany ładowania i błędu to `Resource`,
 foldery skrzynki to karty (`page-tabs`), wiadomość otwiera się w `detail-panel`, a Wstecz, okruszki, świeżość i akcje (główna + „Więcej”) daje szkielet strony.
 

@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 /* ---------- Drukarka: dane widoków bez DOM (materiały, podajniki, warianty, pola konfiguracji, historia) ---------- */
 export const PRINTER_MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 export const PRINTER_MAX_COPIES = 99;
@@ -401,7 +402,7 @@ export function printerBackupSource(source) {
   return source === "scheduled" ? "Automatyczna" : (source === "manual" ? "Ręczna" : "Nieznane");
 }
 
-/* ---------- Karty (C1.1): sześć kart karty Drukarka ---------- */
+/* ---------- Karty: sześć kart karty Drukarka ---------- */
 // Identyfikatory kart to segmenty adresu z rejestru tras (`#/drukarka/<karta>`), więc „stan” to etykieta „Przegląd”, a „haslo” — „Bezpieczeństwo”;
 // karta „Skanowanie” nie ma segmentu w rejestrze, więc idzie w adresie jako `?karta=skanowanie` (zgłoszenie do rejestru tras: segment `skanowanie`).
 export const PRINTER_CARDS = [
@@ -423,7 +424,7 @@ export function printerCardLabel(id) {
   return card ? card.label : "Przegląd";
 }
 
-/* ---------- Przegląd (C1.2): czas pracy, liczniki, prognoza materiałów ---------- */
+/* ---------- Przegląd: czas pracy, liczniki, prognoza materiałów ---------- */
 /* Czas pracy z sekund IPP (`printer-up-time`): „12 d 4 godz.”, „3 godz. 05 min”, „5 min”. */
 export function printerUptime(seconds) {
   const total = printerNumber(seconds);
@@ -516,7 +517,7 @@ export function printerMarkerGroupsByUrgency(markers) {
     .sort((a, b) => a.worst - b.worst || a.index - b.index).map((e) => e.group);
 }
 
-/* ---------- Kolejka zleceń IPP i historia wydruków (C1.2, C1.3) ---------- */
+/* ---------- Kolejka zleceń IPP i historia wydruków ---------- */
 /* `GET /api/printer/queue`: `{ jobs: [{ id, name, user, state, pages_done, pages_total, copies, created_at, finished_at }] }`; odpowiedź `unavailable` oznacza, że usługa nie ma jeszcze tego odczytu. */
 export function printerQueueJobs(data) {
   if (data && typeof data === "object" && data.unavailable === true) return { unavailable: true, jobs: [] };
@@ -548,9 +549,9 @@ export function printerCancellableJobs(jobs) {
   return jobs.filter((job) => job.active);
 }
 
-/* ---------- Konfiguracja (C1.6): mapa pól znanych stron, indeks do szukania, oś czasu ---------- */
+/* ---------- Konfiguracja: mapa pól znanych stron, indeks do szukania, oś czasu ---------- */
 // Mapa pól znanych stron: układ sekcji znanej z urządzenia zamiast heurystyki po etykietach. Strony spoza mapy układa heurystyka (`printerFormLayout`).
-// Na razie jedna strona potwierdzona na urządzeniu (zrzut z etapu 1): skanowanie do e-mail; kolejne dopisuje się po jednym odczycie strony na urządzeniu.
+// Na razie jedna strona potwierdzona na urządzeniu (zrzut strony): skanowanie do e-mail; kolejne dopisuje się po jednym odczycie strony na urządzeniu.
 export const PRINTER_FIELD_MAP = {
   "/hp/device/BasicSend/Index": {
     sections: [
@@ -677,7 +678,7 @@ export function printerTimelineRows(data, pageLabels) {
   }).sort((a, b) => (b.whenMs || 0) - (a.whenMs || 0));
 }
 
-/* ---------- Kopie (C1.6): harmonogram, zgodność z bieżącą konfiguracją, porównanie dwóch kopii ---------- */
+/* ---------- Kopie: harmonogram, zgodność z bieżącą konfiguracją, porównanie dwóch kopii ---------- */
 export function printerBackups(data) {
   return printerList(data, "backups").filter((b) => b && typeof b.id === "string").map((b) => ({
     id: b.id, name: printerText(b.name) || b.id, createdAt: printerText(b.created_at) || null, size: printerNumber(b.size), sha256: printerText(b.sha256) || null,
@@ -707,7 +708,7 @@ export function printerBackupCompare(data) {
   return { a: side(data.a), b: side(data.b), changes, identical: data.identical === true || (!changes.length && data.identical !== false) };
 }
 
-/* ---------- Bezpieczeństwo (C1.7) ---------- */
+/* ---------- Bezpieczeństwo ---------- */
 export function printerLockedPages(groups) {
   return printerConfigGroups(groups).flatMap((g) => g.pages.filter((p) => p.locked).map((p) => ({ path: p.path, label: p.label, group: g.label })));
 }

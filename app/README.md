@@ -1,3 +1,4 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # app
 
 ## Cel
@@ -12,7 +13,7 @@ konto `danaco-official` (instalacja, testy).
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | danaco-official | tak |
-| `danaco-diagnostic-release-job` | opakowanie zadania wydania z panelu (F-B4): blokada `flock`, stan zadania w `releases/rollback/zadania/<id>.json` i dziennik; uruchamia je panel przez `systemd-run --uid=danaco-official` | danaco-official | tak |
+| `danaco-diagnostic-release-job` | opakowanie zadania wydania z panelu: blokada `flock`, stan zadania w `releases/rollback/zadania/<id>.json` i dziennik; uruchamia je panel przez `systemd-run --uid=danaco-official` | danaco-official | tak |
 | `danaco-diagnostic-release` | wydania: wersja przyrostowa, staging z testem od początku do końca (z `--bez-testow` tylko lekka kontrola), produkcja, kontrola produkcji z powrotem do poprzedniej wersji i alarmem przy błędzie, cofnięcie (`wydaj`, `cofnij`, `lista`) | danaco-official | tak |
 | `danaco-diagnostic-install` | instalator: wdrożenie programu, ustawienia, klucz serwerów, jednostka, nakładka, reguła zapory, wdrożenie zdalne, sprawdzenie, odinstalowanie | danaco-official | tak |
 | `assistant/` | domyślna instrukcja systemowa asystenta AI (konfigurację Code CLI daje miejsce `danaco-official/asystent` w `danaco-config`) — opis w `assistant/README.md` | danaco-official | tak |

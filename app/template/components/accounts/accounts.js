@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { dataGodzina, tablica, tekstLub } from "../../common/formatting.js";
 import { h, id } from "../../common/dom-tree.js";
@@ -18,7 +19,7 @@ import { potwierdzAkcje } from "../confirm-adapter/confirm-adapter.js";
 import { daneKont } from "./accounts-loading.js";
 import { areaAfterAction, areaBulkConfirm, areaEntryView, areaGuard, areaRunAction, areaSafeId, areaSetParam } from "../alerts/area-kit.js";
 
-/* ---------- Konta użytkowników serwera (widok w pakiecie „obszary”, etap C3b; odczyt i ocena kafla w `accounts-loading.js`) ----------
+/* ---------- Konta użytkowników serwera (widok w pakiecie „obszary”; odczyt i ocena kafla w `accounts-loading.js`) ----------
    Karty w `?karta=`: Konta (tabela z filtrami, zaznaczaniem, panelem szczegółów `?panel=` i działaniami zbiorczymi w jednym oknie), Grupy, Hasło, Nowe konto (formularze jak dotąd). */
 const ACCOUNTS_NAME_PATTERN = /^[a-z_][a-z0-9_-]{0,30}$/;
 const ACCOUNTS_RESERVED_PREFIXES = ["danaco-", "nexus-"];

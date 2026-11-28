@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Edytor reguł hooków (`danaco-server-config/hooks/work-mode/hook-rules.json`): odczyt, walidacja, podgląd różnic, próby, stan wykonania i wyłącznik awaryjny.
 
 Reguły to dane w repozytorium `danaco-config`; ocenia je silnik `hook_rules.py` (osobna gałąź w `danaco-config`), a panel nie powtarza logiki oceny: schemat sprawdza tu,
@@ -34,8 +35,8 @@ KATALOG_HOOKOW = "danaco-server-config/hooks/work-mode"
 PLIK_REGUL = z.PLIK_REGUL_HOOKOW
 PLIK_POTRZEB = z.PLIK_POTRZEB_HOOKOW
 PLIK_SCHEMATU = f"{KATALOG_HOOKOW}/hook-rules.schema.json"
-PLIK_ZDARZEN = "danaco-code-cli-config/code-cli/settings-validator/indexes/hook-events.tsv"
-# Nazwa sprzed zmiany nazw w danaco-config (seria g2e 2a), czytana, dopóki nowej nie ma.
+PLIK_ZDARZEN = "danaco-code-cli-config/code-cli/config-validator/indexes/hook-events.tsv"
+# Nazwa sprzed zmiany nazw w danaco-config (walidator-ustawien → config-validator), czytana, gdy nowej nie ma.
 PLIK_ZDARZEN_DAWNY = "danaco-code-cli-config/code-cli/walidator-ustawien/indexes/hooki-zdarzenia.tsv"
 KATALOG_STANU = ust.KATALOG_SERWERA / "danaco-cache" / "system" / "hook-rules"
 KOPIA_SCHEMATU = "hook-rules.schema.json"
@@ -54,13 +55,13 @@ ZDARZENIA_REZERWOWE = (
     "CwdChanged", "DirectoryAdded", "FileChanged", "WorktreeCreate", "WorktreeRemove", "PreCompact", "PostCompact", "PreModelSwitch", "PostModelSwitch", "SessionEnd", "Elicitation",
     "ElicitationResult",
 )
-ZNACZNIK_ZDARZEN = "__GENERATED_FROM_hooki-zdarzenia.tsv__"
+ZNACZNIK_ZDARZEN = "__GENERATED_FROM_hook-events.tsv__"
 HOOK_SILNIKA = "danaco-work-hook"
 ETYKIETY_AKCJI = {"block": "Zablokuj", "allow": "Zezwól", "ask": "Zapytaj", "add_context": "Dołącz kontekst", "run": "Uruchom polecenie", "notify": "Powiadom", "log": "Zapisz w dzienniku",
                   "set_input": "Ustaw pole wejścia"}
 AKCJE_WSZYSTKIE = tuple(ETYKIETY_AKCJI)
 
-# Cele, których reguły `block` i `ask` nie mogą obejmować (B1.8): pomocnik hasła, panel i wdrożenia, plik reguł i stan wykonania.
+# Cele, których reguły `block` i `ask` nie mogą obejmować: pomocnik hasła, panel i wdrożenia, plik reguł i stan wykonania.
 NIEBLOKOWALNE = {
     "programy": ("danaco-haslo*", "danaco-password*", "danaco-diagnostic*", "danaco-config-deploy", "danaco-code-cli*", "danaco-managed-deploy"),
     "teksty": ("/haslo", "127.0.0.1:9180", "hook-rules.json", "hook-rules.needs.json", "hook-rules/"),
@@ -91,7 +92,7 @@ OCENY_RYZYKA = {"niskie": 0, "srednie": 1, "wysokie": 2}
 
 
 def events(u: Ustawienia) -> list[dict[str, Any]]:
-    """Zdarzenia hooków z pliku `hooki-zdarzenia.tsv` (nazwa i informacja, czy zdarzenie może blokować); bez pliku lista rezerwowa tych samych 33 nazw."""
+    """Zdarzenia hooków z pliku `hook-events.tsv` (nazwa i informacja, czy zdarzenie może blokować); bez pliku lista rezerwowa tych samych 33 nazw."""
     plik = next((u.danaco_config.korzen / p for p in (PLIK_ZDARZEN, PLIK_ZDARZEN_DAWNY) if (u.danaco_config.korzen / p).is_file()),
                 u.danaco_config.korzen / PLIK_ZDARZEN)
     try:
@@ -241,7 +242,7 @@ def normalize_rule(regula: dict[str, Any]) -> dict[str, Any]:
 
 
 def dozwolone_akcje(zdarzenie: str) -> tuple[str, ...]:
-    """Akcje dopuszczalne dla zdarzenia (macierz B1.5–B1.6)."""
+    """Akcje dopuszczalne dla zdarzenia (macierz zdarzeń i akcji)."""
     if zdarzenie == "PreToolUse":
         return AKCJE_WSZYSTKIE
     if zdarzenie == "PostToolUse":

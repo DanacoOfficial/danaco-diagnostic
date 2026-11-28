@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app, CZAS } from "../../common/stale.js";
 import { h } from "../../common/dom-tree.js";
 import { zmienParametryAdresu } from "../../common/routes.js";
@@ -8,7 +9,7 @@ import { bulkAfter, bulkConfirm, bulkNamesList } from "./area-bulk.js";
 import { powiadom } from "../notification/notification.js";
 import { wykonajNaprawe } from "../bulk-selection/bulk-selection.js";
 
-/* ---------- Wspólne narzędzia widoków obszarów serwera (etap C3b, pakiet „obszary”): zasób z wpisu odczytu, działania zbiorcze w jednym oknie `confirm`, parametry adresu ----------
+/* ---------- Wspólne narzędzia widoków obszarów serwera (pakiet „obszary”): zasób z wpisu odczytu, działania zbiorcze w jednym oknie `confirm`, parametry adresu ----------
    Widoki Alarmy, Konta, Zapora, Uwierzytelnienia, Dostęp, Dzienniki, Kosz, Kopie i Historia napraw biorą dane z istniejących odczytów (`wpisZarzadzania`, `app.kosz`, `app.dziennik`),
    więc ten moduł zamienia je w obiekt `Resource` (stany: wczytywanie, odświeżanie, błąd ze starymi danymi, brak połączenia) bez zmiany sposobu pobierania.
    Działania zbiorcze wykonują te same akcje usługi co pojedyncze okna (`/api/akcje/przygotuj` → `/api/akcje/wykonaj`, wykonajNaprawe), ale po jednym potwierdzeniu w oknie `confirm`. */

@@ -1,4 +1,5 @@
-"""Weryfikatory etapu 2 w kolejce napraw: rejestracja weryfikatorów nowych akcji, `przeladuj-caddy`, `zakoncz-proces`, `przywroc-dostep` i kontrole dodatkowe planu."""
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Weryfikatory nowych akcji w kolejce napraw: rejestracja weryfikatorów nowych akcji, `przeladuj-caddy`, `zakoncz-proces`, `przywroc-dostep` i kontrole dodatkowe planu."""
 
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ class TestRejestracjiWeryfikatorowNowychAkcji(PrzypadekZKatalogiem):
         for akcja, odczyt in repair_actions.BAZY.items():
             self.assertIs(rv.BAZY_WERYFIKACJI[akcja], odczyt)
 
-    def test_okna_zgodne_z_rozdzialem_5_3_audytu(self) -> None:
+    def test_okna_weryfikacji_nowych_akcji(self) -> None:
         oczekiwane = {"przeladuj-caddy": (5, 60), "zakoncz-proces": (5, 30), "przywroc-dostep": (0, 30), "przywroc-klucze-ssh": (0, 30), "veeam-job-start": (0, 7200),
                       "io-throttle": (60, 180), "zombie-reap": (0, 10), "trash-empty": (0, 900), "config-deploy-area": (0, 60)}
         for akcja, (ustalanie, termin) in oczekiwane.items():

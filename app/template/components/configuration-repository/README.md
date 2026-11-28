@@ -1,7 +1,8 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # repozytorium-konfiguracji
 
 ## Cel
-Podgląd i edycja repozytorium konfiguracji `/<serwer>/danaco-config` (`#/serwer/<serwer>/konfiguracja[/<ścieżka pliku>]`) na szkielecie strony (etap C7): Wstecz, okruszki, świeżość z ⟳, akcja główna z „Więcej ▾” i karty `page-tabs` w adresie (`?karta=`).
+Podgląd i edycja repozytorium konfiguracji `/<serwer>/danaco-config` (`#/serwer/<serwer>/konfiguracja[/<ścieżka pliku>]`) na szkielecie strony: Wstecz, okruszki, świeżość z ⟳, akcja główna z „Więcej ▾” i karty `page-tabs` w adresie (`?karta=`).
 Po lewej drzewo plików (sekcja zwijana na telefonie), po prawej: bez pliku karty **Przegląd** (stan, niezatwierdzone zmiany), **Historia** i **Wdrożenie** repozytorium; z plikiem karty **Treść**, **Różnice**, **Historia**, **Wdrożenie** i **Edycja** (`konfiguracja-plik`).
 Akcja główna: „Nowy plik” (bez pliku) albo „Edytuj” (plik); „Więcej ▾”: „Strona Git” (`#/git/danaco-config?katalog=<katalog repozytorium>`: strona Git szuka klonu po ścieżce), „Nowy plik”, „Usuń plik…”. Wszystkie czynności idą przez okno `confirm`, stany ładowania i błędu rysuje `Resource` (`resourceView`).
 

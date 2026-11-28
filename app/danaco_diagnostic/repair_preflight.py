@@ -1,6 +1,7 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Kontrola uprawnień przed przygotowaniem naprawy (preflight): czy usługa w ogóle może wykonać czynność, której wymaga naprawa.
 
-Audyt napraw (rozdz. 3.3): `uruchom-ponownie-tunel` (15.10, `networkctl reload: … requires interactive authentication`) i `zwolnij-pamiec-podreczna` (18.10, „Jądro nie
+Przegląd dziennika napraw: `uruchom-ponownie-tunel` (15.10, `networkctl reload: … requires interactive authentication`) i `zwolnij-pamiec-podreczna` (18.10, „Jądro nie
 pozwoliło zwolnić pamięci podręcznej”) kończyły się na danaco-server błędem, więc naprawa, która na danym serwerze nie przeszła próby, nie może być przygotowywana jako
 gotowa: właściciel zatwierdziłby ją bez szans na skutek. Kontrola niczego nie zmienia: pyta polkit o uprawnienie (`pkcheck`) albo otwiera plik jądra do zapisu bez
 zapisu (otwarcie `O_WRONLY` sprawdza prawa i montowanie tylko do odczytu, a zamknięcie bez zapisu niczego nie uruchamia).

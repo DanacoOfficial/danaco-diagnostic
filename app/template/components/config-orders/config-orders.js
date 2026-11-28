@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { topicLabelOfRoute } from "../../common/route-registry.js";
 import { h } from "../../common/dom-tree.js";
@@ -29,7 +30,7 @@ import { resourceView } from "../resource-state/resource-state.js";
 import { section } from "../section/section.js";
 import { wylogujLokalnie } from "../login/login.js";
 
-/* ---------- Centrum zleceń: zlecenia i agenci w tle kolejki zespołu z części A. Listy to `data-table` z `filter-list`, szczegóły w `detail-panel` (`?panel=`) i w wierszu rozwijanym (`?row=`),
+/* ---------- Centrum zleceń: zlecenia i agenci w tle kolejki zespołu. Listy to `data-table` z `filter-list`, szczegóły w `detail-panel` (`?panel=`) i w wierszu rozwijanym (`?row=`),
    stany ładowania i błędu pokazuje `Resource`, potwierdzenia daje `confirm`. Panel nie ma własnego stanu zlecenia. ---------- */
 /* Moduły strony są sklejane w jeden skrypt, więc nazwy najwyższego poziomu muszą być unikalne w całej stronie (stąd przyrostki „Zlec”). */
 const OKRES_ODSWIEZANIA_ZLEC_MS = 5000;
@@ -223,7 +224,7 @@ function kontekstRuchuZlec(akcja, zespol, opisy) {
 function kontekstWstrzymaniaZlec(zespol) {
   return kontekstRuchuZlec("pause-order", zespol, {
     tytul: "Wstrzymać pracę?", przycisk: "Wstrzymaj", tytulSukcesu: "Praca wstrzymana", tytulBledu: "Nie wstrzymano pracy",
-    coSieStanie: ["Kolejka zespołu zawiesza agentów tego zlecenia. Gdy nie ma jeszcze wstrzymywania (faza A), akcja zgłosi błąd i niczego nie zmieni."],
+    coSieStanie: ["Kolejka zespołu zawiesza agentów tego zlecenia. Gdy nie ma jeszcze wstrzymywania, akcja zgłosi błąd i niczego nie zmieni."],
     ryzyko: { poziom: "niskie", powod: "agenci czekają na wznowienie, praca nie jest tracona." }, cofniecie: "Tak: przycisk „Wznów” przywraca pracę.", odwracalne: "yes",
   });
 }

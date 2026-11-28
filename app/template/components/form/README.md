@@ -1,15 +1,16 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # form
 
 ## Cel
-Jeden formularz dla widoków (etap B3), według wzoru Konfiguracji drukarki: sekcje w jednej kolumnie (do 720 px), pole 40 px, etykieta zwykłym pismem, podpowiedź i błąd pod polem, przełączniki, listy wyboru,
+Jeden formularz dla widoków, według wzoru Konfiguracji drukarki: sekcje w jednej kolumnie (do 720 px), pole 40 px, etykieta zwykłym pismem, podpowiedź i błąd pod polem, przełączniki, listy wyboru,
 sekcje „Zaawansowane” zwijane, walidacja przy opuszczeniu pola, znacznik zmienionego pola, `Ctrl+Enter` = „Zastosuj” i ochrona przed utratą niezapisanych zmian (zmiana strony pyta w oknie potwierdzenia, zamknięcie karty w oknie przeglądarki).
-Zastępuje `pole`, formularze Konfiguracji drukarki, Config i Poczty (współistnieją do przebudowy widoków, etap C). Pasek akcji (licznik zmian, „Przywróć wartości”, „Zastosuj”) to osobny klocek `form-actions`.
+Zastępuje `pole`, formularze Konfiguracji drukarki, Config i Poczty (współistnieją do przebudowy widoków na klocki). Pasek akcji (licznik zmian, „Przywróć wartości”, „Zastosuj”) to osobny klocek `form-actions`.
 
 ## Kto korzysta
 - Widok przykładowy `components/view-examples` (karta „Formularz”) i klocek `form-actions`.
 - Publiczny interfejs (eksporty): `formView(form, options)`, `focusFirstInvalid(form)`.
 - Stan i walidacja bez DOM: `common/form-model.js` (`ensureForm`, `createForm`, `changeCount`, `formChangeRows`, `validateForm`…); rejestr ochrony zmian: `common/leave-guard.js`; komunikaty błędów: `MESSAGES` w `common/labels.js`.
-- Kliknięcie tuż po wpisaniu (D-1.1): opuszczenie pola przerysowuje formularz tylko wtedy, gdy zmienił się błąd pod polem (`touchChangesView` w `form-model.js`), a `odswiezWidok` czeka na zwolnienie przycisku myszy (`common/odroczenie-rysowania.js`), więc przycisk „Zastosuj” nie ucieka spod wskaźnika w połowie kliknięcia.
+- Kliknięcie tuż po wpisaniu: opuszczenie pola przerysowuje formularz tylko wtedy, gdy zmienił się błąd pod polem (`touchChangesView` w `form-model.js`), a `odswiezWidok` czeka na zwolnienie przycisku myszy (`common/redraw-deferral.js`), więc przycisk „Zastosuj” nie ucieka spod wskaźnika w połowie kliknięcia.
 - Punkty styku: klasy z przedrostkiem `form-` należą wyłącznie do tego komponentu (pasek akcji ma własne `form-actions-`); selektory testów: `data-form`, `data-pole`, `data-zmienione`, `data-sekcja`.
 
 ## Wykaz

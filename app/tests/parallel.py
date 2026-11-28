@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Równoległe uruchamianie testów: każda klasa testów jednostkowych w osobnym procesie, a pliki testów przeglądarkowych
 w kilku procesach naraz (scenariusze dzielone przez wspólną kolejkę `browser/queue.cjs`, każdy proces z własnym
 portem, katalogiem tymczasowym i serwerem próbnym).
@@ -36,15 +37,15 @@ MIN_PROCESOW_PRZEGLADARKI = 4
 WATKI_NA_GRUPE_PRZEGLADARKI = 2
 # Liczba procesów na plik testów przeglądarkowych, dobrana do sumy czasu jego scenariuszy (pliki spoza listy: jeden proces).
 PROCESY_PRZEGLADARKI = {
-    "test_strona_przegladarka": 8,
-    "test_asystent_przegladarka": 4,
-    "test_aktualizacja_przegladarka": 3,
-    "test_sciezki_przegladarka": 2,
-    "test_procesy_dyski_przegladarka": 3,
-    "test_danaco_config_przegladarka": 2,
-    "test_repozytorium_konfiguracji_przegladarka": 2,
+    "test_page_browser": 8,
+    "test_assistant_browser": 4,
+    "test_update_browser": 3,
+    "test_paths_browser": 2,
+    "test_processes_disks_browser": 3,
+    "test_danaco_config_browser": 2,
+    "test_configuration_repository_browser": 2,
     "test_repair_queue_browser": 2,
-    "test_wysokosc_stron_przegladarka": 3,
+    "test_page_height_browser": 3,
 }
 
 

@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { topicLabelOfRoute } from "../../common/route-registry.js";
 import { trescObszaruZPakietu } from "../../common/on-demand-package.js";
@@ -293,7 +294,7 @@ export function ocenaObszaruSesje(ctx) {
   return { poziom: "info", fakt: lista.length ? ilosc(lista.length, "sesja", "sesje", "sesji") + ", " + (bajty(razem) || "—") + " pamięci" : "Brak otwartych sesji" };
 }
 
-/* Treść obszaru jest w pakiecie „obszary” (`sessions-view.js`, etap C3a); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
+/* Treść obszaru jest w pakiecie „obszary” (`sessions-view.js`); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
 export function trescSesje(ctx) { return trescObszaruZPakietu(ctx, "trescSesjiWidok", "Sesje Claude", "sesje"); }
 
 /* ---------- Szczegóły sesji zapisanej: opis, przebieg rozmowy, przejęcie ---------- */

@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Edytor plików w trybie porcjowym w prawdziwej przeglądarce: plik 50 MB, przewijanie, przejście do wiersza i przesunięcia, szukanie, zmiana, zapis z potwierdzeniem
 i hasłem, porcje do 8 MiB, konflikt, ponowne otwarcie, plik binarny tylko do odczytu, 400 i 1366 px, axe-core."""
 
@@ -15,7 +16,7 @@ from danaco_diagnostic.page import wygeneruj
 from .sample_state import stan_zbiorczy, szczegoly_stron
 from .test_page_browser import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI, SZABLON, ZMIENNA_WLACZAJACA, _uruchom_scenariusze
 
-SCENARIUSZE_EDYTORA_PORCJOWEGO = Path(__file__).resolve().parent / "przegladarka" / "file-editor-chunked.cjs"
+SCENARIUSZE_EDYTORA_PORCJOWEGO = Path(__file__).resolve().parent / "browser" / "file-editor-chunked.cjs"
 
 
 class TestEdytoraPorcjowegoWPrzegladarce(unittest.TestCase):

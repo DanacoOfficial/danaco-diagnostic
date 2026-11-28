@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Pakiet na żądanie „platforms” (widoki Platformy i Usługi firmy): kod i style są w pakiecie, a w stronie głównej tylko trasy; dopisek do programu głównego jest mały."""
 
 import unittest
@@ -23,7 +24,7 @@ class TestPakietuPlatform(unittest.TestCase):
                 self.assertIn(fragment, self.pakiet)
 
     def test_strony_i_witryny_caddy_sa_w_pakiecie_a_dane_i_kafelek_w_stronie(self) -> None:
-        """Etap C6: widoki „Strony i usługi” (lista i szczegóły) oraz obszar „Witryny Caddy” idą z pakietem; w stronie zostają dane celów, ocena i kafelek Pulpitu."""
+        """Widoki „Strony i usługi” (lista i szczegóły) oraz obszar „Witryny Caddy” idą z pakietem; w stronie zostają dane celów, ocena i kafelek Pulpitu."""
         for fragment in ("function stronyListaView(", "function stronyCelView(", "function witrynyObszarView(", "function sitesPanel(", "function caddyTable("):
             with self.subTest(fragment=fragment):
                 self.assertNotIn(fragment, self.strona)

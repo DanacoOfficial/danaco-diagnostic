@@ -175,7 +175,7 @@ test("menu: strony z menu mają temat zakładki, a scalone strony mają jedną p
   for (const id of ["dashboard", "sites", "mail", "printer", "orders", "costs", "model-accounts", "config", "access", "config-repository", "releases", "help", "profile", "add-server", "files", "terminal", "visits"]) {
     assert.ok(wMenu.has(id), "poza menu: " + id);
   }
-  // Przypisanie istniejących stron do zakładek i grup według specyfikacji (rozdz. 2a).
+  // Przypisanie istniejących stron do zakładek i grup według listy stron w specyfikacji nawigacji.
   const gdzie = (id) => r.routes[id].topic + "/" + (r.routes[id].group || "");
   for (const o of ["procesor", "pamiec", "dyski", "trend"]) assert.equal(gdzie("area:" + o), "serwery/hardware", o);
   for (const o of ["uslugi", "procesy", "zadania", "kontenery", "maszyny", "automatyzacje", "aktualizacje", "danaco-too"]) assert.equal(gdzie("area:" + o), "serwery/system", o);
@@ -242,7 +242,7 @@ test("układ pełnej mapy menu: każda zakładka w jednej kolumnie, 5 kolumn, r�
 test("strony do zbudowania nie są w menu (bez stron pozornych) i mają zakładkę oraz grupę", () => {
   const wMenu = new Set(r.TOPICS.flatMap((t) => r.menuRoutes(t.id).map((p) => t.id + "/" + p.label)));
   const nazwy = PLANNED_PAGES.map((p) => p.topic + "/" + p.label);
-  assert.equal(nazwy.length, 0); // wszystkie strony z listy A′ są zbudowane i mają trasy w rejestrze
+  assert.equal(nazwy.length, 0); // wszystkie strony z listy nawigacji są zbudowane i mają trasy w rejestrze
   assert.equal(new Set(nazwy).size, nazwy.length);
   const tematy = new Set(r.TOPICS.map((t) => t.id));
   for (const p of PLANNED_PAGES) {
@@ -356,12 +356,12 @@ test("menu obszarów serwera: pięć grup z nagłówkami z jednego źródła, ta
 
 test("menu obszarów z rejestru daje to samo co spis w komponencie obszary (jedno źródło)", async () => {
   const reg = await import("../../template/common/route-registry.js");
-  const model = await import("../../template/components/areas/obszary-model.js");
+  const model = await import("../../template/components/areas/areas-model.js");
   const fromModel = model.grupySpisuObszarow(reg.AREA_IDS).map((g) => ({ id: g.id, label: g.label, areas: g.obszary }));
   assert.deepEqual(reg.areaMenuGroups(reg.AREA_IDS), fromModel);
 });
 
-test("nadtytuł z rejestru: nazwa zakładki A′ dla stanu trasy i dla identyfikatora trasy, pusty tekst bez zakładki", async () => {
+test("nadtytuł z rejestru: nazwa zakładki nawigacji dla stanu trasy i dla identyfikatora trasy, pusty tekst bez zakładki", async () => {
   const reg = await import("../../template/common/route-registry.js");
   assert.equal(reg.topicLabelOfRoute("dashboard"), "Pulpit");
   assert.equal(reg.topicLabelOfRoute("server"), "Serwery");

@@ -1,10 +1,10 @@
-// Scenariusze okna „Ustawienia asystenta” na wspólnych klockach widoków (etap C8): otwarcie z menu „+” paska i z tematu Narzędzia, zakładki z klawiatury, Esc i powrót fokusu, model tylko do odczytu,
+// Scenariusze okna „Ustawienia asystenta” na wspólnych klockach widoków: otwarcie z menu „+” paska i z tematu Narzędzia, zakładki z klawiatury, Esc i powrót fokusu, model tylko do odczytu,
 // zapis ustawień formularzem z oknem potwierdzenia (tempo trafia do żądania mowy, czytanie odpowiedzi tekstowych, odmowa wartości spoza zakresu), tabela rozmów z otwarciem i usuwaniem pojedynczej
 // i wszystkich (jedno okno potwierdzenia, odmowa przy trwającej odpowiedzi), instrukcja z walidacją, historią wersji i przywróceniem domyślnej, mikrofon w localStorage, 400 px i axe-core.
 // Dodatkowo blok kodu w odpowiedzi asystenta (asystMarkdown). Każdy scenariusz ustawia własny scenariusz mocka i otwiera własną kartę. Selektory po atrybutach `data-*` i identyfikatorach klocków:
 // pole `#form-<formularz>-<pole>`, pasek akcji `[data-form-actions]`, tabela `[data-table]`, fakty `[data-fact]`, stan okna `[data-ustawienia="stan"]`.
 const p = require("./assistant-helpers.cjs");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 
 const { wynik, licznik, ustaw, pauza, zrzut, zrodloAxe, naruszeniaAxe, otworz, PLUS_PASKA } = p;
 const OKNO = "#ustawienia-asystenta";

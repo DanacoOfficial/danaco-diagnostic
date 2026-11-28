@@ -1,7 +1,8 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # stan-polaczenia
 
 ## Cel
-Plakietka stanu połączenia w nagłówku. Etap C8: nazwy stanów to te same słowa co świeżość odczytu na stronach (`FRESHNESS_STATES`): „Bieżący odczyt” i „Brak połączenia” (zamiast „Bieżący” i „Bez połączenia”); na telefonie w nagłówku zostaje sam znaczek, a tekst czyta czytnik ekranu.
+Plakietka stanu połączenia w nagłówku. Nazwy stanów to te same słowa co świeżość odczytu na stronach (`FRESHNESS_STATES`): „Bieżący odczyt” i „Brak połączenia” (zamiast „Bieżący” i „Bez połączenia”); na telefonie w nagłówku zostaje sam znaczek, a tekst czyta czytnik ekranu.
 
 ## Kto korzysta
 - Moduły importujące: `components/banner/banner.js`, `common/communication.js`, `common/view-rendering.js`, `common/launch.js`.

@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { h } from "../../common/dom-tree.js";
 import { ms, ilosc, tekstLub } from "../../common/formatting.js";
@@ -15,7 +16,7 @@ import { filterList } from "../filter-list/filter-list.js";
 import { confirmAction } from "../confirm/confirm.js";
 import { powiadom } from "../notification/notification.js";
 
-/* ---------- Wspólne składniki widoków obszarów serwera (etap C3a): podsumowanie z faktami, sekcja z zasobem, lista z filtrami i tabelą, działania zbiorcze jednym oknem ----------
+/* ---------- Wspólne składniki widoków obszarów serwera: podsumowanie z faktami, sekcja z zasobem, lista z filtrami i tabelą, działania zbiorcze jednym oknem ----------
    Obszar składa się z: `areaSummary` (sekcja z listą faktów w nagłówku obszaru), `areaSection` (sekcja z `Resource` i stanami wczytywania, błędu i braku danych) oraz `areaList`
    (`filter-list` + `data-table` z priorytetem kolumn, sortowaniem, zaznaczaniem, rozwijanym wierszem `?row=` i kolumną „Działania”). Problemy są na wierzchu: domyślne sortowanie
    idzie po stanie (`areaRank`), a w obrębie stanu po nazwie. Działania zbiorcze (`areaBulkButton`) pytają jednym oknem `confirm`, pomijają pozycje, których dotyczyć nie mogą,

@@ -14,7 +14,7 @@ import { wylogujLokalnie } from "../login/login.js";
 
 /* ---------- Historia zmian instrukcji, bloków, narzędzi MCP, polityki serwera i nowych miejsc: data-table z filter-list (rodzaj zmiany jako chip), różnice w wierszu rozwijanym, „Cofnij” przez confirm ---------- */
 const SCIEZKA_HISTORII_ZASOBOW = "/api/danaco-config/historia-zasobow?limit=60";
-const AUTORZY = { wlasciciel: "właściciel", agent: "agent", "poza-panelem": "poza panelem" };
+const AUTORZY = { danaco_official: "Danaco Official", agent: "agent", "poza-panelem": "poza panelem" };
 // Rodzaj zmiany to przedrostek zakresu zatwierdzenia (np. „hook-rules/hooki”); karta „Hooki” otwiera historię z filtrem „Reguły hooków” przez `ustawRodzajHistorii`.
 const RODZAJE_HISTORII = [["hook-rules", "Reguły hooków"], ["instrukcja", "Instrukcje"], ["blok", "Bloki wspólne"], ["blok-warstwy", "Bloki warstwy"], ["mcp", "Narzędzia MCP"],
   ["polityka-serwera", "Polityka serwera"], ["podagenci", "Podagenci"], ["limits", "Limity pracy"], ["timeout-accounts", "Konta modelu"], ["dostepy", "Dostępy"], ["zmienne-danaco", "Zmienne Danaco"], ["nowe-miejsce", "Nowe miejsca"]];

@@ -1,4 +1,4 @@
-"""Plik pochodny dla pomocnika połączenia z komputerem (DIAG-1): zawartość (tylko trzy pola), zapis przy starcie usługi, wczytanie przez pomocnika
+"""Plik pochodny dla pomocnika połączenia z komputerem: zawartość (tylko trzy pola), zapis przy starcie usługi, wczytanie przez pomocnika
 na koncie bez roota (zaufanie do właściciela i praw), brak dostępu pomocnika do `settings.json` i działanie polecenia `danaco-official-access` od początku do końca."""
 
 import socket

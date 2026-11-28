@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Testy przywracania dostępu: klucze SSH, ustawienia sshd, tunel i akcje. Wszystko na plikach w katalogu testu."""
 
 import base64
@@ -1080,7 +1081,7 @@ class TestAkcjiDostepu(ZasobyDostepu, PodstawaAkcji):
         self.assertNotIn(odcisk(9), self.odciski("danaco-official"))
 
     def test_okno_usuniecia_obcego_klucza_opisuje_skutek_zamiast_odmowy(self) -> None:
-        # R-08: jedyny klucz konta nie jest blokowany, tylko opisany w ostrzeżeniach okna (`ostrzezenia_usuniecia_klucza`).
+        # Jedyny klucz konta nie jest blokowany, tylko opisany w ostrzeżeniach okna (`ostrzezenia_usuniecia_klucza`).
         self.zapisz_klucze("danaco-official", [wiersz_klucza(9, "obcy")])
         przygotowanie = self.przygotuj("usun-obcy-klucz", {"konto": "danaco-official", "odcisk": odcisk(9)})
         self.assertTrue(any("jedyny klucz konta danaco-official" in tekst for tekst in przygotowanie["ostrzezenia"]))

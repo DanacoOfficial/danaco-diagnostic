@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { dataGodzina, ms, tablica, tekstLub, wiek, wiekOd } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
@@ -26,7 +27,7 @@ import { kontekstPozycjiKolejki, sekcjaKolejki } from "../repair-center/repair-c
 import { najwyzszeRyzyko, opisCofniecia, powodBlokadyZatwierdzeniaZbiorczego } from "../repair-queue/repair-queue-model.js";
 import { areaApproveQueueItem, areaBulkConfirm, areaChoice, areaEntryView, areaGuard, areaParam, areaRunAction, areaSafeId } from "./area-kit.js";
 
-/* ---------- Alarmy (pakiet „obszary”, etap C3b): tabela z grupowaniem po obszarze albo serwerze, filtry, zaznaczanie i działania zbiorcze w jednym oknie, historia ----------
+/* ---------- Alarmy (pakiet „obszary”): tabela z grupowaniem po obszarze albo serwerze, filtry, zaznaczanie i działania zbiorcze w jednym oknie, historia ----------
    Dane trwających alarmów pochodzą ze stanu serwera (bez osobnego pobierania), historia z odczytu „alarmy-historia” (Resource). Zakres: bieżący serwer albo wszystkie (`?serwer=wszystkie`),
    grupowanie w `?rodzaj=` (obszar, serwer, brak), filtry w `?f=`, karta w `?karta=` (trwające, historia). Wyciszenie i naprawy z kolejki idą istniejącymi akcjami usługi. */
 const ALARMS_TABS = [{ id: "trwajace", label: "Trwające" }, { id: "historia", label: "Historia" }];

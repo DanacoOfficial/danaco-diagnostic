@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { dataGodzina, ilosc, liczba, procent, tablica, tekstLub, wiek } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
 import { OPISY } from "../../common/descriptions.js";
@@ -10,7 +11,7 @@ import { dataTable } from "../data-table/data-table.js";
 import { daneAgentow } from "./model-agents-loading.js";
 import { areaListEntryResource, areaExpand, areaKey, areaList, areaOptions, areaRank, areaSection, areaStateOptions, areaSummary, areaToken } from "../services/area-list.js";
 
-/* ---------- Agenci i konta modelu (P5.c, nadzór; etap C3a): podagenci w tle (lista z filtrami, problemy najpierw), konta modelu, sesje miejsc i zakresy systemd, historia uruchomień.
+/* ---------- Agenci i konta modelu (nadzór): podagenci w tle (lista z filtrami, problemy najpierw), konta modelu, sesje miejsc i zakresy systemd, historia uruchomień.
    Widok tylko do odczytu, więc bez zaznaczania i działań. Przedrostek klas „agenci-modelu-”. ---------- */
 const MAKS_HISTORII_NA_EKRANIE = 60;
 

@@ -1,5 +1,6 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 /* ---------- Zasób z danymi: jeden obiekt stanu i jedna maszyna stanów (czysta logika bez DOM; testy w node) ----------
-   Zastępuje cztery osobne implementacje zasobu (Wydania, Zlecenia, Drukarka, Danaco Config), które współistnieją do przebudowy widoków (etap C).
+   Zastępuje cztery osobne implementacje zasobu (Wydania, Zlecenia, Drukarka, Danaco Config), które współistnieją do przebudowy widoków na klocki.
    Obiekt `Resource`: { state: idle | loading | refreshing | ready | empty | error | offline, data, error, fetchedAt, source }.
    - loading: pierwsze pobranie, brak danych; refreshing: kolejne pobranie, stare dane zostają na ekranie;
    - ready / empty: pobranie się udało (empty, gdy `isEmpty(data)`); error: pobranie się nie udało, stare dane zostają;

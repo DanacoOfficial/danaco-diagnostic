@@ -6,7 +6,7 @@ const { opcjaFiltra } = require("./filter-helpers.cjs");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 const { przejmij } = require("./queue.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
@@ -383,7 +383,7 @@ async function scenariuszPulpitu(przegladarka) {
   await panel.locator('[data-sekcja="akcje"] button', { hasText: "Wycisz 4 godz." }).waitFor({ timeout: 10000 });
   wynik("Pulpit: „Szczegóły” otwiera panel alarmu z „Otwórz jako stronę” do adresu alarmu i czynnościami", /Programy stoją/.test(await panel.innerText()) && /panel=/.test(await hash(strona))
     && /#\/serwer\/danaco-nexus\/alarmy\//.test(await panel.locator('[data-akcja="panel-page"]').getAttribute("href")));
-  await zrzut(strona, "pulpit-panel-1366");
+  await zrzut(strona, "dashboard-panel-1366");
   await strona.keyboard.press("Escape");
   await panel.waitFor({ state: "detached", timeout: 3000 });
   wynik("Pulpit: Esc zamyka panel i usuwa ?panel= z adresu", !/panel=/.test(await hash(strona)));
@@ -406,7 +406,7 @@ async function scenariuszPulpitu(przegladarka) {
   await wierszDysku.locator(".badge", { hasText: "Wyciszony do" }).waitFor({ timeout: 10000 });
   wynik("Pulpit: wyciszony alarm krytyczny zostaje na liście z oznaczeniem „Wyciszony do”", (await wierszePulpitu(strona, "krytyczne").count()) === 3);
   await wierszDysku.scrollIntoViewIfNeeded();
-  await zrzut(strona, "pulpit-wyciszony-1366");
+  await zrzut(strona, "dashboard-wyciszony-1366");
 
   await zmienStan((stan) => {
     for (let i = 1; i <= 4; i += 1) alarmyNexusa(stan).push({ id: `powiadomienie:usluga-${i}.service:informacja`, poziom: "informacja", obszar: "powiadomienie", tekst: `W ostatniej dobie usługa usluga-${i}.service na chwilę przestała działać.`,

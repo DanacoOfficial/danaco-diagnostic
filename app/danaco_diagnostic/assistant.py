@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Asystent AI w diagnostyce: rozmowa z Code CLI na koncie właściciela, kontekst ekranu, naprawy i mowa.
 
 Code CLI działa według miejsca `danaco-official/asystent` z danaco-config: program, argumenty, zmienne i właściwości jednostki (konto, własna
@@ -1231,7 +1232,7 @@ class Asystent:
     def uruchom_proces(self, wejscie: tuple[dict[str, Any], str, tuple[str, ...]], token: str) -> subprocess.Popen:
         """Uruchamia proces asystenta; parametry i token idą dwoma wierszami standardowego wejścia.
 
-        W trybie konta usługi (P6.5) zamiast `systemd-run` panel woła nakładkę usług Code CLI na koncie miejsca przez sudo
+        W trybie konta usługi zamiast `systemd-run` panel woła nakładkę usług Code CLI na koncie miejsca przez sudo
         (`polecenie_nakladki_asystenta`); strumień zdarzeń Code CLI przychodzi wprost na wyjście, pytanie idzie wejściem."""
         parametry, katalog, jednostka = wejscie
         if tryb_konta_uslugi():

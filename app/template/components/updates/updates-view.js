@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { dataGodzina, ilosc, liczbaLub, tablica, tekstLub, wiekOd } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
 import { OPISY } from "../../common/descriptions.js";
@@ -19,7 +20,7 @@ import { dataTable } from "../data-table/data-table.js";
 import { entryView } from "../alerts/area-entry.js";
 import { areaBulkButton, areaExpand, areaKey, areaList, areaResource, areaSection, areaStateOptions, areaSummary, areaToken } from "../services/area-list.js";
 
-/* ---------- Obszar „Aktualizacje” (etap C3a): podsumowanie, działania na serwerze (przez okno naprawy), ostatnie zadanie, lista pakietów do aktualizacji (poprawki bezpieczeństwa najpierw,
+/* ---------- Obszar „Aktualizacje”: podsumowanie, działania na serwerze (przez okno naprawy), ostatnie zadanie, lista pakietów do aktualizacji (poprawki bezpieczeństwa najpierw,
    wstrzymanie pakietów zbiorczo jednym oknem), pakiety wstrzymane ręcznie, historia instalacji na żądanie i automatyczne aktualizacje ---------- */
 const UPD_NAME_PATTERN = /^[a-z0-9][a-z0-9+.-]{1,100}$/;
 const UPD_HISTORY_PAGE = 25;

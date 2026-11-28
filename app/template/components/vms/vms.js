@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { trescObszaruZPakietu } from "../../common/on-demand-package.js";
 import { bajty, dataGodzina, ilosc, liczbaLub, pobierz, tablica, tekstLub, wiekOd } from "../../common/formatting.js";
@@ -87,7 +88,7 @@ export function ocenaObszaruMaszyny(ctx) {
   };
 }
 
-/* Treść obszaru jest w pakiecie „obszary” (`vms-view.js`, etap C3a); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
+/* Treść obszaru jest w pakiecie „obszary” (`vms-view.js`); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
 export function trescMaszyny(ctx) { return trescObszaruZPakietu(ctx, "trescMaszynWidok", "Maszyny wirtualne", "maszyny"); }
 
 /* ---------- Maszyny wirtualne: start w strefie i pobranie wyników przed zatrzymaniem ---------- */

@@ -78,7 +78,7 @@ async function przejdz(strona, trasa) {
 }
 const hash = (strona) => strona.evaluate(() => location.hash);
 const element = (strona, sciezka) => strona.locator(`[data-element-sciezki="${sciezka}"]`);
-// Witryny i Dyski na klockach (C6, C3a): elementy ścieżek leżą w rozwinięciu wiersza tabeli (`?row=`, jedno naraz), więc najpierw rozwijany jest wiersz, który je ma.
+// Witryny i Dyski na klockach: elementy ścieżek leżą w rozwinięciu wiersza tabeli (`?row=`, jedno naraz), więc najpierw rozwijany jest wiersz, który je ma.
 async function rozwinWiersz(strona, tabela, fragment) {
   const wiersz = strona.locator(`#widok [data-table^="${tabela}"] tr[data-row]`, fragment ? { hasText: fragment } : {}).first();
   await wiersz.waitFor({ timeout: 8000 });

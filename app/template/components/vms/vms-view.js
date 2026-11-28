@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { dataGodzina, ilosc, liczba, liczbaLub, ms, tekstLub, wiek, wiekOd } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
 import { OPISY } from "../../common/descriptions.js";
@@ -13,7 +14,7 @@ import { elementSciezki } from "../path-element/path-element.js";
 import { komunikat, pustyKomunikat } from "../message/message.js";
 import { areaBulkButton, areaExpand, areaKey, areaList, areaMaxRisk, areaOptions, areaRank, areaResource, areaSection, areaStateOptions, areaSummary, areaToken, areaUnavailable } from "../services/area-list.js";
 
-/* ---------- Obszar „Maszyny wirtualne” (etap C3a): strefy jako fakty z przyciskiem „Uruchom maszynę”, jedna lista maszyn wszystkich stref (problemy najpierw), wiersz rozwijany,
+/* ---------- Obszar „Maszyny wirtualne”: strefy jako fakty z przyciskiem „Uruchom maszynę”, jedna lista maszyn wszystkich stref (problemy najpierw), wiersz rozwijany,
    „Pobierz wyniki” przy wierszu i zatrzymanie (menu „⋯” albo zbiorczo jednym oknem potwierdzenia) ---------- */
 function vmsRow(zone, machine) {
   const known = STANY_MASZYN[machine.stan] || ["info", String(machine.stan)];

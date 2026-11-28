@@ -1,3 +1,4 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # printer
 
 ## Cel
@@ -26,7 +27,7 @@ Karta „Drukarka” (`#/drukarka`, `#/drukarka/<karta>`): przegląd, drukowanie
 | `printer-model.js` | dane widoków bez DOM: karty, poziomy, prognoza, kolejka, mapa pól, układ i wartości formularza, oś czasu, kopie, bezpieczeństwo (testy w `tests/js_models/printer-model.test.mjs`) | administrator | tak |
 | `printer-data.js` | zasoby `Resource` karty, transport HTTP, odświeżanie z buforem | administrator | tak |
 | `printer-actions.js` | konteksty czynności i okno potwierdzenia przez wspólny `confirmServerAction` (`common/confirm-server-action.js`; pętla przygotuj → wykonaj w `common/server-action.js`) | administrator | tak |
-| `printer-ui.js` | drobne elementy widoków: poziom, plakietka, adres karty, pole w stylu `form`, `printerSection` (sekcja z własnym zasobem: wskaźnik świeżości tylko przy odczycie różniącym się od strony o ponad 60 s albo przy błędzie; po scaleniu D-1.1 zastąpi ją `Resource`) | administrator | tak |
+| `printer-ui.js` | drobne elementy widoków: poziom, plakietka, adres karty, pole w stylu `form`, `printerSection` (sekcja z własnym zasobem: wskaźnik świeżości tylko przy odczycie różniącym się od strony o ponad 60 s albo przy błędzie; docelowo zastąpi ją `section` z `Resource` i `reference`) | administrator | tak |
 | `printer-overview.js` | karta Przegląd | administrator | tak |
 | `printer-print.js` | karta Drukowanie | administrator | tak |
 | `printer-scan.js` | karta Skanowanie (osadzenie pakietu `scanner`) | administrator | tak |

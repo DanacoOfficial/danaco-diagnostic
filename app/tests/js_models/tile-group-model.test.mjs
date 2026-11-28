@@ -1,4 +1,4 @@
-// Testy układu kafelków i stanu listy w adresie bez DOM: kolejność stanów, ukrywanie „w normie”, filtry, sortowanie, zaznaczanie grupowe, parametry po „?” (etap B10).
+// Testy układu kafelków i stanu listy w adresie bez DOM: kolejność stanów, ukrywanie „w normie”, filtry, sortowanie, zaznaczanie grupowe, parametry po „?”.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as m from "../../template/common/tile-group-model.js";
@@ -105,7 +105,7 @@ test("sortowanie w adresie: minus to malejąco", () => {
   assert.equal(s.formatSort(null, true), null);
 });
 
-// Filtrowanie listy (etap B8): szukanie, wymiary „albo / i”, liczby przy chipach, porcje „Pokaż kolejne”.
+// Filtrowanie listy: szukanie, wymiary „albo / i”, liczby przy chipach, porcje „Pokaż kolejne”.
 const ITEMS = [
   { id: 1, name: "ssh.service", group: "system", state: "ok" }, { id: 2, name: "poczta-smtp.service", group: "poczta", state: "krytyczne" },
   { id: 3, name: "poczta-imap.service", group: "poczta", state: "ok" }, { id: 4, name: "caddy.service", group: "witryny", state: "uwaga" },

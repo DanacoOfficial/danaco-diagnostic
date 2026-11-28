@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import json
 from email.message import EmailMessage
 
@@ -56,7 +57,7 @@ class TestPowiadomienAlarmow(PrzypadekZKatalogiem):
         self.assertEqual(self.plik.stat().st_mode & 0o777, 0o600)
 
     def test_awaria_nexusa_widziana_z_serwera_naprawczego_idzie_e_mailem(self) -> None:
-        """Z05: serwer naprawczy (danaco-server) wysyła e-mail także wtedy, gdy to danaco-nexus przestał odpowiadać."""
+        """Serwer naprawczy (danaco-server) wysyła e-mail także wtedy, gdy to danaco-nexus przestał odpowiadać."""
         stan = {"serwery": {
             "danaco-nexus": {"osiagalny": False, "powod": "Brak połączenia z serwerem danaco-nexus."},
             "danaco-server": {"osiagalny": True, "alarmy": []},
@@ -310,7 +311,7 @@ class TestPotwierdzonychAlarmowIPowrotu(TestPushPrzyAlarmach):
 
 
 class TestWygaslegoPushIWstrzymania(TestPushPrzyAlarmach):
-    """R-12: wygasła subskrypcja daje e-mail z instrukcją odnowienia; wstrzymane urządzenie nie jest odpytywane co odświeżenie."""
+    """Wygasła subskrypcja daje e-mail z instrukcją odnowienia; wstrzymane urządzenie nie jest odpytywane co odświeżenie."""
 
     def test_e_mail_o_wygaslych_powiadomieniach_z_instrukcja(self) -> None:
         self.p.push_wygasl([{"id": "a", "nazwa": "Komputer z Windows", "kiedy": None, "status": 410}], 0)

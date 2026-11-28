@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { h } from "../../common/dom-tree.js";
 import { ilosc, tablica } from "../../common/formatting.js";
 import { serweryRaportu, zadaniePodkartyZasobow } from "../../common/config-model.js";
@@ -132,7 +133,7 @@ function hooksGoHistory() {
   nawiguj(adresDanacoConfig("zasoby"));
 }
 
-/* Pierwsze 8 hooków, reszta przez wspólne „Pokaż kolejne” (D-7: karta Hooki nie przekracza 3500 px). */
+/* Pierwsze 8 hooków, reszta przez wspólne „Pokaż kolejne” (karta Hooki nie przekracza 3500 px). */
 function hooksInstalledRows(hooks, place, server) {
   return listaStopniowa({ klucz: "hooks-zainstalowane-" + server + "-" + (place || "polityka"), elements: hooks.map((x, i) => Object.assign({}, x, { id: i + "|" + x.polecenie })), start: 8, krok: 10,
     buduj: (widoczne) => hooksInstalledTable(widoczne, place) });
@@ -427,7 +428,7 @@ async function hooksPreview(data, raport, openAfter, operations) {
   if (!v.ok) { Object.assign(hooksState, { busy: false, error: v }); odswiezWidok(); return; }
   hooksState.validation = v.dane;
   if (!v.dane.ok) { hooksState.busy = false; odswiezWidok(); return; }
-  const p = await podgladZasobu({ rodzaj: "hook-rules", autor: "wlasciciel", ...body });
+  const p = await podgladZasobu({ rodzaj: "hook-rules", autor: "danaco_official", ...body });
   hooksState.busy = false;
   if (!p.ok) { hooksState.error = p; odswiezWidok(); return; }
   hooksState.preview = p.dane;
@@ -439,7 +440,7 @@ async function hooksPreview(data, raport, openAfter, operations) {
 async function hooksQuickChange(data, raport, operations) {
   Object.assign(hooksState, { busy: true, error: null });
   odswiezWidok();
-  const p = await podgladZasobu({ rodzaj: "hook-rules", autor: "wlasciciel", baza: data.baza, operations });
+  const p = await podgladZasobu({ rodzaj: "hook-rules", autor: "danaco_official", baza: data.baza, operations });
   hooksState.busy = false;
   if (!p.ok) { hooksState.error = p; odswiezWidok(); return; }
   odswiezWidok();

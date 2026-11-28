@@ -118,7 +118,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "JSON obiekt albo ścieżka pliku (z --print)",
-    "uzasadnienie": "Definicje podagentów powstają przy każdym żądaniu aplikacji (O17), więc podaje je aplikacja, nie profil; sesje właściciela używają agentów z pluginy."
+    "uzasadnienie": "Definicje podagentów powstają przy każdym żądaniu aplikacji (decyzja o trybie strumieniowym i tekście podagentów), więc podaje je aplikacja, nie profil; sesje właściciela używają agentów z pluginy."
    }
   },
   {
@@ -136,7 +136,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "flaga bez wartości",
-    "uzasadnienie": "Sesje właściciela startują w bypassPermissions z ustawienia permissions.defaultMode (decyzja N6); dopisywanie tego trybu do cyklu Shift+Tab niczego nie zmienia."
+    "uzasadnienie": "Sesje właściciela startują w bypassPermissions z ustawienia permissions.defaultMode (decyzja o trybie uprawnień sesji Danaco Official); dopisywanie tego trybu do cyklu Shift+Tab niczego nie zmienia."
    }
   },
   {
@@ -226,7 +226,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka pliku",
-    "uzasadnienie": "Składanie dodaje ją samo, gdy profil-nakładka ma instrukcja_systemowa=dopisz; sesje właściciela mają „zastap” (--system-prompt-file), a warianty dopisku miejsc dołącza aplikacja per żądanie (O18). Ręcznie się jej nie wpisuje."
+    "uzasadnienie": "Składanie dodaje ją samo, gdy profil-nakładka ma instrukcja_systemowa=dopisz; sesje właściciela mają „zastap” (--system-prompt-file), a warianty dopisku miejsc dołącza aplikacja per żądanie (decyzja o polach części zmiennej i dopiskach). Ręcznie się jej nie wpisuje."
    }
   },
   {
@@ -406,7 +406,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "flaga bez wartości",
-    "uzasadnienie": "Odpowiada --permission-mode bypassPermissions; tryb sesji właściciela ustawia permissions.defaultMode (N6), a w miejscach aplikacji pole „uprawnienia.tryb”."
+    "uzasadnienie": "Odpowiada --permission-mode bypassPermissions; tryb sesji właściciela ustawia permissions.defaultMode (decyzja o trybie uprawnień sesji Danaco Official), a w miejscach aplikacji pole „uprawnienia.tryb”."
    }
   },
   {
@@ -474,20 +474,20 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": true,
-     "e-kancelaria/czat": true,
-     "e-kancelaria/kontrola-kont": true,
-     "e-kancelaria/lexarena-ocena": true,
-     "e-kancelaria/lexarena-runda": true,
-     "e-kancelaria/lexarena-skrypt": true,
-     "e-kancelaria/wyszukiwanie": true,
+     "e-kancelaria/chat": true,
+     "e-kancelaria/account-checks": true,
+     "e-kancelaria/lexarena-evaluation": true,
+     "e-kancelaria/lexarena-round": true,
+     "e-kancelaria/lexarena-script": true,
+     "e-kancelaria/search": true,
      "lynx/ai": true,
      "pilot/eadmin-core": true
     },
     "danaco-nexus": {
      "diagnostic/asystent": true,
-     "nexus/kontrola-kont": true,
-     "nexus/szybkie-pytanie": true,
-     "nexus/tlumacz": true
+     "nexus/account-checks": true,
+     "nexus/quick-question": true,
+     "nexus/translator": true
     }
    },
    "zalecenie": {
@@ -496,7 +496,7 @@
     "wartosc_aplikacji": "tak (asystent-aplikacji, krotka-odpowiedz); brak (agent-kodu, agent-serwerowy)",
     "warstwa": "flaga",
     "zakres": "flaga bez wartości",
-    "uzasadnienie": "Wyłącza skille i polecenia, także z wtyczek (sprawdzone w 2.1.296, decyzja O10), więc podajemy ją tylko tam, gdzie skille nie są potrzebne. Sesje właściciela potrzebują skilli i poleceń."
+    "uzasadnienie": "Wyłącza skille i polecenia, także z wtyczek (sprawdzone w 2.1.296, decyzja o skillach wtyczek w profilu agent-serwerowy), więc podajemy ją tylko tam, gdzie skille nie są potrzebne. Sesje właściciela potrzebują skilli i poleceń."
    }
   },
   {
@@ -528,10 +528,10 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "medium",
-     "e-kancelaria/analiza": "low",
-     "e-kancelaria/lexarena-ocena": "low",
-     "e-kancelaria/lexarena-runda": "low",
-     "e-kancelaria/lexarena-skrypt": "low"
+     "e-kancelaria/analysis": "low",
+     "e-kancelaria/lexarena-evaluation": "low",
+     "e-kancelaria/lexarena-round": "low",
+     "e-kancelaria/lexarena-script": "low"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "medium"
@@ -633,7 +633,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista modeli rozdzielona przecinkami",
-    "uzasadnienie": "Miejsce może ją dodać polem „model_zapasowy” (O15), ale cicha zamiana Opusa na słabszy model psułaby wyniki analiz, a przeciążenia obsługuje rotacja kont; nie ustawiamy domyślnie."
+    "uzasadnienie": "Miejsce może ją dodać polem „model_zapasowy” (decyzja o modelu zapasowym), ale cicha zamiana Opusa na słabszy model psułaby wyniki analiz, a przeciążenia obsługuje rotacja kont; nie ustawiamy domyślnie."
    }
   },
   {
@@ -669,7 +669,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "flaga bez wartości",
-    "uzasadnienie": "Włącza ją pole miejsca „agenci.przekazuj_tekst” (tylko przy wyjściu stream-json, O17); żadne obecne miejsce tego nie potrzebuje."
+    "uzasadnienie": "Włącza ją pole miejsca „agenci.przekazuj_tekst” (tylko przy wyjściu stream-json, decyzja o trybie strumieniowym); żadne obecne miejsce tego nie potrzebuje."
    }
   },
   {
@@ -759,7 +759,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "flaga bez wartości",
-    "uzasadnienie": "Włącza ją pole miejsca „strumien.zdarzenia_hookow” (stream-json, O17), gdy aplikacja chce pokazywać zdarzenia hooków; domyślnie niepotrzebna."
+    "uzasadnienie": "Włącza ją pole miejsca „strumien.zdarzenia_hookow” (stream-json, decyzja o trybie strumieniowym), gdy aplikacja chce pokazywać zdarzenia hooków; domyślnie niepotrzebna."
    }
   },
   {
@@ -804,7 +804,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "text|stream-json",
-    "uzasadnienie": "Wejście strumieniowe wybiera pole miejsca „strumien.wejscie” tylko dla długich sesji aplikacji (O17); domyślne text wystarcza."
+    "uzasadnienie": "Wejście strumieniowe wybiera pole miejsca „strumien.wejscie” tylko dla długich sesji aplikacji (decyzja o trybie strumieniowym); domyślne text wystarcza."
    }
   },
   {
@@ -897,9 +897,9 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "/danaco-server/danaco-services/code-cli/profiles/diagnostic/asystent/mcp.json",
-     "pilot/hub-czat": "/danaco-server/danaco-services/code-cli/profiles/pilot/hub-czat/mcp.json",
+     "pilot/hub-chat": "/danaco-server/danaco-services/code-cli/profiles/pilot/hub-chat/mcp.json",
      "pilot/hub-eadmin": "/danaco-server/danaco-services/code-cli/profiles/pilot/hub-eadmin/mcp.json",
-     "pilot/hub-eadmin-strumien": "/danaco-server/danaco-services/code-cli/profiles/pilot/hub-eadmin-strumien/mcp.json",
+     "pilot/hub-eadmin-stream": "/danaco-server/danaco-services/code-cli/profiles/pilot/hub-eadmin-stream/mcp.json",
      "wlasciciel/admin-aplikacja": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/mcp.json",
      "wlasciciel/admin-terminal": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/mcp.json",
      "wlasciciel/agent-aplikacja": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/mcp.json",
@@ -935,21 +935,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "claude-opus-5-5",
-     "e-kancelaria/analiza": "claude-opus-5-5",
-     "e-kancelaria/czat": "claude-haiku-5-5",
-     "e-kancelaria/kontrola-kont": "claude-haiku-5-5",
-     "e-kancelaria/lexarena-ocena": "claude-opus-5-5",
-     "e-kancelaria/lexarena-runda": "claude-opus-5-5",
-     "e-kancelaria/lexarena-skrypt": "claude-opus-5-5",
-     "e-kancelaria/wyszukiwanie": "claude-sonnet-5-5",
+     "e-kancelaria/analysis": "claude-opus-5-5",
+     "e-kancelaria/chat": "claude-haiku-5-5",
+     "e-kancelaria/account-checks": "claude-haiku-5-5",
+     "e-kancelaria/lexarena-evaluation": "claude-opus-5-5",
+     "e-kancelaria/lexarena-round": "claude-opus-5-5",
+     "e-kancelaria/lexarena-script": "claude-opus-5-5",
+     "e-kancelaria/search": "claude-sonnet-5-5",
      "lynx/ai": "claude-opus-5-5",
      "pilot/eadmin-core": "claude-opus-5-5"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "claude-opus-5-5",
-     "nexus/kontrola-kont": "claude-opus-5-5",
-     "nexus/szybkie-pytanie": "claude-sonnet-5-5",
-     "nexus/tlumacz": "claude-sonnet-5-5"
+     "nexus/account-checks": "claude-opus-5-5",
+     "nexus/quick-question": "claude-sonnet-5-5",
+     "nexus/translator": "claude-sonnet-5-5"
     }
    },
    "zalecenie": {
@@ -1007,18 +1007,18 @@
    "opis_en": "Disable session persistence so sessions are not saved to disk and cannot be resumed. Print mode only. The `CLAUDE_CODE_SKIP_PROMPT_HISTORY` environment variable does the same in any mode",
    "obecnie": {
     "danaco-server": {
-     "e-kancelaria/analiza": true,
-     "e-kancelaria/czat": true,
-     "e-kancelaria/kontrola-kont": true,
-     "e-kancelaria/lexarena-ocena": true,
-     "e-kancelaria/lexarena-runda": true,
-     "e-kancelaria/lexarena-skrypt": true,
-     "e-kancelaria/wyszukiwanie": true
+     "e-kancelaria/analysis": true,
+     "e-kancelaria/chat": true,
+     "e-kancelaria/account-checks": true,
+     "e-kancelaria/lexarena-evaluation": true,
+     "e-kancelaria/lexarena-round": true,
+     "e-kancelaria/lexarena-script": true,
+     "e-kancelaria/search": true
     },
     "danaco-nexus": {
-     "nexus/kontrola-kont": true,
-     "nexus/szybkie-pytanie": true,
-     "nexus/tlumacz": true
+     "nexus/account-checks": true,
+     "nexus/quick-question": true,
+     "nexus/translator": true
     }
    },
    "zalecenie": {
@@ -1041,21 +1041,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "stream-json",
-     "e-kancelaria/analiza": "stream-json",
-     "e-kancelaria/czat": "json",
-     "e-kancelaria/kontrola-kont": "json",
-     "e-kancelaria/lexarena-ocena": "json",
-     "e-kancelaria/lexarena-runda": "json",
-     "e-kancelaria/lexarena-skrypt": "json",
-     "e-kancelaria/wyszukiwanie": "json",
+     "e-kancelaria/analysis": "stream-json",
+     "e-kancelaria/chat": "json",
+     "e-kancelaria/account-checks": "json",
+     "e-kancelaria/lexarena-evaluation": "json",
+     "e-kancelaria/lexarena-round": "json",
+     "e-kancelaria/lexarena-script": "json",
+     "e-kancelaria/search": "json",
      "lynx/ai": "stream-json",
      "pilot/eadmin-core": "stream-json"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "stream-json",
-     "nexus/kontrola-kont": "json",
-     "nexus/szybkie-pytanie": "json",
-     "nexus/tlumacz": "json"
+     "nexus/account-checks": "json",
+     "nexus/quick-question": "json",
+     "nexus/translator": "json"
     }
    },
    "zalecenie": {
@@ -1078,21 +1078,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "bypassPermissions",
-     "e-kancelaria/analiza": "dontAsk",
-     "e-kancelaria/czat": "dontAsk",
-     "e-kancelaria/kontrola-kont": "dontAsk",
-     "e-kancelaria/lexarena-ocena": "dontAsk",
-     "e-kancelaria/lexarena-runda": "dontAsk",
-     "e-kancelaria/lexarena-skrypt": "dontAsk",
-     "e-kancelaria/wyszukiwanie": "dontAsk",
+     "e-kancelaria/analysis": "dontAsk",
+     "e-kancelaria/chat": "dontAsk",
+     "e-kancelaria/account-checks": "dontAsk",
+     "e-kancelaria/lexarena-evaluation": "dontAsk",
+     "e-kancelaria/lexarena-round": "dontAsk",
+     "e-kancelaria/lexarena-script": "dontAsk",
+     "e-kancelaria/search": "dontAsk",
      "lynx/ai": "dontAsk",
      "pilot/eadmin-core": "bypassPermissions"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "bypassPermissions",
-     "nexus/kontrola-kont": "dontAsk",
-     "nexus/szybkie-pytanie": "dontAsk",
-     "nexus/tlumacz": "dontAsk"
+     "nexus/account-checks": "dontAsk",
+     "nexus/quick-question": "dontAsk",
+     "nexus/translator": "dontAsk"
     }
    },
    "zalecenie": {
@@ -1101,7 +1101,7 @@
     "wartosc_aplikacji": "dontAsk",
     "warstwa": "miejsce.pole",
     "zakres": "default|acceptEdits|plan|dontAsk|bypassPermissions|auto (auto tylko gdy profil nie ma disableAutoMode)",
-    "uzasadnienie": "W miejscach aplikacji z pola „uprawnienia.tryb”: dontAsk jako domyślny, bypassPermissions tylko asystent diagnostyki i pilot/eadmin-core, auto tylko agent-kodu. Sesje właściciela mają bypassPermissions (N6) z miejsce.ustawienia permissions.defaultMode, nie flagą."
+    "uzasadnienie": "W miejscach aplikacji z pola „uprawnienia.tryb”: dontAsk jako domyślny, bypassPermissions tylko asystent diagnostyki i pilot/eadmin-core, auto tylko agent-kodu. Sesje właściciela mają bypassPermissions (decyzja o trybie uprawnień sesji Danaco Official) z miejsce.ustawienia permissions.defaultMode, nie flagą."
    }
   },
   {
@@ -1133,21 +1133,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "none",
-     "e-kancelaria/analiza": "none",
-     "e-kancelaria/czat": "none",
-     "e-kancelaria/kontrola-kont": "none",
-     "e-kancelaria/lexarena-ocena": "none",
-     "e-kancelaria/lexarena-runda": "none",
-     "e-kancelaria/lexarena-skrypt": "none",
-     "e-kancelaria/wyszukiwanie": "none",
+     "e-kancelaria/analysis": "none",
+     "e-kancelaria/chat": "none",
+     "e-kancelaria/account-checks": "none",
+     "e-kancelaria/lexarena-evaluation": "none",
+     "e-kancelaria/lexarena-round": "none",
+     "e-kancelaria/lexarena-script": "none",
+     "e-kancelaria/search": "none",
      "lynx/ai": "none",
      "pilot/eadmin-core": "none"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "none",
-     "nexus/kontrola-kont": "none",
-     "nexus/szybkie-pytanie": "none",
-     "nexus/tlumacz": "none"
+     "nexus/account-checks": "none",
+     "nexus/quick-question": "none",
+     "nexus/translator": "none"
     }
    },
    "zalecenie": {
@@ -1156,7 +1156,7 @@
     "wartosc_aplikacji": "none",
     "warstwa": "miejsce.pole",
     "zakres": "none|host (w miejscu: rozmowa=none, aplikacja=host)",
-    "uzasadnienie": "W miejscach aplikacji z pola „uprawnienia.potwierdzenia”: none, bo nikt nie odpowiada na pytania, a pytanie kończyłoby się odmową (O14); host tylko gdy aplikacja sama odpowiada."
+    "uzasadnienie": "W miejscach aplikacji z pola „uprawnienia.potwierdzenia”: none, bo nikt nie odpowiada na pytania, a pytanie kończyłoby się odmową (decyzja o regułach uprawnień); host tylko gdy aplikacja sama odpowiada."
    }
   },
   {
@@ -1189,7 +1189,7 @@
     "wartosc_aplikacji": "brak",
     "warstwa": "profil.pole",
     "zakres": "ścieżka katalogu albo .zip (powtarzalna)",
-    "uzasadnienie": "Ładuje plugin miejsca ze skillami wiedzy i agentami z repozytorium (D5: dozwolone); składanie dodaje ją tylko przy niepustych polach „skille” lub „agenci”. Instalacja z /plugin i z marketplace pozostaje zakazana."
+    "uzasadnienie": "Ładuje plugin miejsca ze skillami wiedzy i agentami z repozytorium (dozwolone decyzją o wtyczkach z katalogu repozytorium); składanie dodaje ją tylko przy niepustych polach „skille” lub „agenci”. Instalacja z /plugin i z marketplace pozostaje zakazana."
    }
   },
   {
@@ -1207,7 +1207,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "adres .zip (powtarzalny)",
-    "uzasadnienie": "Pobiera plugin z sieci; decyzja D5 dopuszcza tylko katalog z repozytorium, a instalacja spoza niego jest zakazana."
+    "uzasadnienie": "Pobiera plugin z sieci; decyzja o wtyczkach dopuszcza tylko katalog z repozytorium, a instalacja spoza niego jest zakazana."
    }
   },
   {
@@ -1333,7 +1333,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "flaga bez wartości; wymaga --input-format stream-json i --output-format stream-json",
-    "uzasadnienie": "Włącza ją pole miejsca „strumien.powtarzaj_wiadomosci” dla długich sesji aplikacji (O17); domyślnie niepotrzebna."
+    "uzasadnienie": "Włącza ją pole miejsca „strumien.powtarzaj_wiadomosci” dla długich sesji aplikacji (decyzja o trybie strumieniowym); domyślnie niepotrzebna."
    }
   },
   {
@@ -1419,13 +1419,13 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "",
-     "e-kancelaria/analiza": "",
-     "e-kancelaria/czat": "",
-     "e-kancelaria/kontrola-kont": "",
-     "e-kancelaria/lexarena-ocena": "",
-     "e-kancelaria/lexarena-runda": "",
-     "e-kancelaria/lexarena-skrypt": "",
-     "e-kancelaria/wyszukiwanie": "",
+     "e-kancelaria/analysis": "",
+     "e-kancelaria/chat": "",
+     "e-kancelaria/account-checks": "",
+     "e-kancelaria/lexarena-evaluation": "",
+     "e-kancelaria/lexarena-round": "",
+     "e-kancelaria/lexarena-script": "",
+     "e-kancelaria/search": "",
      "lynx/ai": "",
      "pilot/eadmin-core": "",
      "wlasciciel/admin-aplikacja": "",
@@ -1436,9 +1436,9 @@
     },
     "danaco-nexus": {
      "diagnostic/asystent": "",
-     "nexus/kontrola-kont": "",
-     "nexus/szybkie-pytanie": "",
-     "nexus/tlumacz": "",
+     "nexus/account-checks": "",
+     "nexus/quick-question": "",
+     "nexus/translator": "",
      "wlasciciel/admin-aplikacja": "",
      "wlasciciel/admin-terminal": "",
      "wlasciciel/agent-aplikacja": "",
@@ -1466,21 +1466,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "/danaco-server/danaco-services/code-cli/profiles/diagnostic/asystent/ustawienia.json",
-     "e-kancelaria/analiza": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/analiza/ustawienia.json",
-     "e-kancelaria/czat": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/czat/ustawienia.json",
-     "e-kancelaria/kontrola-kont": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/kontrola-kont/ustawienia.json",
-     "e-kancelaria/lexarena-ocena": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/lexarena-ocena/ustawienia.json",
-     "e-kancelaria/lexarena-runda": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/lexarena-runda/ustawienia.json",
-     "e-kancelaria/lexarena-skrypt": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/lexarena-skrypt/ustawienia.json",
-     "e-kancelaria/wyszukiwanie": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/wyszukiwanie/ustawienia.json",
+     "e-kancelaria/analysis": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/analysis/ustawienia.json",
+     "e-kancelaria/chat": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/chat/ustawienia.json",
+     "e-kancelaria/account-checks": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/account-checks/ustawienia.json",
+     "e-kancelaria/lexarena-evaluation": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/lexarena-evaluation/ustawienia.json",
+     "e-kancelaria/lexarena-round": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/lexarena-round/ustawienia.json",
+     "e-kancelaria/lexarena-script": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/lexarena-script/ustawienia.json",
+     "e-kancelaria/search": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/search/ustawienia.json",
      "lynx/ai": "/danaco-server/danaco-services/code-cli/profiles/lynx/ai/ustawienia.json",
      "pilot/eadmin-core": "/danaco-server/danaco-services/code-cli/profiles/pilot/eadmin-core/ustawienia.json"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "/danaco-nexus/danaco-services/code-cli/profiles/diagnostic/asystent/ustawienia.json",
-     "nexus/kontrola-kont": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/kontrola-kont/ustawienia.json",
-     "nexus/szybkie-pytanie": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/szybkie-pytanie/ustawienia.json",
-     "nexus/tlumacz": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/tlumacz/ustawienia.json"
+     "nexus/account-checks": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/account-checks/ustawienia.json",
+     "nexus/quick-question": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/quick-question/ustawienia.json",
+     "nexus/translator": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/translator/ustawienia.json"
     }
    },
    "zalecenie": {
@@ -1489,7 +1489,7 @@
     "wartosc_aplikacji": "<katalog miejsca>/ustawienia.json",
     "warstwa": "flaga",
     "zakres": "ścieżka pliku JSON do 2 MiB albo JSON w tekście",
-    "uzasadnienie": "Code CLI czyta tylko ostatnie --settings i niczego nie scala, więc w nakładkach scala je uruchamiacz (ustawienia aplikacji nad profilem, N7); w miejscach pełnych składanie podaje plik wprost."
+    "uzasadnienie": "Code CLI czyta tylko ostatnie --settings i niczego nie scala, więc w nakładkach scala je uruchamiacz (ustawienia aplikacji nad profilem, decyzja o uruchamiaczu sesji aplikacji); w miejscach pełnych składanie podaje plik wprost."
    }
   },
   {
@@ -1503,13 +1503,13 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": true,
-     "e-kancelaria/analiza": true,
-     "e-kancelaria/czat": true,
-     "e-kancelaria/kontrola-kont": true,
-     "e-kancelaria/lexarena-ocena": true,
-     "e-kancelaria/lexarena-runda": true,
-     "e-kancelaria/lexarena-skrypt": true,
-     "e-kancelaria/wyszukiwanie": true,
+     "e-kancelaria/analysis": true,
+     "e-kancelaria/chat": true,
+     "e-kancelaria/account-checks": true,
+     "e-kancelaria/lexarena-evaluation": true,
+     "e-kancelaria/lexarena-round": true,
+     "e-kancelaria/lexarena-script": true,
+     "e-kancelaria/search": true,
      "lynx/ai": true,
      "pilot/eadmin-core": true,
      "wlasciciel/admin-aplikacja": true,
@@ -1520,9 +1520,9 @@
     },
     "danaco-nexus": {
      "diagnostic/asystent": true,
-     "nexus/kontrola-kont": true,
-     "nexus/szybkie-pytanie": true,
-     "nexus/tlumacz": true,
+     "nexus/account-checks": true,
+     "nexus/quick-question": true,
+     "nexus/translator": true,
      "wlasciciel/admin-aplikacja": true,
      "wlasciciel/admin-terminal": true,
      "wlasciciel/agent-aplikacja": true,
@@ -1574,8 +1574,8 @@
      "wlasciciel/diagnostic-terminal": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/diagnostic-terminal/instrukcja.txt"
     },
     "danaco-nexus": {
-     "nexus/szybkie-pytanie": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/szybkie-pytanie/instrukcja.txt",
-     "nexus/tlumacz": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/tlumacz/instrukcja.txt",
+     "nexus/quick-question": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/quick-question/instrukcja.txt",
+     "nexus/translator": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/translator/instrukcja.txt",
      "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/instrukcja.txt",
      "wlasciciel/admin-terminal": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/instrukcja.txt",
      "wlasciciel/agent-aplikacja": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/instrukcja.txt",
@@ -1603,21 +1603,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "off",
-     "e-kancelaria/analiza": "off",
-     "e-kancelaria/czat": "off",
-     "e-kancelaria/kontrola-kont": "off",
-     "e-kancelaria/lexarena-ocena": "off",
-     "e-kancelaria/lexarena-runda": "off",
-     "e-kancelaria/lexarena-skrypt": "off",
-     "e-kancelaria/wyszukiwanie": "off",
+     "e-kancelaria/analysis": "off",
+     "e-kancelaria/chat": "off",
+     "e-kancelaria/account-checks": "off",
+     "e-kancelaria/lexarena-evaluation": "off",
+     "e-kancelaria/lexarena-round": "off",
+     "e-kancelaria/lexarena-script": "off",
+     "e-kancelaria/search": "off",
      "lynx/ai": "off",
      "pilot/eadmin-core": "off"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "off",
-     "nexus/kontrola-kont": "off",
-     "nexus/szybkie-pytanie": "off",
-     "nexus/tlumacz": "off"
+     "nexus/account-checks": "off",
+     "nexus/quick-question": "off",
+     "nexus/translator": "off"
     }
    },
    "zalecenie": {
@@ -1694,13 +1694,13 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "Read,Edit,Write,Glob,Grep,Bash,WebSearch,ToolSearch",
-     "e-kancelaria/analiza": "Bash,Read,Write,Edit,Glob,Grep,TodoWrite,Skill,ToolSearch",
-     "e-kancelaria/czat": "",
-     "e-kancelaria/kontrola-kont": "",
-     "e-kancelaria/lexarena-ocena": "",
-     "e-kancelaria/lexarena-runda": "",
-     "e-kancelaria/lexarena-skrypt": "",
-     "e-kancelaria/wyszukiwanie": "",
+     "e-kancelaria/analysis": "Bash,Read,Write,Edit,Glob,Grep,TodoWrite,Skill,ToolSearch",
+     "e-kancelaria/chat": "",
+     "e-kancelaria/account-checks": "",
+     "e-kancelaria/lexarena-evaluation": "",
+     "e-kancelaria/lexarena-round": "",
+     "e-kancelaria/lexarena-script": "",
+     "e-kancelaria/search": "",
      "lynx/ai": "Read,Glob,Grep,WebSearch,ToolSearch",
      "pilot/eadmin-core": "Read,Grep,Glob,Write,Edit,NotebookEdit,Bash",
      "wlasciciel/admin-aplikacja": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write",
@@ -1711,9 +1711,9 @@
     },
     "danaco-nexus": {
      "diagnostic/asystent": "Read,Edit,Write,Glob,Grep,Bash,WebSearch,ToolSearch",
-     "nexus/kontrola-kont": "",
-     "nexus/szybkie-pytanie": "",
-     "nexus/tlumacz": "",
+     "nexus/account-checks": "",
+     "nexus/quick-question": "",
+     "nexus/translator": "",
      "wlasciciel/admin-aplikacja": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write",
      "wlasciciel/admin-terminal": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write",
      "wlasciciel/agent-aplikacja": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write",
@@ -1741,7 +1741,7 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": true,
-     "e-kancelaria/analiza": true,
+     "e-kancelaria/analysis": true,
      "lynx/ai": true,
      "pilot/eadmin-core": true
     },
@@ -1773,7 +1773,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "flaga bez wartości",
-    "uzasadnienie": "Tylko wypisuje wersję; wersję Code CLI przypina danaco-code-cli, a wymuszanie jej w --version uruchamiacza odrzucono (N7)."
+    "uzasadnienie": "Tylko wypisuje wersję; wersję Code CLI przypina danaco-code-cli, a wymuszanie jej w --version uruchamiacza odrzucono (decyzja o uruchamiaczu sesji aplikacji)."
    }
   },
   {
@@ -3183,7 +3183,7 @@
     "wartosc_aplikacji": "niedostępne",
     "warstwa": "profil.pole",
     "zakres": "nazwa na liście narzedzia_wbudowane (--tools) albo miejsce.narzedzia",
-    "uzasadnienie": "Uruchamia skrypty orkiestrujące wiele podagentów w tle. Narzędzie jest ustawialne z panelu (interpretacja I-03 planu; wcześniejsza blokada była zaleceniem agenta, nie decyzją właściciela). Wartość startowa: niedostępne, razem z disableWorkflows=true i CLAUDE_CODE_DISABLE_WORKFLOWS=1; zakaz agentów drugiego poziomu pilnuje osobny guard serwera."
+    "uzasadnienie": "Uruchamia skrypty orkiestrujące wiele podagentów w tle. Narzędzie jest ustawialne z panelu (wcześniejsza blokada była zaleceniem agenta, nie decyzją właściciela). Wartość startowa: niedostępne, razem z disableWorkflows=true i CLAUDE_CODE_DISABLE_WORKFLOWS=1; zakaz agentów drugiego poziomu pilnuje osobny guard serwera."
    }
   },
   {
@@ -3232,7 +3232,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "nazwa profilu rodzaju; do 3 poziomów, bez cykli",
-    "uzasadnienie": "Profil sesja-wlasciciela-prosta jest bazowy i niczego nie dziedziczy. W miejscach aplikacji krotka-odpowiedz, agent-serwerowy i agent-kodu dziedziczą asystent-aplikacji (jedno źródło ustawień utwardzających, O5), a sesja-wlasciciela-diagnostic dziedziczy sesja-wlasciciela-prosta."
+    "uzasadnienie": "Profil sesja-wlasciciela-prosta jest bazowy i niczego nie dziedziczy. W miejscach aplikacji krotka-odpowiedz, agent-serwerowy i agent-kodu dziedziczą asystent-aplikacji (jedno źródło ustawień utwardzających, decyzja o profilach aplikacji), a sesja-wlasciciela-diagnostic dziedziczy sesja-wlasciciela-prosta."
    }
   },
   {
@@ -3456,7 +3456,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "profil.pole",
     "zakres": "false (jedyna wartość z działaniem)",
-    "uzasadnienie": "false usuwa z wywołania aplikacji --plugin-dir ze ścieżki ~/.claude/remote/plugins, więc pluginy wgrane przez aplikację Claude nie wchodzą do sesji (decyzja D5: pluginy tylko z repozytorium). Dotyczy tylko nakładek."
+    "uzasadnienie": "false usuwa z wywołania aplikacji --plugin-dir ze ścieżki ~/.claude/remote/plugins, więc pluginy wgrane przez aplikację Claude nie wchodzą do sesji (decyzja o wtyczkach: pluginy tylko z repozytorium). Dotyczy tylko nakładek."
    }
   },
   {
@@ -3664,7 +3664,7 @@
     "wartosc_aplikacji": "wg miejsca",
     "warstwa": "miejsce.pole",
     "zakres": "niepusty tekst",
-    "uzasadnienie": "Pole wymagane: krótka nazwa funkcji miejsca po polsku, np. „Sesja konta danaco-official z terminala”, „Asystent programu diagnostycznego”; bez metafor."
+    "uzasadnienie": "Pole wymagane: krótka nazwa funkcji miejsca po polsku, np. „Sesja konta admin z terminala”, „Asystent programu diagnostycznego”; bez metafor."
    }
   },
   {
@@ -3712,7 +3712,7 @@
     "wartosc_aplikacji": "konto usługi aplikacji (np. ekancelaria-silnik, danaco-nexus, danaco-diagnostic, danaco-official)",
     "warstwa": "miejsce.pole",
     "zakres": "istniejące konto systemowe na serwerze (sprawdzane przy składaniu)",
-    "uzasadnienie": "Konto, na którym pracuje sesja; aplikacje używają kont usług bez sudo i SSH (O11), a nie konta danaco-official, gdy to możliwe."
+    "uzasadnienie": "Konto, na którym pracuje sesja; aplikacje używają kont usług bez sudo i SSH (decyzja o koncie usługi analizy e-kancelarii), a nie konta admin, gdy to możliwe."
    }
   },
   {
@@ -3744,7 +3744,7 @@
     "wartosc_aplikacji": "produkcja",
     "warstwa": "miejsce.pole",
     "zakres": "produkcja|przedsionek",
-    "uzasadnienie": "Etap Code CLI: wersja produkcyjna po zaliczonym teście w staging (N5); wartość przedsionek (dotychczasowa nazwa staging) tylko miejsce testowe."
+    "uzasadnienie": "Etap Code CLI: wersja produkcyjna po zaliczonym teście w staging (decyzja o polityce wersji); wartość przedsionek (dotychczasowa nazwa staging) tylko miejsce testowe."
    }
   },
   {
@@ -3840,7 +3840,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ID modelu różne od „model”; dopisywane do availableModels",
-    "uzasadnienie": "Opcja zapasowa (--fallback-model, O15) nie jest ustawiana domyślnie: cicha zamiana Opusa na słabszy model psułaby wyniki analiz, a przeciążenia obsługuje rotacja kont."
+    "uzasadnienie": "Opcja zapasowa (--fallback-model, decyzja o modelu zapasowym) nie jest ustawiana domyślnie: cicha zamiana Opusa na słabszy model psułaby wyniki analiz, a przeciążenia obsługuje rotacja kont."
    }
   },
   {
@@ -3872,7 +3872,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "low|medium|high|xhigh|max",
-    "uzasadnienie": "Granica profilu (high, w agent-kodu max) wystarcza; podnosić tylko w miejscu, którego aplikacja żąda wyższego wysiłku (np. Lex Boost+, O16)."
+    "uzasadnienie": "Granica profilu (high, w agent-kodu max) wystarcza; podnosić tylko w miejscu, którego aplikacja żąda wyższego wysiłku (np. Lex Boost+, decyzja o najwyższym wysiłku)."
    }
   },
   {
@@ -3904,7 +3904,7 @@
     "wartosc_aplikacji": "{\"tryb\":\"dontAsk\",\"potwierdzenia\":\"rozmowa\"}",
     "warstwa": "miejsce.pole",
     "zakres": "JSON: tryb default|acceptEdits|plan|dontAsk|bypassPermissions|auto; potwierdzenia rozmowa|aplikacja",
-    "uzasadnienie": "Pole zabronione w nakładkach (sesje właściciela mają bypassPermissions w miejsce.ustawienia, N6). W miejscach pełnych dontAsk jako domyślny; bypassPermissions tylko tam, gdzie jest potrzebny (asystent diagnostyki, eadmin-core), auto tylko agent-kodu."
+    "uzasadnienie": "Pole zabronione w nakładkach (sesje właściciela mają bypassPermissions w miejsce.ustawienia, decyzja o trybie uprawnień sesji Danaco Official). W miejscach pełnych dontAsk jako domyślny; bypassPermissions tylko tam, gdzie jest potrzebny (asystent diagnostyki, eadmin-core), auto tylko agent-kodu."
    }
   },
   {
@@ -3984,7 +3984,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "JSON: wszystkie bool, strefy lista nazw; „wszystkie” wyklucza strefy; wymaga narzędzi serwera danaco-programs",
-    "uzasadnienie": "Sesje właściciela nie ograniczają maszyn. Ograniczenie dodaje się tylko w miejscu aplikacji (asystent diagnostyki ma wszystkie strefy, by zachować dotychczasowy stan, O4)."
+    "uzasadnienie": "Sesje właściciela nie ograniczają maszyn. Ograniczenie dodaje się tylko w miejscu aplikacji (asystent diagnostyki ma wszystkie strefy, by zachować dotychczasowy stan, decyzja o tunelu do komputera i poleceniu maszyn)."
    }
   },
   {
@@ -4016,7 +4016,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "JSON: wejscie tekst|strumien, powtarzaj_wiadomosci bool (wymaga wejscie=strumien), zdarzenia_hookow bool; ostatnie dwie wymagają profilu z wyjściem stream-json",
-    "uzasadnienie": "Pole zabronione w nakładkach. Domyślnie tekst i bez zdarzeń; długie sesje aplikacji (agent rozmowy, agent kodu) włączają tryb strumieniowy (O17)."
+    "uzasadnienie": "Pole zabronione w nakładkach. Domyślnie tekst i bez zdarzeń; długie sesje aplikacji (agent rozmowy, agent kodu) włączają tryb strumieniowy (decyzja o trybie strumieniowym)."
    }
   },
   {
@@ -4032,7 +4032,7 @@
     "wartosc_aplikacji": "{\"zrodlo\":\"aplikacja\"}",
     "warstwa": "miejsce.pole",
     "zakres": "JSON: zrodlo repozytorium|aplikacja; dopiski lista nazw (pliki tresc/dopisek-<nazwa>.md); dynamiczne tekst z polami {tryb}, {zasady_serwera}, {programy}",
-    "uzasadnienie": "Instrukcję sesji właściciela trzyma repozytorium. Aplikacje mają zrodlo „aplikacja” do wydania aplikacji czytającej miejsce (O20), potem „repozytorium”; źródło „repozytorium” wymaga niepustych sekcji tresc/*.md."
+    "uzasadnienie": "Instrukcję sesji właściciela trzyma repozytorium. Aplikacje mają zrodlo „aplikacja” do wydania aplikacji czytającej miejsce (decyzja o treści przeniesionej z kodu i konfiguracji aplikacji), potem „repozytorium”; źródło „repozytorium” wymaga niepustych sekcji tresc/*.md."
    }
   },
   {
@@ -4048,7 +4048,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "JSON: nazwy lista nazw jednostek systemd *.service",
-    "uzasadnienie": "Sesje właściciela nie mają jednostki aplikacji. Pole dla aplikacji działających we własnych jednostkach, gdy terytorium ma być wymuszone (O19; instalacja jawna: zloz --zainstaluj-jednostke)."
+    "uzasadnienie": "Sesje właściciela nie mają jednostki aplikacji. Pole dla aplikacji działających we własnych jednostkach, gdy terytorium ma być wymuszone (decyzja o terytorium aplikacji we własnych jednostkach; instalacja jawna: zloz --zainstaluj-jednostke)."
    }
   },
   {
@@ -4060,11 +4060,11 @@
    "obecnie": {},
    "zalecenie": {
     "decyzja": "ustawic",
-    "wartosc": "{\"permissions\":{\"allow\":[\"Bash(git status*)\",\"Bash(git diff*)\",\"Bash(git log*)\",\"Bash(git show*)\",\"Bash(git branch*)\",\"Bash(git fetch*)\",\"Bash(ls*)\",\"Bash(rg *)\",\"Bash(fd *)\"],\"defaultMode\":\"bypassPermissions\",\"deny\":[\"Read(//root/.ssh/**)\",\"Read(//danaco-server/danaco-users/danaco-official/.sekrety/**)\",\"Read(//danaco-nexus/danaco-users/danaco-official/.sekrety/**)\",\"Read(//danaco-server/danaco-users/danaco-official/.ssh/serwery_ed25519)\",\"Read(//danaco-nexus/danaco-users/danaco-official/.ssh/serwery_ed25519)\",\"Read(//danaco-server/danaco-users/danaco-official/.ssh/admin)\",\"Read(//danaco-nexus/danaco-users/danaco-official/.ssh/admin)\",\"Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519)\",\"Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519)\",\"Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github)\",\"Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github)\",\"Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)\",\"Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)\"]},\"skipDangerousModePermissionPrompt\":true,\"advisorModel\":\"fable\",\"switchModelsOnFlag\":false,\"timeZone\":\"Europe/Warsaw\",\"timeFormat\":\"24-hour\"}",
+    "wartosc": "{\"permissions\":{\"allow\":[\"Bash(git status*)\",\"Bash(git diff*)\",\"Bash(git log*)\",\"Bash(git show*)\",\"Bash(git branch*)\",\"Bash(git fetch*)\",\"Bash(ls*)\",\"Bash(rg *)\",\"Bash(fd *)\"],\"defaultMode\":\"bypassPermissions\",\"deny\":[\"Read(//root/.ssh/**)\",\"Read(//danaco-server/danaco-users/admin/.sekrety/**)\",\"Read(//danaco-nexus/danaco-users/admin/.sekrety/**)\",\"Read(//danaco-server/danaco-users/admin/.ssh/serwery_ed25519)\",\"Read(//danaco-nexus/danaco-users/admin/.ssh/serwery_ed25519)\",\"Read(//danaco-server/danaco-users/admin/.ssh/admin)\",\"Read(//danaco-nexus/danaco-users/admin/.ssh/admin)\",\"Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519)\",\"Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519)\",\"Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github)\",\"Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github)\",\"Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github_witryna)\",\"Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github_witryna)\"]},\"skipDangerousModePermissionPrompt\":true,\"advisorModel\":\"fable\",\"switchModelsOnFlag\":false,\"timeZone\":\"Europe/Warsaw\",\"timeFormat\":\"24-hour\"}",
     "wartosc_aplikacji": "{}",
     "warstwa": "miejsce.ustawienia",
     "zakres": "JSON obiekt: klucze ustawień Code CLI dopisywane do ustawień profilu; listy allow/deny/ask się sumują",
-    "uzasadnienie": "Plik miejsca: Wartość miejsca sesja-wlasciciela admin-terminal (ścieżki Read dopasować do konta agent i diagnostic). Niesie tryb bypassPermissions (N6) i zakaz czytania kluczy; zawartość kluczy rozstrzyga paczka „ustawienia”. Aplikacje nie mają ustawień w miejscu, tylko w profilu rodzaju."
+    "uzasadnienie": "Plik miejsca: Wartość miejsca sesja-wlasciciela admin-terminal (ścieżki Read dopasować do konta agent i diagnostic). Niesie tryb bypassPermissions (decyzja o trybie uprawnień sesji Danaco Official) i zakaz czytania kluczy; zawartość kluczy rozstrzyga paczka „ustawienia”. Aplikacje nie mają ustawień w miejscu, tylko w profilu rodzaju."
    }
   },
   {
@@ -4088,7 +4088,7 @@
    "nazwa": "wyjatek",
    "kategoria": "plik-miejsca",
    "w_binarce": null,
-   "opis_pl": "zatwierdzony przez właściciela wyjątek od zasady Code CLI, z powodem (docs/konfiguracja-code-cli.md, rozdz. 13)",
+   "opis_pl": "zatwierdzony przez właściciela wyjątek od zasady Code CLI, z powodem (docs/code-cli-configuration.md, sekcja „Wyjątki zatwierdzone”)",
    "obecnie": {},
    "zalecenie": {
     "decyzja": "domyslna",
@@ -4171,7 +4171,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "ogranicza modele (także `/model`, `--model`, `model` podagentów, fallback)",
-   "zastosowanie_pl": "`{\"availableModels\":[\"claude-opus-5-5\",\"claude-sonnet-5\",\"claude-opus-5\",\"claude-opus-4-8\"]}` w `--settings` — twarda lista; blokuje m.in. `haiku` z `/config model=haiku` (próba S1)",
+   "zastosowanie_pl": "`{\"availableModels\":[\"claude-opus-5-5\",\"claude-sonnet-5\",\"claude-opus-5\",\"claude-opus-4-8\"]}` w `--settings` — twarda lista; blokuje m.in. `haiku` z `/config model=haiku` (sprawdzone próbą sesji klienta)",
    "opis_en": "Restrict which models people can select for the main session, subagents, skills, and the advisor. A managed list constrains `/model`, `--model`, and the `model` key in a developer's own files; a model outside it can't be selected. With the default prefix matching, this doesn't touch the Default option on its own; pair it with `enforceAvailableModels` for that.",
    "nadpisania": "",
    "obecnie": {},
@@ -4363,16 +4363,16 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "język odpowiedzi",
-   "zastosowanie_pl": "`{\"language\":\"polski\"}` w `--settings` — obrona w głąb obok instrukcji; sprawdzić, czy działa przy `--system-prompt` (rozdz. 6)",
+   "zastosowanie_pl": "`{\"language\":\"polski\"}` w `--settings` — obrona w głąb obok instrukcji; sprawdzić, czy działa przy `--system-prompt`",
    "opis_en": "Have Claude respond in a language other than English by default. There is no fixed list for responses: Claude Code passes the value verbatim to Claude as an instruction to always respond in that language, so any language name Claude can read works. Claude Code doesn't check the value, so a misspelled name reaches Claude as written rather than producing an error. The same value sets the language for voice dictation, which does have a fixed list of supported dictation languages, and for auto-generated session titles.",
    "nadpisania": "",
    "obecnie": {
     "danaco-server": {
      "polityka_zarzadzana": "polish",
-     "console/kanal-glowny": "polish",
-     "pilot/hub-czat": "polish",
+     "console/main-channel": "polish",
+     "pilot/hub-chat": "polish",
      "pilot/hub-eadmin": "polish",
-     "pilot/hub-eadmin-strumien": "polish"
+     "pilot/hub-eadmin-stream": "polish"
     },
     "danaco-nexus": {
      "polityka_zarzadzana": "polish"
@@ -4398,7 +4398,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "sufit effortu (≥2.1.267)",
-   "zastosowanie_pl": "`{\"maxEffortLevel\":\"xhigh\"}` — blokuje `max` ustawione przez `/effort max` użytkownika (próba S1) i frontmatter",
+   "zastosowanie_pl": "`{\"maxEffortLevel\":\"xhigh\"}` — blokuje `max` ustawione przez `/effort max` użytkownika (sprawdzone próbą sesji klienta) i frontmatter",
    "opis_en": "Cap the effort level a session can use, leaving lower levels available. Any higher level runs at the cap instead, including one from `/effort`, the `/model` picker, `--effort`, `CLAUDE_CODE_EFFORT_LEVEL`, a skill's or subagent's `effort` frontmatter, or the model's own default. Claude Code applies the cap itself before each request, so it holds on every provider, including Amazon Bedrock, Google Cloud's Agent Platform, and Microsoft Foundry. Requires Claude Code v2.1.267 or later.",
    "nadpisania": "",
    "obecnie": {},
@@ -4542,7 +4542,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "styl wyjścia",
-   "zastosowanie_pl": "przy `--system-prompt` instrukcja Nexusa sama określa formę; fragmenty aplikacji przez `--append-system-prompt` (rozdz. 2, O3)",
+   "zastosowanie_pl": "przy `--system-prompt` instrukcja Nexusa sama określa formę; fragmenty aplikacji przez `--append-system-prompt`",
    "opis_en": "Select an output style by name. An output style is a saved set of instructions that changes Claude's role, tone, and output format, such as the built-in Explanatory and Learning styles or one you wrote yourself.",
    "nadpisania": "",
    "obecnie": {},
@@ -4566,7 +4566,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "TTL cache głównej rozmowy (≥2.1.242)",
-   "zastosowanie_pl": "`\"promptCacheTtl\":\"1h\"` jawnie (dziś 1 h tylko domyślnie w limicie planu) — rozdz. 4",
+   "zastosowanie_pl": "`\"promptCacheTtl\":\"1h\"` jawnie (dziś 1 h tylko domyślnie w limicie planu)",
    "opis_en": "Choose how long the prompt cache holds the main conversation. This key applies to your interactive, `-p`, and Agent SDK turns, together with the helpers Claude Code runs inline with them. The one-hour lifetime keeps the cache warm across longer breaks, and the API bills each cache write at a higher rate than at the five-minute lifetime. Requires Claude Code v2.1.242 or later.",
    "nadpisania": "`FORCE_PROMPT_CACHING_5M` takes precedence over everything else, then `CLAUDE_CODE_PROMPT_CACHE_TTL`, then this key, and last `ENABLE_PROMPT_CACHING_1H`",
    "obecnie": {},
@@ -4796,8 +4796,8 @@
    "nadpisania": "",
    "obecnie": {
     "danaco-server": {
-     "console/kanal-glowny": {},
-     "pilot/hub-czat": {
+     "console/main-channel": {},
+     "pilot/hub-chat": {
       "allow": [
        "mcp__danaco-programs__dzialy",
        "mcp__danaco-programs__lista",
@@ -4819,7 +4819,7 @@
        "mcp__danaco-programs__uruchom"
       ]
      },
-     "pilot/hub-eadmin-strumien": {
+     "pilot/hub-eadmin-stream": {
       "allow": [
        "mcp__danaco-programs__dzialy",
        "mcp__danaco-programs__lista",
@@ -4855,18 +4855,18 @@
        "Agent(statusline-setup)",
        "Agent(claude-code-guide)",
        "Read(//root/.ssh/**)",
-       "Read(//danaco-server/danaco-users/danaco-official/.sekrety/**)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.sekrety/**)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/serwery_ed25519)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/serwery_ed25519)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/admin)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/admin)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)"
+       "Read(//danaco-server/danaco-users/admin/.sekrety/**)",
+       "Read(//danaco-nexus/danaco-users/admin/.sekrety/**)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/serwery_ed25519)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/serwery_ed25519)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/admin)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/admin)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github_witryna)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github_witryna)"
       ],
       "defaultMode": "bypassPermissions"
      },
@@ -4895,18 +4895,18 @@
        "Agent(statusline-setup)",
        "Agent(claude-code-guide)",
        "Read(//root/.ssh/**)",
-       "Read(//danaco-server/danaco-users/danaco-official/.sekrety/**)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.sekrety/**)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/serwery_ed25519)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/serwery_ed25519)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/admin)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/admin)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)"
+       "Read(//danaco-server/danaco-users/admin/.sekrety/**)",
+       "Read(//danaco-nexus/danaco-users/admin/.sekrety/**)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/serwery_ed25519)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/serwery_ed25519)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/admin)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/admin)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github_witryna)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github_witryna)"
       ],
       "defaultMode": "bypassPermissions"
      },
@@ -4927,10 +4927,10 @@
        "Agent(claude-code-guide)",
        "Read(//root/**)",
        "Edit(//root/**)",
-       "Read(//danaco-server/danaco-users/danaco-official/**)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/**)",
-       "Edit(//danaco-server/danaco-users/danaco-official/**)",
-       "Edit(//danaco-nexus/danaco-users/danaco-official/**)",
+       "Read(//danaco-server/danaco-users/admin/**)",
+       "Read(//danaco-nexus/danaco-users/admin/**)",
+       "Edit(//danaco-server/danaco-users/admin/**)",
+       "Edit(//danaco-nexus/danaco-users/admin/**)",
        "Read(//danaco-server/danaco-users/agent/.sekrety/**)",
        "Read(//danaco-nexus/danaco-users/agent/.sekrety/**)",
        "Read(//danaco-server/danaco-users/agent/.ssh/serwery_ed25519)",
@@ -4962,10 +4962,10 @@
        "Agent(claude-code-guide)",
        "Read(//root/**)",
        "Edit(//root/**)",
-       "Read(//danaco-server/danaco-users/danaco-official/**)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/**)",
-       "Edit(//danaco-server/danaco-users/danaco-official/**)",
-       "Edit(//danaco-nexus/danaco-users/danaco-official/**)",
+       "Read(//danaco-server/danaco-users/admin/**)",
+       "Read(//danaco-nexus/danaco-users/admin/**)",
+       "Edit(//danaco-server/danaco-users/admin/**)",
+       "Edit(//danaco-nexus/danaco-users/admin/**)",
        "Read(//danaco-server/danaco-users/agent/.sekrety/**)",
        "Read(//danaco-nexus/danaco-users/agent/.sekrety/**)",
        "Read(//danaco-server/danaco-users/agent/.ssh/serwery_ed25519)",
@@ -4997,10 +4997,10 @@
        "Agent(claude-code-guide)",
        "Read(//root/**)",
        "Edit(//root/**)",
-       "Read(//danaco-server/danaco-users/danaco-official/**)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/**)",
-       "Edit(//danaco-server/danaco-users/danaco-official/**)",
-       "Edit(//danaco-nexus/danaco-users/danaco-official/**)",
+       "Read(//danaco-server/danaco-users/admin/**)",
+       "Read(//danaco-nexus/danaco-users/admin/**)",
+       "Edit(//danaco-server/danaco-users/admin/**)",
+       "Edit(//danaco-nexus/danaco-users/admin/**)",
        "Read(//danaco-server/danaco-users/agent/**)",
        "Read(//danaco-nexus/danaco-users/agent/**)",
        "Edit(//danaco-server/danaco-users/agent/**)",
@@ -5046,18 +5046,18 @@
        "Agent(statusline-setup)",
        "Agent(claude-code-guide)",
        "Read(//root/.ssh/**)",
-       "Read(//danaco-server/danaco-users/danaco-official/.sekrety/**)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.sekrety/**)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/serwery_ed25519)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/serwery_ed25519)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/admin)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/admin)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)"
+       "Read(//danaco-server/danaco-users/admin/.sekrety/**)",
+       "Read(//danaco-nexus/danaco-users/admin/.sekrety/**)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/serwery_ed25519)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/serwery_ed25519)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/admin)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/admin)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github_witryna)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github_witryna)"
       ],
       "defaultMode": "bypassPermissions"
      },
@@ -5086,18 +5086,18 @@
        "Agent(statusline-setup)",
        "Agent(claude-code-guide)",
        "Read(//root/.ssh/**)",
-       "Read(//danaco-server/danaco-users/danaco-official/.sekrety/**)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.sekrety/**)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/serwery_ed25519)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/serwery_ed25519)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/admin)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/admin)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github)",
-       "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)"
+       "Read(//danaco-server/danaco-users/admin/.sekrety/**)",
+       "Read(//danaco-nexus/danaco-users/admin/.sekrety/**)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/serwery_ed25519)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/serwery_ed25519)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/admin)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/admin)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github)",
+       "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github_witryna)",
+       "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github_witryna)"
       ],
       "defaultMode": "bypassPermissions"
      },
@@ -5118,10 +5118,10 @@
        "Agent(claude-code-guide)",
        "Read(//root/**)",
        "Edit(//root/**)",
-       "Read(//danaco-server/danaco-users/danaco-official/**)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/**)",
-       "Edit(//danaco-server/danaco-users/danaco-official/**)",
-       "Edit(//danaco-nexus/danaco-users/danaco-official/**)",
+       "Read(//danaco-server/danaco-users/admin/**)",
+       "Read(//danaco-nexus/danaco-users/admin/**)",
+       "Edit(//danaco-server/danaco-users/admin/**)",
+       "Edit(//danaco-nexus/danaco-users/admin/**)",
        "Read(//danaco-server/danaco-users/agent/.sekrety/**)",
        "Read(//danaco-nexus/danaco-users/agent/.sekrety/**)",
        "Read(//danaco-server/danaco-users/agent/.ssh/serwery_ed25519)",
@@ -5153,10 +5153,10 @@
        "Agent(claude-code-guide)",
        "Read(//root/**)",
        "Edit(//root/**)",
-       "Read(//danaco-server/danaco-users/danaco-official/**)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/**)",
-       "Edit(//danaco-server/danaco-users/danaco-official/**)",
-       "Edit(//danaco-nexus/danaco-users/danaco-official/**)",
+       "Read(//danaco-server/danaco-users/admin/**)",
+       "Read(//danaco-nexus/danaco-users/admin/**)",
+       "Edit(//danaco-server/danaco-users/admin/**)",
+       "Edit(//danaco-nexus/danaco-users/admin/**)",
        "Read(//danaco-server/danaco-users/agent/.sekrety/**)",
        "Read(//danaco-nexus/danaco-users/agent/.sekrety/**)",
        "Read(//danaco-server/danaco-users/agent/.ssh/serwery_ed25519)",
@@ -5188,10 +5188,10 @@
        "Agent(claude-code-guide)",
        "Read(//root/**)",
        "Edit(//root/**)",
-       "Read(//danaco-server/danaco-users/danaco-official/**)",
-       "Read(//danaco-nexus/danaco-users/danaco-official/**)",
-       "Edit(//danaco-server/danaco-users/danaco-official/**)",
-       "Edit(//danaco-nexus/danaco-users/danaco-official/**)",
+       "Read(//danaco-server/danaco-users/admin/**)",
+       "Read(//danaco-nexus/danaco-users/admin/**)",
+       "Edit(//danaco-server/danaco-users/admin/**)",
+       "Edit(//danaco-nexus/danaco-users/admin/**)",
        "Read(//danaco-server/danaco-users/agent/**)",
        "Read(//danaco-nexus/danaco-users/agent/**)",
        "Edit(//danaco-server/danaco-users/agent/**)",
@@ -5261,7 +5261,7 @@
    "nadpisania": "`--allowedTools` adds allow rules for one session, and a deny rule from any settings file still blocks a tool it names",
    "obecnie": {
     "danaco-server": {
-     "pilot/hub-czat": [
+     "pilot/hub-chat": [
       "mcp__danaco-programs__dzialy",
       "mcp__danaco-programs__lista",
       "mcp__danaco-programs__maszyna",
@@ -5279,7 +5279,7 @@
       "mcp__danaco-programs__szukaj",
       "mcp__danaco-programs__uruchom"
      ],
-     "pilot/hub-eadmin-strumien": [
+     "pilot/hub-eadmin-stream": [
       "mcp__danaco-programs__dzialy",
       "mcp__danaco-programs__lista",
       "mcp__danaco-programs__maszyna",
@@ -5473,18 +5473,18 @@
       "Agent(statusline-setup)",
       "Agent(claude-code-guide)",
       "Read(//root/.ssh/**)",
-      "Read(//danaco-server/danaco-users/danaco-official/.sekrety/**)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.sekrety/**)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/serwery_ed25519)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/serwery_ed25519)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/admin)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/admin)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)"
+      "Read(//danaco-server/danaco-users/admin/.sekrety/**)",
+      "Read(//danaco-nexus/danaco-users/admin/.sekrety/**)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/serwery_ed25519)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/serwery_ed25519)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/admin)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/admin)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github_witryna)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github_witryna)"
      ],
      "wlasciciel/admin-terminal": [
       "Agent(claude)",
@@ -5492,18 +5492,18 @@
       "Agent(statusline-setup)",
       "Agent(claude-code-guide)",
       "Read(//root/.ssh/**)",
-      "Read(//danaco-server/danaco-users/danaco-official/.sekrety/**)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.sekrety/**)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/serwery_ed25519)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/serwery_ed25519)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/admin)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/admin)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)"
+      "Read(//danaco-server/danaco-users/admin/.sekrety/**)",
+      "Read(//danaco-nexus/danaco-users/admin/.sekrety/**)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/serwery_ed25519)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/serwery_ed25519)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/admin)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/admin)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github_witryna)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github_witryna)"
      ],
      "wlasciciel/agent-aplikacja": [
       "Agent(claude)",
@@ -5512,10 +5512,10 @@
       "Agent(claude-code-guide)",
       "Read(//root/**)",
       "Edit(//root/**)",
-      "Read(//danaco-server/danaco-users/danaco-official/**)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/**)",
-      "Edit(//danaco-server/danaco-users/danaco-official/**)",
-      "Edit(//danaco-nexus/danaco-users/danaco-official/**)",
+      "Read(//danaco-server/danaco-users/admin/**)",
+      "Read(//danaco-nexus/danaco-users/admin/**)",
+      "Edit(//danaco-server/danaco-users/admin/**)",
+      "Edit(//danaco-nexus/danaco-users/admin/**)",
       "Read(//danaco-server/danaco-users/agent/.sekrety/**)",
       "Read(//danaco-nexus/danaco-users/agent/.sekrety/**)",
       "Read(//danaco-server/danaco-users/agent/.ssh/serwery_ed25519)",
@@ -5535,10 +5535,10 @@
       "Agent(claude-code-guide)",
       "Read(//root/**)",
       "Edit(//root/**)",
-      "Read(//danaco-server/danaco-users/danaco-official/**)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/**)",
-      "Edit(//danaco-server/danaco-users/danaco-official/**)",
-      "Edit(//danaco-nexus/danaco-users/danaco-official/**)",
+      "Read(//danaco-server/danaco-users/admin/**)",
+      "Read(//danaco-nexus/danaco-users/admin/**)",
+      "Edit(//danaco-server/danaco-users/admin/**)",
+      "Edit(//danaco-nexus/danaco-users/admin/**)",
       "Read(//danaco-server/danaco-users/agent/.sekrety/**)",
       "Read(//danaco-nexus/danaco-users/agent/.sekrety/**)",
       "Read(//danaco-server/danaco-users/agent/.ssh/serwery_ed25519)",
@@ -5558,10 +5558,10 @@
       "Agent(claude-code-guide)",
       "Read(//root/**)",
       "Edit(//root/**)",
-      "Read(//danaco-server/danaco-users/danaco-official/**)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/**)",
-      "Edit(//danaco-server/danaco-users/danaco-official/**)",
-      "Edit(//danaco-nexus/danaco-users/danaco-official/**)",
+      "Read(//danaco-server/danaco-users/admin/**)",
+      "Read(//danaco-nexus/danaco-users/admin/**)",
+      "Edit(//danaco-server/danaco-users/admin/**)",
+      "Edit(//danaco-nexus/danaco-users/admin/**)",
       "Read(//danaco-server/danaco-users/agent/**)",
       "Read(//danaco-nexus/danaco-users/agent/**)",
       "Edit(//danaco-server/danaco-users/agent/**)",
@@ -5586,18 +5586,18 @@
       "Agent(statusline-setup)",
       "Agent(claude-code-guide)",
       "Read(//root/.ssh/**)",
-      "Read(//danaco-server/danaco-users/danaco-official/.sekrety/**)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.sekrety/**)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/serwery_ed25519)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/serwery_ed25519)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/admin)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/admin)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)"
+      "Read(//danaco-server/danaco-users/admin/.sekrety/**)",
+      "Read(//danaco-nexus/danaco-users/admin/.sekrety/**)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/serwery_ed25519)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/serwery_ed25519)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/admin)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/admin)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github_witryna)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github_witryna)"
      ],
      "wlasciciel/admin-terminal": [
       "Agent(claude)",
@@ -5605,18 +5605,18 @@
       "Agent(statusline-setup)",
       "Agent(claude-code-guide)",
       "Read(//root/.ssh/**)",
-      "Read(//danaco-server/danaco-users/danaco-official/.sekrety/**)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.sekrety/**)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/serwery_ed25519)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/serwery_ed25519)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/admin)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/admin)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github)",
-      "Read(//danaco-server/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519_github_witryna)"
+      "Read(//danaco-server/danaco-users/admin/.sekrety/**)",
+      "Read(//danaco-nexus/danaco-users/admin/.sekrety/**)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/serwery_ed25519)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/serwery_ed25519)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/admin)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/admin)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github_witryna)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github_witryna)"
      ],
      "wlasciciel/agent-aplikacja": [
       "Agent(claude)",
@@ -5625,10 +5625,10 @@
       "Agent(claude-code-guide)",
       "Read(//root/**)",
       "Edit(//root/**)",
-      "Read(//danaco-server/danaco-users/danaco-official/**)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/**)",
-      "Edit(//danaco-server/danaco-users/danaco-official/**)",
-      "Edit(//danaco-nexus/danaco-users/danaco-official/**)",
+      "Read(//danaco-server/danaco-users/admin/**)",
+      "Read(//danaco-nexus/danaco-users/admin/**)",
+      "Edit(//danaco-server/danaco-users/admin/**)",
+      "Edit(//danaco-nexus/danaco-users/admin/**)",
       "Read(//danaco-server/danaco-users/agent/.sekrety/**)",
       "Read(//danaco-nexus/danaco-users/agent/.sekrety/**)",
       "Read(//danaco-server/danaco-users/agent/.ssh/serwery_ed25519)",
@@ -5648,10 +5648,10 @@
       "Agent(claude-code-guide)",
       "Read(//root/**)",
       "Edit(//root/**)",
-      "Read(//danaco-server/danaco-users/danaco-official/**)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/**)",
-      "Edit(//danaco-server/danaco-users/danaco-official/**)",
-      "Edit(//danaco-nexus/danaco-users/danaco-official/**)",
+      "Read(//danaco-server/danaco-users/admin/**)",
+      "Read(//danaco-nexus/danaco-users/admin/**)",
+      "Edit(//danaco-server/danaco-users/admin/**)",
+      "Edit(//danaco-nexus/danaco-users/admin/**)",
       "Read(//danaco-server/danaco-users/agent/.sekrety/**)",
       "Read(//danaco-nexus/danaco-users/agent/.sekrety/**)",
       "Read(//danaco-server/danaco-users/agent/.ssh/serwery_ed25519)",
@@ -5671,10 +5671,10 @@
       "Agent(claude-code-guide)",
       "Read(//root/**)",
       "Edit(//root/**)",
-      "Read(//danaco-server/danaco-users/danaco-official/**)",
-      "Read(//danaco-nexus/danaco-users/danaco-official/**)",
-      "Edit(//danaco-server/danaco-users/danaco-official/**)",
-      "Edit(//danaco-nexus/danaco-users/danaco-official/**)",
+      "Read(//danaco-server/danaco-users/admin/**)",
+      "Read(//danaco-nexus/danaco-users/admin/**)",
+      "Edit(//danaco-server/danaco-users/admin/**)",
+      "Edit(//danaco-nexus/danaco-users/admin/**)",
       "Read(//danaco-server/danaco-users/agent/**)",
       "Read(//danaco-nexus/danaco-users/agent/**)",
       "Edit(//danaco-server/danaco-users/agent/**)",
@@ -5887,7 +5887,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "sandbox Bash CLI",
-   "zastosowanie_pl": "Nexus ma własną (`bwrap` całego CLI, `agent/piaskownica.py:529-600`); zalecana druga warstwa w trybie Kod — rozdz. 3",
+   "zastosowanie_pl": "Nexus ma własną (`bwrap` całego CLI, `agent/piaskownica.py:529-600`); zalecana druga warstwa w trybie Kod",
    "opis_en": "Isolate the Bash commands Claude runs from your filesystem and network with sandboxing. Turn the sandbox on with `enabled`, then narrow or widen what sandboxed commands can touch with the `filesystem`, `network`, and `credentials` sub-objects. The sandbox runs on macOS, Linux, and WSL2.",
    "nadpisania": "",
    "obecnie": {},
@@ -6007,7 +6007,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "furtka `dangerouslyDisableSandbox`",
-   "zastosowanie_pl": "`false` (tryb ścisły) — rozdz. 3",
+   "zastosowanie_pl": "`false` (tryb ścisły)",
    "opis_en": "Let Claude retry a command outside the sandbox with the `dangerouslyDisableSandbox` parameter after the sandbox blocks it. When it's `false`, Claude Code ignores that parameter. While the sandbox is running, commands Claude runs are then sandboxed unless they match an `excludedCommands` entry. The `/sandbox` **Overrides** tab shows that state as **Strict sandbox mode**. A `false` in managed settings turns on strict sandbox mode for the developers it covers.",
    "nadpisania": "",
    "obecnie": {},
@@ -6031,7 +6031,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "reguły plików",
-   "zastosowanie_pl": "rozdz. 3",
+   "zastosowanie_pl": "reguły plików drugiej warstwy sandboxa w trybie Kod",
    "opis_en": "Control which paths sandboxed commands can read and write. By default they can write to the working directory, the per-user temp directory, and directories you add with `--add-dir`, `/add-dir`, or `permissions.additionalDirectories`, and can read the rest of the filesystem, including credential files. Widen or narrow that with the four path lists, or switch the filesystem layer off with `disabled`. See Filesystem isolation for the default boundaries.",
    "nadpisania": "",
    "obecnie": {},
@@ -6367,7 +6367,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "ochrona sekretów",
-   "zastosowanie_pl": "rozdz. 3 (deny/mask)",
+   "zastosowanie_pl": "ochrona sekretów w drugiej warstwie sandboxa w trybie Kod (deny/mask)",
    "opis_en": "Declare the credential files and environment variables to protect from sandboxed commands. Each entry names a file `path` or a variable `name` and a `mode`: `deny` hides the credential inside the sandbox, and `mask` shows sandboxed commands a placeholder while the sandbox proxy substitutes the real value on outbound requests. Claude Code protects only the entries you list; there is no built-in credential deny list.",
    "nadpisania": "",
    "obecnie": {},
@@ -6511,7 +6511,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "reguły sieci",
-   "zastosowanie_pl": "rozdz. 3",
+   "zastosowanie_pl": "reguły sieci drugiej warstwy sandboxa w trybie Kod",
    "opis_en": "Control which hosts, ports, and sockets sandboxed commands can reach. The sandbox routes outbound traffic through a proxy that enforces these lists; see Network isolation for how the proxy decides and when it prompts.",
    "nadpisania": "",
    "obecnie": {},
@@ -6631,7 +6631,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "lista domen dla Bash",
-   "zastosowanie_pl": "rejestry pakietów i Git dla Kod (rozdz. 3)",
+   "zastosowanie_pl": "rejestry pakietów i Git dla trybu Kod",
    "opis_en": "Pre-allow domains for outbound traffic from sandboxed commands, so the sandbox doesn't prompt for them. Wildcards such as `*.example.com` match subdomains, and an optional `:port` suffix limits an entry to one port; an entry without a port matches every port.",
    "nadpisania": "",
    "obecnie": {},
@@ -6876,10 +6876,10 @@
    "nadpisania": "`CLAUDE_CODE_DISABLE_AUTO_MEMORY` takes precedence over this key for one session, in either direction",
    "obecnie": {
     "danaco-server": {
-     "console/kanal-glowny": false,
-     "pilot/hub-czat": false,
+     "console/main-channel": false,
+     "pilot/hub-chat": false,
      "pilot/hub-eadmin": false,
-     "pilot/hub-eadmin-strumien": false,
+     "pilot/hub-eadmin-stream": false,
      "wlasciciel/admin-aplikacja": true,
      "wlasciciel/admin-terminal": true,
      "wlasciciel/agent-aplikacja": true,
@@ -6972,12 +6972,12 @@
       "**/danaco-users/*/CLAUDE.md",
       "**/danaco-users/*/.claude/CLAUDE.md"
      ],
-     "console/kanal-glowny": [
+     "console/main-channel": [
       "/danaco*/CLAUDE.md",
       "**/danaco-users/*/CLAUDE.md",
       "**/danaco-users/*/.claude/CLAUDE.md"
      ],
-     "pilot/hub-czat": [
+     "pilot/hub-chat": [
       "/danaco*/CLAUDE.md",
       "**/danaco-users/*/CLAUDE.md",
       "**/danaco-users/*/.claude/CLAUDE.md"
@@ -6987,7 +6987,7 @@
       "**/danaco-users/*/CLAUDE.md",
       "**/danaco-users/*/.claude/CLAUDE.md"
      ],
-     "pilot/hub-eadmin-strumien": [
+     "pilot/hub-eadmin-stream": [
       "/danaco*/CLAUDE.md",
       "**/danaco-users/*/CLAUDE.md",
       "**/danaco-users/*/.claude/CLAUDE.md"
@@ -7081,41 +7081,41 @@
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
       "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe"
      },
-     "console/kanal-glowny": {
+     "console/main-channel": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
       "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
-      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/danaco-official/tmp"
+      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
      },
-     "pilot/hub-czat": {
+     "pilot/hub-chat": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
       "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
-      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/danaco-official/tmp"
+      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
      },
      "pilot/hub-eadmin": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
       "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
-      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/danaco-official/tmp"
+      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
      },
-     "pilot/hub-eadmin-strumien": {
+     "pilot/hub-eadmin-stream": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
       "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
-      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/danaco-official/tmp"
+      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
      },
      "wlasciciel/admin-aplikacja": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
       "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
-      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/danaco-official/tmp"
+      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
      },
      "wlasciciel/admin-terminal": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
       "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
-      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/danaco-official/tmp"
+      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
      },
      "wlasciciel/agent-aplikacja": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
@@ -7146,13 +7146,13 @@
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
-      "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/danaco-official/tmp"
+      "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/admin/tmp"
      },
      "wlasciciel/admin-terminal": {
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
-      "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/danaco-official/tmp"
+      "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/admin/tmp"
      },
      "wlasciciel/agent-aplikacja": {
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
@@ -8268,7 +8268,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "podpis commitów/PR",
-   "zastosowanie_pl": "tryb Kod dokleja `Co-Authored-By: Claude …` (analiza U5); `{\"attribution\":false}` (≥2.1.281; 2.1.283/284 OK)",
+   "zastosowanie_pl": "tryb Kod dokleja `Co-Authored-By: Claude …`; `{\"attribution\":false}` (≥2.1.281; 2.1.283/284 OK)",
    "opis_en": "Customize the attribution Claude Code adds to git commits and pull requests. Commits get a git trailer such as `Co-Authored-By` by default; pull request descriptions get plain text. Set each part separately with the sub-keys below.",
    "nadpisania": "",
    "obecnie": {
@@ -8631,7 +8631,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "hooki",
-   "zastosowanie_pl": "Nexus nie używa żadnego — rozdz. 2 O11 i 5",
+   "zastosowanie_pl": "Nexus nie używa żadnego",
    "opis_en": "Run your own commands, prompts, agents, HTTP requests, or MCP tools as hooks at points in Claude Code's lifecycle, such as before a tool call or when a session starts; the hooks reference lists every event, its payload, and its exit codes. Each event maps to a list of matcher groups, and each group lists the handlers to run when the matcher applies.",
    "nadpisania": "",
    "obecnie": {
@@ -8838,7 +8838,7 @@
        }
       ]
      },
-     "console/kanal-glowny": {
+     "console/main-channel": {
       "PreToolUse": [
        {
         "matcher": "*",
@@ -8907,7 +8907,7 @@
         "hooks": [
          {
           "type": "command",
-          "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/console/kanal-glowny/zasady.md",
+          "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/console/main-channel/zasady.md",
           "timeout": 10
          }
         ]
@@ -8939,7 +8939,7 @@
         "hooks": [
          {
           "type": "command",
-          "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/console/kanal-glowny/zasady.md",
+          "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/console/main-channel/zasady.md",
           "timeout": 10
          }
         ]
@@ -9060,7 +9060,7 @@
        }
       ]
      },
-     "pilot/hub-czat": {
+     "pilot/hub-chat": {
       "PreToolUse": [
        {
         "matcher": "*",
@@ -9129,7 +9129,7 @@
         "hooks": [
          {
           "type": "command",
-          "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/pilot/hub-czat/zasady.md",
+          "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/pilot/hub-chat/zasady.md",
           "timeout": 10
          }
         ]
@@ -9161,7 +9161,7 @@
         "hooks": [
          {
           "type": "command",
-          "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/pilot/hub-czat/zasady.md",
+          "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/pilot/hub-chat/zasady.md",
           "timeout": 10
          }
         ]
@@ -9504,7 +9504,7 @@
        }
       ]
      },
-     "pilot/hub-eadmin-strumien": {
+     "pilot/hub-eadmin-stream": {
       "PreToolUse": [
        {
         "matcher": "*",
@@ -9573,7 +9573,7 @@
         "hooks": [
          {
           "type": "command",
-          "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/pilot/hub-eadmin-strumien/zasady.md",
+          "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/pilot/hub-eadmin-stream/zasady.md",
           "timeout": 10
          }
         ]
@@ -9605,7 +9605,7 @@
         "hooks": [
          {
           "type": "command",
-          "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/pilot/hub-eadmin-strumien/zasady.md",
+          "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/pilot/hub-eadmin-stream/zasady.md",
           "timeout": 10
          }
         ]
@@ -12354,7 +12354,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "wyłącza skille wbudowane",
-   "zastosowanie_pl": "`true` — próba S1: `/simplify` wpisane przez klienta wstrzyknęło angielską instrukcję Anthropic",
+   "zastosowanie_pl": "`true` — w próbie sesji klienta `/simplify` wpisane przez klienta wstrzyknęło angielską instrukcję Anthropic",
    "opis_en": "Turn off the skills and workflows included with Claude Code. Claude Code removes bundled skills and workflows entirely, while built-in commands such as `/init` stay typable but are hidden from the model.",
    "nadpisania": "`CLAUDE_CODE_DISABLE_BUNDLED_SKILLS` set to `1` turns bundled skills off for one session; whichever of the two turns them off, the other can't turn them back on",
    "obecnie": {
@@ -12822,7 +12822,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "włączone pluginy",
-   "zastosowanie_pl": "przy wtyczce Nexusa: `--plugin-dir` + `enabledPlugins` — rozdz. 5",
+   "zastosowanie_pl": "przy wtyczce Nexusa: `--plugin-dir` + `enabledPlugins`",
    "opis_en": "Turn individual plugins on or off, keyed by `plugin-name@marketplace-name`. A plugin with no entry at any scope falls back to its `defaultEnabled` value. When you enable or disable a plugin with `/plugin` or `claude plugin enable`, Claude Code writes this key for you.",
    "nadpisania": "",
    "obecnie": {
@@ -13192,10 +13192,10 @@
    "nadpisania": "`ENABLE_CLAUDEAI_MCP_SERVERS` set to `false` turns connectors off for one session; whichever of the two turns them off, the other can't turn them back on",
    "obecnie": {
     "danaco-server": {
-     "console/kanal-glowny": true,
-     "pilot/hub-czat": true,
+     "console/main-channel": true,
+     "pilot/hub-chat": true,
      "pilot/hub-eadmin": true,
-     "pilot/hub-eadmin-strumien": true,
+     "pilot/hub-eadmin-stream": true,
      "wlasciciel/admin-aplikacja": true,
      "wlasciciel/admin-terminal": true,
      "wlasciciel/agent-aplikacja": true,
@@ -13326,7 +13326,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "sesja jako nazwany agent",
-   "zastosowanie_pl": "dla rodziny aplikacji: jeden agent „nexus” + warianty (rozdz. 5)",
+   "zastosowanie_pl": "dla rodziny aplikacji: jeden agent „nexus” + warianty",
    "opis_en": "Run the main thread as a named subagent, so Claude Code applies that subagent's system prompt, tool restrictions, and model to your session. The same key sets the default agent for sessions you dispatch from `claude agents`.",
    "nadpisania": "`--agent` takes precedence over this key for one session",
    "obecnie": {},
@@ -14315,10 +14315,10 @@
    "nadpisania": "",
    "obecnie": {
     "danaco-server": {
-     "console/kanal-glowny": 30,
-     "pilot/hub-czat": 30,
+     "console/main-channel": 30,
+     "pilot/hub-chat": 30,
      "pilot/hub-eadmin": 30,
-     "pilot/hub-eadmin-strumien": 30,
+     "pilot/hub-eadmin-stream": 30,
      "wlasciciel/admin-aplikacja": 30,
      "wlasciciel/admin-terminal": 30,
      "wlasciciel/agent-aplikacja": 30,
@@ -16761,20 +16761,20 @@
    "wersja_w_opisie": "",
    "obecnie": {
     "danaco-server": {
-     "console/kanal-glowny": "1",
+     "console/main-channel": "1",
      "diagnostic/asystent": "1",
-     "e-kancelaria/analiza": "1",
-     "e-kancelaria/czat": "1",
-     "e-kancelaria/kontrola-kont": "1",
-     "e-kancelaria/lexarena-ocena": "1",
-     "e-kancelaria/lexarena-runda": "1",
-     "e-kancelaria/lexarena-skrypt": "1",
-     "e-kancelaria/wyszukiwanie": "1",
+     "e-kancelaria/analysis": "1",
+     "e-kancelaria/chat": "1",
+     "e-kancelaria/account-checks": "1",
+     "e-kancelaria/lexarena-evaluation": "1",
+     "e-kancelaria/lexarena-round": "1",
+     "e-kancelaria/lexarena-script": "1",
+     "e-kancelaria/search": "1",
      "lynx/ai": "1",
      "pilot/eadmin-core": "1",
-     "pilot/hub-czat": "1",
+     "pilot/hub-chat": "1",
      "pilot/hub-eadmin": "1",
-     "pilot/hub-eadmin-strumien": "1",
+     "pilot/hub-eadmin-stream": "1",
      "wlasciciel/admin-aplikacja": "1",
      "wlasciciel/admin-terminal": "1",
      "wlasciciel/agent-aplikacja": "1",
@@ -16783,9 +16783,9 @@
     },
     "danaco-nexus": {
      "diagnostic/asystent": "1",
-     "nexus/kontrola-kont": "1",
-     "nexus/szybkie-pytanie": "1",
-     "nexus/tlumacz": "1",
+     "nexus/account-checks": "1",
+     "nexus/quick-question": "1",
+     "nexus/translator": "1",
      "wlasciciel/admin-aplikacja": "1",
      "wlasciciel/admin-terminal": "1",
      "wlasciciel/agent-aplikacja": "1",
@@ -18567,21 +18567,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "1",
-     "e-kancelaria/analiza": "1",
-     "e-kancelaria/czat": "1",
-     "e-kancelaria/kontrola-kont": "1",
-     "e-kancelaria/lexarena-ocena": "1",
-     "e-kancelaria/lexarena-runda": "1",
-     "e-kancelaria/lexarena-skrypt": "1",
-     "e-kancelaria/wyszukiwanie": "1",
+     "e-kancelaria/analysis": "1",
+     "e-kancelaria/chat": "1",
+     "e-kancelaria/account-checks": "1",
+     "e-kancelaria/lexarena-evaluation": "1",
+     "e-kancelaria/lexarena-round": "1",
+     "e-kancelaria/lexarena-script": "1",
+     "e-kancelaria/search": "1",
      "lynx/ai": "1",
      "pilot/eadmin-core": "1"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "1",
-     "nexus/kontrola-kont": "1",
-     "nexus/szybkie-pytanie": "1",
-     "nexus/tlumacz": "1"
+     "nexus/account-checks": "1",
+     "nexus/quick-question": "1",
+     "nexus/translator": "1"
     }
    },
    "zalecenie": {
@@ -18628,21 +18628,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "1",
-     "e-kancelaria/analiza": "1",
-     "e-kancelaria/czat": "1",
-     "e-kancelaria/kontrola-kont": "1",
-     "e-kancelaria/lexarena-ocena": "1",
-     "e-kancelaria/lexarena-runda": "1",
-     "e-kancelaria/lexarena-skrypt": "1",
-     "e-kancelaria/wyszukiwanie": "1",
+     "e-kancelaria/analysis": "1",
+     "e-kancelaria/chat": "1",
+     "e-kancelaria/account-checks": "1",
+     "e-kancelaria/lexarena-evaluation": "1",
+     "e-kancelaria/lexarena-round": "1",
+     "e-kancelaria/lexarena-script": "1",
+     "e-kancelaria/search": "1",
      "lynx/ai": "1",
      "pilot/eadmin-core": "1"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "1",
-     "nexus/kontrola-kont": "1",
-     "nexus/szybkie-pytanie": "1",
-     "nexus/tlumacz": "1"
+     "nexus/account-checks": "1",
+     "nexus/quick-question": "1",
+     "nexus/translator": "1"
     }
    },
    "zalecenie": {
@@ -18689,13 +18689,13 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "1",
-     "e-kancelaria/analiza": "1",
-     "e-kancelaria/czat": "1",
-     "e-kancelaria/kontrola-kont": "1",
-     "e-kancelaria/lexarena-ocena": "1",
-     "e-kancelaria/lexarena-runda": "1",
-     "e-kancelaria/lexarena-skrypt": "1",
-     "e-kancelaria/wyszukiwanie": "1",
+     "e-kancelaria/analysis": "1",
+     "e-kancelaria/chat": "1",
+     "e-kancelaria/account-checks": "1",
+     "e-kancelaria/lexarena-evaluation": "1",
+     "e-kancelaria/lexarena-round": "1",
+     "e-kancelaria/lexarena-script": "1",
+     "e-kancelaria/search": "1",
      "lynx/ai": "1",
      "pilot/eadmin-core": "1",
      "wlasciciel/agent-aplikacja": "1",
@@ -18703,9 +18703,9 @@
     },
     "danaco-nexus": {
      "diagnostic/asystent": "1",
-     "nexus/kontrola-kont": "1",
-     "nexus/szybkie-pytanie": "1",
-     "nexus/tlumacz": "1",
+     "nexus/account-checks": "1",
+     "nexus/quick-question": "1",
+     "nexus/translator": "1",
      "wlasciciel/agent-aplikacja": "1",
      "wlasciciel/agent-terminal": "1"
     }
@@ -18775,21 +18775,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "1",
-     "e-kancelaria/analiza": "1",
-     "e-kancelaria/czat": "1",
-     "e-kancelaria/kontrola-kont": "1",
-     "e-kancelaria/lexarena-ocena": "1",
-     "e-kancelaria/lexarena-runda": "1",
-     "e-kancelaria/lexarena-skrypt": "1",
-     "e-kancelaria/wyszukiwanie": "1",
+     "e-kancelaria/analysis": "1",
+     "e-kancelaria/chat": "1",
+     "e-kancelaria/account-checks": "1",
+     "e-kancelaria/lexarena-evaluation": "1",
+     "e-kancelaria/lexarena-round": "1",
+     "e-kancelaria/lexarena-script": "1",
+     "e-kancelaria/search": "1",
      "lynx/ai": "1",
      "pilot/eadmin-core": "1"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "1",
-     "nexus/kontrola-kont": "1",
-     "nexus/szybkie-pytanie": "1",
-     "nexus/tlumacz": "1"
+     "nexus/account-checks": "1",
+     "nexus/quick-question": "1",
+     "nexus/translator": "1"
     }
    },
    "zalecenie": {
@@ -19508,10 +19508,10 @@
    "obecnie": {
     "danaco-server": {
      "polityka_zarzadzana": "1000000",
-     "console/kanal-glowny": "1000000",
-     "pilot/hub-czat": "1000000",
+     "console/main-channel": "1000000",
+     "pilot/hub-chat": "1000000",
      "pilot/hub-eadmin": "1000000",
-     "pilot/hub-eadmin-strumien": "1000000",
+     "pilot/hub-eadmin-stream": "1000000",
      "wlasciciel/admin-aplikacja": "1000000",
      "wlasciciel/admin-terminal": "1000000",
      "wlasciciel/agent-aplikacja": "1000000",
@@ -19592,21 +19592,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "1h",
-     "e-kancelaria/analiza": "1h",
-     "e-kancelaria/czat": "1h",
-     "e-kancelaria/kontrola-kont": "1h",
-     "e-kancelaria/lexarena-ocena": "1h",
-     "e-kancelaria/lexarena-runda": "1h",
-     "e-kancelaria/lexarena-skrypt": "1h",
-     "e-kancelaria/wyszukiwanie": "1h",
+     "e-kancelaria/analysis": "1h",
+     "e-kancelaria/chat": "1h",
+     "e-kancelaria/account-checks": "1h",
+     "e-kancelaria/lexarena-evaluation": "1h",
+     "e-kancelaria/lexarena-round": "1h",
+     "e-kancelaria/lexarena-script": "1h",
+     "e-kancelaria/search": "1h",
      "lynx/ai": "1h",
      "pilot/eadmin-core": "1h"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "1h",
-     "nexus/kontrola-kont": "1h",
-     "nexus/szybkie-pytanie": "1h",
-     "nexus/tlumacz": "1h"
+     "nexus/account-checks": "1h",
+     "nexus/quick-question": "1h",
+     "nexus/translator": "1h"
     }
    },
    "zalecenie": {
@@ -19731,21 +19731,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "4G",
-     "e-kancelaria/analiza": "4G",
-     "e-kancelaria/czat": "4G",
-     "e-kancelaria/kontrola-kont": "4G",
-     "e-kancelaria/lexarena-ocena": "4G",
-     "e-kancelaria/lexarena-runda": "4G",
-     "e-kancelaria/lexarena-skrypt": "4G",
-     "e-kancelaria/wyszukiwanie": "4G",
+     "e-kancelaria/analysis": "4G",
+     "e-kancelaria/chat": "4G",
+     "e-kancelaria/account-checks": "4G",
+     "e-kancelaria/lexarena-evaluation": "4G",
+     "e-kancelaria/lexarena-round": "4G",
+     "e-kancelaria/lexarena-script": "4G",
+     "e-kancelaria/search": "4G",
      "lynx/ai": "4G",
      "pilot/eadmin-core": "4G"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "4G",
-     "nexus/kontrola-kont": "4G",
-     "nexus/szybkie-pytanie": "4G",
-     "nexus/tlumacz": "4G"
+     "nexus/account-checks": "4G",
+     "nexus/quick-question": "4G",
+     "nexus/translator": "4G"
     }
    },
    "zalecenie": {
@@ -20380,21 +20380,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "1",
-     "e-kancelaria/analiza": "1",
-     "e-kancelaria/czat": "1",
-     "e-kancelaria/kontrola-kont": "1",
-     "e-kancelaria/lexarena-ocena": "1",
-     "e-kancelaria/lexarena-runda": "1",
-     "e-kancelaria/lexarena-skrypt": "1",
-     "e-kancelaria/wyszukiwanie": "1",
+     "e-kancelaria/analysis": "1",
+     "e-kancelaria/chat": "1",
+     "e-kancelaria/account-checks": "1",
+     "e-kancelaria/lexarena-evaluation": "1",
+     "e-kancelaria/lexarena-round": "1",
+     "e-kancelaria/lexarena-script": "1",
+     "e-kancelaria/search": "1",
      "lynx/ai": "1",
      "pilot/eadmin-core": "1"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "1",
-     "nexus/kontrola-kont": "1",
-     "nexus/szybkie-pytanie": "1",
-     "nexus/tlumacz": "1"
+     "nexus/account-checks": "1",
+     "nexus/quick-question": "1",
+     "nexus/translator": "1"
     }
    },
    "zalecenie": {
@@ -20903,21 +20903,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "1",
-     "e-kancelaria/analiza": "1",
-     "e-kancelaria/czat": "1",
-     "e-kancelaria/kontrola-kont": "1",
-     "e-kancelaria/lexarena-ocena": "1",
-     "e-kancelaria/lexarena-runda": "1",
-     "e-kancelaria/lexarena-skrypt": "1",
-     "e-kancelaria/wyszukiwanie": "1",
+     "e-kancelaria/analysis": "1",
+     "e-kancelaria/chat": "1",
+     "e-kancelaria/account-checks": "1",
+     "e-kancelaria/lexarena-evaluation": "1",
+     "e-kancelaria/lexarena-round": "1",
+     "e-kancelaria/lexarena-script": "1",
+     "e-kancelaria/search": "1",
      "lynx/ai": "1",
      "pilot/eadmin-core": "1"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "1",
-     "nexus/kontrola-kont": "1",
-     "nexus/szybkie-pytanie": "1",
-     "nexus/tlumacz": "1"
+     "nexus/account-checks": "1",
+     "nexus/quick-question": "1",
+     "nexus/translator": "1"
     }
    },
    "zalecenie": {
@@ -21048,13 +21048,13 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "1",
-     "e-kancelaria/analiza": "1",
-     "e-kancelaria/czat": "1",
-     "e-kancelaria/kontrola-kont": "1",
-     "e-kancelaria/lexarena-ocena": "1",
-     "e-kancelaria/lexarena-runda": "1",
-     "e-kancelaria/lexarena-skrypt": "1",
-     "e-kancelaria/wyszukiwanie": "1",
+     "e-kancelaria/analysis": "1",
+     "e-kancelaria/chat": "1",
+     "e-kancelaria/account-checks": "1",
+     "e-kancelaria/lexarena-evaluation": "1",
+     "e-kancelaria/lexarena-round": "1",
+     "e-kancelaria/lexarena-script": "1",
+     "e-kancelaria/search": "1",
      "lynx/ai": "1",
      "pilot/eadmin-core": "1",
      "wlasciciel/admin-aplikacja": "1",
@@ -21065,9 +21065,9 @@
     },
     "danaco-nexus": {
      "diagnostic/asystent": "1",
-     "nexus/kontrola-kont": "1",
-     "nexus/szybkie-pytanie": "1",
-     "nexus/tlumacz": "1",
+     "nexus/account-checks": "1",
+     "nexus/quick-question": "1",
+     "nexus/translator": "1",
      "wlasciciel/admin-aplikacja": "1",
      "wlasciciel/admin-terminal": "1",
      "wlasciciel/agent-aplikacja": "1",
@@ -21081,7 +21081,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "profil.zmienne",
     "zakres": "0|1",
-    "uzasadnienie": "Usuwa wbudowane skille i przepływy Code CLI z kontekstu; skille Danaco idą z pluginy. Dziś `1` w miejscach właściciela i aplikacji, ale nie w console/kanal-glowny i pilot/hub-* — zalecane wszędzie."
+    "uzasadnienie": "Usuwa wbudowane skille i przepływy Code CLI z kontekstu; skille Danaco idą z pluginy. Dziś `1` w miejscach właściciela i aplikacji, ale nie w console/main-channel i pilot/hub-* — zalecane wszędzie."
    }
   },
   {
@@ -21098,21 +21098,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "1",
-     "e-kancelaria/analiza": "1",
-     "e-kancelaria/czat": "1",
-     "e-kancelaria/kontrola-kont": "1",
-     "e-kancelaria/lexarena-ocena": "1",
-     "e-kancelaria/lexarena-runda": "1",
-     "e-kancelaria/lexarena-skrypt": "1",
-     "e-kancelaria/wyszukiwanie": "1",
+     "e-kancelaria/analysis": "1",
+     "e-kancelaria/chat": "1",
+     "e-kancelaria/account-checks": "1",
+     "e-kancelaria/lexarena-evaluation": "1",
+     "e-kancelaria/lexarena-round": "1",
+     "e-kancelaria/lexarena-script": "1",
+     "e-kancelaria/search": "1",
      "lynx/ai": "1",
      "pilot/eadmin-core": "1"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "1",
-     "nexus/kontrola-kont": "1",
-     "nexus/szybkie-pytanie": "1",
-     "nexus/tlumacz": "1"
+     "nexus/account-checks": "1",
+     "nexus/quick-question": "1",
+     "nexus/translator": "1"
     }
    },
    "zalecenie": {
@@ -21278,20 +21278,20 @@
    "wersja_w_opisie": "",
    "obecnie": {
     "danaco-server": {
-     "console/kanal-glowny": "1",
+     "console/main-channel": "1",
      "diagnostic/asystent": "1",
-     "e-kancelaria/analiza": "1",
-     "e-kancelaria/czat": "1",
-     "e-kancelaria/kontrola-kont": "1",
-     "e-kancelaria/lexarena-ocena": "1",
-     "e-kancelaria/lexarena-runda": "1",
-     "e-kancelaria/lexarena-skrypt": "1",
-     "e-kancelaria/wyszukiwanie": "1",
+     "e-kancelaria/analysis": "1",
+     "e-kancelaria/chat": "1",
+     "e-kancelaria/account-checks": "1",
+     "e-kancelaria/lexarena-evaluation": "1",
+     "e-kancelaria/lexarena-round": "1",
+     "e-kancelaria/lexarena-script": "1",
+     "e-kancelaria/search": "1",
      "lynx/ai": "1",
      "pilot/eadmin-core": "1",
-     "pilot/hub-czat": "1",
+     "pilot/hub-chat": "1",
      "pilot/hub-eadmin": "1",
-     "pilot/hub-eadmin-strumien": "1",
+     "pilot/hub-eadmin-stream": "1",
      "wlasciciel/admin-aplikacja": "1",
      "wlasciciel/admin-terminal": "1",
      "wlasciciel/agent-aplikacja": "1",
@@ -21300,9 +21300,9 @@
     },
     "danaco-nexus": {
      "diagnostic/asystent": "1",
-     "nexus/kontrola-kont": "1",
-     "nexus/szybkie-pytanie": "1",
-     "nexus/tlumacz": "1",
+     "nexus/account-checks": "1",
+     "nexus/quick-question": "1",
+     "nexus/translator": "1",
      "wlasciciel/admin-aplikacja": "1",
      "wlasciciel/admin-terminal": "1",
      "wlasciciel/agent-aplikacja": "1",
@@ -21438,21 +21438,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "1",
-     "e-kancelaria/analiza": "1",
-     "e-kancelaria/czat": "1",
-     "e-kancelaria/kontrola-kont": "1",
-     "e-kancelaria/lexarena-ocena": "1",
-     "e-kancelaria/lexarena-runda": "1",
-     "e-kancelaria/lexarena-skrypt": "1",
-     "e-kancelaria/wyszukiwanie": "1",
+     "e-kancelaria/analysis": "1",
+     "e-kancelaria/chat": "1",
+     "e-kancelaria/account-checks": "1",
+     "e-kancelaria/lexarena-evaluation": "1",
+     "e-kancelaria/lexarena-round": "1",
+     "e-kancelaria/lexarena-script": "1",
+     "e-kancelaria/search": "1",
      "lynx/ai": "1",
      "pilot/eadmin-core": "1"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "1",
-     "nexus/kontrola-kont": "1",
-     "nexus/szybkie-pytanie": "1",
-     "nexus/tlumacz": "1"
+     "nexus/account-checks": "1",
+     "nexus/quick-question": "1",
+     "nexus/translator": "1"
     }
    },
    "zalecenie": {
@@ -21982,21 +21982,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "10",
-     "e-kancelaria/analiza": "1",
-     "e-kancelaria/czat": "1",
-     "e-kancelaria/kontrola-kont": "1",
-     "e-kancelaria/lexarena-ocena": "1",
-     "e-kancelaria/lexarena-runda": "1",
-     "e-kancelaria/lexarena-skrypt": "1",
-     "e-kancelaria/wyszukiwanie": "1",
+     "e-kancelaria/analysis": "1",
+     "e-kancelaria/chat": "1",
+     "e-kancelaria/account-checks": "1",
+     "e-kancelaria/lexarena-evaluation": "1",
+     "e-kancelaria/lexarena-round": "1",
+     "e-kancelaria/lexarena-script": "1",
+     "e-kancelaria/search": "1",
      "lynx/ai": "1",
      "pilot/eadmin-core": "1"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "10",
-     "nexus/kontrola-kont": "1",
-     "nexus/szybkie-pytanie": "1",
-     "nexus/tlumacz": "1"
+     "nexus/account-checks": "1",
+     "nexus/quick-question": "1",
+     "nexus/translator": "1"
     }
    },
    "zalecenie": {
@@ -22022,20 +22022,20 @@
    "obecnie": {
     "danaco-server": {
      "polityka_zarzadzana": "50000",
-     "console/kanal-glowny": "50000",
+     "console/main-channel": "50000",
      "diagnostic/asystent": "8000",
-     "e-kancelaria/analiza": "8000",
-     "e-kancelaria/czat": "8000",
-     "e-kancelaria/kontrola-kont": "8000",
-     "e-kancelaria/lexarena-ocena": "8000",
-     "e-kancelaria/lexarena-runda": "8000",
-     "e-kancelaria/lexarena-skrypt": "8000",
-     "e-kancelaria/wyszukiwanie": "8000",
+     "e-kancelaria/analysis": "8000",
+     "e-kancelaria/chat": "8000",
+     "e-kancelaria/account-checks": "8000",
+     "e-kancelaria/lexarena-evaluation": "8000",
+     "e-kancelaria/lexarena-round": "8000",
+     "e-kancelaria/lexarena-script": "8000",
+     "e-kancelaria/search": "8000",
      "lynx/ai": "8000",
      "pilot/eadmin-core": "8000",
-     "pilot/hub-czat": "50000",
+     "pilot/hub-chat": "50000",
      "pilot/hub-eadmin": "50000",
-     "pilot/hub-eadmin-strumien": "50000",
+     "pilot/hub-eadmin-stream": "50000",
      "wlasciciel/admin-aplikacja": "50000",
      "wlasciciel/admin-terminal": "50000",
      "wlasciciel/agent-aplikacja": "50000",
@@ -22045,9 +22045,9 @@
     "danaco-nexus": {
      "polityka_zarzadzana": "50000",
      "diagnostic/asystent": "8000",
-     "nexus/kontrola-kont": "8000",
-     "nexus/szybkie-pytanie": "8000",
-     "nexus/tlumacz": "8000",
+     "nexus/account-checks": "8000",
+     "nexus/quick-question": "8000",
+     "nexus/translator": "8000",
      "wlasciciel/admin-aplikacja": "50000",
      "wlasciciel/admin-terminal": "50000",
      "wlasciciel/agent-aplikacja": "50000",
@@ -22099,21 +22099,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "1",
-     "e-kancelaria/analiza": "1",
-     "e-kancelaria/czat": "1",
-     "e-kancelaria/kontrola-kont": "1",
-     "e-kancelaria/lexarena-ocena": "1",
-     "e-kancelaria/lexarena-runda": "1",
-     "e-kancelaria/lexarena-skrypt": "1",
-     "e-kancelaria/wyszukiwanie": "1",
+     "e-kancelaria/analysis": "1",
+     "e-kancelaria/chat": "1",
+     "e-kancelaria/account-checks": "1",
+     "e-kancelaria/lexarena-evaluation": "1",
+     "e-kancelaria/lexarena-round": "1",
+     "e-kancelaria/lexarena-script": "1",
+     "e-kancelaria/search": "1",
      "lynx/ai": "1",
      "pilot/eadmin-core": "1"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "1",
-     "nexus/kontrola-kont": "1",
-     "nexus/szybkie-pytanie": "1",
-     "nexus/tlumacz": "1"
+     "nexus/account-checks": "1",
+     "nexus/quick-question": "1",
+     "nexus/translator": "1"
     }
    },
    "zalecenie": {
@@ -22601,21 +22601,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "diagnostic-asystent",
-     "e-kancelaria/analiza": "e-kancelaria-analiza",
-     "e-kancelaria/czat": "e-kancelaria-czat",
-     "e-kancelaria/kontrola-kont": "e-kancelaria-kontrola-kont",
-     "e-kancelaria/lexarena-ocena": "e-kancelaria-lexarena-ocena",
-     "e-kancelaria/lexarena-runda": "e-kancelaria-lexarena-runda",
-     "e-kancelaria/lexarena-skrypt": "e-kancelaria-lexarena-skrypt",
-     "e-kancelaria/wyszukiwanie": "e-kancelaria-wyszukiwanie",
+     "e-kancelaria/analysis": "e-kancelaria-analysis",
+     "e-kancelaria/chat": "e-kancelaria-chat",
+     "e-kancelaria/account-checks": "e-kancelaria-account-checks",
+     "e-kancelaria/lexarena-evaluation": "e-kancelaria-lexarena-evaluation",
+     "e-kancelaria/lexarena-round": "e-kancelaria-lexarena-round",
+     "e-kancelaria/lexarena-script": "e-kancelaria-lexarena-script",
+     "e-kancelaria/search": "e-kancelaria-search",
      "lynx/ai": "lynx-ai",
      "pilot/eadmin-core": "pilot-eadmin-core"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "diagnostic-asystent",
-     "nexus/kontrola-kont": "nexus-kontrola-kont",
-     "nexus/szybkie-pytanie": "nexus-szybkie-pytanie",
-     "nexus/tlumacz": "nexus-tlumacz"
+     "nexus/account-checks": "nexus-account-checks",
+     "nexus/quick-question": "nexus-quick-question",
+     "nexus/translator": "nexus-translator"
     }
    },
    "zalecenie": {
@@ -22624,7 +22624,7 @@
     "wartosc_aplikacji": "<projekt>-<miejsce>",
     "warstwa": "miejsce.zmienne",
     "zakres": "tekst bez ukośników",
-    "uzasadnienie": "Wyznacza nazwę katalogu transkryptów miejsca aplikacji razem z `CLAUDE_CONFIG_DIR` (dziś np. `diagnostic-asystent`, `e-kancelaria-czat`). Sesje właściciela: nie ustawiać, bo `danaco-przejmij-sesje` szuka transkryptów w domyślnych katalogach."
+    "uzasadnienie": "Wyznacza nazwę katalogu transkryptów miejsca aplikacji razem z `CLAUDE_CONFIG_DIR` (dziś np. `diagnostic-asystent`, `e-kancelaria-chat`). Sesje właściciela: nie ustawiać, bo `danaco-przejmij-sesje` szuka transkryptów w domyślnych katalogach."
    }
   },
   {
@@ -22998,21 +22998,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "1",
-     "e-kancelaria/analiza": "1",
-     "e-kancelaria/czat": "1",
-     "e-kancelaria/kontrola-kont": "1",
-     "e-kancelaria/lexarena-ocena": "1",
-     "e-kancelaria/lexarena-runda": "1",
-     "e-kancelaria/lexarena-skrypt": "1",
-     "e-kancelaria/wyszukiwanie": "1",
+     "e-kancelaria/analysis": "1",
+     "e-kancelaria/chat": "1",
+     "e-kancelaria/account-checks": "1",
+     "e-kancelaria/lexarena-evaluation": "1",
+     "e-kancelaria/lexarena-round": "1",
+     "e-kancelaria/lexarena-script": "1",
+     "e-kancelaria/search": "1",
      "lynx/ai": "1",
      "pilot/eadmin-core": "1"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "1",
-     "nexus/kontrola-kont": "1",
-     "nexus/szybkie-pytanie": "1",
-     "nexus/tlumacz": "1"
+     "nexus/account-checks": "1",
+     "nexus/quick-question": "1",
+     "nexus/translator": "1"
     }
    },
    "zalecenie": {
@@ -23205,19 +23205,19 @@
    "wersja_w_opisie": "",
    "obecnie": {
     "danaco-server": {
-     "console/kanal-glowny": "/danaco-server/danaco-cache/accounts/danaco-official/tmp",
-     "pilot/hub-czat": "/danaco-server/danaco-cache/accounts/danaco-official/tmp",
-     "pilot/hub-eadmin": "/danaco-server/danaco-cache/accounts/danaco-official/tmp",
-     "pilot/hub-eadmin-strumien": "/danaco-server/danaco-cache/accounts/danaco-official/tmp",
-     "wlasciciel/admin-aplikacja": "/danaco-server/danaco-cache/accounts/danaco-official/tmp",
-     "wlasciciel/admin-terminal": "/danaco-server/danaco-cache/accounts/danaco-official/tmp",
+     "console/main-channel": "/danaco-server/danaco-cache/accounts/admin/tmp",
+     "pilot/hub-chat": "/danaco-server/danaco-cache/accounts/admin/tmp",
+     "pilot/hub-eadmin": "/danaco-server/danaco-cache/accounts/admin/tmp",
+     "pilot/hub-eadmin-stream": "/danaco-server/danaco-cache/accounts/admin/tmp",
+     "wlasciciel/admin-aplikacja": "/danaco-server/danaco-cache/accounts/admin/tmp",
+     "wlasciciel/admin-terminal": "/danaco-server/danaco-cache/accounts/admin/tmp",
      "wlasciciel/agent-aplikacja": "/danaco-server/danaco-cache/accounts/agent/tmp",
      "wlasciciel/agent-terminal": "/danaco-server/danaco-cache/accounts/agent/tmp",
      "wlasciciel/diagnostic-terminal": "/danaco-server/danaco-cache/accounts/diagnostic/tmp"
     },
     "danaco-nexus": {
-     "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-cache/accounts/danaco-official/tmp",
-     "wlasciciel/admin-terminal": "/danaco-nexus/danaco-cache/accounts/danaco-official/tmp",
+     "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-cache/accounts/admin/tmp",
+     "wlasciciel/admin-terminal": "/danaco-nexus/danaco-cache/accounts/admin/tmp",
      "wlasciciel/agent-aplikacja": "/danaco-nexus/danaco-cache/accounts/agent/tmp",
      "wlasciciel/agent-terminal": "/danaco-nexus/danaco-cache/accounts/agent/tmp",
      "wlasciciel/diagnostic-terminal": "/danaco-nexus/danaco-cache/accounts/diagnostic/tmp"
@@ -23456,21 +23456,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "<katalog konfiguracji miejsca>",
-     "e-kancelaria/analiza": "<katalog konfiguracji miejsca>",
-     "e-kancelaria/czat": "<katalog konfiguracji miejsca>",
-     "e-kancelaria/kontrola-kont": "<katalog konfiguracji miejsca>",
-     "e-kancelaria/lexarena-ocena": "<katalog konfiguracji miejsca>",
-     "e-kancelaria/lexarena-runda": "<katalog konfiguracji miejsca>",
-     "e-kancelaria/lexarena-skrypt": "<katalog konfiguracji miejsca>",
-     "e-kancelaria/wyszukiwanie": "<katalog konfiguracji miejsca>",
+     "e-kancelaria/analysis": "<katalog konfiguracji miejsca>",
+     "e-kancelaria/chat": "<katalog konfiguracji miejsca>",
+     "e-kancelaria/account-checks": "<katalog konfiguracji miejsca>",
+     "e-kancelaria/lexarena-evaluation": "<katalog konfiguracji miejsca>",
+     "e-kancelaria/lexarena-round": "<katalog konfiguracji miejsca>",
+     "e-kancelaria/lexarena-script": "<katalog konfiguracji miejsca>",
+     "e-kancelaria/search": "<katalog konfiguracji miejsca>",
      "lynx/ai": "<katalog konfiguracji miejsca>",
      "pilot/eadmin-core": "<katalog konfiguracji miejsca>"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "<katalog konfiguracji miejsca>",
-     "nexus/kontrola-kont": "<katalog konfiguracji miejsca>",
-     "nexus/szybkie-pytanie": "<katalog konfiguracji miejsca>",
-     "nexus/tlumacz": "<katalog konfiguracji miejsca>"
+     "nexus/account-checks": "<katalog konfiguracji miejsca>",
+     "nexus/quick-question": "<katalog konfiguracji miejsca>",
+     "nexus/translator": "<katalog konfiguracji miejsca>"
     }
    },
    "zalecenie": {
@@ -23705,10 +23705,10 @@
    "wersja_w_opisie": "",
    "obecnie": {
     "danaco-server": {
-     "console/kanal-glowny": "false",
-     "pilot/hub-czat": "false",
+     "console/main-channel": "false",
+     "pilot/hub-chat": "false",
      "pilot/hub-eadmin": "false",
-     "pilot/hub-eadmin-strumien": "false",
+     "pilot/hub-eadmin-stream": "false",
      "wlasciciel/admin-aplikacja": "false",
      "wlasciciel/admin-terminal": "false",
      "wlasciciel/agent-aplikacja": "false",
@@ -24061,21 +24061,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "60000",
-     "e-kancelaria/analiza": "60000",
-     "e-kancelaria/czat": "60000",
-     "e-kancelaria/kontrola-kont": "60000",
-     "e-kancelaria/lexarena-ocena": "60000",
-     "e-kancelaria/lexarena-runda": "60000",
-     "e-kancelaria/lexarena-skrypt": "60000",
-     "e-kancelaria/wyszukiwanie": "60000",
+     "e-kancelaria/analysis": "60000",
+     "e-kancelaria/chat": "60000",
+     "e-kancelaria/account-checks": "60000",
+     "e-kancelaria/lexarena-evaluation": "60000",
+     "e-kancelaria/lexarena-round": "60000",
+     "e-kancelaria/lexarena-script": "60000",
+     "e-kancelaria/search": "60000",
      "lynx/ai": "60000",
      "pilot/eadmin-core": "60000"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "60000",
-     "nexus/kontrola-kont": "60000",
-     "nexus/szybkie-pytanie": "60000",
-     "nexus/tlumacz": "60000"
+     "nexus/account-checks": "60000",
+     "nexus/quick-question": "60000",
+     "nexus/translator": "60000"
     }
    },
    "zalecenie": {
@@ -24101,21 +24101,21 @@
    "obecnie": {
     "danaco-server": {
      "diagnostic/asystent": "600000",
-     "e-kancelaria/analiza": "600000",
-     "e-kancelaria/czat": "600000",
-     "e-kancelaria/kontrola-kont": "600000",
-     "e-kancelaria/lexarena-ocena": "600000",
-     "e-kancelaria/lexarena-runda": "600000",
-     "e-kancelaria/lexarena-skrypt": "600000",
-     "e-kancelaria/wyszukiwanie": "600000",
+     "e-kancelaria/analysis": "600000",
+     "e-kancelaria/chat": "600000",
+     "e-kancelaria/account-checks": "600000",
+     "e-kancelaria/lexarena-evaluation": "600000",
+     "e-kancelaria/lexarena-round": "600000",
+     "e-kancelaria/lexarena-script": "600000",
+     "e-kancelaria/search": "600000",
      "lynx/ai": "600000",
      "pilot/eadmin-core": "600000"
     },
     "danaco-nexus": {
      "diagnostic/asystent": "600000",
-     "nexus/kontrola-kont": "600000",
-     "nexus/szybkie-pytanie": "600000",
-     "nexus/tlumacz": "600000"
+     "nexus/account-checks": "600000",
+     "nexus/quick-question": "600000",
+     "nexus/translator": "600000"
     }
    },
    "zalecenie": {

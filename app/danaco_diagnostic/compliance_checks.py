@@ -1,4 +1,5 @@
-"""Kontrole zgodności konfiguracji jako pozycje panelu: nazwy, izolacja modelu, wykaz zmiennych i odciski plików `launch.json` (plan 11.8).
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Kontrole zgodności konfiguracji jako pozycje panelu: nazwy, izolacja modelu, wykaz zmiennych i odciski plików `launch.json` profili w `/etc/danaco/<konto>/<grupa>/<profil>/`.
 
 Kontrole wykonują istniejące programy repozytorium Danaco Config (walidatory nazw, `danaco-model-isolation-check`, `build_variables.py --check`); panel niczego nie zmienia,
 tylko zapisuje wynik w pliku `data/checks/danaco-config-rules.json` (format wersji 2 z `kontrole_zewnetrzne`), więc stan `error` daje alarm krytyczny, a `warning` ostrzeżenie.
@@ -27,14 +28,14 @@ INTERVAL_S = 1800.0
 PYTHON = "/usr/bin/python3"
 LIMIT_S = 240.0
 ISOLATION_PROGRAM = "/usr/local/sbin/danaco-model-isolation-check"
-PROFILES_RELATIVE = "danaco-services/danaco-code-cli/profiles"
+PROFILES_DIR = Path("/etc/danaco")
 MAX_PROFILES = 40
 MAX_TEXT = 400
 READ_FINGERPRINTS = (
     "import glob,json,sys\n"
     "out=[]\n"
-    "for p in sorted(glob.glob(sys.argv[1]+'/*/*/launch.json')):\n"
-    "    name='/'.join(p.split('/')[-3:-1])\n"
+    "for p in sorted(glob.glob(sys.argv[1]+'/*/*/*/launch.json')):\n"
+    "    name='/'.join(p.split('/')[-4:-1])\n"
     "    try:\n"
     "        d=json.load(open(p,encoding='utf-8'))\n"
     "        f=d.get('fingerprint') or {}\n"
@@ -73,7 +74,7 @@ def _run_validator(k: Kontekst, root: Path, key: str, name: str, program: Path, 
 
 def names_checks(k: Kontekst, root: Path, since: str) -> list[dict[str, Any]]:
     tests = root / "danaco-server-config" / "tests"
-    advice = "Zmień nazwę zgodnie z rozdziałem 8.2 planu zmiany nazw; wykazy zaległych tylko maleją."
+    advice = "Zmień nazwę zgodnie z planem zmiany nazw; wykazy zaległych tylko maleją."
     return [
         _run_validator(k, root, "names-files", "Nazwy plików i katalogów", tests / "file-names-check.py", since, advice),
         _run_validator(k, root, "names-identifiers", "Identyfikatory w kodzie", tests / "identifiers-check.py", since, advice),
@@ -82,7 +83,7 @@ def names_checks(k: Kontekst, root: Path, since: str) -> list[dict[str, Any]]:
 
 def isolation_check(k: Kontekst, since: str) -> dict[str, Any]:
     name = "Izolacja modelu od poświadczeń i konfiguracji"
-    advice = "Uruchom `sudo danaco-model-isolation-check all -v` i usuń niezgodność (rozdz. 10 planu)."
+    advice = "Uruchom `sudo danaco-model-isolation-check all -v` i usuń niezgodność."
     code, output = poza_sandbox.uruchom(k, [ISOLATION_PROGRAM, "all"], LIMIT_S)
     if code == 0:
         return _check("isolation", name, "ok", "Wszystkie kontrole izolacji zgodne.", None, since)
@@ -141,7 +142,7 @@ def collect(k: Kontekst, u: Ustawienia, now: float) -> list[dict[str, Any]]:
     checks = names_checks(k, root, since)
     checks.append(isolation_check(k, since))
     checks.append(variables_check(k, root, since))
-    checks.append(fingerprint_check(k, root, Path("/") / u.serwer / PROFILES_RELATIVE, since))
+    checks.append(fingerprint_check(k, root, PROFILES_DIR, since))
     return checks[: kontrole_zewnetrzne.MAKS_KONTROLI]
 
 

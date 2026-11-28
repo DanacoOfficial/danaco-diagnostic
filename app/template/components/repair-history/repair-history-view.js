@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { dataGodzina, fCzasSek, fDzien, ilosc, ms, tablica, tekstLub } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
@@ -19,7 +20,7 @@ import { section } from "../section/section.js";
 import { celNaprawy, etykietaWynikuNaprawy, kluczWpisuNaprawy, nazwaAkcji, opisCelu, przejsciaNaprawy, serwerHistorii, wpisyHistoriiNapraw, zrodloNaprawy } from "./repair-history.js";
 import { areaChoice, areaEntryView, areaGuard, areaParam, areaSafeId, areaSlug } from "../alerts/area-kit.js";
 
-/* ---------- Naprawy serwera i Historia napraw (pakiet „obszary”, etap C3b): `data-table` z filtrami, panelem wpisu `?panel=`, kolumną „Weryfikacja” z kolejki napraw i odnośnikiem do Historii czynności ----------
+/* ---------- Naprawy serwera i Historia napraw (pakiet „obszary”): `data-table` z filtrami, panelem wpisu `?panel=`, kolumną „Weryfikacja” z kolejki napraw i odnośnikiem do Historii czynności ----------
    Dane: wpisy dziennika akcji usługi (`app.dziennik`, pobierane przez `pobierzDziennikGdyPotrzebny` w programie głównym) dla bieżącego serwera albo wszystkich (`?serwer=wszystkie`);
    rodzaj, wynik i pochodzenie z kolejki zawężają widok po stronie przeglądarki (`?f=`). */
 const REPAIR_SERVER_ACTIONS = [

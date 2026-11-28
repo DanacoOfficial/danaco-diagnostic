@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { CZAS, app } from "../../common/stale.js";
 import { pobierz } from "../../common/formatting.js";
 import { adresPlikow, adresPulpitu } from "../../common/routes.js";
@@ -10,7 +11,7 @@ import { wylogujLokalnie } from "../login/login.js";
 import { cyklTeraz, zadanieJson } from "../../common/communication.js";
 import { confirmAction } from "../confirm/confirm.js";
 
-/* ---------- Serwery: warunek zmian i akcje strony serwera (etap C8) ----------
+/* ---------- Serwery: warunek zmian i akcje strony serwera ----------
    Widok dodawania serwera (`#/dodaj-serwer`: formularz, postęp kroków, klucz publiczny) jest w pakiecie na żądanie „server-add” (`server-add.js`). Tu zostaje to, czego używa program główny:
    `moznaZmieniacSerwery` (warunek w menu, Pulpicie i obszarach) oraz `akcjeSerwera` (akcja główna „Pliki” i „Więcej ▾” strony serwera). Usunięcie serwera i zmiana kontroli idą przez okno potwierdzenia
    (`confirmAction`): ryzyko, „Czy da się cofnąć” i podgląd skutku; błąd wykonania zostaje w oknie z powodem, a ten sam przycisk próbuje jeszcze raz. */

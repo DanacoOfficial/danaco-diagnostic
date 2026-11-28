@@ -1,4 +1,4 @@
-// Scenariusze list obszarów serwera na wspólnych klockach widoków (etap C3a) w prawdziwej przeglądarce na serwerze próbnym API: Usługi, Kontenery, Procesy, Zadania,
+// Scenariusze list obszarów serwera na wspólnych klockach widoków w prawdziwej przeglądarce na serwerze próbnym API: Usługi, Kontenery, Procesy, Zadania,
 // Maszyny, Aktualizacje, Dyski, Pamięć, Procesor, Sieć, Sesje, Połączenia, Danaco Too, Automatyzacje, Agenci. Każdy obszar: podsumowanie w nagłówku, lista z filtrami
 // (szukaj, chipy stanu, „N z M”, stan w adresie), tabela (problemy najpierw, sortowanie, zaznaczanie, wiersz rozwijany `?row=`), działania zbiorcze jednym oknem potwierdzenia,
 // axe-core, 400 i 1366 px. Selektory po atrybutach `data-*` (`data-table`, `data-row`, `data-filter-list`, `data-filter`, `data-akcja`, `data-section`).
@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 const { pomoce } = require("./config-helpers.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;

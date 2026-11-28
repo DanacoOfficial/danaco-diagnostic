@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import functools
 import http.server
 import json
@@ -424,7 +425,7 @@ class TestZUslugaPushNaLocalhost(PodstawaPush):
 
 
 class TestWstrzymaniaPoOdmowie(PodstawaPush):
-    """R-12: 429/503 wstrzymują wysyłkę na urządzenie (Retry-After albo 60 s, potem dłużej), zamiast ponawiać przy każdym odświeżeniu."""
+    """Odpowiedzi 429/503 wstrzymują wysyłkę na urządzenie (Retry-After albo 60 s, potem dłużej), zamiast ponawiać przy każdym odświeżeniu."""
 
     def test_czas_wstrzymania_z_naglowka_i_domyslny(self) -> None:
         self.assertEqual(czas_wstrzymania("120", None, TERAZ), 120)
@@ -473,7 +474,7 @@ class TestWstrzymaniaPoOdmowie(PodstawaPush):
 
 
 class TestWygaslychSubskrypcji(PodstawaPush):
-    """R-12: wygasła subskrypcja (404/410) nie znika po cichu: lista wygasłych w profilu, wywołanie usługi (e-mail), odnowienie ze strony."""
+    """Wygasła subskrypcja (404/410) nie znika po cichu: lista wygasłych w profilu, wywołanie usługi (e-mail), odnowienie ze strony."""
 
     def setUp(self) -> None:
         super().setUp()

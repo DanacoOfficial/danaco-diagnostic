@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Wersje Code CLI na serwerze dla zakładki Danaco Config: dane aktualizacji z `stan-automatu.json` i akcje „Wróć do poprzedniej” oraz
 ręczne przypięcie przetestowanej wersji.
 
@@ -23,7 +24,7 @@ PRZYPNIJ = "przypnij-wersje-code-cli"
 AKCJE = (WROC, PRZYPNIJ)
 WZOR_WERSJI = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\Z")
 FORMAT_STANU = 1
-# Automat chodzi raz na dobę: stan starszy niż dwie doby oznacza, że timer nie działa (fakt W5 planu).
+# Automat chodzi raz na dobę: stan starszy niż dwie doby oznacza, że timer nie działa.
 MAKS_WIEK_STANU_S = 2 * 86400
 OSTRZEZENIE_NIEWDROZONEJ_S = 86400
 ALARM_KRYTYCZNY_NIEWDROZONEJ_S = 3 * 86400

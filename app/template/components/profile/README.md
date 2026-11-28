@@ -1,7 +1,8 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # profil
 
 ## Cel
-Profil właściciela (etap C8) na wspólnych klockach, w pakiecie na żądanie „profile” (`profile.js`): karty `?karta=` Konto (wygląd, hasło, adres e-mail jako `form` + `form-actions`, „Zastosuj” z oknem potwierdzenia i podglądem „było → będzie”), Urządzenia (klucze logowania i zalogowane urządzenia jako `data-table` z zaznaczaniem i jednym oknem `confirm` na czynność zbiorczą) i Powiadomienia (sekcja z `komponenty/phone/phone-view.js`). Odczyt profilu to zasób `Resource`. Hasła nie zostają w pamięci formularza po zapisie.
+Profil właściciela na wspólnych klockach, w pakiecie na żądanie „profile” (`profile.js`): karty `?karta=` Konto (wygląd, hasło, adres e-mail jako `form` + `form-actions`, „Zastosuj” z oknem potwierdzenia i podglądem „było → będzie”), Urządzenia (klucze logowania i zalogowane urządzenia jako `data-table` z zaznaczaniem i jednym oknem `confirm` na czynność zbiorczą) i Powiadomienia (sekcja z `components/phone/phone-view.js`). Odczyt profilu to zasób `Resource`. Hasła nie zostają w pamięci formularza po zapisie.
 Wielkość tekstu (`appearance.js`) zostaje w programie głównym, bo zapamiętaną wielkość trzeba zastosować przy starcie strony.
 
 ## Kto korzysta

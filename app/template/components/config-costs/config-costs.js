@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { h } from "../../common/dom-tree.js";
 import { topicLabelOfRoute } from "../../common/route-registry.js";
 import { ilosc, liczba, tablica } from "../../common/formatting.js";
@@ -21,7 +22,7 @@ import { plakietka } from "../badge/badge.js";
 import { resourceView } from "../resource-state/resource-state.js";
 import { section } from "../section/section.js";
 
-/* ---------- Koszty i limity: konta modelu, zużycie sesji i agentów, limity z formularzem ze schematu części A. Panel pokazuje i alarmuje; limity egzekwuje zespół agentów.
+/* ---------- Koszty i limity: konta modelu, zużycie sesji i agentów, limity z formularzem ze schematu. Panel pokazuje i alarmuje; limity egzekwuje zespół agentów.
    Listy to `data-table` z `filter-list`, stany odczytów pokazuje `Resource`, a limity to `form` z paskiem `form-actions` i podglądem liczonym samym po zmianie pola. ---------- */
 const SERWER_ZAPISU_LIMITOW = "danaco-server";
 const GRUPY_ZUZYCIA = [["session", "Sesje"], ["day", "Dni"], ["agent", "Agenci w tle"], ["model", "Modele"], ["account", "Konta systemowe"], ["project", "Projekty"]];
@@ -176,7 +177,7 @@ function formularzLimitow(konf) {
   const wartosci = {};
   for (const p of tablica(konf.pola)) wartosci[p.pole] = p.wartosc;
   const form = ensureForm("koszty-limity", sekcje, wartosci);
-  const pobierz = (zmienione) => podgladZasobu(Object.assign({ rodzaj: "limits", baza: konf.baza, autor: "wlasciciel" }, zmienione));
+  const pobierz = (zmienione) => podgladZasobu(Object.assign({ rodzaj: "limits", baza: konf.baza, autor: "danaco_official" }, zmienione));
   synchronizujPodglad(podgladLimitow, changedValues(form), pobierz);
   const ryzyko = podgladLimitow.podglad ? podgladLimitow.podglad.ryzyko : null;
   const opcje = {
@@ -187,7 +188,7 @@ function formularzLimitow(konf) {
       await wykonajCzynnosc(kontekstZapisuZasobu(SERWER_ZAPISU_LIMITOW, podglad, () => wyczyscPodglad(podgladLimitow)));
     },
   };
-  return section({ key: "koszty-limity-formularz", title: "Limity pracy", subtitle: "Schemat pól i granice pochodzą z części A (" + (konf.schemat === "danaco-config" ? "danaco-config" : "kopia robocza do czasu dostarczenia schematu") + ")." },
+  return section({ key: "koszty-limity-formularz", title: "Limity pracy", subtitle: "Schemat pól i granice pochodzą z kontraktu limitów (" + (konf.schemat === "danaco-config" ? "danaco-config" : "kopia robocza do czasu dostarczenia schematu") + ")." },
     komunikat("info", "Panel nie egzekwuje limitów. Po przekroczeniu zespół agentów zatrzymuje pracę, zapisuje limit-raport.md i zgłasza sprawę l1; odczyt dalej jest dozwolony. Nowe wartości dostanie następna sesja.", null),
     formView(form, { label: "Limity pracy", onApply: () => applyForm(form, opcje) }),
     blokPodgladuZasobu(podgladLimitow, { serwerZapisu: SERWER_ZAPISU_LIMITOW, klucz: "limity", tytul: "Podgląd zmiany limitów", bezZapisu: true }),

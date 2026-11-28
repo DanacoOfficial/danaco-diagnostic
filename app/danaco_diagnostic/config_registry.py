@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Rejestr miejsc Code CLI jako dane: pliki miejsc z repozytorium `danaco-config`, konfiguracja złożona na tym serwerze, wyjątki i stan wersji.
 
 Miejsce leży w jednym z dwóch układów: nowym `danaco-<projekt>-config/<miejsce>/` (osiem plików JSON: `profile.json`, `zmienne.json`,
@@ -8,13 +9,14 @@ miejsce jest w obu układach (okres przenoszenia), obowiązuje nowy.
 
 Źródła są te same, które wypisują `danaco-code-cli command` (pliki `profile.json`, `tresc/*.md`,
 `odcisk.json`, `polecenie.json` w magazynie serwera); moduł czyta je wprost, bez uruchamiania polecenia, bo format jest umową
-opisaną w `danaco-code-cli-config/docs/konfiguracja-code-cli.md` (rozdz. 7 i 8), a odczyt nie wymaga ścieżek wykonywalnych.
+opisaną w dokumentacji `danaco-code-cli-config/docs`, a odczyt nie wymaga ścieżek wykonywalnych.
 Nic tu nie zapisuje do repozytorium ani do magazynu.
 """
 
 import contextlib
 import hashlib
 import json
+import os
 import posixpath
 import re
 from dataclasses import dataclass, field
@@ -24,7 +26,7 @@ from typing import Any
 from . import config_account_files, config_git, git_repository as git_repozytorium
 from .config_git import PLIKI_NOWEGO_UKLADU, UKLAD_DAWNY, UKLAD_NOWY, czlon_katalogu, katalog_miejsca_wzgledny, projekt_z_katalogu
 from .explorer import BladPliku
-from .settings import Ustawienia
+from .settings import KATALOG_SERWERA, Ustawienia
 
 SEKCJE_TRESCI = ("tozsamosc", "instrukcja", "zasady", "styl", "produkt")
 NAZWA = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -185,7 +187,7 @@ def wczytaj_miejsce(u: Ustawienia, plik: Path) -> dict[str, Any]:
 
 def wczytaj_wyjatki(u: Ustawienia) -> list[dict[str, Any]]:
     """Wyjątki od zasady Code CLI zatwierdzone przez właściciela: plik `exceptions.json` repozytorium (wyjątki całych projektów; klucze `name`, `kind`,
-    `reason`, `approved`, `paths`) i pola `wyjatek` plików miejsc (wyjątki miejsc, rozdz. 13 dokumentacji konfiguracji). Wynik ma klucze odpowiedzi API panelu."""
+    `reason`, `approved`, `paths`) i pola `wyjatek` plików miejsc (wyjątki miejsc, sekcja „Wyjątki zatwierdzone” dokumentacji konfiguracji). Wynik ma klucze odpowiedzi API panelu."""
     dane = czytaj_json(u.danaco_config.repozytorium / PLIK_WYJATKOW)
     wynik = []
     for wpis in dane if isinstance(dane, list) else []:
@@ -268,17 +270,24 @@ def stan_automatu(u: Ustawienia) -> dict[str, Any] | None:
 
 SERWERY_MIEJSC = ("danaco-server", "danaco-nexus")
 PROMPT_DIRECTORY = "danaco-system-prompt-config"
-# Rejestr serwerów MCP w katalogu serwerów MCP (`danaco-mcp-programs-config/servers.tsv`; tak nazywa go render).
+# Rejestr serwerów MCP w katalogu serwerów MCP (`<katalog serwerów MCP>/servers.tsv`).
 PLIK_REJESTRU_MCP = "servers.tsv"
+# Zmienna środowiska wskazująca katalog serwerów MCP oraz dawne nazwy tego katalogu w korzeniu repozytorium `danaco-config` (zapas do czasu ich usunięcia).
+MCP_DIRECTORY_VARIABLE = "DANACO_MCP_DIRECTORY"
+LEGACY_MCP_DIRECTORY_NAMES = ("danaco-mcp-programs-config", "danaco-mcp-config")
 
 
 def katalog_mcp(u: Ustawienia) -> Path:
-    """Katalog serwerów MCP w repozytorium konfiguracji: nowa nazwa `danaco-mcp-programs-config` (D-21) albo, do czasu zmiany nazwy, dotychczasowy
-    `danaco-mcp-config`; nazwa nie jest wpisana na stałe w kodzie panelu."""
-    for nazwa in ("danaco-mcp-programs-config", "danaco-mcp-config"):
+    """Katalog serwerów MCP: `$DANACO_MCP_DIRECTORY` albo `/<serwer>/danaco-programs/agents/danaco-mcp` (`<serwer>` to nazwa tego serwera, jak w `KATALOG_SERWERA`).
+    Tylko gdy ten katalog nie istnieje, zwracany jest dawny katalog w korzeniu `danaco-config` (`danaco-mcp-programs-config`, `danaco-mcp-config`), o ile istnieje;
+    inaczej wynikiem jest katalog docelowy. Nazwa nie jest wpisana na stałe w kodzie panelu."""
+    target = Path(os.environ.get(MCP_DIRECTORY_VARIABLE) or KATALOG_SERWERA / "danaco-programs" / "agents" / "danaco-mcp")
+    if target.is_dir():
+        return target
+    for nazwa in LEGACY_MCP_DIRECTORY_NAMES:
         if (u.danaco_config.korzen / nazwa).is_dir():
             return u.danaco_config.korzen / nazwa
-    return u.danaco_config.korzen / "danaco-mcp-programs-config"
+    return target
 
 
 def wejscia_skladania(u: Ustawienia, pliki: dict[str, dict[str, Any]]) -> list[str]:
@@ -315,7 +324,9 @@ def wejscia_skladania(u: Ustawienia, pliki: dict[str, dict[str, Any]]) -> list[s
         for serwer in serwery:
             dodaj(f"danaco-code-cli-config/managed/{serwer}/managed-settings.json")
     if (pliki.get("narzedzia.json") or {}).get("mcp"):
-        dodaj(f"{katalog_mcp(u).name}/{PLIK_REJESTRU_MCP}")
+        # Rejestr jest wejściem składania tylko wtedy, gdy leży w repozytorium `danaco-config`; katalog serwerów MCP poza nim (domyślnie) nie ma ścieżki względnej.
+        with contextlib.suppress(ValueError):
+            dodaj(f"{katalog_mcp(u).relative_to(korzen).as_posix()}/{PLIK_REJESTRU_MCP}")
     return wynik
 
 

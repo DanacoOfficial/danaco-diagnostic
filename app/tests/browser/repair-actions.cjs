@@ -1,4 +1,4 @@
-// Scenariusze przycisków „Przygotuj naprawę” w karcie alarmu (naprawy etapu 2: Veeam, zombie, zapis na dysk, sprzątanie dysku i kosza, pamięć, wdrożenie konfiguracji)
+// Scenariusze przycisków „Przygotuj naprawę” w karcie alarmu (nowe akcje napraw: Veeam, zombie, zapis na dysk, sprzątanie dysku i kosza, pamięć, wdrożenie konfiguracji)
 // w prawdziwej przeglądarce na serwerze próbnym API (`stub-api.cjs` + `stub-repairs.cjs`). Pakiet na żądanie `repairs` składa ten sam program, co usługa.
 // Uruchomienie: node repair-actions.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenarios.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");

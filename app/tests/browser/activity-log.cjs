@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -34,7 +34,7 @@ const plik = (nazwa, trasa) => "file://" + path.join(katalog, nazwa) + (trasa ||
 const pauza = (ms) => new Promise((r) => setTimeout(r, ms));
 // Klucz odpowiedzi: zapytanie jako posortowany obiekt JSON (jak w stub-api.cjs i w teście Pythona).
 const klucz = (pola) => JSON.stringify(Object.fromEntries(Object.entries(pola).sort(([a], [b]) => (a < b ? -1 : 1))));
-// D-7: strona pokazuje domyślnie 15 czynności (wysokość strony ≤ 3500 px); scenarios, które czytają całą próbną historię (32 czynności), otwierają trasę z ?na_stronie=50.
+// Strona pokazuje domyślnie 15 czynności (wysokość strony ≤ 3500 px); scenarios, które czytają całą próbną historię (32 czynności), otwierają trasę z ?na_stronie=50.
 const DOMYSLNE = { sortuj: "time", kierunek: "desc", strona: "1", na_stronie: "15" };
 const TRASA_PELNA = TRASA + "?na_stronie=50";
 const oczekiwana = (pola) => odpowiedzi[klucz(Object.assign({}, DOMYSLNE, pola))];
@@ -312,7 +312,7 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
     if (szerokosc === 400) {
       await strona.locator('[data-akcja="panel-close"]').click();
       const wysokosc = await wiersze(strona).first().locator('.data-table-actions .action-menu-toggle').evaluate((el) => el.getBoundingClientRect().height);
-      // Przycisk wiersza `data-table` ma 36 px (klocek D-1; konwencja strony na telefonie to 44 px — zgłoszenie w wyniku D-4).
+      // Przycisk wiersza `data-table` ma 36 px (wymiar wspólnego klocka; konwencja strony na telefonie to 44 px — rozbieżność zgłoszona właścicielowi klocka).
       wynik("telefon 400 px: przycisk menu działań ma co najmniej 36 px", wysokosc >= 36, String(wysokosc));
       const kolumny = await strona.locator('[data-klucz="czynnosci|filtry"]').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
       wynik("telefon 400 px: filtry jeden pod drugim", kolumny === 1, String(kolumny));

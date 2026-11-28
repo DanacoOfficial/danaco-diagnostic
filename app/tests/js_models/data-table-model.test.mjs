@@ -1,4 +1,4 @@
-// Testy modelu tabeli danych bez DOM: sortowanie, cykl nagłówka, zaznaczanie, ruch fokusu i wiersz rozwijany z adresu (etap B7).
+// Testy modelu tabeli danych bez DOM: sortowanie, cykl nagłówka, zaznaczanie, ruch fokusu i wiersz rozwijany z adresu.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as t from "../../template/common/data-table-model.js";

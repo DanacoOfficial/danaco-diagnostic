@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Rozmowy asystenta zapamiętane na serwerze: mapa rozmowa → sesja Code CLI i historia wiadomości do odtworzenia panelu po przeładowaniu strony.
 
 Plik `rozmowy.json` leży w katalogu danych asystenta (obok `konfiguracja/`, gdzie Code CLI trzyma sesje), więc rozmowa przetrwa wydanie
@@ -165,7 +166,7 @@ def przenies_do_kosza(kosz: Path, sciezka: Path) -> None:
 
 
 def usun_sesje_cli(konfiguracja: Path, sesja: str, kosz: Path | None = None) -> int:
-    """Usuwa transkrypt i pliki sesji Code CLI. Z `kosz` (kosz serwera) wpisy idą do kosza (R-10) i znikają razem z nim po dobie; gdy przeniesienie się nie uda
+    """Usuwa transkrypt i pliki sesji Code CLI. Z `kosz` (kosz serwera) wpisy idą do kosza i znikają razem z nim po dobie; gdy przeniesienie się nie uda
     (inny dysk, kosz zamknięty), wpis zostaje na miejscu, a powód trafia do dziennika. Bez `kosz` albo gdy katalogu kosza nie ma (serwer bez kosza) wpisy są
     kasowane od razu. Pliki zawierają niezamaskowane wyniki poleceń, a właściciel usuwa rozmowę świadomie.
 

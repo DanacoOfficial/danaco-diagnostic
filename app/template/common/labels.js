@@ -1,5 +1,6 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 /* ---------- Słownik etykiet wspólnych czasowników (jedna lista; czysta logika bez DOM) ----------
-   Rzecz wynika z kontekstu strony, więc etykieta nie ma wariantów typu „Odśwież koszty”. W etapie A używa go szkielet strony (Wstecz, Odśwież, Więcej, karty);
+   Rzecz wynika z kontekstu strony, więc etykieta nie ma wariantów typu „Odśwież koszty”. Używa go szkielet strony (Wstecz, Odśwież, Więcej, karty);
    etykiety w pozostałych widokach przechodzą na słownik razem z ich przebudową. */
 export const LABELS = {
   back: "Wstecz",
@@ -40,7 +41,7 @@ export const LABELS = {
   recentPages: "Ostatnio odwiedzone",
 };
 
-/* Komunikaty zasobu z danymi (etap B1): rzecz („co”) wynika z kontekstu strony i wchodzi w treść zdania, np. „Nie udało się pobrać listy usług: brak odpowiedzi.” */
+/* Komunikaty zasobu z danymi: rzecz („co”) wynika z kontekstu strony i wchodzi w treść zdania, np. „Nie udało się pobrać listy usług: brak odpowiedzi.” */
 /* Liczba mnoga po polsku: 1 → „jedna”, 2–4 (poza 12–14) → „kilka”, reszta → „wiele” (np. 1 zmiana, 2 zmiany, 5 zmian). */
 export function pluralPl(n, one, few, many) {
   const abs = Math.abs(n);

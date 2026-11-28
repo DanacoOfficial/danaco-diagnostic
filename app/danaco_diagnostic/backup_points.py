@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Podgląd restore pointu Veeam i przywracanie z niego plików (operacje `punkt-*` eksploratora).
 
 Operacje działają jak reszta eksploratora (`danaco-diagnostic pliki <operacja> -`, jako root, parametry w pierwszym wierszu wejścia),
@@ -683,7 +684,7 @@ def przywroc(miejsca: Miejsca, wpis: dict[str, Any], parametry: dict[str, Any], 
     konflikt = kopiowanie.konflikt_z_parametrow(parametry)
     istnieje = plan["cel"]["typ"] is not None
     # Plik krytyczny dla serwera (także przy „zachowaj obie”: nowa nazwa w `sudoers.d` czy `sshd_config.d` jest czytana tak samo jak stara) tylko ostrzega:
-    # okno przywracania opisuje skutek (`plan["krytyczny"]`), a właściciel zatwierdza je przyciskiem, bez dodatkowego warunku (R-08).
+    # okno przywracania opisuje skutek (`plan["krytyczny"]`), a właściciel zatwierdza je przyciskiem, bez dodatkowego warunku.
     if istnieje and konflikt == "zamien":
         if not plan["do_kosza"]:
             raise BladPliku("bez-kosza", f"{plan['cel']['sciezka']} nie trafiłby do kosza, więc nie zostanie zastąpiony. Przywróć pod inną nazwą.")

@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { liczba, pobierz, tablica } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
@@ -135,7 +136,7 @@ function terminalGrupaOtwarta(idGrupy, domyslnie) {
   return idGrupy in TERMINALE.otwarte ? TERMINALE.otwarte[idGrupy] : !!domyslnie;
 }
 
-/* Samouczek (etap C8) na klockach: każda grupa poleceń to zwijana `section` (pierwsza rozwinięta; stan zwinięcia pamięta klocek), polecenie to przycisk wstawiający tekst do terminala
+/* Samouczek na klockach: każda grupa poleceń to zwijana `section` (pierwsza rozwinięta; stan zwinięcia pamięta klocek), polecenie to przycisk wstawiający tekst do terminala
    bez uruchamiania, a skróty klawiszowe to `fact-list`. Klasy `samouczek-polecenie`, `samouczek-etykieta` i `samouczek-znacznik` zostają dla przycisków poleceń. */
 const SAMOUCZEK_ETYKIETY = { title: "Samouczek poleceń", shortcuts: "Skróty klawiszowe", changes: "zmienia", insertHint: "Wstawia polecenie do terminala bez uruchamiania. Uruchomisz je klawiszem Enter, po sprawdzeniu i poprawieniu nazw." };
 

@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import threading
 import unittest
 from datetime import datetime, timezone
@@ -5,7 +6,7 @@ from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import repair_preparers as rp
-from danaco_diagnostic import repair_preparers_stage2 as rps2
+from danaco_diagnostic import repair_preparers_new_actions as nowe_akcje
 from danaco_diagnostic import repair_queue as rq
 from danaco_diagnostic import repair_verification as rv
 from danaco_diagnostic import alert_mutes
@@ -44,10 +45,10 @@ class TestKontraktuSkutku(unittest.TestCase):
 
 class TestRejestruWeryfikatorow(unittest.TestCase):
     def test_lista_akcji_kolejki_jest_rowna_liscie_weryfikatorow(self) -> None:
-        self.assertEqual(set(rv.REJESTR_WERYFIKATOROW), set(rp.AKCJE_KOLEJKI) | set(rps2.AKCJE_KOLEJKI))
+        self.assertEqual(set(rv.REJESTR_WERYFIKATOROW), set(rp.AKCJE_KOLEJKI) | set(nowe_akcje.AKCJE_KOLEJKI))
 
     def test_kazda_akcja_i_cofniecie_przygotowawcow_ma_weryfikator_a_okno(self) -> None:
-        for akcja in set(rp.AKCJE_KOLEJKI) | set(rps2.AKCJE_KOLEJKI):
+        for akcja in set(rp.AKCJE_KOLEJKI) | set(nowe_akcje.AKCJE_KOLEJKI):
             with self.subTest(akcja=akcja):
                 self.assertIn(akcja, rv.REJESTR_WERYFIKATOROW)
                 self.assertIn(akcja, rv.OKNA_WERYFIKACJI)

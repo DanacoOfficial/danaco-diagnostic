@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { bajty, dataGodzina, ilosc, liczba, liczbaLub, procent, tablica, tekstLub, wiek } from "../../common/formatting.js";
 import { h, id } from "../../common/dom-tree.js";
@@ -22,7 +23,7 @@ import { factList } from "../fact-list/fact-list.js";
 import { dataTable } from "../data-table/data-table.js";
 import { areaBulkButton, areaListEntryResource, areaExpand, areaKey, areaList, areaOptions, areaRank, areaResource, areaSection, areaStateOptions, areaSummary, areaToken } from "../services/area-list.js";
 
-/* ---------- Obszar „Dyski” (etap C3a): podsumowanie, lista dysków (problemy najpierw), macierze i zdrowie dysków, montowania, pomiar największych katalogów ---------- */
+/* ---------- Obszar „Dyski”: podsumowanie, lista dysków (problemy najpierw), macierze i zdrowie dysków, montowania, pomiar największych katalogów ---------- */
 const DSK_POLL_MS = 2500;
 const DSK_MAX_POLLS = 60;
 const DSK_MEASURE_FORM = { sciezka: "/" };

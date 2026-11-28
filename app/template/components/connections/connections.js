@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { h } from "../../common/dom-tree.js";
 import { dataGodzina, ilosc, liczba, tablica, tekstLub } from "../../common/formatting.js";
 import { OPISY } from "../../common/descriptions.js";
@@ -14,7 +15,7 @@ import { factList } from "../fact-list/fact-list.js";
 import { testujPolaczenia, wynikTestuPolaczen } from "./connections-loading.js";
 import { areaBulkButton, areaListEntryResource, areaExpand, areaKey, areaList, areaOptions, areaRank, areaSection, areaStateOptions, areaSummary, areaToken } from "../services/area-list.js";
 
-/* ---------- Połączenia (pakiet na żądanie „obszary”, etap C3a): lista połączeń serwera ze stanem z testu na żywo (problemy najpierw), „Napraw wszystkie” i naprawa pojedyncza lub zbiorcza
+/* ---------- Połączenia (pakiet na żądanie „obszary”): lista połączeń serwera ze stanem z testu na żywo (problemy najpierw), „Napraw wszystkie” i naprawa pojedyncza lub zbiorcza
    jednym oknem potwierdzenia. Naprawa idzie zwykłą drogą akcji „napraw-polaczenia” (przygotuj → okno skutków → wykonaj): usługa sama testuje, naprawia z zamkniętej listy,
    testuje ponownie i oddaje dziennik kroków. Klasy z przedrostkiem „polaczenia-”. ---------- */
 const AKCJA_NAPRAWY_POLACZEN = "napraw-polaczenia";

@@ -166,7 +166,7 @@ class TestOdstepstw(PodstawaZgodnosci):
         self.assertEqual((wyniki["instrukcja systemowa"], wyniki["wysiłek"]), ("zgodny", "nie_dotyczy"))
 
     def test_instrukcja_z_aplikacji_w_dawnym_ukladzie_bez_instrukcji_nie_dotyczy(self) -> None:
-        """Dawny układ z `tresc.zrodlo: aplikacja` (e-kancelaria/kontrola-kont): uruchomienie bez instrukcji nie jest odstępstwem."""
+        """Dawny układ z `tresc.zrodlo: aplikacja` (e-kancelaria/account-checks): uruchomienie bez instrukcji nie jest odstępstwem."""
         self.pola["tresc"] = {"zrodlo": "aplikacja"}
         self.zloz()
         wyniki = {e["element"]: e["wynik"] for e in self.ocen(self.uruchomienie())["elementy"]}

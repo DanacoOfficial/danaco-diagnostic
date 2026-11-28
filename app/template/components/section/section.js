@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { h, ikona } from "../../common/dom-tree.js";
 import { odswiezWidok } from "../../common/view-rendering.js";
 import { resourceFreshness } from "../../common/resource-model.js";
@@ -8,7 +9,7 @@ import { resourceView } from "../resource-state/resource-state.js";
 /* ---------- Sekcja strony: tytuł, podtytuł, akcje po prawej, zwijanie, własny zasób i własna świeżość ----------
    `section(options, ...treść)`; opcje: key (wymagany), title, subtitle, level ("h2" albo "h3"), actions (węzły po prawej), collapsible (tytuł jest przyciskiem `aria-expanded`),
    collapsed (stan początkowy zwiniętej sekcji), open + onToggle (sterowanie z zewnątrz, np. stanem w adresie: `open` jest prawdą o rozwinięciu, a kliknięcie tytułu woła `onToggle(nowyStan)` zamiast zapisu w pamięci modułu), resource + render + resourceOptions (treść rysuje `resourceView`; `render(dane)` zwraca węzły), freshness (opis dla wskaźnika sekcji;
-   przy `resource` pochodzi z zasobu, a przycisk ⟳ woła `resource.reload`), reference (D-1.1: zasób albo opis świeżości, z którego pochodzi wskaźnik w nagłówku strony, albo "page" — odczyt stanu serwerów;
+   przy `resource` pochodzi z zasobu, a przycisk ⟳ woła `resource.reload`), reference (zasób albo opis świeżości, z którego pochodzi wskaźnik w nagłówku strony, albo "page" — odczyt stanu serwerów;
    z `resource` sekcja pokazuje wtedy własny wskaźnik świeżości i ⟳ tylko gdy jej odczyt różni się od odczytu strony o więcej niż 60 s albo się nie udał; treść nadal rysuje `resourceView`). Stan zwinięcia pamięta moduł, więc odświeżenie widoku go nie zmienia. Zastępuje `blok` i ręczne nagłówki.
    Wskaźnik świeżości sekcji ma `data-akcja="section-refresh"`: ⟳ szkieletu strony (`refresh`) zostaje jeden na stronę. */
 const SECTION_COLLAPSED = new Map();

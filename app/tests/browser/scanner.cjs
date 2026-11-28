@@ -4,7 +4,7 @@
 // pobranie pliku, magazyn skanów, błędy kontraktu, przejścia z karty Drukarka, telefon 400 px i axe-core. Osadzenie na karcie Drukarki sprawdza `printer.cjs`.
 // Uruchomienie: node scanner.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenarusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");

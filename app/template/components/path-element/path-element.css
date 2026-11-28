@@ -1,3 +1,4 @@
+/* Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official */
 @layer aplikacja {
   .path-element { display: grid; justify-items: start; gap: var(--odstep-2); min-width: 0; }
   .path-element-tekst { max-width: 100%; color: var(--tekst-silny); overflow-wrap: anywhere; }
@@ -5,7 +6,7 @@
   .path-element-dzialania { display: flex; flex-wrap: wrap; gap: var(--odstep-2); }
   .path-element-menu { display: none; width: 100%; min-width: 0; }
   .path-element-zwarty { width: 0; min-width: 100%; }
-  /* Wartość w liście faktów (rozwinięcie wiersza, C6/C3a) to element flex o szerokości z treści: bez własnej podstawy zwarty element zwijał się do 0 px. */
+  /* Wartość w liście faktów (rozwinięcie wiersza w Witrynach i Dyskach) to element flex o szerokości z treści: bez własnej podstawy zwarty element zwijał się do 0 px. */
   .fact-text:has(> .element-sciezki-zwarty) { flex: 1 1 100%; }
   .path-element-zwarty .path-element-menu { display: block; }
   .path-element-przelacznik {

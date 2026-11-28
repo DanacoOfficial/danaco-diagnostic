@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import subprocess
+import shutil
 import tempfile
 import unittest
 from datetime import date
@@ -42,6 +43,7 @@ class Zegar:
 class PodstawaSprzedazy(unittest.TestCase):
     def setUp(self) -> None:
         self.katalog = Path(tempfile.mkdtemp(prefix="sales-usluga-"))
+        self.addCleanup(shutil.rmtree, self.katalog, ignore_errors=True)
         self.klucz = zapisz_klucz(self.katalog / "sekrety", KLUCZ_OGRANICZONY_TESTOWY)
         self.zegar = Zegar()
         self.stripe = MockStripe()
@@ -222,6 +224,7 @@ class TestOdczyt(PodstawaSprzedazy):
 class TestPamiec(unittest.TestCase):
     def test_zapis_atomowy_i_odczyt(self) -> None:
         katalog = Path(tempfile.mkdtemp(prefix="sales-pamiec-"))
+        self.addCleanup(shutil.rmtree, katalog, ignore_errors=True)
         pamiec = SalesCache(katalog / "d", lambda: 123.0)
         self.assertIsNone(pamiec.odczytaj())
         pamiec.zapisz({"oplaty": []}, "test", {"USD": {"2026-10-20": "3.9"}}, 100)
@@ -233,6 +236,7 @@ class TestPamiec(unittest.TestCase):
 
     def test_uszkodzony_plik_to_brak_pamieci(self) -> None:
         katalog = Path(tempfile.mkdtemp(prefix="sales-pamiec-"))
+        self.addCleanup(shutil.rmtree, katalog, ignore_errors=True)
         (katalog / "pamiec.json").write_text("{nie json", encoding="utf-8")
         self.assertIsNone(SalesCache(katalog, lambda: 1.0).odczytaj())
         (katalog / "pamiec.json").write_text(json.dumps({"wersja": 99, "dane": {}, "pobrano": 1}), encoding="utf-8")
@@ -501,6 +505,7 @@ class TestApiHttp(PodstawaSerwera):
     def setUp(self) -> None:
         super().setUp()
         self.katalog_s = Path(tempfile.mkdtemp(prefix="sales-http-"))
+        self.addCleanup(shutil.rmtree, self.katalog_s, ignore_errors=True)
         klucz = zapisz_klucz(self.katalog_s / "sekrety", KLUCZ_OGRANICZONY_TESTOWY)
         self.ust = ustawienia_probne(self.katalog_s / "u", sales={"stripe": {"key_file": str(klucz)}})
         self.stripe = MockStripe()

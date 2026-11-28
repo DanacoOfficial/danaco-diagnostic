@@ -1,8 +1,9 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # fact-list
 
 ## Cel
-Wiersze faktów (etap B5): etykieta, wartość i podpowiedź w jednej linii pojęć, ikona stanu (kolor + słowo + kształt — plakietka), przycisk „Kopiuj” i link do szczegółu. Jeden klocek zamiast `fakty-wiersze`,
-`kartaSkrotu` i ręcznych list `dl`; stare komponenty współistnieją do przebudowy widoków (etap C).
+Wiersze faktów: etykieta, wartość i podpowiedź w jednej linii pojęć, ikona stanu (kolor + słowo + kształt — plakietka), przycisk „Kopiuj” i link do szczegółu. Jeden klocek zamiast `fakty-wiersze`,
+`kartaSkrotu` i ręcznych list `dl`; stare komponenty współistnieją do przebudowy widoków na klocki.
 
 ## Kto korzysta
 - Widok przykładowy `components/view-examples` (karta „Fakty”).

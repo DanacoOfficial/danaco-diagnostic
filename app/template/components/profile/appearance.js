@@ -1,4 +1,5 @@
-/* ---------- Wielkość tekstu całej strony (etap C8; program główny) ----------
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+/* ---------- Wielkość tekstu całej strony (program główny) ----------
    Ustawienie tej przeglądarki: wszystkie rozmiary w stylach są w rem, więc skalują się razem. Moduł zostaje w programie głównym, bo zapamiętaną wielkość trzeba zastosować przy starcie strony,
    a formularz „Wygląd” (`profile.js`) jest w pakiecie na żądanie „profile”. */
 const KLUCZ_WIELKOSCI_TEKSTU = "danaco-diagnostic-wielkosc-tekstu";

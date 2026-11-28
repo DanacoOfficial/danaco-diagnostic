@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { CZAS, app } from "../../common/stale.js";
 import { serviceConnected } from "../../common/service-connection.js";
 import { trescObszaruZPakietu } from "../../common/on-demand-package.js";
@@ -155,7 +156,7 @@ export function pobierzPorzadekGdyPotrzebny(t) {
   });
 }
 
-/* Treść obszaru jest w pakiecie „obszary” (`processes-view.js`, etap C3a); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
+/* Treść obszaru jest w pakiecie „obszary” (`processes-view.js`); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
 export function trescProcesy(ctx) { return trescObszaruZPakietu(ctx, "trescProcesyWidok", "Procesy", "procesy"); }
 
 /* ---------- Procesy: pełna lista na żądanie z wyszukiwaniem, przedrostek „procesy-lista” ---------- */

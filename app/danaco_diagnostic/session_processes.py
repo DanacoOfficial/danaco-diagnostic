@@ -1,5 +1,6 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Sesje Claude Code i agentów: procesy z tabeli procesów oraz katalogi sesji (ustawienie `sesje` = katalog użytkowników serwera,
-np. /danaco-nexus/danaco-users; układ W3, P7.2: `<dom konta>/sessions/danaco-<projekt>/[<asystent>/]<data>-<id>/`, podagenci w tle
+np. /danaco-nexus/danaco-users: `<dom konta>/sessions/danaco-<projekt>/[<asystent>/]<data>-<id>/`, podagenci w tle
 w `podagenci/` katalogu sesji rodzica; domy w `danaco-users/<konto>` i `danaco-users/<grupa>/<konto>`)."""
 
 import json
@@ -40,7 +41,7 @@ WZOR_NAZWY_KONTA = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 
 
 def katalogi_sesji_kont(korzen: Path, limit: int = 20000) -> list[tuple[str, Path]]:
-    """Pary (konto, katalog sesji) w układzie W3 (P7.2): domy `korzen/<konto>/sessions` i `korzen/<grupa>/<konto>/sessions`, w nich
+    """Pary (konto, katalog sesji): domy `korzen/<konto>/sessions` i `korzen/<grupa>/<konto>/sessions`, w nich
     `<projekt>/<data>-<id>`, `<projekt>/<asystent>/<data>-<id>` i podagenci `<…>/<data>-<id>/podagenci/<data>-<id>`; do tego dawny
     wspólny katalog `korzen/<konto>/<data>-<id>` (jak w `danaco_code_cli_sessions`). Dowiązania pomijane (każdy katalog raz, pod
     ścieżką rzeczywistą); `limit` ogranicza liczbę wyników."""

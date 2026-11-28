@@ -1,3 +1,4 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # odwiedziny
 
 ## Cel
@@ -5,7 +6,7 @@ Obszar „Odwiedziny” (`#/odwiedziny`, karty Przegląd, Wizyty, Google; tytuł
 
 ## Kto korzysta
 - Moduły importujące: `components/repair-history/repair-history.js`, `components/trash/trash.js`, `components/header/header.js`, `components/sites/sites.js`, `common/routes.js`.
-- Publiczny interfejs (eksporty): `adresOdwiedzin`, `zapiszPlikCsv`, `przyciskCsv`, `widokWizytyOdwiedzin`, `widokOdwiedziny`; `odwiedziny-zasoby.js` daje `keyedResource` i `metricsFacts` także widokom Stron i Witryn.
+- Publiczny interfejs (eksporty): `adresOdwiedzin`, `zapiszPlikCsv`, `przyciskCsv`, `widokWizytyOdwiedzin`, `widokOdwiedziny`; `visits-resources.js` daje `keyedResource` i `metricsFacts` także widokom Stron i Witryn.
 - Punkty styku: klasy z przedrostkiem `odwiedziny-` należą do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`).
 
 ## Wykaz
@@ -15,7 +16,7 @@ Obszar „Odwiedziny” (`#/odwiedziny`, karty Przegląd, Wizyty, Google; tytuł
 | `visits.css` | arkusz stylów komponentu (metryki, nazwy, kroki, stronicowanie) | administrator | tak |
 | `visits.js` | widoki Przegląd, Wizyty, Google i karta wizyty (pakiet `narzedzia`) | administrator | tak |
 | `visits-addresses.js` | adresy i filtr z adresu (używa `common/routes.js`) | administrator | tak |
-| `odwiedziny-zasoby.js` | zasoby na klucz (`keyedResource`) i metryki jako fakty (program główny) | administrator | tak |
+| `visits-resources.js` | zasoby na klucz (`keyedResource`) i metryki jako fakty (program główny) | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta; zasoby na klucz mają limit 40 wpisów.

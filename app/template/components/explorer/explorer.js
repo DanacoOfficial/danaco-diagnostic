@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { CZAS, app } from "../../common/stale.js";
 import { id } from "../../common/dom-tree.js";
 import { oglos } from "../notification/notification.js";
@@ -9,7 +10,7 @@ import { zadanieJson } from "../../common/communication.js";
 import { widokZPakietuNaZadanie } from "../../common/on-demand-package.js";
 
 /* ---------- Eksplorator plików: w programie głównym zostają żądania do usługi, lista katalogu i to, czego potrzebują inne części strony;
-   widok (pasek akcji, files, filtry, Właściwości, okna potwierdzeń) jest w pakiecie na żądanie „files” (`eksplorator-widok.js`). ---------- */
+   widok (pasek akcji, files, filtry, Właściwości, okna potwierdzeń) jest w pakiecie na żądanie „files” (`explorer-view.js`). ---------- */
 const PAKIET_PLIKOW = "files";
 
 export function rodzicSciezki(s) {

@@ -3,7 +3,7 @@ import { runServerAction, serverActionFacts, serverActionList, serverActionNotic
 import { confirmAction } from "../components/confirm/confirm.js";
 import { powiadom } from "../components/notification/notification.js";
 
-/* ---------- Czynność serwera z oknem potwierdzenia (zgłoszenie K14) ----------
+/* ---------- Czynność serwera z oknem potwierdzenia (zgłoszenie wspólnego klocka czynności serwera) ----------
    `confirmServerAction({ client, action | actions, verb, title, target, facts, effects, warnings, risk, reversible, preview, danger, server, errorTexts, onError, successMessage, onSuccess })`
    otwiera okno klocka `confirm`; dopiero po zgodzie woła usługę (`actionPrepare` → `actionExecute`, część bez DOM w `server-action.js`). Kilka czynności (`actions`) to jedno okno
    i jedna pętla; po błędzie ten sam przycisk ponawia tylko niewykonane czynności. Zwraca obietnicę: true po wykonaniu, false po „Anuluj”. Po sukcesie: powiadomienie, `onSuccess(wynik)`

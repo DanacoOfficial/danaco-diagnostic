@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { h } from "../../common/dom-tree.js";
 import { odswiezWidok } from "../../common/view-rendering.js";
 import { createResource, bindResource, loadResource, goOffline, goOnline } from "../../common/resource-model.js";
@@ -18,9 +19,9 @@ import { ensureForm } from "../../common/form-model.js";
 import { formView } from "../form/form.js";
 import { applyForm, formActions } from "../form-actions/form-actions.js";
 
-/* ---------- Widok przykładowy klocków widoków (etap B): jedna karta na klocek, w pakiecie na żądanie „examples” ----------
+/* ---------- Widok przykładowy klocków widoków: jedna karta na klocek, w pakiecie na żądanie „examples” ----------
    Strona nie jest w menu: otwiera się z adresu #/wzorce (karty #/wzorce/<karta>) i służy do przeglądu klocków oraz do testów przeglądarkowych (selektory po `data-*`).
-   Każda karta pokazuje klocek w użyciu, tak jak będą go stosować widoki w etapie C. */
+   Każda karta pokazuje klocek w użyciu. */
 
 function examplesButton(label, onclick, key, extra) {
   return h("button", Object.assign({ type: "button", klasa: "button button-obrys button-maly", klucz: key, onclick }, extra || {}), label);

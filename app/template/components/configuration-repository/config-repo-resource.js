@@ -1,8 +1,9 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { errorReason } from "../../common/resource-model.js";
 import { zmienKonfiguracje } from "../../common/configuration-data.js";
 
-/* ---------- Repozytorium konfiguracji: zasób widoku i odczyty na żądanie (etap C7) ----------
-   Odczyty widoku idą przez pamięć `common/configuration-data.js` (wpis: dane, blad, kod, trwa, pobrano). `entryResource` daje z wpisu obiekt o kształcie `Resource` (etap B1),
+/* ---------- Repozytorium konfiguracji: zasób widoku i odczyty na żądanie ----------
+   Odczyty widoku idą przez pamięć `common/configuration-data.js` (wpis: dane, blad, kod, trwa, pobrano). `entryResource` daje z wpisu obiekt o kształcie `Resource`,
    więc stany ładowania, odświeżania, błędu i braku danych rysuje wspólny `resourceView`. Odczyt wiersza rozwijanego tabeli jest obietnicą (`readConfigRepo`). */
 export const CONFIG_REPO_LABELS = {
   newFile: "Nowy plik", edit: "Edytuj", deleteFile: "Usuń plik", gitPage: "Strona Git", gitOpen: "Otwórz w Git", checkPlan: "Sprawdź plan", runTests: "Uruchom testy", deploy: "Wdróż",
