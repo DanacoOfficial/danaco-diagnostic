@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Wydania programu z panelu: stan, kontrola przed wydaniem, podgląd, postęp zadań i uruchamianie narzędzia wydań w osobnej jednostce systemd.
 
 Przepływ: Kontrola → Przygotowanie → Podgląd → Wydanie → Po wydaniu; cofnięcie jednym przyciskiem; push `main` osobno.
@@ -24,9 +27,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-PROJEKT_DOMYSLNY = Path("/danaco-server/danaco-projects/danaco-diagnostic")
-SERWER_PROJEKTU = "danaco-server"
-SERWER_ZDALNY = "danaco-nexus"
+# Projekt wydań leży na serwerze produkcji, który uruchamia testy przeglądarkowe. Serwer zdalny jest opcjonalny: bez niego kontrole dostępności
+# i pamięci serwera zdalnego są pomijane.
+PROJEKT_DOMYSLNY = Path("/danaco-nexus/danaco-projects/danaco-diagnostic")
+SERWER_PROJEKTU = "danaco-nexus"
+SERWER_ZDALNY: str | None = None
 KONTO_WYDAN = os.environ.get("DANACO_DIAGNOSTIC_KONTO_WYDAN", "danaco-official")
 JEDNOSTKA_USLUGI = "danaco-diagnostic.service"
 LIMIT_STRONY_B = 2_000_000
@@ -34,7 +39,7 @@ LIMIT_COMMITOW = 50
 MIN_WOLNE_B = 512 * 1024 * 1024
 PROG_PAMIECI = 0.95
 SCIEZKI_WYSOKIEGO_RYZYKA = ("app/danaco_diagnostic/actions.py", "app/danaco_diagnostic/authentication.py", "app/danaco_diagnostic/server.py")
-PATH_ZADANIA = "/danaco-server/danaco-services/trash-fs/app/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+PATH_ZADANIA = "/danaco-nexus/danaco-programs/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 WZOR_ID = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[a-z]+(?:-[a-z]+){0,3}$")
 WZOR_WERSJI = re.compile(r"^[0-9a-f]{7,40}$")
 WZOR_ZRZUTU = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,78}\.png$")
@@ -460,14 +465,16 @@ def kontrola(korzen: Path, dane: Path | None = None, rozmiar_strony: int | None 
     wolne = shutil.disk_usage(wersje(korzen) if wersje(korzen).is_dir() else korzen).free
     dodaj("miejsce", "Miejsce na wersje", "ok" if wolne >= MIN_WOLNE_B else "blad", f"wolne {wolne // (1024 * 1024)} MiB")
     dodaj("blokada", "Blokada wydania", "uwaga" if blokada_zajeta(korzen) else "ok", "zajęta: trwa inne wydanie" if blokada_zajeta(korzen) else "wolna")
-    kod_ssh, _, _ = uruchom(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", SERWER_ZDALNY, "true"], 12.0)
-    dodaj("nexus", "Nexus dostępny", "ok" if kod_ssh == 0 else "blad", "połączenie SSH działa" if kod_ssh == 0 else "brak połączenia SSH")
+    if SERWER_ZDALNY:
+        kod_ssh, _, _ = uruchom(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", SERWER_ZDALNY, "true"], 12.0)
+        dodaj("zdalny", f"Serwer {SERWER_ZDALNY} dostępny", "ok" if kod_ssh == 0 else "blad", "połączenie SSH działa" if kod_ssh == 0 else "brak połączenia SSH")
     rozmiar = rozmiar_strony if rozmiar_strony is not None else _rozmiar_strony(korzen)
     if rozmiar is None:
         dodaj("strona", "Rozmiar strony", "uwaga", "nie zmierzono (próbne składanie nie powiodło się)")
     else:
         dodaj("strona", "Rozmiar strony", "ok" if rozmiar <= LIMIT_STRONY_B else "blad", f"{rozmiar / 1e6:.2f} / {LIMIT_STRONY_B / 1e6:.2f} MB")
-    for serwer, prefiks in ((SERWER_PROJEKTU, []), (SERWER_ZDALNY, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", SERWER_ZDALNY])):
+    serwery = [(SERWER_PROJEKTU, [])] + ([(SERWER_ZDALNY, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", SERWER_ZDALNY])] if SERWER_ZDALNY else [])
+    for serwer, prefiks in serwery:
         udzial, uwaga = _pamiec_jednostki(prefiks)
         if udzial is None:
             dodaj(f"pamiec-{serwer}", f"Pamięć {serwer.removeprefix('danaco-')}", "uwaga", f"nie zmierzono ({uwaga})")

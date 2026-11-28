@@ -371,8 +371,10 @@ class KontrolaPrzedWydaniem(ProjektProbny):
 
     def test_wszystko_w_porzadku(self) -> None:
         stany = self.stany(self.kontrola())
-        for klucz in ("drzewo", "galaz", "miejsce", "blokada", "nexus", "strona", "pamiec-danaco-server", "pamiec-danaco-nexus", "commity", "ryzyko"):
+        for klucz in ("drzewo", "galaz", "miejsce", "blokada", "strona", "pamiec-danaco-nexus", "commity", "ryzyko"):
             self.assertEqual(stany[klucz], "ok", klucz)
+        # Bez serwera zdalnego (jedyną produkcją jest serwer projektu) nie ma pozycji dostępności ani pamięci serwera zdalnego.
+        self.assertNotIn("zdalny", stany)
 
     def test_brudne_drzewo_i_zla_galaz_blokuja(self) -> None:
         (self.drzewo / "app" / "a.py").write_text("zmiana\n", encoding="utf-8")
@@ -382,11 +384,12 @@ class KontrolaPrzedWydaniem(ProjektProbny):
         self.assertEqual(self.stany(wynik)["galaz"], "blad")
         self.assertFalse(wynik["ok"])
 
-    def test_nexus_nieosiagalny_i_pamiec_powyzej_progu(self) -> None:
-        wynik = self.kontrola(ssh_ok=False, pamiec=(990, 1000))
+    def test_serwer_zdalny_nieosiagalny_i_pamiec_powyzej_progu(self) -> None:
+        with mock.patch.object(releases, "SERWER_ZDALNY", "danaco-kvm-gra2"):
+            wynik = self.kontrola(ssh_ok=False, pamiec=(990, 1000))
         stany = self.stany(wynik)
-        self.assertEqual(stany["nexus"], "blad")
-        self.assertEqual(stany["pamiec-danaco-server"], "blad")
+        self.assertEqual(stany["zdalny"], "blad")
+        self.assertEqual(stany["pamiec-danaco-nexus"], "blad")
 
     def test_pamiec_87_procent_to_uwaga(self) -> None:
         self.assertEqual(self.stany(self.kontrola(pamiec=(874, 1000)))["pamiec-danaco-nexus"], "uwaga")

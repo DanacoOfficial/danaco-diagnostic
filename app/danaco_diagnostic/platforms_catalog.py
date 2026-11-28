@@ -107,7 +107,7 @@ DEFAULT_PLATFORMS: tuple[PlatformDef, ...] = (
     PlatformDef(
         id="diagnostic", name="Danaco Diagnostic", description="Ten program: diagnostyka obu serwerów (diagnostyka.danaco-group.pl).", servers=(SERVER, NEXUS), projects=("danaco-diagnostic",),
         units=("danaco-diagnostic*",), hosts=("diagnostyka.*",), release_projects=("danaco-diagnostic",), project_link="danaco-diagnostic",
-        version_files=("/danaco-server/danaco-services/danaco-diagnostic/app/VERSION",),
+        version_files=("/danaco-nexus/danaco-services/danaco-diagnostic/app/VERSION",),
     ),
     PlatformDef(
         id="group", name="Danaco Group www", description="Witryna danaco-group.pl, chmura Nextcloud (cloud.danaco-group.pl) i Collabora (office.danaco-group.pl).", servers=(SERVER,), projects=("danaco-group",),

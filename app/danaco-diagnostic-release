@@ -2,7 +2,7 @@
 """Wydania danaco-diagnostic: walidator interfejsu → testy jednostkowe → wersja przyrostowa → testy przeglądarkowe i staging
 z testem od początku do końca (równolegle) → produkcja; cofnięcie.
 
-Układ projektu (/danaco-server/danaco-projects/danaco-diagnostic; projekt leży tylko na danaco-server, a program działa w katalogu usług
+Układ projektu (/danaco-nexus/danaco-projects/danaco-diagnostic; projekt leży na danaco-nexus, a program działa w katalogu usług
 każdego serwera: /<serwer>/danaco-services/danaco-diagnostic/{app,data}, dziennik akcji w /<serwer>/danaco-services/logs/danaco-diagnostic/production):
   repositories/danaco-diagnostic/  repozytorium git; drzewa robocze w repositories/worktrees/ (main: wydania); wersja
                   powstaje z drzewa, z którego uruchomiono program
@@ -72,8 +72,8 @@ from typing import IO, NoReturn
 
 REPOZYTORIUM = Path(__file__).resolve().parents[1]
 NAZWA_SERWERA = socket.gethostname().split(".")[0]
-# Projekt leży tylko na danaco-server (repozytorium, drzewa robocze, wydania, staging), także gdy narzędzie uruchomiono na innym serwerze.
-SERWER_PROJEKTU = "danaco-server"
+# Projekt leży na danaco-nexus (repozytorium, wydania, staging), także gdy narzędzie uruchomiono na innym serwerze.
+SERWER_PROJEKTU = "danaco-nexus"
 
 
 def _uklad_projektu(repozytorium: Path) -> tuple[Path, Path]:
@@ -452,11 +452,11 @@ KONTROLA_PRODUKCJI = (
     "    time.sleep(5)\n"
     "print('; '.join(problemy)); sys.exit(1 if problemy else 0)"
 )
-# Wynik monitora aplikacji `wydanie` w `data/checks/` serwera (format opisany w `app/danaco_diagnostic/external_checks.py`): stan `blad` daje
+# Wynik monitora aplikacji `wydanie` w `data/checks/` serwera (format wersji 2 opisany w `app/danaco_diagnostic/external_checks.py`): stan `blad` daje
 # alarm krytyczny (e-mail i powiadomienie push z serwera naprawczego). Argumenty: ustawienia, treść pliku albo „-” (usunięcie pliku), usuwanie przez kosz.
 ZAPIS_ALARMU = (
     "import json,os,subprocess,sys\n"
-    "d=json.load(open(sys.argv[1], encoding='utf-8')); katalog=os.path.join(d['wyjscie'], 'data', 'kontrole'); cel=os.path.join(katalog, 'wydanie.json')\n"
+    "d=json.load(open(sys.argv[1], encoding='utf-8')); katalog=os.path.join(d['wyjscie'], 'data', 'checks'); cel=os.path.join(katalog, 'wydanie.json')\n"
     "if sys.argv[2] == '-':\n"
     "    if os.path.lexists(cel):\n"
     "        serwer='/'+d['serwer']; rm=next((p for p in (serwer+'/danaco-programs/bin/rm', serwer+'/danaco-services/trash-fs/app/bin/rm') if os.access(p, os.X_OK)), '/bin/rm')\n"
@@ -505,8 +505,8 @@ def kontrola_produkcji(wersja: str) -> list[str]:
 def zglos_alarm_wydania(tekst: str, rada: str) -> None:
     """Alarm krytyczny „wydanie nie przeszło kontroli produkcji” na stronie diagnostyki każdego serwera (do następnego udanego wydania albo cofnięcia)."""
     plik = {
-        "wersja": 1, "zrodlo": "wydanie", "nazwa": "Wydania programu diagnostycznego", "zmierzono": teraz(), "waznosc_s": 86400,
-        "kontrole": [{"klucz": "kontrola-produkcji", "nazwa": "Kontrola produkcji po wydaniu", "stan": "blad", "tekst": tekst[:MAKS_TEKST_ALARMU], "rada": rada, "od": teraz()}],
+        "version": 2, "source": "wydanie", "name": "Wydania programu diagnostycznego", "measured_at": teraz(), "valid_s": 86400,
+        "checks": [{"key": "kontrola-produkcji", "name": "Kontrola produkcji po wydaniu", "state": "error", "text": tekst[:MAKS_TEKST_ALARMU], "advice": rada, "since": teraz()}],
     }
     for serwer, wynik in na_serwerach_produkcji(ZAPIS_ALARMU, json.dumps(plik, ensure_ascii=False)).items():
         if wynik.returncode != 0:

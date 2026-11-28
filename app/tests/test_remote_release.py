@@ -133,16 +133,16 @@ class TestNaSerwerzeTestowym(unittest.TestCase):
 
 
 class TestKatalogProjektu(unittest.TestCase):
-    def test_poza_drzewem_projektu_katalog_jest_zawsze_projektem_na_danaco_server(self) -> None:
-        """Projekt (repozytorium, wydania, staging) leży tylko na danaco-server, także gdy narzędzie uruchomiono na innym serwerze."""
+    def test_poza_drzewem_projektu_katalog_jest_zawsze_projektem_na_danaco_nexus(self) -> None:
+        """Projekt (repozytorium, wydania, staging) leży na danaco-nexus, także gdy narzędzie uruchomiono na innym serwerze."""
         with TemporaryDirectory() as katalog:
             kopia = Path(katalog) / "app" / "danaco-diagnostic-release"
             kopia.parent.mkdir()
             shutil.copy(KATALOG_APLIKACJI / "danaco-diagnostic-release", kopia)
-            with mock.patch("socket.gethostname", return_value="danaco-nexus"):
+            with mock.patch("socket.gethostname", return_value="danaco-kvm-gra2"):
                 wydanie = _wydanie(kopia)
-        self.assertEqual(wydanie.NAZWA_SERWERA, "danaco-nexus")
-        self.assertEqual(wydanie.PROJEKT, Path("/danaco-server/danaco-projects/danaco-diagnostic"))
+        self.assertEqual(wydanie.NAZWA_SERWERA, "danaco-kvm-gra2")
+        self.assertEqual(wydanie.PROJEKT, Path("/danaco-nexus/danaco-projects/danaco-diagnostic"))
 
 
 class TestInstalacjiProdukcji(unittest.TestCase):
@@ -230,3 +230,26 @@ def argparse_przestrzen(**pola):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAlarmuWydania(unittest.TestCase):
+    def test_alarm_wydania_jest_plikiem_kontroli_w_wersji_2_w_katalogu_checks(self) -> None:
+        """Alarm nieudanego wydania trafia do `data/checks/wydanie.json` w formacie, który czyta `external_checks` (wersja 2), więc daje alarm krytyczny, a nie błąd pliku."""
+        import json
+        import time
+
+        from danaco_diagnostic import external_checks
+
+        wydanie = _wydanie()
+        self.assertIn("'data', 'checks'", wydanie.ZAPIS_ALARMU)
+        zapisane: list[str] = []
+        with mock.patch.object(wydanie, "na_serwerach_produkcji", side_effect=lambda kod, tresc: zapisane.append(tresc) or {}):
+            wydanie.zglos_alarm_wydania("kontrola produkcji nieudana", "Sprawdź dziennik wydania.")
+        with TemporaryDirectory() as katalog:
+            plik = Path(katalog) / "wydanie.json"
+            plik.write_text(zapisane[0], encoding="utf-8")
+            plik.chmod(0o644)
+            wynik = external_checks.wczytaj(plik, time.time())
+        self.assertIsNone(wynik["blad"], wynik)
+        self.assertEqual([k["stan"] for k in wynik["kontrole"]], ["blad"])
+        self.assertEqual(json.loads(zapisane[0])["version"], 2)
