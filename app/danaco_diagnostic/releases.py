@@ -94,7 +94,7 @@ def wersje(korzen: Path) -> Path:
 
 
 def dostepny(korzen: Path) -> bool:
-    """Projekt (repozytorium, wersje) istnieje tylko na danaco-server; na innym serwerze widok jest tylko informacją."""
+    """Projekt (repozytorium, wersje) istnieje tylko na serwerze projektu (danaco-nexus); na innym serwerze widok jest tylko informacją."""
     return uklad_12_2_1(korzen) or ((korzen / "repositories").is_dir() and (korzen / "releases").is_dir())
 
 
@@ -284,7 +284,7 @@ def uruchom_zadanie(korzen: Path, akcja: str, polecenie_narzedzia: list[str], te
     if akcja not in AKCJE_ZADAN:
         raise BladWydania("zle-zadanie", "Nieznane zadanie wydań.")
     if not dostepny(korzen):
-        raise BladWydania("cel-niedozwolony", "Wydania uruchamia się tylko na serwerze, na którym leży projekt (danaco-server).")
+        raise BladWydania("cel-niedozwolony", "Wydania uruchamia się tylko na serwerze, na którym leży projekt (danaco-nexus).")
     if blokada_zajeta(korzen):
         raise BladWydania("cel-niedozwolony", "Inne wydanie albo przygotowanie właśnie trwa (blokada wydań jest zajęta). Poczekaj na jego koniec.")
     for sciezka in (narzedzie(korzen), opakowanie(korzen)):
@@ -330,7 +330,7 @@ def _kroki(kontrola_ok: bool, gotowa: bool, aktywne: dict[str, Any] | None, po_w
 def stan(korzen: Path, dane: Path | None = None) -> dict[str, Any]:
     """Stan ekranu Wydania: produkcja, gotowa wersja, licznik „przed GitHubem”, kroki, blokada, ostatnie zadanie, historia i ostatnia kontrola."""
     if not dostepny(korzen):
-        return {"dostepne": False, "powod": "Projekt wydań leży tylko na danaco-server; na tym serwerze widok jest tylko do odczytu."}
+        return {"dostepne": False, "powod": "Projekt wydań leży tylko na danaco-nexus; na tym serwerze widok jest tylko do odczytu."}
     wpisy = rejestr(korzen)
     produkcja = na_produkcji(wpisy)
     gotowa = ostatnia_gotowa(wpisy)
@@ -380,7 +380,7 @@ def _staging(korzen: Path) -> dict[str, Any]:
 def podglad(korzen: Path, wersja: str | None = None) -> dict[str, Any]:
     """Podgląd wersji (domyślnie gotowej albo HEAD): commity od produkcji, różnice, ryzyko oraz wynik i zrzuty ostatniego testu staging."""
     if not dostepny(korzen):
-        raise BladWydania("cel-niedozwolony", "Projekt wydań leży tylko na danaco-server.")
+        raise BladWydania("cel-niedozwolony", "Projekt wydań leży tylko na danaco-nexus.")
     if wersja is not None and not WZOR_WERSJI.match(wersja):
         raise BladWydania("zle-zadanie", "Wersja to skrót commita (7–40 znaków szesnastkowych).")
     wpisy = rejestr(korzen)
@@ -452,7 +452,7 @@ def _rozmiar_strony(korzen: Path) -> int | None:
 def kontrola(korzen: Path, dane: Path | None = None, rozmiar_strony: int | None = None) -> dict[str, Any]:
     """Kontrola przed wydaniem (POST /api/releases/check): czyste drzewo, gałąź main, miejsce, blokada, nexus, rozmiar strony, pamięć usług i zakres zmian."""
     if not dostepny(korzen):
-        raise BladWydania("cel-niedozwolony", "Projekt wydań leży tylko na danaco-server.")
+        raise BladWydania("cel-niedozwolony", "Projekt wydań leży tylko na danaco-nexus.")
     pozycje: list[dict[str, str]] = []
 
     def dodaj(klucz: str, nazwa: str, poziom: str, tekst: str) -> None:

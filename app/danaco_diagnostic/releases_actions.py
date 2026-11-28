@@ -1,7 +1,7 @@
 """Akcje wydań z panelu: `release-prepare`, `release-run`, `release-rollback`, `push-main` (okno skutków, potem zadanie w osobnej jednostce systemd).
 
 Wzór jak `wyciszenia_alarmow`: `waliduj_cel`, `przygotuj` (opis dla okna potwierdzenia, bez zmian w systemie) i `wykonaj` (uruchomienie zadania; odpowiedź zawiera
-identyfikator, a postęp odczytuje widok przez `GET /api/releases/progress?id=`). Akcje działają tylko na serwerze, na którym leży projekt (danaco-server);
+identyfikator, a postęp odczytuje widok przez `GET /api/releases/progress?id=`). Akcje działają tylko na serwerze, na którym leży projekt (danaco-nexus);
 drugi serwer dostaje wydanie od narzędzia wydań. Push `main` nigdy nie idzie sam: tylko z tej akcji, po potwierdzeniu.
 """
 
@@ -50,7 +50,7 @@ def _wersja(wartosc: Any) -> str:
 def _wymagaj_projektu() -> Any:
     korzen = releases.projekt()
     if not releases.dostepny(korzen):
-        raise BladAkcji("cel-niedozwolony", "Wydania uruchamia się tylko na danaco-server: projekt wydań leży tylko tam.")
+        raise BladAkcji("cel-niedozwolony", "Wydania uruchamia się tylko na danaco-nexus: projekt wydań leży tylko tam.")
     return korzen
 
 
@@ -85,7 +85,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         return OpisAkcji(
             f"Wydać wersję {cel['wersja']} na produkcję?", ostrzezenia, ryzyko["poziom"], ryzyko["powod"], "tak",
             f"Przycisk „Cofnij” przywraca poprzednią wersję ({releases.poprzednia_wersja(wpisy) or biezaca}) na obu serwerach w ok. 40 s; przy błędzie kontroli albo pamięci powrót następuje sam.",
-            [("Wersja", cel["wersja"]), ("Obecna produkcja", biezaca), ("Serwery", "danaco-server i danaco-nexus"), ("Commity", str(zakres["liczba_commitow"])), ("Czas", CZAS_WYDANIA),
+            [("Wersja", cel["wersja"]), ("Obecna produkcja", biezaca), ("Serwery", "danaco-nexus"), ("Commity", str(zakres["liczba_commitow"])), ("Czas", CZAS_WYDANIA),
              ("Kontrola po wydaniu", "zdrowie obu usług, strona 200, pamięć (3 pomiary co minutę)"), ("Powrót automatyczny", "przy > 95 % limitu pamięci albo błędzie zdrowia")],
         )
     if akcja == COFNIJ:
@@ -100,7 +100,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
             f"Cofnąć produkcję do wersji {cel_wersja}?",
             ["Cofnięcie pomija testy staging, a instalacja restartuje usługę panelu na obu serwerach."],
             "srednie", "produkcja wraca do starszego kodu, który nie zna najnowszych zmian.", "tak", "Wersję z której cofasz można wydać ponownie (jeśli nadal jest w wydaniach) albo przygotować od nowa.",
-            [("Do wersji", cel_wersja), ("Z wersji", biezaca), ("Serwery", "danaco-server i danaco-nexus"), ("Czas", CZAS_COFNIECIA), ("Kontrola", "jak po wydaniu (zdrowie i strona)")],
+            [("Do wersji", cel_wersja), ("Z wersji", biezaca), ("Serwery", "danaco-nexus"), ("Czas", CZAS_COFNIECIA), ("Kontrola", "jak po wydaniu (zdrowie i strona)")],
         )
     liczba = releases.przed_githubem(korzen)
     return OpisAkcji(

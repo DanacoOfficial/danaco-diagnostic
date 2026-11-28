@@ -23,7 +23,7 @@ import { wylogujLokalnie } from "../login/login.js";
 /* ---------- Wydania z panelu: kontrola → przygotowanie → podgląd → wydanie → po wydaniu; cofnięcie jednym przyciskiem; push main osobno ----------
    Akcje stoją w jednym miejscu szkieletu strony (główna + „Więcej ▾”), historia to `data-table` z `filter-list`, a stany odczytów pokazuje `Resource`. */
 /* Moduły strony są sklejane w jeden skrypt, więc nazwy najwyższego poziomu muszą być unikalne w całej stronie (stąd przyrostki „Wydan”). */
-const SERWER_WYDAN = "danaco-server";
+const SERWER_WYDAN = "danaco-nexus";
 const OKRES_ODPYTYWANIA_MS = 2000;
 const MAKS_BLEDOW_POLACZENIA = 150;
 const stanWydan = { kontrola: { trwa: false, blad: null }, podglad: null, zrzuty: {}, zadanie: null, postep: null, bledyPolaczenia: 0, czasomierz: null };
@@ -148,7 +148,7 @@ function kontekstWydania(g, p) {
   const d = daneWydan();
   return kontekstAkcjiWydan("release-run", { wersja: g.wersja }, {
     tytul: "Wydać wersję " + g.wersja + " na produkcję?", przycisk: "Wydaj", tytulSukcesu: "Wydanie rozpoczęte", tytulBledu: "Nie rozpoczęto wydania",
-    fakty: [["Wersja", g.wersja], ["Obecna produkcja", d.produkcja ? d.produkcja.wersja : "—"], ["Serwery", "danaco-server i danaco-nexus"], ["Commity", p ? String(p.liczba_commitow) : "—"], ["Czas", "ok. 1 min"]],
+    fakty: [["Wersja", g.wersja], ["Obecna produkcja", d.produkcja ? d.produkcja.wersja : "—"], ["Serwery", "danaco-nexus"], ["Commity", p ? String(p.liczba_commitow) : "—"], ["Czas", "ok. 1 min"]],
     coSieStanie: ["Wersja zostanie zainstalowana na obu serwerach, a usługa panelu uruchomi się ponownie: strona rozłączy się na kilka sekund i połączy sama.",
       "Po instalacji: zdrowie obu usług, strona 200 i pamięć (3 pomiary co minutę). Przy błędzie albo pamięci powyżej 95 % limitu produkcja wraca sama do poprzedniej wersji."],
     ryzyko, cofniecie: "Tak: przycisk „Cofnij” przywraca poprzednią wersję (" + (d.poprzednia || "brak") + ") na obu serwerach w ok. 40 s.", odwracalne: "yes",
@@ -159,7 +159,7 @@ function kontekstCofnieciaWydania(wersja) {
   const d = daneWydan();
   return kontekstAkcjiWydan("release-rollback", wersja ? { wersja } : {}, {
     tytul: wersja ? "Cofnąć do wersji " + wersja + "?" : "Cofnąć produkcję do poprzedniej wersji?", przycisk: "Cofnij", tytulSukcesu: "Cofnięcie rozpoczęte", tytulBledu: "Nie rozpoczęto cofnięcia", danger: true,
-    fakty: [["Do wersji", wersja || d.poprzednia || "—"], ["Z wersji", d.produkcja ? d.produkcja.wersja : "—"], ["Serwery", "danaco-server i danaco-nexus"], ["Czas", "ok. 40 s"]],
+    fakty: [["Do wersji", wersja || d.poprzednia || "—"], ["Z wersji", d.produkcja ? d.produkcja.wersja : "—"], ["Serwery", "danaco-nexus"], ["Czas", "ok. 40 s"]],
     coSieStanie: ["Produkcja wróci do starszego kodu na obu serwerach, a usługa panelu uruchomi się ponownie. Cofnięcie pomija testy staging, a po nim idzie ta sama kontrola co po wydaniu."],
     ryzyko: { poziom: "srednie", powod: "produkcja wraca do starszego kodu, który nie zna najnowszych zmian." }, cofniecie: "Tak: wersję, z której cofasz, można wydać ponownie albo przygotować od nowa.", odwracalne: "yes",
   });
@@ -340,7 +340,7 @@ export function widokWydania() {
   return Object.assign(naglowek, {
     actions: akcjeWydan(d),
     skrot: kartaSkrotu([["Wersja", d.produkcja ? d.produkcja.wersja : null], ["Od", d.produkcja && d.produkcja.od ? czasZWiekiem(d.produkcja.od) : null],
-      ["Przed GitHubem", d.przed_githubem === null ? null : ilosc(d.przed_githubem, "commit", "commity", "commitów")], ["Serwery", "danaco-server, danaco-nexus"]], "Produkcja"),
+      ["Przed GitHubem", d.przed_githubem === null ? null : ilosc(d.przed_githubem, "commit", "commity", "commitów")], ["Serwery", "danaco-nexus"]], "Produkcja"),
     tresc: [
       resourceView(zasobWydan, { key: "wydania", what: "stan wydań", height: 240, onRetry: odswiezWydania, render: () => [
         krokiWydania(d.kroki),
