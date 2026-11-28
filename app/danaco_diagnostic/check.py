@@ -14,6 +14,7 @@ from . import trash_entries as kosz_wpisy
 from .assistant_profile import BladMiejsca
 from .assistant_profile import wczytaj as wczytaj_polecenie_miejsca
 from .account_tokens import nazwy_kont
+from .service_account import LAUNCHER_NAME
 from .context import SRODOWISKO_POLECEN, BladZrodla, Kontekst
 from .speech_remote import brakujace_pliki, mowa_zdalna
 from .neighbors import ssh_do
@@ -188,8 +189,11 @@ def _asystent(ust: Ustawienia) -> list[tuple[str, str]]:
     except BladMiejsca as blad:
         wyniki.append(("BŁĄD", blad.komunikat))
     wyniki.append(("OK", "Jest polecenie systemd-run (jednostki asystenta).") if shutil.which("systemd-run") else ("BŁĄD", "Brak polecenia systemd-run, więc asystent nie uruchomi Claude Code."))
-    konta = nazwy_kont(a.tokeny)
-    wyniki.append(("OK", f"Konta Claude asystenta: {len(konta)}.") if konta else ("BŁĄD", f"Brak kont Claude w katalogu {a.tokeny} (plik z tokenem na konto)."))
+    if Path(a.code_cli).name == LAUNCHER_NAME:
+        wyniki.append(("OK", "Asystent pracuje przez launcher Code CLI i bramę API Danaco; katalog tokenów kont Claude nie jest używany."))
+    else:
+        konta = nazwy_kont(a.tokeny)
+        wyniki.append(("OK", f"Konta Claude asystenta: {len(konta)}.") if konta else ("BŁĄD", f"Brak kont Claude w katalogu {a.tokeny} (plik z tokenem na konto)."))
     if a.mowa.wlaczona:
         wyniki.append(("OK", "Klucz Google Cloud do mowy jest czytelny.") if _plik_niepusty(a.mowa.google_klucz) else ("UWAGA", f"Brak klucza Google Cloud ({a.mowa.google_klucz}); mowa działa tylko lokalnie (gorszy głos)."))
         wyniki.append(_ffmpeg(ust))

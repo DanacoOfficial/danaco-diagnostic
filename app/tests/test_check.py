@@ -117,6 +117,13 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         self.assertTrue(any("nie ma polecenia" in t for t in bledy), bledy)
         self.assertTrue(any("Brak kont Claude" in t for t in bledy), bledy)
 
+    def test_tryb_launchera_nie_wymaga_katalogu_tokenow(self) -> None:
+        """Asystent z launcherem Code CLI pracuje na koncie bramy API, więc pusty katalog tokenów nie jest błędem."""
+        with mock.patch.object(check.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=1001, pw_dir=str(self.katalog / "dom"))):
+            wyniki = self.wyniki(code_cli=str(self.katalog / "danaco-code-cli-launcher"), tokeny=str(self.katalog / "pusty"))
+        self.assertFalse(any("Brak kont Claude" in t for _, t in wyniki), wyniki)
+        self.assertIn(("OK", "Asystent pracuje przez launcher Code CLI i bramę API Danaco; katalog tokenów kont Claude nie jest używany."), wyniki)
+
     def test_miejsce_niezlozone_albo_z_innym_kontem_to_blad(self) -> None:
         with mock.patch.object(check.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=1001, pw_dir=str(self.katalog / "dom"))):
             self.assertIn(("OK", f"Miejsce Code CLI danaco-official/asystent: program {self.katalog / 'claude'}, model claude-opus-5-5, konto nobody."), self.wyniki())
