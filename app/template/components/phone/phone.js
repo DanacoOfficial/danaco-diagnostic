@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { CZAS, app } from "../../common/stale.js";
 import { liczbaLub, tablica } from "../../common/formatting.js";
 import { id } from "../../common/dom-tree.js";
@@ -9,7 +10,7 @@ import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi } from "../repair-window/repair-wind
 import { b64DoBufora, buforDoB64, nazwaUrzadzenia, wylogujLokalnie } from "../login/login.js";
 import { zadanieJson } from "../../common/communication.js";
 
-/* ---------- Telefon i powiadomienia: część programu głównego (etap C8) ----------
+/* ---------- Telefon i powiadomienia: część programu głównego ----------
    Tu zostaje to, czego program potrzebuje od uruchomienia: rejestracja skryptu powiadomień, zdarzenia instalacji aplikacji, ciche odnowienie subskrypcji, odczyt urządzeń z powiadomieniami
    i czynności (włączenie, wyłączenie, próba, instalacja) wołane także z propozycji powiadomień. Widok sekcji „Telefon i powiadomienia” (tabela urządzeń, przyciski przez repair potwierdzenia)
    jest w pakiecie na żądanie „profile” (`phone-view.js`). Czynności kończą się powodzeniem z tekstem wyniku albo wyjątkiem z powodem (repair potwierdzenia pokazuje go przy przycisku). */

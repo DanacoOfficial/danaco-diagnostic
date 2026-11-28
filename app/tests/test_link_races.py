@@ -453,10 +453,10 @@ class TestWyscigowDodaniaKlucza(ZSshKeygen, PodstawaDostepu):
     def test_zapis_nie_trafi_do_authorized_keys_za_podmienionym_katalogiem_nadrzednym(self) -> None:
         domy = self.katalog / "domy"
         obcy = self.katalog / "obcy-domy"
-        (obcy / "danaco-agent" / ".ssh").mkdir(parents=True)
-        obcy_plik = obcy / "danaco-agent" / ".ssh" / "authorized_keys"
+        (obcy / "danaco-official" / ".ssh").mkdir(parents=True)
+        obcy_plik = obcy / "danaco-official" / ".ssh" / "authorized_keys"
         obcy_plik.write_text("tresc-obcego-pliku\n", encoding="utf-8")
-        przed = self.konta["danaco-agent"].plik_kluczy.read_bytes()
+        przed = self.konta["danaco-official"].plik_kluczy.read_bytes()
         oryginal = self.dostep.sprawdz_nowy_klucz
 
         def sprawdz_i_podmien(*argumenty):
@@ -466,11 +466,11 @@ class TestWyscigowDodaniaKlucza(ZSshKeygen, PodstawaDostepu):
             return wynik
 
         with mock.patch.object(self.dostep, "sprawdz_nowy_klucz", side_effect=sprawdz_i_podmien), self.assertRaises(BladDostepu) as kontekst:
-            self.dostep.dodaj_klucz("danaco-agent", wiersz_klucza(9, "nowy"))
+            self.dostep.dodaj_klucz("danaco-official", wiersz_klucza(9, "nowy"))
         self.assertIn("dowiązaniem symbolicznym", str(kontekst.exception))
         self.assertEqual(obcy_plik.read_text(encoding="utf-8"), "tresc-obcego-pliku\n")
         self.assertEqual(sorted(p.name for p in obcy_plik.parent.iterdir()), ["authorized_keys"])
-        self.assertEqual((self.katalog / "domy.stary" / "danaco-agent" / ".ssh" / "authorized_keys").read_bytes(), przed)
+        self.assertEqual((self.katalog / "domy.stary" / "danaco-official" / ".ssh" / "authorized_keys").read_bytes(), przed)
 
 
 class TestFunkcjiPomocniczych(PodstawaWyscigow):

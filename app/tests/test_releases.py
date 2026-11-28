@@ -1,4 +1,5 @@
-"""Wydania z panelu (F-B4): moduł `releases`, akcje `releases_actions`, opakowanie zadania i polecenia `prepare`, `install-version`, `memory-check`, `push` narzędzia wydań.
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Wydania z panelu: moduł `releases`, akcje `releases_actions`, opakowanie zadania i polecenia `prepare`, `install-version`, `memory-check`, `push` narzędzia wydań.
 
 Narzędzie wydań i `systemd-run` są atrapami; projekt to tymczasowy układ katalogów z prawdziwym, małym repozytorium git w `repositories/worktrees/main`.
 """

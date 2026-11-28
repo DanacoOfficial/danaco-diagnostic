@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { trescObszaruZPakietu } from "../../common/on-demand-package.js";
 import { godzina, ilosc, pobierz, tablica, tekstLub } from "../../common/formatting.js";
@@ -58,7 +59,7 @@ export function ocenaObszaruKontenery(ctx) {
   };
 }
 
-/* Treść obszaru jest w pakiecie „obszary” (`containers-view.js`, etap C3a); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
+/* Treść obszaru jest w pakiecie „obszary” (`containers-view.js`); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
 export function trescKontenery(ctx) { return trescObszaruZPakietu(ctx, "trescKontenerowWidok", "Kontenery", "kontenery"); }
 
 /* ---------- Kontenery: uruchamianie, zatrzymywanie, restart i dziennik ---------- */

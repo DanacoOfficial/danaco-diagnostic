@@ -108,7 +108,7 @@ async function scenariuszSwiezosciIMenu(przegladarka) {
       return { przyciski: odswiez.length, etykieta: odswiez[0] ? odswiez[0].getAttribute("aria-label") : null, stan: wskaznik ? wskaznik.getAttribute("data-stan-odczytu") : null, tekst: wskaznik ? wskaznik.textContent : "",
         wstecz: w.querySelectorAll('a[data-akcja="back"]').length };
     });
-    // Terminal (C4/C8) to żywa sesja: szkielet celowo nie pokazuje świeżości ani ⟳ (`freshness: false` w samouczek.js), wymagane jest tylko „Wstecz”. Do decyzji koordynatora: przywrócić ⟳ albo zostawić.
+    // Terminal to żywa sesja: szkielet celowo nie pokazuje świeżości ani ⟳ (`freshness: false` w tutorial.js), wymagane jest tylko „Wstecz”. Do decyzji koordynatora: przywrócić ⟳ albo zostawić.
     if (/\/terminal$/.test(adres)) { if (stan.wstecz !== 1) bez.push(adres + " " + JSON.stringify(stan)); continue; }
     // Pulpit jest korzeniem rejestru, więc nie ma „Wstecz”; każda inna strona ma dokładnie jeden.
     if (stan.przyciski !== 1 || stan.etykieta !== "Odśwież" || !["current", "manual", "stale", "offline"].includes(stan.stan) || !/odczyt|dziś|brak/.test(stan.tekst) || stan.wstecz !== (adres === "#/" ? 0 : 1)) bez.push(adres + " " + JSON.stringify(stan));

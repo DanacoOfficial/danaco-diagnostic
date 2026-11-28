@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import ast
 import json
 import stat
@@ -68,7 +69,7 @@ class PodstawaKolejki(PrzypadekZKatalogiem):
 
 
 class TestPrzygotowania(PodstawaKolejki):
-    def test_nowa_propozycja_staje_sie_gotowa_pozycja_z_modelem_z_audytu(self) -> None:
+    def test_nowa_propozycja_staje_sie_gotowa_pozycja_z_pelnym_modelem(self) -> None:
         p = self.pierwsza()
         self.assertRegex(p["id"], r"^rep-20260921141320-[0-9a-f]{8}$")
         self.assertEqual(
@@ -178,7 +179,7 @@ class TestMaszynyStanow(PodstawaKolejki):
                 proba()
         self.assertEqual(kn.pozycja(self.u, p["id"])["state"], "approved")
 
-    def test_tabela_przejsc_zgodna_z_audytem(self) -> None:
+    def test_tabela_dozwolonych_przejsc(self) -> None:
         self.assertEqual({s: set(k) for s, k in kn.PRZEJSCIA.items()}, {
             "ready": {"approved", "withdrawn"}, "approved": {"running", "withdrawn"}, "running": {"verified", "failed"},
             "verified": {"reverted"}, "failed": {"reverted"}, "reverted": set(), "withdrawn": set(),
@@ -373,7 +374,7 @@ class TestSekcjiStanu(PodstawaKolejki):
 
 
 class TestBrakuAutomatycznegoWykonania(PodstawaKolejki):
-    """Gwarancje z audytu 5.2: przygotowanie niczego nie wykonuje, a ustawienia nie mają pola „wykonuj automatycznie”."""
+    """Gwarancje kolejki napraw: przygotowanie niczego nie wykonuje, a ustawienia nie mają pola „wykonuj automatycznie”."""
 
     def test_przygotowanie_nie_woluje_wykonania_nawet_gdy_wykonanie_zglasza_wyjatek(self) -> None:
         from danaco_diagnostic import actions
@@ -392,7 +393,7 @@ class TestBrakuAutomatycznegoWykonania(PodstawaKolejki):
         self.assertEqual(kn.pozycje(self.u)[0]["state"], "ready")
 
     def test_moduly_przygotowujace_nie_importuja_akcji_ani_wykonania(self) -> None:
-        for nazwa in ("repair_queue.py", "repair_preparers.py", "repair_preparers_stage2.py", "repair_preflight.py"):
+        for nazwa in ("repair_queue.py", "repair_preparers.py", "repair_preparers_new_actions.py", "repair_preflight.py"):
             drzewo = ast.parse((KOD / nazwa).read_text(encoding="utf-8"))
             zaimportowane = {a.name.split(".")[0] for w in ast.walk(drzewo) if isinstance(w, ast.Import) for a in w.names}
             zaimportowane |= {w.module.split(".")[0] if w.level == 0 else (w.module or "") for w in ast.walk(drzewo) if isinstance(w, ast.ImportFrom) and w.module}

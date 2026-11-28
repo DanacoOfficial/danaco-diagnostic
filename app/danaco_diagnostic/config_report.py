@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Raport miejsc Code CLI jednego serwera: rejestr, stan faktyczny z dziennika uruchomień, zgodność z rozbiciem na elementy, wersje i kod.
 
 `raport_serwera` działa wyłącznie na danych z dysku (rejestr w repozytorium, konfiguracja złożona i stan automatu w magazynie,
@@ -198,7 +199,7 @@ def _naruszenia_uruchomien(u: Ustawienia, wiersze: list[dict[str, Any]], teraz: 
         wynik.append({
             "klucz": "poza-rejestrem", "rodzaj": "poza-rejestrem", "poziom": poziom, "od": min(w["ostatnie_uzycie"] for w in poza), "liczba": liczba,
             "tekst": f"Claude uruchamiany poza rejestrem miejsc: {len(poza)} {_liczba_miejsc(len(poza))}, {liczba} uruchomień w ostatniej dobie (np. {przyklady}).",
-            "rada": "Dodaj miejsce do rejestru (danaco-code-cli-config, rozdz. 11 dokumentacji konfiguracji) i uruchamiaj je przez danaco-code-cli. Pełna lista jest w zakładce Danaco Config › Uruchomienia.",
+            "rada": "Dodaj miejsce do rejestru (danaco-code-cli-config) i uruchamiaj je przez danaco-code-cli. Pełna lista jest w zakładce Danaco Config › Uruchomienia.",
         })
     binarka = [w for w in wiersze if swieze(w) and w["zgodnosc"]["status"] in ("poza-rejestrem", "niezgodne", "zgodne") and (w["zgodnosc"]["binarka"] or {}).get("zgodna") is False]
     if binarka:

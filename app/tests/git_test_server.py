@@ -57,7 +57,7 @@ def _projekt(korzen: Path, nazwa: str, pliki: dict[str, str]) -> Path:
 def _robocze(korzen: Path, nazwa: str, pliki: dict[str, str]) -> Path:
     zdalne = korzen / "zdalne" / f"{nazwa}.git"
     _bare(zdalne)
-    klon = korzen / "konta" / "danaco-agent" / "tmp" / f"{nazwa}-repo" / "r"
+    klon = korzen / "konta" / "danaco-nexus-agent" / "tmp" / f"{nazwa}-repo" / "r"
     _klon(zdalne, klon)
     zatwierdz(klon, "Początek", **pliki)
     git(klon, "push", "-q", "origin", "main")
@@ -109,7 +109,7 @@ def ustawienia_serwerow(korzen: Path) -> dict[str, Any]:
     wynik = {}
     for serwer in SERWERY:
         baza = korzen / serwer
-        git_cfg = {"projects_root": str(baza / "projekty"), "work_roots": [str(baza / "konta" / "danaco-agent" / "tmp")], "owner": konto_biezace(),
+        git_cfg = {"projects_root": str(baza / "projekty"), "work_roots": [str(baza / "konta" / "danaco-nexus-agent" / "tmp")], "owner": konto_biezace(),
                    "ssh_key_dir": str(korzen / "klucze")}
         wynik[serwer] = ustawienia_probne(korzen / "ustawienia" / serwer, serwer=serwer, serwer_akcji=SERWER_PANELU, git_repositories=git_cfg)
     return wynik

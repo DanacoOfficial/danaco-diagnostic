@@ -1,10 +1,11 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Zakładanie nowego miejsca Code CLI z szablonu (`danaco-code-cli-config/szablony/<szablon>/`) w panelu.
 
 Miejsce założone z szablonu jest od razu samodzielne (bez dziedziczenia). Zmiana tworzy jednym zatwierdzeniem: osiem plików miejsca z szablonu (i dziewiąty,
 `polityka.json`, gdy szablon go ma) z polami wymaganymi przez schemat uzupełnionymi z okna (nazwa, serwery, konto, wersja, terytorium, pamięć), własny plik
 podstawy instrukcji w `danaco-system-prompt-config/<projekt>/<miejsce>/system-prompt.md` (do uzupełnienia w oknie „Instrukcja”), agentów szablonu oraz README
 katalogów według standardu katalogów (nowy projekt dostaje README, istniejący — dopisany wiersz wykazu). Poprawność całości sprawdza złożenie kandydata przed zapisem.
-Usuwania i cofania założenia miejsca ten moduł nie obejmuje (D-80, D-120).
+Usuwania i cofania założenia miejsca ten moduł nie obejmuje.
 """
 
 import pwd

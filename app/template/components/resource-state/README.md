@@ -1,9 +1,10 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # resource-state
 
 ## Cel
 Jeden render stanów zasobu z danymi (`Resource`, `common/resource-model.js`) dla wszystkich widoków: wczytywanie (szkielet bloku o docelowej wysokości), odświeżanie (stare dane + pasek postępu),
 błąd („Nie udało się pobrać <czego>: <powód>.” + „Spróbuj ponownie”, stare dane z napisem „dane sprzed N min”), brak danych (ikona + „Brak <czego>” + przycisk następnego kroku),
-brak połączenia (bez własnego komunikatu: tylko baner globalny). Zastępuje `ladowanie`, `bladPobierania`, `pustyKomunikat` i cztery osobne implementacje zasobu; stare komponenty współistnieją do przebudowy widoków (etap C).
+brak połączenia (bez własnego komunikatu: tylko baner globalny). Zastępuje `ladowanie`, `bladPobierania`, `pustyKomunikat` i cztery osobne implementacje zasobu; stare komponenty współistnieją do przebudowy widoków na klocki.
 
 ## Kto korzysta
 - Moduły importujące: widok przykładowy `komponenty/wzorce/wzorce.js` (pakiet na żądanie „wzorce”) oraz klocki `section`.

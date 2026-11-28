@@ -213,7 +213,7 @@ test("miejsca rejestru: powtórzenia z dwóch serwerów to jedna pozycja z najgo
 
 test("autor zmiany: znani autorzy i nieznany jako „poza panelem”", () => {
   assert.equal(m.opisAutora("agent").tekst, "Agent");
-  assert.equal(m.opisAutora("wlasciciel").poziom, "info");
+  assert.equal(m.opisAutora("danaco_official").poziom, "info");
   assert.equal(m.opisAutora("ktoś").tekst, "Poza panelem");
 });
 

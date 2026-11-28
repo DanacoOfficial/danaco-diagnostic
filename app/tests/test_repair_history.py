@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import unittest
 
 from danaco_diagnostic import repair_history as h
@@ -121,7 +122,7 @@ def zdarzenie_pozycji(zdarzenie: str, czas: str, wynik: str = "ok", **reszta) ->
 
 
 class TestPrzebieguNaprawyZKolejki(unittest.TestCase):
-    """Zdarzenia z kolejki napraw (rozdz. 5.5): zatwierdzenie, wykonanie, weryfikacja, cofnięcie w jednym wierszu z polem `przebieg`."""
+    """Zdarzenia z kolejki napraw: zatwierdzenie, wykonanie, weryfikacja, cofnięcie w jednym wierszu z polem `przebieg`."""
 
     def przebieg(self, *, weryfikacja: str | None = "ok", cofniecie: bool = False, skutek: str | None = "ok", wykonanie: str = "ok") -> list[dict]:
         zdarzenia = [

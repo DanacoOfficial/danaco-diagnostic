@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { bajty, dataGodzina, ilosc, ms, procent, tekstLub, wiekOd } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
 import { OPISY } from "../../common/descriptions.js";
@@ -12,7 +13,7 @@ import { elementSciezki } from "../path-element/path-element.js";
 import { factList } from "../fact-list/fact-list.js";
 import { areaBulkButton, areaMaxRisk, areaRank } from "../services/area-list.js";
 
-/* ---------- Wspólne składniki list procesów (etap C3a): wiersz, kolumny, szczegóły, działania i zakończenie zbiorcze — dla obszarów Procesy, Procesor i Pamięć ----------
+/* ---------- Wspólne składniki list procesów: wiersz, kolumny, szczegóły, działania i zakończenie zbiorcze — dla obszarów Procesy, Procesor i Pamięć ----------
    Wiersz: { id: „pid:start”, name, p (pokazywany proces), target (proces do zakończenia), level, rank }. Zakończenie jest czynnością niszczącą, więc w wierszu stoi w menu „⋯”,
    a zbiorczo — jednym oknem potwierdzenia z ryzykiem i pominięciem procesów krytycznych (te kończy się tylko pojedynczo, z pełnym opisem skutku). */
 

@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { ilosc, liczba, liczbaLub, pobierz, procent, tablica } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
 import { OPISY } from "../../common/descriptions.js";
@@ -12,7 +13,7 @@ import { linkStrzalka } from "../arrow-link/arrow-link.js";
 import { areaExpand, areaKey, areaList, areaOptions, areaResource, areaSection, areaSummary, areaToken, areaUnavailable } from "../services/area-list.js";
 import { prcActions, prcBulk, prcColumn, prcDetails, prcRow } from "../processes/process-rows.js";
 
-/* ---------- Obszar „Procesor” (etap C3a): podsumowanie z faktami, wykresy ostatniej godziny i lista najbardziej zajętych procesów (domyślnie według CPU) ---------- */
+/* ---------- Obszar „Procesor”: podsumowanie z faktami, wykresy ostatniej godziny i lista najbardziej zajętych procesów (domyślnie według CPU) ---------- */
 function cpuLevelWord(level) {
   return { ok: "W normie", uwaga: "Wymaga uwagi", krytyczne: "Wymaga reakcji" }[level] || null;
 }

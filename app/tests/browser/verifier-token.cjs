@@ -1,6 +1,6 @@
 // Weryfikator z tokenem tylko do odczytu w prawdziwej przeglądarce (Chromium, Playwright): strona z danymi po wejściu z tokenem, odmowa zmian
 // i tras spoza listy odczytów, brak sekretów w odpowiedziach, ślad użycia w Historii czynności oraz utrata dostępu po odwołaniu tokenu.
-// Uruchamia go `../test_verifier_token_przegladarka.py` (usługa próbna z prawdziwym kodem tras, token wydany poleceniem `verifier-token issue`).
+// Uruchamia go `../test_verifier_token_browser.py` (usługa próbna z prawdziwym kodem tras, token wydany poleceniem `verifier-token issue`).
 // Użycie: node verifier-token.cjs <adres usługi> <plik z tokenem> <nazwy serwerów po przecinku> <faza: dane|odwolany> [<katalog na zrzuty>]
 // Zmienna DANACO_TEST_SEKRET: tekst, którego nie może być w odpowiedziach dla tokenu (usługa próbna trzyma go w stanie).
 // Token jest czytany z pliku i wstawiany do sessionStorage strony; nie jest wypisywany.

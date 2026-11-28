@@ -11,7 +11,7 @@ import { rozwijanyBlok } from "../expandable-block/expandable-block.js";
 
 /* ---------- Okno „Podagenci w tle”: modele i limity podagentów (agenci.json), które serwer MCP danaco-agents czyta przy każdym uruchomieniu podagenta ---------- */
 const SCIEZKA = "/api/danaco-config/podagenci";
-const stanPodagentow = { baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0 };
+const stanPodagentow = { baza: null, numer: 0, poczatek: null, biezace: null, autor: "danaco_official", podglad: null, trwa: false, blad: null, wygasaO: 0 };
 
 function kopiaPodagentow(x) {
   return JSON.parse(JSON.stringify(x));

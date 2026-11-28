@@ -1,9 +1,10 @@
-"""Wspólne elementy nowych napraw etapu 2 (Veeam, zombie, I/O, sprzątanie dysku, wdrożenie konfiguracji, wybór procesu przy braku pamięci).
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Wspólne elementy nowych akcji napraw (Veeam, zombie, I/O, sprzątanie dysku, wdrożenie konfiguracji, wybór procesu przy braku pamięci).
 
 Każda naprawa jest zwykłą akcją z zamkniętego katalogu (`przygotuj → token → wykonaj`, żadna nie uruchamia się sama) i ma te same cechy:
 
 * wynik `wykonaj` niesie `skutek` (`ok`, `czesciowo`, `brak`), listę kontroli w `wiersze` i identyfikator przebiegu w `szczegoly["przebieg"]`;
-* weryfikator `verify(k, przebieg) → WynikWeryfikacji` w kontrakcie z audytu napraw (rozdz. 5.3): pola `passed`, `checks` i `trwa` są zgodne z modułem
+* weryfikator `verify(k, przebieg) → WynikWeryfikacji` w kontrakcie wyniku weryfikacji kolejki napraw: pola `passed`, `checks` i `trwa` są zgodne z modułem
   `repair_verification` kolejki napraw, ale ten moduł go nie importuje (kolejka rejestruje weryfikatory przez `repair_actions.register_verifiers`);
 * cofnięcie jest osobną akcją (też za zgodą), która czyta zapis przebiegu z `RunStore` (plik `repair-actions-runs.json`, 0600, zapis atomowy).
 

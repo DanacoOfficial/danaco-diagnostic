@@ -1,11 +1,12 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Przygotowawcy kolejki napraw: moduły tylko do odczytu, które ze stanu serwera i jego alarmów budują `Propozycja` (polecenie, kontrole skutku, cofnięcie, ryzyko).
 
 Przygotowawca nie wykonuje niczego i nie zna wykonania akcji: ten moduł nie importuje `akcje` ani `repair_verification`. Wykonanie następuje wyłącznie po zatwierdzeniu
 przez właściciela (okno z poleceniem, kontrolami i cofnięciem). Każdy przygotowawca ma identyfikator z `ustawienia.PRZYGOTOWAWCY_KOLEJKI`, własny włącznik w widoku i opcje
 w `repair_queue.preparers.<id>`; zwraca listę propozycji dla problemów, które widzi w tym stanie, a kolejka sama dba o deduplikację, wygasanie i ponowne przygotowanie.
 
-Etap 1 obejmuje wiersze 1, 2, 3, 9, 10, 11, 12, 13, 15, 16, 17, 18 i 22 z rozdz. 6 audytu napraw (na istniejących akcjach). Nowe akcje (Veeam, ograniczanie zapisu, zombie,
-wybór procesu przy braku pamięci, sprzątanie dysku, wdrożenie konfiguracji) obejmuje etap 2 w `repair_preparers_stage2` (wiersze 4, 5, 6, 7, 8, 14, 19 i 20 oraz Caddy,
+Ten moduł obejmuje naprawy na istniejących akcjach. Nowe akcje (Veeam, ograniczanie zapisu, zombie,
+wybór procesu przy braku pamięci, sprzątanie dysku, wdrożenie konfiguracji) obejmuje `repair_preparers_new_actions` (razem z Caddy,
 zakończenie procesu i przywrócenie dostępu); przygotowawca może zwrócić też `Decyzja` („Wymaga decyzji”, gdy bezpiecznej naprawy nie ma).
 """
 
@@ -42,7 +43,7 @@ AKCJA_POPRAWKI_BEZPIECZENSTWA = "aktualizuj-bezpieczenstwa"
 AKCJA_RESTART_SERWERA = "restart-serwera"
 AKCJA_ZATRZYMAJ_MASZYNE = "zatrzymaj-maszyne"
 AKCJA_URUCHOM_MASZYNE = "uruchom-maszyne"
-# Akcje, które przygotowawcy etapu 1 proponują albo wskazują jako cofnięcie: każda musi mieć weryfikator skutku (test rejestru).
+# Akcje, które przygotowawcy istniejących akcji proponują albo wskazują jako cofnięcie: każda musi mieć weryfikator skutku (test rejestru).
 AKCJE_KOLEJKI = frozenset({
     AKCJA_URUCHOM_USLUGE, AKCJA_RESTART_USLUGI, AKCJA_ZATRZYMAJ_USLUGE, AKCJA_URUCHOM_ZADANIE, AKCJA_WLACZ_ZADANIE, AKCJA_WYLACZ_ZADANIE, AKCJA_URUCHOM_KONTENER,
     AKCJA_ZATRZYMAJ_KONTENER, AKCJA_RESTART_KONTENERA, AKCJA_POZOSTALOSCI, AKCJA_NAPRAWA_POLACZEN, AKCJA_POPRAWKI_BEZPIECZENSTWA, AKCJA_RESTART_SERWERA,
@@ -409,7 +410,7 @@ def tunnel_restart(k: Any, stan: dict[str, Any], opcje: dict[str, Any]) -> list[
     """Naprawa tunelu `napraw-polaczenia` (restart interfejsu WireGuard i ponowny test połączenia), gdy jest alarm sieci tunelu (ostrzeżenie albo krytyczny), a drugi serwer
     odpowiada przez SSH (inaczej nie ma jak sprawdzić skutku). Nic nie przygotowuje dla alarmów informacyjnych (np. komputer właściciela wyłączony).
 
-    Kontrola uprawnień przed przygotowaniem (audyt 3.3, 7.5 E0): restart tunelu zaczyna się od `networkctl reload`, które na danaco-server kończyło się odmową polkit.
+    Kontrola uprawnień przed przygotowaniem (`repair_preflight`): restart tunelu zaczyna się od `networkctl reload`, które na danaco-server kończyło się odmową polkit.
     Gdy konto usługi nie ma uprawnienia, zamiast naprawy, która nie ma szans, powstaje pozycja „Wymaga decyzji” z powodem."""
     interfejs = k.ustawienia.siec.wireguard
     if not interfejs:
@@ -662,6 +663,6 @@ def timer_enable(k: Any, stan: dict[str, Any], opcje: dict[str, Any]) -> list[Pr
     return wynik
 
 
-# Etap 2 (nowe akcje: Veeam, sprzątanie dysku, zombie, ograniczenie zapisu, pamięć, wdrożenie konfiguracji, Caddy, procesy, dostęp) rejestruje się w tym samym rejestrze
+# Przygotowawcy nowych akcji (Veeam, sprzątanie dysku, zombie, ograniczenie zapisu, pamięć, wdrożenie konfiguracji, Caddy, procesy, dostęp) rejestrują się w tym samym rejestrze
 # `PRZYGOTOWAWCY`; import na końcu, bo moduł korzysta z definicji powyżej.
-from . import repair_preparers_stage2  # noqa: E402, F401
+from . import repair_preparers_new_actions  # noqa: E402, F401

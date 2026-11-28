@@ -1,9 +1,10 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # config-nowe-miejsce
 
 ## Cel
-Okno „Nowe miejsce” w zakładce Danaco Config: założenie miejsca Code CLI z szablonu z katalogu `danaco-code-cli-config/szablony` (D-37, D-16). Właściciel wybiera szablon, podaje projekt,
+Okno „Nowe miejsce” w zakładce Danaco Config: założenie miejsca Code CLI z szablonu z katalogu `danaco-code-cli-config/szablony`. Właściciel wybiera szablon, podaje projekt,
 nazwę miejsca, konto, serwery, sposób uruchomienia, wersję, terytorium i pamięć; usługa buduje osiem plików miejsca (plus politykę i agentów szablonu), własny plik podstawy instrukcji
-oraz README katalogów, składa kandydata na próbę i zapisuje całość jednym zatwierdzeniem. Cofania ani usuwania założonego miejsca okno nie oferuje (D-80, D-120).
+oraz README katalogów, składa kandydata na próbę i zapisuje całość jednym zatwierdzeniem. Cofania ani usuwania założonego miejsca okno nie oferuje.
 
 ## Kto korzysta
 - Moduły importujące: `components/config-resources`.

@@ -1,3 +1,4 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # diagnostic-config
 
 ## Cel
@@ -5,7 +6,7 @@ Wartości startowe ustawień programu diagnostycznego dla serwerów (danaco-nexu
 z których instalator tworzy żywe ustawienia serwera przy pierwszej instalacji i dopisuje do nich pola nowych wersji.
 
 ## Kto korzysta
-- Instalator `app/danaco-diagnostic-install` — kopiuje ten katalog do `<wyjscie>/app/diagnostic-config/` (stamtąd korzysta
+- Instalator `app/danaco-diagnostic-zainstaluj` — kopiuje ten katalog do `<wyjscie>/app/diagnostic-config/` (stamtąd korzysta
   dodawanie serwera ze strony), tworzy z pliku serwera żywe `settings.json` w katalogu sekretów
   (`/etc/danaco/secrets/danaco-diagnostic/`, na serwerze bez katalogu sekretów `/etc/danaco/danaco-diagnostic/`)
   i ustawia w nim pola `wyjscie`, `katalog_logow` (dziennik akcji w `/<serwer>/danaco-services/logs/danaco-diagnostic/production`) i `serwer`.
@@ -18,17 +19,17 @@ z których instalator tworzy żywe ustawienia serwera przy pierwszej instalacji 
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | danaco-official | tak |
-| `settings-danaco-nexus.json` | wartości startowe danaco-nexus (serwer odczytu stanu: bez strony publicznej, hasła, asystenta, poczty i powiadomień; maszyny wirtualne; polecenia napraw przyjmuje od serwera naprawczego) | danaco-official | tak |
-| `settings-danaco-server.json` | wartości startowe danaco-server (serwer naprawczy: strona publiczna, hasło, asystent, poczta, powiadomienia, Search Console; naprawy własne lokalnie, polecenia podpisane dla pozostałych serwerów, wszystkie one na liście sąsiadów) | danaco-official | tak |
-| `settings-danaco-system.json` | wartości startowe danaco-system (VPS bez sieci prywatnej; stan i naprawy przez SSH z serwera naprawczego) | danaco-official | tak |
-| `cost-rates.json` | KOPIA ROBOCZA cennika kosztów (F-B5); właścicielem jest część A (`hooks/work-mode/cost-rates.json` w danaco-config), panel czyta ją tylko, gdy tamtego pliku jeszcze nie ma | danaco-official | tak |
-| `limits.schema.json` | KOPIA ROBOCZA schematu limitów pracy (F-B5); właścicielem jest część A (`hooks/work-mode/contracts/limits.schema.json`), z niej panel buduje formularz limitów | danaco-official | tak |
-| `access.json` | wartości startowe modelu dostępów (ekran „Dostępy”): terminal i asystent jako Danaco Official (root), konsole, konta techniczne automatów i ich połączenia (pomocnik komputera czyta plik pochodny `/danaco-nexus/danaco-services/danaco-diagnostic/config/danaco-official-access.json`, pole `ustawienia_pomocnika`), kroki wdrożenia; docelowo plik `danaco-server-config/diagnostic/access.json` w danaco-config — tę kopię ekran pokazuje, dopóki tamtego nie ma | danaco-official | tak |
-| `settings-danaco-web.json` | wartości startowe danaco-web (VPS bez sieci prywatnej; stan i naprawy przez SSH z serwera naprawczego) | danaco-official | tak |
-| `settings-danaco-data.json` | wartości startowe danaco-data (VPS bez sieci prywatnej; stan i naprawy przez SSH z serwera naprawczego) | danaco-official | tak |
-| `settings-new-server.json` | wartości startowe serwera dodanego ze strony (przycisk „Dodaj serwer”; serwer naprawczy dostaje od instalatora opcją `--serwer-akcji`); interfejs publiczny wykrywa instalator, kosz i sesje program wyznacza z katalogu głównego serwera (`/<serwer>/danaco-trash`, `/<serwer>/danaco-users/sessions`) | danaco-official | tak |
+| `ustawienia-danaco-nexus.json` | wartości startowe danaco-nexus (serwer odczytu stanu: bez strony publicznej, hasła, asystenta, poczty i powiadomień; maszyny wirtualne; polecenia napraw przyjmuje od serwera naprawczego) | danaco-official | tak |
+| `ustawienia-danaco-server.json` | wartości startowe danaco-server (serwer naprawczy: strona publiczna, hasło, asystent, poczta, powiadomienia, Search Console; naprawy własne lokalnie, polecenia podpisane dla pozostałych serwerów, wszystkie one na liście sąsiadów) | danaco-official | tak |
+| `ustawienia-danaco-system.json` | wartości startowe danaco-system (VPS bez sieci prywatnej; stan i naprawy przez SSH z serwera naprawczego) | danaco-official | tak |
+| `cost-rates.json` | KOPIA ROBOCZA cennika kosztów; plik źródłowy prowadzi danaco-config (`hooks/work-mode/cost-rates.json`), panel czyta ją tylko, gdy tamtego pliku jeszcze nie ma | danaco-official | tak |
+| `limits.schema.json` | KOPIA ROBOCZA schematu limitów pracy; plik źródłowy prowadzi danaco-config (`hooks/work-mode/contracts/limits.schema.json`), z niej panel buduje formularz limitów | danaco-official | tak |
+| `access.json` | wartości startowe modelu dostępów (ekran „Dostępy”): terminal i asystent jako Danaco Official (root), konsole, konta techniczne automatów i ich połączenia (pomocnik komputera czyta plik pochodny `/etc/danaco/diagnostic/danaco-official-access.json`, pole `ustawienia_pomocnika`), kroki wdrożenia; docelowo plik `danaco-server-config/diagnostic/access.json` w danaco-config — tę kopię ekran pokazuje, dopóki tamtego nie ma | danaco-official | tak |
+| `ustawienia-danaco-web.json` | wartości startowe danaco-web (VPS bez sieci prywatnej; stan i naprawy przez SSH z serwera naprawczego) | danaco-official | tak |
+| `ustawienia-danaco-data.json` | wartości startowe danaco-data (VPS bez sieci prywatnej; stan i naprawy przez SSH z serwera naprawczego) | danaco-official | tak |
+| `ustawienia-nowy-serwer.json` | wartości startowe serwera dodanego ze strony (przycisk „Dodaj serwer”; serwer naprawczy dostaje od instalatora opcją `--serwer-akcji`); interfejs publiczny wykrywa instalator, kosz i sesje program wyznacza z katalogu głównego serwera (`/<serwer>/danaco-trash`, `/<serwer>/danaco-users/sessions`) | danaco-official | tak |
 | `code-cli-config-variables.json` | specyfikacja 92 zmiennych Code CLI 2.1.296 z wynikami pomiarów (pierwsza wersja; część opisów poprawiona w wykazie) | danaco-official | tak |
-| `hook-rules.schema.json` | kopia schematu reguł hooków (draft 2020-12) ze specyfikacji PB §B1.3, używana przez edytor hooków, gdy `danaco-config` nie ma jeszcze własnego pliku `hooks/work-mode/hook-rules.schema.json`; panel czyta najpierw plik z `danaco-config` | danaco-official | tak |
+| `hook-rules.schema.json` | kopia schematu reguł hooków (draft 2020-12) ze specyfikacji reguł hooków, używana przez edytor hooków, gdy `danaco-config` nie ma jeszcze własnego pliku `hooks/work-mode/hook-rules.schema.json`; panel czyta najpierw plik z `danaco-config` | danaco-official | tak |
 | `code-cli-config-index.json` | pełny wykaz konfiguracji Code CLI 2.1.296 (1178 pozycji: zmienne, klucze ustawień, flagi, hooki, narzędzia, pola profilu i miejsca) z obecnymi wartościami obu serwerów i zaleceniami Danaco; źródło interfejsu zmiennych w panelu | `dokumentacja/danaco-code-cli-config/zrodla/buduj-wykaz.py` | tak |
 
 ## Sprzątanie

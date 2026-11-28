@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { h, s } from "../../common/dom-tree.js";
 import { ilosc, liczba, pobierz, tablica } from "../../common/formatting.js";
@@ -495,7 +496,7 @@ function gitQueueTab(server, repo, state) {
   if (!queue.baza) parts.push(komunikat("info", "Klon nie ma gałęzi głównej ani origin/main — liczby commitów nie da się policzyć.", null));
   if (!queue.pozycje.length) parts.push(section({ key: "git-kolejka-pusta", title: "Oczekuje na zatwierdzenie" },
     pustyKomunikat("Nic nie czeka na zatwierdzenie w tym klonie" + (queue.baza ? " (względem " + queue.baza + ")" : "") + ".")));
-  // Pierwsze 5 pozycji kolejki, reszta przez wspólne „Pokaż kolejne” (D-7: strona klonu nie przekracza 3500 px).
+  // Pierwsze 5 pozycji kolejki, reszta przez wspólne „Pokaż kolejne” (strona klonu nie przekracza 3500 px).
   const items = listaStopniowa({ klucz: "git-kolejka-" + server + "." + repo, elementy: queue.pozycje, start: 5, krok: 5, buduj: (widoczne) => widoczne.map((item) => gitQueueItemSection(server, repo, item, queue)) });
   return parts.concat(gitRejectForms(server, repo, queue), items);
 }

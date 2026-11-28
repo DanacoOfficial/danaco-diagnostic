@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import json
 import os
 import time
@@ -24,7 +25,7 @@ class TestSesji(PrzypadekZKatalogiem):
         self.sesje = self.katalog / "sesje"
 
     def sesja(self, konto: str, katalog: str, **pola) -> None:
-        sciezka = self.sesje / konto / "sessions" / "danaco-server" / katalog   # układ W3 (P7.2)
+        sciezka = self.sesje / konto / "sessions" / "danaco-server" / katalog   # układ w domach kont
         sciezka.mkdir(parents=True)
         (sciezka / "sesja.json").write_text(json.dumps(pola), encoding="utf-8")
 

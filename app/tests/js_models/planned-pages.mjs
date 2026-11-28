@@ -1,7 +1,7 @@
 // Strony do zbudowania (jeszcze ich nie ma w programie): NIE trafiają do menu ani do rejestru tras — to tylko lista prac i dane do liczenia układu pełnej mapy.
-// Gdy strona powstaje, dostaje trasę z `menu` o tym samym temacie, grupie i kolejności, a wpis stąd znika (lista w specyfikacji nawigacji, rozdz. 2a).
+// Gdy strona powstaje, dostaje trasę z `menu` o tym samym temacie, grupie i kolejności, a wpis stąd znika (lista stron w specyfikacji nawigacji).
 export const PLANNED_PAGES = [
-  // Wszystkie strony z listy A′ są zbudowane i mają trasy w rejestrze (fala 1: Tunel SSH, Przeglądarka, Historia logowań, Historia czynności, Przywracanie, Edytor, Repozytorium plików, Chmura,
+  // Wszystkie strony z listy nawigacji z dziesięcioma zakładkami są zbudowane i mają trasy w rejestrze (pierwsza partia: Tunel SSH, Przeglądarka, Historia logowań, Historia czynności, Przywracanie, Edytor, Repozytorium plików, Chmura,
   // Platformy, Usługi, Sprzedaż, Skaner, Projekty, Repozytoria, Git); nowe strony dopisuje się tu, dopóki nie dostaną trasy.
 ];
 

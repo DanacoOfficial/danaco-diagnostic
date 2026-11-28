@@ -1,4 +1,5 @@
-"""Rejestr nowych napraw etapu 2: akcje zamkniętego katalogu (walidacja celu, opis przygotowania, wykonanie), weryfikatory, cofnięcia i odczyty wyboru celu.
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Rejestr nowych akcji napraw: akcje zamkniętego katalogu (walidacja celu, opis przygotowania, wykonanie), weryfikatory, cofnięcia i odczyty wyboru celu.
 
 Moduł jest podpięty do katalogu akcji jednym wpisem w `akcje_zarzadzania.MODULY` (kontrakt jak innych modułów zarządzania: `AKCJE`, `waliduj_cel`, `przygotuj`,
 `wykonaj`, `wymaga_hasla`), a odczyty `memory-consumer-select`, `io-throttle-select` i `config-deploy-areas` jednym wpisem w `odczyty_zarzadzania.ODCZYTY`. Żadna z napraw nie uruchamia się sama:
@@ -37,7 +38,7 @@ UNDO_OF: dict[str, str] = {
     repair_actions_veeam.CREATE_STORAGE: repair_actions_veeam.REMOVE_STORAGE, repair_actions_io.THROTTLE: repair_actions_io.RESTORE,
     repair_actions_disk.CLEANUP: repair_actions_disk.RESTORE, repair_actions_config.DEPLOY: repair_actions_config.RESTORE,
 }
-# Weryfikatory (kontrakt z audytu napraw, rozdz. 5.3), odczyty bazowe po wykonaniu i okna `(czas ustalania, termin)` w sekundach.
+# Weryfikatory (kontrakt wyniku weryfikacji z `repair_verification`), odczyty bazowe po wykonaniu i okna `(czas ustalania, termin)` w sekundach.
 WERYFIKATORY: dict[str, Callable[[Any, Any], Any]] = {a: m.VERIFY[a] for m in MODULES for a in m.ACTIONS}
 BAZY: dict[str, Callable[[Any, dict[str, Any]], dict[str, Any]]] = {a: f for m in MODULES for a, f in m.BASELINE.items()}
 OKNA: dict[str, tuple[float, float]] = {a: w for m in MODULES for a, w in m.WINDOWS.items()}

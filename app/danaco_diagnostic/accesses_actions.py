@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Ekran „Dostępy”: odczyt, podgląd zmiany, zapis z kluczami i wdrożenie skutków na serwerze.
 
 * odczyt (`odczyt`) — pola wyboru z modelu, opisy konsol, automatów, kont technicznych i kluczy (bez kluczy prywatnych); bez modelu w repozytorium
@@ -114,7 +115,7 @@ def konta_do_komputera(m: d.Model, czytaj: dostepy_skutki.Czytaj) -> list[tuple[
 
 
 def _domyslne_konta(m: d.Model, czytaj: dostepy_skutki.Czytaj) -> dict[tuple[str, str], str]:
-    """Stały dostęp na start (D12): konta z `domyslnie`, które nie mają jeszcze wiersza wspólnego klucza w pc-access.tsv."""
+    """Stały dostęp na start: konta z `domyslnie`, które nie mają jeszcze wiersza wspólnego klucza w pc-access.tsv."""
     kk = m.konta_komputera
     if kk is None or not kk.domyslnie or not m.pliki.dostep_komputera:
         return {}
@@ -153,7 +154,7 @@ MAKS_DORAZNYCH = 50
 
 
 def _dorazne(kk: d.KontaKomputera, konto: str) -> list[dict[str, Any]]:
-    """Dostęp doraźny konta (D11) z pliku <dorazne>/<konto>/<id sesji>.json tego serwera; tylko odczyt, uszkodzone pliki są pomijane."""
+    """Dostęp doraźny konta z pliku <dorazne>/<konto>/<id sesji>.json tego serwera; tylko odczyt, uszkodzone pliki są pomijane."""
     if not kk.dorazne:
         return []
     katalog = Path(kk.dorazne) / konto
@@ -167,8 +168,12 @@ def _dorazne(kk: d.KontaKomputera, konto: str) -> list[dict[str, Any]]:
             dane = json.loads(plik.read_text(encoding="utf-8")[:4096])
         except (OSError, ValueError):
             continue
-        if isinstance(dane, dict) and dane.get("konto") == konto:
-            wynik.append({"sesja": str(dane.get("sesja", plik.stem))[:80], "od": dane.get("od"), "wygasa": dane.get("wygasa"), "serwer": dane.get("serwer")})
+        if not isinstance(dane, dict):
+            continue
+        # Klucze angielskie od 11.11.2026 (guards/password.py), polskie z wpisów zapisanych wcześniej.
+        if dane.get("account", dane.get("konto")) == konto:
+            wynik.append({"sesja": str(dane.get("session", dane.get("sesja", plik.stem)))[:80], "od": dane.get("since", dane.get("od")),
+                          "wygasa": dane.get("expires", dane.get("wygasa")), "serwer": dane.get("server", dane.get("serwer"))})
     return wynik
 
 
@@ -679,7 +684,7 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
 
 def dostep_do_komputera(u: Ustawienia, konto: str | None = None) -> tuple[bool, str, d.PolaczenieKomputera | None]:
     """Czy konto (domyślnie: konto procesu) może teraz połączyć się z komputerem wspólnym kluczem: wiersz (serwer, konto, klucz) w pc-access.tsv
-    z `dostep` = tak, albo `dostep` = haslo i ważny dostęp doraźny po /haslo (D11). Konta z sudo czytają klucz mimo ACL, więc o dostępie decyduje ta kontrola przed każdym połączeniem
+    z `dostep` = tak, albo `dostep` = haslo i ważny dostęp doraźny po /haslo. Konta z sudo czytają klucz mimo ACL, więc o dostępie decyduje ta kontrola przed każdym połączeniem
     i straż pc_admin_connect."""
     m = d.wczytaj(u)
     pk, kk = m.asystent.polaczenie_komputera, m.konta_komputera

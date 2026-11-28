@@ -50,7 +50,7 @@ class UkladKont(unittest.TestCase):
         self.assertEqual(config_scope.sciezka_miejsca("lynx", "ai", "instrukcja.json"), "danaco-users-config/danaco-lynx-agent-config/instrukcja.json")
         self.assertEqual(config_scope.sciezka_miejsca("nexus", "agent", "instrukcja.json"), "danaco-users-config/danaco-nexus-agent-config/agent/instrukcja.json")
         config_scope.sprawdz_sciezke("mcp", "danaco-users-config/danaco-nexus-agent-config/agent/narzedzia.json")
-        config_scope.sprawdz_sciezke("mcp", "danaco-users-config/danaco-nexus-agent-config/agent/sources/danaco-mcp-programs-config/servers.tsv")
+        config_scope.sprawdz_sciezke("mcp", "danaco-users-config/danaco-nexus-agent-config/agent/sources/danaco-mcp/servers.tsv")
         self.assertEqual(config_scope.zrodlo_miejsca("lynx", "ai", "danaco-system-prompt-config/lynx/ai/instrukcja.md"),
                          "danaco-users-config/danaco-lynx-agent-config/sources/danaco-system-prompt-config/lynx/ai/instrukcja.md")
         self.assertEqual(config_scope.zrodlo_miejsca("nexus", "agent", "danaco-system-prompt-config/x.md"),

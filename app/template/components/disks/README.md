@@ -1,10 +1,11 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # dyski
 
 ## Cel
 Obszar „Dyski”: punkty montowania, największe katalogi, macierze RAID i zdrowie dysków.
 
 ## Kto korzysta
-- Moduły importujące: `components/pulpit/pulpit.js`, `components/tutorial/tutorial.js`, `components/server-page/server-page.js`, `common/areas-registry.js`.
+- Moduły importujące: `components/dashboard/dashboard.js`, `components/tutorial/tutorial.js`, `components/server-page/server-page.js`, `common/areas-registry.js`.
 - Publiczny interfejs (eksporty): `dyskiPosortowane`, `ocenaObszaruDyski`, `trescDyski`.
 - Punkty styku: klasy z przedrostkiem `dyski-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 

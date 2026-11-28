@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -71,7 +71,7 @@ async function przejdz(strona, trasa) {
 const hash = (strona) => strona.evaluate(() => location.hash);
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const tekst = async (lokator) => (await lokator.innerText()).replace(/\s+/g, " ");
-// Lista na wspólnych klockach (etap C3a): wynik wyszukiwania procesów i tabele dysków to `data-table`, wiersze `tr[data-row]`, czynności niszczące w menu „⋯” (`role=menuitem`).
+// Lista na wspólnych klockach: wynik wyszukiwania procesów i tabele dysków to `data-table`, wiersze `tr[data-row]`, czynności niszczące w menu „⋯” (`role=menuitem`).
 const KLUCZ_LISTY = "procesy-lista-danaco-nexus";
 const KLUCZ_POMIARU = "dyski-pomiar-danaco-nexus";
 const KLUCZ_MACIERZY = "dyski-macierze-danaco-nexus";

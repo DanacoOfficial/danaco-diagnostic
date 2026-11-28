@@ -357,7 +357,7 @@ def _rekord(blok: str) -> dict[str, Any] | None:
     stopki = _stopki(tresc)
     zmienil = stopki.get("Zmienil")
     return {
-        "commit": pelny[:7], "pelny": pelny, "czas": czas, "temat": temat, "nazwa_autora": nazwa, "autor": zmienil if zmienil in ("wlasciciel", "agent") else "poza-panelem",
+        "commit": pelny[:7], "pelny": pelny, "czas": czas, "temat": temat, "nazwa_autora": nazwa, "autor": zmienil if zmienil in ("danaco_official", "agent") else "poza-panelem",
         "zakres": stopki.get(STOPKA_ZAKRES), "pliki": [p for p in pliki.splitlines() if p.strip()], "z_panelu": temat.startswith(PREFIKS_TEMATU), "cofnieto_commit": stopki.get(STOPKA_COFNIETO),
     }
 
@@ -485,7 +485,7 @@ def cofnij(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
                     kandydat[b["sciezka"]] = nowe[b["cel"]]
         _proba(k, u, nowe, kandydat, miejsca, identyfikator if rodzaj == "polityka-serwera" else None)
         tytul = f"{PREFIKS_COFNIECIA} zmiany {pelny[:7]} ({ETYKIETY_RODZAJOW[rodzaj].lower()} {identyfikator})"
-        zatwierdzenie = zatwierdz_i_zloz(k, u, rodzaj, identyfikator, nowe, lokalne, tytul, "wlasciciel", {STOPKA_COFNIETO: pelny})
+        zatwierdzenie = zatwierdz_i_zloz(k, u, rodzaj, identyfikator, nowe, lokalne, tytul, "danaco_official", {STOPKA_COFNIETO: pelny})
         wynik = _wynik(u, rodzaj, identyfikator, zatwierdzenie, miejsca, z.serwery_miejsc(u, miejsca) if rodzaj != "polityka-serwera" else [identyfikator], [], nowe)
         wynik["komunikat"] = f"Cofnięto zmianę {pelny[:7]} ({temat}). " + wynik["komunikat"]
     return _po_zapisie(k, u, rodzaj, wynik)

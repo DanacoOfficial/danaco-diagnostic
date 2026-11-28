@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Model dostępów (ekran „Dostępy”): terminal panelu, asystent panelu i konta techniczne automatów, wszystko z pliku w danaco-config.
 
 Plik `danaco-server-config/diagnostic/access.json` w repozytorium konfiguracji (wspólny dla obu serwerów) jest jedynym źródłem nazw kont,
@@ -7,7 +8,7 @@ adresy vRack i ścieżki plików pochodzą z pliku, więc zmiana któregokolwiek
 Z modelu wynikają klucze SSH (`klucze_modelu`): po jednym na kierunek źródło → cel dla każdego automatu z wybranym kontem (klucz należy do konta
 technicznego na serwerze źródłowym, komentarz `<konto>@<źródło>-<cel>`; wejście ogranicza ForceCommand sshd i lista `remote-commands.tsv`, nie `command=`),
 klucze Danaco Official między serwerami (terminal zdalny, asystent) i klucz Danaco Official do komputera właściciela (asystent). Id klucza = komentarz
-z „-” zamiast „@” (reguła rejestru `keys.tsv`, klucze-ssh D1); `from=` to wyłącznie adres vRack źródła (D5), a dla komputera adresy tunelu z modelu.
+z „-” zamiast „@” (reguła rejestru `keys.tsv`); `from=` to wyłącznie adres vRack źródła, a dla komputera adresy tunelu z modelu.
 
 Polecenia kont technicznych (`remote-commands.tsv`: serwer, konto, wzorzec, opis) ekran też zmienia; sudoers kont technicznych wynikają z ich wierszy `sudo -n …`.
 Dostęp asystenta do komputera zapisuje się w `pc-access.tsv` (`dostep` tak/nie) i sprawdza przed każdym połączeniem (`danaco-diagnostic danaco-official-access`);
@@ -176,10 +177,10 @@ class KontaKomputera:
 
     klucz: str
     rodzaje: tuple[str, ...]
-    # Konta spoza rodzajów (np. konto usługi panelu) i konta ze stałym dostępem na start, gdy nie mają jeszcze wiersza w pc-access.tsv (decyzja D12).
+    # Konta spoza rodzajów (np. konto usługi panelu) i konta ze stałym dostępem na start, gdy nie mają jeszcze wiersza w pc-access.tsv.
     dodatkowe: tuple[str, ...] = ()
     domyslnie: tuple[str, ...] = ()
-    # Katalog stanu dostępu doraźnego (D11): <katalog>/<konto>/<id sesji>.json, zapisuje go pomocnik danaco-pc-dostep-sesja; ekran tylko czyta.
+    # Katalog stanu dostępu doraźnego: <katalog>/<konto>/<id sesji>.json, zapisuje go pomocnik danaco-pc-dostep-sesja; ekran tylko czyta.
     dorazne: str = ""
 
 
@@ -578,7 +579,7 @@ def z_danych(dane: Any) -> Model:
     ids = [k.id for k in klucze]
     if len(set(ids)) != len(ids):
         raise _blad("automaty", "dają dwa klucze o tym samym identyfikatorze (powtórzony przedrostek klucza)")
-    # Decyzja D7 (16.10.2026): komentarz <konto>@<serwer> mają wyłącznie klucze z komputera właściciela; klucze serwerów zawsze <kto>@<skąd>-<dokąd>.
+    # Decyzja Danaco Official z 16.10.2026: komentarz <konto>@<serwer> mają wyłącznie klucze z komputera właściciela; klucze serwerów zawsze <kto>@<skąd>-<dokąd>.
     zarezerwowane = {*serwery, *(s.alias_ssh for s in serwery.values())}
     for k in klucze:
         if k.komentarz.partition("@")[2] in zarezerwowane:
@@ -639,8 +640,8 @@ def klucze_modelu(m: Model) -> list[Klucz]:
             polecenie = f'command="{a.polecenie_wymuszone}"' if a.polecenie_wymuszone else ""
             wynik.append(Klucz(id_klucza(a.przedrostek(), zrodlo, cel), komentarz_klucza(a.przedrostek(), zrodlo, cel), zrodlo, a.wlasciciel(), cel, a.konto,
                                _opcje(a.opcje_klucza, f'from="{m.serwery[zrodlo].zrodlo_from()}"', polecenie), f"{a.etykieta}: {zrodlo} → {cel} jako {a.konto}"))
-    # Konta panelu na drugi serwer: klucz <konto>@<źródło>-<cel> (D1), na tym samym koncie celu. Do komputera nie ma osobnych kluczy: wspólny klucz D10
-    # (konta_komputera.klucz) prowadzi rejestr kluczy, a dostęp kont zapisuje pc-access.tsv (D13).
+    # Konta panelu na drugi serwer: klucz <konto>@<źródło>-<cel>, na tym samym koncie celu. Do komputera nie ma osobnych kluczy: wspólny klucz
+    # (konta_komputera.klucz) prowadzi rejestr kluczy, a dostęp kont zapisuje pc-access.tsv.
     w = m.wlasciciel
     for konto, rola in m.konta_drugiego_serwera():
         for zrodlo in m.serwery:

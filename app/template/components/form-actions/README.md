@@ -1,7 +1,8 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # form-actions
 
 ## Cel
-Pasek akcji formularza (etap B3), przyklejony do dołu strony: po lewej licznik zmian („● 2 zmiany”), po prawej „Przywróć wartości” (obrys) i „Zastosuj” (granatowy). „Zastosuj” sprawdza wszystkie pola
+Pasek akcji formularza, przyklejony do dołu strony: po lewej licznik zmian („● 2 zmiany”), po prawej „Przywróć wartości” (obrys) i „Zastosuj” (granatowy). „Zastosuj” sprawdza wszystkie pola
 (pierwsze błędne dostaje fokus i ogłoszenie dla czytnika), otwiera okno potwierdzenia z podglądem „było → będzie”, po potwierdzeniu woła zapis i zapisuje wartości jako bieżące.
 
 ## Kto korzysta

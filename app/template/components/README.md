@@ -1,4 +1,5 @@
-# komponenty
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
+# components
 
 ## Cel
 Komponenty interfejsu programu diagnostycznego: panele, okna, paski, widoki i podstawowe elementy. Każdy komponent ma własny katalog z arkuszem stylów,
@@ -12,7 +13,7 @@ nie regułą na cudzej klasie.
 
 ## Kto korzysta
 `template/index.html` (wpisy montujące), `danaco_diagnostic/interface_assembly.py` (składanie w jedną stronę), walidator interfejsu
-(program `danaco-straznik-interfejsu`), testy przeglądarkowe.
+(program `danaco-interface-guard`), testy przeglądarkowe.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
@@ -37,12 +38,13 @@ nie regułą na cudzej klasie.
 | `config-changes/` | Zakładka „Historia zmian” w Danaco Config: autorzy, różnice zatwierdzeń, cofnięcie i wypchnięcie. | administrator | tak |
 | `config-resources/` | Karta „Instrukcje i polityka” w Danaco Config: powłoka z podkartami edytorów spoza katalogu miejsca. | administrator | tak |
 | `config-resource-preview/` | Wspólny podgląd zmiany spoza katalogu miejsca: ryzyko, różnice, złożone pliki miejsc i przycisk zapisu z oknem potwierdzenia. | administrator | tak |
+| `confirm-adapter/` | Adapter potwierdzeń widoków Danaco Config i narzędzi do klocków: stan odczytu jako `Resource` i akcje usługi przez okno potwierdzenia `confirm` (przygotuj → potwierdź → wykonaj); w programie głównym. | administrator | tak |
 | `config-system-prompt/` | Okno „Instrukcja”: treść podstawy, dopisek i bloki miejsca oraz edycja bloków wspólnych. | administrator | tak |
 | `config-mcp/` | Okno „Narzędzia MCP i programy”: wybór serwerów, narzędzi, dziedzin i programów miejsca. | administrator | tak |
 | `config-subagents/` | Okno „Podagenci w tle”: modele i limity podagentów (`agenci.json`) z podglądem i zapisem; konta i miejsca tylko do odczytu. | administrator | tak |
 | `config-orders/` | Widok „Centrum zleceń” (`#/zlecenia`): zlecenia i agenci w tle, koszt na żywo, wiadomość, zatrzymanie, przejęcie, sprawy do rozstrzygnięcia i zapis nowego zlecenia w kolejce silnika; w pakiecie na żądanie. | administrator | tak |
 | `config-releases/` | Widok „Wydania” (`#/wydania`): kontrola, przygotowanie, podgląd, wydanie z kontrolą pamięci, cofnięcie jednym przyciskiem i push main po potwierdzeniu. | administrator | tak |
-| `config-costs/` | Widok „Koszty i limity” (`#/koszty`): konta modelu, zużycie sesji i agentów, limity ze schematu części A z alarmami 80 % / 100 %. | administrator | tak |
+| `config-costs/` | Widok „Koszty i limity” (`#/koszty`): konta modelu, zużycie sesji i agentów, limity ze schematu limitów z danaco-config z alarmami 80 % / 100 %. | administrator | tak |
 | `config-hooks/` | Karta „Hooki” w Danaco Config: reguły hooków jako dane (lista z przełącznikami, formularz, podgląd różnic, próby, dziennik, wyłącznik awaryjny); kod ładowany na żądanie jako pakiet `hooki` (`GET /api/pakiet?nazwa=hooki`). | administrator | tak |
 | `config-managed-settings/` | Okno „Polityka serwera”: zmienne, język, wykluczenia i hooki polityki zarządzanej z blokadami i wdrożeniem. | administrator | tak |
 | `config-new-profile/` | Okno „Nowe miejsce”: zakładanie miejsca Code CLI z szablonu. | administrator | tak |
@@ -88,16 +90,16 @@ nie regułą na cudzej klasie.
 | `freshness/` | Świeżość odczytu („odczyt sprzed 8 s”, stan kropki) i przycisk ⟳ „Odśwież” w prawym górnym rogu strony. | administrator | tak |
 | `action-menu/` | Menu „Więcej ▾” szkieletu strony: akcje drugorzędne i niszczące (czerwone, przez okno potwierdzenia). | administrator | tak |
 | `page-tabs/` | Karty strony jednego typu (klocek „tabs”): podkreślenie, karta w adresie (`?karta=`, `queryTabs` dla kart wewnątrz strony), przewijanie poziome na telefonie. | administrator | tak |
-| `resource-state/` | Render stanów zasobu `Resource` (etap B1): szkielet o docelowej wysokości, odświeżanie z paskiem, błąd z „Spróbuj ponownie” i starymi danymi, brak danych z następnym krokiem. | administrator | tak |
-| `confirm/` | Jedno okno potwierdzenia (etap B2): czasownik i „Anuluj”, ryzyko, „Czy da się cofnąć”, podgląd „było → będzie”; `undoableAction` z „Cofnij” w toaście. | administrator | tak |
-| `form/` | Formularz (etap B3): sekcje w jednej kolumnie, walidacja przy opuszczeniu pola, „Zaawansowane”, ochrona przed utratą zmian. | administrator | tak |
-| `form-actions/` | Przyklejony pasek akcji formularza: licznik zmian, „Przywróć wartości”, „Zastosuj” z oknem potwierdzenia (etap B3). | administrator | tak |
-| `section/` | Sekcja strony (etap B4): tytuł, podtytuł, akcje, zwijanie, własny zasób i własna świeżość. | administrator | tak |
-| `fact-list/` | Wiersze faktów (etap B5): etykieta, wartość, podpowiedź, stan, kopiowanie, link do szczegółu. | administrator | tak |
-| `tile-group/` | Kafelki pogrupowane z licznikiem stanów, filtrami, sortowaniem, przełącznikiem Kafelki/Lista i naprawą zbiorczą (etap B10). | administrator | tak |
-| `data-table/` | Tabela danych (etap B7): kolumny z priorytetem, karty, sortowanie, zaznaczanie, „Działania”, wiersz rozwijany. | administrator | tak |
-| `filter-list/` | Lista z filtrami (etap B8): szukanie, chipy, „N z M”, stan w adresie, „Pokaż kolejne”. | administrator | tak |
-| `detail-panel/` | Panel szczegółów obok listy (etap B9): `?panel=`, Esc, fokus na element, „Otwórz jako stronę”. | administrator | tak |
+| `resource-state/` | Render stanów zasobu `Resource` (klocek widoków): szkielet o docelowej wysokości, odświeżanie z paskiem, błąd z „Spróbuj ponownie” i starymi danymi, brak danych z następnym krokiem. | administrator | tak |
+| `confirm/` | Jedno okno potwierdzenia (klocek widoków): czasownik i „Anuluj”, ryzyko, „Czy da się cofnąć”, podgląd „było → będzie”; `undoableAction` z „Cofnij” w toaście. | administrator | tak |
+| `form/` | Formularz (klocek widoków): sekcje w jednej kolumnie, walidacja przy opuszczeniu pola, „Zaawansowane”, ochrona przed utratą zmian. | administrator | tak |
+| `form-actions/` | Przyklejony pasek akcji formularza: licznik zmian, „Przywróć wartości”, „Zastosuj” z oknem potwierdzenia (część klocka formularza). | administrator | tak |
+| `section/` | Sekcja strony (klocek widoków): tytuł, podtytuł, akcje, zwijanie, własny zasób i własna świeżość. | administrator | tak |
+| `fact-list/` | Wiersze faktów (klocek widoków): etykieta, wartość, podpowiedź, stan, kopiowanie, link do szczegółu. | administrator | tak |
+| `tile-group/` | Kafelki pogrupowane z licznikiem stanów, filtrami, sortowaniem, przełącznikiem Kafelki/Lista i naprawą zbiorczą (klocek widoków). | administrator | tak |
+| `data-table/` | Tabela danych (klocek widoków): kolumny z priorytetem, karty, sortowanie, zaznaczanie, „Działania”, wiersz rozwijany. | administrator | tak |
+| `filter-list/` | Lista z filtrami (klocek widoków): szukanie, chipy, „N z M”, stan w adresie, „Pokaż kolejne”. | administrator | tak |
+| `detail-panel/` | Panel szczegółów obok listy (klocek widoków): `?panel=`, Esc, fokus na element, „Otwórz jako stronę”. | administrator | tak |
 | `view-examples/` | Widok przykładowy klocków widoków `#/wzorce` (pakiet na żądanie „examples”): jedna karta na klocek. | administrator | tak |
 | `new-version/` | Wykrywanie nowej wersji programu i przeładowanie strony. | administrator | tak |
 | `areas/` | Panel obszarów serwera: lista obszarów z licznikami uwag i przełącznik serwera. | administrator | tak |
@@ -115,6 +117,7 @@ nie regułą na cudzej klasie.
 | `field/` | Pola formularzy: etykieta, pole tekstowe, lista wyboru, wyszukiwanie i podpowiedzi. | administrator | tak |
 | `skip-to-content/` | Odnośnik pomijający nawigację dla czytników ekranu i klawiatury. | administrator | tak |
 | `help/` | Widok pomocy: rozdziały, słowniczek i strona „brak strony”. | administrator | tak |
+| `not-found/` | Widok „Nie ma takiej strony”: Wstecz, okruszki, fakty z wpisanym adresem, podobne strony z rejestru tras; ekran awaryjny błędu rysowania. | administrator | tak |
 | `notification/` | Powiadomienia przemijające i ogłoszenia dla czytników ekranu. | administrator | tak |
 | `preview-browser/` | Strona „Przeglądarka”: lista projektów z produkcją, stagingiem i kandydatami, podgląd w ramce przez proxy Diagnostic albo zrzut z Chrome na nexusie, porównanie obok siebie, pasek adresu z historią i szerokości urządzeń (pakiet na żądanie). | administrator | tak |
 | `processor/` | Obszar „Procesor”: obciążenie, oczekiwanie i zdania oceny. | administrator | tak |
@@ -124,7 +127,7 @@ nie regułą na cudzej klasie.
 | `descriptions-browsing/` | Przeglądanie opisów strzałkami w statystykach i legendach. | administrator | tak |
 | `button/` | Przyciski akcji i ikon, grupy przycisków i powód blokady przycisku. | administrator | tak |
 | `backup-point-restore/` | Okno przywracania plików z punktu kopii: zamontowana kopia, różnice i przywrócenie. | administrator | tak |
-| `pulpit/` | Pulpit: kafelki serwerów i stron, alarmy i ostatnie naprawy. | administrator | tak |
+| `dashboard/` | Pulpit: kafelki serwerów i stron, alarmy i ostatnie naprawy. | administrator | tak |
 | `configuration-repository/` | Widok repozytorium `/<serwer>/danaco-config`: stan, niezatwierdzone zmiany, drzewo i panel pliku. | administrator | tak |
 | `differences/` | Widok różnic gita: wiersze dodane i usunięte oznaczone znakiem i tekstem dla czytnika, przejście między seriami zmian. | administrator | tak |
 | `expandable-block/` | Blok z nagłówkiem otwieranym i zamykanym przyciskiem, zapamiętujący stan otwarcia. | administrator | tak |
@@ -132,7 +135,7 @@ nie regułą na cudzej klasie.
 | `server-addition/` | Dodawanie i usuwanie serwerów: formularz, postęp kroków i klucz publiczny. | administrator | tak |
 | `sessions/` | Strona „Sesje”: wszystkie sesje Code CLI i podagenci obu serwerów (drzewo, filtry, działania zbiorcze, szczegóły bez treści rozmów); pakiet na żądanie. | administrator | tak |
 | `code-cli-sessions/` | Sesje Claude: procesy ze stanu, sesje zapisane na dysku, opis i przebieg rozmowy oraz przejęcie. | administrator | tak |
-| `model-agents/` | Agenci i konta modelu (P5.c): podagenci w tle, zapas kont modelu, znaczniki sesji miejsc, zakresy systemd i historia uruchomień. | administrator | tak |
+| `model-agents/` | Agenci i konta modelu (nadzór): podagenci w tle, zapas kont modelu, znaczniki sesji miejsc, zakresy systemd i historia uruchomień. | administrator | tak |
 | `network/` | Obszar „Sieć”: interfejsy, drogi i role. | administrator | tak |
 | `connection-state/` | Plakietka stanu połączenia w nagłówku. | administrator | tak |
 | `statistics/` | Pasmo statystyk na stronie: liczby z podpisami i odnośnikami. | administrator | tak |

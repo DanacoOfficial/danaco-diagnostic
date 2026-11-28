@@ -1,4 +1,5 @@
-"""Wspólne klocki widoków (etap B) w prawdziwej przeglądarce: każdy klocek w widoku przykładowym `#/wzorce/<karta>` — stany zasobu, potwierdzenie, formularz, sekcja, fakty,
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Wspólne klocki widoków w prawdziwej przeglądarce: każdy klocek w widoku przykładowym `#/wzorce/<karta>` — stany zasobu, potwierdzenie, formularz, sekcja, fakty,
 karty, tabela, lista z filtrem i panel szczegółów; axe-core, 400 i 1366 px (scenariusze `browser/view-blocks.cjs`)."""
 
 import os

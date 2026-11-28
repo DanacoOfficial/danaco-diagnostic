@@ -1,10 +1,11 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # konta
 
 ## Cel
 Obszar „Konta”: konta użytkowników serwera, ich grupy, hasła i blokady.
 
 ## Kto korzysta
-- Widok (`accounts.js`) jest w pakiecie na żądanie „obszary” (etap B0b); w programie głównym zostają odczyt przy wejściu na obszar, ocena kafla i ładowanie widoku z pakietu (`accounts-loading.js`).
+- Widok (`accounts.js`) jest w pakiecie na żądanie „obszary”; w programie głównym zostają odczyt przy wejściu na obszar, ocena kafla i ładowanie widoku z pakietu (`accounts-loading.js`).
 - Widok stoi na wspólnych blokach: `data-table` (konta, grupy), `filter-list`, `detail-panel`, `confirm` (blokady i usuwanie przez istniejące akcje), karty `?karta=` (nowe konto, hasło, grupy).
 - Moduły importujące: `common/areas-registry.js`.
 - Publiczny interfejs (eksporty): `ocenaObszaruKonta`, `trescKonta`.

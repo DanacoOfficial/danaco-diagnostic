@@ -1,4 +1,5 @@
-"""Serwer HTTP usługi: trasy API (kontrakt, rozdz. 5), CORS dla strony otwartej z dysku, nagłówki bezpieczeństwa."""
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Serwer HTTP usługi: trasy API (README, „API HTTP”), CORS dla strony otwartej z dysku, nagłówki bezpieczeństwa."""
 
 import base64
 import binascii
@@ -312,7 +313,7 @@ NAGLOWKI_STALE = (
 # Usługa słucha na pętli zwrotnej i w tunelu, nigdy za serwerem pośredniczącym HTTP. Za nim adres źródłowy to
 # 127.0.0.1 (serwer pośredniczący), więc reguły „tylko z localhost” przepuściłyby żądanie z internetu.
 NAGLOWKI_PROXY = ("X-Forwarded-For", "X-Forwarded-Host", "X-Real-IP", "Forwarded", "Via")
-# Konto próbne (rola „dowody”, decyzja 28): odczyt widoków do dowodów i zrzutów, pomiar kroków aż do okna potwierdzenia; bez wykonania
+# Konto próbne (rola „dowody”): odczyt widoków do dowodów i zrzutów, pomiar kroków aż do okna potwierdzenia; bez wykonania
 # napraw, zapisów, terminala, plików, asystenta i zarządzania. Lista dozwolonych tras — nowa trasa jest dla tej roli zamknięta, dopóki jej tu nie dopisać.
 TRASY_DOWODOW = frozenset({
     ("GET", "/"), ("GET", "/api/zdrowie"), ("GET", "/api/stan"), ("GET", "/api/akcje/dziennik"), ("GET", "/api/strony/szczegoly"),
@@ -1618,7 +1619,7 @@ class Obsluga(BaseHTTPRequestHandler):
             wynik = config.historia_zasobow({"limit": int(limit)} if limit is not None else {})
         self._json({"ok": True, **wynik})
 
-    # --- Wydania z panelu (F-B4) i koszty (F-B5) -----------------------------------------------------------------------
+    # --- Wydania z panelu i koszty -----------------------------------------------------------------------
 
     def _pakiet_na_zadanie(self) -> None:
         """Pakiet widoków poza stroną główną (budżet bajtów strony): kod funkcji składany z modułów interfejsu; wymaga sesji, ale jej nie przedłuża."""
@@ -2056,7 +2057,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/danaco-config/hooki/validate"): partial(self._config_hooki_zapis, "validate"),
             ("POST", "/api/danaco-config/hooki/trial"): partial(self._config_hooki_zapis, "trial"),
             ("POST", "/api/danaco-config/hooki/trial-24h"): partial(self._config_hooki_zapis, "trial-24h"),
-            # F-B4 wydania z panelu i F-B5 koszty (odczyty wymagają sesji, kontrola wydań jest żądaniem POST)
+            # Wydania z panelu i koszty (odczyty wymagają sesji, kontrola wydań jest żądaniem POST)
             **{("GET", "/api/releases/" + o): partial(self._releases_odczyt, o) for o in ("state", "preview", "screenshot", "progress")},
             ("POST", "/api/releases/check"): self._releases_kontrola,
             ("GET", "/api/pakiet"): self._pakiet_na_zadanie,

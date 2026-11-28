@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Skutki zmiany modelu dostępów w repozytorium danaco-config: z modelu (`dostepy.Model`) i bieżących plików powstają nowe treści plików.
 
 Generator jest czystą funkcją treści (bez systemu i bez git), więc ten sam wynik daje podgląd i zapis. Co powstaje:
@@ -356,7 +357,7 @@ def rozwin_sieci(tekst: str, sieci: dict[str, str]) -> str:
     return WZOR_SIECI.sub(zamien, tekst)
 
 
-# Wartości kolumny `dostep` w pc-access.tsv (klucze-grupy): stały dostęp, tylko doraźnie po /haslo (D11), żadnego.
+# Wartości kolumny `dostep` w pc-access.tsv (klucze-grupy): stały dostęp, tylko doraźnie po /haslo, żadnego.
 DOSTEPY_KOMPUTERA = ("tak", "haslo", "nie")
 
 
@@ -383,7 +384,7 @@ def _danaco_official_access(m: d.Model, p: _Pliki, teraz: str, konta: dict[tuple
     obecny = p.tekst(m.pliki.dostep_komputera)
     wiersze = _wiersze(obecny) if obecny else ["\t".join(NAGLOWEK_DOSTEPU_KOMPUTERA)]
     if m.asystent.polaczenie_komputera is not None:
-        # Asystent panelu łączy się z komputerem wspólnym kluczem jako swoje konto (D13): stały dostęp tego konta wynika z pola „komputer”.
+        # Asystent panelu łączy się z komputerem wspólnym kluczem jako swoje konto: stały dostęp tego konta wynika z pola „komputer”.
         dostep = "tak" if m.asystent.komputer else "nie"
         for s in m.serwery.values():
             _ustaw_dostep(wiersze, s.katalog, m.asystent.konto, kk.klucz, dostep, teraz)
@@ -408,7 +409,7 @@ def _adres_hosta(m: d.Model, p: _Pliki, alias: str, zapasowy: str) -> tuple[str,
 
 def tresc_ssh_config_wlasciciela(m: d.Model, s: d.Serwer, sciezka: str, p: _Pliki | None = None) -> str:
     """Aliasy panelu diagnostic z serwera `s`: drugi serwer (osobny blok `Match localuser` dla każdego konta z kluczem: terminal, asystent; adres
-    z hosts.tsv) i komputer właściciela (wspólny klucz D10; dostęp konta sprawdza ProxyCommand)."""
+    z hosts.tsv) i komputer właściciela (wspólny klucz; dostęp konta sprawdza ProxyCommand)."""
     p = p or _Pliki(lambda _: None)
     wiersze = ["# " + OPIS_WYGENEROWANEGO.format(sciezka=sciezka),
                f"# Panel diagnostic z {s.nazwa}: terminal zdalny, asystent i komputer właściciela (ekran Dostępy, model {d.PLIK_MODELU}). Każdy klucz czyta tylko jego konto."]

@@ -1,4 +1,4 @@
-// Scenariusze wspólnych klocków widoków (etap B) w prawdziwej przeglądarce na serwerze próbnym API: każdy klocek w widoku przykładowym `#/wzorce/<karta>`
+// Scenariusze wspólnych klocków widoków w prawdziwej przeglądarce na serwerze próbnym API: każdy klocek w widoku przykładowym `#/wzorce/<karta>`
 // (stany zasobu, potwierdzenie, formularz, sekcja, fakty, karty, tabela, lista z filtrem, panel szczegółów), axe-core i układ 400 px oraz 1366 px.
 // Selektory po atrybutach `data-*` (`data-stan-zasobu`, `data-akcja`, `data-example-card`), nie po tekstach i klasach.
 // Uruchomienie: node view-blocks.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenarios.cjs (3 = brak przeglądarki). Zrzuty: DANACO_ZRZUTY=<katalog>.
@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
-const { dtOtworzPanel } = require("./data-table-pomoc.cjs");
+const { dtOtworzPanel } = require("./data-table-helpers.cjs");
 const { pomoce } = require("./config-helpers.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
@@ -34,7 +34,7 @@ async function otworzKarte(przegladarka, karta, opcje) {
 const stanZasobu = (strona) => strona.locator('[data-demo="resource"] [data-stan-zasobu]').first().getAttribute("data-stan-zasobu");
 const czekajStan = (strona, stan) => strona.waitForFunction((s) => { const el = document.querySelector('[data-demo="resource"] [data-stan-zasobu]'); return !!el && el.getAttribute("data-stan-zasobu") === s; }, stan, { timeout: 5000 });
 
-/* ---------- B1: stany zasobu ---------- */
+/* ---------- Stany zasobu ---------- */
 async function scenariuszZasobu(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "zasob");
@@ -78,7 +78,7 @@ async function scenariuszZasobu(przegladarka) {
   await telefon.kontekst.close();
 }
 
-/* ---------- B2: potwierdzenie ---------- */
+/* ---------- Potwierdzenie ---------- */
 const okno = (strona) => strona.locator("#okno-potwierdzenia");
 const fokusAkcja = (strona) => strona.evaluate(() => (document.activeElement && document.activeElement.getAttribute("data-akcja")) || null);
 const wpisy = (strona) => strona.locator('[data-demo="confirm-log"] li').allInnerTexts();
@@ -151,7 +151,7 @@ async function scenariuszPotwierdzenia(przegladarka) {
   await strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 3000 });
   await strona.waitForFunction(() => /Z hasłem: anulowane/.test((document.querySelector('[data-demo="confirm-log"] li') || {}).textContent || ""), null, { timeout: 3000 }).catch(() => null);
   wynik("potwierdzenie z hasłem: Esc zamyka okno i czyści drzewo okna", (await okno(strona).locator("input").count()) === 0 && /Z hasłem: anulowane/.test((await wpisy(strona))[0] || ""));
-  // Dymek wskazany w oknie leży w oknie; po jego zamknięciu (`replaceChildren`) wraca do dokumentu i dalej pokazuje opisy na stronie (#33).
+  // Dymek wskazany w oknie leży w oknie; po jego zamknięciu (`replaceChildren`) wraca do dokumentu i dalej pokazuje opisy na stronie.
   await strona.locator('[data-akcja="demo-apply"]').click();
   await okno(strona).waitFor({ state: "visible", timeout: 5000 });
   await strona.evaluate(() => document.querySelector('#okno-potwierdzenia [data-akcja="confirm-cancel"]').setAttribute("data-opis", "Opis przycisku w oknie."));
@@ -193,7 +193,7 @@ async function scenariuszPotwierdzenia(przegladarka) {
   await telefon.kontekst.close();
 }
 
-/* ---------- B3: formularz i pasek akcji ---------- */
+/* ---------- Formularz i pasek akcji ---------- */
 const pole = (strona, nazwa) => strona.locator(`[data-pole="${nazwa}"]`);
 const licznik = (strona) => strona.locator('[data-form-actions] [data-zmiany]');
 const czekajZamkniete = (strona) => strona.waitForFunction(() => !document.querySelector("#okno-potwierdzenia").open, null, { timeout: 4000 });
@@ -268,7 +268,7 @@ async function scenariuszFormularza(przegladarka) {
   await telefon.kontekst.close();
 }
 
-/* ---------- B4: sekcja ---------- */
+/* ---------- Sekcja ---------- */
 const sekcja = (strona, klucz) => strona.locator(`[data-section="${klucz}"]`);
 
 async function scenariuszSekcji(przegladarka) {
@@ -276,7 +276,7 @@ async function scenariuszSekcji(przegladarka) {
   const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "sekcja");
   const klucze = await strona.locator("[data-section]").evaluateAll((el) => el.map((x) => x.getAttribute("data-section")));
   wynik("sekcja: siedem sekcji w kolejności przykładu", klucze.join() === "przyklad-prosta,przyklad-zwijana,przyklad-zasob,przyklad-podrzedna,przyklad-ref-zgodna,przyklad-ref-stara,przyklad-ref-blad", klucze.join());
-  // Wskaźnik świeżości (D-1.1): jeden w nagłówku strony; sekcja z `reference` ma własny tylko przy różnicy > 60 s albo błędzie odczytu.
+  // Wskaźnik świeżości: jeden w nagłówku strony; sekcja z `reference` ma własny tylko przy różnicy > 60 s albo błędzie odczytu.
   wynik("sekcja: w nagłówku strony jest jeden wskaźnik świeżości z ⟳, a wszystkich wskaźników jest cztery (strona, zasób bez reference, odczyt starszy, błąd)",
     (await strona.locator('#widok .freshness:has([data-akcja="refresh"])').count()) === 1 && (await strona.locator("#widok .freshness").count()) === 4);
   wynik("sekcja z reference: odczyt zgodny ze stroną (różnica < 60 s) nie ma własnego wskaźnika ani ⟳, a treść i stan zasobu są", (await sekcja(strona, "przyklad-ref-zgodna").locator(".freshness").count()) === 0
@@ -316,7 +316,7 @@ async function scenariuszSekcji(przegladarka) {
   await telefon.kontekst.close();
 }
 
-/* ---------- B5: fakty ---------- */
+/* ---------- Fakty ---------- */
 const fakt = (strona, id) => strona.locator(`[data-fact="${id}"]`);
 
 async function scenariuszFaktow(przegladarka) {
@@ -344,7 +344,7 @@ async function scenariuszFaktow(przegladarka) {
   await telefon.kontekst.close();
 }
 
-/* ---------- B10: kafelki pogrupowane ---------- */
+/* ---------- Kafelki pogrupowane ---------- */
 const grupa = (strona, id) => strona.locator(`[data-group="${id}"]`);
 const kafelkiGrupy = (strona, id) => grupa(strona, id).locator("[data-tile]").evaluateAll((el) => el.map((x) => x.getAttribute("data-tile")));
 const hashKafelkow = (strona) => strona.evaluate(() => location.hash);
@@ -406,7 +406,7 @@ async function scenariuszKafelkow(przegladarka) {
   await telefon.kontekst.close();
 }
 
-/* ---------- B6: karty ---------- */
+/* ---------- Karty ---------- */
 async function scenariuszKart(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworzKarte(przegladarka, "karty");
@@ -448,7 +448,7 @@ async function scenariuszKart(przegladarka) {
   await telefon.kontekst.close();
 }
 
-/* ---------- B7: tabela danych ---------- */
+/* ---------- Tabela danych ---------- */
 const wierszeTabeli = (strona) => strona.locator('[data-table="uslugi-przyklad"] tbody tr[data-row]').evaluateAll((el) => el.map((x) => x.getAttribute("data-row")));
 const wiersz = (strona, id) => strona.locator(`tr[data-row="${id}"]`);
 const naglowek = (strona, kolumna) => strona.locator(`th:has([data-kolumna="${kolumna}"])`);
@@ -529,7 +529,7 @@ async function scenariuszTabeli(przegladarka) {
   await telefon.kontekst.close();
 }
 
-/* ---------- Etap D: tabela — grupowanie, wartość techniczna, pusta kolumna, menu „⋯” i kliknięcie wiersza, pasek zbiorczy, przełącznik z długą nazwą ---------- */
+/* ---------- Tabela — grupowanie, wartość techniczna, pusta kolumna, menu „⋯” i kliknięcie wiersza, pasek zbiorczy, przełącznik z długą nazwą ---------- */
 const instancje = (strona) => strona.locator('[data-table="instancje-przyklad"]');
 const wierszInstancji = (strona, id) => instancje(strona).locator(`tr[data-row="${id}"]`);
 const wpisDziennikaTabeli = (strona, tekstWpisu) => strona.locator('[data-demo="table-log"]', { hasText: tekstWpisu }).waitFor({ timeout: 3000 });
@@ -624,7 +624,7 @@ async function scenariuszTabeliEtapuD(przegladarka) {
   await telefon.kontekst.close();
 }
 
-/* ---------- B8: lista z filtrem ---------- */
+/* ---------- Lista z filtrem ---------- */
 const licznikListy = (strona) => strona.locator('[data-filter-list] [data-licznik]').getAttribute("data-licznik");
 const wierszeListy = (strona) => strona.locator('[data-table="lista-przyklad"] tbody tr[data-row]').count();
 
@@ -672,7 +672,7 @@ async function scenariuszListy(przegladarka) {
   await telefon.kontekst.close();
 }
 
-/* ---------- B9: panel szczegółów ---------- */
+/* ---------- Panel szczegółów ---------- */
 const panelEl = (strona) => strona.locator("[data-detail-panel]");
 const otwieracz = (strona, id) => strona.locator(`[data-panel-opener="${id}"]`);
 const fokusPanelu = (strona) => strona.evaluate(() => { const el = document.activeElement; return el ? (el.className || el.tagName) + "|" + (el.getAttribute("data-panel-opener") || "") : ""; });
@@ -739,7 +739,7 @@ async function scenariuszPanelu(przegladarka) {
   await telefon.kontekst.close();
 }
 
-/* ---------- D-1.1: „Zastosuj” klikane zaraz po wpisaniu w pole ----------
+/* ---------- „Zastosuj” klikane zaraz po wpisaniu w pole ----------
    Odtwarza zgłoszenie: pierwsze kliknięcie po wpisaniu nie otwierało okna, bo opuszczenie pola przerysowywało formularz między wciśnięciem a zwolnieniem przycisku myszy. */
 const otwarte = (strona) => okno(strona).waitFor({ state: "visible", timeout: 3000 }).then(() => true, () => false);
 const przyciskZastosuj = (strona) => strona.locator('[data-akcja="apply"]');
@@ -808,7 +808,7 @@ async function scenariuszZastosujPoWpisaniu(przegladarka) {
   await kontekst.close();
 }
 
-/* ---------- D-1.1: powiadomienia (toast) — scalanie identycznych w oknie 5 s z licznikiem „×N” ---------- */
+/* ---------- Powiadomienia (toast) — scalanie identycznych w oknie 5 s z licznikiem „×N” ---------- */
 const toasty = (strona) => strona.locator("#powiadomienia [data-powiadomienie]");
 const licznikToastu = (toast) => toast.locator("[data-powiadomienie-licznik]");
 
@@ -846,7 +846,7 @@ async function scenariuszPowiadomien(przegladarka) {
   await telefon.kontekst.close();
 }
 
-/* ---------- D-1.1: menu boczne obszarów serwera — te same nagłówki grup na każdej stronie obszaru (rejestr tras) ---------- */
+/* ---------- Menu boczne obszarów serwera — te same nagłówki grup na każdej stronie obszaru (rejestr tras) ---------- */
 async function scenariuszMenuObszarow(przegladarka) {
   await ustaw();
   const OCZEKIWANE = "Sprzęt|System|Łączność|Bezpieczeństwo|Utrzymanie";
@@ -878,7 +878,7 @@ async function scenariuszMenuObszarow(przegladarka) {
   await telefon.kontekst.close();
 }
 
-/* ---------- D-1.1: obszary serwera z pakietu na żądanie bez połączenia z usługą — „brak połączenia z usługą”, nie wieczne „Wczytuję obszar…” ---------- */
+/* ---------- Obszary serwera z pakietu na żądanie bez połączenia z usługą — „brak połączenia z usługą”, nie wieczne „Wczytuję obszar…” ---------- */
 async function scenariuszObszarowOffline(przegladarka) {
   for (const [obszar, nazwa] of [["zapora", "Zapora"], ["konta", "Konta"], ["danaco-too", "Danaco Too"]]) {
     const kontekst = await przegladarka.newContext({ viewport: { width: 1366, height: 900 } });

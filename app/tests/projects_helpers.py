@@ -68,7 +68,7 @@ def drzewo_projektow(korzen: Path) -> Path:
            "2026-10-14T10:00:00Z\tstaging\t2026-10-14-1111aaaa\t1111aaaa\tok\t-\n2026-10-14T10:01:00Z\tproduction\t2026-10-14-1111aaaa\t1111aaaa\tok\t-\n"
            "2026-10-15T10:00:00Z\tstaging\t2026-10-15-2222bbbb\t2222bbbb\tok\t-\n2026-10-15T10:01:00Z\tproduction\t2026-10-15-2222bbbb\t2222bbbb\tok\t2026-10-14-1111aaaa\n"
            "2026-10-16T10:00:00Z\tstaging\t2026-10-16-3333cccc\t3333cccc\tblad\t-\n")
-    zapisz(app / "danaco-agent" / "projects" / "-x" / "s1.jsonl", "{}\n")
+    zapisz(app / "danaco-nexus-agent" / "projects" / "-x" / "s1.jsonl", "{}\n")
     zrob_klon(app / "repository")
     # --- danaco-diag
     diag = projekty / "danaco-diag"

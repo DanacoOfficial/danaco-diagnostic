@@ -1,7 +1,8 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # config-orders
 
 ## Cel
-Widok „Centrum zleceń” (`#/zlecenia`): podgląd i sterowanie kolejką zespołu agentów z części A. Karty w adresie (`?karta=`): Zlecenia (zespoły z eksportu `work-orders`, a bez eksportu agenci jednej sesji; warunki stopu, role, przebieg), Agenci (wszyscy agenci w tle trzech kont, wiadomość i zatrzymanie), Decyzje (sprawy z `work-decisions` — tylko pokaz i „Pokaż w sesji”) i Nowe zlecenie (zapis do kolejki zespołu). „Zatrzymaj wszystko” to wyłącznik awaryjny w menu „Więcej”. Widok odświeża się co 5 s, dopóki jest otwarty (ciche odświeżanie nie przerywa wpisywania ani rozwiniętych wierszy). Na nexusie ten sam widok czyta stan nexusa (akcje tylko tam, gdzie działa kolejka zespołu).
+Widok „Centrum zleceń” (`#/zlecenia`): podgląd i sterowanie kolejką zespołu agentów. Karty w adresie (`?karta=`): Zlecenia (zespoły z eksportu `work-orders`, a bez eksportu agenci jednej sesji; warunki stopu, role, przebieg), Agenci (wszyscy agenci w tle trzech kont, wiadomość i zatrzymanie), Decyzje (sprawy z `work-decisions` — tylko pokaz i „Pokaż w sesji”) i Nowe zlecenie (zapis do kolejki zespołu). „Zatrzymaj wszystko” to wyłącznik awaryjny w menu „Więcej”. Widok odświeża się co 5 s, dopóki jest otwarty (ciche odświeżanie nie przerywa wpisywania ani rozwiniętych wierszy). Na nexusie ten sam widok czyta stan nexusa (akcje tylko tam, gdzie działa kolejka zespołu).
 Użyte klocki: `resource-state` (stan odczytu), `data-table` + `filter-list` (listy zleceń i agentów, wiersz rozwijany z rolami i przebiegiem, akcje zbiorcze), `detail-panel` (zespół i agent, `?panel=`), `confirm` (wszystkie akcje, także seria), `form` + `form-actions` (nowe zlecenie), `page-tabs`.
 
 ## Kto korzysta

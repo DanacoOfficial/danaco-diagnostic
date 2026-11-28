@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import http.client
 import json
 import re
@@ -180,7 +181,7 @@ class TestUslugi(PodstawaUslugi):
         bo systemd zabiłby usługę w trakcie odmontowania."""
         from danaco_diagnostic import service as modul_uslugi
 
-        szablon = (Path(__file__).resolve().parents[1] / "systemd" / "danaco-diagnostic.service.szablon").read_text(encoding="utf-8")
+        szablon = (Path(__file__).resolve().parents[1] / "systemd" / "danaco-diagnostic.service.template").read_text(encoding="utf-8")
         limit = int(re.search(r"^TimeoutStopSec=(\d+)$", szablon, re.MULTILINE).group(1))
         self.assertGreaterEqual(limit, modul_uslugi.LIMIT_KONCZENIA_WATKOW_S + modul_uslugi.LIMIT_ODMONTOWANIA_PRZY_ZATRZYMANIU_S + 10)
 

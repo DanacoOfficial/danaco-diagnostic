@@ -11,7 +11,7 @@ import { plakietka } from "../badge/badge.js";
 
 /* ---------- Okno „Polityka serwera”: zmienne, język, wykluczenia i hooki zarządzanej polityki Code CLI serwera, z blokadami pozycji zabronionych i chronionych hooków ---------- */
 const SERWERY = ["danaco-server", "danaco-nexus"];
-const stanPolityki = { serwer: "danaco-server", id: null, baza: null, numer: 0, poczatek: null, biezace: null, env: [], autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0, nowyHook: { zdarzenie: "", matcher: "", polecenie: "", limit: "" } };
+const stanPolityki = { serwer: "danaco-server", id: null, baza: null, numer: 0, poczatek: null, biezace: null, env: [], autor: "danaco_official", podglad: null, trwa: false, blad: null, wygasaO: 0, nowyHook: { zdarzenie: "", matcher: "", polecenie: "", limit: "" } };
 
 function kopiaPolityki(x) {
   return JSON.parse(JSON.stringify(x));
@@ -40,7 +40,7 @@ function przygotujPolityke(dane) {
   const klucz = dane.serwer;
   if (stanPolityki.id === klucz && stanPolityki.baza === dane.baza) return;
   const poczatek = { env: dane.env, language: dane.language || "", claudeMdExcludes: dane.claudeMdExcludes, hooks: dane.hooks };
-  Object.assign(stanPolityki, { id: klucz, baza: dane.baza, numer: stanPolityki.numer + 1, poczatek, biezace: kopiaPolityki(poczatek), env: Object.entries(dane.env), autor: "wlasciciel", podglad: null, trwa: false, blad: null });
+  Object.assign(stanPolityki, { id: klucz, baza: dane.baza, numer: stanPolityki.numer + 1, poczatek, biezace: kopiaPolityki(poczatek), env: Object.entries(dane.env), autor: "danaco_official", podglad: null, trwa: false, blad: null });
 }
 
 function zmienionePolityki() {

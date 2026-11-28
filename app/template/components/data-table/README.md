@@ -1,11 +1,12 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # data-table
 
 ## Cel
-Tabela danych dla list (etap B7, poprawki etapu D): kolumny z priorytetem (p4, p3, p2 znikają na węższych ekranach według szerokości kontenera), poniżej 560 px każdy wiersz jest kartą, sortowanie po nagłówku (`aria-sort`, `?sort=`),
+Tabela danych dla list: kolumny z priorytetem (p4, p3, p2 znikają na węższych ekranach według szerokości kontenera), poniżej 560 px każdy wiersz jest kartą, sortowanie po nagłówku (`aria-sort`, `?sort=`),
 zaznaczanie wierszy (pole w nagłówku + pasek działań zbiorczych dopiero po zaznaczeniu co najmniej jednego wiersza), kolumna „Działania” (od 1600 px przycisk z napisem + menu „⋯”, poniżej jedno menu „⋯” z akcją główną na pierwszym miejscu),
 kliknięcie wiersza poza kontrolkami = akcja główna oznaczona `rowClick: true`, nawigacyjna, niezmieniająca stanu i nieniszcząca, stany wiersza (zajęty, błąd, zaznaczony, rozwinięty), **wiersz rozwijany** (`Enter` na przycisku albo `→`, zwijanie `←`, `aria-expanded`, `?row=` w adresie, ładowanie przy pierwszym rozwinięciu),
 wartości techniczne (obcięcie z wielokropkiem i pełną wartością w `title`), automatyczne ukrywanie kolumn z samymi „—” i **grupowanie wierszy** funkcją klucza (wiersz grupy: nazwa, liczba, najgorszy stan, rozwijany, zaznaczanie i działania na grupie).
-Zastępuje `tabela` i 11 własnych tabel (współistnieją do przebudowy widoków, etap C).
+Zastępuje `tabela` i 11 własnych tabel (współistnieją do przebudowy widoków na klocki).
 
 ## Kto korzysta
 - Widok przykładowy `components/view-examples` (karta „Tabela”: tabela usług i tabela „Instancje usług” z grupowaniem); filtry i licznik „N z M” dodaje klocek `filter-list`.

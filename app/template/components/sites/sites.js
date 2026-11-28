@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { serviceConnected } from "../../common/service-connection.js";
 import { ilosc, tablica } from "../../common/formatting.js";
@@ -12,7 +13,7 @@ import { kolejnoscSerwerow, kontekstSerwera } from "../../common/servers.js";
 import { adresOdwiedzin } from "../visits/visits-addresses.js";
 import { odswiezWidok } from "../../common/view-rendering.js";
 
-/* ---------- Witryny i certyfikaty Caddy: ocena kafla, wpisy rejestrów i odnośniki; widok obszaru jest w pakiecie „platforms” (`sites/witryny-view.js`) ---------- */
+/* ---------- Witryny i certyfikaty Caddy: ocena kafla, wpisy rejestrów i odnośniki; widok obszaru jest w pakiecie „platforms” (`sites/sites-view.js`) ---------- */
 ODCZYTY_OBSZAROW.witryny = "witryny";
 
 const PROG_WYGASANIA_CERTYFIKATU_DNI = 14;

@@ -3,14 +3,14 @@
 // Z <fd-gniazda> (gniazdo nasłuchujące na <port>, otwarte przez test) serwer próbny przejmuje to gniazdo zamiast wiązać port.
 // Kod wyjścia: 0 wszystko w porządku, 1 nieudane sprawdzenia, 3 brak przeglądarki (test Pythona jest wtedy pomijany).
 const { spawn } = require("child_process");
-const { dtKlikAkcje, dtOtworzPanel } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje, dtOtworzPanel } = require("./data-table-helpers.cjs");
 const { opcjaFiltra } = require("./filter-helpers.cjs");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
 // Selektory elementów bez atrybutu data-* (zgłoszone właścicielom komponentów); w stronie ten sam obiekt jest dostępny jako BEZ_DATA.
-const { BEZ_DATA, wstrzyknijBezData } = require("./selektory-bez-data.cjs");
+const { BEZ_DATA, wstrzyknijBezData } = require("./selectors-without-data-attributes.cjs");
 // Zwarty pasek filtrów: wybór opcji listy rozwijanej po etykiecie (bez licznika w nawiasie); n — numer listy w pasku (0 = rodzaj/stan).
 const filtrWybierzOpcje = (strona, tekst, n = 0) => strona.locator("[role=\"search\"] select").nth(n).evaluate((s, t) => {
   const opcja = [...s.options].find((x) => x.textContent.replace(/\s*\(\d+\)$/, "").trim() === t);
@@ -146,7 +146,7 @@ async function przejdz(strona, trasa, czekajNaKosz) {
   if (czekajNaKosz) await strona.locator('[data-table="kosz"]').waitFor({ timeout: 8000 });
 }
 
-/* Kosz na klockach (etap C3b): tabela `data-table="kosz"`, działania w jednym oknie potwierdzenia `#okno-potwierdzenia`. */
+/* Kosz na klockach: tabela `data-table="kosz"`, działania w jednym oknie potwierdzenia `#okno-potwierdzenia`. */
 const koszWiersze = (strona) => strona.locator('[data-table="kosz"] tr[data-row]');
 async function koszPotwierdzOkno(strona) {
   const okno = strona.locator("#okno-potwierdzenia");
@@ -200,8 +200,8 @@ async function kopieLiczbaWierszyZPrzywroceniem(strona) {
 
 async function scenariuszOffline(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  // Obszary i szczegóły usług są w pakietach na żądanie (C3a, C3c), których z pliku nie da się pobrać, więc offline nie ma tam przycisków napraw do sprawdzenia
-  // (zgłoszenie C3a nr 8 nadal otwarte); baner i brak aktywnych napraw sprawdzamy na stronie serwera z programu głównego.
+  // Obszary i szczegóły usług są w pakietach na żądanie, których z pliku nie da się pobrać, więc offline nie ma tam przycisków napraw do sprawdzenia
+  // (wczytanie pakietu bez połączenia z usługą pozostaje otwartym zgłoszeniem); baner i brak aktywnych napraw sprawdzamy na stronie serwera z programu głównego.
   await strona.goto(plik("offline.html", "#/serwer/danaco-nexus"));
   await strona.waitForFunction(() => /Brak połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await strona.waitForFunction(() => document.querySelector("#tytul-widoku"), null, { timeout: 15000 });
@@ -264,7 +264,7 @@ async function scenariuszPrzejsc(przegladarka) {
   await strona.locator('[data-filter-list="uslugi-danaco-nexus"] [data-filter="stan.Dziala"]').click();
   if (await strona.locator('[data-filter-list="uslugi-danaco-nexus"] [data-akcja="list-more"]').count()) await strona.locator('[data-filter-list="uslugi-danaco-nexus"] [data-akcja="list-more"]').click();
   const wierszePrzed = await strona.locator('[data-table="uslugi-danaco-nexus"] tbody tr[data-row]').count();
-  // Po grupowaniu jednostek (C3a: dwadzieścia „danaco-praca-N” to jeden wiersz bez odnośnika) wiersze grup nie mają odnośnika, więc odnośników bywa mniej niż 13: bierze się najdalszy z pierwszych 13.
+  // Po grupowaniu jednostek (dwadzieścia „danaco-praca-N” to jeden wiersz bez odnośnika) wiersze grup nie mają odnośnika, więc odnośników bywa mniej niż 13: bierze się najdalszy z pierwszych 13.
   const linkiUslug = strona.locator('[data-table="uslugi-danaco-nexus"] a' + BEZ_DATA.nazwaWiersza);
   const link = linkiUslug.nth(Math.max(0, Math.min(12, (await linkiUslug.count()) - 1)));
   await link.evaluate((a) => a.scrollIntoView({ block: "center" }));
@@ -611,7 +611,7 @@ async function scenariuszZarzadzaniaUslugami(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/uslugi"));
   await naZywo(strona);
-  // Lista na wspólnych klockach (etap C3a): `filter-list` (szukaj, chipy) i `data-table`; działanie główne `table-action`, reszta w menu „⋯” (`role=menuitem`).
+  // Lista na wspólnych klockach: `filter-list` (szukaj, chipy) i `data-table`; działanie główne `table-action`, reszta w menu „⋯” (`role=menuitem`).
   const KLUCZ = "uslugi-danaco-nexus";
   const tabela = strona.locator(`[data-table="${KLUCZ}"]`);
   const lista = strona.locator(`[data-filter-list="${KLUCZ}"]`);
@@ -1251,7 +1251,7 @@ async function scenariuszZadan(przegladarka) {
   wynik("zadania, strona serwera: kafelek obszaru „Zadania” z liczbą zadań i błędów", /Zadania\s+13 zadań, 2 z błędem, 1 spóźnione/.test((await strona.locator("[data-tile-group]").innerText()).replace(/\s+/g, " ")), String(kafelki));
 
   await przejdz(strona, "#/serwer/danaco-nexus/zadania");
-  // Lista na wspólnych klockach (etap C3a): jedna tabela `zadania-<serwer>` (zadania Danaco przed systemowymi), chipy stanu i grupy, wiersz `tr[data-row=<timer>]`.
+  // Lista na wspólnych klockach: jedna tabela `zadania-<serwer>` (zadania Danaco przed systemowymi), chipy stanu i grupy, wiersz `tr[data-row=<timer>]`.
   const KLUCZ = "zadania-danaco-nexus";
   const tabelaZadan = strona.locator(`[data-table="${KLUCZ}"]`);
   const listaZadan = strona.locator(`[data-filter-list="${KLUCZ}"]`);
@@ -1847,7 +1847,7 @@ async function scenariuszUprawnien(przegladarka) {
   await katalog("/etc");
   await plikiMenuWiersza(strona, "hosts", "permissions");
   await okno.locator(BEZ_DATA.komunikat).waitFor({ timeout: 8000 });
-  wynik("uprawnienia: plik systemowy dostaje ostrzeżenie ze skutkami i formularz, bez odmowy (R-08)", /plik systemowy/.test(await okno.innerText()) && (await okno.locator("select").count()) > 0);
+  wynik("uprawnienia: plik systemowy dostaje ostrzeżenie ze skutkami i formularz, bez odmowy", /plik systemowy/.test(await okno.innerText()) && (await okno.locator("select").count()) > 0);
   await strona.keyboard.press("Escape");
   const axe = zrodloAxe();
   if (axe !== null) {
@@ -1936,7 +1936,7 @@ async function scenariuszDostepnosc(przegladarka) {
 
 /* ---------- Kopie zapasowe: restore points, podgląd kopii i przywracanie plików ---------- */
 
-const KOPIE_KORZEN = "/danaco-nexus/danaco-projects/danaco-diagnostic/environments/production/data/punkty-kopii/montaz";
+const KOPIE_KORZEN = "/danaco-nexus/danaco-projects/danaco-diagnostic/environments/production/data/backup-points/montaz";
 const KOPIE_WOLUMIN = KOPIE_KORZEN + "/md5";
 const kopieAdresKatalogu = (sciezka) => "#/serwer/danaco-nexus/pliki/" + encodeURIComponent(sciezka);
 
@@ -2220,7 +2220,7 @@ async function scenariuszKont(przegladarka) {
   const okno = strona.locator("#okno-potwierdzenia");
   const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
-  // Konta na klockach (etap C3b): `data-table="konta"`, działania w menu „⋯” wiersza, szczegóły w panelu `?panel=`, karty Grupy / Hasło / Nowe konto w `?karta=`.
+  // Konta na klockach: `data-table="konta"`, działania w menu „⋯” wiersza, szczegóły w panelu `?panel=`, karty Grupy / Hasło / Nowe konto w `?karta=`.
   const wiersz = (nazwa) => strona.locator('[data-table="konta"] tr[data-row]').filter({ has: strona.getByText(new RegExp("^" + nazwa + "$")) });
   const koszMenuWiersza = async (nazwa) => {
     await wiersz(nazwa).locator('[data-akcja="more"]').click();
@@ -2337,7 +2337,7 @@ async function scenariuszZapory(przegladarka) {
   const okno = strona.locator("#okno-akcji");
   const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
-  // Zapora na klockach (etap C3b): reguły w `data-table="zapora-reguly"` (usuwanie w menu „⋯” wiersza), formularz nowej reguły na karcie `?karta=nowa`.
+  // Zapora na klockach: reguły w `data-table="zapora-reguly"` (usuwanie w menu „⋯” wiersza), formularz nowej reguły na karcie `?karta=nowa`.
   const wiersz = (cel) => strona.locator('[data-table="zapora-reguly"] tr[data-row]').filter({ has: strona.getByText(new RegExp("^" + cel + "$")) });
   const naLaczu = (cel) => cel.replace(" on ", " na łączu ");
   const czyscPowiadomienia = () => strona.evaluate(() => document.querySelector("#powiadomienia").replaceChildren());
@@ -4021,7 +4021,7 @@ async function scenariuszOdwiedzin(przegladarka) {
   wynik("odwiedziny: rozwinięcie „Co liczymy jako ludzi?” pokazuje liczby każdej grupy", (await coLiczymy.locator("li").count()) === 5 && /Ruch własny[^:]*: 40 wizyt/.test(coTekst) && /Niepewne, osobno: 300 wizyt/.test(coTekst) && /Zalogowani w aplikacji, osobno: 7 wizyt/.test(coTekst), coTekst);
   wynik("odwiedziny: na szerokim ekranie filtry nie są zwinięte", (await strona.locator(BEZ_DATA.odwiedzinyFiltryZwijane).count()) === 0);
   const hosty = strona.locator('[data-table="odw-hosty"]');
-  // Tabela hostów pokazuje porcje po 3 wiersze (C6): „Pokaż kolejne” klikamy do końca listy.
+  // Tabela hostów pokazuje porcje po 3 wiersze: „Pokaż kolejne” klikamy do końca listy.
   while (await strona.locator('[data-filter-list="odw-hosty"] [data-akcja="list-more"]').count()) await strona.locator('[data-filter-list="odw-hosty"] [data-akcja="list-more"]').first().click();
   const wierszeHostow = (await hosty.locator("tbody tr[data-row]").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
   wynik("odwiedziny: zestawienie hostów pokazuje odwiedziny, gości i odsłony obok siebie", wierszeHostow.length === 8 && /danaco-nexus\.pl.*800.*600.*2.?400/.test(wierszeHostow[0]) && /e-kancelaria\.app.*434.*387/.test(wierszeHostow[1]), wierszeHostow.join(" || "));

@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { trescObszaruZPakietu } from "../../common/on-demand-package.js";
 import { bajty, ilosc, liczbaLub, pobierz, tablica } from "../../common/formatting.js";
 import { gorszy, progi, stopien } from "../../common/ratings.js";
@@ -48,5 +49,5 @@ export const ZDANIA_PAMIECI = { ok: "Pamięci wystarczy.", uwaga: "Pamięci robi
 
 export const PODWIDOKI_PAMIECI_NAZWY = { grupy: "Grupy", procesy: "Największe procesy", swap: "Pamięć zapasowa (swap)" };
 
-/* Treść obszaru jest w pakiecie „obszary” (`memory-view.js`, etap C3a); karta (`podwidok`) wynika z adresu. Do czasu załadowania pakietu — komunikat, po błędzie — ponowienie. */
+/* Treść obszaru jest w pakiecie „obszary” (`memory-view.js`); karta (`podwidok`) wynika z adresu. Do czasu załadowania pakietu — komunikat, po błędzie — ponowienie. */
 export function trescPamiec(ctx) { return trescObszaruZPakietu(ctx, "trescPamiecWidok", "Pamięć", "pamiec"); }

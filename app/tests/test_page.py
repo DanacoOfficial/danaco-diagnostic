@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import base64
 import hashlib
 import json
@@ -19,7 +20,7 @@ from .sample_state import stan_zbiorczy
 
 SZABLON = Path(__file__).resolve().parents[1] / "template" / "index.html"
 ZASOBY = SZABLON.parent / "resources"
-# Limit 2 300 000 B (decyzja koordynatora, B2): pomiar E5 to 2 242 414 B; wzrost o 126 743 B
+# Limit 2 300 000 B (decyzja koordynatora): ostatni pomiar przed zmianą limitu to 2 242 414 B; wzrost o 126 743 B
 # pochodzi z zakładki panelu Code CLI (zlecona przez właściciela).
 # Limit dla strony z wyolbrzymionym stanem próbnym (ok. 480 KB stanu i zasobów); budżet strony z żywym stanem (< 2 000 000 B) pilnuje `LIMIT_STRONY_B` w releases.py
 # i test_on_demand_packages.py.

@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { CZAS, STREFA_CZASOWA, app } from "../../common/stale.js";
 import { bajty, dataGodzina, fDzien, ilosc, ms, tablica, tekstLub, wiekOd } from "../../common/formatting.js";
 import { h, ikona } from "../../common/dom-tree.js";
@@ -244,7 +245,7 @@ function brFilterBar(params, server, sources) {
 function brPointsTable(visible, server, sources, emptyText) {
   const used = new Set();
   const all = [...visible].sort((a, b) => String(b.created).localeCompare(String(a.created))).map((p) => ({ id: safeEntryId(p.id, used), p }));
-  // Pierwsze 10 punktów (od najnowszego), reszta przez wspólne „Pokaż kolejne” (D-7: strona Kopie nie przekracza 3500 px); filtry nad tabelą działają na wszystkich punktach.
+  // Pierwsze 10 punktów (od najnowszego), reszta przez wspólne „Pokaż kolejne” (strona Kopie nie przekracza 3500 px); filtry nad tabelą działają na wszystkich punktach.
   return listaStopniowa({ klucz: "br-punkty-" + server, elements: all, start: 10, krok: 15, buduj: (rows) => brPointsTableRows(rows, server, sources, emptyText) });
 }
 

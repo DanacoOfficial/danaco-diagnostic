@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Wczytanie i walidacja ustawień usługi (plik JSON) z wartościami domyślnymi."""
 
 import fnmatch
@@ -36,7 +37,7 @@ PROGI_DOMYSLNE: dict[str, tuple[float, float]] = {
 # sesje jawnie, a te wartości obowiązują tylko przy ich braku.
 KATALOG_SERWERA = Path("/") / socket.gethostname().split(".")[0]
 KOSZ_DOMYSLNY = KATALOG_SERWERA / "danaco-trash"
-# Katalog użytkowników serwera: katalogi sesji leżą w domach kont (<dom>/sessions/danaco-<projekt>/…, P7.2, W3).
+# Katalog użytkowników serwera: katalogi sesji leżą w domach kont (<dom>/sessions/danaco-<projekt>/…).
 SESJE_DOMYSLNE = KATALOG_SERWERA / "danaco-users"
 # Ustawienia, klucze i profil właściciela leżą w katalogu sekretów serwera (/etc/danaco/secrets/danaco-diagnostic, prawdziwy
 # katalog, bez dowiązań); serwer bez katalogu sekretów Danaco (dodany ze strony) trzyma je w /etc/danaco/danaco-diagnostic.
@@ -80,10 +81,10 @@ EDYTOR_PLIKOW_POLA = {"chronione", "sprawdzanie_zmian_s", "wazny_podglad_s"}
 PLIKI_WSPOLNE_POLA = {"katalogi", "limit_wysylania_mb", "maks_ulubionych"}
 KATALOG_WSPOLNY_POLA = {"id", "nazwa", "serwer", "sciezka"}
 WZOR_ID_KATALOGU_WSPOLNEGO = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
-# Przygotowawcy kolejki napraw (audyt napraw, rozdz. 6) z wartością startową włącznika; przełącznik z interfejsu zapisuje nadpisanie w danych kolejki.
-# Kopia zapasowa Veeam i wdrożenie konfiguracji są domyślnie wyłączone (jak w przykładzie ustawień z audytu): obciążają dyski albo zmieniają pliki systemowe,
-# więc właściciel włącza je świadomie przełącznikiem w widoku. `config_render` czeka na przygotowawcę (wiersz 21 audytu).
-# `caddy_reload`, `process_end` i `access_restore` przygotowują akcje `przeladuj-caddy`, `zakoncz-proces` i `przywroc-dostep` (etap 2).
+# Przygotowawcy kolejki napraw z wartością startową włącznika; przełącznik z interfejsu zapisuje nadpisanie w danych kolejki.
+# Kopia zapasowa Veeam i wdrożenie konfiguracji są domyślnie wyłączone: obciążają dyski albo zmieniają pliki systemowe,
+# więc właściciel włącza je świadomie przełącznikiem w widoku. `config_render` nie ma jeszcze przygotowawcy.
+# `caddy_reload`, `process_end` i `access_restore` przygotowują akcje `przeladuj-caddy`, `zakoncz-proces` i `przywroc-dostep` (nowe akcje napraw).
 PRZYGOTOWAWCY_KOLEJKI: dict[str, bool] = {
     "service_start": True, "service_crashloop_stop": True, "task_retry": True, "ekancelaria_component_restart": True, "site_backend_restart": True,
     "tunnel_restart": True, "container_start": True, "container_unhealthy_restart": True, "container_loop_stop": True, "orphans_end": True,
@@ -669,7 +670,7 @@ def _sciezka(dane: dict[str, Any], pole: str, domyslna: Path | None = None) -> P
 
 
 def _katalog_sesji(sciezka: Path) -> Path:
-    """Ustawienie `sesje` z dawną wartością `…/danaco-user/sessions` albo `…/danaco-users/sessions` (przed P7.2) wskazuje katalog
+    """Ustawienie `sesje` z dawną wartością `…/danaco-user/sessions` albo `…/danaco-users/sessions` (przed przeniesieniem sesji do domów kont) wskazuje katalog
     użytkowników serwera."""
     return sciezka.parent if sciezka.name == "sessions" and sciezka.parent.name in ("danaco-user", "danaco-users") else sciezka
 

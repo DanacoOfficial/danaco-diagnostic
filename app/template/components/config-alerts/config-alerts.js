@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { h } from "../../common/dom-tree.js";
 import { liczba, tablica } from "../../common/formatting.js";
 import { adresDanacoConfig } from "../../common/routes.js";
@@ -18,7 +19,7 @@ function sekcjaNaruszen(raport) {
   const lista = naruszeniaPosortowane(raport.naruszenia);
   const l = liczbyNaruszen(lista);
   return section({ key: "config-naruszenia", title: "Naruszenia zasady Code CLI", subtitle: "Ten sam zestaw trafia na pulpit jako alarmy obszaru Danaco Config. Poziom zgodności ustawia właściciel w ustawieniach usługi; alarmy wersji są zawsze krytyczne." },
-    // Pierwsze 10 naruszeń (najpoważniejsze na górze), reszta przez wspólne „Pokaż kolejne” (D-7: strona nie przekracza 3500 px).
+    // Pierwsze 10 naruszeń (najpoważniejsze na górze), reszta przez wspólne „Pokaż kolejne” (strona nie przekracza 3500 px).
     lista.length ? listaStopniowa({ klucz: "config-alarmy-naruszenia", elementy: lista, start: 10, krok: 10,
       buduj: (widoczne) => h("ul", { klasa: "config-alerts-lista", klucz: "config-alarmy-lista", "data-lista": "config-alarmy" }, widoczne.map((n) => kartaAlarmu(alarmZNaruszenia(n), n.serwer, null, { zSerwerem: true, bezDzialan: true }))) })
       : pustyKomunikat("Brak naruszeń: uruchomienia zgadzają się z konfiguracją, a wersje Code CLI są w porządku.", "ok"),

@@ -1,7 +1,8 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # repair-actions
 
 ## Cel
-Przyciski „Przygotuj naprawę” w karcie alarmu dla napraw etapu 2: kopia Veeam (uruchomienie zadania, katalog pamięci różnicowej), zombie, sprzątanie dysku i opróżnienie kosza, ograniczenie zapisu na dysk, proces zajmujący pamięć i wdrożenie obszaru konfiguracji. Każdy przycisk otwiera zwykłe okno naprawy (`przygotuj → potwierdzenie → wykonaj`); opis, dokładne polecenie, ryzyko i cofnięcie podaje usługa, a po wykonaniu okno proponuje cofnięcie (przebieg z wyniku) i kroki wynikające z wyniku.
+Przyciski „Przygotuj naprawę” w karcie alarmu dla nowych akcji napraw: kopia Veeam (uruchomienie zadania, katalog pamięci różnicowej), zombie, sprzątanie dysku i opróżnienie kosza, ograniczenie zapisu na dysk, proces zajmujący pamięć i wdrożenie obszaru konfiguracji. Każdy przycisk otwiera zwykłe okno naprawy (`przygotuj → potwierdzenie → wykonaj`); opis, dokładne polecenie, ryzyko i cofnięcie podaje usługa, a po wykonaniu okno proponuje cofnięcie (przebieg z wyniku) i kroki wynikające z wyniku.
 
 ## Kto korzysta
 - Moduł programu głównego: `repair-actions-loading.js` (importowany przez `components/alert-actions/alert-actions.js`); rozpoznaje rodzaje alarmów i ładuje pakiet na żądanie `repairs` (`GET /api/pakiet?nazwa=repairs`) przy pierwszym takim alarmie.

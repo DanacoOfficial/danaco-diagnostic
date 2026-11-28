@@ -1,3 +1,4 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # danaco-too
 
 ## Cel
@@ -16,7 +17,7 @@ Obszar „Danaco Too” serwera danaco-server: stan rdzenia i usług `danaco-too
 | `danaco-too.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
 | `danaco-too-loading.js` | ocena kafla i ładowanie widoku z pakietu `obszary` (program główny) | administrator | tak |
 | `danaco-too.js` | widok obszaru (pakiet `obszary`) | administrator | tak |
-| `danaco-too.js` (etap C3a) | widok na wspólnych klockach (data-table, filter-list, confirm, section, fact-list, Resource); ładowany z pakietu „obszary” | administrator | tak |
+| `danaco-too.js` | widok na wspólnych klockach (data-table, filter-list, confirm, section, fact-list, Resource); ładowany z pakietu „obszary” | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta. Klucz połączenia panelu leży w katalogu danych usługi (`danaco-too/urzadzenie.json`, 0600); usuwa go działanie „Odłącz”.

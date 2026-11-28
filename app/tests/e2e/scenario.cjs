@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 // Selektory elementów bez atrybutu data-* (zgłoszone właścicielom komponentów); w stronie ten sam obiekt jest dostępny jako BEZ_DATA.
-const { BEZ_DATA, wstrzyknijBezData } = require("../browser/selektory-bez-data.cjs");
+const { BEZ_DATA, wstrzyknijBezData } = require("../browser/selectors-without-data-attributes.cjs");
 
 const [, , katalog, port, zrzuty] = process.argv;
 const ADRES = `http://127.0.0.1:${port}`;
@@ -201,7 +201,7 @@ async function koszPrzegladarka(strona, serwer) {
   await strona.evaluate(([s]) => { location.hash = "#/serwer/" + s + "/kosz"; }, [serwer]);
   await strona.locator('[data-table="kosz"], #widok [data-stan-zasobu="empty"]').first().waitFor({ timeout: 60000 });
 }
-// Kosz na klockach (C3b): tabela `data-table="kosz"`, szukanie `list-search`, działania wiersza `trash-restore`, zbiorcze `trash-bulk-delete`, jedno okno potwierdzenia.
+// Kosz na klockach: tabela `data-table="kosz"`, szukanie `list-search`, działania wiersza `trash-restore`, zbiorcze `trash-bulk-delete`, jedno okno potwierdzenia.
 const KOSZ_WIERSZE = (strona, fragment) => strona.locator('[data-table="kosz"] tr[data-row]', fragment ? { hasText: fragment } : {});
 // Działanie wiersza: widoczne wprost (≥1600 px) albo w menu „⋯” (data-table chowa akcje poniżej tej szerokości).
 async function koszAkcjaWiersza(wiersz, akcja) {
@@ -315,7 +315,7 @@ async function kosz(strona, serwer) {
   }
 }
 
-// Widoki funkcji etapu B (F-B2…F-B5) tylko do odczytu: adres, tytuł h1, koniec ładowania bez komunikatu krytycznego i znacznik treści widoku.
+// Widoki edytora hooków, Centrum zleceń, wydań i kosztów tylko do odczytu: adres, tytuł h1, koniec ładowania bez komunikatu krytycznego i znacznik treści widoku.
 const WIDOKI_FUNKCJI = [
   { adres: "#/danaco-config/hooki", h1: "Danaco Config", nazwa: "hooki", opis: "Hooki (Danaco Config): lista reguł do odczytu", znacznik: BEZ_DATA.configHooks },
   { adres: "#/zlecenia", h1: "Centrum zleceń", nazwa: "zlecenia", opis: "Centrum zleceń: stan agentów i zleceń" },
@@ -334,7 +334,7 @@ async function widokFunkcji(strona, w, przedrostek = "") {
   wynik(przedrostek + w.opis, krytyczne.length === 0, (krytyczne.join(" | ") || tekst).slice(0, 160));
   await strona.screenshot({ path: path.join(zrzuty, "e2e-" + (przedrostek ? "konto-probne-" : "") + w.nazwa + ".png"), fullPage: true });
 }
-// Konto próbne panelu (decyzja 28): klucz sesji roli „dowody” z pliku 0600 usługi próbnej trafia tylko do sessionStorage strony, nigdy na wyjście.
+// Konto próbne panelu: klucz sesji roli „dowody” z pliku 0600 usługi próbnej trafia tylko do sessionStorage strony, nigdy na wyjście.
 async function kontoProbne(przegladarka) {
   const plik = path.join(katalog, "konto-probne");
   if (!fs.existsSync(plik)) { wynik("konto próbne: usługa próbna zapisała klucz", false, "brak pliku konto-probne"); return; }
@@ -392,7 +392,7 @@ async function kontoProbne(przegladarka) {
     }
     await strona.evaluate(() => { location.hash = "#/odwiedziny?grupa=wszystkie&okres=7"; });
     await czekajNaTekst(strona, /Google \(wyszukiwarka\)/, "#widok", 90000);
-    // Liczby u góry Odwiedzin to fakty (klocek fact-list): etykieta w `dt`, wartość w tekście faktu (po C6).
+    // Liczby u góry Odwiedzin to fakty (klocek fact-list): etykieta w `dt`, wartość w tekście faktu.
     await strona.locator(BEZ_DATA.metryki + " [data-fact]").first().waitFor({ timeout: 60000 });
     const liczbyOdwiedzin = Object.fromEntries(await strona.locator(BEZ_DATA.metryki + " [data-fact]").evaluateAll((fakty) => fakty.map((f) => [
       (f.querySelector("dt")?.textContent || "").trim(), (f.querySelector(BEZ_DATA.faktTekst)?.textContent || "").replace(/\s/g, "")])));
@@ -404,9 +404,9 @@ async function kontoProbne(przegladarka) {
     const wizyty = strona.locator('[data-table="odw-wizyty"] tbody tr[data-row]');
     await wizyty.first().waitFor({ timeout: 60000 });
     wynik("odwiedziny: lista wizyt z adresami IP", (await wizyty.count()) === 3 && /203\.0\.113\./.test(await strona.locator('[data-table="odw-wizyty"]').innerText()));
-    // Dodawanie serwera na klockach form (C8): pole `#form-server-add-<field>`, „Zastosuj” otwiera okno potwierdzenia.
+    // Dodawanie serwera na klockach form: pole `#form-server-add-<field>`, „Zastosuj” otwiera okno potwierdzenia.
     await strona.evaluate(() => { location.hash = "#/dodaj-serwer"; });
-    // Dodawanie serwera na klockach (C8): formularz `form` (pola `#form-server-add-<field>`), „Zastosuj” → okno potwierdzenia, wynik w sekcji postępu.
+    // Dodawanie serwera na klockach: formularz `form` (pola `#form-server-add-<field>`), „Zastosuj” → okno potwierdzenia, wynik w sekcji postępu.
     await strona.locator("#form-server-add-nazwa").fill("e2e-proba");
     await strona.locator("#form-server-add-adres").fill("192.0.2.10");
     await strona.locator('[data-form-actions="server-add"] [data-akcja="apply"]').click();

@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Operacje git na repozytorium `danaco-config` dla zapisu konfiguracji z panelu: polecenia, blokada zapisu, kontrola stanu przed zapisem.
 
 Wszystkie polecenia idą przez wspólny moduł `git_repozytorium` (jedno miejsce wywołań git jako root): repozytorium jest otwierane bez dowiązań,
@@ -247,7 +248,7 @@ def opis_zmian_roboczych(wiersze: list[str]) -> str:
 def sprawdz_stan_repozytorium(u: Ustawienia, sciezka_miejsca: str, sciezki: list[str] | None = None) -> None:
     """Odmowa, gdy repozytorium nie nadaje się do zapisu: inna gałąź, trwająca operacja albo ręczne zmiany w plikach, które zapis zmienia.
     W nowym układzie sprawdza tylko dziewięć plików miejsca (README i dodatkowe pliki nie blokują zapisu); `sciezki` zastępuje to listą ścieżek
-    zakresu zmiany (instrukcje, polityka serwera, nowe miejsce). Komunikaty nie odsyłają do terminala (D-48, D-82)."""
+    zakresu zmiany (instrukcje, polityka serwera, nowe miejsce). Komunikaty nie odsyłają do terminala."""
     korzen = u.danaco_config.korzen
     if not (korzen / ".git").exists():
         raise BladAkcji("cel-niedozwolony", f"{korzen} nie jest repozytorium konfiguracji.")

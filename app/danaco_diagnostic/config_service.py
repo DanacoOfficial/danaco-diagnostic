@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Zakładka Danaco Config po stronie usługi: wątki przechwytywania i przeszukiwania kodu oraz punkty wejścia dla tras API.
 
 Jedna instancja żyje w `Usluga`. Raport składa dane obu serwerów: ten serwer czyta lokalnie, drugi przez ten sam odczyt `config-raport`
@@ -119,13 +120,13 @@ class DanacoConfigUslugi:
         return config_zmienne_danaco.odczytaj(self._ustawienia())
 
     def odczyt_limitow(self) -> dict[str, Any]:
-        """Limity ze schematu części A do formularza i wskaźników zużycia; brak schematu albo nieczytelny plik to opis błędu zamiast wyjątku (ekran Koszty działa dalej)."""
+        """Limity ze schematu limitów pracy z danaco-config do formularza i wskaźników zużycia; brak schematu albo nieczytelny plik to opis błędu zamiast wyjątku (ekran Koszty działa dalej)."""
         try:
             return config_limits.odczytaj_limity(self._ustawienia())
         except BladAkcji as blad:
             return {"blad": blad.komunikat, "pola": [], "wartosci": {}}
 
-    # --- edytor hooków (F-B2): odczyty stanu i reguł, walidacja i próby przez CLI silnika ---
+    # --- edytor hooków: odczyty stanu i reguł, walidacja i próby przez CLI silnika ---
 
     def hooki(self) -> dict[str, Any]:
         return config_hooks.read_hooks(self._ustawienia())

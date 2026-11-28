@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 /* ---------- Świeżość odczytu: jeden format i jeden zestaw stanów (czysta logika bez DOM; testy w node) ----------
    Format: „odczyt sprzed 8 s”, „odczyt sprzed 3 min”, „dziś 11:57” (odczyt starszy niż godzina z dzisiejszego dnia), „21 paź, 07:59” (starszy).
    Stany kropki: current (bieżący odczyt), manual (odczyt ręczny), stale (nieaktualny odczyt), offline (brak połączenia). */
@@ -32,7 +33,7 @@ export function describeFreshness(options, labels) {
   return { state, label: labels[state], text: describeReadAge(options.at === undefined ? null : options.at, options.now) };
 }
 
-/* ---------- Wskaźnik świeżości sekcji względem strony (D-1.1) ----------
+/* ---------- Wskaźnik świeżości sekcji względem strony ----------
    Wskaźnik „odczyt sprzed N s” i ⟳ są w nagłówku strony. Sekcja z własnym odczytem pokazuje własny wskaźnik tylko wtedy, gdy jej odczyt różni się od odczytu strony o więcej
    niż 60 s albo się nie udał (wtedy przy wskaźniku jest „Spróbuj ponownie”); w pozostałych przypadkach nie powtarza tego, co jest nad stroną. */
 export const SECTION_FRESHNESS_DIFF_MS = 60000;

@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Token weryfikatora tylko do odczytu: wydanie, wygaśnięcie, odwołanie, odmowa metod zapisu, odmowa spoza 127.0.0.1, brak sekretów w odpowiedziach,
 dziennik użycia oraz lista tras POST będących czystymi odczytami."""
 
@@ -160,7 +161,7 @@ class PoleceniePrzezKonto(PrzypadekZKatalogiem):
         return kod, wyjscie.getvalue(), bledy.getvalue()
 
     def test_wydanie_wypisuje_token_raz_i_nie_zapisuje_go_w_dzienniku(self) -> None:
-        kod, wyjscie, opis = self.uruchom("issue", "--minutes", "20", "--note", "weryfikacja fali 2")
+        kod, wyjscie, opis = self.uruchom("issue", "--minutes", "20", "--note", "weryfikacja próbna")
         token = wyjscie.strip()
         self.assertEqual((kod, token.startswith(TOKEN_PREFIX), "\n" in token), (0, True, False))
         self.assertNotIn(token, opis)
@@ -605,10 +606,10 @@ class TestOdczytowPost(SerwerZTokenem):
         self.assertEqual(self.zapis, [])
 
     def test_sciezki_w_katalogu_punktu_kopii_i_z_kropkami_sa_zamkniete(self) -> None:
-        punkt = str(self.u.katalog_danych / "punkty-kopii" / "montaz" / "x")
+        punkt = str(self.u.katalog_danych / "backup-points" / "montaz" / "x")
         for sciezka, tresc in (("/api/pliki/lista", {"serwer": "danaco-nexus", "sciezka": punkt}), ("/api/pliki/lista", {"serwer": "danaco-nexus", "sciezka": "/srv/../etc"}),
                                ("/api/pliki/uprawnienia/odczyt", {"serwer": "danaco-nexus", "sciezki": ["/srv/data", punkt]}),
-                               ("/api/pliki/wlasciwosci", {"serwer": "danaco-nexus", "sciezka": "/x/punkty-kopii"})):
+                               ("/api/pliki/wlasciwosci", {"serwer": "danaco-nexus", "sciezka": "/x/backup-points"})):
             with self.subTest(sciezka=sciezka, tresc=tresc):
                 status, _, dane = self.z_tokenem("POST", sciezka, tresc)
                 self.assertEqual((status, dane["kod"]), (403, "verifier-route-denied"))

@@ -53,15 +53,15 @@ def _stan_serwera(serwer: str, u: Any, cache: Path) -> None:
         katalog_agenta = _agent(cache, 1, sesja=W_UZYCIU, opis="Przegląd modułów listy sesji", koszt_usd=2.5, zadanie=f"Pełne zadanie z {SEKRET_ZADANIA}", ostatni_krok=TEKST_PRYWATNY)
         _przebieg_agenta(katalog_agenta)
         _agent(cache, 2, sesja=W_UZYCIU, opis="Testy modelu widoku", stan="gotowy", start=orders.teraz_iso(teraz - 3000), koniec=orders.teraz_iso(teraz - 1200), koszt_usd=1.1, pid_runnera=None)
-        _agent(cache, 1, konto="danaco-agent", sesja=OSIEROCONY_RODZIC, opis="Zadanie bez sesji nadrzędnej", stan="zatrzymany", koniec=orders.teraz_iso(teraz - 600), pid_runnera=None, koszt_usd=0.2)
+        _agent(cache, 1, konto="danaco-nexus-agent", sesja=OSIEROCONY_RODZIC, opis="Zadanie bez sesji nadrzędnej", stan="zatrzymany", koniec=orders.teraz_iso(teraz - 600), pid_runnera=None, koszt_usd=0.2)
         _koszty(u.katalog_danych, [
             {"id": f"admin/{W_UZYCIU}", "konto": "admin", "usd": 12.3456, "sub_usd": 3.5, "tury": 61, "modele": {"opus-5-5": 11.0, "sonnet-5-5": 1.3456},
              "pierwszy": orders.teraz_iso(teraz - 7200), "ostatni": orders.teraz_iso(teraz - 60), "projekt": "-nexus-ai"},
             {"id": f"admin/{DLUGA}", "konto": "admin", "usd": 0.5, "sub_usd": 0, "tury": 12, "modele": {"sonnet-5-5": 0.5}, "pierwszy": "2026-10-09T08:00:00Z", "ostatni": "2026-10-09T09:00:00Z", "projekt": "-diagnostic"},
         ])
     else:
-        _agent(cache, 1, konto="danaco-agent", sesja=LIMIT, opis="Naprawa po limicie konta", koszt_usd=0.8)
-        _agent(cache, 2, konto="danaco-agent", sesja=LIMIT, opis="Sprawdzenie wyniku naprawy", pid_runnera=2 ** 22 + 7, koszt_usd=0.3)
+        _agent(cache, 1, konto="danaco-nexus-agent", sesja=LIMIT, opis="Naprawa po limicie konta", koszt_usd=0.8)
+        _agent(cache, 2, konto="danaco-nexus-agent", sesja=LIMIT, opis="Sprawdzenie wyniku naprawy", pid_runnera=2 ** 22 + 7, koszt_usd=0.3)
         _koszty(u.katalog_danych, [{"id": f"agent/{LIMIT}", "konto": "agent", "usd": 3.21, "sub_usd": 1.1, "tury": 25, "modele": {"haiku": 3.21}, "pierwszy": "2026-10-12T08:00:00Z", "ostatni": "2026-10-12T10:00:00Z", "projekt": "-srv"}])
 
 

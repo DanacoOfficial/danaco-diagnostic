@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import {
   dataGodzina,
@@ -42,12 +43,12 @@ import { dataTable } from "../data-table/data-table.js";
 import { filterList } from "../filter-list/filter-list.js";
 import { detailLayout, detailPanel, openDetailPanel } from "../detail-panel/detail-panel.js";
 import { adresOdwiedzin, GRUPY_ODWIEDZIN, KTO_ODWIEDZIN, OKRESY_ODWIEDZIN, POLA_FILTRU, przyciskCsv, zapiszPlikCsv } from "./visits-addresses.js";
-import { keyedResource, metricsFacts } from "./odwiedziny-zasoby.js";
+import { keyedResource, metricsFacts } from "./visits-resources.js";
 
 /* ---------- Odwiedziny (przegląd, wizyty, Google): statystyki witryn i usług firmy; widok w pakiecie na żądanie „narzedzia” ----------
    Karty Przegląd, Wizyty i Google to karty szkieletu strony (`page-tabs`). Metryki u góry to `fact-list`, zestawienia to `data-table` (sortowanie po nagłówku, „Pokaż kolejne”),
    hosty mają filtry (`filter-list`) i wiersz rozwijany, a szczegóły wizyty otwierają się w `detail-panel` (`?panel=`) albo na stronie wizyty. Filtry zakresu (okres, grupa, witryna, kto, szukanie
-   wizyt) idą do usługi, więc zostają w adresie jak dotąd i nie są filtrem listy. Odczyty to zasoby z odświeżaniem (`odwiedziny-zasoby.js`); stare dane zostają na ekranie, dopóki nie przyjdą nowe. */
+   wizyt) idą do usługi, więc zostają w adresie jak dotąd i nie są filtrem listy. Odczyty to zasoby z odświeżaniem (`visits-resources.js`); stare dane zostają na ekranie, dopóki nie przyjdą nowe. */
 const NAZWY_GRUP_HOSTOW = { witryny: "witryna", aliasy: "alias", uslugi: "usługa", testowe: "testowy", techniczne: "techniczny", zaparkowane: "zaparkowany" };
 
 const KATEGORIE_HOSTOW = [["witryny", "Witryny"], ["testowe", "Testowe"], ["techniczne", "Techniczne"], ["zaparkowane", "Zaparkowane"], ["bez-dziennika", "Bez dziennika"]];

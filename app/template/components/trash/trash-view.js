@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { bajty, bajtyCzesci, dataGodzina, ilosc, liczba, ms, tablica, wiek, wiekOd } from "../../common/formatting.js";
 import { h, id, ikona } from "../../common/dom-tree.js";
@@ -19,11 +20,11 @@ import { confirmAction } from "../confirm/confirm.js";
 import { areaEntryView, areaNamesList, areaSafeId } from "../alerts/area-kit.js";
 import { TRASH_PORTION_MAX, trashPortionHasMore, trashPortionLoad, trashPortionLoaded, trashPortionText } from "./trash-model.js";
 
-/* ---------- Kosz (pakiet „obszary”, etap C3b): usunięte wpisy w `data-table` z filtrami, panelem szczegółów `?panel=`, przywracaniem i usuwaniem na stałe w jednym oknie potwierdzenia ----------
+/* ---------- Kosz (pakiet „obszary”): usunięte wpisy w `data-table` z filtrami, panelem szczegółów `?panel=`, przywracaniem i usuwaniem na stałe w jednym oknie potwierdzenia ----------
    Dane kosza trzyma `app.kosz` (odczyt `/api/kosz/lista`); szukanie po nazwie i katalogu źródłowym to `?q=`, filtry w `?f=`, sortowanie w `?sort=`. Konflikt nazw przy przywracaniu ma osobne okno
    z trzema wyborami (`okno-kosza`). Wpisy z bajtami spoza UTF-8 w nazwie nie dają się wskazać w żądaniu, więc tylko je zliczamy. */
 const TRASH_PAGE = 100;
-// Wpisy pobrane z usługi (porcja `TRASH_PAGE`) widać po 30; „Pokaż kolejne” filtra odsłania resztę porcji, więc strona nie rośnie ponad 3500 px (D-7).
+// Wpisy pobrane z usługi (porcja `TRASH_PAGE`) widać po 30; „Pokaż kolejne” filtra odsłania resztę porcji, więc strona nie rośnie ponad 3500 px.
 const TRASH_SHOWN = 30;
 const TRASH_SIZE_BATCH = 40;
 const TRASH_URGENT_S = 3 * 3600;

@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import unittest
 from typing import Any
 
@@ -6,7 +7,7 @@ from danaco_diagnostic.settings import BladUstawien
 
 from .base import PrzypadekZKatalogiem, ustawienia_probne
 
-PRZYKLAD_Z_AUDYTU: dict[str, Any] = {
+PRZYKLAD_PELNYCH_USTAWIEN: dict[str, Any] = {
     "enabled": True, "check_interval_s": 15, "expire_after_s": 86400, "reprepare_after_failure_s": 3600, "history_days": 30, "history_limit": 500,
     "condition_min_age_s": 180,
     "notify": {"push": True, "email": True, "digest_s": 120, "reminder_s": 86400, "on_failed": True, "on_verified": False},
@@ -44,8 +45,8 @@ class TestUstawienKolejkiNapraw(PrzypadekZKatalogiem):
         self.assertFalse(self.ustaw().enabled)
         self.assertFalse(ustawienia_probne(self.katalog, repair_queue=None).repair_queue.enabled)
 
-    def test_przyklad_z_audytu_jest_poprawny(self) -> None:
-        k = self.ustaw(**PRZYKLAD_Z_AUDYTU)
+    def test_przyklad_pelnych_ustawien_jest_poprawny(self) -> None:
+        k = self.ustaw(**PRZYKLAD_PELNYCH_USTAWIEN)
         self.assertTrue(k.enabled)
         self.assertEqual(k.przygotowawca("service_start").opcje, {"include_units": ["danaco-*.service", "e-kancelaria*.service"], "exclude_units": ["danaco-diagnostic.service", "ssh*.service"]})
         self.assertEqual(k.przygotowawca("task_retry").opcje, {"transient_only": True})
@@ -60,11 +61,11 @@ class TestUstawienKolejkiNapraw(PrzypadekZKatalogiem):
         self.assertFalse(k.przygotowawca("config_deploy").enabled)
         self.assertFalse(k.przygotowawca("nieznany").enabled)
 
-    def test_wszystkie_przygotowawcy_etapu_1_sa_znani_ustawieniom(self) -> None:
-        etap1 = {"service_start", "service_crashloop_stop", "task_retry", "ekancelaria_component_restart", "site_backend_restart", "tunnel_restart", "container_start",
+    def test_wszystkie_przygotowawcy_istniejacych_akcji_sa_znani_ustawieniom(self) -> None:
+        istniejace_akcje = {"service_start", "service_crashloop_stop", "task_retry", "ekancelaria_component_restart", "site_backend_restart", "tunnel_restart", "container_start",
                  "container_unhealthy_restart", "container_loop_stop", "orphans_end", "security_updates_install", "reboot_after_update", "machine_stop", "timer_enable"}
-        self.assertTrue(etap1 <= set(modul.PRZYGOTOWAWCY_KOLEJKI))
-        self.assertTrue(all(modul.PRZYGOTOWAWCY_KOLEJKI[p] for p in etap1))
+        self.assertTrue(istniejace_akcje <= set(modul.PRZYGOTOWAWCY_KOLEJKI))
+        self.assertTrue(all(modul.PRZYGOTOWAWCY_KOLEJKI[p] for p in istniejace_akcje))
 
     def test_niepoprawne_wartosci_koncza_sie_bledem_ustawien(self) -> None:
         for pola in (

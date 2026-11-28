@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 /* ---------- Danaco Config: model widoków (czysta logika bez DOM; testy w node) ---------- */
 export const KARTY_CONFIG = [
   { id: "uruchomienia", tekst: "Uruchomienia", opis: "Co naprawdę uruchomiono: każde użycie Claude na serwerach, także krótkie." },
@@ -7,7 +8,7 @@ export const KARTY_CONFIG = [
   { id: "konfiguracja", tekst: "Konfiguracja", opis: "Zmiana ustawień i treści miejsca z zatwierdzeniem w historii." },
   { id: "zasoby", tekst: "Instrukcje i polityka", opis: "Treść instrukcji, narzędzia MCP, polityka serwera, nowe miejsce i wysyłanie zmian na drugi serwer." },
   { id: "historia", tekst: "Historia zmian", opis: "Kto i kiedy zmienił konfigurację miejsc oraz cofnięcie zmiany." },
-  // F-B2: ósma karta, reguły hooków jako dane (hook-rules.json).
+  // Edytor hooków: ósma karta, reguły hooków jako dane (hook-rules.json).
   { id: "hooki", tekst: "Hooki", opis: "Reguły hooków jako dane: lista z przełącznikami, formularz, podgląd różnic, próba, dziennik i wyłącznik awaryjny." },
 ];
 
@@ -388,7 +389,7 @@ export function pozycjaEtykieta(opcja) {
 }
 
 export const AUTORZY_ZMIAN = {
-  wlasciciel: { tekst: "Właściciel", poziom: "info" },
+  danaco_official: { tekst: "Danaco Official", poziom: "info" },
   agent: { tekst: "Agent", poziom: "uwaga" },
   "poza-panelem": { tekst: "Poza panelem", poziom: "neutralna" },
 };

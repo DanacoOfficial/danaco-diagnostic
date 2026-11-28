@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { dataGodzina, ilosc, pierwszaWielka, tablica, wiek, zakres } from "../../common/formatting.js";
 import { h, id, ikona } from "../../common/dom-tree.js";
@@ -72,7 +73,7 @@ import { dataTable } from "../data-table/data-table.js";
 import { formView } from "../form/form.js";
 import { applyForm, formActions } from "../form-actions/form-actions.js";
 
-/* ---------- Ustawienia asystenta (etap C8): okno z historią i pamięcią, głosem, mikrofonem, instrukcją systemową i podglądem modelu na wspólnych klockach widoków ----------
+/* ---------- Ustawienia asystenta: okno z historią i pamięcią, głosem, mikrofonem, instrukcją systemową i podglądem modelu na wspólnych klockach widoków ----------
    Historia, głos i instrukcja leżą na serwerze i obowiązują od następnego pytania; mikrofon dotyczy urządzenia, więc zostaje w tej przeglądarce. Zakładki (`tablist`) zostają w oknie, a ich treść to:
    formularze `form` + `form-actions` (walidacja przy opuszczeniu pola, licznik zmian, „Zastosuj” z oknem potwierdzenia i podglądem „było → będzie”), sekcje `section`, fakty `fact-list`,
    rozmowy i wersje instrukcji w `data-table` (działania zbiorcze jednym oknem potwierdzenia) oraz odczyty jako zasoby `Resource` (ładowanie, błąd z „Spróbuj ponownie”).

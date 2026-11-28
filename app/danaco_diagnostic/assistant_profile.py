@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Wiersz polecenia procesu asystenta z miejsca Code CLI (`danaco-code-cli command <projekt>/<miejsce>`).
 
 Program, argumenty, zmienne środowiska i właściwości jednostki pochodzą z konfiguracji złożonej miejsca w `danaco-config`
@@ -33,7 +34,7 @@ ZAPAS_JEDNOSTKI_S = 30
 # Wartość może zawierać spacje (np. CapabilityBoundingSet=CAP_A CAP_B), ale nie nowy wiersz.
 WZOR_WLASCIWOSCI = re.compile(r"[A-Z][A-Za-z]{1,63}=[^\n]*")
 WZOR_MIEJSCA = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9-]{0,62}$")
-# Launcher Danaco Code CLI (plan W9): profil asystenta panelu `code-cli/danaco-diagnostic-agent`. Konfigurację profilu podaje
+# Launcher Danaco Code CLI: profil asystenta panelu `code-cli/danaco-diagnostic-agent`. Konfigurację profilu podaje
 # próba na sucho `--check <profil>` (JSON: konto, argumenty Code CLI), a proces startuje `launcher --profile <profil> -p …`;
 # środowisko, konfigurację systemową, ustawienia i poświadczenie bramy składa launcher, nie panel.
 LAUNCHER = Path("/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher")

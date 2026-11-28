@@ -1,4 +1,5 @@
-"""Przyciski „Przygotuj naprawę” w karcie alarmu (naprawy etapu 2) w prawdziwej przeglądarce: pakiet na żądanie `repairs`, okna napraw, kroki po naprawie, hasło, telefon i axe-core."""
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Przyciski „Przygotuj naprawę” w karcie alarmu (nowe akcje napraw) w prawdziwej przeglądarce: pakiet na żądanie `repairs`, okna napraw, kroki po naprawie, hasło, telefon i axe-core."""
 
 import json
 import os

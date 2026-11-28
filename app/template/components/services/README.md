@@ -1,3 +1,4 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # uslugi
 
 ## Cel
@@ -15,7 +16,7 @@ Obszar „Usługi”: usługi systemowe, ich projekty, ważność i dziennik us�
 | `services.js` | moduł ES komponentu | administrator | tak |
 | `area-list.js` | wspólny składnik list obszarów (lista z filtrami + data-table, zbiorcze potwierdzenie, zasób z wpisu odczytu) | administrator | tak |
 | `services-view.js` | widok obszaru „Usługi” (pakiet „obszary”): lista z grupami jednostek o tym samym wzorcu nazwy | administrator | tak |
-| `uslugi.css` | style list obszarów | administrator | tak |
+| `services.css` | style list obszarów | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta.

@@ -73,7 +73,7 @@ class KosztyISesje(PodstawaDodatkow):
         self.assertEqual(wynik["models"], ["opus-5-5", "sonnet-5-5"])
 
     def test_sesja_przejeta_na_dwoch_kontach_liczy_sie_raz_wedlug_wiekszego_kosztu(self) -> None:
-        _koszty(self.u.katalog_danych, [{"id": f"danaco-agent/{SESJA}", "usd": 1.0, "modele": {"haiku": 1.0}}, {"id": f"danaco-official/{SESJA}", "usd": 7.0, "modele": {"sonnet-5-5": 7.0}}])
+        _koszty(self.u.katalog_danych, [{"id": f"danaco-diagnostic/{SESJA}", "usd": 1.0, "modele": {"haiku": 1.0}}, {"id": f"danaco-official/{SESJA}", "usd": 7.0, "modele": {"sonnet-5-5": 7.0}}])
         s = self.dodatki()["costs"]["sessions"]
         self.assertEqual(list(s), [SESJA])
         self.assertEqual((s[SESJA]["cost_usd"], s[SESJA]["account"]), (7.0, "danaco-official"))
@@ -114,10 +114,10 @@ class PodagenciZeZlecen(PodstawaDodatkow):
         self.assertEqual((a["description"], a["model"], a["cost_usd"], a["budget_usd"], a["turns"], a["max_turns"], a["order"]), ("zadanie 1", "sonnet-5-5", 2.5, 10, 4, 50, "z1"))
         self.assertGreaterEqual(a["duration_s"], 599)
 
-    def test_trzy_konta_i_brak_katalogu_agentow(self) -> None:
-        _agent(self.cache, 1, konto="danaco-agent")
+    def test_dwa_konta_i_brak_katalogu_agentow(self) -> None:
+        _agent(self.cache, 1, konto="danaco-official")
         _agent(self.cache, 1, konto="danaco-diagnostic")
-        self.assertEqual({a["account"] for a in self.dodatki()["agents"]}, {"danaco-agent", "danaco-diagnostic"})
+        self.assertEqual({a["account"] for a in self.dodatki()["agents"]}, {"danaco-official", "danaco-diagnostic"})
         with mock.patch.object(orders, "CACHE", self.katalog / "nie-ma"):
             wynik = self.dodatki()
         self.assertFalse(wynik["orders_available"])

@@ -1,6 +1,6 @@
 """Uruchamianie git na lokalnych klonach jako ich właściciel (strona „Git”).
 
-Usługa panelu działa jako root, a klony robocze agentów należą do konta `danaco-agent`. Wszystkie polecenia idą więc przez
+Usługa panelu działa jako root, a klony robocze należą do konta `danaco-official`. Wszystkie polecenia idą więc przez
 `sudo -n -u <właściciel> env … git -C <klon> …` (gdy właścicielem jest konto bieżącego procesu, np. w testach — bezpośrednio). Git dostaje jawną
 konfigurację z wiersza poleceń: bez haków, monitora systemu plików, pagera i podpisów, z `safe.directory=*` (klon należy do innego konta niż proces),
 bez plików konfiguracji użytkownika i systemu oraz bez pytań o hasło. Klucz SSH GitHuba (sekret serwera) trafia wyłącznie do zmiennej

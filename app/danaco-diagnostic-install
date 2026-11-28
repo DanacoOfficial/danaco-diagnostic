@@ -12,7 +12,7 @@ ZRODLO=$(dirname "$(dirname "$SKRYPT")")
 KATALOG_SERWERA=/$(hostname -s)
 if [ -d "$KATALOG_SERWERA/danaco-services" ]; then
 	DOMYSLNE_WYJSCIE=$KATALOG_SERWERA/danaco-services/danaco-diagnostic
-	# Wyjście z układu etapu E5 (program w katalogu głównym serwera) przechodzi do katalogu usług serwera.
+	# Wyjście z dawnego układu (program w katalogu głównym serwera) przechodzi do katalogu usług serwera.
 	DAWNE_WYJSCIE=$KATALOG_SERWERA/danaco-diagnostic
 else
 	KATALOG_SERWERA=""
@@ -320,7 +320,7 @@ krok_ustawienia() {
 	# Serwer dodany ze strony nie ma własnego pliku startowego: dostaje ogólny, a interfejs publiczny jest wykrywany niżej.
 	[ -f "$szablon" ] || szablon="$(katalog_szablonow)/settings-new-server.json"
 	install -d -m 0711 "$(dirname "$ustawienia")"
-	# Dowiązanie z układu sprzed etapu E5 (do diagnostic-config/ w katalogu wyjścia) zastępuje zwykły plik z tą samą treścią.
+	# Dowiązanie z dawnego układu (do diagnostic-config/ w katalogu wyjścia) zastępuje zwykły plik z tą samą treścią.
 	if [ -L "$ustawienia" ]; then
 		dawne=$(readlink -f "$ustawienia")
 		if [ -f "$dawne" ]; then
@@ -485,7 +485,7 @@ przenies_dziennik_akcji() {
 }
 
 # Przeniesienie działającej instalacji: katalog wyjścia z żywych ustawień do nowego miejsca razem z danymi (data/), dziennik akcji do
-# katalogu dzienników (układ danaco-services) albo z powrotem, a także (układ sprzed E5) dane/ → data/ i sekrety z dawnego
+# katalogu dzienników (układ danaco-services) albo z powrotem, a także (dawny układ) dane/ → data/ i sekrety z dawnego
 # /etc/danaco/danaco-diagnostic do katalogu sekretów serwera. Przenoszenie jest ponawialne i nie nadpisuje niczego: przerwane w połowie
 # kończy się przy następnym uruchomieniu, a ta sama opcja --wyjscie z dawnym katalogiem je cofa. Usługa stoi od tego kroku do
 # krok_uruchom. Przeniesienia między systemami plików instalator nie wykonuje. W trybie próbnym (--korzen) przenosi tylko katalogi
@@ -602,9 +602,9 @@ zainstaluj_plik_systemowy() {
 krok_pliki_systemowe() {
 	local szablony="$WYJSCIE/app/systemd"
 	zainstaluj_plik_systemowy "$szablony/danaco-diagnostic.overlay.template" "$NAKLADKA" 0755
-	zainstaluj_plik_systemowy "$szablony/danaco-diagnostic.service.szablon" "$JEDNOSTKA" 0644
-	zainstaluj_plik_systemowy "$szablony/danaco-diagnostic-costs.service.szablon" "$JEDNOSTKA_KOSZTOW" 0644
-	zainstaluj_plik_systemowy "$szablony/danaco-diagnostic-costs.timer.szablon" "$CZASOMIERZ_KOSZTOW" 0644
+	zainstaluj_plik_systemowy "$szablony/danaco-diagnostic.service.template" "$JEDNOSTKA" 0644
+	zainstaluj_plik_systemowy "$szablony/danaco-diagnostic-costs.service.template" "$JEDNOSTKA_KOSZTOW" 0644
+	zainstaluj_plik_systemowy "$szablony/danaco-diagnostic-costs.timer.template" "$CZASOMIERZ_KOSZTOW" 0644
 	# Reguła tmpfiles chroniła dawne wyjście w /danaco/wymiana; po przeprowadzce katalogów nie jest potrzebna.
 	[ ! -e "$TMPFILES" ] || "$(wybierz_rm)" -f "$TMPFILES"
 	info "Pliki systemowe: $NAKLADKA, $JEDNOSTKA, $JEDNOSTKA_KOSZTOW, $CZASOMIERZ_KOSZTOW$([ -e "$TMPFILES" ] && echo ", $TMPFILES")."

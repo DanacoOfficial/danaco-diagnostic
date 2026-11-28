@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { serviceConnected } from "../../common/service-connection.js";
 import { dataGodzina, godzina, ilosc, liczbaLub, tablica, tekstLub, wiek } from "../../common/formatting.js";
@@ -143,7 +144,7 @@ export function ocenaObszaruUslugi(ctx) {
   };
 }
 
-/* Treść obszaru jest w pakiecie „obszary” (`services-view.js`, etap C3a); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
+/* Treść obszaru jest w pakiecie „obszary” (`services-view.js`); do czasu jego załadowania — komunikat, po błędzie — ponowienie. */
 export function trescUslugi(ctx) { return trescObszaruZPakietu(ctx, "trescUslugiWidok", "Usługi", "uslugi"); }
 
 /* ---------- Usługi niewczytane, dziennik usługi w karcie, przejścia usługa ↔ zadanie, filtr Dzienników z adresu ---------- */

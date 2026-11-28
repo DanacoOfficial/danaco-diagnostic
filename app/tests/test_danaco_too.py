@@ -18,7 +18,7 @@ from danaco_diagnostic import danaco_too
 
 
 class AtrapaRdzenia(BaseHTTPRequestHandler):
-    """Rdzeń Too w miniaturze: sprawdza podpis ADR-12 każdego żądania kluczem zarejestrowanym przy parowaniu."""
+    """Rdzeń Too w miniaturze: sprawdza podpis każdego żądania (decyzja architektoniczna o uwierzytelnieniu urządzeń) kluczem zarejestrowanym przy parowaniu."""
 
     klucze: dict[str, str] = {}
     wiadomosci: list[dict] = []

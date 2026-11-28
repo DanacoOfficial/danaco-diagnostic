@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import json
 import subprocess
 import sys
@@ -239,7 +240,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
 
 
 class TestSkutkuZakonczenia(PodstawaPozostalosci):
-    """W1: komunikat o odmowie systemu albo procesie, który nadal działa, nie może kończyć się „ok” w historii napraw."""
+    """Komunikat o odmowie systemu albo procesie, który nadal działa, nie może kończyć się „ok” w historii napraw."""
 
     def proces(self, pid: int) -> group_termination.Proces:
         return mock.Mock(pid=pid, start="1")

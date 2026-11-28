@@ -38,7 +38,7 @@ w polu `poziomy` żądania podglądu (`{"code-cli:<id>": "miejsce" | "polityka"}
 - Publiczny interfejs (eksporty): `sekcjaCodeCli(dane, katalog, serwerZapisu)` — `dane` to odpowiedź `GET /api/danaco-config/miejsce`
   (`id`, `wersja`, `pliki`, `uklad`), `katalog` to odpowiedź `GET /api/danaco-config/katalog` (klucz `code_cli`).
 - Dane: katalog `code_cli` jako lista pozycji albo obiekt `{pozycje, grupy, tematy}` (`tematy`: `[{id, tytul}]` w kolejności menu); pozycja: `id`, `rodzaj`, `nazwa`, `plik`, `sciezka`, `typ`,
-  `wartosci` albo `opcje`, `min`, `max`, `grupa`, `temat`, `decyzja`, `co_robi`, `polecam`, `dlaczego`, `start` (`{wlasciciel, aplikacje}` albo wartość),
+  `wartosci` albo `opcje`, `min`, `max`, `grupa`, `temat`, `decyzja`, `co_robi`, `polecam`, `dlaczego`, `start` (`{danaco_official, aplikacje}` albo wartość),
   `zabronione`, `wyliczana`, `edytowalna`/`edytowalne`, `powod`, `zakazane_wartosci`, opcjonalnie `wartosc`. Wartość bieżąca pochodzi z `pliki[plik]`
   po `sciezka` (narzędzia: obecność `nazwa` na liście `wbudowane`); bez `pliki` — z pola `wartosc` pozycji, a kontrolki są zablokowane.
 - Punkty styku: klasy z przedrostkiem `config-code-cli-` należą wyłącznie do tego komponentu; filtr i wyszukiwarka — komponent `filtry`

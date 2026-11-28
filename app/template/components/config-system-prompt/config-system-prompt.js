@@ -19,7 +19,7 @@ const ETYKIETY_TYPU = {
 };
 
 function pustyEdytor() {
-  return { id: null, baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0 };
+  return { id: null, baza: null, numer: 0, poczatek: null, biezace: null, autor: "danaco_official", podglad: null, trwa: false, blad: null, wygasaO: 0 };
 }
 
 const stanInstrukcji = { zakladka: "miejsce", miejsce: "", blok: "", e: pustyEdytor(), b: pustyEdytor() };
@@ -32,7 +32,7 @@ function zmianaInstrukcji(e) {
 
 function przygotujInstrukcje(e, id, baza, poczatek) {
   if (e.id === id && e.baza === baza) return;
-  Object.assign(e, { id, baza, numer: e.numer + 1, poczatek, biezace: JSON.parse(JSON.stringify(poczatek)), autor: "wlasciciel", podglad: null, trwa: false, blad: null });
+  Object.assign(e, { id, baza, numer: e.numer + 1, poczatek, biezace: JSON.parse(JSON.stringify(poczatek)), autor: "danaco_official", podglad: null, trwa: false, blad: null });
 }
 
 function zmienioneInstrukcji(e) {
@@ -67,7 +67,7 @@ function poleTekstoweInstrukcji(e, pole, etykieta, opis, wiersze, id) {
 }
 
 function wyborAutoraInstrukcji(e, nazwa) {
-  const opcje = [["wlasciciel", "Przygotowałem tę zmianę sam"], ["agent", "Zmianę przygotował agent, ja ją zatwierdzam"]];
+  const opcje = [["danaco_official", "Przygotowałem tę zmianę sam"], ["agent", "Zmianę przygotował agent, ja ją zatwierdzam"]];
   return h("fieldset", { klasa: "config-system-prompt-zestaw", klucz: "instrukcja|autor|" + nazwa }, h("legend", null, "Kto przygotował zmianę"),
     opcje.map(([wartosc, tekst]) => h("label", { klasa: "config-system-prompt-opcja", klucz: "instrukcja|autor|" + nazwa + "|" + wartosc },
       h("input", { type: "radio", name: "config-instrukcja-autor-" + nazwa, value: wartosc, checked: e.autor === wartosc ? true : null, onchange: () => { e.autor = wartosc; zmianaInstrukcji(e); } }), h("span", null, tekst))));

@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Składanie interfejsu z komponentów w jedną stronę.
 
 Punkt montowania `template/index.html` zawiera wyłącznie wpisy montujące: arkusze (`<link rel="stylesheet">`), moduły ES
@@ -26,20 +27,20 @@ KATALOG_KOMPONENTOW = "components"
 PLIKI_INTERFEJSU = {".html", ".css", ".js"}
 KATALOGI_POZA_INTERFEJSEM = {"editor", "terminal", "app", "resources"}
 
-# Pakiety na żądanie: widoki, które strona pobiera dopiero po wejściu na ich trasę (poza stroną główną; budżet bajtów strony, B5 planu części B).
+# Pakiety na żądanie: widoki, które strona pobiera dopiero po wejściu na ich trasę (poza stroną główną, by strona główna mieściła się w budżecie bajtów).
 PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "narzedzia": ("components/config-releases/config-releases.js", "components/config-costs/config-costs.js", "components/config-orders/config-orders.js",
                    "components/config-accounts/config-accounts.js", "components/config-accesses/config-accesses.js", "components/visits/visits.js"),
     "hooki": ("components/config-hooks/config-hooks.js",),
     # Obszary serwera ładowane po wejściu na nie: Danaco Too, Centrum napraw, Połączenia, Uwierzytelnienia, Automatyzacje, Zapora, Konta oraz Agenci i konta modelu
-    # (odczyt, ocena kafla i ładowanie zostają w programie głównym, w plikach *-ladowanie.js; B0 etapu B: odzyskanie miejsca w budżecie bajtów).
+    # (odczyt, ocena kafla i ładowanie zostają w programie głównym, w plikach *-loading.js).
     "obszary": ("components/danaco-too/danaco-too.js", "components/repair-center/repair-center.js", "components/repair-queue/repair-queue.js", "components/connections/connections.js",
                 "components/credentials/credentials.js", "components/automations/automations.js",
                 "components/firewall/firewall.js", "components/accounts/accounts.js", "components/model-agents/model-agents.js",
-                # Etap C3b: widoki Alarmy, Dostęp, Dzienniki, Kosz, Kopie i Historia napraw na wspólnych klockach (ocena kafla i odczyty zostają w programie głównym).
+                # Widoki Alarmy, Dostęp, Dzienniki, Kosz, Kopie i Historia napraw na wspólnych klockach (ocena kafla i odczyty zostają w programie głównym).
                 "components/alerts/alarms-view.js", "components/access/access-view.js", "components/logs/logs-view.js", "components/trash/trash-view.js",
                 "components/backups/backups-view.js", "components/repair-history/repair-history-view.js",
-                # Etap C3a: listy obszarów na wspólnych klockach (usługi, kontenery, procesy, zadania, maszyny, aktualizacje, dyski, pamięć, procesor, sieć, sesje).
+                # Listy obszarów na wspólnych klockach (usługi, kontenery, procesy, zadania, maszyny, aktualizacje, dyski, pamięć, procesor, sieć, sesje).
                 "components/services/services-view.js", "components/containers/containers-view.js", "components/processes/processes-view.js", "components/processor/cpu-view.js", "components/memory/memory-view.js", "components/tasks/tasks-view.js", "components/vms/vms-view.js", "components/updates/updates-view.js", "components/disks/disks-view.js", "components/network/network-view.js", "components/code-cli-sessions/sessions-view.js"),
     # Danaco Config: widoki zakładek, miejsca i edycji ze wszystkimi komponentami `config-*` (ładowane po wejściu na trasę `#/danaco-config…`).
     "config": (
@@ -60,7 +61,7 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "connectivity": ("components/connectivity/connectivity.js",),
     # Witryny i ruch: platformy firmy i usługi firmy (trasy `#/platformy`, `#/platformy/:id`, `#/uslugi-firmy`), strony i usługi (`#/strony`, `#/strony/:id`) oraz obszar serwera „Witryny Caddy”:
     # listy, szczegóły, model widoków i pobieranie danych API.
-    "platforms": ("components/platforms/platforms.js", "components/pages/strony-view.js", "components/sites/witryny-view.js"),
+    "platforms": ("components/platforms/platforms.js", "components/pages/pages-view.js", "components/sites/sites-view.js"),
     # Strona „Skaner” (trasa `#/skaner`): możliwości skanera, formularz skanu, postęp zadania, lista skanów z podglądem i magazyn skanów.
     "scanner": ("components/scanner/scanner.js",),
     # Obszar serwera „Historia logowań” (trasa `#/serwer/<serwer>/logowania`): widok, model danych i arkusz stylów komponentu `login-history`.
@@ -71,12 +72,12 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "sessions": ("components/sessions/sessions.js",),
     # Strony szczegółów (proces, usługa, kontener, maszyna, sesja, alarm, grupa pamięci: `#/serwer/<serwer>/<obszar>/<id>`), panel szczegółów obok list (`?panel=`) i działania zbiorcze
     # na alarmach Pulpitu (zatwierdzenie napraw, wyciszenie jednym oknem); pomoce wspólne z innymi widokami zostają w programie głównym (`components/details/details.js`).
-    "szczegoly": ("components/details/szczegoly-widoki.js", "components/pulpit/pulpit-akcje.js"),
+    "szczegoly": ("components/details/details-views.js", "components/dashboard/dashboard-actions.js"),
     # Przyciski „Przygotuj naprawę” w karcie alarmu (kopia Veeam, zombie, dysk i kosz, zapis na dysk, pamięć, wdrożenie konfiguracji); ładowane przy pierwszym takim alarmie.
     "repairs": ("components/repair-actions/repair-actions.js",),
     # Eksplorator plików (trasa `#/serwer/<serwer>/pliki/<ścieżka>`): pasek akcji, tabela z filtrami, Właściwości w panelu szczegółów i czynności w oknach potwierdzeń;
     # żądania do usługi i lista katalogu zostają w programie głównym (`components/explorer/explorer.js`).
-    "files": ("components/explorer/eksplorator-widok.js",),
+    "files": ("components/explorer/explorer-view.js",),
     # Edytor plików (trasa `#/serwer/<serwer>/edycja/<ścieżka>`): karty plików, podgląd różnic przed zapisem, zapis z potwierdzeniem, formatowanie.
     "file-editor": ("components/file-editor/file-editor.js",),
     # Repozytorium plików (trasa `#/pliki-wspolne`): katalogi wspólne, szukanie po nazwie i treści, ulubione, wysyłanie z limitem.
@@ -85,7 +86,7 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "poczta": ("components/mail/mail.js",),
     # Repozytorium konfiguracji (trasa `#/serwer/<serwer>/konfiguracja…`): drzewo plików, plik z różnicami i edycją, historia i wdrożenia.
     "konfiguracja": ("components/configuration-repository/configuration-repository.js",),
-    # Widok przykładowy wspólnych klocków widoków (trasa `#/wzorce`): pokazuje klocki etapu B w użyciu; poza stroną główną, bo służy do przeglądu i testów.
+    # Widok przykładowy wspólnych klocków widoków (trasa `#/wzorce`): pokazuje klocki w użyciu; poza stroną główną, bo służy do przeglądu i testów.
     "examples": ("components/view-examples/view-examples.js",),
     # Terminal (trasa `#/serwer/<serwer>/terminal`): widok z samouczkiem poleceń; moduł xterm i sesje zostają w programie głównym (`components/terminal`).
     "terminal": ("components/tutorial/tutorial.js",),

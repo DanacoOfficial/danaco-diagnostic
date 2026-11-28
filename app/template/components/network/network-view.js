@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { bajty, godzina, liczba, ms, odniesienie, tablica, tekstLub, wiek, wiekOd } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
 import { OPISY } from "../../common/descriptions.js";
@@ -16,7 +17,7 @@ import { factList } from "../fact-list/fact-list.js";
 import { dataTable } from "../data-table/data-table.js";
 import { areaExpand, areaKey, areaList, areaOptions, areaRank, areaResource, areaSection, areaStateOptions, areaSummary, areaToken } from "../services/area-list.js";
 
-/* ---------- Obszar „Sieć” (etap C3a): podsumowanie łączności, lista połączeń sieciowych (problemy najpierw), pozostałe serwery, tunel danaco-vrack i monitoring sieci ---------- */
+/* ---------- Obszar „Sieć”: podsumowanie łączności, lista połączeń sieciowych (problemy najpierw), pozostałe serwery, tunel danaco-vrack i monitoring sieci ---------- */
 const NET_ROUTE_SHORT = { wireguard: "Tunel", ssh: "SSH", brak: "Brak" };
 const NET_IMPORTANT = ["publiczny", "vrack", "wireguard"];
 

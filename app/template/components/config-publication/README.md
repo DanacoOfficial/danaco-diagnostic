@@ -1,11 +1,12 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # config-publikacja
 
 ## Cel
-Stan wysyłania zmian konfiguracji na drugi serwer w zakładce Danaco Config (K-16, D-15, D-45): czy publikacja jest włączona w ustawieniach usługi, czy skonfigurowano poświadczenia
+Stan wysyłania zmian konfiguracji na drugi serwer w zakładce Danaco Config: czy publikacja jest włączona w ustawieniach usługi, czy skonfigurowano poświadczenia
 do wysyłania, ile zatwierdzeń klon ma przed i za repozytorium zdalnym oraz czy czekają niewysłane zatwierdzenia spoza panelu. Powody blokady są zapisane zwykłym językiem, bez poleceń
-do terminala. Na serwerze zapisu jest przycisk wysłania zmian (okno potwierdzenia z jednym przyciskiem, D-48).
+do terminala. Na serwerze zapisu jest przycisk wysłania zmian (okno potwierdzenia z jednym przyciskiem).
 
-Klocki (etap C2): `section` na serwer + `fact-list`, wysłanie przez `confirm`, stan odczytu przez `resource-state`.
+Klocki: `section` na serwer + `fact-list`, wysłanie przez `confirm`, stan odczytu przez `resource-state`.
 
 ## Kto korzysta
 - Moduły importujące: `components/config-resources`.

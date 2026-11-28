@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { h } from "../../common/dom-tree.js";
 import { dataGodzina, procent, tablica, wiekOd } from "../../common/formatting.js";
@@ -18,7 +19,7 @@ import { queryTabs } from "../page-tabs/page-tabs.js";
 import { kluczTokenowGithub } from "./credentials-loading.js";
 import { areaEntryView, areaSafeId, areaSlug } from "../alerts/area-kit.js";
 
-/* ---------- Uwierzytelnienia (pakiet „obszary”, etap C3b): tokeny i klucze GitHub serwera z testem ważności (odczyt „tokeny-github”, bez wartości)
+/* ---------- Uwierzytelnienia (pakiet „obszary”): tokeny i klucze GitHub serwera z testem ważności (odczyt „tokeny-github”, bez wartości)
    i konta modelu (GET /api/model-accounts: stan, zużycie, pomiar akcją model-account-check; odnowienie tokenu w widoku Konta modelu,
    przez istniejące okno z hasłem). Karty w `?karta=`: GitHub, Konta modelu; tabele z filtrami i panelem szczegółów `?panel=`. Klasy z przedrostkiem „uwierzytelnienia-”. ---------- */
 const AUTHN_TOKEN_STATES = { wazny: ["ok", "Ważny"], niewazny: ["krytyczne", "Nieważny"], blad: ["uwaga", "Błąd testu"], nietestowany: ["neutralna", "Nie testowano"] };

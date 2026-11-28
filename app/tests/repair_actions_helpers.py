@@ -1,4 +1,5 @@
-"""Wspólna podstawa testów nowych napraw etapu 2: mock poleceń systemu (bez wykonywania na prawdziwym systemie), kontekst z katalogami próbnymi i zapis zmian."""
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Wspólna podstawa testów nowych akcji napraw: mock poleceń systemu (bez wykonywania na prawdziwym systemie), kontekst z katalogami próbnymi i zapis zmian."""
 
 from __future__ import annotations
 

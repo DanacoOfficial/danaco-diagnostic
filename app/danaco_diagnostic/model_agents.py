@@ -1,4 +1,5 @@
-"""Obszar „Agenci i konta modelu” (P5.c, nadzór): stały wgląd Danaco Official w podagentów, sesje miejsc i konta modelu serwera.
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Obszar „Agenci i konta modelu” (nadzór): stały wgląd Danaco Official w podagentów, sesje miejsc i konta modelu serwera.
 
 Odczyt na żądanie (`zarzadzanie-odczyt agenci-modelu`), bez zmian na serwerze. Źródła:
 - `<serwer>/danaco-cache/accounts/<konto>/agenci-w-tle/<sesja>/<nr>/agent.json` — stan podagenta (serwer MCP `danaco-agents`):
@@ -8,7 +9,7 @@ Odczyt na żądanie (`zarzadzanie-odczyt agenci-modelu`), bez zmian na serwerze.
 - `…/agenci-w-tle/dziennik.jsonl` — historia uruchomień i wznowień (bez tokenów);
 - `/run/danaco-api-gateway/timeout-accounts.json` — pomiar zapasu kont w bramie API (plik 0644); z niego panel bierze też nazwy kont, bo magazyn
   tokenów bramy (`/etc/danaco/secrets/api-gateway/accounts/`, właściciel danaco-api-gateway 0700/0600) jest dla panelu nieczytelny i panel go nie otwiera;
-- `/run/danaco-sessions/<zakres>` — znaczniki sesji miejsc (P6.1/P6.4/P6.5: konto, miejsce, pochodzenie, odblokowanie);
+- `/run/danaco-sessions/<zakres>` — znaczniki sesji miejsc (konto, miejsce, pochodzenie, odblokowanie);
 - zakresy systemd `danaco-agent-*.scope` (`systemctl list-units`).
 """
 

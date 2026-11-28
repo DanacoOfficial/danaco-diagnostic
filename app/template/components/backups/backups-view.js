@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { dataGodzina, ms, tablica, wiekOd } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
 import { serviceConnected } from "../../common/service-connection.js";
@@ -16,7 +17,7 @@ import { section } from "../section/section.js";
 import { pobierzStroneOdczytu, stronaOdczytu } from "./backups.js";
 import { areaEntryView, areaSafeId } from "../alerts/area-kit.js";
 
-/* ---------- Kopie zapasowe (pakiet „obszary”, etap C3b): ostatnie sesje kopii w `data-table` z filtrami wyniku i panelem sesji `?panel=` z dziennikiem (tylko odczyt) ----------
+/* ---------- Kopie zapasowe (pakiet „obszary”): ostatnie sesje kopii w `data-table` z filtrami wyniku i panelem sesji `?panel=` z dziennikiem (tylko odczyt) ----------
    Program niczego nie uruchamia w agencie Veeam; zadania kopii i przywracanie są w blokach strony Przywracanie. Starsze sesje dociąga przycisk „Pokaż starsze kopie” (kolejne strony odczytu). */
 const BACKUPS_STATES = { success: ["ok", "Udana"], warning: ["uwaga", "Udana z ostrzeżeniem"], failed: ["krytyczne", "Nieudana"], running: ["info", "Trwa"] };
 const BACKUPS_IN_STATE = 10;

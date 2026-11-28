@@ -19,7 +19,7 @@ from .base import ustawienia_probne
 from .test_server_accounts import PodstawaKont, zapisz
 
 HASLO = "Nowe-Haslo-Testowe-77"
-PASSWD_DODATKOWE = "danaco-agent:x:1002:1002::/home/danaco-agent:/bin/bash\ndanaco-diagnostic:x:1050:1050::/home/danaco-diagnostic:/bin/bash\ndanaco-nexus-agent:x:1060:1060::/nonexistent:/usr/sbin/nologin\n"
+PASSWD_DODATKOWE = "danaco-diagnostic:x:1050:1050::/home/danaco-diagnostic:/bin/bash\ndanaco-nexus-agent:x:1060:1060::/nonexistent:/usr/sbin/nologin\n"
 
 
 class PodstawaUsuwania(PodstawaKont):
@@ -115,7 +115,7 @@ class TestUsunieciaKonta(PodstawaUsuwania):
 
     def test_konta_krytyczne_maja_okno_z_opisem_skutku_zamiast_odmowy(self) -> None:
         oczekiwane = {
-            "root": "właściciela albo usługi Danaco", "danaco-official": "właściciela albo usługi Danaco", "danaco-agent": "właściciela albo usługi Danaco",
+            "root": "właściciela albo usługi Danaco", "danaco-official": "właściciela albo usługi Danaco",
             "danaco-nexus-agent": "właściciela albo usługi Danaco", "danaco-diagnostic": "konto usługi Danaco", "danaco-usluga": "konto usługi Danaco",
             "lacznik": "serwery łączą się", "daemon": "poniżej 1000",
         }
@@ -134,9 +134,9 @@ class TestUsunieciaKonta(PodstawaUsuwania):
     def test_konto_krytyczne_da_sie_usunac_gdy_nie_ma_procesow(self) -> None:
         # Liczba procesów konta podstawiona: uid z pliku próbnego odpowiada prawdziwemu kontu serwera, które może mieć uruchomione procesy.
         with mock.patch.object(kb, "_procesy_konta", return_value=0):
-            wynik = self.wykonaj(self.przygotuj(kb.USUN, {"konto": "danaco-agent"})["token"])
+            wynik = self.wykonaj(self.przygotuj(kb.USUN, {"konto": "danaco-nexus-agent"})["token"])
         self.assertIn("zostało usunięte", wynik["komunikat"])
-        self.assertIn(["userdel", "danaco-agent"], self.wewnetrzne())
+        self.assertIn(["userdel", "danaco-nexus-agent"], self.wewnetrzne())
 
     def test_konto_na_ktorym_dziala_usluga_ma_okno_z_opisem_skutku(self) -> None:
         with mock.patch.object(ks, "konto_uslugi", return_value="jan"):

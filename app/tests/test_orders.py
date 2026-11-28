@@ -1,4 +1,5 @@
-"""Centrum zleceń (F-B3): moduł `orders` na atrapie katalogów stanu agentów, nadzór `orders_supervision`, akcje `orders_actions` i ich rejestracja w programie."""
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Centrum zleceń: moduł `orders` na atrapie katalogów stanu agentów, nadzór `orders_supervision`, akcje `orders_actions` i ich rejestracja w programie."""
 
 import json
 import os
@@ -59,12 +60,11 @@ class OdczytAgentow(Podstawa):
         _agent(self.cache, 1, stan="gotowy", start=orders.teraz_iso(TERAZ - 300), koniec=orders.teraz_iso(TERAZ - 100), pid_runnera=None)
         self.assertEqual(orders.agenci(self.cache)[0]["czas_s"], 200)
 
-    def test_trzy_konta_najnowsi_pierwsi_i_pomijanie_profilu(self) -> None:
+    def test_dwa_konta_najnowsi_pierwsi_i_pomijanie_profilu(self) -> None:
         _agent(self.cache, 1, start="2026-10-14T01:00:00Z")
-        _agent(self.cache, 1, konto="danaco-agent", start="2026-10-14T05:00:00Z")
         _agent(self.cache, 1, konto="danaco-diagnostic", start="2026-10-14T03:00:00Z")
         (self.cache / "accounts" / "danaco-official" / "agenci-w-tle" / "profil-cli").mkdir()
-        self.assertEqual([a["konto"] for a in orders.agenci(self.cache)], ["danaco-agent", "danaco-diagnostic", "danaco-official"])
+        self.assertEqual([a["konto"] for a in orders.agenci(self.cache)], ["danaco-diagnostic", "danaco-official"])
 
     def test_sekrety_i_podpis_nadzorcy_sa_redagowane(self) -> None:
         _agent(self.cache, 1, zadanie="Użyj token=abcdef123456789 i sk-ant-abcdefghijklmnop123 oraz [Danaco Official Agent — w imieniu Danaco Official]", ostatni_krok="password: tajne12345")
@@ -245,10 +245,10 @@ class Silnik(Podstawa):
 
     def test_zatrzymanie_przez_systemd_run_na_koncie_agenta(self) -> None:
         with mock.patch.object(orders, "uruchom", return_value=(0, "ok\n", "")) as u:
-            orders.zatrzymaj_agenta(f"danaco-agent:{SESJA}:3")
+            orders.zatrzymaj_agenta(f"danaco-official:{SESJA}:3")
         argv = u.call_args.args[0]
         self.assertEqual(argv[0], "systemd-run")
-        self.assertIn("--uid=danaco-agent", argv)
+        self.assertIn("--uid=danaco-official", argv)
         self.assertEqual(argv[argv.index("-I") + 2:], ["zatrzymaj", SESJA, "3"])
 
     def test_wiadomosc_przekazuje_tresc_jako_jeden_argument(self) -> None:
@@ -261,7 +261,7 @@ class Silnik(Podstawa):
             with self.assertRaises(orders.BladZlecen) as c:
                 orders.wstrzymaj_agenta(f"danaco-official:{SESJA}:1")
         self.assertEqual(c.exception.kod, "niedostepne")
-        self.assertIn("A4.13", c.exception.komunikat)
+        self.assertIn("wstrzymywania agentów", c.exception.komunikat)
 
     def test_blad_silnika_i_brak_silnika(self) -> None:
         with mock.patch.object(orders, "uruchom", return_value=(1, "", "Podagent #9 nie istnieje")):
@@ -315,7 +315,7 @@ class Nadzor(Podstawa):
         self.assertEqual([k["stan"] for k in wynik["kontrole"]], ["uwaga"])
 
     def test_plik_stanu_ok_jest_czytelny_i_nie_daje_alarmu(self) -> None:
-        """U-B1: stan „ok” bez rady nie może dawać alarmu krytycznego „wynik kontroli nieczytelny”."""
+        """Stan „ok” bez rady nie może dawać alarmu krytycznego „wynik kontroli nieczytelny”."""
         _agent(self.cache, 1, stan="gotowy", pid_runnera=None, koszt_usd=1, budget_usd=10)
         nadzor = orders_supervision.Nadzor(self.cache, self.dane)
         self.assertTrue(nadzor.krok(TERAZ))
@@ -428,7 +428,7 @@ class AkcjeZlecen(Podstawa):
 
     def test_stop_wszystkich_jest_rownolegly_i_konczy_sie_w_20_s(self) -> None:
         for nr in range(1, 9):
-            _agent(self.cache, nr, konto="danaco-official" if nr % 2 else "danaco-agent")
+            _agent(self.cache, nr, konto="danaco-official" if nr % 2 else "danaco-diagnostic")
         opis = orders_actions.przygotuj(None, self.ustawienia, "stop-all-agents", {})
         self.assertEqual(opis.ryzyko, "wysokie")
         # Równoległość sprawdza spotkanie wywołań (po dwa naraz), a nie czas ścienny: wywołania szeregowe zatrzymałyby się na barierze

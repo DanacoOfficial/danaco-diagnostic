@@ -1,4 +1,5 @@
-"""Tryb konta usługi (W11 warunek 5, plan P6.5): ssh z konfiguracją usługi i asystent przez nakładkę usług Code CLI na koncie miejsca."""
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Tryb konta usługi: ssh z konfiguracją usługi i asystent przez nakładkę usług Code CLI na koncie miejsca."""
 
 import json
 import subprocess
@@ -16,27 +17,27 @@ class TestTryb(unittest.TestCase):
     def test_tryb_tylko_na_koncie_uslugi(self):
         with mock.patch.object(K, "konto_procesu", return_value="danaco-diagnostic-service"):
             self.assertTrue(K.tryb_konta_uslugi())
-        for konto in ("root", "admin", "danaco-agent"):
+        for konto in ("root", "admin", "danaco-nexus-agent"):
             with self.subTest(konto=konto), mock.patch.object(K, "konto_procesu", return_value=konto):
                 self.assertFalse(K.tryb_konta_uslugi())
 
     def test_ssh_na_koncie_uslugi_przez_sudo_bez_setpriv(self):
         # Konto usługi nie ma CAP_SETUID: ssh do sąsiada idzie przez `sudo -n -u <konto>` (sasiedzi.jako_konto), a sąsiad
-        # z `ssh_konfiguracja` dostaje `ssh -F` na koncie usługi (sasiedzi.ssh_do) — ścieżka P6.5 z -F w ssh_jako zastąpiona na main.
+        # z `ssh_konfiguracja` dostaje `ssh -F` na koncie usługi (sasiedzi.ssh_do) — dawna ścieżka z -F w ssh_jako zastąpiona na main.
         with mock.patch.object(neighbors, "_dziala_jako_root", return_value=False):
-            polecenie = neighbors.ssh_jako("danaco-agent", "danaco-nexus", "true")
-        self.assertEqual(polecenie[:5], ["sudo", "-n", "-u", "danaco-agent", "ssh"])
+            polecenie = neighbors.ssh_jako("danaco-nexus-agent", "danaco-nexus", "true")
+        self.assertEqual(polecenie[:5], ["sudo", "-n", "-u", "danaco-nexus-agent", "ssh"])
         self.assertNotIn("setpriv", polecenie)
         self.assertEqual(polecenie[-2:], ["danaco-nexus", "true"])
 
     def test_ssh_jako_root_bez_zmian(self):
         with mock.patch.object(neighbors, "_dziala_jako_root", return_value=True):
-            polecenie = neighbors.ssh_jako("danaco-agent", "danaco-nexus", "true")
-        self.assertEqual(polecenie[:3], ["setpriv", "--reuid", "danaco-agent"])
+            polecenie = neighbors.ssh_jako("danaco-nexus-agent", "danaco-nexus", "true")
+        self.assertEqual(polecenie[:3], ["setpriv", "--reuid", "danaco-nexus-agent"])
 
     def test_polecenie_i_srodowisko_nakladki(self):
-        polecenie = K.polecenie_nakladki(Path("/danaco-server/danaco-services/code-cli"), "danaco-agent", ["--output-format", "stream-json"])
-        self.assertEqual(polecenie, ["sudo", "-n", "-u", "danaco-agent", "--", "/danaco-server/danaco-services/code-cli/bin/claude-z-miejsca-produkcja",
+        polecenie = K.polecenie_nakladki(Path("/danaco-server/danaco-services/code-cli"), "danaco-nexus-agent", ["--output-format", "stream-json"])
+        self.assertEqual(polecenie, ["sudo", "-n", "-u", "danaco-nexus-agent", "--", "/danaco-server/danaco-services/code-cli/bin/claude-z-miejsca-produkcja",
                                      "--output-format", "stream-json"])
         srodowisko = K.srodowisko_nakladki({"PATH": "/usr/bin"}, "danaco-official/asystent", "token", "/dane/konfiguracja")
         self.assertEqual(srodowisko["DANACO_PROFILE_SERVICE"], "danaco-official/asystent")
@@ -60,18 +61,18 @@ class TestTryb(unittest.TestCase):
             wywolania.append(polecenie)
             return subprocess.CompletedProcess(polecenie, 0)
         with mock.patch.object(K, "konto_procesu", return_value="danaco-diagnostic-service"):
-            self.assertTrue(K.udostepnij(Path("/run/x"), "danaco-agent", katalog=True, uruchom=setfacl))
-        self.assertTrue(K.udostepnij(Path("/run/x/plik"), "danaco-agent", katalog=False, uruchom=setfacl))
-        self.assertEqual(wywolania[0], ["setfacl", "-m", "u:danaco-agent:rwx,d:u:danaco-agent:rwx,d:u:danaco-diagnostic-service:rwx", "--", "/run/x"])
-        self.assertEqual(wywolania[1], ["setfacl", "-m", "u:danaco-agent:r", "--", "/run/x/plik"])
+            self.assertTrue(K.udostepnij(Path("/run/x"), "danaco-nexus-agent", katalog=True, uruchom=setfacl))
+        self.assertTrue(K.udostepnij(Path("/run/x/plik"), "danaco-nexus-agent", katalog=False, uruchom=setfacl))
+        self.assertEqual(wywolania[0], ["setfacl", "-m", "u:danaco-nexus-agent:rwx,d:u:danaco-nexus-agent:rwx,d:u:danaco-diagnostic-service:rwx", "--", "/run/x"])
+        self.assertEqual(wywolania[1], ["setfacl", "-m", "u:danaco-nexus-agent:r", "--", "/run/x/plik"])
 
         def blad(*_a, **_k):
             raise OSError("brak setfacl")
-        self.assertFalse(K.udostepnij(Path("/run/x"), "danaco-agent", katalog=True, uruchom=blad))
+        self.assertFalse(K.udostepnij(Path("/run/x"), "danaco-nexus-agent", katalog=True, uruchom=blad))
 
 
 class TestLauncherProfile(unittest.TestCase):
-    """Profil launchera (plan W9): konfiguracja z próby na sucho `--check`, proces `launcher --profile <profil>`."""
+    """Profil launchera: konfiguracja z próby na sucho `--check`, proces `launcher --profile <profil>`."""
 
     def check_result(self, profile="code-cli/danaco-diagnostic-agent", account="danaco-diagnostic-agent"):
         return {"profile": profile, "account": account, "result": "ok",

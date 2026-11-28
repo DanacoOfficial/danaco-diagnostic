@@ -1,4 +1,4 @@
-// Testy reguły wskaźnika świeżości sekcji względem strony bez DOM (D-1.1): własny wskaźnik tylko przy różnicy > 60 s albo błędzie odczytu.
+// Testy reguły wskaźnika świeżości sekcji względem strony bez DOM: własny wskaźnik tylko przy różnicy > 60 s albo błędzie odczytu.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SECTION_FRESHNESS_DIFF_MS, referenceTime, showOwnFreshness } from "../../template/common/freshness-model.js";
@@ -53,7 +53,7 @@ test("czas odniesienia: \"page\" to czas strony, zasób daje fetchedAt, opis św
   assert.equal(referenceTime("inne", 123), null);
 });
 
-test("zasób ready jest porównywany z zasobem strony tak samo jak opis świeżości (zgodnie z printerSection z D-2)", () => {
+test("zasób ready jest porównywany z zasobem strony tak samo jak opis świeżości (zgodnie z printerSection drukarki)", () => {
   const page = createResource();
   page.state = "ready";
   page.fetchedAt = 1_000_000;

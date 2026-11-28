@@ -148,9 +148,9 @@ async function scenariuszFiltrow(przegladarka) {
   wynik("filtr projektu „mapa”: dwie sesje drugiego serwera i ich podagenci", /f=projekt\.mapa/.test(adres(strona)), adres(strona));
   await strona.locator('[data-filter-list="sessions-lista"] [data-akcja="list-clear"]').first().click();
   const chipyKont = await strona.locator('[data-filter-list="sessions-lista"] [data-wymiar="konto"] [data-filter]').allInnerTexts();
-  await filtr(strona, "konto.danaco-agent").click();
+  await filtr(strona, "konto.danaco-nexus-agent").click();
   await liczbaWierszy(3);
-  wynik("filtr konta danaco-agent: podagenci tego konta (chipy kont mają liczniki)", /f=konto\.danaco-agent/.test(adres(strona)) && chipyKont.length > 0 && chipyKont.every((k) => /\(\d+\)$/.test(k)), adres(strona) + " " + chipyKont.join(","));
+  wynik("filtr konta danaco-nexus-agent: podagenci tego konta (chipy kont mają liczniki)", /f=konto\.danaco-nexus-agent/.test(adres(strona)) && chipyKont.length > 0 && chipyKont.every((k) => /\(\d+\)$/.test(k)), adres(strona) + " " + chipyKont.join(","));
   await strona.locator('[data-filter-list="sessions-lista"] [data-akcja="list-clear"]').first().click();
   await strona.locator('.page-tabs-tab[data-karta="sesje"]').click();
   await liczbaWierszy(6);
@@ -357,7 +357,7 @@ async function scenariuszBledow(przegladarka) {
 async function scenariuszOdnosnika(przegladarka) {
   await ustaw({ sesje: "ok" });
   const o = await otworz(przegladarka, "#/serwer/danaco-nexus/sesje");
-  // Obszar na klockach (C3a): odnośnik w nagłówku sekcji „Sesje Claude” nazywa się „Sesje obu serwerów”.
+  // Obszar na klockach: odnośnik w nagłówku sekcji „Sesje Claude” nazywa się „Sesje obu serwerów”.
   const link = o.strona.locator('[data-section="sesje"] a[href="#/sesje"]', { hasText: "Sesje obu serwerów" });
   await link.waitFor({ timeout: 15000 });
   wynik("obszar Sesje Claude: odnośnik „Sesje obu serwerów” do nowej strony", (await link.count()) === 1);

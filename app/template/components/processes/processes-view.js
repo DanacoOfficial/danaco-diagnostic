@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { app } from "../../common/stale.js";
 import { bajty, dataGodzina, ilosc, liczba, liczbaLub, procent, tablica, tekstLub, wiek, wiekOd } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
@@ -19,7 +20,7 @@ import { plakietka } from "../badge/badge.js";
 import { areaBulkButton, areaListEntryResource, areaExpand, areaKey, areaList, areaOptions, areaRank, areaResource, areaSection, areaStateOptions, areaSummary, areaToken, areaUnavailable } from "../services/area-list.js";
 import { prcActions, prcBulk, prcColumn, prcDetails, prcMemory, prcRow } from "./process-rows.js";
 
-/* ---------- Obszar „Procesy” (etap C3a): trzy karty w adresie (`?karta=`): „Do przejrzenia” (procesy wymagające uwagi), „Grupy i sesje” (porządek procesów) i „Wyszukiwanie” ----------
+/* ---------- Obszar „Procesy”: trzy karty w adresie (`?karta=`): „Do przejrzenia” (procesy wymagające uwagi), „Grupy i sesje” (porządek procesów) i „Wyszukiwanie” ----------
    Każda karta ma jedną listę z `data-table` (sortowanie, zaznaczanie, wiersz rozwijany `?row=`, „Działania”); karty z `filter-list` (szukaj, chipy, „N z M”) to pierwsza i druga,
    a wyszukiwanie procesów robi usługa na żądanie (formularz, wynik w tabeli). Zakończenie procesu to czynność niszcząca: w wierszu w menu „⋯”, zbiorczo — jedno okno potwierdzenia. */
 const PRV_TABS = [{ id: "przeglad", label: "Do przejrzenia" }, { id: "grupy", label: "Grupy i sesje" }, { id: "szukaj", label: "Wyszukiwanie" }];

@@ -1,4 +1,4 @@
-// Scenariusze podglądu i edycji repozytorium konfiguracji w prawdziwej przeglądarce na serwerze próbnym API (etap C7: szkielet strony, karty, data-table, form-actions, confirm):
+// Scenariusze podglądu i edycji repozytorium konfiguracji w prawdziwej przeglądarce na serwerze próbnym API (szkielet strony, karty, data-table, form-actions, confirm):
 // stan i drzewo plików, niezatwierdzone zmiany, plik z różnicami gita (czerwone i zielone), historia pliku i repozytorium z wierszem rozwijanym, edycja z kontrolą, podglądem różnic
 // w oknie potwierdzenia, testami i wdrożeniem, potwierdzenie ryzyka, cofnięcie zmiany, plan i wdrożenie katalogu, stany błędu, telefon i axe-core.
 // Odpowiedzi pochodzą z pliku konfiguracja.json z prawdziwego repozytorium git (tests/config_data.py).
@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./queue.cjs");
-const { dtKlikAkcje } = require("./data-table-pomoc.cjs");
+const { dtKlikAkcje } = require("./data-table-helpers.cjs");
 const { pomoce } = require("./config-helpers.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;

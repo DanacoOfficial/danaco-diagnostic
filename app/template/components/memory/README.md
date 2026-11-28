@@ -1,10 +1,11 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # pamiec
 
 ## Cel
 Obszar „Pamięć”: wykorzystanie pamięci i wymiany, procesy zajmujące pamięć.
 
 ## Kto korzysta
-- Moduły importujące: `components/pulpit/pulpit.js`, `components/area-page/area-page.js`, `components/server-page/server-page.js`, `components/details/details.js`, `common/areas-registry.js`.
+- Moduły importujące: `components/dashboard/dashboard.js`, `components/area-page/area-page.js`, `components/server-page/server-page.js`, `components/details/details.js`, `common/areas-registry.js`.
 - Publiczny interfejs (eksporty): `ocenaPamieci`, `ocenaSwapu`, `grupyPamieci`, `ocenaObszaruPamiec`, `PODWIDOKI_PAMIECI_NAZWY`, `trescPamiec`.
 - Punkty styku: klasy z przedrostkiem `pamiec-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 

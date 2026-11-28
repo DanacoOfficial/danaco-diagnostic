@@ -205,7 +205,7 @@ def _dane_danaco_config(katalog: Path, teraz: float) -> dict[str, Any]:
     sprzet.uruchomienia()
     sprzet.kod_projektow(katalog)
     raport = sprzet.raport()
-    for miejsce, pola, tresc, autor in ((MIEJSCE_OBSLUGI, {"pamiec.dni": 45}, {}, "wlasciciel"), (IDENTYFIKATOR, {}, {"styl": "Krótko, bez ozdobników."}, "agent")):
+    for miejsce, pola, tresc, autor in ((MIEJSCE_OBSLUGI, {"pamiec.dni": 45}, {}, "danaco_official"), (IDENTYFIKATOR, {}, {"styl": "Krótko, bez ozdobników."}, "agent")):
         propozycja = config_write.przygotuj_propozycje(a.k, a.u, {"miejsce": miejsce, "pola": pola, "tresc": tresc, "autor": autor})
         config_write.zapisz(a.k, a.u, {"miejsce": miejsce, "propozycja": propozycja["propozycja"]})
     katalog_opcji = config_directory.zbuduj(a.u)
@@ -218,7 +218,7 @@ def _dane_danaco_config(katalog: Path, teraz: float) -> dict[str, Any]:
     for zadanie in (PODGLAD_GLOWNY, PODGLAD_DROBNY):
         odpowiedz = config_write.przygotuj_propozycje(a.k, a.u, dict(zadanie))
         podglady.append({"zadanie": zadanie, "odpowiedz": odpowiedz})
-    pierwszy = next(z for z in historia["zmiany"] if z["autor"] == "wlasciciel")
+    pierwszy = next(z for z in historia["zmiany"] if z["autor"] == "danaco_official")
     przygotowania = {
         "zapisz-konfiguracje-miejsca": _opis(config_actions.przygotuj(a.k, a.u, "zapisz-konfiguracje-miejsca", {"miejsce": IDENTYFIKATOR, "propozycja": podglady[0]["odpowiedz"]["propozycja"]})),
         "cofnij-zmiane-konfiguracji": _opis(config_actions.przygotuj(a.k, a.u, "cofnij-zmiane-konfiguracji", {"commit": pierwszy["pelny"]})),
@@ -448,7 +448,7 @@ def _dane_code_cli(katalog: Path, teraz: float) -> dict[str, Any]:
     (katalog / "dawny").mkdir(parents=True)
     nowy = SerwerNowegoUkladu(katalog / "nowy", z_dawnym=True)
     dawny = Serwer(katalog / "dawny", SERWER_ZAPISU)
-    zadanie = {"miejsce": ID, "pola": dict(ZMIANA_TRZECH_PLIKOW), "autor": "wlasciciel"}
+    zadanie = {"miejsce": ID, "pola": dict(ZMIANA_TRZECH_PLIKOW), "autor": "danaco_official"}
     miejsce_przed = config_write.szczegoly_miejsca(nowy.u, ID)
     podglad = config_write.przygotuj_propozycje(nowy.k, nowy.u, {**zadanie, "baza": miejsce_przed["wersja"]})
     cel = {"miejsce": ID, "propozycja": podglad["propozycja"]}

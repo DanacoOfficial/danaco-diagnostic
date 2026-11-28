@@ -1,4 +1,4 @@
-// Mock napraw etapu 2 dla stub-api.cjs: przygotowanie i wykonanie akcji `veeam-*`, `zombie-reap`, `io-throttle*`, `disk-cleanup-*`, `trash-empty`, `config-deploy-*`
+// Mock nowych akcji napraw dla stub-api.cjs: przygotowanie i wykonanie akcji `veeam-*`, `zombie-reap`, `io-throttle*`, `disk-cleanup-*`, `trash-empty`, `config-deploy-*`
 // oraz odczyty wyboru celu `io-throttle-select`, `memory-consumer-select`, `config-deploy-areas`. Odpowiedzi mają kształt odpowiedzi usługi (opis, ryzyko, cofnięcie,
 // szczegóły, `skutek`, `przebieg` w szczegółach wyniku). Wariant `scenariusz.naprawy_skutek = "brak"` zwraca wynik bez skutku.
 const AKCJE = {
@@ -38,7 +38,7 @@ function opis(cialo, token) {
   const cel = cialo.cel || {};
   const polecenie = cialo.akcja === "veeam-job-start" ? `veeamconfig job start --name ${cel.zadanie}` : cialo.akcja === "config-deploy-area" ? `danaco-config-deploy --deploy --area ${cel.obszar}` : cialo.akcja;
   return {
-    ok: true, token, opis: `${a.opis} na serwerze ${cialo.serwer}?`, skutek: "Skutek próbny napraw etapu 2.",
+    ok: true, token, opis: `${a.opis} na serwerze ${cialo.serwer}?`, skutek: "Skutek próbny nowych akcji napraw.",
     ostrzezenia: ["Naprawa wykona dokładnie polecenie z listy faktów i zapisze kopię potrzebną do cofnięcia.", "Skutek zostanie sprawdzony po wykonaniu."],
     ryzyko: a.ryzyko, ryzyko_opis: `${ETYKIETY_RYZYKA[a.ryzyko]} — ocena z serwera próbnego.`, odwracalne: a.odwracalne, cofniecie: "Opis cofnięcia z serwera próbnego.",
     szczegoly: [{ etykieta: "Polecenie", wartosc: polecenie }, { etykieta: "Serwer", wartosc: cialo.serwer }], wymaga_hasla: Boolean(a.haslo), wygasa_s: 120,

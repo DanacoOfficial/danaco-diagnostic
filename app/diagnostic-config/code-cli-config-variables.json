@@ -905,7 +905,7 @@
         "nazwa_wyswietlana": {
           "opis": "Czytelna nazwa miejsca wyświetlana w interfejsie (pole 'nazwa' w pliku).",
           "typ": "tekst",
-          "wartosc_biezaca": "Sesja właściciela z aplikacji Claude (konto danaco-official)"
+          "wartosc_biezaca": "Sesja właściciela z aplikacji Claude (konto admin)"
         },
         "rodzaj": {
           "opis": "Profil rodzaju sesji — wskazuje katalog z profil.json, który określa jak składać sesję.",
@@ -913,10 +913,10 @@
           "wartosc_biezaca": "sesja-wlasciciela-prosta"
         },
         "konto": {
-          "opis": "Konto systemowe, na którym działa sesja (danaco-official, danaco-agent, danaco-diagnostic).",
+          "opis": "Konto systemowe, na którym działa sesja (admin, agent, diagnostic).",
           "typ": "wybor",
-          "wartosci": ["danaco-official", "danaco-agent", "danaco-diagnostic"],
-          "wartosc_biezaca": "danaco-official"
+          "wartosci": ["admin", "agent", "diagnostic"],
+          "wartosc_biezaca": "admin"
         },
         "wersja": {
           "opis": "Etap wersji Code CLI: produkcja (stabilna) albo staging; w danych miejsca staging ma dotychczasową wartość „przedsionek”.",
@@ -1097,7 +1097,7 @@
         "CLAUDE_CODE_TMPDIR": {
           "opis": "Katalog tymczasowy sesji (ustawiany automatycznie przez składanie na podstawie konta).",
           "typ": "tekst",
-          "wartosc_biezaca": "/danaco-server/danaco-cache/accounts/danaco-official/tmp"
+          "wartosc_biezaca": "/danaco-server/danaco-cache/accounts/admin/tmp"
         }
       }
     }

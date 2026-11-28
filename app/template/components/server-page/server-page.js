@@ -1,3 +1,4 @@
+// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 import { bajty, bajtyCzesci, godzina, liczba, liczbaLub, pierwszaWielka, pobierz, tekstLub, wiekOd } from "../../common/formatting.js";
 import { h } from "../../common/dom-tree.js";
 import { OPISY } from "../../common/descriptions.js";
@@ -25,7 +26,7 @@ import { kontekstSerwera, uwagiOStanieSerwera, werdykt } from "../../common/serv
 import { akcjeSerwera } from "../server-addition/server-addition.js";
 import { tileGroup } from "../tile-group/tile-group.js";
 import { danePanelu } from "../details/details.js";
-import { OBSZARY_GRUPY, kafelkiObszarowSerwera } from "../areas/obszary-model.js";
+import { OBSZARY_GRUPY, kafelkiObszarowSerwera } from "../areas/areas-model.js";
 import { topicLabelOfState } from "../../common/route-registry.js";
 
 /* ---------- Strona serwera: metryki (lista faktów), ostatnia godzina, alarmy (lista z rozwijaniem i panelem), obszary w grupach menu ---------- */

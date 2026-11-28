@@ -77,8 +77,8 @@ SERWER_PROJEKTU = "danaco-server"
 
 
 def _uklad_projektu(repozytorium: Path) -> tuple[Path, Path]:
-    """Katalog projektu i magazyn wersji. Układ 12.2.1 (regulamin): drzewo wydań = <projekt>/repository (gałąź main),
-    wersje w environments/production/releases. Układ przejściowy (do przebudowy, pakiet luki-g4): drzewo robocze
+    """Katalog projektu i magazyn wersji. Układ docelowy: drzewo wydań = <projekt>/repository (gałąź main),
+    wersje w environments/production/releases. Układ przejściowy (do przebudowy): drzewo robocze
     repositories/worktrees/<nazwa>, wersje w releases/ projektu."""
     if repozytorium.name == "repository" and (repozytorium.parent / "environments").is_dir():
         return repozytorium.parent, repozytorium.parent / "environments" / "production" / "releases"
@@ -105,9 +105,9 @@ WYBOR_USTAWIEN = ('for u in /etc/danaco/secrets/danaco-diagnostic/settings.json 
 KATALOGI_POZA_WERSJAMI = {"rollback"}
 ZACHOWYWANE_WERSJE = 10
 PYTHON = "/usr/bin/python3"
-# Walidator interfejsu: program `danaco-interface-validator` (nazwa z planu zmiany nazw) albo dotychczasowy `danaco-straznik-interfejsu`, który zostaje do czasu zmiany.
+# Walidator interfejsu: program `danaco-interface-guard`, a gdy go nie ma, dawne nazwy `danaco-interface-validator` i `danaco-straznik-interfejsu`.
 WALIDATOR_INTERFEJSU = next((p for p in (Path("/usr/local/sbin/danaco-interface-guard"), Path("/usr/local/sbin/danaco-interface-validator"), Path("/usr/local/sbin/danaco-straznik-interfejsu")) if p.is_file()),
-                            Path("/usr/local/sbin/danaco-straznik-interfejsu"))
+                            Path("/usr/local/sbin/danaco-interface-guard"))
 # Chromium, Playwright i środowisko testów przeglądarkowych są tylko na tym serwerze (programy Danaco działają wyłącznie na nim).
 SERWER_TESTOW = "danaco-nexus"
 POLECENIE_SSH = ("ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10")

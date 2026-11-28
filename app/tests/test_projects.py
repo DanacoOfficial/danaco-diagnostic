@@ -14,9 +14,9 @@ from tests.base import ustawienia_probne
 SESJE = {"sesje": [
     {"klucz": "k1", "konto": "danaco-official", "tytul": "Prace nad aplikacją", "kategoria": "aplikacja", "ostatnia_aktywnosc": "2026-10-21T10:00:00Z", "zapis_aktywnej": True,
      "katalog_projektu": "/danaco-nexus/danaco-projects/danaco-app/repository", "projekt": "danaco-app"},
-    {"klucz": "k2", "konto": "danaco-agent", "tytul": "Stara sesja", "kategoria": "aplikacja", "ostatnia_aktywnosc": "2026-10-01T10:00:00Z", "zapis_aktywnej": False,
+    {"klucz": "k2", "konto": "danaco-nexus-agent", "tytul": "Stara sesja", "kategoria": "aplikacja", "ostatnia_aktywnosc": "2026-10-01T10:00:00Z", "zapis_aktywnej": False,
      "katalog_projektu": "/danaco-nexus/danaco-projects/danaco-app", "projekt": "danaco-app"},
-    {"klucz": "k3", "konto": "danaco-agent", "tytul": "Inny projekt", "ostatnia_aktywnosc": "2026-10-21T09:00:00Z", "katalog_projektu": "/danaco-nexus/danaco-projects/danaco-diag", "projekt": None},
+    {"klucz": "k3", "konto": "danaco-nexus-agent", "tytul": "Inny projekt", "ostatnia_aktywnosc": "2026-10-21T09:00:00Z", "katalog_projektu": "/danaco-nexus/danaco-projects/danaco-diag", "projekt": None},
     {"klucz": "k4", "konto": "x", "tytul": "Bez projektu", "ostatnia_aktywnosc": "2026-10-21T09:00:00Z", "katalog_projektu": "/tmp/cos"},
 ]}
 
@@ -33,7 +33,7 @@ class ProjektyProbne(unittest.TestCase):
         self.k = Kontekst(ustawienia, wykonawca=projects_helpers.systemctl_falszywy({"danaco-app.service", "danaco-multi-website.service"}))
         for patch in (mock.patch.object(projects_runtime, "wczytaj_jednostki", return_value=projects_helpers.JEDNOSTKI),
                       mock.patch.object(projects_runtime, "nasluchuje", return_value=False),
-                      mock.patch.object(projects.pwd, "getpwnam", side_effect=lambda n: object() if n in ("danaco-agent", "danaco-official") else (_ for _ in ()).throw(KeyError(n)))):
+                      mock.patch.object(projects.pwd, "getpwnam", side_effect=lambda n: object() if n in ("danaco-nexus-agent", "danaco-official") else (_ for _ in ()).throw(KeyError(n)))):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -105,7 +105,7 @@ class ProjektyProbne(unittest.TestCase):
 
     def test_konta_projektu_tylko_istniejace_konta_systemu(self) -> None:
         konta = self.lista()["danaco-app"]["accounts"]
-        self.assertEqual([k["account"] for k in konta], ["danaco-agent"])
+        self.assertEqual([k["account"] for k in konta], ["danaco-nexus-agent"])
         self.assertEqual(konta[0]["transcripts"], 1)
 
     def test_sesje_projektu_licza_aktywne_i_pomijaja_cudze(self) -> None:

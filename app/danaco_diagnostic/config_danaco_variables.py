@@ -36,7 +36,7 @@ AKCJA_ZASTOSOWANIA = "zastosuj-zmienne-danaco"
 PLIK_ZMIENNYCH = z.PLIK_ZMIENNYCH_DANACO
 PLIK_ZASAD = z.PLIK_ZASAD_WYDAN
 ZAMROZENIE = "DANACO_CODE_CLI_VERSION_FREEZE"
-#: Pełna nazwa (DANACO_CODE_CLI_…, DANACO_CODE_SESSIONS_…) albo nazwa skrócona zmiennej należącej do grupy: przedrostek `DCC_`
+#: Pełna nazwa (DANACO_CODE_CLI_…, DANACO_CODE_SESSIONS_…) albo nazwa skrócona zmiennej należącej do grupy: przedrostek `DANACO_CODE_CLI_`
 #: (DANACO_CODE_CLI) i pole `grupa` z pełną nazwą zmiennej-głowy (decyzja Danaco Official 19.10.2026).
 WZOR_NAZWY = re.compile(r"^(?:DANACO_CODE_(?:CLI|SESSIONS)|DCC)_[A-Z0-9_]+\Z")
 WZOR_WERSJI = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,6}\Z")

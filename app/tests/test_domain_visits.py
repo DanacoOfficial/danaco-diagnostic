@@ -1,3 +1,4 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Hierarchia domen w odwiedzinach: grupy hostów, domena nadrzędna, aliasy doliczane do witryny, zakresy i ustawienia."""
 
 import json
@@ -14,7 +15,7 @@ from .visits_help import POCZATEK, PodstawaOdwiedzin, czlowiek, dopisz, linia
 
 KATALOG_KONFIGURACJI = Path(__file__).resolve().parents[2] / "diagnostic-config"
 DZIEN = "2026-10-03"
-# Hosty z audytu 08.10.2026 i ich oczekiwana grupa oraz domena nadrzędna.
+# Znane hosty (stan z 08.10.2026) i ich oczekiwana grupa oraz domena nadrzędna.
 OCZEKIWANE = {
     "www.danaco-group.pl": (GRUPA_WITRYNY, None), "e-kancelaria.app": (GRUPA_WITRYNY, None), "danaco-lex.pl": (GRUPA_WITRYNY, None),
     "danaco-nexus.pl": (GRUPA_WITRYNY, None), "nexus.danaco-nexus.pl": (GRUPA_WITRYNY, None),
@@ -36,7 +37,7 @@ OCZEKIWANE = {
 
 
 class TestGrupHostow(unittest.TestCase):
-    def test_domyslna_klasyfikacja_hostow_z_audytu(self) -> None:
+    def test_domyslna_klasyfikacja_znanych_hostow(self) -> None:
         ustawienia = Odwiedziny()
         for host, (grupa, nadrzedna) in OCZEKIWANE.items():
             with self.subTest(host=host):
@@ -98,7 +99,7 @@ class TestUstawienHierarchii(unittest.TestCase):
         self.assertEqual(ustawienia.zmiany_zrodla, (("inna.pl", "2026-10-07", "x", True),))
 
     def test_pliki_startowe_serwerow_nie_zawieraja_pol_hierarchii_bo_domyslne_sa_w_kodzie(self) -> None:
-        # Starsza wersja programu odrzuca nieznane pola, więc pliki startowe ich nie powtarzają; wartości domyślne pilnuje test hostów z audytu.
+        # Starsza wersja programu odrzuca nieznane pola, więc pliki startowe ich nie powtarzają; wartości domyślne pilnuje test znanych hostów.
         for plik in ("settings-danaco-nexus.json", "settings-danaco-server.json"):
             with self.subTest(plik=plik):
                 dane = json.loads((KATALOG_KONFIGURACJI / plik).read_text(encoding="utf-8"))["odwiedziny"]

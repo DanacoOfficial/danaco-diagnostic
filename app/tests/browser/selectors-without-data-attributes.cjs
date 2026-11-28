@@ -1,0 +1,105 @@
+// Selektory elementów, których komponent nie ma jeszcze atrybutu `data-*` (zasada testów przeglądarkowych: szukają po `data-*`, nie po klasach).
+// Każdy wpis to selektor `:is([<proponowany atrybut>], .<dotychczasowa klasa>)`: test działa przed dodaniem atrybutu (klasa) i po nim (atrybut).
+// Zgłoszenia do właścicieli komponentów (część, plik, element, atrybut) są w tabeli `DEFINICJE` poniżej; po dodaniu atrybutu wpis zastępuje się samym `[atrybut]`.
+// Testy odwołują się do wpisów przez `BEZ_DATA.<klucz>`; w stronie (`page.evaluate`, `waitForFunction`) ten sam obiekt jest dostępny jako `window.BEZ_DATA` (`wstrzyknijBezData`).
+// Klasy bibliotek zewnętrznych (CodeMirror: `.cm-*`) i klasy narzędziowe stylu (`.tylko-czytnik`, `.mono`, `.button-niebezpieczny`) są kontraktem, nie zgłoszeniem.
+"use strict";
+
+/* [klucz, część, plik:wiersz komponentu, element, atrybut (z wartością, gdy potrzebna), dotychczasowe klasy] */
+const DEFINICJE = [
+  ["stronaAkcje", "klocki wspólne", "components/page-header/page-header.js:60", "div z akcjami strony (przycisk główny i „Więcej”)", "data-strona-akcje", ["naglowek-strony-akcje"]],
+  ["okruszki", "klocki wspólne", "components/page-header/page-header.js:16", "nav okruszków", "data-okruszki", ["naglowek-strony-okruszki"]],
+  ["skrot", "klocki wspólne", "components/page-header/page-header.js:24", "aside „W skrócie”", "data-skrot", ["naglowek-strony-skrot"]],
+  ["stronaNaglowek", "klocki wspólne", "components/page-header/page-header.js:76", "div pasma nagłówka strony", "data-strona-naglowek", ["naglowek-strony"]],
+  ["kicker", "klocki wspólne", "components/page-header/page-header.js:69", "p nadtytułu", "data-kicker", ["k-kicker"]],
+  ["opakowanie", "klocki wspólne", "components/page-header/page-header.js:77", "div wnętrza pasma nagłówka (wyznacza lewą krawędź treści)", "data-opakowanie", ["opakowanie"]],
+  ["panelAkcji", "klocki wspólne", "components/action-panel/action-panel.js:11", "section „Co możesz zrobić”", "data-panel-akcji", ["panel-akcji"]],
+  ["uwagaNaprawy", "klocki wspólne", "components/action-panel/action-panel.js:21; common/for-areas.js:44", "komunikat o wyłączonych naprawach", "data-uwaga-naprawy", ["komunikat-uwaga-naprawy"]],
+  ["naprawaOcena", "klocki wspólne", "components/repair-window/repair-window.js:222", "blok oceny akcji w oknie naprawy", "data-ocena-akcji", ["okno-naprawy-ocena-akcji"]],
+  ["naprawaRyzyko", "klocki wspólne", "common/for-areas.js:39", "plakietka ryzyka w ocenie akcji", "data-ryzyko-naprawy", ["okno-naprawy-ryzyko"]],
+  ["dziennikBledu", "klocki wspólne", "components/repair-window/repair-window.js:264", "blok dziennika błędu w oknie naprawy", "data-dziennik-bledu", ["dziennik-bledu"]],
+  ["plakietka", "klocki wspólne", "components/badge/badge.js:7", "span plakietki", "data-plakietka", ["plakietka"]],
+  ["plakietkaOk", "klocki wspólne", "components/badge/badge.js:7", "span plakietki, poziom ok", 'data-plakietka="ok"', ["plakietka-ok"]],
+  ["plakietkaUwaga", "klocki wspólne", "components/badge/badge.js:7", "span plakietki, poziom uwaga", 'data-plakietka="uwaga"', ["plakietka-uwaga"]],
+  ["plakietkaKrytyczne", "klocki wspólne", "components/badge/badge.js:7", "span plakietki, poziom krytyczne", 'data-plakietka="krytyczne"', ["plakietka-krytyczne"]],
+  ["stanTekst", "klocki wspólne", "components/connection-state/connection-state.js:48", "span z napisem stanu połączenia", "data-stan-tekst", ["plakietka-tekst"]],
+  ["znacznikLiczby", "klocki wspólne", "components/header/header.js:76", "span znacznika liczby (zakładki i panel stron)", "data-znacznik", ["naglowek-znacznik-liczby"]],
+  ["panelLink", "klocki wspólne", "components/navigation-panel/navigation-panel.js:55", "a pozycji panelu stron", "data-panel-link", ["panel-nawigacji-link"]],
+  ["panelLinkGora", "klocki wspólne", "components/navigation-panel/navigation-panel.js:56", "span z nazwą pozycji panelu", "data-panel-link-nazwa", ["panel-nawigacji-link-gora"]],
+  ["panelLinkOpis", "klocki wspólne", "components/navigation-panel/navigation-panel.js:57", "span z opisem pozycji panelu", "data-panel-link-opis", ["panel-nawigacji-link-opis"]],
+  ["panelSerwerNazwa", "klocki wspólne", "components/navigation-panel/navigation-panel.js:74", "span z nazwą serwera w wyborze serwera", "data-serwer-nazwa", ["panel-nawigacji-serwer-nazwa"]],
+  ["panelTematLink", "klocki wspólne", "components/navigation-panel/navigation-panel.js:108", "a nagłówka zakładki w panelu", "data-temat-link", ["panel-nawigacji-temat-link"]],
+  ["panelTematPrzycisk", "klocki wspólne", "components/navigation-panel/navigation-panel.js:106", "button nagłówka zakładki (akordeon na telefonie)", "data-temat-przycisk", ["panel-nawigacji-temat-przycisk"]],
+  ["faktTekst", "klocki wspólne", "components/fact-list/fact-list.js:17", "span z wartością faktu", "data-fact-text", ["fact-text"]],
+  ["faktPodpowiedz", "klocki wspólne", "components/fact-list/fact-list.js:21", "span z podpowiedzią faktu", "data-fact-hint", ["fact-hint"]],
+  ["filtrPusty", "klocki wspólne", "components/filter-list/filter-list.js:63", "p stanu „nic nie pasuje”", "data-filter-empty", ["filter-list-empty"]],
+  ["filtrWidoczne", "klocki wspólne", "components/filter-list/filter-list.js:58", "p „Widoczne N z M”", "data-filter-shown", ["filter-list-shown"]],
+  ["panelTytul", "klocki wspólne", "components/detail-panel/detail-panel.js:66", "tytuł panelu szczegółów", "data-panel-title", ["detail-panel-title"]],
+  ["sekcjaTytul", "klocki wspólne", "components/section/section.js:24", "tytuł sekcji", "data-section-title", ["section-title"]],
+  ["sekcjaNaglowek", "klocki wspólne", "components/section/section.js:47", "nagłówek sekcji (tytuł i narzędzia)", "data-section-header", ["section-header", "section-heading"]],
+  ["sekcjaPodtytul", "klocki wspólne", "components/section/section.js:48", "p podtytułu sekcji", "data-section-subtitle", ["section-subtitle"]],
+  ["pageTabs", "klocki wspólne", "components/page-tabs/page-tabs.js:10", "nav kart strony", "data-page-tabs", ["page-tabs"]],
+  ["nazwaWiersza", "klocki wspólne", "components/table/table.js:235", "a nazwy wiersza", "data-nazwa-wiersza", ["tabela-nazwa-wiersza"]],
+  ["wierszPusty", "klocki wspólne", "components/table/table.js:185", "tr stanu pustego tabeli", "data-wiersz-pusty", ["tabela-wiersz-pusty"]],
+  ["komorkaGlowna", "klocki wspólne", "components/table/table.js:116", "th/td kolumny głównej", "data-glowna", ["tabela-komorka-glowna"]],
+  ["kolAkcja", "klocki wspólne", "components/table/table.js:116", "th/td kolumny działań", "data-kol-akcja", ["tabela-kol-akcja"]],
+  ["tabelaOpakowanie", "klocki wspólne", "components/table/table.js:187", "div opakowania tabeli", "data-tabela-opakowanie", ["tabela-opakowanie"]],
+  ["przyciskBlokada", "klocki wspólne", "components/button/button.js:48", "przycisk wyłączony z powodem", "data-blokada", ["przycisk-blokada"]],
+  ["ladowanie", "klocki wspólne", "components/loading/loading.css (klasa nadawana w komponentach widoków)", "wskaźnik ładowania", "data-ladowanie", ["ladowanie"]],
+  ["komunikat", "klocki wspólne", "components/message/message.js:5", "div komunikatu", "data-komunikat", ["komunikat"]],
+  ["komunikatKrytyczne", "klocki wspólne", "components/message/message.js:5", "div komunikatu, poziom krytyczne", 'data-komunikat="krytyczne"', ["komunikat-krytyczne"]],
+  ["wykresLinia3", "klocki wspólne", "components/chart/chart.js:40", "polyline trzeciej serii wykresu", "data-seria=\"3\"", ["wykres-linia-3"]],
+  ["wykresLegenda", "klocki wspólne", "components/chart/chart.js:109", "div legendy wykresu", "data-legenda", ["wykres-legenda"]],
+  ["wykresAwaria", "klocki wspólne", "components/chart/chart.js:47", "line sprawdzenia bez odpowiedzi", "data-awaria", ["wykres-awaria"]],
+  ["oknoTresc", "klocki wspólne", "components/confirm/confirm.js:119 (też components/editor/editor.js:196 i components/trash/trash-view.js:272 w części okna i edytory, components/vms/vms.js:224 w części widoki zarządzania serwerem)", "div treści okna", "data-okno-tresc", ["okno-tresc"]],
+  ["oknoStopka", "klocki wspólne", "components/confirm/confirm.js:124 (też components/editor/editor.js:197 i components/trash/trash-view.js:276 w części okna i edytory, components/vms/vms.js:227 w części widoki zarządzania serwerem)", "div stopki okna", "data-okno-stopka", ["okno-stopka"]],
+  ["oknoSukces", "okna i edytory", "components/explorer/explorer-view.js:415; components/file-editor/file-editor.js:559,582; components/trash/trash-view.js:381", "p komunikatu o powodzeniu (przy błędzie ta sama klasa ma `[role=alert]`)", 'data-komunikat="ok"', ["okno-sukces"]],
+  ["poleBlad", "okna i edytory", "components/cloud/cloud.js:487,786; components/explorer/explorer-view.js:415; components/file-editor/file-editor.js:559,582; components/trash/trash-view.js:381; components/permissions/permissions.js:360 (okno właściwości); components/confirm/confirm.js:123 (część klocki wspólne, ma już data-confirm=\"error\")", "p/span komunikatu błędu operacji (nie zawsze z role=alert)", "data-pole-blad", ["pole-blad"]],
+  ["plikNazwa", "okna i edytory", "components/trash/trash-view.js:291-293; components/backup-restore/backup-restore.js:403-404,548 (część widoki zarządzania serwerem)", "a/span z nazwą pliku w wierszu", "data-nazwa-pliku", ["eksplorator-nazwa", "kosz-nazwa"]],
+  ["uprawnieniaTabela", "okna i edytory", "components/permissions/permissions.js:232", "table wpisów ACL", "data-uprawnienia-tabela", ["uprawnienia-tabela"]],
+  ["uprawnieniaKarta", "okna i edytory", "components/permissions/permissions.js:333,359", "section podglądu i wyniku zmiany", "data-uprawnienia-karta", ["uprawnienia-karta"]],
+  ["uprawnieniaPytanie", "okna i edytory", "components/permissions/permissions.js:153; components/properties/properties.js:132", "div pytania o zamknięcie okna", "data-pytanie-zamkniecia", ["uprawnienia-pytanie"]],
+  ["roznica", "okna i edytory", "components/backup-point-restore/backup-point-restore.js:407", "pre z różnicą plików", "data-roznica", ["przywracanie-kopii-roznica"]],
+  ["roznicaUsunieto", "okna i edytory", "components/backup-point-restore/backup-point-restore.js:308", "wiersz różnicy: usunięto", 'data-roznica-wiersz="usunieto"', ["przywracanie-kopii-roznica-usunieto"]],
+  ["kopiaZamontowana", "okna i edytory", "components/backup-point-restore/backup-point-restore.js:130", "div panelu zamontowanej kopii", "data-kopia-zamontowana", ["przywracanie-kopii-panel-zamontowanej-kopii"]],
+  ["edytorStan", "okna i edytory", "editor/source/input.js:331", "pasek stanu edytora", "data-edytor-stan", ["edytor-stan"]],
+  ["edytorMiejsce", "okna i edytory", "editor/source/input.js:329", "host pola edycji (otwarty cień DOM)", "data-edytor-miejsce", ["edytor-miejsce"]],
+  ["edytorNiezapisane", "okna i edytory", "components/file-editor/file-editor.js:703", "span „niezapisane zmiany”", "data-niezapisane", ["edytor-niezapisane"]],
+  ["obrazPodglad", "okna i edytory", "components/file-editor/file-editor.js:661", "img podglądu obrazu", "data-podglad-obrazu", ["eksplorator-podglad-obrazu"]],
+  ["pocztaNieprzeczytana", "okna i edytory", "components/mail/mail-mailbox.js:86", "wiersz nieprzeczytanej wiadomości", "data-nieprzeczytana", ["poczta-unread"]],
+  ["pocztaRamka", "okna i edytory", "components/mail/mail-mailbox.js:41", "iframe treści HTML wiadomości", "data-wiadomosc-ramka", ["poczta-message-frame"]],
+  ["pocztaTekst", "okna i edytory", "components/mail/mail-mailbox.js:59", "pre treści tekstowej wiadomości", "data-wiadomosc-tekst", ["poczta-message-text"]],
+  ["pocztaTresc", "okna i edytory", "components/mail/mail-mailbox.js:51", "div treści wiadomości na stronie", "data-wiadomosc-tresc", ["poczta-message-body"]],
+  ["pocztaZalaczniki", "okna i edytory", "components/mail/mail-mailbox.js:75", "lista załączników wiadomości", "data-zalaczniki", ["poczta-attachments"]],
+  ["zaznaczanieLink", "klocki wspólne", "components/bulk-selection/bulk-selection.js:171-173", "button działania zbiorczego („Zaznacz wszystkie”, „Odwróć”, „Wyczyść”)", "data-zaznaczanie-akcja", ["zaznaczanie-hurtowe-link"]],
+  ["zaznaczaniePasekAktywny", "klocki wspólne", "components/bulk-selection/bulk-selection.js:167", "pasek zaznaczania, gdy zaznaczono co najmniej jedną pozycję", 'data-aktywny="true"', ["zaznaczanie-hurtowe-pasek-aktywny"]],
+  ["wdrozenieWynik", "okna i edytory", "components/configuration-deployment/configuration-deployment.js:32,45", "div wyniku wdrożenia", "data-wdrozenie-wynik", ["konfiguracja-wdrozenie-wynik"]],
+  ["configHooks", "konfiguracja", "components/config-hooks/config-hooks.js:664", "div korzenia widoku Hooki", "data-widok=\"config-hooks\"", ["config-hooks"]],
+  ["kafelekStron", "witryny, odwiedziny i telefon", "components/pages/pages.js:120", "kafelek stron na Pulpicie", "data-kafelek-stron", ["kafelek-stron"]],
+  ["metryki", "witryny, odwiedziny i telefon", "components/visits/visits-resources.js:39", "div metryk (klasa przekazana z visits.js:1049,1061)", "data-metryki", ["odwiedziny-metryki"]],
+  ["odwiedzinyStronyStan", "witryny, odwiedziny i telefon", "components/visits/visits.js:933", "p zakresu wizyt „Wizyty 1–25 z 60”", "data-strony-stan", ["odwiedziny-strony-stan"]],
+  ["odwiedzinyFiltryZwijane", "witryny, odwiedziny i telefon", "components/visits/visits.js:275", "details filtrów zwijanych", "data-filtry-zwijane", ["odwiedziny-filtry-zwijane"]],
+  ["odwiedzinyEksport", "witryny, odwiedziny i telefon", "components/visits/visits.js:930 (komunikat po eksporcie)", "p statusu po pobraniu pliku z wizytami", 'data-status="eksport"', [".k-maly[role=status]"]],
+  ["wykresSlupek", "witryny, odwiedziny i telefon", "components/visits/visits.js:432; components/sales/sales.js:158", "rect słupka wykresu", "data-slupek", ["wykres-slupek"]],
+  ["telefonKroki", "witryny, odwiedziny i telefon", "components/phone/phone-view.js:48", "ol kroków dodania do ekranu początkowego", "data-telefon-kroki", ["telefon-kroki"]],
+  ["kontaGrupaWrazliwa", "widoki zarządzania serwerem", "components/accounts/accounts.js:120", "span grupy o szerokich uprawnieniach", "data-grupa-wrazliwa", ["konta-grupa-wrazliwa"]],
+  ["szczegolyPowiazane", "widoki zarządzania serwerem", "components/details/details.js:35; components/details/details-views.js:230", "nav powiązanych stron", "data-powiazane", ["szczegoly-powiazane"]],
+  ["przyciskRzad", "widoki zarządzania serwerem", "components/updates/updates-view.js:131,203", "div rzędu przycisków strony Aktualizacje", "data-przyciski", ["przycisk-rzad"]],
+  ["dziennikZadania", "widoki zarządzania serwerem", "components/updates/updates-view.js:145; components/containers/containers.js:241; components/backups/backups-view.js:89 (część okna i edytory)", "pre dziennika zadania", "data-dziennik", ["dziennik-zadania"]],
+  ["dziennikBlad", "widoki zarządzania serwerem", "components/tasks/tasks.js:197; components/services/services.js:208", "wiersz dziennika z poziomem błąd", 'data-poziom="blad"', ["tekst-krytyczne"]],
+  ["dziennikUwaga", "widoki zarządzania serwerem", "components/tasks/tasks.js:197; components/services/services.js:208", "wiersz dziennika z poziomem uwaga", 'data-poziom="uwaga"', ["tekst-uwaga"]],
+  ["statystyki", "widoki zarządzania serwerem", "components/statistics/statistics.js:24", "kontener statystyk", "data-statystyki", ["statystyki"]],
+  ["statystyka", "widoki zarządzania serwerem", "components/statistics/statistics.js:15,19", "kafel jednej statystyki", "data-statystyka", ["statystyki-statystyka"]],
+  ["statystykaLiczba", "widoki zarządzania serwerem", "components/statistics/statistics.js:7", "span z liczbą statystyki", "data-statystyka-liczba", ["k-liczba"]],
+  ["statystykaEtykieta", "widoki zarządzania serwerem", "components/statistics/statistics.js:8", "span z etykietą statystyki", "data-statystyka-etykieta", ["k-etykieta"]],
+];
+
+const wpis = (atrybut, klasy) => ":is([" + atrybut + "]" + klasy.map((k) => ", " + (k.startsWith(".") ? k : "." + k)).join("") + ")";
+const BEZ_DATA = Object.fromEntries(DEFINICJE.map(([klucz, , , , atrybut, klasy]) => [klucz, wpis(atrybut, klasy)]));
+
+/* Ten sam obiekt w stronie: `page.evaluate` i `waitForFunction` czytają go jako `BEZ_DATA`. Wywołać przed pierwszym wczytaniem strony kontekstu. */
+async function wstrzyknijBezData(kontekst) {
+  await kontekst.addInitScript((selektory) => { window.BEZ_DATA = selektory; }, BEZ_DATA);
+}
+
+module.exports = { BEZ_DATA, DEFINICJE, wstrzyknijBezData };

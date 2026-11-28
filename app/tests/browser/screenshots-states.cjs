@@ -1,7 +1,7 @@
 // Stany programu poza zwykłymi trasami (okna, panele, stany pusty, ładowania i błędu) dla narzędzia zrzutów ekranu.
 // Każdy stan: id (nazwa pliku zrzutu), trasa, plik strony, scenariusz serwera próbnego i przygotuj(strona) doprowadzający stronę do stanu.
 // Selektory elementów bez atrybutu data-* (zgłoszone właścicielom komponentów).
-const { BEZ_DATA } = require("./selektory-bez-data.cjs");
+const { BEZ_DATA } = require("./selectors-without-data-attributes.cjs");
 const DOMYSLNY_SCENARIUSZ = {
   przygotuj: "ok", wykonaj: "ok", stan: "ok", sesja: "ok", wygasa_s: 120, dostep: "roznice", zarzadzanie: "ok", dziennik: null,
   odwiedziny: null, zadania: null, kosz: null, zapora: null, poczta: null, porzadek: null, asystent: null,
