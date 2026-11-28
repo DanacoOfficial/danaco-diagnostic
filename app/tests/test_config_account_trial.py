@@ -306,9 +306,21 @@ class CloneAccountFlow(FlowCases, unittest.TestCase):
         subprocess.run(["git", "clone", "-q", "--no-hardlinks", str(SOURCE), str(self.root)], check=True, capture_output=True)
         git(self.root, "checkout", "-q", "-B", "main")
         self.configure(base)
+        self.require_valid_baseline()
         if not self.variable_is_numeric(MAIN_DIRECTORY) or not self.variable_is_numeric(SUBPROFILE_DIRECTORY):
             self.skipTest(f"zmienna {self.variable} nie jest liczbą w kontach klonu")
         self.range_variable, self.out_of_range = self.find_range_variable()
+
+    def require_valid_baseline(self) -> None:
+        """Przypadki zakładają, że klon bez zmian przechodzi własny walidator. Gdy profile kont w danaco-config nie przechodzą walidatora
+        tego samego repozytorium (rozjazd reguł walidatora z profilami poza tym programem), każdy zapis zostałby odrzucony niezależnie
+        od sprawdzanego przepływu, więc klasa jest pomijana z pierwszymi błędami walidatora; przepływ sprawdza `SyntheticAccountFlow`."""
+        validator = self.root / config_account_write.VALIDATOR
+        directories = [str(self.root / account_files.ACCOUNTS_DIRECTORY / d) for d in (MAIN_DIRECTORY, SUBPROFILE_DIRECTORY)]
+        result = subprocess.run([PYTHON, "-I", str(validator), "sources", *directories], capture_output=True, text=True, check=False)
+        if result.returncode != 0:
+            errors = [w.strip() for w in result.stdout.splitlines() if "BŁĄD" in w][:3]
+            self.skipTest("klon danaco-config nie przechodzi własnego walidatora kont: " + "; ".join(errors))
 
     def variable_is_numeric(self, directory: str) -> bool:
         return self.environment(directory).get(self.variable, "").isdigit()
