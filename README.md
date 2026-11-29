@@ -5,6 +5,8 @@
 </picture>
 </p>
 
+> **About.** Danaco Diagnostic: Danaco server diagnostics — resources, services, backups, scheduled tasks and alerts on the diagnostics page. Part of [Danaco Official](https://github.com/DanacoOfficial), owned by Danaco Holding Group sp. z o.o. The documentation below is written in Polish.
+
 # danaco-diagnostic — diagnostyka serwerów Danaco
 
 ## Cel
