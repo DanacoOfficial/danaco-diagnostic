@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* Repozytorium plików: logika bez DOM (opis stanu katalogu, komunikaty wyników szukania, sprawdzenie pliku do wysłania); testy w node. */
 export const TRYBY_SZUKANIA = [["oba", "Nazwa i treść"], ["nazwa", "Tylko nazwa"], ["tresc", "Tylko treść"]];
 

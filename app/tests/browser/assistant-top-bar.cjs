@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze paska na wierzchu (Document Picture-in-Picture) i rozmowy głosowej w tle: otwieranie przyciskiem okna, menu „+” i skrótem Ctrl+Alt+P,
 // stan, czytane zdanie i przyciski w oknie, skróty w oknie, powrót do karty, zamknięcie bez końca rozmowy, utrata mikrofonu, Media Session,
 // pomiar poziomu w wątku dźwięku (AudioWorklet) zamiast zegara strony oraz przeglądarka bez Document PiP z powiadomieniem systemowym tylko przy istniejącej zgodzie.

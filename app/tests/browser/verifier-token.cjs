@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Weryfikator z tokenem tylko do odczytu w prawdziwej przeglądarce (Chromium, Playwright): strona z danymi po wejściu z tokenem, odmowa zmian
 // i tras spoza listy odczytów, brak sekretów w odpowiedziach, ślad użycia w Historii czynności oraz utrata dostępu po odwołaniu tokenu.
 // Uruchamia go `../test_verifier_token_browser.py` (usługa próbna z prawdziwym kodem tras, token wydany poleceniem `verifier-token issue`).

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Pliki dołączone przez właściciela do rozmowy z asystentem: walidacja typu, rozmiaru i nazwy oraz zapis w katalogu roboczym rozmowy.
 
 Plik trafia na serwer (tmpfs `/run`, znika przy restarcie), a asystent dostaje w pytaniu jego ścieżkę i czyta go narzędziem Read.

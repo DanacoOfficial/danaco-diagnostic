@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Scenariusze zakładki Danaco Config w prawdziwej przeglądarce na serwerze próbnym API (etap C2, klocki widoków): uruchomienia (wychwytywanie, filtry, wiersz expandable), alarmy i kod,
 // Scenariusze zakładki Danaco Config w prawdziwej przeglądarce na serwerze próbnym API (klocki widoków): uruchomienia (wychwytywanie, filtry, wiersz expandable), alarmy i kod,
 // raport miejsc, wersje Code CLI (powrót do poprzedniej i przypięcie przez okno confirm), strona miejsca ze zgodnością, historia zmian z cofnięciem, zmiana konfiguracji
 // (formularz `form` z paskiem `form-actions`, podgląd liczony sam, zapis jednym oknem potwierdzenia i wdrożenie na drugim serwerze), stany błędu i pusty, hooki, telefon i axe-core.

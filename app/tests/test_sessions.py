@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Strona „Sesje”: odczyty `sesje-dodatki` (podagenci ze zleceń, koszt i model sesji) i `sesje-kroki` (ostatnie kroki jako same metadane) oraz ich rejestracja w programie.
 
 Najważniejsza własność to prywatność: żadna treść rozmowy ani zadania agenta nie może wyjść w odpowiedzi, nawet gdy zawiera sekret."""

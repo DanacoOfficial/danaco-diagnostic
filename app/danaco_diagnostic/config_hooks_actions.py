@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Akcje edytora hooków, które zmieniają stan wykonania reguł (poza repozytorium konfiguracji): wyłącznik awaryjny i wznowienie reguły wyłączonej samoczynnie.
 
 * `rules-kill-switch` zapisuje `kill-switch.json` w `danaco-cache/system/hook-rules/` tego serwera: gdy jest aktywny, silnik reguł zwraca pusty wynik, a stałe

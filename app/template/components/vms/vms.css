@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .vms-wyniki-pole { display: grid; gap: var(--odstep-2); }
   .vms-wyniki-pole label { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); }

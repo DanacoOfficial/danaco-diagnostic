@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .tutorial { display: grid; gap: 12px; min-width: 0; align-content: start; }
   .tutorial-lista .section { margin-top: 0; gap: 4px; }

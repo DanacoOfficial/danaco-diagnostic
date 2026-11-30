@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Mock skanera eSCL drukarki HP dla testów skanowania: serwer HTTP na localhost z `ScannerCapabilities` z odczytu prawdziwej drukarki
 (21.10.2026, numer seryjny i UUID zamienione na wartości próbne), `ScannerStatus`, `POST /eSCL/ScanJobs` z nagłówkiem `Location`
 (adres drukarki z sieci biurowej, jak w prawdziwej odpowiedzi), `NextDocument` z kolejnymi stronami i 404 po ostatniej oraz `DELETE` zadania.

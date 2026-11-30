@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Przekazanie sesji 2e61e2b8 — przejście na Code CLI i nowy układ konfiguracji (11.10.2026)
 
 > **Dokument historyczny (stan z ok. 15:13).** Stan bieżący, rejestr decyzji (D-01…D-154), plan naprawczy: `audyt-2026-10-11/`. Od czasu przekazania: gniazdo `/haslo` wdrożono (15:48),

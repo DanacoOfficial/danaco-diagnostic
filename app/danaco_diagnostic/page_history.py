@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Historia dostępności sprawdzanych stron i usług: godzinowe liczniki prób z ostatnich 30 dni, przerwy i ostatnie czasy odpowiedzi.
 
 Plik JSON w katalogu danych usługi przetrwa restart i wydanie programu. Dla każdego klucza (droga sprawdzania i identyfikator

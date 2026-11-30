@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Akcje wydań z panelu: `release-prepare`, `release-run`, `release-rollback`, `push-main` (okno skutków, potem zadanie w osobnej jednostce systemd).
 
 Wzór jak `wyciszenia_alarmow`: `waliduj_cel`, `przygotuj` (opis dla okna potwierdzenia, bez zmian w systemie) i `wykonaj` (uruchomienie zadania; odpowiedź zawiera

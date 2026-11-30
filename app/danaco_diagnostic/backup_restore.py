@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Przywracanie z kopii zapasowych: źródła kopii, punkty (data, rozmiar, zawartość), przeglądanie, podgląd, porównanie, wyszukiwanie i przywracanie.
 
 Strona „Przywracanie” (`#/przywracanie`) pokazuje wszystkie kopie tego serwera, jakie istnieją naprawdę:

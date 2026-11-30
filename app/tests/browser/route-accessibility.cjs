@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Audyt dostępności axe-core (WCAG 2.0–2.2 A/AA i dobre praktyki) wszystkich widoków panelu na serwerze próbnym API: obszary obu serwerów, strony szczegółów,
 // widoki z pakietów na żądanie (Wydania, Zlecenia, Koszty, Konta modelu, Danaco Config, Odwiedziny), Poczta, Pliki, Pomoc i Profil; jasny i ciemny motyw,
 // szerokość komputera i telefonu. Każde naruszenie to błąd z trasą, regułą i elementem. Uruchomienie: node route-accessibility.cjs <katalog> <port> [<fd-gniazda>].

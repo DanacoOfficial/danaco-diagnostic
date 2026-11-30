@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Logowanie OAuth nowego tokenu konta modelu (jak setup-token klienta Code CLI) bez wychodzenia z panelu poza stronę logowania Anthropic.
 
 Panel zaczyna przebieg: generuje PKCE (code_verifier, code_challenge S256), state i adres autoryzacji; weryfikator zostaje wyłącznie w pamięci

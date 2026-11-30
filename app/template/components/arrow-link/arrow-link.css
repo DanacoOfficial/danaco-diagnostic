@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .arrow-link {
     display: inline-flex; align-items: center; gap: 10px; min-height: 32px; font: 600 0.78rem/1.2 var(--kroj-etykiety); letter-spacing: 0.12em;

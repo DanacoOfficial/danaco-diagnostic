@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Opis błędu odpowiedzi usługi diagnostyki ----------
    Wspólny szkielet funkcji `cloudError`, `printerError`, `scannerError`, `previewError`, `projectsError`, `salesError`: brak sieci → limit czasu → kod i komunikat z odpowiedzi →
    status HTTP → odpowiedź nierozumiana. Odpowiedź ma kształt klienta API `{ network, timeout, status, data }` (starszy kształt `{ siec, przerwane, status, dane }` też jest przyjmowany).

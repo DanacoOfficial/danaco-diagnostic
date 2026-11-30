@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Strony „Tunel SSH” i „Terminale” w prawdziwej przeglądarce: pakiet na żądanie, karty w adresie, tunel WireGuard, jednostki i procesy ssh, klucze, komputer, test połączeń,
 lista terminali obu serwerów, zamknięcie pojedyncze i zbiorcze, tmux i screen, stany błędu, telefon i axe-core. Odpowiedzi API daje mock `browser/stub-connectivity.cjs`
 w serwerze próbnym."""

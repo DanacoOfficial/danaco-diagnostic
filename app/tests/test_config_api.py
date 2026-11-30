@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Trasy API zakładki Danaco Config: sesja, odczyty (raport, katalog, miejsce, historia, zmiana, wersje), podgląd zmiany i akcje przez okno potwierdzenia."""
 
 import copy

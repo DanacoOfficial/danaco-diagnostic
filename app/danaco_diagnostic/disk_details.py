@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Dyski na żądanie: montowania systemów plików, pomiar największych katalogów (`du`) w tle i usunięcie zmierzonego katalogu do kosza.
 
 Pomiar katalogu bywa długi, więc działa jako osobna jednostka systemd z niskim priorytetem i limitem czasu, a wynik

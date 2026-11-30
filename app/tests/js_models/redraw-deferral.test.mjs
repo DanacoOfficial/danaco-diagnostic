@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Testy bramki przerysowania bez DOM: żądania w trakcie wciśnięcia przycisku myszy czekają na zwolnienie i idą raz, po kliknięciu (D-1.1, błąd pierwszego kliknięcia „Zastosuj”).
 // Testy bramki przerysowania bez DOM: żądania w trakcie wciśnięcia przycisku myszy czekają na zwolnienie i idą raz, po kliknięciu (naprawa błędu pierwszego kliknięcia „Zastosuj”).
 import { test } from "node:test";
 import assert from "node:assert/strict";

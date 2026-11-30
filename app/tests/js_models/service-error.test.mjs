@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Testy wspólnego opisu błędu odpowiedzi usługi (wspolne/service-error.js). Poza przypadkami własnymi: zgodność z dawnymi kopiami (`printerError`, `scannerError`, `cloudError`,
 // `previewError`, `projectsError`, `salesError`) na tej samej macierzy odpowiedzi — właściciele tych komponentów mogą je zastąpić bez zmiany komunikatów.
 import { test } from "node:test";

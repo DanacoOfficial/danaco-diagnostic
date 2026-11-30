@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Pomocnicze dane testów układu kont: minimalne drzewo syntetyczne `danaco-config` (konto główne, drugie konto, podprofil, wykaz zmiennych, postać
 maszynowa) z zredukowaną kopią kontraktu `build_variables.py` i walidatorem próbnym. Testy na tym drzewie działają bez repozytorium danaco-config."""
 

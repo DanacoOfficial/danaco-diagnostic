@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Odczyt stanu interfejsu WireGuard przez generic netlink (rodzina „wireguard”), bez narzędzia `wg`.
 
 Z odpowiedzi jądra czytane są tylko dane publiczne: port, adresy dozwolone, punkt końcowy, czas ostatniego

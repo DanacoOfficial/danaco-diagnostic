@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze usług niewczytanych do pamięci systemd, dziennika usługi w jej karcie, przejść usługa ↔ zadanie i filtra jednostki
 // w adresie zakładki Dzienniki, w prawdziwej przeglądarce na serwerze próbnym API. Każdy scenariusz otwiera własną kartę, a serwer próbny
 // jest zerowany przed każdym. Uruchomienie: node service-logs.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w

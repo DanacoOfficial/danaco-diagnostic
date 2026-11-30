@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Projekty: dane widoków bez DOM i bez importów (testy w node: tests/js_models/projects-model.test.mjs) ----------
    Odpowiedź `GET /api/projects` (projekty obu serwerów) i `GET /api/projects/detail` zamieniana jest na wpisy listy z polami pochodnymi (kandydat, podsumowanie usług, tekst do szukania),
    a stan szukania, filtrów i sortowania żyje w adresie (`?q=`, `?f=kandydat.tak,serwer.danaco-nexus`, `?sort=wydanie`) i obsługują go klocki `filter-list` i `data-table`. Nazwy najwyższego poziomu mają przedrostek „projects”,

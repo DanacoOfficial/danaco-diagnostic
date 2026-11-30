@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Drzewo syntetyczne dla testów edytorów zakresu (instrukcja, bloki, narzędzia MCP, polityka serwera, nowy profil) w obecnym układzie kont: konta główne,
 podprofil, pliki instrukcji, rejestr serwerów MCP, polityka serwera, szablon profilu i walidator próbny z kontrolami plików instrukcji i narzędzi."""
 

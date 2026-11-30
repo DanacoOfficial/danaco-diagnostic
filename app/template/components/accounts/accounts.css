@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .accounts-grupy { display: flex; flex-wrap: wrap; gap: 4px 6px; }
   .accounts-grupa { padding: 2px 8px; border: 1px solid var(--linia); border-radius: 999px; font: 500 0.75rem/1.4 var(--kroj-mono); color: var(--tekst-silny); background: var(--powierzchnia); }

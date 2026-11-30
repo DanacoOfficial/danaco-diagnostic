@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+"""Wspólne klocki widoków (etap B) w prawdziwej przeglądarce: każdy klocek w widoku przykładowym `#/wzorce/<karta>` — stany zasobu, potwierdzenie, formularz, sekcja, fakty,
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Wspólne klocki widoków w prawdziwej przeglądarce: każdy klocek w widoku przykładowym `#/wzorce/<karta>` — stany zasobu, potwierdzenie, formularz, sekcja, fakty,
 karty, tabela, lista z filtrem i panel szczegółów; axe-core, 400 i 1366 px (scenariusze `browser/view-blocks.cjs`)."""

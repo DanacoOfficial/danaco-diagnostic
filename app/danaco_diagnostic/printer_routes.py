@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Trasy API modułu „Drukarka” (rejestrowane jednym wpisem `**printer_routes.trasy(self)` w server.py; wszystkie wymagają sesji).
 
 Błędy w formacie `server.py` (`ok`, `kod`, `komunikat`) z polem `error` z kontraktu: 503 `printer_unavailable` (komputer albo

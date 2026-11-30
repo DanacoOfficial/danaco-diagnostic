@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Katalog pozycji Code CLI w Danaco Config: opisy pól `code-cli:<id>`, wartości bieżące i startowe miejsca oraz zmiany pozycji na obrazie
 dziewięciu plików miejsca z poziomem polityki (typy, blokady, wartości zakazane, narzędzia, hooki, usunięcie kluczy, brak katalogu)."""
 

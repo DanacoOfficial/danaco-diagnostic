@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Pulpit, strona serwera, spis obszarów i panel szczegółów w prawdziwej przeglądarce: równe karty, metryki jako lista faktów, alarmy z rozwijaniem i panelem, obszary w pięciu grupach menu,
 panel procesu na stronie usługi, 400 px i axe-core (scenariusze `browser/dashboard-server-page.cjs`)."""

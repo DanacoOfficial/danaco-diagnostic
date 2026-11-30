@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Akcje na konfiguracji Code CLI w zakładce Danaco Config: zapis zmiany miejsca, cofnięcie zmiany, publikacja i wdrożenie na drugim serwerze.
 
 Zapis, cofnięcie i publikacja działają wyłącznie na serwerze naprawczym (jedno miejsce zapisu historii konfiguracji); drugi serwer dostaje

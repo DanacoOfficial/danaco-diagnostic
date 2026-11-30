@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Plan naprawczy (scalony po A1) — konfiguracja Code CLI
 
 Stan: 11.10.2026 ok. 17:10 UTC, koordynator/V1 sesja 16aa8826. Wejście: raporty `raporty-agentow/W1…W7-A1.md` (A-W1-01…46,

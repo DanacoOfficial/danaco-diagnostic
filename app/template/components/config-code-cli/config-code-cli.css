@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .config-code-cli-filtry { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-3) var(--odstep-5); }  .config-code-cli-przelacznik { display: inline-flex; align-items: center; gap: var(--odstep-2); min-height: 36px; color: var(--tekst-silny); font-size: 0.9375rem; cursor: pointer; }
   .config-code-cli-przelacznik input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--przycisk-tlo); cursor: pointer; }

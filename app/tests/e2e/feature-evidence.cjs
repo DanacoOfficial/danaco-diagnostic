@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Dowód działania trzech funkcji panelu (Centrum zleceń agentów, Wydania, Koszty i limity) kontem próbnym (rola „dowody”, decyzja 28):
 // Dowód działania trzech funkcji panelu (Centrum zleceń agentów, Wydania, Koszty i limity) kontem próbnym (rola „dowody”):
 // zrzuty Playwright w trzech układach (komputer jasny, komputer ciemny, telefon), audyt axe-core (WCAG 2.2 A/AA), odczyty API tych funkcji
 // (kod, klucze, liczby — bez treści z sekretami) i okno skutków akcji bez wykonania. Wynik zbiorczy: <zrzuty>/dowody-<etykieta>.json.

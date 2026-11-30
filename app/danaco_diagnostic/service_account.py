@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+"""Tryb konta usługi (W11 warunek 5, plan P6.5): usługa działa na koncie `danaco-diagnostic-service`, nie jako root.
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Tryb konta usługi: usługa działa na koncie `danaco-diagnostic-service`, nie jako root.
 

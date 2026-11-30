@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .field-plikow { min-height: 36px; padding: 0 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); font: 400 0.875rem/1.2 var(--kroj-mono); min-width: min(100%, 22rem); }
   .field-szukaj-opakowanie { position: relative; flex: 1 1 14rem; max-width: 24rem; min-width: min(14rem, 100%); }

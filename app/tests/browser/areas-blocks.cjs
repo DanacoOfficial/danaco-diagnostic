@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Scenariusze obszarów serwera na wspólnych klockach (etap C3b): Alarmy, Konta, Zapora, Uwierzytelnienia, Dostęp, Dzienniki, Kosz, Kopie i Naprawy w prawdziwej przeglądarce
 // Scenariusze obszarów serwera przeniesionych na wspólne klocki widoków: Alarmy, Konta, Zapora, Uwierzytelnienia, Dostęp, Dzienniki, Kosz, Kopie i Naprawy w prawdziwej przeglądarce
 // na serwerze próbnym API. Selektory po atrybutach `data-*` klocków (`data-table`, `data-row`, `data-filter-list`, `data-filter`, `data-detail-panel`, `data-akcja`).
 // Uruchomienie: node areas-blocks.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).

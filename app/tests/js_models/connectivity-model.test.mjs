@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Testy danych stron „Tunel SSH” i „Terminale” bez DOM: stany peerów i jednostek, opóźnienie, przekierowania, klucze, filtr, sortowanie i spłaszczanie odpowiedzi obu serwerów.
 import { test } from "node:test";
 import assert from "node:assert/strict";

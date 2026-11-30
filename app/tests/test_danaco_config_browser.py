@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Zakładka Danaco Config w prawdziwej przeglądarce: uruchomienia, alarmy i kod, raport, wersje Code CLI, strona miejsca, historia zmian, zmiana konfiguracji
 z podglądem i zapisem, stany błędu, telefon i axe-core. Odpowiedzi API pochodzą z prawdziwego kodu zaplecza uruchomionego na próbnych serwerach (`config_data.py`)."""
 

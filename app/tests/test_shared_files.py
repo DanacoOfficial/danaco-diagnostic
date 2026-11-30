@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Repozytorium plików: stan katalogów magazynu, wyszukiwanie po nazwie i treści, ulubione, zasady wysyłania i trasy API."""
 
 import io

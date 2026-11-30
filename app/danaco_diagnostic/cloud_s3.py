@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Klient magazynu zgodnego z S3 (Hugging Face, `huggingface-s3.env`, zmienne `DANACO_AWS_*`; to nie AWS): podpis SigV4, zasobniki, obiekty, rozmiar i liczba obiektów.
 
 Klucze czyta usługa przy każdym wywołaniu; punkt końcowy i region biorą się ze zmiennych z `ENDPOINT` i `REGION` w nazwie, a bez nich z wartości

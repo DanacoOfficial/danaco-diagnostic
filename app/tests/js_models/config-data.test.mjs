@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Testy pamięci odczytów Danaco Config (config-data.js) z podmienionymi zależnościami przeglądarkowymi: brak pętli żądań po błędzie katalogu i zasada „ostatnie żądanie wygrywa” w historii.
 import { test } from "node:test";
 import assert from "node:assert/strict";

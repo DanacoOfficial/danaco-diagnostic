@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+"""Kontrole zgodności konfiguracji jako pozycje panelu: nazwy, izolacja modelu, wykaz zmiennych i odciski plików `launch.json` (plan 11.8).
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Kontrole zgodności konfiguracji jako pozycje panelu: nazwy, izolacja modelu, wykaz zmiennych i odciski plików `launch.json` profili w `/etc/danaco/<konto>/<grupa>/<profil>/`.
 

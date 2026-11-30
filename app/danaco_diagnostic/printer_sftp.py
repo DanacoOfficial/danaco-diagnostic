@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Przenoszenie plików kopii konfiguracji drukarki między serwerem a komputerem biurowym przez SFTP (`sftp -b`).
 
 Konto `backup_sftp_user` jest zamknięte w katalogu udziału kopii (chroot), pliki leżą w `backup_sftp_dir`. Klucz prywatny

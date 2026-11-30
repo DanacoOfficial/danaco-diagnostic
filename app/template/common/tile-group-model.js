@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Kafelki pogrupowane: układ, kolejność, filtry i liczniki stanów bez DOM (testy w node) ----------
    Kafelek: { id, title, state (krytyczne | uwaga | info | ok | neutralna), fact, href, group, changedAt (ms), repair ({ label, target })|null }.
    Kolejność w grupie: wymaga reakcji → wymaga uwagi → informacja → w normie → bez oceny. Domyślnie widać kafelki z problemem (reakcja, uwaga, informacja);

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Repozytoria: lokalne klony git na serwerze — gałąź, ostatni commit, rozjazd z `origin` (ahead/behind), niezatwierdzone zmiany, wykaz gałęzi przed `origin`.
 
 Tylko odczyt, bez sieci: git nie pobiera niczego z GitHuba (`fetch` robi strona Git), więc „za originem” liczy się względem ostatnio pobranych odwołań

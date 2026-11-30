@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Strona „Chmura” w prawdziwej przeglądarce: pakiet na żądanie, przegląd, alarmy, koszty, limity, OVH, Cloudflare (rekordy DNS, edycja za zgodą: formularz, okno z porównaniem i hasłem,
 rekordy krytyczne, historia z cofnięciem, token bez prawa edycji), Hugging Face (przeglądanie, pobranie, wysyłanie i usunięcie z hasłem), magazyny sieciowe z alarmem 91 %, rclone,
 błędy dostawców, telefon i axe-core. Zmiany DNS wykonuje wyłącznie mock w pamięci. Odpowiedzi API `/api/cloud/…` daje mock

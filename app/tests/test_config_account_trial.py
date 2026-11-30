@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Próba przepływu panelu w obecnym układzie kont: podgląd i zapis zmiennej w podprofilu i w koncie głównym (wykaz w obu kopiach, postać maszynowa,
 environment.json w jednym zatwierdzeniu), walidator z kopii próbnej, cofnięcie mechanizmem panelu, odmowy i wycofanie po nieudanym renderze.
 

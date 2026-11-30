@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Naprawy kopii zapasowej Veeam: ręczne uruchomienie zadania i założenie katalogu pamięci różnicowej (migawki).
 
 Badanie na sucho (21.10.2026, tylko odczyt `veeamconfig job list/info`, `session list/log`, pliki w `/var/log/veeam` i `/etc/veeam/veeam.ini`):

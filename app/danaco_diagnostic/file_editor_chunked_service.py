@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Edytor plików w trybie porcjowym po stronie usługi: odczyt fragmentów, wyszukiwanie i sesja zapisu z treścią łat wysyłaną porcjami.
 
 Odczyt (`open`, `read`, `search`, `line`) przekazuje żądanie do operacji `edytor-duzy-*` na serwerze docelowym; usługa nie trzyma treści pliku.

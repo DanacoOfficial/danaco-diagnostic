@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+"""Serwer HTTP usługi: trasy API (kontrakt, rozdz. 5), CORS dla strony otwartej z dysku, nagłówki bezpieczeństwa."""
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Serwer HTTP usługi: trasy API (README, „API HTTP”), CORS dla strony otwartej z dysku, nagłówki bezpieczeństwa."""
 

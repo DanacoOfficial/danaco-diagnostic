@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Czytnik plików MMDB (format MaxMind DB 2.x, z jakiego korzysta DB-IP Lite) na bibliotece standardowej.
 
 Plik jest mapowany w pamięci, a wyszukiwanie to zwykłe przejście po drzewie bitów adresu, więc baza o rozmiarze

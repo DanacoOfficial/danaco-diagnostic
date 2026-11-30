@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Edytory treści instrukcji miejsca i bloków wspólnych (`danaco-system-prompt-config`) oraz ich odczyt dla okna „Instrukcja”.
 
 Instrukcja konta w obecnym układzie to płaska lista `source` (patrz `_read_account`); poniżej opis dawnego miejsca. Instrukcja miejsca składa się z podstawy (plik Markdown w katalogu miejsca), bloków wspólnych i dopisku właściciela (`instrukcja.json`); składanie skleja je

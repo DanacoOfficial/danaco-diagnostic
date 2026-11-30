@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+"""Wspólna podstawa testów nowych napraw etapu 2: mock poleceń systemu (bez wykonywania na prawdziwym systemie), kontekst z katalogami próbnymi i zapis zmian."""
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Wspólna podstawa testów nowych akcji napraw: mock poleceń systemu (bez wykonywania na prawdziwym systemie), kontekst z katalogami próbnymi i zapis zmian."""
 

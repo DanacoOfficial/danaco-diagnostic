@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze historii napraw w prawdziwej przeglądarce na serwerze próbnym API: czytelne nazwy akcji, cel z przejściem do elementu,
 // seria kosza jako jeden wpis z listą elementów, filtry akcji, serwera i wyniku, eksport CSV, odnośnik z Pulpitu do historii właściwego
 // serwera, stany ładowania, pusty i błędu, telefon i dostępność. Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym.

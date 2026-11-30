@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Terminale Diagnostic i sesje tmux/screen kont serwera: lista (odczyt `connectivity-terminals`) i zamknięcie terminala (akcja `close-terminal`).
 
 Terminal w przeglądarce trzyma w pamięci usługi `terminal.Terminale` (jeden `Przebieg` na terminal: proces na PTY, bufor wyjścia, urządzenie

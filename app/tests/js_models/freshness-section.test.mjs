@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Testy reguły wskaźnika świeżości sekcji względem strony bez DOM (D-1.1): własny wskaźnik tylko przy różnicy > 60 s albo błędzie odczytu.
 // Testy reguły wskaźnika świeżości sekcji względem strony bez DOM: własny wskaźnik tylko przy różnicy > 60 s albo błędzie odczytu.
 import { test } from "node:test";
 import assert from "node:assert/strict";

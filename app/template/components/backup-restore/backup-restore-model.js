@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Przywracanie z kopii: model widoku (czysta logika bez DOM; testy w node: tests/js_models/backup-restore-model.test.mjs) ----------
    Pakiet na żądanie „backup-restore”: moduły są sklejane w jeden skrypt, więc każda nazwa najwyższego poziomu ma przedrostek „br”.
    Dane pochodzą z operacji `kopie-*` (API `/api/backup-restore/*`): źródła, punkty (data, rozmiar, zawartość), drzewo punktu, podgląd, różnica, wyszukiwanie. */

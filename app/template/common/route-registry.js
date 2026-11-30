@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 /* Rejestr tras jako dane (bez DOM i importów; testy w node): adres, tytuł, rodzic (okruszki, „Wstecz”), zakładka i grupa menu, karty, widok, skrót `g`, pakiet na żądanie.
    Adresy istniejących stron są niezmienne; stan widoku idzie tylko po „?”. Wzorzec: segmenty literalne, `:nazwa`, `:nazwa?` (opcjonalny, ostatni); karty dopisują segment po wzorcu.

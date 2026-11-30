@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Łączność: dane widoków „Tunel SSH” i „Terminale” bez DOM (stany, filtry, sortowanie, spłaszczanie odpowiedzi serwerów) ----------
    Moduł nie importuje niczego z programu głównego, więc działa w testach Node (`tests/js_models/connectivity-model.test.mjs`). */
 export const CONNECTIVITY_TUNNEL_TABS = ["wireguard", "ssh", "klucze", "komputer", "test"];

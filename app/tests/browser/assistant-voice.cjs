@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze rozmowy głosowej asystenta: pełny obieg (słuchanie, rozpoznanie, odpowiedź zdanie po zdaniu), wybór głosu, wypełniacz „Odpowiem za moment.”,
 // kroki pracy, przerwanie głosem (barge-in), zatrzymanie w każdej fazie, brak zgody na mikrofon i błąd syntezy. Mowa idzie wyłącznie przez usługę (nie przez speechSynthesis).
 const p = require("./assistant-helpers.cjs");

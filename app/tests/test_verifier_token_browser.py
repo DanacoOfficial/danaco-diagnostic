@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Token weryfikatora w prawdziwej przeglądarce (Chromium, Playwright): usługa próbna z prawdziwym kodem tras, token wydany poleceniem lokalnym
 `danaco-diagnostic verifier-token issue`, scenariusz `browser/verifier-token.cjs`. Wolny, więc tylko z `DANACO_TESTY_PRZEGLADARKA=1`

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Zrzut strony na nexusie: stałe polecenie zdalne (tylko dozwolone szerokości i adres proxy), obsługa wyników i błędów SSH bez prawdziwego połączenia."""
 
 import shlex

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Edytor plików w trybie porcjowym (pliki powyżej 2 MiB, do 1 GiB): operacje na serwerze docelowym.
 
 Operacje działają jak reszta edytora plików (`danaco-diagnostic pliki <operacja> -`, jako root, parametry JSON w pierwszym wierszu wejścia, dalsze

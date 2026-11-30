@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .login { min-height: calc(100vh - var(--wysokosc-gory)); display: flex; align-items: center; padding-block: clamp(32px, 6vw, 72px); background: var(--tlo-pasma); }
   .login-wnetrze { display: flex; justify-content: center; }

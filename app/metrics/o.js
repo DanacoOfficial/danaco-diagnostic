@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /*
  * Pomiar czasu na stronie bez ciasteczek i bez zapisu w przeglądarce. Opis i format parametrów: README.md w tym katalogu.
  * Identyfikator odsłony żyje tylko w pamięci strony i nie łączy odsłon ani wizyt.

@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .config-releases-kroki { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: krok; }
   .config-releases-krok { counter-increment: krok; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia); font-weight: 600; color: var(--tekst-2); }

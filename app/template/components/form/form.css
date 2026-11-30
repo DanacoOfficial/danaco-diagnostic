@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .form { display: grid; gap: 32px; max-width: 720px; margin: 0; min-width: 0; }
   .form-section { display: grid; gap: 16px; align-content: start; }

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Test od początku do końca na prawdziwych serwerach: logowanie hasłem i kodem z e-maila, eksplorator plików na
 // danaco-nexus i danaco-server (w katalogu próbnym /tmp/danaco-e2e-<czas>), kosz (usunięcie katalogu próbnego,
 // przeglądanie, przywrócenie, usunięcie z kosza na stałe), widoki Hooki, Centrum zleceń, Wydania i Koszty i limity (odczyt), dodawanie serwera

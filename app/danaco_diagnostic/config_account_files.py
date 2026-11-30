@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Pliki kont w obecnym układzie `danaco-config/danaco-users-config/<konto>[/<podprofil>]/` i ich obraz wewnętrzny panelu.
 
 Render Code CLI czyta dziewięć plików profilu (`render_inputs.SOURCE_FILES` w danaco-code-cli-config): `account.json`, `environment.json`,

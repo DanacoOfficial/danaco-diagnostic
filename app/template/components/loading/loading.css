@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .loading { display: flex; align-items: center; gap: 12px; color: var(--tekst-2); padding-block: 8px; }
   .loading-kolko { width: 18px; height: 18px; border: 2px solid var(--linia-mocna); border-top-color: var(--niebieski); border-radius: 50%; animation: kreci 0.8s linear infinite; flex: none; }

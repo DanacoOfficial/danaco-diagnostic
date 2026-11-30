@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Pamięć podręczna odczytów chmury z czasem odczytu i limit zapytań do API dostawców.
 
 Strona „Chmura” nie pyta API przy każdym otwarciu: odczyt (usługi OVH, strefy Cloudflare, zasobniki S3) żyje w pamięci przez `ttl_s`,

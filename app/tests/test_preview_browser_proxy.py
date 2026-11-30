@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Proxy podglądu strony „Przeglądarka”: bilety, lista dozwolonych hostów, SSRF (DNS, adresy niepubliczne, przekierowania), nagłówki
 (usunięcie blokady ramki tylko w odpowiedzi proxy, brak ciasteczek), basic-auth dokładany po stronie serwera bez ujawnienia, przepisywanie
 adresów, limity rozmiaru i czasu."""

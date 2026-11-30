@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Cloudflare (API v4 i GraphQL Analytics): strefy, rekordy DNS, stan proxy, certyfikaty, workery, ruch i zablokowane żądania; zapis DNS tylko metodami `dns_record_*`.
 
 Tokeny czyta usługa z `cloudflare.env` przy każdym wywołaniu. Plik ma kilka zmiennych (tokeny API, token zarządcy tokenów, identyfikatory konta), a nazwy

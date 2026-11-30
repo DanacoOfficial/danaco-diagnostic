@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Historia napraw z dziennika akcji: wybór wpisów napraw, filtr po akcji, serwerze i wyniku oraz łączenie serii operacji kosza.
 
 Naprawą jest wykonanie akcji (`zdarzenie: wykonanie`) albo odrzucone hasło przy akcji; przygotowania, logowania i inne zdarzenia

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Wdrożenie obszaru konfiguracji serwera (`config-deploy-area`) z kopią zmienianych plików i cofnięciem z tej kopii (`config-deploy-restore`).
 
 Alarmy `kontrola:danaco-config:wdrozenie-<serwer>-danaco-server-config` mówią, że `danaco-config-deploy --check` znalazło różnice między repozytorium

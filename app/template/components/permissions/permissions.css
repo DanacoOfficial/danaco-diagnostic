@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .permissions-sekcja { display: grid; gap: 12px; margin: 0; padding: 14px 16px 16px; border: 1px solid var(--linia); border-radius: var(--promien-pola); min-width: 0; }
   .permissions-sekcja > legend { padding: 0 6px; font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); }

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze karty „Drukarka” w prawdziwej przeglądarce na serwerze próbnym API z mockiem `printer_mock.cjs` (selektory po `data-*`, nie po klasach):
 // sześć kart na szkielecie strony (Przegląd, Drukowanie, Skanowanie, Konfiguracja, Kopie, Bezpieczeństwo) w adresie, zasoby `Resource` (ładowanie, błąd, pusto),
 // Przegląd (stan, urządzenie, liczniki, alarmy, materiały z prognozą, podajniki, queue, historia doby), Drukowanie (wysłanie pliku, „Sprawdź”, okno potwierdzenia,

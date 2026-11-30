@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Dane próbne modułu „Platformy”: stan zbiorczy dwóch serwerów w kształcie kontraktu (`/api/stan`) z usługami, kontenerami, celami i wynikami sprawdzania stron,
 alarmami oraz sekcją `platformy` (rejestr wydań i rozmiary baz), a także odpowiedzi API liczone prawdziwym kodem (`odpowiedzi`) dla stubu przeglądarkowego i zrzutów.
 

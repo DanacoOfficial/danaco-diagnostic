@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Dzienniki systemowe: porcje wpisów bez DOM (testy w `tests/js_models/logs-model.test.mjs`) ----------
    Odczyt `dziennik` (`/api/zarzadzanie/odczyt`) przyjmuje `limit` i `offset` zamiast `strona` (nie łączy się z nią), a `before` zamraża koniec przedziału (to samo co `kotwica`):
    kolejne porcje obejmują ten sam przedział, więc nowe wpisy nie przesuwają starszych. Odpowiedź ma `has_more`, `offset`, `limit`, `before` i `total` (liczba trafień tylko

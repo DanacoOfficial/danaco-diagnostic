@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Zmiana nazw, etap E1 (danaco-diagnostic): plik postępu
 
 Gałąź `nazwy-code-cli-config` (od `main` `bbc040f`). Plan: `/danaco-server/danaco-projects/danaco-diagnostic/docs/plan-zmiany-nazw.md`. Następca zaczyna od tego pliku.

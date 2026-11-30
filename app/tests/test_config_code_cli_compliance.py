@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Zgodność uruchomienia i raport miejsca w nowym układzie `danaco-<projekt>-config/<miejsce>/` (dziewięć plików JSON): pola wyliczane z plików (`pola_oceny`),
 politykę własną daje `izolacja.ukryj_polityke_anthropic` albo niepusty `polityka.json`, instrukcja z `instrukcja.json`, źródła ustawień z `zrodla_ustawien`,
 `--strict-mcp-config` z `mcp_tylko_z_miejsca`, zmienne usuwane z `zmienne.json`, nakładka na wywołanie aplikacji (flagi wymuszone i plik ustawień) oraz wiersz raportu.

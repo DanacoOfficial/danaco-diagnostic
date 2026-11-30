@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Przekazanie sesji e12d41a6 (11.10.2026, ok. 14:35 UTC) — konfiguracja Code CLI w panelu Danaco Diagnostic
 
 > **Dokument historyczny (stan z ok. 14:35).** Stan bieżący, rejestr decyzji i plan naprawczy: `audyt-2026-10-11/`. Od czasu przekazania: poprawka generatora katalogu została zainstalowana

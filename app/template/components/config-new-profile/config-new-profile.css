@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .config-new-profile-szablony { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 8px; }
   .config-new-profile-szablon { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border: 1px solid var(--linia); background: var(--powierzchnia-chlodna); color: var(--tekst); font-size: 0.9375rem; overflow-wrap: anywhere; }

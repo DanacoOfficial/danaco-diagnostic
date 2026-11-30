@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .file-editor-badge { display: inline-block; padding: 2px 10px; border: 1px solid var(--linia-mocna); background: var(--powierzchnia-chlodna); color: var(--tekst-silny); font-size: 0.75rem; font-weight: 600; }
   .file-editor-badge-readonly, .file-editor-badge-protected { border-color: var(--uwaga-linia); background: var(--uwaga-tlo); color: var(--uwaga); }

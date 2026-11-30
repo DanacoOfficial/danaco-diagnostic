@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Akcja `przywroc-z-kopii`: przywracanie plików i katalogów z kopii w oknie potwierdzenia (`akcje/przygotuj` → `akcje/wykonaj`).
 
 Wzór jak `printer_actions` i `dyski_szczegoly`: `waliduj_cel` sprawdza kształt celu, `przygotuj` opisuje skutki na podstawie planu z operacji

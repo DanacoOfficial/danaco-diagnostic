@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Mock API dostawców chmury (OVH, Cloudflare, S3 Hugging Face) do testów strony „Chmura” bez sieci.
 
 `MockCloud` jest transportem (`Transport`): przyjmuje `HttpRequest`, zapisuje wywołania i oddaje `HttpResponse` z danych w pamięci. Sprawdza też to, co

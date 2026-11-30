@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze strony „Git” w prawdziwej przeglądarce: lista klonów obu serwerów (filtry, zaznaczanie, pobranie zmian), kolejka „Oczekuje na zatwierdzenie” z podglądem
 // zmian, różnice obok siebie i scalone z podświetleniem, commit zaznaczonych plików z wiadomością, scalenie fast-forward i push do main z hasłem, cofnięcie czynności,
 // odrzucenie z komentarzem, historia z wykresem gałęzi, gałęzie, porównanie, historia czynności, 400 px i axe-core.

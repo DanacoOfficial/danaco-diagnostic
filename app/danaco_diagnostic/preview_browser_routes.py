@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Trasy API strony „Przeglądarka” (jeden wpis w `server.py`: `**preview_browser_routes.routes(self)` i `prefix_route`). Tylko administrator (właściciel).
 
   GET  /api/preview-browser/targets            projekty z produkcją, stagingiem i kandydatami oraz pozostałe witryny (Caddy obu serwerów)

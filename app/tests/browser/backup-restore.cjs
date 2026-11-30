@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze strony Przywracanie (`#/przywracanie`) i bloków obszaru Kopie zapasowe w prawdziwej przeglądarce na serwerze próbnym API z mockiem `stub-backup-restore.cjs`:
 // pakiet na żądanie i temat Utrzymanie w nawigacji, karta Kopie (zadania z „Uruchom kopię teraz”, źródła, macierz dni, oś czasu z filtrami w adresie), Przeglądanie
 // (katalogi, podgląd z ukrytymi sekretami, porównanie z obecnym plikiem, zaznaczanie wielu wpisów i jedno okno przywracania), obraz maszyny (otwieranie punktu, przywracanie na miejsce),

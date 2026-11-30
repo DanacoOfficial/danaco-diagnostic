@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Historia zmian jednej ścieżki z dziennika akcji: wpisy `pliki-*` i `kosz-*` zapisane przez stronę dla danego serwera.
 
 Dziennik akcji prowadzi ta usługa, więc historia obejmuje zmiany zrobione przez stronę (także na innych serwerach), a nie zmiany

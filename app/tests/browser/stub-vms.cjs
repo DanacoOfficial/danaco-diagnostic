@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Woluminy kontenerów i wyniki maszyn wirtualnych w serwerze próbnym API: odczyt „kontenery-montowania” (montowania wyliczone z kontenerów
 // stanu) oraz pobranie wyników maszyny (POST /api/maszyny/wyniki wydaje jednorazowy token, GET /api/maszyny/wyniki/plik?t=… oddaje archiwum).
 // Warianty: scenariusz.maszyny_wyniki = "blad" (odmowa brokera), "wolne" (odpowiedź po 700 ms); scenariusz.montowania = "blad" (odczyt kończy się błędem).

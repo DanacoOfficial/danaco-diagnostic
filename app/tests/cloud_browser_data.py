@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Dane próbne dla testu przeglądarkowego strony „Chmura”: odpowiedzi API wyliczone prawdziwym kodem usługi (`CloudService`) na mocku dostawców `MockCloud`.
 
 `build_fixtures(katalog)` zapisuje `cloud-fixtures.json` (koperty odczytów, szczegóły stref, zawartość zasobników do listowania z paginacją) w katalogu scenariuszy;

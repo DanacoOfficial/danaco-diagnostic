@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Strona „Git” w serwerze próbnym API: odczyty `git-*` (`POST /api/zarzadzanie/odczyt`) oraz akcje `git-*` (`/api/akcje/przygotuj`, `/api/akcje/wykonaj`) są przekazywane
 // do serwera próbnego Pythona (`tests/git_test_server.py`), który uruchamia prawdziwy kod usługi na tymczasowych repozytoriach. Adres serwera Pythona podaje zmienna
 // DANACO_GIT_SERWER; bez niej moduł niczego nie obsługuje. Tokeny akcji wydaje serwer Pythona; moduł pamięta tylko, które z nich do niego należą.

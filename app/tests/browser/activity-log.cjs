@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze strony „Historia czynności” (#/historia-czynnosci) w prawdziwej przeglądarce na serwerze próbnym API: lista czynności obu serwerów z czytelnymi nazwami,
 // filtry (rodzaj, wynik, osoba, serwer, daty, szukanie) z zapytaniami do usługi, sortowanie, stronicowanie, rozwijany wiersz ze szczegółami zapisany w adresie, odnośniki
 // cofnięcia, eksport CSV, stany błędu i pusty, telefon i dostępność. Odpowiedzi serwera próbnego pochodzą z prawdziwego kodu usługi (`activity-log.json`).

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* Edytor plików w trybie porcjowym (pliki większe niż 2 MiB, do 1 GiB): logika bez DOM — okno fragmentu, łaty, podział nowej treści na porcje, przesunięcia,
    zakończenia wierszy i komunikaty. Przeglądarka trzyma jedno okno (do 1 MiB) i listę łat; całego pliku nigdy nie wczytuje. Testy w node. */
 export const PROG_TRYBU_PORCJOWEGO_B = 2 * 1024 * 1024;

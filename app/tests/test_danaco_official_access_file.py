@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+"""Plik pochodny dla pomocnika połączenia z komputerem (DIAG-1): zawartość (tylko trzy pola), zapis przy starcie usługi, wczytanie przez pomocnika
 """Plik pochodny dla pomocnika połączenia z komputerem: zawartość (tylko trzy pola), zapis przy starcie usługi, wczytanie przez pomocnika
 na koncie bez roota (zaufanie do właściciela i praw), brak dostępu pomocnika do `settings.json` i działanie polecenia `danaco-official-access` od początku do końca."""
 

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Projekty serwera: katalog `/<serwer>/danaco-projects/<projekt>` czytany jako całość — wersja produkcji, rejestr wydań, kandydaci ze stagingu,
 adres produkcji, repozytorium GitHub, usługi systemd, ostatnie wydanie oraz agenci i sesje pracujące nad projektem.
 

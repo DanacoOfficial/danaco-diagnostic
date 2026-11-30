@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze terminala w prawdziwej przeglądarce na serwerze próbnym API: otwarcie z serwera, samouczek, wpisywanie, wynik, kolory, rozmiar,
 // kopiowanie i wklejanie, zerwanie połączenia, powrót do widoku, odświeżenie strony, wylogowanie, 400 i 1366 px oraz dostępność.
 // Uruchomienie: node terminal.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenarios.cjs (3 = brak przeglądarki).

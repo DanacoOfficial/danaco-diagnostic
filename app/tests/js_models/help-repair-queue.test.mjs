@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Pomoc → „Naprawy i ryzyko”: stany kolejki napraw opisane w pomocy zgadzają się z Centrum napraw, a tabela czynności zawiera czynności z repairs2.
 // Pomoc → „Naprawy i ryzyko”: stany kolejki napraw opisane w pomocy zgadzają się z Centrum napraw, a tabela czynności zawiera czynności nowych akcji napraw.
 import { test } from "node:test";
 import assert from "node:assert/strict";

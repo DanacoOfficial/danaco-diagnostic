@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Historia czynności (`activity_log`) na danych próbnych z `tests/data/activity-log/`: klasyfikacja wpisów dziennika akcji, filtry, sortowanie,
 stronicowanie, łączenie dwóch serwerów, dopisywanie danych drukarki i gita oraz warstwa HTTP."""
 

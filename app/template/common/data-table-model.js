@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Tabela danych: sortowanie, zaznaczanie i ruch fokusu bez DOM (testy w node) ----------
    Kolumna: { id, label, priority (1 — zawsze widoczna; 2–4 chowane od najwęższych ekranów), sortable, value (wiersz → wartość do sortowania), render (wiersz → węzeł), main, numeric }.
    Wiersz: obiekt z `id`. Sortowanie: wartości liczbowe jako liczby, tekst po polsku (z liczbami naturalnie), puste na końcu; cykl kliknięć w nagłówek: rosnąco → malejąco → bez sortowania. */

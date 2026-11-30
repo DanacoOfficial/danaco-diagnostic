@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze strony „Chmura” w prawdziwej przeglądarce na serwerze próbnym API z mockiem `cloud_mock.cjs` (odpowiedzi wyliczone prawdziwym kodem usługi):
 // przegląd z kafelkami dostawców, alarmy, koszty, limity zapytań, OVH (serwery, domeny, udziały z zajętością, rachunki), Cloudflare (strefy z rekordami DNS, workery, ruch i zablokowane
 // żądania), edycja DNS za zgodą (formularz z walidacją, okno z porównaniem przed/po i hasłem, rekordy krytyczne, historia z cofnięciem, token bez prawa edycji z wyłączonymi przyciskami;

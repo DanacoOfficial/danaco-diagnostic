@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Historia czynności: jeden dziennik wszystkich czynności wykonanych przez Diagnostic i przez ludzi w Diagnostic.
 
 Dane nie są kopiowane: moduł czyta istniejące źródła i składa z nich jeden format wpisu. Źródła (`ZRODLA_DANYCH`):

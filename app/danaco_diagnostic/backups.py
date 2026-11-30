@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Kopie zapasowe Veeam (agent kopii OVH): zadania z harmonogramem, ostatnie sesje kopii i czas ostatniej udanej kopii.
 
 `veeamconfig` odpowiada kilka sekund, więc dane odświeża osobny wątek co `CO_ILE_S`, a próbka bierze ostatni wynik.

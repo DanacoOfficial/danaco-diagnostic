@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Edytor plików i repozytorium plików w serwerze próbnym API: trasy /api/file-editor/* (stan, podgląd zapisu z tokenem, zapis z potwierdzeniem, formatowanie)
 // i /api/shared-files/* (przegląd katalogów, szukanie, ulubione) na małym systemie plików w pamięci z stub-api.cjs.
 // Warianty (POST /_ustaw): scenariusz.edytor_suma = "niezgodna" (suma po zapisie różni się), scenariusz.edytor_stan = "blad" (odczyt stanu kończy się błędem),

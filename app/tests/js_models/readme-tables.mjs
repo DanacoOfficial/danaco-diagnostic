@@ -1,3 +1,9 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Tabele README repozytorium liczone z rejestru tras (`app/template/common/route-registry.js`): tabela adresów i nawigacja A′ (dziesięć zakładek).
+// Test `readme-tabele.test.mjs` sprawdza, że README ma te same tabele między znacznikami; po zmianie rejestru tras tabele odświeża:
+//   node app/testy/modele_js/readme-tabele.mjs --zapisz        (z katalogu repozytorium)
 // Tabele README repozytorium liczone z rejestru tras (`app/template/common/route-registry.js`): tabela adresów i nawigacja z dziesięcioma zakładkami paska.
 // Test `readme-tables.test.mjs` sprawdza, że README ma te same tabele między znacznikami; po zmianie rejestru tras tabele odświeża:
 //   node app/tests/js_models/readme-tables.mjs --zapisz        (z katalogu repozytorium)

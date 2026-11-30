@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Wysokość stron: każda trasa z rejestru tras (`template/common/route-registry.js`) w stanie domyślnym (domyślna karta, bez filtrów i panelu) przy 1366 px nie ma być wyższa niż
 // LIMIT_PX (długa strona chowa akcje i utrudnia przegląd); Odwiedziny (przegląd) mają limit ostrzejszy. Dane pochodzą z serwera próbnego API (`stub-api.cjs`), z tymi samymi
 // zestawami co w pozostałych testach przeglądarkowych. Uruchomienie: node page-height.cjs <katalog> <port> [<fd-gniazda>]; wiersze `WYSOKOSC <adres> <px>` podają wszystkie pomiary.

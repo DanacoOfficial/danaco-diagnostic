@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+"""Złożenie stanu serwera (kontrakt, rozdz. 4.2) i stanu zbiorczego obu serwerów (rozdz. 4.1)."""
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Złożenie stanu serwera i stanu zbiorczego obu serwerów (README, „Stan serwera”)."""
 

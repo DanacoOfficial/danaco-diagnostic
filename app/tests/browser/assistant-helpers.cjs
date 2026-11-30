@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Wspólne pomoce scenariuszy asystenta: serwer próbny API, otwieranie strony z mockami mikrofonu i odtwarzania, pomiary i wynik sprawdzeń.
 // Argumenty procesu jak w assistant.cjs: <katalog-z-plikami> <port> [<fd-gniazda>]; DANACO_ZRZUTY wskazuje katalog na zrzuty ekranu.
 const fs = require("fs");

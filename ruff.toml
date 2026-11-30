@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Reguły, do których odwołują się komentarze `noqa` w kodzie (szerokie except, błędy wzorców, kolejność importów w
 # skrypcie testu E2E, nazwy argumentów metod); RUF100 pilnuje, żeby nie zostawały zbędne `noqa`.
 line-length = 130

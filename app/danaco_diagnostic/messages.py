@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Treść wiadomości e-mail do właściciela: wersja tekstowa i HTML w wyglądzie Danaco Group (logo, jasne tło, duży kod).
 
 HTML jest zbudowany z tabel i stylów w atrybutach — tak wyświetlają go poprawnie programy pocztowe (Outlook, Gmail,

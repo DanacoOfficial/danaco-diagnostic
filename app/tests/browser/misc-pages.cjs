@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Scenariusze stron pomocniczych (etap C8) w prawdziwej przeglądarce na serwerze próbnym API: Pomoc (rozdziały jako karty, tabela napraw, skróty z rejestru), „Nie ma takiej strony”,
 // Scenariusze stron pomocniczych w prawdziwej przeglądarce na serwerze próbnym API: Pomoc (rozdziały jako karty, tabela napraw, skróty z rejestru), „Nie ma takiej strony”,
 // stan połączenia i stopka (etykiety świeżości), axe-core oraz układ 400 px i 1366 px. Selektory po atrybutach `data-*`.
 // Uruchomienie: node misc-pages.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki). Zrzuty: DANACO_ZRZUTY=<katalog>.

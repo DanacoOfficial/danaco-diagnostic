@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Ustawienia modułu „Drukarka” (sekcja `printer` pliku ustawień usługi) i odczyt sekretów drukarki.
 
 Drukarka HP stoi za komputerem biurowym: EWS i IPP są osiągalne przez tunel WireGuard pod adresem komputera, a każde żądanie

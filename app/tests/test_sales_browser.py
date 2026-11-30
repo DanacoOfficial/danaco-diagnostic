@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Strony „Sprzedaż” i „Analityka” w prawdziwej przeglądarce: pakiet na żądanie, Przegląd, Transakcje (filtry w adresie, sortowanie, panel, CSV), Subskrypcje, Źródła,
 brak klucza, tryb testowy, odczyt nieaktualny, konwersja, nawigacja, telefon i axe-core. Odpowiedzi API `/api/sales/…` daje mock `browser/sales_mock.cjs`
 z danych zapisanych tu z prawdziwego kodu (`Sales` na mocku Stripe i NBP)."""

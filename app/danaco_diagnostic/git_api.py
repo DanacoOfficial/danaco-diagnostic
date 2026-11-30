@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Odczyty strony „Git” w rejestrze odczytów zarządzania (`odczyty_zarzadzania.ODCZYTY`): ten sam kod działa na serwerze strony i, przez SSH, na drugim.
 
 Strona woła `POST /api/zarzadzanie/odczyt` z `serwer`, `odczyt` i `parametry`. Każdy odczyt wymaga sesji (jak pozostałe odczyty zarządzania) i niczego nie zmienia.

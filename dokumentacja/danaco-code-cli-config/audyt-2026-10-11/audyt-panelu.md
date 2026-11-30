@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Audyt kompletności panelu Danaco Config (Code CLI) — stan 11.10.2026, ok. 16:10 UTC
 
 Zakres: tylko odczyt. Zbadano: gałąź `funkcja-silnik-panel` (worktree `/danaco-server/danaco-projects/danaco-diagnostic/repositories/worktrees/silnik-panel`, 27 zatwierdzeń ponad `wydanie-wspolne`, `git status` czysty o 16:06, ostatnie zatwierdzenia `d3d250d` zgodność/raport i `71fd55e` cofnięcie zmiany tworzącej plik), katalog `/danaco-server/danaco-config/danaco-code-cli-config/opcje/code-cli.json` (identyczny z wyjściem generatora i z kopią na danaco-nexus, skrót sha256 `e3da66d9…`), pliki 21 miejsc, wybory właściciela (141) i oba klony `danaco-config` (server i nexus przez `ssh -F /danaco-server/danaco-users/admin/.ssh/config`).

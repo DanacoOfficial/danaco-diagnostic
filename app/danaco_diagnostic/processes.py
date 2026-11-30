@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Tabela procesów z /proc: pamięć (PSS), procesor, grupy cgroup, klasyfikacja i ocena możliwości zakończenia.
 
 Klasyfikacja: zombie (stan Z), sieroty (reguły skryptu danaco-sieroty-ubij), wiszące (stan D w dwóch kolejnych

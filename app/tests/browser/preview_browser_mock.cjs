@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Trasy `/api/preview-browser/*` w serwerze próbnym (stub-api.cjs): bez zmiennej DANACO_PREVIEW_HARNESS (host:port) nic nie obsługują; ze zmienną przekazują żądania
 // 1:1 do prawdziwych tras usługi w `preview_browser_test_server.py` (proxy, bilety, sonda, zrzut), a odpowiedzi odsyłają bez zmian (także binarne i nagłówki).
 // Warianty w scenariusz.preview_browser: "unavailable" (503 serwer-niedostepny), "session" (401 sesja-wygasla), "slow" (lista celów po 1,5 s).

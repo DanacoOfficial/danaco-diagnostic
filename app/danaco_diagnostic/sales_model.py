@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Model danych strony „Sprzedaż”: normalizacja obiektów Stripe, rozpoznanie platformy i produktu, maskowanie klienta oraz zestawienia (czysta logika bez sieci i plików).
 
 Kwoty w wynikach są w groszach (liczby całkowite): `kwota` w walucie transakcji (najmniejsza jednostka Stripe), `kwota_pln` po przeliczeniu kursem NBP

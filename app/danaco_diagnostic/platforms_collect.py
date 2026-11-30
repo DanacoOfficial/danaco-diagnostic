@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Sekcja `platformy` stanu serwera: rejestr wydań projektów i rozmiar katalogów danych baz — dane, których nie ma w innych sekcjach stanu.
 
 Każdy serwer zbiera je u siebie (projekty i bazy leżą na jednym serwerze), a strona składa platformy ze stanu obu serwerów (`platforms_model`).

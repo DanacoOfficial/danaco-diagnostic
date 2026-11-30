@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Wspólne porcje list: parametry `limit`, `offset` i `before` dla list Kosza, Dzienników i Historii logowań.
 
 Bez `limit` i `offset` lista działa jak dotąd (`read_window` zwraca None). Gdy podano któryś z nich, odpowiedź obejmuje okno

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Lokalizacja adresów IP z baz DB-IP Lite (miasto i dostawca/ASN) oraz ich miesięczna aktualizacja.
 
 Bazy (MMDB) leżą w katalogu `geo/` obok danych odwiedzin. Nowy plik jest pobierany do pliku tymczasowego, sprawdzany

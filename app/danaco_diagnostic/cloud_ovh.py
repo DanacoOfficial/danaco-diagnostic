@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Odczyt usług OVH (API v1, podpis `$1$`): serwery dedykowane i VPS, domeny, udziały NAS-HA, Veeam Cloud Connect, magazyny Public Cloud i rachunki.
 
 Klucze (`OVH_ENDPOINT`, `OVH_AK`, `OVH_AS`, `OVH_CK`) czyta usługa z pliku `ovh.env` przy każdym wywołaniu; do odpowiedzi trafiają tylko dane usług.

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Wspólne operacje git na repozytorium w katalogu serwera: stan, historia pliku, treść pliku w rewizji, różnica dwóch treści,
 zatwierdzenie jednego pliku, cofnięcie rewizji commitem odwracającym i odczyt pliku roboczego.
 

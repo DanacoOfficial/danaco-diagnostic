@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Historia logowań w serwerze próbnym API: odczyt „logowania” (POST /api/zarzadzanie/odczyt) liczony prawdziwym kodem usługi na wycinkach dziennika
 // (tests/data/login-history) przez `python3 -m testy.login_history_browser_data`; odpowiedzi są pamiętane dla pary serwer + parametry.
 // Warianty: scenariusz.logowania = "blad" (odczyt kończy się błędem 502) albo "wolne" (odpowiedź po 1,5 s).

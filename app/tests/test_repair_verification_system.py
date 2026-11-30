@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+"""Weryfikatory etapu 2 w kolejce napraw: rejestracja weryfikatorów nowych akcji, `przeladuj-caddy`, `zakoncz-proces`, `przywroc-dostep` i kontrole dodatkowe planu."""
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Weryfikatory nowych akcji w kolejce napraw: rejestracja weryfikatorów nowych akcji, `przeladuj-caddy`, `zakoncz-proces`, `przywroc-dostep` i kontrole dodatkowe planu."""
 

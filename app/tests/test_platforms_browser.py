@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Widoki Platformy i Usługi firmy w prawdziwej przeglądarce (Chromium): lista platform z oceną stanu, filtry i sortowanie w adresie, widok platformy z kartami, usługi firmy,
 stany błędu i brak połączenia, telefon 400 px i axe-core (scenariusze `browser/platforms.cjs`). Odpowiedzi API liczy prawdziwy kod zaplecza na danych próbnych."""
 

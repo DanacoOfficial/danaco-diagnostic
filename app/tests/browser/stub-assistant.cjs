@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Asystent w serwerze próbnym API: stan, strumień odpowiedzi (text/event-stream), zatrzymanie, rozpoznawanie i synteza mowy.
 // Wariant odpowiedzi wybiera scenariusz.asystent_odpowiedz: zwykla, praca (wtrącenia modelu między narzędziami i szybka odpowiedź), dluga-tresc (wtrącenia i odpowiedź na kilka tysięcy znaków z Markdownem, adresami i kodem), wolna (narzędzia bez tekstu, pierwszy tekst po 5,5 s),
 // dluga (strumień trwa, dopóki strona go nie przerwie), blad, zajety, wygasla; scenariusz.asystent: ok, niedostepny (domyślnie, żeby pozostałe scenariusze strony

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Widok „Konta modelu”: maskowanie tokenów, odczyt bez tokenów ze stanu bramy API, hasło do zapisu tokenu, brak odsłonięcia tokenu i edycji reguł, atrapa pomocnika roota."""
 
 import base64

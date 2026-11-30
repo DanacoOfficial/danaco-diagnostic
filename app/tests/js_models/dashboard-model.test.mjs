@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Testy modelu „Co wymaga uwagi” na Pulpicie bez DOM: grupy poziomów, porcje „Pokaż jeszcze N”, filtry, wiersze do działań zbiorczych (etap C3c).
 // Testy modelu „Co wymaga uwagi” na Pulpicie bez DOM: grupy poziomów, porcje „Pokaż jeszcze N”, filtry, wiersze do działań zbiorczych.
 import { test } from "node:test";
 import assert from "node:assert/strict";

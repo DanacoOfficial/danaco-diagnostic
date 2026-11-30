@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Mock API karty „Drukarka” w serwerze próbnym (stub-api.cjs): trasy GET/POST `/api/printer/…` w kształcie kontraktu, wysłanie pliku do katalogu
 // druku i akcje `printer.*` (przygotuj → token „printer-…” → wykonaj). Tylko testy i tryb deweloperski: plik nie trafia do strony ani do usługi.
 // Warianty w scenariusz.drukarka: "niedostepna" (503 printer_unavailable), "logowanie" (502 printer_auth na kopiach i konfiguracji),

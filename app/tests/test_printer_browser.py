@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Karta „Drukarka” w prawdziwej przeglądarce: pakiet na żądanie, Stan, Kopie konfiguracji, Drukowanie, Konfiguracja, Hasło administratora,
 błędy kontraktu, telefon i axe-core. Odpowiedzi API `/api/printer/…` daje mock `browser/printer_mock.cjs` w serwerze próbnym."""
 

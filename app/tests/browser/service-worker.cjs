@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Test skryptu service workera bez przeglądarki: skrypt działa w izolowanym kontekście z mockiem środowiska workera
 // (rejestr zdarzeń, powiadomienia, okna klienta), a test wywołuje jego obsługę zdarzeń install, activate, fetch, push i
 // notificationclick. Uruchomienie: node service-worker.cjs <ścieżka do service-worker.js>

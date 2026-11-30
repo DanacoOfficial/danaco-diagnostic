@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Przekazywanie poczty w Cloudflare Email Routing: strefy, reguły, adresy docelowe (API v4 Cloudflare, token w pliku 0600).
 
 Domeny bez własnych skrzynek (np. e-kancelaria.app) przyjmują pocztę przez Cloudflare i przekazują ją pod wskazane adresy.

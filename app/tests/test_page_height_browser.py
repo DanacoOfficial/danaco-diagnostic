@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Wysokość stron w prawdziwej przeglądarce: każda trasa z rejestru tras przy 1366 px w stanie domyślnym ma najwyżej 3500 px (Odwiedziny: przegląd 2500 px)."""
 

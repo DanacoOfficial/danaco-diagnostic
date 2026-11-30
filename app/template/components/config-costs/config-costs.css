@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .config-costs-tresc { display: grid; gap: 20px; padding-block: 20px 48px; min-width: 0; }
   .config-costs-okno { display: inline-grid; grid-template-columns: minmax(5rem, 9rem) 3rem; gap: 10px; align-items: center; }

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze stron „Projekty” i „Repozytoria” w prawdziwej przeglądarce na serwerze próbnym API z mockiem `projects_mock.cjs` (odpowiedzi z prawdziwego kodu backendu):
 // pakiet na żądanie, temat w nawigacji, lista projektów (kolumny, kandydat, adres, usługi, sesje, filtry, szukanie, sortowanie w adresie, odtworzenie stanu z adresu),
 // szczegóły projektu (karty w adresie, „Podgląd” z linkami do wbudowanej przeglądarki, kandydaci, rejestr wydań, usługi, sesje, README, ten sam projekt na dwóch serwerach),

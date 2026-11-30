@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Harmonogram timera systemd prostym językiem: z wyrażeń `OnCalendar` i `On…USec` powstaje opis po polsku i okres między uruchomieniami.
 
 systemd podaje wyrażenia w postaci znormalizowanej („*-*-* 21:45:00”, „Sun *-*-01..07 00:45:00 UTC”), więc rozbiór

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Kosz serwera (ustawienie `kosz`, np. /danaco-nexus/danaco-trash): rozmiar, liczba wpisów, najstarszy wpis i termin kolejnego opróżnienia.
 
 Wpisem jest element wrzucony do kosza przez nakładkę `rm` (nazwa zaczyna się od znacznika czasu wrzucenia);

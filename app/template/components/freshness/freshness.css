@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .freshness { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
   .freshness-text { font: 500 0.8125rem/1.3 var(--kroj-tresci); color: var(--tekst-2); overflow-wrap: anywhere; }

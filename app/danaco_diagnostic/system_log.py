@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Przeglądarka dziennika systemowego: wpisy `journalctl` jednostki albo całego systemu z filtrami i stronicowaniem.
 
 Wpisy idą od najnowszego. Pierwsza odpowiedź ustala kotwicę czasu, a kolejne strony ją powtarzają, więc nowe wpisy nie

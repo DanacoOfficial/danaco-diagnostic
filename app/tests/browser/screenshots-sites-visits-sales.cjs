@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Zrzuty widoków etapu C6 (Strony i usługi, Witryny Caddy, Odwiedziny, Platformy, Usługi firmy, Sprzedaż, Analityka) przy 1366 i 400 px na serwerze próbnym API.
 // Zrzuty widoków stron, witryn, odwiedzin i sprzedaży (Strony i usługi, Witryny Caddy, Odwiedziny, Platformy, Usługi firmy, Sprzedaż, Analityka) przy 1366 i 400 px na serwerze próbnym API.
 // Uruchamia je skrypt z katalogu app (po jego `przygotuj_katalog_scenariuszy`, jak test_page_shell_browser). Zmienne: DANACO_ZRZUTY (katalog wyjścia), DANACO_WIDOKI (nazwy po przecinku),
 // DANACO_SZEROKOSCI (np. 1366,400), DANACO_AXE=1 (axe-core po każdym widoku), DANACO_ADRESY (nazwa=adres;…).

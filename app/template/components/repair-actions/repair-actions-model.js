@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Naprawy z karty alarmu: model bez DOM (pakiet na żądanie „repairs”) ----------
    Z alarmu, stanu serwera i odczytów wyboru wylicza, jakie naprawy zaproponować (cel akcji, napis przycisku, kroki po naprawie) oraz buduje kontekst okna
    naprawy. Opis, polecenie, ryzyko i cofnięcie podaje usługa diagnostyki przy przygotowaniu; tutaj są tylko cele akcji. */

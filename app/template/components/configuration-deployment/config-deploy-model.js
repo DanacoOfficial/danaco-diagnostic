@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Wdrożenie katalogów repozytorium konfiguracji: plan, jego ważność i opisy wyniku (czysta logika bez DOM; testy w node) ----------
    Plan to wynik „Sprawdź plan” (narzędzie wdrożenia w trybie `sprawdz`: porównuje zatwierdzone pliki katalogu z tym, co jest wdrożone, i niczego nie zmienia).
    Plan jest ważny, dopóki repozytorium ma to samo ostatnie zatwierdzenie i te same niezatwierdzone zmiany; potem trzeba sprawdzić go od nowa. */

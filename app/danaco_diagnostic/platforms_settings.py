@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Ustawienia modułu „Platformy” (pole `platforms` w settings.json): przypisanie składników do platform firmy i progi oceny.
 
 Domyślne wykrycie platform leży w kodzie (`platforms_catalog`): nazwy usług systemd, kontenerów i hostów z konfiguracji Caddy, projekty z katalogu

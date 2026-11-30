@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .config-launches-powody { display: grid; gap: 4px; margin: 8px 0 0; padding-left: 18px; color: var(--tekst); }
   .config-launches-link { color: var(--tekst-silny); font-weight: 600; }

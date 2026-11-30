@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Łączność: klient API `/api/connectivity/…` z wymiennym transportem (testy w Node podają własny `request`) ----------
    `request(path, { method, body, timeoutMs })` zwraca `{ network, timeout, status, data }`. Odpowiedź klienta: `{ ok: true, data }` albo `{ ok: false, error: { code, text } }`. */
 export const CONNECTIVITY_ACTIONS = { restartService: "restart-uslugi", restartTunnel: "uruchom-ponownie-tunel", closeTerminal: "close-terminal" };

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Czytelny opis wyniku `caddy validate`: plik i wiersz z błędem, opis po polsku i oryginalny komunikat Caddy.
 
 Caddy wypisuje dziennik JSON i na końcu jeden wiersz `Error: …` z przedrostkami etapów (`adapting config using caddyfile:`,

@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Rejestr decyzji i poleceń właściciela — projekt „konfiguracja Code CLI”
 
 Stan na 2026-10-11 ok. 16:20 UTC. Sporządzony przez podagenta rejestru (tylko odczyt źródeł, jeden plik wynikowy). Cel: podstawa planu, w którym żadna zmiana nie może być sprzeczna z decyzją właściciela.

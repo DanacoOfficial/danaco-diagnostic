@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Klient IPP drukarki (RFC 8010 kodowanie, RFC 8011 operacje): Get-Printer-Attributes, Validate-Job, Print-Job, Get-Job-Attributes.
 
 IPP idzie po HTTP (`POST /ipp/print`, `Content-Type: application/ipp`) przez tunel do komputera biurowego, z nagłówkiem `Host`

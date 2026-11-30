@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Opróżnianie kosza, sesje i dzienniki kopii oraz wstrzymanie pakietów i historia instalacji w prawdziwej przeglądarce.
 
 Odpowiedzi odczytów serwera próbnego (starsze sesje kopii, dziennik sesji, historia apt) powstają tu z prawdziwego kodu usługi,

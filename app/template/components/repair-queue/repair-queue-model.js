@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Model kolejki przygotowanych napraw (czyste funkcje, bez DOM i bez importów): spłaszczanie sekcji `repair_queue` serwerów, filtry, sortowanie,
    opisy poleceń, kontroli i cofnięcia. Widok (repair-queue.js) tylko je rysuje; testy modelu: testy/modele_js/repair-queue-model.test.mjs. ---------- */
 export const STANY_KOLEJKI = ["ready", "approved", "running", "verified", "failed", "reverted", "withdrawn"];

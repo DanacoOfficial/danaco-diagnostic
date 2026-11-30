@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Pulpit: „Co wymaga uwagi” bez DOM (testy w node): grupy krytyczne / ostrzeżenia / informacje, widoczne porcje, wiersze do działań zbiorczych ----------
    Wiersz: { id (identyfikator panelu), serwer, poziom (krytyczny | ostrzezenie | informacja), tekst, rada, od (ms), alarm (obiekt alarmu albo null przy braku łączności),
    wyciszony ({ od, do } albo null), naprawa (pozycja kolejki napraw gotowa do zatwierdzenia albo null) }. Stan listy w adresie po „?”: `q`, `f` (serwer, poziom), `more` (rozwinięte grupy albo `all`). */

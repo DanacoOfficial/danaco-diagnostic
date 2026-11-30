@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .explorer-pasek { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 16px; }
   .explorer-sciezka { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font: 500 0.9375rem/1.4 var(--kroj-mono); overflow-wrap: anywhere; }

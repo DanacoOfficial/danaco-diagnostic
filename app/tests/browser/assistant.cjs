@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze asystenta AI w prawdziwej przeglądarce na serwerze próbnym API: panel boczny, jeden pływający pasek (pole pytania, menu „+”, załączniki, dyktowanie,
 // rozmowa głosowa), okno głosowe z kontekstem, przeciąganie, klawiatura, 400 / 1366 / 1920 px i dostępność. Scenariusze rozmowy głosowej leżą w assistant-voice.cjs.
 // Uruchomienie: node assistant.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenarios.cjs (3 = brak przeglądarki).

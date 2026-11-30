@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Czynność serwera: przygotuj → wykonaj, bez DOM ----------
    Wspólna pętla kart Drukarka i Skaner (`printerRunAction`, `scannerRunAction`) i opis okna potwierdzenia. Okno otwiera `confirmServerAction` (`confirm-server-action.js`),
    a tu jest część bez DOM, którą sprawdzają testy w Node.

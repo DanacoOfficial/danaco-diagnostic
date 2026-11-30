@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Wyścigi z dowiązaniami w operacjach eksploratora i kosza: inne konto podmienia człon ścieżki na dowiązanie między sprawdzeniem
 a operacją. Każdy test wstrzykuje podmianę w miejscu, w którym operacja przechodzi od sprawdzenia do działania (hak w funkcji,
 którą operacja wtedy woła), i sprawdza, że katalog obcy (za dowiązaniem) został nietknięty.

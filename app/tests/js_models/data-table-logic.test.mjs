@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Testy logiki klocka data-table bez DOM (etap D): puste kolumny, grupowanie, najgorszy stan, stan grup w adresie, układ kolumny działań, kliknięcie wiersza, podpowiedź wartości technicznej.
 // Testy logiki klocka data-table bez DOM: puste kolumny, grupowanie, najgorszy stan, stan grup w adresie, układ kolumny działań, kliknięcie wiersza, podpowiedź wartości technicznej.
 import { test } from "node:test";
 import assert from "node:assert/strict";

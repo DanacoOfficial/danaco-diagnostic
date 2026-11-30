@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Strona „Git” w prawdziwej przeglądarce: lista klonów obu serwerów, kolejka zatwierdzania, różnice, commit, scalenie, push z hasłem, cofnięcie, odrzucenie, historia,
 gałęzie, porównanie, 400 px i axe-core. Odczyty i akcje wykonuje prawdziwy kod usługi na tymczasowych repozytoriach (`git_test_server`), bez sieci."""
 

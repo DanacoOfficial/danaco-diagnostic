@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Testy modelu strony Przywracanie bez DOM: filtry listy kopii, oś czasu, macierz dni, ścieżki w kopii, zaznaczanie wielu wpisów, cel akcji i grupy wyników szukania.
 import { test } from "node:test";
 import assert from "node:assert/strict";

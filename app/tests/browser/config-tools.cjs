@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Scenariusze widoków narzędzi Danaco Config na klockach widoków (etap C2): Centrum zleceń, Wydania, Koszty i limity, Konta modelu i Dostępy.
 // Scenariusze widoków narzędzi Danaco Config na klockach widoków: Centrum zleceń, Wydania, Koszty i limity, Konta modelu i Dostępy.
 // Listy to `data-table` z `filter-list`, szczegóły w `detail-panel` (?panel=) i wierszu rozwijanym (?row=), potwierdzenia przez okno `confirm` (#okno-potwierdzenia),
 // czynności z hasłem przez dawne okno (#okno-akcji), stany odczytów przez `Resource`. Odpowiedzi API to mocki tras przeglądarki (kontekst.route), akcje liczą wywołania.

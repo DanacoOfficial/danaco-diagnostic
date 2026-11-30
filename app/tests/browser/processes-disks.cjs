@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Scenariusze paczki „procesy i dyski” w prawdziwej przeglądarce na serwerze próbnym API: pełna lista procesów na żądanie (wyszukiwanie po nazwie,
 // koncie i poleceniu, zasłonięte sekrety, wątki jądra, ucięcie, błąd z ponowieniem, zakończenie procesu z listy, strona szczegółów procesu spoza stanu),
 // pomiar katalogów w głąb z „Otwórz” i „Usuń do kosza” przy wierszu (zwykłe okno potwierdzenia, ponowny pomiar po usunięciu), stan macierzy RAID

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Wspólne operacje na jednostkach systemd: poprawność nazwy, odczyt `systemctl show` i czekanie na zmianę stanu.
 
 Używają ich usługi (`uslugi`, `zarzadzanie_uslugami`) i zadania zaplanowane (`zadania`, `akcje_zadan`), więc ten moduł

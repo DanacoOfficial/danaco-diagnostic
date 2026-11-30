@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Naprawy procesów: odebranie zombie przez proces nadrzędny (`zombie-reap`) i wybór procesu przy braku pamięci (`memory-consumer-select`, tylko odczyt).
 
 `zombie-reap` wysyła SIGCHLD do procesu nadrzędnego przez `pidfd` po sprawdzeniu numeru i czasu startu rodzica oraz stanu zombie, a potem do 10 s sprawdza, czy zombie

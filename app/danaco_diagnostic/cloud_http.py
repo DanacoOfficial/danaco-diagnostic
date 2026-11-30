@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Wspólne elementy klientów chmury: odczyt plików z kluczami, wymienny transport HTTP i błędy dla strony.
 
 Klucze czyta wyłącznie usługa, przy każdym wywołaniu, z plików `export NAZWA=wartość` (0640/0600). Wartości nie trafiają do odpowiedzi API,

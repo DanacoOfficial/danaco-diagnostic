@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Scenariusze Pulpitu, strony serwera, spisu obszarów i panelu szczegółów (etap C3c) w prawdziwej przeglądarce na serwerze próbnym API: równe karty serwerów, metryki jako lista faktów, alarmy z rozwijaniem
 // Scenariusze Pulpitu, strony serwera, spisu obszarów i panelu szczegółów w prawdziwej przeglądarce na serwerze próbnym API: równe karty serwerów, metryki jako lista faktów, alarmy z rozwijaniem
 // i panelem, obszary w pięciu grupach menu, spis obszarów z nazwami z menu, panel procesu na stronie usługi z „Otwórz jako stronę”, 400 px i axe-core. Selektory po atrybutach `data-*`.
 // Uruchomienie: node dashboard-server-page.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).

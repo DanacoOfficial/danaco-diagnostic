@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Zapasowa mowa lokalna asystenta (rozpoznawanie faster-whisper i synteza Piper) wykonywana na sąsiednim serwerze przez SSH.
 
 Serwer bez katalogu programów Danaco (danaco-server) nie ma ani interpretera z modelem Whisper, ani Pipera: programy i modele są

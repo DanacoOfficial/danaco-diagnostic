@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Pomoc scenariuszy dla klocka data-table (etap D): poniżej 1600 px akcja główna wiersza jest pierwszą pozycją menu „⋯”, od 1600 px — przyciskiem z napisem.
 // Pomoc scenariuszy dla klocka data-table: poniżej 1600 px akcja główna wiersza jest pierwszą pozycją menu „⋯”, od 1600 px — przyciskiem z napisem.
 // `dtKlikAkcje(lokalizator)` klika akcję główną w obu układach: gdy element jest ukryty w menu, najpierw otwiera menu wiersza.
 const MENU_PRZODKA = "xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' action-menu ')][1]";

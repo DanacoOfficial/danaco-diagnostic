@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .repair-window-ocena-akcji { display: grid; gap: 12px; }
   .repair-window-ocena-wiersz { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 4px 16px; align-items: start; }

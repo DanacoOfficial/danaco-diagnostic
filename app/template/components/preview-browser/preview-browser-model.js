@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /* ---------- Przeglądarka: dane widoków bez DOM (testy w `tests/js_models/preview-browser-model.test.mjs`) ----------
    Drzewo „projekt → produkcja + staging + kandydaci” z odpowiedzi `GET /api/preview-browser/targets`, wybór z adresu strony (`?url=`, `?projekt=`, `?kandydat=`),
    normalizacja adresu z paska, historia paska, szerokości urządzeń, ocena kodu odpowiedzi i walidacja komunikatów ramki. */

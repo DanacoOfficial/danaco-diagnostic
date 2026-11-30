@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Edytor plików w trybie porcjowym w serwerze próbnym API: trasy /api/file-editor/chunked/* (open, read, search, line, begin, chunk, prepare, save, cancel) na plikach
 // trzymanych w pamięci — tekst 50 MB (`/srv/duze/duzy.log`), chroniony hasłem tekst 6 MB (`/etc/duzy-chroniony.log`) i plik binarny 3 MB (`/srv/duze/duzy.bin`).
 // Wiersz pliku tekstowego ma stałą budowę (`wiersz 00000001 zażółć gęślą jaźń`), więc test łatwo sprawdza przesunięcia. Zachowanie odpowiada zapleczu: okno wyrównane do

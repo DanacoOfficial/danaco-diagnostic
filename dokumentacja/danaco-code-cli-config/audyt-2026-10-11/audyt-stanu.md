@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Audyt stanu wdrożenia Code CLI i konfiguracji (danaco-server, danaco-nexus)
 
 Stan na 2026-10-11, ok. 16:00–16:25 UTC. Audyt wyłącznie do odczytu; jedyny zapis to ten plik. Sekretów nie odczytywano

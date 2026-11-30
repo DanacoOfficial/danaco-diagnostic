@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Skanowanie na drukarce HP przez eSCL (AirScan): możliwości skanera, stan, zadanie skanowania i magazyn skanów.
 
 eSCL idzie tym samym adresem i portem co EWS (`host`, `ews_port`) z nagłówkiem `Host` drukarki (`host_header`); ścieżki `/eSCL/…`.

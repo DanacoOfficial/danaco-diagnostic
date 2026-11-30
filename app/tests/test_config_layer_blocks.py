@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Edytor treści pięciu bloków warstwy konta (rodzaj `blok-warstwy`): odczyt bloków, edycja treści aktywnego pliku `-0` z cofnięciem, odmowy i ponowne
 złożenie miejsc warstwy. Testy działają na drzewie syntetycznym (`config_scope_helpers`) z warstwami `danaco-nexus-agent` i `danaco-nexus-agent/subagent`; render i brama są
 zastąpione, bo wymagają roota i katalogu wersji serwera."""

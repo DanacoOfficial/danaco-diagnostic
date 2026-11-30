@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Historia zmian konfiguracji miejsc z gita: kto zmienił (właściciel czy agent), co, kiedy, czy zmianę cofnięto i czy panel może ją cofnąć.
 
 Autor wynika ze stopki `Zmienil:` zatwierdzenia utworzonego przez panel. Zatwierdzenia spoza panelu dostają autora „agent”, jeśli mają

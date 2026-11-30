@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 @layer aplikacja {
   .stepped-list-wiecej { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-top: 16px; }
   .stepped-list-wiecej .stepped-list-stan { font-size: 0.8125rem; color: var(--tekst-2); margin-right: auto; }

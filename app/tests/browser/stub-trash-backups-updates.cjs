@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Odczyty na żądanie dla serwera próbnego API: starsze sesje kopii, dziennik sesji kopii i historia instalacji apt.
 // Odpowiedzi pochodzą z pliku kopie-aktualizacje.json obok stanu, zapisanego przez test z prawdziwego kodu usługi (bez pliku moduł niczego nie obsługuje).
 // Warianty: scenariusz.kopie_odczyt i scenariusz.historia_apt = "blad" (błąd serwera) albo "pusta" (historia bez wpisów).

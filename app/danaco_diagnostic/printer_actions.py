@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Akcje zapisu modułu „Drukarka” w oknie potwierdzenia (`akcje/przygotuj` → `akcje/wykonaj`), wzór jak `releases_actions`.
 
 `waliduj_cel` sprawdza tylko kształt celu (działa także na serwerze bez drukarki), `przygotuj` opisuje skutki bez zmian w drukarce,

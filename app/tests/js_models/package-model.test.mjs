@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+// Testy stanu widoku z pakietu na żądanie bez DOM (D-1.1): bez połączenia z usługą jest stan „brak połączenia”, nie wieczne ładowanie.
 // Testy stanu widoku z pakietu na żądanie bez DOM: bez połączenia z usługą jest stan „brak połączenia”, nie wieczne ładowanie.
 import { test } from "node:test";
 import assert from "node:assert/strict";

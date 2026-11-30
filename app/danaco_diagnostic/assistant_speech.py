@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Mowa asystenta jak w Nexusie: Google Cloud najpierw, a przy błędzie albo pustym wyniku zapasowo lokalnie (faster-whisper i Piper).
 
 Programy lokalne działają w osobnych jednostkach systemd na koncie bez uprawnień administratora (`asystent.mowa.uzytkownik`), z ukrytymi danymi

@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Schemat drzewa konfiguracji Code CLI (markdown)
 
 Stan: 11.10.2026, po etapie A2 workflow. Dokument spełnia polecenie właściciela o schemacie graficznym w markdown (drzewo konfiguracji i etapów). Aktualizowany przy każdej zmianie struktury.

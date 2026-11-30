@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+/* ---------- Spis obszarów serwera bez DOM (testy w node): grupy zgodne z menu A′ (Sprzęt, System, Łączność, Bezpieczeństwo, Utrzymanie), nazwy z menu, strony scalone ----------
 // Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 /* ---------- Spis obszarów serwera bez DOM (testy w node): grupy zgodne z menu bocznym (Sprzęt, System, Łączność, Bezpieczeństwo, Utrzymanie), nazwy z menu, strony scalone ----------
    Grupa obszaru wynika z rejestru tras: `group` trasy (Sprzęt, System, Łączność, Bezpieczeństwo) albo zakładka „Utrzymanie” (Alarmy, Naprawy, Dzienniki, Kopie zapasowe).
